@@ -7,7 +7,7 @@ import { MetricDefinition } from '@fastgpt/global/core/evaluation/type';
 
 function loadHttpConfigFromEnv(): HttpConfig {
   return {
-    url: process.env.DITING_BASE_URL || 'http://10.57.1.91:3001',
+    url: process.env.DITING_BASE_URL || 'http://diting:3000',
     timeout: Number(process.env.DITING_TIMEOUT) || 300000
   };
 }

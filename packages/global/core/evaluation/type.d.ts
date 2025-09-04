@@ -35,11 +35,11 @@ export type EvaluationSchemaType = {
 };
 
 export type EvalCase = {
-  userInput?: string;
-  expectedOutput?: string;
-  actualOutput?: string;
-  context?: string[];
-  retrievalContext?: string[];
+  [EvalDatasetDataKeyEnum.UserInput]?: string;
+  [EvalDatasetDataKeyEnum.ExpectedOutput]?: string;
+  [EvalDatasetDataKeyEnum.ActualOutput]?: string;
+  [EvalDatasetDataKeyEnum.Context]?: string[];
+  [EvalDatasetDataKeyEnum.RetrievalContext]?: string[];
 };
 
 export type MetricResult = {
