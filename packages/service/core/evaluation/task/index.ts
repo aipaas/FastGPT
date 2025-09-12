@@ -251,7 +251,7 @@ export class EvaluationTaskService {
         },
         {
           $lookup: {
-            from: 'teammembers',
+            from: 'team_members',
             localField: 'tmbId',
             foreignField: '_id',
             as: 'executor'
@@ -286,7 +286,7 @@ export class EvaluationTaskService {
                 in: { $concat: ['Evaluator: ', { $toString: '$$evaluator.metricId' }] }
               }
             },
-            executorName: { $arrayElemAt: ['$executor.memberName', 0] },
+            executorName: { $arrayElemAt: ['$executor.name', 0] },
             executorAvatar: { $arrayElemAt: ['$executor.avatar', 0] },
             totalCount: { $size: '$evalItems' },
             completedCount: {

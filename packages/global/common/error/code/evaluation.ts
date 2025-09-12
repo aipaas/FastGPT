@@ -17,20 +17,22 @@ export enum EvaluationErrEnum {
   evalTargetAppIdMissing = 'evaluationTargetAppIdMissing',
   evalEvaluatorsRequired = 'evaluationEvaluatorsRequired',
   evalEvaluatorInvalidConfig = 'evaluationEvaluatorInvalidConfig',
+  evalCollectionIdRequired = 'evaluationCollectionIdRequired',
+  evalInvalidPageNumber = 'evaluationInvalidPageNumber',
+  evalInvalidPageSize = 'evaluationInvalidPageSize',
   evalInvalidFormat = 'evaluationInvalidFormat',
-  evalIdRequired = 'evaluationIdRequired',
-  evalItemIdRequired = 'evaluationItemIdRequired',
-  evalDataItemIdRequired = 'evaluationDataItemIdRequired',
+  evalCountMustBePositive = 'evaluationCountMustBePositive',
 
   // Authentication errors (510050-510069)
   evalInsufficientPermission = 'evaluationInsufficientPermission',
   evalAppNotFound = 'evaluationAppNotFound',
+  evalAppNoPermission = 'evaluationAppNoPermission',
   evalTaskNotFound = 'evaluationTaskNotFound',
   evalItemNotFound = 'evaluationItemNotFound',
 
   // Business logic errors (510070-510099)
   evalInvalidStatus = 'evaluationInvalidStatus',
-  evalInvalidStateTransition = 'evaluationInvalidStateTransition',
+  evalOnlyQueuingCanStart = 'evaluationOnlyQueuingCanStart',
   evalOnlyRunningCanStop = 'evaluationOnlyRunningCanStop',
   evalOnlyFailedCanRetry = 'evaluationOnlyFailedCanRetry',
   evalItemNoErrorToRetry = 'evaluationItemNoErrorToRetry',
@@ -45,7 +47,6 @@ export enum EvaluationErrEnum {
   evalNoDataInCollections = 'evaluationNoDataInCollections',
   evalUpdateFailed = 'evaluationUpdateFailed',
   evalLockAcquisitionFailed = 'evaluationLockAcquisitionFailed',
-
   // Metric related errors
   evalMetricNotFound = 'evaluationMetricNotFound',
   evalMetricUnAuth = 'evaluationMetricUnAuth',
@@ -85,19 +86,7 @@ export enum EvaluationErrEnum {
   evaluatorRequestTimeout = 'evaluationEvaluatorRequestTimeout',
   evaluatorServiceUnavailable = 'evaluationEvaluatorServiceUnavailable',
   evaluatorInvalidResponse = 'evaluationEvaluatorInvalidResponse',
-  evaluatorNetworkError = 'evaluationEvaluatorNetworkError',
-
-  // Summary related errors
-  summaryMetricsConfigError = 'evaluationSummaryMetricsConfigError',
-  summaryThresholdValueRequired = 'evaluationSummaryThresholdValueRequired',
-  summaryWeightRequired = 'evaluationSummaryWeightRequired',
-  summaryWeightMustBeNumber = 'evaluationSummaryWeightMustBeNumber',
-  summaryThresholdMustBeNumber = 'evaluationSummaryThresholdMustBeNumber',
-  summaryCalculateTypeRequired = 'evaluationSummaryCalculateTypeRequired',
-  summaryCalculateTypeInvalid = 'evaluationSummaryCalculateTypeInvalid',
-  summaryNoValidMetricsFound = 'evaluationSummaryNoValidMetricsFound',
-  summaryStreamResponseNotSupported = 'evaluationSummaryStreamResponseNotSupported',
-  summaryWeightSumMustBe100 = 'evaluationSummaryWeightSumMustBe100'
+  evaluatorNetworkError = 'evaluationEvaluatorNetworkError'
 }
 
 const evaluationErrList = [
@@ -149,20 +138,24 @@ const evaluationErrList = [
     message: i18nT('evaluation:evaluator_invalid_config')
   },
   {
+    statusText: EvaluationErrEnum.evalCollectionIdRequired,
+    message: i18nT('evaluation:collection_id_required')
+  },
+  {
+    statusText: EvaluationErrEnum.evalInvalidPageNumber,
+    message: i18nT('evaluation:invalid_page_number')
+  },
+  {
+    statusText: EvaluationErrEnum.evalInvalidPageSize,
+    message: i18nT('evaluation:invalid_page_size')
+  },
+  {
     statusText: EvaluationErrEnum.evalInvalidFormat,
     message: i18nT('evaluation:invalid_format')
   },
   {
-    statusText: EvaluationErrEnum.evalIdRequired,
-    message: i18nT('evaluation:id_required')
-  },
-  {
-    statusText: EvaluationErrEnum.evalItemIdRequired,
-    message: i18nT('evaluation:item_id_required')
-  },
-  {
-    statusText: EvaluationErrEnum.evalDataItemIdRequired,
-    message: i18nT('evaluation:data_item_id_required')
+    statusText: EvaluationErrEnum.evalCountMustBePositive,
+    message: i18nT('evaluation:count_must_be_positive')
   },
 
   // Authentication errors
@@ -173,6 +166,10 @@ const evaluationErrList = [
   {
     statusText: EvaluationErrEnum.evalAppNotFound,
     message: i18nT('evaluation:app_not_found')
+  },
+  {
+    statusText: EvaluationErrEnum.evalAppNoPermission,
+    message: i18nT('evaluation:app_no_permission')
   },
   {
     statusText: EvaluationErrEnum.evalTaskNotFound,
@@ -189,8 +186,8 @@ const evaluationErrList = [
     message: i18nT('evaluation:invalid_status')
   },
   {
-    statusText: EvaluationErrEnum.evalInvalidStateTransition,
-    message: i18nT('evaluation:invalid_state_transition')
+    statusText: EvaluationErrEnum.evalOnlyQueuingCanStart,
+    message: i18nT('evaluation:only_queuing_can_start')
   },
   {
     statusText: EvaluationErrEnum.evalOnlyRunningCanStop,
@@ -380,52 +377,6 @@ const evaluationErrList = [
   {
     statusText: EvaluationErrEnum.evaluatorNetworkError,
     message: i18nT('evaluation:evaluator_network_error')
-  },
-
-  // Summary related errors
-  {
-    statusText: EvaluationErrEnum.evalIdRequired,
-    message: i18nT('evaluation:eval_id_required')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryMetricsConfigError,
-    message: i18nT('evaluation:summary_metrics_config_error')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryThresholdValueRequired,
-    message: i18nT('evaluation:summary_threshold_value_required')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryWeightRequired,
-    message: i18nT('evaluation:summary_weight_required')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryWeightMustBeNumber,
-    message: i18nT('evaluation:summary_weight_must_be_number')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryThresholdMustBeNumber,
-    message: i18nT('evaluation:summary_threshold_must_be_number')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryCalculateTypeRequired,
-    message: i18nT('evaluation:summary_calculate_type_required')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryCalculateTypeInvalid,
-    message: i18nT('evaluation:summary_calculate_type_invalid')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryNoValidMetricsFound,
-    message: i18nT('evaluation:summary_no_valid_metrics_found')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryStreamResponseNotSupported,
-    message: i18nT('evaluation:summary_stream_response_not_supported')
-  },
-  {
-    statusText: EvaluationErrEnum.summaryWeightSumMustBe100,
-    message: i18nT('evaluation:summary_weight_sum_must_be_100')
   }
 ];
 
