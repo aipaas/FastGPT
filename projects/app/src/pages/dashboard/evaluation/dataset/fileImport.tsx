@@ -106,11 +106,11 @@ const FileImport = () => {
                   state.map((item) =>
                     item.id === fileId
                       ? {
-                          ...item,
-                          uploadedFileRate: item.uploadedFileRate
-                            ? Math.max(e, item.uploadedFileRate)
-                            : e
-                        }
+                        ...item,
+                        uploadedFileRate: item.uploadedFileRate
+                          ? Math.max(e, item.uploadedFileRate)
+                          : e
+                      }
                       : item
                   )
                 );
@@ -120,11 +120,11 @@ const FileImport = () => {
               state.map((item) =>
                 item.id === fileId
                   ? {
-                      ...item,
-                      dbFileId: uploadFileId,
-                      isUploading: false,
-                      uploadedFileRate: 100
-                    }
+                    ...item,
+                    dbFileId: uploadFileId,
+                    isUploading: false,
+                    uploadedFileRate: 100
+                  }
                   : item
               )
             );
@@ -133,10 +133,10 @@ const FileImport = () => {
               state.map((item) =>
                 item.id === fileId
                   ? {
-                      ...item,
-                      isUploading: false,
-                      errorMsg: getErrText(error)
-                    }
+                    ...item,
+                    isUploading: false,
+                    errorMsg: getErrText(error)
+                  }
                   : item
               )
             );
@@ -214,9 +214,9 @@ const FileImport = () => {
             state.map((item) =>
               item.dbFileId === file.dbFileId
                 ? {
-                    ...item,
-                    errorMsg: getErrText(error)
-                  }
+                  ...item,
+                  errorMsg: getErrText(error)
+                }
                 : item
             )
           );
