@@ -1,4 +1,4 @@
-# 🧠 diting-core: Core Evaluation Engine for LLM Applications  
+xzh# 🧠 diting-core: Core Evaluation Engine for LLM Applications  
 
 `diting-core` is the foundational module of the DiTing framework, responsible for the core logic of LLM application evaluation. It provides essential components for defining evaluation cases, computing metrics, interacting with models, and managing evaluation workflows—serving as the "brain" that powers DiTing’s assessment capabilities.  
 

@@ -13,6 +13,7 @@ import type { AuthModeType, AuthResponseType } from '../type';
 import type { PermissionValueType } from '@fastgpt/global/support/permission/type';
 import { MongoEvaluation } from '../../../core/evaluation/task';
 import { EvaluationPermission } from '@fastgpt/global/support/permission/evaluation/controller';
+import { EvalMetricTypeEnum } from '@fastgpt/global/core/evaluation/metric/constants';
 import type { DatasetFileSchema } from '@fastgpt/global/core/dataset/type';
 import { getFileById } from '../../../common/file/gridfs/controller';
 import { BucketNameEnum } from '@fastgpt/global/common/file/constants';
@@ -299,8 +300,8 @@ export const authEvalMetricByTmbId = async ({
     };
   }
 
-  // 团队权限验证
-  if (String(metric.teamId) !== teamId) {
+  // 团队权限验证 - 内置指标例外处理
+  if (String(metric.teamId) !== teamId && metric.type !== EvalMetricTypeEnum.Builtin) {
     return Promise.reject(EvaluationErrEnum.evalMetricNotFound);
   }
 
@@ -309,6 +310,31 @@ export const authEvalMetricByTmbId = async ({
 
   // 权限计算 - 使用evaluation资源类型
   const { Per } = await (async () => {
+    // 内置指标特殊处理：为所有用户提供至少读权限
+    if (metric.type === EvalMetricTypeEnum.Builtin) {
+      // 检查是否有明确的权限设置
+      const explicitRole = isOwner ? OwnerPermissionVal : null;
+      if (!explicitRole) {
+        // 尝试获取显式权限
+        const role = await getResourcePermission({
+          teamId,
+          tmbId,
+          resourceId: metricId,
+          resourceType: PerResourceTypeEnum.evaluation
+        });
+
+        // 如果有显式权限则使用，否则给予默认读权限
+        return {
+          Per: new EvaluationPermission({
+            role: role || ReadPermissionVal,
+            isOwner
+          })
+        };
+      }
+
+      return { Per: new EvaluationPermission({ role: explicitRole, isOwner }) };
+    }
+
     if (isOwner) {
       return { Per: new EvaluationPermission({ isOwner: true }) };
     }

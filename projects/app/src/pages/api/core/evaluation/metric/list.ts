@@ -12,6 +12,7 @@ import { sumPer } from '@fastgpt/global/support/permission/utils';
 import type { ListMetricsBody } from '@fastgpt/global/core/evaluation/metric/api';
 import { addLog } from '@fastgpt/service/common/system/log';
 import { getEvaluationPermissionAggregation } from '@fastgpt/service/core/evaluation/common';
+import { EvalMetricTypeEnum } from '@fastgpt/global/core/evaluation/metric/constants';
 
 async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
   const { teamId, tmbId } = await authUserPer({
@@ -65,7 +66,8 @@ async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
         ...filter,
         $or: [
           { _id: { $in: accessibleIds.map((id) => new Types.ObjectId(id)) } },
-          ...(tmbId ? [{ tmbId: new Types.ObjectId(tmbId) }] : []) // Own metrics
+          ...(tmbId ? [{ tmbId: new Types.ObjectId(tmbId) }] : []), // Own metrics
+          { type: EvalMetricTypeEnum.Builtin } // Builtin metrics are visible to all users
         ]
       };
     }
@@ -88,6 +90,16 @@ async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
               )
               .map((item) => item.permission)
           );
+
+          // For builtin metrics, provide default read permission when no explicit permission exists
+          if (metric.type === EvalMetricTypeEnum.Builtin) {
+            const explicitRole = tmbRole ?? groupRole;
+            return new EvaluationPermission({
+              role: explicitRole || ReadPermissionVal, // Use explicit permission if exists, otherwise default read
+              isOwner: String(metric.tmbId) === String(tmbId) || isOwner
+            });
+          }
+
           return new EvaluationPermission({
             role: tmbRole ?? groupRole,
             isOwner: String(metric.tmbId) === String(tmbId) || isOwner
