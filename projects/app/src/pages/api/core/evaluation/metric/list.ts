@@ -61,15 +61,22 @@ async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
 
     // If not owner, filter by accessible resources
     let finalFilter = filter;
-    if (!isOwner && accessibleIds) {
-      finalFilter = {
-        ...filter,
-        $or: [
-          { _id: { $in: accessibleIds.map((id) => new Types.ObjectId(id)) } },
-          ...(tmbId ? [{ tmbId: new Types.ObjectId(tmbId) }] : []), // Own metrics
-          { type: EvalMetricTypeEnum.Builtin } // Builtin metrics are visible to all users
-        ]
-      };
+    if (!isOwner) {
+      if (accessibleIds.length > 0) {
+        finalFilter = {
+          ...filter,
+          $or: [
+            { _id: { $in: accessibleIds.map((id) => new Types.ObjectId(id)) } },
+            ...(tmbId ? [{ tmbId: new Types.ObjectId(tmbId) }] : []), // Own metrics
+            { type: EvalMetricTypeEnum.Builtin } // Builtin metrics are visible to users with evaluation permission
+          ]
+        };
+      } else {
+        return {
+          list: [],
+          total: 0
+        };
+      }
     }
 
     const [metrics, total] = await Promise.all([
