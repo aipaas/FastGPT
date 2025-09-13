@@ -2,6 +2,7 @@ import type { ApiRequestProps } from '@fastgpt/service/type/next';
 import { NextAPI } from '@/service/middleware/entry';
 import { authUserPer } from '@fastgpt/service/support/permission/user/auth';
 import { ReadPermissionVal } from '@fastgpt/global/support/permission/constant';
+import { TeamEvaluationCreatePermissionVal } from '@fastgpt/global/support/permission/user/constant';
 import { MongoEvalMetric } from '@fastgpt/service/core/evaluation/metric/schema';
 import { parsePaginationRequest } from '@fastgpt/service/common/api/pagination';
 import { replaceRegChars } from '@fastgpt/global/common/string/tools';
@@ -24,14 +25,6 @@ async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
 
   const { offset, pageSize } = parsePaginationRequest(req);
   const { searchKey } = req.body;
-
-  const match: Record<string, any> = {
-    teamId: new Types.ObjectId(teamId)
-  };
-
-  if (searchKey && typeof searchKey === 'string' && searchKey.trim().length > 0) {
-    match.name = { $regex: new RegExp(`${replaceRegChars(searchKey.trim())}`, 'i') };
-  }
 
   try {
     const { teamId, tmbId, isOwner, roleList, myGroupMap, myOrgSet } =

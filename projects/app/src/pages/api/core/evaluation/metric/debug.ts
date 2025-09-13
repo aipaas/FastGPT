@@ -137,6 +137,10 @@ async function handler(req: ApiRequestProps<DebugMetricBody, {}>, res: ApiRespon
       });
     }
 
+    if (result.status === 'failed') {
+      Promise.reject(result.error);
+    }
+
     (async () => {
       addAuditLog({
         tmbId,
