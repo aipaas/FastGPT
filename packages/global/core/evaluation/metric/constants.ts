@@ -9,3 +9,10 @@ export enum ModelTypeEnum {
   EMBED = 'embed'
 }
 export const ModelTypeValues = Object.values(ModelTypeEnum);
+
+export enum EvaluationStatusEnum {
+  Success = 'success',
+  Failed = 'failed',
+  Error = 'error'
+}
+export const EvaluationStatusValues = Object.values(EvaluationStatusEnum);
