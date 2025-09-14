@@ -300,7 +300,7 @@ export const authEvalMetricByTmbId = async ({
     };
   }
 
-  // 团队权限验证 - 内置指标例外处理
+  // 团队权限验证 - 内置metric允许跨团队访问
   if (String(metric.teamId) !== teamId && metric.type !== EvalMetricTypeEnum.Builtin) {
     return Promise.reject(EvaluationErrEnum.evalMetricNotFound);
   }
@@ -310,33 +310,13 @@ export const authEvalMetricByTmbId = async ({
 
   // 权限计算 - 使用evaluation资源类型
   const { Per } = await (async () => {
-    // 内置指标特殊处理：为所有用户提供至少读权限
-    if (metric.type === EvalMetricTypeEnum.Builtin) {
-      // 检查是否有明确的权限设置
-      const explicitRole = isOwner ? OwnerPermissionVal : null;
-      if (!explicitRole) {
-        // 尝试获取显式权限
-        const role = await getResourcePermission({
-          teamId,
-          tmbId,
-          resourceId: metricId,
-          resourceType: PerResourceTypeEnum.evaluation
-        });
-
-        // 如果有显式权限则使用，否则给予默认读权限
-        return {
-          Per: new EvaluationPermission({
-            role: role || ReadPermissionVal,
-            isOwner
-          })
-        };
-      }
-
-      return { Per: new EvaluationPermission({ role: explicitRole, isOwner }) };
-    }
-
     if (isOwner) {
       return { Per: new EvaluationPermission({ isOwner: true }) };
+    }
+
+    // 内置metric特殊处理：允许有evaluation权限的用户访问
+    if (metric.type === EvalMetricTypeEnum.Builtin && String(metric.teamId) !== teamId) {
+      return { Per: new EvaluationPermission({ role: ReadPermissionVal, isOwner: false }) };
     }
 
     // 获取evaluation资源的权限（evalMetric复用evaluation权限）

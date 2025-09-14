@@ -161,7 +161,7 @@ async function handler(req: ApiRequestProps<DebugMetricBody, {}>, res: ApiRespon
         error: result.error,
         totalPoints: result.totalPoints
       });
-      return Promise.reject(EvaluationErrEnum.debugEvaluationFailed);
+      return Promise.reject(result.error);
     }
 
     return {

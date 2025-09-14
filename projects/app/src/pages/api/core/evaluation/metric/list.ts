@@ -3,6 +3,7 @@ import { NextAPI } from '@/service/middleware/entry';
 import { authUserPer } from '@fastgpt/service/support/permission/user/auth';
 import { ReadPermissionVal } from '@fastgpt/global/support/permission/constant';
 import { TeamEvaluationCreatePermissionVal } from '@fastgpt/global/support/permission/user/constant';
+import { EvalMetricTypeEnum } from '@fastgpt/global/core/evaluation/metric/constants';
 import { MongoEvalMetric } from '@fastgpt/service/core/evaluation/metric/schema';
 import { parsePaginationRequest } from '@fastgpt/service/common/api/pagination';
 import { replaceRegChars } from '@fastgpt/global/common/string/tools';
@@ -13,18 +14,25 @@ import { sumPer } from '@fastgpt/global/support/permission/utils';
 import type { ListMetricsBody } from '@fastgpt/global/core/evaluation/metric/api';
 import { addLog } from '@fastgpt/service/common/system/log';
 import { getEvaluationPermissionAggregation } from '@fastgpt/service/core/evaluation/common';
-import { EvalMetricTypeEnum } from '@fastgpt/global/core/evaluation/metric/constants';
 
 async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
   const { teamId, tmbId } = await authUserPer({
     req,
     authToken: true,
     authApiKey: true,
-    per: ReadPermissionVal
+    per: TeamEvaluationCreatePermissionVal
   });
 
   const { offset, pageSize } = parsePaginationRequest(req);
   const { searchKey } = req.body;
+
+  const match: Record<string, any> = {
+    teamId: new Types.ObjectId(teamId)
+  };
+
+  if (searchKey && typeof searchKey === 'string' && searchKey.trim().length > 0) {
+    match.name = { $regex: new RegExp(`${replaceRegChars(searchKey.trim())}`, 'i') };
+  }
 
   try {
     const { teamId, tmbId, isOwner, roleList, myGroupMap, myOrgSet } =
@@ -52,24 +60,17 @@ async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
     const limit = pageSize;
     const sort = { createTime: -1 as const };
 
-    // If not owner, filter by accessible resources
+    // Build query to include both accessible metrics and builtin metrics
     let finalFilter = filter;
     if (!isOwner) {
-      if (accessibleIds.length > 0) {
-        finalFilter = {
-          ...filter,
-          $or: [
-            { _id: { $in: accessibleIds.map((id) => new Types.ObjectId(id)) } },
-            ...(tmbId ? [{ tmbId: new Types.ObjectId(tmbId) }] : []), // Own metrics
-            { type: EvalMetricTypeEnum.Builtin } // Builtin metrics are visible to users with evaluation permission
-          ]
-        };
-      } else {
-        return {
-          list: [],
-          total: 0
-        };
-      }
+      finalFilter = {
+        ...filter,
+        $or: [
+          { _id: { $in: accessibleIds.map((id) => new Types.ObjectId(id)) } },
+          ...(tmbId ? [{ tmbId: new Types.ObjectId(tmbId) }] : []), // Own metrics
+          { type: EvalMetricTypeEnum.Builtin } // Builtin metrics for all evaluation users
+        ]
+      };
     }
 
     const [metrics, total] = await Promise.all([
@@ -90,16 +91,6 @@ async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
               )
               .map((item) => item.permission)
           );
-
-          // For builtin metrics, provide default read permission when no explicit permission exists
-          if (metric.type === EvalMetricTypeEnum.Builtin) {
-            const explicitRole = tmbRole ?? groupRole;
-            return new EvaluationPermission({
-              role: explicitRole || ReadPermissionVal, // Use explicit permission if exists, otherwise default read
-              isOwner: String(metric.tmbId) === String(tmbId) || isOwner
-            });
-          }
-
           return new EvaluationPermission({
             role: tmbRole ?? groupRole,
             isOwner: String(metric.tmbId) === String(tmbId) || isOwner
