@@ -81,6 +81,11 @@ async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
     const formatMetrics = metrics
       .map((metric: any) => {
         const getPer = (metricId: string) => {
+          // 内置metric特殊处理：允许有evaluation权限的用户访问
+          if (metric.type === EvalMetricTypeEnum.Builtin) {
+            return new EvaluationPermission({ role: ReadPermissionVal, isOwner: false });
+          }
+
           const tmbRole = myRoles.find(
             (item) => String(item.resourceId) === metricId && !!item.tmbId
           )?.permission;
