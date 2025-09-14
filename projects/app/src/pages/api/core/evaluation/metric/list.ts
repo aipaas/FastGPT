@@ -71,6 +71,14 @@ async function handler(req: ApiRequestProps<ListMetricsBody, {}>) {
           { type: EvalMetricTypeEnum.Builtin } // Builtin metrics for all evaluation users
         ]
       };
+    } else {
+      // Owner用户也需要包含内置metrics（跨team访问）
+      finalFilter = {
+        $or: [
+          filter, // 当前team的metrics
+          { type: EvalMetricTypeEnum.Builtin } // 内置metrics（跨team）
+        ]
+      };
     }
 
     const [metrics, total] = await Promise.all([
