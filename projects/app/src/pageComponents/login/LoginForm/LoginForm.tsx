@@ -136,7 +136,6 @@ const LoginForm = ({ setPageType, loginSuccess }: Props) => {
             <Box
               cursor={'pointer'}
               _hover={{ textDecoration: 'underline' }}
-              onClick={() => setPageType('forgetPassword')}
               fontSize="mini"
             >
               {t('login:forget_password')}
