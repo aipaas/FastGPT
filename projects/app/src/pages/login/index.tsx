@@ -34,7 +34,6 @@ import MyImage from '@fastgpt/web/components/common/Image/MyImage';
 import { LOGO_ICON } from '@fastgpt/global/common/system/constants';
 
 const RegisterForm = dynamic(() => import('@/pageComponents/login/RegisterForm'));
-const ForgetPasswordForm = dynamic(() => import('@/pageComponents/login/ForgetPasswordForm'));
 const WechatForm = dynamic(() => import('@/pageComponents/login/LoginForm/WechatForm'));
 const CommunityModal = dynamic(() => import('@/components/CommunityModal'));
 
@@ -80,7 +79,6 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
     const TypeMap = {
       [LoginPageTypeEnum.passwordLogin]: LoginForm,
       [LoginPageTypeEnum.register]: RegisterForm,
-      [LoginPageTypeEnum.forgetPassword]: ForgetPasswordForm,
       [LoginPageTypeEnum.wechat]: WechatForm
     };
 

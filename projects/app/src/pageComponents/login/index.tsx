@@ -23,7 +23,6 @@ import { GET } from '@/web/common/api/request';
 import { getDocPath } from '@/web/common/system/doc';
 
 const RegisterForm = dynamic(() => import('@/pageComponents/login/RegisterForm'));
-const ForgetPasswordForm = dynamic(() => import('@/pageComponents/login/ForgetPasswordForm'));
 const WechatForm = dynamic(() => import('@/pageComponents/login/LoginForm/WechatForm'));
 const CommunityModal = dynamic(() => import('@/components/CommunityModal'));
 
@@ -221,7 +220,6 @@ export const LoginContainer = ({
     const TypeMap = {
       [LoginPageTypeEnum.passwordLogin]: LoginForm,
       [LoginPageTypeEnum.register]: RegisterForm,
-      [LoginPageTypeEnum.forgetPassword]: ForgetPasswordForm,
       [LoginPageTypeEnum.wechat]: WechatForm
     };
 
