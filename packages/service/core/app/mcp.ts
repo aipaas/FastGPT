@@ -1,3 +1,4 @@
+import fetch from 'node-fetch';
 import https from 'https';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
