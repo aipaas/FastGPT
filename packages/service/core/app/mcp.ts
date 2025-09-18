@@ -1,3 +1,5 @@
+import https from 'https';
+
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -47,7 +49,10 @@ export class MCPClient {
 
               return fetch(url, {
                 ...init,
-                headers
+                headers,
+                agent: new https.Agent({
+                  rejectUnauthorized: false  // 忽略自签名证书验证
+                })
               });
             }
           }
