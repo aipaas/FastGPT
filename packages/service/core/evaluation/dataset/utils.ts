@@ -22,16 +22,18 @@ export async function getCollectionStatus(
       return EvalDatasetCollectionStatusEnum.ready;
     }
 
-    if (collectionJobs.some((job) => job.isFailed())) {
-      return EvalDatasetCollectionStatusEnum.error;
-    }
-
     if (collectionJobs.some((job) => job.isActive())) {
       return EvalDatasetCollectionStatusEnum.processing;
     }
 
     if (collectionJobs.some((job) => job.isWaiting() || job.isDelayed())) {
       return EvalDatasetCollectionStatusEnum.queuing;
+    }
+
+    // Only check for failed jobs if no active or waiting jobs exist
+    // This prevents newly created jobs from being incorrectly marked as failed
+    if (collectionJobs.some((job) => job.isFailed())) {
+      return EvalDatasetCollectionStatusEnum.error;
     }
 
     return EvalDatasetCollectionStatusEnum.ready;
