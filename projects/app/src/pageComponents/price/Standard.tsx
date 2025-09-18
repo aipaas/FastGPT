@@ -55,7 +55,11 @@ const Standard = ({
             trainingWeight: value.trainingWeight,
             totalPoints: value.totalPoints * (selectSubMode === SubModeEnum.month ? 1 : 12),
             permissionWebsiteSync: value.permissionWebsiteSync,
-            permissionTeamOperationLog: value.permissionTeamOperationLog
+            permissionTeamOperationLog: value.permissionTeamOperationLog,
+            maxEvaluationTaskAmount: value.maxEvaluationTaskAmount,
+            maxEvalDatasetAmount: value.maxEvalDatasetAmount,
+            maxEvalDatasetDataAmount: value.maxEvalDatasetDataAmount,
+            maxEvalMetricAmount: value.maxEvalMetricAmount
           };
         })
       : [];

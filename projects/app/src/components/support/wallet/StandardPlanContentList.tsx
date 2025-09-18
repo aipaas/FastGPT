@@ -44,7 +44,11 @@ const StandardPlanContentList = ({
       trainingWeight: plan.trainingWeight,
       totalPoints: plan.totalPoints * (mode === SubModeEnum.month ? 1 : 12),
       permissionWebsiteSync: plan.permissionWebsiteSync,
-      permissionTeamOperationLog: plan.permissionTeamOperationLog
+      permissionTeamOperationLog: plan.permissionTeamOperationLog,
+      maxEvaluationTaskAmount: plan.maxEvaluationTaskAmount,
+      maxEvalDatasetAmount: plan.maxEvalDatasetAmount,
+      maxEvalDatasetDataAmount: plan.maxEvalDatasetDataAmount,
+      maxEvalMetricAmount: plan.maxEvalMetricAmount
     };
   }, [
     subPlans?.standard,
@@ -124,6 +128,46 @@ const StandardPlanContentList = ({
           })}
         </Box>
       </Flex>
+      {!!planContent.maxEvaluationTaskAmount && (
+        <Flex alignItems={'center'}>
+          <MyIcon name={'price/right'} w={'16px'} mr={3} />
+          <Box color={'myGray.600'}>
+            {t('common:support.wallet.subscription.function.Max evaluation task', {
+              amount: planContent.maxEvaluationTaskAmount
+            })}
+          </Box>
+        </Flex>
+      )}
+      {!!planContent.maxEvalDatasetAmount && (
+        <Flex alignItems={'center'}>
+          <MyIcon name={'price/right'} w={'16px'} mr={3} />
+          <Box color={'myGray.600'}>
+            {t('common:support.wallet.subscription.function.Max eval dataset', {
+              amount: planContent.maxEvalDatasetAmount
+            })}
+          </Box>
+        </Flex>
+      )}
+      {!!planContent.maxEvalDatasetDataAmount && (
+        <Flex alignItems={'center'}>
+          <MyIcon name={'price/right'} w={'16px'} mr={3} />
+          <Box color={'myGray.600'}>
+            {t('common:support.wallet.subscription.function.Max eval dataset data', {
+              amount: planContent.maxEvalDatasetDataAmount
+            })}
+          </Box>
+        </Flex>
+      )}
+      {!!planContent.maxEvalMetricAmount && (
+        <Flex alignItems={'center'}>
+          <MyIcon name={'price/right'} w={'16px'} mr={3} />
+          <Box color={'myGray.600'}>
+            {t('common:support.wallet.subscription.function.Max eval metric', {
+              amount: planContent.maxEvalMetricAmount
+            })}
+          </Box>
+        </Flex>
+      )}
       {!!planContent.permissionWebsiteSync && (
         <Flex alignItems={'center'}>
           <MyIcon name={'price/right'} w={'16px'} mr={3} />

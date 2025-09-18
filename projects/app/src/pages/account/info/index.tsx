@@ -460,6 +460,45 @@ const PlanUsage = () => {
           (teamPlanStatus.usedDatasetSize /
             (teamPlanStatus?.standardConstants?.maxDatasetAmount || 1)) *
           100
+      },
+      {
+        label: t('account_info:evaluation_task_amount'),
+        value: teamPlanStatus.usedEvaluationTaskAmount || 0,
+        max:
+          teamPlanStatus?.standardConstants?.maxEvaluationTaskAmount || t('account_info:unlimited'),
+        rate:
+          ((teamPlanStatus.usedEvaluationTaskAmount || 0) /
+            (teamPlanStatus?.standardConstants?.maxEvaluationTaskAmount || 1)) *
+          100
+      },
+      {
+        label: t('account_info:eval_dataset_amount'),
+        value: teamPlanStatus.usedEvalDatasetAmount || 0,
+        max: teamPlanStatus?.standardConstants?.maxEvalDatasetAmount || t('account_info:unlimited'),
+        rate:
+          ((teamPlanStatus.usedEvalDatasetAmount || 0) /
+            (teamPlanStatus?.standardConstants?.maxEvalDatasetAmount || 1)) *
+          100
+      },
+      {
+        label: t('account_info:eval_dataset_data_amount'),
+        value: teamPlanStatus.usedEvalDatasetDataAmount || 0,
+        max:
+          teamPlanStatus?.standardConstants?.maxEvalDatasetDataAmount ||
+          t('account_info:unlimited'),
+        rate:
+          ((teamPlanStatus.usedEvalDatasetDataAmount || 0) /
+            (teamPlanStatus?.standardConstants?.maxEvalDatasetDataAmount || 1)) *
+          100
+      },
+      {
+        label: t('account_info:eval_metric_amount'),
+        value: teamPlanStatus.usedEvalMetricAmount || 0,
+        max: teamPlanStatus?.standardConstants?.maxEvalMetricAmount || t('account_info:unlimited'),
+        rate:
+          ((teamPlanStatus.usedEvalMetricAmount || 0) /
+            (teamPlanStatus?.standardConstants?.maxEvalMetricAmount || 1)) *
+          100
       }
     ];
   }, [t, teamPlanStatus]);
