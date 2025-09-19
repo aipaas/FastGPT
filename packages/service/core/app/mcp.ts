@@ -1,4 +1,3 @@
-import fetch from 'node-fetch';
 import https from 'https';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -42,18 +41,58 @@ export class MCPClient {
             headers: this.headers
           },
           eventSourceInit: {
-            fetch: (url, init) => {
+            fetch: async (url: string | URL | Request, init?: RequestInit) => {
               const headers = new Headers({
                 ...init?.headers,
                 ...this.headers
               });
 
-              return fetch(url, {
+              // 创建自定义fetch函数来处理HTTPS自签名证书问题
+              const customFetch = (url: string, options: any) => {
+                return new Promise<Response>((resolve, reject) => {
+                  const urlObj = new URL(url);
+                  
+                  if (urlObj.protocol === 'https:') {
+                    // 使用Node.js的https模块
+                    const httpsOptions = {
+                      hostname: urlObj.hostname,
+                      port: urlObj.port || 443,
+                      path: urlObj.pathname + urlObj.search,
+                      method: options.method || 'GET',
+                      headers: options.headers,
+                      rejectUnauthorized: false // 忽略自签名证书验证
+                    };
+
+                    const req = https.request(httpsOptions, (res) => {
+                      let data = '';
+                      res.on('data', (chunk) => {
+                        data += chunk;
+                      });
+                      res.on('end', () => {
+                        resolve(new Response(data, {
+                          status: res.statusCode,
+                          statusText: res.statusMessage,
+                          headers: new Headers(res.headers as any)
+                        }));
+                      });
+                    });
+
+                    req.on('error', reject);
+                    
+                    if (options.body) {
+                      req.write(options.body);
+                    }
+                    req.end();
+                  } else {
+                    // HTTP请求使用原生fetch
+                    fetch(url, options).then(resolve).catch(reject);
+                  }
+                });
+              };
+
+              return customFetch(url.toString(), {
                 ...init,
-                headers,
-                agent: new https.Agent({
-                  rejectUnauthorized: false  // 忽略自签名证书验证
-                })
+                headers
               });
             }
           }
