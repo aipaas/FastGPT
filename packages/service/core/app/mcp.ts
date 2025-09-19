@@ -58,7 +58,6 @@ export class MCPClient {
                       hostname: urlObj.hostname,
                       port: urlObj.port || 443,
                       path: urlObj.pathname + urlObj.search,
-                      method: options.method || 'GET',
                       headers: options.headers,
                       rejectUnauthorized: false // 忽略自签名证书验证
                     };
