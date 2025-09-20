@@ -1,5 +1,4 @@
 import fetch from 'node-fetch';
-import type { RequestInfo, RequestInit } from 'node-fetch';
 import https from 'https';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -31,6 +30,7 @@ export class MCPClient {
     try {
       const transport = new StreamableHTTPClientTransport(new URL(this.url), {
         requestInit: {
+          method: 'POST',
           headers: this.headers
         }
       });
@@ -54,6 +54,7 @@ export class MCPClient {
               });
   
               return fetch(url, {
+                method: 'POST',
                 ...init,
                 headers,
                 agent
