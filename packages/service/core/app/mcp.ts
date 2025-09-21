@@ -40,11 +40,30 @@ export class MCPClient {
       await this.client.connect(transport);
       return this.client;
     } catch (error) {
+      // For Node.js environments, we need to set up a custom fetch that handles HTTPS agents
+      const customFetch = httpsAgent
+        ? (url: string | URL | Request, init?: RequestInit) => {
+            // Set NODE_TLS_REJECT_UNAUTHORIZED=0 for this request to bypass certificate validation
+            const originalRejectUnauthorized = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+            process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
+            const result = fetch(url, init);
+
+            // Restore original setting
+            if (originalRejectUnauthorized !== undefined) {
+              process.env.NODE_TLS_REJECT_UNAUTHORIZED = originalRejectUnauthorized;
+            } else {
+              delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+            }
+
+            return result;
+          }
+        : fetch;
+
       await this.client.connect(
         new SSEClientTransport(new URL(this.url), {
           requestInit: {
-            headers: this.headers,
-            ...(httpsAgent && { agent: httpsAgent })
+            headers: this.headers
           },
           eventSourceInit: {
             fetch: (url, init) => {
@@ -53,10 +72,9 @@ export class MCPClient {
                 ...this.headers
               });
 
-              return fetch(url, {
+              return customFetch(url, {
                 ...init,
-                headers,
-                ...(httpsAgent && { agent: httpsAgent })
+                headers
               });
             }
           }
