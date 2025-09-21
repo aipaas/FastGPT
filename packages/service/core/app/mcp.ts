@@ -1,6 +1,3 @@
-import fetch from 'node-fetch';
-import https from 'https';
-
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -11,6 +8,7 @@ import { retryFn } from '@fastgpt/global/common/system/utils';
 import { PluginSourceEnum } from '@fastgpt/global/core/app/plugin/constants';
 import { MongoApp } from './schema';
 import type { McpToolDataType } from '@fastgpt/global/core/app/mcpTools/type';
+import { Agent } from 'https';
 
 export class MCPClient {
   private client: Client;
@@ -27,11 +25,16 @@ export class MCPClient {
   }
 
   private async getConnection(): Promise<Client> {
+    // Create HTTPS agent that allows self-signed certificates
+    const httpsAgent = this.url.startsWith('https:')
+      ? new Agent({ rejectUnauthorized: false })
+      : undefined;
+
     try {
       const transport = new StreamableHTTPClientTransport(new URL(this.url), {
         requestInit: {
-          method: 'POST',
-          headers: this.headers
+          headers: this.headers,
+          ...(httpsAgent && { agent: httpsAgent })
         }
       });
       await this.client.connect(transport);
@@ -40,26 +43,22 @@ export class MCPClient {
       await this.client.connect(
         new SSEClientTransport(new URL(this.url), {
           requestInit: {
-            headers: this.headers
+            headers: this.headers,
+            ...(httpsAgent && { agent: httpsAgent })
           },
           eventSourceInit: {
-            fetch: ((url: string, init?: any) => {
+            fetch: (url, init) => {
               const headers = new Headers({
-                ...(init?.headers || {}),
+                ...init?.headers,
                 ...this.headers
               });
-  
-              const agent = new https.Agent({
-                rejectUnauthorized: false
-              });
-  
+
               return fetch(url, {
-                method: 'POST',
                 ...init,
                 headers,
-                agent
+                ...(httpsAgent && { agent: httpsAgent })
               });
-            }) as any
+            }
           }
         })
       );
