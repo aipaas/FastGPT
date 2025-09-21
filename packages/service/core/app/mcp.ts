@@ -30,6 +30,11 @@ export class MCPClient {
       ? new Agent({ rejectUnauthorized: false })
       : undefined;
 
+    // Check if this is FastGPT's internal MCP API endpoint which only supports POST
+    const isFastGPTInternalAPI = this.url.includes('/api/mcp/app/') && this.url.endsWith('/mcp');
+
+    // For FastGPT internal API, use StreamableHTTP transport directly since it only supports POST
+    // For external MCP servers, try StreamableHTTP first, then fallback to SSE
     try {
       const transport = new StreamableHTTPClientTransport(new URL(this.url), {
         requestInit: {
@@ -40,6 +45,13 @@ export class MCPClient {
       await this.client.connect(transport);
       return this.client;
     } catch (error) {
+      // Only try SSE fallback for external MCP servers, not FastGPT internal API
+      if (isFastGPTInternalAPI) {
+        addLog.error('[MCP Client] Failed to connect to FastGPT internal MCP API:', error);
+        throw error;
+      }
+
+      // For external servers, try SSE transport as fallback
       // For Node.js environments, we need to set up a custom fetch that handles HTTPS agents
       const customFetch = httpsAgent
         ? (url: string | URL | Request, init?: RequestInit) => {
