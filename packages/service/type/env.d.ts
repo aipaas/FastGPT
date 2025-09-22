@@ -19,6 +19,7 @@ declare global {
       MILVUS_TOKEN: string;
       SANDBOX_URL: string;
       DITING_BASE_URL: string;
+      NEXT_PUBLIC_MCP_SERVER_HTTP_BASE_API: string;
       FE_DOMAIN: string;
       FILE_DOMAIN: string;
       LOG_LEVEL?: string;
