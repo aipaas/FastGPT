@@ -18,7 +18,7 @@ const UsageWay = ({ mcp, onClose }: { mcp: McpKeyType; onClose: () => void }) =>
 
   const { url, jsonConfig } = (() => {
     if (linkWay === 'http') {
-      const baseUrl = feConfigs?.customApiDomain || `${location.origin}/api`;
+      const baseUrl = `${process.env.MCP_SERVER_HTTP_BASE_API}` || feConfigs?.customApiDomain || `${location.origin}/api`;
       const url = `${baseUrl}/mcp/app/${mcp.key}/mcp`;
       const jsonConfig = `{
   "mcpServers": {
