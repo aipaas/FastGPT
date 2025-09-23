@@ -4,6 +4,7 @@ import { authCert } from '@fastgpt/service/support/permission/auth/common';
 import { authUserPer } from '@fastgpt/service/support/permission/user/auth';
 import { MongoMcpKey } from '@fastgpt/service/support/mcp/schema';
 import { type McpKeyType } from '@fastgpt/global/support/mcp/type';
+import { addLog } from '@fastgpt/service/common/system/log';
 
 export type listQuery = {};
 
@@ -15,6 +16,7 @@ async function handler(
   req: ApiRequestProps<listBody, listQuery>,
   res: ApiResponseType<any>
 ): Promise<listResponse> {
+  addLog.info(`the NEXT_PUBLIC_MCP_SERVER_HTTP_BASE_API is: ${process.env.NEXT_PUBLIC_MCP_SERVER_HTTP_BASE_API}`);
   const { teamId, tmbId, permission } = await authUserPer({
     req,
     authToken: true,
