@@ -43,7 +43,7 @@
   "order_number": "订单号",
   "output_token_length": "输出 tokens",
   "pages": "页数",
-  "pdf_enhanced_parse": "PDF 增强解析",
+  "pdf_enhanced_parse": "自适应智能解析引擎",
   "pdf_parse": "PDF 解析",
   "points": "积分",
   "project_name": "项目名",
