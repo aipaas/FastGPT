@@ -46,6 +46,7 @@
   "metric_un_auth": "No permission to operate this evaluation metric",
   "metric_name_required": "Metric name is required and must be a non-empty string",
   "metric_name_too_long": "Metric name must be less than 100 characters",
+  "metric_description_required": "Metric description is required and must be a non-empty string",
   "metric_description_too_long": "Metric description must be less than 100 characters",
   "metric_prompt_required": "Metric prompt is required and must be a non-empty string",
   "metric_prompt_too_long": "Metric prompt must be less than 4000 characters",
