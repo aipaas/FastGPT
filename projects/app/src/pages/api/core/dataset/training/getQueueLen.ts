@@ -35,7 +35,10 @@ async function handler(req: NextApiRequest) {
     }
   );
 
-  const vectorTrainingCount = data.find((item) => item._id === TrainingModeEnum.chunk)?.count || 0;
+  const vectorTrainingCount =
+    data.find(
+      (item) => item._id === TrainingModeEnum.chunk || item._id === TrainingModeEnum.databaseSchema
+    )?.count || 0;
   const qaTrainingCount = data.find((item) => item._id === TrainingModeEnum.qa)?.count || 0;
   const autoTrainingCount = data.find((item) => item._id === TrainingModeEnum.auto)?.count || 0;
   const imageTrainingCount = data.find((item) => item._id === TrainingModeEnum.image)?.count || 0;

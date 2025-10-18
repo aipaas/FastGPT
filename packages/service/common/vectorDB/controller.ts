@@ -109,29 +109,30 @@ export const insertCoulmnDescriptionVector = async ({
   collectionId: string;
   column_des_index: string;
 }) => {
-  return retryFn(async () => {
-    const { vectors, tokens } = await getVectorsByText({
-      model,
-      input: query,
-      type: 'db'
-    });
-    const { insertIds } = await Vector.insert({
+  const { vectors, tokens } = await getVectorsByText({
+    model,
+    input: query,
+    type: 'db'
+  });
+
+  const { insertIds } = await retryFn(() =>
+    Vector.insert({
       teamId,
       datasetId,
       collectionId,
       vectors: vectors,
       column_des_index,
       tableName: DBDatasetVectorTableName
-    });
+    })
+  );
 
-    console.debug('insertCoulmnDescriptionVector', { insertIds });
-    onIncrCache(teamId);
+  console.debug('insertCoulmnDescriptionVector', { insertIds });
+  onIncrCache(teamId);
 
-    return {
-      tokens,
-      insertIds
-    };
-  });
+  return {
+    tokens,
+    insertIds
+  };
 };
 
 export const insertColumnValueVector = async ({

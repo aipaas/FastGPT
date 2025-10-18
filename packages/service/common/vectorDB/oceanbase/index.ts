@@ -4,7 +4,6 @@ import {
   DBDatasetVectorTableName,
   DBDatasetValueVectorTableName
 } from '../constants';
-import { delay } from '@fastgpt/global/common/system/utils';
 import { ObClient } from './controller';
 import { type RowDataPacket } from 'mysql2/promise';
 import {
@@ -32,15 +31,15 @@ export class ObVectorCtrl {
             createtime TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
       `);
-
+      /********************** Database Vector Store **********************/
       await ObClient.query(`
         CREATE TABLE IF NOT EXISTS ${DBDatasetVectorTableName} (
               id BIGINT AUTO_INCREMENT PRIMARY KEY,
               vector VECTOR(1536) NOT NULL,
+              team_id VARCHAR(50) NOT NULL,
               dataset_id VARCHAR(50) NOT NULL,
               collection_id VARCHAR(50) NOT NULL,
               column_des_index VARCHAR(1024) NOT NULL,
-              team_id VARCHAR(50) NOT NULL,
               createtime TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
         `);
@@ -56,9 +55,9 @@ export class ObVectorCtrl {
             createtime TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
       `);
-
+      // modeldata
       await ObClient.query(
-        `CREATE VECTOR INDEX IF NOT EXISTS vector_index ON ${DatasetVectorTableName}(vector) WITH (distance=cosine, type=hnsw, m=32, ef_construction=128);`
+        `CREATE VECTOR INDEX IF NOT EXISTS vector_index ON ${DatasetVectorTableName}(vector) WITH (distance=inner_product, type=hnsw, m=32, ef_construction=128);`
       );
       await ObClient.query(
         `CREATE INDEX IF NOT EXISTS team_dataset_collection_index ON ${DatasetVectorTableName}(team_id, dataset_id, collection_id);`
@@ -67,8 +66,9 @@ export class ObVectorCtrl {
         `CREATE INDEX IF NOT EXISTS create_time_index ON ${DatasetVectorTableName}(createtime);`
       );
 
+      // coulumndescriptionindex
       await ObClient.query(
-        `CREATE VECTOR INDEX IF NOT EXISTS table_des_vector_index ON ${DBDatasetVectorTableName}(vector) WITH (distance=cosine, type=hnsw, m=32, ef_construction=128);`
+        `CREATE VECTOR INDEX IF NOT EXISTS table_des_vector_index ON ${DBDatasetVectorTableName}(vector) WITH (distance=inner_product, type=hnsw, m=32, ef_construction=128);`
       );
       await ObClient.query(
         `CREATE INDEX IF NOT EXISTS table_des_team_dataset_collection_index ON ${DBDatasetVectorTableName}(team_id, dataset_id, collection_id);`
@@ -77,8 +77,9 @@ export class ObVectorCtrl {
         `CREATE INDEX IF NOT EXISTS table_des_create_time_index ON ${DBDatasetVectorTableName}(createtime);`
       );
 
+      // coulumnvalueindex
       await ObClient.query(
-        `CREATE VECTOR INDEX IF NOT EXISTS table_val_vector_index ON ${DBDatasetValueVectorTableName}(vector) WITH (distance=cosine, type=hnsw, m=32, ef_construction=128);`
+        `CREATE VECTOR INDEX IF NOT EXISTS table_val_vector_index ON ${DBDatasetValueVectorTableName}(vector) WITH (distance=inner_product, type=hnsw, m=32, ef_construction=128);`
       );
       await ObClient.query(
         `CREATE INDEX IF NOT EXISTS table_val_team_dataset_collection_index ON ${DBDatasetValueVectorTableName}(team_id, dataset_id, collection_id);`
@@ -86,12 +87,12 @@ export class ObVectorCtrl {
       await ObClient.query(
         `CREATE INDEX IF NOT EXISTS table_val_create_time_index ON ${DBDatasetValueVectorTableName}(createtime);`
       );
-
       addLog.info('init oceanbase successful');
     } catch (error) {
       addLog.error('init oceanbase error', error);
     }
   };
+
   insert = async (props: InsertVectorControllerProps): Promise<{ insertIds: string[] }> => {
     const {
       teamId,
@@ -102,7 +103,9 @@ export class ObVectorCtrl {
       column_des_index,
       column_val_index
     } = props;
-
+    console.info(
+      `[ob insert] tableName:${tableName},value:${column_des_index || column_val_index}`
+    );
     const values = vectors.map((vector) => [
       { key: 'vector', value: `[${vector}]` },
       { key: 'team_id', value: String(teamId) },
@@ -127,8 +130,7 @@ export class ObVectorCtrl {
         })
       );
     }
-
-    const { rowCount, rows } = await ObClient.insert(tableName, {
+    const { rowCount, insertIds } = await ObClient.insert(tableName, {
       values
     });
 
@@ -137,7 +139,7 @@ export class ObVectorCtrl {
     }
 
     return {
-      insertIds: rows.map((row) => row.id)
+      insertIds
     };
   };
   delete = async (props: DelDatasetVectorCtrlProps): Promise<any> => {
@@ -301,14 +303,12 @@ export class ObVectorCtrl {
       if (retry <= 0) {
         return Promise.reject(error);
       }
-      await delay(500);
       return this.databaseEmbRecall({
         ...props,
         retry: retry - 1
       });
     }
   };
-
   getVectorDataByTime = async (start: Date, end: Date) => {
     const rows = await ObClient.query<
       ({
