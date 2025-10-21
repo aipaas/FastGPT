@@ -40,6 +40,7 @@ import { DispatchNodeResponseKeyEnum } from '@fastgpt/global/core/workflow/runti
 import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import type { ChatHistoryItemResType } from '@fastgpt/global/core/chat/type';
 import { EvaluationErrEnum } from '@fastgpt/global/common/error/code/evaluation';
+import { addLog } from '../../../common/system/log';
 
 // Helper function to extract retrieval context from workflow results
 function extractRetrievalContext(flowResponses: ChatHistoryItemResType[]): string[] {
@@ -159,7 +160,27 @@ export class WorkflowTarget extends EvaluationTarget {
         maxRunTimes: WORKFLOW_MAX_RUN_TIMES
       });
 
-    const response = removeDatasetCiteText(assistantResponses[0]?.text?.content || '', false);
+    // TODO ADD LOG FOR assistantResponses full
+    addLog.info(`Workflow execution assistantResponses:`, {
+        "assistantResponses": JSON.stringify(assistantResponses, null, 2)
+      });
+
+    let response = (() => {
+      return assistantResponses
+        .map((item) => item?.text?.content)
+        .filter(Boolean)
+        .join('\n');
+    })();
+
+    // Format response content
+    response = removeDatasetCiteText(response.trim(), false);
+    
+    // const response = removeDatasetCiteText(assistantResponses[0]?.text?.content || '', false);
+    
+    // TODO ADD LOG FOR response after remove cite text
+    addLog.info(`Processed response without citations:`, {
+      "response": response
+    });
 
     // Construct user question object
     const userQuestion: UserChatItemType = {
@@ -174,6 +195,12 @@ export class WorkflowTarget extends EvaluationTarget {
       memories: system_memories,
       [DispatchNodeResponseKeyEnum.nodeResponse]: flowResponses
     };
+
+    // TODO ADD LOG FOR userQuestion and aiResponse
+    addLog.info(`Conversation objects`, {
+      userQuestion: JSON.stringify(userQuestion, null, 2),
+      aiResponse: JSON.stringify(aiResponse, null, 2)
+    });
 
     // Save chat record
     await saveChat({
