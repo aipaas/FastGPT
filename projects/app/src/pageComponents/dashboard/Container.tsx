@@ -197,14 +197,15 @@ const DashboardContainer = ({
       }
     ];
 
-    if (userInfo?.team?.permission.hasEvaluationCreatePer) {
-      groups.push({
-        groupId: TabEnum.evaluation,
-        groupAvatar: 'kbTest',
-        groupName: t('common:app_evaluation'),
-        children: []
-      });
-    }
+    // 隐藏 应用评测 功能
+    // if (userInfo?.team?.permission.hasEvaluationCreatePer) {
+    //   groups.push({
+    //     groupId: TabEnum.evaluation,
+    //     groupAvatar: 'kbTest',
+    //     groupName: t('common:app_evaluation'),
+    //     children: []
+    //   });
+    // }
 
     return groups;
   }, [
