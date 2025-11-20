@@ -188,10 +188,10 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
                 mb={'20px'}
                 lineHeight={'48px'}
               >
-                {t('sangfor:support.user.login.fastgpt_sxf_com')}
+                {t('sangfor:support.user.login.fastgpt_liantong_com')}
               </Box>
               <Box fontSize={'14px'} color={'#666'} lineHeight={'28px'} letterSpacing={'normal'}>
-                {t('sangfor:support.user.login.sxf_com_platform_desc')}
+                {t('sangfor:support.user.login.liantong_com_platform_desc')}
               </Box>
             </Box>
           </Flex>

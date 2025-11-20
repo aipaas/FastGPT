@@ -15,7 +15,7 @@ const TeamSchema = new Schema({
   },
   avatar: {
     type: String,
-    default: '/icon/logo.svg'
+    default: '/icon/liantong-logo.png'
   },
   createTime: {
     type: Date,
