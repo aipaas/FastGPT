@@ -1,5 +1,6 @@
 import type { ColumnSchemaType, TableSchemaType, DatabaseConfig } from '../type';
 import { ConstraintSchemaType, ForeignKeySchemaType } from '../type';
+import type { DatabaseTypeEnum } from '../constants';
 /*-------API Request & Response Types-------*/
 
 export type CheckConnectionBody = {
@@ -112,7 +113,7 @@ export type DativeTable = {
   score: number;
 };
 
-export type DativeSchema = {
+export type DatabaseMetadata = {
   name: string; // databaseName
   comments?: string;
   tables: Array<DativeTable>;
@@ -120,14 +121,25 @@ export type DativeSchema = {
 
 // SQL Generation types
 export type SqlGenerationRequest = {
-  source_config: {
-    type: string;
-    host: string;
-    port: number;
-    username: string;
-    password: string;
-    db_name: string;
-  };
+  source_config:
+    | {
+        // MySQL format
+        type: string;
+        host: string;
+        port: number;
+        username: string;
+        password: string;
+        db_name: string;
+      }
+    | {
+        // DuckDB format
+        type: 'duckdb';
+        store: {
+          type: string;
+          bucket: string;
+          kid: string;
+        };
+      };
   generate_sql_llm: {
     model: string;
     api_key?: string;
@@ -140,7 +152,7 @@ export type SqlGenerationRequest = {
   };
   query: string;
   result_num_limit: number;
-  retrieved_metadata?: DativeSchema;
+  retrieved_metadata?: DatabaseMetadata;
   evidence?: string;
 };
 
@@ -156,3 +168,60 @@ export type SqlGenerationResponse = {
 };
 
 export type SqlResultWithDatasetId = SqlGenerationResponse & { datasetId: string };
+
+/*-------Excel Upload Types-------*/
+export type DativeExcelUploadResponse = {
+  msg: string;
+  file_id: string;
+  filename: string;
+  rows: number;
+  cols: number;
+};
+
+/*-------Preview Data Types-------*/
+export type PreviewDataQuery = {
+  collectionId: string;
+};
+
+export type PreviewDataResponse = {
+  cols: string[];
+  data: Array<Array<any>>;
+};
+
+/*-------SQL Query Types-------*/
+export type SqlQueryRequest = {
+  source_config: {
+    type: string; // e.g., 'duckdb'
+    store: {
+      // file storage info
+      type: string;
+      bucket: string;
+      kid: string;
+    };
+  };
+  sql: string;
+};
+
+export type SqlQueryResponse = {
+  cols: string[];
+  data: Array<Array<any>>;
+};
+
+/*-------Database Metadata Types-------*/
+export type DatabaseMetadataRequest =
+  | {
+      type: DatabaseTypeEnum;
+      host: string;
+      port: number;
+      username: string;
+      password: string;
+      db_name: string;
+    }
+  | {
+      type: 'duckdb';
+      store: {
+        type: string;
+        bucket: string;
+        kid: string;
+      };
+    };

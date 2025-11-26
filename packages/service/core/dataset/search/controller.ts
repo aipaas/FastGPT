@@ -53,6 +53,7 @@ import type {
   SqlGenerationResponse
 } from '@fastgpt/global/core/dataset/database/api';
 import type { DatabaseEmbeddingRecallItemType } from '../../../common/vectorDB/controller.d';
+import { queryByNL } from '../dative/client/req';
 
 export const dativeUrl = process.env.DATIVE_BASE_URL;
 
@@ -1261,7 +1262,7 @@ const mergeAndGetSchema = async ({
   return schema;
 };
 
-// Generate SQL and execute query with Dative Plugin
+// Generate SQL and execute query (Schema Embedding + SQL Generation mode)
 export const generateAndExecuteSQL = async ({
   datasetId,
   query,
@@ -1389,32 +1390,12 @@ export const generateAndExecuteSQL = async ({
       tables: retrievedMetadata
     }
   };
-  let response: Response;
 
   try {
-    response = await fetch(`${dativeUrl}/api/v1/data_source/query_by_nl`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(requestPayload)
-    });
+    const result = await queryByNL(requestPayload);
+    return result;
   } catch (error: any) {
-    addLog.error('Error connecting to Dative service', error);
+    addLog.error('Error calling Dative queryByNL', error);
     return Promise.reject(DatabaseErrEnum.dativeServiceError);
   }
-  if (!response.ok) {
-    const errorText = await response.text();
-    addLog.error('[generateAndExecuteSQL]:', {
-      status: response.status,
-      statusText: response.statusText,
-      error: errorText
-    });
-    const detail = JSON.parse(errorText).detail?.error;
-
-    return Promise.reject(`dative error: ${detail ?? 'Request failed'}`);
-  }
-
-  const result: SqlGenerationResponse = await response.json();
-  return result;
 };
