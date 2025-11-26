@@ -188,7 +188,7 @@ const Info = ({ datasetId }: { datasetId: string }) => {
               {!isDatabase && (
                 <MyTooltip label={t('dataset:vector_model_max_tokens_tip')}>
                   <Box fontSize={'mini'}>
-                    {t('dataset:chunk_max_tokens')}: {vectorModel?.maxToken}
+                    {t('dataset:chunk_max_tokens')}: {vectorModel?.maxToken || 0}
                   </Box>
                 </MyTooltip>
               )}
@@ -272,7 +272,7 @@ const Info = ({ datasetId }: { datasetId: string }) => {
           </Box>
         )}
 
-        {feConfigs?.isPlus && isDatabaseDataset(datasetDetail?.type || '') && (
+        {feConfigs?.isPlus && !isDatabaseDataset(datasetDetail?.type || '') && (
           <Flex alignItems={'center'} pt={5}>
             <FormLabel fontSize={'mini'} fontWeight={'500'}>
               {t('dataset:sync_schedule')}

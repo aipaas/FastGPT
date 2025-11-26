@@ -1,7 +1,22 @@
-import { TrainingModeEnum, DatasetCollectionTypeEnum } from './constants';
+import { TrainingModeEnum, DatasetCollectionTypeEnum, DatasetTypeEnum } from './constants';
 import { getFileIcon } from '../../common/file/icon';
 import { strIsLink } from '../../common/string/tools';
 
+export function isDatabaseSource(sourceId?: string): boolean {
+  if (!sourceId) return false;
+  const isStructureDocument = sourceId.startsWith(DatasetTypeEnum.structureDocument as const);
+  const isDatabase = sourceId.startsWith(DatasetTypeEnum.database as const);
+  if (isStructureDocument || isDatabase) return true;
+
+  return false;
+}
+
+export function getDatabaseIcon(sourceId?: string) {
+  if (!sourceId) return null;
+  const isStructureDocument = sourceId.startsWith(DatasetTypeEnum.structureDocument as const);
+  if (!isDatabaseSource(sourceId)) return null;
+  return isStructureDocument ? 'core/dataset/fileDbColor' : 'core/dataset/databaseColor';
+}
 export function getCollectionIcon({
   type = DatasetCollectionTypeEnum.file,
   name = '',
@@ -33,8 +48,9 @@ export function getSourceNameIcon({
   sourceId?: string;
 }) {
   try {
-    if (sourceId?.startsWith('sql')) {
-      return 'core/dataset/database'
+    const dataBaseIcon = getDatabaseIcon(sourceId);
+    if (dataBaseIcon) {
+      return dataBaseIcon;
     }
     const fileIcon = getFileIcon(decodeURIComponent(sourceName.replace(/%/g, '%25')), '');
     if (fileIcon) {
@@ -43,7 +59,7 @@ export function getSourceNameIcon({
     if (strIsLink(sourceId)) {
       return 'common/linkBlue';
     }
-  } catch (error) { }
+  } catch (error) {}
 
   return 'file/fill/file';
 }

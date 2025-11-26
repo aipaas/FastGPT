@@ -356,5 +356,7 @@
   "segment_enhanced_index_tips": "将数据中的“回答（A）”部分进行进一步分段作为索引内容，提高检索的精度。",
   "process.segment_enhanced_index": "分段增强索引生成",
   "start_upload": "开始上传",
-  "uploading_progress_with_count": "上传中 {{completedCount}}/{{totalCount}}"
+  "uploading_progress_with_count": "上传中 {{completedCount}}/{{totalCount}}",
+  "file_upload_tip": "最多支持 {{maxCount}} 个文件，单个文件最大 {{maxSize}}，仅读取第一个sheet",
+  "file_data_preview_info": "共 {{rows}} 行，{{cols}} 列，仅支持预览前20行"
 }

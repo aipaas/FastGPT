@@ -70,9 +70,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({ fileItem, onRemove, disabl
       p={2}
       borderRadius="md"
       bg={getCardBg()}
-      border="1px solid"
       borderColor={getBorderColor()}
-      transition="all 0.2s"
       _hover={{
         borderColor: 'primary.300',
         bg: fileItem.status === FileStatus.PENDING ? 'gray.50' : getCardBg()

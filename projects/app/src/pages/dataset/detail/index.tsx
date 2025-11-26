@@ -89,7 +89,7 @@ const Detail = ({ datasetId, currentTab }: Props) => {
 
           {/* Slider */}
           <>
-            {currentTab === TabEnum.dataCard && (
+            {[TabEnum.dataCard, TabEnum.fileDataCard].includes(currentTab) && (
               <Flex {...sliderStyles} flex={'0 0 20rem'}>
                 <MetaDataCard datasetId={datasetId} />
               </Flex>

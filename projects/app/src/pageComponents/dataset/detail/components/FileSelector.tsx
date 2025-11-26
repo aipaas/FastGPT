@@ -24,6 +24,7 @@ const FileSelector = ({
   maxSize,
   FileTypeNode,
   autoFilterOverSize,
+  fileTipNode,
   ...props
 }: {
   fileType: string;
@@ -32,6 +33,7 @@ const FileSelector = ({
   maxCount?: number;
   maxSize?: number;
   FileTypeNode?: React.ReactNode;
+  fileTipNode?: React.ReactNode;
   autoFilterOverSize?: boolean;
 } & FlexProps) => {
   const { t } = useTranslation();
@@ -226,10 +228,18 @@ const FileSelector = ({
               </Box>
             )}
             <Box color={'myGray.500'} fontSize={'xs'}>
-              {/* max count */}
-              {formatMaxCount && <>{t('file:support_max_count', { maxCount: formatMaxCount })} </>}
-              {/* max size */}
-              {t('file:support_max_size', { maxSize: displayMaxSize })}
+              {fileTipNode ? (
+                fileTipNode
+              ) : (
+                <>
+                  {/* max count */}
+                  {formatMaxCount && (
+                    <>{t('file:support_max_count', { maxCount: formatMaxCount })} </>
+                  )}
+                  {/* max size */}
+                  {t('file:support_max_size', { maxSize: displayMaxSize })}
+                </>
+              )}
             </Box>
           </>
 

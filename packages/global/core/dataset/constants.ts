@@ -325,7 +325,7 @@ export const DatasetSearchModeMap = {
     value: DatasetSearchModeEnum.mixedRecall
   },
   [DatasetSearchModeEnum.database]: {
-    icon: 'core/dataset/database',
+    icon: 'core/dataset/databaseColor',
     title: i18nT('common:core.dataset.search.mode.database'),
     desc: i18nT('common:core.dataset.search.mode.database desc'),
     value: DatasetSearchModeEnum.database

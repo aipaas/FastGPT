@@ -114,6 +114,11 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
     [query, router]
   );
 
+  const showNavTab = useMemo(
+    () => ![TabEnum.dataCard, TabEnum.fileDataCard].includes(currentTab),
+    [currentTab]
+  );
+
   return (
     <>
       {isPc ? (
@@ -122,11 +127,11 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
           pt={3}
           px={4}
           justify={'space-between'}
-          borderBottom={currentTab === TabEnum.dataCard ? 'none' : theme.borders.base}
+          borderBottom={!showNavTab ? 'none' : theme.borders.base}
           borderColor={'myGray.200'}
           position={'relative'}
         >
-          {currentTab === TabEnum.dataCard ? (
+          {!showNavTab ? (
             <>
               <Flex
                 alignItems={'center'}
@@ -181,7 +186,7 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
             <LightRowTabs<TabEnum>
               px={4}
               py={1}
-              visibility={currentTab === TabEnum.dataCard ? 'hidden' : 'visible'}
+              visibility={!showNavTab ? 'hidden' : 'visible'}
               flex={1}
               mx={'auto'}
               w={'100%'}

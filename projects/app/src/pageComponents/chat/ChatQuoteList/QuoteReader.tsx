@@ -6,12 +6,12 @@ import { useTranslation } from 'next-i18next';
 import { useRequest2 } from '@fastgpt/web/hooks/useRequest';
 import QuoteItem from './QuoteItem';
 import { useMemo } from 'react';
-import { getSourceNameIcon } from '@fastgpt/global/core/dataset/utils';
+import { getSourceNameIcon, isDatabaseSource } from '@fastgpt/global/core/dataset/utils';
 import { formatScore } from '@/components/core/dataset/QuoteItem';
 import { type GetAllQuoteDataProps } from '@/web/core/chat/context/chatItemContext';
 import { getQuoteDataList } from '@/web/core/chat/api';
 
-const isDatabaseQuote = (str: string) => str.startsWith('sql');
+const isDatabaseQuote = (str: string) => isDatabaseSource(str);
 
 const QuoteReader = ({
   rawSearch,
@@ -168,7 +168,7 @@ const QuoteReader = ({
               </Flex>
               <Flex px={1.5}>
                 <MyIcon
-                  name="core/workflow/inputType/selectDataset"
+                  name={v.icon as any}
                   color={'myGray.600'}
                   mr={1}
                   flexShrink={0}

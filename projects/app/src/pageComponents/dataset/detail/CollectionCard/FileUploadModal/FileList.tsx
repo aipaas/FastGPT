@@ -18,26 +18,7 @@ const FileList: React.FC<FileListProps> = ({ files, onRemoveFile, disabled = fal
   return (
     <VStack spacing={2} align="stretch">
       {/* 文件网格列表 */}
-      <Box
-        maxH="400px"
-        overflowY="auto"
-        pr={2}
-        css={{
-          '&::-webkit-scrollbar': {
-            width: '6px'
-          },
-          '&::-webkit-scrollbar-track': {
-            background: 'transparent'
-          },
-          '&::-webkit-scrollbar-thumb': {
-            background: 'myGray.300',
-            borderRadius: '3px'
-          },
-          '&::-webkit-scrollbar-thumb:hover': {
-            background: 'myGray.400'
-          }
-        }}
-      >
+      <Box maxH="400px" overflowY="auto">
         <Grid templateColumns="repeat(auto-fill, minmax(280px, 1fr))" gap={2}>
           {files.map((fileItem) => (
             <GridItem key={fileItem.id}>

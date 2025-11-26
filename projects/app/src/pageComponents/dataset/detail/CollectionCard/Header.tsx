@@ -51,6 +51,7 @@ import Icon from '@fastgpt/web/components/common/Icon';
 import MyTag from '@fastgpt/web/components/common/Tag/index';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
 import type { DetectChangesResponse } from '@fastgpt/global/core/dataset/database/api';
+import { postCreateStructureCollection } from '@/web/core/dataset/api';
 
 const FileSourceSelector = dynamic(() => import('../Import/components/FileSourceSelector'));
 const FileUploadModal = dynamic(() => import('./FileUploadModal'));
@@ -143,25 +144,10 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
   const handleFileUpload = useCallback(
     async (file: File, onProgress?: (progress: number) => void) => {
       try {
-        // 使用现有的文件上传API
-        const { uploadFile2DB } = await import('@/web/common/file/controller');
-        const { BucketNameEnum } = await import('@fastgpt/global/common/file/constants');
-
-        const result = await uploadFile2DB({
+        const result = await postCreateStructureCollection({
           file,
-          bucketName: BucketNameEnum.dataset,
-          data: {
-            datasetId: datasetDetail._id
-          },
-          percentListen: onProgress
-        });
-
-        // 创建文件集合
-        const { postCreateDatasetFileCollection } = await import('@/web/core/dataset/api');
-        await postCreateDatasetFileCollection({
           datasetId: datasetDetail._id,
-          parentId,
-          fileId: result.fileId
+          percentListen: onProgress
         });
 
         return result;
@@ -170,7 +156,7 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
         throw error;
       }
     },
-    [datasetDetail._id, parentId]
+    [datasetDetail._id]
   );
 
   const { runAsync: onDetectDatabaseChanges, loading: isDetecting } = useRequest2(

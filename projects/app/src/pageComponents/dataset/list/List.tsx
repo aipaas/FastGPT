@@ -277,14 +277,16 @@ function List() {
                     </HStack>
 
                     <HStack>
-                      {isPc && dataset.type !== DatasetTypeEnum.folder && (
-                        <HStack spacing={1} className="time">
-                          <Avatar src={vectorModelAvatar} w={'0.85rem'} />
-                          <Box color={'myGray.500'} fontSize={'mini'}>
-                            {dataset.vectorModel?.name}
-                          </Box>
-                        </HStack>
-                      )}
+                      {isPc &&
+                        dataset.type !== DatasetTypeEnum.folder &&
+                        dataset.type !== DatasetTypeEnum.structureDocument && (
+                          <HStack spacing={1} className="time">
+                            <Avatar src={vectorModelAvatar} w={'0.85rem'} />
+                            <Box color={'myGray.500'} fontSize={'mini'}>
+                              {dataset.vectorModel?.name}
+                            </Box>
+                          </HStack>
+                        )}
                       {(dataset.type === DatasetTypeEnum.folder
                         ? dataset.permission.hasManagePer
                         : dataset.permission.hasWritePer) && (

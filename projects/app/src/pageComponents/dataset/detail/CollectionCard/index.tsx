@@ -20,7 +20,8 @@ import {
 import {
   delDatasetCollectionById,
   putDatasetCollectionById,
-  postLinkCollectionSync
+  postLinkCollectionSync,
+  getStructureCollectionPreview
 } from '@/web/core/dataset/api';
 import { useConfirm } from '@fastgpt/web/hooks/useConfirm';
 import { useTranslation } from 'next-i18next';
@@ -59,6 +60,18 @@ import { useTableMultipleSelect } from '@fastgpt/web/hooks/useTableMultipleSelec
 const Header = dynamic(() => import('./Header'));
 const EmptyCollectionTip = dynamic(() => import('./EmptyCollectionTip'));
 const DatabaseListTable = dynamic(() => import('./DatabaseListTable'));
+
+// 格式化数据量的函数
+const formatDataAmount = (collection: any, isStructureDocument: boolean) => {
+  if (isStructureDocument && collection.metadata) {
+    const metadata = collection.metadata;
+    if (metadata.rows && metadata.cols) {
+      return `${metadata.rows}行, ${metadata.cols}列`;
+    }
+  }
+
+  return collection.dataAmount || '-';
+};
 
 const CollectionCard = () => {
   const BoxRef = useRef<HTMLDivElement>(null);
@@ -282,7 +295,7 @@ const CollectionCard = () => {
                   <Th py={4}>{t('dataset:collection.Create update time')}</Th>
                   {!isStructureDocument && <Th py={4}>{t('common:Status')}</Th>}
                   <Th py={4}>{t('dataset:Enable')}</Th>
-                  <Th py={4} />
+                  {!isStructureDocument && <Th py={4} />}
                 </Tr>
               </Thead>
               <Tbody>
@@ -354,7 +367,7 @@ const CollectionCard = () => {
                           : '-'}
                       </Td>
                     )}
-                    <Td py={2}>{collection.dataAmount || '-'}</Td>
+                    <Td py={2}>{formatDataAmount(collection, isStructureDocument)}</Td>
                     <Td fontSize={'xs'} py={2} color={'myGray.500'}>
                       <Box>{formatTime2YMDHM(collection.createTime)}</Box>
                       <Box>{formatTime2YMDHM(collection.updateTime)}</Box>

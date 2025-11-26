@@ -3,6 +3,8 @@ import { type SearchDataResponseItemType } from '@fastgpt/global/core/dataset/ty
 import { type GetQuoteProps } from '@/web/core/chat/context/chatItemContext';
 import CollectionQuoteReader from './CollectionQuoteReader';
 import QuoteReader from './QuoteReader';
+import { isDatabaseSource } from '@fastgpt/global/core/dataset/utils';
+import DatabaseQuoteItem from './DatabaseQuoteItem';
 
 const ChatQuoteList = ({
   rawSearch = [],
@@ -13,8 +15,13 @@ const ChatQuoteList = ({
   metadata: GetQuoteProps;
   onClose: () => void;
 }) => {
+  console.log(metadata);
   if ('collectionId' in metadata) {
-    return <CollectionQuoteReader rawSearch={rawSearch} metadata={metadata} onClose={onClose} />;
+    return isDatabaseSource(metadata.collectionId) ? (
+      <DatabaseQuoteItem rawSearch={rawSearch} metadata={metadata} onClose={onClose} />
+    ) : (
+      <CollectionQuoteReader rawSearch={rawSearch} metadata={metadata} onClose={onClose} />
+    );
   } else if ('collectionIdList' in metadata) {
     return <QuoteReader rawSearch={rawSearch} metadata={metadata} onClose={onClose} />;
   }

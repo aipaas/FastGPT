@@ -247,7 +247,7 @@ const ChatItem = (props: Props) => {
       const collectionIdList = item?.collectionId
         ? [item.collectionId]
         : [...new Set(quoteList.map((item) => item.collectionId))];
-
+      console.log(isShowReadRawSource);
       setCiteModalData({
         rawSearch: quoteList,
         metadata:

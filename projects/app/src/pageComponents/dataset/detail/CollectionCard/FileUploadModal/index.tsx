@@ -8,11 +8,12 @@ import FileList from './FileList';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import FileSelector, { type SelectFileItemType } from '../../components/FileSelector';
 import { Trans } from 'next-i18next';
+import { fileDownload } from '@/web/common/file/utils';
 
 export interface FileUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess?: (uploadedFiles: any[]) => void;
+  onSuccess?: () => void;
 
   // 文件限制配置（传递给 FileSelector）
   maxFiles?: number; // 最大文件数量，默认 10
@@ -43,7 +44,6 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
   cancelText
 }) => {
   const { t } = useTranslation();
-  const { toast } = useToast();
 
   // 文件上传 hook
   const {
@@ -65,7 +65,18 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
   // FileSelector 状态
   const [selectFiles, setSelectFiles] = useState<SelectFileItemType[]>([]);
 
-  const handleDownloadTemplate = () => {};
+  const handleDownloadTemplate = () => {
+    const content = `id,name,age,region
+1, 'Alice', 30, 'US'
+2, 'Bob', 25, 'UK'
+3, 'Charlie', 35 ,'US'
+4, 'Diana', 28, 'CN'`;
+    fileDownload({
+      text: content,
+      type: 'text/csv;charset=utf-8',
+      filename: 'file_template.csv'
+    });
+  };
 
   // 处理 FileSelector 的文件选择
   const handleFileSelectorChange = useCallback(
@@ -112,8 +123,11 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
     const { failed } = await startUpload();
 
     // 检查上传结果
-    failed.length === 0 && onClose?.();
-  }, [startUpload, onClose]);
+    if (failed.length === 0) {
+      onClose?.();
+      onSuccess?.();
+    }
+  }, [startUpload, onClose, onSuccess]);
 
   // 重置状态
   const resetState = useCallback(() => {
@@ -145,8 +159,8 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
       h={'auto'}
       closeOnOverlayClick={!isUploading}
     >
-      <ModalBody py={6} px={8}>
-        <VStack spacing={3} alignItems="stretch" w={'100%'}>
+      <ModalBody py={4} px={8}>
+        <VStack spacing={3} alignItems="stretch" w={'100%'} gap={0}>
           {/* 模板下载区域 */}
           <HStack>
             <VStack spacing={1} align="start" w={'100%'}>
@@ -166,6 +180,7 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
 
           {/* 文件选择区域 */}
           <FileSelector
+            my={4}
             fileType={acceptedTypes.join(',')}
             selectFiles={selectFiles}
             setSelectFiles={handleFileSelectorChange}
@@ -184,6 +199,7 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
                 />
               </Box>
             }
+            fileTipNode={t('dataset:file_upload_tip', { maxCount: 10, maxSize: '50 MB' })}
             autoFilterOverSize={true}
           />
 

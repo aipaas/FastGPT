@@ -5,7 +5,7 @@ import type { SearchDataResponseItemType } from '@fastgpt/global/core/dataset/ty
 import dynamic from 'next/dynamic';
 import MyTag from '@fastgpt/web/components/common/Tag/index';
 import MyTooltip from '@fastgpt/web/components/common/MyTooltip';
-import { getSourceNameIcon } from '@fastgpt/global/core/dataset/utils';
+import { getSourceNameIcon, isDatabaseSource } from '@fastgpt/global/core/dataset/utils';
 import ChatBoxDivider from '@/components/core/chat/Divider';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import { useSystem } from '@fastgpt/web/hooks/useSystem';
@@ -93,16 +93,13 @@ const ResponseTags = ({
         type: 'dataset' as const,
         key: item.collectionId,
         displayText: item.sourceName,
-        disabled: item.sourceId?.startsWith('sql'),
         icon: item.imageId
           ? 'core/dataset/imageFill'
           : getSourceNameIcon({ sourceId: item.sourceId, sourceName: item.sourceName }),
         onClick: () => {
-          if (item.sourceId?.startsWith('sql')) {
-            return;
-          }
+          console.log(item);
           onOpenCiteModal({
-            collectionId: item.collectionId,
+            collectionId: isDatabaseSource(item.sourceId) ? item.sourceId : item.collectionId,
             sourceId: item.sourceId,
             sourceName: item.sourceName,
             datasetId: item.datasetId

@@ -357,5 +357,7 @@
   "segment_enhanced_index_tips": "Further segment the 'Answer (A)' part of the data to be used as index content, improving retrieval accuracy.",
   "process.segment_enhanced_index": "Segment Enhanced Index Generation",
   "start_upload": "开始上传",
-  "uploading_progress_with_count": "上传中 {{completedCount}}/{{totalCount}}"
+  "uploading_progress_with_count": "上传中 {{completedCount}}/{{totalCount}}",
+  "file_upload_tip": "最多支持 {{maxCount}} 个文件，单个文件最大 {{maxSize}}，仅读取第一个sheet",
+  "file_data_preview_info": "Total {{rows}} rows, {{cols}} columns, only first 20 rows are supported for preview"
 }

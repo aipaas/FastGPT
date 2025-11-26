@@ -464,7 +464,7 @@ const TestHistories = React.memo(function TestHistories({
                   <MyIcon
                     name={DatasetSearchModeMap[item.searchMode].icon as any}
                     w={'12px'}
-                    mr={'1px'}
+                    mr={'4px'}
                   />
                   {t(DatasetSearchModeMap[item.searchMode].title as any)}
                 </Flex>
