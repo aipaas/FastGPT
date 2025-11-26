@@ -11,9 +11,11 @@ import MyPopover from '@fastgpt/web/components/common/MyPopover';
 import FolderPath from '@/components/common/folder/Path';
 import { getTrainingQueueLen } from '@/web/core/dataset/api';
 import { useRequest2 } from '@fastgpt/web/hooks/useRequest';
+import { isDatabaseDataset } from '@/pageComponents/dataset/utils/index';
 
 export enum TabEnum {
   dataCard = 'dataCard',
+  fileDataCard = 'fileDataCard',
   collectionCard = 'collectionCard',
   test = 'test',
   info = 'info',
@@ -26,7 +28,7 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
   const router = useRouter();
   const query = router.query;
   const { isPc } = useSystem();
-  const { datasetDetail, rebuildingCount, paths, isDatabaseType } = useContextSelector(
+  const { datasetDetail, rebuildingCount, paths } = useContextSelector(
     DatasetPageContext,
     (v) => v
   );
@@ -201,7 +203,7 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
           </Box>
 
           {/* 训练情况hover弹窗 */}
-          {!isDatabaseType && (
+          {!isDatabaseDataset(datasetDetail.type) && (
             <MyPopover
               placement="bottom-end"
               visibility={currentTab === TabEnum.collectionCard ? 'visible' : 'hidden'}
