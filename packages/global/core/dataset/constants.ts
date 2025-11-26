@@ -10,7 +10,8 @@ export enum DatasetTypeEnum {
   apiDataset = 'apiDataset',
   feishu = 'feishu',
   yuque = 'yuque',
-  database = 'database'
+  database = 'database',
+  structureDocument = 'structureDocument'
 }
 interface DatasetTypeConfig {
   icon: string;
@@ -101,6 +102,23 @@ export const DatasetTypeMap: Record<`${DatasetTypeEnum}`, DatasetTypeConfig> = {
       vectorModel: {
         isHidden: false,
         tip: i18nT('dataset:enterprise_database_embedding_model_tip')
+      }
+    }
+  },
+  [DatasetTypeEnum.structureDocument]: {
+    icon: 'core/dataset/fileDb',
+    avatar: 'core/dataset/fileDbColor',
+    label: i18nT('dataset:file_database'),
+    collectionLabel: i18nT('common:File'),
+    formConfig: {
+      agentModel: {
+        isHidden: true
+      },
+      vlmModel: {
+        isHidden: true
+      },
+      vectorModel: {
+        isHidden: true
       }
     }
   },

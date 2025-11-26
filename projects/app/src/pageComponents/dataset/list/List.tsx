@@ -32,6 +32,7 @@ import { useSystem } from '@fastgpt/web/hooks/useSystem';
 import SideTag from './SideTag';
 import { getModelProvider } from '@fastgpt/global/core/ai/provider';
 import UserBox from '@fastgpt/web/components/common/UserBox';
+import { isDatabaseDataset } from '@/pageComponents/dataset/utils/index';
 
 const EditResourceModal = dynamic(() => import('@/components/common/Modal/EditResourceModal'));
 
@@ -353,7 +354,7 @@ function List() {
                                 ]
                               },
                               ...(dataset.type != DatasetTypeEnum.folder &&
-                              dataset.type != DatasetTypeEnum.database
+                              !isDatabaseDataset(dataset.type)
                                 ? [
                                     {
                                       children: [
