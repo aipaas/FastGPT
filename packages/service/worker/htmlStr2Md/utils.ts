@@ -103,16 +103,16 @@ export const html2md = (
       }
     });
 
-    // Uniform image handling
-    turndownService.addRule('uniformImage', {
-      filter: 'img',
-      replacement: (_content: any, node: any) => {
-        const alt = node.getAttribute('alt') || '';
-        const src = node.getAttribute('src') || '';
-        // Keep original src for processing, will be replaced by processBase64Images
-        return `![${alt}](${src})`;
-      }
-    });
+    // // Uniform image handling
+    // turndownService.addRule('uniformImage', {
+    //   filter: 'img',
+    //   replacement: (_content: any, node: any) => {
+    //     const alt = node.getAttribute('alt') || '';
+    //     const src = node.getAttribute('src') || '';
+    //     // Keep original src for processing, will be replaced by processBase64Images
+    //     return `![${alt}](${src})`;
+    //   }
+    // });
 
     // add custom handling for media tag
     turndownService.addRule('media', {
