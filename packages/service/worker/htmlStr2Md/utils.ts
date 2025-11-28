@@ -43,6 +43,66 @@ export const html2md = (
     turndownService.remove(['i', 'script', 'iframe', 'style']);
     turndownService.use(turndownPluginGfm.gfm);
 
+    // Keep table HTML format instead of converting to Markdown
+    turndownService.addRule('keepTableAsHtml', {
+      filter: ['table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'],
+      replacement: (_content: any, node: any) => {
+        return node.outerHTML;
+      }
+    });
+
+    // Handle numbered headings (ol > li structure)
+    turndownService.addRule('numberedHeadings', {
+      filter: (node: any) => {
+        if (node.nodeName !== 'LI' || !node.parentNode || node.parentNode.nodeName !== 'OL') {
+          return false;
+        }
+        const firstChild = node.firstChild;
+        if (
+          firstChild &&
+          firstChild.nodeName === 'A' &&
+          firstChild.getAttribute &&
+          firstChild.getAttribute('id')
+        ) {
+          return true;
+        }
+        return false;
+      },
+      replacement: (content: any, node: any) => {
+        let currentOl = node.parentNode;
+        const olStack: any[] = [];
+        while (currentOl && currentOl.nodeName === 'OL') {
+          olStack.unshift(currentOl);
+          if (currentOl.parentNode && currentOl.parentNode.nodeName === 'LI') {
+            currentOl = currentOl.parentNode.parentNode;
+          } else {
+            break;
+          }
+        }
+        const level = Math.min(olStack.length, 6);
+        const hashes = '#'.repeat(level);
+        const trimmedContent = content.trim();
+        return `\n\n${hashes} ${trimmedContent}\n\n`;
+      }
+    });
+
+    // Handle empty paragraphs
+    turndownService.addRule('emptyParagraph', {
+      filter: (node: any) => {
+        if (node.nodeName !== 'P') {
+          return false;
+        }
+        const text = node.textContent || '';
+        if (text.trim() === '' || (node.innerHTML && node.innerHTML.trim() === '<br>')) {
+          return true;
+        }
+        return false;
+      },
+      replacement: () => {
+        return '\n\n';
+      }
+    });
+
     // add custom handling for media tag
     turndownService.addRule('media', {
       filter: ['video', 'source', 'audio'],
