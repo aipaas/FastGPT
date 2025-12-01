@@ -37,7 +37,7 @@ async function handler(req: NextApiRequest): Promise<CreateCollectionResponse> {
     const contentType = req.headers['content-type'] || '';
     const boundaryMatch = contentType.match(/boundary=([^;]+)/);
 
-    if (!boundaryMatch) {
+    if (!boundaryMatch || !boundaryMatch[1] || boundaryMatch[1].trim() === '') {
       return reject(new Error('Invalid multipart boundary'));
     }
 
@@ -119,11 +119,7 @@ async function handler(req: NextApiRequest): Promise<CreateCollectionResponse> {
               });
 
               const errorMsg =
-                errorData.detail?.msg ||
-                errorData.detail ||
-                errorData.message ||
-                responseData ||
-                'Unknown error';
+                errorData.detail || errorData.message || responseData || 'Unknown error';
 
               return reject(new Error(`File upload failed: ${errorMsg}`));
             }
@@ -178,17 +174,21 @@ async function handler(req: NextApiRequest): Promise<CreateCollectionResponse> {
         });
       }
     );
-
+    // mani-close while request failed
+    const cleanup = () => {
+      dativeRequest.destroy();
+      combined.destroy();
+    };
     // Handle request errors
     dativeRequest.on('error', (error) => {
       addLog.error('Dative request error', { error: error.message });
-      dativeRequest.destroy();
+      cleanup();
       reject(new Error(`Dative service request failed: ${error.message}`));
     });
 
     dativeRequest.on('timeout', () => {
       addLog.error('Dative request timeout');
-      dativeRequest.destroy();
+      cleanup();
       reject(new Error('Dative service request timeout'));
     });
 
