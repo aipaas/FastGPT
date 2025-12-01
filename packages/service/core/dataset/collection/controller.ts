@@ -225,7 +225,7 @@ export const createCollectionAndInsertData = async ({
           datasetId: dataset._id,
           collectionId,
           agentModel: dataset.agentModel,
-          vectorModel: dataset.vectorModel,
+          vectorModel: dataset.vectorModel!,
           vlmModel: dataset.vlmModel,
           indexSize,
           mode: trainingMode,

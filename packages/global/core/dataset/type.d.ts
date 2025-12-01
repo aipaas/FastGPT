@@ -134,7 +134,7 @@ export type DatasetSchemaType = {
   intro: string;
   type: `${DatasetTypeEnum}`;
 
-  vectorModel: string;
+  vectorModel?: string;
   agentModel: string;
   vlmModel?: string;
 
