@@ -185,13 +185,14 @@ export async function dispatchDatasetSearch(
 
     const convertSqlResultsToChunks = async (
       singleSQLResult: SqlGenerationResponse,
-      datasetId: string
+      datasetId: string,
+      datasetType: string
     ): Promise<SearchDataResponseItemType> => {
       const sourceName =
         (await MongoDataset.findById(datasetId, 'name')
           .lean()
           ?.then((doc) => doc?.name)) || 'Unknown Dataset';
-      const uuid = `sql_quote_${datasetId}`;
+      const uuid = `${datasetType}_quote_${datasetId}`;
       return {
         id: uuid,
         updateTime: new Date(),
@@ -224,7 +225,7 @@ export async function dispatchDatasetSearch(
       await Promise.all(
         databaseDatasetIds.map(async (datasetId) => {
           const datasetDetail = datasetDetails.find((d) => String(d?._id) === datasetId);
-          const datasetType = datasetDetail?.type;
+          const datasetType = datasetDetail?.type || 'unknown_dataset';
 
           // Common SQL generation config
           const key = sqlLLM.requestAuth || undefined;
@@ -311,7 +312,9 @@ export async function dispatchDatasetSearch(
               datasetId
             } as SqlResultWithDatasetId);
             // convertSqlResultsToChunks
-            searchRes.push(await convertSqlResultsToChunks(singleSqlResult, datasetId));
+            searchRes.push(
+              await convertSqlResultsToChunks(singleSqlResult, datasetId, datasetType)
+            );
           } else {
             addLog.warn('Dataset Search - SQL Generation Failed', { datasetId, datasetType });
           }
