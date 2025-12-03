@@ -122,6 +122,18 @@ const strIsHtmlTable = (str: string) => {
     return false;
   }
 
+  const trimmedStr = str.trim();
+  
+  // 检查是否以 <table 开头（严格检查）
+  if (!trimmedStr.match(/^<table[\s>]/i)) {
+    return false;
+  }
+  
+  // 检查是否以 </table> 结尾（严格检查）
+  if (!trimmedStr.endsWith('</table>')) {
+    return false;
+  }
+
   // 检查是否包含 tr 标签
   if (!str.includes('<tr')) {
     return false;
@@ -143,42 +155,39 @@ const htmlTableSplit = (props: SplitProps): SplitResponse => {
     const tableOpenTag = tableMatch ? tableMatch[0] : '<table>';
     const tableCloseTag = '</table>';
 
-    // 提取 thead（如果存在）
-    const theadMatch = text.match(/<thead[^>]*>[\s\S]*?<\/thead>/);
-    const theadContent = theadMatch ? theadMatch[0] : '';
-
-    // 提取 tbody 中的所有 tr 标签
-    const tbodyMatch = text.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/);
-    const tbodyContent = tbodyMatch ? tbodyMatch[1] : text;
-    
-    // 从 tbody 或整个文本中提取 tr
-    const trMatches = tbodyContent.match(/<tr[^>]*>[\s\S]*?<\/tr>/g);
+    // 提取所有 tr 标签
+    const trMatches = text.match(/<tr[^>]*>[\s\S]*?<\/tr>/g);
     if (!trMatches || trMatches.length === 0) {
       return { chunks: [text], chars: text.length };
     }
 
-    // 如果没有 thead，使用第一个 tr 作为表头
-    const headerRow = theadContent ? '' : trMatches[0];
-    const dataStartIndex = theadContent ? 0 : 1;
+    // 第一个 tr 作为表头（可能在 thead 中，也可能直接在 tbody 中）
+    const headerRow = trMatches[0];
+
+    // 提取 thead（如果存在）
+    const theadMatch = text.match(/<thead[^>]*>[\s\S]*?<\/thead>/);
+    const theadContent = theadMatch ? theadMatch[0] : '';
 
     const chunks: string[] = [];
     let chunk = `${tableOpenTag}\n`;
 
-    // 添加表头部分
+    // 如果有 thead，使用 thead；否则使用第一个 tr
     if (theadContent) {
       chunk += `${theadContent}\n<tbody>\n`;
     } else {
       chunk += `<tbody>\n${headerRow}\n`;
     }
 
-    // 遍历数据行
-    for (let i = dataStartIndex; i < trMatches.length; i++) {
+    // 从第二个 tr 开始遍历（如果有 thead 则从第一个开始）
+    const startIndex = theadContent ? 0 : 1;
+
+    for (let i = startIndex; i < trMatches.length; i++) {
       const currentRow = trMatches[i];
       const chunkLength = getTextValidLength(chunk);
       const rowLength = getTextValidLength(currentRow);
 
       // 超过大小限制，创建新块
-      if (chunkLength + rowLength > chunkSize && i > dataStartIndex) {
+      if (chunkLength + rowLength > chunkSize && i > startIndex) {
         chunk += `</tbody>\n${tableCloseTag}`;
         chunks.push(chunk);
 
@@ -241,6 +250,9 @@ const commonSplit = (props: SplitProps): SplitResponse => {
 
   // replace invalid \n
   text = text.replace(/(\r?\n|\r){3,}/g, '\n\n\n');
+  
+  // 确保 HTML 表格前有换行符
+  text = text.replace(/([^\n])(<table)/gi, '$1\n$2');
 
   // The larger maxLen is, the next sentence is less likely to trigger splitting
   const customRegLen = customReg.length;
@@ -272,7 +284,7 @@ const commonSplit = (props: SplitProps): SplitResponse => {
     ...markdownHeaderRules,
 
     { reg: /([\n](```[\s\S]*?```|~~~[\s\S]*?~~~))/g, maxLen: maxSize }, // code block
-    // HTML Table tag 尽可能保障完整
+    { reg: /([\n]<table[\s\S]*?<\/table>)/gi, maxLen: chunkSize }, // HTML Table 尽可能保障完整
     {
       reg: /(\n\|(?:[^\n|]*\|)+\n\|(?:[:\-\s]*\|)+\n(?:\|(?:[^\n|]*\|)*\n)*)/g,
       maxLen: chunkSize
@@ -580,10 +592,13 @@ const commonSplit = (props: SplitProps): SplitResponse => {
  * markdown
  */
 export const splitText2Chunks = (props: SplitProps): SplitResponse => {
-  let { text = '' } = props;
+  let { text = '', chunkSize } = props;
   const splitWithCustomSign = text.split(CUSTOM_SPLIT_SIGN);
 
   const splitResult = splitWithCustomSign.map((item) => {
+    if (strIsHtmlTable(item)) {
+      return htmlTableSplit({ ...props, text: item });
+    }
     if (strIsMdTable(item)) {
       return markdownTableSplit({ ...props, text: item });
     }
@@ -591,11 +606,47 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     return commonSplit({ ...props, text: item });
   });
 
+  let chunks = splitResult
+    .map((item) => item.chunks)
+    .flat()
+    .map((chunk) => simpleText(chunk));
+
+  // 特判：第一个分块如果小于400，直接合并到第二个分块
+  if (chunks.length >= 2 && getTextValidLength(chunks[0]) < 400) {
+    chunks[1] = chunks[0] + chunks[1];
+    chunks = chunks.slice(1);
+  }
+
+  // 装箱式合并：从上往下装分块，装不下了就是一个新的分块
+  const maxBoxSize = chunkSize * 1.2;
+  const mergedChunks: string[] = [];
+  let currentBox = '';
+
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    const testBox = currentBox + chunk;
+    const testBoxLength = getTextValidLength(testBox);
+
+    // 如果装入当前chunk后不超过盒子最大容量，则装入
+    if (testBoxLength <= maxBoxSize) {
+      currentBox = testBox;
+    } else {
+      // 装不下了，当前盒子作为一个新分块
+      if (currentBox) {
+        mergedChunks.push(currentBox);
+      }
+      // 开始新盒子，装入当前chunk
+      currentBox = chunk;
+    }
+  }
+
+  // 最后一个盒子
+  if (currentBox) {
+    mergedChunks.push(currentBox);
+  }
+
   return {
-    chunks: splitResult
-      .map((item) => item.chunks)
-      .flat()
-      .map((chunk) => simpleText(chunk)),
-    chars: splitResult.reduce((sum, item) => sum + item.chars, 0)
+    chunks: mergedChunks,
+    chars: mergedChunks.reduce((sum, chunk) => sum + chunk.length, 0)
   };
 };
