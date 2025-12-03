@@ -624,7 +624,7 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
 
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
-    const testBox = currentBox + chunk;
+    const testBox = currentBox ? currentBox + '\n\n' + chunk : chunk;
     const testBoxLength = getTextValidLength(testBox);
 
     // 如果装入当前chunk后不超过盒子最大容量，则装入
