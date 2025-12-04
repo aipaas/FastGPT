@@ -613,9 +613,39 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
 
   // 特判：第一个分块如果小于400，直接合并到第二个分块
   if (chunks.length >= 2 && getTextValidLength(chunks[0]) < 400) {
-    chunks[1] = chunks[0] + chunks[1];
+    chunks[1] = chunks[0] + '\n\n' + chunks[1];
     chunks = chunks.slice(1);
   }
+
+  // 辅助函数：提取文本开头的连续 Markdown 标题
+  const extractLeadingHeaders = (text: string): string => {
+    const lines = text.split('\n');
+    let headers = '';
+    for (const line of lines) {
+      if (/^#{1,6}\s/.test(line.trim())) {
+        headers += line + '\n';
+      } else if (line.trim()) {
+        // 遇到非标题的非空行就停止
+        break;
+      }
+    }
+    return headers;
+  };
+
+  // 辅助函数：移除文本开头的 Markdown 标题
+  const removeLeadingHeaders = (text: string): string => {
+    const lines = text.split('\n');
+    let startIndex = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (/^#{1,6}\s/.test(lines[i].trim())) {
+        startIndex = i + 1;
+      } else if (lines[i].trim()) {
+        // 遇到非标题的非空行就停止
+        break;
+      }
+    }
+    return lines.slice(startIndex).join('\n');
+  };
 
   // 装箱式合并：从上往下装分块，装不下了就是一个新的分块
   const maxBoxSize = chunkSize * 1.2;
@@ -624,7 +654,20 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
 
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
-    const testBox = currentBox ? currentBox + '\n\n' + chunk : chunk;
+    
+    // 检测并去除重复的标题
+    let chunkToAdd = chunk;
+    if (currentBox) {
+      const currentBoxHeaders = extractLeadingHeaders(currentBox);
+      const chunkHeaders = extractLeadingHeaders(chunk);
+      
+      // 如果当前 chunk 的标题与 currentBox 的标题相同，去除 chunk 中的重复标题
+      if (currentBoxHeaders && chunkHeaders && currentBoxHeaders.trim() === chunkHeaders.trim()) {
+        chunkToAdd = removeLeadingHeaders(chunk);
+      }
+    }
+    
+    const testBox = currentBox ? currentBox + '\n\n' + chunkToAdd : chunk;
     const testBoxLength = getTextValidLength(testBox);
 
     // 如果装入当前chunk后不超过盒子最大容量，则装入
@@ -635,7 +678,7 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
       if (currentBox) {
         mergedChunks.push(currentBox);
       }
-      // 开始新盒子，装入当前chunk
+      // 开始新盒子，装入当前chunk（使用原始chunk，保留标题）
       currentBox = chunk;
     }
   }
