@@ -2,6 +2,8 @@ import { defaultMaxChunkSize } from '../../core/dataset/training/utils';
 import { getErrText } from '../error/utils';
 import { simpleText } from './tools';
 import { getTextValidLength } from './utils';
+import * as fs from 'fs';
+import * as path from 'path';
 
 export const CUSTOM_SPLIT_SIGN = '-----CUSTOM_SPLIT_SIGN-----';
 
@@ -62,8 +64,8 @@ const strIsMdTable = (str: string) => {
 
   return true;
 };
-const markdownTableSplit = (props: SplitProps): SplitResponse => {
-  let { text = '', chunkSize } = props;
+const markdownTableSplit = (props: SplitProps & { headerPrefix?: string }): SplitResponse => {
+  let { text = '', chunkSize, headerPrefix = '' } = props;
 
   // split by rows
   const splitText2Lines = text.split('\n').filter((line) => line.trim());
@@ -82,7 +84,7 @@ const markdownTableSplit = (props: SplitProps): SplitResponse => {
     .join(' | ')} |`;
 
   const chunks: string[] = [];
-  let chunk = `${header}
+  let chunk = `${headerPrefix}${header}
 ${mdSplitString}
 `;
 
@@ -93,7 +95,7 @@ ${mdSplitString}
     // Over size
     if (chunkLength + nextLineLength > chunkSize) {
       chunks.push(chunk);
-      chunk = `${header}
+      chunk = `${headerPrefix}${header}
 ${mdSplitString}
 `;
     }
@@ -146,8 +148,8 @@ const strIsHtmlTable = (str: string) => {
 
   return true;
 };
-const htmlTableSplit = (props: SplitProps): SplitResponse => {
-  let { text = '', chunkSize } = props;
+const htmlTableSplit = (props: SplitProps & { headerPrefix?: string }): SplitResponse => {
+  let { text = '', chunkSize, headerPrefix = '' } = props;
 
   try {
     // 提取完整的 table 标签及其属性
@@ -169,7 +171,7 @@ const htmlTableSplit = (props: SplitProps): SplitResponse => {
     const theadContent = theadMatch ? theadMatch[0] : '';
 
     const chunks: string[] = [];
-    let chunk = `${tableOpenTag}\n`;
+    let chunk = `${headerPrefix}${tableOpenTag}\n`;
 
     // 如果有 thead，使用 thead；否则使用第一个 tr
     if (theadContent) {
@@ -192,7 +194,7 @@ const htmlTableSplit = (props: SplitProps): SplitResponse => {
         chunks.push(chunk);
 
         // 开始新块，重新添加表头
-        chunk = `${tableOpenTag}\n`;
+        chunk = `${headerPrefix}${tableOpenTag}\n`;
         if (theadContent) {
           chunk += `${theadContent}\n<tbody>\n`;
         } else {
@@ -349,7 +351,7 @@ const commonSplit = (props: SplitProps): SplitResponse => {
 
     const splitTexts = replaceText.split(splitMarker).filter((part) => part.trim());
 
-    return splitTexts
+    const result = splitTexts
       .map((text) => {
         const matchTitle = isMarkdownSplit ? text.match(reg)?.[0] || '' : '';
         // 如果一个分块没有匹配到，则使用默认块大小，否则使用最大块大小
@@ -362,6 +364,8 @@ const commonSplit = (props: SplitProps): SplitResponse => {
         };
       })
       .filter((item) => !!item.title || !!item.text?.trim());
+    
+    return result;
   };
 
   /* Gets the overlap at the end of a text as the beginning of the next block */
@@ -448,22 +452,26 @@ const commonSplit = (props: SplitProps): SplitResponse => {
       );
 
       if (matchedHandler) {
+        // 与原始版本逻辑一致：先推出 lastText，再处理表格
         if (lastTextLen > 0) {
           chunks.push(lastText);
           lastText = '';
         }
+
+        // 构建完整的 headerPrefix
+        // 如果在 Markdown 步骤中，需要包含当前的 item.title（因为它还没有被添加到 parentTitle）
+        let headerPrefix = parentTitle;
+        if (isMarkdownStep && item.title) {
+          headerPrefix = parentTitle + item.title;
+        }
         
-        // 表格切分，不包含标题
         const { chunks: tableChunks } = matchedHandler.split({
           text: currentText,
-          chunkSize: chunkSize * 1.2
+          chunkSize: chunkSize * 1.2,
+          headerPrefix: headerPrefix
         });
-
-        // 给每个表格块都加上完整的标题 (parentTitle + item.title)
-        const fullTitle = parentTitle + item.title;
-        const chunksWithTitle = tableChunks.map(chunk => fullTitle ? `${fullTitle}${chunk}` : chunk);
         
-        chunks.push(...chunksWithTitle);
+        chunks.push(...tableChunks);
         continue;
       }
       
@@ -486,8 +494,14 @@ const commonSplit = (props: SplitProps): SplitResponse => {
         // 在合并最深级标题时，需要补充标题
         chunks.push(
           ...innerChunks.map(
-            (chunk) =>
-              step === markdownIndex + customRegLen ? `${parentTitle}${item.title}${chunk}` : chunk // 合并进 Markdown 分块时，需要补标题
+            (chunk) => {
+              // 如果 chunk 已经包含 parentTitle（来自表格分块），则不重复添加
+              const fullTitle = parentTitle + item.title;
+              if (step === markdownIndex + customRegLen) {
+                return chunk.startsWith(fullTitle) ? chunk : `${fullTitle}${chunk}`;
+              }
+              return chunk;
+            }
           )
         );
 
@@ -616,6 +630,28 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     .map((item) => item.chunks)
     .flat()
     .map((chunk) => simpleText(chunk));
+
+  // ===== 输出合并前的分块结果到文件 =====
+  try {
+    let beforeMergeContent = '# 合并前的分块结果\n\n';
+    beforeMergeContent += `## 总块数: ${chunks.length}\n\n`;
+    
+    chunks.forEach((chunk, index) => {
+      const chunkLength = getTextValidLength(chunk);
+      beforeMergeContent += `### 【块 ${index + 1}】\n\n`;
+      beforeMergeContent += `- **长度**: ${chunkLength}\n`;
+      beforeMergeContent += `- **内容预览**: ${chunk.substring(0, 100).replace(/\n/g, ' ')}...\n\n`;
+      beforeMergeContent += `**完整内容**:\n\n\`\`\`\n${chunk}\n\`\`\`\n\n`;
+      beforeMergeContent += '---\n\n';
+    });
+    
+    const beforeMergeFilePath = path.join(process.cwd(), 'split-result-before-merge.md');
+    fs.writeFileSync(beforeMergeFilePath, beforeMergeContent, 'utf8');
+    console.log(`合并前的分块结果已写入: ${beforeMergeFilePath}`);
+  } catch (error) {
+    console.error('写入合并前分块结果文件失败:', error);
+  }
+  // ===== 输出结束 =====
 
   // 特判：第一个分块如果小于400，直接合并到第二个分块
   if (chunks.length >= 2 && getTextValidLength(chunks[0]) < 400) {
@@ -785,6 +821,53 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
   if (currentBox) {
     mergedChunks.push(currentBox);
   }
+
+  // ===== 输出合并后的分块结果到文件 =====
+  try {
+    let afterMergeContent = '# 合并后的分块结果\n\n';
+    afterMergeContent += `## 总块数: ${mergedChunks.length}\n\n`;
+    
+    mergedChunks.forEach((chunk, index) => {
+      const chunkLength = getTextValidLength(chunk);
+      afterMergeContent += `### 【块 ${index + 1}】\n\n`;
+      afterMergeContent += `- **长度**: ${chunkLength}\n`;
+      afterMergeContent += `- **内容预览**: ${chunk.substring(0, 100).replace(/\n/g, ' ')}...\n\n`;
+      afterMergeContent += `**完整内容**:\n\n\`\`\`\n${chunk}\n\`\`\`\n\n`;
+      afterMergeContent += '---\n\n';
+    });
+    
+    const afterMergeFilePath = path.join(process.cwd(), 'split-result-after-merge.md');
+    fs.writeFileSync(afterMergeFilePath, afterMergeContent, 'utf8');
+    console.log(`合并后的分块结果已写入: ${afterMergeFilePath}`);
+    
+    // 生成对比文档
+    let comparisonContent = '# 分块结果对比\n\n';
+    comparisonContent += `| 项目 | 合并前 | 合并后 |\n`;
+    comparisonContent += `|------|--------|--------|\n`;
+    comparisonContent += `| 总块数 | ${chunks.length} | ${mergedChunks.length} |\n`;
+    comparisonContent += `| 总字符数 | ${chunks.reduce((sum, chunk) => sum + chunk.length, 0)} | ${mergedChunks.reduce((sum, chunk) => sum + chunk.length, 0)} |\n\n`;
+    
+    comparisonContent += '## 合并前的分块\n\n';
+    chunks.forEach((chunk, index) => {
+      const chunkLength = getTextValidLength(chunk);
+      comparisonContent += `### 【块 ${index + 1}】长度: ${chunkLength}\n\n`;
+      comparisonContent += `\`\`\`\n${chunk}\n\`\`\`\n\n`;
+    });
+    
+    comparisonContent += '\n---\n\n## 合并后的分块\n\n';
+    mergedChunks.forEach((chunk, index) => {
+      const chunkLength = getTextValidLength(chunk);
+      comparisonContent += `### 【块 ${index + 1}】长度: ${chunkLength}\n\n`;
+      comparisonContent += `\`\`\`\n${chunk}\n\`\`\`\n\n`;
+    });
+    
+    const comparisonFilePath = path.join(process.cwd(), 'split-result-comparison.md');
+    fs.writeFileSync(comparisonFilePath, comparisonContent, 'utf8');
+    console.log(`对比结果已写入: ${comparisonFilePath}`);
+  } catch (error) {
+    console.error('写入合并后分块结果文件失败:', error);
+  }
+  // ===== 输出结束 =====
 
   return {
     chunks: mergedChunks,
