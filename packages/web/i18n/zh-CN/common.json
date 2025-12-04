@@ -1370,5 +1370,7 @@
   "database_sql_query": "数据库检索的 SQL 语句",
   "search_result": "检索结果",
   "comma": "、",
-  "set_avatar_in_edit_modal": "点击设置头像"
+  "set_avatar_in_edit_modal": "点击设置头像",
+  "select_time": "请选择时间",
+  "comma_symbol": "，"
 }
