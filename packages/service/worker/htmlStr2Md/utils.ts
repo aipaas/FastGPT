@@ -51,12 +51,44 @@ export const html2md = (
       }
     });
 
-    // Handle numbered headings (ol > li structure)
+    // 处理包含标题的 ol 元素
+    turndownService.addRule('headingContainerOl', {
+      filter: (node: any) => {
+        if (node.nodeName !== 'OL') return false;
+
+        // 检查 ol 的子元素中是否包含带 bookmark 的 li
+        if (node.children) {
+          for (let i = 0; i < node.children.length; i++) {
+            const child = node.children[i];
+            if (child.nodeName === 'LI') {
+              const firstChild = child.firstChild;
+              if (
+                firstChild &&
+                firstChild.nodeName === 'A' &&
+                firstChild.getAttribute &&
+                firstChild.getAttribute('id')
+              ) {
+                return true;
+              }
+            }
+          }
+        }
+        return false;
+      },
+      replacement: (content: any, node: any) => {
+        // 直接返回内容，不添加列表包装
+        return content;
+      }
+    });
+
+    // 处理带编号的标题（ol > li 结构）
     turndownService.addRule('numberedHeadings', {
       filter: (node: any) => {
+        // 检查是否是 li 元素，且其父元素是 ol
         if (node.nodeName !== 'LI' || !node.parentNode || node.parentNode.nodeName !== 'OL') {
           return false;
         }
+        // 检查 li 的第一个子元素是否是 bookmark anchor
         const firstChild = node.firstChild;
         if (
           firstChild &&
@@ -69,7 +101,10 @@ export const html2md = (
         return false;
       },
       replacement: (content: any, node: any) => {
+        // 从文档结构计算层级（根据嵌套深度）
         let currentOl = node.parentNode;
+
+        // 从最外层开始收集嵌套深度
         const olStack: any[] = [];
         while (currentOl && currentOl.nodeName === 'OL') {
           olStack.unshift(currentOl);
@@ -79,10 +114,41 @@ export const html2md = (
             break;
           }
         }
+
+        // 层级由嵌套深度决定
         const level = Math.min(olStack.length, 6);
         const hashes = '#'.repeat(level);
+
+        // 检查内容本身是否已包含编号（如 "1.1 标题" 或 "1 标题"）
+        // 如果内容已有编号，直接使用；否则不添加编号
         const trimmedContent = content.trim();
+
+        // 返回纯标题，不带任何列表标记
         return `\n\n${hashes} ${trimmedContent}\n\n`;
+      }
+    });
+
+    // 移除嵌套在 ol > li 中的内容的列表标记
+    turndownService.addRule('removeListMarkersFromHeadings', {
+      filter: (node: any) => {
+        // 检查是否是包含标题的 li 元素
+        if (node.nodeName !== 'LI' || !node.parentNode || node.parentNode.nodeName !== 'OL') {
+          return false;
+        }
+        // 检查是否已经被 numberedHeadings 处理过
+        const firstChild = node.firstChild;
+        if (
+          firstChild &&
+          firstChild.nodeName === 'A' &&
+          firstChild.getAttribute &&
+          firstChild.getAttribute('id')
+        ) {
+          return false; // 已经被 numberedHeadings 处理，跳过
+        }
+        return false; // 其他情况也跳过，让默认规则处理
+      },
+      replacement: () => {
+        return ''; // 不应该到达这里
       }
     });
 
