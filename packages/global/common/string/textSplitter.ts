@@ -452,12 +452,18 @@ const commonSplit = (props: SplitProps): SplitResponse => {
           chunks.push(lastText);
           lastText = '';
         }
+        
+        // 表格切分，不包含标题
         const { chunks: tableChunks } = matchedHandler.split({
           text: currentText,
           chunkSize: chunkSize * 1.2
         });
 
-        chunks.push(...tableChunks);
+        // 给每个表格块都加上完整的标题 (parentTitle + item.title)
+        const fullTitle = parentTitle + item.title;
+        const chunksWithTitle = tableChunks.map(chunk => fullTitle ? `${fullTitle}${chunk}` : chunk);
+        
+        chunks.push(...chunksWithTitle);
         continue;
       }
       
