@@ -613,17 +613,17 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
 
   // 特判：第一个分块如果小于400，直接合并到第二个分块
   if (chunks.length >= 2 && getTextValidLength(chunks[0]) < 400) {
-    chunks[1] = chunks[0] + '\n\n' + chunks[1];
+    chunks[1] = chunks[0] + '\n' + chunks[1];
     chunks = chunks.slice(1);
   }
 
-  // 辅助函数：提取文本开头的连续 Markdown 标题
-  const extractLeadingHeaders = (text: string): string => {
+  // 辅助函数：提取文本开头的连续 Markdown 标题（返回数组）
+  const extractLeadingHeadersArray = (text: string): string[] => {
     const lines = text.split('\n');
-    let headers = '';
+    const headers: string[] = [];
     for (const line of lines) {
       if (/^#{1,6}\s/.test(line.trim())) {
-        headers += line + '\n';
+        headers.push(line);
       } else if (line.trim()) {
         // 遇到非标题的非空行就停止
         break;
@@ -632,12 +632,29 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     return headers;
   };
 
-  // 辅助函数：移除文本开头的 Markdown 标题
-  const removeLeadingHeaders = (text: string): string => {
+  // 辅助函数：找出两个标题数组的共同前缀长度
+  const getCommonHeaderPrefixLength = (headers1: string[], headers2: string[]): number => {
+    let count = 0;
+    const minLen = Math.min(headers1.length, headers2.length);
+    for (let i = 0; i < minLen; i++) {
+      if (headers1[i].trim() === headers2[i].trim()) {
+        count++;
+      } else {
+        break;
+      }
+    }
+    return count;
+  };
+
+  // 辅助函数：移除文本开头指定数量的 Markdown 标题
+  const removeLeadingHeadersCount = (text: string, count: number): string => {
+    if (count === 0) return text;
     const lines = text.split('\n');
+    let removed = 0;
     let startIndex = 0;
-    for (let i = 0; i < lines.length; i++) {
+    for (let i = 0; i < lines.length && removed < count; i++) {
       if (/^#{1,6}\s/.test(lines[i].trim())) {
+        removed++;
         startIndex = i + 1;
       } else if (lines[i].trim()) {
         // 遇到非标题的非空行就停止
@@ -647,23 +664,73 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     return lines.slice(startIndex).join('\n');
   };
 
-  // 装箱式合并：从上往下装分块，装不下了就是一个新的分块
+  // 第一步：对小于400的连续小块进行两两合并（多轮迭代直到无法继续合并）
+  const smallChunkThreshold = 400;
+  let preProcessedChunks = [...chunks];
+  let hasSmallChunks = true;
+
+  while (hasSmallChunks) {
+    const tempChunks: string[] = [];
+    let i = 0;
+    hasSmallChunks = false;
+
+    while (i < preProcessedChunks.length) {
+      const currentChunk = preProcessedChunks[i];
+      const currentLength = getTextValidLength(currentChunk);
+
+      // 如果当前块小于阈值且还有下一个块
+      if (currentLength < smallChunkThreshold && i + 1 < preProcessedChunks.length) {
+        const nextChunk = preProcessedChunks[i + 1];
+        const nextLength = getTextValidLength(nextChunk);
+
+        // 如果下一个块也小于阈值，则合并
+        if (nextLength < smallChunkThreshold) {
+          // 检测并去除重复的父标题
+          const currentHeaders = extractLeadingHeadersArray(currentChunk);
+          const nextHeaders = extractLeadingHeadersArray(nextChunk);
+          const commonPrefixLength = getCommonHeaderPrefixLength(currentHeaders, nextHeaders);
+          
+          const nextChunkToAdd = commonPrefixLength > 0 
+            ? removeLeadingHeadersCount(nextChunk, commonPrefixLength)
+            : nextChunk;
+
+          const mergedChunk = currentChunk + '\n\n' + nextChunkToAdd;
+          tempChunks.push(mergedChunk);
+          i += 2; // 跳过下一个块
+          hasSmallChunks = true; // 标记还有小块，可能需要继续合并
+          continue;
+        }
+      }
+
+      // 无法合并，直接添加当前块
+      tempChunks.push(currentChunk);
+      i++;
+    }
+
+    preProcessedChunks = tempChunks;
+  }
+
+  // 第二步：装箱式合并 - 避免小块单独成块
   const maxBoxSize = chunkSize * 1.2;
   const mergedChunks: string[] = [];
   let currentBox = '';
 
-  for (let i = 0; i < chunks.length; i++) {
-    const chunk = chunks[i];
+  for (let i = 0; i < preProcessedChunks.length; i++) {
+    const chunk = preProcessedChunks[i];
+    const chunkLength = getTextValidLength(chunk);
     
-    // 检测并去除重复的标题
+    // 检测并去除重复的父标题
     let chunkToAdd = chunk;
     if (currentBox) {
-      const currentBoxHeaders = extractLeadingHeaders(currentBox);
-      const chunkHeaders = extractLeadingHeaders(chunk);
+      const currentBoxHeaders = extractLeadingHeadersArray(currentBox);
+      const chunkHeaders = extractLeadingHeadersArray(chunk);
       
-      // 如果当前 chunk 的标题与 currentBox 的标题相同，去除 chunk 中的重复标题
-      if (currentBoxHeaders && chunkHeaders && currentBoxHeaders.trim() === chunkHeaders.trim()) {
-        chunkToAdd = removeLeadingHeaders(chunk);
+      // 找出共同的父标题前缀长度
+      const commonPrefixLength = getCommonHeaderPrefixLength(currentBoxHeaders, chunkHeaders);
+      
+      // 如果有共同的父标题，去除 chunk 中的重复父标题
+      if (commonPrefixLength > 0) {
+        chunkToAdd = removeLeadingHeadersCount(chunk, commonPrefixLength);
       }
     }
     
@@ -674,12 +741,37 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     if (testBoxLength <= maxBoxSize) {
       currentBox = testBox;
     } else {
-      // 装不下了，当前盒子作为一个新分块
-      if (currentBox) {
-        mergedChunks.push(currentBox);
+      // 装不下了，需要判断当前盒子是否太小
+      const currentBoxLength = getTextValidLength(currentBox);
+      
+      // 如果当前盒子小于400，强制装入当前chunk（即使超过maxBoxSize）
+      if (currentBoxLength < smallChunkThreshold && currentBox) {
+        currentBox = testBox;
+      } else {
+        // 当前盒子足够大，可以独立成块
+        if (currentBox) {
+          mergedChunks.push(currentBox);
+        }
+        
+        // 开始新盒子，装入当前chunk（使用原始chunk，保留标题）
+        currentBox = chunk;
+        
+        // 检查当前chunk是否太小，如果是最后一个chunk则无所谓，否则强制与下一个合并
+        if (chunkLength < smallChunkThreshold && i < preProcessedChunks.length - 1) {
+          // 当前chunk太小，尝试与下一个chunk合并
+          const nextChunk = preProcessedChunks[i + 1];
+          const nextHeaders = extractLeadingHeadersArray(nextChunk);
+          const currentHeaders = extractLeadingHeadersArray(chunk);
+          const nextCommonPrefixLength = getCommonHeaderPrefixLength(currentHeaders, nextHeaders);
+          
+          const nextChunkToAdd = nextCommonPrefixLength > 0
+            ? removeLeadingHeadersCount(nextChunk, nextCommonPrefixLength)
+            : nextChunk;
+          
+          currentBox = chunk + '\n\n' + nextChunkToAdd;
+          i++; // 跳过下一个chunk
+        }
       }
-      // 开始新盒子，装入当前chunk（使用原始chunk，保留标题）
-      currentBox = chunk;
     }
   }
 
