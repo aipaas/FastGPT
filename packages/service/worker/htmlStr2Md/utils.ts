@@ -164,12 +164,21 @@ export const html2md = (
           return false;
         }
         const text = node.textContent || '';
-        if (text.trim() === '' || (node.innerHTML && node.innerHTML.trim() === '<br>')) {
+        const innerHTML = node.innerHTML || '';
+
+        // 如果段落包含图片，不视为空段落
+        if (innerHTML.includes('<img')) {
+          return false;
+        }
+
+        // 如果段落只包含空白字符或只有 br 标签
+        if (text.trim() === '' || innerHTML.trim() === '<br>') {
           return true;
         }
         return false;
       },
       replacement: () => {
+        // 返回两个换行符，产生一个空行
         return '\n\n';
       }
     });
