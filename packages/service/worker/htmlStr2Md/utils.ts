@@ -44,12 +44,12 @@ export const html2md = (
     turndownService.use(turndownPluginGfm.gfm);
 
     // Keep table HTML format instead of converting to Markdown
-    // turndownService.addRule('keepTableAsHtml', {
-    //   filter: ['table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'],
-    //   replacement: (_content: any, node: any) => {
-    //     return node.outerHTML;
-    //   }
-    // });
+    turndownService.addRule('keepTableAsHtml', {
+      filter: ['table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'],
+      replacement: (_content: any, node: any) => {
+        return node.outerHTML;
+      }
+    });
 
     // 处理包含标题的 ol 元素
     turndownService.addRule('headingContainerOl', {
