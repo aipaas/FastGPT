@@ -96,7 +96,12 @@ export const html2md = (
           firstChild.getAttribute &&
           firstChild.getAttribute('id')
         ) {
-          return true;
+          // 只匹配以 _Toc 开头的 bookmark（这些是目录/标题）
+          // 排除 _Hlk 开头的 bookmark（这些是超链接/正文书签）
+          const bookmarkId = firstChild.getAttribute('id');
+          if (bookmarkId && bookmarkId.startsWith('_Toc')) {
+            return true;
+          }
         }
         return false;
       },
