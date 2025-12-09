@@ -19,6 +19,9 @@ import { DatasetDataIndexTypeEnum } from '@fastgpt/global/core/dataset/data/cons
 import { countPromptTokens } from '@fastgpt/service/common/string/tiktoken';
 import { deleteDatasetImage } from '@fastgpt/service/core/dataset/image/controller';
 import { text2Chunks } from '@fastgpt/service/worker/function';
+import { getDatasetSynonymConfig } from '@fastgpt/service/core/dataset/indexTransform/controller';
+import { applySynonymTransform } from '@fastgpt/service/core/dataset/indexTransform/utils';
+import { addLog } from '@fastgpt/service/common/system/log';
 
 const formatIndexes = async ({
   indexes = [],
@@ -192,12 +195,59 @@ export async function insertData2Dataset({
   const embModel = getEmbeddingModel(embeddingModel);
   indexSize = Math.min(embModel.maxToken, indexSize);
 
-  // 1. Get vector indexes and insert
+  // ========== Synonym Normalization (Before Index Generation) ==========
+  let normalizedQ = q;
+  let normalizedA = a;
+  let qTransformations: any[] = [];
+  let aTransformations: any[] = [];
+  let synonymFileId: string | undefined;
+
+  try {
+    // Check if dataset has synonym configuration
+    const synonymConfig = await getDatasetSynonymConfig({
+      teamId: String(teamId),
+      datasetId: String(datasetId)
+    });
+
+    if (synonymConfig) {
+      addLog.info('[Synonym] Applying synonym normalization', {
+        datasetId,
+        synonymFileId: synonymConfig.synonymFileId
+      });
+
+      synonymFileId = synonymConfig.synonymFileId;
+      const { synonymDict, synonymMappingMap } = synonymConfig;
+
+      // Apply synonym transformation to q
+      const qResult = applySynonymTransform(q, synonymDict, synonymMappingMap);
+      normalizedQ = qResult.transformedText;
+      qTransformations = qResult.transformations;
+
+      // Apply synonym transformation to a (if exists)
+      if (a) {
+        const aResult = applySynonymTransform(a, synonymDict, synonymMappingMap);
+        normalizedA = aResult.transformedText;
+        aTransformations = aResult.transformations;
+      }
+
+      if (qTransformations.length > 0 || aTransformations.length > 0) {
+        addLog.info('[Synonym] Normalization completed', {
+          qTransformCount: qTransformations.length,
+          aTransformCount: aTransformations.length
+        });
+      }
+    }
+  } catch (error) {
+    // Log error but don't block the indexing process
+    addLog.error('[Synonym] Failed to apply synonym normalization', error);
+  }
+
+  // 1. Get vector indexes and insert (use normalized text)
   // Empty indexes check, if empty, create default index
   const newIndexes = await formatIndexes({
     indexes,
-    q,
-    a,
+    q: normalizedQ,
+    a: normalizedA,
     indexSize,
     maxIndexSize: embModel.maxToken,
     indexPrefix
@@ -216,7 +266,7 @@ export async function insertData2Dataset({
     dataId: insertIds[index]
   }));
 
-  // 2. Create mongo data
+  // 2. Create mongo data (store normalized q and a)
   const [{ _id }] = await MongoDatasetData.create(
     [
       {
@@ -224,8 +274,8 @@ export async function insertData2Dataset({
         tmbId,
         datasetId,
         collectionId,
-        q,
-        a,
+        q: normalizedQ,
+        a: normalizedA,
         imageId,
         imageDescMap,
         chunkIndex,
@@ -236,7 +286,7 @@ export async function insertData2Dataset({
     { session, ordered: true }
   );
 
-  // 3. Create mongo data text
+  // 3. Create mongo data text (use normalized text for full-text search)
   await MongoDatasetDataText.create(
     [
       {
@@ -244,7 +294,7 @@ export async function insertData2Dataset({
         datasetId,
         collectionId,
         dataId: _id,
-        fullTextToken: await jiebaSplit({ text: `${q}\n${a}`.trim() })
+        fullTextToken: await jiebaSplit({ text: `${normalizedQ}\n${normalizedA}`.trim() })
       }
     ],
     { session, ordered: true }

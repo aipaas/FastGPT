@@ -416,3 +416,22 @@ export type DatasetSynonymMappingSchemaType = {
   createdTime: Date;
   updatedTime: Date;
 };
+
+/**
+ * 文本转换记录（单个转换项）
+ * 记录一次同义词替换的详细信息
+ */
+export type TransformationRecordType = {
+  // 在原始文本中的位置信息
+  originalStartPos: number; // 原始文本中的起始位置（字符索引）
+  originalEndPos: number; // 原始文本中的结束位置（字符索引）
+  originalTerm: string; // 原始词汇（非标准词）
+
+  // 在转换后文本中的位置信息
+  transformedStartPos: number; // 转换后文本中的起始位置（字符索引）
+  transformedEndPos: number; // 转换后文本中的结束位置（字符索引）
+  standardizedTerm: string; // 标准化词
+
+  // 关联信息
+  synonymMappingId: string; // 关联的同义词映射记录ID（MongoSynonymMapping._id）
+};

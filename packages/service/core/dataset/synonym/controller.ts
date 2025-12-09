@@ -2,6 +2,7 @@ import Papa from 'papaparse';
 import { MongoDatasetSynonym } from './schema';
 import { MongoDatasetSynonymMapping } from './mappingSchema';
 import { MongoDataset } from '../schema';
+import { MongoDatasetCollection } from '../collection/schema';
 import { BucketNameEnum } from '@fastgpt/global/common/file/constants';
 import {
   uploadFile,
@@ -18,6 +19,12 @@ import * as iconv from 'iconv-lite';
 import { DatasetErrEnum } from '@fastgpt/global/common/error/code/dataset';
 import { CommonErrEnum } from '@fastgpt/global/common/error/code/common';
 import { mongoSessionRun } from '../../../common/mongo/sessionRun';
+import { delCollection } from '../collection/controller';
+import { DatasetCollectionDataProcessModeEnum } from '@fastgpt/global/core/dataset/constants';
+import { readFileContentFromMongo } from '../../../common/file/gridfs/controller';
+import { collectionTagsToTagLabel } from '../collection/utils';
+import { createCollectionAndInsertData } from '../collection/controller';
+import { addLog } from '../../../common/system/log';
 
 /**
  * CSV同义词文件解析结果
@@ -105,7 +112,7 @@ export async function parseSynonymCSV(fileContent: string): Promise<ParsedSynony
           reject(error);
         }
       },
-      error: (error) => {
+      error: (_error: any) => {
         reject(new Error(DatasetErrEnum.synonymFileParseFailed));
       }
     });
@@ -123,7 +130,7 @@ export async function readSynonymFileFromGridFS(fileId: string): Promise<string>
     fileId
   });
 
-  const buffer = await gridFsStream2Buffer(fileStream);
+  const buffer = await gridFsStream2Buffer(fileStream as any);
 
   // 检测并处理BOM (Byte Order Mark)
   let offset = 0;
@@ -284,6 +291,13 @@ export async function uploadSynonymFile({
       return synonymFile;
     });
 
+    // 重新训练知识库下的所有Collection
+    await retrainDatasetCollections({
+      teamId,
+      datasetId,
+      tmbId: uploaderId
+    });
+
     return result.toObject();
   } catch (error) {
     // 如果过程中出错且已上传文件，清理GridFS中的孤儿文件
@@ -326,27 +340,40 @@ export async function deleteSynonymFile({
     throw new Error(DatasetErrEnum.synonymFileNotExist);
   }
 
-  // 2. 删除GridFS中的文件
+  // 2. 由于我们现在直接重新训练所有Collection，不需要恢复转换数据
+  // 这一步被跳过，因为重新训练会自然应用新的同义词配置
+
+  // 3. 删除GridFS中的文件
   await delFileByFileIdList({
     bucketName: BucketNameEnum.dataset,
     fileIdList: [String(synonymFile.fileId)]
   });
 
-  // 3. 删除所有相关的同义词映射
+  // 4. 删除所有相关的同义词映射
   await MongoDatasetSynonymMapping.deleteMany({
     synonymFileId: synonymFile._id
   });
 
-  // 4. 删除同义词文件元数据记录
+  // 5. 删除同义词文件元数据记录
   await MongoDatasetSynonym.deleteOne({
     _id: synonymFile._id
   });
 
-  // 5. 更新知识库的synonymFiles字段
+  // 6. 更新知识库的synonymFiles字段
   await MongoDataset.findByIdAndUpdate(datasetId, {
     $pull: { synonymFiles: synonymFile._id }
   });
+
+  // 7. 重新训练知识库下的所有Collection
+  await retrainDatasetCollections({
+    teamId,
+    datasetId,
+    tmbId: String(synonymFile.uploaderId)
+  });
 }
+
+// 注意：由于现在直接重新训练所有Collection，不再需要恢复转换关系数据
+// restoreSynonymTransformedData 函数已被移除
 
 /**
  * 获取知识库的同义词文件列表
@@ -453,4 +480,106 @@ export async function batchGetSynonymMappings({
   });
 
   return result;
+}
+
+/**
+ * 重新训练知识库下的所有Collection
+ * 当同义词文件上传或删除时，触发所有Collection的重新训练
+ *
+ * @param params - 重新训练参数
+ */
+async function retrainDatasetCollections({
+  teamId,
+  datasetId,
+  tmbId
+}: {
+  teamId: string;
+  datasetId: string;
+  tmbId: string;
+}): Promise<void> {
+  try {
+    addLog.info(`[Synonym Retraining] Starting retraining for dataset: ${datasetId}`);
+
+    // 1. 获取知识库下的所有Collection
+    const collections = await MongoDatasetCollection.find({
+      teamId: new Types.ObjectId(teamId),
+      datasetId: new Types.ObjectId(datasetId)
+    }).lean();
+
+    if (collections.length === 0) {
+      addLog.info(`[Synonym Retraining] No collections found for dataset: ${datasetId}`);
+      return;
+    }
+
+    addLog.info(`[Synonym Retraining] Found ${collections.length} collections to retrain`);
+
+    // 2. 对每个Collection进行重新训练
+    for (const collection of collections) {
+      try {
+        addLog.info(`[Synonym Retraining] Retraining collection: ${collection._id}`);
+
+        // 使用事务确保原子性
+        await mongoSessionRun(async (session) => {
+          // 删除原有的Collection数据（保留文件和图片）
+          await delCollection({
+            collections: [collection],
+            session,
+            delImg: false,
+            delFile: false
+          });
+
+          // 检查是否需要解析CSV模板
+          const isTemplate =
+            collection.trainingType === DatasetCollectionDataProcessModeEnum.template;
+          let rawText: string | undefined;
+
+          if (isTemplate && collection.fileId) {
+            const { rawText: rawTextContent } = await readFileContentFromMongo({
+              teamId,
+              tmbId: collection.tmbId,
+              bucketName: BucketNameEnum.dataset,
+              fileId: collection.fileId,
+              customPdfParse: false,
+              getFormatText: false
+            });
+            rawText = rawTextContent;
+          }
+
+          // 获取数据集信息
+          const dataset = await MongoDataset.findById(collection.datasetId).session(session).lean();
+          if (!dataset) {
+            throw new Error(`Dataset not found: ${collection.datasetId}`);
+          }
+
+          // 重新创建Collection并插入数据
+          await createCollectionAndInsertData({
+            dataset,
+            rawText,
+            backupParse: isTemplate,
+            createCollectionParams: {
+              ...collection,
+              teamId,
+              tmbId,
+              updateTime: new Date(),
+              tags: await collectionTagsToTagLabel({
+                datasetId,
+                tags: collection.tags
+              })
+            },
+            session
+          });
+        });
+
+        addLog.info(`[Synonym Retraining] Successfully retrained collection: ${collection._id}`);
+      } catch (error) {
+        addLog.error(`[Synonym Retraining] Failed to retrain collection: ${collection._id}`, error);
+        // 继续处理其他Collection，不因为单个Collection失败而停止
+      }
+    }
+
+    addLog.info(`[Synonym Retraining] Completed retraining for dataset: ${datasetId}`);
+  } catch (error) {
+    addLog.error(`[Synonym Retraining] Error during retraining for dataset: ${datasetId}`, error);
+    throw error;
+  }
 }
