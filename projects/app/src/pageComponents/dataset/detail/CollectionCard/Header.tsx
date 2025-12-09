@@ -805,9 +805,17 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
       {isOpenFileUploadModal && (
         <FileUploadModal
           isOpen={isOpenFileUploadModal}
-          onClose={onCloseFileUploadModal}
+          onClose={() => {
+            onCloseFileUploadModal();
+            getData(pageNum); // 刷新列表
+          }}
           onSuccess={() => {
             getData(pageNum); // 刷新列表
+            toast({
+              position: 'top',
+              status: 'success',
+              title: t('common:import_success')
+            });
           }}
           uploadApi={handleFileUpload}
           maxFiles={10}
