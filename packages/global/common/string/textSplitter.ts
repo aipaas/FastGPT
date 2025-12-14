@@ -2,8 +2,6 @@ import { defaultMaxChunkSize } from '../../core/dataset/training/utils';
 import { getErrText } from '../error/utils';
 import { simpleText } from './tools';
 import { getTextValidLength } from './utils';
-import * as fs from 'fs';
-import * as path from 'path';
 
 export const CUSTOM_SPLIT_SIGN = '-----CUSTOM_SPLIT_SIGN-----';
 
@@ -114,16 +112,6 @@ ${mdSplitString}
 
 // 判断字符串是否为HTML的表格形式
 const strIsHtmlTable = (str: string) => {
-  // 检查是否包含 table 标签
-  if (!str.includes('<table')) {
-    return false;
-  }
-
-  // 检查是否包含结束标签
-  if (!str.includes('</table>')) {
-    return false;
-  }
-
   const trimmedStr = str.trim();
   
   // 检查是否以 <table 开头（严格检查）
@@ -631,28 +619,6 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     .flat()
     .map((chunk) => simpleText(chunk));
 
-  // ===== 输出合并前的分块结果到文件 =====
-  try {
-    let beforeMergeContent = '# 合并前的分块结果\n\n';
-    beforeMergeContent += `## 总块数: ${chunks.length}\n\n`;
-    
-    chunks.forEach((chunk, index) => {
-      const chunkLength = getTextValidLength(chunk);
-      beforeMergeContent += `### 【块 ${index + 1}】\n\n`;
-      beforeMergeContent += `- **长度**: ${chunkLength}\n`;
-      beforeMergeContent += `- **内容预览**: ${chunk.substring(0, 100).replace(/\n/g, ' ')}...\n\n`;
-      beforeMergeContent += `**完整内容**:\n\n\`\`\`\n${chunk}\n\`\`\`\n\n`;
-      beforeMergeContent += '---\n\n';
-    });
-    
-    const beforeMergeFilePath = path.join(process.cwd(), 'split-result-before-merge.md');
-    fs.writeFileSync(beforeMergeFilePath, beforeMergeContent, 'utf8');
-    console.log(`合并前的分块结果已写入: ${beforeMergeFilePath}`);
-  } catch (error) {
-    console.error('写入合并前分块结果文件失败:', error);
-  }
-  // ===== 输出结束 =====
-
   // 特判：第一个分块如果小于400，直接合并到第二个分块
   if (chunks.length >= 2 && getTextValidLength(chunks[0]) < 400) {
     chunks[1] = chunks[0] + '\n' + chunks[1];
@@ -821,53 +787,6 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
   if (currentBox) {
     mergedChunks.push(currentBox);
   }
-
-  // ===== 输出合并后的分块结果到文件 =====
-  try {
-    let afterMergeContent = '# 合并后的分块结果\n\n';
-    afterMergeContent += `## 总块数: ${mergedChunks.length}\n\n`;
-    
-    mergedChunks.forEach((chunk, index) => {
-      const chunkLength = getTextValidLength(chunk);
-      afterMergeContent += `### 【块 ${index + 1}】\n\n`;
-      afterMergeContent += `- **长度**: ${chunkLength}\n`;
-      afterMergeContent += `- **内容预览**: ${chunk.substring(0, 100).replace(/\n/g, ' ')}...\n\n`;
-      afterMergeContent += `**完整内容**:\n\n\`\`\`\n${chunk}\n\`\`\`\n\n`;
-      afterMergeContent += '---\n\n';
-    });
-    
-    const afterMergeFilePath = path.join(process.cwd(), 'split-result-after-merge.md');
-    fs.writeFileSync(afterMergeFilePath, afterMergeContent, 'utf8');
-    console.log(`合并后的分块结果已写入: ${afterMergeFilePath}`);
-    
-    // 生成对比文档
-    let comparisonContent = '# 分块结果对比\n\n';
-    comparisonContent += `| 项目 | 合并前 | 合并后 |\n`;
-    comparisonContent += `|------|--------|--------|\n`;
-    comparisonContent += `| 总块数 | ${chunks.length} | ${mergedChunks.length} |\n`;
-    comparisonContent += `| 总字符数 | ${chunks.reduce((sum, chunk) => sum + chunk.length, 0)} | ${mergedChunks.reduce((sum, chunk) => sum + chunk.length, 0)} |\n\n`;
-    
-    comparisonContent += '## 合并前的分块\n\n';
-    chunks.forEach((chunk, index) => {
-      const chunkLength = getTextValidLength(chunk);
-      comparisonContent += `### 【块 ${index + 1}】长度: ${chunkLength}\n\n`;
-      comparisonContent += `\`\`\`\n${chunk}\n\`\`\`\n\n`;
-    });
-    
-    comparisonContent += '\n---\n\n## 合并后的分块\n\n';
-    mergedChunks.forEach((chunk, index) => {
-      const chunkLength = getTextValidLength(chunk);
-      comparisonContent += `### 【块 ${index + 1}】长度: ${chunkLength}\n\n`;
-      comparisonContent += `\`\`\`\n${chunk}\n\`\`\`\n\n`;
-    });
-    
-    const comparisonFilePath = path.join(process.cwd(), 'split-result-comparison.md');
-    fs.writeFileSync(comparisonFilePath, comparisonContent, 'utf8');
-    console.log(`对比结果已写入: ${comparisonFilePath}`);
-  } catch (error) {
-    console.error('写入合并后分块结果文件失败:', error);
-  }
-  // ===== 输出结束 =====
 
   return {
     chunks: mergedChunks,
