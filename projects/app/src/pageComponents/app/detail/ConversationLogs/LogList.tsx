@@ -47,13 +47,12 @@ import UserBox from '@fastgpt/web/components/common/UserBox';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import EmptyTip from '@fastgpt/web/components/common/EmptyTip';
 import dynamic from 'next/dynamic';
-import type { HeaderControlProps } from '../Logs/LogChart';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 import MyBox from '@fastgpt/web/components/common/MyBox';
 import { useContextSelector } from 'use-context-selector';
 import { AppContext } from '../context';
 
-const DetailLogsModal = dynamic(() => import('../Logs/DetailLogsModal'));
+const DetailLogs = dynamic(() => import('./DetailLogs'));
 
 // 反馈筛选枚举
 export enum FeedbackFilterEnum {
@@ -502,7 +501,7 @@ const LogList = () => {
       )}
 
       {!!detailLogsId && (
-        <DetailLogsModal
+        <DetailLogs
           appId={appId}
           chatId={detailLogsId}
           onClose={() => {

@@ -139,7 +139,8 @@ const ChatItem = (props: Props) => {
           borderRadius: '8px 0 8px 8px',
           justifyContent: 'flex-end',
           textAlign: 'right',
-          bg: 'primary.100'
+          bg: 'primary.100',
+          color: 'white'
         }
       : {
           order: 1,
@@ -348,6 +349,7 @@ const ChatItem = (props: Props) => {
           <Card
             {...MessageCardStyle}
             bg={styleMap.bg}
+            color={styleMap.color}
             borderRadius={styleMap.borderRadius}
             textAlign={'left'}
           >
