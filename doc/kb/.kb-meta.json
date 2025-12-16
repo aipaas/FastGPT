@@ -1,0 +1,21 @@
+{
+  "generated_at": "2025-12-16T08:00:00.000Z",
+  "git_commit": "a97c279ba095c2927cc2d17bc8566b77dc74884a",
+  "git_branch": "develop-1.0.6",
+  "generator_version": "1.0.0",
+  "repository_info": {
+    "primary_language": "TypeScript",
+    "frameworks": ["NextJS", "React", "ChakraUI", "MongoDB", "PostgreSQL", "Milvus", "Redis", "NestJS"],
+    "is_library": false,
+    "has_api": true
+  },
+  "repository_dependencies": [
+    "MongoDB",
+    "PostgreSQL",
+    "Milvus",
+    "Redis",
+    "OpenAI",
+    "AIProviders",
+    "ExternalAPIs"
+  ]
+}
