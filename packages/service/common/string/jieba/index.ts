@@ -1584,8 +1584,8 @@ export async function jiebaSplitWithCustomDict({
   const cacheKey = generateCacheKey(customWords);
 
   // 尝试从缓存获取 jieba 实例
-  // let cachedJieba = jiebaCache.get(cacheKey);
-  let cachedJieba = null;
+  let cachedJieba = jiebaCache.get(cacheKey);
+  // let cachedJieba = null;
 
   if (!cachedJieba) {
     try {
@@ -1675,7 +1675,7 @@ export async function jiebaSplitWithCustomDict({
       }
 
       // 存入缓存,先不存进去，看效果会不会很慢
-      // jiebaCache.set(cacheKey, cachedJieba);
+      jiebaCache.set(cacheKey, cachedJieba);
     } catch (error) {
       addLog.error('创建自定义 jieba 实例失败，使用默认分词:', {
         error: error instanceof Error ? error.message : String(error),
