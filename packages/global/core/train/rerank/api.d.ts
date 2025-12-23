@@ -114,6 +114,15 @@ export type DeleteRerankTrainDataRequest = {
 export type DeleteRerankTrainDataResponse = MessageResponse;
 
 // ===== Training Task API =====
+// Create Training Task with new trainset
+export type CreateRerankTrainTaskWithTrainsetRequest = {
+  appId: string;
+  name?: string;
+  pollingConfig?: {
+    maxAttempts?: number; // Max polling attempts, default 60
+    interval?: number; // Polling interval (ms), default 5000
+  };
+};
 
 // Create Training Task
 export type CreateRerankTrainTaskRequest = {
