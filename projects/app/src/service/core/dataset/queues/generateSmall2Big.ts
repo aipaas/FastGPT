@@ -175,7 +175,8 @@ const processSmall2BigTask = async (data: TrainingDataType) => {
             a: data.a,
             indexes: allIndexes,
             metadata: data.dataMetadata,
-            chunkIndex: data.chunkIndex
+            chunkIndex: data.chunkIndex,
+            ...(data.dataId && { id: data.dataId })
           }
         ],
         session
