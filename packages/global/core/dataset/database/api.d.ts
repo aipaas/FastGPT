@@ -146,6 +146,15 @@ export type MssqlConfigType = DativeDBConfigType & {
   ns_name?: string;
 };
 
+export type OracleConfigType = DativeDBConfigType & {
+  type: DatabaseTypeEnum.oracle;
+  ns_name?: string;
+  conn_pool_size?: number;
+  poolMin?: number;
+  poolMax?: number;
+  poolIncrement?: number;
+};
+
 export type SqliteConfigType = DativeDBConfigType & {
   type: DatabaseTypeEnum.sqlite;
   db_path?: string;
@@ -168,6 +177,7 @@ export type DativeSourceConfigType =
   | DuckDBStoreConfigType
   | PostgresqlConfigType
   | MssqlConfigType
+  | OracleConfigType
   | SqliteConfigType;
 
 // SQL Generation types

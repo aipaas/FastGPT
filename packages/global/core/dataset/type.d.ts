@@ -75,13 +75,17 @@ export type DatabaseConfig = {
   database: string;
   user: string;
   password: string;
-  encrypt?: boolean;
   poolSize?: number;
   // PostgreSQL specific
   schema?: string;
   // MSSQL specific
   encrypt?: boolean;
   trustServerCertificate?: boolean;
+  // Oracle specific
+  serviceName?: string;
+  poolMin?: number;
+  poolMax?: number;
+  poolIncrement?: number;
 };
 
 // Database table schema types

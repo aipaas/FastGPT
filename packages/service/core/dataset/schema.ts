@@ -176,7 +176,8 @@ const DatasetSchema = new Schema({
           validator: function (this: any) {
             return (
               this.databaseConfig?.clientType === DatabaseTypeEnum.postgresql ||
-              this.databaseConfig?.clientType === DatabaseTypeEnum.mssql
+              this.databaseConfig?.clientType === DatabaseTypeEnum.mssql ||
+              this.databaseConfig?.clientType === DatabaseTypeEnum.oracle
             );
           }
         }
@@ -204,6 +205,41 @@ const DatasetSchema = new Schema({
       poolSize: {
         type: Number,
         default: 20
+      },
+      serviceName: {
+        type: String,
+        validate: {
+          validator: function (this: any) {
+            return this.databaseConfig?.clientType === DatabaseTypeEnum.oracle;
+          }
+        }
+      },
+      poolMin: {
+        type: Number,
+        default: 0,
+        validate: {
+          validator: function (this: any) {
+            return this.databaseConfig?.clientType === DatabaseTypeEnum.oracle;
+          }
+        }
+      },
+      poolMax: {
+        type: Number,
+        default: 20,
+        validate: {
+          validator: function (this: any) {
+            return this.databaseConfig?.clientType === DatabaseTypeEnum.oracle;
+          }
+        }
+      },
+      poolIncrement: {
+        type: Number,
+        default: 1,
+        validate: {
+          validator: function (this: any) {
+            return this.databaseConfig?.clientType === DatabaseTypeEnum.oracle;
+          }
+        }
       }
     }
   },

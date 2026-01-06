@@ -70,6 +70,18 @@ export abstract class AsyncDB {
           encrypt: config.encrypt || false,
           trustServerCertificate: config.trustServerCertificate || false
         }
+      }),
+      // Oracle specific
+      ...(config.clientType === DatabaseTypeEnum.oracle && {
+        ...(config.schema && { schema: config.schema }),
+        sid: config.database,
+        ...(config.serviceName && { serviceName: config.serviceName }),
+        extra: {
+          poolMin: config.poolMin || 0,
+          poolMax: config.poolMax || config.poolSize || 20,
+          poolIncrement: config.poolIncrement || 1,
+          connectTimeout: 30000
+        }
       })
     };
     console.debug(`[AsyncDB.from_uri]:${JSON.stringify(options, null, 2)}`);
@@ -169,6 +181,8 @@ export abstract class AsyncDB {
         return `"${identifier}"`;
       case DatabaseTypeEnum.mssql:
         return `[${identifier}]`;
+      case DatabaseTypeEnum.oracle:
+        return `"${identifier}"`;
       default:
         return identifier;
     }
