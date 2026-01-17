@@ -43,6 +43,9 @@ import {
   DatasetVectorTableName
 } from '../../../common/vectorDB/constants';
 import { addLog } from '../../../common/system/log';
+import { MongoDataset } from '../schema';
+import { deleteExcel } from '../database/dative/client/dativeApiServer';
+import { createBucketSourceConfig } from '../database/dative/utils';
 export const createCollectionAndInsertData = async ({
   dataset,
   rawText,
@@ -415,6 +418,53 @@ export async function delCollection({
 
   const datasetIds = Array.from(new Set(collections.map((item) => String(item.datasetId))));
   const collectionIds = collections.map((item) => String(item._id));
+
+  // Delete files from Dative service for structureDocument datasets
+  if (delFile) {
+    const datasets = await MongoDataset.find({ _id: { $in: datasetIds } }, 'type _id tmbId').lean();
+    const datasetMap = new Map(datasets.map((ds) => [String(ds._id), ds]));
+
+    // Build list of files to delete from Dative
+    const dativeFilesToDelete = collections
+      .filter((collection) => {
+        const dataset = datasetMap.get(String(collection.datasetId));
+        return dataset?.type === DatasetTypeEnum.structureDocument && collection.name;
+      })
+      .map((collection) => {
+        const dataset = datasetMap.get(String(collection.datasetId));
+        return {
+          filename: collection.name,
+          sourceConfig: JSON.stringify(
+            createBucketSourceConfig(String(collection.datasetId), teamId, dataset!.tmbId)
+          ),
+          collectionId: String(collection._id),
+          datasetId: String(collection.datasetId)
+        };
+      });
+
+    // Delete files from Dative in parallel (only if Dative is configured)
+    if (dativeFilesToDelete.length > 0) {
+      await Promise.allSettled(
+        dativeFilesToDelete.map(async ({ filename, sourceConfig, collectionId, datasetId }) => {
+          try {
+            await deleteExcel({ filename, sourceConfig });
+            addLog.info('[delCollection] Deleted file from Dative', {
+              collectionId,
+              filename,
+              datasetId
+            });
+          } catch (error) {
+            addLog.error('[delCollection] Failed to delete file from Dative', {
+              collectionId,
+              filename,
+              datasetId,
+              error
+            });
+          }
+        })
+      );
+    }
+  }
 
   await retryFn(async () => {
     await Promise.all([

@@ -7,7 +7,9 @@ import type {
   DatabaseMetadataRequest,
   DatabaseMetadata,
   ExcelUploadRequest,
-  DativeExcelUploadResponse
+  DativeExcelUploadResponse,
+  ExcelDeleteRequest,
+  DativeExcelDeleteResponse
 } from '@fastgpt/global/core/dataset/database/api';
 import { forwardMultipartStream } from '../transport/stream-forward';
 import { dativeUrl } from '../utils';
@@ -73,4 +75,19 @@ export async function uploadExcel(request: ExcelUploadRequest): Promise<DativeEx
   }
 
   return result;
+}
+
+export async function deleteExcel(
+  deleteRequest: ExcelDeleteRequest
+): Promise<DativeExcelDeleteResponse> {
+  const { filename, sourceConfig } = deleteRequest;
+
+  return request<DativeExcelDeleteResponse, { filename: string; source_config: string }>({
+    url: '/api/v1/data_source/excel_delete',
+    method: 'POST',
+    data: {
+      filename,
+      source_config: sourceConfig
+    }
+  });
 }

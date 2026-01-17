@@ -238,6 +238,17 @@ export interface ExcelUploadRequest {
   timeout?: number;
 }
 
+/*-------Excel Delete Types-------*/
+export type DativeExcelDeleteResponse = {
+  msg: string;
+  filename: string;
+};
+
+export interface ExcelDeleteRequest {
+  filename: string;
+  sourceConfig: string; // JSON string of ExcelUploadSourceConfig
+}
+
 /*-------Preview Data Types-------*/
 export type PreviewDataQuery = {
   collectionId: string;
@@ -263,4 +274,3 @@ export type SqlQueryResponse = {
 
 /*-------Database Metadata Types-------*/
 export type DatabaseMetadataRequest = DativeSourceConfigType;
-
