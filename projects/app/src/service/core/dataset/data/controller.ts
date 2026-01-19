@@ -382,6 +382,16 @@ export async function insertData2Dataset({
     synonymMappingMap // 传入映射关系
   });
 
+  // 添加日志：记录索引信息
+  addLog.info(`[insertData2Dataset] Generated ${newIndexes.length} indexes for data`);
+  addLog.info(`[insertData2Dataset] Q preview: "${q.slice(0, 100)}..."`);
+  if (a) {
+    addLog.info(`[insertData2Dataset] A preview: "${a.slice(0, 100)}..."`);
+  }
+  newIndexes.forEach((index, i) => {
+    addLog.info(`[insertData2Dataset] Index[${i}] type: ${index.type}, text length: ${index.text.length}, preview: "${index.text.slice(0, 80)}..."`);
+  });
+
   // insert to vector store
   const { tokens, insertIds } = await insertDatasetDataVector({
     inputs: newIndexes.map((item) => item.text),
