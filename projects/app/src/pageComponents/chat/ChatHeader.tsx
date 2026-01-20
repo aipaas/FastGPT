@@ -58,6 +58,7 @@ const ChatHeader = ({
   const chatData = useContextSelector(ChatItemContext, (v) => v.chatBoxData);
   const isVariableVisible = useContextSelector(ChatItemContext, (v) => v.isVariableVisible);
 
+  const isAssistantType = chatData.app.type === AppTypeEnum.assistant;
   const isPlugin = chatData.app.type === AppTypeEnum.plugin;
   const isChat = pathname === '/chat';
   const isShare = source === 'share';
@@ -100,7 +101,9 @@ const ChatHeader = ({
       )}
 
       <Flex gap={2} alignItems={'center'}>
-        {!isVariableVisible && <VariablePopover showExternalVariables={isChat} />}
+        {!isVariableVisible && !isAssistantType && (
+          <VariablePopover showExternalVariables={isChat} />
+        )}
 
         {/* control */}
         {!isPlugin && <ToolMenu history={history} />}
