@@ -973,6 +973,50 @@ export async function searchDatasetDataForAssistant(
   const rerankTime =
     rerankStartTime !== undefined ? +((Date.now() - rerankStartTime) / 1000).toFixed(2) : undefined;
 
+  // 【步骤 17】构建 rerankerResults（当 searchRes 为空时，保存去重后的RRF结果的 assistantFinalResultLimit 条）
+  // 当最终结果为空时,保存重排前的结果用于问题排查
+  const rerankerResults =
+    finalResultsWithAllScores.length === 0 && dedupedRrfResults.length > 0
+      ? dedupedRrfResults.slice(0, finalResultLimit).map((item, index) => {
+          const scores: { type: `${SearchScoreTypeEnum}`; value: number; index: number }[] = [];
+
+          // 添加 embedding 分数（如果存在）
+          const embScore = embeddingScoreMap.get(item.id);
+          if (embScore !== undefined) {
+            scores.push({
+              type: SearchScoreTypeEnum.embedding,
+              value: embScore,
+              index
+            });
+          }
+
+          // 添加 fullText 分数（如果存在）
+          const ftScore = fullTextScoreMap.get(item.id);
+          if (ftScore !== undefined) {
+            scores.push({
+              type: SearchScoreTypeEnum.fullText,
+              value: ftScore,
+              index
+            });
+          }
+
+          // 添加 RRF 分数（从 item.score 中获取）
+          const rrfScore = item.score.find((s) => s.type === SearchScoreTypeEnum.rrf);
+          if (rrfScore) {
+            scores.push({
+              type: SearchScoreTypeEnum.rrf,
+              value: rrfScore.value,
+              index
+            });
+          }
+
+          return {
+            ...item,
+            score: scores
+          };
+        })
+      : undefined;
+
   return {
     searchRes: finalResultsWithAllScores,
     embeddingTokens,
@@ -984,6 +1028,7 @@ export async function searchDatasetDataForAssistant(
     usingSimilarityFilter,
     retrievalTime, // 检索耗时（召回阶段）
     rerankTime, // 重排耗时（重排阶段）
-    retrievalResults // 检索结果（RRF 融合后的 top N，用于落库）
+    retrievalResults, // 检索结果（RRF 融合后的 top N，用于落库）
+    rerankerResults // 重排后结果（searchRes为空时保存去重后RRF结果的assistantFinalResultLimit条）
   };
 }

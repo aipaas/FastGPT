@@ -237,6 +237,7 @@ export async function dispatchDatasetSearch(
     let retrievalTime: number | undefined = undefined; // 新增：检索总耗时（仅assistant场景）
     let sqlRetrievalTime: number | undefined = undefined; // 新增：SQL数据库检索耗时（仅assistant场景）
     let retrievalResults: SearchDataResponseItemType[] | undefined = undefined; // 新增：检索结果（仅assistant场景）
+    let rerankerResults: SearchDataResponseItemType[] | undefined = undefined; // 新增：重排后结果（仅assistant场景，searchRes为空时保存assistantFinalResultLimit结果）
     let retrievalType: 'correction' | 'faq' | undefined = undefined; // 新增：检索类型（仅correction/faq命中时有值）
     let sqlChunks: SearchDataResponseItemType[] = []; // 新增：SQL检索结果转换的chunks（仅assistant场景）
 
@@ -483,6 +484,8 @@ export async function dispatchDatasetSearch(
       retrievalTime = commonResult.retrievalTime;
       // 新增：提取检索结果（仅assistant场景）
       retrievalResults = commonResult.retrievalResults;
+      // 新增：提取重排后结果（仅assistant场景）
+      rerankerResults = commonResult.rerankerResults;
       // 新增：提取检索类型（仅correction/faq命中时有值）
       retrievalType = commonResult.retrievalType;
       // 提取 FAQ 数据信息
@@ -676,6 +679,8 @@ export async function dispatchDatasetSearch(
       ...(sqlRetrievalTime !== undefined && { sqlRetrievalTime }),
       // 新增：检索结果（仅assistant场景）
       ...(isAssistant && retrievalResults && { retrievalResults }),
+      // 新增：重排后结果（仅assistant场景）
+      ...(isAssistant && rerankerResults && { rerankerResults }),
       // 新增：检索类型（仅correction/faq命中时有值）
       ...(retrievalType && { retrievalType }),
       // 校正数据搜索结果

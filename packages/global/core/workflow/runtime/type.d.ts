@@ -179,6 +179,7 @@ export type DispatchNodeResponseType = {
   sqlRetrievalTime?: number; // 新增：数据库检索耗时(s)，仅assistant场景
   rerankTime?: number; // 新增：重排耗时(s)，仅assistant场景
   retrievalResults?: SearchDataResponseItemType[]; // 新增：检索结果（仅assistant场景）
+  rerankerResults?: SearchDataResponseItemType[]; // 新增：重排后结果（仅assistant场景，searchRes为空时保存assistantFinalResultLimit结果）
   retrievalType?: 'correction' | 'faq'; // 新增：检索类型标记，仅当 correction 或 faq 命中时存在
   queryExtensionResult?: {
     model: string;

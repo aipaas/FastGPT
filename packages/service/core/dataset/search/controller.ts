@@ -117,6 +117,7 @@ export type SearchDatasetDataResponse = {
   retrievalTime?: number; // 新增：检索耗时(s)，统计到进入reranker之前，保留2位小数（仅assistant场景）
   rerankTime?: number; // 新增：重排耗时(s)，仅当 usingReRank=true 时有值，保留2位小数（仅assistant场景）
   retrievalResults?: SearchDataResponseItemType[]; // 新增：检索结果（仅assistant场景）
+  rerankerResults?: SearchDataResponseItemType[]; // 新增：重排后结果（仅assistant场景，searchRes为空时保存assistantFinalResultLimit结果）
   retrievalType?: 'correction' | 'faq'; // 新增：检索类型标记，仅当 correction 或 faq 命中时存在
 
   queryExtensionResult?: {

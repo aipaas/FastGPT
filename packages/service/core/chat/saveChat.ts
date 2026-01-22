@@ -111,6 +111,19 @@ export async function saveChat({
                   score: result.score,
                   tokens: result.tokens
                 }))
+              }),
+              // 新增：过滤 rerankerResults 字段（仅保留必要的元数据）
+              ...(responseItem.rerankerResults && {
+                rerankerResults: responseItem.rerankerResults.map((result: any) => ({
+                  id: result.id,
+                  chunkIndex: result.chunkIndex,
+                  datasetId: result.datasetId,
+                  collectionId: result.collectionId,
+                  sourceId: result.sourceId,
+                  sourceName: result.sourceName,
+                  score: result.score,
+                  tokens: result.tokens
+                }))
               })
             };
           }
