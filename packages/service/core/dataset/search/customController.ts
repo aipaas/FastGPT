@@ -973,40 +973,49 @@ export async function searchDatasetDataForAssistant(
   const rerankTime =
     rerankStartTime !== undefined ? +((Date.now() - rerankStartTime) / 1000).toFixed(2) : undefined;
 
-  // 【步骤 17】构建 rerankerResults（当 searchRes 为空时，保存去重后的RRF结果的 assistantFinalResultLimit 条）
-  // 当最终结果为空时,保存重排前的结果用于问题排查
+  // 【步骤 17】构建 rerankerResults（当 searchRes 为空时，保存重排后未过滤阈值的 assistantFinalResultLimit 条结果）
+  // 当最终结果为空时,保存重排后但还没进行相似度阈值过滤的结果用于问题排查
+  // 应该保存 filterSameDataResults（去重后但未过滤相似度的结果），这些结果包含完整的reranker分数
   const rerankerResults =
-    finalResultsWithAllScores.length === 0 && dedupedRrfResults.length > 0
-      ? dedupedRrfResults.slice(0, finalResultLimit).map((item, index) => {
+    finalResultsWithAllScores.length === 0 && filterSameDataResults.length > 0
+      ? filterSameDataResults.slice(0, finalResultLimit).map((item, finalIndex) => {
           const scores: { type: `${SearchScoreTypeEnum}`; value: number; index: number }[] = [];
 
-          // 添加 embedding 分数（如果存在）
+          // 1. 添加 embedding 分数（如果存在）
           const embScore = embeddingScoreMap.get(item.id);
           if (embScore !== undefined) {
+            const embIndex = embeddingRecallResults.findIndex((r) => r.id === item.id);
             scores.push({
               type: SearchScoreTypeEnum.embedding,
               value: embScore,
-              index
+              index: embIndex >= 0 ? embIndex : finalIndex
             });
           }
 
-          // 添加 fullText 分数（如果存在）
+          // 2. 添加 fullText 分数（如果存在）
           const ftScore = fullTextScoreMap.get(item.id);
           if (ftScore !== undefined) {
+            const ftIndex = fullTextRecallResults.findIndex((r) => r.id === item.id);
             scores.push({
               type: SearchScoreTypeEnum.fullText,
               value: ftScore,
-              index
+              index: ftIndex >= 0 ? ftIndex : finalIndex
             });
           }
 
-          // 添加 RRF 分数（从 item.score 中获取）
+          // 3. 添加 reRank 分数（如果存在）
+          const reRankScore = item.score.find((s) => s.type === SearchScoreTypeEnum.reRank);
+          if (reRankScore) {
+            scores.push(reRankScore);
+          }
+
+          // 4. 添加 RRF 分数（检索+重排融合后的分数）
           const rrfScore = item.score.find((s) => s.type === SearchScoreTypeEnum.rrf);
           if (rrfScore) {
             scores.push({
               type: SearchScoreTypeEnum.rrf,
               value: rrfScore.value,
-              index
+              index: finalIndex
             });
           }
 
