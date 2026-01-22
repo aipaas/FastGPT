@@ -35,7 +35,7 @@ const reduceQueue = () => {
 };
 
 type PopulateType = {
-  dataset: { vectorModel: string; agentModel: string; vlmModel: string };
+  dataset: { name: string; vectorModel: string; agentModel: string; vlmModel: string };
   collection: {
     name: string;
     trainingType: DatasetCollectionDataProcessModeEnum;
@@ -76,7 +76,7 @@ export async function generateSynthesis(): Promise<any> {
           .populate<PopulateType>([
             {
               path: 'dataset',
-              select: 'vectorModel agentModel vlmModel'
+              select: 'name vectorModel agentModel vlmModel'
             },
             {
               path: 'collection',
@@ -141,7 +141,7 @@ export async function generateSynthesis(): Promise<any> {
               synthesizerName: 'question_list_synthesizer'
             },
             inputData: {
-              context: [text]
+              context: [data.dataset.name, text]
             },
             llmConfig: {
               name: agentModel.model,
