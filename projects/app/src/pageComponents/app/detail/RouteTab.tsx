@@ -31,7 +31,7 @@ const RouteTab = () => {
             { label: t('app:chat_logs'), id: TabEnum.logs }
           ]
         : []),
-      { label: t('app:auto_learning'), id: TabEnum.autoLearn },
+      // { label: t('app:auto_learning'), id: TabEnum.autoLearn }, // 隐藏自动学习tab
       ...(appDetail.permission.hasWritePer
         ? [
             {
