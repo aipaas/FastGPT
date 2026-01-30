@@ -9,6 +9,7 @@ import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import type { AppSchema } from '@fastgpt/global/core/app/type';
 import type { StoreNodeItemType } from '@fastgpt/global/core/workflow/type/node';
 import type { StoreEdgeItemType } from '@fastgpt/global/core/workflow/type/edge';
+import { DatasetDataIndexTypeEnum } from '@fastgpt/global/core/dataset/data/constants';
 
 // Mock dependencies
 vi.mock('@fastgpt/service/common/system/log', () => ({
@@ -198,21 +199,60 @@ describe('Rerank Data Sampling', () => {
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Question 1',
           a: 'Answer 1',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index1',
+              text: 'Positive text 1',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index2',
+              text: 'Negative text 1',
+              synId: 1
+            }
+          ]
         },
         {
           _id: new Types.ObjectId(),
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Question 2',
           a: 'Answer 2',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data2_index1',
+              text: 'Positive text 2',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data2_index2',
+              text: 'Negative text 2',
+              synId: 1
+            }
+          ]
         },
         {
           _id: new Types.ObjectId(),
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Question 3',
           a: 'Answer 3',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data3_index1',
+              text: 'Positive text 3',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data3_index2',
+              text: 'Negative text 3',
+              synId: 1
+            }
+          ]
         }
       ];
 
@@ -228,15 +268,16 @@ describe('Rerank Data Sampling', () => {
       expect(samples[0]).toMatchObject({
         datasetId: datasetId1,
         q: 'Question 1',
-        a: 'Answer 1',
-        indexes: []
+        a: 'Answer 1'
       });
+      expect(samples[0].indexes).toHaveLength(2);
+      expect(samples[0].indexes[0].type).toBe(DatasetDataIndexTypeEnum.synthesis);
       expect(samples[1]).toMatchObject({
         datasetId: datasetId1,
         q: 'Question 2',
-        a: 'Answer 2',
-        indexes: []
+        a: 'Answer 2'
       });
+      expect(samples[1].indexes).toHaveLength(2);
     });
 
     test('默认应该采样80%的数据', async () => {
@@ -245,7 +286,20 @@ describe('Rerank Data Sampling', () => {
         datasetId: new Types.ObjectId(datasetId1),
         q: `Question ${i + 1}`,
         a: `Answer ${i + 1}`,
-        indexes: []
+        indexes: [
+          {
+            type: DatasetDataIndexTypeEnum.synthesis,
+            dataId: `data${i + 1}_index1`,
+            text: `Positive text ${i + 1}`,
+            synId: 1
+          },
+          {
+            type: DatasetDataIndexTypeEnum.synthesis,
+            dataId: `data${i + 1}_index2`,
+            text: `Negative text ${i + 1}`,
+            synId: 1
+          }
+        ]
       }));
 
       // Mock countDocuments返回总数
@@ -271,7 +325,20 @@ describe('Rerank Data Sampling', () => {
         datasetId: new Types.ObjectId(datasetId1),
         q: `Question ${i + 1}`,
         a: `Answer ${i + 1}`,
-        indexes: []
+        indexes: [
+          {
+            type: DatasetDataIndexTypeEnum.synthesis,
+            dataId: `data${i + 1}_index1`,
+            text: `Positive text ${i + 1}`,
+            synId: 1
+          },
+          {
+            type: DatasetDataIndexTypeEnum.synthesis,
+            dataId: `data${i + 1}_index2`,
+            text: `Negative text ${i + 1}`,
+            synId: 1
+          }
+        ]
       }));
 
       // Mock countDocuments返回总数
@@ -297,7 +364,20 @@ describe('Rerank Data Sampling', () => {
         datasetId: new Types.ObjectId(datasetId1),
         q: `Question ${i + 1}`,
         a: `Answer ${i + 1}`,
-        indexes: []
+        indexes: [
+          {
+            type: DatasetDataIndexTypeEnum.synthesis,
+            dataId: `data${i + 1}_index1`,
+            text: `Positive text ${i + 1}`,
+            synId: 1
+          },
+          {
+            type: DatasetDataIndexTypeEnum.synthesis,
+            dataId: `data${i + 1}_index2`,
+            text: `Negative text ${i + 1}`,
+            synId: 1
+          }
+        ]
       }));
 
       // Mock countDocuments返回总数
@@ -324,7 +404,20 @@ describe('Rerank Data Sampling', () => {
         datasetId: new Types.ObjectId(datasetId1),
         q: `Question ${i + 1}`,
         a: `Answer ${i + 1}`,
-        indexes: []
+        indexes: [
+          {
+            type: DatasetDataIndexTypeEnum.synthesis,
+            dataId: `data${i + 1}_index1`,
+            text: `Positive text ${i + 1}`,
+            synId: 1
+          },
+          {
+            type: DatasetDataIndexTypeEnum.synthesis,
+            dataId: `data${i + 1}_index2`,
+            text: `Negative text ${i + 1}`,
+            synId: 1
+          }
+        ]
       }));
 
       // Mock countDocuments返回总数
@@ -372,7 +465,20 @@ describe('Rerank Data Sampling', () => {
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Dataset 1 Question 1',
           a: 'Dataset 1 Answer 1',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'dataset1_data1_index1',
+              text: 'Dataset 1 Positive text 1',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'dataset1_data1_index2',
+              text: 'Dataset 1 Negative text 1',
+              synId: 1
+            }
+          ]
         }
       ];
 
@@ -382,7 +488,20 @@ describe('Rerank Data Sampling', () => {
           datasetId: new Types.ObjectId(datasetId2),
           q: 'Dataset 2 Question 1',
           a: 'Dataset 2 Answer 1',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'dataset2_data1_index1',
+              text: 'Dataset 2 Positive text 1',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'dataset2_data1_index2',
+              text: 'Dataset 2 Negative text 1',
+              synId: 1
+            }
+          ]
         }
       ];
 
@@ -414,21 +533,60 @@ describe('Rerank Data Sampling', () => {
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Question only',
           a: '',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         },
         {
           _id: new Types.ObjectId(),
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Question with null a',
           a: null,
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data2_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data2_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         },
         {
           _id: new Types.ObjectId(),
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Question with undefined a',
           a: undefined,
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data3_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data3_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ];
 
@@ -460,7 +618,20 @@ describe('Rerank Data Sampling', () => {
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Only question',
           a: '',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ];
 
@@ -523,7 +694,20 @@ describe('Rerank Data Sampling', () => {
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Test question',
           a: 'Test answer',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ];
 
@@ -548,7 +732,8 @@ describe('Rerank Data Sampling', () => {
       expect(addLog.info).toHaveBeenCalledWith('Final sampling result', {
         totalDatasets: 1,
         datasetType: 'random',
-        totalSamples: 1
+        totalSamples: 1,
+        totalPairs: 1
       });
     });
   });

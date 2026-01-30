@@ -4,6 +4,7 @@ import {
   RerankTrainsetStatusEnum,
   TrainDataSourceEnum
 } from '@fastgpt/global/core/train/rerank/constants';
+import { DatasetDataIndexTypeEnum } from '@fastgpt/global/core/dataset/data/constants';
 import { MongoRerankTrainsetData } from '@fastgpt/service/core/train/rerank/data/schema';
 import { MongoRerankTrainset } from '@fastgpt/service/core/train/rerank/trainset/schema';
 import { MongoApp } from '@fastgpt/service/core/app/schema';
@@ -149,14 +150,40 @@ describe('Rerank Train Data Integration Tests', () => {
           datasetId: new Types.ObjectId(datasetId1),
           q: 'What is AI?',
           a: 'Artificial Intelligence is a field of computer science',
-          indexes: [{ text: 'AI', dataId: 'data_1_1' }]
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_1_1_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_1_1_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         },
         {
           _id: new Types.ObjectId('data_1_2'),
           datasetId: new Types.ObjectId(datasetId1),
           q: 'What is Machine Learning?',
           a: 'Machine Learning is a subset of AI',
-          indexes: [{ text: 'ML', dataId: 'data_1_2' }]
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_1_2_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_1_2_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ];
 
@@ -166,7 +193,20 @@ describe('Rerank Train Data Integration Tests', () => {
           datasetId: new Types.ObjectId(datasetId2),
           q: 'What is Deep Learning?',
           a: 'Deep Learning is a subset of Machine Learning',
-          indexes: [{ text: 'DL', dataId: 'data_2_1' }]
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_2_1_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_2_1_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ];
 
@@ -323,7 +363,20 @@ describe('Rerank Train Data Integration Tests', () => {
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Test question',
           a: 'Test answer',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ]);
 
@@ -482,7 +535,20 @@ describe('Rerank Train Data Integration Tests', () => {
           datasetId: new Types.ObjectId(datasetId1),
           q: 'Test',
           a: 'Test',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ]);
 

@@ -78,7 +78,13 @@ const RerankTrainTaskSchema = new connectionMongo.Schema({
           }
         },
         registering: {
-          tunedModelConfigId: String
+          tunedModelConfigId: String,
+          // Model deletion tracking (added for cleanup mechanism)
+          modelDeleted: Boolean,
+          deletedBy: String,
+          deletedAt: Date,
+          deletedReason: String,
+          supersededByTaskId: String
         },
         evaluating: {
           evalDatasetId: String,

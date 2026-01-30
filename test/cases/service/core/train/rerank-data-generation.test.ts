@@ -11,6 +11,7 @@ import {
   RerankTrainsetStatusEnum,
   TrainDataSourceEnum
 } from '@fastgpt/global/core/train/rerank/constants';
+import { DatasetDataIndexTypeEnum } from '@fastgpt/global/core/dataset/data/constants';
 import { MongoRerankTrainsetData } from '@fastgpt/service/core/train/rerank/data/schema';
 import { MongoRerankTrainset } from '@fastgpt/service/core/train/rerank/trainset/schema';
 import { MongoApp } from '@fastgpt/service/core/app/schema';
@@ -147,21 +148,60 @@ describe('Rerank Train Data Generation', () => {
           datasetId: { toString: () => datasetId1 },
           q: 'What is AI?',
           a: 'Artificial Intelligence',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data1_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         },
         {
           _id: { toString: () => dataId2 },
           datasetId: { toString: () => datasetId1 },
           q: 'What is ML?',
           a: 'Machine Learning',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data2_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data2_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         },
         {
           _id: { toString: () => dataId3 },
           datasetId: { toString: () => datasetId2 },
           q: 'What is Deep Learning?',
           a: 'Deep Learning is a subset of ML',
-          indexes: []
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data3_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data3_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ];
 
@@ -369,7 +409,21 @@ describe('Rerank Train Data Generation', () => {
           _id: new Types.ObjectId(),
           datasetId: new Types.ObjectId(datasetId1),
           q: 'What is AI?',
-          a: 'Artificial Intelligence'
+          a: 'Artificial Intelligence',
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ]);
 
@@ -426,7 +480,21 @@ describe('Rerank Train Data Generation', () => {
           _id: new Types.ObjectId(),
           datasetId: new Types.ObjectId(datasetId1),
           q: 'What is AI?',
-          a: 'Artificial Intelligence'
+          a: 'Artificial Intelligence',
+          indexes: [
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_index1',
+              text: 'Positive text',
+              synId: 1
+            },
+            {
+              type: DatasetDataIndexTypeEnum.synthesis,
+              dataId: 'data_index2',
+              text: 'Negative text',
+              synId: 1
+            }
+          ]
         }
       ]);
 

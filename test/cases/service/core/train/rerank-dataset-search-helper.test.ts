@@ -100,13 +100,13 @@ describe('Dataset Search Helper', () => {
               id: 'result1',
               q: 'Question 1',
               a: 'Answer 1',
-              score: 0.9
+              score: [{ type: 'embedding', value: 0.9, index: 0 }]
             },
             {
               id: 'result2',
               q: 'Question 2',
               a: 'Answer 2',
-              score: 0.8
+              score: [{ type: 'embedding', value: 0.8, index: 0 }]
             }
           ]
         }
@@ -160,13 +160,13 @@ describe('Dataset Search Helper', () => {
         id: 'result1',
         q: 'Question 1',
         a: 'Answer 1',
-        score: 0.9
+        score: [{ type: 'embedding', value: 0.9, index: 0 }]
       });
       expect(results[1]).toEqual({
         id: 'result2',
         q: 'Question 2',
         a: 'Answer 2',
-        score: 0.8
+        score: [{ type: 'embedding', value: 0.8, index: 0 }]
       });
     });
 

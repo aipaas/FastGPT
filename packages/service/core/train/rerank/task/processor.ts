@@ -29,176 +29,168 @@ import {
 } from '@fastgpt/global/common/error/code/train';
 import { createEnhancedError } from '../utils';
 import { deleteRerankModelConfig } from '../model/controller';
-import { isTunedModel } from './helpers/model';
+import { findBestTunedModelForApp, isCurrentModelBetterOrEqual } from './helpers/bestModel';
 import { TrainTaskUnrecoverableError } from './errors';
+import { MongoAppVersion } from '../../../../core/app/version/schema';
+import { MongoApp } from '../../../../core/app/schema';
 
 /**
- * Compare evaluation performance between base model and tuned model
- * Both overall_mrr and overall_precision must be better for the tuned model
- * @param baseModelResult Base model (previous tuned model) evaluation result
- * @param tunedModelResult New tuned model evaluation result
- * @returns true if tuned model performs better than base model in BOTH overall_mrr and overall_precision
- */
-function compareEvalPerformance(
-  baseModelResult: RerankEvalResult | null | undefined,
-  tunedModelResult: RerankEvalResult | null | undefined
-): boolean {
-  if (!baseModelResult || !tunedModelResult) {
-    addLog.warn('Cannot compare evaluation performance: missing evaluation results', {
-      hasBaseResult: !!baseModelResult,
-      hasTunedResult: !!tunedModelResult
-    });
-    return false;
-  }
-
-  const baseDetails = baseModelResult.detailed_results;
-  const tunedDetails = tunedModelResult.detailed_results;
-
-  if (!baseDetails || !tunedDetails) {
-    addLog.warn('Cannot compare evaluation performance: missing detailed results', {
-      hasBaseDetails: !!baseDetails,
-      hasTunedDetails: !!tunedDetails
-    });
-    return false;
-  }
-
-  const baseMRR = baseDetails.overall_mrr;
-  const tunedMRR = tunedDetails.overall_mrr;
-  const basePrecision = baseDetails.overall_precision;
-  const tunedPrecision = tunedDetails.overall_precision;
-
-  // If any required metric is missing, conservatively keep the previous model
-  if (
-    baseMRR === undefined ||
-    tunedMRR === undefined ||
-    basePrecision === undefined ||
-    tunedPrecision === undefined
-  ) {
-    addLog.warn('Cannot compare evaluation performance: missing required metrics', {
-      hasBaseMRR: baseMRR !== undefined,
-      hasTunedMRR: tunedMRR !== undefined,
-      hasBasePrecision: basePrecision !== undefined,
-      hasTunedPrecision: tunedPrecision !== undefined
-    });
-    return false;
-  }
-
-  // Both overall_mrr and overall_precision must be better (higher is better for both metrics)
-  const mrrImproved = tunedMRR > baseMRR;
-  const precisionImproved = tunedPrecision > basePrecision;
-
-  addLog.info('Evaluation performance comparison', {
-    baseMRR,
-    tunedMRR,
-    mrrImproved,
-    basePrecision,
-    tunedPrecision,
-    precisionImproved,
-    bothImproved: mrrImproved && precisionImproved
-  });
-
-  return mrrImproved && precisionImproved;
-}
-
-/**
- * Auto-delete previous tuned model that is no longer in use
- * This runs after the new tuned model has been successfully deployed to the app
+ * Handle inferior model cleanup and ensure only one tuned model per app
  *
- * Deletes the previous model if all conditions are met:
- * 1. It exists (app was using a model before)
- * 2. It's a fine-tuned model created by training module (not a base model or manually created custom model)
- * 3. Previous model is different from new tuned model (avoid self-deletion in in-place replacement scenarios)
- * 4. New model performs better than previous model (based on evaluation metrics)
+ * Compares current model with historical best model and ensures only the best model is kept:
  *
- * @param taskId - Training task ID
- * @param previousModelConfigId - Previous model config ID from applying stage
- * @param previousTaskId - Previous task ID from applying stage
- * @param tunedModelConfigId - New tuned model config ID from registering stage
- * @param baseModelEvalResult - Previous model evaluation result (base model in this context)
- * @param tunedModelEvalResult - New tuned model evaluation result
+ * Case 1: Current model is better or equal to historical best:
+ *   - Delete the old historical best model (AI Proxy channel + model config + SFT Bridge)
+ *   - Delete the old historical best version
+ *   - Keep current model as the new best
+ *
+ * Case 2: Current model is inferior to historical best:
+ *   - Delete current model (AI Proxy channel + model config + SFT Bridge)
+ *   - Delete current version
+ *   - Rollback app to the historical best model's version
+ *
+ * @param taskId - Current training task ID
+ * @param appId - Application ID
+ * @param currentTunedModelConfigId - Current tuned model config ID
+ * @param currentEvalResult - Current model evaluation result
+ * @param currentVersionId - Current app version ID created by this task
+ * @param currentSftTaskId - Current SFT task ID for cleanup
+ * @returns isCurrentBest - Whether current model is the best (determines if original deletion logic should run)
  */
-export async function handlePreviousModelDeletion(
+export async function handleInferiorModelCleanup(
   taskId: string,
-  previousModelConfigId: string | undefined,
-  previousTaskId: string | undefined,
-  tunedModelConfigId: string | undefined,
-  baseModelEvalResult: RerankEvalResult | null | undefined,
-  tunedModelEvalResult: RerankEvalResult | null | undefined
-): Promise<void> {
-  if (
-    !previousModelConfigId ||
-    !isTunedModel(previousModelConfigId) ||
-    previousModelConfigId === tunedModelConfigId
-  ) {
-    addLog.info('No previous fine-tuned model to delete', {
+  appId: string,
+  currentTunedModelConfigId: string,
+  currentEvalResult: RerankEvalResult,
+  currentVersionId: string,
+  currentSftTaskId?: string
+): Promise<{ isCurrentBest: boolean; bestModelTaskId?: string }> {
+  // 1. Find historical best model (excluding current task)
+  const bestModel = await findBestTunedModelForApp(appId, taskId);
+
+  // If no historical best model exists, current model is automatically the best
+  if (!bestModel) {
+    addLog.info('No historical best model found, current model is the best', {
       taskId,
-      previousModelConfigId,
-      previousTaskId,
-      tunedModelConfigId,
-      isTunedModel: previousModelConfigId ? isTunedModel(previousModelConfigId) : false,
-      reason: !previousModelConfigId
-        ? 'No previous model recorded'
-        : !isTunedModel(previousModelConfigId)
-          ? 'Previous model is not a fine-tuned model created by training module'
-          : 'Previous model is the same as new tuned model (in-place replacement)'
+      currentTunedModelConfigId
     });
-    return;
+    return { isCurrentBest: true };
   }
 
-  // Compare evaluation performance (baseModelEvalResult is the previous tuned model's result)
-  const shouldDelete = compareEvalPerformance(baseModelEvalResult, tunedModelEvalResult);
+  // 2. Compare current model with historical best
+  const isCurrentBest = isCurrentModelBetterOrEqual(currentEvalResult, bestModel.evalResult);
 
-  if (!shouldDelete) {
-    addLog.info('Keeping previous tuned model (new model does not perform better)', {
+  if (isCurrentBest) {
+    addLog.info('Current model is better or equal to historical best, will delete old best model', {
       taskId,
-      previousModelConfigId,
-      previousTaskId,
-      baseModelMRR: baseModelEvalResult?.detailed_results?.overall_mrr,
-      baseModelPrecision: baseModelEvalResult?.detailed_results?.overall_precision,
-      tunedModelMRR: tunedModelEvalResult?.detailed_results?.overall_mrr,
-      tunedModelPrecision: tunedModelEvalResult?.detailed_results?.overall_precision
+      currentTunedModelConfigId,
+      previousBestModelConfigId: bestModel.tunedModelConfigId,
+      previousBestTaskId: bestModel.taskId,
+      currentMRR: currentEvalResult.detailed_results?.overall_mrr,
+      bestMRR: bestModel.evalResult.detailed_results?.overall_mrr,
+      currentPrecision: currentEvalResult.detailed_results?.overall_precision,
+      bestPrecision: bestModel.evalResult.detailed_results?.overall_precision
     });
-    return;
-  }
 
-  addLog.info('Deleting previous tuned model (new model performs better)', {
-    taskId,
-    previousModelConfigId,
-    previousTaskId,
-    baseModelMRR: baseModelEvalResult?.detailed_results?.overall_mrr,
-    baseModelPrecision: baseModelEvalResult?.detailed_results?.overall_precision,
-    tunedModelMRR: tunedModelEvalResult?.detailed_results?.overall_mrr,
-    tunedModelPrecision: tunedModelEvalResult?.detailed_results?.overall_precision
-  });
-
-  try {
-    // Query previous task to get sftTaskId if previousTaskId is available
-    let previousSftTaskId: string | undefined;
-    if (previousTaskId) {
-      const previousTask = await MongoRerankTrainTask.findById(previousTaskId, 'checkpoint').lean();
-      previousSftTaskId = previousTask?.checkpoint?.data?.finetuning?.sftTaskId;
-      addLog.info('Found previous task sftTaskId', {
+    // Delete the old historical best model to ensure only one tuned model exists per app
+    try {
+      // Delete old best model
+      await deleteRerankModelConfig(bestModel.tunedModelConfigId, bestModel.sftTaskId);
+      addLog.info('Deleted old historical best model', {
         taskId,
-        previousTaskId,
-        previousSftTaskId
+        deletedModelConfigId: bestModel.tunedModelConfigId,
+        deletedTaskId: bestModel.taskId
+      });
+
+      // Mark historical best model as deleted in its task checkpoint
+      await MongoRerankTrainTask.updateOne(
+        { _id: bestModel.taskId },
+        {
+          'checkpoint.data.registering.modelDeleted': true,
+          'checkpoint.data.registering.deletedBy': 'handleInferiorModelCleanup',
+          'checkpoint.data.registering.deletedAt': new Date(),
+          'checkpoint.data.registering.deletedReason': 'superseded_by_better_model',
+          'checkpoint.data.registering.supersededByTaskId': taskId
+        }
+      );
+
+      // Delete old best version
+      await MongoAppVersion.deleteOne({ _id: bestModel.versionId });
+      addLog.info('Deleted old historical best model version', {
+        taskId,
+        deletedVersionId: bestModel.versionId
+      });
+    } catch (error) {
+      addLog.warn('Failed to delete old historical best model, continuing', {
+        taskId,
+        previousBestModelConfigId: bestModel.tunedModelConfigId,
+        error: error instanceof Error ? error.message : String(error)
       });
     }
 
-    await deleteRerankModelConfig(previousModelConfigId, previousSftTaskId);
-    addLog.info('Successfully deleted previous tuned model', {
+    return { isCurrentBest: true, bestModelTaskId: bestModel.taskId };
+  }
+
+  // 3. Current model is inferior to historical best, execute cleanup and rollback
+  addLog.info('Current model is inferior to historical best, cleaning up', {
+    taskId,
+    currentTunedModelConfigId,
+    bestModelTaskId: bestModel.taskId,
+    currentMRR: currentEvalResult.detailed_results?.overall_mrr,
+    bestMRR: bestModel.evalResult.detailed_results?.overall_mrr,
+    currentPrecision: currentEvalResult.detailed_results?.overall_precision,
+    bestPrecision: bestModel.evalResult.detailed_results?.overall_precision
+  });
+
+  try {
+    // 3.1 Delete current inferior model
+    await deleteRerankModelConfig(currentTunedModelConfigId, currentSftTaskId);
+    addLog.info('Deleted inferior tuned model', { taskId, currentTunedModelConfigId });
+
+    // Mark current model as deleted in checkpoint
+    await MongoRerankTrainTask.updateOne(
+      { _id: taskId },
+      {
+        'checkpoint.data.registering.modelDeleted': true,
+        'checkpoint.data.registering.deletedBy': 'handleInferiorModelCleanup',
+        'checkpoint.data.registering.deletedAt': new Date(),
+        'checkpoint.data.registering.deletedReason': 'inferior_to_best_model'
+      }
+    );
+
+    // 3.2 Delete current version
+    await MongoAppVersion.deleteOne({ _id: currentVersionId });
+    addLog.info('Deleted inferior model version', { taskId, currentVersionId });
+
+    // 3.3 Rollback app to historical best model's version
+    const bestVersion = await MongoAppVersion.findById(bestModel.versionId).lean();
+    if (bestVersion) {
+      await MongoApp.findByIdAndUpdate(appId, {
+        modules: bestVersion.nodes || [],
+        edges: bestVersion.edges || [],
+        chatConfig: bestVersion.chatConfig || {},
+        'pluginData.nodeVersion': String(bestVersion._id),
+        updateTime: new Date()
+      });
+      addLog.info('Rolled back app to best model version', {
+        taskId,
+        bestVersionId: bestModel.versionId,
+        bestModelTaskId: bestModel.taskId
+      });
+    } else {
+      addLog.warn('Best model version not found, skipping rollback', {
+        taskId,
+        bestVersionId: bestModel.versionId
+      });
+    }
+  } catch (error) {
+    addLog.warn('Failed to cleanup inferior model, continuing', {
       taskId,
-      previousModelConfigId,
-      previousTaskId,
-      previousSftTaskId
-    });
-  } catch (deleteError) {
-    addLog.warn('Failed to delete previous tuned model', {
-      taskId,
-      previousModelConfigId,
-      previousTaskId,
-      error: deleteError instanceof Error ? deleteError.message : String(deleteError)
+      error: error instanceof Error ? error.message : String(error)
     });
   }
+
+  return { isCurrentBest: false, bestModelTaskId: bestModel.taskId };
 }
 
 /**
@@ -399,14 +391,16 @@ export const rerankTrainTaskProcessor: Processor<RerankTrainTaskJobData> = async
 
     await updateTaskStatus(taskId, RerankTrainTaskStatusEnum.completed);
 
-    // Auto-delete previous tuned model that is no longer in use
-    await handlePreviousModelDeletion(
+    // Ensure only one tuned model per app:
+    // - If current model is best: delete the old historical best model
+    // - If current model is inferior: delete current model and rollback to best version
+    await handleInferiorModelCleanup(
       taskId,
-      finalCheckpoint.applying?.previousModelConfigId,
-      finalCheckpoint.applying?.previousTaskId,
-      finalCheckpoint.registering?.tunedModelConfigId,
-      finalCheckpoint.evaluating?.baseModelEvalResult,
-      finalCheckpoint.evaluating?.tunedModelEvalResult
+      String(finalTask.appId),
+      finalCheckpoint.registering?.tunedModelConfigId!,
+      finalCheckpoint.evaluating?.tunedModelEvalResult!,
+      finalCheckpoint.applying?.versionId!,
+      finalCheckpoint.finetuning?.sftTaskId
     );
 
     addLog.info('Rerank train task completed', { taskId });

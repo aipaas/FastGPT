@@ -187,6 +187,12 @@ export type RerankTrainTaskSchemaType = {
 
       registering?: {
         tunedModelConfigId: string;
+        // Model deletion tracking (added for cleanup mechanism)
+        modelDeleted?: boolean;
+        deletedBy?: 'handleInferiorModelCleanup' | 'manual';
+        deletedAt?: Date;
+        deletedReason?: 'inferior_to_best_model' | 'superseded_by_better_model' | 'manual_deletion';
+        supersededByTaskId?: string; // Which task's model replaced this one
       };
 
       evaluating?: {

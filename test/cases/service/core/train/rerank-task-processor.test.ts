@@ -65,7 +65,10 @@ vi.mock('@fastgpt/service/core/train/rerank/task/schema', () => ({
   MongoRerankTrainTask: {
     updateOne: vi.fn(),
     findById: vi.fn(),
-    findOne: vi.fn()
+    findOne: vi.fn(),
+    find: vi.fn().mockReturnValue({
+      lean: vi.fn().mockResolvedValue([])
+    })
   }
 }));
 
@@ -88,7 +91,11 @@ vi.mock('@fastgpt/service/core/app/schema', () => ({
 
 vi.mock('@fastgpt/service/core/app/version/schema', () => ({
   MongoAppVersion: {
-    create: vi.fn()
+    create: vi.fn(),
+    findById: vi.fn().mockReturnValue({
+      lean: vi.fn().mockResolvedValue(null)
+    }),
+    deleteOne: vi.fn().mockResolvedValue({ deletedCount: 1 })
   }
 }));
 
@@ -2249,277 +2256,15 @@ describe('Rerank Train Task Processor', () => {
     });
   });
 
-  describe('自动删除之前的微调模型', () => {
-    test('新模型表现更好时，应该自动删除之前的微调模型', async () => {
-      const { updateTaskStatus, updateCheckpointStage, updateCheckpointData, getRerankTrainTask } =
-        await import('@fastgpt/service/core/train/rerank/task/controller');
-      const { MongoRerankTrainsetData } = await import(
-        '@fastgpt/service/core/train/rerank/data/schema'
-      );
-      const { createRerankModelConfig, deleteRerankModelConfig } = await import(
-        '@fastgpt/service/core/train/rerank/model/controller'
-      );
-      const { createSFTTask, querySFTTaskStatus, syntheticRerankEvalData, evaluateRerank } =
-        await import('@fastgpt/service/core/train/rerank/external');
-      const { getRerankModel } = await import('@fastgpt/service/core/ai/model');
+  describe('瑕疵模型清理 (handleInferiorModelCleanup)', () => {
+    /**
+     * 新的模型清理逻辑：
+     * 1. 首次训练（无历史最佳模型）：当前模型自动成为最佳，不删除任何模型
+     * 2. 新模型更好或相等：删除旧的历史最佳模型，保留当前模型
+     * 3. 新模型更差：删除当前模型并回滚到历史最佳版本
+     */
 
-      // Mock MongoRerankTrainTask.findOne for previous task lookup
-      const { MongoRerankTrainTask } = await import(
-        '@fastgpt/service/core/train/rerank/task/schema'
-      );
-      (MongoRerankTrainTask.findOne as any).mockReturnValue({
-        lean: vi.fn().mockResolvedValue(null) // No previous task found
-      });
-      (MongoRerankTrainTask.findById as any).mockReturnValue({
-        lean: vi.fn().mockResolvedValue(null) // No previous task found by id
-      });
-
-      // Mock initial task
-      const mockTask = createMockTask();
-      (getRerankTrainTask as any).mockResolvedValue(mockTask);
-
-      // Mock train data
-      const mockTrainData = [
-        {
-          _id: 'data_1',
-          trainsetId: 'trainset_1',
-          query: 'query 1',
-          positiveDocs: ['doc 1'],
-          negativeDocs: ['doc 2']
-        }
-      ];
-      (MongoRerankTrainsetData.find as any).mockReturnValue({
-        cursor: vi.fn().mockReturnValue({
-          async *[Symbol.asyncIterator]() {
-            for (const item of mockTrainData) {
-              yield item;
-            }
-          }
-        })
-      });
-
-      // Mock SFT operations
-      (createSFTTask as any).mockResolvedValue({
-        task_id: 'sft_task_123'
-      });
-      (querySFTTaskStatus as any).mockResolvedValue({
-        task_id: 'sft_task_123',
-        status: 'completed',
-        endpoint: {
-          base_url: 'http://sft-bridge.com/v1',
-          model: 'tuned-model-new',
-          api_key: 'sft-bridge-key'
-        }
-      });
-
-      // Mock model creation
-      (createRerankModelConfig as any).mockResolvedValue('new_model_config_123');
-
-      // Mock application
-      const { MongoApp } = await import('@fastgpt/service/core/app/schema');
-      const { MongoAppVersion } = await import('@fastgpt/service/core/app/version/schema');
-
-      const mockApp = {
-        _id: mockAppId,
-        modules: [
-          {
-            flowNodeType: 'chatNode',
-            inputs: [{ key: 'model', value: 'gpt-4' }]
-          },
-          {
-            flowNodeType: 'datasetSearchNode',
-            inputs: [
-              {
-                key: 'rerankModel',
-                value: 'base_model_123' // 使用 baseModel，这样才能被更新
-              },
-              {
-                key: 'datasets',
-                value: [{ datasetId: 'dataset_001' }]
-              }
-            ]
-          }
-        ],
-        edges: [],
-        chatConfig: {},
-        pluginData: { nodeVersion: null }
-      };
-
-      (MongoApp.findById as any).mockReturnValue({
-        lean: vi.fn().mockResolvedValue(mockApp)
-      });
-      (MongoApp.findByIdAndUpdate as any).mockResolvedValue(undefined);
-      (MongoAppVersion.create as any).mockResolvedValue([{ _id: 'version_123' }]);
-
-      // Mock evaluation datasets
-      const { MongoEvalDatasetCollection } = await import(
-        '@fastgpt/service/core/evaluation/dataset/evalDatasetCollectionSchema'
-      );
-      const { MongoEvalDatasetData } = await import(
-        '@fastgpt/service/core/evaluation/dataset/evalDatasetDataSchema'
-      );
-      (MongoEvalDatasetCollection.create as any).mockResolvedValue([
-        { _id: 'eval_dataset_123', teamId: mockTeamId, tmbId: mockTmbId }
-      ]);
-      (MongoEvalDatasetData.insertMany as any).mockResolvedValue([
-        { _id: 'eval_data_123', collectionId: 'eval_dataset_123' }
-      ]);
-      (MongoEvalDatasetData.find as any).mockReturnValue({
-        lean: vi.fn().mockResolvedValue([
-          {
-            userInput: 'Test question',
-            retrievalContextsFull: [
-              {
-                id: 'data_001',
-                q: 'Test question',
-                a: 'Test answer',
-                score: [{ type: 'fullText', value: 1.5, index: 0 }]
-              }
-            ],
-            expectedContextIds: ['data_001']
-          }
-        ])
-      });
-
-      // Mock getRerankModel - 之前的模型现在通过 previousModelConfigId 获取
-      // previousModelConfigId 会在 apply 阶段被记录
-      (getRerankModel as any).mockImplementation((modelId: string) => {
-        if (modelId === 'base_model_123') {
-          // 这是上一次微调后保存的模型（现在被记录为 base_model_123）
-          return {
-            model: 'base_model_123',
-            isTuned: true, // 实际是之前的微调模型
-            requestUrl: 'http://old.com',
-            requestAuth: 'old-key'
-          };
-        }
-        return {
-          model: modelId,
-          requestUrl: 'http://test.com',
-          requestAuth: 'test-key'
-        };
-      });
-
-      // Mock evaluation - 新模型表现更好
-      (syntheticRerankEvalData as any).mockResolvedValue({
-        success: true,
-        data: {
-          qaPair: {
-            question: 'Test eval question',
-            answer: 'Test eval answer'
-          }
-        }
-      });
-
-      // 第一次评测（之前的微调模型）：overall_ndcg = 0.75
-      // 第二次评测（新微调模型）：overall_ndcg = 0.85
-      let evalCallCount = 0;
-      (evaluateRerank as any).mockImplementation(async () => {
-        evalCallCount++;
-        if (evalCallCount === 1) {
-          // Base model (previous tuned model) evaluation
-          return {
-            success: true,
-            data: {
-              runLogs: {
-                detailed_results: {
-                  overall_ndcg: 0.75,
-                  overall_mrr: 0.8,
-                  overall_precision: 0.7, // Added precision
-                  overall_map: 0.72
-                }
-              }
-            }
-          };
-        } else {
-          // New tuned model evaluation (better performance)
-          return {
-            success: true,
-            data: {
-              runLogs: {
-                detailed_results: {
-                  overall_ndcg: 0.85,
-                  overall_mrr: 0.9,
-                  overall_precision: 0.82, // Added precision (better than base)
-                  overall_map: 0.82
-                }
-              }
-            }
-          };
-        }
-      });
-
-      // Mock dataset search
-      const { dispatchDatasetSearch } = await import(
-        '@fastgpt/service/core/workflow/dispatch/dataset/search'
-      );
-      (dispatchDatasetSearch as any).mockResolvedValue({
-        data: {
-          quoteQA: [
-            {
-              id: 'data_001',
-              q: 'Test question',
-              a: 'Test answer',
-              score: [{ type: 'embedding', value: 0.95, index: 0 }]
-            }
-          ]
-        }
-      });
-
-      // Mock checkpoint data
-      let taskState = { ...mockTask };
-      const checkpointData: any = {};
-
-      (getRerankTrainTask as any).mockImplementation(async (id: string) => {
-        if (id === mockTaskId) {
-          return Promise.resolve({
-            ...taskState,
-            checkpoint: {
-              ...taskState.checkpoint,
-              data: { ...checkpointData }
-            }
-          });
-        }
-        return Promise.resolve(null);
-      });
-
-      (updateCheckpointData as any).mockImplementation(
-        async (taskId: string, stage: string, data: any, merge: boolean = false) => {
-          if (merge) {
-            checkpointData[stage] = { ...checkpointData[stage], ...data };
-          } else {
-            checkpointData[stage] = data;
-          }
-          return Promise.resolve();
-        }
-      );
-
-      // Mock deleteRerankModelConfig to track deletion calls
-      (deleteRerankModelConfig as any).mockResolvedValue(undefined);
-
-      await rerankTrainTaskProcessor({
-        data: {
-          taskId: mockTaskId,
-          isRetry: false
-        },
-        attemptsMade: 0,
-        opts: {
-          attempts: 3
-        }
-      } as any);
-
-      // 验证删除函数被调用（删除之前的微调模型）
-      // previousTaskId为空，因为没有找到previous task，所以sftTaskId为undefined
-      expect(deleteRerankModelConfig).toHaveBeenCalledWith('base_model_123', undefined);
-
-      // 验证任务最终状态
-      expect(updateTaskStatus).toHaveBeenCalledWith(
-        mockTaskId,
-        RerankTrainTaskStatusEnum.completed
-      );
-    });
-
-    test('新模型表现不如之前模型时，应该保留之前的微调模型', async () => {
+    test('首次训练时，不应删除任何模型（无历史最佳模型）', async () => {
       const { updateTaskStatus, updateCheckpointData, getRerankTrainTask } = await import(
         '@fastgpt/service/core/train/rerank/task/controller'
       );
@@ -2533,15 +2278,18 @@ describe('Rerank Train Task Processor', () => {
         await import('@fastgpt/service/core/train/rerank/external');
       const { getRerankModel } = await import('@fastgpt/service/core/ai/model');
 
-      // Mock MongoRerankTrainTask.findOne for previous task lookup
+      // Mock MongoRerankTrainTask.find 返回空数组（无历史完成的任务）
       const { MongoRerankTrainTask } = await import(
         '@fastgpt/service/core/train/rerank/task/schema'
       );
+      (MongoRerankTrainTask.find as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue([])
+      });
       (MongoRerankTrainTask.findOne as any).mockReturnValue({
-        lean: vi.fn().mockResolvedValue(null) // No previous task found
+        lean: vi.fn().mockResolvedValue(null)
       });
       (MongoRerankTrainTask.findById as any).mockReturnValue({
-        lean: vi.fn().mockResolvedValue(null) // No previous task found by id
+        lean: vi.fn().mockResolvedValue(null)
       });
 
       const mockTask = createMockTask();
@@ -2594,7 +2342,7 @@ describe('Rerank Train Task Processor', () => {
             inputs: [
               {
                 key: 'rerankModel',
-                value: 'base_model_123' // 使用 baseModel，这样才能被更新
+                value: 'base_model_123'
               },
               {
                 key: 'datasets',
@@ -2643,260 +2391,11 @@ describe('Rerank Train Task Processor', () => {
         ])
       });
 
-      (getRerankModel as any).mockImplementation((modelId: string) => {
-        if (modelId === 'base_model_123') {
-          return {
-            model: 'base_model_123',
-            isTuned: true, // 之前的微调模型
-            requestUrl: 'http://old.com',
-            requestAuth: 'old-key'
-          };
-        }
-        return {
-          model: modelId,
-          requestUrl: 'http://test.com',
-          requestAuth: 'test-key'
-        };
-      });
-
-      (syntheticRerankEvalData as any).mockResolvedValue({
-        success: true,
-        data: {
-          qaPair: {
-            question: 'Test eval question',
-            answer: 'Test eval answer'
-          }
-        }
-      });
-
-      // 新模型表现不如之前的模型
-      let evalCallCount = 0;
-      (evaluateRerank as any).mockImplementation(async () => {
-        evalCallCount++;
-        if (evalCallCount === 1) {
-          // Base model (previous tuned model) evaluation - 表现较好
-          return {
-            success: true,
-            data: {
-              runLogs: {
-                detailed_results: {
-                  overall_ndcg: 0.9, // 之前模型表现更好
-                  overall_mrr: 0.92,
-                  overall_map: 0.88
-                }
-              }
-            }
-          };
-        } else {
-          // New tuned model evaluation - 表现较差
-          return {
-            success: true,
-            data: {
-              runLogs: {
-                detailed_results: {
-                  overall_ndcg: 0.75, // 新模型表现较差
-                  overall_mrr: 0.78,
-                  overall_map: 0.72
-                }
-              }
-            }
-          };
-        }
-      });
-
-      const { dispatchDatasetSearch } = await import(
-        '@fastgpt/service/core/workflow/dispatch/dataset/search'
-      );
-      (dispatchDatasetSearch as any).mockResolvedValue({
-        data: {
-          quoteQA: [
-            {
-              id: 'data_001',
-              q: 'Test question',
-              a: 'Test answer',
-              score: [{ type: 'embedding', value: 0.95, index: 0 }]
-            }
-          ]
-        }
-      });
-
-      let taskState = { ...mockTask };
-      const checkpointData: any = {};
-
-      (getRerankTrainTask as any).mockImplementation(async (id: string) => {
-        if (id === mockTaskId) {
-          return Promise.resolve({
-            ...taskState,
-            checkpoint: {
-              ...taskState.checkpoint,
-              data: { ...checkpointData }
-            }
-          });
-        }
-        return Promise.resolve(null);
-      });
-
-      (updateCheckpointData as any).mockImplementation(
-        async (taskId: string, stage: string, data: any, merge: boolean = false) => {
-          if (merge) {
-            checkpointData[stage] = { ...checkpointData[stage], ...data };
-          } else {
-            checkpointData[stage] = data;
-          }
-          return Promise.resolve();
-        }
-      );
-
-      await rerankTrainTaskProcessor({
-        data: {
-          taskId: mockTaskId,
-          isRetry: false
-        },
-        attemptsMade: 0,
-        opts: {
-          attempts: 3
-        }
-      } as any);
-
-      // 验证删除函数没有被调用（保留之前的微调模型）
-      expect(deleteRerankModelConfig).not.toHaveBeenCalledWith('base_model_123');
-
-      // 验证任务最终状态
-      expect(updateTaskStatus).toHaveBeenCalledWith(
-        mockTaskId,
-        RerankTrainTaskStatusEnum.completed
-      );
-    });
-
-    test('之前模型不是微调模型时，不应该删除', async () => {
-      const { updateTaskStatus, updateCheckpointData, getRerankTrainTask } = await import(
-        '@fastgpt/service/core/train/rerank/task/controller'
-      );
-      const { MongoRerankTrainsetData } = await import(
-        '@fastgpt/service/core/train/rerank/data/schema'
-      );
-      const { createRerankModelConfig, deleteRerankModelConfig } = await import(
-        '@fastgpt/service/core/train/rerank/model/controller'
-      );
-      const { createSFTTask, querySFTTaskStatus, syntheticRerankEvalData, evaluateRerank } =
-        await import('@fastgpt/service/core/train/rerank/external');
-      const { getRerankModel } = await import('@fastgpt/service/core/ai/model');
-
-      const mockTask = createMockTask();
-      (getRerankTrainTask as any).mockResolvedValue(mockTask);
-
-      const mockTrainData = [
-        {
-          _id: 'data_1',
-          trainsetId: 'trainset_1',
-          query: 'query 1',
-          positiveDocs: ['doc 1'],
-          negativeDocs: ['doc 2']
-        }
-      ];
-      (MongoRerankTrainsetData.find as any).mockReturnValue({
-        cursor: vi.fn().mockReturnValue({
-          async *[Symbol.asyncIterator]() {
-            for (const item of mockTrainData) {
-              yield item;
-            }
-          }
-        })
-      });
-
-      (createSFTTask as any).mockResolvedValue({ task_id: 'sft_task_123' });
-      (querySFTTaskStatus as any).mockResolvedValue({
-        task_id: 'sft_task_123',
-        status: 'completed',
-        endpoint: {
-          base_url: 'http://sft-bridge.com/v1',
-          model: 'tuned-model-new',
-          api_key: 'sft-bridge-key'
-        }
-      });
-
-      (createRerankModelConfig as any).mockResolvedValue('new_model_config_123');
-
-      const { MongoApp } = await import('@fastgpt/service/core/app/schema');
-      const { MongoAppVersion } = await import('@fastgpt/service/core/app/version/schema');
-
-      const mockApp = {
-        _id: mockAppId,
-        modules: [
-          {
-            flowNodeType: 'chatNode',
-            inputs: [{ key: 'model', value: 'gpt-4' }]
-          },
-          {
-            flowNodeType: 'datasetSearchNode',
-            inputs: [
-              {
-                key: 'rerankModel',
-                value: 'base_model_123' // 基础模型，不是微调模型
-              },
-              {
-                key: 'datasets',
-                value: [{ datasetId: 'dataset_001' }]
-              }
-            ]
-          }
-        ],
-        edges: [],
-        chatConfig: {},
-        pluginData: { nodeVersion: null }
-      };
-
-      (MongoApp.findById as any).mockReturnValue({
-        lean: vi.fn().mockResolvedValue(mockApp)
-      });
-      (MongoApp.findByIdAndUpdate as any).mockResolvedValue(undefined);
-      (MongoAppVersion.create as any).mockResolvedValue([{ _id: 'version_123' }]);
-
-      const { MongoEvalDatasetCollection } = await import(
-        '@fastgpt/service/core/evaluation/dataset/evalDatasetCollectionSchema'
-      );
-      const { MongoEvalDatasetData } = await import(
-        '@fastgpt/service/core/evaluation/dataset/evalDatasetDataSchema'
-      );
-      (MongoEvalDatasetCollection.create as any).mockResolvedValue([
-        { _id: 'eval_dataset_123', teamId: mockTeamId, tmbId: mockTmbId }
-      ]);
-      (MongoEvalDatasetData.insertMany as any).mockResolvedValue([
-        { _id: 'eval_data_123', collectionId: 'eval_dataset_123' }
-      ]);
-      (MongoEvalDatasetData.find as any).mockReturnValue({
-        lean: vi.fn().mockResolvedValue([
-          {
-            userInput: 'Test question',
-            retrievalContextsFull: [
-              {
-                id: 'data_001',
-                q: 'Test question',
-                a: 'Test answer',
-                score: [{ type: 'fullText', value: 1.5, index: 0 }]
-              }
-            ],
-            expectedContextIds: ['data_001']
-          }
-        ])
-      });
-
-      // 之前的模型不是微调模型（isTuned 不为 true）
-      (getRerankModel as any).mockImplementation((modelId: string) => {
-        if (modelId === 'base_model_123') {
-          return {
-            model: 'base_model_123',
-            isTuned: false, // 不是微调模型
-            requestUrl: 'http://base.com',
-            requestAuth: 'base-key'
-          };
-        }
-        return {
-          model: modelId,
-          requestUrl: 'http://test.com',
-          requestAuth: 'test-key'
-        };
-      });
+      (getRerankModel as any).mockImplementation((modelId: string) => ({
+        model: modelId,
+        requestUrl: 'http://test.com',
+        requestAuth: 'test-key'
+      }));
 
       (syntheticRerankEvalData as any).mockResolvedValue({
         success: true,
@@ -2915,6 +2414,7 @@ describe('Rerank Train Task Processor', () => {
             detailed_results: {
               overall_ndcg: 0.85,
               overall_mrr: 0.9,
+              overall_precision: 0.82,
               overall_map: 0.82
             }
           }
@@ -2964,6 +2464,8 @@ describe('Rerank Train Task Processor', () => {
         }
       );
 
+      (deleteRerankModelConfig as any).mockResolvedValue(undefined);
+
       await rerankTrainTaskProcessor({
         data: {
           taskId: mockTaskId,
@@ -2975,10 +2477,518 @@ describe('Rerank Train Task Processor', () => {
         }
       } as any);
 
-      // 验证删除函数没有被调用（不是微调模型，不应该删除）
-      expect(deleteRerankModelConfig).not.toHaveBeenCalledWith('base_model_123');
+      // 首次训练，无历史最佳模型，不应删除任何模型
+      expect(deleteRerankModelConfig).not.toHaveBeenCalled();
 
       // 验证任务最终状态
+      expect(updateTaskStatus).toHaveBeenCalledWith(
+        mockTaskId,
+        RerankTrainTaskStatusEnum.completed
+      );
+    });
+
+    test('新模型更好时，应删除历史最佳模型', async () => {
+      const { updateTaskStatus, updateCheckpointData, getRerankTrainTask } = await import(
+        '@fastgpt/service/core/train/rerank/task/controller'
+      );
+      const { MongoRerankTrainsetData } = await import(
+        '@fastgpt/service/core/train/rerank/data/schema'
+      );
+      const { createRerankModelConfig, deleteRerankModelConfig } = await import(
+        '@fastgpt/service/core/train/rerank/model/controller'
+      );
+      const { createSFTTask, querySFTTaskStatus, syntheticRerankEvalData, evaluateRerank } =
+        await import('@fastgpt/service/core/train/rerank/external');
+      const { getRerankModel } = await import('@fastgpt/service/core/ai/model');
+
+      const { MongoRerankTrainTask } = await import(
+        '@fastgpt/service/core/train/rerank/task/schema'
+      );
+
+      // Mock 历史最佳模型（MRR=0.8, Precision=0.7）
+      const historicalBestTask = {
+        _id: 'historical_best_task_id',
+        result: {
+          tunedModelConfigId: 'historical_best_model_config',
+          tunedModelEvalResult: {
+            detailed_results: {
+              overall_mrr: 0.8,
+              overall_precision: 0.7
+            }
+          },
+          versionId: 'historical_best_version_id'
+        },
+        checkpoint: {
+          data: {
+            finetuning: {
+              sftTaskId: 'historical_sft_task_id'
+            }
+          }
+        }
+      };
+
+      (MongoRerankTrainTask.find as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue([historicalBestTask])
+      });
+      (MongoRerankTrainTask.findOne as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue(null)
+      });
+      (MongoRerankTrainTask.findById as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue(null)
+      });
+
+      const mockTask = createMockTask();
+      (getRerankTrainTask as any).mockResolvedValue(mockTask);
+
+      const mockTrainData = [
+        {
+          _id: 'data_1',
+          trainsetId: 'trainset_1',
+          query: 'query 1',
+          positiveDocs: ['doc 1'],
+          negativeDocs: ['doc 2']
+        }
+      ];
+      (MongoRerankTrainsetData.find as any).mockReturnValue({
+        cursor: vi.fn().mockReturnValue({
+          async *[Symbol.asyncIterator]() {
+            for (const item of mockTrainData) {
+              yield item;
+            }
+          }
+        })
+      });
+
+      (createSFTTask as any).mockResolvedValue({ task_id: 'sft_task_123' });
+      (querySFTTaskStatus as any).mockResolvedValue({
+        task_id: 'sft_task_123',
+        status: 'completed',
+        endpoint: {
+          base_url: 'http://sft-bridge.com/v1',
+          model: 'tuned-model-new',
+          api_key: 'sft-bridge-key'
+        }
+      });
+
+      (createRerankModelConfig as any).mockResolvedValue('new_model_config_123');
+
+      const { MongoApp } = await import('@fastgpt/service/core/app/schema');
+      const { MongoAppVersion } = await import('@fastgpt/service/core/app/version/schema');
+
+      const mockApp = {
+        _id: mockAppId,
+        modules: [
+          {
+            flowNodeType: 'chatNode',
+            inputs: [{ key: 'model', value: 'gpt-4' }]
+          },
+          {
+            flowNodeType: 'datasetSearchNode',
+            inputs: [
+              {
+                key: 'rerankModel',
+                value: 'base_model_123'
+              },
+              {
+                key: 'datasets',
+                value: [{ datasetId: 'dataset_001' }]
+              }
+            ]
+          }
+        ],
+        edges: [],
+        chatConfig: {},
+        pluginData: { nodeVersion: null }
+      };
+
+      (MongoApp.findById as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue(mockApp)
+      });
+      (MongoApp.findByIdAndUpdate as any).mockResolvedValue(undefined);
+      (MongoAppVersion.create as any).mockResolvedValue([{ _id: 'version_123' }]);
+      (MongoAppVersion.deleteOne as any).mockResolvedValue({ deletedCount: 1 });
+
+      const { MongoEvalDatasetCollection } = await import(
+        '@fastgpt/service/core/evaluation/dataset/evalDatasetCollectionSchema'
+      );
+      const { MongoEvalDatasetData } = await import(
+        '@fastgpt/service/core/evaluation/dataset/evalDatasetDataSchema'
+      );
+      (MongoEvalDatasetCollection.create as any).mockResolvedValue([
+        { _id: 'eval_dataset_123', teamId: mockTeamId, tmbId: mockTmbId }
+      ]);
+      (MongoEvalDatasetData.insertMany as any).mockResolvedValue([
+        { _id: 'eval_data_123', collectionId: 'eval_dataset_123' }
+      ]);
+      (MongoEvalDatasetData.find as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          {
+            userInput: 'Test question',
+            retrievalContextsFull: [
+              {
+                id: 'data_001',
+                q: 'Test question',
+                a: 'Test answer',
+                score: [{ type: 'fullText', value: 1.5, index: 0 }]
+              }
+            ],
+            expectedContextIds: ['data_001']
+          }
+        ])
+      });
+
+      (getRerankModel as any).mockImplementation((modelId: string) => ({
+        model: modelId,
+        requestUrl: 'http://test.com',
+        requestAuth: 'test-key'
+      }));
+
+      (syntheticRerankEvalData as any).mockResolvedValue({
+        success: true,
+        data: {
+          qaPair: {
+            question: 'Test eval question',
+            answer: 'Test eval answer'
+          }
+        }
+      });
+
+      // 新模型表现更好（MRR=0.9 > 历史最佳的0.8）
+      (evaluateRerank as any).mockResolvedValue({
+        success: true,
+        data: {
+          runLogs: {
+            detailed_results: {
+              overall_ndcg: 0.9,
+              overall_mrr: 0.9, // 高于历史最佳的0.8
+              overall_precision: 0.85,
+              overall_map: 0.82
+            }
+          }
+        }
+      });
+
+      const { dispatchDatasetSearch } = await import(
+        '@fastgpt/service/core/workflow/dispatch/dataset/search'
+      );
+      (dispatchDatasetSearch as any).mockResolvedValue({
+        data: {
+          quoteQA: [
+            {
+              id: 'data_001',
+              q: 'Test question',
+              a: 'Test answer',
+              score: [{ type: 'embedding', value: 0.95, index: 0 }]
+            }
+          ]
+        }
+      });
+
+      let taskState = { ...mockTask };
+      const checkpointData: any = {};
+
+      (getRerankTrainTask as any).mockImplementation(async (id: string) => {
+        if (id === mockTaskId) {
+          return Promise.resolve({
+            ...taskState,
+            checkpoint: {
+              ...taskState.checkpoint,
+              data: { ...checkpointData }
+            }
+          });
+        }
+        return Promise.resolve(null);
+      });
+
+      (updateCheckpointData as any).mockImplementation(
+        async (taskId: string, stage: string, data: any, merge: boolean = false) => {
+          if (merge) {
+            checkpointData[stage] = { ...checkpointData[stage], ...data };
+          } else {
+            checkpointData[stage] = data;
+          }
+          return Promise.resolve();
+        }
+      );
+
+      (deleteRerankModelConfig as any).mockResolvedValue(undefined);
+
+      await rerankTrainTaskProcessor({
+        data: {
+          taskId: mockTaskId,
+          isRetry: false
+        },
+        attemptsMade: 0,
+        opts: {
+          attempts: 3
+        }
+      } as any);
+
+      // 新模型更好，应删除历史最佳模型
+      expect(deleteRerankModelConfig).toHaveBeenCalledWith(
+        'historical_best_model_config',
+        'historical_sft_task_id'
+      );
+
+      // 验证任务最终状态
+      expect(updateTaskStatus).toHaveBeenCalledWith(
+        mockTaskId,
+        RerankTrainTaskStatusEnum.completed
+      );
+    });
+
+    test('新模型更差时，应删除当前模型并回滚到历史最佳版本', async () => {
+      const { updateTaskStatus, updateCheckpointData, getRerankTrainTask } = await import(
+        '@fastgpt/service/core/train/rerank/task/controller'
+      );
+      const { MongoRerankTrainsetData } = await import(
+        '@fastgpt/service/core/train/rerank/data/schema'
+      );
+      const { createRerankModelConfig, deleteRerankModelConfig } = await import(
+        '@fastgpt/service/core/train/rerank/model/controller'
+      );
+      const { createSFTTask, querySFTTaskStatus, syntheticRerankEvalData, evaluateRerank } =
+        await import('@fastgpt/service/core/train/rerank/external');
+      const { getRerankModel } = await import('@fastgpt/service/core/ai/model');
+
+      const { MongoRerankTrainTask } = await import(
+        '@fastgpt/service/core/train/rerank/task/schema'
+      );
+
+      // Mock 历史最佳模型（MRR=0.9, Precision=0.85）- 比当前模型好
+      const historicalBestTask = {
+        _id: 'historical_best_task_id',
+        result: {
+          tunedModelConfigId: 'historical_best_model_config',
+          tunedModelEvalResult: {
+            detailed_results: {
+              overall_mrr: 0.9,
+              overall_precision: 0.85
+            }
+          },
+          versionId: 'historical_best_version_id'
+        },
+        checkpoint: {
+          data: {
+            finetuning: {
+              sftTaskId: 'historical_sft_task_id'
+            }
+          }
+        }
+      };
+
+      (MongoRerankTrainTask.find as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue([historicalBestTask])
+      });
+      (MongoRerankTrainTask.findOne as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue(null)
+      });
+      (MongoRerankTrainTask.findById as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue(null)
+      });
+
+      const mockTask = createMockTask();
+      (getRerankTrainTask as any).mockResolvedValue(mockTask);
+
+      const mockTrainData = [
+        {
+          _id: 'data_1',
+          trainsetId: 'trainset_1',
+          query: 'query 1',
+          positiveDocs: ['doc 1'],
+          negativeDocs: ['doc 2']
+        }
+      ];
+      (MongoRerankTrainsetData.find as any).mockReturnValue({
+        cursor: vi.fn().mockReturnValue({
+          async *[Symbol.asyncIterator]() {
+            for (const item of mockTrainData) {
+              yield item;
+            }
+          }
+        })
+      });
+
+      (createSFTTask as any).mockResolvedValue({ task_id: 'sft_task_123' });
+      (querySFTTaskStatus as any).mockResolvedValue({
+        task_id: 'sft_task_123',
+        status: 'completed',
+        endpoint: {
+          base_url: 'http://sft-bridge.com/v1',
+          model: 'tuned-model-new',
+          api_key: 'sft-bridge-key'
+        }
+      });
+
+      (createRerankModelConfig as any).mockResolvedValue('new_model_config_123');
+
+      const { MongoApp } = await import('@fastgpt/service/core/app/schema');
+      const { MongoAppVersion } = await import('@fastgpt/service/core/app/version/schema');
+
+      const mockApp = {
+        _id: mockAppId,
+        modules: [
+          {
+            flowNodeType: 'chatNode',
+            inputs: [{ key: 'model', value: 'gpt-4' }]
+          },
+          {
+            flowNodeType: 'datasetSearchNode',
+            inputs: [
+              {
+                key: 'rerankModel',
+                value: 'base_model_123'
+              },
+              {
+                key: 'datasets',
+                value: [{ datasetId: 'dataset_001' }]
+              }
+            ]
+          }
+        ],
+        edges: [],
+        chatConfig: {},
+        pluginData: { nodeVersion: null }
+      };
+
+      // Mock 历史最佳版本数据
+      const historicalBestVersion = {
+        _id: 'historical_best_version_id',
+        nodes: [{ type: 'best_node' }],
+        edges: [{ type: 'best_edge' }],
+        chatConfig: { isBest: true }
+      };
+
+      (MongoApp.findById as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue(mockApp)
+      });
+      (MongoApp.findByIdAndUpdate as any).mockResolvedValue(undefined);
+      (MongoAppVersion.create as any).mockResolvedValue([{ _id: 'version_123' }]);
+      (MongoAppVersion.findById as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue(historicalBestVersion)
+      });
+      (MongoAppVersion.deleteOne as any).mockResolvedValue({ deletedCount: 1 });
+
+      const { MongoEvalDatasetCollection } = await import(
+        '@fastgpt/service/core/evaluation/dataset/evalDatasetCollectionSchema'
+      );
+      const { MongoEvalDatasetData } = await import(
+        '@fastgpt/service/core/evaluation/dataset/evalDatasetDataSchema'
+      );
+      (MongoEvalDatasetCollection.create as any).mockResolvedValue([
+        { _id: 'eval_dataset_123', teamId: mockTeamId, tmbId: mockTmbId }
+      ]);
+      (MongoEvalDatasetData.insertMany as any).mockResolvedValue([
+        { _id: 'eval_data_123', collectionId: 'eval_dataset_123' }
+      ]);
+      (MongoEvalDatasetData.find as any).mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          {
+            userInput: 'Test question',
+            retrievalContextsFull: [
+              {
+                id: 'data_001',
+                q: 'Test question',
+                a: 'Test answer',
+                score: [{ type: 'fullText', value: 1.5, index: 0 }]
+              }
+            ],
+            expectedContextIds: ['data_001']
+          }
+        ])
+      });
+
+      (getRerankModel as any).mockImplementation((modelId: string) => ({
+        model: modelId,
+        requestUrl: 'http://test.com',
+        requestAuth: 'test-key'
+      }));
+
+      (syntheticRerankEvalData as any).mockResolvedValue({
+        success: true,
+        data: {
+          qaPair: {
+            question: 'Test eval question',
+            answer: 'Test eval answer'
+          }
+        }
+      });
+
+      // 新模型表现更差（MRR=0.7 < 历史最佳的0.9）
+      (evaluateRerank as any).mockResolvedValue({
+        success: true,
+        data: {
+          runLogs: {
+            detailed_results: {
+              overall_ndcg: 0.7,
+              overall_mrr: 0.7, // 低于历史最佳的0.9
+              overall_precision: 0.65,
+              overall_map: 0.62
+            }
+          }
+        }
+      });
+
+      const { dispatchDatasetSearch } = await import(
+        '@fastgpt/service/core/workflow/dispatch/dataset/search'
+      );
+      (dispatchDatasetSearch as any).mockResolvedValue({
+        data: {
+          quoteQA: [
+            {
+              id: 'data_001',
+              q: 'Test question',
+              a: 'Test answer',
+              score: [{ type: 'embedding', value: 0.95, index: 0 }]
+            }
+          ]
+        }
+      });
+
+      let taskState = { ...mockTask };
+      const checkpointData: any = {};
+
+      (getRerankTrainTask as any).mockImplementation(async (id: string) => {
+        if (id === mockTaskId) {
+          return Promise.resolve({
+            ...taskState,
+            checkpoint: {
+              ...taskState.checkpoint,
+              data: { ...checkpointData }
+            }
+          });
+        }
+        return Promise.resolve(null);
+      });
+
+      (updateCheckpointData as any).mockImplementation(
+        async (taskId: string, stage: string, data: any, merge: boolean = false) => {
+          if (merge) {
+            checkpointData[stage] = { ...checkpointData[stage], ...data };
+          } else {
+            checkpointData[stage] = data;
+          }
+          return Promise.resolve();
+        }
+      );
+
+      (deleteRerankModelConfig as any).mockResolvedValue(undefined);
+
+      await rerankTrainTaskProcessor({
+        data: {
+          taskId: mockTaskId,
+          isRetry: false
+        },
+        attemptsMade: 0,
+        opts: {
+          attempts: 3
+        }
+      } as any);
+
+      // 新模型更差，应删除当前模型（tuned-model-new）
+      expect(deleteRerankModelConfig).toHaveBeenCalledWith('tuned-model-new', 'sft_task_123');
+
+      // 验证任务最终状态仍为完成
       expect(updateTaskStatus).toHaveBeenCalledWith(
         mockTaskId,
         RerankTrainTaskStatusEnum.completed

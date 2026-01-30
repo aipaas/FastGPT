@@ -220,28 +220,49 @@ export async function deleteRerankTrainTask(
   // Optimization 1: Delete associated tuned model when deleting task
   const tunedModelConfigId = task.checkpoint?.data?.registering?.tunedModelConfigId;
   const sftTaskId = task.checkpoint?.data?.finetuning?.sftTaskId;
-  if (tunedModelConfigId) {
-    addLog.info('Deleting tuned model associated with task', {
-      taskId,
-      tunedModelConfigId,
-      sftTaskId
-    });
+  const modelDeletedFlag = task.checkpoint?.data?.registering?.modelDeleted;
 
-    try {
-      await deleteRerankModelConfig(tunedModelConfigId, sftTaskId);
-      addLog.info('Successfully deleted tuned model', {
+  if (tunedModelConfigId) {
+    // Check if model was already deleted by cleanup mechanism
+    if (modelDeletedFlag) {
+      const deletedBy = task.checkpoint?.data?.registering?.deletedBy || 'unknown';
+      const deletedReason = task.checkpoint?.data?.registering?.deletedReason || 'unknown';
+      const deletedAt = task.checkpoint?.data?.registering?.deletedAt;
+
+      addLog.info('Tuned model already deleted (marked in checkpoint)', {
+        taskId,
+        tunedModelConfigId,
+        deletedBy,
+        deletedReason,
+        deletedAt,
+        note: 'Skipping model deletion as it was already cleaned up'
+      });
+    } else {
+      // Model not marked as deleted, proceed with deletion
+      addLog.info('Deleting tuned model associated with task', {
         taskId,
         tunedModelConfigId,
         sftTaskId
       });
-    } catch (error) {
-      addLog.warn('Failed to delete tuned model, continuing with task deletion', {
-        taskId,
-        tunedModelConfigId,
-        sftTaskId,
-        error: error instanceof Error ? error.message : String(error)
-      });
+
+      try {
+        await deleteRerankModelConfig(tunedModelConfigId, sftTaskId);
+        addLog.info('Successfully deleted tuned model', {
+          taskId,
+          tunedModelConfigId,
+          sftTaskId
+        });
+      } catch (error) {
+        addLog.warn('Failed to delete tuned model, continuing with task deletion', {
+          taskId,
+          tunedModelConfigId,
+          sftTaskId,
+          error: error instanceof Error ? error.message : String(error)
+        });
+      }
     }
+  } else {
+    addLog.debug('No tuned model to delete', { taskId });
   }
 
   // Optimization 2: Delete associated app version and restore previous version
@@ -463,10 +484,21 @@ export async function deleteAllRerankTrainTasksByApp(appId: string): Promise<{
     taskIds.push(String(task._id));
 
     // Collect tuned model info with paired relationship
+    // Skip models that were already deleted by cleanup mechanism
     const tunedModelConfigId = task.checkpoint?.data?.registering?.tunedModelConfigId;
+    const modelDeletedFlag = task.checkpoint?.data?.registering?.modelDeleted;
     const sftTaskId = task.checkpoint?.data?.finetuning?.sftTaskId;
-    if (tunedModelConfigId) {
+
+    if (tunedModelConfigId && !modelDeletedFlag) {
+      // Only add models that haven't been marked as deleted
       tunedModels.push({ modelId: tunedModelConfigId, sftTaskId });
+    } else if (tunedModelConfigId && modelDeletedFlag) {
+      addLog.debug('Skipping already deleted model', {
+        taskId: String(task._id),
+        modelId: tunedModelConfigId,
+        deletedBy: task.checkpoint?.data?.registering?.deletedBy,
+        deletedReason: task.checkpoint?.data?.registering?.deletedReason
+      });
     }
 
     // Collect version info

@@ -4,6 +4,7 @@ import {
   RerankTrainsetStatusEnum,
   TrainDataSourceEnum
 } from '@fastgpt/global/core/train/rerank/constants';
+import { DatasetDataIndexTypeEnum } from '@fastgpt/global/core/dataset/data/constants';
 import { MongoRerankTrainsetData } from '@fastgpt/service/core/train/rerank/data/schema';
 import { MongoRerankTrainset } from '@fastgpt/service/core/train/rerank/trainset/schema';
 import { MongoApp } from '@fastgpt/service/core/app/schema';
@@ -190,7 +191,20 @@ describe('Rerank Train Data API', () => {
               datasetId: new Types.ObjectId(datasetId1),
               q: 'Test question',
               a: 'Test answer',
-              indexes: []
+              indexes: [
+                {
+                  type: DatasetDataIndexTypeEnum.synthesis,
+                  dataId: 'data_index1',
+                  text: 'Positive text',
+                  synId: 1
+                },
+                {
+                  type: DatasetDataIndexTypeEnum.synthesis,
+                  dataId: 'data_index2',
+                  text: 'Negative text',
+                  synId: 1
+                }
+              ]
             }
           ])
       });
