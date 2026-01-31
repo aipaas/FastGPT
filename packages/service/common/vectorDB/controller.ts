@@ -68,11 +68,47 @@ export const insertDatasetDataVector = async ({
   inputs: string[];
   model: EmbeddingModelItemType;
 }) => {
-  const { vectors, tokens } = await getVectorsByText({
-    model,
-    input: inputs,
-    type: 'db'
-  });
+  // 调试日志：打印每个分片的内容和长度
+  const { countPromptTokens } = await import('../string/tiktoken/index');
+  for (let i = 0; i < inputs.length; i++) {
+    const chunkText = inputs[i];
+    const chunkTokens = await countPromptTokens(chunkText);
+    addLog.info(`[Embedding Debug] Chunk ${i + 1}/${inputs.length}`, {
+      datasetId: props.datasetId,
+      collectionId: props.collectionId,
+      charLength: chunkText.length,
+      tokenCount: chunkTokens,
+      maxToken: model.maxToken,
+      isOverToken: chunkTokens > model.maxToken,
+      content: chunkText
+    });
+  }
+
+  let vectors: number[][];
+  let tokens: number;
+  try {
+    const result = await getVectorsByText({
+      model,
+      input: inputs,
+      type: 'db'
+    });
+    vectors = result.vectors;
+    tokens = result.tokens;
+  } catch (error: any) {
+    // 打印embedding失败时的分片详情
+    addLog.error(`[Embedding Error] Failed to get vectors`, {
+      datasetId: props.datasetId,
+      collectionId: props.collectionId,
+      inputCount: inputs.length,
+      error: error?.message || error,
+      chunks: inputs.map((text, idx) => ({
+        index: idx,
+        charLength: text.length,
+        content: text
+      }))
+    });
+    throw error;
+  }
   // 使用分批插入
   const batchSize = 10;
   const allInsertIds: string[] = [];
@@ -93,7 +129,21 @@ export const insertDatasetDataVector = async ({
       if (insertIds) {
         allInsertIds.push(...insertIds);
       }
-    } catch (error) {
+    } catch (error: any) {
+      // 打印向量插入失败时的批次信息
+      const batchInputs = inputs.slice(startIndex, startIndex + batchSize);
+      addLog.error(`[Vector Insert Error] Failed to insert vectors`, {
+        datasetId: props.datasetId,
+        collectionId: props.collectionId,
+        batchStartIndex: startIndex,
+        batchSize: batchVectors.length,
+        error: error?.message || error,
+        chunks: batchInputs.map((text, idx) => ({
+          index: startIndex + idx,
+          charLength: text.length,
+          content: text
+        }))
+      });
       throw error;
     }
 
