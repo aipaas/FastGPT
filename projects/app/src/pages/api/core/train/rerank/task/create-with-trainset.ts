@@ -23,6 +23,7 @@ import type {
   CreateRerankTrainTaskResponse
 } from '@fastgpt/global/core/train/rerank/api';
 import { addLog } from '@fastgpt/service/common/system/log';
+import { getDefaultTrainDataGenerateConfig } from '@fastgpt/service/core/train/rerank/constants';
 
 async function handler(
   req: NextApiRequest,
@@ -90,12 +91,7 @@ async function handler(
       appId,
       trainsetId: String(trainsetId),
       datasetIds: undefined, // Use all datasets associated with the app
-      generateConfig: {
-        forceRegenerate: false,
-        minNegativeSamples: 1,
-        maxNegativeSamples: 7,
-        includeOriginalQ: true
-      }
+      generateConfig: getDefaultTrainDataGenerateConfig()
     }
   );
 

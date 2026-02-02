@@ -67,3 +67,17 @@ export const CHANNEL_CREATE_TIMEOUT = 30000; // 30 seconds
 export const CHANNEL_AVAILABILITY_POLL_INTERVAL = 10000; // 10 seconds
 /** Channel availability maximum polling duration (milliseconds) */
 export const CHANNEL_AVAILABILITY_MAX_DURATION = 1800000; // 30 minutes
+
+// ===== Train Data Generation Default Configuration =====
+/**
+ * Get default train data generation configuration from environment variables
+ * Priority: Environment variables > Default values
+ */
+export function getDefaultTrainDataGenerateConfig() {
+  return {
+    forceRegenerate: process.env.RERANK_TRAIN_FORCE_REGENERATE === 'true' || false,
+    minNegativeSamples: parseInt(process.env.RERANK_TRAIN_MIN_NEGATIVE_SAMPLES || '1', 10),
+    maxNegativeSamples: parseInt(process.env.RERANK_TRAIN_MAX_NEGATIVE_SAMPLES || '7', 10),
+    includeOriginalQ: process.env.RERANK_TRAIN_INCLUDE_ORIGINAL_Q !== 'true'
+  };
+}
