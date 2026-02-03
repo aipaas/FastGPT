@@ -144,22 +144,44 @@ export async function synthesizeRerankEvalData(
 
     const apiResponse = response.data;
 
-    if (apiResponse.status !== 'success' || !apiResponse.data?.qaPair) {
-      throw new Error('Invalid response from DiTing API');
+    // Case 1: Success - normal completion with QA pair
+    if (apiResponse.status === 'success' && apiResponse.data?.qaPair) {
+      addLog.info('DiTing synthesize eval data completed', {
+        requestId: apiResponse.requestId,
+        question: apiResponse.data.qaPair.question?.substring(0, 50)
+      });
+
+      return {
+        success: true,
+        requestId: apiResponse.requestId,
+        status: apiResponse.status,
+        data: apiResponse.data,
+        usages: apiResponse.usages
+      };
     }
 
-    addLog.info('DiTing synthesize eval data completed', {
-      requestId: apiResponse.requestId,
-      question: apiResponse.data.qaPair.question?.substring(0, 50)
-    });
+    // Case 2: Partial failure - evaluation failed due to high failure rate, but has metric data
+    if (apiResponse.status === 'failed' && apiResponse.data?.metricName) {
+      addLog.warn('DiTing synthesize eval data partial failure', {
+        requestId: apiResponse.requestId,
+        reason: apiResponse.data.reason,
+        failureRate: apiResponse.data.runLogs?.failure_rate,
+        failedCount: apiResponse.data.runLogs?.failed_count,
+        totalAttempts: apiResponse.data.runLogs?.total_attempts
+      });
 
-    return {
-      success: true,
-      requestId: apiResponse.requestId,
-      status: apiResponse.status,
-      data: apiResponse.data,
-      usages: apiResponse.usages
-    };
+      return {
+        success: false,
+        requestId: apiResponse.requestId,
+        status: apiResponse.status,
+        data: apiResponse.data,
+        usages: apiResponse.usages,
+        error: apiResponse.data.reason || apiResponse.error
+      };
+    }
+
+    // Case 3: Complete failure - no valid data returned
+    throw new Error('Invalid response from DiTing API');
   } catch (error) {
     addLog.error('DiTing synthesize eval data failed', {
       error: error instanceof Error ? error.message : String(error)
