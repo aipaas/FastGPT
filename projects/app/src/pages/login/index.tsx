@@ -12,7 +12,7 @@ import {
 } from '@chakra-ui/react';
 import { LoginPageTypeEnum } from '@/web/support/user/login/constants';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
-import type { ResLogin } from '@/global/support/api/userRes.d';
+import type { LoginSuccessResponse } from '@/global/support/api/userRes';
 import { useRouter } from 'next/router';
 import { useUserStore } from '@/web/support/user/useUserStore';
 import { useChatStore } from '@/web/core/chat/context/useChatStore';
@@ -25,11 +25,15 @@ import { useLocalStorageState, useMount } from 'ahooks';
 import { useTranslation } from 'next-i18next';
 import I18nLngSelector from '@/components/Select/I18nLngSelector';
 import { useSystem } from '@fastgpt/web/hooks/useSystem';
+import { useToast } from '@fastgpt/web/hooks/useToast';
 import { GET } from '@/web/common/api/request';
 import { getDocPath } from '@/web/common/system/doc';
 import { getWebReqUrl } from '@fastgpt/web/common/system/utils';
+import { subRoute } from '@fastgpt/web/common/system/utils';
+import { validateRedirectUrl } from '@/web/common/utils/uri';
 import LoginForm from '@/pageComponents/login/LoginForm/LoginForm';
 import { getBdVId } from '@/web/support/marketing/utils';
+import { postAcceptInvitationLink } from '@/web/support/user/team/api';
 import MyImage from '@fastgpt/web/components/common/Image/MyImage';
 import { LOGO_ICON } from '@fastgpt/global/common/system/constants';
 
@@ -50,6 +54,7 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
   const { setLastChatAppId } = useChatStore();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const { isPc } = useSystem();
+  const { toast } = useToast();
 
   const {
     isOpen: isOpenCookiesDrawer,
@@ -61,19 +66,34 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
     useLocalStorageState<string>('localCookieVersion');
 
   const loginSuccess = useCallback(
-    (res: ResLogin) => {
+    async (res: LoginSuccessResponse) => {
       setUserInfo(res.user);
 
-      const decodeLastRoute = decodeURIComponent(lastRoute);
+      const decodeLastRoute = validateRedirectUrl(lastRoute);
 
-      const navigateTo =
-        decodeLastRoute && !decodeLastRoute.includes('/login') && decodeLastRoute.startsWith('/')
-          ? lastRoute
-          : '/dashboard/apps';
+      const navigateTo = await (async () => {
+        if (res.user.team.status !== 'active') {
+          if (decodeLastRoute.includes('/account/team?invitelinkid=')) {
+            const id = decodeLastRoute.split('invitelinkid=')[1];
+            await postAcceptInvitationLink(id);
+            return '/dashboard/agent';
+          } else {
+            toast({
+              status: 'warning',
+              title: t('common:not_active_team')
+            });
+          }
+        }
+        if (decodeLastRoute.startsWith(`${subRoute}/config`)) {
+          return '/dashboard/agent';
+        }
 
-      router.push(navigateTo);
+        return decodeLastRoute;
+      })();
+
+      navigateTo && router.replace(navigateTo);
     },
-    [setUserInfo, lastRoute, router]
+    [lastRoute, router, setUserInfo, t, toast]
   );
 
   const DynamicComponent = useMemo(() => {
@@ -133,7 +153,7 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
 
   useMount(() => {
     clearToken();
-    router.prefetch('/dashboard/apps');
+    router.prefetch('/dashboard/agent');
 
     ChineseRedirectUrl && showRedirect && checkIpInChina();
     localCookieVersion !== cookieVersion && onOpenCookiesDrawer();

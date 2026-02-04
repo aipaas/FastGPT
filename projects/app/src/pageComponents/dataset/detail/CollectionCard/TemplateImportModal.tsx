@@ -21,7 +21,7 @@ import {
   postTemplateDatasetCollection,
   getDatasetEnhanceDefaultPrompts
 } from '@/web/core/dataset/api';
-import { useRequest2 } from '@fastgpt/web/hooks/useRequest';
+import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import { DatasetPageContext } from '@/web/core/dataset/context/datasetPageContext';
 import { useContextSelector } from 'use-context-selector';
 import { getDocPath } from '@/web/common/system/doc';
@@ -65,7 +65,7 @@ const TemplateImportModal = ({
   const [currentPromptType, setCurrentPromptType] = useState<string>('');
 
   // 获取默认提示词
-  const { runAsync: fetchDefaultPrompts } = useRequest2(
+  const { runAsync: fetchDefaultPrompts } = useRequest(
     async () => {
       const prompts = await getDatasetEnhanceDefaultPrompts();
       setEnhanceConfig((prev) => ({
@@ -81,7 +81,7 @@ const TemplateImportModal = ({
 
   useEffect(() => {
     fetchDefaultPrompts();
-  }, []);
+  }, [fetchDefaultPrompts]);
 
   const handleOpenConfigPrompt = (type: string) => {
     setCurrentPromptType(type);
@@ -102,7 +102,7 @@ const TemplateImportModal = ({
     }));
   };
 
-  const { runAsync: onImport, loading: isImporting } = useRequest2(
+  const { runAsync: onImport, loading: isImporting } = useRequest(
     async () => {
       await postTemplateDatasetCollection({
         datasetId,
@@ -187,7 +187,7 @@ const TemplateImportModal = ({
             FileTypeNode={
               <Box fontSize={'xs'}>
                 <Trans
-                  i18nKey={'file:template_csv_file_select_tip'}
+                  i18nKey="file:template_csv_file_select_tip"
                   values={{
                     fileType: '.csv'
                   }}

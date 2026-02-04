@@ -22,6 +22,7 @@ export function getGFSCollection(bucket: `${BucketNameEnum}`) {
 
   return connectionMongo.connection.db!.collection(`${bucket}.files`);
 }
+
 export function getGridBucket(bucket: `${BucketNameEnum}`) {
   return new connectionMongo.mongo.GridFSBucket(connectionMongo.connection.db!, {
     bucketName: bucket,

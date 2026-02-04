@@ -1,7 +1,4 @@
-import {
-  type DispatchNodeResponseType,
-  type DispatchNodeResultType
-} from '@fastgpt/global/core/workflow/runtime/type.d';
+import { type DispatchNodeResultType } from '@fastgpt/global/core/workflow/runtime/type.d';
 import { formatModelChars2Points } from '../../../../support/wallet/usage/utils';
 import type { SelectedDatasetType } from '@fastgpt/global/core/workflow/type/io';
 import type { SearchDataResponseItemType } from '@fastgpt/global/core/dataset/type';
@@ -45,7 +42,6 @@ import { MongoDatasetCollection } from '../../../dataset/collection/schema';
 import { i18nT } from '../../../../../web/i18n/utils';
 import { addLog } from '../../../../common/system/log';
 import { filterDatasetsByTmbId } from '../../../dataset/utils';
-import { ModelTypeEnum } from '@fastgpt/global/core/ai/model';
 import { getDatasetSearchToolResponsePrompt } from '../../../../../global/core/ai/prompt/dataset';
 import { getNodeErrResponse } from '../utils';
 import { getDuckDBStoreConfig } from '../../../dataset/database/dative/utils';
@@ -74,7 +70,7 @@ function getFaqAnswerMode(
 }
 
 type DatasetSearchProps = ModuleDispatchProps<{
-  [NodeInputKeyEnum.datasetSelectList]: SelectedDatasetType;
+  [NodeInputKeyEnum.datasetSelectList]: SelectedDatasetType[];
   [NodeInputKeyEnum.datasetSimilarity]: number;
   [NodeInputKeyEnum.datasetMaxTokens]: number;
   [NodeInputKeyEnum.userChatInput]?: string;
@@ -103,7 +99,6 @@ type DatasetSearchProps = ModuleDispatchProps<{
 export type DatasetSearchResponse = DispatchNodeResultType<{
   [NodeOutputKeyEnum.datasetQuoteQA]: SearchDataResponseItemType[];
 }>;
-
 export async function dispatchDatasetSearch(
   props: DatasetSearchProps
 ): Promise<DatasetSearchResponse> {
@@ -188,6 +183,8 @@ export async function dispatchDatasetSearch(
     if (datasetIds.length === 0) {
       return emptyResult;
     }
+
+    // Get vector model - find first dataset that uses vector model (not structureDocument)
     const useVectorModelDataset = datasets.find(
       (d) => d.datasetType !== DatasetTypeEnum.structureDocument
     );
@@ -251,10 +248,8 @@ export async function dispatchDatasetSearch(
       singleSQLResult: SqlGenerationResponse,
       datasetId: string
     ): Promise<SearchDataResponseItemType> => {
-      const sourceName =
-        (await MongoDataset.findById(datasetId, 'name')
-          .lean()
-          ?.then((doc) => doc?.name)) || 'Unknown Dataset';
+      const datasetDoc = await MongoDataset.findById(datasetId, 'name').lean();
+      const sourceName = datasetDoc?.name || 'Unknown Dataset';
       const uuid = `sql_quote_${datasetId}`;
       return {
         id: uuid,
@@ -511,13 +506,12 @@ export async function dispatchDatasetSearch(
 
     // count bill results
     const nodeDispatchUsages: ChatNodeUsageType[] = [];
-    // vector
+    // 1. Search vector
     if (vectorModel) {
       const { totalPoints: embeddingTotalPoints, modelName: embeddingModelName } =
         formatModelChars2Points({
-          model: vectorModel!.name,
-          inputTokens: embeddingTokens,
-          modelType: ModelTypeEnum.embedding
+          model: vectorModel.model,
+          inputTokens: embeddingTokens
         });
       nodeDispatchUsages.push({
         totalPoints: embeddingTotalPoints,
@@ -526,98 +520,83 @@ export async function dispatchDatasetSearch(
         inputTokens: embeddingTokens
       });
     }
-    // Rerank
-    const { totalPoints: reRankTotalPoints, modelName: reRankModelName } = formatModelChars2Points({
-      model: rerankModelData?.model,
-      inputTokens: reRankInputTokens,
-      modelType: ModelTypeEnum.rerank
-    });
+    // 2. Rerank
     if (usingReRank) {
+      const { totalPoints: reRankTotalPoints, modelName: reRankModelName } =
+        formatModelChars2Points({
+          model: rerankModelData?.model,
+          inputTokens: reRankInputTokens
+        });
       nodeDispatchUsages.push({
         totalPoints: reRankTotalPoints,
-        moduleName: node.name,
+        moduleName: i18nT('account_usage:rerank'),
         model: reRankModelName,
         inputTokens: reRankInputTokens
       });
     }
-    // Query extension
-    (() => {
-      if (queryExtensionResult) {
-        const { totalPoints, modelName } = formatModelChars2Points({
-          model: queryExtensionResult.model,
-          inputTokens: queryExtensionResult.inputTokens,
-          outputTokens: queryExtensionResult.outputTokens,
-          modelType: ModelTypeEnum.llm
-        });
-        nodeDispatchUsages.push({
-          totalPoints,
-          moduleName: i18nT('common:core.module.template.Query extension'),
-          model: modelName,
-          inputTokens: queryExtensionResult.inputTokens,
-          outputTokens: queryExtensionResult.outputTokens
-        });
-        return {
-          totalPoints
-        };
-      }
-      return {
-        totalPoints: 0
-      };
-    })();
-    // Deep search
-    (() => {
-      if (deepSearchResult) {
-        const { totalPoints, modelName } = formatModelChars2Points({
-          model: deepSearchResult.model,
-          inputTokens: deepSearchResult.inputTokens,
-          outputTokens: deepSearchResult.outputTokens,
-          modelType: ModelTypeEnum.llm
-        });
-        nodeDispatchUsages.push({
-          totalPoints,
-          moduleName: i18nT('common:deep_rag_search'),
-          model: modelName,
-          inputTokens: deepSearchResult.inputTokens,
-          outputTokens: deepSearchResult.outputTokens
-        });
-        return {
-          totalPoints
-        };
-      }
-      return {
-        totalPoints: 0
-      };
-    })();
+    // 3. Query extension
+    if (queryExtensionResult) {
+      const { totalPoints: llmPoints, modelName: llmModelName } = formatModelChars2Points({
+        model: queryExtensionResult.llmModel,
+        inputTokens: queryExtensionResult.inputTokens,
+        outputTokens: queryExtensionResult.outputTokens
+      });
+      nodeDispatchUsages.push({
+        totalPoints: llmPoints,
+        moduleName: i18nT('common:core.module.template.Query extension'),
+        model: llmModelName,
+        inputTokens: queryExtensionResult.inputTokens,
+        outputTokens: queryExtensionResult.outputTokens
+      });
+    }
 
-    // SQL Generation (for database datasets)
-    (() => {
-      if (sqlResult.length > 0) {
-        let totalSqlPoints = 0;
-        sqlResult.forEach((result) => {
-          const { totalPoints, modelName } = formatModelChars2Points({
-            model: generateSqlModel!,
-            inputTokens: result.input_tokens,
-            outputTokens: result.output_tokens,
-            modelType: ModelTypeEnum.llm
-          });
-          nodeDispatchUsages.push({
-            totalPoints,
-            moduleName: i18nT('common:database_search'),
-            model: modelName,
-            inputTokens: result.input_tokens,
-            outputTokens: result.output_tokens
-          });
-          totalSqlPoints += totalPoints;
+    // 3. Query extension embedding (if exists)
+    if (queryExtensionResult && queryExtensionResult.embeddingModel) {
+      const { totalPoints: embeddingPoints, modelName: embeddingModelName } =
+        formatModelChars2Points({
+          model: queryExtensionResult.embeddingModel,
+          inputTokens: queryExtensionResult.embeddingTokens
         });
-        return {
-          totalPoints: totalSqlPoints
-        };
-      }
-      return {
-        totalPoints: 0
-      };
-    })();
-    // 校正数据处理已移到 defaultSearchDatasetData 中，在问题优化之后执行
+      nodeDispatchUsages.push({
+        totalPoints: embeddingPoints,
+        moduleName: `${i18nT('account_usage:ai.query_extension_embedding')}`,
+        model: embeddingModelName,
+        inputTokens: queryExtensionResult.embeddingTokens,
+        outputTokens: 0
+      });
+    }
+    // 4. Deep search
+    if (deepSearchResult) {
+      const { totalPoints, modelName } = formatModelChars2Points({
+        model: deepSearchResult.model,
+        inputTokens: deepSearchResult.inputTokens,
+        outputTokens: deepSearchResult.outputTokens
+      });
+      nodeDispatchUsages.push({
+        totalPoints,
+        moduleName: i18nT('common:deep_rag_search'),
+        model: modelName,
+        inputTokens: deepSearchResult.inputTokens,
+        outputTokens: deepSearchResult.outputTokens
+      });
+    }
+    // 5. SQL Generation (for database datasets)
+    if (sqlResult.length > 0) {
+      sqlResult.forEach((result) => {
+        const { totalPoints, modelName } = formatModelChars2Points({
+          model: generateSqlModel!,
+          inputTokens: result.input_tokens,
+          outputTokens: result.output_tokens
+        });
+        nodeDispatchUsages.push({
+          totalPoints,
+          moduleName: i18nT('common:database_search'),
+          model: modelName,
+          inputTokens: result.input_tokens,
+          outputTokens: result.output_tokens
+        });
+      });
+    }
 
     const totalPoints = nodeDispatchUsages.reduce((acc, item) => acc + item.totalPoints, 0);
 
@@ -670,7 +649,7 @@ export async function dispatchDatasetSearch(
         rerankWeight: rerankWeight,
         reRankInputTokens
       }),
-      // SQL Result (for database datasets) - use first result or create summary
+      // SQL Result (for database datasets)
       sqlResult: sqlResult,
       searchUsingReRank,
       // Results
@@ -701,7 +680,6 @@ export async function dispatchDatasetSearch(
       // 新增：Reranker 错误信息（仅当 reranker 报错时存在）
       ...(rerankError && { rerankError })
     };
-
     return {
       data: {
         quoteQA: searchRes
@@ -727,6 +705,7 @@ export async function dispatchDatasetSearch(
       }
     };
   } catch (error) {
+    addLog.error(`[Dataset search] error`, error);
     return getNodeErrResponse({ error });
   }
 }

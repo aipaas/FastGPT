@@ -1,6 +1,6 @@
 import { LoginPageTypeEnum } from '@/web/support/user/login/constants';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
-import { AbsoluteCenter, Box, Button, Flex } from '@chakra-ui/react';
+import { AbsoluteCenter, Box, Button, Flex, IconButton } from '@chakra-ui/react';
 import { SANGFOR_LOGO_ICON } from '@fastgpt/global/common/system/constants';
 import { OAuthEnum } from '@fastgpt/global/support/user/constant';
 import { useRouter } from 'next/router';
@@ -12,7 +12,7 @@ import { getNanoid } from '@fastgpt/global/common/string/tools';
 import Avatar from '@fastgpt/web/components/common/Avatar';
 import dynamic from 'next/dynamic';
 import { POST } from '@/web/common/api/request';
-import { getBdVId } from '@/web/support/marketing/utils';
+import MyTooltip from '@fastgpt/web/components/common/MyTooltip';
 
 type Props = {
   children: React.ReactNode;
@@ -35,7 +35,7 @@ const FormLayout = ({ children, setPageType, pageType }: Props) => {
 
   const { setLoginStore, feConfigs } = useSystemStore();
 
-  const { lastRoute = '/dashboard/apps' } = router.query as { lastRoute: string };
+  const { lastRoute = '/dashboard/agent' } = router.query as { lastRoute: string };
   const computedLastRoute = useMemo(() => {
     return router.pathname === '/chat' ? router.asPath : lastRoute;
   }, [lastRoute, router.pathname, router.asPath]);
@@ -133,6 +133,24 @@ const FormLayout = ({ children, setPageType, pageType }: Props) => {
         return;
       }
 
+      if (item.provider === OAuthEnum.wecom) {
+        const redirectUrl = await POST<string>(
+          '/proApi/support/user/account/login/wecom/getRedirectUrl',
+          {
+            redirectUri,
+            isWecomWorkTerminal,
+            state: state.current
+          }
+        );
+        setLoginStore({
+          provider: item.provider as OAuthEnum,
+          lastRoute: computedLastRoute,
+          state: state.current
+        });
+        router.replace(redirectUrl, '_self');
+        return;
+      }
+
       if (item.redirectUrl) {
         setLoginStore({
           provider: item.provider as OAuthEnum,
@@ -152,7 +170,19 @@ const FormLayout = ({ children, setPageType, pageType }: Props) => {
     const sso = oAuthList.find((item) => item.provider === OAuthEnum.sso);
     // sso auto login
     if (sso && (feConfigs?.sso?.autoLogin || isWecomWorkTerminal)) onClickOauth(sso);
-  }, [rootLogin, feConfigs?.sso?.autoLogin, isWecomWorkTerminal, onClickOauth, oAuthList]);
+    if (feConfigs.oauth?.wecom && isWecomWorkTerminal) {
+      onClickOauth({
+        provider: OAuthEnum.wecom
+      } as any);
+    }
+  }, [
+    rootLogin,
+    feConfigs?.sso?.autoLogin,
+    isWecomWorkTerminal,
+    onClickOauth,
+    oAuthList,
+    feConfigs.oauth?.wecom
+  ]);
 
   return (
     <Flex flexDirection={'column'} h={'100%'}>
@@ -180,29 +210,48 @@ const FormLayout = ({ children, setPageType, pageType }: Props) => {
       {show_oauth && (
         <Box mt={8}>
           <Box flex={1} />
-          <Box position={'relative'}>
-            <Box h={'1px'} bg={'myGray.250'} />
-            <AbsoluteCenter bg={'white'} px={3} color={'myGray.500'} fontSize={'mini'}>
+          <Flex position={'relative'} mb={5} alignItems={'center'}>
+            <Box h={'1px'} flex={'1'} bg={'myGray.250'} />
+            <Box px={3} color={'myGray.500'} fontSize={'mini'}>
               or
-            </AbsoluteCenter>
-          </Box>
-          <Box mt={4}>
-            {oAuthList.map((item) => (
-              <Box key={item.provider} _notFirst={{ mt: 4 }}>
-                <Button
-                  variant={'whitePrimary'}
-                  w={'100%'}
-                  h={'40px'}
-                  borderRadius={'sm'}
-                  fontWeight={'medium'}
-                  leftIcon={<Avatar src={item.icon as any} w={'20px'} />}
-                  onClick={() => onClickOauth(item)}
-                >
-                  {item.label}
-                </Button>
-              </Box>
-            ))}
-          </Box>
+            </Box>
+            <Box h={'1px'} flex={'1'} bg={'myGray.250'} />
+          </Flex>
+
+          {oAuthList.length > 2 ? (
+            <Flex gap={4} alignItems={'center'} justifyContent={'center'}>
+              {oAuthList.map((item) => (
+                <MyTooltip key={item.provider}>
+                  <IconButton
+                    size={'lgSquare'}
+                    borderRadius={'50%'}
+                    aria-label={item.label}
+                    variant={'whitePrimary'}
+                    icon={<Avatar src={item.icon as any} w={'20px'} />}
+                    onClick={() => onClickOauth(item)}
+                  />
+                </MyTooltip>
+              ))}
+            </Flex>
+          ) : (
+            <Flex gap={4} alignItems={'center'} justifyContent={'center'}>
+              {oAuthList.map((item) => (
+                <Box key={item.provider} flex={1}>
+                  <Button
+                    variant={'whitePrimary'}
+                    w={'100%'}
+                    h={'40px'}
+                    borderRadius={'sm'}
+                    fontWeight={'medium'}
+                    leftIcon={<Avatar src={item.icon as any} w={'20px'} />}
+                    onClick={() => onClickOauth(item)}
+                  >
+                    {item.label}
+                  </Button>
+                </Box>
+              ))}
+            </Flex>
+          )}
         </Box>
       )}
     </Flex>

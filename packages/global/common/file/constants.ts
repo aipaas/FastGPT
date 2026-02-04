@@ -6,6 +6,7 @@ export enum BucketNameEnum {
   chat = 'chat',
   evaluation = 'evaluation'
 }
+
 export const bucketNameMap = {
   [BucketNameEnum.dataset]: {
     label: i18nT('file:bucket_file'),

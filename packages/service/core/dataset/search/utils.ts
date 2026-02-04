@@ -3,10 +3,12 @@ import { queryExtension, queryExtensionForAssistant } from '../../ai/functions/q
 import { type ChatItemType } from '@fastgpt/global/core/chat/type';
 import { hashStr } from '@fastgpt/global/common/string/tools';
 import { getLLMModel } from '../../ai/model';
+import { addLog } from '../../../common/system/log';
 
 export const datasetSearchQueryExtension = async ({
   query,
-  extensionModel,
+  llmModel,
+  embeddingModel,
   extensionBg = '',
   histories = [],
   isAssistant = false,
@@ -14,7 +16,8 @@ export const datasetSearchQueryExtension = async ({
   datasetIds
 }: {
   query: string;
-  extensionModel?: LLMModelItemType;
+  llmModel?: string;
+  embeddingModel?: string;
   extensionBg?: string;
   histories?: ChatItemType[];
   isAssistant?: boolean;
@@ -37,7 +40,8 @@ export const datasetSearchQueryExtension = async ({
     return filterSameQueries;
   };
 
-  let { queries, rewriteQuery, alreadyExtension } = (() => {
+  // 检查传入的 query 是否已经进行过扩展
+  let { queries, reRankQuery, alreadyExtension } = (() => {
     /* if query already extension, direct parse */
     try {
       const jsonParse = JSON.parse(query);
@@ -45,53 +49,58 @@ export const datasetSearchQueryExtension = async ({
       const alreadyExtension = Array.isArray(jsonParse);
       return {
         queries,
-        rewriteQuery: alreadyExtension ? queries.join('\n') : query,
-        alreadyExtension: alreadyExtension
+        reRankQuery: alreadyExtension ? queries.join('\n') : query,
+        alreadyExtension
       };
     } catch (error) {
       return {
         queries: [query],
-        rewriteQuery: query,
+        reRankQuery: query,
         alreadyExtension: false
       };
     }
   })();
 
-  // ai extension
+  // Use LLM to generate extension queries
   const aiExtensionResult = await (async () => {
-    if (!extensionModel || alreadyExtension) return;
+    if (!llmModel || !embeddingModel || alreadyExtension) return;
 
-    // 如果是 assistant 类型且有 teamId 和 datasetIds，使用新逻辑
-    if (isAssistant && teamId && datasetIds && datasetIds.length > 0) {
-      const result = await queryExtensionForAssistant({
+    try {
+      // 如果是 assistant 类型且有 teamId 和 datasetIds，使用新逻辑
+      if (isAssistant && teamId && datasetIds && datasetIds.length > 0) {
+        const result = await queryExtensionForAssistant({
+          query,
+          histories,
+          model: llmModel,
+          teamId,
+          datasetIds
+        });
+        if (result.extensionQueries?.length === 0) return;
+        return result;
+      }
+
+      // 否则使用原有逻辑
+      const result = await queryExtension({
+        chatBg: extensionBg,
         query,
         histories,
-        model: extensionModel.model,
-        teamId,
-        datasetIds
+        llmModel,
+        embeddingModel
       });
       if (result.extensionQueries?.length === 0) return;
       return result;
+    } catch (error) {
+      addLog.error('Failed to generate extension queries', error);
     }
-
-    // 否则使用原有逻辑
-    const result = await queryExtension({
-      chatBg: extensionBg,
-      query,
-      histories,
-      model: extensionModel.model
-    });
-    if (result.extensionQueries?.length === 0) return;
-    return result;
   })();
 
-  const extensionQueries = filterSamQuery(aiExtensionResult?.extensionQueries || []);
   if (aiExtensionResult) {
-    queries = filterSamQuery(queries.concat(extensionQueries));
-    rewriteQuery = queries.join('\n');
+    queries = queries.concat(aiExtensionResult.extensionQueries);
+    reRankQuery = queries.join('\n');
   }
 
   //参考客服跑验证集逻辑，不开问题优化，传入的query是原始query+问题改写+指代消除的标准化后的；拼接在一起
+  let rewriteQuery = reRankQuery;
   if (isAssistant) {
     rewriteQuery = queries.join('\n'); // 先计算 reranker 使用的换行符拼接
     queries = [queries.join(';')]; // 检索使用分号拼接
@@ -103,8 +112,9 @@ export const datasetSearchQueryExtension = async ({
 
   return {
     // 知识库检索的问题优化处回显
-    extensionQueries,
-    concatQueries: queries,
+    extensionQueries: aiExtensionResult?.extensionQueries || [],
+    searchQueries: queries,
+    reRankQuery,
     rewriteQuery,
     aiExtensionResult,
     rewriteTime // 新增：问题改写耗时（s），仅assistant场景

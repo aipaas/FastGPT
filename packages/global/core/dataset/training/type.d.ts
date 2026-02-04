@@ -8,7 +8,6 @@ export type PushDataToTrainingQueueProps = {
   collectionId: string;
 
   mode?: TrainingModeEnum;
-  data: PushDatasetDataChunkProps[];
 
   agentModel: string;
   vectorModel: string;

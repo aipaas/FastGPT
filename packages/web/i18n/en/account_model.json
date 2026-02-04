@@ -86,11 +86,12 @@
   "total_call_volume": "Total calls",
   "use_in_eval": "App evaluation",
   "view_chart": "Chart",
-  "view_table": "Form",
+  "view_table": "Table",
   "vlm_model": "VLM",
   "vlm_model_tip": "Generates additional indexes for images in documents within the knowledge base.",
   "volunme_of_failed_calls": "Failed calls",
   "waiting_test": "Waiting for test",
   "evaluation_model": "Evaluation model",
-  "evaluation_model_tip": "Used to evaluate apps and quality of data in datasets."
+  "evaluation_model_tip": "Used to evaluate apps and quality of data in datasets.",
+  "model_permission_config_hint": "If no collaborators are added, all members are available by default"
 }

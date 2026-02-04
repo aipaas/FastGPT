@@ -31,6 +31,8 @@ import { hashStr } from '@fastgpt/global/common/string/tools';
 import { POST } from '@fastgpt/service/common/api/plusRequest';
 import { pushLLMTrainingUsage } from '@fastgpt/service/support/wallet/usage/controller';
 import { MongoImage } from '@fastgpt/service/common/file/image/schema';
+import { UsageItemTypeEnum } from '@fastgpt/global/support/wallet/usage/constants';
+import { getS3DatasetSource } from '@fastgpt/service/common/s3/sources/dataset';
 
 const requestLLMPargraph = async ({
   rawText,
@@ -41,7 +43,7 @@ const requestLLMPargraph = async ({
   rawText: string;
   model: string;
   billId: string;
-  paragraphChunkAIMode: ParagraphChunkAIModeEnum;
+  paragraphChunkAIMode?: ParagraphChunkAIModeEnum;
 }) => {
   if (
     !global.feConfigs?.isPlus ||
@@ -104,7 +106,8 @@ export const datasetParseQueue = async (): Promise<any> => {
   const startTime = Date.now();
   const timeout = global.systemEnv.customPdfParse?.timeout || 10;
 
-  while (true) {
+  try {
+    while (true) {
     // 1. Get task and lock timeout minutes ago
     const {
       data,
@@ -127,30 +130,30 @@ export const datasetParseQueue = async (): Promise<any> => {
             dataset: DatasetSchemaType;
             collection: DatasetCollectionSchemaType;
           }>([
-            {
-              path: 'collection',
-              select: '-qaPrompt'
-            },
-            {
-              path: 'dataset'
-            }
-          ])
-          .lean();
+              {
+                path: 'collection',
+                select: '-qaPrompt'
+              },
+              {
+                path: 'dataset'
+              }
+            ])
+            .lean();
 
-        // task preemption
-        if (!data) {
+          // task preemption
+          if (!data) {
+            return {
+              done: true
+            };
+          }
           return {
-            done: true
+            data
+          };
+        } catch (error) {
+          return {
+            error: true
           };
         }
-        return {
-          data
-        };
-      } catch (error) {
-        return {
-          error: true
-        };
-      }
     })();
 
     if (done || !data) {
@@ -228,155 +231,138 @@ export const datasetParseQueue = async (): Promise<any> => {
         await MongoDatasetTraining.deleteOne({
           _id: data._id
         });
-        break;
+        continue;
       }
 
-      // 2. Read source
-      const { title, rawText } = await readDatasetSourceRawText({
-        teamId: data.teamId,
-        tmbId: data.tmbId,
-        customPdfParse: collection.customPdfParse,
-        ...sourceReadType
-      });
-
-      // 3. LLM Pargraph
-      const { resultText, totalInputTokens, totalOutputTokens } = await requestLLMPargraph({
-        rawText,
-        model: dataset.agentModel,
-        billId: data.billId,
-        paragraphChunkAIMode: collection.paragraphChunkAIMode
-      });
-      // Push usage
-      pushLLMTrainingUsage({
-        teamId: data.teamId,
-        tmbId: data.tmbId,
-        model: dataset.agentModel,
-        inputTokens: totalInputTokens,
-        outputTokens: totalOutputTokens,
-        billId: data.billId,
-        mode: 'paragraph'
-      });
-
-      // 4. Chunk split
-      const chunks = await rawText2Chunks({
-        rawText: resultText,
-        chunkTriggerType: collection.chunkTriggerType,
-        chunkTriggerMinSize: collection.chunkTriggerMinSize,
-        chunkSize: collection.chunkSize,
-        paragraphChunkDeep: collection.paragraphChunkDeep,
-        paragraphChunkMinSize: collection.paragraphChunkMinSize,
-        maxSize: getLLMMaxChunkSize(getLLMModel(dataset.agentModel)),
-        overlapRatio:
-          collection.trainingType === DatasetCollectionDataProcessModeEnum.chunk ? 0.2 : 0,
-        customReg: collection.chunkSplitter ? [collection.chunkSplitter] : [],
-        backupParse: collection.trainingType === DatasetCollectionDataProcessModeEnum.backup
-      });
-
-      // Check dataset limit
-      try {
-        await checkDatasetIndexLimit({
-          teamId: data.teamId,
-          insertLen: predictDataLimitLength(trainingMode, chunks)
-        });
-      } catch (error) {
-        addLog.warn(`[Parse Queue] Check dataset limit failed, lock the task`);
-        await MongoDatasetTraining.updateOne(
-          {
-            _id: data._id
-          },
-          {
-            errorMsg: getErrText(error, 'Over dataset limit'),
-            lockTime: new Date('2999/5/5')
-          }
-        );
-        break;
-      }
-
-      await mongoSessionRun(async (session) => {
-        // 5. Update collection title(Link)
-        await MongoDatasetCollection.updateOne(
-          { _id: collection._id },
-          {
-            ...(title && collection.type === DatasetCollectionTypeEnum.link && { name: title }),
-            rawTextLength: resultText.length,
-            hashRawText: hashStr(resultText)
-          },
-          { session }
-        );
-
-        // 6. Push to chunk queue
-        await pushDataListToTrainingQueue({
+      let { title, rawText } = await readDatasetSourceRawText({
           teamId: data.teamId,
           tmbId: data.tmbId,
-          datasetId: dataset._id,
-          collectionId: collection._id,
-          agentModel: dataset.agentModel,
-          vectorModel: dataset.vectorModel,
-          vlmModel: dataset.vlmModel,
-          indexSize: collection.indexSize,
-          mode: trainingMode,
+          customPdfParse: collection.customPdfParse,
+          usageId: data.billId,
+          datasetId: data.datasetId,
+          ...sourceReadType
+        });
+
+        // 3. LLM Pargraph
+        const { resultText, totalInputTokens, totalOutputTokens } = await requestLLMPargraph({
+          rawText,
+          model: dataset.agentModel,
           billId: data.billId,
-          data: chunks.map((item, index) => ({
+          paragraphChunkAIMode: collection.paragraphChunkAIMode
+        });
+        // Push usage
+        pushLLMTrainingUsage({
+          teamId: data.teamId,
+          model: dataset.agentModel,
+          inputTokens: totalInputTokens,
+          outputTokens: totalOutputTokens,
+          usageId: data.billId,
+          type: UsageItemTypeEnum.training_paragraph
+        });
+
+        // 4. Chunk split
+        const chunks = await rawText2Chunks({
+          rawText: resultText,
+          chunkTriggerType: collection.chunkTriggerType,
+          chunkTriggerMinSize: collection.chunkTriggerMinSize,
+          chunkSize: collection.chunkSize,
+          paragraphChunkDeep: collection.paragraphChunkDeep,
+          paragraphChunkMinSize: collection.paragraphChunkMinSize,
+          maxSize: getLLMMaxChunkSize(getLLMModel(dataset.agentModel)),
+          overlapRatio:
+            collection.trainingType === DatasetCollectionDataProcessModeEnum.chunk ? 0.2 : 0,
+          customReg: collection.chunkSplitter ? [collection.chunkSplitter] : [],
+          backupParse: collection.trainingType === DatasetCollectionDataProcessModeEnum.backup
+        });
+
+        // Check dataset limit
+        try {
+          await checkDatasetIndexLimit({
+            teamId: data.teamId,
+            insertLen: predictDataLimitLength(trainingMode, chunks)
+          });
+        } catch (error) {
+          addLog.info(`[Parse Queue] Check dataset limit failed, lock the task`);
+          await MongoDatasetTraining.updateOne(
+            {
+              _id: data._id
+            },
+            {
+              errorMsg: getErrText(error, 'Over dataset limit'),
+              lockTime: new Date('2999/5/5')
+            }
+          );
+        }
+
+        await mongoSessionRun(async (session) => {
+          // 5. Update collection title(Link)
+          await MongoDatasetCollection.updateOne(
+            { _id: collection._id },
+            {
+              ...(title && collection.type === DatasetCollectionTypeEnum.link && { name: title }),
+              rawTextLength: resultText.length,
+              hashRawText: hashStr(resultText)
+            },
+            { session }
+          );
+
+          // 6. Push to chunk queue
+          const trainingData = chunks.map((item, index) => ({
             ...item,
             indexes: item.indexes?.map((text) => ({
               type: DatasetDataIndexTypeEnum.custom,
               text
             })),
             chunkIndex: index
-          })),
-          session
-        });
+          }));
 
-        // 7. Delete task
-        await MongoDatasetTraining.deleteOne(
-          {
-            _id: data._id
-          },
-          {
+          await pushDataListToTrainingQueue({
+            teamId: data.teamId,
+            tmbId: data.tmbId,
+            datasetId: dataset._id,
+            collectionId: collection._id,
+            agentModel: dataset.agentModel,
+            vectorModel: dataset.vectorModel,
+            vlmModel: dataset.vlmModel,
+            indexSize: collection.indexSize,
+            mode: trainingMode,
+            billId: data.billId,
+            data: trainingData,
             session
-          }
-        );
+          });
 
-        // 8. Remove image ttl
-        const relatedImgId = collection.metadata?.relatedImgId;
-        if (relatedImgId) {
-          await MongoImage.updateMany(
+          // 7. Delete task
+          await MongoDatasetTraining.deleteOne(
             {
-              teamId: collection.teamId,
-              'metadata.relatedId': relatedImgId
-            },
-            {
-              // Remove expiredTime to avoid ttl expiration
-              $unset: {
-                expiredTime: 1
-              }
+              _id: data._id
             },
             {
               session
             }
           );
-        }
-      });
+        });
 
-      addLog.debug(`[Parse Queue] Finish`, {
-        time: Date.now() - startTime
-      });
-      break;
-    } catch (err) {
-      addLog.error(`[Parse Queue] Error`, err);
+        addLog.debug(`[Parse Queue] Finish`, {
+          time: Date.now() - startTime
+        });
+      } catch (err) {
+        addLog.error(`[Parse Queue] Error`, err);
 
-      await MongoDatasetTraining.updateOne(
-        {
-          _id: data._id
-        },
-        {
-          errorMsg: getErrText(err, 'unknown error'),
-          lockTime: addMinutes(new Date(), -10)
-        }
-      );
+        await MongoDatasetTraining.updateOne(
+          {
+            _id: data._id
+          },
+          {
+            errorMsg: getErrText(err, 'unknown error'),
+            lockTime: addMinutes(new Date(), -10)
+          }
+        );
 
-      await delay(100);
+        await delay(100);
+      }
     }
+  } catch (error) {
+    addLog.error(`[Parse Queue] Error`, error);
   }
 
   if (reduceQueue()) {

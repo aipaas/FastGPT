@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Box, Flex, useTheme } from '@chakra-ui/react';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 import { useRouter } from 'next/router';
@@ -22,7 +22,8 @@ export enum TabEnum {
   'apikey' = 'apikey',
   'loginout' = 'loginout',
   'team' = 'team',
-  'model' = 'model'
+  'model' = 'model',
+  'customDomain' = 'customDomain'
 }
 
 const AccountContainer = ({
@@ -78,6 +79,110 @@ const AccountContainer = ({
         label: t('account:third_party'),
         value: TabEnum.thirdParty
       },
+      ...(feConfigs.isPlus && feConfigs.customDomain?.enable
+        ? [
+            {
+              icon: 'common/globalLine',
+              label: t('account:custom_domain'),
+              value: TabEnum.customDomain
+            }
+          ]
+        : []),
+      {
+        icon: 'common/model',
+        label: t('account:model_provider'),
+        value: TabEnum.model
+      },
+      ...(feConfigs?.show_promotion && userInfo?.team?.permission.isOwner
+        ? [
+            {
+              icon: 'support/account/promotionLight',
+              label: t('account:promotion_records'),
+              value: TabEnum.promotion
+            }
+          ]
+        : []),
+      ...(userInfo?.team?.permission.hasApikeyCreatePer
+        ? [
+            {
+              icon: 'key',
+              label: t('account:api_key'),
+              value: TabEnum.apikey
+            }
+          ]
+        : []),
+
+      ...(feConfigs.isPlus
+        ? [
+            {
+              icon: 'support/user/informLight',
+              label: t('account:notifications'),
+              value: TabEnum.inform
+            }
+          ]
+        : []),
+      {
+        icon: 'common/settingLight',
+        label: t('common:Setting'),
+        value: TabEnum.setting
+      },
+      {
+        icon: 'support/account/loginoutLight',
+        label: t('account:logout'),
+        value: TabEnum.loginout
+      }
+    ],
+    [t, feConfigs, userInfo]
+  );
+
+  const { openConfirm, ConfirmModal } = useConfirm({
+    content: t('account:confirm_logout')
+  });
+
+  const setCurrentTab = useCallback(
+    () => [
+      {
+        icon: 'support/user/userLight',
+        label: t('account:personal_information'),
+        value: TabEnum.info
+      },
+      ...(feConfigs?.isPlus
+        ? [
+            {
+              icon: 'support/user/usersLight',
+              label: t('account:team'),
+              value: TabEnum.team
+            },
+            {
+              icon: 'support/usage/usageRecordLight',
+              label: t('account:usage_records'),
+              value: TabEnum.usage
+            }
+          ]
+        : []),
+      ...(feConfigs?.show_pay && userInfo?.team?.permission.hasManagePer
+        ? [
+            {
+              icon: 'support/bill/payRecordLight',
+              label: t('account:bills_and_invoices'),
+              value: TabEnum.bill
+            }
+          ]
+        : []),
+      {
+        icon: 'common/thirdParty',
+        label: t('account:third_party'),
+        value: TabEnum.thirdParty
+      },
+      ...(feConfigs.isPlus && feConfigs.customDomain?.enable
+        ? [
+            {
+              icon: 'common/globalLine',
+              label: t('account:custom_domain'),
+              value: TabEnum.customDomain
+            }
+          ]
+        : []),
       {
         icon: 'common/model',
         label: t('account:model_provider'),
@@ -132,9 +237,11 @@ const AccountContainer = ({
   const setCurrentTab = useCallback(
     (tab: string) => {
       if (tab === TabEnum.loginout) {
-        openConfirm(() => {
-          setUserInfo(null);
-          router.replace('/login');
+        openConfirm({
+          onConfirm: () => {
+            setUserInfo(null);
+            router.replace('/login');
+          }
         })();
       } else {
         router.replace('/account/' + tab);

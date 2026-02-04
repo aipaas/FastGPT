@@ -158,7 +158,7 @@ export async function generateVector(): Promise<any> {
           tmbId: data.tmbId,
           inputTokens: tokens,
           model: data.dataset.vectorModel,
-          billId: data.billId
+          usageId: data.billId
         });
 
         addLog.info(`[Vector Queue] Finish`, {
@@ -320,6 +320,7 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
             a: trainingData.a || '',
             chunkIndex: trainingData.chunkIndex,
             dataId: insertId, // MongoDatasetData._id for later appending indexes
+            lockTime: new Date('2000/1/1'),
             retryCount: 5,
             billId: trainingData.billId
           }
@@ -327,7 +328,6 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
         { session }
       );
     }
-
     // delete data from training
     await MongoDatasetTraining.deleteOne({ _id: trainingData._id }, { session });
 

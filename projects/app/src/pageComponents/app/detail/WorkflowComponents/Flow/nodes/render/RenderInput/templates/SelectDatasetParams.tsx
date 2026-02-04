@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import type { RenderInputProps } from '../type';
 import { Flex, useDisclosure } from '@chakra-ui/react';
 import { useTranslation } from 'next-i18next';
@@ -10,15 +10,14 @@ import DatasetParamsModal from '@/components/core/app/DatasetParamsModal';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 import SearchParamsTip from '@/components/core/dataset/SearchParamsTip';
 import { useContextSelector } from 'use-context-selector';
-import { WorkflowContext } from '@/pageComponents/app/detail/WorkflowComponents/context';
-import { getWebLLMModel } from '@/web/common/system/utils';
+import { WorkflowBufferDataContext, WorkflowActionsContext } from '../../../../../context/workflowInitContext';
 import { type AppDatasetSearchParamsType } from '@fastgpt/global/core/app/type';
 import { isDatabaseDataset } from '@/pageComponents/dataset/utils/index';
+import { getWebLLMModel } from '@/web/common/system/utils';
 
 const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
-  const onChangeNode = useContextSelector(WorkflowContext, (v) => v.onChangeNode);
-  const nodeList = useContextSelector(WorkflowContext, (v) => v.nodeList);
-
+  const onChangeNode = useContextSelector(WorkflowActionsContext, (v) => v.onChangeNode);
+  const { nodeList } = useContextSelector(WorkflowBufferDataContext, (v) => v);
   const { t } = useTranslation();
   const { defaultModels } = useSystemStore();
 
@@ -127,7 +126,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
           limit={data.limit}
           generateSqlModel={data.generateSqlModel}
           usingReRank={data.usingReRank}
-          datasetSearchUsingExtensionQuery={data.datasetSearchUsingExtensionQuery}
+          usingExtensionQuery={data.datasetSearchUsingExtensionQuery}
           queryExtensionModel={data.datasetSearchExtensionModel}
           {...knowledgeTypeConfig}
         />

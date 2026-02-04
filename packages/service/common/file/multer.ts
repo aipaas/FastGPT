@@ -62,6 +62,26 @@ export const getUploadModel = ({
         }
       })
     }).single('file');
+
+    uploaderMultiple = multer({
+      limits: {
+        fileSize: maxSizeBytes,
+        files: limits.maxFileCount,
+        fieldSize: maxSizeBytes
+      },
+      preservePath: true,
+      storage: multer.diskStorage({
+        filename: (req, file, cb) => {
+          if (!file?.originalname) {
+            cb(new Error('File not found'), '');
+          } else {
+            const { ext } = path.parse(decodeURIComponent(file.originalname));
+            cb(null, `${getNanoid()}${ext}`);
+          }
+        }
+      })
+    }).array('file', limits.maxFileCount);
+
     async getUploadFile<T = any>(
       req: NextApiRequest,
       res: NextApiResponse,
@@ -136,27 +156,6 @@ export const getUploadModel = ({
       });
     }
 
-    uploaderMultiple = multer({
-      limits: {
-        fileSize: maxSizeBytes,
-        files: limits.maxFileCount,
-        fieldSize: maxSizeBytes
-      },
-      preservePath: true,
-      storage: multer.diskStorage({
-        // destination: (_req, _file, cb) => {
-        //   cb(null, tmpFileDirPath);
-        // },
-        filename: (req, file, cb) => {
-          if (!file?.originalname) {
-            cb(new Error('File not found'), '');
-          } else {
-            const { ext } = path.parse(decodeURIComponent(file.originalname));
-            cb(null, `${getNanoid()}${ext}`);
-          }
-        }
-      })
-    }).array('file', limits.maxFileCount);
     async getUploadFiles<T = any>(req: NextApiRequest, res: NextApiResponse) {
       return new Promise<{
         files: FileType[];
