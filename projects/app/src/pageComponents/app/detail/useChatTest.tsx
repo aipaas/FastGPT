@@ -12,7 +12,7 @@ import { AppTypeEnum } from '@fastgpt/global/core/app/constants';
 import dynamic from 'next/dynamic';
 import { Box } from '@chakra-ui/react';
 import { type AppChatConfigType } from '@fastgpt/global/core/app/type';
-import ChatBox from '@/components/core/chat/ChatContainer/ChatBox';
+import SfChatBox from '@/components/core/chat/ChatContainer/SfChatBox';
 import { useChatStore } from '@/web/core/chat/context/useChatStore';
 import { ChatItemContext } from '@/web/core/chat/context/chatItemContext';
 import { useRequest2 } from '@fastgpt/web/hooks/useRequest';
@@ -136,7 +136,7 @@ export const useChatTest = ({
         />
       </Box>
     ) : (
-      <ChatBox
+      <SfChatBox
         isReady={isReady}
         appId={appId}
         chatId={chatId}

@@ -794,6 +794,9 @@ export const theme = extendTheme({
       800: '#2450B5',
       900: '#1D4091'
     },
+    sfBlue: {
+      l60: '#E6F1FF'
+    },
     red: {
       1: 'rgba(217,45,32,0.1)',
       3: 'rgba(217,45,32,0.3)',
