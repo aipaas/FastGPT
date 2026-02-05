@@ -12,7 +12,7 @@ import { encryptSecretValue, storeSecretValue } from '../../common/secret/utils'
 import { SystemToolSecretInputTypeEnum } from '@fastgpt/global/core/app/tool/systemTool/constants';
 import { type ClientSession } from '../../common/mongo';
 import { MongoEvaluation } from './evaluation/evalSchema';
-import { removeEvaluationJob } from './evaluation/mq';
+import { EvaluationTaskService } from '../evaluation/task';
 import { MongoChatItem } from '../chat/chatItemSchema';
 import { MongoChat } from '../chat/chatSchema';
 import { MongoOutLink } from '../../support/outLink/schema';
@@ -291,7 +291,9 @@ export const deleteAppsImmediate = async ({
     },
     '_id'
   ).lean();
-  await Promise.all(evalJobs.map((evalJob) => removeEvaluationJob(evalJob._id)));
+  await Promise.all(
+    evalJobs.map((evalJob) => EvaluationTaskService.deleteEvaluation(String(evalJob._id), teamId))
+  );
 
   // Remove app record
   await MongoAppRecord.deleteMany({ teamId, appId: { $in: appIds } });

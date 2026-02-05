@@ -56,15 +56,6 @@ export const parseReasoningContent = (text: string): [string, string] => {
   return [thinkContent, answerContent];
 };
 
-export const removeDatasetCiteText = (text: string, retainDatasetCite: boolean) => {
-  return retainDatasetCite
-    ? text.replace(/[\[【]id[\]】]\(CITE\)/g, '')
-    : text
-        .replace(/[\[【][a-zA-Z0-9_]+[\]】]\(CITE\)/g, '')
-        .replace(/[\[【]([a-f0-9]{24})[\]】](?:\([^\)]*\)?)?/g, '')
-        .replace(/[\[【]id[\]】]\(CITE\)/g, '');
-};
-
 // Parse llm stream part
 export const parseLLMStreamResponse = () => {
   let isInThinkTag: boolean | undefined = undefined;

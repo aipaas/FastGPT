@@ -30,9 +30,8 @@ import type {
   AIChatItemType
 } from '@fastgpt/global/core/chat/type';
 import { WORKFLOW_MAX_RUN_TIMES } from '../../workflow/constants';
-import { getUserChatInfoAndAuthTeamPoints } from '../../../support/permission/auth/team';
-import { getRunningUserInfoByTmbId } from '../../../support/user/team/utils';
-import { removeDatasetCiteText } from '../../ai/utils';
+import { getUserChatInfo, getRunningUserInfoByTmbId } from '../../../support/user/team/utils';
+import { removeDatasetCiteText } from '@fastgpt/global/core/ai/llm/utils';
 import { saveChat } from '../../chat/saveChat';
 import { MongoChatItem } from '../../chat/chatItemSchema';
 import { getChatTitleFromChatMessage } from '@fastgpt/global/core/chat/utils';
@@ -90,7 +89,7 @@ export class WorkflowTarget extends EvaluationTarget {
 
     // Get user information and permissions
     const [{ timezone, externalProvider }, { nodes, edges, chatConfig }] = await Promise.all([
-      getUserChatInfoAndAuthTeamPoints(appData.tmbId),
+      getUserChatInfo(appData.tmbId),
       getAppVersionById({
         appId: String(appData._id),
         versionId: this.config.versionId,
