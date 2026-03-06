@@ -156,11 +156,11 @@ export async function getServerSideProps(context: any) {
         'dashboard_evaluation',
         'evaluation',
         'train',
-        'database_client',
-        'sangfor'
+        'database_client'
       ]))
     }
   };
 }
 
 export default Render;
+

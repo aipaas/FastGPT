@@ -68,11 +68,6 @@ export const insertDatasetDataVector = async ({
   inputs: string[];
   model: EmbeddingModelItemType;
 }) => {
-  // 添加日志：记录调用信息
-  addLog.info(`[insertDatasetDataVector] Starting embedding for ${inputs.length} texts`);
-  addLog.info(`[insertDatasetDataVector] Model: ${model.model}, batchSize: ${model.batchSize || 'default(1)'}, maxToken: ${model.maxToken}`);
-  addLog.info(`[insertDatasetDataVector] DatasetId: ${props.datasetId}, CollectionId: ${props.collectionId}`);
-
   const { vectors, tokens } = await getVectorsByText({
     model,
     input: inputs,

@@ -3,8 +3,6 @@ import { getAIApi } from '../config';
 import { countPromptTokens } from '../../../common/string/tiktoken/index';
 import { EmbeddingTypeEnm } from '@fastgpt/global/core/ai/constants';
 import { addLog } from '../../../common/system/log';
-import fs from 'fs';
-import path from 'path';
 
 type GetVectorProps = {
   model: EmbeddingModelItemType;
@@ -38,78 +36,7 @@ export async function getVectorsByText({ model, input, type, headers }: GetVecto
     let totalTokens = 0;
     const allVectors: number[][] = [];
 
-    // 添加日志：记录传入的文本信息
-    addLog.info(`[Embedding] Total inputs: ${formatInput.length}, batchSize: ${chunkSize}, chunks: ${chunks.length}`);
-
-    // 计算每个文本的 token 数量
-    const inputTokenCounts = await Promise.all(
-      formatInput.map(async (text, index) => {
-        const tokens = await countPromptTokens(text);
-        // 如果 token 数超过 7000，记录完整文本以便排查
-        const shouldLogFull = tokens > 7000;
-        return {
-          tokens,
-          text: text,
-          preview: text.slice(0, 200),
-          shouldLogFull,
-          index
-        };
-      })
-    );
-
-    // 记录每个文本的详细信息
-    inputTokenCounts.forEach((item) => {
-      if (item.shouldLogFull) {
-        // 超过 7000 tokens 的文本，保存到本地文件
-        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-        const filename = `embedding-oversized-${timestamp}-input${item.index}-${item.tokens}tokens.txt`;
-        const logDir = path.join(process.cwd(), 'logs', 'embedding-errors');
-
-        try {
-          // 确保目录存在
-          if (!fs.existsSync(logDir)) {
-            fs.mkdirSync(logDir, { recursive: true });
-          }
-
-          const filePath = path.join(logDir, filename);
-          const fileContent = `=== Embedding Oversized Text ===
-Timestamp: ${new Date().toISOString()}
-Input Index: ${item.index}
-Token Count: ${item.tokens}
-Character Length: ${item.text.length}
-Exceeds Limit: ${item.tokens > 8000 ? 'YES (> 8000)' : 'WARNING (> 7000)'}
-
-=== Full Text Content ===
-${item.text}
-
-=== End of Content ===
-`;
-
-          fs.writeFileSync(filePath, fileContent, 'utf-8');
-
-          addLog.warn(`[Embedding] Input[${item.index}]: ${item.tokens} tokens (EXCEEDS LIMIT!)`);
-          addLog.warn(`[Embedding] Full text saved to: ${filePath}`);
-          addLog.warn(`[Embedding] Text preview: "${item.preview}..."`);
-        } catch (error) {
-          addLog.error(`[Embedding] Failed to save oversized text to file`, error);
-          // 如果保存失败，至少记录预览
-          addLog.warn(`[Embedding] Input[${item.index}]: ${item.tokens} tokens (EXCEEDS LIMIT!)`);
-          addLog.warn(`[Embedding] Text preview: "${item.preview}..."`);
-        }
-      } else {
-        addLog.info(`[Embedding] Input[${item.index}]: ${item.tokens} tokens, preview: "${item.preview}..."`);
-      }
-    });
-
-    const totalInputTokens = inputTokenCounts.reduce((sum, item) => sum + item.tokens, 0);
-    addLog.info(`[Embedding] Total input tokens: ${totalInputTokens}`);
-
     for (const chunk of chunks) {
-      // 记录当前批次信息
-      const chunkTokens = await Promise.all(chunk.map((text) => countPromptTokens(text)));
-      const chunkTotalTokens = chunkTokens.reduce((sum, t) => sum + t, 0);
-      addLog.info(`[Embedding] Processing chunk with ${chunk.length} texts, total tokens: ${chunkTotalTokens}`);
-
       // input text to vector
       const result = await ai.embeddings
         .create(
@@ -204,3 +131,4 @@ export function formatVectors(vector: number[], normalization = false) {
 
   return vector;
 }
+

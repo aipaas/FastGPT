@@ -163,7 +163,7 @@ const ChunkInfoCard = ({
           {...(isExpanded
             ? {}
             : {
-                maxH: '98px',
+                maxH: '67px',
                 overflow: 'hidden'
               })}
         >
