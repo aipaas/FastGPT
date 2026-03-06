@@ -231,7 +231,7 @@
   "sidebar_item_name": "侧边项名",
   "sidebar_item_name_empty": "侧边项名不能为空",
   "redirect_link_empty": "跳转链接不能为空",
-  "edit_plan": "{{label}} 套餐配置",
+  "edit_plan": "{{label}}套餐配置",
   "plan_name": "套餐名称",
   "custom_plan_name_desc": "自定义套餐名，可覆盖原套餐名",
   "monthly_price": "每月价格",
