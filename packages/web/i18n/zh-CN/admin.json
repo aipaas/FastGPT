@@ -659,5 +659,7 @@
   "hype_min_rerank_threshold_desc": "重排序后的最低分数要求(取值范围(0,1),值越大生成的问题质量越高但数量越少,仅在启用重排序时生效)",
   "confirm_delete_user_warning": "确认删除该用户？删除后用户账号及其创建的资源都将清除。",
   "delete_user": "删除用户",
-  "user_deleted": "用户已删除"
+  "user_deleted": "用户已删除",
+  "dataset_index_config": "索引配置",
+  "dataset_index_config_title": "知识库索引配置"
 }
