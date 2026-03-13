@@ -175,6 +175,19 @@ const HomeChatWindow = ({ myApps }: Props) => {
     }
   );
 
+  // 切换到新会话时重置标题,防止显示上一个会话的标题
+  useEffect(() => {
+    const isNewChat = !histories.find((h) => h.chatId === chatId);
+
+    if (isNewChat && chatBoxData.title) {
+      // 清空新会话的标题,防止显示旧标题
+      setChatBoxData((state) => ({
+        ...state,
+        title: ''
+      }));
+    }
+  }, [chatId, histories, chatBoxData.title, setChatBoxData]);
+
   useMount(() => {
     if (!feConfigs?.isPlus) {
       handlePaneChange(ChatSidebarPaneEnum.TEAM_APPS);
@@ -207,6 +220,7 @@ const HomeChatWindow = ({ myApps }: Props) => {
 
         // 立即添加到历史列表，使用用户输入前20字作为标题
         // customTitle 设置为 newTitle，确保刷新页面后也使用固定标题
+        // 顶部标题也从 histories 中获取，保持同步
         setHistories((state) => [
           {
             chatId,
@@ -252,12 +266,6 @@ const HomeChatWindow = ({ myApps }: Props) => {
         onMessage: generatingMessage,
         abortCtrl: controller
       });
-
-      // 只更新 chatBoxData 的标题，不再更新 histories（避免抖动）
-      setChatBoxData((state) => ({
-        ...state,
-        title: newTitle
-      }));
 
       return { responseText, isNewChat: forbidLoadChat.current };
     }
@@ -406,19 +414,24 @@ const HomeChatWindow = ({ myApps }: Props) => {
         flexDirection={'column'}
       >
         {isPc ? (
-          chatBoxData?.title && (
-            <Flex
-              py={3}
-              bg="white"
-              fontWeight={500}
-              color="myGray.600"
-              alignItems="center"
-              justifyContent="center"
-              borderBottom="sm"
-            >
-              {chatBoxData?.title}
-            </Flex>
-          )
+          <Flex
+            py={3}
+            bg="white"
+            fontWeight={500}
+            color="myGray.600"
+            alignItems="center"
+            justifyContent="center"
+            borderBottom="sm"
+          >
+            {(() => {
+              const currentHistory = histories.find((h) => h.chatId === chatId);
+              return (
+                currentHistory?.customTitle ||
+                currentHistory?.title ||
+                t('common:core.chat.New Chat')
+              );
+            })()}
+          </Flex>
         ) : (
           <ChatHeader
             pane={pane}
