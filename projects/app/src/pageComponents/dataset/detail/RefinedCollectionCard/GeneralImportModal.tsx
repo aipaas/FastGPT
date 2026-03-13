@@ -32,6 +32,7 @@ import {
 import { useToast } from '@fastgpt/web/hooks/useToast';
 import DuplicateConfirmModal from './DuplicateConfirmModal';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
+import { useUserStore } from '@/web/support/user/useUserStore';
 
 const MAX_LINKS_COUNT = 10;
 
@@ -54,12 +55,14 @@ const GeneralImportModal: React.FC<GeneralImportModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const { userInfo } = useUserStore();
+  const isRoot = userInfo?.username === 'root';
   const [linkText, setLinkText] = useState('');
   const [selectFiles, setSelectFiles] = useState<ImportSourceItemType[]>([]);
   const [duplicateFiles, setDuplicateFiles] = useState<string[]>([]);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
   const [uploadingLinks, setUploadingLinks] = useState(false);
-  const [enableEnhance, setEnableEnhance] = useState(true);
+  const [enableEnhance, setEnableEnhance] = useState(isRoot);
 
   const successFiles = selectFiles.filter((item) => !item.errorMsg && !item.isUploading);
 

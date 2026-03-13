@@ -5,11 +5,14 @@ import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
 import { useContextSelector } from 'use-context-selector';
 import { AppTypeEnum } from '@fastgpt/global/core/app/constants';
+import { useUserStore } from '@/web/support/user/useUserStore';
 
 const RouteTab = () => {
   const { t } = useTranslation();
   const router = useRouter();
   const { appDetail, currentTab } = useContextSelector(AppContext, (v) => v);
+  const { userInfo } = useUserStore();
+  const isRoot = userInfo?.username === 'root';
 
   const setCurrentTab = useCallback(
     (tab: TabEnum) => {
@@ -31,7 +34,7 @@ const RouteTab = () => {
             { label: t('app:chat_logs'), id: TabEnum.logs }
           ]
         : []),
-      { label: t('app:auto_learning'), id: TabEnum.autoLearn },
+      ...(isRoot ? [{ label: t('app:auto_learning'), id: TabEnum.autoLearn }] : []),
       ...(appDetail.permission.hasWritePer
         ? [
             {
@@ -54,6 +57,7 @@ const RouteTab = () => {
     appDetail.permission.hasReadChatLogPer,
     appDetail.permission.hasWritePer,
     appDetail.type,
+    isRoot,
     t
   ]);
 

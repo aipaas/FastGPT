@@ -24,6 +24,7 @@ import { Trans } from 'next-i18next';
 import { useToast } from '@fastgpt/web/hooks/useToast';
 import DuplicateConfirmModal from './DuplicateConfirmModal';
 import ExcelJS from 'exceljs';
+import { useUserStore } from '@/web/support/user/useUserStore';
 
 const FaqImportModal = ({
   onFinish,
@@ -37,6 +38,8 @@ const FaqImportModal = ({
   const { t } = useTranslation();
   const { toast } = useToast();
   const datasetId = useContextSelector(DatasetPageContext, (v) => v.datasetId);
+  const { userInfo } = useUserStore();
+  const isRoot = userInfo?.username === 'root';
 
   const [selectFiles, setSelectFiles] = useState<SelectFileItemType[]>([]);
   const [uploadProgress, setUploadProgress] = useState<{
@@ -50,7 +53,7 @@ const FaqImportModal = ({
   });
   const [duplicateFiles, setDuplicateFiles] = useState<string[]>([]);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
-  const [enableEnhance, setEnableEnhance] = useState(true);
+  const [enableEnhance, setEnableEnhance] = useState(isRoot);
 
   const { runAsync: uploadFiles, loading: isImporting } = useRequest2(
     async (filesToUpload: SelectFileItemType[], replaceFiles: string[] = []) => {
