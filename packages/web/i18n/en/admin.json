@@ -659,5 +659,7 @@
   "hype_min_rerank_threshold_desc": "Minimum score requirement after reranking (value range (0,1), higher values ​​generate higher quality but fewer questions, only effective when reranking is enabled)",
   "confirm_delete_user_warning": "Confirm deletion of this user? Deletion will clear the user account and all resources created by it.",
   "delete_user": "Deleting user",
-  "user_deleted": "User successfully deleted"
+  "user_deleted": "User successfully deleted",
+  "dataset_index_config": "Index Config",
+  "dataset_index_config_title": "Dataset Index Configuration"
 }
