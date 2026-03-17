@@ -1,0 +1,12 @@
+{
+  "export_app_as_skill": "Export App as Skill",
+  "log_export_app_as_skill": "[{{name}}] exported [{{appType}}] [{{appName}}] as Skill [{{skillName}}], API Key: [{{apiKeyName}}]",
+  "export_skill_failed": "Failed to export Skill",
+  "missing_app_id": "Missing appId parameter",
+  "missing_skill_params": "skillName and skillDescription are required",
+  "invalid_skill_name": "Invalid skillName format. Only lowercase letters, numbers, and hyphens (-) are allowed",
+  "skill_name_too_long": "skillName must not exceed 64 characters",
+  "skill_description_too_long": "skillDescription must not exceed 1024 characters",
+  "export_failed": "Failed to export Skill",
+  "archive_error": "Failed to generate skill package"
+}
