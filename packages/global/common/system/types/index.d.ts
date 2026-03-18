@@ -317,6 +317,7 @@ export type customPdfParseType = {
   timeout?: number;
   doc2xKey?: string;
   price?: number;
+  parseAllFileType?: boolean; // true: 非md/txt文档全部走自定义服务; false/未设置: 仅pdf走自定义服务
 };
 
 export type EvaluationConfigType = {

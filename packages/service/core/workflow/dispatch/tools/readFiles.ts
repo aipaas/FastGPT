@@ -55,7 +55,6 @@ export const dispatchReadFiles = async (props: Props): Promise<Response> => {
     params: { fileUrlList = [] }
   } = props;
   const maxFiles = chatConfig?.fileSelectConfig?.maxFiles || 20;
-  const customPdfParse = chatConfig?.fileSelectConfig?.customPdfParse || false;
 
   // Get files from histories
   const filesFromHistories = version !== '489' ? [] : getHistoryFileLinks(histories);
@@ -67,8 +66,7 @@ export const dispatchReadFiles = async (props: Props): Promise<Response> => {
       requestOrigin,
       maxFiles,
       teamId,
-      tmbId,
-      customPdfParse
+      tmbId
     });
 
     return {
@@ -118,15 +116,13 @@ export const getFileContentFromLinks = async ({
   requestOrigin,
   maxFiles,
   teamId,
-  tmbId,
-  customPdfParse
+  tmbId
 }: {
   urls: string[];
   requestOrigin?: string;
   maxFiles: number;
   teamId: string;
   tmbId: string;
-  customPdfParse?: boolean;
 }) => {
   const parseUrlList = urls
     // Remove invalid urls
@@ -224,7 +220,7 @@ export const getFileContentFromLinks = async ({
             tmbId,
             buffer,
             encoding,
-            customPdfParse,
+            parseAllFileType: true,
             getFormatText: true,
             filename
           });

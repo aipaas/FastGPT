@@ -9,7 +9,6 @@ import { matchMdImg } from '@fastgpt/global/common/string/markdown';
 import { createPdfParseUsage } from '../../../support/wallet/usage/controller';
 import { useDoc2xServer } from '../../../thirdProvider/doc2x';
 import { readRawContentFromBuffer } from '../../../worker/function';
-import { i18nT } from '../../../../web/i18n/utils';
 
 export type readRawTextByLocalFileParams = {
   teamId: string;
@@ -52,6 +51,7 @@ export const readRawContentByFileBuffer = async ({
   encoding,
   metadata,
   customPdfParse = false,
+  parseAllFileType,
   getFormatText = true,
   filename
 }: {
@@ -64,6 +64,7 @@ export const readRawContentByFileBuffer = async ({
   metadata?: Record<string, any>;
 
   customPdfParse?: boolean;
+  parseAllFileType?: boolean; // 覆盖全局 customPdfParse.parseAllFileType 设置
   getFormatText?: boolean;
   filename?: string;
 }): Promise<ReadFileResponse> => {
@@ -139,52 +140,33 @@ export const readRawContentByFileBuffer = async ({
       imageList
     };
   };
-  // Custom read file service (for PDF, DOC)
+  // 有自定义服务时优先用 url，否则用 doc2x
   const customDocumentParseFn = async (): Promise<ReadFileResponse> => {
-    if (!customPdfParse) return systemParse();
     if (global.systemEnv.customPdfParse?.url) return parsePdfFromCustomService();
     if (global.systemEnv.customPdfParse?.doc2xKey) return parsePdfFromDoc2x();
-
     return systemParse();
-  };
-
-  // DOC file parse function
-  const docParseFn = async (): Promise<ReadFileResponse> => {
-    if (!customPdfParse) {
-      return Promise.reject(i18nT('common:core.file.error.docParseRequiresCustomService'));
-    }
-    if (global.systemEnv.customPdfParse?.url) return parsePdfFromCustomService();
-    if (global.systemEnv.customPdfParse?.doc2xKey) return parsePdfFromDoc2x();
-
-    return Promise.reject(i18nT('common:core.file.error.docParseRequiresCustomService'));
-  };
-
-  // PPT file parse function (same as DOC)
-  const pptParseFn = async (): Promise<ReadFileResponse> => {
-    if (!customPdfParse) {
-      return Promise.reject(i18nT('common:core.file.error.pptParseRequiresCustomService'));
-    }
-    if (global.systemEnv.customPdfParse?.url) return parsePdfFromCustomService();
-    if (global.systemEnv.customPdfParse?.doc2xKey) return parsePdfFromDoc2x();
-
-    return Promise.reject(i18nT('common:core.file.error.pptParseRequiresCustomService'));
   };
 
   const start = Date.now();
   addLog.debug(`Start parse file`, { extension });
 
-  let { rawText, formatText, imageList } = await (async () => {
-    if (extension === 'pdf') {
-      return await customDocumentParseFn();
-    }
-    if (extension === 'doc') {
-      return await docParseFn();
-    }
-    if (extension === 'ppt') {
-      return await pptParseFn();
-    }
-    return await systemParse();
-  })();
+  const hasCustomService =
+    !!(global.systemEnv.customPdfParse?.url || global.systemEnv.customPdfParse?.doc2xKey);
+  // 参数显式传入时优先使用，否则读取全局配置
+  const shouldParseAllFileType =
+    parseAllFileType ?? global.systemEnv.customPdfParse?.parseAllFileType;
+
+  // shouldParseAllFileType=true: 非md/txt文档全部走自定义服务
+  // shouldParseAllFileType=false/未设置: 仅pdf走自定义服务，其他走本地
+  const shouldUseCustomService = hasCustomService && (
+    shouldParseAllFileType
+      ? extension !== 'md' && extension !== 'txt'
+      : extension === 'pdf'
+  );
+
+  let { rawText, formatText, imageList } = await (
+    shouldUseCustomService ? customDocumentParseFn() : systemParse()
+  );
 
   addLog.debug(`Parse file success, time: ${Date.now() - start}ms. `);
 
