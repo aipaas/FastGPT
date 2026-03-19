@@ -273,6 +273,7 @@ export const iconPaths = {
   'core/dataset/databaseOutline': () => import('./icons/core/dataset/databaseOutline.svg'),
   'core/dataset/databaseColor': () => import('./icons/core/dataset/databaseColor.svg'),
   'core/dataset/datasetDb': () => import('./icons/core/dataset/datasetDb.svg'),
+  'core/skill/skill': () => import('./icons/core/skill/skill.svg'),
   'core/modules/basicNode': () => import('./icons/core/modules/basicNode.svg'),
   'core/modules/fixview': () => import('./icons/core/modules/fixview.svg'),
   'core/modules/flowLight': () => import('./icons/core/modules/flowLight.svg'),

@@ -1,7 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { Box, Grid, Flex, IconButton, HStack } from '@chakra-ui/react';
 import { useRouter } from 'next/router';
-import { delAppById, putAppById, resumeInheritPer, changeOwner } from '@/web/core/app/api';
+import {
+  delAppById,
+  putAppById,
+  resumeInheritPer,
+  changeOwner,
+  getAppDetailById
+} from '@/web/core/app/api';
+import { filterSensitiveNodesData } from '@/web/core/workflow/utils';
+import { fileDownload } from '@/web/common/file/utils';
 import { useConfirm } from '@fastgpt/web/hooks/useConfirm';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import Avatar from '@fastgpt/web/components/common/Avatar';
@@ -28,6 +36,7 @@ import AppTypeTag from './TypeTag';
 
 const EditResourceModal = dynamic(() => import('@/components/common/Modal/EditResourceModal'));
 const ConfigPerModal = dynamic(() => import('@/components/support/permission/ConfigPerModal'));
+const ExportSkillModal = dynamic(() => import('@/components/core/app/ExportSkillModal'));
 
 import type { EditHttpPluginProps } from './HttpPluginEditModal';
 import { postCopyApp } from '@/web/core/app/api/app';
@@ -38,6 +47,7 @@ import { type RequireOnlyOne } from '@fastgpt/global/common/type/utils';
 import UserBox from '@fastgpt/web/components/common/UserBox';
 import { type PermissionValueType } from '@fastgpt/global/support/permission/type';
 import { ChatSidebarPaneEnum } from '@/pageComponents/chat/constants';
+import { useToast } from '@fastgpt/web/hooks/useToast';
 const HttpEditModal = dynamic(() => import('./HttpPluginEditModal'));
 
 const ListItem = () => {
@@ -45,6 +55,7 @@ const ListItem = () => {
   const router = useRouter();
   const { parentId = null } = router.query;
   const { isPc } = useSystem();
+  const { toast } = useToast();
 
   const { openConfirm: openMoveConfirm, ConfirmModal: MoveConfirmModal } = useConfirm({
     type: 'common',
@@ -60,6 +71,15 @@ const ListItem = () => {
   const [editedApp, setEditedApp] = useState<EditResourceInfoFormType>();
   const [editHttpPlugin, setEditHttpPlugin] = useState<EditHttpPluginProps>();
   const [editPerAppId, setEditPerAppId] = useState<string>();
+  const [exportSkillAppId, setExportSkillAppId] = useState<string>();
+
+  const exportSkillApp = useMemo(
+    () =>
+      exportSkillAppId !== undefined
+        ? myApps.find((item) => String(item._id) === String(exportSkillAppId))
+        : undefined,
+    [exportSkillAppId, myApps]
+  );
 
   const editPerApp = useMemo(
     () =>
@@ -356,6 +376,92 @@ const ListItem = () => {
                                   }
                                 ]
                               : []),
+                            ...([AppTypeEnum.workflow, AppTypeEnum.assistant].includes(app.type) &&
+                            app.permission.hasManagePer
+                              ? [
+                                  {
+                                    children: [
+                                      {
+                                        icon: 'core/skill/skill',
+                                        type: 'grayBg' as MenuItemType,
+                                        label: t('skill:export_as_skill'),
+                                        onClick: () => setExportSkillAppId(app._id)
+                                      },
+                                      {
+                                        icon: 'export',
+                                        type: 'grayBg' as MenuItemType,
+                                        label: t('app:export_configs'),
+                                        onClick: async () => {
+                                          try {
+                                            const appDetail = await getAppDetailById(app._id);
+                                            const config = JSON.stringify(
+                                              {
+                                                nodes: filterSensitiveNodesData(appDetail.modules),
+                                                edges: appDetail.edges,
+                                                chatConfig: appDetail.chatConfig
+                                              },
+                                              null,
+                                              2
+                                            );
+                                            fileDownload({
+                                              text: config,
+                                              type: 'application/json;charset=utf-8',
+                                              filename: `${app.name}.json`
+                                            });
+                                          } catch (error) {
+                                            console.error('Export config failed:', error);
+                                            toast({
+                                              title: t('app:export_configs_failed'),
+                                              status: 'error'
+                                            });
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              : []),
+                            ...(!app.permission?.hasManagePer ||
+                            app.type === AppTypeEnum.folder ||
+                            app.type === AppTypeEnum.workflow ||
+                            app.type === AppTypeEnum.assistant
+                              ? []
+                              : [
+                                  {
+                                    children: [
+                                      {
+                                        icon: 'export',
+                                        type: 'grayBg' as MenuItemType,
+                                        label: t('app:export_configs'),
+                                        onClick: async () => {
+                                          try {
+                                            const appDetail = await getAppDetailById(app._id);
+                                            const config = JSON.stringify(
+                                              {
+                                                nodes: filterSensitiveNodesData(appDetail.modules),
+                                                edges: appDetail.edges,
+                                                chatConfig: appDetail.chatConfig
+                                              },
+                                              null,
+                                              2
+                                            );
+                                            fileDownload({
+                                              text: config,
+                                              type: 'application/json;charset=utf-8',
+                                              filename: `${app.name}.json`
+                                            });
+                                          } catch (error) {
+                                            console.error('Export config failed:', error);
+                                            toast({
+                                              title: t('app:export_configs_failed'),
+                                              status: 'error'
+                                            });
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]),
                             ...(!app.permission?.hasWritePer ||
                             app.type === AppTypeEnum.toolSet ||
                             app.type === AppTypeEnum.folder ||
@@ -468,6 +574,14 @@ const ListItem = () => {
         <HttpEditModal
           defaultPlugin={editHttpPlugin}
           onClose={() => setEditHttpPlugin(undefined)}
+        />
+      )}
+      {!!exportSkillApp && (
+        <ExportSkillModal
+          appId={exportSkillApp._id}
+          appName={exportSkillApp.name}
+          appIntro={exportSkillApp.intro}
+          onClose={() => setExportSkillAppId(undefined)}
         />
       )}
       <MoveConfirmModal />
