@@ -1,0 +1,12 @@
+{
+  "export_app_as_skill": "导出应用为 Skill",
+  "log_export_app_as_skill": "【{{name}}】将名为【{{appName}}】的【{{appType}}】导出为 Skill【{{skillName}}】，API Key: 【{{apiKeyName}}】",
+  "export_skill_failed": "导出 Skill 失败",
+  "missing_app_id": "缺少应用 ID 参数",
+  "missing_skill_params": "skillName 和 skillDescription 是必填参数",
+  "invalid_skill_name": "skillName 格式不正确，仅支持小写字母、数字和连字符(-)",
+  "skill_name_too_long": "skillName 长度不能超过 64 字符",
+  "skill_description_too_long": "skillDescription 长度不能超过 1024 字符",
+  "export_failed": "导出 Skill 失败",
+  "archive_error": "生成 Skill 压缩包失败"
+}
