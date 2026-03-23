@@ -8,7 +8,7 @@
   "skill_name_too_long": "skillName 長度不能超過 64 字元",
   "skill_description_too_long": "skillDescription 長度不能超過 1024 字元",
   "export_failed": "匯出 Skill 失敗",
-  "export_as_skill": "匯出為 SKILL",
+  "export_as_skill": "匯出為 Skill",
   "export_skill_modal_title": "匯出為 Skill",
   "export_skill_modal_hint": "匯出時，將自動在【發布通道】中建立一個 API key 以供 Skill 存取應用程式，請妥善保管。",
   "export_skill_name_label": "Skill 名稱",

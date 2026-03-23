@@ -9,7 +9,7 @@
   "skill_description_too_long": "skillDescription must not exceed 1024 characters",
   "export_failed": "Failed to export Skill",
   "archive_error": "Failed to generate skill package",
-  "export_as_skill": "Export as SKILL",
+  "export_as_skill": "Export as Skill",
   "export_skill_modal_title": "Export as Skill",
   "export_skill_modal_hint": "An API key will be automatically created in [Publish Channels] for Skill to access the app. Please keep it safe.",
   "export_skill_name_label": "Skill Name",
