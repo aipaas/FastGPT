@@ -1,0 +1,38 @@
+{
+  /* === 自定义空白流程 === */
+  /* === 自动生成的任务文件 === */
+  "task1.md": [],
+  "01-i18n.md": ["task1.md"],
+  "02-verfify-asset.md": ["01-i18n.md"],
+  "03-check-ui.md": ["02-verfify-asset.md"],
+  "settings": {
+    "maxConcurrent": 1,
+    "hooks": {
+      "workflow:before": [
+        {
+          "name": "generate-task",
+          "type": "command",
+          "command": "npx tsx ./scripts/generate-tasks.ts",
+          "timeout": 10000
+        }
+      ],
+      "task:after": [
+        /* SAS 备份: 通过 SAS 将每一次执行保存一个 GIT 版本并进行日志记录 */
+        {
+          "name": "sas-record",
+          "taskName": "*",
+          "type": "command",
+          "command": "npx tsx ./scripts/sas-handle.ts sas-record"
+        }
+      ],
+      "workflow:after": [
+        /* SAS 释放: 通过 SAS 将保存的所有版本全部释放, 擦除对项目的影响 */
+        {
+          "name": "sas-release",
+          "type": "command",
+          "command": "npx tsx ./scripts/sas-handle.ts sas-release"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+    "$id": "task-list.schema.json",
+    "title": "Task Dependency and Validation Schema",
+    "description": "定义了任务依赖关系、执行步骤、验证上下文和结果的规范",
+    "type": "object",
+    "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "JSON Schema 文件的引用路径"
+        },
+        "task": {
+            "type": "array",
+            "description": "任务列表，包含所有相关的任务配置",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "任务的唯一标识符，对应其在数组中的序号，例如第一个任务的 id 为 \"1\"。"
+                    },
+                    "dependence_id": {
+                        "type": "array",
+                        "description": "当前任务所依赖的其他任务 id 列表，例如 [\"1\", \"2\"] 表示依赖 id 为 1 和 2 的任务。",
+                        "items": {
+                            "type": "string",
+                            "description": "被依赖任务的 id"
+                        }
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "任务的详细描述，说明这个任务的目标和作用。"
+                    },
+                    "steps": {
+                        "type": "array",
+                        "description": "完成任务所需执行的一系列步骤。",
+                        "items": {
+                            "type": "string",
+                            "description": "单个步骤的描述，应为清晰、可执行的指令。"
+                        }
+                    },
+                    "dependence_context": {
+                        "type": "array",
+                        "description": "依赖文件，例如 skill 中的文件、知识库文件、组件库模板文件等",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "description": {
+                                    "type": "string",
+                                    "description": "文件描述"
+                                },
+                                "path": {
+                                    "type": "array",
+                                    "description": "文件引用路径数组",
+                                    "items": {
+                                        "type": "string",
+                                        "description": "文件的引用路径"
+                                    }
+                                }
+                            }
+                        },
+                        "required": ["description", "path"]
+                    },
+                    "function_verify_points": {
+                        "type": "array",
+                        "description": "当前模块必须要校验的功能点",
+                        "items": {
+                            "type": "string",
+                            "description": "功能点的描述，例如：检查接口下发参数是否与接口文档保持一致"
+                        }
+                    },
+                    "ccode": {
+                        "type": "string",
+                        "description": "CCODE 设计链接，可选字段"
+                    },
+                    "passes": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "任务的执行结果状态，true 表示通过，false 表示失败。"
+                    }
+                },
+                "required": ["description", "steps", "passes"]
+            }
+        }
+    },
+    "required": ["task"]
+}

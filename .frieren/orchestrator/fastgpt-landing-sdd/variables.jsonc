@@ -1,0 +1,8 @@
+{
+    /** 静态资源路径 */
+    "assets_url": "src\/assets",
+    /** 登录账号 */
+    "username": "root",
+    /** 登录密码 */
+    "password": "Admin@123",
+}

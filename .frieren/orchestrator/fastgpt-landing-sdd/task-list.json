@@ -1,0 +1,13 @@
+{
+  "$schema": "./task-list.schema.json",
+  "task": [
+    {
+      "id": "1",
+      "description": "修改文案",
+      "steps": [
+        "知识库卡片的操作应该在存在引用应用的时候禁用删除按钮，鼠标悬浮时直接提示存在关联应用，无法删除"
+      ],
+      "passes": false
+    }
+  ]
+}
