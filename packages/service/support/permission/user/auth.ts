@@ -39,17 +39,18 @@ export async function authUserPer(props: AuthModeType): Promise<
 }
 
 export const authSystemAdmin = async ({ req }: { req: ApiRequestProps }) => {
-  try {
-    const result = await authCert({ req, authToken: true });
-    const user = await MongoUser.findOne({
-      _id: result.userId
-    });
+  const result = await authCert({ req, authToken: true, authRoot: true });
 
-    if (!user || user.username !== 'root') {
-      return Promise.reject(ERROR_ENUM.unAuthorization);
-    }
+  if (result.isRoot) {
     return result;
-  } catch (error) {
-    throw error;
   }
+
+  const user = await MongoUser.findOne({
+    _id: result.userId
+  });
+
+  if (!user || user.username !== 'root') {
+    return Promise.reject(ERROR_ENUM.unAuthorization);
+  }
+  return result;
 };
