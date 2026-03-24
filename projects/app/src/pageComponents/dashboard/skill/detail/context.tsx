@@ -130,7 +130,9 @@ const SkillDetailContextProvider = ({ children }: { children: ReactNode }) => {
         setSandboxLogs((prev) => [...prev, entry]);
 
         if (status.phase === 'ready' && status.endpoint?.url) {
-          setSandboxEndpointUrl(status.endpoint.url);
+          // Use the Next.js proxy route so the browser never connects to the
+          // internal container IP directly.
+          setSandboxEndpointUrl(`/api/core/agentSkills/sandbox/${skillId}/`);
           setSandboxState('ready');
         } else if (status.phase === 'failed') {
           setSandboxError(status.message || t('skill:sandbox_error_title'));

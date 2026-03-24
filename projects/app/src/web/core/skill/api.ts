@@ -78,12 +78,13 @@ export const streamCreateEditDebugSandbox = ({
       async onopen(res) {
         clearTimeout(timeoutId);
         if (!res.ok || !res.headers.get('content-type')?.startsWith(EventStreamContentType)) {
+          let msg = 'SSE open failed';
           try {
             const errData = await res.clone().json();
-            reject(errData?.message || 'SSE open failed');
-          } catch {
-            reject('SSE open failed');
-          }
+            msg = errData?.message || msg;
+          } catch {}
+          reject(msg);
+          throw new Error(msg);
         }
       },
       onmessage({ event, data: rawData }) {
