@@ -1,0 +1,10 @@
+{
+  /* === 交互检视问题收集流程 === */
+  "read-wiki.md": [],
+  /* 修复问题 **/
+  "know-bug.md": ["read-wiki.md"],
+  "fix-bug.md": ["know-bug.md"],
+  "settings": {
+    "maxConcurrent": 1
+  }
+}

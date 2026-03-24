@@ -38,10 +38,10 @@
   },
   "lint-staged": {
     "./**/**/*.{ts,tsx,scss}": [
-      "pnpm format-code"
+      "prettier --config ./.prettierrc.js --write"
     ],
     "./**/**/*.{ts,tsx}": [
-      "pnpm lint"
+      "eslint --fix --ignore-path .eslintignore"
     ],
     "./document/**/**/*.mdx": [
       "pnpm format-doc",
