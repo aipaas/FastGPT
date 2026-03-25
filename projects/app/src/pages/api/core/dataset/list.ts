@@ -25,10 +25,29 @@ export type GetDatasetListBody = {
   type?: DatasetTypeEnum;
   searchKey?: string;
   scene?: string;
+  /** 分页页码（从 1 开始）。与 pageSize 同时传入时启用分页模式 */
+  pageNum?: number;
+  /** 每页数量。与 pageNum 同时传入时启用分页模式 */
+  pageSize?: number;
 };
 
+type GetDatasetListResponse =
+  ReturnType<typeof addSourceMember> extends Promise<infer T>
+    ? T
+    : never | { list: any[]; total: number };
+
 async function handler(req: ApiRequestProps<GetDatasetListBody>) {
-  const { parentId, type, searchKey, scene } = req.body;
+  const { parentId, type, searchKey, scene, pageNum, pageSize } = req.body;
+  const isPaginated = pageNum !== undefined && pageSize !== undefined;
+
+  if (isPaginated) {
+    if (pageNum < 1 || !Number.isInteger(pageNum))
+      throw new Error('pageNum must be a positive integer');
+    if (pageSize < 1 || !Number.isInteger(pageSize))
+      throw new Error('pageSize must be a positive integer');
+  }
+  const MAX_PAGE_SIZE = 100;
+  const safePageSize = isPaginated ? Math.min(pageSize, MAX_PAGE_SIZE) : undefined;
 
   // Auth user permission
   const [{ tmbId, teamId, permission: teamPer }] = await Promise.all([
@@ -121,11 +140,19 @@ async function handler(req: ApiRequestProps<GetDatasetListBody>) {
     };
   })();
 
-  const myDatasets = await MongoDataset.find(findDatasetQuery)
-    .sort({
-      updateTime: -1
-    })
-    .lean();
+  const baseQuery = { ...findDatasetQuery };
+
+  // 分页模式：并行 count + 分页查询；非分页模式：直接全量查询
+  const [total, myDatasets] = isPaginated
+    ? await Promise.all([
+        MongoDataset.countDocuments(baseQuery),
+        MongoDataset.find(baseQuery)
+          .sort({ updateTime: -1 })
+          .skip((pageNum! - 1) * safePageSize!)
+          .limit(safePageSize!)
+          .lean()
+      ])
+    : [0, await MongoDataset.find(baseQuery).sort({ updateTime: -1 }).lean()];
 
   let dataCountMap: Map<string, number> | undefined;
   if (scene !== undefined) {
@@ -210,9 +237,14 @@ async function handler(req: ApiRequestProps<GetDatasetListBody>) {
     })
     .filter((app) => app.permission.hasReadPer);
 
-  return addSourceMember({
+  const formatList = await addSourceMember({
     list: formatDatasets
   });
+
+  if (isPaginated) {
+    return { list: formatList, total };
+  }
+  return formatList;
 }
 
 export default NextAPI(handler);

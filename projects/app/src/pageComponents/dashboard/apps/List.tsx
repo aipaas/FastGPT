@@ -1,22 +1,10 @@
-import React, { useMemo, useState } from 'react';
-import { Box, Grid, Flex, IconButton, HStack } from '@chakra-ui/react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Box, Grid, Flex, Spinner } from '@chakra-ui/react';
 import { useRouter } from 'next/router';
-import {
-  delAppById,
-  putAppById,
-  resumeInheritPer,
-  changeOwner,
-  getAppDetailById
-} from '@/web/core/app/api';
-import { filterSensitiveNodesData } from '@/web/core/workflow/utils';
-import { fileDownload } from '@/web/common/file/utils';
+import { delAppById, putAppById, resumeInheritPer, changeOwner } from '@/web/core/app/api';
 import { useConfirm } from '@fastgpt/web/hooks/useConfirm';
-import MyIcon from '@fastgpt/web/components/common/Icon';
-import Avatar from '@fastgpt/web/components/common/Avatar';
-import PermissionIconText from '@/components/support/permission/IconText';
 import EmptyTip from '@fastgpt/web/components/common/EmptyTip';
 import { useTranslation } from 'next-i18next';
-import MyBox from '@fastgpt/web/components/common/MyBox';
 import { useRequest2 } from '@fastgpt/web/hooks/useRequest';
 import { useContextSelector } from 'use-context-selector';
 import { AppListContext } from './context';
@@ -24,30 +12,24 @@ import { AppFolderTypeList, AppTypeEnum } from '@fastgpt/global/core/app/constan
 import { useFolderDrag } from '@/components/common/folder/useFolderDrag';
 import dynamic from 'next/dynamic';
 import type { EditResourceInfoFormType } from '@/components/common/Modal/EditResourceModal';
-import MyMenu, { type MenuItemType } from '@fastgpt/web/components/common/MyMenu';
 import { AppRoleList } from '@fastgpt/global/support/permission/app/constant';
 import {
   deleteAppCollaborators,
   getCollaboratorList,
   postUpdateAppCollaborators
 } from '@/web/core/app/api/collaborator';
-import MyTooltip from '@fastgpt/web/components/common/MyTooltip';
-import AppTypeTag from './TypeTag';
+import { postCopyApp } from '@/web/core/app/api/app';
+import { useSystem } from '@fastgpt/web/hooks/useSystem';
+import { useChatStore } from '@/web/core/chat/context/useChatStore';
+import { type RequireOnlyOne } from '@fastgpt/global/common/type/utils';
+import { type PermissionValueType } from '@fastgpt/global/support/permission/type';
+import { useToast } from '@fastgpt/web/hooks/useToast';
+import AppCard from './AppCard';
+import type { EditHttpPluginProps } from './HttpPluginEditModal';
 
 const EditResourceModal = dynamic(() => import('@/components/common/Modal/EditResourceModal'));
 const ConfigPerModal = dynamic(() => import('@/components/support/permission/ConfigPerModal'));
 const ExportSkillModal = dynamic(() => import('@/components/core/app/ExportSkillModal'));
-
-import type { EditHttpPluginProps } from './HttpPluginEditModal';
-import { postCopyApp } from '@/web/core/app/api/app';
-import { formatTimeToChatTime } from '@fastgpt/global/common/string/time';
-import { useSystem } from '@fastgpt/web/hooks/useSystem';
-import { useChatStore } from '@/web/core/chat/context/useChatStore';
-import { type RequireOnlyOne } from '@fastgpt/global/common/type/utils';
-import UserBox from '@fastgpt/web/components/common/UserBox';
-import { type PermissionValueType } from '@fastgpt/global/support/permission/type';
-import { ChatSidebarPaneEnum } from '@/pageComponents/chat/constants';
-import { useToast } from '@fastgpt/web/hooks/useToast';
 const HttpEditModal = dynamic(() => import('./HttpPluginEditModal'));
 
 const ListItem = () => {
@@ -63,10 +45,16 @@ const ListItem = () => {
     content: t('app:move.hint')
   });
 
-  const { myApps, loadMyApps, onUpdateApp, setMoveAppId, folderDetail } = useContextSelector(
-    AppListContext,
-    (v) => v
-  );
+  const {
+    myApps,
+    loadMyApps,
+    onUpdateApp,
+    setMoveAppId,
+    folderDetail,
+    hasMore,
+    sentinelCallbackRef,
+    isFetchingApps
+  } = useContextSelector(AppListContext, (v) => v);
 
   const [editedApp, setEditedApp] = useState<EditResourceInfoFormType>();
   const [editHttpPlugin, setEditHttpPlugin] = useState<EditHttpPluginProps>();
@@ -154,6 +142,30 @@ const ListItem = () => {
     }
   );
 
+  // 稳定 callback 引用，辅助 AppCard 的 React.memo 生效
+  const stableSetEditedApp = useCallback(
+    (app: EditResourceInfoFormType) => setEditedApp(app),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const stableSetEditHttpPlugin = useCallback(
+    (props: EditHttpPluginProps) => setEditHttpPlugin(props),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const stableSetEditPerAppId = useCallback(
+    (id: string) => setEditPerAppId(id),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const stableSetExportSkillAppId = useCallback(
+    (id: string) => setExportSkillAppId(id),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  if (myApps.length === 0 && isFetchingApps) return null;
+
   return (
     <>
       <Grid
@@ -166,353 +178,36 @@ const ListItem = () => {
         gridGap={5}
         alignItems={'stretch'}
       >
-        {myApps.map((app, index) => {
-          return (
-            <MyTooltip
-              key={app._id}
-              h="100%"
-              label={
-                app.type === AppTypeEnum.folder
-                  ? t('common:open_folder')
-                  : app.permission.hasWritePer || app.permission.hasReadChatLogPer
-                    ? t('app:edit_app')
-                    : t('app:go_to_chat')
-              }
-            >
-              <MyBox
-                lineHeight={1.5}
-                h="100%"
-                pt={5}
-                pb={3}
-                px={5}
-                cursor={'pointer'}
-                border={'base'}
-                boxShadow={'2'}
-                bg={'white'}
-                borderRadius={'lg'}
-                position={'relative'}
-                display={'flex'}
-                flexDirection={'column'}
-                _hover={{
-                  borderColor: 'primary.300',
-                  boxShadow: '1.5',
-                  '& .more': {
-                    display: 'flex'
-                  },
-                  '& .time': {
-                    display: ['flex', 'none']
-                  }
-                }}
-                onClick={() => {
-                  if (AppFolderTypeList.includes(app.type)) {
-                    router.push({
-                      query: {
-                        ...router.query,
-                        parentId: app._id
-                      }
-                    });
-                  } else if (app.permission.hasWritePer || app.permission.hasReadChatLogPer) {
-                    router.push(`/app/detail?appId=${app._id}`);
-                  } else {
-                    window.open(
-                      `/chat?appId=${app._id}&pane=${ChatSidebarPaneEnum.RECENTLY_USED_APPS}`,
-                      '_blank'
-                    );
-                  }
-                }}
-                {...getBoxProps({
-                  dataId: app._id,
-                  isFolder: app.type === AppTypeEnum.folder
-                })}
-              >
-                <HStack>
-                  <Avatar src={app.avatar} borderRadius={'sm'} w={'1.5rem'} flexShrink={0} />
-                  <Box width="0" flex="1" className="textEllipsis" color={'myGray.900'}>
-                    {app.name}
-                  </Box>
-                  <Box mr={'-1.25rem'} flexShrink={0}>
-                    <AppTypeTag type={app.type} />
-                  </Box>
-                </HStack>
-                <Box
-                  flex={'1 0 72px'}
-                  py={3}
-                  textAlign={'justify'}
-                  wordBreak={'break-all'}
-                  fontSize={'xs'}
-                  color={'myGray.500'}
-                >
-                  <Box className={'textEllipsis3'} whiteSpace={'pre-wrap'}>
-                    {app.intro || t('common:no_intro')}
-                  </Box>
-                </Box>
-                <HStack h={'24px'} fontSize={'mini'} color={'myGray.500'} w="full">
-                  <HStack flex={'1 0 0'}>
-                    <UserBox
-                      sourceMember={app.sourceMember}
-                      fontSize="xs"
-                      avatarSize="1rem"
-                      spacing={0.5}
-                    />
-                    <PermissionIconText
-                      private={app.private}
-                      color={'myGray.500'}
-                      iconColor={'myGray.400'}
-                      w={'0.875rem'}
-                    />
-                  </HStack>
-                  <HStack>
-                    {isPc && (
-                      <HStack spacing={0.5} className="time">
-                        <MyIcon name={'history'} w={'0.85rem'} color={'myGray.400'} />
-                        <Box color={'myGray.500'}>
-                          {t(formatTimeToChatTime(app.updateTime) as any).replace('#', ':')}
-                        </Box>
-                      </HStack>
-                    )}
-                    {(AppFolderTypeList.includes(app.type)
-                      ? app.permission.hasManagePer
-                      : app.permission.hasWritePer || app.permission.hasReadChatLogPer) && (
-                      <Box className="more" display={['', 'none']}>
-                        <MyMenu
-                          size={'xs'}
-                          Button={
-                            <IconButton
-                              size={'xsSquare'}
-                              variant={'transparentBase'}
-                              icon={<MyIcon name={'more'} w={'0.875rem'} color={'myGray.500'} />}
-                              aria-label={''}
-                            />
-                          }
-                          menuList={[
-                            ...([AppTypeEnum.simple, AppTypeEnum.workflow].includes(app.type)
-                              ? [
-                                  {
-                                    children: [
-                                      {
-                                        icon: 'core/chat/chatLight',
-                                        type: 'grayBg' as MenuItemType,
-                                        label: t('app:go_to_chat'),
-                                        onClick: () => {
-                                          window.open(
-                                            `/chat?appId=${app._id}&pane=${ChatSidebarPaneEnum.RECENTLY_USED_APPS}`,
-                                            '_blank'
-                                          );
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              : []),
-                            ...([AppTypeEnum.plugin].includes(app.type)
-                              ? [
-                                  {
-                                    children: [
-                                      {
-                                        icon: 'core/chat/chatLight',
-                                        type: 'grayBg' as MenuItemType,
-                                        label: t('app:go_to_run'),
-                                        onClick: () => {
-                                          window.open(
-                                            `/chat?appId=${app._id}&pane=${ChatSidebarPaneEnum.RECENTLY_USED_APPS}`,
-                                            '_blank'
-                                          );
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              : []),
-                            ...(app.permission.hasManagePer
-                              ? [
-                                  {
-                                    children: [
-                                      {
-                                        icon: 'edit',
-                                        type: 'grayBg' as MenuItemType,
-                                        label: t('common:dataset.Edit Info'),
-                                        onClick: () => {
-                                          if (app.type === AppTypeEnum.httpPlugin) {
-                                            setEditHttpPlugin({
-                                              id: app._id,
-                                              name: app.name,
-                                              avatar: app.avatar,
-                                              intro: app.intro,
-                                              pluginData: app.pluginData
-                                            });
-                                          } else {
-                                            setEditedApp({
-                                              id: app._id,
-                                              avatar: app.avatar,
-                                              name: app.name,
-                                              intro: app.intro
-                                            });
-                                          }
-                                        }
-                                      },
-                                      ...(folderDetail?.type === AppTypeEnum.httpPlugin &&
-                                      !(parentApp ? parentApp.permission : app.permission)
-                                        .hasManagePer
-                                        ? []
-                                        : [
-                                            {
-                                              icon: 'common/file/move',
-                                              type: 'grayBg' as MenuItemType,
-                                              label: t('common:move_to'),
-                                              onClick: () => setMoveAppId(app._id)
-                                            }
-                                          ]),
-                                      ...(app.permission.hasManagePer
-                                        ? [
-                                            {
-                                              icon: 'key',
-                                              type: 'grayBg' as MenuItemType,
-                                              label: t('common:permission.Permission'),
-                                              onClick: () => setEditPerAppId(app._id)
-                                            }
-                                          ]
-                                        : [])
-                                    ]
-                                  }
-                                ]
-                              : []),
-                            ...([AppTypeEnum.workflow, AppTypeEnum.assistant].includes(app.type) &&
-                            app.permission.hasManagePer
-                              ? [
-                                  {
-                                    children: [
-                                      {
-                                        icon: 'core/skill/skill',
-                                        type: 'grayBg' as MenuItemType,
-                                        label: t('skill:export_as_skill'),
-                                        onClick: () => setExportSkillAppId(app._id)
-                                      },
-                                      {
-                                        icon: 'export',
-                                        type: 'grayBg' as MenuItemType,
-                                        label: t('app:export_configs'),
-                                        onClick: async () => {
-                                          try {
-                                            const appDetail = await getAppDetailById(app._id);
-                                            const config = JSON.stringify(
-                                              {
-                                                nodes: filterSensitiveNodesData(appDetail.modules),
-                                                edges: appDetail.edges,
-                                                chatConfig: appDetail.chatConfig
-                                              },
-                                              null,
-                                              2
-                                            );
-                                            fileDownload({
-                                              text: config,
-                                              type: 'application/json;charset=utf-8',
-                                              filename: `${app.name}.json`
-                                            });
-                                          } catch (error) {
-                                            console.error('Export config failed:', error);
-                                            toast({
-                                              title: t('app:export_configs_failed'),
-                                              status: 'error'
-                                            });
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]
-                              : []),
-                            ...(!app.permission?.hasManagePer ||
-                            app.type === AppTypeEnum.folder ||
-                            app.type === AppTypeEnum.workflow ||
-                            app.type === AppTypeEnum.assistant
-                              ? []
-                              : [
-                                  {
-                                    children: [
-                                      {
-                                        icon: 'export',
-                                        type: 'grayBg' as MenuItemType,
-                                        label: t('app:export_configs'),
-                                        onClick: async () => {
-                                          try {
-                                            const appDetail = await getAppDetailById(app._id);
-                                            const config = JSON.stringify(
-                                              {
-                                                nodes: filterSensitiveNodesData(appDetail.modules),
-                                                edges: appDetail.edges,
-                                                chatConfig: appDetail.chatConfig
-                                              },
-                                              null,
-                                              2
-                                            );
-                                            fileDownload({
-                                              text: config,
-                                              type: 'application/json;charset=utf-8',
-                                              filename: `${app.name}.json`
-                                            });
-                                          } catch (error) {
-                                            console.error('Export config failed:', error);
-                                            toast({
-                                              title: t('app:export_configs_failed'),
-                                              status: 'error'
-                                            });
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  }
-                                ]),
-                            ...(!app.permission?.hasWritePer ||
-                            app.type === AppTypeEnum.toolSet ||
-                            app.type === AppTypeEnum.folder ||
-                            app.type === AppTypeEnum.httpPlugin
-                              ? []
-                              : [
-                                  {
-                                    children: [
-                                      {
-                                        icon: 'copy',
-                                        type: 'grayBg' as MenuItemType,
-                                        label: t('app:copy_one_app'),
-                                        onClick: () =>
-                                          openConfirmCopy(() => onclickCopy({ appId: app._id }))()
-                                      }
-                                    ]
-                                  }
-                                ]),
-                            ...(app.permission.isOwner
-                              ? [
-                                  {
-                                    children: [
-                                      {
-                                        type: 'danger' as 'danger',
-                                        icon: 'delete',
-                                        label: t('common:Delete'),
-                                        onClick: () =>
-                                          openConfirmDel(
-                                            () => onclickDelApp(app._id),
-                                            undefined,
-                                            app.type === AppTypeEnum.folder
-                                              ? t('app:confirm_delete_folder_tip')
-                                              : t('app:confirm_del_app_tip', { name: app.name })
-                                          )()
-                                      }
-                                    ]
-                                  }
-                                ]
-                              : [])
-                          ]}
-                        />
-                      </Box>
-                    )}
-                  </HStack>
-                </HStack>
-              </MyBox>
-            </MyTooltip>
-          );
-        })}
+        {myApps.map((app) => (
+          <AppCard
+            key={app._id}
+            app={app}
+            parentApp={parentApp}
+            folderDetail={folderDetail}
+            getBoxProps={getBoxProps}
+            setEditedApp={stableSetEditedApp}
+            setEditHttpPlugin={stableSetEditHttpPlugin}
+            setEditPerAppId={stableSetEditPerAppId}
+            setExportSkillAppId={stableSetExportSkillAppId}
+            openConfirmDel={openConfirmDel}
+            openConfirmCopy={openConfirmCopy}
+            onclickDelApp={onclickDelApp}
+            onclickCopy={onclickCopy}
+            toast={toast}
+          />
+        ))}
       </Grid>
-      {myApps.length === 0 && <EmptyTip text={t('common:core.app.no_app')} pt={'30vh'} />}
+      {myApps.length === 0 && !isFetchingApps && (
+        <EmptyTip text={t('common:core.app.no_app')} pt={'30vh'} />
+      )}
+      {/* 底部加载指示器 */}
+      {myApps.length > 0 && (hasMore || isFetchingApps) && (
+        <Flex justifyContent="center" py={4}>
+          <Spinner size="md" color="primary.500" />
+        </Flex>
+      )}
+      {/* 哨兵：始终挂载，IntersectionObserver 观察此元素触发 loadMore */}
+      <Box ref={sentinelCallbackRef} h="1px" aria-hidden />
       <DelConfirmModal />
       <ConfirmCopyModal />
       {!!editedApp && (

@@ -113,8 +113,14 @@ import type {
 } from '@/pages/api/core/dataset/collection/check/duplicate';
 
 /* ======================== dataset ======================= */
-export const getDatasets = (data: GetDatasetListBody) =>
+export const getDatasets = (data: Omit<GetDatasetListBody, 'pageNum' | 'pageSize'>) =>
   POST<DatasetListItemType[]>(`/core/dataset/list`, data);
+
+/** 获取知识库列表（分页模式），返回 { list, total } */
+export const getDatasetsPaginated = (
+  data: Required<Pick<GetDatasetListBody, 'pageNum' | 'pageSize'>> &
+    Omit<GetDatasetListBody, 'pageNum' | 'pageSize'>
+) => POST<{ list: DatasetListItemType[]; total: number }>(`/core/dataset/list`, data);
 
 export const getDatasetsByAppIdAndDatasetIds = (data: { appId: string; datasetIdList: string[] }) =>
   POST<DatasetSimpleItemType[]>(`/core/dataset/listByAppIdAndDatasetIds`, data);
