@@ -1,19 +1,14 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { postChangeOwner, resumeInheritPer } from '@/web/core/dataset/api';
-import { Box, Flex, Grid, HStack } from '@chakra-ui/react';
-import { DatasetTypeEnum, DatasetTypeMap } from '@fastgpt/global/core/dataset/constants';
-import MyMenu from '@fastgpt/web/components/common/MyMenu';
-import MyIcon from '@fastgpt/web/components/common/Icon';
+import { Box, Flex, Grid, Spinner } from '@chakra-ui/react';
+import { DatasetTypeEnum } from '@fastgpt/global/core/dataset/constants';
 import { useRouter } from 'next/router';
-import PermissionIconText from '@/components/support/permission/IconText';
-import Avatar from '@fastgpt/web/components/common/Avatar';
 import { useConfirm } from '@fastgpt/web/hooks/useConfirm';
 import { useRequest, useRequest2 } from '@fastgpt/web/hooks/useRequest';
 import { type DatasetItemType } from '@fastgpt/global/core/dataset/type';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 import { checkTeamExportDatasetLimit } from '@/web/support/user/team/api';
 import { downloadFetch } from '@/web/common/system/utils';
-import MyTooltip from '@fastgpt/web/components/common/MyTooltip';
 import dynamic from 'next/dynamic';
 import { useContextSelector } from 'use-context-selector';
 import { DatasetsContext } from '../../../pages/dataset/list/context';
@@ -26,13 +21,9 @@ import {
 } from '@/web/core/dataset/api/collaborator';
 import EmptyTip from '@fastgpt/web/components/common/EmptyTip';
 import { useFolderDrag } from '@/components/common/folder/useFolderDrag';
-import MyBox from '@fastgpt/web/components/common/MyBox';
 import { useTranslation } from 'next-i18next';
 import { useSystem } from '@fastgpt/web/hooks/useSystem';
-import SideTag from './SideTag';
-import { getModelProvider } from '@fastgpt/global/core/ai/provider';
-import UserBox from '@fastgpt/web/components/common/UserBox';
-import { isDatabaseDataset } from '@/pageComponents/dataset/utils/index';
+import DatasetCard from './DatasetCard';
 
 const EditResourceModal = dynamic(() => import('@/components/common/Modal/EditResourceModal'));
 
@@ -50,7 +41,9 @@ function List() {
     onUpdateDataset,
     myDatasets,
     folderDetail,
-    setSearchKey
+    isFetchingDatasets,
+    hasMore,
+    sentinelCallbackRef
   } = useContextSelector(DatasetsContext, (v) => v);
   const [editPerDatasetId, setEditPerDatasetId] = useState<string>();
   const router = useRouter();
@@ -113,13 +106,11 @@ function List() {
 
   const formatDatasets = useMemo(
     () =>
-      myDatasets.map((item) => {
-        return {
-          ...item,
-          label: DatasetTypeMap[item.type]?.label,
-          icon: DatasetTypeMap[item.type]?.icon
-        };
-      }),
+      myDatasets.map((item) => ({
+        ...item,
+        label: item.type,
+        icon: item.type
+      })),
     [myDatasets]
   );
 
@@ -139,6 +130,15 @@ function List() {
     )();
   };
 
+  // 稳定 callback 引用，辅助 DatasetCard 的 React.memo 生效
+  const stableSetEditPerDatasetId = useCallback(
+    (id: string) => setEditPerDatasetId(id),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  if (myDatasets.length === 0 && isFetchingDatasets) return null;
+
   return (
     <>
       {formatDatasets.length > 0 && (
@@ -152,260 +152,31 @@ function List() {
           gridGap={5}
           alignItems={'stretch'}
         >
-          {formatDatasets.map((dataset, index) => {
-            const vectorModelAvatar = getModelProvider(dataset.vectorModel?.provider)?.avatar;
-
-            return (
-              <MyTooltip
-                key={dataset._id}
-                label={
-                  <Flex flexDirection={'column'} alignItems={'center'}>
-                    <Box fontSize={'xs'} color={'myGray.500'}>
-                      {dataset.type === DatasetTypeEnum.folder
-                        ? t('common:open_folder')
-                        : t('common:folder.open_dataset')}
-                    </Box>
-                  </Flex>
-                }
-              >
-                <MyBox
-                  display={'flex'}
-                  flexDirection={'column'}
-                  lineHeight={1.5}
-                  h="100%"
-                  pt={5}
-                  pb={3}
-                  px={5}
-                  cursor={'pointer'}
-                  borderWidth={1.5}
-                  border={'base'}
-                  boxShadow={'2'}
-                  bg={'white'}
-                  borderRadius={'lg'}
-                  position={'relative'}
-                  minH={'150px'}
-                  {...getBoxProps({
-                    dataId: dataset._id,
-                    isFolder: dataset.type === DatasetTypeEnum.folder
-                  })}
-                  _hover={{
-                    borderColor: 'primary.300',
-                    boxShadow: '1.5',
-                    '& .delete': {
-                      display: 'block'
-                    },
-                    '& .more': {
-                      display: 'flex'
-                    },
-                    '& .time': {
-                      display: ['flex', 'none']
-                    }
-                  }}
-                  onClick={() => {
-                    if (dataset.type === DatasetTypeEnum.folder) {
-                      setSearchKey('');
-                      router.push({
-                        pathname: '/dataset/list',
-                        query: {
-                          parentId: dataset._id
-                        }
-                      });
-                    } else {
-                      router.push({
-                        pathname: '/dataset/detail',
-                        query: {
-                          datasetId: dataset._id
-                        }
-                      });
-                    }
-                  }}
-                >
-                  <Flex w="100%">
-                    <Avatar src={dataset.avatar} borderRadius={6} w={'28px'} flexShrink={0} />
-                    <Box width="0" flex="1" className="textEllipsis" color={'myGray.900'} ml={2}>
-                      {dataset.name}
-                    </Box>
-
-                    {dataset.type !== DatasetTypeEnum.folder && (
-                      <Box flexShrink={0} mr={-5}>
-                        <SideTag
-                          type={dataset.type}
-                          py={0.5}
-                          px={2}
-                          borderLeftRadius={'sm'}
-                          borderRightRadius={0}
-                        />
-                      </Box>
-                    )}
-                  </Flex>
-
-                  <Box
-                    flex={'1 0 72px'}
-                    py={3}
-                    textAlign={'justify'}
-                    wordBreak={'break-all'}
-                    fontSize={'xs'}
-                    color={'myGray.500'}
-                  >
-                    <Box className={'textEllipsis3'} whiteSpace={'pre-wrap'}>
-                      {dataset.intro ||
-                        (dataset.type === DatasetTypeEnum.folder
-                          ? t('common:core.dataset.Folder placeholder')
-                          : t('common:core.dataset.Intro Placeholder'))}
-                    </Box>
-                  </Box>
-
-                  <Flex
-                    h={'24px'}
-                    alignItems={'center'}
-                    justifyContent={'space-between'}
-                    fontSize={'sm'}
-                    fontWeight={500}
-                    color={'myGray.500'}
-                  >
-                    <HStack spacing={3.5}>
-                      <UserBox
-                        sourceMember={dataset.sourceMember}
-                        fontSize="xs"
-                        avatarSize="1rem"
-                        spacing={0.5}
-                      />
-                      <PermissionIconText
-                        flexShrink={0}
-                        private={dataset.private}
-                        iconColor="myGray.400"
-                        color={'myGray.500'}
-                      />
-                    </HStack>
-
-                    <HStack>
-                      {isPc &&
-                        dataset.type !== DatasetTypeEnum.folder &&
-                        dataset.type !== DatasetTypeEnum.structureDocument && (
-                          <HStack spacing={1} className="time">
-                            <Avatar src={vectorModelAvatar} w={'0.85rem'} />
-                            <Box color={'myGray.500'} fontSize={'mini'}>
-                              {dataset.vectorModel?.name}
-                            </Box>
-                          </HStack>
-                        )}
-                      {(dataset.type === DatasetTypeEnum.folder
-                        ? dataset.permission.hasManagePer
-                        : dataset.permission.hasWritePer) && (
-                        <Box
-                          className="more"
-                          display={['', 'none']}
-                          borderRadius={'md'}
-                          _hover={{
-                            '& .icon': {
-                              bg: 'myGray.100'
-                            }
-                          }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                          }}
-                        >
-                          <MyMenu
-                            Button={
-                              <Box w={'22px'} h={'22px'}>
-                                <MyIcon
-                                  className="icon"
-                                  name={'more'}
-                                  h={'16px'}
-                                  w={'16px'}
-                                  px={1}
-                                  py={1}
-                                  borderRadius={'md'}
-                                  cursor={'pointer'}
-                                />
-                              </Box>
-                            }
-                            menuList={[
-                              {
-                                children: [
-                                  {
-                                    icon: 'edit',
-                                    label: t('common:dataset.Edit Info'),
-                                    onClick: () =>
-                                      setEditedDataset({
-                                        id: dataset._id,
-                                        name: dataset.name,
-                                        intro: dataset.intro,
-                                        avatar: dataset.avatar
-                                      })
-                                  },
-                                  ...((parentDataset ? parentDataset : dataset)?.permission
-                                    .hasManagePer
-                                    ? [
-                                        {
-                                          icon: 'common/file/move',
-                                          label: t('common:Move'),
-                                          onClick: () => {
-                                            setMoveDatasetId(dataset._id);
-                                          }
-                                        }
-                                      ]
-                                    : []),
-                                  ...(dataset.permission.hasManagePer
-                                    ? [
-                                        {
-                                          icon: 'key',
-                                          label: t('common:permission.Permission'),
-                                          onClick: () => setEditPerDatasetId(dataset._id)
-                                        }
-                                      ]
-                                    : [])
-                                ]
-                              },
-                              ...(dataset.type != DatasetTypeEnum.folder &&
-                              !isDatabaseDataset(dataset.type)
-                                ? [
-                                    {
-                                      children: [
-                                        {
-                                          icon: 'export',
-                                          label: t('common:Export'),
-                                          onClick: () => {
-                                            exportDataset(dataset);
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                : []),
-                              ...(dataset.permission.hasManagePer
-                                ? [
-                                    {
-                                      children: [
-                                        {
-                                          icon: 'delete',
-                                          label: t('common:Delete'),
-                                          type: 'danger' as 'danger',
-                                          onClick: () => onClickDeleteDataset(dataset._id)
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                : [])
-                            ]}
-                          />
-                        </Box>
-                      )}
-                    </HStack>
-                  </Flex>
-                </MyBox>
-              </MyTooltip>
-            );
-          })}
+          {formatDatasets.map((dataset) => (
+            <DatasetCard
+              key={dataset._id}
+              dataset={dataset}
+              parentDataset={parentDataset}
+              getBoxProps={getBoxProps}
+              setEditPerDatasetId={stableSetEditPerDatasetId}
+              openConfirm={openConfirm}
+              onClickDeleteDataset={onClickDeleteDataset}
+              exportDataset={exportDataset}
+            />
+          ))}
         </Grid>
       )}
-      {myDatasets.length === 0 && (
-        <EmptyTip
-          pt={'35vh'}
-          text={t('common:core.dataset.Empty Dataset Tips')}
-          flexGrow="1"
-        ></EmptyTip>
+      {myDatasets.length === 0 && !isFetchingDatasets && (
+        <EmptyTip pt={'35vh'} text={t('common:core.dataset.Empty Dataset Tips')} flexGrow="1" />
       )}
+      {/* 底部加载指示器 */}
+      {myDatasets.length > 0 && (hasMore || isFetchingDatasets) && (
+        <Flex justifyContent="center" py={4}>
+          <Spinner size="md" color="primary.500" />
+        </Flex>
+      )}
+      {/* 哨兵：始终挂载，IntersectionObserver 观察此元素触发 loadMore */}
+      <Box ref={sentinelCallbackRef} h="1px" aria-hidden />
 
       {editedDataset && (
         <EditResourceModal

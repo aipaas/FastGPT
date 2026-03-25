@@ -2,6 +2,7 @@ import {
   getDatasetPaths,
   putDatasetById,
   getDatasets,
+  getDatasetsPaginated,
   getDatasetById,
   delDatasetById
 } from '@/web/core/dataset/api';
@@ -14,6 +15,8 @@ import { useRouter } from 'next/router';
 import React, { useCallback, useState } from 'react';
 import { createContext } from 'use-context-selector';
 import { useRequest2 } from '@fastgpt/web/hooks/useRequest';
+import { useInfiniteScroll } from '@fastgpt/web/hooks/useInfiniteScroll';
+import { useDebounce } from 'ahooks';
 import { type DatasetUpdateBody } from '@fastgpt/global/core/dataset/api';
 import dynamic from 'next/dynamic';
 import { DatasetTypeEnum } from '@fastgpt/global/core/dataset/constants';
@@ -25,10 +28,13 @@ const MoveModal = dynamic(() => import('@/components/common/folder/MoveModal'));
 
 export type DatasetContextType = {
   myDatasets: DatasetListItemType[];
-  loadMyDatasets: () => Promise<DatasetListItemType[]>;
+  /** 重置并重新从第 1 页加载 */
+  loadMyDatasets: () => Promise<void>;
   refetchPaths: () => void;
   refetchFolderDetail: () => Promise<DatasetItemType | undefined>;
   isFetchingDatasets: boolean;
+  hasMore: boolean;
+  sentinelCallbackRef: (el: HTMLDivElement | null) => void;
   setMoveDatasetId: (id: string) => void;
   paths: ParentTreePathItemType[];
   folderDetail?: DatasetItemType;
@@ -42,6 +48,10 @@ export type DatasetContextType = {
 
 export const DatasetsContext = createContext<DatasetContextType>({
   isFetchingDatasets: false,
+  hasMore: false,
+  sentinelCallbackRef: function (): void {
+    throw new Error('Function not implemented.');
+  },
   setMoveDatasetId: () => {},
   refetchPaths: () => {},
   paths: [],
@@ -49,7 +59,7 @@ export const DatasetsContext = createContext<DatasetContextType>({
   editedDataset: {} as any,
   setEditedDataset: () => {},
   onDelDataset: () => Promise.resolve(),
-  loadMyDatasets: function (): Promise<DatasetListItemType[]> {
+  loadMyDatasets: function (): Promise<void> {
     throw new Error('Function not implemented.');
   },
   refetchFolderDetail: function (): Promise<DatasetItemType | undefined> {
@@ -71,22 +81,21 @@ function DatasetContextProvider({ children }: { children: React.ReactNode }) {
   const [moveDatasetId, setMoveDatasetId] = useState<string>();
   const [searchKey, setSearchKey] = useState('');
   const { parentId = null } = router.query as { parentId?: string | null };
+  const debouncedSearchKey = useDebounce(searchKey, { wait: 500 });
+
+  const fetcher = useCallback(
+    (params: { pageNum: number; pageSize: number }) =>
+      getDatasetsPaginated({ ...params, parentId, searchKey: debouncedSearchKey }),
+    [parentId, debouncedSearchKey]
+  );
 
   const {
-    data: myDatasets = [],
-    runAsync: loadMyDatasets,
-    loading: isFetchingDatasets
-  } = useRequest2(
-    () =>
-      getDatasets({
-        searchKey,
-        parentId
-      }),
-    {
-      manual: false,
-      refreshDeps: [parentId, searchKey]
-    }
-  );
+    list: myDatasets,
+    isLoading: isFetchingDatasets,
+    hasMore,
+    refresh: loadMyDatasets,
+    sentinelCallbackRef
+  } = useInfiniteScroll<DatasetListItemType>(fetcher);
 
   const { data: folderDetail, runAsync: refetchFolderDetail } = useRequest2(
     () => (parentId ? getDatasetById(parentId) : Promise.resolve(undefined)),
@@ -142,6 +151,8 @@ function DatasetContextProvider({ children }: { children: React.ReactNode }) {
 
   const contextValue = {
     isFetchingDatasets,
+    hasMore,
+    sentinelCallbackRef,
     setMoveDatasetId,
     paths,
     refetchPaths,
