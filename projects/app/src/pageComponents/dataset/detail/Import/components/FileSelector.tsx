@@ -22,6 +22,7 @@ const FileSelector = ({
   onSelectFiles,
   ...props
 }: {
+  maxCount?: number;
   fileType: string;
   selectFiles: ImportSourceItemType[];
   onSelectFiles: (e: SelectFileItemType[]) => any;
@@ -31,7 +32,7 @@ const FileSelector = ({
   const { toast } = useToast();
   const { feConfigs } = useSystemStore();
 
-  const maxCount = feConfigs?.uploadFileMaxAmount || 1000;
+  const maxCount = props.maxCount || feConfigs?.uploadFileMaxAmount || 1000;
   const maxSize = (feConfigs?.uploadFileMaxSize || 1024) * 1024 * 1024;
 
   const { File, onOpen } = useSelectFile({
