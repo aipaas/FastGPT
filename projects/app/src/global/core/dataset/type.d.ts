@@ -57,4 +57,5 @@ export type DatasetDataListItemType = {
   imagePreviewUrl?: string; //image preview url
   chunkIndex?: number;
   updated?: boolean;
+  trainingStatus?: 'ready' | 'training' | 'error';
 };

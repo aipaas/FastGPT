@@ -304,7 +304,7 @@ export async function insertData2Dataset({
   q,
   a,
   imageId,
-  chunkIndex = 0,
+  chunkIndex,
   indexSize = 512,
   indexes,
   indexPrefix,
@@ -323,6 +323,15 @@ export async function insertData2Dataset({
   }
   if (String(teamId) === String(tmbId)) {
     return Promise.reject("teamId and tmbId can't be the same");
+  }
+
+  // 若未传 chunkIndex，自动追加到末尾（max + 1）
+  if (chunkIndex === undefined) {
+    const lastData = await MongoDatasetData.findOne({ collectionId })
+      .sort({ chunkIndex: -1 })
+      .select('chunkIndex')
+      .lean();
+    chunkIndex = (lastData?.chunkIndex ?? -1) + 1;
   }
 
   const embModel = getEmbeddingModel(embeddingModel);
@@ -459,7 +468,8 @@ export async function insertData2Dataset({
 
   return {
     insertId: _id,
-    tokens
+    tokens,
+    chunkIndex
   };
 }
 
