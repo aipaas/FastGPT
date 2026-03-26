@@ -35,7 +35,7 @@
 ### 2.2 文件类型识别
 
 **使用现有常量**：
-- `imageFileType`: `.jpg, .jpeg, .png, .gif, .bmp, .webp, ...`
+- `imageFileType`: `.jpg, .jpeg, .png, ...`
 - `documentFileType`: `.txt, .doc, .docx, .csv, .xlsx, .pdf, .md, .html, .ppt, .pptx`
 
 **识别函数**：复用 `parseUrlToFileType` 或创建专用分类函数
@@ -389,7 +389,7 @@ try {
 accept: '.txt,.doc,.docx,.csv,.xlsx,.pdf,.md,.html,.ppt,.pptx'
 
 // 新配置：合并文档和图片类型
-accept: '.txt,.doc,.docx,.csv,.xlsx,.pdf,.md,.html,.ppt,.pptx,.jpg,.jpeg,.png,.gif,.bmp,.webp,...'
+accept: '.txt,.doc,.docx,.csv,.xlsx,.pdf,.md,.html,.ppt,.pptx,.jpg,.jpeg,.png,...'
 ```
 
 ### 5.2 上传前预览

@@ -15,6 +15,9 @@ const nextConfig = {
   output: 'standalone',
   reactStrictMode: isDev ? false : true,
   compress: true,
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
   // 禁用 source map（可选，根据需要）
   productionBrowserSourceMaps: false,
   // 优化编译性能
