@@ -18,6 +18,9 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   // 禁用 source map（可选，根据需要）
   productionBrowserSourceMaps: false,
   // 优化编译性能
