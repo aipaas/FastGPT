@@ -142,17 +142,9 @@ async function handler(req: ApiRequestProps<GetDatasetListBody>) {
 
   const baseQuery = { ...findDatasetQuery };
 
-  // 分页模式：并行 count + 分页查询；非分页模式：直接全量查询
-  const [total, myDatasets] = isPaginated
-    ? await Promise.all([
-        MongoDataset.countDocuments(baseQuery),
-        MongoDataset.find(baseQuery)
-          .sort({ updateTime: -1 })
-          .skip((pageNum! - 1) * safePageSize!)
-          .limit(safePageSize!)
-          .lean()
-      ])
-    : [0, await MongoDataset.find(baseQuery).sort({ updateTime: -1 }).lean()];
+  // 全量查询后在内存中过滤权限，再做假分页切片
+  // 避免服务端分页与权限过滤顺序不一致导致普通用户漏数据
+  const myDatasets = await MongoDataset.find(baseQuery).sort({ updateTime: -1 }).lean();
 
   let dataCountMap: Map<string, number> | undefined;
   if (scene !== undefined) {
@@ -242,7 +234,9 @@ async function handler(req: ApiRequestProps<GetDatasetListBody>) {
   });
 
   if (isPaginated) {
-    return { list: formatList, total };
+    const total = formatList.length;
+    const start = (pageNum! - 1) * safePageSize!;
+    return { list: formatList.slice(start, start + safePageSize!), total };
   }
   return formatList;
 }
