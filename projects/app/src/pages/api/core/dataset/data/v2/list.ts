@@ -13,6 +13,7 @@ import { getS3DatasetSource } from '@fastgpt/service/common/s3/sources/dataset';
 import { addHours } from 'date-fns';
 import { jwtSignS3ObjectKey, isS3ObjectKey } from '@fastgpt/service/common/s3/utils';
 import { replaceS3KeyToPreviewUrl } from '@fastgpt/service/core/dataset/utils';
+import { MongoDatasetTraining } from '@fastgpt/service/core/dataset/training/schema';
 
 export type GetDatasetDataListProps = PaginationProps & {
   searchText?: string;
@@ -48,14 +49,19 @@ async function handler(
       : {})
   };
 
-  const [list, total] = await Promise.all([
+  const [list, total, trainingDataIds, errorDataIds] = await Promise.all([
     MongoDatasetData.find(match, '_id datasetId collectionId q a chunkIndex imageId teamId')
       .sort({ chunkIndex: 1, _id: 1 })
       .skip(offset)
       .limit(pageSize)
       .lean(),
-    MongoDatasetData.countDocuments(match)
+    MongoDatasetData.countDocuments(match),
+    MongoDatasetTraining.distinct('dataId', { collectionId, retryCount: { $gt: 0 } }),
+    MongoDatasetTraining.distinct('dataId', { collectionId, retryCount: { $lte: 0 } })
   ]);
+
+  const trainingSet = new Set(trainingDataIds.map(String));
+  const errorSet = new Set(errorDataIds.map(String));
 
   list.forEach((item) => {
     item.q = replaceS3KeyToPreviewUrl(item.q, addHours(new Date(), 1));
@@ -92,6 +98,12 @@ async function handler(
   return {
     list: await Promise.all(
       list.map(async (item) => {
+        const id = String(item._id);
+        const trainingStatus = errorSet.has(id)
+          ? 'error'
+          : trainingSet.has(id)
+            ? 'training'
+            : 'ready';
         const imageSize = item.imageId ? imageSizeMap.get(String(item.imageId)) : undefined;
         const imagePreviewUrl =
           item.imageId && isS3ObjectKey(item.imageId, 'dataset')
@@ -101,7 +113,8 @@ async function handler(
         return {
           ...item,
           imageSize,
-          imagePreviewUrl
+          imagePreviewUrl,
+          trainingStatus
         };
       })
     ),

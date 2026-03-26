@@ -304,7 +304,7 @@ export async function insertData2Dataset({
   q,
   a,
   imageId,
-  chunkIndex = 0,
+  chunkIndex,
   indexSize = 512,
   indexes,
   indexPrefix,
@@ -323,6 +323,15 @@ export async function insertData2Dataset({
   }
   if (String(teamId) === String(tmbId)) {
     return Promise.reject("teamId and tmbId can't be the same");
+  }
+
+  // 若未传 chunkIndex，自动追加到末尾（max + 1）
+  if (chunkIndex === undefined) {
+    const lastData = await MongoDatasetData.findOne({ collectionId })
+      .sort({ chunkIndex: -1 })
+      .select('chunkIndex')
+      .lean();
+    chunkIndex = (lastData?.chunkIndex ?? -1) + 1;
   }
 
   const embModel = getEmbeddingModel(embeddingModel);
@@ -415,41 +424,80 @@ export async function insertData2Dataset({
     return result;
   });
 
-  // 2. Create mongo data (store normalized q and a)
-  const [{ _id }] = await MongoDatasetData.create(
-    [
-      {
-        ...(id && { _id: new Types.ObjectId(id) }),
-        teamId,
-        tmbId,
-        datasetId,
-        collectionId,
-        q: q, // 保持原文不变
-        a: a, // 保持原文不变
-        imageId,
-        imageDescMap,
-        chunkIndex,
-        indexes: results,
-        metadata
-        // 注意：对于实时处理的数据，不需要设置 synonymFileIds 和 synonymProcessing
-        // 因为 synonymMetadata 已经记录在每个 index 中了
-      }
-    ],
-    { session, ordered: true }
-  );
+  // 2. Create or update mongo data (store normalized q and a)
+  // 当 id 对应的占位记录已存在时（手动插入预写入场景），执行更新而非 create
+  let _id: Types.ObjectId;
+  if (id) {
+    const objectId = new Types.ObjectId(id);
+    const existing = await MongoDatasetData.findById(objectId, '_id', { session });
+    if (existing) {
+      // 占位记录已存在，更新 indexes（向量引用）
+      await MongoDatasetData.updateOne(
+        { _id: objectId },
+        {
+          $set: {
+            q,
+            a,
+            imageId,
+            imageDescMap,
+            chunkIndex,
+            indexes: results,
+            metadata
+          }
+        },
+        { session }
+      );
+      _id = objectId;
+    } else {
+      const [created] = await MongoDatasetData.create(
+        [
+          {
+            _id: objectId,
+            teamId,
+            tmbId,
+            datasetId,
+            collectionId,
+            q,
+            a,
+            imageId,
+            imageDescMap,
+            chunkIndex,
+            indexes: results,
+            metadata
+          }
+        ],
+        { session, ordered: true }
+      );
+      _id = created._id as unknown as Types.ObjectId;
+    }
+  } else {
+    const [created] = await MongoDatasetData.create(
+      [
+        {
+          teamId,
+          tmbId,
+          datasetId,
+          collectionId,
+          q,
+          a,
+          imageId,
+          imageDescMap,
+          chunkIndex,
+          indexes: results,
+          metadata
+        }
+      ],
+      { session, ordered: true }
+    );
+    _id = created._id as unknown as Types.ObjectId;
+  }
 
-  // 3. Create mongo data text (use standardized text for full-text search)
-  await MongoDatasetDataText.create(
-    [
-      {
-        teamId,
-        datasetId,
-        collectionId,
-        dataId: _id,
-        fullTextToken: await jiebaSplit({ text: `${normalizedQ}\n${normalizedA || ''}`.trim() })
-      }
-    ],
-    { session, ordered: true }
+  // 3. Create or update mongo data text (use standardized text for full-text search)
+  const fullTextToken = await jiebaSplit({ text: `${normalizedQ}\n${normalizedA || ''}`.trim() });
+  await MongoDatasetDataText.findOneAndUpdate(
+    { dataId: _id },
+    { teamId, datasetId, collectionId, dataId: _id, fullTextToken },
+    { upsert: true, session }
   );
 
   // 只移除图片数据集的图片的 TTL
@@ -459,7 +507,8 @@ export async function insertData2Dataset({
 
   return {
     insertId: _id,
-    tokens
+    tokens,
+    chunkIndex
   };
 }
 

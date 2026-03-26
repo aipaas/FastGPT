@@ -7,6 +7,7 @@ import { type ApiRequestProps } from '@fastgpt/service/type/next';
 import { type DatasetDataListItemType } from '@/global/core/dataset/type';
 import { parsePaginationRequest } from '@fastgpt/service/common/api/pagination';
 import { type PaginationResponse } from '@fastgpt/web/common/fetch/type';
+import { MongoDatasetTraining } from '@fastgpt/service/core/dataset/training/schema';
 
 export type GetDatasetDataListProps = {
   searchText?: string;
@@ -42,17 +43,30 @@ async function handler(
       : {})
   };
 
-  const [list, total] = await Promise.all([
+  const [list, total, trainingDataIds, errorDataIds] = await Promise.all([
     MongoDatasetData.find(match, '_id datasetId collectionId q a chunkIndex')
       .sort({ chunkIndex: 1, updateTime: -1 })
       .skip(offset)
       .limit(pageSize)
       .lean(),
-    MongoDatasetData.countDocuments(match)
+    MongoDatasetData.countDocuments(match),
+    MongoDatasetTraining.distinct('dataId', { collectionId, retryCount: { $gt: 0 } }),
+    MongoDatasetTraining.distinct('dataId', { collectionId, retryCount: { $lte: 0 } })
   ]);
 
+  const trainingSet = new Set(trainingDataIds.map(String));
+  const errorSet = new Set(errorDataIds.map(String));
+
   return {
-    list,
+    list: list.map((item) => {
+      const id = String(item._id);
+      const trainingStatus = errorSet.has(id)
+        ? 'error'
+        : trainingSet.has(id)
+          ? 'training'
+          : 'ready';
+      return { ...item, trainingStatus };
+    }),
     total
   };
 }

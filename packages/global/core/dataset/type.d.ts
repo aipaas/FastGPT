@@ -371,6 +371,7 @@ export type DatasetDataItemType = DatasetDataFieldType & {
   indexes: DatasetDataIndexItemType[];
   isOwner: boolean;
   metadata?: Record<string, any>;
+  trainingStatus?: 'ready' | 'training' | 'error';
 };
 
 /* --------------- file ---------------------- */
