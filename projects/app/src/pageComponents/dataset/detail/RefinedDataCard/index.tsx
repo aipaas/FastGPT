@@ -67,6 +67,7 @@ const RefinedDataCard = () => {
   const [hasProcessedActiveId, setHasProcessedActiveId] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [showExceptionModal, setShowExceptionModal] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   const canWrite = useMemo(() => datasetDetail.permission.hasWritePer, [datasetDetail]);
 
@@ -133,11 +134,11 @@ const RefinedDataCard = () => {
       refreshDeps: [collectionId],
       manual: false,
       onError: () => {
-        router.replace({
-          query: {
-            datasetId
-          }
-        });
+        // router.replace({
+        //   query: {
+        //     datasetId
+        //   }
+        // });
       }
     }
   );
@@ -548,6 +549,17 @@ const RefinedDataCard = () => {
                   setSearchText(e.target.value);
                 }}
               />
+              {canWrite && (
+                <Button
+                  variant={'whiteBase'}
+                  size={'md'}
+                  utid="add-chunk-btn"
+                  ml={4}
+                  onClick={() => setIsAddModalOpen(true)}
+                >
+                  {t('dataset:add_index')}
+                </Button>
+              )}
             </Flex>
 
             {/* Data List - Scrollable */}
@@ -699,19 +711,30 @@ const RefinedDataCard = () => {
                             visibility={activeCardId === item._id ? 'visible' : 'hidden'}
                             gap={2}
                           >
-                            <IconButton
-                              display={'flex'}
-                              p={1}
-                              boxShadow={'1'}
-                              icon={<MyIcon name={'edit'} w={'14px'} />}
-                              variant={'whiteBase'}
-                              size={'xsSquare'}
-                              aria-label={'edit'}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingDataId(item._id);
-                              }}
-                            />
+                            <MyTooltip
+                              label={
+                                item.updated ? t('dataset:chunk_processing_tooltip') : undefined
+                              }
+                              shouldWrapChildren={false}
+                            >
+                              <IconButton
+                                display={'flex'}
+                                p={1}
+                                boxShadow={'1'}
+                                icon={<MyIcon name={'edit'} w={'14px'} />}
+                                variant={'whiteBase'}
+                                size={'xsSquare'}
+                                aria-label={'edit'}
+                                isDisabled={!!item.updated}
+                                cursor={item.updated ? 'not-allowed' : 'pointer'}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (!item.updated) {
+                                    setEditingDataId(item._id);
+                                  }
+                                }}
+                              />
+                            </MyTooltip>
                             <PopoverConfirm
                               Trigger={
                                 <IconButton
@@ -841,7 +864,8 @@ const RefinedDataCard = () => {
           }}
           trainingType={collection?.trainingType}
           onClose={() => setEditingDataId(null)}
-          onSuccess={(data) => {
+          onSuccess={(data: any) => {
+            if (!data || data.chunkIndex !== undefined) return;
             // Update local data
             setDatasetDataList((prev) => {
               return prev.map((item) => {
@@ -872,6 +896,24 @@ const RefinedDataCard = () => {
           onSuccess={() => {
             reloadCollection();
             fetchData(1);
+          }}
+        />
+      )}
+
+      {/* Add Data Modal */}
+      {isAddModalOpen && (
+        <EditContentModal
+          collectionId={collectionId}
+          trainingType={collection?.trainingType}
+          mode="add"
+          onClose={() => setIsAddModalOpen(false)}
+          onSuccess={(data: any) => {
+            toast({
+              title: t('dataset:add_chunk_success', { index: data.chunkIndex || 0 }),
+              status: 'success'
+            });
+            // Refresh to last page
+            fetchData(Math.ceil((total + 1) / 10));
           }}
         />
       )}

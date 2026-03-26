@@ -1,7 +1,11 @@
 import React, { useMemo } from 'react';
-import { Box, Flex, Button, Textarea, ModalFooter, Text } from '@chakra-ui/react';
+import { Flex, Button, Textarea, ModalFooter, Text } from '@chakra-ui/react';
 import { useForm } from 'react-hook-form';
-import { putDatasetDataById, getDatasetDataItemById } from '@/web/core/dataset/api';
+import {
+  putDatasetDataById,
+  getDatasetDataItemById,
+  postInsertData2Dataset
+} from '@/web/core/dataset/api';
 import MyModal from '@fastgpt/web/components/common/MyModal';
 import { useTranslation } from 'next-i18next';
 import { useRequest2 } from '@fastgpt/web/hooks/useRequest';
@@ -17,42 +21,61 @@ type EditDataType = {
   a?: string;
 };
 
+type ModalMode = 'edit' | 'add';
+
 const EditContentModal = ({
   dataId,
   defaultValue,
   trainingType,
+  collectionId,
+  mode = 'edit',
   onClose,
   onSuccess
 }: {
-  dataId: string;
-  defaultValue: { q?: string; a?: string };
+  dataId?: string;
+  defaultValue?: { q?: string; a?: string };
   trainingType?: DatasetCollectionDataProcessModeEnum;
+  collectionId?: string;
+  mode?: ModalMode;
   onClose: () => void;
-  onSuccess: (data: EditDataType) => void;
+  onSuccess?: (data: EditDataType | { chunkIndex?: number }) => void;
 }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
 
   const { register, handleSubmit } = useForm<EditDataType>({
-    defaultValues: defaultValue
+    defaultValues: defaultValue || { q: '', a: '' }
   });
 
   const isFAQ = trainingType === DatasetCollectionDataProcessModeEnum.template;
+  const isAddMode = mode === 'add';
 
-  // Fetch current data detail to get indexes
-  const { data: currentData, runAsync: fetchCurrentData } = useRequest2(
+  // Fetch current data detail to get indexes (only in edit mode)
+  const { data: currentData } = useRequest2(
     async () => {
+      if (!dataId || isAddMode) return null;
       return await getDatasetDataItemById(dataId);
     },
     {
-      manual: false,
-      refreshDeps: [dataId]
+      manual: isAddMode,
+      refreshDeps: [dataId, isAddMode]
     }
   );
 
-  // Update data
-  const { runAsync: onUpdateData, loading: isUpdating } = useRequest2(
+  // Update data (edit mode) or add data (add mode)
+  const { runAsync: onSubmitData, loading: isSubmitting } = useRequest2(
     async (e: EditDataType) => {
+      if (isAddMode) {
+        // Add new data
+        const res = await postInsertData2Dataset({
+          collectionId: collectionId!,
+          q: e.q,
+          a: isFAQ ? e.a : ''
+        });
+        return res;
+      }
+
+      // Edit existing data
       if (!currentData) {
         throw new Error(t('common:error.unKnow'));
       }
@@ -73,7 +96,7 @@ const EditContentModal = ({
       };
     },
     {
-      successToast: t('common:dataset.data.Update Success Tip'),
+      successToast: isAddMode ? t('common:Success') : t('common:dataset.data.Update Success Tip'),
       onError(err) {
         toast({
           title: getErrText(err),
@@ -81,16 +104,18 @@ const EditContentModal = ({
         });
       },
       onSuccess(data) {
-        onSuccess(data);
+        onSuccess?.(data as any);
         onClose();
       }
     }
   );
 
-  const modalTitle = useMemo(
-    () => (isFAQ ? t('dataset:edit_faq') : t('dataset:edit_chunk')),
-    [isFAQ, t]
-  );
+  const modalTitle = useMemo(() => {
+    if (isAddMode) {
+      return isFAQ ? t('dataset:add_faq_btn') : t('dataset:add_chunk_btn');
+    }
+    return isFAQ ? t('dataset:edit_faq') : t('dataset:edit_chunk');
+  }, [isAddMode, isFAQ, t]);
 
   return (
     <MyModal
@@ -167,7 +192,7 @@ const EditContentModal = ({
           <Button variant={'whiteBase'} mr={3} onClick={onClose}>
             {t('common:Cancel')}
           </Button>
-          <Button isLoading={isUpdating} onClick={handleSubmit(onUpdateData)}>
+          <Button isLoading={isSubmitting} onClick={handleSubmit(onSubmitData)}>
             {t('common:Confirm')}
           </Button>
         </ModalFooter>

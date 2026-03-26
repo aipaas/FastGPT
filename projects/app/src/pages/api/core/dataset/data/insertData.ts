@@ -123,7 +123,14 @@ async function handler(req: NextApiRequest) {
       }
     });
   })();
-  return insertId;
+
+  // Query the inserted record to get chunkIndex
+  const inserted = await MongoDatasetData.findById(insertId).select('chunkIndex').lean();
+
+  return {
+    insertId,
+    chunkIndex: inserted?.chunkIndex ?? 0
+  };
 }
 
 export default NextAPI(handler);

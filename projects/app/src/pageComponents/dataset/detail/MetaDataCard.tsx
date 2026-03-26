@@ -30,11 +30,11 @@ const MetaDataCard = ({ datasetId }: { datasetId: string }) => {
     () => getDatasetCollectionById(collectionId),
     {
       onError: () => {
-        router.replace({
-          query: {
-            datasetId
-          }
-        });
+        // router.replace({
+        //   query: {
+        //     datasetId
+        //   }
+        // });
       },
       manual: false
     }
