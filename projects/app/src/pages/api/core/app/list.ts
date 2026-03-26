@@ -178,18 +178,11 @@ async function handler(
   const projection =
     '_id parentId avatar type name intro tmbId updateTime pluginData inheritPermission modules';
 
-  // 分页模式：并行 count + skip/limit 查询
-  // 非分页模式：保留原有 limit 限制
-  const [total, myApps] = isPaginated
-    ? await Promise.all([
-        MongoApp.countDocuments(baseQuery),
-        MongoApp.find(baseQuery, projection)
-          .sort({ updateTime: -1 })
-          .skip((pageNum! - 1) * safePageSize!)
-          .limit(safePageSize!)
-          .lean()
-      ])
-    : [0, await MongoApp.find(baseQuery, projection, { limit }).sort({ updateTime: -1 }).lean()];
+  // 全量查询后在内存中过滤权限，再做假分页切片
+  // 避免服务端分页与权限过滤顺序不一致导致普通用户漏数据
+  const myApps = await MongoApp.find(baseQuery, projection, { limit })
+    .sort({ updateTime: -1 })
+    .lean();
 
   // Add app permission and filter apps by read permission
   const formatApps = myApps
@@ -252,7 +245,9 @@ async function handler(
   });
 
   if (isPaginated) {
-    return { list: formatList, total };
+    const total = formatList.length;
+    const start = (pageNum! - 1) * safePageSize!;
+    return { list: formatList.slice(start, start + safePageSize!), total };
   }
   return formatList;
 }
