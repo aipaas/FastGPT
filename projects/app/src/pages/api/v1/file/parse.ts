@@ -8,7 +8,6 @@ import { addDays, addSeconds } from 'date-fns';
 import { getNanoid } from '@fastgpt/global/common/string/tools';
 import path from 'path';
 import fs from 'fs';
-import type { ApiRequestProps } from '@fastgpt/service/type/next';
 
 type ParseFileBody = {
   customPdfParse?: boolean;
