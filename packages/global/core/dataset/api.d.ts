@@ -116,6 +116,35 @@ export type ImageCreateDatasetCollectionParams = ApiCreateDatasetCollectionParam
   collectionName: string;
 };
 
+/* ================= mixed upload ===================== */
+export type MixedCreateDatasetCollectionParams = {
+  datasetId: string;
+  parentId?: string;
+  collectionNamePrefix?: string;
+};
+
+export type MixedCreateCollectionResult = {
+  collectionId: string;
+  collectionName: string;
+  fileCount: number;
+  insertResults: any[];
+};
+
+export type MixedCreateCollectionResponse = {
+  success: boolean;
+  results: {
+    documents?: MixedCreateCollectionResult;
+    images?: MixedCreateCollectionResult;
+  };
+  errors?: {
+    unsupportedFiles?: string[];
+    vlmNotConfigured?: boolean;
+    documentError?: string;
+    imageError?: string;
+    message?: string;
+  };
+};
+
 /* ================= tag ===================== */
 export type CreateDatasetCollectionTagParams = {
   datasetId: string;
