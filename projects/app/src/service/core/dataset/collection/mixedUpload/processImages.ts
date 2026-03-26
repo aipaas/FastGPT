@@ -9,6 +9,7 @@ import { uploadImage2S3Bucket, getFileS3Key } from '@fastgpt/service/common/s3/u
 import { addDays } from 'date-fns';
 import path from 'path';
 import fs from 'node:fs';
+import { Semaphore } from '@fastgpt/service/common/concurrency/semaphore';
 
 export const processImageFiles = async ({
   files,
@@ -27,20 +28,25 @@ export const processImageFiles = async ({
   datasetId: string;
   collectionName: string;
 }): Promise<MixedCreateCollectionResult> => {
-  // Upload images to S3
-  const imageIds = await Promise.all(
-    files.map(async (file) => {
-      const filename = path.basename(file.filename);
-      const { fileKey } = getFileS3Key.dataset({ datasetId, filename });
+  // Upload images to S3 with semaphore concurrency control
+  const concurrency = global.systemEnv?.imageUploadConcurrency || 5;
+  const semaphore = new Semaphore(concurrency);
 
-      return uploadImage2S3Bucket('private', {
-        base64Img: (await fs.promises.readFile(file.path)).toString('base64'),
-        uploadKey: fileKey,
-        mimetype: file.mimetype,
-        filename,
-        expiredTime: addDays(new Date(), 7)
-      });
-    })
+  const imageIds = await Promise.all(
+    files.map((file) =>
+      semaphore.execute(async () => {
+        const filename = path.basename(file.filename);
+        const { fileKey } = getFileS3Key.dataset({ datasetId, filename });
+
+        return uploadImage2S3Bucket('private', {
+          base64Img: (await fs.promises.readFile(file.path)).toString('base64'),
+          uploadKey: fileKey,
+          mimetype: file.mimetype,
+          filename,
+          expiredTime: addDays(new Date(), 7)
+        });
+      })
+    )
   );
 
   // Create collection and insert data
