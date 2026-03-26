@@ -20,7 +20,7 @@
   "bucket_image": "Image",
   "click_to_view_raw_source": "Click to view source",
   "common.Some images failed to process": "Failed to process some images.",
-  "common.dataset_data_input_image_support_format": "Supported: .jpg, .jpeg, .png, .gif, and .webp",
+  "common.dataset_data_input_image_support_format": "Supported: .jpg, .jpeg, and .png",
   "count.core.dataset.collection.Create Success": "{{count}} images imported successfully.",
   "common.import_update": "Import/Update",
   "delete_image": "Delete image",
