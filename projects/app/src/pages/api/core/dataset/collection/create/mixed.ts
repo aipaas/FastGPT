@@ -117,7 +117,7 @@ async function handler(
           collectionName: collectionNamePrefix ? `${collectionNamePrefix}-images` : 'Images'
         });
         results.images = imgResult;
-        addLog.info('Images processed successfully', { collectionId: imgResult.collectionId });
+        addLog.info('Images processed successfully', { collectionIds: imgResult.collectionIds });
       } catch (error) {
         addLog.error('Image processing failed', { error });
         errors.imageError = getErrText(error);

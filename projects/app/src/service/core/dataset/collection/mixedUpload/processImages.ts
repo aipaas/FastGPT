@@ -65,7 +65,7 @@ export const processImageFiles = async ({
   });
 
   return {
-    collectionId,
+    collectionIds: [collectionId],
     collectionName,
     fileCount: files.length,
     insertResults
