@@ -124,7 +124,7 @@ export type MixedCreateDatasetCollectionParams = {
 };
 
 export type MixedCreateCollectionResult = {
-  collectionId: string;
+  collectionIds: string[];
   collectionName: string;
   fileCount: number;
   insertResults: any[];

@@ -187,6 +187,9 @@ export type SystemEnvType = {
   assistantRetrievalLimit?: number; // 检索结果数量限制
   assistantFinalResultLimit?: number; // 最终返回的检索结果数量限制
 
+  // Image upload concurrency
+  imageUploadConcurrency?: number;
+
   // Hype index parameters
   hypeParams?: HypeParamsType;
 

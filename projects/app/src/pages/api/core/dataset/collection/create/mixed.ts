@@ -97,7 +97,7 @@ async function handler(
             : 'Documents'
         });
         results.documents = docResult;
-        addLog.info('Documents processed successfully', { collectionId: docResult.collectionId });
+        addLog.info('Documents processed successfully', { collectionIds: docResult.collectionIds });
       } catch (error) {
         addLog.error('Document processing failed', { error });
         errors.documentError = getErrText(error);

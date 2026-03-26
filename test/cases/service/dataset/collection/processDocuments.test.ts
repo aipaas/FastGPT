@@ -1,27 +1,34 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { processDocumentFiles } from '@/service/core/dataset/collection/mixedUpload/processDocuments';
-import * as s3Utils from '@fastgpt/service/common/s3/utils';
 import * as collectionController from '@fastgpt/service/core/dataset/collection/controller';
+import { S3PrivateBucket } from '@fastgpt/service/common/s3/buckets/private';
 
-vi.mock('@fastgpt/service/common/s3/utils');
 vi.mock('@fastgpt/service/core/dataset/collection/controller');
+vi.mock('@fastgpt/service/common/s3/buckets/private', () => ({
+  S3PrivateBucket: vi.fn().mockImplementation(() => ({
+    uploadFileByBuffer: vi.fn().mockResolvedValue(undefined)
+  }))
+}));
+vi.mock('node:fs', () => ({
+  promises: {
+    readFile: vi.fn().mockResolvedValue(Buffer.from('file content'))
+  }
+}));
 
 describe('processDocumentFiles', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  test('should process document files and create collection', async () => {
+  test('should upload each file and create individual collections', async () => {
     const mockFiles = [
-      { filename: 'doc1.pdf', path: '/tmp/doc1.pdf' },
-      { filename: 'doc2.docx', path: '/tmp/doc2.docx' }
+      { filename: 'abc123.pdf', originalname: 'doc1.pdf', path: '/tmp/abc123.pdf', mimetype: 'application/pdf' },
+      { filename: 'def456.docx', originalname: 'doc2.docx', path: '/tmp/def456.docx', mimetype: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
     ] as Express.Multer.File[];
 
-    vi.mocked(s3Utils.uploadFile2S3Bucket).mockResolvedValue(undefined as any);
-    vi.mocked(collectionController.createCollectionAndInsertData).mockResolvedValue({
-      collectionId: 'col-123',
-      insertResults: [{ id: '1' }, { id: '2' }]
-    } as any);
+    vi.mocked(collectionController.createCollectionAndInsertData)
+      .mockResolvedValueOnce({ collectionId: 'col-1', insertResults: [{ id: '1' }] } as any)
+      .mockResolvedValueOnce({ collectionId: 'col-2', insertResults: [{ id: '2' }] } as any);
 
     const result = await processDocumentFiles({
       files: mockFiles,
@@ -32,8 +39,14 @@ describe('processDocumentFiles', () => {
       collectionName: 'Test Documents'
     });
 
-    expect(result.collectionId).toBe('col-123');
+    expect(result.collectionIds).toEqual(expect.arrayContaining(['col-1', 'col-2']));
     expect(result.fileCount).toBe(2);
-    expect(s3Utils.uploadFile2S3Bucket).toHaveBeenCalledTimes(2);
+    expect(result.insertResults).toHaveLength(2);
+    expect(collectionController.createCollectionAndInsertData).toHaveBeenCalledTimes(2);
+
+    // Verify each call passes individual fileId
+    const calls = vi.mocked(collectionController.createCollectionAndInsertData).mock.calls;
+    expect(calls[0][0].createCollectionParams).toMatchObject({ name: 'doc1.pdf' });
+    expect(calls[1][0].createCollectionParams).toMatchObject({ name: 'doc2.docx' });
   });
 });
