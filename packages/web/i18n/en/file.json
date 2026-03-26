@@ -47,5 +47,10 @@
   "upload_error_description": "Only multiple files or one folder can be uploaded at a time.",
   "upload_failed": "Error occurred during the upload.",
   "upload_file_error": "Please upload an image.",
-  "uploading": "Uploading..."
+  "uploading": "Uploading...",
+  "All_files_are_unsupported_types": "All uploaded files are unsupported types",
+  "mixed_upload_success": "Files uploaded successfully",
+  "documents_uploaded": "Documents: {{count}} files",
+  "images_uploaded": "Images: {{count}} files",
+  "unsupported_files_warning": "Warning: {{count}} unsupported files were skipped"
 }

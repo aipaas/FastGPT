@@ -45,5 +45,10 @@
   "upload_error_description": "单次只支持上传多个文件或者一个文件夹",
   "upload_failed": "上传异常",
   "upload_file_error": "请上传图片",
-  "uploading": "正在上传..."
+  "uploading": "正在上传...",
+  "All_files_are_unsupported_types": "所有上传的文件类型均不支持",
+  "mixed_upload_success": "文件上传成功",
+  "documents_uploaded": "文档: {{count}} 个文件",
+  "images_uploaded": "图片: {{count}} 个文件",
+  "unsupported_files_warning": "警告: {{count}} 个不支持的文件已被跳过"
 }
