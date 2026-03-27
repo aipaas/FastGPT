@@ -1,7 +1,7 @@
 # 组件快照（自动生成）
 
 > **请勿手动编辑此文件**，由 `gen-component-guide.mjs` 脚本自动维护。
-> 最后更新：2026-03-23 12:42:59  |  Hash：`29d54780`
+> 最后更新：2026-03-26 06:35:30  |  Hash：`19b59b52`
 
 ## `packages/web/components/common/`
 
@@ -9,6 +9,7 @@
 |------|------|----------|------|
 | `AvatarGroup` | `AvatarGroup.tsx` | `-` | - |
 | `Avatar` | `index.tsx` | `-` | - |
+| `DatasetSelect` | `DatasetSelect.tsx` | `-` | @file 知识库选择组件 左侧为知识库列表，右侧为已选知识库 |
 | `DateRangePicker` | `index.tsx` | `DateRangeType` | - |
 | `DateTimePicker` | `index.tsx` | `DateTimePickerProps` | - |
 | `DragIcon` | `DragIcon.tsx` | `-` | - |
@@ -176,7 +177,6 @@
 | `SettingLLMModel` | `index.tsx` | `-` | - |
 | `AutoExecConfig` | `AutoExecConfig.tsx` | `-` | - |
 | `DatasetParamsModal` | `DatasetParamsModal.tsx` | `-` | - |
-| `DatasetSelect` | `DatasetSelect.tsx` | `-` | - |
 | `DatasetSelectModal` | `DatasetSelectModal.tsx` | `-` | - |
 | `FileSelect` | `FileSelect.tsx` | `-` | - |
 | `FileSelector` | `index.tsx` | `-` | - |
