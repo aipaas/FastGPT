@@ -481,6 +481,11 @@
   "faq_template_col_indexes": "索引",
   "synonym_template_filename": "同义词模板",
   "synonym_template_col_standard": "标准术语",
-  "synonym_template_col_synonyms": "同义词"
+  "synonym_template_col_synonyms": "同义词",
+  "add_chunk_btn": "新增",
+  "add_chunk_modal_title": "新增分块",
+  "add_faq_modal_title": "新增 FAQ",
+  "add_success_toast": "新增成功（#{{index}}）",
+  "rebuilding_edit_tip": "索引生成中",
+  "training_cannot_edit": "正在处理中，无法编辑"
 }
-
