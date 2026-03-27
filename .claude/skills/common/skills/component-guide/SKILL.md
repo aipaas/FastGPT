@@ -1,8 +1,8 @@
 ---
 name: component-guide
 description: FastGPT 前端组件使用指南。出码时优先复用项目已有组件，避免重复造轮子。每次出码前检查组件快照是否过期（运行脚本更新），然后参考本指南选择合适的组件。用户上传了图片（UI 设计稿、截图、原型图等）时，必须优先激活此 Skill，分析图片中的 UI 元素并映射到项目已有组件后再出码。
-snapshot_hash: "29d5478011bba9a09fc07ef99b84c1f2"
-snapshot_updated_at: "2026-03-23 12:42:59"
+snapshot_hash: "19b59b52db19044806d2f39a09d72988"
+snapshot_updated_at: "2026-03-26 06:35:30"
 ---
 
 # FastGPT 前端组件使用指南

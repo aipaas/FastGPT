@@ -40,3 +40,5 @@ coverage
 document/.source
 AGENTS.md
 projects/app/worker/
+
+.mcp.json
