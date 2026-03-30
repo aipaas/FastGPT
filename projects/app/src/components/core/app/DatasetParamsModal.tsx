@@ -211,7 +211,7 @@ const DatasetParamsModal = ({
       isOpen={true}
       onClose={onClose}
       iconSrc="/imgs/modal/params.svg"
-      title={t('common:core.dataset.search.Dataset Search Params')}
+      title="单轮标准检索"
       w={['90vw', '550px']}
     >
       <ModalBody flex={'auto'} overflow={'auto'} px={[4, 10]}>

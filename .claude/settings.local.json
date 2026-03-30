@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git reset:*)",
+      "mcp__ide__getDiagnostics"
+    ]
+  }
+}

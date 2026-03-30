@@ -24,6 +24,8 @@ import { isEmpty } from 'lodash';
 import { isDatabaseSource } from '@fastgpt/global/core/dataset/utils';
 import { isCorrectionRecord } from '@/global/core/chat/utils';
 import { useSafeTranslation } from '@fastgpt/web/hooks/useSafeTranslation';
+import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
+import DatasetSearchNodeContent from './DatasetSearchNodeContent';
 
 type sideTabItemType = {
   moduleLogo?: string;
@@ -829,15 +831,19 @@ export const ResponseBox = React.memo(function ResponseBox({
               />
             </Box>
           </Box>
-          <Box flex={'5 0 0'} w={0} height={'100%'}>
-            <WholeResponseContent
-              dataId={dataId}
-              activeModule={activeModule}
-              hideTabs={hideTabs}
-              chatTime={chatTime}
-              appId={appId}
-              chatId={chatId}
-            />
+          <Box flex={'5 0 0'} w={0} height={'100%'} overflow={'auto'}>
+            {activeModule?.moduleType === FlowNodeTypeEnum.datasetSearchNode ? (
+              <DatasetSearchNodeContent activeModule={activeModule} />
+            ) : (
+              <WholeResponseContent
+                dataId={dataId}
+                activeModule={activeModule}
+                hideTabs={hideTabs}
+                chatTime={chatTime}
+                appId={appId}
+                chatId={chatId}
+              />
+            )}
           </Box>
         </Flex>
       ) : (
@@ -897,14 +903,18 @@ export const ResponseBox = React.memo(function ResponseBox({
                 </Box>
               </Flex>
               <Box flex={'1 0 0'}>
-                <WholeResponseContent
-                  dataId={dataId}
-                  activeModule={activeModule}
-                  hideTabs={hideTabs}
-                  chatTime={chatTime}
-                  appId={appId}
-                  chatId={chatId}
-                />
+                {activeModule?.moduleType === FlowNodeTypeEnum.datasetSearchNode ? (
+                  <DatasetSearchNodeContent activeModule={activeModule} />
+                ) : (
+                  <WholeResponseContent
+                    dataId={dataId}
+                    activeModule={activeModule}
+                    hideTabs={hideTabs}
+                    chatTime={chatTime}
+                    appId={appId}
+                    chatId={chatId}
+                  />
+                )}
               </Box>
             </Flex>
           )}
