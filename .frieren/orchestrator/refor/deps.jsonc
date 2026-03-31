@@ -1,0 +1,8 @@
+{
+  /* === 标准开发流程 === */
+  "01-init.md": [],
+  "02-ChatSlider": ["01-init.md"],
+  "settings": {
+    "maxConcurrent": 5
+  }
+}
