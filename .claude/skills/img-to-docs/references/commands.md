@@ -5,7 +5,7 @@ Complete reference for all agent-browser commands. For quick start and common pa
 ## Navigation
 
 ```bash
-agent-browser open <url>      # Navigate to URL (aliases: goto, navigate)
+agent-browser open <url> --headed     # Navigate to URL (aliases: goto, navigate)
                               # Supports: https://, http://, file://, about:, data://
                               # Auto-prepends https:// if no protocol given
 agent-browser back            # Go back
