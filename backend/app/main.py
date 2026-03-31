@@ -1,0 +1,26 @@
+from pathlib import Path
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from .config import settings
+from .routers import auth, crud, deploy
+
+app = FastAPI(title="AI Builder ENV")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# API routes
+app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(crud.router, prefix="/api", tags=["crud"])
+app.include_router(deploy.router, prefix="/api", tags=["deploy"])
+
+# Serve frontend build output
+dist_dir = Path(__file__).parent.parent.parent / "frontend" / "dist"
+if dist_dir.exists():
+    app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="static")

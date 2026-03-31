@@ -1,0 +1,111 @@
+import type { DeployForm, BelloDeployForm, LogEvent } from '../types'
+import client from './client'
+
+export async function startDeploy(
+  form: DeployForm,
+  onLog: (event: LogEvent) => void,
+  onDone: () => void,
+) {
+  const token = localStorage.getItem('token')
+  const response = await fetch('/api/fastgpt-deploy', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      belloUrl: form.belloUrl,
+      host: form.host,
+      port: form.port || '22345',
+      user: form.user || 'root',
+      password: form.password || 'adminsangfornetwork',
+    }),
+  })
+
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) {
+      onDone()
+      break
+    }
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop()!
+    for (const part of parts) {
+      const match = part.match(/^data:\s*(.+)$/m)
+      if (match) {
+        try {
+          const data: LogEvent = JSON.parse(match[1])
+          onLog(data)
+          if (data.level === 'END') {
+            onDone()
+          }
+        } catch { /* ignore parse errors */ }
+      }
+    }
+  }
+}
+
+export async function pingIP(ip: string): Promise<{ reachable: boolean }> {
+  const resp = await client.get(`/ping/${encodeURIComponent(ip)}`)
+  return resp.data
+}
+
+export async function startBelloDeploy(
+  form: BelloDeployForm,
+  onLog: (event: LogEvent) => void,
+  onDone: () => void,
+) {
+  const token = localStorage.getItem('token')
+  const response = await fetch('/api/fastgpt-bello-deploy', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      hci_id: form.hciId,
+      target_ip: form.targetIp,
+      cpu: form.cpu,
+      memory: form.memory,
+      vma_url: form.vmaUrl,
+      bello_code: form.belloCode,
+    }),
+  })
+
+  if (!response.ok) {
+    const text = await response.text()
+    throw new Error(`HTTP ${response.status}: ${text}`)
+  }
+
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) {
+      onDone()
+      break
+    }
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop()!
+    for (const part of parts) {
+      const match = part.match(/^data:\s*(.+)$/m)
+      if (match) {
+        try {
+          const data: LogEvent = JSON.parse(match[1])
+          onLog(data)
+          if (data.level === 'END') {
+            onDone()
+          }
+        } catch { /* ignore parse errors */ }
+      }
+    }
+  }
+}

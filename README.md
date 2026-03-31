@@ -1,0 +1,139 @@
+# AI Builder ENV
+
+AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
+
+当前版本：**v0.2.2.1**
+
+## 功能特性
+
+- **资源管理**：裸金属服务器、AI 模型、HCI 环境、FastGPT 环境、数据库的增删改查
+- **权限控制**：3 级角色（root / admin / user），基于 JWT 的认证体系
+- **一键部署**：通过 SSH 远程部署 FastGPT，支持 Bello 平台部署，SSE 实时日志输出
+- **IP 探活**：部署前验证目标主机可达性
+
+## 技术栈
+
+| 层级 | 技术 |
+|------|------|
+| 后端 | Python 3.12 + FastAPI + SQLAlchemy + SQLite |
+| 前端 | Vue 3 + TypeScript + Vite + Pinia |
+| 部署 | Docker Compose + Nginx |
+| 认证 | JWT（python-jose）+ SHA-256 密码加密 |
+
+## 项目结构
+
+```
+AI_Builder_ENV/
+├── backend/
+│   ├── app/
+│   │   ├── main.py          # FastAPI 入口
+│   │   ├── auth.py          # JWT 认证
+│   │   ├── models.py        # ORM 模型（6 张表）
+│   │   ├── schemas.py       # Pydantic 数据模型
+│   │   ├── database.py      # 数据库连接与初始化
+│   │   └── routers/
+│   │       ├── auth.py      # 认证路由
+│   │       ├── crud.py      # CRUD 路由
+│   │       └── deploy.py    # 部署路由（SSE）
+│   └── tools/
+│       ├── fastgpt_deploy.py          # FastGPT SSH 部署工具
+│       └── fastgpt_bello_deploy.py    # Bello 平台部署工具
+├── frontend/
+│   └── src/
+│       ├── api/             # axios 封装（auth/crud/deploy）
+│       ├── stores/          # Pinia 状态（auth/table/theme）
+│       ├── components/      # Vue 组件（13 个）
+│       └── types/           # TypeScript 类型定义
+├── data/                    # SQLite 数据库文件
+├── changelogs/              # 详细版本记录
+├── docker-compose.yml
+├── Dockerfile.backend
+├── Dockerfile.frontend
+├── nginx.conf
+├── Makefile
+└── .env
+```
+
+## 快速开始
+
+### 环境要求
+
+- Docker & Docker Compose（推荐生产部署）
+- 或：Python 3.12+、Node.js 20+（本地开发）
+
+### 配置环境变量
+
+复制并编辑 `.env` 文件：
+
+```bash
+cp .env.example .env  # 如有示例文件
+```
+
+主要配置项：
+
+```env
+DATABASE_PATH=./data/env.db
+JWT_SECRET=your-secret-key
+JWT_EXPIRE_MINUTES=1440
+BACKEND_PORT=21554
+DEFAULT_SSH_PORT=22345
+DEFAULT_SSH_USER=root
+DEFAULT_SSH_PASS=your-ssh-password
+```
+
+### Docker 部署（推荐）
+
+```bash
+make docker-up    # 构建并启动
+make docker-down  # 停止
+```
+
+服务启动后访问 `http://localhost`。
+
+### 本地开发
+
+```bash
+# 安装依赖
+make install-backend
+make install-frontend
+
+# 分别启动
+make dev-backend   # http://localhost:21554
+make dev-frontend  # http://localhost:5173（代理到 21554）
+```
+
+## API 概览
+
+| 模块 | 路径 | 说明 |
+|------|------|------|
+| 认证 | `POST /api/auth/login` | 登录，返回 JWT |
+| 认证 | `GET /api/auth/status` | 获取当前用户信息 |
+| 认证 | `POST /api/auth/change-password` | 修改密码 |
+| CRUD | `GET/POST /api/<table>` | 查询列表 / 新增记录 |
+| CRUD | `PUT/DELETE /api/<table>/<id>` | 编辑 / 删除记录 |
+| 部署 | `POST /api/fastgpt-deploy` | FastGPT 部署（SSE 流） |
+| 部署 | `POST /api/fastgpt-bello-deploy` | Bello 平台部署（SSE 流） |
+| 工具 | `GET /api/ping/<ip>` | IP 探活检测 |
+
+数据表：`bare_metals` / `models` / `hci` / `fastgpt_envs` / `databases` / `users`
+
+## 权限说明
+
+| 角色 | 权限 |
+|------|------|
+| root | 全部权限，可编辑 creator/maintainer 字段 |
+| admin | 可编辑所有记录 |
+| user | 仅编辑自己创建或维护的记录 |
+
+系统预置 20 个用户，密码为工号。
+
+## 版本记录
+
+| 版本 | 日期 | 说明 |
+|------|------|------|
+| [0.2.2.1](changelogs/v0.2.2.1.md) | 2026-03-31 | HCI 链接超链接 + 样式优化 + Bello 部署优化 |
+| [0.2.2](changelogs/v0.2.2.md) | 2026-03-31 | FastGPT Bello 部署 + 用户列表更新 |
+| [0.2.1](changelogs/v0.2.1.md) | 2026-03-31 | 用户权限系统 + 字段调整 |
+| [0.2.0](changelogs/v0.2.0.md) | 2026-03-31 | 架构重构：前后端分离 |
+
+完整记录见 [CHANGELOG.md](CHANGELOG.md)。

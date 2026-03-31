@@ -1,0 +1,110 @@
+import hashlib
+from sqlalchemy import create_engine, event, inspect
+from sqlalchemy.orm import sessionmaker, DeclarativeBase
+from .config import settings
+
+engine = create_engine(
+    f"sqlite:///{settings.database_path}",
+    connect_args={"check_same_thread": False},
+)
+
+
+@event.listens_for(engine, "connect")
+def _set_sqlite_pragma(dbapi_conn, connection_record):
+    cursor = dbapi_conn.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
+SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def _hash_password(password: str) -> str:
+    return hashlib.sha256(password.encode()).hexdigest()
+
+
+SEED_USERS = [
+    ("21554", "杨锦浩", "root"),
+    ("25278", "柯戈扬", "admin"),
+    ("w66334", "胡龙丰", "admin"),
+    ("44871", "潘李超", "admin"),
+    ("31202", "苏祥成", "admin"),
+    ("10037", "熊涛", "admin"),
+    ("94619", "白军强", "user"),
+    ("82020", "陈志", "user"),
+    ("11519", "冯亚臣", "user"),
+    ("32663", "付宏科", "user"),
+    ("30010", "何小燕", "user"),
+    ("76887", "赖奕新", "user"),
+    ("64078", "李俊鹏", "user"),
+    ("12612", "容福炬", "user"),
+    ("78712", "孙嘉齐", "user"),
+    ("72536", "王文启", "user"),
+    ("62204", "岳兴明", "user"),
+    ("10194", "曾建凡", "user"),
+    ("64146", "张林", "user"),
+    ("14864", "郑斯戈", "user"),
+]
+
+
+def init_db():
+    """Create all tables that don't exist yet."""
+    Base.metadata.create_all(bind=engine)
+
+    # Add 'creator' column to bare_metals and models if missing (migration)
+    insp = inspect(engine)
+    for table_name in ("bare_metals", "models"):
+        cols = [c["name"] for c in insp.get_columns(table_name)]
+        if "creator" not in cols:
+            with engine.connect() as conn:
+                conn.execute(
+                    __import__("sqlalchemy").text(
+                        f"ALTER TABLE {table_name} ADD COLUMN creator TEXT DEFAULT ''"
+                    )
+                )
+                conn.commit()
+
+
+def seed_users():
+    """Sync users table with SEED_USERS list."""
+    from .models import User
+
+    db = SessionLocal()
+    try:
+        seed_usernames = {u[0] for u in SEED_USERS}
+        # Remove users not in seed list
+        db.query(User).filter(User.username.notin_(seed_usernames)).delete(synchronize_session="fetch")
+        # Upsert seed users
+        for username, name, role in SEED_USERS:
+            existing = db.query(User).filter(User.username == username).first()
+            if existing:
+                existing.name = name
+                existing.role = role
+            else:
+                db.add(User(
+                    username=username,
+                    password_hash=_hash_password(username),
+                    name=name,
+                    role=role,
+                ))
+        db.commit()
+    finally:
+        db.close()
+
+
+from . import models  # noqa: F401 — ensure all tables are registered before create_all
+init_db()
+seed_users()

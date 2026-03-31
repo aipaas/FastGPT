@@ -1,0 +1,196 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from ..database import get_db
+from ..auth import get_current_user
+from .. import models as m, schemas as s
+
+router = APIRouter()
+
+# Table config: maps table name to ORM model, schema classes, fields, and auto-fill info
+TABLE_CONFIG = {
+    "bare_metals": {
+        "model": m.BareMetal,
+        "create_schema": s.BareMetalCreate,
+        "response_schema": s.BareMetalResponse,
+        "fields": ["ip_address", "key", "gpu_type", "aicp_version", "ske", "scp", "creator", "remark"],
+        "owner_field": "creator",
+    },
+    "models": {
+        "model": m.Model,
+        "create_schema": s.ModelCreate,
+        "response_schema": s.ModelResponse,
+        "fields": ["model_type", "model_name", "api", "key", "bare_metal_id", "creator"],
+        "owner_field": "creator",
+    },
+    "hci": {
+        "model": m.HCI,
+        "create_schema": s.HCICreate,
+        "response_schema": s.HCIResponse,
+        "fields": ["link", "architecture", "login_info", "maintainer", "restriction", "remark"],
+        "owner_field": "maintainer",
+    },
+    "fastgpt_envs": {
+        "model": m.FastGPTEnv,
+        "create_schema": s.FastGPTEnvCreate,
+        "response_schema": s.FastGPTEnvResponse,
+        "fields": ["env_ip", "login_info", "env_version", "sys_architecture", "maintainer", "hci_id", "remark"],
+        "owner_field": "maintainer",
+    },
+    "databases": {
+        "model": m.Database,
+        "create_schema": s.DatabaseCreate,
+        "response_schema": s.DatabaseResponse,
+        "fields": ["db_type", "db_version", "link", "login_info", "maintainer", "remark"],
+        "owner_field": "maintainer",
+    },
+}
+
+# ---- FK options endpoints (registered first to avoid path conflicts) ----
+
+@router.get("/bare_metals/options")
+def bare_metal_options(db: Session = Depends(get_db)):
+    rows = db.query(m.BareMetal.id, m.BareMetal.ip_address).all()
+    return [{"id": r.id, "ip_address": r.ip_address} for r in rows]
+
+
+@router.get("/hci/options")
+def hci_options(db: Session = Depends(get_db)):
+    rows = db.query(m.HCI.id, m.HCI.link).all()
+    return [{"id": r.id, "link": r.link} for r in rows]
+
+
+@router.get("/fastgpt_envs/options")
+def fastgpt_env_options(db: Session = Depends(get_db)):
+    rows = db.query(m.FastGPTEnv.id, m.FastGPTEnv.env_ip).all()
+    return [{"id": r.id, "env_ip": r.env_ip} for r in rows]
+
+
+# ---- Generic CRUD with permission control ----
+
+def _can_modify(user: dict, row, owner_field: str) -> bool:
+    """Check if user can modify the given row."""
+    if user["role"] in ("root", "admin"):
+        return True
+    owner_value = getattr(row, owner_field, "")
+    return owner_value == user["name"]
+
+
+# List endpoints
+for _table_name, _config in TABLE_CONFIG.items():
+    _Model = _config["model"]
+    _ResponseSchema = _config["response_schema"]
+
+    def _make_list(Model, ResponseSchema):
+        def list_rows(db: Session = Depends(get_db)):
+            return db.query(Model).all()
+        list_rows.__name__ = f"list_{Model.__tablename__}"
+        return list_rows
+
+    router.add_api_route(
+        f"/{_table_name}",
+        _make_list(_Model, _ResponseSchema),
+        methods=["GET"],
+        response_model=list[_ResponseSchema],
+    )
+
+
+# Create endpoints
+def _make_create(table_name, config):
+    Model = config["model"]
+    CreateSchema = config["create_schema"]
+    owner_field = config["owner_field"]
+
+    def create_row(body: CreateSchema, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+        try:
+            data = body.model_dump()
+            # Auto-fill owner field with current user name
+            if owner_field in data:
+                if user["role"] != "root" or not data[owner_field]:
+                    data[owner_field] = user["name"]
+            row = Model(**data)
+            db.add(row)
+            db.commit()
+            db.refresh(row)
+            return row
+        except Exception as e:
+            db.rollback()
+            raise HTTPException(status_code=400, detail=str(e))
+
+    create_row.__name__ = f"create_{table_name}"
+    return create_row
+
+
+for _table_name, _config in TABLE_CONFIG.items():
+    router.add_api_route(
+        f"/{_table_name}",
+        _make_create(_table_name, _config),
+        methods=["POST"],
+        response_model=_config["response_schema"],
+    )
+
+
+# Update endpoints
+def _make_update(table_name, config):
+    Model = config["model"]
+    CreateSchema = config["create_schema"]
+    owner_field = config["owner_field"]
+
+    def update_row(item_id: int, body: CreateSchema, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+        try:
+            row = db.query(Model).get(item_id)
+            if not row:
+                raise HTTPException(status_code=404, detail="记录不存在")
+            if not _can_modify(user, row, owner_field):
+                raise HTTPException(status_code=403, detail="无权编辑此记录")
+            for key, val in body.model_dump().items():
+                # Non-root users cannot change the owner field
+                if key == owner_field and user["role"] != "root":
+                    continue
+                setattr(row, key, val)
+            db.commit()
+            db.refresh(row)
+            return row
+        except HTTPException:
+            raise
+        except Exception as e:
+            db.rollback()
+            raise HTTPException(status_code=400, detail=str(e))
+
+    update_row.__name__ = f"update_{table_name}"
+    return update_row
+
+
+for _table_name, _config in TABLE_CONFIG.items():
+    router.add_api_route(
+        f"/{_table_name}/{{item_id}}",
+        _make_update(_table_name, _config),
+        methods=["PUT"],
+        response_model=_config["response_schema"],
+    )
+
+
+# Delete endpoints
+def _make_delete(table_name, config):
+    Model = config["model"]
+    owner_field = config["owner_field"]
+
+    def delete_row(item_id: int, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+        row = db.query(Model).get(item_id)
+        if not row:
+            return {"success": True}
+        if not _can_modify(user, row, owner_field):
+            raise HTTPException(status_code=403, detail="无权删除此记录")
+        db.delete(row)
+        db.commit()
+        return {"success": True}
+
+    delete_row.__name__ = f"delete_{table_name}"
+    return delete_row
+
+
+for _table_name, _config in TABLE_CONFIG.items():
+    router.add_api_route(
+        f"/{_table_name}/{{item_id}}",
+        _make_delete(_table_name, _config),
+        methods=["DELETE"],
+    )

@@ -1,0 +1,126 @@
+from typing import Optional
+from pydantic import BaseModel, ConfigDict, field_validator
+
+
+# ---------- helpers ----------
+def _clean_fk(v):
+    if v is None or v == "" or v == "null":
+        return None
+    return int(v)
+
+
+# ---------- BareMetal ----------
+class BareMetalCreate(BaseModel):
+    ip_address: str = ""
+    key: str = ""
+    gpu_type: str = ""
+    aicp_version: str = ""
+    ske: str = ""
+    scp: str = ""
+    creator: str = ""
+    remark: str = ""
+
+
+class BareMetalResponse(BareMetalCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- Model ----------
+class ModelCreate(BaseModel):
+    model_type: str = ""
+    model_name: str = ""
+    api: str = ""
+    key: str = ""
+    bare_metal_id: Optional[int] = None
+    creator: str = ""
+
+    @field_validator("bare_metal_id", mode="before")
+    @classmethod
+    def clean_bare_metal_id(cls, v):
+        return _clean_fk(v)
+
+
+class ModelResponse(ModelCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- HCI ----------
+class HCICreate(BaseModel):
+    link: str = ""
+    architecture: str = ""
+    hci_username: str = ""
+    hci_key: str = ""
+    maintainer: str = ""
+    restriction: str = ""
+    remark: str = ""
+
+
+class HCIResponse(HCICreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- FastGPTEnv ----------
+class FastGPTEnvCreate(BaseModel):
+    env_ip: str = ""
+    login_info: str = ""
+    env_version: str = ""
+    sys_architecture: str = ""
+    maintainer: str = ""
+    hci_id: Optional[int] = None
+    remark: str = ""
+
+    @field_validator("hci_id", mode="before")
+    @classmethod
+    def clean_hci_id(cls, v):
+        return _clean_fk(v)
+
+
+class FastGPTEnvResponse(FastGPTEnvCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- Database ----------
+class DatabaseCreate(BaseModel):
+    db_type: str = ""
+    db_version: str = ""
+    link: str = ""
+    login_info: str = ""
+    maintainer: str = ""
+    remark: str = ""
+
+
+class DatabaseResponse(DatabaseCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- Auth ----------
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class ChangePasswordRequest(BaseModel):
+    old_password: str
+    new_password: str
+
+
+class DeployRequest(BaseModel):
+    belloUrl: str
+    host: str
+    port: str = "22345"
+    user: str = "root"
+    password: str = "adminsangfornetwork"
+
+
+class BelloDeployRequest(BaseModel):
+    hci_id: int
+    target_ip: str
+    cpu: int = 12
+    memory: int = 24
+    vma_url: str
+    bello_code: str
