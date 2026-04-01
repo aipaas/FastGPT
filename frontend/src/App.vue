@@ -193,6 +193,23 @@ onMounted(() => {
   <ToolsPanel @open-deploy="openDeploy" @open-bello-deploy="openBelloDeploy" />
 
   <section class="tools-panel">
+    <h2 class="tools-title">环境测试</h2>
+    <div class="tools-grid">
+      <button class="tool-card" disabled title="解析测试（开发中）">
+        <span class="tool-icon">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <circle cx="11" cy="15" r="2.5"/>
+            <path d="M13 17l2.5 2.5"/>
+          </svg>
+        </span>
+        <span class="tool-label">解析测试</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="tools-panel">
     <h2 class="tools-title">环境信息</h2>
   </section>
 
