@@ -24,7 +24,7 @@ function onTodoChange() {
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show" @click.self="emit('update:show', false)">
+  <div class="modal-overlay" v-if="show">
     <div class="modal" style="width: 500px">
       <h3>待办事项</h3>
       <div class="todo-list">

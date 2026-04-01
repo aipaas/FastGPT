@@ -65,6 +65,23 @@ def fastgpt_env_options(db: Session = Depends(get_db)):
     return [{"id": r.id, "env_ip": r.env_ip} for r in rows]
 
 
+@router.get("/models/options")
+def model_options(db: Session = Depends(get_db)):
+    rows = db.query(m.Model).all()
+    result: dict = {}
+    for row in rows:
+        t = row.model_type or ''
+        if t not in result:
+            result[t] = []
+        result[t].append({
+            "id": row.id,
+            "model_name": row.model_name or '',
+            "api": row.api or '',
+            "key": row.key or '',
+        })
+    return result
+
+
 # ---- Generic CRUD with permission control ----
 
 def _can_modify(user: dict, row, owner_field: str) -> bool:

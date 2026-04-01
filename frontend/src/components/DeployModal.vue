@@ -31,7 +31,7 @@ watch(() => props.deployLogs.length, () => {
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show" @click.self="emit('close')">
+  <div class="modal-overlay" v-if="show">
     <div class="modal" style="width: 560px">
       <h3>FastGPT 更新</h3>
       <template v-if="!deploying">

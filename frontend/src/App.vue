@@ -17,6 +17,7 @@ import DeployModal from './components/DeployModal.vue'
 import BelloDeployModal from './components/BelloDeployModal.vue'
 import TodoModal from './components/TodoModal.vue'
 import ChangePasswordModal from './components/ChangePasswordModal.vue'
+import ModelConfigModal from './components/ModelConfigModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -29,6 +30,7 @@ const showTodo = ref(false)
 const showDeploy = ref(false)
 const showBelloDeploy = ref(false)
 const showChangePassword = ref(false)
+const showModelConfig = ref(false)
 const editingId = ref<number | null>(null)
 const form = reactive<Record<string, any>>({})
 
@@ -190,7 +192,7 @@ onMounted(() => {
     @show-change-password="showChangePassword = true"
   />
 
-  <ToolsPanel @open-deploy="openDeploy" @open-bello-deploy="openBelloDeploy" />
+  <ToolsPanel @open-deploy="openDeploy" @open-bello-deploy="openBelloDeploy" @open-model-config="showModelConfig = true" />
 
   <section class="tools-panel">
     <h2 class="tools-title">环境测试</h2>
@@ -261,4 +263,6 @@ onMounted(() => {
   />
 
   <ChangePasswordModal v-model:show="showChangePassword" />
+
+  <ModelConfigModal v-model:show="showModelConfig" />
 </template>

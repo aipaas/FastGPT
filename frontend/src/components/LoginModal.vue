@@ -19,7 +19,7 @@ async function handleLogin() {
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show" @click.self="emit('update:show', false)">
+  <div class="modal-overlay" v-if="show">
     <div class="modal">
       <h3>登录</h3>
       <div class="form-group">

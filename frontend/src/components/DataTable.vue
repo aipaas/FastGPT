@@ -1,11 +1,45 @@
 <script setup lang="ts">
+import { reactive } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
+import { probeModel } from '../api/model_config'
+import ProbeIcon from './ProbeIcon.vue'
 
 const auth = useAuthStore()
 const table = useTableStore()
 
 const emit = defineEmits<{ edit: [row: Record<string, any>] }>()
+
+// Per-row probe state keyed by row id
+interface ProbeState { loading: boolean; ok: null | boolean; msg: string }
+const probeStates = reactive<Record<number, ProbeState>>({})
+
+function getProbeState(id: number): ProbeState {
+  if (!probeStates[id]) probeStates[id] = { loading: false, ok: null, msg: '' }
+  return probeStates[id]
+}
+
+async function handleProbe(row: Record<string, any>) {
+  const state = getProbeState(row.id)
+  state.loading = true
+  state.ok = null
+  state.msg = ''
+  try {
+    const res = await probeModel({
+      api: row.api || '',
+      key: row.key || '',
+      model_name: row.model_name || '',
+      model_type: row.model_type || '',
+    })
+    state.ok = res.ok
+    state.msg = res.message
+  } catch (e: any) {
+    state.ok = false
+    state.msg = e?.response?.data?.detail || '请求失败'
+  } finally {
+    state.loading = false
+  }
+}
 
 function fallbackCopy(text: string) {
   const ta = document.createElement('textarea')
@@ -48,12 +82,13 @@ function copyCell(event: MouseEvent, row: Record<string, any>, col: any) {
       <thead>
         <tr>
           <th v-for="col in table.currentColumns" :key="col.key">{{ col.label }}</th>
+          <th v-if="table.activeTab === 'models'" style="width:80px">探测</th>
           <th v-if="auth.loggedIn" style="width:120px">操作</th>
         </tr>
       </thead>
       <tbody>
         <tr v-if="table.pagedRows.length === 0">
-          <td :colspan="auth.loggedIn ? table.currentColumns.length + 1 : table.currentColumns.length" class="empty-cell">暂无数据</td>
+          <td :colspan="(table.activeTab === 'models' ? 1 : 0) + (auth.loggedIn ? table.currentColumns.length + 1 : table.currentColumns.length)" class="empty-cell">暂无数据</td>
         </tr>
         <tr v-for="row in table.pagedRows" :key="row.id">
           <td v-for="col in table.currentColumns" :key="col.key" :class="{ 'cell-nowrap': col.nowrap }">
@@ -67,6 +102,24 @@ function copyCell(event: MouseEvent, row: Record<string, any>, col: any) {
               <button class="copy-btn" @click="copyCell($event, row, col)" title="复制">&#x2398;</button>
             </div>
           </td>
+          <!-- Probe column (models tab only) -->
+          <td v-if="table.activeTab === 'models'">
+            <div class="probe-cell">
+              <button
+                class="btn btn-sm btn-probe"
+                :class="{ 'probe-ok': getProbeState(row.id).ok === true, 'probe-fail': getProbeState(row.id).ok === false }"
+                :disabled="getProbeState(row.id).loading || !row.api"
+                @click="handleProbe(row)"
+                title="探测模型接口"
+              >
+                <span v-if="getProbeState(row.id).loading" class="probe-spin">⟳</span>
+                <ProbeIcon v-else :size="16" />
+              </button>
+              <span v-if="getProbeState(row.id).ok !== null" class="probe-tag" :class="getProbeState(row.id).ok ? 'probe-tag-ok' : 'probe-tag-fail'">
+                {{ getProbeState(row.id).ok ? '通' : '断' }}
+              </span>
+            </div>
+          </td>
           <td v-if="auth.loggedIn">
             <template v-if="auth.canEdit(row)">
               <button class="btn btn-sm btn-outline" @click="emit('edit', row)">编辑</button>
@@ -78,3 +131,45 @@ function copyCell(event: MouseEvent, row: Record<string, any>, col: any) {
     </table>
   </div>
 </template>
+
+<style scoped>
+.probe-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.btn-probe {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.btn-probe:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.probe-ok {
+  color: #22c55e;
+  border-color: #22c55e;
+}
+.probe-fail {
+  color: var(--danger, #ef4444);
+  border-color: var(--danger, #ef4444);
+}
+.probe-spin {
+  display: inline-block;
+  animation: spin 0.8s linear infinite;
+  font-size: 14px;
+  line-height: 1;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.probe-tag {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.probe-tag-ok { color: #22c55e; }
+.probe-tag-fail { color: var(--danger, #ef4444); }
+</style>

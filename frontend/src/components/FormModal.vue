@@ -24,7 +24,7 @@ function isAutoFillDisabled(col: any): boolean {
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show" @click.self="emit('update:show', false)">
+  <div class="modal-overlay" v-if="show">
     <div class="modal">
       <h3>{{ editingId ? '编辑' : '新增' }}{{ table.currentTabLabel }}</h3>
       <div class="form-group" v-for="col in table.currentColumns" :key="col.key">
