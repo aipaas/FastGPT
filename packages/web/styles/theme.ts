@@ -878,7 +878,7 @@ export const theme = extendTheme({
       900: '#42387D'
     },
     borderColor: {
-      low: '#E8EBF0',
+      low: '#EBEDF0',
       base: '#DFE2EA',
       high: '#C4CBD7',
       highest: '#8A95A7'
