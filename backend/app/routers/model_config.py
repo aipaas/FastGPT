@@ -252,28 +252,10 @@ async def _config_model(ip: str, token: str, model: m.Model, model_type: str) ->
 
 
 async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
-    """Config p2t: create channel + update config."""
+    """Config p2t: update customPdfParse url/key via updateConfig."""
     api = model.api or ''
     key = model.key or ''
-    name = model.model_name
-    base = f"https://{ip}:19443"
 
-    # Step 1: create channel
-    channel_body = {
-        "type": 48, "name": name, "base_url": api,
-        "models": [name], "model_mapping": {}, "key": key, "priority": 1,
-    }
-    _, out_ch = await _run_curl(
-        'curl', '-k', '-s', '--max-time', '15',
-        '-X', 'POST', f'{base}/api/aiproxy/api/createChannel',
-        '-H', 'Content-Type: application/json',
-        '-H', f'Cookie: fastgpt_token={token}',
-        '-d', json.dumps(channel_body),
-    )
-    if not out_ch.strip():
-        return "渠道创建接口无响应"
-
-    # Step 2: update config with p2t url/key
     config_body = _build_p2t_config(api, key)
     _, out_cfg = await _run_curl(
         'curl', '-k', '-s', '--max-time', '15',
