@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Flex, type BoxProps, useDisclosure, HStack } from '@chakra-ui/react';
+import { Box, Flex, type BoxProps, useDisclosure, HStack, Button } from '@chakra-ui/react';
 import type { ChatHistoryItemResType } from '@fastgpt/global/core/chat/type.d';
 import { moduleTemplatesFlat } from '@fastgpt/global/core/workflow/template/constants';
 import MyModal from '@fastgpt/web/components/common/MyModal';
@@ -24,8 +24,7 @@ import { isEmpty } from 'lodash';
 import { isDatabaseSource } from '@fastgpt/global/core/dataset/utils';
 import { isCorrectionRecord } from '@/global/core/chat/utils';
 import { useSafeTranslation } from '@fastgpt/web/hooks/useSafeTranslation';
-import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
-import DatasetSearchNodeContent from './DatasetSearchNodeContent';
+import ChunkInfoCard from './ChunkInfoCard';
 
 type sideTabItemType = {
   moduleLogo?: string;
@@ -35,6 +34,115 @@ type sideTabItemType = {
   // nodeId:string; // abandon
   id: string;
   children: sideTabItemType[];
+};
+
+/* TODO: 检索结果渲染组件，字段待确定后补充正确的类型 */
+type RetrievalResultItem = {
+  title: string;
+  q?: string;
+  a?: string;
+  descriptionList?: string[];
+  linkText?: string;
+  linkUrl?: string;
+  imagePreviewUrl?: string;
+};
+
+// DEV MOCK: 检索结果 mock 数据，字段确认后移除
+const DEV_MOCK_RETRIEVAL_RESULTS: RetrievalResultItem[] = [
+  {
+    title: '电力监控系统安全防护规定',
+    q: '为了加强电力监控系统安全防护工作，根据《电力监控系统安全防护规定》',
+    a: '国家发展和改革委员会令2014年第14号',
+    descriptionList: ['相似度: 0.92', '知识库: 电力安全规范'],
+    linkText: '电力安全规范',
+    linkUrl: 'https://example.com/doc/1'
+  },
+  {
+    title: '工控系统信息安全防护指南',
+    q: '工业控制系统信息安全防护能力评估工作管理办法',
+    a: '工业和信息化部关于加强工业互联网安全工作的指导意见',
+    descriptionList: ['相似度: 0.87', '知识库: 电力安全规范'],
+    linkText: '工控安全指南',
+    linkUrl: 'https://example.com/doc/2'
+  },
+  {
+    title: '网络安全法相关条款',
+    q: '《中华人民共和国网络安全法》第三十四条规定',
+    descriptionList: ['相似度: 0.81', '知识库: 法律法规库']
+  },
+  {
+    title: '关键信息基础设施安全保护条例',
+    q: '关键信息基础设施的运营者应当履行下列安全保护义务',
+    descriptionList: ['相似度: 0.76', '知识库: 法律法规库']
+  },
+  {
+    title: '电力行业网络安全管理办法',
+    q: '电力企业应当建立健全网络安全管理制度，落实网络安全主体责任',
+    descriptionList: ['相似度: 0.72', '知识库: 电力安全规范']
+  },
+  {
+    title: '工业互联网安全框架',
+    q: '工业互联网安全包括设备安全、网络安全、控制安全、应用安全和数据安全五个方面',
+    descriptionList: ['相似度: 0.68', '知识库: 工控安全库']
+  },
+  {
+    title: '信息安全等级保护制度',
+    q: '国家对信息安全实行等级保护制度，信息系统的安全保护等级分为五级',
+    descriptionList: ['相似度: 0.65', '知识库: 法律法规库']
+  }
+];
+
+const RetrievalResultsRow = ({
+  label,
+  results,
+  t
+}: {
+  label: string;
+  results: RetrievalResultItem[];
+  t: (key: string, opts?: any) => string;
+}) => {
+  const MAX_DISPLAY = 5;
+  const total = results.length;
+  const [showAll, setShowAll] = useState(false);
+  const displayList = useMemo(
+    () => (showAll ? results : results.slice(0, MAX_DISPLAY)),
+    [showAll, results]
+  );
+
+  return (
+    <Box mb={3}>
+      <Box fontSize={'sm'} mb={1} color={'myGray.800'} flex={'0 0 90px'}>
+        {label}:
+      </Box>
+      <Flex flexDirection={'column'} gap={2}>
+        {displayList.map((item, index) => (
+          <ChunkInfoCard
+            key={index}
+            title={item.title}
+            q={item.q}
+            a={item.a}
+            descriptionList={item.descriptionList}
+            linkText={item.linkText}
+            linkUrl={item.linkUrl}
+            imagePreviewUrl={item.imagePreviewUrl}
+          />
+        ))}
+        {total > MAX_DISPLAY && !showAll && (
+          <Button
+            type={'button'}
+            variant={'ghost'}
+            size={'sm'}
+            color={'primary.600'}
+            fontWeight={'normal'}
+            alignSelf={'flex-start'}
+            onClick={() => setShowAll(true)}
+          >
+            {t('chat:view_all_knowledge', { count: total })}
+          </Button>
+        )}
+      </Flex>
+    </Box>
+  );
 };
 
 /* Per response value */
@@ -55,7 +163,16 @@ export const WholeResponseContent = ({
 }) => {
   const { t } = useSafeTranslation();
 
-  // Auto scroll to top
+  // DEV MOCK: 检索相关字段的临时 mock 数据，字段确认后移除
+  const mockedModule = useMemo(() => {
+    if (process.env.NODE_ENV !== 'development') return activeModule;
+    return {
+      ...activeModule,
+      retrievalMode: '向量检索 + 全文检索',
+      retrievalProcess: '1. 将问题向量化\n2. 在知识库中进行相似度匹配\n3. 对结果进行 Re-rank 重排',
+      retrievalResults: DEV_MOCK_RETRIEVAL_RESULTS
+    };
+  }, [activeModule]);
   const ContentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (ContentRef.current) {
@@ -75,7 +192,7 @@ export const WholeResponseContent = ({
           <Box fontSize={'sm'} mb={mb} color={'myGray.800'} flex={'0 0 90px'}>
             {label}:
           </Box>
-          <Box borderRadius={'sm'} fontSize={['xs', 'sm']} bg={'myGray.50'} {...props}>
+          <Box borderRadius={'sm'} fontSize={['xs', 'sm']} {...props}>
             {children}
           </Box>
         </Box>
@@ -237,7 +354,27 @@ export const WholeResponseContent = ({
           />
         )}
 
-        <Row label={t('common:core.chat.response.module query')} value={activeModule?.query} />
+        <Row label={t('common:core.chat.response.module query')} value={mockedModule?.query} />
+        {/* TODO: 检索策略，字段待确定，当前占位为 retrievalMode */}
+        <Row label={t('chat:retrieval_mode')} value={(mockedModule as any)?.retrievalMode} />
+        {/* TODO: 检索过程，字段待确定 */}
+        {(mockedModule as any)?.retrievalProcess && (
+          <RowRender label={t('chat:retrieval_process')} mb={1}>
+            <Box border={'base'} borderRadius={'md'} px={3} py={2} whiteSpace={'pre-wrap'}>
+              {(mockedModule as any)?.retrievalProcess}
+            </Box>
+          </RowRender>
+        )}
+        {/* TODO: 检索结果，字段待确定，使用 ChunkInfoCard 渲染，最多显示5个 */}
+        {(mockedModule as any)?.retrievalResults &&
+          Array.isArray((mockedModule as any)?.retrievalResults) &&
+          (mockedModule as any).retrievalResults.length > 0 && (
+            <RetrievalResultsRow
+              label={t('chat:retrieval_results')}
+              results={(mockedModule as any).retrievalResults}
+              t={t}
+            />
+          )}
         <Row
           label={t('common:core.chat.response.context total length')}
           value={activeModule?.contextTotalLen}
@@ -831,19 +968,15 @@ export const ResponseBox = React.memo(function ResponseBox({
               />
             </Box>
           </Box>
-          <Box flex={'5 0 0'} w={0} height={'100%'} overflow={'auto'}>
-            {activeModule?.moduleType === FlowNodeTypeEnum.datasetSearchNode ? (
-              <DatasetSearchNodeContent activeModule={activeModule} />
-            ) : (
-              <WholeResponseContent
-                dataId={dataId}
-                activeModule={activeModule}
-                hideTabs={hideTabs}
-                chatTime={chatTime}
-                appId={appId}
-                chatId={chatId}
-              />
-            )}
+          <Box flex={'5 0 0'} w={0} height={'100%'}>
+            <WholeResponseContent
+              dataId={dataId}
+              activeModule={activeModule}
+              hideTabs={hideTabs}
+              chatTime={chatTime}
+              appId={appId}
+              chatId={chatId}
+            />
           </Box>
         </Flex>
       ) : (
@@ -903,18 +1036,14 @@ export const ResponseBox = React.memo(function ResponseBox({
                 </Box>
               </Flex>
               <Box flex={'1 0 0'}>
-                {activeModule?.moduleType === FlowNodeTypeEnum.datasetSearchNode ? (
-                  <DatasetSearchNodeContent activeModule={activeModule} />
-                ) : (
-                  <WholeResponseContent
-                    dataId={dataId}
-                    activeModule={activeModule}
-                    hideTabs={hideTabs}
-                    chatTime={chatTime}
-                    appId={appId}
-                    chatId={chatId}
-                  />
-                )}
+                <WholeResponseContent
+                  dataId={dataId}
+                  activeModule={activeModule}
+                  hideTabs={hideTabs}
+                  chatTime={chatTime}
+                  appId={appId}
+                  chatId={chatId}
+                />
               </Box>
             </Flex>
           )}

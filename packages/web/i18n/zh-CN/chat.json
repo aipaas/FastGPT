@@ -223,5 +223,9 @@
   "combined_score": "综合分数：",
   "rerank_score": "重排分数：",
   "recall_rank": "召回排名：",
-  "run_preview": "运行预览"
+  "run_preview": "运行预览",
+  "retrieval_mode": "检索策略",
+  "retrieval_process": "检索过程",
+  "retrieval_results": "检索结果",
+  "view_all_knowledge": "查看全部 {{count}} 个知识"
 }
