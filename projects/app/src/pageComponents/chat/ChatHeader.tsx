@@ -296,7 +296,10 @@ export const PcHeader = ({
 
   return (
     <>
-      <MyTooltip label={chatId ? t('common:chat_chatId', { chatId }) : ''}>
+      <MyTooltip
+        label={chatId ? t('common:chat_chatId', { chatId }) : ''}
+        shouldWrapChildren={false}
+      >
         <Box
           mr={3}
           maxW={'200px'}

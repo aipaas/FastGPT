@@ -396,9 +396,11 @@ const ChatInput = ({
     handleStop
   ]);
 
+  /* light/3.5 active */
   const activeStyles: FlexProps = {
-    boxShadow: '0px 5px 20px -4px rgba(19, 51, 107, 0.13)',
-    border: '0.5px solid rgba(0, 0, 0, 0.24)'
+    boxShadow: '0px 4px 12px 0px rgba(0, 65, 178, 0.12)',
+    /* Blue Gray/L20 ------------ #E1E5EB */
+    border: '1px solid #E1E5EB'
   };
 
   return (
@@ -435,15 +437,17 @@ const ChatInput = ({
         pt={fileList.length > 0 ? '0' : mobilePreSpeak ? [0, 4] : [3, 4]}
         pb={InputLeftComponent ? 2 : 3}
         position={'relative'}
-        borderRadius={['xl', 'xxl']}
-        bg={'white'}
+        borderRadius={'8px'}
+        bg={'#FFFFFF'}
         overflow={'display'}
         {...(focusing
           ? activeStyles
           : {
               _hover: activeStyles,
-              border: '0.5px solid rgba(0, 0, 0, 0.18)',
-              boxShadow: `0px 5px 16px -4px rgba(19, 51, 107, 0.08)`
+              /* Blue Gray/L20 ------------ #E1E5EB */
+              border: '1px solid #E1E5EB',
+              /* light/3.5 */
+              boxShadow: '0px 2px 6px 0px rgba(0, 65, 178, 0.06)'
             })}
         onClick={() => TextareaDom?.current?.focus()}
       >

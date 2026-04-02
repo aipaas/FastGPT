@@ -51,7 +51,7 @@ import { ChatTypeEnum, textareaMinH } from './constants';
 import { SseResponseEventEnum } from '@fastgpt/global/core/workflow/runtime/constants';
 import ChatProvider, { ChatBoxContext, type ChatProviderProps } from './Provider';
 import { WorkflowRuntimeContext } from '../context/workflowRuntimeContext';
-import ChatItem from './components/ChatItem';
+import ChatItem from './components/SfChatItem';
 import dynamic from 'next/dynamic';
 import type { StreamResponseType } from '@/web/common/api/fetch';
 import { useContextSelector } from 'use-context-selector';
@@ -1220,12 +1220,12 @@ const ChatBox = ({
                   }}
                 >
                   {/* 时间间隔显示逻辑：相邻消息时间差超过10分钟则显示时间 */}
-                  {index !== 0 &&
+                  {/* {index !== 0 &&
                     item.time &&
                     processedRecords[index - 1].time !== undefined &&
                     new Date(item.time).getTime() -
                       new Date(processedRecords[index - 1].time!).getTime() >
-                      10 * 60 * 1000 && <TimeBox time={item.time} />}
+                      10 * 60 * 1000 && <TimeBox time={item.time} />} */}
 
                   <Box py={item.hideInUI ? 0 : 6}>
                     {item.obj === ChatRoleEnum.Human && !item.hideInUI && (
@@ -1233,7 +1233,6 @@ const ChatBox = ({
                         type={item.obj}
                         avatar={userAvatar}
                         chat={item}
-                        onRetry={retryInput(item.dataId)}
                         onDelete={delOneMessage(item.dataId)}
                         isLastChild={index === processedRecords.length - 1}
                       />
@@ -1249,6 +1248,10 @@ const ChatBox = ({
                           showVoiceIcon,
                           statusBoxData,
                           questionGuides,
+                          onRetry:
+                            index > 0 && processedRecords[index - 1]?.obj === ChatRoleEnum.Human
+                              ? retryInput(processedRecords[index - 1].dataId)
+                              : undefined,
                           onMark: onMark(
                             item,
                             formatChatValue2InputType(processedRecords[index - 1]?.value)?.text
