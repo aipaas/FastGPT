@@ -221,6 +221,7 @@ const Provider = ({
   const getHistoryResponseData = useCallback(
     async ({ dataId }: { dataId: string }) => {
       const aimItem = chatRecords.find((item) => item.dataId === dataId)!;
+      console.log(aimItem.responseData, 'aimItem.responseData');
       if (!!aimItem?.responseData || !chatId) {
         return aimItem.responseData || [];
       } else {
@@ -230,6 +231,7 @@ const Provider = ({
           dataId,
           ...formatOutLinkAuth
         });
+        console.log(resData);
         setChatRecords((state) => {
           return state.map((item) =>
             item.dataId === dataId ? { ...item, responseData: resData } : item

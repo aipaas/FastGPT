@@ -35,6 +35,7 @@ import {
   AiChatQuoteTemplate
 } from '@fastgpt/global/core/workflow/template/system/aiChat/index';
 import { DatasetSearchModule } from '@fastgpt/global/core/workflow/template/system/datasetSearch';
+import { DatasetRetrievalModeEnum } from '@fastgpt/global/core/dataset/constants';
 import { i18nT } from '@fastgpt/web/i18n/utils';
 import {
   Input_Template_File_Link,
@@ -229,6 +230,7 @@ export function form2AppWorkflow(
     };
   }
   function datasetNodeTemplate(formData: AppSimpleEditFormType, question: any): StoreNodeItemType {
+    console.log(formData, 'formData');
     return {
       nodeId: datasetNodeId,
       name: t(DatasetSearchModule.name),
@@ -339,6 +341,34 @@ export function form2AppWorkflow(
           label: i18nT('common:search_model'),
           valueType: WorkflowIOValueTypeEnum.string,
           value: formData.dataset.generateSqlModel
+        },
+        {
+          key: NodeInputKeyEnum.datasetRetrievalMode,
+          renderTypeList: [FlowNodeInputTypeEnum.hidden],
+          label: '',
+          valueType: WorkflowIOValueTypeEnum.string,
+          value: formData.dataset.retrievalMode
+        },
+        {
+          key: NodeInputKeyEnum.datasetagenticSearchReasoning,
+          renderTypeList: [FlowNodeInputTypeEnum.hidden],
+          label: '',
+          valueType: WorkflowIOValueTypeEnum.boolean,
+          value: formData.dataset.agenticSearchReasoning
+        },
+        {
+          key: NodeInputKeyEnum.datasetAgenticSearchRerankModel,
+          renderTypeList: [FlowNodeInputTypeEnum.hidden],
+          label: '',
+          valueType: WorkflowIOValueTypeEnum.string,
+          value: formData.dataset.rerankModel
+        },
+        {
+          key: NodeInputKeyEnum.datasetAgenticSearchLLMModel,
+          renderTypeList: [FlowNodeInputTypeEnum.hidden],
+          label: '',
+          valueType: WorkflowIOValueTypeEnum.string,
+          value: formData.aiSettings.model
         }
       ],
       outputs: DatasetSearchModule.outputs

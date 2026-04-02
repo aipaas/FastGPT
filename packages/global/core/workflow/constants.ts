@@ -196,7 +196,8 @@ export enum NodeInputKeyEnum {
   datasetRetrievalMode = 'retrievalMode',
   // 多轮智能检索专用
   datasetAgenticSearchLLMModel = 'agenticSearchLLMModel',
-  datasetAgenticSearchOutputThinking = 'agenticSearchOutputThinking',
+  datasetagenticSearchReasoning = 'agenticSearchReasoning',
+  datasetAgenticSearchRerankModel = 'agenticSearchRerankModel',
 
   // concat dataset
   datasetQuoteList = 'system_datasetQuoteList',

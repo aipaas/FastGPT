@@ -428,13 +428,13 @@ const EditForm = ({
               tooltip={t('app:retrieval_output_thinking_tooltip')}
             >
               <Switch
-                isChecked={appForm.dataset.agenticSearchOutputThinking ?? true}
+                isChecked={appForm.dataset.agenticSearchReasoning ?? true}
                 onChange={(e) => {
                   setAppForm((state) => ({
                     ...state,
                     dataset: {
                       ...state.dataset,
-                      agenticSearchOutputThinking: e.target.checked
+                      agenticSearchReasoning: e.target.checked
                     }
                   }));
                 }}

@@ -40,6 +40,8 @@ const ChatTest = ({ appForm, setRenderEdit }: Props) => {
 
   useEffect(() => {
     const { nodes, edges } = form2AppWorkflow(appForm, t, appDetail.type);
+    console.log(nodes);
+    console.log(appForm);
     setWorkflowData({ nodes, edges });
   }, [appForm, setWorkflowData, t, appDetail.type]);
 
@@ -77,7 +79,9 @@ const ChatTest = ({ appForm, setRenderEdit }: Props) => {
               {t('app:chat_debug')}
             </Box>
           )}
-          {!isVariableVisible && !isAssistantType && <VariablePopover chatType={ChatTypeEnum.test} />}
+          {!isVariableVisible && !isAssistantType && (
+            <VariablePopover chatType={ChatTypeEnum.test} />
+          )}
           <Box flex={1} />
           <MyTooltip label={t('common:core.chat.Restart')}>
             <IconButton

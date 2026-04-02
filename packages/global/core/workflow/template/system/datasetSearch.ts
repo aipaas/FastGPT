@@ -174,11 +174,18 @@ export const DatasetSearchModule: FlowNodeTemplateType = {
       valueType: WorkflowIOValueTypeEnum.string
     },
     {
-      key: NodeInputKeyEnum.datasetAgenticSearchOutputThinking,
+      key: NodeInputKeyEnum.datasetagenticSearchReasoning,
       renderTypeList: [FlowNodeInputTypeEnum.hidden],
       label: '',
       value: true,
       valueType: WorkflowIOValueTypeEnum.boolean
+    },
+    {
+      key: NodeInputKeyEnum.datasetAgenticSearchRerankModel,
+      renderTypeList: [FlowNodeInputTypeEnum.hidden],
+      label: '',
+      value: '',
+      valueType: WorkflowIOValueTypeEnum.string
     }
   ],
   outputs: [

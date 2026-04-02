@@ -50,8 +50,8 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
   );
   const [agenticSearchConfig, setAgenticSearchConfig] = useState({
     agenticSearchLLMModel: defaultModels.llm?.model || '',
-    rerankModel: defaultModels.rerank?.model || '',
-    agenticSearchOutputThinking: true
+    agenticSearchRerankModel: defaultModels.rerank?.model || '',
+    agenticSearchReasoning: true
   });
 
   const knowledgeTypeConfig = useMemo(() => {
@@ -116,6 +116,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
 
   useEffect(() => {
     inputs.forEach((input) => {
+      console.log(input.key);
       // @ts-ignore
       if (data[input.key] !== undefined) {
         setData((state) => ({
@@ -133,14 +134,20 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
           agenticSearchLLMModel: input.value || prev.agenticSearchLLMModel
         }));
       }
-      if (input.key === NodeInputKeyEnum.datasetAgenticSearchOutputThinking) {
+      if (input.key === NodeInputKeyEnum.datasetagenticSearchReasoning) {
         setAgenticSearchConfig((prev) => ({
           ...prev,
-          agenticSearchOutputThinking: input.value ?? prev.agenticSearchOutputThinking
+          agenticSearchReasoning: input.value ?? prev.agenticSearchReasoning
+        }));
+      }
+      if (input.key === NodeInputKeyEnum.datasetAgenticSearchRerankModel) {
+        setAgenticSearchConfig((prev) => ({
+          ...prev,
+          agenticSearchRerankModel: input.value || prev.agenticSearchRerankModel
         }));
       }
     });
-  }, [inputs, data]);
+  }, [inputs]);
 
   const Render = useMemo(() => {
     return (
@@ -227,29 +234,29 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
               });
             }
 
-            // 更新 agenticSearchOutputThinking
+            // 更新 agenticSearchReasoning
             const outputThinkingInput = inputs.find(
-              (input) => input.key === NodeInputKeyEnum.datasetAgenticSearchOutputThinking
+              (input) => input.key === NodeInputKeyEnum.datasetagenticSearchReasoning
             );
             if (outputThinkingInput) {
               onChangeNode({
                 nodeId,
                 type: 'updateInput',
-                key: NodeInputKeyEnum.datasetAgenticSearchOutputThinking,
-                value: { ...outputThinkingInput, value: config.agenticSearchOutputThinking }
+                key: NodeInputKeyEnum.datasetagenticSearchReasoning,
+                value: { ...outputThinkingInput, value: config.agenticSearchReasoning }
               });
             }
 
-            // 更新 rerankModel（复用标准检索的重排模型字段）
+            // 更新 rerankModel
             const rerankModelInput = inputs.find(
-              (input) => input.key === NodeInputKeyEnum.datasetSearchRerankModel
+              (input) => input.key === NodeInputKeyEnum.datasetAgenticSearchRerankModel
             );
             if (rerankModelInput) {
               onChangeNode({
                 nodeId,
                 type: 'updateInput',
-                key: NodeInputKeyEnum.datasetSearchRerankModel,
-                value: { ...rerankModelInput, value: config.rerankModel }
+                key: NodeInputKeyEnum.datasetAgenticSearchRerankModel,
+                value: { ...rerankModelInput, value: config.agenticSearchRerankModel }
               });
             }
           }}

@@ -150,7 +150,7 @@
   "dataset_create_failed": "Knowledge base creation failed",
   "dataset_create_success": "The knowledge base was created successfully and files are being indexed in the background.",
   "dataset_empty_tips": "You don’t have a knowledge base yet, create one first.",
-  "dataset_search_tool_description": "Uses semantic, full-text, and database search capabilities to search for reference materials related to the questions from the selected knowledge bases.",
+  "dataset_search_tool_description": "Retrieves relevant reference materials from the knowledge base using standard retrieval or multi-round intelligent retrieval.",
   "dataset_select": "Optional knowledge base",
   "day": "Day",
   "deleted": "The app has been deleted.",

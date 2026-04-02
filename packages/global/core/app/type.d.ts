@@ -110,7 +110,8 @@ export type AppDatasetSearchParamsType = {
   // retrieval mode
   retrievalMode?: `${DatasetRetrievalModeEnum}`;
   agenticSearchLLMModel?: string;
-  agenticSearchOutputThinking?: boolean;
+  agenticSearchReasoning?: boolean;
+  agenticSearchRerankModel?: string;
 };
 export type AppSimpleEditFormType = {
   // templateId: string;

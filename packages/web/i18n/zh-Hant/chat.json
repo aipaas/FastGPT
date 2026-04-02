@@ -202,6 +202,8 @@
   "question_rewrite": "問題改寫",
   "knowledge_recall": "知識召回",
   "knowledge_rerank": "知識重排",
+  "agentic_search": "多輪智慧檢索",
+  "summarize_retrieval_results": "彙總檢索結果",
   "final_answer": "最終回答",
   "no_recall_content": "未召回內容",
   "fallback_reply": "兜底回覆",

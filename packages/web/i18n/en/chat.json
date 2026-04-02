@@ -202,6 +202,8 @@
   "question_rewrite": "Question rewrite",
   "knowledge_recall": "Knowledge recall",
   "knowledge_rerank": "Knowledge rerank",
+  "agentic_search": "多轮智能检索",
+  "summarize_retrieval_results": "汇总检索结果",
   "final_answer": "Final answer",
   "no_recall_content": "No content recalled",
   "fallback_reply": "Fallback reply",

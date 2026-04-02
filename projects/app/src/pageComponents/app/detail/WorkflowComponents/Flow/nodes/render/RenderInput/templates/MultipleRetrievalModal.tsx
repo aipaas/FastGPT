@@ -10,8 +10,8 @@ import { useTranslation } from 'next-i18next';
 
 type AgenticSearchParamsType = {
   agenticSearchLLMModel: string;
-  rerankModel: string;
-  agenticSearchOutputThinking: boolean;
+  agenticSearchRerankModel: string;
+  agenticSearchReasoning: boolean;
 };
 
 type MultipleRetrievalModalProps = {
@@ -29,18 +29,20 @@ const MultipleRetrievalModal = ({
 }: MultipleRetrievalModalProps) => {
   const { t } = useTranslation();
   const { reRankModelList, llmModelList, defaultModels } = useSystemStore();
+  window.console.log(defaultValues);
 
   const { setValue, handleSubmit, watch } = useForm<AgenticSearchParamsType>({
     defaultValues: {
       agenticSearchLLMModel: defaultValues.agenticSearchLLMModel || defaultModels.llm?.model || '',
-      rerankModel: defaultValues.rerankModel || defaultModels.rerank?.model || '',
-      agenticSearchOutputThinking: defaultValues.agenticSearchOutputThinking ?? true
+      agenticSearchRerankModel:
+        defaultValues.agenticSearchRerankModel || defaultModels.rerank?.model || '',
+      agenticSearchReasoning: defaultValues.agenticSearchReasoning ?? true
     }
   });
 
   const agenticSearchLLMModel = watch('agenticSearchLLMModel');
-  const rerankModel = watch('rerankModel');
-  const agenticSearchOutputThinking = watch('agenticSearchOutputThinking');
+  const agenticSearchRerankModel = watch('agenticSearchRerankModel');
+  const agenticSearchReasoning = watch('agenticSearchReasoning');
 
   const onSubmit = handleSubmit((data) => {
     onSuccess(data);
@@ -81,12 +83,12 @@ const MultipleRetrievalModal = ({
           <Box flex={'0 0 260px'}>
             <SelectAiModel
               width="100%"
-              value={rerankModel}
+              value={agenticSearchRerankModel}
               list={reRankModelList.map((item) => ({
                 value: item.model,
                 label: item.name
               }))}
-              onChange={(val: string) => setValue('rerankModel', val)}
+              onChange={(val: string) => setValue('agenticSearchRerankModel', val)}
             />
           </Box>
         </HStack>
@@ -97,8 +99,8 @@ const MultipleRetrievalModal = ({
             <QuestionTip ml={0.5} label={t('app:retrieval_output_thinking_tooltip')} />
           </FormLabel>
           <Switch
-            isChecked={agenticSearchOutputThinking}
-            onChange={(e) => setValue('agenticSearchOutputThinking', e.target.checked)}
+            isChecked={agenticSearchReasoning}
+            onChange={(e) => setValue('agenticSearchReasoning', e.target.checked)}
           />
         </HStack>
       </ModalBody>
