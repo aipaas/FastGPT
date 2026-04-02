@@ -108,6 +108,11 @@ async def fastgpt_model_config(
     results = []
     errors = []
 
+    # Obtain token once; all subsequent calls reuse it
+    token, token_err = await _get_fastgpt_token(ip)
+    if token_err:
+        raise HTTPException(status_code=500, detail=f"获取FastGPT Token失败: {token_err}")
+
     def get_model(mid: Optional[int]) -> Optional[m.Model]:
         if mid is None:
             return None
@@ -124,7 +129,7 @@ async def fastgpt_model_config(
         if not model:
             errors.append(f"{model_type_key}: 模型记录不存在")
             continue
-        err = await _config_model(ip, model, model_type_key)
+        err = await _config_model(ip, token, model, model_type_key)
         if err:
             errors.append(f"{model_type_key}: {err}")
         else:
@@ -135,7 +140,7 @@ async def fastgpt_model_config(
         if not model:
             errors.append("p2t: 模型记录不存在")
         else:
-            err = await _config_p2t(ip, model)
+            err = await _config_p2t(ip, token, model)
             if err:
                 errors.append(f"p2t: {err}")
             else:
@@ -147,7 +152,26 @@ async def fastgpt_model_config(
     return {"ok": True, "results": results, "errors": errors}
 
 
-async def _config_model(ip: str, model: m.Model, model_type: str) -> Optional[str]:
+async def _get_fastgpt_token(ip: str) -> tuple[str, Optional[str]]:
+    """Obtain fastgpt_token via adminGenerateToken. Returns (token, error)."""
+    base = f"https://{ip}:19443"
+    _, out = await _run_curl(
+        'curl', '-k', '-s', '--max-time', '15',
+        '-X', 'POST', f'{base}/api/support/user/account/adminGenerateToken',
+        '-H', 'Content-Type: application/json',
+        '-H', 'rootkey: sk-fastgpt-7d2f8e4a1b9c3f5d6e0a2b4c8d1f3e5a',
+        '-d', json.dumps({"username": "root"}),
+    )
+    if not out.strip():
+        return '', '接口无响应'
+    try:
+        token = json.loads(out)['data']['token']
+        return token, None
+    except Exception:
+        return '', out[:200]
+
+
+async def _config_model(ip: str, token: str, model: m.Model, model_type: str) -> Optional[str]:
     """Config embedding/rerank/LLM via PUT model update + POST create channel."""
     name = model.model_name
     api = model.api or ''
@@ -183,7 +207,7 @@ async def _config_model(ip: str, model: m.Model, model_type: str) -> Optional[st
             "usedInClassify": True, "usedInExtractFields": True, "usedInToolCall": True,
             "useInEvaluation": True, "defaultSystemChatPrompt": "",
             "maxContext": 16384, "quoteMaxToken": 16384, "maxResponse": 16384,
-            "maxTemperature": "", "provider": "Sangfor", "isCustom": True,
+            "maxTemperature": "", "provider": "SangforAICP", "isCustom": True,
         }
 
     # Call 1: PUT model update
@@ -191,49 +215,63 @@ async def _config_model(ip: str, model: m.Model, model_type: str) -> Optional[st
         'curl', '-k', '-s', '--max-time', '15',
         '-X', 'PUT', f'{base}/api/core/ai/model/update',
         '-H', 'Content-Type: application/json',
+        '-H', f'Cookie: fastgpt_token={token}',
         '-d', json.dumps({"model": name, "metadata": metadata}),
     )
     if not out1.strip():
         return "模型更新接口无响应"
+    try:
+        r1 = json.loads(out1)
+        if r1.get('code') not in (200, None) and r1.get('code') is not None:
+            return f"模型更新失败: code={r1.get('code')} msg={r1.get('message', out1[:200])}"
+    except json.JSONDecodeError:
+        pass
 
     # Call 2: POST create channel
     channel_body = {
-        "type": 48, "name": name, "base_url": api,
+        "type": 50, "name": name, "base_url": api,
         "models": [name], "model_mapping": {}, "key": key, "priority": 1,
     }
     _, out2 = await _run_curl(
         'curl', '-k', '-s', '--max-time', '15',
         '-X', 'POST', f'{base}/api/aiproxy/api/createChannel',
         '-H', 'Content-Type: application/json',
+        '-H', f'Cookie: fastgpt_token={token}',
         '-d', json.dumps(channel_body),
     )
     if not out2.strip():
         return "渠道创建接口无响应"
+    try:
+        r2 = json.loads(out2)
+        if r2.get('success') is False or (r2.get('code') not in (200, None) and r2.get('code') is not None):
+            return f"渠道创建失败: {r2.get('message', out2[:300])}"
+    except json.JSONDecodeError:
+        pass
 
     return None
 
 
-async def _config_p2t(ip: str, model: m.Model) -> Optional[str]:
-    """Config p2t: get token, then update config."""
+async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
+    """Config p2t: create channel + update config."""
     api = model.api or ''
     key = model.key or ''
+    name = model.model_name
     base = f"https://{ip}:19443"
 
-    # Step 1: get admin token
-    _, out_token = await _run_curl(
+    # Step 1: create channel
+    channel_body = {
+        "type": 48, "name": name, "base_url": api,
+        "models": [name], "model_mapping": {}, "key": key, "priority": 1,
+    }
+    _, out_ch = await _run_curl(
         'curl', '-k', '-s', '--max-time', '15',
-        '-X', 'POST', f'{base}/api/support/user/account/adminGenerateToken',
+        '-X', 'POST', f'{base}/api/aiproxy/api/createChannel',
         '-H', 'Content-Type: application/json',
-        '-H', 'rootkey: sk-fastgpt-7d2f8e4a1b9c3f5d6e0a2b4c8d1f3e5a',
-        '-d', json.dumps({"username": "root"}),
+        '-H', f'Cookie: fastgpt_token={token}',
+        '-d', json.dumps(channel_body),
     )
-    if not out_token.strip():
-        return "获取Token接口无响应"
-
-    try:
-        token = json.loads(out_token)['data']['token']
-    except Exception as e:
-        return f"获取Token失败: {out_token[:200]}"
+    if not out_ch.strip():
+        return "渠道创建接口无响应"
 
     # Step 2: update config with p2t url/key
     config_body = _build_p2t_config(api, key)

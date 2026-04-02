@@ -232,9 +232,11 @@ onMounted(loadModelOptions)
         </div>
 
         <!-- Submit result -->
-        <p v-if="submitMsg" :style="{ color: submitOk ? 'var(--success, #22c55e)' : 'var(--danger)', margin: '8px 0', fontSize: '0.9em' }">
-          {{ submitMsg }}
-        </p>
+        <div v-if="submitMsg" class="submit-result" :class="submitOk ? 'result-ok' : 'result-fail'">
+          <svg v-if="submitOk" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><polyline points="20 6 9 17 4 12"/></svg>
+          <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <span>{{ submitMsg }}</span>
+        </div>
       </template>
 
       <div class="modal-actions">
@@ -285,4 +287,26 @@ onMounted(loadModelOptions)
   line-height: 1;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+.submit-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  font-size: 0.88em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.result-ok {
+  background: #f0fdf4;
+  color: #16a34a;
+  border: 1px solid #bbf7d0;
+}
+.result-fail {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
 </style>

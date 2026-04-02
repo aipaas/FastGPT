@@ -115,8 +115,16 @@ function copyCell(event: MouseEvent, row: Record<string, any>, col: any) {
                 <span v-if="getProbeState(row.id).loading" class="probe-spin">⟳</span>
                 <ProbeIcon v-else :size="16" />
               </button>
-              <span v-if="getProbeState(row.id).ok !== null" class="probe-tag" :class="getProbeState(row.id).ok ? 'probe-tag-ok' : 'probe-tag-fail'">
-                {{ getProbeState(row.id).ok ? '通' : '断' }}
+              <span v-if="getProbeState(row.id).ok !== null" class="probe-tag">
+                <!-- Checkmark -->
+                <svg v-if="getProbeState(row.id).ok" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <!-- X mark -->
+                <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"/>
+                  <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
               </span>
             </div>
           </td>
@@ -166,10 +174,7 @@ function copyCell(event: MouseEvent, row: Record<string, any>, col: any) {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 .probe-tag {
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
 }
-.probe-tag-ok { color: #22c55e; }
-.probe-tag-fail { color: var(--danger, #ef4444); }
 </style>
