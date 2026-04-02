@@ -14,12 +14,11 @@ import {
   DEFAULT_MAX_SAMPLE_PAIRS
 } from './constants';
 import { RerankTaskCheckpointStageEnum } from '@fastgpt/global/core/train/rerank/constants';
-import type {
-  EnhancedErrorMessage
-} from '@fastgpt/global/core/train/rerank/error';
+import type { EnhancedErrorMessage } from '@fastgpt/global/core/train/rerank/error';
 import type {
   RerankTrainErrEnum,
-  RerankTrainSuggestionEnum} from '@fastgpt/global/common/error/code/train';
+  RerankTrainSuggestionEnum
+} from '@fastgpt/global/common/error/code/train';
 import {
   getTrainErrorMessageKey,
   getTrainErrorSuggestionKey
@@ -327,31 +326,6 @@ function distributeSamplesEvenly<
 }
 
 /**
- * Hash a string to a 32-bit unsigned integer (djb2 variant)
- */
-function hashString(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
-  }
-  return hash >>> 0;
-}
-
-/**
- * Seeded pseudo-random number generator (mulberry32 algorithm)
- * Returns a function that generates uniform [0, 1) values deterministically.
- */
-function seededRandom(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
  * Sample dataset chunks for training or evaluation
  *
  * Supports three sampling modes:
@@ -456,44 +430,37 @@ export async function sampleDataFromDataset(
         }
       ]);
     } else {
-      // Fetch all IDs and apply a deterministic Fisher-Yates shuffle seeded by datasetId,
-      // so train (first 80%) and eval (last 20%) always use the same permutation.
-      const allDocs = await MongoDatasetData.find(match).select('_id').lean();
-      const shuffledIds = allDocs.map((doc: any) => doc._id as Types.ObjectId);
-
-      const rng = seededRandom(hashString(datasetId));
-      for (let i = shuffledIds.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [shuffledIds[i], shuffledIds[j]] = [shuffledIds[j], shuffledIds[i]];
-      }
-
-      const trainCount = Math.floor(shuffledIds.length * TRAIN_DATA_SPLIT_RATIO);
+      // Use $sort + $limit/$skip to avoid large $in arrays (BSON 16MB limit)
+      const trainCount = Math.floor(totalCount * TRAIN_DATA_SPLIT_RATIO);
 
       if (datasetType === 'eval') {
-        const evalIds = shuffledIds.slice(trainCount);
+        const evalCount = totalCount - trainCount;
 
-        addLog.info('Using eval dataset mode (last 20% of shuffled data)', {
+        addLog.info('Using eval dataset mode (last 20% of data by _id order)', {
           datasetId,
-          totalCount: shuffledIds.length,
+          totalCount,
           trainCount,
-          evalCount: evalIds.length
+          evalCount
         });
 
         sampleData = await MongoDatasetData.aggregate([
-          { $match: { _id: { $in: evalIds } } },
+          { $match: match },
+          { $sort: { _id: 1 } },
+          { $skip: trainCount },
+          { $limit: evalCount },
           { $project: { _id: 1, q: 1, a: 1, indexes: 1, datasetId: 1, collectionId: 1 } }
         ]);
       } else {
-        const trainIds = shuffledIds.slice(0, trainCount);
-
-        addLog.info('Using train dataset mode (first 80% of shuffled data)', {
+        addLog.info('Using train dataset mode (first 80% of data by _id order)', {
           datasetId,
-          totalCount: shuffledIds.length,
+          totalCount,
           trainCount
         });
 
         sampleData = await MongoDatasetData.aggregate([
-          { $match: { _id: { $in: trainIds } } },
+          { $match: match },
+          { $sort: { _id: 1 } },
+          { $limit: trainCount },
           { $project: { _id: 1, q: 1, a: 1, indexes: 1, datasetId: 1, collectionId: 1 } }
         ]);
       }
@@ -505,50 +472,49 @@ export async function sampleDataFromDataset(
       sampleCount: sampleData.length
     });
 
-    const formattedData = sampleData
-      .map((doc) => {
-        // Filter to only keep synthesis indexes with synId
-        const allSynthesisIndexes = (doc.indexes as DatasetDataIndexItemType[]).filter(
-          (idx) => idx.type === DatasetDataIndexTypeEnum.synthesis && idx.synId !== undefined
-        );
+    const formattedData = sampleData.map((doc) => {
+      // Filter to only keep synthesis indexes with synId
+      const allSynthesisIndexes = (doc.indexes as DatasetDataIndexItemType[]).filter(
+        (idx) => idx.type === DatasetDataIndexTypeEnum.synthesis && idx.synId !== undefined
+      );
 
-        // Count indexes per synId to identify complete pairs
-        const synIdCounts = new Map<number, number>();
-        for (const idx of allSynthesisIndexes) {
-          const synId = idx.synId!;
-          synIdCounts.set(synId, (synIdCounts.get(synId) || 0) + 1);
+      // Count indexes per synId to identify complete pairs
+      const synIdCounts = new Map<number, number>();
+      for (const idx of allSynthesisIndexes) {
+        const synId = idx.synId!;
+        synIdCounts.set(synId, (synIdCounts.get(synId) || 0) + 1);
+      }
+
+      // Keep only indexes from complete pairs (synId with exactly 2 indexes)
+      const validSynIds = new Set<number>();
+      let discardedCount = 0;
+      for (const [synId, count] of synIdCounts) {
+        if (count === 2) {
+          validSynIds.add(synId);
+        } else {
+          discardedCount += count;
+          addLog.warn('Incomplete synthesis pair, discarding', {
+            dataId: doc._id.toString(),
+            synId,
+            count
+          });
         }
+      }
 
-        // Keep only indexes from complete pairs (synId with exactly 2 indexes)
-        const validSynIds = new Set<number>();
-        let discardedCount = 0;
-        for (const [synId, count] of synIdCounts) {
-          if (count === 2) {
-            validSynIds.add(synId);
-          } else {
-            discardedCount += count;
-            addLog.warn('Incomplete synthesis pair, discarding', {
-              dataId: doc._id.toString(),
-              synId,
-              count
-            });
-          }
-        }
+      // Filter to only keep complete pairs and sort by synId
+      const synthesisIndexes = allSynthesisIndexes
+        .filter((idx) => validSynIds.has(idx.synId!))
+        .sort((a, b) => (a.synId ?? 0) - (b.synId ?? 0));
 
-        // Filter to only keep complete pairs and sort by synId
-        const synthesisIndexes = allSynthesisIndexes
-          .filter((idx) => validSynIds.has(idx.synId!))
-          .sort((a, b) => (a.synId ?? 0) - (b.synId ?? 0));
-
-        return {
-          datasetId: doc.datasetId.toString(),
-          dataId: doc._id.toString(),
-          q: doc.q,
-          a: doc.a,
-          indexes: synthesisIndexes,
-          discardedCount
-        };
-      });
+      return {
+        datasetId: doc.datasetId.toString(),
+        dataId: doc._id.toString(),
+        q: doc.q,
+        a: doc.a,
+        indexes: synthesisIndexes,
+        discardedCount
+      };
+    });
 
     const totalDiscarded = formattedData.reduce((sum, d) => sum + d.discardedCount, 0);
     const filtered = formattedData.filter((item) => item.indexes.length >= 2);
@@ -562,9 +528,7 @@ export async function sampleDataFromDataset(
     });
 
     // Remove discardedCount from final data
-    allSamples.push(
-      ...filtered.map(({ discardedCount, ...rest }) => rest)
-    );
+    allSamples.push(...filtered.map(({ discardedCount, ...rest }) => rest));
   }
 
   // Apply even distribution for train/eval modes to limit total indexes

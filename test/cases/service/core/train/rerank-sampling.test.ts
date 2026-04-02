@@ -259,6 +259,7 @@ describe('Rerank Data Sampling', () => {
       expect(MongoDatasetData.aggregate).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({ $match: expect.any(Object) }),
+          expect.objectContaining({ $sort: { _id: 1 } }),
           expect.objectContaining({ $limit: 8 }),
           expect.objectContaining({ $project: expect.any(Object) })
         ])
@@ -285,6 +286,7 @@ describe('Rerank Data Sampling', () => {
       expect(MongoDatasetData.aggregate).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({ $match: expect.any(Object) }),
+          expect.objectContaining({ $sort: { _id: 1 } }),
           expect.objectContaining({ $limit: 8 }),
           expect.objectContaining({ $project: expect.any(Object) })
         ])
@@ -311,6 +313,7 @@ describe('Rerank Data Sampling', () => {
       expect(MongoDatasetData.aggregate).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({ $match: expect.any(Object) }),
+          expect.objectContaining({ $sort: { _id: 1 } }),
           expect.objectContaining({ $skip: 8 }), // 跳过前80%
           expect.objectContaining({ $limit: 2 }), // 取后20%
           expect.objectContaining({ $project: expect.any(Object) })
