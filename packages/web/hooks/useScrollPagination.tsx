@@ -192,6 +192,7 @@ export function useScrollPagination<
     showErrorToast = true,
     disabled = false,
     pollingInterval,
+    showNoMore = true,
 
     ...props
   }: {
@@ -203,6 +204,7 @@ export function useScrollPagination<
     showErrorToast?: boolean;
     disabled?: boolean;
     pollingInterval?: number;
+    showNoMore?: boolean;
   } & Parameters<typeof useRequest>[1]
 ) {
   const { t } = useTranslation();
@@ -358,7 +360,7 @@ export function useScrollPagination<
                 loadData({ init: false });
               }}
             >
-              {loadText}
+              {loadText === t('common:request_end') && !showNoMore ? null : loadText}
             </Box>
           )}
           {isEmpty && EmptyTip}

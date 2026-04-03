@@ -69,10 +69,10 @@ const ChatHeader = ({
   return isPc && isPlugin ? null : (
     <Flex
       alignItems={'center'}
-      px={[3, 5]}
+      px={[3, 6]}
       minH={['46px', '60px']}
-      borderBottom={'sm'}
       color={'myGray.900'}
+      bg={'#FBFDFF'}
       fontSize={'sm'}
     >
       {isPc ? (
@@ -301,12 +301,17 @@ export const PcHeader = ({
 
   return (
     <>
-      <MyTooltip label={chatId ? t('common:chat_chatId', { chatId }) : ''}>
+      <MyTooltip
+        label={chatId ? t('common:chat_chatId', { chatId }) : ''}
+        shouldWrapChildren={false}
+      >
         <Box
           mr={3}
           maxW={'200px'}
           className="textEllipsis"
-          color={'myGray.1000'}
+          color={'#333333'}
+          fontWeight={600}
+          fontSize={'14px'}
           cursor={'pointer'}
           onClick={() => {
             copyData(chatId);
@@ -315,15 +320,13 @@ export const PcHeader = ({
           {title}
         </Box>
       </MyTooltip>
-      <MyTag>
-        <MyIcon name={'history'} w={'14px'} />
-        <Box ml={1}>
-          {totalRecordsCount === 0
-            ? t('common:core.chat.New Chat')
-            : t('common:core.chat.History Amount', { amount: totalRecordsCount })}
-        </Box>
-      </MyTag>
-      {!!chatModels && chatModels.length > 0 && (
+      {totalRecordsCount !== 0 && (
+        <MyTag colorSchema="lightBlue">
+          <MyIcon name={'history'} w={'14px'} />
+          <Box ml={1}>{t('common:core.chat.History Amount', { amount: totalRecordsCount })}</Box>
+        </MyTag>
+      )}
+      {/* {!!chatModels && chatModels.length > 0 && (
         <MyTooltip label={chatModels.join(',')}>
           <MyTag ml={2} colorSchema={'green'}>
             <MyIcon name={'core/chat/chatModelTag'} w={'14px'} />
@@ -332,7 +335,7 @@ export const PcHeader = ({
             </Box>
           </MyTag>
         </MyTooltip>
-      )}
+      )} */}
     </>
   );
 };
