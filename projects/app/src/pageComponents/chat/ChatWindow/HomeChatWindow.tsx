@@ -41,8 +41,8 @@ import type { AppFileSelectConfigType, AppWhisperConfigType } from '@fastgpt/glo
 import ChatHeader from '@/pageComponents/chat/ChatHeader';
 import { ChatRecordContext } from '@/web/core/chat/context/chatRecordContext';
 import { ChatSidebarPaneEnum } from '../constants';
-import ChatHistorySidebar from '@/pageComponents/chat/SfSlider/ChatSliderSidebar';
-import ChatSliderMobileDrawer from '@/pageComponents/chat/SfSlider/ChatSliderMobileDrawer';
+import ChatHistorySidebar from '@/pageComponents/chat/slider/ChatSliderSidebar';
+import ChatSliderMobileDrawer from '@/pageComponents/chat/slider/ChatSliderMobileDrawer';
 import { getWebReqUrl } from '@fastgpt/web/common/system/utils';
 
 const defaultFileSelectConfig: AppFileSelectConfigType = {

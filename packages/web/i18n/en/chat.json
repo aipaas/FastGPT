@@ -5,6 +5,7 @@
   "Next": "Next",
   "Previous": "Previous",
   "ai_reasoning": "Reasoning process",
+  "ai_reasoning_done": "已深度思考（用时 {{seconds}} 秒）",
   "back_to_text": "Return to input",
   "balance_not_enough_pause": "Workflow paused due to insufficient AI points",
   "chat.quote.No Data": "Unable to find the file.",

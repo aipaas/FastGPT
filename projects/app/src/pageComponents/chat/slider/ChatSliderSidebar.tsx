@@ -1,4 +1,3 @@
-import { useTheme } from '@chakra-ui/react';
 import React from 'react';
 import MyBox from '@fastgpt/web/components/common/MyBox';
 import ChatSliderHeader from '@/pageComponents/chat/slider/ChatSliderHeader';
@@ -12,8 +11,6 @@ type Props = {
 };
 
 const ChatHistorySidebar = ({ title, banner, menuConfirmButtonText }: Props) => {
-  const theme = useTheme();
-
   return (
     <MyBox
       display={'flex'}
@@ -21,7 +18,8 @@ const ChatHistorySidebar = ({ title, banner, menuConfirmButtonText }: Props) => 
       w={'100%'}
       h={'100%'}
       bg={'white'}
-      borderRight={['', theme.borders.base]}
+      borderColor={'#E6F1FF'}
+      borderWidth={'0px 1px 0px 0px'}
       whiteSpace={'nowrap'}
     >
       <ChatSliderHeader title={title} banner={banner} />

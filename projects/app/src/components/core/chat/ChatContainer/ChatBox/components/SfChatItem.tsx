@@ -114,7 +114,8 @@ const AIContentCard = React.memo(function AIContentCard({
   isChatting,
   questionGuides,
   onOpenCiteModal,
-  hideCiteIcon
+  hideCiteIcon,
+  durationSeconds
 }: {
   dataId: string;
   chatValue: ChatItemValueItemType[];
@@ -123,6 +124,7 @@ const AIContentCard = React.memo(function AIContentCard({
   questionGuides: string[];
   onOpenCiteModal: (e?: OnOpenCiteModalProps) => void;
   hideCiteIcon?: boolean;
+  durationSeconds?: number;
 }) {
   return (
     <Flex flexDirection={'column'} gap={2}>
@@ -138,6 +140,7 @@ const AIContentCard = React.memo(function AIContentCard({
             isChatting={isChatting}
             onOpenCiteModal={onOpenCiteModal}
             hideCiteIcon={hideCiteIcon}
+            durationSeconds={durationSeconds}
           />
         );
       })}
@@ -379,6 +382,7 @@ const ChatItem = (props: Props) => {
                   questionGuides={questionGuides}
                   onOpenCiteModal={onOpenCiteModal}
                   hideCiteIcon={hideCiteIcon}
+                  durationSeconds={chat.durationSeconds}
                 />
                 {i === splitAiResponseResults.length - 1 && (
                   <ResponseTags

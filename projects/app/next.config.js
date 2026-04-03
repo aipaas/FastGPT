@@ -144,8 +144,8 @@ const nextConfig = {
           config: [__filename]
         },
         cacheDirectory: path.resolve(__dirname, '.next/cache/webpack'),
-        maxMemoryGenerations: isDev ? 1 : Infinity,
-        maxAge: 2 * 24 * 60 * 60 * 1000, // 7 天
+        maxMemoryGenerations: isDev ? 5 : Infinity,
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 天
       };
     }
 
