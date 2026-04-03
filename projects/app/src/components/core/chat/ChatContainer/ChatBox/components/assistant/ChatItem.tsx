@@ -60,7 +60,7 @@ type Props = BasicProps & {
 };
 
 // 轻量级引用展示组件
-const SimpleCitationDisplay = React.memo(
+export const SimpleCitationDisplay = React.memo(
   function SimpleCitationDisplay({ historyItem }: { historyItem: ChatSiteItemType }) {
     const { t } = useTranslation();
     const [isExpanded, setIsExpanded] = React.useState(true);
@@ -109,7 +109,7 @@ const SimpleCitationDisplay = React.memo(
       <>
         {/* 引用头部 */}
         <Flex
-          mt={3}
+          mt={2}
           height={'24px'}
           alignItems={'center'}
           cursor={'pointer'}
@@ -131,9 +131,10 @@ const SimpleCitationDisplay = React.memo(
         {isExpanded && (
           <Box
             mt={2}
-            background={'#FAFBFC'}
+            background={'#FAFBFC'} /* Blue Gray/L70 ------------ #FAFBFC */
             borderRadius={'4px'}
-            p={3}
+            py={'16px'}
+            px={'12px'}
             gap={2}
             display="flex"
             flexDirection="column"
@@ -143,10 +144,9 @@ const SimpleCitationDisplay = React.memo(
                 key={item.id}
                 height={'16px'}
                 alignItems={'center'}
-                pl={'12px'}
+                gap={'4px'}
                 cursor={'pointer'}
                 onClick={() => item.url && window.open(item.url, '_blank')}
-                _hover={{ '& .citation-file-name': { textDecoration: 'underline' } }}
               >
                 <Box
                   w={'14px'}
@@ -155,21 +155,19 @@ const SimpleCitationDisplay = React.memo(
                   alignItems={'center'}
                   justifyContent={'center'}
                   fontSize={'10px'}
-                  color={'#909499'}
-                  background={'#F0F2F5'}
+                  color={'#909499'} /* Blue Gray/D50 ------------ #909499 */
+                  background={'#F0F2F5'} /* Blue Gray/L40 ------------ #F0F2F5 */
                   borderRadius={'10px'}
-                  mr={'5px'}
                   flexShrink={0}
                 >
                   {item.index}
                 </Box>
                 <Box
-                  className="citation-file-name"
                   fontSize={'12px'}
-                  lineHeight={'14px'}
-                  color={'#1A7EFF'}
+                  lineHeight={'16px'}
+                  color={'#156AD9'} /* 功能色/链接色 --------- #156AD9 */
                   _hover={{ textDecoration: 'underline' }}
-                  ml={1}
+                  noOfLines={1}
                 >
                   {item.displayText}
                 </Box>
