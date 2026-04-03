@@ -27,6 +27,8 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'architecture', label: '架构', options: ['x86', 'c86', 'arm', 'vmware'] },
     { key: 'hci_username', label: 'HCI用户名', required: true },
     { key: 'hci_key', label: '登录Key', required: true },
+    { key: 'gateway', label: '网关' },
+    { key: 'netmask', label: '子网掩码' },
     { key: 'maintainer', label: '维护人', autoFill: 'maintainer' },
     { key: 'restriction', label: '限制' },
     { key: 'remark', label: '备注' },

@@ -73,7 +73,6 @@ export async function startBelloDeploy(
       cpu: form.cpu,
       memory: form.memory,
       vma_url: form.vmaUrl,
-      bello_code: form.belloCode,
     }),
   })
 

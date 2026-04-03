@@ -28,7 +28,6 @@ const canStart = computed(() =>
   props.deployForm.hciId &&
   props.deployForm.targetIp &&
   props.deployForm.vmaUrl &&
-  props.deployForm.belloCode &&
   props.deployForm.cpu > 0 &&
   props.deployForm.memory > 0
 )
@@ -98,10 +97,6 @@ async function handlePing() {
         <div class="form-group">
           <label>VMA 制品链接 <span style="color:var(--danger)">*</span></label>
           <input v-model="deployForm.vmaUrl" placeholder="http://.../*.vma">
-        </div>
-        <div class="form-group">
-          <label>Bello 访问令牌 <span style="color:var(--danger)">*</span></label>
-          <input v-model="deployForm.belloCode" placeholder="在 Bello 平台获取访问令牌">
         </div>
         <div class="modal-actions">
           <button class="btn btn-outline" @click="emit('close')">取消</button>

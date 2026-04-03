@@ -52,6 +52,8 @@ class HCICreate(BaseModel):
     architecture: str = ""
     hci_username: str = ""
     hci_key: str = ""
+    gateway: str = ""
+    netmask: str = ""
     maintainer: str = ""
     restriction: str = ""
     remark: str = ""
@@ -123,4 +125,3 @@ class BelloDeployRequest(BaseModel):
     cpu: int = 12
     memory: int = 24
     vma_url: str
-    bello_code: str

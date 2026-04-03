@@ -56,7 +56,6 @@ const belloDeployForm = reactive<BelloDeployForm>({
   cpu: 12,
   memory: 24,
   vmaUrl: '',
-  belloCode: '',
 })
 
 // Todo state
@@ -151,7 +150,6 @@ function openBelloDeploy() {
   belloDeployForm.cpu = 12
   belloDeployForm.memory = 24
   belloDeployForm.vmaUrl = ''
-  belloDeployForm.belloCode = ''
   table.loadOptions()
   showBelloDeploy.value = true
 }
@@ -164,7 +162,7 @@ function closeBelloDeploy() {
 async function handleStartBelloDeploy() {
   belloDeploying.value = true
   belloDeployDone.value = false
-  belloDeployLogs.value = [{ level: 'INFO', message: '正在启动 Bello 部署...' }]
+  belloDeployLogs.value = [{ level: 'INFO', message: '正在启动部署...' }]
   try {
     await apiStartBelloDeploy(
       belloDeployForm,

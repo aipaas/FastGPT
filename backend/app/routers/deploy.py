@@ -113,6 +113,8 @@ async def fastgpt_bello_deploy(
         hci_ip = hci.link
         hci_username = hci.hci_username or ""
         hci_password = hci.hci_key or ""
+        hci_gateway = hci.gateway or None
+        hci_netmask = hci.netmask or "255.255.255.0"
     finally:
         db.close()
 
@@ -136,8 +138,9 @@ async def fastgpt_bello_deploy(
             cpu=body.cpu,
             memory=body.memory,
             vma_url=body.vma_url,
-            bello_user_id=user["username"],
-            bello_code=body.bello_code,
+            gateway=hci_gateway,
+            netmask=hci_netmask,
+            group_name=user["name"],
         )
 
         def _next():

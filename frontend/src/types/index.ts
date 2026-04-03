@@ -57,5 +57,4 @@ export interface BelloDeployForm {
   cpu: number
   memory: number
   vmaUrl: string
-  belloCode: string
 }

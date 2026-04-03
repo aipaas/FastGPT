@@ -159,6 +159,12 @@ def upgrade_charts_gen(client: paramiko.SSHClient) -> Generator[dict, None, None
         exit_code, result, _ = run_ssh_command(client, check_cmd)
         release_exists = 'YES' in result
 
+        # 先 apply CRDs（helm upgrade 不会自动更新已存在的 CRD）
+        crd_cmd = f"helm show crds {chart_file} 2>/dev/null | kubectl apply -f - 2>&1"
+        crd_exit, crd_out, _ = run_ssh_command(client, crd_cmd, timeout=60)
+        if crd_exit == 0 and crd_out.strip():
+            yield {"level": "INFO", "message": f"  CRD 已更新: {crd_out.strip()[:200]}"}
+
         if release_exists:
             upgrade_cmd = f"helm upgrade {config['release']} {chart_file} -n {config['namespace']}"
         else:

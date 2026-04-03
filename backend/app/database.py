@@ -77,6 +77,18 @@ def init_db():
                 )
                 conn.commit()
 
+    # Add 'gateway' and 'netmask' columns to hci if missing (migration v0.2.4)
+    hci_cols = [c["name"] for c in insp.get_columns("hci")]
+    for col in ("gateway", "netmask"):
+        if col not in hci_cols:
+            with engine.connect() as conn:
+                conn.execute(
+                    __import__("sqlalchemy").text(
+                        f"ALTER TABLE hci ADD COLUMN {col} TEXT DEFAULT ''"
+                    )
+                )
+                conn.commit()
+
 
 def seed_users():
     """Sync users table with SEED_USERS list."""

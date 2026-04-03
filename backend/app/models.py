@@ -44,6 +44,8 @@ class HCI(Base):
     architecture = Column(Text, default="")
     hci_username = Column(Text, default="")
     hci_key = Column(Text, default="")
+    gateway = Column(Text, default="")
+    netmask = Column(Text, default="")
     maintainer = Column(Text, default="")
     restriction = Column(Text, default="")
     remark = Column(Text, default="")
