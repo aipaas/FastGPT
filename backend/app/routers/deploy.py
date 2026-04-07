@@ -161,7 +161,7 @@ async def fastgpt_bello_deploy(
             if event is None:
                 break
             if event.get("level") == "_CLEANUP_INFO":
-                cleanup_vm_id = event.get("vm_id")
+                cleanup_vm_id = event.get("vm_id")  # noqa: F841  保留以备后用
                 continue
             if event.get("level") == "END" and event.get("code") == 0:
                 deploy_success = True
@@ -176,43 +176,25 @@ async def fastgpt_bello_deploy(
                     row = db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == body.target_ip).first()
                     if row:
                         row.hci_id = body.hci_id
-                        row.maintainer = user["name"]
+                        row.login_info = "Admin@123"
+                        row.env_version = ""
                         row.sys_architecture = hci_architecture
-                        row.remark = f"{datetime.now().strftime('%Y%m%d')}部署完成"
+                        row.maintainer = user["name"]
+                        row.remark = ""
                     else:
                         db.add(m.FastGPTEnv(
                             env_ip=body.target_ip,
                             hci_id=body.hci_id,
-                            maintainer=user["name"],
+                            login_info="Admin@123",
+                            env_version="",
                             sys_architecture=hci_architecture,
-                            remark=f"{datetime.now().strftime('%Y%m%d')}部署完成",
+                            maintainer=user["name"],
+                            remark="",
                         ))
                     db.commit()
                 finally:
                     db.close()
             await loop.run_in_executor(None, _create_or_update_env)
-        elif cleanup_vm_id:
-            def _cleanup_vm():
-                import time as _time
-                import sys as _sys
-                from pathlib import Path as _Path
-                backend_dir = str(_Path(__file__).parent.parent.parent)
-                if backend_dir not in _sys.path:
-                    _sys.path.insert(0, backend_dir)
-                try:
-                    from tools.fastgpt_bello_deploy import _HCIClient as _Cli
-                    if _Cli is None:
-                        return
-                    cli = _Cli(hci_ip, hci_username, hci_password)
-                    try:
-                        cli.stop_vm(cleanup_vm_id)
-                        _time.sleep(5)
-                    except Exception:
-                        pass
-                    cli.delete_vm(cleanup_vm_id)
-                except Exception:
-                    pass
-            await loop.run_in_executor(None, _cleanup_vm)
 
     return StreamingResponse(
         event_stream(),

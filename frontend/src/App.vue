@@ -157,7 +157,7 @@ function openBelloDeploy() {
 
 function closeBelloDeploy() {
   if (belloDeploying.value && !belloDeployDone.value) {
-    if (!confirm('确认中止部署？后端将停止部署流程并删除已创建的虚拟机。')) return
+    alert('部署正在进行中，请前往 HCI 控制台手动删除已创建的虚拟机。')
     belloDeployAbortController.value?.abort()
   }
   showBelloDeploy.value = false

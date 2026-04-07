@@ -168,6 +168,10 @@ def bello_deploy_fastgpt(
             resolved_group = client.get_or_create_group(group_name=group_name)
             if resolved_group:
                 client.move_vm_to_group(vm_id, resolved_group)
+                yield {"level": "INFO", "message": "  移入指令已发送，等待 120s 后验证..."}
+                for _r in range(120, 0, -10):
+                    yield {"level": "INFO", "message": f"  分组移入等待中，剩余 {_r}s..."}
+                    time.sleep(10)
                 # 回查确认是否真正移入
                 actual_group = client.get_vm_group(vm_id)
                 if actual_group and str(actual_group) == str(resolved_group):
@@ -230,8 +234,11 @@ def bello_deploy_fastgpt(
         yield {"level": "END", "message": "部署失败", "code": 1}
         return
 
-    yield {"level": "INFO", "message": "  等待系统完全就绪 (60s)..."}
-    time.sleep(60)
+    _wait_total = 300
+    for _remaining in range(_wait_total, 0, -10):
+        yield {"level": "INFO", "message": f"  等待系统完全就绪，剩余 {_remaining}s..."}
+        time.sleep(10)
+    yield {"level": "INFO", "message": "  系统就绪等待完成"}
 
     # ── Step 10: 拉取 MongoDB 镜像 ────────────────────────────────────
     yield {"level": "INFO", "message": "[10/11] 拉取 MongoDB 镜像..."}
@@ -259,6 +266,21 @@ def bello_deploy_fastgpt(
                 yield {"level": "END", "message": "部署失败", "code": 1}
                 return
 
+        # 验证镜像是否替换成功
+        yield {"level": "INFO", "message": "  验证 mongo:4.4.30 镜像..."}
+        _, _chk_out, _ = _mongo_ssh.exec_command(
+            "nerdctl -n k8s.io images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep '^mongo:4.4.30$'",
+            timeout=30,
+        )
+        _chk_result = _chk_out.read().decode().strip()
+        _chk_out.channel.recv_exit_status()
+        if not _chk_result:
+            _mongo_ssh.close()
+            yield {"level": "ERROR", "message": "  镜像验证失败：mongo:4.4.30 未找到，tag 可能未生效"}
+            yield {"level": "END", "message": "部署失败", "code": 1}
+            return
+        yield {"level": "INFO", "message": f"  镜像验证通过: {_chk_result}"}
+
         _mongo_ssh.close()
         yield {"level": "INFO", "message": "  MongoDB 镜像准备完成"}
     except Exception as e:
@@ -276,22 +298,143 @@ def bello_deploy_fastgpt(
         vm_ssh.connect(target_ip, port=VM_SSH_PORT, username="root",
                        password=VM_PASSWORD, timeout=30)
 
-        # 启动初始化脚本（nohup 后台，原封不动）
-        vm_ssh.exec_command(
-            "nohup /sf/deployment/init_k8s_cluster.sh --mode install"
-            " > /sf/log/today/init_k8s_cluster_nohup.log &"
-        )
-        yield {"level": "INFO", "message": "  init_k8s_cluster.sh 已在后台启动"}
-        time.sleep(3)
+        def _launch_init():
+            """启动 init_k8s_cluster.sh。
+            使用 setsid 创建独立会话，彻底与当前 SSH channel 隔离，
+            防止 channel 关闭时 sshd 向进程组发送 SIGHUP/SIGTERM。
+            """
+            _, _o, _ = vm_ssh.exec_command(
+                "rm -f /sf/log/today/init_k8s_cluster.sh.log"
+                " /sf/log/today/init_master.sh.log;"
+                " setsid /sf/deployment/init_k8s_cluster.sh --mode install"
+                " > /sf/log/today/init_k8s_cluster_nohup.log 2>&1 &"
+            )
+            _o.channel.recv_exit_status()  # 等待 shell 本身退出（后台进程不受影响）
 
-        # tail -f 跟踪日志，实时 yield 到前端
-        yield {"level": "INFO", "message": "  跟踪日志 /sf/log/today/init_k8s_cluster_nohup.log ..."}
-        _, tail_stdout, _ = vm_ssh.exec_command(
-            "tail -f /sf/log/today/init_k8s_cluster_nohup.log",
-            timeout=7200,
+        def _init_script_running():
+            """检查 init_k8s_cluster.sh 或 init_master.sh 是否仍在运行。"""
+            _, _o, _ = vm_ssh.exec_command(
+                "pgrep -f 'init_k8s_cluster' > /dev/null 2>&1 && echo 1"
+                " || pgrep -f 'init_master' > /dev/null 2>&1 && echo 1"
+                " || echo 0"
+            )
+            return _o.read().decode().strip() == "1"
+
+        def _init_script_failed():
+            """检查 init_k8s_cluster.sh.log 是否包含 ERROR（脚本已失败退出）。"""
+            _, _o, _ = vm_ssh.exec_command(
+                "grep -c '\\[ERROR\\]' /sf/log/today/init_k8s_cluster.sh.log 2>/dev/null || echo 0"
+            )
+            try:
+                return int(_o.read().decode().strip()) > 0
+            except ValueError:
+                return False
+
+        def _image_import_running():
+            """检查 nerdctl import/load 后台进程是否仍在运行。"""
+            _, _o, _ = vm_ssh.exec_command(
+                "pgrep -f 'nerdctl' > /dev/null 2>&1 && echo 1 || echo 0"
+            )
+            return _o.read().decode().strip() == "1"
+
+        def _check_k8s_ready():
+            """检查 kubelet 是否 active 且存在 Ready 节点。
+            返回 (ready: bool, status_str: str)。
+            """
+            _, _o, _ = vm_ssh.exec_command("systemctl is-active kubelet 2>/dev/null")
+            _kubelet = _o.read().decode().strip()
+            if _kubelet != "active":
+                return False, f"kubelet={_kubelet}"
+            _, _o, _ = vm_ssh.exec_command(
+                "kubectl get nodes --no-headers 2>/dev/null | grep -c ' Ready' || echo 0"
+            )
+            try:
+                _cnt = int(_o.read().decode().strip())
+                return _cnt > 0, f"kubelet=active nodes_ready={_cnt}"
+            except ValueError:
+                return False, "kubelet=active nodes_ready=unknown"
+
+        # ── 启动初始化脚本 ──────────────────────────────────────────
+        yield {"level": "INFO", "message": "  等待 5s 后启动初始化脚本..."}
+        time.sleep(5)
+        _launch_init()
+        yield {"level": "INFO", "message": "  init_k8s_cluster.sh 已在后台启动（setsid 会话隔离）"}
+        yield {"level": "INFO", "message": "  以 kubelet active + kubectl Ready 为就绪标准，轮询中..."}
+        time.sleep(10)
+
+        # ── 轮询直到 k8s 真正就绪（最长 2 小时）─────────────────────
+        _init_elapsed = 0
+        _retried = False
+        _k8s_ready = False
+
+        while _init_elapsed < 7200:
+            time.sleep(30)
+            _init_elapsed += 30
+            _m, _s = divmod(_init_elapsed, 60)
+
+            # 优先检查 k8s 是否已就绪（真正的成功条件）
+            _ready, _status = _check_k8s_ready()
+            if _ready:
+                _k8s_ready = True
+                break
+
+            # 若脚本已退出且日志含 ERROR → 说明 init 失败，考虑重试
+            if not _init_script_running() and _init_script_failed() and not _retried:
+                yield {"level": "WARN", "message": (
+                    f"  init_k8s_cluster.sh 首次执行失败（已等待 {_m}m{_s:02d}s），"
+                    "等待后台镜像导入完成后重试..."
+                )}
+                # 等待 nerdctl import 全部完成（最长 10 分钟）
+                for _w in range(1, 21):
+                    if not _image_import_running():
+                        yield {"level": "INFO", "message": "  后台镜像导入已完成"}
+                        break
+                    yield {"level": "INFO", "message": f"  等待镜像导入完成... ({_w}/20)"}
+                    time.sleep(30)
+                    _init_elapsed += 30
+
+                yield {"level": "INFO", "message": "  重新执行 init_k8s_cluster.sh..."}
+                _launch_init()
+                _retried = True
+                time.sleep(10)
+                continue
+
+            yield {"level": "INFO", "message": f"  {_status}，初始化进行中... (已等待 {_m}m{_s:02d}s)"}
+
+        if not _k8s_ready:
+            vm_ssh.close()
+            yield {"level": "ERROR", "message": "  2小时内 k8s 集群未就绪，初始化超时失败"}
+            yield {"level": "END", "message": "部署失败", "code": 1}
+            return
+
+        yield {"level": "INFO", "message": "  k8s 集群就绪！"}
+
+        # ── 初始化完成后：执行 ssh-acl.sh enable-ssh ─────────────────
+        yield {"level": "INFO", "message": "  执行 ssh-acl.sh enable-ssh..."}
+        _, _acl_out, _ = vm_ssh.exec_command(
+            "/sf/bin/ssh-acl.sh enable-ssh", timeout=60
         )
-        for line in tail_stdout:
-            yield {"level": "INFO", "message": line.rstrip("\n")}
+        for _line in _acl_out:
+            yield {"level": "INFO", "message": f"  {_line.rstrip()}"}
+        _acl_out.channel.recv_exit_status()
+
+        # ── 删除所有 Completed 状态的 Pod ───────────────────────────
+        yield {"level": "INFO", "message": "  清理 Completed 状态 Pod..."}
+        _, _po_out, _ = vm_ssh.exec_command(
+            "kubectl get po -A --no-headers 2>/dev/null"
+            " | awk '$4==\"Completed\"{print \"-n \" $1 \" \" $2}'",
+            timeout=30,
+        )
+        _completed_pods = _po_out.read().decode().strip()
+        if _completed_pods:
+            for _pod_args in _completed_pods.splitlines():
+                _del_cmd = f"kubectl delete po {_pod_args}"
+                yield {"level": "INFO", "message": f"  $ {_del_cmd}"}
+                _, _del_out, _ = vm_ssh.exec_command(_del_cmd, timeout=30)
+                _del_out.channel.recv_exit_status()
+            yield {"level": "INFO", "message": "  Completed Pod 清理完成"}
+        else:
+            yield {"level": "INFO", "message": "  无 Completed Pod 需清理"}
 
         vm_ssh.close()
     except Exception as e:
