@@ -125,6 +125,8 @@ export type AgenticSearchDispatchProps = SearchDatasetDataProps & {
   [NodeInputKeyEnum.datasetAgenticSearchRerankModel]?: string;
   agenticSearchReasoning?: boolean;
   workflowStreamResponse?: WorkflowResponseType;
+  /** 对齐参数, 后续扩展近义词作为上下文注入 */
+  synonymDatasetIds?: string[];
   /** 调用方预先做过指代消解/同义词标准化的查询，优先作为 diting-rag-ts 的入口 query */
   preResolvedQuery?: string;
   /** 调用方预先计算的 query 变体列表，diting-rag-ts 用来跳过内部 query_rewrite LLM 调用 */

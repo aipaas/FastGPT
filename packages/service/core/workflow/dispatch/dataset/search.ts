@@ -214,7 +214,7 @@ export async function dispatchDatasetSearch(
     const useVectorModelDataset = datasets.find(
       (d) => d.datasetType !== DatasetTypeEnum.structureDocument
     );
-    // Get vector model
+    // Get vector model for database type search (SearchDatabaseData uses this)
     const vectorModel = useVectorModelDataset
       ? getEmbeddingModel(
           (await MongoDataset.findById(useVectorModelDataset?.datasetId, 'vectorModel').lean())
@@ -683,7 +683,7 @@ export async function dispatchDatasetSearch(
             agenticSearchLLMModel,
             agenticSearchRerankModel,
             agenticSearchReasoning,
-            datasetIds: commonDatasetIds,
+            synonymDatasetIds: commonDatasetIds,
             workflowStreamResponse,
             // 预计算结果：只在有值时传入，避免空值覆盖 diting-rag-ts 内部逻辑
             ...(preResolvedQuery ? { preResolvedQuery } : {}),
@@ -705,7 +705,7 @@ export async function dispatchDatasetSearch(
             datasetSearchExtensionModel,
             datasetSearchExtensionBg,
             isAssistant,
-            datasetIds: commonDatasetIds,
+            synonymDatasetIds: commonDatasetIds,
             // 传入预计算结果，defaultSearchDatasetData 内部将跳过重复的 LLM 调用
             preComputedQueryExtension
           });
@@ -763,11 +763,27 @@ export async function dispatchDatasetSearch(
 
     // count bill results
     const nodeDispatchUsages: ChatNodeUsageType[] = [];
-    // 1. Search vector
-    if (vectorModel) {
+    // 1. Search vector — bill per embedding model used across all groups
+    const modelTokenMap: Map<string, { modelName: string; tokens: number }> | undefined =
+      commonSearchResult ? (commonSearchResult as any).__modelTokenMap : undefined;
+    if (modelTokenMap && modelTokenMap.size > 0) {
+      for (const { modelName, tokens } of modelTokenMap.values()) {
+        const { totalPoints, modelName: billingModelName } = formatModelChars2Points({
+          model: modelName,
+          inputTokens: tokens
+        });
+        nodeDispatchUsages.push({
+          totalPoints,
+          moduleName: node.name,
+          model: billingModelName,
+          inputTokens: tokens
+        });
+      }
+    } else if (vectorModel && embeddingTokens > 0) {
+      // Fallback: bill using the primary vectorModel (database search tokens)
       const { totalPoints: embeddingTotalPoints, modelName: embeddingModelName } =
         formatModelChars2Points({
-          model: vectorModel!.name,
+          model: vectorModel.name,
           inputTokens: embeddingTokens
         });
       nodeDispatchUsages.push({
