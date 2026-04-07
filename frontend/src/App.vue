@@ -50,6 +50,7 @@ const deployForm = reactive({
 const belloDeploying = ref(false)
 const belloDeployDone = ref(false)
 const belloDeployLogs = ref<LogEvent[]>([])
+const belloDeployAbortController = ref<AbortController | null>(null)
 const belloDeployForm = reactive<BelloDeployForm>({
   hciId: null,
   targetIp: '',
@@ -155,7 +156,10 @@ function openBelloDeploy() {
 }
 
 function closeBelloDeploy() {
-  if (belloDeploying.value && !belloDeployDone.value) return
+  if (belloDeploying.value && !belloDeployDone.value) {
+    if (!confirm('确认中止部署？后端将停止部署流程并删除已创建的虚拟机。')) return
+    belloDeployAbortController.value?.abort()
+  }
   showBelloDeploy.value = false
 }
 
@@ -163,15 +167,22 @@ async function handleStartBelloDeploy() {
   belloDeploying.value = true
   belloDeployDone.value = false
   belloDeployLogs.value = [{ level: 'INFO', message: '正在启动部署...' }]
+  belloDeployAbortController.value = new AbortController()
   try {
     await apiStartBelloDeploy(
       belloDeployForm,
       (event) => { belloDeployLogs.value.push(event) },
       () => { belloDeployDone.value = true },
+      () => {
+        table.switchTab('fastgpt_envs')
+      },
+      belloDeployAbortController.value.signal,
     )
   } catch (e: any) {
-    const errMsg = e?.message || e?.toString() || '网络错误，无法连接服务器'
-    belloDeployLogs.value.push({ level: 'ERROR', message: `错误: ${errMsg}` })
+    if (e?.name !== 'AbortError') {
+      const errMsg = e?.message || e?.toString() || '网络错误，无法连接服务器'
+      belloDeployLogs.value.push({ level: 'ERROR', message: `错误: ${errMsg}` })
+    }
     belloDeployDone.value = true
   }
 }

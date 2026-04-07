@@ -21,5 +21,15 @@ const emit = defineEmits<{ 'open-add': [] }>()
         @click="table.modelTypeFilter = t"
       >{{ t }}</button>
     </div>
+    <div v-if="table.activeTab === 'fastgpt_envs'" class="filter-group">
+      <span class="filter-label">维护人：</span>
+      <button :class="['filter-tag', { active: table.fastgptMaintainerFilter === '' }]" @click="table.fastgptMaintainerFilter = ''">全部</button>
+      <button
+        v-for="m in table.fastgptMaintainers"
+        :key="m"
+        :class="['filter-tag', { active: table.fastgptMaintainerFilter === m }]"
+        @click="table.fastgptMaintainerFilter = m"
+      >{{ m }}</button>
+    </div>
   </div>
 </template>

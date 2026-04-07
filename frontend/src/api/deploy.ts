@@ -59,6 +59,8 @@ export async function startBelloDeploy(
   form: BelloDeployForm,
   onLog: (event: LogEvent) => void,
   onDone: () => void,
+  onSuccess?: () => void,
+  signal?: AbortSignal,
 ) {
   const token = localStorage.getItem('token')
   const response = await fetch('/api/fastgpt-bello-deploy', {
@@ -74,6 +76,7 @@ export async function startBelloDeploy(
       memory: form.memory,
       vma_url: form.vmaUrl,
     }),
+    signal,
   })
 
   if (!response.ok) {
@@ -101,6 +104,7 @@ export async function startBelloDeploy(
           const data: LogEvent = JSON.parse(match[1])
           onLog(data)
           if (data.level === 'END') {
+            if (data.code === 0) onSuccess?.()
             onDone()
           }
         } catch { /* ignore parse errors */ }

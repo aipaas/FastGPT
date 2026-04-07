@@ -110,7 +110,7 @@ async function handlePing() {
           </div>
         </div>
         <div class="modal-actions">
-          <button class="btn btn-outline" @click="emit('close')" :disabled="!deployDone">关闭</button>
+          <button class="btn btn-outline" @click="emit('close')">关闭</button>
         </div>
       </template>
     </div>

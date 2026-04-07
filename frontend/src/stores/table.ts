@@ -56,6 +56,7 @@ export const useTableStore = defineStore('table', () => {
   const activeTab = ref<TableName>('bare_metals')
   const rows = ref<Record<string, any>[]>([])
   const modelTypeFilter = ref('')
+  const fastgptMaintainerFilter = ref('')
   const currentPage = ref(1)
   const pageSize = 5
 
@@ -72,9 +73,18 @@ export const useTableStore = defineStore('table', () => {
     return labels[activeTab.value] || ''
   })
 
+  const fastgptMaintainers = computed(() => {
+    if (activeTab.value !== 'fastgpt_envs') return []
+    const set = new Set(rows.value.map((r) => r.maintainer).filter(Boolean))
+    return Array.from(set) as string[]
+  })
+
   const filteredRows = computed(() => {
     if (activeTab.value === 'models' && modelTypeFilter.value) {
       return rows.value.filter((r) => r.model_type === modelTypeFilter.value)
+    }
+    if (activeTab.value === 'fastgpt_envs' && fastgptMaintainerFilter.value) {
+      return rows.value.filter((r) => r.maintainer === fastgptMaintainerFilter.value)
     }
     return rows.value
   })
@@ -85,7 +95,7 @@ export const useTableStore = defineStore('table', () => {
     return filteredRows.value.slice(start, start + pageSize)
   })
 
-  watch([activeTab, modelTypeFilter], () => { currentPage.value = 1 })
+  watch([activeTab, modelTypeFilter, fastgptMaintainerFilter], () => { currentPage.value = 1 })
 
   async function fetchRows() {
     try {
@@ -107,6 +117,7 @@ export const useTableStore = defineStore('table', () => {
   function switchTab(key: TableName) {
     activeTab.value = key
     modelTypeFilter.value = ''
+    fastgptMaintainerFilter.value = ''
     fetchRows()
     loadOptions()
   }
@@ -162,9 +173,10 @@ export const useTableStore = defineStore('table', () => {
   }
 
   return {
-    activeTab, rows, modelTypeFilter, currentPage, pageSize,
+    activeTab, rows, modelTypeFilter, fastgptMaintainerFilter, currentPage, pageSize,
     bareMetalOptions, hciOptions, fastgptEnvOptions,
     currentColumns, currentTabLabel, filteredRows, totalPages, pagedRows,
+    fastgptMaintainers,
     fetchRows, loadOptions, switchTab, saveForm, removeRow,
     getBareMetalLabel, getHciLabel, columnsMap,
   }
