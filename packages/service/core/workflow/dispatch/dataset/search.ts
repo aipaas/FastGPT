@@ -512,7 +512,7 @@ export async function dispatchDatasetSearch(
       const { totalPoints: embeddingTotalPoints, modelName: embeddingModelName } =
         formatModelChars2Points({
           model: vectorModel!.name,
-          inputTokens: embeddingTokens,
+          inputTokens: embeddingTokens
         });
       nodeDispatchUsages.push({
         totalPoints: embeddingTotalPoints,
@@ -658,7 +658,9 @@ export async function dispatchDatasetSearch(
               model: queryExtensionResult.llmModel,
               inputTokens: queryExtensionResult.inputTokens,
               outputTokens: queryExtensionResult.outputTokens,
-              query: queryExtensionResult.query
+              query: queryExtensionResult.query,
+              synonymRewriteResult: queryExtensionResult.synonymRewriteResult,
+              rewriteTime: queryExtensionResult.rewriteTime
             }
           : undefined,
         deepSearchResult,
@@ -688,6 +690,14 @@ export async function dispatchDatasetSearch(
         // 新增：Reranker 错误信息（仅当 reranker 报错时存在）
         ...(rerankError && { rerankError })
       },
+      ...((correctionData || faqAnswer) && {
+        [DispatchNodeResponseKeyEnum.newVariables]: {
+          // 设置全局变量 correct_mapping_answer
+          ...(correctionData && { hTRJXdb1: correctionData.correctedAnswer }),
+          // 设置全局变量 faqAnswer
+          ...(faqAnswer && { udQRlgfO: faqAnswer })
+        }
+      }),
       nodeDispatchUsages,
       [DispatchNodeResponseKeyEnum.toolResponses]:
         searchRes.length > 0
