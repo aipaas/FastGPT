@@ -21,6 +21,7 @@ import path from 'node:path';
 import { S3Buckets } from '../../../../common/s3/constants';
 import { S3Sources } from '../../../../common/s3/type';
 import { getS3RawTextSource } from '../../../../common/s3/sources/rawText';
+import https from 'https';
 
 type Props = ModuleDispatchProps<{
   [NodeInputKeyEnum.fileUrlList]: string[];
@@ -62,7 +63,9 @@ export const dispatchReadFiles = async (props: Props): Promise<Response> => {
     usageId
   } = props;
   const maxFiles = chatConfig?.fileSelectConfig?.maxFiles || 20;
-  const customPdfParse = chatConfig?.fileSelectConfig?.customPdfParse || false;
+  // 只要系统配置了自定义解析服务 url，且 App 没有显式禁用（=== false），则自动启用
+  const hasCustomParseUrl = !!global.systemEnv?.customPdfParse?.url;
+  const customPdfParse = chatConfig?.fileSelectConfig?.customPdfParse !== false && hasCustomParseUrl;
 
   // Get files from histories
   const filesFromHistories = version !== '489' ? [] : getHistoryFileLinks(histories);
@@ -195,7 +198,8 @@ export const getFileContentFromLinks = async ({
           // Get file buffer data
           const response = await axios.get(url, {
             baseURL: serverRequestBaseUrl,
-            responseType: 'arraybuffer'
+            responseType: 'arraybuffer',
+            httpsAgent: new https.Agent({ rejectUnauthorized: false })
           });
 
           const buffer = Buffer.from(response.data, 'binary');
@@ -311,3 +315,4 @@ export const getFileContentFromLinks = async ({
     readFilesResult
   };
 };
+

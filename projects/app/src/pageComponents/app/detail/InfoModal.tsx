@@ -35,10 +35,12 @@ import { getUploadAvatarPresignedUrl } from '@/web/common/file/api';
 
 const InfoModal = ({
   onClose,
-  hideAuthConfig = false
+  hideAuthConfig = false,
+  appForm
 }: {
   onClose: () => void;
   hideAuthConfig?: boolean;
+  appForm?: any;
 }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
