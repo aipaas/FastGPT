@@ -104,10 +104,6 @@ const RerankTrainTaskSchema = new connectionMongo.Schema({
         },
         eval_tunedmodel: {
           tunedModelEvalResult: connectionMongo.Schema.Types.Mixed
-        },
-        applying: {
-          newModelIsBetter: Boolean,
-          updatedAppCount: Number
         }
       },
       stageEndTime: {
@@ -116,8 +112,7 @@ const RerankTrainTaskSchema = new connectionMongo.Schema({
         eval_basemodel: Date,
         finetuning: Date,
         registering: Date,
-        eval_tunedmodel: Date,
-        applying: Date
+        eval_tunedmodel: Date
       }
     },
     default: {
@@ -133,9 +128,7 @@ const RerankTrainTaskSchema = new connectionMongo.Schema({
       tunedModelId: String,
       evalDatasetId: String,
       baseModelEvalResult: connectionMongo.Schema.Types.Mixed,
-      tunedModelEvalResult: connectionMongo.Schema.Types.Mixed,
-      newModelIsBetter: Boolean,
-      updatedAppCount: Number
+      tunedModelEvalResult: connectionMongo.Schema.Types.Mixed
     }
   },
   errorMsg: {

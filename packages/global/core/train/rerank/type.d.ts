@@ -213,12 +213,6 @@ export type RerankTrainTaskSchemaType = {
       eval_tunedmodel?: {
         tunedModelEvalResult: RerankEvalResult;
       };
-
-      /** @deprecated Apply stage has been removed from the training pipeline */
-      applying?: {
-        newModelIsBetter: boolean;
-        updatedAppCount?: number;
-      };
     };
     stageEndTime?: {
       generate_trainset?: Date;
@@ -227,8 +221,6 @@ export type RerankTrainTaskSchemaType = {
       finetuning?: Date;
       registering?: Date;
       eval_tunedmodel?: Date;
-      /** @deprecated */
-      applying?: Date;
     };
   };
 
@@ -239,10 +231,6 @@ export type RerankTrainTaskSchemaType = {
     evalDatasetId: string;
     baseModelEvalResult: RerankEvalResult;
     tunedModelEvalResult: RerankEvalResult;
-    /** @deprecated Apply stage has been removed from the training pipeline */
-    newModelIsBetter?: boolean;
-    /** @deprecated Apply stage has been removed from the training pipeline */
-    updatedAppCount?: number;
   };
 
   errorMsg?: EnhancedErrorMessage;
