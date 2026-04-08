@@ -48,7 +48,7 @@ export async function uploadMongoImg({
     return Promise.reject(new UserError(`Invalid image file type: ${mime}`));
   }
 
-  const { _id } = await retryFn(() =>
+  const result = await retryFn(() =>
     MongoImage.create({
       teamId,
       binary,
@@ -57,6 +57,7 @@ export async function uploadMongoImg({
       expiredTime: forever ? undefined : addHours(new Date(), 1)
     })
   );
+  const _id = (result as any)._id;
 
   return `${process.env.NEXT_PUBLIC_BASE_URL || ''}${imageBaseUrl}${String(_id)}.${extension}`;
 }

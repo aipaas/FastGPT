@@ -520,7 +520,7 @@ export async function sampleDataFromDataset(
       // Keep only indexes from complete pairs (synId with exactly 2 indexes)
       const validSynIds = new Set<number>();
       let discardedCount = 0;
-      for (const [synId, count] of synIdCounts) {
+      for (const [synId, count] of Array.from(synIdCounts)) {
         if (count === 2) {
           validSynIds.add(synId);
         } else {

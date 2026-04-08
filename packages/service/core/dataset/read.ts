@@ -210,7 +210,9 @@ export const readDatasetSourceRawText = async ({
   } else if (type === DatasetSourceReadTypeEnum.link) {
     const result = await urlsFetch({
       urlList: [sourceId],
-      selector
+      selector,
+      teamId,
+      tmbId
     });
 
     const { title = sourceId, content = '' } = result[0];

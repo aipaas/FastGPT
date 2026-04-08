@@ -39,7 +39,7 @@ const isPdfBufferEncrypted = (buffer: Buffer): boolean => {
   return buffer.includes(Buffer.from('/Encrypt'));
 };
 
-const parseByCustomService = async ({
+export const parseByCustomService = async ({
   teamId,
   tmbId,
   buffer,

@@ -124,7 +124,7 @@ export const createChatCompletion = async ({
     }
 
     return {
-      response,
+      response: response as UnStreamChatType,
       isStreamResponse: false,
       getEmptyResponseTip
     };

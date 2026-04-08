@@ -49,7 +49,7 @@ export async function getAllKeysByPrefix(redis: Redis | Cluster, key: string): P
     );
 
     // Flatten and deduplicate (keys might overlap during cluster rebalancing)
-    return [...new Set(allKeysArrays.flat())];
+    return Array.from(new Set(allKeysArrays.flat()));
   } else {
     // Standalone mode - use SCAN on single node
     return scanKeysFromNode(redis as Redis, pattern, FASTGPT_REDIS_PREFIX);

@@ -772,6 +772,7 @@ export async function searchDatasetDataForAssistant(
   // 去重（基于文本内容）- 这是进入 reranker 前的去重
   set = new Set<string>();
   const dedupedRrfResults = rrfSearchResult.filter((item) => {
+    // @ts-ignore unicode property escapes require es6+ (runtime supports it)
     const str = hashStr(`${item.q}${item.a}`.replace(/[^\p{L}\p{N}]/gu, ''));
     if (set.has(str)) return false;
     set.add(str);
@@ -919,6 +920,7 @@ export async function searchDatasetDataForAssistant(
   // 【步骤 10】去重
   set = new Set<string>();
   const filterSameDataResults = rrfConcatResults.filter((item) => {
+    // @ts-ignore unicode property escapes require es6+ (runtime supports it)
     const str = hashStr(`${item.q}${item.a}`.replace(/[^\p{L}\p{N}]/gu, ''));
     if (set.has(str)) return false;
     set.add(str);

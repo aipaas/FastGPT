@@ -119,7 +119,7 @@ export const createLLMResponse = async <T extends CompletionsBodyType>(
       });
     } else {
       return createCompleteResponse({
-        response,
+        response: response as UnStreamChatType,
         body,
         onStreaming: args.onStreaming,
         onReasoning: args.onReasoning,
@@ -694,7 +694,7 @@ const createChatCompletion = async ({
     }
 
     return {
-      response,
+      response: response as UnStreamChatType,
       isStreamResponse: false
     };
   } catch (error) {

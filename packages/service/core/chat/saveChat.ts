@@ -133,7 +133,7 @@ const afterProcess = async ({
     });
   }
 
-  const allFileKeys = [...new Set([...contentFileKeys, ...variableFileKeys])];
+  const allFileKeys = Array.from(new Set([...contentFileKeys, ...variableFileKeys]));
 
   if (allFileKeys.length > 0) {
     await removeS3TTL({ key: allFileKeys, bucketName: 'private', session });

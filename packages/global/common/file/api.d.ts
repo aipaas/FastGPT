@@ -8,6 +8,8 @@ export type preUploadImgProps = OutLinkChatAuthProps & {
 export type UrlFetchParams = {
   urlList: string[];
   selector?: string;
+  teamId?: string;
+  tmbId?: string;
 };
 export type UrlFetchResponse = {
   url: string;

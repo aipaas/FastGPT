@@ -55,7 +55,7 @@ export const htmlTable2Md = (content: string): string => {
           tableData[rowIndex] = [];
         }
         let colIndex = 0;
-        const cells = row.match(/<td[^>]*\/>|<td[^>]*>.*?<\/td>/g) || [];
+        const cells: string[] = row.match(/<td[^>]*\/>|<td[^>]*>.*?<\/td>/g) || [];
 
         cells.forEach((cell) => {
           while (tableData[rowIndex][colIndex]) {

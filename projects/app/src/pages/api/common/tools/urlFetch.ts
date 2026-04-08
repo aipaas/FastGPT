@@ -14,12 +14,14 @@ const fetchContent = async (req: NextApiRequest, res: NextApiResponse) => {
       throw new Error('urlList is empty');
     }
 
-    await authCert({ req, authToken: true });
+    const { teamId, tmbId } = await authCert({ req, authToken: true });
 
     jsonRes<UrlFetchResponse>(res, {
       data: await urlsFetch({
         urlList,
-        selector
+        selector,
+        teamId,
+        tmbId
       })
     });
   } catch (error: any) {

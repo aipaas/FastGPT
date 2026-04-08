@@ -6,7 +6,7 @@ import { pluginClient } from '../../../thirdProvider/fastgptPlugin';
 import { addMinutes } from 'date-fns';
 
 const getFileTemplates = async (): Promise<AppTemplateSchemaType[]> => {
-  return (await pluginClient.listWorkflows()) as AppTemplateSchemaType[];
+  return (await pluginClient.listWorkflows()) as unknown as AppTemplateSchemaType[];
 };
 
 const getAppTemplates = async () => {

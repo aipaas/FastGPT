@@ -55,7 +55,7 @@ export const multer = {
     }>((resolve, reject) => {
       const handler = this.singleStore(maxFileSize);
 
-      // @ts-expect-error it can accept a NextApiRequest
+      // @ts-ignore it can accept a NextApiRequest
       handler(request, null, (error) => {
         if (error) {
           return reject(error);
@@ -100,7 +100,7 @@ export const multer = {
     }>((resolve, reject) => {
       const handler = this.multipleStore(maxFileSize);
 
-      // @ts-expect-error it can accept a NextApiRequest
+      // @ts-ignore it can accept a NextApiRequest
       handler(request, null, (error) => {
         if (error) {
           return reject(error);

@@ -892,8 +892,8 @@ export class EvaluationSummaryService {
         throw new Error(EvaluationErrEnum.summaryStreamResponseNotSupported);
       }
 
-      const summary = response.choices[0]?.message?.content || '生成总结失败';
-      const usage = response.usage;
+      const summary = (response as any).choices?.[0]?.message?.content || '生成总结失败';
+      const usage = (response as any).usage;
 
       return { summary, usage };
     } catch (error) {

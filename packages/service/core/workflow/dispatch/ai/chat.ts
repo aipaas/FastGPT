@@ -348,7 +348,7 @@ async function filterDatasetQuote({
   const chunkSynonymMappings = filterQuoteQA.flatMap((item) => item.synonymMappings ?? []);
 
   // 收集去重的 datasetIds，用于查询 query 来源的同义词
-  const datasetIds = [...new Set(filterQuoteQA.map((item) => item.datasetId).filter(Boolean))];
+  const datasetIds = Array.from(new Set(filterQuoteQA.map((item) => item.datasetId).filter(Boolean)));
 
   // 查询 query 命中的同义词映射
   const querySynonymMappings = await extractQuerySynonyms(userChatInput, datasetIds);

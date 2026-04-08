@@ -439,7 +439,7 @@ export async function getChildAppPreviewNode({
                   }
                 }
               : { systemTool: { toolId: app.id } })
-          },
+          } as any,
           showSourceHandle: app.isFolder ? false : true,
           showTargetHandle: app.isFolder ? false : true
         }
@@ -490,8 +490,8 @@ export async function getChildAppPreviewNode({
     templateType: app.templateType ?? FlowNodeTemplateTypeEnum.tools,
     flowNodeType,
     avatar: app.avatar,
-    name: parseI18nString(app.name, lang),
-    intro: parseI18nString(app.intro, lang),
+    name: parseI18nString(app.name, lang) as string,
+    intro: parseI18nString(app.intro, lang) as string,
     toolDescription: app.toolDescription,
     courseUrl: app.courseUrl,
     userGuide: app.userGuide,
@@ -576,7 +576,7 @@ export async function getChildAppRuntimeById({
     id: app.id,
     teamId: app.teamId,
     tmbId: app.tmbId,
-    name: parseI18nString(app.name, lang),
+    name: parseI18nString(app.name, lang) as string,
     avatar: app.avatar || '',
     showStatus: true,
     currentCost: app.currentCost,

@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getContentTypeFromHeader } from '@fastgpt/service/common/file/utils';
+import { parseByCustomService } from '@fastgpt/service/common/file/read/utils';
 
 describe('getContentTypeFromHeader', () => {
   it('should extract and normalize content type from header', () => {
@@ -59,5 +60,28 @@ describe('getContentTypeFromHeader', () => {
   it('should handle edge cases with semicolons', () => {
     expect(getContentTypeFromHeader('image/jpeg;')).toBe('image/jpeg');
     expect(getContentTypeFromHeader('image/png;;')).toBe('image/png');
+  });
+});
+
+describe('parseByCustomService', () => {
+  beforeEach(() => {
+    // 重置 global.systemEnv
+    (global as any).systemEnv = {};
+  });
+
+  it('未配置 url 时直接 reject', async () => {
+    (global as any).systemEnv = { customPdfParse: {} };
+    const buffer = Buffer.from('<html><body>test</body></html>');
+    await expect(
+      parseByCustomService({ teamId: 't1', tmbId: 'mb1', buffer, extension: 'html', filename: 'file.html' })
+    ).rejects.toThrow('Custom PDF parse service URL and key must be configured');
+  });
+
+  it('url 格式非法时 reject', async () => {
+    (global as any).systemEnv = { customPdfParse: { url: 'not-a-url', key: 'token' } };
+    const buffer = Buffer.from('<html><body>test</body></html>');
+    await expect(
+      parseByCustomService({ teamId: 't1', tmbId: 'mb1', buffer, extension: 'html', filename: 'file.html' })
+    ).rejects.toThrow('Custom parse service URL is invalid');
   });
 });

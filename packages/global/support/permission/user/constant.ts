@@ -73,7 +73,7 @@ export const TeamRoleList: RoleListType<TeamRoleKeyEnum> = {
 };
 
 export const TeamRolePerMap: RolePerMapType = new Map([
-  ...CommonRolePerMap,
+  ...Array.from(CommonRolePerMap),
   [
     TeamRoleList['appCreate'].value,
     sumPer(TeamPerList.appCreate, CommonPerList.read, CommonPerList.write) as PermissionValueType

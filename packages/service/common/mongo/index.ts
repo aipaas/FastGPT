@@ -118,7 +118,7 @@ export const getMongoModel = <T>(name: string, schema: mongoose.Schema) => {
   if (!isTestEnv) console.log('Load model======', name);
   addCommonMiddleware(schema);
 
-  const model = connectionMongo.model<T>(name, schema);
+  const model = connectionMongo.model(name, schema) as Model<T>;
 
   // Sync index
   syncMongoIndex(model);
@@ -130,7 +130,7 @@ export const getMongoLogModel = <T>(name: string, schema: mongoose.Schema) => {
   if (connectionLogMongo.models[name]) return connectionLogMongo.models[name] as Model<T>;
   console.log('Load model======', name);
 
-  const model = connectionLogMongo.model<T>(name, schema);
+  const model = connectionLogMongo.model(name, schema) as Model<T>;
 
   // Sync index
   syncMongoIndex(model);

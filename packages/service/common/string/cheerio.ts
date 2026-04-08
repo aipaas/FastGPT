@@ -3,6 +3,8 @@ import * as cheerio from 'cheerio';
 import { axios } from '../api/axios';
 import { htmlToMarkdown } from './utils';
 import { isInternalAddress } from '../system/utils';
+import { parseByCustomService } from '../file/read/utils';
+import { addLog } from '../system/log';
 
 export const cheerioToHtml = ({
   fetchUrl,
@@ -70,7 +72,9 @@ export const cheerioToHtml = ({
 };
 export const urlsFetch = async ({
   urlList,
-  selector
+  selector,
+  teamId,
+  tmbId
 }: UrlFetchParams): Promise<UrlFetchResponse> => {
   urlList = urlList.filter((url) => /^(http|https):\/\/[^ "]+$/.test(url));
 
@@ -91,7 +95,41 @@ export const urlsFetch = async ({
           timeout: 30000
         });
 
-        const $ = cheerio.load(fetchRes.data);
+        const rawHtml: string = fetchRes.data;
+
+        // 当系统配置了自定义服务 URL + key，且有团队上下文时，自动使用自定义服务
+        const useCustomService =
+          teamId &&
+          tmbId &&
+          global.systemEnv?.customPdfParse?.url &&
+          global.systemEnv?.customPdfParse?.key;
+        if (useCustomService) {
+          addLog.info('[urlsFetch] Using custom parse service', { url });
+          const htmlBuffer = Buffer.from(rawHtml, 'utf-8');
+          const parseResult = await parseByCustomService({
+            teamId,
+            tmbId,
+            buffer: htmlBuffer,
+            extension: 'html',
+            filename: 'file.html'
+          });
+          addLog.info('[urlsFetch] Custom parse service returned', {
+            url,
+            mdLength: parseResult.rawText?.length
+          });
+          // title 仍用 cheerio 从原始 HTML 解析
+          const $ = cheerio.load(rawHtml);
+          const title = $('head title').text() || $('h1:first').text() || url;
+          return {
+            url,
+            title,
+            content: parseResult.rawText,
+            selector: ''
+          };
+        }
+
+        // 降级：cheerio 清理 + turndown
+        const $ = cheerio.load(rawHtml);
         const { title, html, usedSelector } = cheerioToHtml({
           fetchUrl: url,
           $,

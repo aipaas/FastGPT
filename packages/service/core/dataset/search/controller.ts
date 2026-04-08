@@ -1322,6 +1322,7 @@ export async function searchDatasetData(
     set = new Set<string>();
     const filterSameDataResults = concatRecallResults.filter((item) => {
       // 删除所有的标点符号与空格等，只对文本进行比较
+      // @ts-ignore unicode property escapes require es6+ (runtime supports it)
       const str = hashStr(`${item.q}${item.a}`.replace(/[^\p{L}\p{N}]/gu, ''));
       if (set.has(str)) return false;
       set.add(str);
@@ -1367,6 +1368,7 @@ export async function searchDatasetData(
   set = new Set<string>();
   const filterSameDataResults = rrfConcatResults.filter((item) => {
     // 删除所有的标点符号与空格等，只对文本进行比较
+    // @ts-ignore unicode property escapes require es6+ (runtime supports it)
     const str = hashStr(`${item.q}${item.a}`.replace(/[^\p{L}\p{N}]/gu, ''));
     if (set.has(str)) return false;
     set.add(str);
@@ -1843,7 +1845,7 @@ const mergeAndGetSchema = async ({
     .lean();
   const collectionMap = new Map(collections.map((coll) => [String(coll._id), coll]));
   // Process each collection once with all its results
-  for (const [collectionId, results] of resultsByCollection) {
+  for (const [collectionId, results] of Array.from(resultsByCollection)) {
     const collection = collectionMap.get(collectionId);
     if (!collection || !collection.name || !results) continue;
 

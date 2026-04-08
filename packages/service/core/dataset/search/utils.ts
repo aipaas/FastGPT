@@ -144,6 +144,7 @@ export const datasetSearchQueryExtension = async ({
     const set = new Set<string>();
     const filterSameQueries = queries.filter((item) => {
       // 删除所有的标点符号与空格等，只对文本进行比较
+      // @ts-ignore unicode property escapes require es6+ (runtime supports it)
       const str = hashStr(item.replace(/[^\p{L}\p{N}]/gu, ''));
       if (set.has(str)) return false;
       set.add(str);

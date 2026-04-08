@@ -42,7 +42,7 @@ export const AppRoleList: RoleListType<AppPermissionKeyEnum> = {
 };
 
 export const AppRolePerMap: RolePerMapType = new Map([
-  ...CommonRolePerMap,
+  ...Array.from(CommonRolePerMap),
   [
     CommonRoleList[CommonPerKeyEnum.manage].value,
     sumPer(

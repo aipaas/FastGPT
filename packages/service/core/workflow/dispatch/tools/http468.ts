@@ -379,7 +379,7 @@ export const replaceJsonBodyString = (
 
   // 1. Replace {{$nodeId.id$}} variables
   const regex1 = /\{\{\$([^.]+)\.([^$]+)\$\}\}/g;
-  const matches1 = [...result.matchAll(regex1)];
+  const matches1 = Array.from(result.matchAll(regex1));
 
   // Build replacement map first to avoid modifying string during iteration
   const replacements1: Array<{ pattern: string; replacement: string }> = [];
@@ -437,7 +437,7 @@ export const replaceJsonBodyString = (
   // 2. Replace {{key}} variables
   const regex2 = /{{([^}]+)}}/g;
   const matches2 = result.match(regex2) || [];
-  const uniqueKeys2 = [...new Set(matches2.map((match) => match.slice(2, -2)))];
+  const uniqueKeys2 = Array.from(new Set(matches2.map((match) => match.slice(2, -2))));
   // Build replacement map for simple variables
   const replacements2: Array<{ pattern: string; replacement: string }> = [];
   for (const key of uniqueKeys2) {

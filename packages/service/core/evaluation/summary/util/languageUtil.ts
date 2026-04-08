@@ -2,6 +2,7 @@ import { MongoEvalItem } from '../../task/schema';
 import { Types } from '../../../../common/mongo';
 import { addLog } from '../../../../common/system/log';
 import { franc } from 'franc';
+// @ts-ignore no type declarations for chinese-conv
 import { tify } from 'chinese-conv';
 
 export enum LanguageType {

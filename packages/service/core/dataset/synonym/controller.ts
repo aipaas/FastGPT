@@ -42,7 +42,7 @@ function cleanExpiredCache() {
   const now = Date.now();
   const expiredKeys: string[] = [];
 
-  for (const [key, value] of synonymWordsCache.entries()) {
+  for (const [key, value] of Array.from(synonymWordsCache.entries())) {
     if (value.expireAt <= now) {
       expiredKeys.push(key);
     }

@@ -13,6 +13,7 @@ import { MongoDatasetData } from '../data/schema';
 import { delImgByRelatedId } from '../../../common/file/image/controller';
 import { deleteDatasetDataVector } from '../../../common/vectorDB/controller';
 import type { ClientSession } from '../../../common/mongo';
+import { urlsFetch } from '../../../common/string/cheerio';
 import { createOrGetCollectionTags } from './utils';
 import { rawText2Chunks } from '../read';
 import { checkDatasetIndexLimit } from '../../../support/permission/teamLimit';
@@ -63,6 +64,40 @@ export const createCollectionAndInsertData = async ({
     imageIdsCount: imageIds?.length,
     collectionType: createCollectionParams.type
   });
+
+  // 如果是 link 类型集合且系统配置了自定义服务，重新爬取并用自定义服务解析
+  // Pro 服务提供的 rawText 是经 cheerio/turndown 处理的，需要替换为自定义服务的结果
+  if (
+    createCollectionParams.type === DatasetCollectionTypeEnum.link &&
+    createCollectionParams.rawLink &&
+    global.systemEnv?.customPdfParse?.url &&
+    global.systemEnv?.customPdfParse?.key
+  ) {
+    addLog.info('[createCollectionAndInsertData] Link collection: re-fetching with custom parse service', {
+      rawLink: createCollectionParams.rawLink
+    });
+    try {
+      const results = await urlsFetch({
+        urlList: [createCollectionParams.rawLink],
+        selector: createCollectionParams.metadata?.webPageSelector,
+        teamId: createCollectionParams.teamId,
+        tmbId: createCollectionParams.tmbId
+      });
+      const fetched = results[0];
+      if (fetched?.content) {
+        rawText = fetched.content;
+        addLog.info('[createCollectionAndInsertData] Custom service parse success', {
+          contentLength: fetched.content.length
+        });
+      } else {
+        addLog.warn('[createCollectionAndInsertData] Custom service returned empty content, using original rawText');
+      }
+    } catch (err) {
+      addLog.warn('[createCollectionAndInsertData] Custom service parse failed, using original rawText', {
+        rawLink: createCollectionParams.rawLink
+      });
+    }
+  }
 
   // Adapter 4.9.0
   if (createCollectionParams.trainingType === DatasetCollectionDataProcessModeEnum.auto) {

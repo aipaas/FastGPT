@@ -439,7 +439,7 @@ export const runWorkflow = async (data: RunWorkflowProps): Promise<DispatchFlowR
       const skipNodeSkippedNodeIdList =
         this.skipNodeQueue.get(node.nodeId)?.skippedNodeIdList || new Set<string>();
 
-      const concatSkippedNodeIdList = new Set([...skippedNodeIdList, ...skipNodeSkippedNodeIdList]);
+      const concatSkippedNodeIdList = new Set([...Array.from(skippedNodeIdList), ...Array.from(skipNodeSkippedNodeIdList)]);
 
       this.skipNodeQueue.set(node.nodeId, { node, skippedNodeIdList: concatSkippedNodeIdList });
     }
