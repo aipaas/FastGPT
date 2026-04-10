@@ -126,9 +126,8 @@ def download_artifacts_gen(client: paramiko.SSHClient, artifacts: List[Tuple[str
                 continue
             yield {"level": "INFO", "message": f"[{i+1}/{total}] 下载成功: {name}"}
 
-            # Step 2: 镜像 tar 包需导入 containerd（helm chart .tgz 跳过）
-            is_chart = any(name.startswith(c) for c in UPGRADE_CHARTS) or name.endswith('.tgz')
-            if not is_chart:
+            # Step 2: 仅 .tar 文件为镜像包，需导入 containerd；其余（.tgz chart、.md5sum 等）跳过
+            if name.endswith('.tar'):
                 import_cmd = f"ctr -n k8s.io images import {download_dir}/{name}"
                 yield {"level": "INFO", "message": f"  导入镜像: {import_cmd}"}
                 imp_exit, imp_out, imp_err = run_ssh_command(client, import_cmd, timeout=300)
