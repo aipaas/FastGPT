@@ -116,18 +116,36 @@ def download_artifacts_gen(client: paramiko.SSHClient, artifacts: List[Tuple[str
         yield {"level": "INFO", "message": f"[{i+1}/{total}] 处理: {name}"}
 
         if url.startswith('http://') or url.startswith('https://'):
-            cmd = f"wget -q --show-progress -O {download_dir}/{name} '{url}' || curl -o {download_dir}/{name} '{url}'"
+            # Step 1: 下载 tar 包到本地
+            dl_cmd = f"wget -q -O {download_dir}/{name} '{url}' || curl -o {download_dir}/{name} '{url}'"
+            yield {"level": "INFO", "message": f"执行: {dl_cmd[:100]}..."}
+            exit_code, output, error = run_ssh_command(client, dl_cmd, timeout=600)
+            if exit_code != 0:
+                yield {"level": "ERROR", "message": f"[{i+1}/{total}] 下载失败: {name} - {error[:200]}"}
+                failed.append(name)
+                continue
+            yield {"level": "INFO", "message": f"[{i+1}/{total}] 下载成功: {name}"}
+
+            # Step 2: 镜像 tar 包需导入 containerd（helm chart .tgz 跳过）
+            is_chart = any(name.startswith(c) for c in UPGRADE_CHARTS) or name.endswith('.tgz')
+            if not is_chart:
+                import_cmd = f"ctr -n k8s.io images import {download_dir}/{name}"
+                yield {"level": "INFO", "message": f"  导入镜像: {import_cmd}"}
+                imp_exit, imp_out, imp_err = run_ssh_command(client, import_cmd, timeout=300)
+                if imp_exit == 0:
+                    yield {"level": "INFO", "message": f"  镜像导入成功"}
+                else:
+                    yield {"level": "ERROR", "message": f"  镜像导入失败 (exit {imp_exit}): {imp_err[:200]}"}
+                    failed.append(name)
         else:
             cmd = f"ctr -n k8s.io image pull --plain-http {url}"
-
-        yield {"level": "INFO", "message": f"执行: {cmd[:100]}..."}
-        exit_code, output, error = run_ssh_command(client, cmd, timeout=600)
-
-        if exit_code == 0:
-            yield {"level": "INFO", "message": f"[{i+1}/{total}] 成功: {name}"}
-        else:
-            yield {"level": "ERROR", "message": f"[{i+1}/{total}] 失败: {name} - {error[:200]}"}
-            failed.append(name)
+            yield {"level": "INFO", "message": f"执行: {cmd[:100]}..."}
+            exit_code, output, error = run_ssh_command(client, cmd, timeout=600)
+            if exit_code == 0:
+                yield {"level": "INFO", "message": f"[{i+1}/{total}] 成功: {name}"}
+            else:
+                yield {"level": "ERROR", "message": f"[{i+1}/{total}] 失败: {name} - {error[:200]}"}
+                failed.append(name)
 
     if failed:
         raise RuntimeError(f"以下制品下载/拉取失败，中止升级以防止部署损坏: {', '.join(failed)}")
