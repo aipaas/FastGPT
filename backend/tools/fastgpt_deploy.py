@@ -111,6 +111,7 @@ def download_artifacts_gen(client: paramiko.SSHClient, artifacts: List[Tuple[str
     yield {"level": "INFO", "message": "=" * 50}
 
     total = len(artifacts)
+    failed = []
     for i, (name, url) in enumerate(artifacts):
         yield {"level": "INFO", "message": f"[{i+1}/{total}] 处理: {name}"}
 
@@ -126,6 +127,10 @@ def download_artifacts_gen(client: paramiko.SSHClient, artifacts: List[Tuple[str
             yield {"level": "INFO", "message": f"[{i+1}/{total}] 成功: {name}"}
         else:
             yield {"level": "ERROR", "message": f"[{i+1}/{total}] 失败: {name} - {error[:200]}"}
+            failed.append(name)
+
+    if failed:
+        raise RuntimeError(f"以下制品下载/拉取失败，中止升级以防止部署损坏: {', '.join(failed)}")
 
 
 def upgrade_charts_gen(client: paramiko.SSHClient) -> Generator[dict, None, None]:

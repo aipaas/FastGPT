@@ -331,9 +331,12 @@ def bello_deploy_fastgpt(
                 return False
 
         def _image_import_running():
-            """检查 nerdctl import/load 后台进程是否仍在运行。"""
+            """检查 nerdctl import/load 后台进程是否仍在运行。
+            仅匹配 import/load 子命令，避免与 k8s 运行期持续调用的其他 nerdctl 进程混淆。
+            """
             _, _o, _ = vm_ssh.exec_command(
-                "pgrep -f 'nerdctl' > /dev/null 2>&1 && echo 1 || echo 0"
+                "ps aux | grep -E 'nerdctl.*(import|load)' | grep -v grep"
+                " > /dev/null 2>&1 && echo 1 || echo 0"
             )
             return _o.read().decode().strip() == "1"
 
@@ -345,8 +348,10 @@ def bello_deploy_fastgpt(
             _kubelet = _o.read().decode().strip()
             if _kubelet != "active":
                 return False, f"kubelet={_kubelet}"
+            # grep -c 始终输出数字（0 匹配时输出 "0"，exit 1），不加 || echo 0
+            # 避免 "0\n0" 导致 int() 解析失败
             _, _o, _ = vm_ssh.exec_command(
-                "kubectl get nodes --no-headers 2>/dev/null | grep -c ' Ready' || echo 0"
+                "kubectl get nodes --no-headers 2>/dev/null | grep -c ' Ready'"
             )
             try:
                 _cnt = int(_o.read().decode().strip())
