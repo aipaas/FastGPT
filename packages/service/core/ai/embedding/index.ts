@@ -3,7 +3,6 @@ import { getAIApi } from '../config';
 import { countPromptTokens } from '../../../common/string/tiktoken/index';
 import { EmbeddingTypeEnm } from '@fastgpt/global/core/ai/constants';
 import { addLog } from '../../../common/system/log';
-import { getErrText } from '@fastgpt/global/common/error/utils';
 import { retryFn } from '@fastgpt/global/common/system/utils';
 
 type GetVectorProps = {
@@ -21,7 +20,55 @@ export async function getVectorsByText({ model, input, type, headers }: GetVecto
       message: 'input is empty'
     });
   }
-  const ai = getAIApi();
+
+  // 在 OpenAI SDK 解析响应前拦截，归一化非标准错误格式。
+  // 背景：SDK 对非 2xx 响应只提取 body.error 字段，其余字段（如 vllm 的平铺格式 body.message、
+  //       Python FastAPI 的 body.detail）会被丢弃，导致 catch 块里拿不到真实错误原因。
+  // 支持格式：
+  //   标准 OpenAI:  { error: { message, type, code } }
+  //   vllm 平铺:    { object: "error", message, type, param, code }
+  //   Python/FastAPI:{ detail: "ValueError: ..." }
+  //   One-API 代理: { error: { message: "bad response status code 400" } }
+  const normalizedFetch: (url: RequestInfo | URL, init?: RequestInit) => Promise<Response> = async (
+    url,
+    init
+  ) => {
+    const response = await globalThis.fetch(url as RequestInfo, init);
+    if (!response.ok) {
+      const cloned = response.clone();
+      const rawBody = await cloned.text().catch(() => '');
+
+      let parsedBody: any;
+      try {
+        parsedBody = JSON.parse(rawBody);
+      } catch {
+        parsedBody = null;
+      }
+
+      // 归一化非标准格式：vllm 平铺（body.message）/ FastAPI（body.detail）
+      // 转换为 OpenAI 标准格式 { error: { message } }，使 SDK 能正确解析
+      if (parsedBody && typeof parsedBody === 'object' && !parsedBody.error) {
+        const realMessage = parsedBody.message || parsedBody.detail;
+        if (realMessage) {
+          const normalizedBody = JSON.stringify({
+            error: {
+              message: typeof realMessage === 'string' ? realMessage : JSON.stringify(realMessage),
+              type: parsedBody.type || 'api_error',
+              code: parsedBody.code ?? response.status
+            }
+          });
+          return new Response(normalizedBody, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers
+          });
+        }
+      }
+    }
+    return response;
+  };
+
+  const ai = getAIApi({ fetch: normalizedFetch });
 
   const formatInput = Array.isArray(input) ? input : [input];
 
@@ -113,15 +160,8 @@ export async function getVectorsByText({ model, input, type, headers }: GetVecto
       tokens: totalTokens,
       vectors: allVectors
     };
-  } catch (error) {
-    addLog.error(`[Embedding Error]`, {
-      message: getErrText(error),
-      data: {
-        model: model.model,
-        inputLengths: formatInput.map((item) => item.length)
-      }
-    });
-
+  } catch (error: any) {
+    addLog.error(`[Embedding Error]`, error);
     return Promise.reject(error);
   }
 }

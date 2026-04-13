@@ -18,8 +18,12 @@ const aiProxyBaseUrl = process.env.AIPROXY_API_ENDPOINT
 const openaiBaseUrl = aiProxyBaseUrl || process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
 const openaiBaseKey = process.env.AIPROXY_API_TOKEN || process.env.CHAT_API_KEY || '';
 
-export const getAIApi = (props?: { userKey?: OpenaiAccountType; timeout?: number }) => {
-  const { userKey, timeout } = props || {};
+export const getAIApi = (props?: {
+  userKey?: OpenaiAccountType;
+  timeout?: number;
+  fetch?: (url: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}) => {
+  const { userKey, timeout, fetch: fetchFn } = props || {};
 
   const baseUrl = userKey?.baseUrl || global?.systemEnv?.oneapiUrl || openaiBaseUrl;
   const apiKey = userKey?.key || global?.systemEnv?.chatApiKey || openaiBaseKey;
@@ -28,7 +32,8 @@ export const getAIApi = (props?: { userKey?: OpenaiAccountType; timeout?: number
     apiKey,
     httpAgent: global.httpsAgent,
     timeout,
-    maxRetries: 2
+    maxRetries: 2,
+    ...(fetchFn && { fetch: fetchFn })
   });
 };
 
