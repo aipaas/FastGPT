@@ -35,18 +35,9 @@ const ChunkCardList = React.memo(function QuoteList({
     ...(v.outLinkAuthData || {})
   }));
 
-  const datasetDataIdList = useMemo(
-    () =>
-      rawSearch
-        .map((item) => item.id)
-        .filter((v) => !isDatabaseSource(v) && !isCorrectionRecord(v)),
-    [rawSearch]
-  );
+  const datasetDataIdList = useMemo(() => rawSearch.map((item) => item.id), [rawSearch]);
   const collectionIdList = useMemo(
-    () =>
-      [...new Set(rawSearch.map((item) => item.collectionId))].filter(
-        (v) => !isDatabaseSource(v) && !isCorrectionRecord(v)
-      ),
+    () => [...new Set(rawSearch.map((item) => item.collectionId))],
     [rawSearch]
   );
 

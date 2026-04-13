@@ -49,6 +49,20 @@ interface ChatDetailModalProps {
   outLinkAuthData?: any;
 }
 
+const getNodeItemStyle = (isOpen: boolean) => {
+  return isOpen
+    ? {
+        borderLeft: '1px dashed #91BBF2',
+        bg: '#EAF3FF',
+        color: '#1770E6'
+      }
+    : {
+        borderLeft: 'none',
+        bg: '',
+        color: '#637A99'
+      };
+};
+
 // 问题改写节点
 const QuestionRewriteNode = ({ data }: { data?: ChatHistoryItemResType }) => {
   const { t } = useTranslation();
@@ -66,6 +80,9 @@ const QuestionRewriteNode = ({ data }: { data?: ChatHistoryItemResType }) => {
     return Number(time.toFixed(2));
   }, [data]);
 
+  // 有改写内容才允许展开
+  const canExpand = !!rewrittenQuery;
+
   // 处理复制操作
   const handleCopy = useCallback(
     (e: React.MouseEvent) => {
@@ -75,22 +92,38 @@ const QuestionRewriteNode = ({ data }: { data?: ChatHistoryItemResType }) => {
     [copyData, rewrittenQuery]
   );
 
+  const { borderLeft, color, bg } = getNodeItemStyle(isOpen);
+
   return (
-    <Box>
+    <Box position="relative">
+      <Box position="absolute" left={'9px'} top={'24px'} bottom={0} borderLeft={borderLeft} />
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
-        cursor={'pointer'}
-        onClick={onToggle}
+        cursor={canExpand ? 'pointer' : 'default'}
+        onClick={canExpand ? onToggle : undefined}
       >
         <Flex alignItems={'center'} flex={1}>
-          <MyIcon
-            name={isOpen ? 'common/solidChevronDown' : 'common/solidChevronRight'}
-            w={'16px'}
-            h={'16px'}
-            color={'myGray.500'}
+          <Flex
+            w={'20px'}
+            h="20px"
             mr={2}
-          />
+            borderRadius={'50%'}
+            bg={canExpand ? bg : ''}
+            justifyContent={'center'}
+            alignItems={'center'}
+            position="relative"
+            zIndex={1}
+          >
+            {canExpand && (
+              <MyIcon
+                name={isOpen ? 'core/chat/chevronDown' : 'core/chat/chevronRight'}
+                w={'16px'}
+                h={'16px'}
+                color={color}
+              />
+            )}
+          </Flex>
           <Box
             fontSize={'sm'}
             fontWeight={'medium'}
@@ -99,6 +132,7 @@ const QuestionRewriteNode = ({ data }: { data?: ChatHistoryItemResType }) => {
             alignItems={'center'}
           >
             {t('chat:question_rewrite')}
+            {!rewrittenQuery && <MyTag ml={2}>{t('chat:no_rewrite_needed')}</MyTag>}
             {rewrittenQuery && (
               <MyTooltip label={t('common:Copy')}>
                 <Box
@@ -119,23 +153,18 @@ const QuestionRewriteNode = ({ data }: { data?: ChatHistoryItemResType }) => {
       </Flex>
 
       {isOpen && (
-        <Box ml={2} pl={4} pt={2} pb={0} borderLeft={'1px dashed'} borderColor={'myGray.250'}>
-          {rewrittenQuery ? (
-            <Box
-              borderRadius={'6px'}
-              border={'1px solid'}
-              borderColor={'borderColor.low'}
-              p={'12px 16px'}
-            >
-              <Markdown source={rewrittenQuery} />
-            </Box>
-          ) : (
-            <Box fontSize={'sm'} color={'myGray.600'}>
-              {t('chat:no_rewrite_needed')}
-            </Box>
-          )}
+        <Box pl={'28px'} pt={2} pb={0}>
+          <Box
+            borderRadius={'6px'}
+            border={'1px solid'}
+            borderColor={'borderColor.low'}
+            p={'12px 16px'}
+          >
+            <Markdown source={rewrittenQuery} />
+          </Box>
         </Box>
       )}
+      <Box h={6} />
     </Box>
   );
 };
@@ -227,43 +256,67 @@ const KnowledgeRecallNode = ({
     return stats;
   }, [mergedList]);
 
-  // 生成统计文本
-  const statsText = useMemo(() => {
+  // 标题行 Tag 文本（加载完成后生效）
+  const recallTag = useMemo(() => {
+    if (isLoading) return '';
+    if (data?.retrievalType === 'faq') return t('chat:tag_faq_direct');
+    if (data?.retrievalType === 'correction') return t('chat:faq_matched_correction');
+    if (mergedList.length === 0) return t('chat:tag_no_recall');
+
     const parts: string[] = [];
-
-    if (sourceTypeStats.sql > 0) {
+    if (sourceTypeStats.sql > 0)
       parts.push(t('chat:recall_stats_sql', { count: sourceTypeStats.sql }));
-    }
-    if (sourceTypeStats.chunk > 0) {
+    if (sourceTypeStats.chunk > 0)
       parts.push(t('chat:recall_stats_chunk', { count: sourceTypeStats.chunk }));
-    }
-    if (sourceTypeStats.faq > 0) {
+    if (sourceTypeStats.faq > 0)
       parts.push(t('chat:recall_stats_faq', { count: sourceTypeStats.faq }));
-    }
+    return parts.join(t('common:list_separator'));
+  }, [isLoading, data?.retrievalType, mergedList.length, sourceTypeStats, t]);
 
-    if (parts.length === 0) return '';
+  // 有数据或加载中才允许展开
+  const canExpand = !!isLoading || mergedList.length > 0;
 
-    return `${t('chat:recall_stats_prefix')} ${parts.join(t('common:list_separator'))}`;
-  }, [sourceTypeStats, t]);
+  const { borderLeft, color, bg } = getNodeItemStyle(isOpen);
 
   return (
-    <Box>
+    <Box position="relative">
+      <Box position="absolute" left={'9px'} top={'24px'} bottom={0} borderLeft={borderLeft} />
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
-        cursor={'pointer'}
-        onClick={onToggle}
+        cursor={canExpand ? 'pointer' : 'default'}
+        onClick={canExpand ? onToggle : undefined}
       >
-        <Flex alignItems={'center'} flex={1}>
-          <MyIcon
-            name={isOpen ? 'common/solidChevronDown' : 'common/solidChevronRight'}
-            w={'16px'}
-            h={'16px'}
-            color={'myGray.500'}
+        <Flex alignItems={'center'} flex={1} mb={1}>
+          <Flex
+            w={'20px'}
+            h="20px"
             mr={2}
-          />
-          <Box fontSize={'sm'} fontWeight={'medium'} color={'myGray.900'}>
+            borderRadius={'50%'}
+            bg={canExpand ? bg : ''}
+            justifyContent={'center'}
+            alignItems={'center'}
+            position="relative"
+            zIndex={1}
+          >
+            {canExpand && (
+              <MyIcon
+                name={isOpen ? 'core/chat/chevronDown' : 'core/chat/chevronRight'}
+                w={'16px'}
+                h={'16px'}
+                color={color}
+              />
+            )}
+          </Flex>
+          <Box
+            fontSize={'sm'}
+            fontWeight={'medium'}
+            color={'myGray.900'}
+            display={'flex'}
+            alignItems={'center'}
+          >
             {isAgenticRetrievalMode ? t('chat:agentic_search') : t('chat:knowledge_recall')}
+            {recallTag && <MyTag ml={2}>{recallTag}</MyTag>}
           </Box>
         </Flex>
         <Box fontSize={'xs'} color={'myGray.500'}>
@@ -272,18 +325,12 @@ const KnowledgeRecallNode = ({
       </Flex>
 
       {isOpen && (
-        <Box ml={2} pl={4} pt={2} pb={0} borderLeft={'1px dashed'} borderColor={'myGray.250'}>
+        <Box pl={'28px'} pt={2} pb={0}>
           <MyBox isLoading={isLoading} minH={isLoading ? '100px' : 'auto'}>
             {!isLoading && (
               <>
                 {mergedList.length > 0 ? (
                   <>
-                    {/* 统计文本 */}
-                    {statsText && (
-                      <Box fontSize={'12px'} color={'myGray.600'} mb={2}>
-                        {statsText}
-                      </Box>
-                    )}
                     <Flex flexDirection={'column'} gap={3}>
                       {displayList.map((item, index) => {
                         // 如果 datasetSearchNode 的 retrievalType 为 'correction' 或 'faq'，使用 FaqContentCard
@@ -369,6 +416,7 @@ const KnowledgeRecallNode = ({
           </MyBox>
         </Box>
       )}
+      <Box h={6} />
     </Box>
   );
 };
@@ -387,22 +435,41 @@ const AgenticSearchNode = ({ data }: { data?: ChatHistoryItemResType }) => {
     return Number(time.toFixed(2));
   }, [data]);
 
+  // 有推理文本才允许展开
+  const canExpand = !!reasoningText;
+
+  const { borderLeft, color, bg } = getNodeItemStyle(isOpen);
+
   return (
-    <Box>
+    <Box position="relative">
+      <Box position="absolute" left={'9px'} top={'24px'} bottom={0} borderLeft={borderLeft} />
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
-        cursor={'pointer'}
-        onClick={onToggle}
+        cursor={canExpand ? 'pointer' : 'default'}
+        onClick={canExpand ? onToggle : undefined}
       >
         <Flex alignItems={'center'} flex={1}>
-          <MyIcon
-            name={isOpen ? 'common/solidChevronDown' : 'common/solidChevronRight'}
-            w={'16px'}
-            h={'16px'}
-            color={'myGray.500'}
+          <Flex
+            w={'20px'}
+            h="20px"
             mr={2}
-          />
+            borderRadius={'50%'}
+            bg={canExpand ? bg : ''}
+            justifyContent={'center'}
+            alignItems={'center'}
+            position="relative"
+            zIndex={1}
+          >
+            {canExpand && (
+              <MyIcon
+                name={isOpen ? 'core/chat/chevronDown' : 'core/chat/chevronRight'}
+                w={'16px'}
+                h={'16px'}
+                color={color}
+              />
+            )}
+          </Flex>
           <Box fontSize={'sm'} fontWeight={'medium'} color={'myGray.900'}>
             {t('chat:agentic_search')}
           </Box>
@@ -413,23 +480,18 @@ const AgenticSearchNode = ({ data }: { data?: ChatHistoryItemResType }) => {
       </Flex>
 
       {isOpen && (
-        <Box ml={2} pl={4} pt={2} pb={0} borderLeft={'1px dashed'} borderColor={'myGray.250'}>
-          {reasoningText ? (
-            <Box
-              borderRadius={'6px'}
-              border={'1px solid'}
-              borderColor={'borderColor.low'}
-              p={'12px 16px'}
-            >
-              <Markdown source={reasoningText} />
-            </Box>
-          ) : (
-            <Box fontSize={'sm'} color={'myGray.600'}>
-              -
-            </Box>
-          )}
+        <Box pl={'28px'} pt={2} pb={0}>
+          <Box
+            borderRadius={'6px'}
+            border={'1px solid'}
+            borderColor={'borderColor.low'}
+            p={'12px 16px'}
+          >
+            <Markdown source={reasoningText} />
+          </Box>
         </Box>
       )}
+      <Box h={6} />
     </Box>
   );
 };
@@ -509,22 +571,41 @@ const KnowledgeRerankNode = ({
   // 当未使用重排时，隐藏知识重排节点（agentic 模式始终显示）
   if (!isAgenticMode && !searchUsingReRank && !hasError) return null;
 
+  // 有数据、加载中或有错误时才允许展开
+  const canExpand = !!isLoading || mergedList.length > 0 || hasError;
+
+  const { borderLeft, color, bg } = getNodeItemStyle(isOpen);
+
   return (
-    <Box>
+    <Box position="relative">
+      <Box position="absolute" left={'9px'} top={'24px'} bottom={0} borderLeft={borderLeft} />
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
-        cursor={'pointer'}
-        onClick={onToggle}
+        cursor={canExpand ? 'pointer' : 'default'}
+        onClick={canExpand ? onToggle : undefined}
       >
         <Flex alignItems={'center'} flex={1}>
-          <MyIcon
-            name={isOpen ? 'common/solidChevronDown' : 'common/solidChevronRight'}
-            w={'16px'}
-            h={'16px'}
-            color={'myGray.500'}
+          <Flex
+            w={'20px'}
+            h="20px"
             mr={2}
-          />
+            borderRadius={'50%'}
+            bg={canExpand ? bg : ''}
+            justifyContent={'center'}
+            alignItems={'center'}
+            position="relative"
+            zIndex={1}
+          >
+            {canExpand && (
+              <MyIcon
+                name={isOpen ? 'core/chat/chevronDown' : 'core/chat/chevronRight'}
+                w={'16px'}
+                h={'16px'}
+                color={color}
+              />
+            )}
+          </Flex>
           <Box
             fontSize={'sm'}
             fontWeight={'medium'}
@@ -533,14 +614,21 @@ const KnowledgeRerankNode = ({
             alignItems={'center'}
           >
             {isAgenticMode ? (
-              <Flex>
+              <Flex alignItems={'center'}>
                 <Box>{t('chat:summarize_retrieval_results')} </Box>
                 <MyTag ml={1}>
                   {t('chat:summarize_retrieval_results_count', { count: mergedList.length })}
                 </MyTag>
               </Flex>
             ) : (
-              t('chat:knowledge_rerank')
+              <>
+                {t('chat:knowledge_rerank')}
+                {!hasError && mergedList.length > 0 && (
+                  <MyTag ml={2}>
+                    {t('chat:summarize_retrieval_results_count', { count: mergedList.length })}
+                  </MyTag>
+                )}
+              </>
             )}
             {hasError && (
               <MyIcon name={'common/error'} w={'16px'} h={'16px'} color={'red.600'} ml={1} />
@@ -556,7 +644,7 @@ const KnowledgeRerankNode = ({
       </Flex>
 
       {isOpen && (
-        <Box ml={2} pl={4} pt={2} pb={0} borderLeft={'1px dashed'} borderColor={'myGray.250'}>
+        <Box pl={'28px'} pt={2} pb={0}>
           <MyBox isLoading={isLoading} minH={isLoading ? '100px' : 'auto'}>
             {!isLoading && (
               <>
@@ -650,6 +738,7 @@ const KnowledgeRerankNode = ({
           </MyBox>
         </Box>
       )}
+      <Box h={6} />
     </Box>
   );
 };
@@ -751,8 +840,11 @@ const FinalAnswerNode = ({
     [copyData, finalAnswer]
   );
 
+  const { color, bg } = getNodeItemStyle(isOpen);
+
   return (
-    <Box>
+    <Box position="relative">
+      {isOpen && <Box position="absolute" left={'9px'} top={'24px'} bottom={0} />}
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
@@ -760,13 +852,24 @@ const FinalAnswerNode = ({
         onClick={onToggle}
       >
         <Flex alignItems={'center'} flex={1}>
-          <MyIcon
-            name={isOpen ? 'common/solidChevronDown' : 'common/solidChevronRight'}
-            w={'16px'}
-            h={'16px'}
-            color={'myGray.500'}
+          <Flex
+            w={'20px'}
+            h="20px"
             mr={2}
-          />
+            borderRadius={'50%'}
+            bg={bg}
+            justifyContent={'center'}
+            alignItems={'center'}
+            position="relative"
+            zIndex={1}
+          >
+            <MyIcon
+              name={isOpen ? 'core/chat/chevronDown' : 'core/chat/chevronRight'}
+              w={'16px'}
+              h={'16px'}
+              color={color}
+            />
+          </Flex>
           <Box
             fontSize={'sm'}
             fontWeight={'medium'}
@@ -798,7 +901,7 @@ const FinalAnswerNode = ({
       </Flex>
 
       {isOpen && (
-        <Box ml={2} pl={4} pt={2} pb={0}>
+        <Box pl={'28px'} pt={2} pb={0}>
           {finalAnswer && (
             <>
               {/* 兜底回复说明文本 */}
@@ -1020,7 +1123,7 @@ const ChatDetailModal = ({
             </Box>
 
             {/* 工作流节点列表 - 固定四个节点 */}
-            <Box flex={1} overflow={'auto'} display={'flex'} flexDirection={'column'} gap={6}>
+            <Box flex={1} overflow={'auto'} display={'flex'} flexDirection={'column'}>
               <QuestionRewriteNode
                 data={workflowNodes.find(
                   (node) => node.moduleType === FlowNodeTypeEnum.datasetSearchNode
