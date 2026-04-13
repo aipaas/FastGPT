@@ -4,7 +4,6 @@ import NodeTemplatesModal from './NodeTemplatesModal';
 import 'reactflow/dist/style.css';
 import { type FlowNodeItemType } from '@fastgpt/global/core/workflow/type/node.d';
 import { defaultEdgeOptions, maxZoom, minZoom } from '../constants';
-import 'reactflow/dist/style.css';
 import { useContextSelector } from 'use-context-selector';
 import NodeTemplatesPopover from './NodeTemplatesPopover';
 import SearchButton from '../../Workflow/components/SearchButton';
@@ -17,7 +16,7 @@ import { useWorkflow } from './hooks/useWorkflow';
 import { EDGE_TYPE, FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import type { NodeProps } from 'reactflow';
 import ReactFlow, { SelectionMode, useReactFlow } from 'reactflow';
-import { Box, IconButton, useDisclosure } from '@chakra-ui/react';
+import { Box, IconButton, Tooltip, useDisclosure } from '@chakra-ui/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { WorkflowUIContext } from '../context/workflowUIContext';
 
@@ -69,7 +68,12 @@ const edgeTypes = {
   [EDGE_TYPE]: ButtonEdge
 };
 
-const Workflow = () => {
+type WorkflowProps = {
+  isCopilotOpen?: boolean;
+  onToggleCopilot?: () => void;
+};
+
+const Workflow = ({ isCopilotOpen = false, onToggleCopilot }: WorkflowProps) => {
   const nodes = useContextSelector(WorkflowInitContext, (v) => v.nodes);
   const edges = useContextSelector(WorkflowBufferDataContext, (v) => v.edges);
   const { reactFlowWrapperCallback, workflowControlMode, menu } = useContextSelector(
@@ -138,8 +142,9 @@ const Workflow = () => {
               w={9}
               h={9}
               borderRadius={'50%'}
-              bg={'black'}
-              _hover={{ bg: 'myGray.700' }}
+              bg={'primary.500'}
+              color={'white'}
+              _hover={{ bg: 'primary.600' }}
               aria-label={''}
               boxShadow={'0 4px 10px 0 rgba(19, 51, 107, 0.20), 0 0 1px 0 rgba(19, 51, 107, 0.50)'}
               onClick={() => {
@@ -148,6 +153,24 @@ const Workflow = () => {
             />
           </Box>
           <SearchButton />
+          <Box position={'absolute'} top={44} left={6} zIndex={1}>
+            <Tooltip label="Vibe Workflow AI 助手" placement="right">
+              <IconButton
+                icon={<MyIcon name="optimizer" w={5} />}
+                w={9}
+                h={9}
+                borderRadius={'50%'}
+                bg={isCopilotOpen ? 'myGray.100' : 'white'}
+                color={isCopilotOpen ? 'primary.500' : 'myGray.500'}
+                _hover={{ bg: 'myGray.100', color: 'primary.500' }}
+                aria-label={'vibe workflow copilot'}
+                boxShadow={
+                  '0 4px 10px 0 rgba(19, 51, 107, 0.20), 0 0 1px 0 rgba(19, 51, 107, 0.50)'
+                }
+                onClick={onToggleCopilot}
+              />
+            </Tooltip>
+          </Box>
           <NodeTemplatesModal isOpen={isOpenTemplate} onClose={onCloseTemplate} />
           <NodeTemplatesPopover />
         </>
@@ -191,12 +214,8 @@ const Workflow = () => {
           noWheelClassName={
             !movingCanvas || workflowControlMode === 'drag' ? 'nowheel' : 'nowheel-moving'
           }
-          onMoveStart={() => {
-            setMovingCanvas(true);
-          }}
-          onMoveEnd={() => {
-            setMovingCanvas(false);
-          }}
+          onMoveStart={() => setMovingCanvas(true)}
+          onMoveEnd={() => setMovingCanvas(false)}
         >
           {!!menu && <ContextMenu />}
           <FlowController />
