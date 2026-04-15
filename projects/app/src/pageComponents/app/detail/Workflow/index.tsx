@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { appSystemModuleTemplates } from '@fastgpt/global/core/workflow/template/constants';
 import { useConfirm } from '@fastgpt/web/hooks/useConfirm';
 import { v1Workflow2V2 } from '@/web/core/workflow/adapt';
@@ -7,7 +7,7 @@ import { useContextSelector } from 'use-context-selector';
 import { AppContext, TabEnum } from '../context';
 import { useMount } from 'ahooks';
 import Header from './Header';
-import { Flex } from '@chakra-ui/react';
+import { Box, Flex } from '@chakra-ui/react';
 import { workflowBoxStyles } from '../constants';
 import dynamic from 'next/dynamic';
 import { cloneDeep } from 'lodash';
@@ -16,9 +16,13 @@ import { useTranslation } from 'next-i18next';
 import Flow from '../WorkflowComponents/Flow';
 import { ReactFlowCustomProvider } from '../WorkflowComponents/context/index';
 import { WorkflowUtilsContext } from '../WorkflowComponents/context/workflowUtilsContext';
+import CopilotPanel from '../WorkflowComponents/Flow/copilot';
 
 const Logs = dynamic(() => import('../Logs/index'));
 const PublishChannel = dynamic(() => import('../Publish'));
+
+const COPILOT_DEFAULT_WIDTH = 400;
+const COPILOT_MIN_WIDTH = 280;
 
 const WorkflowEdit = () => {
   const appDetail = useContextSelector(AppContext, (v) => v.appDetail);
@@ -33,6 +37,45 @@ const WorkflowEdit = () => {
   });
 
   const initData = useContextSelector(WorkflowUtilsContext, (v) => v.initData);
+
+  const [isCopilotOpen, setIsCopilotOpen] = useState(true);
+  const [copilotWidth, setCopilotWidth] = useState(COPILOT_DEFAULT_WIDTH);
+
+  // Track drag state without causing re-renders on every mousemove
+  const isDragging = useRef(false);
+  const dragStartX = useRef(0);
+  const dragStartWidth = useRef(COPILOT_DEFAULT_WIDTH);
+
+  const onResizeMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      isDragging.current = true;
+      dragStartX.current = e.clientX;
+      dragStartWidth.current = copilotWidth;
+
+      const maxWidth = Math.floor(window.innerWidth * 0.3);
+
+      const onMouseMove = (ev: MouseEvent) => {
+        if (!isDragging.current) return;
+        const delta = ev.clientX - dragStartX.current;
+        const next = Math.min(
+          Math.max(dragStartWidth.current + delta, COPILOT_MIN_WIDTH),
+          maxWidth
+        );
+        setCopilotWidth(next);
+      };
+
+      const onMouseUp = () => {
+        isDragging.current = false;
+        document.removeEventListener('mousemove', onMouseMove);
+        document.removeEventListener('mouseup', onMouseUp);
+      };
+
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+    },
+    [copilotWidth]
+  );
 
   useMount(() => {
     if (!isV2Workflow) {
@@ -60,7 +103,42 @@ const WorkflowEdit = () => {
       <Header />
 
       {currentTab === TabEnum.appEdit ? (
-        <Flow />
+        <Flex flex={1} minH={0} overflow={'hidden'}>
+          {/* Copilot sidebar — always mounted to preserve conversation state */}
+          <Box
+            w={isCopilotOpen ? `${copilotWidth}px` : '0'}
+            flexShrink={0}
+            bg={'white'}
+            overflow={'hidden'}
+            h={'100%'}
+            transition={'width 0.2s'}
+          >
+            <CopilotPanel onClose={() => setIsCopilotOpen(false)} />
+          </Box>
+
+          {/* Resize handle */}
+          {isCopilotOpen && (
+            <Box
+              w={'4px'}
+              flexShrink={0}
+              h={'100%'}
+              cursor={'col-resize'}
+              bg={'myGray.100'}
+              _hover={{ bg: 'primary.300' }}
+              transition={'background 0.15s'}
+              onMouseDown={onResizeMouseDown}
+              userSelect={'none'}
+            />
+          )}
+
+          {/* Canvas — must be a flex column so Flow's flex='1 0 0' works */}
+          <Flex flex={1} minW={0} flexDirection={'column'}>
+            <Flow
+              isCopilotOpen={isCopilotOpen}
+              onToggleCopilot={() => setIsCopilotOpen((v) => !v)}
+            />
+          </Flex>
+        </Flex>
       ) : (
         <Flex flexDirection={'column'} h={'100%'} mt={'72px'} px={4} pb={4} bg={'white'}>
           {currentTab === TabEnum.publish && <PublishChannel />}
