@@ -1,0 +1,2154 @@
+openapi: 3.0.3
+info:
+  title: FastGPT 数据集集合 API
+  description: 知识库集合（DatasetCollection）的创建、查询、更新、删除接口，含多种数据源导入
+  version: 1.3.0
+
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试环境
+
+security:
+  - SessionToken: []
+  - ApiKey: []
+
+tags:
+  - name: DatasetCollection
+    description: 集合管理（文档、链接、文本等数据源）
+
+paths:
+  /api/core/dataset/collection/create:
+    post:
+      tags: [DatasetCollection]
+      summary: 创建集合（底层接口）
+      operationId: createDatasetCollectionCreate
+      description: |
+        直接创建集合记录，不触发分块和训练流程。适合已有处理好的数据场景。
+        - 如需导入文本并自动训练，请使用 /create/text 接口
+        - 如需导入链接并自动爬取，请使用 /create/link 接口
+        - 需要对目标知识库拥有写权限
+        - type 为 file 时需传 fileId；type 为 link 时需传 rawLink
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, name, type]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 所属知识库ID（必填）
+                  example: "6475b6c7e8f4a23c1d0e9f01"
+                name:
+                  type: string
+                  minLength: 0
+                  description: 集合名称（必填）
+                  example: "产品手册.pdf"
+                type:
+                  type: string
+                  description: 集合类型（必填）
+                  enum:
+                    - folder
+                    - virtual
+                    - file
+                    - link
+                    - externalFile
+                    - apiFile
+                    - images
+                    - table
+                  example: "file"
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: 父集合ID（文件夹ID）
+                fileId:
+                  type: string
+                  minLength: 0
+                  description: 本地文件ID（type=file 时使用）
+                rawLink:
+                  type: string
+                  minLength: 0
+                  description: 原始链接（type=link 时使用）
+                  example: "https://docs.example.com/guide"
+                externalFileId:
+                  type: string
+                  minLength: 0
+                  description: 外部文件ID
+                externalFileUrl:
+                  type: string
+                  minLength: 0
+                  description: 外部导入URL
+                apiFileId:
+                  type: string
+                  minLength: 0
+                  description: API文件ID（type=apiFile 时使用）
+                rawTextLength:
+                  type: integer
+                  minimum: 0
+                  description: 原始文本长度
+                hashRawText:
+                  type: string
+                  minLength: 0
+                  description: 原始文本哈希值（用于去重检测）
+                metadata:
+                  type: object
+                  additionalProperties: true
+                  description: 自定义元数据
+                  example: {"source": "manual", "version": "v2.0"}
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 标签ID列表
+                forbid:
+                  type: boolean
+                  default: false
+                  description: 是否禁用该集合
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 新创建的集合ID
+                        example: "6475b6d8f9e5b34d2e1f0a02"
+
+                    description: allOf 字段
+  /api/core/dataset/collection/list:
+    post:
+      tags: [DatasetCollection]
+      summary: 获取集合列表
+      operationId: createDatasetCollectionList
+      description: |
+        分页获取知识库下的集合列表，支持按目录、关键词、标签过滤。
+        - 默认每页10条，最大100条
+        - 启用 simple 模式时不统计数据量，响应速度更快
+        - filterTags 传空数组时返回无标签的集合
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                  example: "6475b6c7e8f4a23c1d0e9f01"
+                pageNum:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                  description: 页码，从1开始
+                pageSize:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 10
+                  description: 每页数量，最大100
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 父集合ID，null 表示根目录
+                  example:
+                searchText:
+                  type: string
+                  minLength: 0
+                  description: 集合名称搜索关键词
+                  example: "手册"
+                selectFolder:
+                  type: boolean
+                  default: false
+                  description: 是否只返回文件夹类型集合
+                filterTags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 按标签过滤，空数组表示过滤出无标签集合
+                simple:
+                  type: boolean
+                  default: false
+                  description: 简化模式，不统计 dataAmount 和 trainingAmount，速度更快
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          pageNum:
+                            type: integer
+                            minimum: 0
+                            example: 1
+                            description: pageNum 字段
+                          pageSize:
+                            type: integer
+                            minimum: 0
+                            example: 10
+                            description: 每页数量
+                          data:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/CollectionListItem'
+                            description: 响应数据
+                          total:
+                            type: integer
+                            minimum: 0
+                            example: 56
+
+                            description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/detail:
+    get:
+      tags: [DatasetCollection]
+      summary: 获取集合详情
+      operationId: getDatasetCollectionDetail
+      description: 根据ID获取集合的完整详情，包含索引数量、错误数量、关联文件信息等。
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 唯一标识符
+          description: 集合ID
+          example: "6475b6d8f9e5b34d2e1f0a02"
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/CollectionDetail'
+
+                    description: allOf 字段
+  /api/core/dataset/collection/update:
+    post:
+      tags: [DatasetCollection]
+      summary: 更新集合信息
+      operationId: createDatasetCollectionUpdate
+      description: |
+        更新集合的名称、标签、禁用状态，或将集合移动到新目录。
+        - 需要对集合拥有写权限
+        - id 与 externalFileId 二选一，用于定位集合
+        - 设置 forbid=true 对文件夹时，会递归禁用所有子集合
+        - 移动操作（传入 parentId）时，同名集合处理由 overwriteDuplicate 控制
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  minLength: 0
+                  description: 集合ID（与 externalFileId 二选一）
+                  example: "6475b6d8f9e5b34d2e1f0a02"
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（通过 externalFileId 查找时需要）
+                externalFileId:
+                  type: string
+                  minLength: 0
+                  description: 外部文件ID（与 id 二选一，需同时传 datasetId）
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 移动到新目录，null 表示移至根目录
+                name:
+                  type: string
+                  minLength: 0
+                  description: 新集合名称
+                  example: "新产品手册.pdf"
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 新标签ID列表（全量替换）
+                forbid:
+                  type: boolean
+                  description: 禁用状态；对文件夹设置时递归影响子集合
+                overwriteDuplicate:
+                  type: boolean
+                  description: 移动时如目标目录有同名集合，是否覆盖旧集合
+                  default: false
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        example:
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/delete:
+    delete:
+      tags: [DatasetCollection]
+      summary: 删除集合（支持批量）
+      operationId: deleteDatasetCollectionDelete
+      description: |
+        删除一个或多个集合。
+        - 单个删除：通过 query 参数 id 指定
+        - 批量删除：通过 body 的 collectionIds 数组指定
+        - 需要对每个集合拥有写权限
+        - 删除后，集合下的数据（含向量）将被异步清理
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: id
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 0
+            description: 唯一标识符
+          description: 单个集合ID（与 body.collectionIds 二选一）
+          example: "6475b6d8f9e5b34d2e1f0a02"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                collectionIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 批量删除的集合ID列表（与 query.id 二选一）
+                  example: ["id1", "id2", "id3"]
+              description: schema 字段
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        example:
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/text:
+    post:
+      tags: [DatasetCollection]
+      summary: 创建文本集合
+      operationId: createDatasetCollectionCreateText
+      description: |
+        传入文本内容，自动创建集合并推入训练队列进行分块和向量化。
+        - 需要对目标知识库拥有写权限
+        - 文本大小限制：最多 10MB
+        - 分块策略继承自知识库的 chunkSettings
+        - 创建完成后数据处于训练状态，训练完成前不可检索
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, name, text]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                  example: "6475b6c7e8f4a23c1d0e9f01"
+                name:
+                  type: string
+                  minLength: 0
+                  description: 集合名称（必填）
+                  example: "使用说明.txt"
+                text:
+                  type: string
+                  minLength: 0
+                  description: 文本内容（必填，最多10MB）
+                  example: "这是一段需要导入的文本内容..."
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: 父集合ID（文件夹ID）
+                metadata:
+                  type: object
+                  additionalProperties: true
+                  description: 自定义元数据
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 标签ID列表
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建并推入训练队列成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          collectionId:
+                            type: string
+                            minLength: 0
+                            description: 新创建的集合ID
+                            example: "6475b6d8f9e5b34d2e1f0a02"
+                          results:
+                            type: array
+                            description: 训练推送结果列表
+                            items:
+                              $ref: '#/components/schemas/InsertResult'
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/link:
+    post:
+      tags: [DatasetCollection]
+      summary: 创建链接集合
+      operationId: createDatasetCollectionCreateLink
+      description: |
+        传入网页链接，自动爬取内容、创建集合并推入训练队列。
+        - 需要对目标知识库拥有写权限
+        - 支持通过 metadata.webPageSelector 指定 CSS 选择器过滤页面内容
+        - 爬取耗时较长，接口为异步处理（训练完成前不可检索）
+        - 同一链接重复导入不会自动去重，请业务层控制
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, link]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                  example: "6475b6c7e8f4a23c1d0e9f01"
+                link:
+                  type: string
+                  minLength: 0
+                  description: 网页链接（必填）
+                  example: "https://docs.fastgpt.cn/docs/guide/"
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: 父集合ID（文件夹ID）
+                metadata:
+                  type: object
+                  additionalProperties: true
+                  description: 自定义元数据
+                  properties:
+                    webPageSelector:
+                      type: string
+                      minLength: 0
+                      description: CSS 选择器，用于过滤页面有效内容区域
+                      example: ".main-content"
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 标签ID列表
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建并推入训练队列成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          collectionId:
+                            type: string
+                            minLength: 0
+                            description: 新创建的集合ID
+                            example: "6475b6d8f9e5b34d2e1f0a03"
+                          results:
+                            type: array
+                            description: 训练推送结果列表
+                            items:
+                              $ref: '#/components/schemas/InsertResult'
+
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/localFile:
+    post:
+      tags: [DatasetCollection]
+      summary: 上传本地文件创建集合
+      operationId: createDatasetCollectionCreateLocalfile
+      description: |
+        通过 multipart/form-data 上传本地文件，自动创建集合并推入训练队列。
+        - 需要对目标知识库拥有写权限
+        - 文件大小受 uploadFileMaxSize 配置限制
+        - 文件上传到 S3 后创建 file 类型集合
+        - 分块策略继承知识库 chunkSettings
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, file]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                file:
+                  type: string
+                  format: binary
+                  description: 上传的文件（必填）
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: 父集合ID（文件夹ID）
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 标签ID列表
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建并推入训练队列成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/CreateCollectionResult'
+
+                    description: allOf 字段
+  /api/core/dataset/collection/create/fileId:
+    post:
+      tags: [DatasetCollection]
+      summary: 通过已上传文件ID创建集合
+      operationId: createDatasetCollectionCreateFileid
+      description: |
+        使用已上传到 S3 的文件ID创建集合并推入训练队列。
+        - 需要对目标知识库拥有写权限
+        - fileId 必须是合法的 S3 dataset ObjectKey
+        - 文件元数据从 S3 获取
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, fileId]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                fileId:
+                  type: string
+                  minLength: 0
+                  description: S3 文件 ObjectKey（必填）
+                customPdfParse:
+                  type: boolean
+                  description: 是否使用自定义 PDF 解析
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: parentId 字段
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: tags 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建并推入训练队列成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/CreateCollectionResult'
+
+                    description: allOf 字段
+  /api/core/dataset/collection/create/images:
+    post:
+      tags: [DatasetCollection]
+      summary: 上传图片创建集合
+      operationId: createDatasetCollectionCreateImages
+      description: |
+        通过 multipart/form-data 上传多张图片，创建 images 类型集合。
+        - 需要对目标知识库拥有写权限
+        - 知识库必须配置 VLM（视觉语言模型）
+        - 受频率限制：30秒内最多 maxUploadFileCount 个文件
+        - trainingType 强制为 imageParse
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, collectionName]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                collectionName:
+                  type: string
+                  minLength: 0
+                  description: 集合名称（必填）
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: parentId 字段
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                    description: items 字段
+                  description: files 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建并推入训练队列成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/CreateCollectionResult'
+
+                    description: allOf 字段
+  /api/core/dataset/collection/create/apiCollection:
+    post:
+      tags: [DatasetCollection]
+      summary: 通过 API 数据集文件创建集合（V1）
+      operationId: createDatasetCollectionCreateApicollection
+      description: |
+        从 API 数据集中选择单个文件创建集合。
+        - 需要对目标知识库拥有写权限
+        - 通过 API 数据集服务获取文件详情后调用 V2 逻辑
+        - 适用于飞书/语雀/自定义 API 数据集
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, apiFileId]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                apiFileId:
+                  type: string
+                  minLength: 0
+                  description: API 文件ID（必填）
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: parentId 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/apiCollectionV2:
+    post:
+      tags: [DatasetCollection]
+      summary: 通过 API 数据集文件创建集合（V2 批量）
+      operationId: createDatasetCollectionCreateApicollectionv2
+      description: |
+        从 API 数据集中批量选择文件或文件夹创建集合。
+        - 需要对目标知识库拥有写权限
+        - 自动跳过已导入的文件（apiFileId 去重）
+        - 选择文件夹时递归获取所有子文件
+        - 使用 MongoDB 事务保证原子性
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, apiFiles]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                apiFiles:
+                  type: array
+                  description: API 文件列表（必填）
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        minLength: 0
+                        description: 唯一标识符
+                      name:
+                        type: string
+                        minLength: 0
+                        description: 名称
+                      type:
+                        type: string
+                        enum: [file, folder]
+                        description: 类型
+                      hasChild:
+                        type: boolean
+                        description: hasChild 字段
+                    description: items 字段
+                customPdfParse:
+                  type: boolean
+                  description: customPdfParse 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/backup:
+    post:
+      tags: [DatasetCollection]
+      summary: 通过备份 CSV 文件创建集合
+      operationId: createDatasetCollectionCreateBackup
+      description: |
+        上传备份 CSV 文件（格式：q,a,indexes）还原知识库数据。
+        - 需要对目标知识库拥有写权限
+        - 文件必须为 CSV 格式
+        - CSV 首行必须以 "q,a,indexes" 开头
+        - trainingType 强制为 backup
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, file]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                file:
+                  type: string
+                  format: binary
+                  description: 备份 CSV 文件（必填）
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/template:
+    post:
+      tags: [DatasetCollection]
+      summary: 通过模板 CSV 文件创建集合
+      operationId: createDatasetCollectionCreateTemplate
+      description: |
+        上传模板 CSV 文件创建集合，支持自定义列头和增强配置。
+        - 需要对目标知识库拥有写权限
+        - 文件必须为 CSV 格式
+        - CSV 首行必须以 "q,a" 开头且包含 "indexes" 列
+        - 自定义列头不能以 . 或 & 开头
+        - trainingType 为 template
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, file]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                file:
+                  type: string
+                  format: binary
+                  description: 模板 CSV 文件（必填）
+                enhanceConfig:
+                  type: string
+                  minLength: 0
+                  description: 增强配置（JSON 字符串）
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/reTrainingCollection:
+    post:
+      tags: [DatasetCollection]
+      summary: 重新训练集合
+      operationId: createDatasetCollectionCreateRetrainingcollection
+      description: |
+        删除旧集合并使用新参数重新创建，保留文件和图片。
+        - 需要对集合拥有写权限
+        - 使用 MongoDB 事务保证原子性
+        - 保留原文件和图片
+        - 对 template 类型会重新读取文件内容解析
+        - 记录审计日志
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 待重训的集合ID（必填）
+                trainingType:
+                  type: string
+                  enum: [chunk, qa, imageParse, backup, template, databaseSchema]
+                  description: trainingType 字段
+                chunkSize:
+                  type: integer
+                  minimum: 0
+                  description: chunkSize 字段
+                chunkSplitter:
+                  type: string
+                  minLength: 0
+                  description: chunkSplitter 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 重训成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          collectionId:
+                            type: string
+                            minLength: 0
+                            description: 新创建的集合ID
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/custom/fileId:
+    post:
+      tags: [DatasetCollection]
+      summary: 自定义配置文件导入
+      operationId: createDatasetCollectionCreateCustomFileid
+      description: |
+        使用系统预配置的导入模式创建集合，支持自适应配置调整。
+        - 需要对目标知识库拥有写权限
+        - 使用系统 customFileImport 配置的默认模式
+        - 自动检测文件扩展名（支持 txt/md/html/pdf/docx/pptx/xlsx/csv）
+        - doc/ppt/xls 格式需要外部解析服务
+        - 支持重名检测：overwriteDuplicate=true 覆盖，否则加后缀
+        - 自适应调整增强配置（基于模型可用性）
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, fileId]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                fileId:
+                  type: string
+                  minLength: 0
+                  description: 已上传的文件ID（必填）
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: 父集合ID
+                name:
+                  type: string
+                  minLength: 0
+                  description: 自定义名称（默认取文件名）
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: tags 字段
+                overwriteDuplicate:
+                  type: boolean
+                  default: false
+                  description: 同名文件是否覆盖
+                enableEnhance:
+                  type: boolean
+                  default: true
+                  description: 是否启用增强配置
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          collectionId:
+                            type: string
+                            minLength: 0
+                            description: 集合ID
+                          insertLen:
+                            type: integer
+                            minimum: 0
+                            description: insertLen 字段
+                          overwritten:
+                            type: boolean
+                            description: overwritten 字段
+                          deletedCollectionId:
+                            type: string
+                            minLength: 0
+                            description: deletedCollectionId 字段
+                          configAdjustments:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ConfigAdjustment'
+
+                            description: configAdjustments 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/custom/link:
+    post:
+      tags: [DatasetCollection]
+      summary: 自定义配置链接导入
+      operationId: createDatasetCollectionCreateCustomLink
+      description: |
+        使用系统预配置的导入模式导入网页链接。
+        - 需要对目标知识库拥有写权限
+        - 使用系统 customLinkImport 配置的默认模式
+        - 链接格式必须是合法 URL
+        - 自适应调整增强配置（基于模型可用性）
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, link]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                link:
+                  type: string
+                  minLength: 0
+                  description: 网页链接（必填）
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: parentId 字段
+                name:
+                  type: string
+                  minLength: 0
+                  description: 自定义名称
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: tags 字段
+                enableEnhance:
+                  type: boolean
+                  default: true
+                  description: enableEnhance 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          collectionId:
+                            type: string
+                            minLength: 0
+                            description: 集合ID
+                          insertLen:
+                            type: integer
+                            minimum: 0
+                            description: insertLen 字段
+                          configAdjustments:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ConfigAdjustment'
+
+                            description: configAdjustments 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/create/custom/template:
+    post:
+      tags: [DatasetCollection]
+      summary: 自定义模板文件导入
+      operationId: createDatasetCollectionCreateCustomTemplate
+      description: |
+        上传模板文件（CSV/XLS/XLSX），使用系统预配置模式创建集合。
+        - 需要对目标知识库拥有写权限
+        - 支持 csv/xls/xlsx 格式
+        - Excel 文件自动转换为 CSV
+        - 支持重名检测和覆盖
+        - trainingType 为 template
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, file]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                file:
+                  type: string
+                  format: binary
+                  description: 模板文件（csv/xls/xlsx）
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: parentId 字段
+                overwriteDuplicate:
+                  type: boolean
+                  default: false
+                  description: overwriteDuplicate 字段
+                enableEnhance:
+                  type: boolean
+                  default: true
+                  description: enableEnhance 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          collectionId:
+                            type: string
+                            minLength: 0
+                            description: 集合ID
+                          overwritten:
+                            type: boolean
+                            description: overwritten 字段
+                          deletedCollectionId:
+                            type: string
+                            minLength: 0
+
+                            description: deletedCollectionId 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/check/duplicate:
+    post:
+      tags: [DatasetCollection]
+      summary: 检查文件名重复
+      operationId: createDatasetCollectionCheckDuplicate
+      description: |
+        检查指定知识库和目录下是否有同名文件类型集合。
+        - 需要对知识库拥有读权限
+        - 只检查 type=file 的集合
+        - parentId 为空时检查根目录
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId, fileNames]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                parentId:
+                  type: string
+                  minLength: 0
+                  description: 父目录ID，空表示根目录
+                fileNames:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 待检查的文件名列表（必填）
+              description: schema 字段
+      responses:
+        '200':
+          description: 检查成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          duplicateFileNames:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 0
+                              description: items 字段
+                            description: 重复的文件名列表
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/export:
+    post:
+      tags: [DatasetCollection]
+      summary: 导出集合数据为 CSV
+      operationId: createDatasetCollectionExport
+      description: |
+        将集合中的数据块导出为 CSV 文件（q,a 两列）。
+        - 需要对集合拥有读权限，或通过聊天引用鉴权
+        - 支持通过 chatItemDataId 在聊天上下文中鉴权
+        - 最多导出 50000 条数据
+        - 按 chunkIndex 升序排列
+        - 响应为流式 CSV 下载
+        - IP 频率限制：60秒内最多1次
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 集合ID（必填）
+                chatItemDataId:
+                  type: string
+                  minLength: 0
+                  description: 聊天消息数据ID（聊天上下文鉴权时使用）
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: CSV 文件流
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+
+                description: schema 字段
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+                description: 二进制文件流
+                minLength: 0
+  /api/core/dataset/collection/scrollList:
+    post:
+      tags: [DatasetCollection]
+      summary: 滚动分页获取集合列表
+      operationId: createDatasetCollectionScrolllist
+      description: |
+        基于 offset 分页获取集合列表，支持按目录、关键词、标签过滤。
+        - 需要对知识库拥有读权限
+        - pageSize 最大30条
+        - 支持 simple 简化模式（不统计数据量）
+        - 非 simple 模式使用 MongoDB 聚合统计数据量和训练量
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 父集合ID
+                searchText:
+                  type: string
+                  minLength: 0
+                  description: 名称搜索关键词
+                selectFolder:
+                  type: boolean
+                  default: false
+                  description: selectFolder 字段
+                filterTags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: filterTags 字段
+                simple:
+                  type: boolean
+                  default: false
+                  description: simple 字段
+                offset:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                  description: 分页偏移量
+                pageSize:
+                  type: integer
+                  minimum: 1
+                  maximum: 30
+                  default: 10
+                  description: 每页数量
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/CollectionListItem'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+
+                            description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/listV2:
+    post:
+      tags: [DatasetCollection]
+      summary: 获取集合列表（V2 增强版）
+      operationId: createDatasetCollectionListv2
+      description: |
+        增强版集合列表，支持多字段排序、状态过滤和文件夹状态聚合。
+        - 需要对知识库拥有读权限
+        - pageSize 最大100条
+        - 支持按 name/updateTime/createTime/dataAmount 排序
+        - 支持按状态过滤（ready/training/error/notExist）
+        - 文件夹返回 matchingStatuses 数组（递归聚合子文件状态）
+        - 搜索时同时匹配名称和 tableSchema.description
+        - 支持 database 和 structureDocument 类型知识库
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [datasetId]
+              properties:
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库ID（必填）
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: parentId 字段
+                searchText:
+                  type: string
+                  minLength: 0
+                  description: searchText 字段
+                selectFolder:
+                  type: boolean
+                  default: false
+                  description: selectFolder 字段
+                filterTags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: filterTags 字段
+                simple:
+                  type: boolean
+                  default: false
+                  description: simple 字段
+                sortBy:
+                  type: string
+                  enum: [name, updateTime, createTime, dataAmount]
+                  default: updateTime
+                  description: 排序字段
+                sortOrder:
+                  type: string
+                  enum: [asc, desc]
+                  default: desc
+                  description: sortOrder 字段
+                status:
+                  description: 状态过滤（单值或数组）
+                  oneOf:
+                    - type: string
+                      enum: [ready, training, error, notExist]
+                      description: oneOf 字段
+                    - type: array
+                      items:
+                        type: string
+                        enum: [ready, training, error, notExist]
+                        description: items 字段
+                      description: oneOf 字段
+                offset:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                  description: 分页偏移量
+                pageSize:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 10
+                  description: 每页数量
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/CollectionListV2Item'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+
+                            description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/paths:
+    get:
+      tags: [DatasetCollection]
+      summary: 获取集合路径
+      operationId: getDatasetCollectionPaths
+      description: |
+        获取从根目录到指定集合的完整路径（面包屑导航）。
+        - 需要对集合拥有读权限
+        - parentId 为空时返回空数组
+      security:
+        - SessionToken: []
+      parameters:
+        - name: parentId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: parentId 字段
+          description: 集合ID
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ParentTreePathItem'
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/read:
+    post:
+      tags: [DatasetCollection]
+      summary: 获取集合源文件预览 URL
+      operationId: createDatasetCollectionRead
+      description: |
+        获取集合对应源文件的预览 URL。
+        - 需要对集合拥有读权限，或通过聊天引用鉴权
+        - file 类型：返回 S3 预签名 URL（1小时有效）
+        - link 类型：返回原始链接
+        - apiFile 类型：通过 API 数据集服务获取预览 URL
+        - externalFile 类型：返回外部文件 URL
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 集合ID（必填）
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                chatItemDataId:
+                  type: string
+                  minLength: 0
+                  description: chatItemDataId 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          type:
+                            type: string
+                            enum: [url]
+                            description: 类型
+                          value:
+                            type: string
+                            minLength: 0
+                            description: 预览 URL
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/sync:
+    post:
+      tags: [DatasetCollection]
+      summary: 同步集合
+      operationId: createDatasetCollectionSync
+      description: |
+        重新同步集合内容（适用于 link 和 apiFile 类型集合）。
+        - 需要对集合拥有写权限
+        - 检查原始文本是否变更，相同则跳过
+        - 变更时创建新集合、删除旧集合
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 集合ID（必填）
+              description: schema 字段
+      responses:
+        '200':
+          description: 同步完成
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/collection/trainingDetail:
+    get:
+      tags: [DatasetCollection]
+      summary: 获取集合训练详情
+      operationId: getDatasetCollectionTrainingdetail
+      description: |
+        获取集合的训练进度详情，包括各模式的队列数、训练数、错误数。
+        - 需要对集合拥有读权限
+        - 返回全局排队数（该集合前面排队的任务数量）
+        - 返回各训练模式分别的计数
+        - 返回已训练完成的数据块总数
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: collectionId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 集合ID
+          description: 集合ID
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/TrainingDetailResponse'
+
+
+                    description: allOf 字段
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 平台根密钥，拥有最高权限
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户会话令牌
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: "API Key，通过 Authorization: Bearer <key> 传递"
+
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: "OK"
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: "操作成功"
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 响应数据
+      description: CommonResponse 数据结构
+
+    CollectionListItem:
+      type: object
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          example: "6475b6d8f9e5b34d2e1f0a02"
+          description: 唯一标识符
+        name:
+          type: string
+          minLength: 0
+          example: "产品手册.pdf"
+          description: 名称
+        type:
+          type: string
+          enum:
+            - folder
+            - virtual
+            - file
+            - link
+            - externalFile
+            - apiFile
+            - images
+            - table
+          description: 类型
+        parentId:
+          type: string
+          minLength: 0
+          nullable: true
+          description: parentId 字段
+        tmbId:
+          type: string
+          minLength: 0
+          description: 创建者团队成员ID
+        forbid:
+          type: boolean
+          description: 是否已禁用
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+        updateTime:
+          type: string
+          format: date-time
+          description: 更新时间
+        trainingType:
+          type: string
+          description: 训练类型
+          enum:
+            - chunk
+            - qa
+            - imageParse
+            - backup
+            - template
+            - databaseSchema
+        fileId:
+          type: string
+          minLength: 0
+          description: 关联文件ID（type=file 时有值）
+        rawLink:
+          type: string
+          minLength: 0
+          description: 原始链接（type=link 时有值）
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 0
+            description: items 字段
+          description: 标签ID列表
+        externalFileId:
+          type: string
+          minLength: 0
+          description: 外部文件ID
+        dataAmount:
+          type: integer
+          minimum: 0
+          description: 已完成训练的数据块数量（simple=true 时不返回）
+          example: 128
+        trainingAmount:
+          type: integer
+          minimum: 0
+          description: 待训练的数据块数量（simple=true 时不返回）
+          example: 5
+        permission:
+          type: object
+          additionalProperties: true
+          description: 当前用户对该集合的权限信息
+
+      description: CollectionListItem 数据结构
+    CollectionDetail:
+      allOf:
+        - $ref: '#/components/schemas/CollectionListItem'
+        - type: object
+          properties:
+            indexAmount:
+              type: integer
+              minimum: 0
+              description: 向量索引总数量
+              example: 256
+            errorCount:
+              type: integer
+              minimum: 0
+              description: 训练失败的数据块数量
+              example: 2
+            file:
+              type: object
+              additionalProperties: true
+              description: 关联文件信息（type=file 时有值）
+              properties:
+                _id:
+                  type: string
+                  minLength: 0
+                  description: 唯一标识符
+                filename:
+                  type: string
+                  minLength: 0
+                  example: "产品手册.pdf"
+                  description: filename 字段
+                contentType:
+                  type: string
+                  minLength: 0
+                  example: "application/pdf"
+                  description: contentType 字段
+            rawTextLength:
+              type: integer
+              minimum: 0
+              description: 原始文本长度（字符数）
+            hashRawText:
+              type: string
+              minLength: 0
+              description: 原始文本哈希值
+            metadata:
+              type: object
+              description: 自定义元数据
+
+              additionalProperties: true
+          description: allOf 字段
+      description: CollectionDetail 数据结构
+    InsertResult:
+      type: object
+      properties:
+        insertLen:
+          type: integer
+          minimum: 0
+          description: 实际推入训练队列的条数
+          example: 15
+        overToken:
+          type: boolean
+          description: 是否有超出 token 限制的块
+        repeat:
+          type: integer
+          minimum: 0
+          description: 重复数据块数量
+        error:
+          type: integer
+          minimum: 0
+          description: 错误数量
+
+
+      description: InsertResult 数据结构
+    CreateCollectionResult:
+      type: object
+      properties:
+        collectionId:
+          type: string
+          minLength: 0
+          description: 新创建的集合ID
+          example: "6475b6d8f9e5b34d2e1f0a02"
+        results:
+          type: array
+          description: 训练推送结果列表
+          items:
+            $ref: '#/components/schemas/InsertResult'
+
+      description: CreateCollectionResult 数据结构
+    ConfigAdjustment:
+      type: object
+      properties:
+        field:
+          type: string
+          minLength: 0
+          description: 调整的配置字段名
+        originalValue:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 原始配置值
+        adjustedValue:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 调整后的值
+        reason:
+          type: string
+          minLength: 0
+          description: 调整原因
+
+      description: ConfigAdjustment 数据结构
+    ParentTreePathItem:
+      type: object
+      properties:
+        parentId:
+          type: string
+          minLength: 0
+          description: 节点ID
+        parentName:
+          type: string
+          minLength: 0
+          description: 节点名称
+
+      description: ParentTreePathItem 数据结构
+    CollectionListV2Item:
+      allOf:
+        - $ref: '#/components/schemas/CollectionListItem'
+        - type: object
+          properties:
+            status:
+              type: string
+              description: 集合状态（非文件夹类型）
+              enum: [ready, training, error, notExist]
+            matchingStatuses:
+              type: array
+              description: 文件夹包含的子文件状态集合（仅文件夹类型）
+              items:
+                type: string
+                enum: [ready, training, error, notExist]
+                description: items 字段
+            hasError:
+              type: boolean
+              description: 是否有训练错误
+            indexAmount:
+              type: integer
+              minimum: 0
+              description: 向量索引数量
+            tableSchemaDescription:
+              type: string
+              minLength: 0
+              description: 数据库表描述（仅 database 类型知识库）
+            rows:
+              type: integer
+              minimum: 0
+              description: 行数（仅 structureDocument 类型知识库）
+            cols:
+              type: integer
+              minimum: 0
+              description: 列数（仅 structureDocument 类型知识库）
+
+          description: allOf 字段
+      description: CollectionListV2Item 数据结构
+    TrainingDetailResponse:
+      type: object
+      properties:
+        trainingType:
+          type: string
+          description: 集合训练类型
+          enum: [chunk, qa, imageParse, backup, template, databaseSchema]
+        advancedTraining:
+          type: object
+          additionalProperties: true
+          description: 高级训练配置
+          properties:
+            customPdfParse:
+              type: boolean
+              description: customPdfParse 字段
+            imageIndex:
+              type: boolean
+              description: imageIndex 字段
+            autoIndexes:
+              type: boolean
+              description: autoIndexes 字段
+            hypeIndexes:
+              type: boolean
+              description: hypeIndexes 字段
+            small2bigIndexes:
+              type: boolean
+              description: small2bigIndexes 字段
+        queuedCounts:
+          type: object
+          description: 全局排队数（该集合前面的各模式任务数）
+          additionalProperties: true
+        trainingCounts:
+          type: object
+          description: 该集合各模式训练中的任务数
+          additionalProperties: true
+        errorCounts:
+          type: object
+          description: 该集合各模式错误的任务数
+          additionalProperties: true
+        trainedCount:
+          type: integer
+          minimum: 0
+          description: 已训练完成的数据块总数
+      description: TrainingDetailResponse 数据结构

@@ -1,0 +1,1160 @@
+openapi: 3.0.3
+info:
+  title: FastGPT Plugin Management API
+  description: FastGPT 插件管理接口
+  version: 1.3.0
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试环境
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+    ApiKey:
+      type: http
+      scheme: bearer
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 响应数据
+      description: CommonResponse 数据结构
+    PluginToolTag:
+      type: object
+      properties:
+        tagId:
+          type: string
+          minLength: 0
+          description: tagId 字段
+        tagName:
+          type: string
+          minLength: 0
+          description: tagName 字段
+        tagOrder:
+          type: number
+          minimum: 0
+          description: tagOrder 字段
+        isSystem:
+          type: boolean
+          description: isSystem 字段
+      description: PluginToolTag 数据结构
+paths:
+  /api/core/plugin/admin/installWithUrl:
+    post:
+      summary: 通过 URL 安装插件（管理员）
+      operationId: createPluginAdminInstallwithurl
+      description: 通过下载 URL 列表安装插件。认证 authSystemAdmin。downloadUrls 不能为空
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [downloadUrls]
+              properties:
+                downloadUrls:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: downloadUrls 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/marketplace/installed:
+    get:
+      summary: 获取已安装插件列表（管理员）
+      operationId: getPluginAdminMarketplaceInstalled
+      description: 获取系统已安装插件。认证 authSystemAdmin。返回 id 已去除 systemTool- 前缀
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [tool]
+            description: 类型
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                  minLength: 0
+                                  description: 唯一标识符
+                                version:
+                                  type: string
+                                  minLength: 0
+                                  description: version 字段
+                                name:
+                                  type: string
+                                  minLength: 0
+                                  description: 名称
+                                description:
+                                  type: string
+                                  minLength: 0
+                                  description: 描述信息
+                                icon:
+                                  type: string
+                                  minLength: 0
+                                  description: icon 字段
+                                author:
+                                  type: string
+                                  minLength: 0
+                                  description: author 字段
+                                tags:
+                                  type: array
+                                  items:
+                                    type: string
+                                    minLength: 0
+                                    description: items 字段
+                                  description: tags 字段
+                              description: items 字段
+                            description: 列表数据
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/pkg/presign:
+    get:
+      summary: 获取插件包上传预签名 URL（管理员）
+      operationId: getPluginAdminPkgPresign
+      description: 获取预签名 URL。认证 authSystemAdmin。filename 不能为空
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: filename
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: filename 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          postURL:
+                            type: string
+                            minLength: 0
+                            description: postURL 字段
+                          formData:
+                            type: object
+                            additionalProperties:
+                              type: string
+                              minLength: 0
+                            description: formData 字段
+                          objectName:
+                            type: string
+                            minLength: 0
+                            description: objectName 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/pkg/parse:
+    get:
+      summary: 解析已上传的插件包（管理员）
+      operationId: getPluginAdminPkgParse
+      description: 解析插件包返回工具列表。认证 authSystemAdmin。objectName 不能为空
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: objectName
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: objectName 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            toolId:
+                              type: string
+                              minLength: 0
+                              description: toolId 字段
+                            name:
+                              type: string
+                              minLength: 0
+                              description: 名称
+                            description:
+                              type: string
+                              minLength: 0
+                              description: 描述信息
+                            icon:
+                              type: string
+                              minLength: 0
+                              description: icon 字段
+                            parentId:
+                              type: string
+                              minLength: 0
+                              description: parentId 字段
+                            tags:
+                              type: array
+                              items:
+                                type: string
+                                minLength: 0
+                                description: items 字段
+                              description: tags 字段
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/pkg/confirm:
+    post:
+      summary: 确认安装插件包工具（管理员）
+      operationId: createPluginAdminPkgConfirm
+      description: 确认安装工具。认证 authSystemAdmin。toolIds 不能为空
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [toolIds]
+              properties:
+                toolIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: toolIds 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/pkg/delete:
+    delete:
+      summary: 删除插件包工具（管理员）
+      operationId: deletePluginAdminPkgDelete
+      description: 删除插件包工具及团队安装记录。认证 authSystemAdmin
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: toolId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: toolId 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/list:
+    get:
+      summary: 获取系统工具列表（管理员）
+      operationId: getPluginAdminToolList
+      description: 获取工具列表，支持按 parentId 过滤。认证 authSystemAdmin
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: parentId
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 0
+            description: parentId 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              minLength: 0
+                              description: 唯一标识符
+                            name:
+                              type: string
+                              minLength: 0
+                              description: 名称
+                            intro:
+                              type: string
+                              minLength: 0
+                              description: 简介
+                            avatar:
+                              type: string
+                              minLength: 0
+                              description: 头像URL
+                            isFolder:
+                              type: boolean
+                              description: isFolder 字段
+                            hasSecretInput:
+                              type: boolean
+                              description: hasSecretInput 字段
+                            tags:
+                              type: array
+                              items:
+                                type: string
+                                minLength: 0
+                                description: items 字段
+                              description: tags 字段
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/detail:
+    get:
+      summary: 获取系统工具详情（管理员）
+      operationId: getPluginAdminToolDetail
+      description: 获取工具完整详情。认证 authSystemAdmin。不存在返回错误
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: toolId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: toolId 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            minLength: 0
+                            description: 唯一标识符
+                          name:
+                            type: string
+                            minLength: 0
+                            description: 名称
+                          intro:
+                            type: string
+                            minLength: 0
+                            description: 简介
+                          inputListVal:
+                            type: object
+                            additionalProperties: true
+                            description: inputListVal 字段
+                          childTools:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                pluginId:
+                                  type: string
+                                  minLength: 0
+                                  description: pluginId 字段
+                                name:
+                                  type: string
+                                  minLength: 0
+                                  description: 名称
+                                systemKeyCost:
+                                  type: number
+                                  minimum: 0
+                                  description: systemKeyCost 字段
+                              description: items 字段
+                            description: childTools 字段
+                          tags:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 0
+                              description: items 字段
+                            description: tags 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/update:
+    post:
+      summary: 更新系统工具配置（管理员）
+      operationId: createPluginAdminToolUpdate
+      description: 更新工具配置。认证 authSystemAdmin。pluginId 必填
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [pluginId]
+              properties:
+                pluginId:
+                  type: string
+                  minLength: 0
+                  description: pluginId 字段
+                status:
+                  type: integer
+                  enum: [1, 2, 3]
+                  description: 状态
+                defaultInstalled:
+                  type: boolean
+                  description: defaultInstalled 字段
+                originCost:
+                  type: number
+                  minimum: 0
+                  description: originCost 字段
+                currentCost:
+                  type: number
+                  minimum: 0
+                  description: currentCost 字段
+                systemKeyCost:
+                  type: number
+                  minimum: 0
+                  description: systemKeyCost 字段
+                hasTokenFee:
+                  type: boolean
+                  description: hasTokenFee 字段
+                inputListVal:
+                  type: object
+                  additionalProperties: true
+                  description: inputListVal 字段
+                childTools:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      pluginId:
+                        type: string
+                        minLength: 0
+                        description: pluginId 字段
+                      systemKeyCost:
+                        type: number
+                        minimum: 0
+                        description: systemKeyCost 字段
+                    description: items 字段
+                  description: childTools 字段
+                promoteTags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: promoteTags 字段
+                name:
+                  type: string
+                  minLength: 0
+                  description: 名称
+                avatar:
+                  type: string
+                  minLength: 0
+                  description: 头像URL
+                intro:
+                  type: string
+                  minLength: 0
+                  description: 简介
+                tagIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: tagIds 字段
+                associatedPluginId:
+                  type: string
+                  minLength: 0
+                  description: associatedPluginId 字段
+                userGuide:
+                  type: string
+                  minLength: 0
+                  description: userGuide 字段
+                author:
+                  type: string
+                  minLength: 0
+                  description: author 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/updateOrder:
+    post:
+      summary: 更新工具排序（管理员）
+      operationId: createPluginAdminToolUpdateorder
+      description: 批量更新工具排序。认证 authSystemAdmin
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [plugins]
+              properties:
+                plugins:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      pluginId:
+                        type: string
+                        minLength: 0
+                        description: pluginId 字段
+                      pluginOrder:
+                        type: number
+                        minimum: 0
+                        description: pluginOrder 字段
+                    description: items 字段
+                  description: plugins 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/delete:
+    delete:
+      summary: 删除系统工具（管理员）
+      operationId: deletePluginAdminToolDelete
+      description: 删除工具及团队安装记录。认证 authSystemAdmin
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: toolId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: toolId 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/app/create:
+    post:
+      summary: 创建自定义应用型工具（管理员）
+      operationId: createPluginAdminToolAppCreate
+      description: 创建 commercial 类型工具。认证 authSystemAdmin
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 0
+                  description: 名称
+                avatar:
+                  type: string
+                  minLength: 0
+                  description: 头像URL
+                intro:
+                  type: string
+                  minLength: 0
+                  description: 简介
+                tagIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: tagIds 字段
+                associatedPluginId:
+                  type: string
+                  minLength: 0
+                  description: associatedPluginId 字段
+                status:
+                  type: integer
+                  minimum: 0
+                  description: 状态
+                defaultInstalled:
+                  type: boolean
+                  description: defaultInstalled 字段
+                originCost:
+                  type: number
+                  minimum: 0
+                  description: originCost 字段
+                currentCost:
+                  type: number
+                  minimum: 0
+                  description: currentCost 字段
+                systemKeyCost:
+                  type: number
+                  minimum: 0
+                  description: systemKeyCost 字段
+                hasTokenFee:
+                  type: boolean
+                  description: hasTokenFee 字段
+                userGuide:
+                  type: string
+                  minLength: 0
+                  description: userGuide 字段
+                author:
+                  type: string
+                  minLength: 0
+                  description: author 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/app/systemApps:
+    post:
+      summary: 搜索可关联系统应用（管理员）
+      operationId: createPluginAdminToolAppSystemapps
+      description: 搜索 workflowTool 类型应用。认证 authSystemAdmin
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                searchKey:
+                  type: string
+                  minLength: 0
+                  description: searchKey 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id:
+                              type: string
+                              minLength: 0
+                              description: 唯一标识符
+                            avatar:
+                              type: string
+                              minLength: 0
+                              description: 头像URL
+                            name:
+                              type: string
+                              minLength: 0
+                              description: 名称
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/tag/create:
+    post:
+      summary: 创建工具标签（管理员）
+      operationId: createPluginAdminToolTagCreate
+      description: 创建新标签。认证 authSystemAdmin。tagName 不能为空
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [tagName]
+              properties:
+                tagName:
+                  type: string
+                  minLength: 0
+                  description: tagName 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: "#/components/schemas/PluginToolTag"
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/tag/delete:
+    delete:
+      summary: 删除工具标签（管理员）
+      operationId: deletePluginAdminToolTagDelete
+      description: 删除标签并从工具中移除引用。认证 authSystemAdmin
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: tagId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: tagId 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/tag/update:
+    post:
+      summary: 更新工具标签（管理员）
+      operationId: createPluginAdminToolTagUpdate
+      description: 更新标签名称。认证 authSystemAdmin。tagId 和 tagName 必填
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [tagId, tagName]
+              properties:
+                tagId:
+                  type: string
+                  minLength: 0
+                  description: tagId 字段
+                tagName:
+                  type: string
+                  minLength: 0
+                  description: tagName 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/admin/tool/tag/updateOrder:
+    post:
+      summary: 更新标签排序（管理员）
+      operationId: createPluginAdminToolTagUpdateorder
+      description: 批量更新标签排序。认证 authSystemAdmin
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [tags]
+              properties:
+                tags:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      tagId:
+                        type: string
+                        minLength: 0
+                        description: tagId 字段
+                      tagName:
+                        type: string
+                        minLength: 0
+                        description: tagName 字段
+                      tagOrder:
+                        type: number
+                        minimum: 0
+                        description: tagOrder 字段
+                      isSystem:
+                        type: boolean
+                        description: isSystem 字段
+                    description: items 字段
+                  description: tags 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/team/list:
+    get:
+      summary: 获取团队可用插件列表
+      operationId: getPluginTeamList
+      description: 获取团队可用插件。认证 SessionToken。仅顶级工具，仅 type=tool
+      security:
+        - SessionToken: []
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [tool]
+            description: 类型
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              minLength: 0
+                              description: 唯一标识符
+                            name:
+                              type: string
+                              minLength: 0
+                              description: 名称
+                            intro:
+                              type: string
+                              minLength: 0
+                              description: 简介
+                            status:
+                              type: integer
+                              minimum: 0
+                              description: 状态
+                            installed:
+                              type: boolean
+                              description: installed 字段
+                            isPromoted:
+                              type: boolean
+                              description: isPromoted 字段
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/team/toggleInstall:
+    post:
+      summary: 安装/卸载插件
+      operationId: createPluginTeamToggleinstall
+      description: 切换安装状态。认证 SessionToken (ReadPermissionVal)
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [pluginId, type, installed]
+              properties:
+                pluginId:
+                  type: string
+                  minLength: 0
+                  description: pluginId 字段
+                type:
+                  type: string
+                  enum: [tool]
+                  description: 类型
+                installed:
+                  type: boolean
+                  description: installed 字段
+              description: schema 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/team/toolDetail:
+    get:
+      summary: 获取团队工具详情
+      operationId: getPluginTeamTooldetail
+      description: 获取工具详情含IO定义。认证 SessionToken。不存在返回错误
+      security:
+        - SessionToken: []
+      parameters:
+        - name: toolId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: toolId 字段
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          tools:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                name:
+                                  type: string
+                                  minLength: 0
+                                  description: 名称
+                                intro:
+                                  type: string
+                                  minLength: 0
+                                  description: 简介
+                                icon:
+                                  type: string
+                                  minLength: 0
+                                  description: icon 字段
+                                versionList:
+                                  type: array
+                                  items:
+                                    type: object
+                                    additionalProperties: true
+                                    description: items 字段
+                                  description: versionList 字段
+                              description: items 字段
+                            description: tools 字段
+                          downloadUrl:
+                            type: string
+                            minLength: 0
+                            description: downloadUrl 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/plugin/toolTag/list:
+    get:
+      summary: 获取插件标签列表
+      operationId: getPluginTooltagList
+      description: 获取有效标签按 tagOrder 升序。认证 SessionToken
+      security:
+        - SessionToken: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CommonResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/PluginToolTag"
+                        description: 响应数据
+                    description: allOf 字段

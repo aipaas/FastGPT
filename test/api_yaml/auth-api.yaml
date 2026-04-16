@@ -1,0 +1,1566 @@
+openapi: 3.0.3
+info:
+  title: FastGPT 用户认证 API
+  description: |
+    FastGPT 用户认证模块，提供管理员生成Token、预登录、密码登录、Token验证、登出及用户信息更新等能力。
+
+    ## 认证方式
+    - **RootKey**：系统级操作，通过请求头 `rootkey` 传递，值来自环境变量 `ROOT_KEY`
+    - **SessionToken**：用户会话认证，通过请求头 `token` 传递，格式 `userId:randomString`，有效期7天
+  version: 1.3.0
+  contact:
+    name: FastGPT Team
+
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试服务器
+
+tags:
+  - name: 用户认证
+    description: 用户登录、登出及账号管理接口
+  - name: 管理员操作
+    description: 管理员级别的用户和团队管理操作
+  - name: 团队管理
+    description: 团队信息更新、计划状态、第三方集成
+  - name: 团队配额限制
+    description: 团队各类资源配额检查接口
+
+paths:
+  /api/support/user/account/adminGenerateToken:
+    post:
+      tags:
+        - 用户认证
+      summary: 管理员生成用户 Token
+      operationId: createUserAccountAdmingeneratetoken
+      description: |
+        管理员使用 Root Key 为指定用户生成登录 Token，支持三种定位模式：
+        1. 通过 `username` 查找用户
+        2. 通过 `username` + `teamId` 定位特定团队中的成员
+        3. 通过 `tmbId` 直接指定团队成员
+
+        **限制说明**：
+        - 必须提供 `username` 或 `tmbId` 之一，否则返回参数错误
+        - 指定用户不存在时返回 404
+        - 用户已被禁用时返回 403
+        - 生成的 Token 有效期为 7 天
+      security:
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  minLength: 0
+                  description: 用户名（与 tmbId 二选一）
+                  example: admin@example.com
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 指定团队ID（配合 username 使用，定位特定团队）
+                  example: 64a1b2c3d4e5f6a7b8c9d0e1
+                tmbId:
+                  type: string
+                  minLength: 0
+                  description: 直接指定团队成员ID（与 username 二选一）
+                  example: 64a1b2c3d4e5f6a7b8c9d0e2
+              description: schema 字段
+            examples:
+              by_username:
+                summary: 通过用户名
+                value:
+                  username: admin@example.com
+              by_username_and_teamId:
+                summary: 通过用户名和团队ID
+                value:
+                  username: admin@example.com
+                  teamId: 64a1b2c3d4e5f6a7b8c9d0e1
+              by_tmbId:
+                summary: 直接通过 tmbId
+                value:
+                  tmbId: 64a1b2c3d4e5f6a7b8c9d0e2
+      responses:
+        '200':
+          description: 生成 Token 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/LoginResult'
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  token: 64a1b2c3d4e5f6a7b8c9d0e1:abc123xyz456
+                  userId: 64a1b2c3d4e5f6a7b8c9d0e1
+                  username: admin@example.com
+                  teamId: 64a1b2c3d4e5f6a7b8c9d0e2
+                  tmbId: 64a1b2c3d4e5f6a7b8c9d0e3
+                  teamName: 默认团队
+                  memberName: 管理员
+                  avatar: /imgs/default-avatar.png
+                  role: owner
+                  status: active
+                  permission:
+                    hasManagePer: true
+                    hasWritePer: true
+                    isOwner: true
+                    hasAppCreatePer: true
+                    hasDatasetCreatePer: true
+                    hasApikeyCreatePer: true
+                  balance: 1000
+        '400':
+          description: 参数错误（未提供 username 或 tmbId）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 用户已被禁用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 用户不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/user/account/preLogin:
+    get:
+      tags:
+        - 用户认证
+      summary: 预登录获取验证码
+      operationId: getUserAccountPrelogin
+      description: |
+        仅适用于私有部署的简化登录流程。调用该接口可获取一个6位字符验证码，用于后续密码登录步骤。
+
+        **限制说明**：
+        - 验证码有效期为 30 秒
+        - 该接口无需认证，适合私有部署环境
+      security: []
+      parameters:
+        - name: username
+          in: query
+          required: true
+          description: 用户名（通常为邮箱或手机号）
+          schema:
+            type: string
+            minLength: 0
+            example: admin@example.com
+            description: username 字段
+      responses:
+        '200':
+          description: 获取验证码成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          code:
+                            type: string
+                            minLength: 0
+                            description: 6位字符验证码，有效期30秒
+                            example: a1b2c3
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  code: a1b2c3
+        '400':
+          description: 参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/user/account/loginByPassword:
+    post:
+      tags:
+        - 用户认证
+      summary: 用户名密码登录
+      operationId: createUserAccountLoginbypassword
+      description: |
+        使用用户名、密码（MD5哈希）和预登录验证码进行登录。
+
+        **限制说明**：
+        - IP 频率限制：每个 IP 最多 10次/120秒
+        - 企业微信绑定用户不可使用密码登录
+        - 密码字段需先进行 MD5 哈希处理后传输
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - username
+                - password
+                - code
+              properties:
+                username:
+                  type: string
+                  minLength: 0
+                  description: 用户名（邮箱或手机号）
+                  example: admin@example.com
+                password:
+                  type: string
+                  minLength: 0
+                  description: 密码的 MD5 哈希值（32位小写十六进制）
+                  example: e10adc3949ba59abbe56e057f20f883e
+                code:
+                  type: string
+                  minLength: 0
+                  description: 通过 preLogin 接口获取的6位验证码
+                  example: a1b2c3
+                language:
+                  type: string
+                  minLength: 0
+                  description: 界面语言，默认 zh-CN
+                  default: zh-CN
+                  example: zh-CN
+              description: schema 字段
+            example:
+              username: admin@example.com
+              password: e10adc3949ba59abbe56e057f20f883e
+              code: a1b2c3
+              language: zh-CN
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          user:
+                            $ref: '#/components/schemas/UserType'
+                          token:
+                            type: string
+                            minLength: 0
+                            description: 会话 Token，格式 userId:randomString，有效期7天
+                            example: 64a1b2c3d4e5f6a7b8c9d0e1:abc123xyz456
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  token: 64a1b2c3d4e5f6a7b8c9d0e1:abc123xyz456
+                  user:
+                    _id: 64a1b2c3d4e5f6a7b8c9d0e1
+                    username: admin@example.com
+                    avatar: /imgs/default-avatar.png
+                    timezone: Asia/Shanghai
+                    promotionRate: 0
+        '429':
+          description: 请求频率超限（IP限制10次/120秒）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 企业微信用户不可使用密码登录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 用户名或密码错误，或验证码无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/user/account/tokenLogin:
+    get:
+      tags:
+        - 用户认证
+      summary: Token 验证登录
+      operationId: getUserAccountTokenlogin
+      description: |
+        通过 Session Token 验证登录状态并获取当前用户完整信息。
+        通常用于页面刷新时自动恢复登录状态。
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: Token 有效，返回用户信息
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/UserType'
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  _id: 64a1b2c3d4e5f6a7b8c9d0e1
+                  username: admin@example.com
+                  avatar: /imgs/default-avatar.png
+                  timezone: Asia/Shanghai
+                  promotionRate: 0
+        '401':
+          description: Token 无效或已过期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/user/account/loginout:
+    post:
+      tags:
+        - 用户认证
+      summary: 用户登出
+      operationId: createUserAccountLoginout
+      description: |
+        登出当前用户，清除服务端全部 Session 记录。
+        登出后原 Token 立即失效。
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 登出成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        description: 登出无返回数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+        '401':
+          description: Token 无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/user/account/update:
+    post:
+      tags:
+        - 用户认证
+      summary: 更新用户个人信息
+      operationId: createUserAccountUpdate
+      description: |
+        更新当前登录用户的个人信息，支持修改头像、时区和界面语言。
+        所有字段均为可选，仅传入需要修改的字段。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                avatar:
+                  type: string
+                  minLength: 0
+                  description: 头像 URL
+                  example: https://example.com/avatar.png
+                timezone:
+                  type: string
+                  minLength: 0
+                  description: 时区标识，遵循 IANA 时区数据库格式
+                  example: Asia/Shanghai
+                language:
+                  type: string
+                  minLength: 0
+                  description: 界面语言
+                  example: zh-CN
+              description: schema 字段
+            example:
+              avatar: https://example.com/avatar.png
+              timezone: Asia/Shanghai
+              language: zh-CN
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 空对象
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data: {}
+        '401':
+          description: Token 无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/user/account/checkPswExpired:
+    get:
+      tags:
+        - 用户认证
+      summary: 检查密码是否过期
+      operationId: getUserAccountCheckpswexpired
+      description: |
+        检查当前登录用户的密码是否已过期。
+        返回 `true` 表示密码已过期，需要重置密码；返回 `false` 表示密码有效。
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 检查成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: boolean
+                        description: true 表示密码已过期
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data: false
+        '401':
+          description: Token 无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ================================
+  # 管理员操作
+  # ================================
+
+  /api/support/user/account/adminGetUserTeams:
+    get:
+      tags:
+        - 管理员操作
+      summary: 管理员获取用户的所有团队列表
+      operationId: getUserAccountAdmingetuserteams
+      description: |
+        管理员接口：获取指定用户加入的所有团队列表。支持 GET 和 POST 两种请求方式。
+
+        **认证要求**：仅 Root Key
+
+        **功能说明**：
+        - 查询指定用户加入的所有团队
+        - 返回团队 ID、名称、成员状态等信息
+        - 支持按成员状态过滤
+        - 用于多团队模式下选择目标团队
+      security:
+        - RootKey: []
+      parameters:
+        - name: username
+          in: query
+          required: true
+          description: 目标用户名
+          schema:
+            type: string
+            minLength: 0
+            description: username 字段
+        - name: status
+          in: query
+          required: false
+          description: 按成员状态过滤（默认 active）
+          schema:
+            type: string
+            enum: [active, forbidden, leave]
+            default: active
+            description: 状态
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          userId:
+                            type: string
+                            minLength: 0
+                            description: 用户ID
+                          username:
+                            type: string
+                            minLength: 0
+                            description: username 字段
+                          teams:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                tmbId:
+                                  type: string
+                                  minLength: 0
+                                  description: 团队成员ID
+                                teamId:
+                                  type: string
+                                  minLength: 0
+                                  description: 团队ID
+                                teamName:
+                                  type: string
+                                  minLength: 0
+                                  description: teamName 字段
+                                teamAvatar:
+                                  type: string
+                                  minLength: 0
+                                  description: teamAvatar 字段
+                                memberName:
+                                  type: string
+                                  minLength: 0
+                                  description: memberName 字段
+                                role:
+                                  type: string
+                                  minLength: 0
+                                  description: role 字段
+                                status:
+                                  type: string
+                                  minLength: 0
+                                  description: 状态
+                                createTime:
+                                  type: string
+                                  format: date-time
+                                  description: 创建时间
+                                balance:
+                                  type: number
+                                  minimum: 0
+                                  description: balance 字段
+                              description: items 字段
+                            description: teams 字段
+                          totalCount:
+                            type: integer
+                            minimum: 0
+                            description: totalCount 字段
+                          activeCount:
+                            type: integer
+                            minimum: 0
+                            description: activeCount 字段
+                        description: 响应数据
+                    description: allOf 字段
+        '400':
+          description: 缺少 username 参数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 用户不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/user/account/resetExpiredPsw:
+    post:
+      tags:
+        - 用户认证
+      summary: 重置过期密码
+      operationId: createUserAccountResetexpiredpsw
+      description: |
+        当用户密码已过期时，使用此接口重置密码。仅在密码确实已过期时可调用。
+        重置成功后，除当前会话外的所有其他会话将被清除。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - newPsw
+              properties:
+                newPsw:
+                  type: string
+                  minLength: 0
+                  description: 新密码（MD5 哈希值）
+              description: schema 字段
+      responses:
+        '200':
+          description: 重置成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/user/account/tokenLoginRedirect:
+    get:
+      tags:
+        - 用户认证
+      summary: Token 登录并重定向
+      operationId: getUserAccountTokenloginredirect
+      description: |
+        通过 Token 参数设置 Cookie 并重定向到指定页面。用于外部系统跳转登录场景。
+
+        **安全限制**：
+        - Token 必须为有效的 Redis Session
+        - 重定向 URL 只允许白名单路径前缀（/login, /account/, /app/, /chat, /dashboard/, /dataset/, /api/）
+        - 禁止协议注入和开放重定向
+      security: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          description: 有效的 Session Token
+          schema:
+            type: string
+            minLength: 0
+            description: 认证令牌
+        - name: redirect
+          in: query
+          required: false
+          description: 重定向目标路径（默认 /dashboard/apps）
+          schema:
+            type: string
+            minLength: 0
+            default: /dashboard/apps
+            description: redirect 字段
+      responses:
+        '302':
+          description: 重定向到目标页面
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    minLength: 0
+                    description: 重定向目标URL
+                description: 重定向响应
+        '400':
+          description: Token 缺失或重定向 URL 不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/user/account/updatePasswordByOld:
+    post:
+      tags:
+        - 用户认证
+      summary: 通过旧密码修改密码
+      operationId: createUserAccountUpdatepasswordbyold
+      description: |
+        使用旧密码验证身份后修改为新密码。修改成功后除当前会话外的所有其他会话将被清除。
+
+        **限制说明**：
+        - 旧密码和新密码均为必填
+        - 新密码不能与旧密码相同
+        - 修改成功后记录审计日志
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - oldPsw
+                - newPsw
+              properties:
+                oldPsw:
+                  type: string
+                  minLength: 0
+                  description: 旧密码（MD5 哈希值）
+                newPsw:
+                  type: string
+                  minLength: 0
+                  description: 新密码（MD5 哈希值）
+              description: schema 字段
+      responses:
+        '200':
+          description: 修改成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+
+  # ================================
+  # 团队管理
+  # ================================
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/user/team/update:
+    post:
+      tags:
+        - 团队管理
+      summary: 更新团队信息
+      operationId: createUserTeamUpdate
+      description: |
+        更新当前团队的信息（名称、头像等）。
+
+        **权限说明**：需要团队管理权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: UpdateTeamProps（名称、头像等可选字段）
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/user/team/plan/getTeamPlanStatus:
+    get:
+      tags:
+        - 团队管理
+      summary: 获取团队计划状态
+      operationId: getUserTeamPlanGetteamplanstatus
+      description: |
+        获取当前团队的计划状态和资源使用情况，包括应用数量、知识库大小、成员数、评估任务数等。
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: ClientTeamPlanStatusType
+                        properties:
+                          usedMember:
+                            type: integer
+                            minimum: 0
+                            description: usedMember 字段
+                          usedAppAmount:
+                            type: integer
+                            minimum: 0
+                            description: usedAppAmount 字段
+                          usedDatasetSize:
+                            type: integer
+                            minimum: 0
+                            description: usedDatasetSize 字段
+                          usedDatasetIndexSize:
+                            type: integer
+                            minimum: 0
+                            description: usedDatasetIndexSize 字段
+                          usedEvaluationTaskAmount:
+                            type: integer
+                            minimum: 0
+                            description: usedEvaluationTaskAmount 字段
+                          usedEvalDatasetAmount:
+                            type: integer
+                            minimum: 0
+                            description: usedEvalDatasetAmount 字段
+                          usedEvalDatasetDataAmount:
+                            type: integer
+                            minimum: 0
+                            description: usedEvalDatasetDataAmount 字段
+                          usedEvalMetricAmount:
+                            type: integer
+                            minimum: 0
+                            description: usedEvalMetricAmount 字段
+                          usedRegistrationCount:
+                            type: integer
+                            minimum: 0
+
+                            description: usedRegistrationCount 字段
+                    description: allOf 字段
+  /api/support/user/team/thirtdParty/checkUsage:
+    get:
+      tags:
+        - 团队管理
+      summary: 检查第三方服务用量
+      operationId: getUserTeamThirtdpartyCheckusage
+      description: |
+        检查团队成员绑定的第三方外部服务（如外部工作流变量）的用量情况。
+
+        **权限说明**：需要团队读权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: key
+          in: query
+          required: true
+          description: 第三方服务的 key 标识
+          schema:
+            type: string
+            minLength: 0
+            description: key 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+                        properties:
+                          total:
+                            type: number
+                            minimum: 0
+                            description: 总数
+                          used:
+                            type: number
+                            minimum: 0
+
+  # ================================
+  # 团队配额限制
+  # ================================
+
+                            description: used 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/user/team/limit/datasetSizeLimit:
+    get:
+      tags:
+        - 团队配额限制
+      summary: 检查知识库索引数量限额
+      operationId: getUserTeamLimitDatasetsizelimit
+      description: |
+        检查团队的知识库索引数量是否超出限额。
+
+        **注意**：此接口使用旧式 jsonRes 格式
+      security:
+        - SessionToken: []
+      parameters:
+        - name: size
+          in: query
+          required: true
+          description: 待插入的索引数量
+          schema:
+            type: string
+            minLength: 0
+            description: size 字段
+      responses:
+        '200':
+          description: 检查通过（未超限）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+        '500':
+          description: 超出限额
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/user/team/limit/evalDatasetDataLimit:
+    get:
+      tags:
+        - 团队配额限制
+      summary: 检查评估数据集数据量限额
+      operationId: getUserTeamLimitEvaldatasetdatalimit
+      description: |
+        检查团队的评估数据集数据量是否超出限额。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: amount
+          in: query
+          required: false
+          description: 待添加的数据量（默认 1）
+          schema:
+            type: string
+            minLength: 0
+            default: "1"
+            description: amount 字段
+      responses:
+        '200':
+          description: 检查通过
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/user/team/limit/evalDatasetLimit:
+    get:
+      tags:
+        - 团队配额限制
+      summary: 检查评估数据集数量限额
+      operationId: getUserTeamLimitEvaldatasetlimit
+      description: |
+        检查团队的评估数据集数量是否超出限额。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: amount
+          in: query
+          required: false
+          description: 待创建的数据集数量（默认 1）
+          schema:
+            type: string
+            minLength: 0
+            default: "1"
+            description: amount 字段
+      responses:
+        '200':
+          description: 检查通过
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/user/team/limit/evalMetricLimit:
+    get:
+      tags:
+        - 团队配额限制
+      summary: 检查评估指标数量限额
+      operationId: getUserTeamLimitEvalmetriclimit
+      description: |
+        检查团队的评估指标数量是否超出限额。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: amount
+          in: query
+          required: false
+          description: 待创建的指标数量（默认 1）
+          schema:
+            type: string
+            minLength: 0
+            default: "1"
+            description: amount 字段
+      responses:
+        '200':
+          description: 检查通过
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/user/team/limit/evaluationTaskLimit:
+    get:
+      tags:
+        - 团队配额限制
+      summary: 检查评估任务数量限额
+      operationId: getUserTeamLimitEvaluationtasklimit
+      description: |
+        检查团队的评估任务数量是否超出限额。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: amount
+          in: query
+          required: false
+          description: 待创建的任务数量（默认 1）
+          schema:
+            type: string
+            minLength: 0
+            default: "1"
+            description: amount 字段
+      responses:
+        '200':
+          description: 检查通过
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/user/team/limit/exportDatasetLimit:
+    get:
+      tags:
+        - 团队配额限制
+      summary: 检查知识库导出限制
+      operationId: getUserTeamLimitExportdatasetlimit
+      description: |
+        检查团队的知识库导出频率限制（防止频繁导出）。
+
+        **权限说明**：需要知识库写权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: datasetId
+          in: query
+          required: true
+          description: 知识库 ID
+          schema:
+            type: string
+            minLength: 0
+            description: 数据集ID
+      responses:
+        '200':
+          description: 检查通过（可以导出）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/user/team/limit/webSyncLimit:
+    get:
+      tags:
+        - 团队配额限制
+      summary: 检查网站同步频率限制
+      operationId: getUserTeamLimitWebsynclimit
+      description: |
+        检查团队的网站同步频率限制（防止频繁同步）。
+
+        **注意**：此接口使用旧式 jsonRes 格式
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 检查通过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+        '500':
+          description: 同步频率超限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # =============================================
+  # Pro 功能：团队管理（路由前缀 /api/proApi/）
+  # 实测修正：这些接口实际路径为 /api/proApi/，非 /api/support/user/team/
+  # =============================================
+
+  /api/proApi/support/user/team/list:
+    get:
+      tags:
+        - 团队管理 (ProAPI)
+      summary: 获取用户所在团队列表
+      operationId: getSupportUserTeamList
+      description: |
+        获取当前用户所有已加入的团队列表。
+
+        **路由说明**：路径前缀为 `/api/proApi/`（Pro 版本专属路由），非 `/api/support/`
+
+        **实测结果**：✅ 200，单团队模式返回 `[]`
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: ""
+                message: ""
+                data: []
+
+  /api/proApi/support/user/team/member/list:
+    post:
+      tags:
+        - 团队管理 (ProAPI)
+      summary: 获取团队成员列表
+      operationId: createSupportUserTeamMemberList
+      description: |
+        获取当前团队所有成员列表，支持分页。
+
+        **路由说明**：路径前缀为 `/api/proApi/`
+
+        **实测结果**：✅ 200，返回 `{total:3, list:[...]}`，成员含 owner/普通成员
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pageNum:
+                  type: integer
+                  minimum: 0
+                  example: 1
+                  description: pageNum 字段
+                pageSize:
+                  type: integer
+                  minimum: 0
+                  example: 10
+                  description: 每页数量
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            minimum: 0
+                            example: 3
+                            description: 总数
+                          list:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                tmbId:
+                                  type: string
+                                  minLength: 0
+                                  description: 团队成员ID
+                                userId:
+                                  type: string
+                                  minLength: 0
+                                  description: 用户ID
+                                memberName:
+                                  type: string
+                                  minLength: 0
+                                  description: memberName 字段
+                                role:
+                                  type: string
+                                  enum: [owner, admin, visitor]
+                                  description: role 字段
+                                status:
+                                  type: string
+                                  minLength: 0
+
+                                  description: 状态
+                              description: items 字段
+                            description: 列表数据
+                        description: 响应数据
+                    description: allOf 字段
+  /api/proApi/support/user/team/org/list:
+    get:
+      tags:
+        - 团队管理 (ProAPI)
+      summary: 获取组织架构列表
+      operationId: getSupportUserTeamOrgList
+      description: |
+        获取团队组织架构节点列表。
+
+        **路由说明**：路径前缀为 `/api/proApi/`
+
+        **实测结果**：❌ 500 "Org not found"（该团队未启用组织架构，属业务状态，非接口缺陷）
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+        '500':
+          description: 组织架构未初始化
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/proApi/support/user/team/group/list:
+    get:
+      tags:
+        - 团队管理 (ProAPI)
+      summary: 获取团队用户组列表
+      operationId: getSupportUserTeamGroupList
+      description: |
+        获取团队所有用户组，默认包含 DEFAULT_GROUP。
+
+        **路由说明**：路径前缀为 `/api/proApi/`
+
+        **实测结果**：✅ 200，返回含 DEFAULT_GROUP 的默认分组
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              minLength: 0
+                              example: DEFAULT_GROUP
+                              description: 名称
+                            members:
+                              type: array
+                              items:
+                                type: object
+                                additionalProperties: true
+                                description: items 字段
+                              description: members 字段
+                            permission:
+                              type: object
+                              additionalProperties: true
+
+                              description: permission 字段
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 系统 Root Key，通过环境变量 ROOT_KEY 配置
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户 Session Token，格式 userId:randomString，有效期7天
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: OpenAPI 密钥，格式 fastgpt-xxx，通过 Authorization Bearer 传递
+
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: OK
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: 操作成功
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 实际返回数据
+
+      description: CommonResponse 数据结构
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 400
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: Error
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          description: 错误描述
+          example: 参数错误
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+
+          description: 响应数据
+      description: ErrorResponse 数据结构
+    UserType:
+      type: object
+      additionalProperties: true
+      description: 用户基础信息
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 用户ID
+          example: 64a1b2c3d4e5f6a7b8c9d0e1
+        username:
+          type: string
+          minLength: 0
+          description: 用户名（邮箱或手机号）
+          example: admin@example.com
+        avatar:
+          type: string
+          minLength: 0
+          description: 头像 URL
+          example: /imgs/default-avatar.png
+        timezone:
+          type: string
+          minLength: 0
+          description: 用户时区
+          example: Asia/Shanghai
+        promotionRate:
+          type: number
+          minimum: 0
+          description: 推广佣金比率
+          example: 0
+
+    LoginResult:
+      type: object
+      additionalProperties: true
+      description: 登录/生成Token结果
+      properties:
+        token:
+          type: string
+          minLength: 0
+          description: 会话 Token，格式 userId:randomString，有效期7天
+          example: 64a1b2c3d4e5f6a7b8c9d0e1:abc123xyz456
+        userId:
+          type: string
+          minLength: 0
+          example: 64a1b2c3d4e5f6a7b8c9d0e1
+          description: 用户ID
+        username:
+          type: string
+          minLength: 0
+          example: admin@example.com
+          description: username 字段
+        teamId:
+          type: string
+          minLength: 0
+          example: 64a1b2c3d4e5f6a7b8c9d0e2
+          description: 团队ID
+        tmbId:
+          type: string
+          minLength: 0
+          example: 64a1b2c3d4e5f6a7b8c9d0e3
+          description: 团队成员ID
+        teamName:
+          type: string
+          minLength: 0
+          example: 默认团队
+          description: teamName 字段
+        teamAvatar:
+          type: string
+          minLength: 0
+          example: /imgs/default-team-avatar.png
+          description: teamAvatar 字段
+        memberName:
+          type: string
+          minLength: 0
+          example: 管理员
+          description: memberName 字段
+        avatar:
+          type: string
+          minLength: 0
+          example: /imgs/default-avatar.png
+          description: 头像URL
+        role:
+          type: string
+          enum:
+            - owner
+            - admin
+            - visitor
+          example: owner
+          description: role 字段
+        status:
+          type: string
+          enum:
+            - active
+            - forbidden
+            - leave
+          example: active
+          description: 状态
+        permission:
+          type: object
+          properties:
+            hasManagePer:
+              type: boolean
+              description: hasManagePer 字段
+            hasWritePer:
+              type: boolean
+              description: hasWritePer 字段
+            isOwner:
+              type: boolean
+              description: isOwner 字段
+            hasAppCreatePer:
+              type: boolean
+              description: hasAppCreatePer 字段
+            hasDatasetCreatePer:
+              type: boolean
+              description: hasDatasetCreatePer 字段
+            hasApikeyCreatePer:
+              type: boolean
+              description: hasApikeyCreatePer 字段
+          description: permission 字段
+        balance:
+          type: number
+          minimum: 0
+          description: 账户余额（部分部署模式下返回）
+          example: 1000

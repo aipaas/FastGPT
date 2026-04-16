@@ -1,0 +1,3007 @@
+openapi: 3.0.3
+info:
+  title: FastGPT 应用管理 API
+  description: |
+    FastGPT 应用管理模块，提供应用的创建、查询、更新、删除、复制、版本管理和对话日志查询等能力。
+
+    ## 应用类型说明
+    | 类型值 | 说明 |
+    |--------|------|
+    | `simple` | 简单应用 |
+    | `agent` | Agent 应用 |
+    | `advanced` | 高级编排应用 |
+    | `workflowTool` | 工作流工具 |
+    | `mcpToolSet` | MCP 工具集 |
+    | `httpToolSet` | HTTP 工具集 |
+
+    ## 认证方式
+    - **SessionToken**：用户会话认证，通过请求头 `token` 传递
+    - **ApiKey**：OpenAPI 密钥，通过 `Authorization: Bearer fastgpt-xxx` 传递
+  version: 1.3.0
+  contact:
+    name: FastGPT Team
+
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试服务器
+
+tags:
+  - name: 应用基础操作
+    description: 应用创建、查询、更新、删除等基础操作
+  - name: HTTP 工具集
+    description: HTTP 工具集的创建、更新、运行等操作
+  - name: MCP 工具集
+    description: MCP 工具集的创建、更新、子工具查询等操作
+  - name: 应用配置
+    description: 应用权限查询、知识库集合、工作流转换、技能导出等
+  - name: 模板和工具
+    description: 应用模板、系统工具、预览节点、版本列表等
+  - name: 应用版本管理
+    description: 应用版本发布、查询等操作
+  - name: 应用日志
+    description: 应用对话日志查询、导出、日志列配置
+  - name: 应用文件夹
+    description: 应用文件夹路径查询
+
+paths:
+  /api/core/app/create:
+    post:
+      tags:
+        - 应用基础操作
+      summary: 创建应用
+      operationId: createAppCreate
+      description: |
+        创建一个新的应用。支持多种应用类型，可指定父文件夹。
+
+        **限制说明**：
+        - 每个团队每种类型有数量上限，超出后返回错误
+        - `modules` 可为空数组，后续通过 update 接口配置工作流
+        - `templateId` 有值时会从模板复制初始配置
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - type
+                - modules
+              properties:
+                name:
+                  type: string
+                  minLength: 0
+                  description: 应用名称
+                  example: 我的智能助手
+                type:
+                  type: string
+                  description: 应用类型
+                  enum:
+                    - simple
+                    - agent
+                    - advanced
+                    - workflowTool
+                    - mcpToolSet
+                    - httpToolSet
+                  example: simple
+                modules:
+                  type: array
+                  description: 工作流节点列表（可为空数组）
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                  example: []
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 父文件夹ID（不填则在根目录创建）
+                  example:
+                avatar:
+                  type: string
+                  minLength: 0
+                  description: 头像 URL
+                  example: /imgs/workflow/ai.svg
+                intro:
+                  type: string
+                  minLength: 0
+                  description: 应用介绍
+                  example: 这是一个智能问答助手
+                edges:
+                  type: array
+                  description: 工作流连线
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                  example: []
+                chatConfig:
+                  type: object
+                  additionalProperties: true
+                  description: 聊天窗口配置
+                  example: {}
+                templateId:
+                  type: string
+                  minLength: 0
+                  description: 从模板创建时指定模板ID
+                  example:
+              description: schema 字段
+            examples:
+              simple_app:
+                summary: 创建简单应用
+                value:
+                  name: 我的智能助手
+                  type: simple
+                  modules: []
+              advanced_app:
+                summary: 创建高级编排应用
+                value:
+                  name: 高级工作流应用
+                  type: advanced
+                  modules: []
+                  edges: []
+                  intro: 支持复杂工作流编排的应用
+      responses:
+        '200':
+          description: 创建成功，返回新应用 ID
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 新创建的应用 ID
+                        example: 64a1b2c3d4e5f6a7b8c9d0e1
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data: 64a1b2c3d4e5f6a7b8c9d0e1
+        '400':
+          description: 参数错误或超出数量限制
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 认证失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/list:
+    post:
+      tags:
+        - 应用基础操作
+      summary: 获取应用列表
+      operationId: createAppList
+      description: |
+        获取当前用户有权限访问的应用列表，支持文件夹浏览、类型过滤和关键词搜索。
+
+        **分页说明**：
+        - 有搜索关键词时最多返回 50 条，忽略分页参数
+        - 不搜索时支持按 pageNum/pageSize 分页
+        - 有分页参数时返回 `{ list, total }` 结构，无分页时直接返回数组
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 父文件夹ID，null 表示根目录
+                  example:
+                type:
+                  oneOf:
+                    - type: string
+                      minLength: 0
+                      description: oneOf 字段
+                    - type: array
+                      items:
+                        type: string
+                        minLength: 0
+                        description: items 字段
+                      description: oneOf 字段
+                  description: 按类型过滤，支持单个类型或类型数组
+                  example:
+                    - simple
+                    - agent
+                searchKey:
+                  type: string
+                  minLength: 0
+                  description: 搜索关键词（搜索时最多返回50条，忽略分页）
+                  example: 智能助手
+                pageNum:
+                  type: integer
+                  description: 分页页码，从 1 开始
+                  minimum: 1
+                  example: 1
+                pageSize:
+                  type: integer
+                  description: 每页数量
+                  minimum: 1
+                  maximum: 100
+                  example: 20
+              description: schema 字段
+            examples:
+              root_list:
+                summary: 获取根目录应用
+                value:
+                  parentId:
+              type_filter:
+                summary: 按类型过滤
+                value:
+                  type:
+                    - simple
+                    - agent
+              search:
+                summary: 关键词搜索
+                value:
+                  searchKey: 智能助手
+              paged:
+                summary: 分页查询
+                value:
+                  pageNum: 1
+                  pageSize: 20
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        oneOf:
+                          - type: array
+                            items:
+                              $ref: '#/components/schemas/AppListItemType'
+                            description: 无分页时直接返回数组
+                          - type: object
+                            description: 有分页时返回分页结构
+                            properties:
+                              list:
+                                type: array
+                                items:
+                                  $ref: '#/components/schemas/AppListItemType'
+                                description: 列表数据
+                              total:
+                                type: integer
+                                minimum: 0
+                                example: 42
+                                description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+              examples:
+                array_result:
+                  summary: 无分页结果
+                  value:
+                    code: 200
+                    statusText: OK
+                    message: 操作成功
+                    data:
+                      - _id: 64a1b2c3d4e5f6a7b8c9d0e1
+                        name: 我的智能助手
+                        type: simple
+                        avatar: /imgs/workflow/ai.svg
+                        intro: 这是一个智能问答助手
+                        updateTime: "2026-04-15T00:00:00Z"
+                paged_result:
+                  summary: 分页结果
+                  value:
+                    code: 200
+                    statusText: OK
+                    message: 操作成功
+                    data:
+                      type: string
+                      nullable: true
+                      minLength: 0
+                      total: 42
+                      list:
+                        - _id: 64a1b2c3d4e5f6a7b8c9d0e1
+                          name: 我的智能助手
+                          type: simple
+        '401':
+          description: 认证失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/detail:
+    get:
+      tags:
+        - 应用基础操作
+      summary: 获取应用详情
+      operationId: getAppDetail
+      description: |
+        获取指定应用的完整详情，包含工作流节点和边。
+
+        **权限说明**：
+        - 无写权限时，`modules` 和 `edges` 字段返回空数组
+        - `permission` 字段描述当前用户对该应用的操作权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            example: 64a1b2c3d4e5f6a7b8c9d0e1
+            description: 应用ID
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/AppDetailType'
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  _id: 64a1b2c3d4e5f6a7b8c9d0e1
+                  name: 我的智能助手
+                  type: simple
+                  avatar: /imgs/workflow/ai.svg
+                  intro: 这是一个智能问答助手
+                  modules: []
+                  edges: []
+                  chatConfig: {}
+                  permission:
+                    hasReadPer: true
+                    hasWritePer: true
+                    hasManagePer: false
+                    isOwner: false
+        '401':
+          description: 认证失败或无读取权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 应用不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/update:
+    post:
+      tags:
+        - 应用基础操作
+      summary: 更新应用信息或工作流
+      operationId: createAppUpdate
+      description: |
+        更新指定应用的基础信息或工作流配置。所有字段均为可选。
+
+        **权限说明**：
+        - 更新基础信息和工作流需要写权限
+        - 移动应用到新目录（修改 `parentId`）需要管理权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 要更新的应用 ID
+          schema:
+            type: string
+            minLength: 0
+            example: 64a1b2c3d4e5f6a7b8c9d0e1
+            description: 应用ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 0
+                  description: 应用名称
+                  example: 新应用名称
+                avatar:
+                  type: string
+                  minLength: 0
+                  description: 头像 URL
+                  example: /imgs/workflow/ai.svg
+                type:
+                  type: string
+                  description: 应用类型
+                  enum:
+                    - simple
+                    - agent
+                    - advanced
+                    - workflowTool
+                    - mcpToolSet
+                    - httpToolSet
+                intro:
+                  type: string
+                  minLength: 0
+                  description: 应用介绍
+                  example: 更新后的应用介绍
+                nodes:
+                  type: array
+                  description: 工作流节点列表
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                edges:
+                  type: array
+                  description: 工作流连线列表
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                chatConfig:
+                  type: object
+                  additionalProperties: true
+                  description: 聊天窗口配置
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 移动到新目录（需管理权限）
+                teamTags:
+                  type: array
+                  description: 团队标签
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+              description: schema 字段
+            examples:
+              update_basic:
+                summary: 更新基础信息
+                value:
+                  name: 新应用名称
+                  intro: 更新后的介绍
+              update_workflow:
+                summary: 更新工作流
+                value:
+                  nodes:
+                    - nodeId: node1
+                      type: chatNode
+                  edges: []
+              move_app:
+                summary: 移动到新目录
+                value:
+                  parentId: 64a1b2c3d4e5f6a7b8c9d0e2
+      responses:
+        '200':
+          description: 更新成功，返回更新后的应用对象
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/AppDetailType'
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  _id: 64a1b2c3d4e5f6a7b8c9d0e1
+                  name: 新应用名称
+                  type: simple
+        '401':
+          description: 认证失败或权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 权限不足（移动操作需管理权限）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 应用不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/del:
+    delete:
+      tags:
+        - 应用基础操作
+      summary: 删除应用
+      operationId: deleteAppDel
+      description: |
+        删除指定应用（软删除，后台异步清理关联数据）。
+
+        **限制说明**：
+        - 需要应用所有者权限
+        - 如果删除的是文件夹，会递归删除所有子应用
+        - 返回被删除的所有应用 ID 列表（包含递归删除的子应用）
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 要删除的应用 ID
+          schema:
+            type: string
+            minLength: 0
+            example: 64a1b2c3d4e5f6a7b8c9d0e1
+            description: 应用ID
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: string
+                          minLength: 0
+                          description: items 字段
+                        description: 被删除的应用 ID 列表
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  - 64a1b2c3d4e5f6a7b8c9d0e1
+                  - 64a1b2c3d4e5f6a7b8c9d0e2
+        '401':
+          description: 认证失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 权限不足（需所有者权限）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 应用不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/copy:
+    post:
+      tags:
+        - 应用基础操作
+      summary: 复制应用
+      operationId: createAppCopy
+      description: |
+        复制指定应用，生成一个完整副本（包含工作流配置）。
+        复制后的应用名称通常为原应用名称加"(副本)"后缀。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 要复制的源应用 ID
+                  example: 64a1b2c3d4e5f6a7b8c9d0e1
+              description: schema 字段
+            example:
+              appId: 64a1b2c3d4e5f6a7b8c9d0e1
+      responses:
+        '200':
+          description: 复制成功，返回新应用 ID
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          appId:
+                            type: string
+                            minLength: 0
+                            description: 新创建的副本应用 ID
+                            example: 64a1b2c3d4e5f6a7b8c9d0f1
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  appId: 64a1b2c3d4e5f6a7b8c9d0f1
+        '401':
+          description: 认证失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 源应用不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/folder/create:
+    post:
+      tags:
+        - 应用基础操作
+      summary: 创建应用文件夹
+      operationId: createAppFolderCreate
+      description: |
+        创建一个应用文件夹，用于组织管理应用。
+        支持普通文件夹和工具文件夹两种类型。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - type
+              properties:
+                name:
+                  type: string
+                  minLength: 0
+                  description: 文件夹名称
+                  example: 客服机器人
+                type:
+                  type: string
+                  description: 文件夹类型
+                  enum:
+                    - folder
+                    - toolFolder
+                  example: folder
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 父文件夹 ID（不填则在根目录创建）
+                  example:
+                intro:
+                  type: string
+                  minLength: 0
+                  description: 文件夹描述
+                  example: 客服相关应用集合
+              description: schema 字段
+            examples:
+              normal_folder:
+                summary: 创建普通文件夹
+                value:
+                  name: 客服机器人
+                  type: folder
+              tool_folder:
+                summary: 创建工具文件夹
+                value:
+                  name: 通用工具集
+                  type: toolFolder
+                  intro: 包含各类通用工具
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+        '401':
+          description: 认证失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/version/list:
+    post:
+      tags:
+        - 应用版本管理
+      summary: 获取应用版本列表
+      operationId: createAppVersionList
+      description: |
+        分页获取指定应用的版本历史记录。
+
+        **权限说明**：
+        - 需要应用写权限
+        - 支持过滤只返回已发布版本
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+                - pageNum
+                - pageSize
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+                  example: 64a1b2c3d4e5f6a7b8c9d0e1
+                isPublish:
+                  type: boolean
+                  description: 是否只返回已发布版本
+                  example: false
+                pageNum:
+                  type: integer
+                  description: 页码，从 1 开始
+                  minimum: 1
+                  example: 1
+                pageSize:
+                  type: integer
+                  description: 每页数量
+                  minimum: 1
+                  maximum: 100
+                  example: 20
+              description: schema 字段
+            example:
+              appId: 64a1b2c3d4e5f6a7b8c9d0e1
+              pageNum: 1
+              pageSize: 20
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            minimum: 0
+                            example: 5
+                            description: 总数
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/VersionListItemType'
+                            description: 列表数据
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  total: 5
+                  list:
+                    - _id: 64a1b2c3d4e5f6a7b8c9d0e5
+                      versionName: v1.0.0
+                      isPublish: true
+                      createTime: "2026-04-15T00:00:00Z"
+        '401':
+          description: 认证失败或权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/version/publish:
+    post:
+      tags:
+        - 应用版本管理
+      summary: 发布应用版本
+      operationId: createAppVersionPublish
+      description: |
+        保存并发布应用的当前版本，支持同时保存工作流变更。
+
+        **权限说明**：
+        - 需要应用写权限
+        - `isPublish: true` 时标记为已发布版本
+        - `autoSave: true` 时自动保存而不创建新版本号
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            example: 64a1b2c3d4e5f6a7b8c9d0e1
+            description: 应用ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nodes:
+                  type: array
+                  description: 工作流节点列表
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                edges:
+                  type: array
+                  description: 工作流连线列表
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                chatConfig:
+                  type: object
+                  additionalProperties: true
+                  description: 聊天窗口配置
+                isPublish:
+                  type: boolean
+                  description: 是否标记为已发布版本
+                  example: true
+                versionName:
+                  type: string
+                  minLength: 0
+                  description: 版本名称
+                  example: v1.0.0
+                autoSave:
+                  type: boolean
+                  description: 自动保存模式（不创建新版本号）
+                  example: false
+              description: schema 字段
+            examples:
+              publish_version:
+                summary: 发布新版本
+                value:
+                  nodes: []
+                  edges: []
+                  isPublish: true
+                  versionName: v1.0.0
+              auto_save:
+                summary: 自动保存
+                value:
+                  nodes: []
+                  edges: []
+                  autoSave: true
+      responses:
+        '200':
+          description: 发布成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+        '401':
+          description: 认证失败或权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/version/detail:
+    get:
+      tags:
+        - 应用版本管理
+      summary: 获取版本详情
+      operationId: getAppVersionDetail
+      description: |
+        获取指定应用版本的完整详情，包含该版本的工作流节点和边。
+
+        **权限说明**：需要应用写权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: versionId
+          in: query
+          required: true
+          description: 版本 ID
+          schema:
+            type: string
+            minLength: 0
+            example: 64a1b2c3d4e5f6a7b8c9d0e5
+            description: versionId 字段
+        - name: appId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            example: 64a1b2c3d4e5f6a7b8c9d0e1
+            description: 应用ID
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/AppVersionSchemaType'
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  _id: 64a1b2c3d4e5f6a7b8c9d0e5
+                  appId: 64a1b2c3d4e5f6a7b8c9d0e1
+                  versionName: v1.0.0
+                  isPublish: true
+                  nodes: []
+                  edges: []
+                  chatConfig: {}
+                  createTime: "2026-04-15T00:00:00Z"
+        '401':
+          description: 认证失败或权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 版本不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/app/logs/list:
+    post:
+      tags:
+        - 应用日志
+      summary: 获取应用对话日志列表
+      operationId: createAppLogsList
+      description: |
+        分页获取应用的对话日志，支持多维度过滤。
+
+        **权限说明**：需要 AppReadChatLogPerVal 权限（应用日志查看权限）
+
+        **过滤说明**：
+        - `sources` 过滤对话来源（如 api、web、wxapp 等）
+        - `feedbackType` 过滤用户反馈（has_feedback：有反馈，good：好评，bad：差评）
+        - `unreadOnly` 只返回未读对话
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+                - dateStart
+                - dateEnd
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+                  example: 64a1b2c3d4e5f6a7b8c9d0e1
+                dateStart:
+                  type: string
+                  format: date-time
+                  description: 开始日期（ISO 8601 格式）
+                  example: "2026-04-01T00:00:00Z"
+                dateEnd:
+                  type: string
+                  format: date-time
+                  description: 结束日期（ISO 8601 格式）
+                  example: "2026-04-15T23:59:59Z"
+                sources:
+                  type: array
+                  description: 来源过滤
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  example:
+                    - api
+                    - web
+                tmbIds:
+                  type: array
+                  description: 团队成员ID过滤
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  example: []
+                chatSearch:
+                  type: string
+                  minLength: 0
+                  description: 搜索关键词（搜索对话内容）
+                  example: 如何使用
+                feedbackType:
+                  type: string
+                  description: 用户反馈类型过滤
+                  enum:
+                    - has_feedback
+                    - good
+                    - bad
+                  example: bad
+                unreadOnly:
+                  type: boolean
+                  description: 只返回未读对话
+                  example: false
+                pageSize:
+                  type: integer
+                  description: 每页数量，默认 20
+                  minimum: 1
+                  maximum: 100
+                  default: 20
+                  example: 20
+                offset:
+                  type: integer
+                  description: 偏移量（从第几条开始）
+                  minimum: 0
+                  default: 0
+                  example: 0
+              description: schema 字段
+            examples:
+              basic:
+                summary: 基础查询
+                value:
+                  appId: 64a1b2c3d4e5f6a7b8c9d0e1
+                  dateStart: "2026-04-01T00:00:00Z"
+                  dateEnd: "2026-04-15T23:59:59Z"
+                  pageSize: 20
+                  offset: 0
+              filter_by_feedback:
+                summary: 过滤差评对话
+                value:
+                  appId: 64a1b2c3d4e5f6a7b8c9d0e1
+                  dateStart: "2026-04-01T00:00:00Z"
+                  dateEnd: "2026-04-15T23:59:59Z"
+                  feedbackType: bad
+                  pageSize: 20
+                  offset: 0
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ChatLogItem'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+                            example: 100
+                            description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  total: 100
+                  list:
+                    - chatId: 64a1b2c3d4e5f6a7b8c9d0e6
+                      appId: 64a1b2c3d4e5f6a7b8c9d0e1
+                      title: 如何使用FastGPT
+                      source: web
+                      createTime: "2026-04-15T10:00:00Z"
+                      updateTime: "2026-04-15T10:05:00Z"
+                      feedbackCount: 0
+                      userGoodFeedbackCount: 0
+                      userBadFeedbackCount: 1
+                      customFeedbacksCount: 0
+                      messageCount: 4
+        '401':
+          description: 认证失败或权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ================================
+  # HTTP 工具集
+  # ================================
+
+  /api/core/app/httpTools/create:
+    post:
+      tags:
+        - HTTP 工具集
+      summary: 创建 HTTP 工具集
+      operationId: createAppHttptoolsCreate
+      description: |
+        创建一个 HTTP 工具集应用，支持 batch（从 OpenAPI Schema 批量导入）和 manual（手动创建）两种模式。
+
+        **权限说明**：
+        - 需要 TeamAppCreatePermission 权限
+        - 如指定 parentId，需要对父应用有创建子应用权限
+        - 每个团队有工具类应用数量上限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - createType
+              properties:
+                name:
+                  type: string
+                  minLength: 0
+                  description: 工具集名称
+                  example: 我的HTTP工具
+                avatar:
+                  type: string
+                  minLength: 0
+                  description: 头像 URL
+                intro:
+                  type: string
+                  minLength: 0
+                  description: 工具集简介
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 父文件夹 ID
+                createType:
+                  type: string
+                  enum: [batch, manual]
+                  description: 创建方式（batch=从Schema批量导入，manual=手动创建）
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功，返回新工具集应用 ID
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 新创建的 httpToolSet 应用 ID
+
+                    description: allOf 字段
+  /api/core/app/httpTools/getApiSchemaByUrl:
+    post:
+      tags:
+        - HTTP 工具集
+      summary: 通过 URL 获取 OpenAPI Schema
+      operationId: createAppHttptoolsGetapischemabyurl
+      description: |
+        从指定 URL 加载 OpenAPI/Swagger Schema，解析后返回工具列表。
+
+        **限制说明**：
+        - 禁止访问内网地址（SSRF 防护）
+        - 需要 Token 认证
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  minLength: 0
+                  description: OpenAPI Schema 的 URL 地址
+                  example: https://api.example.com/openapi.json
+              description: schema 字段
+      responses:
+        '200':
+          description: 解析成功，返回 OpenAPI Schema 对象
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 解析后的 OpenAPI Schema
+
+                    description: allOf 字段
+  /api/core/app/httpTools/runTool:
+    post:
+      tags:
+        - HTTP 工具集
+      summary: 运行 HTTP 工具（调试）
+      operationId: createAppHttptoolsRuntool
+      description: |
+        运行一个 HTTP 工具，用于调试场景。将按照工具配置发送 HTTP 请求并返回结果。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - params
+                - baseUrl
+                - toolPath
+                - method
+              properties:
+                params:
+                  type: object
+                  additionalProperties: true
+                  description: 请求参数（key-value）
+                baseUrl:
+                  type: string
+                  minLength: 0
+                  description: 基础 URL
+                  example: https://api.example.com
+                toolPath:
+                  type: string
+                  minLength: 0
+                  description: 工具路径
+                  example: /v1/search
+                method:
+                  type: string
+                  description: HTTP 请求方法
+                  enum: [GET, POST, PUT, DELETE, PATCH]
+                  default: POST
+                customHeaders:
+                  type: object
+                  additionalProperties: true
+                  description: 自定义请求头
+                headerSecret:
+                  type: object
+                  additionalProperties: true
+                  description: 加密的请求头密钥
+                staticParams:
+                  type: array
+                  description: 静态查询参数
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: 数组元素
+                staticHeaders:
+                  type: array
+                  description: 静态请求头
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: 数组元素
+                staticBody:
+                  type: array
+                  description: 静态请求体
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: 数组元素
+              description: schema 字段
+      responses:
+        '200':
+          description: 运行成功，返回 HTTP 响应结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: HTTP 工具运行结果
+
+                    description: allOf 字段
+  /api/core/app/httpTools/update:
+    post:
+      tags:
+        - HTTP 工具集
+      summary: 更新 HTTP 工具集配置
+      operationId: createAppHttptoolsUpdate
+      description: |
+        更新指定 HTTP 工具集的配置，包括基础 URL、API Schema、工具列表和请求头密钥。
+
+        **权限说明**：需要应用管理权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+                - toolList
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: HTTP 工具集应用 ID
+                baseUrl:
+                  type: string
+                  minLength: 0
+                  description: 基础 URL
+                apiSchemaStr:
+                  type: string
+                  minLength: 0
+                  description: OpenAPI Schema JSON 字符串
+                toolList:
+                  type: array
+                  description: HTTP 工具配置列表
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                headerSecret:
+                  type: object
+                  additionalProperties: true
+                  description: 加密的请求头密钥
+                customHeaders:
+                  type: string
+                  minLength: 0
+                  description: 自定义请求头 JSON 字符串
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+
+  # ================================
+  # MCP 工具集
+  # ================================
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/mcpTools/create:
+    post:
+      tags:
+        - MCP 工具集
+      summary: 创建 MCP 工具集应用
+      operationId: createAppMcptoolsCreate
+      description: |
+        创建一个 MCP（Model Context Protocol）工具集应用，连接外部 MCP 服务器。
+
+        **权限说明**：
+        - 需要 TeamAppCreatePermission 权限
+        - 如指定 parentId，需要对父应用有写权限
+        - 每个团队有工具类应用数量上限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - url
+                - toolList
+              properties:
+                name:
+                  type: string
+                  minLength: 0
+                  description: MCP 工具集名称
+                avatar:
+                  type: string
+                  minLength: 0
+                  description: 头像 URL
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 父文件夹 ID
+                url:
+                  type: string
+                  minLength: 0
+                  description: MCP 服务器 URL
+                  example: https://mcp-server.example.com
+                headerSecret:
+                  type: object
+                  additionalProperties: true
+                  description: 加密的请求头密钥
+                toolList:
+                  type: array
+                  description: MCP 工具配置列表
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功，返回新 MCP 工具集应用 ID
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 新创建的 mcpToolSet 应用 ID
+
+                    description: allOf 字段
+  /api/core/app/mcpTools/getChildren:
+    get:
+      tags:
+        - MCP 工具集
+      summary: 获取 MCP 工具集子工具列表
+      operationId: getAppMcptoolsGetchildren
+      description: |
+        获取指定 MCP 工具集应用下的所有子工具，支持关键词搜索过滤。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: MCP 工具集应用 ID
+          schema:
+            type: string
+            minLength: 0
+            description: 唯一标识符
+        - name: searchKey
+          in: query
+          required: false
+          description: 搜索关键词（按工具名称过滤）
+          schema:
+            type: string
+            minLength: 0
+            description: searchKey 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              minLength: 0
+                              description: 唯一标识符
+                            name:
+                              type: string
+                              minLength: 0
+                              description: 名称
+                            avatar:
+                              type: string
+                              minLength: 0
+                              description: 头像URL
+                            description:
+                              type: string
+                              minLength: 0
+
+                              description: 描述信息
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/mcpTools/update:
+    post:
+      tags:
+        - MCP 工具集
+      summary: 更新 MCP 工具集配置
+      operationId: createAppMcptoolsUpdate
+      description: |
+        更新指定 MCP 工具集的 URL、工具列表和请求头密钥。
+
+        **权限说明**：需要应用管理权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+                - url
+                - headerSecret
+                - toolList
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: MCP 工具集应用 ID
+                url:
+                  type: string
+                  minLength: 0
+                  description: MCP 服务器 URL
+                headerSecret:
+                  type: object
+                  additionalProperties: true
+                  description: 加密的请求头密钥
+                toolList:
+                  type: array
+                  description: MCP 工具配置列表
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+
+  # ================================
+  # 应用配置
+  # ================================
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/getBasicInfo:
+    post:
+      tags:
+        - 应用配置
+      summary: 批量获取应用基础信息
+      operationId: createAppGetbasicinfo
+      description: |
+        根据应用 ID 列表批量获取应用的基础信息（名称、头像）。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - ids
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 应用 ID 列表
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              minLength: 0
+                              description: 唯一标识符
+                            name:
+                              type: string
+                              minLength: 0
+                              description: 名称
+                            avatar:
+                              type: string
+                              minLength: 0
+
+                              description: 头像URL
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/getPermission:
+    get:
+      tags:
+        - 应用配置
+      summary: 获取应用权限信息
+      operationId: getAppGetpermission
+      description: |
+        获取当前用户对指定应用的权限信息。即使无权限也不报错，而是返回全 false 的权限对象。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          hasReadPer:
+                            type: boolean
+                            description: hasReadPer 字段
+                          hasWritePer:
+                            type: boolean
+                            description: hasWritePer 字段
+                          hasManagePer:
+                            type: boolean
+                            description: hasManagePer 字段
+                          hasReadChatLogPer:
+                            type: boolean
+                            description: hasReadChatLogPer 字段
+                          isOwner:
+                            type: boolean
+
+                            description: isOwner 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/getAppDatasetCollection:
+    post:
+      tags:
+        - 应用配置
+      summary: 获取应用关联的知识库集合
+      operationId: createAppGetappdatasetcollection
+      description: |
+        获取应用工作流中引用的所有知识库及其集合列表。通过解析工作流中的 datasetSearchNode 节点提取知识库 ID。
+
+        **权限说明**：需要应用读权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          datasets:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                datasetId:
+                                  type: string
+                                  minLength: 0
+                                  description: 数据集ID
+                                datasetName:
+                                  type: string
+                                  minLength: 0
+                                  description: datasetName 字段
+                                avatar:
+                                  type: string
+                                  minLength: 0
+                                  description: 头像URL
+                                collections:
+                                  type: array
+                                  items:
+                                    type: object
+                                    additionalProperties: true
+
+                                    description: items 字段
+                                  description: collections 字段
+                              description: items 字段
+                            description: datasets 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/resumeInheritPermission:
+    get:
+      tags:
+        - 应用配置
+      summary: 恢复应用继承权限
+      operationId: getAppResumeinheritpermission
+      description: |
+        恢复指定应用的继承权限模式。如果应用有父级，则恢复到继承父级权限；否则设置 inheritPermission=true。
+
+        **权限说明**：需要应用管理权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+      responses:
+        '200':
+          description: 恢复成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/transitionWorkflow:
+    post:
+      tags:
+        - 应用配置
+      summary: 转换应用为工作流类型
+      operationId: createAppTransitionworkflow
+      description: |
+        将应用转换为 workflow 类型。支持两种模式：
+        - `createNew=false`：直接修改当前应用类型
+        - `createNew=true`：复制当前应用为新的 workflow 类型应用
+
+        **权限说明**：需要应用所有者权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+                createNew:
+                  type: boolean
+                  description: 是否创建新应用（true=复制为新应用，false=直接修改类型）
+                  default: false
+              description: schema 字段
+      responses:
+        '200':
+          description: 转换成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            minLength: 0
+                            description: 新应用 ID（createNew=true 时返回）
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/exportSkill:
+    post:
+      tags:
+        - 应用配置
+      summary: 导出应用为 Skill ZIP 包
+      operationId: createAppExportskill
+      description: |
+        将应用导出为 Claude Code 等平台可用的 Skill ZIP 包。包含 API Key、工作流配置等。
+
+        **权限说明**：需要应用管理权限
+
+        **限制说明**：
+        - skillName 只允许小写字母、数字和连字符，最长 64 字符
+        - skillDescription 最长 1024 字符
+        - 响应为 ZIP 文件流
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - skillName
+                - skillDescription
+              properties:
+                skillName:
+                  type: string
+                  description: Skill 名称（小写字母+数字+连字符）
+                  pattern: '^[a-z0-9-]+$'
+                  maxLength: 64
+                  example: my-search-tool
+                skillDescription:
+                  type: string
+                  description: Skill 描述
+                  maxLength: 1024
+                templateType:
+                  type: string
+                  enum: [universal, intelligent, custom]
+                  description: 模板类型
+                includeAssets:
+                  type: boolean
+                  description: 是否包含资产文件
+              description: schema 字段
+      responses:
+        '200':
+          description: 导出成功，返回 ZIP 文件流
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+
+  # ================================
+  # 模板和工具
+  # ================================
+
+                description: schema 字段
+  /api/core/app/template/detail:
+    get:
+      tags:
+        - 模板和工具
+      summary: 获取应用模板详情
+      operationId: getAppTemplateDetail
+      description: |
+        根据模板 ID 获取应用模板的完整详情。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: templateId
+          in: query
+          required: true
+          description: 模板 ID
+          schema:
+            type: string
+            minLength: 0
+            description: templateId 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 模板完整对象（AppTemplateSchemaType）
+
+                    description: allOf 字段
+  /api/core/app/template/list:
+    get:
+      tags:
+        - 模板和工具
+      summary: 获取应用模板列表
+      operationId: getAppTemplateList
+      description: |
+        获取可用的应用模板列表，支持按类型过滤、快速模板筛选和随机抽取。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: type
+          in: query
+          required: false
+          description: 应用类型过滤（all 表示全部）
+          schema:
+            type: string
+            minLength: 0
+            default: all
+            description: 类型
+        - name: isQuickTemplate
+          in: query
+          required: false
+          description: 是否只返回快速模板
+          schema:
+            type: boolean
+            description: isQuickTemplate 字段
+        - name: randomNumber
+          in: query
+          required: false
+          description: 随机抽取数量（>0 时随机返回指定数量模板）
+          schema:
+            type: integer
+            minimum: 0
+            description: randomNumber 字段
+        - name: excludeIds
+          in: query
+          required: false
+          description: 排除的模板 ID 列表（JSON 字符串）
+          schema:
+            type: string
+            minLength: 0
+            description: excludeIds 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              type: object
+                              additionalProperties: true
+                              description: items 字段
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+
+                            description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/tool/getPreviewNode:
+    get:
+      tags:
+        - 模板和工具
+      summary: 获取工具预览节点
+      operationId: getAppToolGetpreviewnode
+      description: |
+        获取指定工具应用的预览节点模板，用于工作流编辑器中展示工具节点。
+
+        **权限说明**：对于个人工具需要读权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 工具应用 ID（组合 ID 格式）
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+        - name: versionId
+          in: query
+          required: false
+          description: 指定版本 ID
+          schema:
+            type: string
+            minLength: 0
+            description: versionId 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: FlowNodeTemplateType 节点模板
+
+                    description: allOf 字段
+  /api/core/app/tool/getSystemToolTemplates:
+    post:
+      tags:
+        - 模板和工具
+      summary: 获取系统工具模板列表
+      operationId: createAppToolGetsystemtooltemplates
+      description: |
+        获取已安装的系统工具模板列表，支持搜索、父级浏览和标签过滤。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                searchKey:
+                  type: string
+                  minLength: 0
+                  description: 搜索关键词
+                parentId:
+                  type: string
+                  minLength: 0
+                  nullable: true
+                  description: 父级 ID（浏览子目录）
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 标签过滤
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                          description: NodeTemplateListItemType
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/tool/getVersionList:
+    post:
+      tags:
+        - 模板和工具
+      summary: 获取工具版本列表
+      operationId: createAppToolGetversionlist
+      description: |
+        获取指定工具的版本列表，支持系统工具、个人工具和 MCP 工具。
+
+        **权限说明**：对于个人/MCP 工具需要读权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pluginId:
+                  type: string
+                  minLength: 0
+                  description: 工具 ID（组合 ID 格式）
+                pageNum:
+                  type: integer
+                  minimum: 1
+                  description: pageNum 字段
+                pageSize:
+                  type: integer
+                  minimum: 1
+                  description: 每页数量
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            minimum: 0
+                            description: 总数
+                          list:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                _id:
+                                  type: string
+                                  minLength: 0
+                                  description: 唯一标识符
+                                versionName:
+                                  type: string
+                                  minLength: 0
+
+                                  description: 版本名称
+                              description: items 字段
+                            description: 列表数据
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/tool/path:
+    get:
+      tags:
+        - 模板和工具
+      summary: 获取系统工具路径
+      operationId: getAppToolPath
+      description: |
+        获取指定系统工具的路径（面包屑导航）。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: sourceId
+          in: query
+          required: true
+          description: 工具 ID
+          schema:
+            type: string
+            minLength: 0
+            description: sourceId 字段
+        - name: type
+          in: query
+          required: false
+          description: 路径类型（current 返回自身，否则返回父级）
+          schema:
+            type: string
+            minLength: 0
+            description: 类型
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            parentId:
+                              type: string
+                              minLength: 0
+                              description: parentId 字段
+                            parentName:
+                              type: string
+                              minLength: 0
+
+  # ================================
+  # 应用文件夹
+  # ================================
+
+                              description: parentName 字段
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/folder/path:
+    get:
+      tags:
+        - 应用文件夹
+      summary: 获取应用文件夹路径
+      operationId: getAppFolderPath
+      description: |
+        获取指定应用的文件夹路径（面包屑导航），递归查找所有父级。
+
+        **权限说明**：需要应用读权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: sourceId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            description: sourceId 字段
+        - name: type
+          in: query
+          required: false
+          description: 路径类型（current=包含自身，否则从父级开始）
+          schema:
+            type: string
+            minLength: 0
+            description: 类型
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            parentId:
+                              type: string
+                              minLength: 0
+                              description: parentId 字段
+                            parentName:
+                              type: string
+                              minLength: 0
+
+  # ================================
+  # 版本管理补充
+  # ================================
+
+                              description: parentName 字段
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/version/latest:
+    get:
+      tags:
+        - 应用版本管理
+      summary: 获取应用最新版本
+      operationId: getAppVersionLatest
+      description: |
+        获取指定应用的最新版本详情，包含完整的工作流节点、边和聊天配置。
+
+        **权限说明**：需要应用写权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          nodes:
+                            type: array
+                            items:
+                              type: object
+                              additionalProperties: true
+                              description: items 字段
+                            description: nodes 字段
+                          edges:
+                            type: array
+                            items:
+                              type: object
+                              additionalProperties: true
+                              description: items 字段
+                            description: edges 字段
+                          chatConfig:
+                            type: object
+                            additionalProperties: true
+
+                            description: chatConfig 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/version/update:
+    post:
+      tags:
+        - 应用版本管理
+      summary: 更新版本名称
+      operationId: createAppVersionUpdate
+      description: |
+        更新指定应用版本的名称。
+
+        **权限说明**：需要应用写权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+                - versionId
+                - versionName
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+                versionId:
+                  type: string
+                  minLength: 0
+                  description: 版本 ID
+                versionName:
+                  type: string
+                  minLength: 0
+                  description: 新版本名称
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+
+  # ================================
+  # 日志管理补充
+  # ================================
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/logs/exportLogs:
+    post:
+      tags:
+        - 应用日志
+      summary: 导出应用对话日志为 CSV
+      operationId: createAppLogsExportlogs
+      description: |
+        导出应用的对话日志为 CSV 格式文件（流式输出）。支持多维度过滤。
+
+        **权限说明**：需要 AppReadChatLogPerVal 权限
+
+        **限制说明**：
+        - IP 频率限制：每秒最多 1 次
+        - 最大导出 50000 条记录
+        - 响应为 CSV 文件流（UTF-8 BOM）
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+                - dateStart
+                - dateEnd
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+                dateStart:
+                  type: string
+                  format: date-time
+                  description: 开始日期
+                dateEnd:
+                  type: string
+                  format: date-time
+                  description: 结束日期
+                sources:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 来源过滤
+                tmbIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 团队成员 ID 过滤
+                chatSearch:
+                  type: string
+                  minLength: 0
+                  description: 搜索关键词
+                feedbackType:
+                  type: string
+                  minLength: 0
+                  description: 反馈类型过滤
+                unreadOnly:
+                  type: boolean
+                  description: 只导出未读
+                logKeys:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 日志列配置
+                title:
+                  type: string
+                  minLength: 0
+                  description: CSV 标题行
+                sourcesMap:
+                  type: object
+                  additionalProperties: true
+                  description: 来源标签映射
+              description: schema 字段
+      responses:
+        '200':
+          description: 导出成功（CSV 流）
+          content:
+            text/csv:
+              schema:
+                type: string
+                minLength: 0
+
+                description: schema 字段
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+                description: 二进制文件流
+                minLength: 0
+  /api/core/app/logs/getLogKeys:
+    get:
+      tags:
+        - 应用日志
+      summary: 获取日志列配置
+      operationId: getAppLogsGetlogkeys
+      description: |
+        获取指定应用的对话日志列配置（决定日志列表展示哪些列）。
+
+        **权限说明**：需要 AppReadChatLogPerVal 权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          logKeys:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 0
+
+                              description: items 字段
+                            description: logKeys 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/app/logs/updateLogKeys:
+    post:
+      tags:
+        - 应用日志
+      summary: 更新日志列配置
+      operationId: createAppLogsUpdatelogkeys
+      description: |
+        更新指定应用的对话日志列配置。
+
+        **权限说明**：需要应用写权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+                - logKeys
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+                logKeys:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 日志列 key 列表
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+
+                        description: 响应数据
+                    description: allOf 字段
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 系统 Root Key，通过环境变量 ROOT_KEY 配置
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户 Session Token，格式 userId:randomString，有效期7天
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: OpenAPI 密钥，格式 fastgpt-xxx，通过 Authorization Bearer 传递
+
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: OK
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: 操作成功
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 实际返回数据
+
+      description: CommonResponse 数据结构
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 400
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: Error
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          description: 错误描述
+          example: 参数错误
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+
+          description: 响应数据
+      description: ErrorResponse 数据结构
+    AppListItemType:
+      type: object
+      additionalProperties: true
+      description: 应用列表项
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 应用 ID
+          example: 64a1b2c3d4e5f6a7b8c9d0e1
+        name:
+          type: string
+          minLength: 0
+          description: 应用名称
+          example: 我的智能助手
+        type:
+          type: string
+          description: 应用类型
+          enum:
+            - simple
+            - agent
+            - advanced
+            - workflowTool
+            - mcpToolSet
+            - httpToolSet
+            - folder
+            - toolFolder
+          example: simple
+        avatar:
+          type: string
+          minLength: 0
+          description: 头像 URL
+          example: /imgs/workflow/ai.svg
+        intro:
+          type: string
+          minLength: 0
+          description: 应用介绍
+          example: 这是一个智能问答助手
+        updateTime:
+          type: string
+          format: date-time
+          example: "2026-04-15T00:00:00Z"
+
+          description: 更新时间
+    AppDetailType:
+      type: object
+      additionalProperties: true
+      description: 应用详情
+      allOf:
+        - $ref: '#/components/schemas/AppListItemType'
+        - type: object
+          properties:
+            modules:
+              type: array
+              description: 工作流节点列表（无写权限时返回空数组）
+              items:
+                type: object
+                additionalProperties: true
+                description: items 字段
+            edges:
+              type: array
+              description: 工作流连线（无写权限时返回空数组）
+              items:
+                type: object
+                additionalProperties: true
+                description: items 字段
+            chatConfig:
+              type: object
+              additionalProperties: true
+              description: 聊天窗口配置
+            permission:
+              type: object
+              additionalProperties: true
+              description: 当前用户对该应用的权限
+              properties:
+                hasReadPer:
+                  type: boolean
+                  description: hasReadPer 字段
+                hasWritePer:
+                  type: boolean
+                  description: hasWritePer 字段
+                hasManagePer:
+                  type: boolean
+                  description: hasManagePer 字段
+                isOwner:
+                  type: boolean
+
+                  description: isOwner 字段
+          description: allOf 字段
+    VersionListItemType:
+      type: object
+      additionalProperties: true
+      description: 版本列表项
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          example: 64a1b2c3d4e5f6a7b8c9d0e5
+          description: 唯一标识符
+        versionName:
+          type: string
+          minLength: 0
+          example: v1.0.0
+          description: 版本名称
+        isPublish:
+          type: boolean
+          example: true
+          description: isPublish 字段
+        createTime:
+          type: string
+          format: date-time
+          example: "2026-04-15T00:00:00Z"
+
+          description: 创建时间
+    AppVersionSchemaType:
+      type: object
+      additionalProperties: true
+      description: 应用版本完整详情
+      allOf:
+        - $ref: '#/components/schemas/VersionListItemType'
+        - type: object
+          properties:
+            appId:
+              type: string
+              minLength: 0
+              example: 64a1b2c3d4e5f6a7b8c9d0e1
+              description: 应用ID
+            nodes:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                description: items 字段
+              description: nodes 字段
+            edges:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                description: items 字段
+              description: edges 字段
+            chatConfig:
+              type: object
+              additionalProperties: true
+
+              description: chatConfig 字段
+          description: allOf 字段
+    ChatLogItem:
+      type: object
+      additionalProperties: true
+      description: 对话日志项
+      properties:
+        chatId:
+          type: string
+          minLength: 0
+          example: 64a1b2c3d4e5f6a7b8c9d0e6
+          description: chatId 字段
+        appId:
+          type: string
+          minLength: 0
+          example: 64a1b2c3d4e5f6a7b8c9d0e1
+          description: 应用ID
+        title:
+          type: string
+          minLength: 0
+          description: 对话标题
+          example: 如何使用FastGPT
+        source:
+          type: string
+          minLength: 0
+          description: 来源
+          example: web
+        createTime:
+          type: string
+          format: date-time
+          example: "2026-04-15T10:00:00Z"
+          description: 创建时间
+        updateTime:
+          type: string
+          format: date-time
+          example: "2026-04-15T10:05:00Z"
+          description: 更新时间
+        feedbackCount:
+          type: integer
+          minimum: 0
+          example: 0
+          description: feedbackCount 字段
+        userGoodFeedbackCount:
+          type: integer
+          minimum: 0
+          example: 0
+          description: userGoodFeedbackCount 字段
+        userBadFeedbackCount:
+          type: integer
+          minimum: 0
+          example: 1
+          description: userBadFeedbackCount 字段
+        customFeedbacksCount:
+          type: integer
+          minimum: 0
+          example: 0
+          description: customFeedbacksCount 字段
+        messageCount:
+          type: integer
+          minimum: 0
+          description: 对话消息数量
+          example: 4

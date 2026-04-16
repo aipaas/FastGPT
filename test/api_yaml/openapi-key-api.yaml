@@ -1,0 +1,552 @@
+openapi: 3.0.3
+info:
+  title: FastGPT OpenAPI 密钥管理 API
+  description: |
+    FastGPT OpenAPI 密钥管理模块，提供 API Key 的创建、查询、更新、删除及健康检查能力。
+
+    ## 密钥说明
+    - **团队级密钥**：`appId` 为空，可调用团队所有应用
+    - **应用级密钥**：绑定特定 `appId`，仅可调用该应用
+    - 密钥格式：`fastgpt-xxxxxx`（通过 `Authorization: Bearer` 传递）
+    - 每个用户/应用最多创建 **10个** 密钥
+
+    ## 认证方式
+    - **SessionToken**：用户会话认证，通过请求头 `token` 传递
+  version: 1.3.0
+  contact:
+    name: FastGPT Team
+
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试服务器
+
+tags:
+  - name: OpenAPI 密钥管理
+    description: API Key 生命周期管理接口
+
+paths:
+  /api/support/openapi/create:
+    post:
+      tags:
+        - OpenAPI 密钥管理
+      summary: 创建 API 密钥
+      operationId: createOpenapiCreate
+      description: |
+        为当前登录用户创建一个新的 API 密钥。
+
+        **限制说明**：
+        - 每个用户/应用最多创建 10 个密钥，超出后返回错误
+        - `appId` 为空时创建团队级全局密钥
+        - `appId` 有值时创建绑定特定应用的密钥
+        - 返回的 `apiKey` 仅在创建时返回明文，后续查询仅展示脱敏版本
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  minLength: 0
+                  description: 密钥名称，便于识别用途
+                  example: 生产环境主密钥
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 关联的应用ID（不填则为团队级全局密钥）
+                  example: 64a1b2c3d4e5f6a7b8c9d0e1
+                limit:
+                  type: object
+                  additionalProperties: true
+                  description: 使用限制配置
+                  properties:
+                    expiredTime:
+                      type: string
+                      format: date-time
+                      description: 密钥过期时间（null 表示永不过期）
+                      example: "2026-12-31T23:59:59Z"
+                    credit:
+                      type: number
+                      minimum: 0
+                      description: 可用积分上限（-1 表示不限制）
+                      example: -1
+              description: schema 字段
+            examples:
+              global_key:
+                summary: 创建团队级全局密钥
+                value:
+                  name: 生产环境主密钥
+              app_key:
+                summary: 创建应用级密钥
+                value:
+                  name: 应用专用密钥
+                  appId: 64a1b2c3d4e5f6a7b8c9d0e1
+              key_with_limit:
+                summary: 创建有使用限制的密钥
+                value:
+                  name: 测试密钥（限期）
+                  limit:
+                    expiredTime: "2026-12-31T23:59:59Z"
+                    credit: 1000
+      responses:
+        '200':
+          description: 创建成功，返回 API Key 明文
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 创建的 API Key（格式 fastgpt-xxxxxx，仅此时返回明文）
+                        example: fastgpt-abc123def456ghi789
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data: fastgpt-abc123def456ghi789
+        '400':
+          description: 参数错误或密钥数量超限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 400
+                statusText: Error
+                message: 密钥数量已达上限（最多10个）
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+        '401':
+          description: Token 无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/openapi/list:
+    get:
+      tags:
+        - OpenAPI 密钥管理
+      summary: 获取 API 密钥列表
+      operationId: getOpenapiList
+      description: |
+        获取当前登录用户的 API 密钥列表。
+
+        - 不传 `appId` 时返回团队级全局密钥列表
+        - 传入 `appId` 时返回该应用下的密钥列表
+        - 列表中的 `apiKey` 字段为脱敏展示
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: false
+          description: 过滤指定应用的密钥，不填则返回团队级全局密钥
+          schema:
+            type: string
+            minLength: 0
+            example: 64a1b2c3d4e5f6a7b8c9d0e1
+            description: 应用ID
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/OpenApiSchema'
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  - _id: 64a1b2c3d4e5f6a7b8c9d0e4
+                    apiKey: fastgpt-abc1***i789
+                    name: 生产环境主密钥
+                    appId:
+                    limit:
+                      expiredTime:
+                      credit: -1
+                    createTime: "2026-01-01T00:00:00Z"
+                    updateTime: "2026-01-01T00:00:00Z"
+        '401':
+          description: Token 无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/openapi/update:
+    post:
+      tags:
+        - OpenAPI 密钥管理
+      summary: 更新 API 密钥
+      operationId: createOpenapiUpdate
+      description: |
+        更新指定 API 密钥的名称或使用限制配置。
+        只能更新属于当前用户的密钥，无法更新其他用户的密钥。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - _id
+              properties:
+                _id:
+                  type: string
+                  minLength: 0
+                  description: 密钥 ID（从列表接口获取）
+                  example: 64a1b2c3d4e5f6a7b8c9d0e4
+                name:
+                  type: string
+                  minLength: 0
+                  description: 新的密钥名称
+                  example: 生产环境密钥（更新）
+                limit:
+                  type: object
+                  additionalProperties: true
+                  description: 新的使用限制配置
+                  properties:
+                    expiredTime:
+                      type: string
+                      format: date-time
+                      example: "2027-12-31T23:59:59Z"
+                      description: expiredTime 字段
+                    credit:
+                      type: number
+                      minimum: 0
+                      example: 5000
+                      description: credit 字段
+              description: schema 字段
+            examples:
+              update_name:
+                summary: 仅更新名称
+                value:
+                  _id: 64a1b2c3d4e5f6a7b8c9d0e4
+                  name: 新密钥名称
+              update_limit:
+                summary: 更新使用限制
+                value:
+                  _id: 64a1b2c3d4e5f6a7b8c9d0e4
+                  limit:
+                    expiredTime: "2027-12-31T23:59:59Z"
+                    credit: 5000
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+        '401':
+          description: Token 无效或无权限修改该密钥
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 密钥不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/openapi/delete:
+    delete:
+      tags:
+        - OpenAPI 密钥管理
+      summary: 删除 API 密钥
+      operationId: deleteOpenapiDelete
+      description: |
+        删除指定的 API 密钥。删除后该密钥立即失效，无法恢复。
+        只能删除属于当前用户的密钥。
+      security:
+        - SessionToken: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: 要删除的密钥 ID
+          schema:
+            type: string
+            minLength: 0
+            example: 64a1b2c3d4e5f6a7b8c9d0e4
+            description: 唯一标识符
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 空对象
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: OK
+                message: 操作成功
+                data: {}
+        '401':
+          description: Token 无效或无权限删除该密钥
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 密钥不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/support/openapi/health:
+    get:
+      tags:
+        - OpenAPI 密钥管理
+      summary: 验证 API Key 有效性
+      operationId: getOpenapiHealth
+      description: |
+        验证指定的 API Key 是否有效，并返回其绑定的应用ID。
+
+        **限制说明**：
+        - IP 频率限制：1次/秒
+        - 该接口无需用户认证，适用于外部系统验证密钥有效性
+        - 返回 `appId: null` 表示该密钥为团队级全局密钥
+      security: []
+      parameters:
+        - name: apiKey
+          in: query
+          required: true
+          description: 要验证的 API Key（格式 fastgpt-xxxxxx）
+          schema:
+            type: string
+            minLength: 0
+            example: fastgpt-abc123def456ghi789
+            description: apiKey 字段
+      responses:
+        '200':
+          description: 密钥有效
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          appId:
+                            type: string
+                            minLength: 0
+                            nullable: true
+                            description: 绑定的应用ID，null 表示团队级全局密钥
+                            example: 64a1b2c3d4e5f6a7b8c9d0e1
+                        description: 响应数据
+                    description: allOf 字段
+              examples:
+                global_key:
+                  summary: 团队级全局密钥
+                  value:
+                    code: 200
+                    statusText: OK
+                    message: 操作成功
+                    data:
+                      type: string
+                      nullable: true
+                      minLength: 0
+                      appId:
+                app_key:
+                  summary: 应用级密钥
+                  value:
+                    code: 200
+                    statusText: OK
+                    message: 操作成功
+                    data:
+                      type: string
+                      nullable: true
+                      minLength: 0
+                      appId: 64a1b2c3d4e5f6a7b8c9d0e1
+        '401':
+          description: API Key 无效或已过期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 请求频率超限（1次/秒）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 系统 Root Key，通过环境变量 ROOT_KEY 配置
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户 Session Token，格式 userId:randomString，有效期7天
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: OpenAPI 密钥，格式 fastgpt-xxx，通过 Authorization Bearer 传递
+
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: OK
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: 操作成功
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 实际返回数据
+
+      description: CommonResponse 数据结构
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 400
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: Error
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          description: 错误描述
+          example: 参数错误
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+
+          description: 响应数据
+      description: ErrorResponse 数据结构
+    OpenApiSchema:
+      type: object
+      additionalProperties: true
+      description: API 密钥记录
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 密钥 ID
+          example: 64a1b2c3d4e5f6a7b8c9d0e4
+        apiKey:
+          type: string
+          minLength: 0
+          description: 密钥（脱敏显示）
+          example: fastgpt-abc1***i789
+        name:
+          type: string
+          minLength: 0
+          description: 密钥名称
+          example: 生产环境主密钥
+        appId:
+          type: string
+          minLength: 0
+          nullable: true
+          description: 绑定的应用ID，null 表示团队级全局密钥
+          example:
+        limit:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: 使用限制配置
+          properties:
+            expiredTime:
+              type: string
+              format: date-time
+              nullable: true
+              description: 过期时间，null 表示永不过期
+              example:
+            credit:
+              type: number
+              minimum: 0
+              description: 可用积分上限，-1 表示不限制
+              example: -1
+        createTime:
+          type: string
+          format: date-time
+          example: "2026-01-01T00:00:00Z"
+          description: 创建时间
+        updateTime:
+          type: string
+          format: date-time
+          example: "2026-01-01T00:00:00Z"
+          description: 更新时间

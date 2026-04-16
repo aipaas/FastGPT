@@ -1,0 +1,1147 @@
+openapi: 3.0.3
+info:
+  title: FastGPT AI Model Management API
+  description: |
+    FastGPT AI 模型管理接口，用于管理平台内置的 AI 模型配置。
+
+    **权限要求**: 所有接口均需要管理员权限（系统管理员的 SessionToken 或 RootKey）
+  version: 1.3.0
+
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试环境
+
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 管理员根密钥，用于系统级操作
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户会话令牌，需要管理员账户登录后获取
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: API 密钥，格式为 Bearer <apikey>
+
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: "OK"
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: "操作成功"
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 响应数据
+      description: CommonResponse 数据结构
+
+    ModelType:
+      type: string
+      enum:
+        - llm
+        - embedding
+        - audio-lm
+        - tts
+        - stt
+        - reranker
+        - codeInterpreter
+        - img2img
+      description: |
+        模型类型枚举：
+        - llm: 大语言模型
+        - embedding: 向量嵌入模型
+        - audio-lm: 音频语言模型
+        - tts: 文字转语音
+        - stt: 语音转文字
+        - reranker: 重排序模型
+        - codeInterpreter: 代码解释器
+        - img2img: 图像到图像
+
+    ModelListItem:
+      type: object
+      additionalProperties: true
+      description: 模型列表项（精简视图）
+      properties:
+        type:
+          $ref: '#/components/schemas/ModelType'
+        name:
+          type: string
+          minLength: 0
+          description: 模型显示名称
+        avatar:
+          type: string
+          minLength: 0
+          description: 模型图标 URL（可选）
+        provider:
+          type: string
+          minLength: 0
+          description: 模型提供商（如 OpenAI、Anthropic、Azure 等）
+        model:
+          type: string
+          minLength: 0
+          description: 模型唯一标识符（如 gpt-4o、text-embedding-ada-002）
+        charsPointsPrice:
+          type: number
+          minimum: 0
+          description: 每千字符消耗积分（可选）
+        inputPrice:
+          type: number
+          minimum: 0
+          description: 输入 Token 单价（每千 token），单位：元
+        outputPrice:
+          type: number
+          minimum: 0
+          description: 输出 Token 单价（每千 token），单位：元
+        isActive:
+          type: boolean
+          description: 是否启用
+        isCustom:
+          type: boolean
+          description: 是否为自定义模型（非系统内置）
+        contextToken:
+          type: integer
+          minimum: 0
+          description: 上下文窗口大小（token 数，仅 llm 类型有效）
+        vision:
+          type: boolean
+          description: 是否支持视觉（图像）输入（仅 llm 类型有效）
+        toolChoice:
+          type: boolean
+          description: 是否支持工具调用（仅 llm 类型有效）
+
+    SystemModelItemType:
+      type: object
+      additionalProperties: true
+      description: 模型完整配置（详情视图）
+      allOf:
+        - $ref: '#/components/schemas/ModelListItem'
+        - type: object
+          properties:
+            metadata:
+              type: object
+              additionalProperties: true
+              description: 模型完整元数据（包含渠道配置、高级参数等）
+            defaultConfig:
+              type: object
+              additionalProperties: true
+              description: 模型默认调用配置
+            priceConfig:
+              type: object
+              additionalProperties: true
+              description: 计费配置
+
+          description: allOf 字段
+paths:
+  /api/core/ai/model/list:
+    get:
+      summary: 获取所有 AI 模型列表
+      operationId: getAiModelList
+      description: |
+        获取平台内所有已配置的 AI 模型列表，包含各类型模型的基础信息。
+
+        **认证要求**: SessionToken（管理员账户）
+
+        **认证方式修正**：使用 token header（session token），不是 rootkey。authSystemAdmin 函数在此版本接受 token 认证。
+
+        **限制**: 仅管理员可访问，普通用户无权限
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ModelListItem'
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data:
+                  - type: "llm"
+                    name: "GPT-4o"
+                    provider: "OpenAI"
+                    model: "gpt-4o"
+                    inputPrice: 0.005
+                    outputPrice: 0.015
+                    isActive: true
+                    isCustom: false
+                    contextToken: 128000
+                    vision: true
+                    toolChoice: true
+                  - type: "embedding"
+                    name: "text-embedding-ada-002"
+                    provider: "OpenAI"
+                    model: "text-embedding-ada-002"
+                    inputPrice: 0.0001
+                    isActive: true
+                    isCustom: false
+
+  /api/core/ai/model/detail:
+    get:
+      summary: 获取单个模型详情
+      operationId: getAiModelDetail
+      description: |
+        根据模型 ID 获取完整的模型配置信息，包含所有元数据和计费信息。
+
+        **认证要求**: SessionToken（管理员账户）或 RootKey
+
+        **限制**: 仅管理员可访问
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: model
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: model 字段
+          description: 模型唯一标识符
+          example: "gpt-4o"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/SystemModelItemType'
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data:
+                  type: "llm"
+                  name: "GPT-4o"
+                  provider: "OpenAI"
+                  model: "gpt-4o"
+                  inputPrice: 0.005
+                  outputPrice: 0.015
+                  isActive: true
+                  isCustom: false
+                  contextToken: 128000
+                  vision: true
+                  toolChoice: true
+                  metadata:
+                    maxTokens: 4096
+                    temperature: 0.7
+        '404':
+          description: 模型不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+              example:
+                code: 404
+                statusText: "Not Found"
+                message: "模型不存在"
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+
+  /api/core/ai/model/update:
+    post:
+      summary: 更新模型配置
+      operationId: createAiModelUpdate
+      description: |
+        更新指定模型的配置信息，支持部分更新（仅传需要修改的字段）。
+
+        **认证要求**: SessionToken（管理员账户）或 RootKey
+
+        **限制**:
+        - 仅管理员可访问
+        - model 字段为必填，用于定位要修改的模型
+        - metadata 中传入的字段会合并到现有配置中
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [model]
+              properties:
+                model:
+                  type: string
+                  minLength: 0
+                  description: 模型唯一标识符（必填，用于定位模型）
+                metadata:
+                  type: object
+                  additionalProperties: true
+                  description: 要更新的元数据字段（支持部分更新）
+              description: schema 字段
+            examples:
+              update_price:
+                summary: 更新模型计费价格
+                value:
+                  model: "gpt-4o"
+                  metadata:
+                    inputPrice: 0.006
+                    outputPrice: 0.018
+              disable_model:
+                summary: 禁用模型
+                value:
+                  model: "gpt-4o"
+                  metadata:
+                    isActive: false
+              update_context:
+                summary: 更新上下文窗口
+                value:
+                  model: "gpt-4o"
+                  metadata:
+                    contextToken: 64000
+                    maxTokens: 2048
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data: {}
+
+  /api/core/ai/model/delete:
+    delete:
+      summary: 删除（下线）模型配置
+      operationId: deleteAiModelDelete
+      description: |
+        删除指定模型的配置，将该模型从平台中下线。
+
+        **认证要求**: SessionToken（管理员账户）或 RootKey
+
+        **限制**:
+        - 仅管理员可访问
+        - 删除操作不可逆，建议先使用 update 接口将模型 isActive 设为 false
+        - 删除后，依赖此模型的应用将无法正常工作
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: model
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: model 字段
+          description: 要删除的模型唯一标识符
+          example: "gpt-4o-deprecated"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data: {}
+        '404':
+          description: 模型不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+              example:
+                code: 404
+                statusText: "Not Found"
+                message: "模型不存在"
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+
+  /api/core/ai/model/test:
+    get:
+      summary: 测试模型连通性
+      operationId: getAiModelTest
+      description: |
+        测试指定模型的连通性，验证模型配置是否正确、API 是否可达。
+
+        **认证要求**: SessionToken（管理员账户）或 RootKey
+
+        **限制**:
+        - 仅管理员可访问
+        - 测试结果格式取决于模型类型：
+          - llm 类型：返回简单对话响应
+          - embedding 类型：返回向量维度信息
+          - tts/stt 类型：返回音频处理结果
+        - channelId 为可选参数，指定测试特定渠道
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: model
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: model 字段
+          description: 要测试的模型唯一标识符
+          example: "gpt-4o"
+        - name: channelId
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            description: channelId 字段
+          description: 渠道ID（可选，指定测试特定渠道）
+          example: 1
+      responses:
+        '200':
+          description: 成功响应（测试通过）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        description: |
+                          测试结果，LLM 类型返回**纯字符串**（模型实际响应文本）。
+                          **实测修正**：data 为字符串，不是对象。
+                        type: string
+                        minLength: 0
+                    description: allOf 字段
+              examples:
+                llm_test:
+                  summary: LLM 模型测试结果（实测确认）
+                  value:
+                    code: 200
+                    statusText: ""
+                    message: ""
+                    data: "Hello! How can I help you today?"
+        '500':
+          description: 模型连通性测试失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+              example:
+                code: 500
+                statusText: "Internal Server Error"
+                message: "模型连接失败：API key 无效"
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+
+  # ========== 补充端点 ==========
+
+  /api/core/ai/agent/createQuestionGuide:
+    post:
+      summary: 生成下一步问题引导（v1 已废弃）
+      operationId: createAiAgentCreatequestionguide
+      description: |
+        根据聊天历史消息生成下一步问题引导建议。此接口为 v1 版本，已标记为 Abandoned（废弃），建议使用 v2 版本。
+
+        **认证要求**: SessionToken 或 ApiKey，支持多种聊天来源认证：
+        - token（header）
+        - apikey（header）
+        - 分享页面（body: shareId, outLinkUid）
+        - 团队聊天页面（body: teamId, teamToken）
+
+        **限制**:
+        - 需要有效的聊天认证
+        - 会消耗 LLM 调用积分
+        - 使用系统默认 LLM 模型
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [messages]
+              properties:
+                messages:
+                  type: array
+                  description: ChatGPT 格式的聊天消息列表
+                  items:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        enum: [system, user, assistant]
+                        description: role 字段
+                      content:
+                        type: string
+                        minLength: 0
+                        description: content 字段
+                    description: items 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: 分享链接 ID（外链认证时使用）
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: 外链用户 ID（外链认证时使用）
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队 ID（团队聊天认证时使用）
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: 团队令牌（团队聊天认证时使用）
+              description: schema 字段
+            example:
+              messages:
+                - role: "user"
+                  content: "什么是机器学习？"
+                - role: "assistant"
+                  content: "机器学习是人工智能的一个分支..."
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: string
+                          minLength: 0
+                          description: items 字段
+                        description: 生成的问题引导列表
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: ""
+                message: ""
+                data:
+                  - "机器学习有哪些常见的算法？"
+                  - "深度学习和机器学习有什么区别？"
+                  - "机器学习在实际中有哪些应用场景？"
+
+  /api/core/ai/agent/v2/createQuestionGuide:
+    post:
+      summary: 生成下一步问题引导（v2）
+      operationId: createAiAgentV2Createquestionguide
+      description: |
+        根据 appId 和 chatId 自动加载聊天历史及应用配置，生成下一步问题引导。v2 版本会自动从应用配置中获取问题引导设置。
+
+        **认证要求**: SessionToken 或 ApiKey（通过 authChatCrud 验证聊天读写权限）
+
+        **限制**:
+        - 需要有效的 appId 和 chatId
+        - 最多加载最近 6 条聊天记录
+        - 会消耗 LLM 调用积分
+        - 可以通过 questionGuide 参数覆盖应用配置中的问题引导设置
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID（必填）
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: 聊天 ID（必填）
+                questionGuide:
+                  type: object
+                  additionalProperties: true
+                  description: 问题引导配置（可选，覆盖应用配置）
+                  properties:
+                    open:
+                      type: boolean
+                      description: 是否开启
+                    model:
+                      type: string
+                      minLength: 0
+                      description: 使用的模型名称（可选，默认使用系统默认 LLM）
+                    customPrompt:
+                      type: string
+                      minLength: 0
+                      description: 自定义提示词（可选）
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: 分享链接 ID
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: 外链用户 ID
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队 ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: 团队令牌
+              description: schema 字段
+            example:
+              appId: "65a1b2c3d4e5f6a7b8c9d0e1"
+              chatId: "65a1b2c3d4e5f6a7b8c9d0e2"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: string
+                          minLength: 0
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: ""
+                message: ""
+                data:
+                  - "能详细解释一下吗？"
+                  - "有没有相关的例子？"
+
+  /api/core/ai/model/getConfigJson:
+    get:
+      summary: 获取模型配置 JSON（管理员）
+      operationId: getAiModelGetconfigjson
+      description: |
+        获取所有系统模型的配置 JSON，返回 model 和 metadata 的完整列表，格式化为 JSON 字符串。
+
+        **认证要求**: 系统管理员权限（authSystemAdmin）
+
+        **限制**: 仅系统管理员可访问
+      security:
+        - SessionToken: []
+        - RootKey: []
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: JSON 字符串，包含所有模型的 model 和 metadata 配置
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: ""
+                message: ""
+                data: '[{"model":"gpt-4o","metadata":{...}},{"model":"text-embedding-ada-002","metadata":{...}}]'
+
+  /api/core/ai/model/getDefaultConfig:
+    get:
+      summary: 获取模型默认配置（管理员）
+      operationId: getAiModelGetdefaultconfig
+      description: |
+        根据模型标识符获取系统模型的完整默认配置（SystemModelItemType）。
+
+        **认证要求**: 系统管理员权限（authSystemAdmin）
+
+        **限制**: 仅系统管理员可访问
+      security:
+        - SessionToken: []
+        - RootKey: []
+      parameters:
+        - name: model
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: model 字段
+          description: 模型唯一标识符
+          example: "gpt-4o"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/SystemModelItemType'
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: ""
+                message: ""
+                data:
+                  model: "gpt-4o"
+                  type: "llm"
+                  name: "GPT-4o"
+                  provider: "OpenAI"
+
+  /api/core/ai/model/getMyModels:
+    get:
+      summary: 获取当前用户可用的模型列表
+      operationId: getAiModelGetmymodels
+      description: |
+        获取当前团队成员有权使用的模型列表。支持 versionKey 缓存机制，如果版本未变则返回 isRefreshed: false 避免重复传输。
+
+        **认证要求**: SessionToken（需要读权限 ReadPermissionVal）
+
+        **限制**:
+        - 需要用户登录
+        - 返回结果受团队权限控制，不同团队成员可能看到不同的模型列表
+        - 团队 owner 或 root 用户可以看到全部模型
+      security:
+        - SessionToken: []
+      parameters:
+        - name: versionKey
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: versionKey 字段
+          description: 缓存版本 key，用于判断模型列表是否变更。首次传空字符串即可
+          example: "abc123"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        oneOf:
+                          - type: object
+                            properties:
+                              isRefreshed:
+                                type: boolean
+                                enum: [true]
+                                description: isRefreshed 字段
+                              models:
+                                type: array
+                                items:
+                                  type: string
+                                  minLength: 0
+                                  description: items 字段
+                                description: 模型标识符列表
+                              versionKey:
+                                type: string
+                                minLength: 0
+                                description: 新的版本 key
+                            description: oneOf 字段
+                          - type: object
+                            properties:
+                              isRefreshed:
+                                type: boolean
+                                enum: [false]
+                                description: isRefreshed 字段
+                            description: oneOf 字段
+                        description: 响应数据
+                    description: allOf 字段
+              examples:
+                refreshed:
+                  summary: 模型列表有更新
+                  value:
+                    code: 200
+                    data:
+                      type: string
+                      nullable: true
+                      minLength: 0
+                      isRefreshed: true
+                      models: ["gpt-4o", "gpt-3.5-turbo", "text-embedding-ada-002"]
+                      versionKey: "newkey456"
+                not_refreshed:
+                  summary: 模型列表无变化
+                  value:
+                    code: 200
+                    data:
+                      type: string
+                      nullable: true
+                      minLength: 0
+                      isRefreshed: false
+
+  /api/core/ai/model/updateDefault:
+    post:
+      summary: 更新各类型默认模型（管理员）
+      operationId: createAiModelUpdatedefault
+      description: |
+        批量设置各模型类型的默认模型。先清除所有模型的默认标志，再设置指定模型为默认。
+
+        **认证要求**: 系统管理员权限（authSystemAdmin）
+
+        **限制**:
+        - 仅系统管理员可访问
+        - 所有字段均为可选，只更新传入的类型
+        - 操作在 MongoDB 事务中执行，保证原子性
+        - 更新后会自动重载系统模型缓存
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                llm:
+                  type: string
+                  minLength: 0
+                  description: 默认 LLM 模型标识符
+                embedding:
+                  type: string
+                  minLength: 0
+                  description: 默认 Embedding 模型标识符
+                tts:
+                  type: string
+                  minLength: 0
+                  description: 默认 TTS 模型标识符
+                stt:
+                  type: string
+                  minLength: 0
+                  description: 默认 STT 模型标识符
+                rerank:
+                  type: string
+                  minLength: 0
+                  description: 默认 Rerank 模型标识符
+                datasetTextLLM:
+                  type: string
+                  minLength: 0
+                  description: 默认知识库文本处理 LLM 模型
+                datasetImageLLM:
+                  type: string
+                  minLength: 0
+                  description: 默认知识库图片处理 LLM 模型
+                evaluation:
+                  type: string
+                  minLength: 0
+                  description: 默认评估模型
+              description: schema 字段
+            example:
+              llm: "gpt-4o"
+              embedding: "text-embedding-ada-002"
+              datasetTextLLM: "gpt-3.5-turbo"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: ""
+                message: ""
+                data: {}
+
+  /api/core/ai/model/updateWithJson:
+    post:
+      summary: 通过 JSON 批量更新模型配置（管理员）
+      operationId: createAiModelUpdatewithjson
+      description: |
+        通过 JSON 字符串批量更新所有系统模型配置。会先删除所有现有配置，再用传入的 JSON 重建。
+
+        **认证要求**: 系统管理员权限（authSystemAdmin）
+
+        **限制**:
+        - 仅系统管理员可访问
+        - config 必须是合法 JSON 字符串，解析后为 SystemModelSchemaType 数组
+        - 每个模型必须包含 model、metadata.type、metadata.model、metadata.provider
+        - 操作在 MongoDB 事务中执行，保证原子性
+        - 此操作会 **删除所有现有配置** 再重建，请谨慎使用
+        - 更新后会自动重载系统模型缓存
+      security:
+        - SessionToken: []
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [config]
+              properties:
+                config:
+                  type: string
+                  minLength: 0
+                  description: JSON 字符串，包含模型配置数组
+              description: schema 字段
+            example:
+              config: '[{"model":"gpt-4o","metadata":{"type":"llm","model":"gpt-4o","provider":"OpenAI","name":"GPT-4o"}}]'
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: ""
+                message: ""
+                data: {}
+
+  /api/core/ai/optimizePrompt:
+    post:
+      summary: AI 优化提示词（SSE 流式）
+      operationId: createAiOptimizeprompt
+      description: |
+        使用 AI 对用户提供的提示词进行结构化优化，以流式（SSE）方式返回优化结果。
+
+        **认证要求**: SessionToken 或 ApiKey
+
+        **限制**:
+        - 需要用户登录
+        - 响应为 SSE 流式，Content-Type: text/event-stream
+        - 会消耗 LLM 调用积分
+        - max_tokens 限制为 2000
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [originalPrompt, optimizerInput, model]
+              properties:
+                originalPrompt:
+                  type: string
+                  minLength: 0
+                  description: 原始提示词（待优化的内容）
+                optimizerInput:
+                  type: string
+                  minLength: 0
+                  description: 优化需求描述（告诉 AI 如何优化）
+                model:
+                  type: string
+                  minLength: 0
+                  description: 使用的 LLM 模型标识符
+              description: schema 字段
+            example:
+              originalPrompt: "你是一个客服，帮用户解答问题"
+              optimizerInput: "让提示词更结构化，增加角色定义"
+              model: "gpt-4o"
+      responses:
+        '200':
+          description: SSE 流式响应
+          content:
+            application/json:
+              schema:
+                type: string
+                minLength: 0
+                description: SSE 流式响应（JSON 格式事件）
+            text/event-stream:
+              schema:
+                type: string
+                minLength: 0
+                description: |
+                  SSE 事件流，事件类型为 answer，data 格式与 OpenAI Chat Completion 流式格式一致：
+                  `{"choices":[{"delta":{"content":"..."}}]}`
+                  流结束时发送 `[DONE]`
+
+  /api/core/ai/token:
+    post:
+      summary: 计算消息 Token 数（Root 权限）
+      operationId: createAiToken
+      description: |
+        计算一组 ChatGPT 格式消息的 Token 数量，用于预估调用成本。
+
+        **认证要求**: Root 权限（authRoot）
+
+        **限制**:
+        - 仅 Root 权限可访问
+        - 请求体大小限制 20MB
+        - 响应大小限制 20MB
+      security:
+        - RootKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [messages]
+              properties:
+                messages:
+                  type: array
+                  description: ChatGPT 格式的消息列表
+                  items:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        enum: [system, user, assistant]
+                        description: role 字段
+                      content:
+                        type: string
+                        minLength: 0
+                        description: content 字段
+                    description: items 字段
+              description: schema 字段
+            example:
+              messages:
+                - role: "system"
+                  content: "你是一个助手"
+                - role: "user"
+                  content: "你好"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          tokens:
+                            type: integer
+                            minimum: 0
+                            description: 消息的 Token 总数
+                          time:
+                            type: integer
+                            minimum: 0
+                            description: 计算耗时（毫秒）
+                          memory:
+                            type: object
+                            additionalProperties: true
+                            description: 进程内存使用情况
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: ""
+                message: ""
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  tokens: 28
+                  time: 5
+                  memory:
+                    rss: 150000000
+                    heapUsed: 80000000

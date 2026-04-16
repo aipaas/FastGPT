@@ -1,0 +1,2892 @@
+openapi: 3.0.3
+info:
+  title: FastGPT Chat API
+  description: FastGPT 对话接口
+  version: 1.3.0
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试环境
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 管理员根密钥
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户会话令牌
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: API密钥 Bearer <apikey>
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: "OK"
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: "操作成功"
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 响应数据
+      description: CommonResponse 数据结构
+    ContentPart:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [text, image_url]
+          description: 类型
+        text:
+          type: string
+          minLength: 0
+          description: text 字段
+        image_url:
+          type: object
+          properties:
+            url:
+              type: string
+              minLength: 0
+              description: url 字段
+          description: image_url 字段
+      description: ContentPart 数据结构
+    ChatMessage:
+      type: object
+      additionalProperties: true
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant, system]
+          description: role 字段
+        content:
+          oneOf:
+            - type: string
+              minLength: 0
+              description: oneOf 字段
+            - type: array
+              items:
+                $ref: '#/components/schemas/ContentPart'
+              description: oneOf 字段
+          description: content 字段
+      description: ChatMessage 数据结构
+    ChatCompletionChoice:
+      type: object
+      properties:
+        index:
+          type: integer
+          minimum: 0
+          description: index 字段
+        message:
+          type: object
+          properties:
+            role:
+              type: string
+              enum: [assistant]
+              description: role 字段
+            content:
+              type: string
+              minLength: 0
+              description: content 字段
+          description: 响应消息
+        finish_reason:
+          type: string
+          enum: [stop, length, tool_calls, content_filter]
+          description: finish_reason 字段
+      description: ChatCompletionChoice 数据结构
+    ChatCompletionUsage:
+      type: object
+      properties:
+        prompt_tokens:
+          type: integer
+          minimum: 0
+          description: prompt_tokens 字段
+        completion_tokens:
+          type: integer
+          minimum: 0
+          description: completion_tokens 字段
+        total_tokens:
+          type: integer
+          minimum: 0
+          description: total_tokens 字段
+      description: ChatCompletionUsage 数据结构
+    ChatHistoryItem:
+      type: object
+      properties:
+        chatId:
+          type: string
+          minLength: 0
+          description: chatId 字段
+        updateTime:
+          type: string
+          format: date-time
+          description: 更新时间
+        appId:
+          type: string
+          minLength: 0
+          description: 应用ID
+        customTitle:
+          type: string
+          minLength: 0
+          description: customTitle 字段
+        title:
+          type: string
+          minLength: 0
+          description: title 字段
+        top:
+          type: boolean
+          description: top 字段
+      description: ChatHistoryItem 数据结构
+    ChatItemType:
+      type: object
+      properties:
+        dataId:
+          type: string
+          minLength: 0
+          description: dataId 字段
+        obj:
+          type: string
+          enum: [Human, AI, System]
+          description: obj 字段
+        value:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            description: items 字段
+          description: value 字段
+        status:
+          type: string
+          enum: [waiting, running, finish, error]
+          description: 状态
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+      description: ChatItemType 数据结构
+    DatasetCiteItem:
+      type: object
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 唯一标识符
+        q:
+          type: string
+          minLength: 0
+          description: q 字段
+        a:
+          type: string
+          minLength: 0
+          description: a 字段
+        updateTime:
+          type: string
+          format: date-time
+          description: 更新时间
+      description: DatasetCiteItem 数据结构
+    AssistantDatasetCiteItem:
+      allOf:
+        - $ref: '#/components/schemas/DatasetCiteItem'
+        - type: object
+          properties:
+            sourceType:
+              type: string
+              enum: [chunk, sql, correction, faq]
+              description: sourceType 字段
+          description: allOf 字段
+      description: AssistantDatasetCiteItem 数据结构
+    OutLinkChatAuthProps:
+      type: object
+      properties:
+        shareId:
+          type: string
+          minLength: 0
+          description: shareId 字段
+        outLinkUid:
+          type: string
+          minLength: 0
+          description: outLinkUid 字段
+        teamId:
+          type: string
+          minLength: 0
+          description: 团队ID
+        teamToken:
+          type: string
+          minLength: 0
+          description: teamToken 字段
+      description: OutLinkChatAuthProps 数据结构
+    CorrectionData:
+      type: object
+      properties:
+        correctionMode:
+          type: string
+          enum: [edit, annotate]
+          description: correctionMode 字段
+        question:
+          type: string
+          minLength: 0
+          description: question 字段
+        correctedAnswer:
+          type: string
+          minLength: 0
+          description: correctedAnswer 字段
+        correctedQuoteList:
+          type: array
+          items:
+            type: object
+            properties:
+              q:
+                type: string
+                minLength: 0
+                description: q 字段
+              a:
+                type: string
+                minLength: 0
+                description: a 字段
+            description: items 字段
+          description: correctedQuoteList 字段
+      description: CorrectionData 数据结构
+    CorrectionItem:
+      type: object
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 唯一标识符
+        dataId:
+          type: string
+          minLength: 0
+          description: dataId 字段
+        chatId:
+          type: string
+          minLength: 0
+          description: chatId 字段
+        appId:
+          type: string
+          minLength: 0
+          description: 应用ID
+        correctionData:
+          $ref: '#/components/schemas/CorrectionData'
+        updateTime:
+          type: string
+          format: date-time
+          description: 更新时间
+        userName:
+          type: string
+          minLength: 0
+          description: userName 字段
+      description: CorrectionItem 数据结构
+    InitChatResponse:
+      type: object
+      properties:
+        chatId:
+          type: string
+          minLength: 0
+          description: chatId 字段
+        appId:
+          type: string
+          minLength: 0
+          description: 应用ID
+        title:
+          type: string
+          minLength: 0
+          description: title 字段
+        userAvatar:
+          type: string
+          minLength: 0
+          description: userAvatar 字段
+        variables:
+          type: object
+          additionalProperties: true
+          description: variables 字段
+        app:
+          type: object
+          properties:
+            chatConfig:
+              type: object
+              additionalProperties: true
+              description: chatConfig 字段
+            chatModels:
+              type: array
+              items:
+                type: string
+                minLength: 0
+                description: items 字段
+              description: chatModels 字段
+            name:
+              type: string
+              minLength: 0
+              description: 名称
+            avatar:
+              type: string
+              minLength: 0
+              description: 头像URL
+            intro:
+              type: string
+              minLength: 0
+              description: 简介
+            type:
+              type: string
+              minLength: 0
+              description: 类型
+            pluginInputs:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+
+                description: items 字段
+              description: pluginInputs 字段
+          description: app 字段
+      description: InitChatResponse 数据结构
+paths:
+  /api/v1/chat/completions:
+    post:
+      summary: 核心对话接口（v1）
+      operationId: createChatCompletionsV1
+      description: "兼容 OpenAI chat completions 格式。认证: ApiKey/SessionToken/shareId/teamId+teamToken。限制: SSE流式; chatId空不保存历史"
+      security:
+        - ApiKey: []
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [messages]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                messages:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ChatMessage'
+                  description: messages 字段
+                stream:
+                  type: boolean
+                  default: false
+                  description: stream 字段
+                detail:
+                  type: boolean
+                  default: false
+                  description: detail 字段
+                variables:
+                  type: object
+                  additionalProperties: true
+                  description: variables 字段
+                responseChatItemId:
+                  type: string
+                  minLength: 0
+                  description: responseChatItemId 字段
+                retainDatasetCite:
+                  type: boolean
+                  default: false
+                  description: retainDatasetCite 字段
+                customUid:
+                  type: string
+                  minLength: 0
+                  description: customUid 字段
+                metadata:
+                  type: object
+                  additionalProperties: true
+                  description: metadata 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            minLength: 0
+                            description: 唯一标识符
+                          model:
+                            type: string
+                            minLength: 0
+                            description: model 字段
+                          choices:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ChatCompletionChoice'
+                            description: choices 字段
+                          usage:
+                            $ref: '#/components/schemas/ChatCompletionUsage'
+                        description: 响应数据
+                    description: allOf 字段
+            text/event-stream:
+              schema:
+                type: string
+                minLength: 0
+
+                description: schema 字段
+  /api/core/chat/chatTest:
+    post:
+      summary: 对话测试接口
+      operationId: createChatChattest
+      description: "工作流编辑器对话测试,自定义nodes/edges,返回SSE流。认证: SessionToken。限制: body最大10MB,response最大20MB,需应用读权限,受频率限制"
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [messages, nodes, edges, appId, appName]
+              properties:
+                messages:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ChatMessage'
+                  description: messages 字段
+                responseChatItemId:
+                  type: string
+                  minLength: 0
+                  description: responseChatItemId 字段
+                nodes:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                  description: nodes 字段
+                edges:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                  description: edges 字段
+                variables:
+                  type: object
+                  additionalProperties: true
+                  description: variables 字段
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                appName:
+                  type: string
+                  minLength: 0
+                  description: appName 字段
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                chatConfig:
+                  type: object
+                  additionalProperties: true
+                  description: chatConfig 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: SSE流式响应
+          content:
+            application/json:
+              schema:
+                type: string
+                minLength: 0
+                description: SSE 流式响应（JSON 格式事件）
+            text/event-stream:
+              schema:
+                type: string
+                minLength: 0
+                description: SSE 流式响应
+
+                description: schema 字段
+  /api/core/chat/init:
+    get:
+      summary: 初始化对话
+      operationId: getChatInit
+      description: "获取对话初始化信息(应用配置/变量/标题)。认证: SessionToken或ApiKey。限制: 需应用读权限"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+        - name: chatId
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 0
+            description: chatId 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/InitChatResponse'
+
+                    description: allOf 字段
+  /api/core/chat/outLink/init:
+    get:
+      summary: 外链对话初始化
+      operationId: getChatOutlinkInit
+      description: "通过外链分享初始化对话。认证: query中shareId+outLinkUid,无需登录。限制: chatId必须属于当前outLinkUid"
+      security: []
+      parameters:
+        - name: shareId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: shareId 字段
+        - name: outLinkUid
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 0
+            description: outLinkUid 字段
+        - name: chatId
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 0
+            description: chatId 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/InitChatResponse'
+
+                    description: allOf 字段
+  /api/core/chat/team/init:
+    get:
+      summary: 团队对话初始化
+      operationId: getChatTeamInit
+      description: "通过teamId+teamToken初始化对话。认证: query中teamId+teamToken,无需登录。限制: teamId/appId/teamToken必填"
+      security: []
+      parameters:
+        - name: teamId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 团队ID
+        - name: appId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+        - name: teamToken
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: teamToken 字段
+        - name: chatId
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 0
+            description: chatId 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/InitChatResponse'
+
+                    description: allOf 字段
+  /api/core/chat/recentlyUsed:
+    get:
+      summary: 获取最近使用的应用列表
+      operationId: getChatRecentlyused
+      description: "最近使用的应用(最多20条),按最后使用时间倒序。认证: SessionToken或ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            appId:
+                              type: string
+                              minLength: 0
+                              description: 应用ID
+                            name:
+                              type: string
+                              minLength: 0
+                              description: 名称
+                            avatar:
+                              type: string
+                              minLength: 0
+
+                              description: 头像URL
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/history/getHistories:
+    post:
+      summary: 获取对话历史列表
+      operationId: createChatHistoryGethistories
+      description: "分页获取对话历史,支持来源/时间过滤。认证: SessionToken或ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+                source:
+                  type: string
+                  enum: [test, online, share, api, cronJob, teamChat]
+                  description: source 字段
+                startCreateTime:
+                  type: string
+                  format: date-time
+                  description: startCreateTime 字段
+                endCreateTime:
+                  type: string
+                  format: date-time
+                  description: endCreateTime 字段
+                startUpdateTime:
+                  type: string
+                  format: date-time
+                  description: startUpdateTime 字段
+                endUpdateTime:
+                  type: string
+                  format: date-time
+                  description: endUpdateTime 字段
+                offset:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                  description: 分页偏移量
+                pageSize:
+                  type: integer
+                  minimum: 0
+                  default: 20
+                  description: 每页数量
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ChatHistoryItem'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+                            description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/history/delHistory:
+    delete:
+      summary: 删除指定对话历史
+      operationId: deleteChatHistoryDelhistory
+      description: "根据appId和chatId删除。认证: SessionToken或ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+        - name: chatId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: chatId 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/history/clearHistories:
+    post:
+      summary: 清空对话历史
+      operationId: createChatHistoryClearhistories
+      description: "批量清空对话历史。认证: SessionToken或ApiKey。限制: 不可逆"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/history/updateHistory:
+    post:
+      summary: 更新对话历史
+      operationId: createChatHistoryUpdatehistory
+      description: "更新标题或置顶。认证: SessionToken或ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                title:
+                  type: string
+                  minLength: 0
+                  description: title 字段
+                customTitle:
+                  type: string
+                  minLength: 0
+                  description: customTitle 字段
+                top:
+                  type: boolean
+                  description: top 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/history/batchDelete:
+    post:
+      summary: 批量删除对话历史
+      operationId: createChatHistoryBatchdelete
+      description: "批量删除对话及关联数据和S3文件。认证: SessionToken或ApiKey,需AppReadChatLogPerVal权限。限制: 不可逆"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatIds]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: chatIds 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+  # ============================================================
+  # 追加的缺失端点
+  # ============================================================
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/v2/chat/completions:
+    post:
+      summary: V2 核心对话接口
+      operationId: createChatCompletionsV2
+      description: "V2版对话接口,与V1兼容但支持更多功能。认证: ApiKey/SessionToken/shareId/teamId+teamToken"
+      security:
+        - ApiKey: []
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [messages]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                messages:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ChatMessage'
+                  description: messages 字段
+                stream:
+                  type: boolean
+                  default: false
+                  description: stream 字段
+                detail:
+                  type: boolean
+                  default: false
+                  description: detail 字段
+                variables:
+                  type: object
+                  additionalProperties: true
+                  description: variables 字段
+                responseChatItemId:
+                  type: string
+                  minLength: 0
+                  description: responseChatItemId 字段
+                retainDatasetCite:
+                  type: boolean
+                  default: false
+                  description: retainDatasetCite 字段
+                customUid:
+                  type: string
+                  minLength: 0
+                  description: customUid 字段
+                metadata:
+                  type: object
+                  additionalProperties: true
+                  description: metadata 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            minLength: 0
+                            description: 唯一标识符
+                          model:
+                            type: string
+                            minLength: 0
+                            description: model 字段
+                          choices:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ChatCompletionChoice'
+                            description: choices 字段
+                          usage:
+                            $ref: '#/components/schemas/ChatCompletionUsage'
+                        description: 响应数据
+                    description: allOf 字段
+            text/event-stream:
+              schema:
+                type: string
+                minLength: 0
+
+                description: schema 字段
+  /api/v2/chat/stop:
+    post:
+      summary: 停止对话生成
+      operationId: createChatStop
+      description: "停止正在进行的SSE流式对话。认证: ApiKey/SessionToken/shareId"
+      security:
+        - ApiKey: []
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [chatId]
+              properties:
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/record/getPaginationRecords:
+    post:
+      summary: 分页获取对话记录
+      operationId: createChatRecordGetpaginationrecords
+      description: "传统分页方式获取对话消息列表。认证: SessionToken/ApiKey/outLink"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                loadCustomFeedbacks:
+                  type: boolean
+                  default: false
+                  description: loadCustomFeedbacks 字段
+                type:
+                  type: string
+                  enum: [normal, log]
+                  default: normal
+                  description: 类型
+                chatLogsFilter:
+                  type: string
+                  enum: [all, good, bad, correction, error, notFound]
+                  description: chatLogsFilter 字段
+                offset:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                  description: 分页偏移量
+                pageSize:
+                  type: integer
+                  minimum: 0
+                  default: 20
+                  description: 每页数量
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ChatItemType'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+                            description: 总数
+                          goodTotal:
+                            type: integer
+                            minimum: 0
+                            description: goodTotal 字段
+                          badTotal:
+                            type: integer
+                            minimum: 0
+                            description: badTotal 字段
+                          notFoundTotal:
+                            type: integer
+                            minimum: 0
+
+                            description: notFoundTotal 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/record/getResData:
+    post:
+      summary: 获取对话响应详细数据
+      operationId: createChatRecordGetresdata
+      description: "获取某条AI回复消息的详细响应数据(节点执行详情)。认证: SessionToken/ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, dataId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                dataId:
+                  type: string
+                  minLength: 0
+                  description: dataId 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 节点执行详情数组
+
+                    description: allOf 字段
+  /api/core/chat/item/delete:
+    delete:
+      summary: 删除单条对话消息
+      operationId: deleteChatItemDelete
+      description: "根据contentId删除单条消息。认证: 仅SessionToken"
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, contentId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                contentId:
+                  type: string
+                  minLength: 0
+                  description: contentId 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+  # --- 对话记录 v2 (链表分页) ---
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/record/getRecords_v2:
+    post:
+      summary: 链表分页获取对话记录
+      operationId: createChatRecordGetrecordsv2
+      description: "基于链表分页方式获取对话记录,支持双向翻页和锚点定位。认证: SessionToken/ApiKey/outLink"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                loadCustomFeedbacks:
+                  type: boolean
+                  default: false
+                  description: loadCustomFeedbacks 字段
+                type:
+                  type: string
+                  enum: [normal, log]
+                  default: normal
+                  description: 类型
+                pageSize:
+                  type: integer
+                  minimum: 0
+                  default: 20
+                  description: 每页数量
+                initialId:
+                  type: string
+                  minLength: 0
+                  description: 初始加载锚点ID
+                nextId:
+                  type: string
+                  minLength: 0
+                  description: 向下翻页的起始ID
+                prevId:
+                  type: string
+                  minLength: 0
+                  description: 向上翻页的起始ID
+                includeDeleted:
+                  type: boolean
+                  default: false
+                  description: includeDeleted 字段
+                chatLogsFilter:
+                  type: string
+                  enum: [all, good, bad, correction, error, notFound]
+                  description: chatLogsFilter 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ChatItemType'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+                            description: 总数
+                          goodTotal:
+                            type: integer
+                            minimum: 0
+                            description: goodTotal 字段
+                          badTotal:
+                            type: integer
+                            minimum: 0
+                            description: badTotal 字段
+                          notFoundTotal:
+                            type: integer
+                            minimum: 0
+                            description: notFoundTotal 字段
+                          hasMorePrev:
+                            type: boolean
+                            description: hasMorePrev 字段
+                          hasMoreNext:
+                            type: boolean
+
+  # --- 纠正模块 (correction) ---
+
+                            description: hasMoreNext 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/correction/list:
+    post:
+      summary: 获取纠正列表
+      operationId: createChatCorrectionList
+      description: "分页获取对话纠正记录。认证: SessionToken/ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                dataId:
+                  type: string
+                  minLength: 0
+                  description: dataId 字段
+                correctionId:
+                  type: string
+                  minLength: 0
+                  description: correctionId 字段
+                startTime:
+                  type: string
+                  format: date-time
+                  description: startTime 字段
+                endTime:
+                  type: string
+                  format: date-time
+                  description: endTime 字段
+                page:
+                  type: integer
+                  minimum: 0
+                  default: 1
+                  description: page 字段
+                pageSize:
+                  type: integer
+                  minimum: 0
+                  default: 20
+                  description: 每页数量
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/CorrectionItem'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+
+                            description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/correction/submit:
+    post:
+      summary: 提交纠正
+      operationId: createChatCorrectionSubmit
+      description: "提交对某条对话消息的纠正。认证: SessionToken/ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, dataId, correctionData]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                dataId:
+                  type: string
+                  minLength: 0
+                  description: dataId 字段
+                correctionData:
+                  $ref: '#/components/schemas/CorrectionData'
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          correctionId:
+                            type: string
+                            minLength: 0
+
+                            description: correctionId 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/correction/delete:
+    post:
+      summary: 删除纠正
+      operationId: createChatCorrectionDelete
+      description: "删除指定的纠正记录。认证: SessionToken/ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, correctionId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                correctionId:
+                  type: string
+                  minLength: 0
+                  description: correctionId 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/correction/export:
+    post:
+      summary: 导出纠正记录(Excel)
+      operationId: createChatCorrectionExport
+      description: "导出纠正记录为Excel文件。认证: SessionToken/ApiKey。限制: 最多导出50000条"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                startTime:
+                  type: string
+                  format: date-time
+                  description: startTime 字段
+                endTime:
+                  type: string
+                  format: date-time
+                  description: endTime 字段
+                colHeaders:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 列标题定义
+              description: schema 字段
+      responses:
+        '200':
+          description: Excel文件二进制流
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+
+  # --- 反馈模块 (feedback) ---
+
+                description: schema 字段
+  /api/core/chat/feedback/updateUserFeedback:
+    post:
+      summary: 更新用户反馈
+      operationId: createChatFeedbackUpdateuserfeedback
+      description: "用户对AI回复提交好评/差评反馈。认证: SessionToken/ApiKey/outLink"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, dataId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                dataId:
+                  type: string
+                  minLength: 0
+                  description: dataId 字段
+                userBadFeedback:
+                  type: string
+                  minLength: 0
+                  description: 差评内容,传空字符串表示取消差评
+                userGoodFeedback:
+                  type: string
+                  minLength: 0
+                  description: 好评内容,传空字符串表示取消好评
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/feedback/adminUpdate:
+    post:
+      summary: 管理员更新反馈
+      operationId: createChatFeedbackAdminupdate
+      description: "管理员对反馈消息进行数据修正(推送到知识库)。认证: SessionToken/ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, dataId, datasetId, feedbackDataId, q, a]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                dataId:
+                  type: string
+                  minLength: 0
+                  description: dataId 字段
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 数据集ID
+                feedbackDataId:
+                  type: string
+                  minLength: 0
+                  description: feedbackDataId 字段
+                q:
+                  type: string
+                  minLength: 0
+                  description: q 字段
+                a:
+                  type: string
+                  minLength: 0
+                  description: a 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/feedback/getFeedbackRecordIds:
+    post:
+      summary: 获取反馈记录ID列表
+      operationId: createChatFeedbackGetfeedbackrecordids
+      description: "获取指定反馈类型的记录ID列表。认证: SessionToken/ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, feedbackType]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                feedbackType:
+                  type: string
+                  enum: [good, bad, custom]
+                  description: feedbackType 字段
+                unreadOnly:
+                  type: boolean
+                  default: false
+                  description: unreadOnly 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            minimum: 0
+                            description: 总数
+                          dataIds:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 0
+
+                              description: items 字段
+                            description: dataIds 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/feedback/updateFeedbackReadStatus:
+    post:
+      summary: 更新反馈已读状态
+      operationId: createChatFeedbackUpdatefeedbackreadstatus
+      description: "标记反馈为已读/未读。认证: SessionToken/ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, dataId, isRead]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                dataId:
+                  type: string
+                  minLength: 0
+                  description: dataId 字段
+                isRead:
+                  type: boolean
+                  description: isRead 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/feedback/closeCustom:
+    post:
+      summary: 关闭自定义反馈
+      operationId: createChatFeedbackClosecustom
+      description: "关闭指定索引位置的自定义反馈。认证: SessionToken/ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, dataId, index]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                dataId:
+                  type: string
+                  minLength: 0
+                  description: dataId 字段
+                index:
+                  type: integer
+                  minimum: 0
+                  description: 自定义反馈的索引位置
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+  # --- 输入引导 (inputGuide) ---
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/inputGuide/create:
+    post:
+      summary: 创建输入引导
+      operationId: createChatInputguideCreate
+      description: "批量创建输入引导文本。认证: SessionToken/ApiKey。权限: WritePer"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, textList]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                textList:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: textList 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/inputGuide/list:
+    post:
+      summary: 输入引导列表
+      operationId: createChatInputguideList
+      description: "分页获取输入引导列表,支持关键字搜索。认证: SessionToken/ApiKey。权限: ReadPer"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                searchKey:
+                  type: string
+                  minLength: 0
+                  description: searchKey 字段
+                page:
+                  type: integer
+                  minimum: 0
+                  default: 1
+                  description: page 字段
+                pageSize:
+                  type: integer
+                  minimum: 0
+                  default: 20
+                  description: 每页数量
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                _id:
+                                  type: string
+                                  minLength: 0
+                                  description: 唯一标识符
+                                text:
+                                  type: string
+                                  minLength: 0
+                                  description: text 字段
+                              description: items 字段
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+
+                            description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/inputGuide/update:
+    post:
+      summary: 更新输入引导
+      operationId: createChatInputguideUpdate
+      description: "更新指定输入引导的文本。认证: SessionToken/ApiKey。权限: WritePer"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, dataId, text]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                dataId:
+                  type: string
+                  minLength: 0
+                  description: dataId 字段
+                text:
+                  type: string
+                  minLength: 0
+                  description: text 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/inputGuide/delete:
+    post:
+      summary: 删除输入引导
+      operationId: createChatInputguideDelete
+      description: "批量删除指定的输入引导。认证: SessionToken/ApiKey。权限: WritePer"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, dataIdList]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                dataIdList:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: dataIdList 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/inputGuide/deleteAll:
+    post:
+      summary: 删除全部输入引导
+      operationId: createChatInputguideDeleteall
+      description: "删除指定应用下的所有输入引导。认证: SessionToken/ApiKey。权限: WritePer"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        nullable: true
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/inputGuide/countTotal:
+    get:
+      summary: 获取输入引导总数
+      operationId: getChatInputguideCounttotal
+      description: "获取指定应用下输入引导的总数。认证: SessionToken/ApiKey"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: integer
+                        minimum: 0
+                        description: 输入引导总数
+
+                    description: allOf 字段
+  /api/core/chat/inputGuide/query:
+    post:
+      summary: 查询输入引导建议
+      operationId: createChatInputguideQuery
+      description: "根据用户输入的关键字查询匹配的输入引导建议。认证: SessionToken/ApiKey/outLink。限制: 最多返回6条"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, searchKey]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                searchKey:
+                  type: string
+                  minLength: 0
+                  description: searchKey 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 6
+                        items:
+                          type: string
+                          minLength: 0
+
+  # --- 文件 (file) ---
+
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/file/presignChatFilePostUrl:
+    post:
+      summary: 聊天文件上传预签名URL
+      operationId: createChatFilePresignchatfileposturl
+      description: "获取聊天文件上传的预签名URL。认证: SessionToken/ApiKey/outLink。限制: 频率限制30s"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [filename, appId, chatId]
+              properties:
+                filename:
+                  type: string
+                  minLength: 0
+                  description: filename 字段
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                outLinkAuthData:
+                  $ref: '#/components/schemas/OutLinkChatAuthProps'
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          url:
+                            type: string
+                            minLength: 0
+                            description: 预签名上传URL
+                          key:
+                            type: string
+                            minLength: 0
+                            description: 文件在存储中的key
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/file/presignChatFileGetUrl:
+    post:
+      summary: 聊天文件下载预签名URL
+      operationId: createChatFilePresignchatfilegeturl
+      description: "获取聊天文件下载的预签名URL。认证: SessionToken/ApiKey/outLink"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [key, appId]
+              properties:
+                key:
+                  type: string
+                  minLength: 0
+                  description: key 字段
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                outLinkAuthData:
+                  $ref: '#/components/schemas/OutLinkChatAuthProps'
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          url:
+                            type: string
+                            minLength: 0
+                            description: 预签名下载URL
+
+  # --- 引用 (quote) ---
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/quote/getQuote:
+    post:
+      summary: 获取引用详情
+      operationId: createChatQuoteGetquote
+      description: "获取对话消息中引用的知识库数据详情。认证: SessionToken/ApiKey/outLink/teamToken"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, chatItemDataId, datasetDataIdList, collectionIdList]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                chatItemDataId:
+                  type: string
+                  minLength: 0
+                  description: chatItemDataId 字段
+                datasetDataIdList:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: datasetDataIdList 字段
+                collectionIdList:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: collectionIdList 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DatasetCiteItem'
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/quote/getKeywordQuote:
+    post:
+      summary: 关键词引用搜索
+      operationId: createChatQuoteGetkeywordquote
+      description: "在引用的知识库数据中按关键词搜索。认证: SessionToken/ApiKey/outLink/teamToken。限制: pageSize<=50"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, keyword]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                keyword:
+                  type: string
+                  minLength: 0
+                  description: keyword 字段
+                datasetIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: datasetIds 字段
+                collectionIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: collectionIds 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+                page:
+                  type: integer
+                  minimum: 0
+                  default: 1
+                  description: page 字段
+                pageSize:
+                  type: integer
+                  default: 20
+                  maximum: 50
+                  description: 每页数量
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/DatasetCiteItem'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+
+                            description: 总数
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/quote/getCollectionQuote:
+    post:
+      summary: 集合引用分页
+      operationId: createChatQuoteGetcollectionquote
+      description: "按集合ID分页获取引用数据。认证: SessionToken/ApiKey/outLink/teamToken。限制: pageSize<=30"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, chatItemDataId, collectionId]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                chatItemDataId:
+                  type: string
+                  minLength: 0
+                  description: chatItemDataId 字段
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 集合ID
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+                pageSize:
+                  type: integer
+                  default: 10
+                  maximum: 30
+                  description: 每页数量
+                initialId:
+                  type: string
+                  minLength: 0
+                  description: initialId 字段
+                prevId:
+                  type: string
+                  minLength: 0
+                  description: prevId 字段
+                nextId:
+                  type: string
+                  minLength: 0
+                  description: nextId 字段
+                anchor:
+                  type: string
+                  minLength: 0
+                  description: anchor 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/DatasetCiteItem'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+                            description: 总数
+                          hasMorePrev:
+                            type: boolean
+                            description: hasMorePrev 字段
+                          hasMoreNext:
+                            type: boolean
+
+  # --- 语音 ---
+
+                            description: hasMoreNext 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/item/getSpeech:
+    post:
+      summary: 文字转语音
+      operationId: createChatItemGetspeech
+      description: "将文本转换为语音,返回音频二进制数据。认证: SessionToken/ApiKey/outLink"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [ttsConfig, input]
+              properties:
+                ttsConfig:
+                  type: object
+                  properties:
+                    model:
+                      type: string
+                      minLength: 0
+                      description: model 字段
+                    voice:
+                      type: string
+                      minLength: 0
+                      description: voice 字段
+                    speed:
+                      type: number
+                      minimum: 0
+                      description: speed 字段
+                  description: ttsConfig 字段
+                input:
+                  type: string
+                  minLength: 0
+                  description: input 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 音频二进制流
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+                description: 二进制文件流
+                minLength: 0
+
+  # --- 助手 (assistant) ---
+
+                description: schema 字段
+  /api/core/chat/assistant/getQuote:
+    post:
+      summary: 助手引用(assistant应用专用)
+      operationId: createChatAssistantGetquote
+      description: "获取assistant类型应用的引用详情,返回结果包含sourceType字段。认证: SessionToken/ApiKey/outLink/teamToken"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, chatItemDataId, datasetDataIdList, collectionIdList]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                chatItemDataId:
+                  type: string
+                  minLength: 0
+                  description: chatItemDataId 字段
+                datasetDataIdList:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: datasetDataIdList 字段
+                collectionIdList:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: collectionIdList 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AssistantDatasetCiteItem'
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/chat/assistant/getRetrievalResults:
+    post:
+      summary: 助手检索结果(assistant应用专用)
+      operationId: createChatAssistantGetretrievalresults
+      description: "获取assistant类型应用的检索结果。认证: SessionToken/ApiKey/outLink/teamToken"
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, chatId, chatItemDataId, datasetDataIdList, collectionIdList]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: chatId 字段
+                chatItemDataId:
+                  type: string
+                  minLength: 0
+                  description: chatItemDataId 字段
+                datasetDataIdList:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: datasetDataIdList 字段
+                collectionIdList:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: collectionIdList 字段
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: shareId 字段
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: outLinkUid 字段
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: teamToken 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AssistantDatasetCiteItem'
+                        description: 响应数据
+                    description: allOf 字段

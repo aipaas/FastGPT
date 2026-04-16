@@ -1,0 +1,1791 @@
+openapi: 3.0.3
+info:
+  title: FastGPT 杂项服务 API
+  description: |
+    FastGPT 杂项服务接口，包括 MCP 服务管理、MCP 客户端/服务端、外链分享、Playground 配置、
+    文件管理、系统初始化、钱包用量、音频转写、聊天完成等。
+  version: 1.3.0
+
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试环境
+
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 管理员根密钥，用于系统级操作
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户会话令牌，登录后获取
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: API 密钥，格式为 Bearer <apikey>
+
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: "OK"
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: "操作成功"
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 响应数据
+      description: CommonResponse 数据结构
+
+    McpAppType:
+      type: object
+      additionalProperties: true
+      description: MCP 服务关联的应用配置（实测必填 toolName 和 description）
+      required: [appId, toolName, description]
+      properties:
+        appId:
+          type: string
+          minLength: 0
+          description: 应用 ID（注意字段名为 appId 不是 id）
+        appName:
+          type: string
+          minLength: 0
+          description: 应用名称（可选，展示用）
+        toolName:
+          type: string
+          minLength: 0
+          description: MCP 工具名称（仅字母、数字、下划线，如 doc_test_tool）
+        description:
+          type: string
+          minLength: 0
+          description: MCP 工具描述
+
+    McpKeyType:
+      type: object
+      description: MCP 服务完整对象
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: MCP 服务 ID
+        name:
+          type: string
+          minLength: 0
+          description: MCP 服务名称
+        apps:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpAppType'
+          description: 关联的应用列表
+        key:
+          type: string
+          minLength: 0
+          description: MCP 访问密钥
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+        updateTime:
+          type: string
+          format: date-time
+
+          description: 更新时间
+    OutLinkType:
+      type: string
+      enum:
+        - share
+        - iframe
+        - dingtalk
+        - wecom
+        - feishu
+        - offiaccount
+      description: |
+        外链类型枚举：
+        - share: 普通分享链接
+        - iframe: 嵌入式 iframe
+        - dingtalk: 钉钉集成
+        - wecom: 企业微信集成
+        - feishu: 飞书集成
+        - offiaccount: 微信公众号集成
+
+    OutLinkLimit:
+      type: object
+      additionalProperties: true
+      description: 外链访问限制配置
+      properties:
+        QPM:
+          type: integer
+          minimum: 0
+          description: 每分钟请求数限制
+        maxUsagePoints:
+          type: number
+          minimum: 0
+          description: 最大使用积分限制
+        expiredTime:
+          type: string
+          format: date-time
+          description: 过期时间
+
+    OutLinkSchema:
+      type: object
+      description: 外链完整对象
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 外链 ID
+        shareId:
+          type: string
+          minLength: 0
+          description: 分享 ID（用于访问）
+        teamId:
+          type: string
+          minLength: 0
+          description: 团队ID
+        tmbId:
+          type: string
+          minLength: 0
+          description: 团队成员ID
+        appId:
+          type: string
+          minLength: 0
+          description: 关联应用 ID
+        type:
+          $ref: '#/components/schemas/OutLinkType'
+        name:
+          type: string
+          minLength: 0
+          description: 外链名称
+        responseDetail:
+          type: boolean
+          description: 是否返回详情
+        immediateResponse:
+          type: boolean
+          description: 是否立即响应
+        defaultResponse:
+          type: string
+          minLength: 0
+          description: 默认响应内容
+        limit:
+          $ref: '#/components/schemas/OutLinkLimit'
+        showCite:
+          type: boolean
+          description: 是否显示引用来源
+        allowAnonymous:
+          type: boolean
+          description: 是否允许匿名访问
+        canDownloadSource:
+          type: boolean
+          description: 是否可下载源文件
+        showRunningStatus:
+          type: boolean
+          description: 是否显示运行状态
+        showFullText:
+          type: boolean
+          description: 是否显示完整文本
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+        updateTime:
+          type: string
+          format: date-time
+
+          description: 更新时间
+paths:
+  # ================================
+  # MCP 服务接口
+  # ================================
+
+  /api/support/mcp/create:
+    post:
+      summary: 创建 MCP 服务
+      operationId: createMcpCreate
+      description: |
+        为指定应用创建 MCP（Model Context Protocol）服务，生成 MCP 协议密钥。
+
+        **认证要求**: SessionToken
+
+        **限制**:
+        - 每个团队最多 100 个 MCP 服务
+        - apps 数组不能为空（至少关联一个应用），否则返回 507004 missingParams
+        - 每个 app 必须包含 appId、toolName、description 三个字段
+        - toolName 建议使用英文+下划线命名（如 doc_search_tool）
+        - 重复的 appId 会被自动去重
+        - 需要对每个关联应用有读权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [name, apps]
+              properties:
+                name:
+                  type: string
+                  minLength: 0
+                  description: MCP 服务名称（必填）
+                apps:
+                  type: array
+                  description: 关联应用列表（必填，至少一个应用）
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/McpAppType'
+              description: schema 字段
+            examples:
+              single_app:
+                summary: 关联单个应用
+                value:
+                  name: "客服机器人 MCP 服务"
+                  apps:
+                    - appId: "app_xxx"
+                      toolName: "customer_service_tool"
+                      description: "客服机器人工具"
+              multi_app:
+                summary: 关联多个应用
+                value:
+                  name: "企业知识库 MCP 服务"
+                  apps:
+                    - appId: "app_001"
+                      toolName: "hr_knowledge_tool"
+                      description: "HR 知识库查询工具"
+                    - appId: "app_002"
+                      toolName: "tech_support_tool"
+                      description: "技术支持工具"
+      responses:
+        '200':
+          description: 成功响应（MCP key 通过 list 接口获取）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data: {}
+
+  /api/support/mcp/list:
+    get:
+      summary: 获取 MCP 服务列表
+      operationId: getMcpList
+      description: |
+        获取当前用户（团队成员）的所有 MCP 服务列表，包含 MCP 访问密钥。
+
+        **认证要求**: SessionToken
+
+        **说明**: 返回结果中的 key 字段为 MCP 协议访问密钥，需妥善保管
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/McpKeyType'
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data:
+                  - _id: "mcp_001"
+                    name: "客服机器人 MCP 服务"
+                    apps:
+                      - appId: "app_xxx"
+                        toolName: "customer_service_tool"
+                        description: "客服机器人工具"
+                    key: "mcp-key-xxxxxxxx"
+                    createTime: "2024-04-14T10:00:00Z"
+                    updateTime: "2024-04-14T10:00:00Z"
+
+  /api/support/mcp/update:
+    post:
+      summary: 更新 MCP 服务配置
+      operationId: createMcpUpdate
+      description: |
+        更新指定 MCP 服务的名称和关联应用列表。
+
+        **认证要求**: SessionToken
+
+        **限制**: apps 字段为全量更新，传入的列表会完全替换原有列表
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [id, name, apps]
+              properties:
+                id:
+                  type: string
+                  minLength: 0
+                  description: MCP 服务 ID（必填）
+                name:
+                  type: string
+                  minLength: 0
+                  description: 新的 MCP 服务名称（必填）
+                apps:
+                  type: array
+                  description: 新的关联应用列表（必填，全量替换）
+                  items:
+                    $ref: '#/components/schemas/McpAppType'
+              description: schema 字段
+            example:
+              id: "mcp_001"
+              name: "更新后的 MCP 服务名称"
+              apps:
+                - appId: "app_xxx"
+                  toolName: "main_app_tool"
+                  description: "主应用工具"
+                - appId: "app_yyy"
+                  toolName: "assistant_app_tool"
+                  description: "助手应用工具"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data: {}
+
+  /api/support/mcp/delete:
+    delete:
+      summary: 删除 MCP 服务
+      operationId: deleteMcpDelete
+      description: |
+        删除指定的 MCP 服务，删除后该 MCP key 立即失效。
+
+        **认证要求**: SessionToken
+
+        **限制**: 删除后 MCP key 立即失效，使用该 key 的 MCP 客户端将无法访问
+      security:
+        - SessionToken: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 唯一标识符
+          description: MCP 服务 ID
+          example: "mcp_001"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data: {}
+
+  # ================================
+  # 外链分享接口
+  # ================================
+
+  /api/support/outLink/create:
+    post:
+      summary: 创建外链（分享链接）
+      operationId: createOutlinkCreate
+      description: |
+        为指定应用创建外链分享，支持多种集成类型。
+
+        **认证要求**: SessionToken
+
+        **外链类型说明**:
+        - `share`: 普通网页分享链接
+        - `iframe`: 可嵌入其他网页的 iframe 地址
+        - `dingtalk`: 钉钉机器人/应用集成
+        - `wecom`: 企业微信机器人/应用集成
+        - `feishu`: 飞书机器人/应用集成
+        - `offiaccount`: 微信公众号集成
+
+        **访问控制**:
+        - allowAnonymous=false 时需要用户登录才能访问
+        - limit 可配置 QPM（每分钟请求数）、积分上限、过期时间
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [appId, type, name]
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID（必填）
+                type:
+                  $ref: '#/components/schemas/OutLinkType'
+                name:
+                  type: string
+                  minLength: 0
+                  description: 外链名称（必填）
+                responseDetail:
+                  type: boolean
+                  description: 是否返回详细信息
+                immediateResponse:
+                  type: boolean
+                  description: 是否立即响应（不等待 AI 完成）
+                defaultResponse:
+                  type: string
+                  minLength: 0
+                  description: 默认响应内容（immediateResponse=true 时使用）
+                limit:
+                  $ref: '#/components/schemas/OutLinkLimit'
+                app:
+                  type: object
+                  additionalProperties: true
+                  description: 应用特定配置（不同类型有不同配置项）
+                showCite:
+                  type: boolean
+                  description: 是否显示知识库引用来源
+                allowAnonymous:
+                  type: boolean
+                  description: 是否允许匿名访问（无需登录）
+                canDownloadSource:
+                  type: boolean
+                  description: 是否允许下载源文件
+                showRunningStatus:
+                  type: boolean
+                  description: 是否在界面上显示工作流运行状态
+                showFullText:
+                  type: boolean
+                  description: 是否显示完整文本（不折叠长内容）
+              description: schema 字段
+            examples:
+              share_link:
+                summary: 创建普通分享链接
+                value:
+                  appId: "app_xxx"
+                  type: "share"
+                  name: "产品介绍对话"
+                  allowAnonymous: true
+                  showCite: true
+                  limit:
+                    QPM: 20
+              iframe_embed:
+                summary: 创建 iframe 嵌入链接
+                value:
+                  appId: "app_xxx"
+                  type: "iframe"
+                  name: "官网嵌入客服"
+                  allowAnonymous: true
+                  showRunningStatus: false
+              feishu_bot:
+                summary: 创建飞书机器人集成
+                value:
+                  appId: "app_xxx"
+                  type: "feishu"
+                  name: "飞书内部客服机器人"
+                  limit:
+                    QPM: 50
+                    maxUsagePoints: 10000
+      responses:
+        '200':
+          description: 成功响应，返回 shareId
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 创建的外链 shareId
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data: "share_xxxxxxxxxx"
+
+  /api/support/outLink/list:
+    get:
+      summary: 获取外链列表
+      operationId: getOutlinkList
+      description: |
+        获取指定应用的外链列表，支持按类型过滤。
+
+        **认证要求**: SessionToken
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+          description: 应用 ID（必填）
+          example: "app_xxx"
+        - name: type
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/OutLinkType'
+          description: 外链类型（必填）
+          example: "share"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/OutLinkSchema'
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data:
+                  - _id: "outlink_001"
+                    shareId: "share_xxxxxxxxxx"
+                    appId: "app_xxx"
+                    type: "share"
+                    name: "产品介绍对话"
+                    allowAnonymous: true
+                    showCite: true
+                    createTime: "2024-04-14T10:00:00Z"
+                    updateTime: "2024-04-14T10:00:00Z"
+
+  /api/support/outLink/update:
+    post:
+      summary: 更新外链配置
+      operationId: createOutlinkUpdate
+      description: |
+        更新指定外链的配置信息。
+
+        **认证要求**: SessionToken
+
+        **限制**: 不支持修改外链的 appId 和 type，这两个字段在创建后不可变
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [name]
+              properties:
+                _id:
+                  type: string
+                  minLength: 0
+                  description: 外链 ID
+                name:
+                  type: string
+                  minLength: 0
+                  description: 新的外链名称（必填）
+                showCite:
+                  type: boolean
+                  description: 是否显示引用来源
+                limit:
+                  $ref: '#/components/schemas/OutLinkLimit'
+                app:
+                  type: object
+                  additionalProperties: true
+                  description: 应用特定配置
+                canDownloadSource:
+                  type: boolean
+                  description: 是否可下载源文件
+                showRunningStatus:
+                  type: boolean
+                  description: 是否显示运行状态
+                showFullText:
+                  type: boolean
+                  description: 是否显示完整文本
+                allowAnonymous:
+                  type: boolean
+                  description: 是否允许匿名访问
+              description: schema 字段
+            example:
+              _id: "outlink_001"
+              name: "更新后的外链名称"
+              showCite: false
+              allowAnonymous: false
+              limit:
+                QPM: 30
+                expiredTime: "2025-12-31T23:59:59Z"
+      responses:
+        '200':
+          description: 成功响应，返回更新后的 shareId
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 更新后的 shareId
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data: "share_xxxxxxxxxx"
+
+  /api/support/outLink/delete:
+    delete:
+      summary: 删除外链
+      operationId: deleteOutlinkDelete
+      description: |
+        删除指定的外链分享链接，删除后该分享链接立即失效。
+
+        **认证要求**: SessionToken
+
+        **限制**: 删除后使用该链接的用户将无法访问，操作不可逆
+      security:
+        - SessionToken: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 唯一标识符
+          description: 外链 ID（注意：是 _id，不是 shareId）
+          example: "outlink_001"
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: "OK"
+                message: "操作成功"
+                data: {}
+
+  # ================================
+  # MCP 客户端接口
+  # ================================
+
+  /api/support/mcp/client/getTools:
+    post:
+      summary: 获取远程 MCP 服务器的工具列表
+      operationId: createMcpClientGettools
+      description: |
+        连接到指定的远程 MCP 服务器，获取其暴露的工具列表。用于 MCP 工具集配置时发现可用工具。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - url
+                - headerSecret
+              properties:
+                url:
+                  type: string
+                  minLength: 0
+                  description: MCP 服务器 URL
+                  example: https://mcp-server.example.com
+                headerSecret:
+                  type: object
+                  additionalProperties: true
+                  description: 加密的请求头密钥
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                          description: McpToolConfigType
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/mcp/client/runTool:
+    post:
+      summary: 调用远程 MCP 服务器的工具
+      operationId: createMcpClientRuntool
+      description: |
+        通过 MCP 协议调用远程服务器上的指定工具，传入参数并返回执行结果。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - url
+                - toolName
+                - headerSecret
+                - params
+              properties:
+                url:
+                  type: string
+                  minLength: 0
+                  description: MCP 服务器 URL
+                toolName:
+                  type: string
+                  minLength: 0
+                  description: 工具名称
+                headerSecret:
+                  type: object
+                  additionalProperties: true
+                  description: 加密的请求头密钥
+                params:
+                  type: object
+                  description: 工具调用参数
+                  additionalProperties: true
+              description: schema 字段
+      responses:
+        '200':
+          description: 调用成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        description: 工具执行结果
+
+  # ================================
+  # MCP 服务端接口
+  # ================================
+
+                    description: allOf 字段
+  /api/support/mcp/server/toolList:
+    get:
+      summary: 获取 MCP 服务端暴露的工具列表
+      operationId: getMcpServerToollist
+      description: |
+        获取 FastGPT 作为 MCP 服务端时暴露给外部客户端的工具列表。通过 MCP key 进行认证。
+      security:
+        - ApiKey: []
+      parameters:
+        - name: key
+          in: query
+          required: true
+          description: MCP 访问密钥
+          schema:
+            type: string
+            minLength: 0
+            description: key 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                          description: MCP Tool 对象
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/mcp/server/toolCall:
+    post:
+      summary: MCP 服务端工具调用
+      operationId: createMcpServerToolcall
+      description: |
+        外部 MCP 客户端通过此接口调用 FastGPT 暴露的工具（应用）。
+      security:
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: toolCallProps（包含工具名称和参数）
+      responses:
+        '200':
+          description: 调用成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+
+  # ================================
+  # Playground 配置
+  # ================================
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/outLink/playground/config:
+    get:
+      summary: 获取 Playground 可见性配置
+      operationId: getOutlinkPlaygroundConfig
+      description: |
+        获取指定应用 Playground 的可见性配置（是否显示运行状态、引用、完整文本等）。
+
+        **权限说明**：需要应用写权限
+      security:
+        - SessionToken: []
+      parameters:
+        - name: appId
+          in: query
+          required: true
+          description: 应用 ID
+          schema:
+            type: string
+            minLength: 0
+            description: 应用ID
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          showRunningStatus:
+                            type: boolean
+                            description: showRunningStatus 字段
+                          showCite:
+                            type: boolean
+                            description: showCite 字段
+                          showFullText:
+                            type: boolean
+                            description: showFullText 字段
+                          canDownloadSource:
+                            type: boolean
+                            description: canDownloadSource 字段
+                          showWholeResponse:
+                            type: boolean
+
+                            description: showWholeResponse 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/outLink/playground/update:
+    post:
+      summary: 更新 Playground 可见性配置
+      operationId: createOutlinkPlaygroundUpdate
+      description: |
+        更新指定应用 Playground 的可见性配置。如果不存在则自动创建。
+
+        **权限说明**：需要应用写权限
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+                showRunningStatus:
+                  type: boolean
+                  description: showRunningStatus 字段
+                showCite:
+                  type: boolean
+                  description: showCite 字段
+                showFullText:
+                  type: boolean
+                  description: showFullText 字段
+                canDownloadSource:
+                  type: boolean
+                  description: canDownloadSource 字段
+                showWholeResponse:
+                  type: boolean
+                  description: showWholeResponse 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+
+  # ================================
+  # 文件管理
+  # ================================
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/common/file/presignAvatarPostUrl:
+    post:
+      summary: 获取头像上传预签名 URL
+      operationId: createFilePresignavatarposturl
+      description: |
+        获取 S3 头像上传的预签名 URL，客户端可使用该 URL 直接上传头像文件到 S3。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - filename
+              properties:
+                filename:
+                  type: string
+                  minLength: 0
+                  description: 文件名
+                autoExpired:
+                  type: boolean
+                  description: 是否自动过期
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: CreatePostPresignedUrlResult
+
+                    description: allOf 字段
+  /api/common/file/presignTempFileGetUrl:
+    post:
+      summary: 获取临时文件下载预签名 URL
+      operationId: createFilePresigntempfilegeturl
+      description: |
+        获取 S3 私有桶中临时文件的下载预签名 URL（有效期 1 小时）。
+
+        **权限说明**：需要 TeamDatasetCreatePermission 权限
+
+        **限制说明**：30 秒内有频率限制
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - key
+              properties:
+                key:
+                  type: string
+                  minLength: 0
+                  description: S3 文件 key
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 预签名下载 URL
+
+                    description: allOf 字段
+  /api/common/file/presignTempFilePostUrl:
+    post:
+      summary: 获取临时文件上传预签名 URL
+      operationId: createFilePresigntempfileposturl
+      description: |
+        获取 S3 私有桶中临时文件的上传预签名 URL（有效期 1 小时）。
+
+        **权限说明**：需要 TeamDatasetCreatePermission 权限
+
+        **限制说明**：
+        - 30 秒内有频率限制
+        - 文件大小受团队计划限制
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - filename
+              properties:
+                filename:
+                  type: string
+                  minLength: 0
+                  description: 文件名
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: CreatePostPresignedUrlResult
+
+  # ================================
+  # 系统接口
+  # ================================
+
+                    description: allOf 字段
+  /api/common/system/getInitData:
+    get:
+      summary: 获取系统初始化数据
+      operationId: getSystemGetinitdata
+      description: |
+        获取前端初始化所需的系统配置数据，包括功能配置、模型列表、默认模型等。
+        支持 bufferId 增量更新机制（如果 bufferId 未变化，返回精简数据）。
+
+        **认证说明**：支持已登录和未登录两种模式，返回数据有所不同
+      security:
+        - SessionToken: []
+      parameters:
+        - name: bufferId
+          in: query
+          required: false
+          description: 缓存 buffer ID（用于增量更新）
+          schema:
+            type: string
+            minLength: 0
+            description: bufferId 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          bufferId:
+                            type: string
+                            minLength: 0
+                            description: bufferId 字段
+                          feConfigs:
+                            type: object
+                            additionalProperties: true
+                            description: feConfigs 字段
+                          subPlans:
+                            type: object
+                            description: subPlans 字段
+                            additionalProperties: true
+                          systemVersion:
+                            type: string
+                            minLength: 0
+                            description: systemVersion 字段
+                          activeModelList:
+                            type: array
+                            items:
+                              type: object
+                              additionalProperties: true
+                              description: items 字段
+                            description: activeModelList 字段
+                          defaultModels:
+                            type: object
+                            description: defaultModels 字段
+                            additionalProperties: true
+                          modelProviders:
+                            type: array
+                            items:
+                              type: object
+
+                              additionalProperties: true
+                              description: items 字段
+                            description: modelProviders 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/common/system/unlockTask:
+    get:
+      summary: 解锁训练任务
+      operationId: getSystemUnlocktask
+      description: |
+        触发训练队列重新开始处理。用于手动解锁被锁定的训练任务。
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonResponse'
+
+  /api/common/tools/urlFetch:
+    post:
+      summary: 批量抓取 URL 内容
+      operationId: createToolsUrlfetch
+      description: |
+        批量抓取指定 URL 列表的网页内容（使用 cheerio 解析）。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - urlList
+              properties:
+                urlList:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: URL 列表
+                selector:
+                  type: string
+                  minLength: 0
+                  description: CSS 选择器（可选，用于提取特定内容）
+              description: schema 字段
+      responses:
+        '200':
+          description: 抓取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+
+                          description: items 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/common/tracks/push:
+    post:
+      summary: 推送追踪事件
+      operationId: createTracksPush
+      description: |
+        推送用户行为追踪事件（仅 Plus 版本可用）。
+
+        **限制说明**：IP 频率限制 5 次/秒
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - event
+              properties:
+                event:
+                  type: string
+                  minLength: 0
+                  description: 追踪事件类型
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  description: 事件数据
+              description: schema 字段
+      responses:
+        '200':
+          description: 推送成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+
+  # ================================
+  # 钱包/用量
+  # ================================
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/wallet/usage/createTrainingUsage:
+    post:
+      summary: 创建训练用量记录
+      operationId: createWalletUsageCreatetrainingusage
+      description: |
+        为知识库训练操作创建用量记录。
+
+        **权限说明**：需要知识库写权限
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - datasetId
+              properties:
+                name:
+                  type: string
+                  minLength: 0
+                  description: 用量记录名称
+                datasetId:
+                  type: string
+                  minLength: 0
+                  description: 知识库 ID
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功，返回 usageId
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 用量记录 ID
+
+  # ================================
+  # 插件
+  # ================================
+
+                    description: allOf 字段
+  /api/plugin/getAccessToken:
+    post:
+      summary: 获取插件访问令牌
+      operationId: createGetaccesstoken
+      description: |
+        为插件生成短期访问令牌，用于插件运行时访问 FastGPT API。
+
+        **认证方式**：通过 Plugin Token 认证（不是 SessionToken）
+      security:
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - tmbId
+                - teamId
+                - toolId
+              properties:
+                tmbId:
+                  type: string
+                  minLength: 0
+                  description: 团队成员 ID
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队 ID
+                toolId:
+                  type: string
+                  minLength: 0
+                  description: 工具 ID
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          accessToken:
+                            type: string
+                            minLength: 0
+
+  # ================================
+  # 营销
+  # ================================
+
+                            description: accessToken 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/support/marketing/fetchWorkflow:
+    post:
+      summary: 获取远程工作流配置
+      operationId: createMarketingFetchworkflow
+      description: |
+        从远程 URL 获取工作流配置 JSON 数据（用于营销活动推荐工作流等场景）。
+
+        **限制说明**：
+        - 禁止访问内网地址（SSRF 防护）
+        - 请求超时 30 秒
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  minLength: 0
+                  description: 远程工作流配置 URL
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 远程工作流配置数据
+
+  # ================================
+  # 音频/语音
+  # ================================
+
+                    description: allOf 字段
+  /api/v1/audio/transcriptions:
+    post:
+      summary: 音频转写（Whisper）
+      operationId: createAudioTranscriptions
+      description: |
+        将音频文件转写为文字（使用 Whisper 模型）。
+
+        **限制说明**：
+        - IP 频率限制：每秒 1 次
+        - 使用 multipart/form-data 上传音频文件
+        - 需要系统配置了 STT 模型
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - file
+                - duration
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 音频文件
+                duration:
+                  type: number
+                  minimum: 0
+                  description: 音频时长（秒）
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: 分享链接 ID
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: 外链用户 ID
+              description: schema 字段
+      responses:
+        '200':
+          description: 转写成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        description: 转写后的文字
+
+  # ================================
+  # V2 聊天接口
+  # ================================
+
+                    description: allOf 字段
+  /api/v2/chat/completions:
+    post:
+      summary: V2 聊天完成（兼容 OpenAI 格式）
+      operationId: createChatCompletions
+      description: |
+        V2 版本的聊天完成接口，兼容 OpenAI Chat Completions API 格式。
+        支持流式和非流式响应、分享链接认证、团队空间认证等多种模式。
+
+        **认证方式**：
+        1. SessionToken + appId（前端调试）
+        2. ApiKey（API 调用，key 绑定了 appId 时可不传）
+        3. shareId + outLinkUid（分享链接）
+        4. teamId + teamToken（团队空间）
+
+        **限制说明**：
+        - 请求体最大 20MB
+        - 响应最大 20MB
+        - 团队聊天 QPM 频率限制
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - messages
+              properties:
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: 对话 ID（空字符串=新对话，undefined=不保存历史）
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID（Token 认证时必填）
+                messages:
+                  type: array
+                  description: 消息列表（OpenAI 格式）
+                  items:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        enum: [system, user, assistant]
+                        description: role 字段
+                      content:
+                        type: string
+                        minLength: 0
+                        description: content 字段
+                    description: items 字段
+                stream:
+                  type: boolean
+                  description: 是否流式输出
+                  default: false
+                detail:
+                  type: boolean
+                  description: 是否返回详细的节点响应数据
+                  default: false
+                retainDatasetCite:
+                  type: boolean
+                  description: 是否在响应中保留知识库引用
+                  default: false
+                variables:
+                  type: object
+                  additionalProperties: true
+                  description: 全局变量或插件输入
+                responseChatItemId:
+                  type: string
+                  minLength: 0
+                  description: 指定响应消息 ID
+                customUid:
+                  type: string
+                  minLength: 0
+                  description: 自定义用户标识
+                metadata:
+                  type: object
+                  description: 自定义元数据
+                  additionalProperties: true
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: 分享链接 ID
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: 外链用户 ID
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队空间 ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: 团队空间 Token
+              description: schema 字段
+      responses:
+        '200':
+          description: |
+            非流式响应返回 OpenAI 格式 JSON；
+            流式响应返回 SSE 事件流（text/event-stream）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    minLength: 0
+                    description: 唯一标识符
+                  model:
+                    type: string
+                    minLength: 0
+                    description: model 字段
+                  usage:
+                    type: object
+                    additionalProperties: true
+                    description: usage 字段
+                  choices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        message:
+                          type: object
+                          properties:
+                            role:
+                              type: string
+                              minLength: 0
+                              description: role 字段
+                            content:
+                              type: string
+                              minLength: 0
+                              description: content 字段
+                          description: 响应消息
+                        finish_reason:
+                          type: string
+                          minLength: 0
+                          description: finish_reason 字段
+                        index:
+                          type: integer
+                          minimum: 0
+
+                          description: index 字段
+                      description: items 字段
+                    description: choices 字段
+                description: schema 字段
+  /api/v2/chat/stop:
+    post:
+      summary: 停止 V2 聊天
+      operationId: createChatStop
+      description: |
+        停止正在进行中的 V2 聊天工作流。设置停止标志并等待工作流完成（最多等待 5 秒）。
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required:
+                - appId
+                - chatId
+              properties:
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: 对话 ID
+                outLinkAuthData:
+                  type: object
+                  additionalProperties: true
+                  description: 外链认证数据（分享链接场景）
+              description: schema 字段
+      responses:
+        '200':
+          description: 停止成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          success:
+                            type: boolean
+                            description: success 字段
+                        description: 响应数据
+                    description: allOf 字段

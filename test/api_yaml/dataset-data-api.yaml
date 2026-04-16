@@ -1,0 +1,965 @@
+openapi: 3.0.3
+info:
+  title: FastGPT 数据集数据 API
+  description: 知识库数据块（DatasetData）的推送、查询、更新、删除和手动插入接口
+  version: 1.3.0
+
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试环境
+
+security:
+  - SessionToken: []
+  - ApiKey: []
+
+tags:
+  - name: DatasetData
+    description: 数据块管理
+
+paths:
+  /api/core/dataset/data/pushData:
+    post:
+      tags: [DatasetData]
+      summary: 批量推送数据到训练队列
+      operationId: createDatasetDataPushdata
+      description: |
+        批量将数据推送到训练队列，由后台异步完成向量化和索引生成。
+        - 请求体大小限制：最多 10MB
+        - 单批最多200条数据
+        - 自定义 id 必须为24字符hex字符串，冲突时先删除旧记录再插入
+        - trainingType 默认为 chunk（文本分块模式）
+        - 需要对集合拥有写权限
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId, data]
+              properties:
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 集合ID（必填）
+                  example: "6475b6d8f9e5b34d2e1f0a02"
+                data:
+                  type: array
+                  description: 数据列表，最多200条
+                  maxItems: 200
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        description: 自定义ID（24字符hex字符串），不填则自动生成
+                        pattern: "^[0-9a-f]{24}$"
+                        example: "6475b6d8f9e5b34d2e1f0a99"
+                      q:
+                        type: string
+                        minLength: 0
+                        description: 主要内容或问题
+                        example: "如何配置向量模型？"
+                      a:
+                        type: string
+                        minLength: 0
+                        description: 补充内容或答案
+                        example: "进入设置页面，在模型配置中选择向量模型..."
+                      imageId:
+                        type: string
+                        minLength: 0
+                        description: 关联图片ID
+                      chunkIndex:
+                        type: integer
+                        minimum: 0
+                        description: 分块序号
+                        example: 0
+                      indexes:
+                        type: array
+                        description: 自定义索引列表
+                        items:
+                          type: object
+                          properties:
+                            type:
+                              type: string
+                              enum: [custom]
+                              description: 类型
+                            text:
+                              type: string
+                              minLength: 0
+                              description: text 字段
+                          description: items 字段
+                      metadata:
+                        type: object
+                        additionalProperties: true
+                        description: 自定义元数据（key-value 均为字符串）
+                        example: {"source": "manual", "page": "12"}
+                    description: items 字段
+                trainingType:
+                  type: string
+                  description: 训练类型
+                  enum:
+                    - chunk
+                    - qa
+                    - imageParse
+                    - backup
+                    - template
+                    - databaseSchema
+                  default: chunk
+                indexSize:
+                  type: integer
+                  minimum: 0
+                  description: 索引大小（token数）
+                  example: 256
+                autoIndexes:
+                  type: boolean
+                  description: 是否自动生成多索引
+                  default: false
+                imageIndex:
+                  type: boolean
+                  description: 是否为图片生成索引
+                  default: false
+                prompt:
+                  type: string
+                  minLength: 0
+                  description: 自定义训练提示词（qa 模式时有效）
+                billId:
+                  type: string
+                  minLength: 0
+                  description: 账单ID，用于计费关联
+              description: schema 字段
+      responses:
+        '200':
+          description: 推送成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          insertLen:
+                            type: integer
+                            minimum: 0
+                            description: 实际推入训练队列的条数
+                            example: 15
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/data/list:
+    post:
+      tags: [DatasetData]
+      summary: 分页获取集合数据列表
+      operationId: createDatasetDataList
+      description: |
+        分页查询集合内的数据块，包含训练状态信息。
+        - 每页最多30条
+        - searchText 匹配 q 或 a 字段（模糊匹配）
+        - trainingStatus 推导规则：
+          - 有训练记录且 retryCount > 0 → training（训练中）
+          - 有训练记录但 retryCount <= 0 → error（训练失败）
+          - 无训练记录 → ready（训练完成）
+        - 需要对集合拥有读权限
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId, offset, pageSize]
+              properties:
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 集合ID（必填）
+                  example: "6475b6d8f9e5b34d2e1f0a02"
+                searchText:
+                  type: string
+                  minLength: 0
+                  description: 搜索关键词，匹配 q 或 a 字段
+                  example: "向量模型"
+                offset:
+                  type: integer
+                  minimum: 0
+                  description: 偏移量（必填）
+                  example: 0
+                pageSize:
+                  type: integer
+                  minimum: 1
+                  maximum: 30
+                  description: 每页数量（必填，最多30条）
+                  example: 20
+              description: schema 字段
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/DataListItem'
+                            description: 列表数据
+                          total:
+                            type: integer
+                            minimum: 0
+                            description: 符合条件的总数据量
+                            example: 128
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/data/detail:
+    get:
+      tags: [DatasetData]
+      summary: 获取单条数据详情
+      operationId: getDatasetDataDetail
+      description: |
+        根据数据ID获取单条数据块的完整详情。
+        - 需要对所属集合拥有读权限
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 唯一标识符
+          description: 数据ID
+          example: "6475b6e9a0f6c45e3f2g0b03"
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        $ref: '#/components/schemas/DataDetail'
+
+                    description: allOf 字段
+  /api/core/dataset/data/update:
+    post:
+      tags: [DatasetData]
+      summary: 更新数据内容
+      operationId: createDatasetDataUpdate
+      description: |
+        更新数据块的内容或索引，更新后会触发重新训练。
+        - 需要对所属集合拥有写权限
+        - q 或 a 发生变化时，自动写入历史记录（最多保留最近10条）
+        - 更新后清空旧向量数据并加入训练队列，训练完成前以旧向量参与检索
+        - indexes 只保留 type=custom 的自定义索引，其他类型自动清除
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [dataId]
+              properties:
+                dataId:
+                  type: string
+                  minLength: 0
+                  description: 数据ID（必填）
+                  example: "6475b6e9a0f6c45e3f2g0b03"
+                q:
+                  type: string
+                  minLength: 0
+                  description: 新主要内容
+                  example: "如何配置向量模型（更新版）"
+                a:
+                  type: string
+                  minLength: 0
+                  description: 新补充内容
+                  example: "进入设置页面，点击模型配置..."
+                indexes:
+                  type: array
+                  description: 新索引列表（只保留 custom 类型）
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        enum: [custom]
+                        description: 类型
+                      text:
+                        type: string
+                        minLength: 0
+                        description: 索引文本
+                    description: items 字段
+                metadata:
+                  type: object
+                  additionalProperties: true
+                  description: 新元数据（全量替换）
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功，已加入训练队列
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        nullable: true
+                        minLength: 0
+                        example:
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/data/delete:
+    delete:
+      tags: [DatasetData]
+      summary: 删除单条数据
+      operationId: deleteDatasetDataDelete
+      description: |
+        删除指定数据块，同时删除关联的向量数据。
+        - 需要对所属集合拥有写权限
+        - 向量数据异步清理
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 唯一标识符
+          description: 数据ID
+          example: "6475b6e9a0f6c45e3f2g0b03"
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: string
+                        minLength: 0
+                        example: "success"
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/data/insertData:
+    post:
+      tags: [DatasetData]
+      summary: 手动插入单条数据
+      operationId: createDatasetDataInsertdata
+      description: |
+        手动插入单条数据，记录立即在列表中可见（training 状态），后台异步完成向量化。
+        - 预写占位记录，列表立即可见，状态为 training
+        - 需要对集合拥有写权限
+        - 自定义 id 必须为24字符hex字符串且在集合内唯一
+        - trainingType 会自动降级：qa/imageParse/databaseSchema/backup 均降为 chunk
+        - imageIndex 强制为 false（不生成图片索引）
+        - 通过事务保证占位记录写入和训练队列推送的原子性
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId, q]
+              properties:
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 集合ID（必填）
+                  example: "6475b6d8f9e5b34d2e1f0a02"
+                q:
+                  type: string
+                  minLength: 0
+                  description: 主要内容（必填）
+                  example: "FastGPT 支持哪些向量模型？"
+                a:
+                  type: string
+                  minLength: 0
+                  description: 补充内容
+                  example: "支持 OpenAI text-embedding 系列及兼容接口..."
+                id:
+                  type: string
+                  description: 自定义ID（24字符hex字符串），集合内唯一
+                  pattern: "^[0-9a-f]{24}$"
+                  example: "6475b6e9a0f6c45e3f2g0b99"
+                indexes:
+                  type: array
+                  description: 自定义索引列表
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        enum: [custom]
+                        description: 类型
+                      text:
+                        type: string
+                        minLength: 0
+                        description: text 字段
+                    description: items 字段
+                metadata:
+                  type: object
+                  additionalProperties: true
+                  description: 自定义元数据
+              description: schema 字段
+      responses:
+        '200':
+          description: 插入成功（已加入训练队列，立即在列表中可见）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          insertId:
+                            type: string
+                            minLength: 0
+                            description: 新插入数据的ID
+                            example: "6475b6e9a0f6c45e3f2g0b03"
+                          chunkIndex:
+                            type: integer
+                            minimum: 0
+                            description: 分配的块序号
+                            example: 42
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/data/getBatchPermission:
+    post:
+      tags: [DatasetData]
+      summary: 批量获取数据集权限
+      operationId: createDatasetDataGetbatchpermission
+      description: |
+        批量查询多个数据集的读写权限，用于引用展示时判断当前用户对引用数据集的操作权限。
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                  description: 数据集 ID 数组
+                  example: ["6475b6e9a0f6c45e3f2g0b01", "6475b6e9a0f6c45e3f2g0b02"]
+              description: schema 字段
+      responses:
+        "200":
+          description: 返回各数据集的名称和权限
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 以 datasetId 为 key 的权限 map
+                    description: allOf 字段
+  /api/core/dataset/data/getPermission:
+    get:
+      tags: [DatasetData]
+      summary: 获取单个数据集权限
+      operationId: getDatasetDataGetpermission
+      description: |
+        查询单个数据集的读写权限和名称。
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: 唯一标识符
+          description: 数据集 ID
+      responses:
+        "200":
+          description: 数据集权限信息
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          datasetName:
+                            type: string
+                            minLength: 0
+                            description: datasetName 字段
+                          permission:
+                            type: object
+                            properties:
+                              hasWritePer:
+                                type: boolean
+                                description: hasWritePer 字段
+                              hasReadPer:
+                                type: boolean
+
+                                description: hasReadPer 字段
+                            description: permission 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/data/getQuoteData:
+    post:
+      tags: [DatasetData]
+      summary: 获取引用数据详情
+      operationId: createDatasetDataGetquotedata
+      description: |
+        获取数据块的完整内容（q、a）及所属集合信息。
+        支持两种模式：
+        - 直接查询：仅传 id，需要数据集读权限
+        - 聊天引用查询：传 id + appId + chatId + chatItemDataId，需要 showCite 权限
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [id]
+              properties:
+                id:
+                  type: string
+                  minLength: 0
+                  description: 数据 ID（必需）
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID（聊天引用模式）
+                chatId:
+                  type: string
+                  minLength: 0
+                  description: 对话 ID（聊天引用模式）
+                chatItemDataId:
+                  type: string
+                  minLength: 0
+                  description: 对话消息数据 ID（聊天引用模式）
+                shareId:
+                  type: string
+                  minLength: 0
+                  description: 分享链接 ID
+                outLinkUid:
+                  type: string
+                  minLength: 0
+                  description: 外链用户 ID
+                teamId:
+                  type: string
+                  minLength: 0
+                  description: 团队 ID
+                teamToken:
+                  type: string
+                  minLength: 0
+                  description: 团队 Token
+              description: schema 字段
+      responses:
+        "200":
+          description: 数据详情及集合信息
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          collection:
+                            type: object
+                            additionalProperties: true
+                            description: 集合完整信息（DatasetCollectionSchemaType）
+                          q:
+                            type: string
+                            minLength: 0
+                            description: 问题内容
+                          a:
+                            type: string
+                            minLength: 0
+                            description: 答案内容
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/data/getindex:
+    get:
+      tags: [DatasetData]
+      summary: 获取数据在列表中的位置索引
+      operationId: getDatasetDataGetindex
+      description: |
+        查询指定数据块在其所属集合中的排序位置（从 0 开始）。
+        排序规则：按 chunkIndex 升序，相同 chunkIndex 按 updateTime 降序。
+        返回 -1 表示数据已删除。
+        **实测**：HTTP 方法为 GET，参数为 query param `?dataId=<id>`
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      parameters:
+        - name: dataId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 0
+            description: dataId 字段
+          description: 数据 ID
+      responses:
+        "200":
+          description: 数据位置索引
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          index:
+                            type: integer
+                            minimum: 0
+                            description: 数据在列表中的位置（从 0 开始），-1 表示已删除
+                            example: 5
+
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/dataset/data/insertImages:
+    post:
+      tags: [DatasetData]
+      summary: 批量插入图片数据
+      operationId: createDatasetDataInsertimages
+      description: |
+        通过 multipart/form-data 上传图片到集合，自动推送到训练队列（imageParse 模式）。
+        **限制**：
+        - 需要写入权限
+        - 频率限制：30 秒内有上传数量限制（由团队计划配置）
+        - 文件大小受 `uploadFileMaxSize` 全局配置限制
+        - 使用自定义 body 解析（bodyParser: false）
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 集合 ID
+                file:
+                  type: string
+                  format: binary
+                  description: 图片文件
+              description: schema 字段
+      responses:
+        "200":
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: true
+                        description: 空对象
+
+                    description: allOf 字段
+  /api/core/dataset/data/v2/list:
+    post:
+      tags: [DatasetData]
+      summary: 数据列表 V2（增强版）
+      operationId: createDatasetDataV2List
+      description: |
+        增强版数据列表接口，相比 v1 版本增加以下功能：
+        - 支持图片预览 URL（带 JWT 签名，有效期 1 小时）
+        - 支持 imageId 和 imageSize 字段
+        - pageSize 最大限制 100（v1 限制 30）
+        - 使用从库读取，性能更优
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId, pageSize]
+              properties:
+                collectionId:
+                  type: string
+                  minLength: 0
+                  description: 集合 ID（必需）
+                searchText:
+                  type: string
+                  minLength: 0
+                  description: 搜索文本（不区分大小写正则匹配 q 和 a 字段）
+                pageSize:
+                  type: integer
+                  description: 每页数量（最大 100）
+                  maximum: 100
+                  example: 20
+                offset:
+                  type: integer
+                  minimum: 0
+                  description: 偏移量（与 pageNum 二选一）
+                pageNum:
+                  type: integer
+                  minimum: 0
+                  description: 页码（与 offset 二选一）
+              description: schema 字段
+      responses:
+        "200":
+          description: 数据列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            minimum: 0
+                            description: 总数
+                          list:
+                            type: array
+                            items:
+                              allOf:
+                                - $ref: '#/components/schemas/DataListItem'
+                                - type: object
+                                  properties:
+                                    imageId:
+                                      type: string
+                                      minLength: 0
+                                      description: 图片 ID
+                                    imageSize:
+                                      type: integer
+                                      minimum: 0
+                                      description: 图片文件大小（字节）
+                                    imagePreviewUrl:
+                                      type: string
+                                      minLength: 0
+                                      description: 图片预览 URL（JWT 签名，有效期 1 小时）
+                                    updated:
+                                      type: boolean
+                                      description: 是否有更新
+
+                                  description: allOf 字段
+                            description: 列表数据
+                        description: 响应数据
+                    description: allOf 字段
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 平台根密钥，拥有最高权限
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户会话令牌
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: "API Key，通过 Authorization: Bearer <key> 传递"
+
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: "OK"
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: "操作成功"
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 响应数据
+      description: CommonResponse 数据结构
+
+    DataListItem:
+      type: object
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 数据ID
+          example: "6475b6e9a0f6c45e3f2g0b03"
+        q:
+          type: string
+          minLength: 0
+          description: 主要内容
+          example: "如何配置向量模型？"
+        a:
+          type: string
+          minLength: 0
+          description: 补充内容
+          example: "进入设置页面..."
+        chunkIndex:
+          type: integer
+          minimum: 0
+          description: 分块序号
+          example: 5
+        trainingStatus:
+          type: string
+          description: |
+            训练状态：
+            - ready：训练完成，可参与检索
+            - training：训练中
+            - error：训练失败（retryCount 已耗尽）
+          enum:
+            - ready
+            - training
+            - error
+          example: "ready"
+
+      description: DataListItem 数据结构
+    DataDetail:
+      allOf:
+        - $ref: '#/components/schemas/DataListItem'
+        - type: object
+          properties:
+            imageId:
+              type: string
+              minLength: 0
+              description: 关联图片ID
+            source:
+              type: string
+              minLength: 0
+              description: 来源信息（所属集合名称或链接）
+            metadata:
+              type: object
+              additionalProperties: true
+              description: 自定义元数据
+            indexes:
+              type: array
+              description: 当前生效的索引列表
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum: [custom, default]
+                    description: 类型
+                  dataId:
+                    type: string
+                    minLength: 0
+                    description: PG向量库中的向量ID
+                  text:
+                    type: string
+                    minLength: 0
+                    description: 索引文本
+                description: items 字段
+            history:
+              type: array
+              description: 修改历史（最近10条）
+              items:
+                type: object
+                properties:
+                  q:
+                    type: string
+                    minLength: 0
+                    description: q 字段
+                  a:
+                    type: string
+                    minLength: 0
+                    description: a 字段
+                  updateTime:
+                    type: string
+                    format: date-time
+                    description: 更新时间
+                description: items 字段
+          description: allOf 字段
+      description: DataDetail 数据结构

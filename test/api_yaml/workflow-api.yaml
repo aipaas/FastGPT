@@ -1,0 +1,330 @@
+openapi: 3.0.3
+info:
+  title: FastGPT Workflow API
+  description: |
+    FastGPT 工作流相关接口，包括工作流调试和代码优化功能。
+
+    **权限要求**: 所有接口均需要用户认证（SessionToken 或 ApiKey）
+  version: 1.3.0
+
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试环境
+
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 管理员根密钥，用于系统级操作
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户会话令牌
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: API 密钥，格式为 Bearer <apikey>
+
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: ""
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: ""
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 响应数据
+      description: CommonResponse 数据结构
+
+    RuntimeNodeItemType:
+      type: object
+      additionalProperties: true
+      description: 运行时节点配置
+      properties:
+        nodeId:
+          type: string
+          minLength: 0
+          description: 节点ID
+        flowNodeType:
+          type: string
+          minLength: 0
+          description: 节点类型
+        name:
+          type: string
+          minLength: 0
+          description: 名称
+        inputs:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            description: items 字段
+          description: 输入列表
+        outputs:
+          type: array
+          items:
+            type: object
+
+            additionalProperties: true
+            description: items 字段
+          description: 输出列表
+    RuntimeEdgeItemType:
+      type: object
+      description: 运行时边配置
+      properties:
+        source:
+          type: string
+          minLength: 0
+          description: source 字段
+        target:
+          type: string
+          minLength: 0
+          description: target 字段
+        sourceHandle:
+          type: string
+          minLength: 0
+          description: sourceHandle 字段
+        targetHandle:
+          type: string
+          minLength: 0
+          description: targetHandle 字段
+      additionalProperties: true
+
+paths:
+  /api/core/workflow/debug:
+    post:
+      summary: 调试工作流
+      operationId: createWorkflowDebug
+      description: |
+        以调试模式运行工作流，返回各节点的执行结果和运行详情。
+
+        **认证要求**: SessionToken（需要对应用的读权限）
+
+        **限制**:
+        - 需要用户登录（authToken）
+        - 需要对 appId 对应的应用有读权限（ReadPermissionVal）
+        - nodes 必须为数组
+        - edges 必须为数组
+        - 请求体大小限制 20MB
+        - 响应大小限制 20MB
+        - 最大运行次数受 WORKFLOW_MAX_RUN_TIMES 常量限制
+        - 以非流式（stream: false）模式运行
+        - 会自动创建使用量记录
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [nodes, edges, appId]
+              properties:
+                nodes:
+                  type: array
+                  description: 运行时节点列表（必填）
+                  items:
+                    $ref: '#/components/schemas/RuntimeNodeItemType'
+                edges:
+                  type: array
+                  description: 运行时边列表（必填）
+                  items:
+                    $ref: '#/components/schemas/RuntimeEdgeItemType'
+                skipNodeQueue:
+                  type: array
+                  description: 跳过的节点队列（可选，用于继续之前的调试）
+                  items:
+                    type: string
+                    minLength: 0
+                    description: items 字段
+                variables:
+                  type: object
+                  additionalProperties: true
+                  description: 工作流变量（可选，默认为空对象）
+                appId:
+                  type: string
+                  minLength: 0
+                  description: 应用 ID（必填）
+                query:
+                  type: array
+                  description: 用户输入（可选，UserChatItemValueItemType 数组）
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                history:
+                  type: array
+                  description: 聊天历史（可选，ChatItemType 数组）
+                  items:
+                    type: object
+                    additionalProperties: true
+                    description: items 字段
+                chatConfig:
+                  type: object
+                  description: 聊天配置（可选，若不传则使用应用的 chatConfig）
+                  additionalProperties: true
+                usageId:
+                  type: string
+                  minLength: 0
+                  description: 使用量记录 ID（可选，若不传则自动创建新记录）
+              description: schema 字段
+            example:
+              nodes:
+                - nodeId: "node1"
+                  flowNodeType: "chatNode"
+                  name: "AI 对话"
+                  inputs: []
+                  outputs: []
+              edges:
+                - source: "node1"
+                  target: "node2"
+                  sourceHandle: "out"
+                  targetHandle: "in"
+              variables: {}
+              appId: "65a1b2c3d4e5f6a7b8c9d0e1"
+              query:
+                - type: "text"
+                  text:
+                    content: "你好"
+              history: []
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          flowResponses:
+                            type: array
+                            description: 各节点的执行响应结果
+                            items:
+                              type: object
+                              additionalProperties: true
+                              description: items 字段
+                          skipNodeQueue:
+                            type: array
+                            description: 跳过的节点队列（可用于继续下一步调试）
+                            items:
+                              type: string
+                              minLength: 0
+                              description: items 字段
+                          newVariables:
+                            type: object
+                            additionalProperties: true
+                            description: 执行后更新的工作流变量
+                          usageId:
+                            type: string
+                            minLength: 0
+                            description: 使用量记录 ID
+                        description: 响应数据
+                    description: allOf 字段
+              example:
+                code: 200
+                statusText: ""
+                message: ""
+                data:
+                  type: string
+                  nullable: true
+                  minLength: 0
+                  flowResponses:
+                    - nodeId: "node1"
+                      moduleName: "AI 对话"
+                      totalPoints: 0.5
+                      tokens: 100
+                  skipNodeQueue: []
+                  newVariables: {}
+                  usageId: "usage_abc123"
+
+  /api/core/workflow/optimizeCode:
+    post:
+      summary: AI 代码助手（SSE 流式）
+      operationId: createWorkflowOptimizecode
+      description: |
+        使用 AI 根据用户需求生成或优化代码节点的代码，以流式（SSE）方式返回。AI 会根据系统 Prompt 生成符合 FastGPT 代码节点规范的 JavaScript/Python 代码。
+
+        **认证要求**: SessionToken 或 ApiKey
+
+        **限制**:
+        - 需要用户登录
+        - 响应为 SSE 流式，Content-Type: text/event-stream
+        - 会消耗 LLM 调用积分
+        - max_tokens 限制为 2000
+        - 生成的代码函数名始终为 main，接收对象参数，返回对象结果
+        - 支持多轮对话（通过 conversationHistory 传入历史）
+      security:
+        - SessionToken: []
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [optimizerInput, model]
+              properties:
+                optimizerInput:
+                  type: string
+                  minLength: 0
+                  description: 用户的代码需求描述（必填）
+                model:
+                  type: string
+                  minLength: 0
+                  description: 使用的 LLM 模型标识符（必填）
+                conversationHistory:
+                  type: array
+                  description: 多轮对话历史（可选）
+                  items:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        enum: [system, user, assistant]
+                        description: role 字段
+                      content:
+                        type: string
+                        minLength: 0
+                        description: content 字段
+                    description: items 字段
+              description: schema 字段
+            example:
+              optimizerInput: "写一个函数，接收两个数字参数 a 和 b，返回它们的和"
+              model: "gpt-4o"
+              conversationHistory: []
+      responses:
+        '200':
+          description: SSE 流式响应
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                minLength: 0
+                description: |
+                  SSE 事件流，事件类型为 answer，data 格式与 OpenAI Chat Completion 流式格式一致：
+                  `{"choices":[{"delta":{"content":"..."}}]}`
+                  流结束时发送 `[DONE]`

@@ -1,0 +1,1970 @@
+openapi: 3.0.3
+info:
+  title: FastGPT Evaluation API
+  description: |
+    FastGPT 评估模块完整接口文档，涵盖评估任务、评估项、评估数据集集合、评估数据、评估指标和评估摘要。
+  version: 1.3.0
+
+servers:
+  - url: https://10.109.96.199:19443
+    description: 测试环境
+
+components:
+  securitySchemes:
+    RootKey:
+      type: apiKey
+      in: header
+      name: rootkey
+      description: 管理员根密钥
+    SessionToken:
+      type: apiKey
+      in: header
+      name: token
+      description: 用户会话令牌
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: API 密钥
+
+  schemas:
+    CommonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          example: 200
+          description: HTTP 状态码
+        statusText:
+          type: string
+          minLength: 0
+          example: "OK"
+          description: 状态文本
+        message:
+          type: string
+          minLength: 0
+          example: "操作成功"
+          description: 响应消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 响应数据
+      description: CommonResponse 数据结构
+
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          minimum: 0
+          description: 错误码
+        statusText:
+          type: string
+          minLength: 0
+          description: 错误状态
+        message:
+          type: string
+          minLength: 0
+          description: 错误消息
+        data:
+          type: string
+          nullable: true
+          minLength: 0
+          description: 错误详情
+      description: ErrorResponse 数据结构
+
+    EvalTarget:
+      type: object
+      additionalProperties: true
+      required: [appId]
+      properties:
+        appId:
+          type: string
+          minLength: 0
+          description: 被评估的应用 ID
+        variables:
+          type: object
+          additionalProperties: true
+          description: 工作流变量
+
+      description: EvalTarget 数据结构
+    EvaluationStatus:
+      type: string
+      enum: [pending, running, passed, failed, stopped]
+      description: EvaluationStatus 数据结构
+
+    EvaluationItemStatus:
+      type: string
+      enum: [pending, running, passed, failed]
+      description: EvaluationItemStatus 数据结构
+
+    QualityResultEnum:
+      type: string
+      enum: [unqualified, qualified, highQuality]
+      description: QualityResultEnum 数据结构
+
+    EvaluationSchemaType:
+      type: object
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 唯一标识符
+        teamId:
+          type: string
+          minLength: 0
+          description: 团队ID
+        tmbId:
+          type: string
+          minLength: 0
+          description: 团队成员ID
+        name:
+          type: string
+          minLength: 0
+          description: 名称
+        description:
+          type: string
+          minLength: 0
+          description: 描述信息
+        evalDatasetCollectionId:
+          type: string
+          minLength: 0
+          description: evalDatasetCollectionId 字段
+        target:
+          $ref: '#/components/schemas/EvalTarget'
+        evaluators:
+          type: object
+          additionalProperties: true
+          description: evaluators 字段
+        status:
+          $ref: '#/components/schemas/EvaluationStatus'
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+        updateTime:
+          type: string
+          format: date-time
+
+          description: 更新时间
+      description: EvaluationSchemaType 数据结构
+    EvaluationDisplayType:
+      type: object
+      additionalProperties: true
+      allOf:
+        - $ref: '#/components/schemas/EvaluationSchemaType'
+        - type: object
+          properties:
+            appName:
+              type: string
+              minLength: 0
+              description: appName 字段
+            totalCount:
+              type: integer
+              minimum: 0
+              description: totalCount 字段
+            passedCount:
+              type: integer
+              minimum: 0
+              description: passedCount 字段
+            failedCount:
+              type: integer
+              minimum: 0
+              description: failedCount 字段
+            pendingCount:
+              type: integer
+              minimum: 0
+              description: pendingCount 字段
+            avgScore:
+              type: number
+              minimum: 0
+
+              description: avgScore 字段
+          description: allOf 字段
+      description: EvaluationDisplayType 数据结构
+    EvaluationItemDisplayType:
+      type: object
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 唯一标识符
+        evalId:
+          type: string
+          minLength: 0
+          description: evalId 字段
+        status:
+          $ref: '#/components/schemas/EvaluationItemStatus'
+        userInput:
+          type: string
+          minLength: 0
+          description: userInput 字段
+        expectedOutput:
+          type: string
+          minLength: 0
+          description: expectedOutput 字段
+        actualOutput:
+          type: string
+          minLength: 0
+          description: actualOutput 字段
+        context:
+          type: string
+          minLength: 0
+          description: context 字段
+        score:
+          type: number
+          minimum: 0
+          description: score 字段
+        belowThreshold:
+          type: boolean
+          description: belowThreshold 字段
+        targetCallParams:
+          type: object
+          additionalProperties: true
+          description: 查询参数
+        metricResults:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+            description: items 字段
+          description: metricResults 字段
+      description: EvaluationItemDisplayType 数据结构
+    MetricItem:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+          description: 唯一标识符
+        name:
+          type: string
+          minLength: 0
+          description: 名称
+        description:
+          type: string
+          minLength: 0
+          description: 描述信息
+        type:
+          type: string
+          enum: [Builtin, Custom]
+          description: 类型
+        prompt:
+          type: string
+          minLength: 0
+          description: prompt 字段
+        isBuiltin:
+          type: boolean
+          description: isBuiltin 字段
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+        updateTime:
+          type: string
+          format: date-time
+
+          description: 更新时间
+      description: MetricItem 数据结构
+    EvalDatasetCollectionItem:
+      type: object
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 唯一标识符
+        name:
+          type: string
+          minLength: 0
+          description: 名称
+        description:
+          type: string
+          minLength: 0
+          description: 描述信息
+        evaluationModel:
+          type: string
+          minLength: 0
+          description: evaluationModel 字段
+        teamId:
+          type: string
+          minLength: 0
+          description: 团队ID
+        tmbId:
+          type: string
+          minLength: 0
+          description: 团队成员ID
+        memberName:
+          type: string
+          minLength: 0
+          description: memberName 字段
+        status:
+          type: string
+          enum: [active, training, pending]
+          description: 状态
+        totalCount:
+          type: integer
+          minimum: 0
+          description: totalCount 字段
+        qualifiedCount:
+          type: integer
+          minimum: 0
+          description: qualifiedCount 字段
+        unqualifiedCount:
+          type: integer
+          minimum: 0
+          description: unqualifiedCount 字段
+        highQualityCount:
+          type: integer
+          minimum: 0
+          description: highQualityCount 字段
+        notEvaluatedCount:
+          type: integer
+          minimum: 0
+          description: notEvaluatedCount 字段
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+        updateTime:
+          type: string
+          format: date-time
+
+          description: 更新时间
+      description: EvalDatasetCollectionItem 数据结构
+    EvalDatasetDataItem:
+      type: object
+      properties:
+        _id:
+          type: string
+          minLength: 0
+          description: 唯一标识符
+        collectionId:
+          type: string
+          minLength: 0
+          description: 集合ID
+        userInput:
+          type: string
+          minLength: 0
+          description: userInput 字段
+        actualOutput:
+          type: string
+          minLength: 0
+          description: actualOutput 字段
+        expectedOutput:
+          type: string
+          minLength: 0
+          description: expectedOutput 字段
+        context:
+          type: string
+          minLength: 0
+          description: context 字段
+        retrievalContext:
+          type: string
+          minLength: 0
+          description: retrievalContext 字段
+        qualityResult:
+          $ref: '#/components/schemas/QualityResultEnum'
+        qualityMetadata:
+          type: object
+          additionalProperties: true
+          description: qualityMetadata 字段
+        synthesisMetadata:
+          type: object
+          additionalProperties: true
+          description: synthesisMetadata 字段
+        status:
+          type: string
+          minLength: 0
+          description: 状态
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+        updateTime:
+          type: string
+          format: date-time
+
+          description: 更新时间
+      description: EvalDatasetDataItem 数据结构
+    FailedTask:
+      type: object
+      properties:
+        jobId:
+          type: string
+          minLength: 0
+          description: jobId 字段
+        dataId:
+          type: string
+          minLength: 0
+          description: dataId 字段
+        datasetName:
+          type: string
+          minLength: 0
+          description: datasetName 字段
+        collectionName:
+          type: string
+          minLength: 0
+          description: collectionName 字段
+        userInput:
+          type: string
+          minLength: 0
+          description: userInput 字段
+        failedReason:
+          type: string
+          minLength: 0
+          description: failedReason 字段
+        timestamp:
+          type: string
+          format: date-time
+
+          description: timestamp 字段
+      description: FailedTask 数据结构
+    EvaluationSummaryData:
+      type: object
+      properties:
+        aggregateScore:
+          type: number
+          minimum: 0
+          description: aggregateScore 字段
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              metricId:
+                type: string
+                minLength: 0
+                description: metricId 字段
+              metricName:
+                type: string
+                minLength: 0
+                description: metricName 字段
+              avgScore:
+                type: number
+                minimum: 0
+                description: avgScore 字段
+              passRate:
+                type: number
+                minimum: 0
+
+                description: passRate 字段
+            description: items 字段
+          description: 响应数据
+      description: EvaluationSummaryData 数据结构
+    SummaryConfigDetail:
+      type: object
+      properties:
+        calculateType:
+          type: string
+          minLength: 0
+          description: calculateType 字段
+        calculateTypeName:
+          type: string
+          minLength: 0
+          description: calculateTypeName 字段
+        metricsConfig:
+          type: array
+          items:
+            type: object
+            properties:
+              metricId:
+                type: string
+                minLength: 0
+                description: metricId 字段
+              thresholdValue:
+                type: number
+                minimum: 0
+                description: thresholdValue 字段
+              weight:
+                type: number
+                minimum: 0
+
+                description: weight 字段
+            description: items 字段
+          description: metricsConfig 字段
+      description: SummaryConfigDetail 数据结构
+paths:
+  # ========== Task ==========
+  /api/core/evaluation/task/create:
+    post:
+      tags: [评估任务]
+      summary: 创建评估任务
+      operationId: createEvaluationTaskCreate
+      description: 创建新评估任务。必填name/evalDatasetCollectionId/target/evaluators。autoStart=true时立即运行。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [name, evalDatasetCollectionId, target, evaluators]
+              properties:
+                name: {type: string, minLength: 0, description: 名称}
+                description: {type: string, minLength: 0, description: 描述信息}
+                evalDatasetCollectionId: {type: string, minLength: 0, description: evalDatasetCollectionId 字段}
+                target: {$ref: '#/components/schemas/EvalTarget'}
+                evaluators: {type: object, description: evaluators 字段, additionalProperties: true}
+                autoStart: {type: boolean, default: false, description: autoStart 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/EvaluationSchemaType'}
+                    description: allOf 字段
+
+  /api/core/evaluation/task/list:
+    post:
+      tags: [评估任务]
+      summary: 获取评估任务列表
+      operationId: createEvaluationTaskList
+      description: 获取当前团队的评估任务列表，支持分页、按应用过滤和关键词搜索。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                offset: {type: integer, default: 0, description: 分页偏移量, minimum: 0}
+                pageSize: {type: integer, default: 20, description: 每页数量, minimum: 0}
+                appId: {type: string, minLength: 0, description: 应用ID}
+                searchKey: {type: string, minLength: 0, description: searchKey 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/EvaluationDisplayType'
+                            description: 列表数据
+                          total: {type: integer, minimum: 0, description: 总数}
+                        description: 响应数据
+                    description: allOf 字段
+
+  /api/core/evaluation/task/detail:
+    get:
+      tags: [评估任务]
+      summary: 获取评估任务详情
+      operationId: getEvaluationTaskDetail
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: evalId, in: query, required: true, schema: {type: string, minLength: 0, description: evalId 字段}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/EvaluationDisplayType'}
+                    description: allOf 字段
+        '404':
+          description: 评估任务不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      description: 获取评估任务详情
+  /api/core/evaluation/task/start:
+    post:
+      tags: [评估任务]
+      summary: 启动评估任务
+      operationId: createEvaluationTaskStart
+      description: 启动pending/stopped状态的评估任务。重启已完成任务会清除之前结果。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalId]
+              properties:
+                evalId: {type: string, minLength: 0, description: evalId 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 启动成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+
+  /api/core/evaluation/task/stop:
+    post:
+      tags: [评估任务]
+      summary: 停止评估任务
+      operationId: createEvaluationTaskStop
+      description: 停止running状态的任务。非running状态返回400。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalId]
+              properties:
+                evalId: {type: string, minLength: 0, description: evalId 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 停止成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+        '400':
+          description: 任务未在运行中
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/core/evaluation/task/delete:
+    get:
+      tags: [评估任务]
+      summary: 删除评估任务
+      operationId: getEvaluationTaskDelete
+      description: 删除评估任务及所有关联数据，级联删除。
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: evalId, in: query, required: true, schema: {type: string, minLength: 0, description: evalId 字段}}
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+  /api/core/evaluation/task/update:
+    post:
+      tags: [评估任务]
+      summary: 更新评估任务
+      operationId: createEvaluationTaskUpdate
+      description: 更新任务基本信息。运行配置(target/evaluators)实际不会被更新。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalId]
+              properties:
+                evalId: {type: string, minLength: 0, description: evalId 字段}
+                name: {type: string, minLength: 0, description: 名称}
+                description: {type: string, minLength: 0, description: 描述信息}
+                evalDatasetCollectionId: {type: string, minLength: 0, description: evalDatasetCollectionId 字段}
+                target: {$ref: '#/components/schemas/EvalTarget'}
+                evaluators: {type: object, description: evaluators 字段, additionalProperties: true}
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+
+  /api/core/evaluation/task/retryFailed:
+    post:
+      tags: [评估任务]
+      summary: 重试失败的评估项
+      operationId: createEvaluationTaskRetryfailed
+      description: 重试评估任务中所有失败评估项。执行前检查AI积分。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalId]
+              properties:
+                evalId: {type: string, minLength: 0, description: evalId 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 重试成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {message: {type: string, minLength: 0, description: 响应消息}, retryCount: {type: integer, minimum: 0, description: retryCount 字段}}, description: 响应数据}
+                    description: allOf 字段
+
+  /api/core/evaluation/task/stats:
+    get:
+      tags: [评估任务]
+      summary: 获取评估任务统计
+      operationId: getEvaluationTaskStats
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: evalId, in: query, required: true, schema: {type: string, minLength: 0, description: evalId 字段}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, description: 响应数据, additionalProperties: true}
+                    description: allOf 字段
+
+  # ========== 评估项 (Task Item) ==========
+      description: 获取评估任务统计
+  /api/core/evaluation/task/item/list:
+    post:
+      tags: [评估项]
+      summary: 获取评估项列表
+      operationId: createEvaluationTaskItemList
+      description: 获取评估任务的评估项列表。支持按status/belowThreshold/userInput过滤。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalId]
+              properties:
+                evalId: {type: string, minLength: 0, description: evalId 字段}
+                offset: {type: integer, default: 0, description: 分页偏移量, minimum: 0}
+                pageSize: {type: integer, default: 20, description: 每页数量, minimum: 0}
+                status: {$ref: '#/components/schemas/EvaluationItemStatus'}
+                belowThreshold: {type: boolean, description: belowThreshold 字段}
+                userInput: {type: string, minLength: 0, description: userInput 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/EvaluationItemDisplayType'
+                            description: 列表数据
+                          total: {type: integer, minimum: 0, description: 总数}
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/evaluation/task/item/detail:
+    get:
+      tags: [评估项]
+      summary: 获取评估项详情
+      operationId: getEvaluationTaskItemDetail
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: evalItemId, in: query, required: true, schema: {type: string, minLength: 0, description: evalItemId 字段}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/EvaluationItemDisplayType'}
+                    description: allOf 字段
+
+      description: 获取评估项详情
+  /api/core/evaluation/task/item/delete:
+    get:
+      tags: [评估项]
+      summary: 删除评估项
+      operationId: getEvaluationTaskItemDelete
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: evalItemId, in: query, required: true, schema: {type: string, minLength: 0, description: evalItemId 字段}}
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+
+      description: 删除评估项
+  /api/core/evaluation/task/item/update:
+    post:
+      tags: [评估项]
+      summary: 更新评估项
+      operationId: createEvaluationTaskItemUpdate
+      description: 更新评估项的userInput/expectedOutput/context/targetCallParams。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalItemId]
+              properties:
+                evalItemId: {type: string, minLength: 0, description: evalItemId 字段}
+                userInput: {type: string, minLength: 0, description: userInput 字段}
+                expectedOutput: {type: string, minLength: 0, description: expectedOutput 字段}
+                context: {type: string, minLength: 0, description: context 字段}
+                targetCallParams: {type: object, description: 查询参数, additionalProperties: true}
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+
+  /api/core/evaluation/task/item/retry:
+    post:
+      tags: [评估项]
+      summary: 重试单个评估项
+      operationId: createEvaluationTaskItemRetry
+      description: 重试指定评估项。执行前检查AI积分。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalItemId]
+              properties:
+                evalItemId: {type: string, minLength: 0, description: evalItemId 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 重试成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+
+  /api/core/evaluation/task/item/export:
+    post:
+      tags: [评估项]
+      summary: 导出评估项(CSV流)
+      operationId: createEvaluationTaskItemExport
+      description: CSV格式流式导出。游标分页(PAGE_SIZE=500)。Content-Type text/csv。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalId]
+              properties:
+                evalId: {type: string, minLength: 0, description: evalId 字段}
+                headers: {type: array, items: {type: string, minLength: 0, description: items 字段}, description: headers 字段}
+                metricColumns: {type: array, items: {type: object, additionalProperties: true, description: items 字段}, description: metricColumns 字段}
+                statusLabelMap: {type: object, description: statusLabelMap 字段, additionalProperties: true}
+                filters: {type: object, description: filters 字段, additionalProperties: true}
+              description: schema 字段
+      responses:
+        '200':
+          description: CSV流
+          content:
+            text/csv:
+              schema: {type: string, format: binary, description: schema 字段}
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+                description: 二进制文件流
+                minLength: 0
+  # ========== 评估数据集集合 (Dataset Collection) ==========
+  /api/core/evaluation/dataset/collection/create:
+    post:
+      tags: [评估数据集集合]
+      summary: 创建评估数据集集合
+      operationId: createEvaluationDatasetCollectionCreate
+      description: 创建新集合。name必填(max50)，description最长500。检查团队限额和名称唯一性。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 50, description: 名称}
+                description: {type: string, maxLength: 500, description: 描述信息}
+                evaluationModel: {type: string, minLength: 0, description: evaluationModel 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功，返回集合ID
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: string, description: 新创建的集合ID, minLength: 0}
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/collection/list:
+    post:
+      tags: [评估数据集集合]
+      summary: 获取集合列表
+      operationId: createEvaluationDatasetCollectionList
+      description: 获取团队评估数据集集合列表，含权限过滤、状态统计和成员信息。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                offset: {type: integer, default: 0, description: 分页偏移量, minimum: 0}
+                pageSize: {type: integer, default: 20, description: 每页数量, minimum: 0}
+                searchKey: {type: string, minLength: 0, description: searchKey 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/EvalDatasetCollectionItem'
+                            description: 列表数据
+                          total: {type: integer, minimum: 0, description: 总数}
+                        description: 响应数据
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/collection/listv2:
+    post:
+      tags: [评估数据集集合]
+      summary: 获取集合轻量列表
+      operationId: createEvaluationDatasetCollectionListv2
+      description: 轻量列表，仅返回_id/name/createTime。适用于下拉选择器。
+      security:
+        - SessionToken: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                offset: {type: integer, minimum: 0, description: 分页偏移量}
+                pageSize: {type: integer, minimum: 0, description: 每页数量}
+              description: schema 字段
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                _id: {type: string, minLength: 0, description: 唯一标识符}
+                                name: {type: string, minLength: 0, description: 名称}
+                                createTime: {type: string, format: date-time, description: 创建时间}
+                              description: items 字段
+                            description: 列表数据
+                          total: {type: integer, minimum: 0, description: 总数}
+                        description: 响应数据
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/collection/detail:
+    get:
+      tags: [评估数据集集合]
+      summary: 获取集合详情
+      operationId: getEvaluationDatasetCollectionDetail
+      description: 获取集合详情，含聚合统计和运行状态。
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: collectionId, in: query, required: true, schema: {type: string, minLength: 0, description: 集合ID}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/EvalDatasetCollectionItem'}
+                    description: allOf 字段
+  /api/core/evaluation/dataset/collection/update:
+    post:
+      tags: [评估数据集集合]
+      summary: 更新集合
+      operationId: createEvaluationDatasetCollectionUpdate
+      description: 更新集合name/description/evaluationModel。名称更新时校验唯一性。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+                name: {type: string, maxLength: 50, description: 名称}
+                description: {type: string, maxLength: 500, description: 描述信息}
+                evaluationModel: {type: string, minLength: 0, description: evaluationModel 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: string, example: success, description: 响应数据, minLength: 0}
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/collection/delete:
+    get:
+      tags: [评估数据集集合]
+      summary: 删除集合
+      operationId: getEvaluationDatasetCollectionDelete
+      description: 删除集合及所有关联数据，级联清理质量评估和合成队列。
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: collectionId, in: query, required: true, schema: {type: string, minLength: 0, description: 集合ID}}
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: string, example: success, description: 响应数据, minLength: 0}
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/collection/qualityAssessmentBatch:
+    post:
+      tags: [评估数据集集合]
+      summary: 批量质量评估
+      operationId: createEvaluationDatasetCollectionQualityassessmentbatch
+      description: 对集合数据批量质量评估。检查AI积分。跳过队列中的数据，重评已完成/失败的。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+                evaluationModel: {type: string, minLength: 0, description: evaluationModel 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 批量评估已启动
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          success: {type: boolean, description: success 字段}
+                          message: {type: string, minLength: 0, description: 响应消息}
+                          processedCount: {type: integer, minimum: 0, description: processedCount 字段}
+                          skippedCount: {type: integer, minimum: 0, description: skippedCount 字段}
+                          errorCount: {type: integer, minimum: 0, description: errorCount 字段}
+                        description: 响应数据
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/collection/failedTasks:
+    post:
+      tags: [评估数据集集合]
+      summary: 获取失败任务列表
+      operationId: createEvaluationDatasetCollectionFailedtasks
+      description: 查询集合中BullMQ队列里的失败任务。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+              description: schema 字段
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          tasks:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/FailedTask'
+                            description: tasks 字段
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/evaluation/dataset/collection/retryTask:
+    post:
+      tags: [评估数据集集合]
+      summary: 重试单个失败任务
+      operationId: createEvaluationDatasetCollectionRetrytask
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId, jobId]
+              properties:
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+                jobId: {type: string, minLength: 0, description: jobId 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 重试成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {success: {type: boolean, description: success 字段}, message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+
+      description: 重试单个失败任务
+  /api/core/evaluation/dataset/collection/retryAllTask:
+    post:
+      tags: [评估数据集集合]
+      summary: 重试所有失败任务
+      operationId: createEvaluationDatasetCollectionRetryalltask
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+              description: schema 字段
+      responses:
+        '200':
+          description: 重试结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          success: {type: boolean, description: success 字段}
+                          message: {type: string, minLength: 0, description: 响应消息}
+                          totalFailedTasks: {type: integer, minimum: 0, description: totalFailedTasks 字段}
+                          retriedTasks: {type: integer, minimum: 0, description: retriedTasks 字段}
+                          failedRetries: {type: integer, minimum: 0, description: failedRetries 字段}
+                        description: 响应数据
+                    description: allOf 字段
+
+      description: 重试所有失败任务
+  /api/core/evaluation/dataset/collection/deleteTask:
+    post:
+      tags: [评估数据集集合]
+      summary: 删除失败任务
+      operationId: createEvaluationDatasetCollectionDeletetask
+      description: 删除指定的failed状态BullMQ任务。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId, jobId]
+              properties:
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+                jobId: {type: string, minLength: 0, description: jobId 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {success: {type: boolean, description: success 字段}, message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+
+  # ========== 评估数据集数据 (Dataset Data) ==========
+  /api/core/evaluation/dataset/data/create:
+    post:
+      tags: [评估数据集数据]
+      summary: 创建评估数据
+      operationId: createEvaluationDatasetDataCreate
+      description: 在集合中创建一条评估数据。检查数据限制。enableQualityEvaluation=true时自动排队质量评估。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId, userInput, expectedOutput]
+              properties:
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+                userInput: {type: string, minLength: 0, description: userInput 字段}
+                actualOutput: {type: string, minLength: 0, description: actualOutput 字段}
+                expectedOutput: {type: string, minLength: 0, description: expectedOutput 字段}
+                context: {type: string, minLength: 0, description: context 字段}
+                retrievalContext: {type: string, minLength: 0, description: retrievalContext 字段}
+                enableQualityEvaluation: {type: boolean, default: false, description: enableQualityEvaluation 字段}
+                evaluationModel: {type: string, minLength: 0, description: evaluationModel 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功，返回数据ID
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: string, minLength: 0, description: 响应数据}
+                    description: allOf 字段
+  /api/core/evaluation/dataset/data/list:
+    post:
+      tags: [评估数据集数据]
+      summary: 获取评估数据列表
+      operationId: createEvaluationDatasetDataList
+      description: 获取集合的评估数据列表。支持searchKey(正则)、status和qualityResult过滤。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [collectionId]
+              properties:
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+                offset: {type: integer, default: 0, description: 分页偏移量, minimum: 0}
+                pageSize: {type: integer, default: 20, description: 每页数量, minimum: 0}
+                searchKey: {type: string, minLength: 0, description: searchKey 字段}
+                status: {type: string, minLength: 0, description: 状态}
+                qualityResult: {$ref: '#/components/schemas/QualityResultEnum'}
+              description: schema 字段
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/EvalDatasetDataItem'
+                            description: 列表数据
+                          total: {type: integer, minimum: 0, description: 总数}
+                        description: 响应数据
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/data/detail:
+    get:
+      tags: [评估数据集数据]
+      summary: 获取评估数据详情
+      operationId: getEvaluationDatasetDataDetail
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: dataId, in: query, required: true, schema: {type: string, minLength: 0, description: dataId 字段}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/EvalDatasetDataItem'}
+                    description: allOf 字段
+
+      description: 获取评估数据详情
+  /api/core/evaluation/dataset/data/update:
+    post:
+      tags: [评估数据集数据]
+      summary: 更新评估数据
+      operationId: createEvaluationDatasetDataUpdate
+      description: 更新单条评估数据。排队/评估中时不允许设置qualityResult为highQuality。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [dataId]
+              properties:
+                dataId: {type: string, minLength: 0, description: dataId 字段}
+                userInput: {type: string, minLength: 0, description: userInput 字段}
+                actualOutput: {type: string, minLength: 0, description: actualOutput 字段}
+                expectedOutput: {type: string, minLength: 0, description: expectedOutput 字段}
+                context: {type: string, minLength: 0, description: context 字段}
+                retrievalContext: {type: string, minLength: 0, description: retrievalContext 字段}
+                qualityMetadata: {type: object, description: qualityMetadata 字段, additionalProperties: true}
+                synthesisMetadata: {type: object, description: synthesisMetadata 字段, additionalProperties: true}
+                qualityResult: {$ref: '#/components/schemas/QualityResultEnum'}
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: string, example: success, description: 响应数据, minLength: 0}
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/data/delete:
+    get:
+      tags: [评估数据集数据]
+      summary: 删除评估数据
+      operationId: getEvaluationDatasetDataDelete
+      description: 删除单条评估数据，删除前清理质量评估队列。
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: dataId, in: query, required: true, schema: {type: string, minLength: 0, description: dataId 字段}}
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: string, example: success, description: 响应数据, minLength: 0}
+                    description: allOf 字段
+  /api/core/evaluation/dataset/data/import:
+    post:
+      tags: [评估数据集数据]
+      summary: 导入评估数据(CSV)
+      operationId: createEvaluationDatasetDataImport
+      description: CSV批量导入。两种模式：指定collectionId或创建新集合(name)。CSV须含userInput和expectedOutput列。bodyParser已禁用。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: {type: string, format: binary, description: file 字段}
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+                name: {type: string, minLength: 0, description: 名称}
+              description: schema 字段
+      responses:
+        '200':
+          description: 导入成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, description: 响应数据, additionalProperties: true}
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/data/qualityAssessment:
+    post:
+      tags: [评估数据集数据]
+      summary: 单条质量评估
+      operationId: createEvaluationDatasetDataQualityassessment
+      description: 对单条数据发起质量评估。已有活跃评估任务时拒绝。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [dataId]
+              properties:
+                dataId: {type: string, minLength: 0, description: dataId 字段}
+                evaluationModel: {type: string, minLength: 0, description: evaluationModel 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 评估已排队
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: string, example: success, description: 响应数据, minLength: 0}
+                    description: allOf 字段
+
+  /api/core/evaluation/dataset/data/smartGenerate:
+    post:
+      tags: [评估数据集数据]
+      summary: 智能生成评估数据
+      operationId: createEvaluationDatasetDataSmartgenerate
+      description: 从知识库采样智能生成评估数据。完整问答对直接插入，仅有问题的排入合成队列。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [kbDatasetIds, intelligentGenerationModel]
+              properties:
+                collectionId: {type: string, minLength: 0, description: 集合ID}
+                name: {type: string, minLength: 0, description: 名称}
+                kbDatasetIds: {type: array, items: {type: string, minLength: 0, description: items 字段}, description: kbDatasetIds 字段}
+                count: {type: integer, minimum: 0, description: count 字段}
+                intelligentGenerationModel: {type: string, minLength: 0, description: intelligentGenerationModel 字段}
+                description: {type: string, minLength: 0, description: 描述信息}
+              description: schema 字段
+      responses:
+        '200':
+          description: 生成结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          directInsertCount: {type: integer, minimum: 0, description: directInsertCount 字段}
+                          queuedSynthesizeJobs: {type: integer, minimum: 0, description: queuedSynthesizeJobs 字段}
+                          totalProcessed: {type: integer, minimum: 0, description: totalProcessed 字段}
+                          collectionId: {type: string, minLength: 0, description: 集合ID}
+                        description: 响应数据
+                    description: allOf 字段
+
+  # ========== 评估指标 (Metric) ==========
+  /api/core/evaluation/metric/create:
+    post:
+      tags: [评估指标]
+      summary: 创建评估指标
+      operationId: createEvaluationMetricCreate
+      description: 创建自定义评估指标。prompt中可用{question}/{expected}/{actual}占位符。name和prompt必填。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [name, prompt]
+              properties:
+                name: {type: string, minLength: 0, description: 名称}
+                description: {type: string, minLength: 0, description: 描述信息}
+                prompt: {type: string, minLength: 0, description: prompt 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/MetricItem'}
+                    description: allOf 字段
+  /api/core/evaluation/metric/list:
+    get:
+      tags: [评估指标]
+      summary: 获取评估指标列表
+      operationId: getEvaluationMetricList
+      description: 获取所有评估指标，含系统内置(isBuiltin=true)和用户自定义。
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/MetricItem'
+
+                            description: 列表数据
+                        description: 响应数据
+                    description: allOf 字段
+  /api/core/evaluation/metric/detail:
+    get:
+      tags: [评估指标]
+      summary: 获取评估指标详情
+      operationId: getEvaluationMetricDetail
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: metricId, in: query, required: true, schema: {type: string, minLength: 0, description: metricId 字段}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/MetricItem'}
+                    description: allOf 字段
+
+      description: 获取评估指标详情
+  /api/core/evaluation/metric/update:
+    post:
+      tags: [评估指标]
+      summary: 更新评估指标
+      operationId: createEvaluationMetricUpdate
+      description: 更新自定义评估指标。不能修改Builtin类型。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [metricId]
+              properties:
+                metricId: {type: string, minLength: 0, description: metricId 字段}
+                name: {type: string, minLength: 0, description: 名称}
+                description: {type: string, minLength: 0, description: 描述信息}
+                prompt: {type: string, minLength: 0, description: prompt 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/MetricItem'}
+                    description: allOf 字段
+
+  /api/core/evaluation/metric/delete:
+    get:
+      tags: [评估指标]
+      summary: 删除评估指标
+      operationId: getEvaluationMetricDelete
+      description: 删除自定义评估指标。不能删除Builtin类型。
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: metricId, in: query, required: true, schema: {type: string, minLength: 0, description: metricId 字段}}
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, description: 响应数据, additionalProperties: true}
+                    description: allOf 字段
+
+  /api/core/evaluation/metric/debug:
+    post:
+      tags: [评估指标]
+      summary: 调试评估指标
+      operationId: createEvaluationMetricDebug
+      description: 使用DitingEvaluator对单条用例进行指标调试。产生AI积分消耗。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalCase, llmConfig, metricConfig]
+              properties:
+                evalCase:
+                  type: object
+                  additionalProperties: true
+                  required: [userInput, actualOutput, expectedOutput]
+                  properties:
+                    userInput: {type: string, minLength: 0, description: userInput 字段}
+                    actualOutput: {type: string, minLength: 0, description: actualOutput 字段}
+                    expectedOutput: {type: string, minLength: 0, description: expectedOutput 字段}
+                  description: evalCase 字段
+                llmConfig:
+                  type: object
+                  additionalProperties: true
+                  required: [name]
+                  properties:
+                    name: {type: string, minLength: 0, description: 名称}
+                  description: llmConfig 字段
+                metricConfig:
+                  type: object
+                  additionalProperties: true
+                  required: [metricName, metricType, prompt]
+                  properties:
+                    metricName: {type: string, minLength: 0, description: metricName 字段}
+                    metricType: {type: string, minLength: 0, description: metricType 字段}
+                    prompt: {type: string, minLength: 0, description: prompt 字段}
+                  description: metricConfig 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 调试结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          score: {type: number, minimum: 0, description: score 字段}
+                          reason: {type: string, minLength: 0, description: reason 字段}
+                          usages: {type: array, items: {type: object, additionalProperties: true, description: items 字段}, description: usages 字段}
+                          totalPoints: {type: number, minimum: 0, description: totalPoints 字段}
+                        description: 响应数据
+                    description: allOf 字段
+  # ========== 评估摘要 (Summary) ==========
+  /api/core/evaluation/summary/create:
+    post:
+      tags: [评估摘要]
+      summary: 创建评估摘要
+      operationId: createEvaluationSummaryCreate
+      description: 为评估任务创建摘要。metricIds自动去重。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalId, metricIds]
+              properties:
+                evalId: {type: string, minLength: 0, description: evalId 字段}
+                metricIds: {type: array, items: {type: string, minLength: 0, description: items 字段}, description: metricIds 字段}
+              description: schema 字段
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {success: {type: boolean, description: success 字段}, message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
+
+  /api/core/evaluation/summary/detail:
+    get:
+      tags: [评估摘要]
+      summary: 获取评估摘要详情
+      operationId: getEvaluationSummaryDetail
+      description: 获取评估任务的摘要信息，含聚合分数和各指标详情。
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: evalId, in: query, required: true, schema: {type: string, minLength: 0, description: evalId 字段}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/EvaluationSummaryData'}
+                    description: allOf 字段
+
+  /api/core/evaluation/summary/config/detail:
+    get:
+      tags: [评估摘要]
+      summary: 获取摘要配置
+      operationId: getEvaluationSummaryConfigDetail
+      description: 获取评估摘要的计算配置(计算类型、各指标阈值/权重)。
+      security:
+        - SessionToken: []
+      parameters:
+        - {name: evalId, in: query, required: true, schema: {type: string, minLength: 0, description: evalId 字段}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/SummaryConfigDetail'}
+                    description: allOf 字段
+
+  /api/core/evaluation/summary/config/update:
+    post:
+      tags: [评估摘要]
+      summary: 更新摘要配置
+      operationId: createEvaluationSummaryConfigUpdate
+      description: 更新评估摘要计算配置。多指标时权重之和须为100。
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [evalId, calculateType, metricsConfig]
+              properties:
+                evalId: {type: string, minLength: 0, description: evalId 字段}
+                calculateType: {type: string, minLength: 0, description: calculateType 字段}
+                metricsConfig:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                    required: [metricId, thresholdValue]
+                    properties:
+                      metricId: {type: string, minLength: 0, description: metricId 字段}
+                      thresholdValue: {type: number, minimum: 0, description: thresholdValue 字段}
+                      weight: {type: number, minimum: 0, description: weight 字段}
+                    description: items 字段
+                  description: metricsConfig 字段
+              description: schema 字段
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommonResponse'
+                  - type: object
+                    properties:
+                      data: {type: object, properties: {message: {type: string, minLength: 0, description: 响应消息}}, description: 响应数据}
+                    description: allOf 字段
