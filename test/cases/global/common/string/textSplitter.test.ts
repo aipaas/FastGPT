@@ -34,7 +34,11 @@ dsgsgfsgs22sddddddd
     ]
   };
 
-  const { chunks } = splitText2Chunks({ text: mock.text, chunkSize: 2000 });
+  const { chunks } = splitText2Chunks({
+    text: mock.text,
+    chunkSize: 2000,
+    paragraphChunkMinSize: 0
+  });
   expect(chunks).toEqual(mock.result);
 });
 it(`Test splitText2Chunks 2`, () => {
@@ -51,7 +55,11 @@ dsgsgfsgs22`,
     ]
   };
 
-  const { chunks } = splitText2Chunks({ text: mock.text, chunkSize: 2000 });
+  const { chunks } = splitText2Chunks({
+    text: mock.text,
+    chunkSize: 2000,
+    paragraphChunkMinSize: 0
+  });
   expect(chunks).toEqual(mock.result);
 });
 
@@ -719,7 +727,12 @@ af da da fda a a
     ]
   };
 
-  const { chunks } = splitText2Chunks({ text: mock.text, chunkSize: 2000, paragraphChunkDeep: 2 });
+  const { chunks } = splitText2Chunks({
+    text: mock.text,
+    chunkSize: 2000,
+    paragraphChunkDeep: 2,
+    paragraphChunkMinSize: 0
+  });
   expect(chunks).toEqual(mock.result);
 });
 
@@ -850,4 +863,350 @@ it(`Test splitText2Chunks 14 - lastText not lost when strategies exhausted`, () 
   chunks.forEach((chunk) => {
     expect(chunk.length).toBeGreaterThan(0);
   });
+});
+
+// ─── paragraphChunkMinSize 合并小分片相关测试 ───
+
+it('Test mergeSmallChunks - 同一#节内的##小分片合并，无重复标题', () => {
+  const text = `# 主文档
+
+## 节A
+
+短内容A
+
+## 节B
+
+短内容B
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 200
+  });
+
+  // 所有内容合并为 1 个分片
+  expect(chunks.length).toBe(1);
+  // 两个子节内容都在同一分片中
+  expect(chunks[0]).toContain('## 节A');
+  expect(chunks[0]).toContain('短内容A');
+  expect(chunks[0]).toContain('## 节B');
+  expect(chunks[0]).toContain('短内容B');
+  // 父标题不重复
+  expect((chunks[0].match(/# 主文档/g) ?? []).length).toBe(1);
+});
+
+it('Test mergeSmallChunks - 同一##节内的###小分片合并', () => {
+  const text = `# 主文档
+
+## 章节
+
+### 子节A
+
+子节内容A
+
+### 子节B
+
+子节内容B
+
+### 子节C
+
+子节内容C
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 200
+  });
+
+  // 3 个 ### 子节合并到 1 个分片
+  expect(chunks.length).toBe(1);
+  expect(chunks[0]).toContain('### 子节A');
+  expect(chunks[0]).toContain('### 子节B');
+  expect(chunks[0]).toContain('### 子节C');
+  // 各级标题不重复
+  expect((chunks[0].match(/# 主文档/g) ?? []).length).toBe(1);
+  expect((chunks[0].match(/## 章节/g) ?? []).length).toBe(1);
+});
+
+it('Test mergeSmallChunks - 空节不产生仅标题分片', () => {
+  const text = `# 主文档
+
+## 空节
+
+## 有内容节
+
+这里有内容
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 200
+  });
+
+  // 不能存在纯标题分片
+  chunks.forEach((chunk) => {
+    const nonHeadingLines = chunk
+      .split('\n')
+      .filter((line) => line.trim() && !line.trim().startsWith('#'));
+    expect(nonHeadingLines.length).toBeGreaterThan(0);
+  });
+  // 有效内容正常保留
+  expect(chunks.some((c) => c.includes('这里有内容'))).toBe(true);
+});
+
+it('Test mergeSmallChunks - 空节级联丢弃', () => {
+  const text = `# 主文档
+
+## 有内容节
+
+### 空子节
+
+## 另有内容节
+
+这里有内容
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 200
+  });
+
+  // 纯标题的空子节不能单独出现
+  chunks.forEach((chunk) => {
+    const nonHeadingLines = chunk
+      .split('\n')
+      .filter((line) => line.trim() && !line.trim().startsWith('#'));
+    expect(nonHeadingLines.length).toBeGreaterThan(0);
+  });
+});
+
+it('Test mergeSmallChunks - 一级标题边界不跨节合并', () => {
+  const text = `# 节A
+
+短内容A
+
+# 节B
+
+短内容B
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 200
+  });
+
+  // 两个 # 节各自独立，不合并
+  expect(chunks.length).toBe(2);
+  expect(chunks[0]).toContain('# 节A');
+  expect(chunks[0]).not.toContain('# 节B');
+  expect(chunks[1]).toContain('# 节B');
+  expect(chunks[1]).not.toContain('# 节A');
+});
+
+it('Test mergeSmallChunks - paragraphChunkMinSize=0 时不合并（回归）', () => {
+  const text = `# 主文档
+
+## 节A
+
+短内容A
+
+## 节B
+
+短内容B
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 0
+  });
+
+  // paragraphChunkMinSize=0 表示不合并，各节独立
+  expect(chunks.length).toBe(2);
+  expect(chunks[0]).toContain('## 节A');
+  expect(chunks[1]).toContain('## 节B');
+});
+
+it('Test mergeSmallChunks - 正常大小分片不受合并影响', () => {
+  // 内容需要 > mergeMinSize = max(paragraphChunkMinSize, chunkSize * mergeRatio)
+  // chunkSize=3000, mergeRatio=0.4 → mergeMinSize=max(200, 1200)=1200
+  // 所以每节内容需要 > 1200 才不会被合并
+  const longContent = '这是足够长的正文内容，用于测试不触发合并逻辑。'.repeat(55); // ~1270 valid chars
+  const text = `# 主文档
+
+## 节A
+
+${longContent}
+
+## 节B
+
+${longContent}
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 200
+  });
+
+  // 每节有效内容 > mergeMinSize(1200)，不应被合并
+  expect(chunks.length).toBe(2);
+  expect(chunks[0]).toContain('## 节A');
+  expect(chunks[1]).toContain('## 节B');
+});
+
+// ─── maxSize 限制相关测试 ───
+
+it('Test mergeSmallChunks - 小分片积极向前合并接近 chunkSize', () => {
+  const text = `# 主文档
+
+## 节A
+
+${'A'.repeat(1500)}
+
+## 节B
+
+${'B'.repeat(200)}
+
+## 节C
+
+${'C'.repeat(200)}
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 1200
+  });
+
+  // 节A 1500 >= 1200 独立，节B 200 < 1200 向前合并到节A（1500+200=1700 <= 3000）
+  // 节C 200 < 1200，当前桶 1700+200=1900 <= 3000，继续合并
+  expect(chunks.length).toBe(1);
+  expect(chunks[0]).toContain('## 节A');
+  expect(chunks[0]).toContain('## 节B');
+  expect(chunks[0]).toContain('## 节C');
+  expect(chunks[0].length).toBeLessThanOrEqual(3000);
+});
+
+it('Test mergeSmallChunks - 合并不超过 chunkSize，超大 chunk 独立', () => {
+  const text = `# 主文档
+
+## 节A
+
+${'A'.repeat(2000)}
+
+## 节B
+
+${'B'.repeat(1500)}
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 1200
+  });
+
+  // 节A 2000 >= 1200 独立
+  // 节B 1500 >= 1200，但 2000+1500=3500 > 3000，不能向前合并
+  expect(chunks.length).toBe(2);
+  expect(chunks[0]).toContain('## 节A');
+  expect(chunks[1]).toContain('## 节B');
+});
+
+it('Test mergeSmallChunks - 多个小分片填满接近 chunkSize', () => {
+  const text = `# 主文档
+
+## 节A
+
+${'A'.repeat(800)}
+
+## 节B
+
+${'B'.repeat(800)}
+
+## 节C
+
+${'C'.repeat(800)}
+
+## 节D
+
+${'D'.repeat(800)}
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 1200
+  });
+
+  // 800 < 1200，全部尝试合并：800+800+800+800=3200 > 3000
+  // 实际：800+800+800=2400 <= 3000，第四个 800 放入会超 3200 > 3000
+  // 所以结果应该是 [2400, 800] 或 [800, 2400] 取决于算法
+  // 但我们的算法是向前合并：
+  // 1. 800
+  // 2. 800 < 1200, 800+800=1600 <= 3000 → merge [1600]
+  // 3. 800 < 1200, 1600+800=2400 <= 3000 → merge [2400]
+  // 4. 800 < 1200, 2400+800=3200 > 3000 → push [2400, 800]
+  // 最后 800 < 1200, 2400+800=3200 > 3000 → 不能合并
+  expect(chunks.length).toBe(2);
+  expect(chunks[0].length).toBeLessThanOrEqual(3000);
+  expect(chunks[1].length).toBeLessThanOrEqual(3000);
+  // 总内容不丢失
+  expect(chunks.join('').length).toBeGreaterThanOrEqual(3200);
+});
+
+it('Test mergeSmallChunks - 尾部小分片无法合并时独立成块', () => {
+  const text = `# 主文档
+
+## 节A
+
+${'A'.repeat(2500)}
+
+## 节B
+
+${'B'.repeat(200)}
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 1200
+  });
+
+  // 节A 2500 >= 1200
+  // 节B 200 < 1200, 2500+200=2700 <= 3000 → 可以合并！
+  // 所以结果是 1 个 chunk
+  expect(chunks.length).toBe(1);
+  expect(chunks[0].length).toBeLessThanOrEqual(3000);
+});
+
+it('Test mergeSmallChunks - 尾部小分片超限时独立', () => {
+  const text = `# 主文档
+
+## 节A
+
+${'A'.repeat(2800)}
+
+## 节B
+
+${'B'.repeat(500)}
+`;
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 3000,
+    paragraphChunkMinSize: 1200
+  });
+
+  // 节A 2800 >= 1200
+  // 节B 500 < 1200, 2800+500=3300 > 3000 → 不能合并
+  // 最后 500 < 1200, 向前合并 2800+500=3300 > 3000 → 不能合并
+  expect(chunks.length).toBe(2);
+  expect(chunks[0].length).toBeLessThanOrEqual(3000);
+  expect(chunks[1].length).toBeLessThanOrEqual(3000);
 });

@@ -1,3 +1,4 @@
+import * as cheerio from 'cheerio';
 import { defaultMaxChunkSize } from '../../core/dataset/training/utils';
 import { getErrText } from '../error/utils';
 import { simpleText } from './tools';
@@ -344,27 +345,6 @@ const mergeChunksWithDedup = (
 
 // ============ 表格处理函数 ============
 
-/**
- * 构建HTML表格块
- */
-const buildHtmlTableChunk = (
-  headerPrefix: string,
-  tableOpenTag: string,
-  tableCloseTag: string,
-  theadContent: string | null,
-  headerRow: string,
-  bodyContent: string
-): string => {
-  let chunk = `${headerPrefix}${tableOpenTag}\n`;
-  if (theadContent) {
-    chunk += `${theadContent}\n<tbody>\n`;
-  } else {
-    chunk += `<tbody>\n${headerRow}\n`;
-  }
-  chunk += `${bodyContent}</tbody>\n${tableCloseTag}`;
-  return chunk;
-};
-
 // 判断字符串是否为markdown的表格形式
 const strIsMdTable = (str: string) => {
   // 检查是否包含表格分隔符 |
@@ -594,205 +574,204 @@ const strIsHtmlTable = (str: string) => {
 const htmlTableSplit = (props: SplitProps & { headerPrefix?: string }): SplitResponse => {
   let { text = '', chunkSize, headerPrefix = '' } = props;
 
-  // 将 finalChunks 提升到函数作用域，以便在 catch 块中访问
   let finalChunks: string[] = [];
 
   try {
-    // 提取完整的 table 标签及其属性
-    const tableMatch = text.match(/<table[^>]*>/);
-    const tableOpenTag = tableMatch ? tableMatch[0] : '<table>';
-    const tableCloseTag = '</table>';
+    const $ = cheerio.load(text, { decodeEntities: false, xmlMode: false });
+    const $table = $('table').first();
 
-    // 提取所有 tr 标签
-    const trMatches = text.match(/<tr[^>]*>[\s\S]*?<\/tr>/g);
-    if (!trMatches || trMatches.length === 0) {
+    if ($table.length === 0) {
       return { chunks: [text], chars: text.length };
     }
 
-    // 第一个 tr 作为表头（可能在 thead 中，也可能直接在 tbody 中）
-    const headerRow = trMatches[0];
+    // 提取 table 的开闭标签（保留属性）
+    const tableOuter = $table.prop('outerHTML') || text;
+    const tableOpenTag = tableOuter.match(/<table[^>]*>/i)?.[0] || '<table>';
+    const tableCloseTag = '</table>';
 
-    // 提取 thead（如果存在）
-    const theadMatch = text.match(/<thead[^>]*>[\s\S]*?<\/thead>/);
-    const theadContent = theadMatch ? theadMatch[0] : '';
+    // 提取 thead 内容
+    const $thead = $table.children('thead').first();
+    const theadContent = $thead.length > 0 ? $.html($thead) : null;
+
+    // 确定表头行：优先从 thead 取第一个 tr，否则取整个表格的第一个 tr
+    const $headerRow = $thead.length > 0
+      ? $thead.find('tr').first()
+      : $table.find('tr').first();
+    const headerRow = $headerRow.length > 0 ? $.html($headerRow) : '';
+
+    if (!headerRow) {
+      return { chunks: [text], chars: text.length };
+    }
+
+    // 获取所有数据行：tbody 中的 tr（跳过 thead 内的 tr）
+    const $tbody = $table.children('tbody').first();
+    const $dataRows = $tbody.length > 0
+      ? $tbody.children('tr')
+      : $table.find('> tr, > thead + tr');
+
+    // 如果 tbody 没找到数据行，尝试从 table 直接子节点中取（排除 thead）
+    const allTrs = $table.find('tr');
+    const headerTrHtml = headerRow.trim();
+    // 跳过属于 thead 的行
+    const theadTrs = $thead.length > 0
+      ? new Set($thead.find('tr').map((_, el) => $.html(el)).get())
+      : new Set<string>();
+
+    const dataRows: string[] = [];
+    allTrs.each((_, el) => {
+      const rowHtml = $.html(el);
+      // 跳过表头行（与 headerRow 相同或属于 thead）
+      if (rowHtml.trim() !== headerTrHtml && !theadTrs.has(rowHtml)) {
+        dataRows.push(rowHtml);
+      }
+    });
+
+    if (dataRows.length === 0) {
+      // 没有数据行，整个表格作为一个 chunk
+      return { chunks: [text], chars: text.length };
+    }
+
+    // 构建表格块的辅助函数
+    const buildTableChunk = (prefix: string, header: string, body: string): string => {
+      let result = prefix + tableOpenTag + '\n';
+      if (theadContent) {
+        result += theadContent + '\n<tbody>\n';
+      } else {
+        result += '<tbody>\n' + header + '\n';
+      }
+      result += body;
+      if (theadContent) {
+        result += '</tbody>\n';
+      } else {
+        result += '</tbody>\n';
+      }
+      result += tableCloseTag;
+      return result;
+    };
 
     const chunks: string[] = [];
+    let currentBodyContent = '';
 
-    // 如果有 thead，使用 thead；否则使用第一个 tr
-    let currentBodyContent = theadContent ? '' : `${headerRow}\n`;
+    for (let i = 0; i < dataRows.length; i++) {
+      const currentRow = dataRows[i];
+      const newBodyContent = currentBodyContent
+        ? `${currentBodyContent}${currentRow}\n`
+        : `${currentRow}\n`;
+      const testChunk = buildTableChunk(headerPrefix, headerRow, newBodyContent);
+      const chunkLength = getTextValidLength(testChunk);
 
-    // 从第二个 tr 开始遍历（如果有 thead 则从第一个开始）
-    const startIndex = theadContent ? 0 : 1;
-
-    for (let i = startIndex; i < trMatches.length; i++) {
-      const currentRow = trMatches[i];
-      const currentChunk = buildHtmlTableChunk(
-        headerPrefix,
-        tableOpenTag,
-        tableCloseTag,
-        theadContent,
-        headerRow,
-        currentBodyContent
-      );
-      const chunkLength = getTextValidLength(currentChunk);
-      const rowLength = getTextValidLength(currentRow);
-
-      // 超过大小限制，创建新块
-      if (chunkLength + rowLength > chunkSize && i > startIndex) {
-        chunks.push(currentChunk);
-
-        // 开始新块，重置body内容
-        currentBodyContent = '';
+      if (chunkLength > chunkSize && currentBodyContent) {
+        chunks.push(buildTableChunk(headerPrefix, headerRow, currentBodyContent));
+        currentBodyContent = `${currentRow}\n`;
+      } else {
+        currentBodyContent = newBodyContent;
       }
-
-      currentBodyContent += `${currentRow}\n`;
     }
 
-    // 添加最后一个块
+    // 处理最后剩余的行
     if (currentBodyContent) {
-      chunks.push(
-        buildHtmlTableChunk(
-          headerPrefix,
-          tableOpenTag,
-          tableCloseTag,
-          theadContent,
-          headerRow,
-          currentBodyContent
-        )
-      );
+      chunks.push(buildTableChunk(headerPrefix, headerRow, currentBodyContent));
     }
 
-    // ========== 检查并切分超大的 chunk ==========
-    // finalChunks 已在函数作用域声明，直接使用
+    // 去重：相同的 chunk 只保留一个
+    const uniqueChunks: string[] = [];
+    for (const chunk of chunks) {
+      const trimmed = chunk.trim();
+      if (!uniqueChunks.some((c) => c.trim() === trimmed)) {
+        uniqueChunks.push(chunk);
+      }
+    }
 
-    for (const tableChunk of chunks) {
+    // 检查并处理超长的单行 chunk（需要在单元格内切分）
+    for (const tableChunk of uniqueChunks) {
       const chunkTokens = getTextValidLength(tableChunk);
 
-      // 如果 chunk 超过 chunkSize，需要在单元格内部切分
       if (chunkTokens > chunkSize) {
-        // 提取表格中的所有行
-        const chunkTrMatches = tableChunk.match(/<tr[^>]*>[\s\S]*?<\/tr>/g);
-        if (!chunkTrMatches || chunkTrMatches.length === 0) {
-          finalChunks.push(tableChunk);
-          continue;
-        }
+        // 用 cheerio 解析这个 chunk，尝试按行切分
+        const $$ = cheerio.load(tableChunk, { decodeEntities: false, xmlMode: false });
+        const $$table = $$('table').first();
+        const chunkTheadContent = $$table.children('thead').length > 0
+          ? $$.html($$table.children('thead').first())
+          : null;
+        const $$headerTr = chunkTheadContent
+          ? $$table.find('thead tr').first()
+          : $$table.find('tr').first();
+        const chunkHeaderTrHtml = $$headerTr.length > 0 ? $$.html($$headerTr) : '';
 
-        // 找到表头行（第一个 tr 或 thead 中的 tr）
-        const chunkTheadMatch = tableChunk.match(/<thead[^>]*>[\s\S]*?<\/thead>/);
-        const chunkTheadContent = chunkTheadMatch ? chunkTheadMatch[0] : null;
-        const chunkHeaderRow = chunkTheadMatch
-          ? chunkTheadMatch[0].match(/<tr[^>]*>[\s\S]*?<\/tr>/)?.[0] || chunkTrMatches[0]
-          : chunkTrMatches[0];
+        // 获取这个 chunk 中的所有数据行（排除表头和 thead 内行）
+        const chunkTheadTrHtmlSet = chunkTheadContent
+          ? new Set($$(chunkTheadContent).find('tr').map((_, el) => $$.html(el)).get())
+          : new Set<string>();
+        const chunkAllTrs = $$table.find('tr');
+        const chunkDataRows: string[] = [];
+        chunkAllTrs.each((_, el) => {
+          const rowHtml = $$.html(el);
+          if (rowHtml.trim() !== chunkHeaderTrHtml.trim() && !chunkTheadTrHtmlSet.has(rowHtml)) {
+            chunkDataRows.push(rowHtml);
+          }
+        });
 
-        // 遍历每一行，检查是否需要切分
-        for (let j = chunkTheadMatch ? 0 : 1; j < chunkTrMatches.length; j++) {
-          const row = chunkTrMatches[j];
-          const rowTokens = getTextValidLength(row);
-
-          // 如果单行超过 chunkSize，需要在单元格内部切分
-          if (rowTokens > chunkSize) {
-            // 提取单元格内容
-            const cellMatches = row.match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g);
-            if (!cellMatches || cellMatches.length === 0) {
-              // 无法解析单元格，保持原样
-              finalChunks.push(
-                buildHtmlTableChunk(
-                  headerPrefix,
-                  tableOpenTag,
-                  tableCloseTag,
-                  chunkTheadContent,
-                  chunkHeaderRow,
-                  `${row}\n`
-                )
-              );
-              continue;
-            }
-
-            // 对每个单元格的内容进行切分
-            const cellContents: { tag: string; content: string }[] = [];
-            for (const cell of cellMatches) {
-              const tagMatch = cell.match(/<(t[dh])([^>]*)>/);
-              const contentMatch = cell.match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/);
-              if (tagMatch && contentMatch) {
-                const tagName = tagMatch[1];
-                const tagAttrs = tagMatch[2];
-                const content = contentMatch[1];
-                cellContents.push({
-                  tag: `<${tagName}${tagAttrs}>`,
-                  content: content
-                });
-              }
-            }
-
-            // 对长文本单元格进行切分
-            const splitCells: string[][] = [];
-            for (const cell of cellContents) {
-              const cellTokens = getTextValidLength(cell.content);
-
-              if (cellTokens > chunkSize) {
-                // 单元格内容过长，需要切分
-                // 使用简单的字符切分（按 chunkSize 切分）
-                const cellChunks: string[] = [];
-                const contentLength = cell.content.length;
-                // 防止除零：HTML 标签多但可见内容少时，cellTokens 可能为 0
-                const avgCharsPerToken =
-                  cellTokens > 0 ? contentLength / cellTokens : contentLength;
-                const charsPerChunk = Math.max(1, Math.floor(chunkSize * avgCharsPerToken));
-
-                for (let pos = 0; pos < contentLength; pos += charsPerChunk) {
-                  cellChunks.push(cell.content.slice(pos, pos + charsPerChunk));
-                }
-                splitCells.push(cellChunks);
-              } else {
-                // 单元格内容不长，保持原样
-                splitCells.push([cell.content]);
-              }
-            }
-
-            // 计算需要生成多少行（取最大的切分数量）
-            const maxSplits = Math.max(...splitCells.map((c) => c.length));
-
-            // 生成多行，每行包含对应的单元格切片
-            for (let splitIndex = 0; splitIndex < maxSplits; splitIndex++) {
-              const rowCells = cellContents.map((cell, cellIndex) => {
-                const cellSplits = splitCells[cellIndex];
-                const content = splitIndex < cellSplits.length ? cellSplits[splitIndex] : '';
-                const closeTag = cell.tag.replace('<', '</').replace(/\s.*?>/, '>');
-                return `${cell.tag}${content}${closeTag}`;
+        if (chunkDataRows.length <= 1) {
+          // 只有一行且太大，需要在单元格内切分
+          const singleRow = chunkDataRows.length === 1 ? chunkDataRows[0] : '';
+          if (singleRow) {
+            const $$row = cheerio.load(singleRow, { decodeEntities: false, xmlMode: false });
+            const cells = $$row('td, th').toArray();
+            if (cells.length > 0) {
+              const cellContents = cells.map((el) => {
+                const $el = $$row(el);
+                const tagName = el.tagName.toLowerCase();
+                const attrs = el.attributes.reduce((acc, a) => acc + ` ${a.name}="${a.value}"`, '');
+                return { tag: `<${tagName}${attrs}>`, content: $el.html() || '' };
               });
 
-              const newRow = `<tr>\n${rowCells.join('\n')}\n</tr>`;
+              // 对长文本单元格切分
+              const splitCells: string[][] = [];
+              for (const cell of cellContents) {
+                const cellTokens = getTextValidLength(cell.content);
+                if (cellTokens > chunkSize) {
+                  const cellChunks: string[] = [];
+                  const contentLen = cell.content.length;
+                  const avgCharsPerToken = cellTokens > 0 ? contentLen / cellTokens : contentLen;
+                  const charsPerChunk = Math.max(1, Math.floor(chunkSize * avgCharsPerToken));
+                  for (let pos = 0; pos < contentLen; pos += charsPerChunk) {
+                    cellChunks.push(cell.content.slice(pos, pos + charsPerChunk));
+                  }
+                  splitCells.push(cellChunks);
+                } else {
+                  splitCells.push([cell.content]);
+                }
+              }
 
-              // 创建新的表格块
-              finalChunks.push(
-                buildHtmlTableChunk(
-                  headerPrefix,
-                  tableOpenTag,
-                  tableCloseTag,
-                  chunkTheadContent,
-                  chunkHeaderRow,
-                  `${newRow}\n`
-                )
-              );
+              const maxSplits = Math.max(...splitCells.map((c) => c.length));
+              for (let si = 0; si < maxSplits; si++) {
+                const rowCells = cellContents.map((cell, ci) => {
+                  const cellSplits = splitCells[ci];
+                  const content = si < cellSplits.length ? cellSplits[si] : '';
+                  const closeTag = cell.tag.replace('<', '</').replace(/\s.*?>/, '>');
+                  return `${cell.tag}${content}${closeTag}`;
+                });
+                const newRow = `<tr>\n${rowCells.join('\n')}\n</tr>`;
+                finalChunks.push(buildTableChunk(headerPrefix, chunkHeaderTrHtml, `${newRow}\n`));
+              }
+              continue;
             }
-          } else {
-            // 单行不超过 chunkSize，保持原样
-            finalChunks.push(
-              buildHtmlTableChunk(
-                headerPrefix,
-                tableOpenTag,
-                tableCloseTag,
-                chunkTheadContent,
-                chunkHeaderRow,
-                `${row}\n`
-              )
-            );
+          }
+          // fallback: 无法切分单元格，整体保留
+          finalChunks.push(tableChunk);
+        } else {
+          // 多行的情况：为每行创建独立 chunk
+          for (const row of chunkDataRows) {
+            finalChunks.push(buildTableChunk(headerPrefix, chunkHeaderTrHtml, `${row}\n`));
           }
         }
       } else {
-        // chunk 不超过 chunkSize，保持原样
         finalChunks.push(tableChunk);
       }
+    }
+
+    if (finalChunks.length === 0) {
+      return { chunks: [text], chars: text.length };
     }
 
     return {
@@ -800,17 +779,13 @@ const htmlTableSplit = (props: SplitProps & { headerPrefix?: string }): SplitRes
       chars: finalChunks.reduce((sum, chunk) => sum + chunk.length, 0)
     };
   } catch (error) {
-    // 如果解析失败，尝试返回已处理的部分或原文本
     if (finalChunks.length > 0) {
-      // 有部分处理成功的数据，返回这些数据而不是完全丢弃
       return {
         chunks: finalChunks,
         chars: finalChunks.reduce((sum, chunk) => sum + chunk.length, 0)
       };
-    } else {
-      // 完全失败，返回原文本作为降级处理
-      return { chunks: [text], chars: text.length };
     }
+    return { chunks: [text], chars: text.length };
   }
 };
 
@@ -1262,6 +1237,9 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
   const splitWithCustomSign = text.split(CUSTOM_SPLIT_SIGN);
   text = null as any;
 
+  // HTML 表格正则，用于分离表格与非表格内容
+  const htmlTableReg = /(<table[\s\S]*?<\/table>)/gi;
+
   //=== 合并分割、simpleText、deduplicateChunk 为一次遍历，消除中间数组 ===
   const chunks: string[] = [];
   for (const item of splitWithCustomSign) {
@@ -1269,13 +1247,56 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     const subSegments = preSplitLargeText(item, MAX_PRESPLIT_SIZE);
 
     for (const segment of subSegments) {
-      // 使用策略模式查找匹配的分割器
-      const strategy = SPLIT_STRATEGIES.find((s) => s.check(segment));
-      const result = strategy
-        ? strategy.split({ ...props, text: segment })
-        : commonSplit({ ...props, text: segment });
-      for (const chunk of result.chunks) {
-        chunks.push(deduplicateChunk(simpleText(chunk)));
+      // 分离 HTML 表格与非表格内容，确保表格完整性和非表格内容不丢失
+      const parts: { isTable: boolean; content: string }[] = [];
+      let lastIndex = 0;
+      let match: RegExpExecArray | null;
+      const regex = new RegExp(htmlTableReg.source, 'gi');
+
+      while ((match = regex.exec(segment)) !== null) {
+        if (match.index > lastIndex) {
+          const nonTableText = segment.slice(lastIndex, match.index).trim();
+          if (nonTableText) {
+            parts.push({ isTable: false, content: nonTableText });
+          }
+        }
+        parts.push({ isTable: true, content: match[0] });
+        lastIndex = match.index + match[0].length;
+      }
+      if (lastIndex < segment.length) {
+        const remainingText = segment.slice(lastIndex).trim();
+        if (remainingText) {
+          parts.push({ isTable: false, content: remainingText });
+        }
+      }
+
+      if (parts.length === 0) {
+        // 没有找到表格，使用原有策略模式
+        const strategy = SPLIT_STRATEGIES.find((s) => s.check(segment));
+        const result = strategy
+          ? strategy.split({ ...props, text: segment })
+          : commonSplit({ ...props, text: segment });
+        for (const chunk of result.chunks) {
+          chunks.push(deduplicateChunk(simpleText(chunk)));
+        }
+      } else {
+        for (const part of parts) {
+          if (part.isTable) {
+            const result = htmlTableSplit({ ...props, text: part.content });
+            for (const chunk of result.chunks) {
+              chunks.push(deduplicateChunk(simpleText(chunk)));
+            }
+          } else {
+            // 非表格文本：使用策略模式（代码块/MD表格）或 commonSplit
+            const strategy = SPLIT_STRATEGIES.find((s) => s.check(part.content));
+            const result = strategy
+              ? strategy.split({ ...props, text: part.content })
+              : commonSplit({ ...props, text: part.content });
+            for (const chunk of result.chunks) {
+              chunks.push(deduplicateChunk(simpleText(chunk)));
+            }
+          }
+        }
       }
     }
   }
@@ -1344,8 +1365,19 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     const testBox = currentBox ? currentBox + '\n\n' + chunkToAdd : chunk;
     const testBoxLength = getTextValidLength(testBox);
 
+    // 如果当前盒子以 Markdown 标题结尾，且下一个 chunk 是 HTML 表格，则强制合并
+    // 确保标题和它下面的表格始终在同一个分片中
+    const boxEndsWithHeader = currentBox
+      ? (() => {
+          const lastLine = currentBox.split('\n').filter((l) => l.trim()).pop() || '';
+          return /^#{1,6}\s/.test(lastLine);
+        })()
+      : false;
+    const chunkIsTable = chunk.trim().startsWith('<table');
+
     // 如果装入当前chunk后不超过盒子最大容量，则装入
-    if (testBoxLength <= maxBoxSize) {
+    // 特殊情况：标题+表格 强制合并，即使超出 maxBoxSize
+    if (testBoxLength <= maxBoxSize || (boxEndsWithHeader && chunkIsTable)) {
       currentBox = testBox;
     } else {
       const currentBoxLength = getTextValidLength(currentBox);
@@ -1391,6 +1423,25 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
   // 最后一个盒子
   if (currentBox) {
     mergedChunks.push(currentBox);
+  }
+
+  // 后处理：确保以标题结尾的分片与紧随其后的表格分片合并
+  // 标题必须在表格之前，不能在分片末尾孤立
+  for (let i = mergedChunks.length - 1; i > 0; i--) {
+    const prevChunk = mergedChunks[i - 1];
+    const currChunk = mergedChunks[i];
+
+    const prevIsTable = prevChunk.trim().startsWith('<table');
+    const currIsTable = currChunk.trim().startsWith('<table');
+
+    // 前一个不是表格，且以标题结尾；当前是表格 → 合并
+    if (!prevIsTable && currIsTable) {
+      const lastLine = prevChunk.split('\n').filter((l) => l.trim()).pop() || '';
+      if (/^#{1,6}\s/.test(lastLine)) {
+        mergedChunks[i - 1] = prevChunk + '\n\n' + currChunk;
+        mergedChunks.splice(i, 1);
+      }
+    }
   }
 
   // 边界检查：如果没有任何chunk，直接返回空结果
