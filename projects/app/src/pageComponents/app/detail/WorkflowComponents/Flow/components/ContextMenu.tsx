@@ -15,10 +15,7 @@ const ContextMenu = () => {
   const { t } = useTranslation();
   const menu = useContextSelector(WorkflowUIContext, (v) => v.menu!);
   const setMenu = useContextSelector(WorkflowUIContext, (ctx) => ctx.setMenu);
-  const { setNodes, allNodeFolded } = useContextSelector(
-    WorkflowBufferDataContext,
-    (v) => v
-  );
+  const { setNodes, allNodeFolded } = useContextSelector(WorkflowBufferDataContext, (v) => v);
 
   const { screenToFlowPosition } = useReactFlow();
 

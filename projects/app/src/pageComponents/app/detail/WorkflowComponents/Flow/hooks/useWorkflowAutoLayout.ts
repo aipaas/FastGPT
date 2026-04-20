@@ -53,8 +53,10 @@ export function useWorkflowAutoLayout() {
       const offsetX = startPosition.x - (layoutedStartNode.x - startNode.width! / 2);
       const offsetY = startPosition.y - (layoutedStartNode.y - startNode.height! / 2);
 
-      const nodesByRank: Map<number, Array<{ node: Node<FlowNodeItemType>; dagreNode: any }>> =
-        new Map();
+      const nodesByRank: Map<
+        number,
+        Array<{ node: Node<FlowNodeItemType>; dagreNode: any }>
+      > = new Map();
 
       nodes.forEach((node) => {
         if (!connectedNodeIds.has(node.id)) return;
@@ -83,10 +85,8 @@ export function useWorkflowAutoLayout() {
             FlowNodeTypeEnum.userSelect,
             FlowNodeTypeEnum.classifyQuestion
           ];
-          const isSourceASpecial =
-            sourceA && specialNodeTypes.includes(sourceA.data.flowNodeType);
-          const isSourceBSpecial =
-            sourceB && specialNodeTypes.includes(sourceB.data.flowNodeType);
+          const isSourceASpecial = sourceA && specialNodeTypes.includes(sourceA.data.flowNodeType);
+          const isSourceBSpecial = sourceB && specialNodeTypes.includes(sourceB.data.flowNodeType);
 
           if (
             edgeA?.source === edgeB?.source &&
@@ -145,8 +145,10 @@ export function useWorkflowAutoLayout() {
       const offsetX = startPosition.x - (layoutedStartNode.x - startNode.width! / 2);
       const offsetY = startPosition.y - (layoutedStartNode.y - startNode.height! / 2);
 
-      const nodesByRank: Map<number, Array<{ node: Node<FlowNodeItemType>; dagreNode: any }>> =
-        new Map();
+      const nodesByRank: Map<
+        number,
+        Array<{ node: Node<FlowNodeItemType>; dagreNode: any }>
+      > = new Map();
 
       nodes.forEach((node) => {
         if (!connectedNodeIds.has(node.id) || childNodeIdsSet.has(node.data.nodeId)) return;
@@ -175,10 +177,8 @@ export function useWorkflowAutoLayout() {
             FlowNodeTypeEnum.userSelect,
             FlowNodeTypeEnum.classifyQuestion
           ];
-          const isSourceASpecial =
-            sourceA && specialNodeTypes.includes(sourceA.data.flowNodeType);
-          const isSourceBSpecial =
-            sourceB && specialNodeTypes.includes(sourceB.data.flowNodeType);
+          const isSourceASpecial = sourceA && specialNodeTypes.includes(sourceA.data.flowNodeType);
+          const isSourceBSpecial = sourceB && specialNodeTypes.includes(sourceB.data.flowNodeType);
 
           if (
             edgeA?.source === edgeB?.source &&
