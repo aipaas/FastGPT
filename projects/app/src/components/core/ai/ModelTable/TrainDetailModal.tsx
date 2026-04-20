@@ -35,7 +35,7 @@ import type {
 import type { EnhancedErrorMessage as RerankEnhancedErrorMessage } from '@fastgpt/global/core/train/rerank/error';
 import type { EnhancedErrorMessage as EmbeddingEnhancedErrorMessage } from '@fastgpt/global/core/train/embedding/error';
 import TrainExceptionModal from '@/pageComponents/app/detail/AutoLearn/TrainExceptionModal';
-import { getDatasets } from '@/web/core/dataset/api';
+import { getDatasetsWithChildren } from '@/web/core/dataset/api';
 import { DatasetTypeEnum } from '@fastgpt/global/core/dataset/constants';
 import { getEmbeddingTrainTaskList, getRerankTrainTaskList } from '@/web/core/app/api/train';
 import type { ModelTabType } from './types';
@@ -45,6 +45,7 @@ import {
   isFailedTrainTaskStatus,
   isRunningTrainTaskStatus
 } from './helpers/trainStatus';
+import { flattenDatasetTree } from './helpers/trainDatasetTree';
 import { useTrainTask } from './hooks/useTrainTask';
 
 type TrainTaskItem = RerankTrainTaskListItem | EmbeddingTrainTaskListItem;
@@ -86,6 +87,7 @@ const TrainDetailModal = ({
   const isRerank = baseModelType === ModelTypeEnum.rerank;
   const isPollingRef = useRef(false);
   const isPollingRefreshingRef = useRef(false);
+  const hasTriggeredPollingStopRefreshRef = useRef(false);
 
   const requestParams = useMemo(
     () => ({
@@ -141,6 +143,20 @@ const TrainDetailModal = ({
   );
 
   useEffect(() => {
+    if (hasRunningTasks) {
+      hasTriggeredPollingStopRefreshRef.current = false;
+      return;
+    }
+
+    if (!isPollingRef.current || hasTriggeredPollingStopRefreshRef.current) return;
+
+    hasTriggeredPollingStopRefreshRef.current = true;
+    isPollingRef.current = false;
+    // 当之前处于轮询状态，且本次刷新后已经没有进行中的任务时，停止轮询并触发一次 onSuccess?.()，从而刷新外层列表
+    void onSuccess?.();
+  }, [hasRunningTasks, onSuccess]);
+
+  useEffect(() => {
     if (!hasRunningTasks) return;
 
     const timer = window.setInterval(async () => {
@@ -167,13 +183,16 @@ const TrainDetailModal = ({
 
   const { runAsync: loadDatasets } = useRequest(
     async () => {
-      const datasets = await getDatasets({
+      const datasets = await getDatasetsWithChildren({
         parentId: null,
-        type: DatasetTypeEnum.dataset
-      });
+       });
+      const flatDatasets = flattenDatasetTree(datasets);
 
-      return datasets.reduce<DatasetInfo>(
+      return flatDatasets.reduce<DatasetInfo>(
         (acc, dataset) => {
+          if (dataset.type === DatasetTypeEnum.folder) {
+            return acc;
+          }
           acc.allDatasetIds.push(dataset._id);
           acc.datasetNameMap[dataset._id] = dataset.name;
           return acc;

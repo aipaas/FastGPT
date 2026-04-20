@@ -4,6 +4,11 @@ import type { RerankTrainTaskListItem } from '@fastgpt/global/core/train/rerank/
 import type { EmbeddingTrainTaskListItem } from '@fastgpt/global/core/train/embedding/api';
 import type { TeamPermission } from '@fastgpt/global/support/permission/user/controller';
 
+export type BaseModelTrainDefaultBaseModel = {
+  type: ModelTypeEnum.rerank | ModelTypeEnum.embedding;
+  model: string;
+};
+
 export type TrainTaskItem = RerankTrainTaskListItem | EmbeddingTrainTaskListItem;
 
 export const modelTableTabValues = {

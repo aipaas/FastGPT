@@ -6,6 +6,7 @@ import type {
 import type {
   DatasetItemType,
   DatasetListItemType,
+  DatasetListItemWithChildrenType,
   DatasetSimpleItemType,
   DatasetTagType,
   DatasetTagTypeEnum,
@@ -121,6 +122,9 @@ import type {
 /* ======================== dataset ======================= */
 export const getDatasets = (data: GetDatasetListBody) =>
   POST<DatasetListItemType[]>(`/core/dataset/list`, data);
+
+export const getDatasetsWithChildren = (data: GetDatasetListBody) =>
+  POST<DatasetListItemWithChildrenType[]>(`/core/dataset/listWithChildren`, data);
 
 export const getDatasetsPaginated = (
   data: Required<Pick<GetDatasetListBody, 'pageNum' | 'pageSize'>> &

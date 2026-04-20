@@ -331,6 +331,10 @@ export type DatasetListItemType = {
   fileCount?: number;
 };
 
+export type DatasetListItemWithChildrenType = DatasetListItemType & {
+  children?: DatasetListItemWithChildrenType[];
+};
+
 export type DatasetItemType = Omit<DatasetSchemaType, 'vectorModel' | 'agentModel' | 'vlmModel'> & {
   status: `${DatasetStatusEnum}`;
   errorMsg?: string;

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useDisclosure } from '@chakra-ui/react';
 import type { ModelTypeEnum } from '@fastgpt/global/core/ai/model';
 import { useTableMultipleSelect } from '@fastgpt/web/hooks/useTableMultipleSelect';
-import type { BaseModelTrainDefaultBaseModel } from '../BaseModelTrainModal';
+import type { BaseModelTrainDefaultBaseModel } from '../types';
 import type {
   FilterState,
   I18nT,
