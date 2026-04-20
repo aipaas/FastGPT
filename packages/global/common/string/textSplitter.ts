@@ -23,6 +23,8 @@ export type SplitProps = {
   maxSize?: number;
   overlapRatio?: number;
   customReg?: string[];
+  // Max size to keep a table as one chunk; only split rows when exceeded. Default: 3000.
+  maxTableSize?: number;
 };
 export type TextSplitProps = Omit<SplitProps, 'text' | 'chunkSize'> & {
   chunkSize?: number;
@@ -836,7 +838,8 @@ const commonSplit = (props: SplitProps): SplitResponse => {
     paragraphChunkMinSize = 100,
     maxSize = defaultMaxChunkSize,
     overlapRatio = OVERLAP_RATIO,
-    customReg = []
+    customReg = [],
+    maxTableSize = 3000
   } = props;
 
   const splitMarker = 'SPLIT_HERE_SPLIT_HERE';
@@ -1050,18 +1053,10 @@ const commonSplit = (props: SplitProps): SplitResponse => {
       const newText = lastText + currentText;
       const newTextLen = getTextValidLength(newText);
 
-      // split the current table or code block if it will exceed after adding
-      const matchedHandler = SPLIT_STRATEGIES.find(
-        (handler) => handler.check(currentText) && newTextLen > maxLen
-      );
+      const tableLen = getTextValidLength(currentText);
+      const matchedHandler = SPLIT_STRATEGIES.find((handler) => handler.check(currentText));
 
       if (matchedHandler) {
-        // 与原始版本逻辑一致：先推出 lastText，再处理表格
-        if (lastTextLen > 0) {
-          chunks.push(lastText);
-          lastText = '';
-        }
-
         // 构建完整的 headerPrefix
         // 如果在 Markdown 步骤中，需要包含当前的 item.title（因为它还没有被添加到 parentTitle）
         let headerPrefix = parentTitle;
@@ -1069,14 +1064,36 @@ const commonSplit = (props: SplitProps): SplitResponse => {
           headerPrefix = parentTitle + item.title;
         }
 
-        const { chunks: tableChunks } = matchedHandler.split({
-          text: currentText,
-          chunkSize: chunkSize * CHUNK_SIZE_MULTIPLIER,
-          headerPrefix: headerPrefix
-        });
+        if (tableLen > maxTableSize) {
+          // 表格超过 maxTableSize，按行切分
+          if (lastTextLen > 0) {
+            chunks.push(lastText);
+            lastText = '';
+          }
+          const { chunks: tableChunks } = matchedHandler.split({
+            text: currentText,
+            chunkSize: maxTableSize,
+            headerPrefix: headerPrefix
+          });
+          chunks.push(...tableChunks);
+          continue;
+        }
 
-        chunks.push(...tableChunks);
-        continue;
+        if (tableLen > chunkSize * CHUNK_SIZE_MULTIPLIER) {
+          // 表格在 (chunkSize*1.2, maxTableSize] 区间，作为独立分片，避免与上下文合并后超限
+          // lastText 够大时独立推出；太小时作为前缀拼入表格 chunk，避免产生碎片
+          const minChunkLen = chunkSize * MIN_CHUNK_SIZE_RATIO;
+          if (lastTextLen >= minChunkLen) {
+            chunks.push(lastText);
+            lastText = '';
+          }
+          const prefix = lastTextLen > 0 ? `${lastText}\n` : headerPrefix ? `${headerPrefix}\n` : '';
+          lastText = '';
+          chunks.push(`${prefix}${currentText}`.trim());
+          continue;
+        }
+
+        // 表格 ≤ chunkSize*1.2，参与正常合并逻辑
       }
 
       // Markdown 模式下，会强制向下拆分最小块，并再最后一个标题深度，给小块都补充上所有标题（包含父级标题）
@@ -1269,11 +1286,15 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     const subSegments = preSplitLargeText(item, MAX_PRESPLIT_SIZE);
 
     for (const segment of subSegments) {
-      // 使用策略模式查找匹配的分割器
+      // 使用策略模式查找匹配的分割器；表格 ≤ maxTableSize 时整体保留，超过才按行切分
+      const maxTableSize = props.maxTableSize ?? 3000;
       const strategy = SPLIT_STRATEGIES.find((s) => s.check(segment));
-      const result = strategy
-        ? strategy.split({ ...props, text: segment })
-        : commonSplit({ ...props, text: segment });
+      const result = (() => {
+        if (!strategy) return commonSplit({ ...props, text: segment });
+        const segLen = getTextValidLength(segment);
+        if (segLen <= maxTableSize) return { chunks: [segment] };
+        return strategy.split({ ...props, text: segment, chunkSize: maxTableSize });
+      })();
       for (const chunk of result.chunks) {
         chunks.push(deduplicateChunk(simpleText(chunk)));
       }
