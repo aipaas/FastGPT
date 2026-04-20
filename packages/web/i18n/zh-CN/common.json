@@ -1535,5 +1535,15 @@
   "zoomin_tip": "缩小  ctrl  -",
   "zoomin_tip_mac": "缩小  ⌘  -",
   "zoomout_tip": "放大  ctrl  +",
-  "zoomout_tip_mac": "放大  ⌘  +"
+  "zoomout_tip_mac": "放大  ⌘  +",
+  "personal_information": "个人信息",
+  "team": "团队管理",
+  "bills_and_invoices": "账单与发票",
+  "third_party": "第三方账号",
+  "custom_domain": "自定义域名",
+  "model_provider": "模型提供商",
+  "promotion_records": "促销记录",
+  "api_key": "API 密钥",
+  "notifications": "通知",
+  "language": "语言与时区"
 }

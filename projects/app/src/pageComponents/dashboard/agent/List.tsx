@@ -171,23 +171,30 @@ const List = ({ showCreateCard = true }: { showCreateCard?: boolean }) => {
     <>
       {myApps.length === 0 && !folderDetail ? (
         searchKey ? (
-          <EmptyTip />
+          <Flex h={'100%'} minH={'300px'} alignItems={'center'} justifyContent={'center'}>
+            <EmptyTip py={0} />
+          </Flex>
         ) : isPc && hasCreatePer && showCreateCard ? (
           <CreateButton appType={appType} />
         ) : (
-          <Grid
-            py={4}
-            gridTemplateColumns={
-              folderDetail
-                ? ['1fr', 'repeat(2,1fr)', 'repeat(2,1fr)', 'repeat(3,1fr)']
-                : ['1fr', 'repeat(2,1fr)', 'repeat(2,1fr)', 'repeat(3,1fr)', 'repeat(4,1fr)']
-            }
-            gridGap={3}
-            alignItems={'stretch'}
-          >
-            {showCreateCard &&
-              (hasCreatePer ? <ListCreateButton appType={appType} /> : <ForbiddenCreateButton />)}
-          </Grid>
+          showCreateCard ? (
+            <Grid
+              py={4}
+              gridTemplateColumns={
+                folderDetail
+                  ? ['1fr', 'repeat(2,1fr)', 'repeat(2,1fr)', 'repeat(3,1fr)']
+                  : ['1fr', 'repeat(2,1fr)', 'repeat(2,1fr)', 'repeat(3,1fr)', 'repeat(4,1fr)']
+              }
+              gridGap={3}
+              alignItems={'stretch'}
+            >
+              {hasCreatePer ? <ListCreateButton appType={appType} /> : <ForbiddenCreateButton />}
+            </Grid>
+          ) : (
+            <Flex h={'100%'} minH={'300px'} alignItems={'center'} justifyContent={'center'}>
+              <EmptyTip py={0} />
+            </Flex>
+          )
         )
       ) : (
         <Grid

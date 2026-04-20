@@ -1570,5 +1570,16 @@
   "core.dataset.error.noFiles": "文件知識庫中沒有文件，請先上傳文件",
   "dataset.data.deleted": "該數據已被刪除",
   "count_in_bracket": "（{{count}}）",
-  "list_separator": "，"
+  "list_separator": "，",
+  "personal_information": "個人資訊",
+  "team": "團隊管理",
+  "usage_records": "使用記錄",
+  "bills_and_invoices": "帳單與發票",
+  "third_party": "第三方帳號",
+  "custom_domain": "自訂域名",
+  "model_provider": "模型提供者",
+  "promotion_records": "促銷記錄",
+  "api_key": "API 金鑰",
+  "notifications": "通知",
+  "language": "語言與時區"
 }

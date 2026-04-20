@@ -1557,5 +1557,16 @@
   "core.dataset.error.noFiles": "Structured document knowledge base has no files. Please upload files first.",
   "dataset.data.deleted": "This data has been deleted",
   "count_in_bracket": "({{count}})",
-  "list_separator": ", "
+  "list_separator": ", ",
+  "personal_information": "Profile",
+  "team": "Teams",
+  "usage_records": "Usage",
+  "bills_and_invoices": "Bills and fapiaos",
+  "third_party": "Third-party accounts",
+  "custom_domain": "Custom Domain",
+  "model_provider": "Models",
+  "promotion_records": "Promotion records",
+  "api_key": "API keys",
+  "notifications": "Notifications",
+  "language": "Language and time zone"
 }

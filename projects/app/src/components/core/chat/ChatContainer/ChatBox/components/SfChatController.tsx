@@ -77,7 +77,7 @@ const ChatController = ({
 
   const chatText = useMemo(() => formatChatValue2InputType(chat.value).text || '', [chat.value]);
 
-  const isLogMode = chatType === 'log';
+  const isLogMode = chatType === 'log' && !isAssistantType;
   const notSharePage = chatType !== 'share';
   const isAIMsg = chat.obj === ChatRoleEnum.AI;
 
