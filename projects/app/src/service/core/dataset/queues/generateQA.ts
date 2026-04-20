@@ -156,7 +156,8 @@ export async function generateQA(): Promise<any> {
           mode: TrainingModeEnum.chunk,
           data: qaArr.map((item) => ({
             ...item,
-            chunkIndex: data.chunkIndex
+            chunkIndex: data.chunkIndex,
+            metadata: { qaDerived: 'true' }
           })),
           billId: data.billId,
           vectorModel: data.dataset.vectorModel,

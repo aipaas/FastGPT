@@ -222,12 +222,10 @@ export const syncCollection = async (collection: CollectionWithDatasetType) => {
 };
 
 /*
-  QA: 独立进程
-  Chunk: Image Index -> Auto index -> chunk index
-         [post-write async: Synthesis, Small2Big, Hype]
-  Template: Auto -> chunk
-            [post-write async: Synthesis, Small2Big, Hype]
-  注意: synthesis 和 small2Big 已改为"先写 dataset_datas，再异步追加索引"模式
+  QA: 独立进程（trainingType=qa，完整 Q/A 对导入）
+  Chunk/Template: image -> chunk（先写 dataset_datas，用户立刻可见）
+                  [post-write async: Auto(QA提取), Synthesis, Small2Big, Hype]
+  注意: auto/synthesis/small2Big/hype 均已改为"先写 dataset_datas，再异步增强"模式
        由 generateVector.insertData 在写入完成后触发，不再作为预写入前置步骤
 */
 export const getTrainingModeByCollection = ({
@@ -257,30 +255,16 @@ export const getTrainingModeByCollection = ({
     return TrainingModeEnum.databaseSchema;
   }
 
-  // Template: auto -> chunk (small2Big/synthesis 改为 post-write 异步追加)
-  if (trainingType === DatasetCollectionDataProcessModeEnum.template) {
-    if (autoIndexes && global.feConfigs?.isPlus) {
-      return TrainingModeEnum.auto;
-    }
-    return TrainingModeEnum.chunk;
-  }
-
-  // Chunk 模式的处理链：image -> auto -> chunk (synthesis 改为 post-write 异步追加)
+  // Template/Chunk: image -> chunk（auto/synthesis/small2Big 全部改为 post-write 异步）
   if (
-    trainingType === DatasetCollectionDataProcessModeEnum.chunk &&
+    (trainingType === DatasetCollectionDataProcessModeEnum.chunk ||
+      trainingType === DatasetCollectionDataProcessModeEnum.template) &&
     imageIndex &&
     global.feConfigs?.isPlus
   ) {
     return TrainingModeEnum.image;
   }
-  if (
-    trainingType === DatasetCollectionDataProcessModeEnum.chunk &&
-    autoIndexes &&
-    global.feConfigs?.isPlus
-  ) {
-    return TrainingModeEnum.auto;
-  }
+
   return TrainingModeEnum.chunk;
 };
-
 

@@ -35,6 +35,7 @@ type PopulateType = {
     hypeIndexes: boolean;
     syntheticIndex?: boolean;
     small2bigIndexes?: boolean;
+    autoIndexes?: boolean;
   };
   data: { _id: string; q: string; a: string; indexes: DatasetDataSchemaType['indexes'] };
 };
@@ -88,7 +89,8 @@ export async function generateVector(): Promise<any> {
               },
               {
                 path: 'collection',
-                select: 'name indexPrefixTitle hypeIndexes syntheticIndex small2bigIndexes'
+                select:
+                  'name indexPrefixTitle hypeIndexes syntheticIndex small2bigIndexes autoIndexes'
               },
               {
                 path: 'data',
@@ -315,7 +317,7 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
     const enhancementTasks: Record<string, any>[] = [];
 
     if (trainingData.collection?.hypeIndexes && global.feConfigs?.isPlus) {
-      addLog.debug(`[Vector Queue] Pushing Hype task for data: ${insertId}`);
+      addLog.info(`[Vector Queue] Pushing Hype task for data: ${insertId}`);
       enhancementTasks.push({
         teamId: trainingData.teamId,
         tmbId: trainingData.tmbId,
@@ -332,7 +334,7 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
     }
 
     if (trainingData.collection?.syntheticIndex) {
-      addLog.debug(`[Vector Queue] Pushing Synthesis task for data: ${insertId}`);
+      addLog.info(`[Vector Queue] Pushing Synthesis task for data: ${insertId}`);
       enhancementTasks.push({
         teamId: trainingData.teamId,
         tmbId: trainingData.tmbId,
@@ -349,7 +351,7 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
     }
 
     if (trainingData.collection?.small2bigIndexes) {
-      addLog.debug(`[Vector Queue] Pushing Small2Big task for data: ${insertId}`);
+      addLog.info(`[Vector Queue] Pushing Small2Big task for data: ${insertId}`);
       enhancementTasks.push({
         teamId: trainingData.teamId,
         tmbId: trainingData.tmbId,
@@ -360,6 +362,28 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
         a: trainingData.a || '',
         chunkIndex: trainingData.chunkIndex,
         dataId: insertId, // MongoDatasetData._id，用于追加索引
+        retryCount: 5,
+        billId: trainingData.billId
+      });
+    }
+
+    // auto(QA提取): 生成全新 Q/A 对记录，与原 chunk 独立，不追加而是新建 dataset_datas
+    // 跳过 QA 派生 chunk，防止无限循环 (auto → qa → chunk → auto → ...)
+    if (
+      trainingData.collection?.autoIndexes &&
+      global.feConfigs?.isPlus &&
+      !trainingData.dataMetadata?.qaDerived
+    ) {
+      addLog.info(`[Vector Queue] Pushing Auto(QA) task for data: ${insertId}`);
+      enhancementTasks.push({
+        teamId: trainingData.teamId,
+        tmbId: trainingData.tmbId,
+        datasetId: trainingData.datasetId,
+        collectionId: trainingData.collectionId,
+        mode: TrainingModeEnum.qa, // 复用 generateQA worker 处理
+        q: trainingData.q,
+        a: trainingData.a || '',
+        chunkIndex: trainingData.chunkIndex,
         retryCount: 5,
         billId: trainingData.billId
       });
@@ -377,5 +401,3 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
     };
   });
 };
-
-
