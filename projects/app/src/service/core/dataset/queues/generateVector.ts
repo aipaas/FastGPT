@@ -29,7 +29,13 @@ const reduceQueue = () => {
 
 type PopulateType = {
   dataset: { vectorModel: string };
-  collection: { name: string; indexPrefixTitle: boolean; hypeIndexes: boolean };
+  collection: {
+    name: string;
+    indexPrefixTitle: boolean;
+    hypeIndexes: boolean;
+    syntheticIndex?: boolean;
+    small2bigIndexes?: boolean;
+  };
   data: { _id: string; q: string; a: string; indexes: DatasetDataSchemaType['indexes'] };
 };
 type TrainingDataType = DatasetTrainingSchemaType & PopulateType;
@@ -82,7 +88,7 @@ export async function generateVector(): Promise<any> {
               },
               {
                 path: 'collection',
-                select: 'name indexPrefixTitle hypeIndexes'
+                select: 'name indexPrefixTitle hypeIndexes syntheticIndex small2bigIndexes'
               },
               {
                 path: 'data',
@@ -304,28 +310,63 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
       session
     });
 
-    // ========== Check if Hype index enhancement is needed ==========
+    // ========== Post-write enhancement tasks ==========
+    // dataset_datas 已写入，现在安全地触发异步增强任务（追加索引）
+    const enhancementTasks: Record<string, any>[] = [];
+
     if (trainingData.collection?.hypeIndexes && global.feConfigs?.isPlus) {
-      // Vector is completed, now we can safely push Hype task
-      addLog.info(`[Vector Queue] Pushing Hype task for data: ${insertId}`);
-      await MongoDatasetTraining.create(
-        [
-          {
-            teamId: trainingData.teamId,
-            tmbId: trainingData.tmbId,
-            datasetId: trainingData.datasetId,
-            collectionId: trainingData.collectionId,
-            mode: TrainingModeEnum.hype,
-            q: trainingData.q,
-            a: trainingData.a || '',
-            chunkIndex: trainingData.chunkIndex,
-            dataId: insertId, // MongoDatasetData._id for later appending indexes
-            retryCount: 5,
-            billId: trainingData.billId
-          }
-        ],
-        { session }
-      );
+      addLog.debug(`[Vector Queue] Pushing Hype task for data: ${insertId}`);
+      enhancementTasks.push({
+        teamId: trainingData.teamId,
+        tmbId: trainingData.tmbId,
+        datasetId: trainingData.datasetId,
+        collectionId: trainingData.collectionId,
+        mode: TrainingModeEnum.hype,
+        q: trainingData.q,
+        a: trainingData.a || '',
+        chunkIndex: trainingData.chunkIndex,
+        dataId: insertId, // MongoDatasetData._id，用于追加索引
+        retryCount: 5,
+        billId: trainingData.billId
+      });
+    }
+
+    if (trainingData.collection?.syntheticIndex) {
+      addLog.debug(`[Vector Queue] Pushing Synthesis task for data: ${insertId}`);
+      enhancementTasks.push({
+        teamId: trainingData.teamId,
+        tmbId: trainingData.tmbId,
+        datasetId: trainingData.datasetId,
+        collectionId: trainingData.collectionId,
+        mode: TrainingModeEnum.synthesis,
+        q: trainingData.q,
+        a: trainingData.a || '',
+        chunkIndex: trainingData.chunkIndex,
+        dataId: insertId, // MongoDatasetData._id，用于追加索引
+        retryCount: 5,
+        billId: trainingData.billId
+      });
+    }
+
+    if (trainingData.collection?.small2bigIndexes) {
+      addLog.debug(`[Vector Queue] Pushing Small2Big task for data: ${insertId}`);
+      enhancementTasks.push({
+        teamId: trainingData.teamId,
+        tmbId: trainingData.tmbId,
+        datasetId: trainingData.datasetId,
+        collectionId: trainingData.collectionId,
+        mode: TrainingModeEnum.small2Big,
+        q: trainingData.q,
+        a: trainingData.a || '',
+        chunkIndex: trainingData.chunkIndex,
+        dataId: insertId, // MongoDatasetData._id，用于追加索引
+        retryCount: 5,
+        billId: trainingData.billId
+      });
+    }
+
+    if (enhancementTasks.length > 0) {
+      await MongoDatasetTraining.insertMany(enhancementTasks, { session });
     }
 
     // delete data from training
@@ -336,3 +377,5 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
     };
   });
 };
+
+
