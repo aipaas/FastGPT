@@ -363,62 +363,16 @@ export async function sampleDataFromDataset(
     });
 
     const formattedData = sampleData.map((doc) => {
-      // Filter to only keep synthesis indexes with synId
-      const allSynthesisIndexes = (doc.indexes as DatasetDataIndexItemType[]).filter(
-        (idx) => idx.type === DatasetDataIndexTypeEnum.synthesis && idx.synId !== undefined
-      );
-
-      // Count indexes per synId to identify complete pairs
-      const synIdCounts = new Map<number, number>();
-      for (const idx of allSynthesisIndexes) {
-        const synId = idx.synId!;
-        synIdCounts.set(synId, (synIdCounts.get(synId) || 0) + 1);
-      }
-
-      // Keep only indexes from complete pairs (synId with exactly 2 indexes)
-      const validSynIds = new Set<number>();
-      let discardedCount = 0;
-      for (const [synId, count] of synIdCounts) {
-        if (count === 2) {
-          validSynIds.add(synId);
-        } else {
-          discardedCount += count;
-          addLog.warn('Incomplete synthesis pair, discarding', {
-            dataId: doc._id.toString(),
-            synId,
-            count
-          });
-        }
-      }
-
-      // Filter to only keep complete pairs and sort by synId
-      const synthesisIndexes = allSynthesisIndexes
-        .filter((idx) => validSynIds.has(idx.synId!))
-        .sort((a, b) => (a.synId ?? 0) - (b.synId ?? 0));
-
       return {
         datasetId: doc.datasetId.toString(),
         dataId: doc._id.toString(),
         q: doc.q,
         a: doc.a,
-        indexes: synthesisIndexes,
-        discardedCount
+        indexes: doc.indexes || []
       };
     });
 
-    const totalDiscarded = formattedData.reduce((sum, d) => sum + d.discardedCount, 0);
-    const filtered = formattedData.filter((item) => item.indexes.length >= 2);
-
-    addLog.info('Filtered synthesis indexes', {
-      datasetId,
-      beforeFilter: sampleData.length,
-      afterFilter: filtered.length,
-      totalSynthesisIndexes: filtered.reduce((sum, d) => sum + d.indexes.length, 0),
-      totalDiscardedIndexes: totalDiscarded
-    });
-
-    // Remove discardedCount from final data
-    allSamples.push(...filtered.map(({ discardedCount, ...rest }) => rest));
+    allSamples.push(...formattedData);
   }
 
   // Apply even distribution for train/eval modes to limit total indexes
@@ -595,39 +549,6 @@ export function makeCreateEnhancedError<
  * @returns 2D array where each pair contains two texts from the same synId
  */
 export function formatSynthesisIndexesToPairs(indexes: DatasetDataIndexItemType[]): string[][] {
-  if (!indexes || !Array.isArray(indexes) || indexes.length === 0) {
-    return [];
-  }
-
-  const synthesisIndexes = indexes.filter(
-    (idx) => idx.type === DatasetDataIndexTypeEnum.synthesis && idx.synId !== undefined
-  );
-
-  const groupedBySynId = new Map<number, string[]>();
-  for (const idx of synthesisIndexes) {
-    const synId = idx.synId!;
-    if (!groupedBySynId.has(synId)) {
-      groupedBySynId.set(synId, []);
-    }
-    groupedBySynId.get(synId)!.push(idx.text);
-  }
-
-  const pairs: string[][] = [];
-  const sortedSynIds = Array.from(groupedBySynId.keys()).sort((a, b) => a - b);
-  for (const synId of sortedSynIds) {
-    const texts = groupedBySynId.get(synId)!;
-    if (texts.length === 2) {
-      pairs.push([texts[0], texts[1]]);
-    } else {
-      addLog.warn('Unexpected synthesis index count for synId', {
-        synId,
-        count: texts.length
-      });
-      if (texts.length > 0) {
-        pairs.push(texts.slice(0, 2));
-      }
-    }
-  }
-
-  return pairs;
+  // synthesis 索引功能已移除，此函数不再使用
+  return [];
 }

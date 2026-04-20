@@ -185,8 +185,7 @@ export const datasetParseQueue = async (): Promise<any> => {
           trainingType: collection.trainingType,
           autoIndexes: collection.autoIndexes,
           imageIndex: collection.imageIndex,
-          small2bigIndexes: collection.small2bigIndexes,
-          syntheticIndex: collection.syntheticIndex
+          small2bigIndexes: collection.small2bigIndexes
         });
 
         // 1. Parse rawtext

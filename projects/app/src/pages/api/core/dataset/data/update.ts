@@ -68,7 +68,6 @@ async function handler(req: ApiRequestProps<UpdateDatasetDataProps>) {
       trainingType: effectiveTrainingType,
       autoIndexes: collection.autoIndexes,
       small2bigIndexes: collection.small2bigIndexes,
-      syntheticIndex: collection.syntheticIndex,
       imageIndex: false
     });
 

@@ -69,11 +69,7 @@ export async function pushDataListToTrainingQueue({
         weight: vectorModelData.weight
       };
     }
-    if (
-      mode === TrainingModeEnum.qa ||
-      mode === TrainingModeEnum.auto ||
-      mode === TrainingModeEnum.synthesis
-    ) {
+    if (mode === TrainingModeEnum.qa || mode === TrainingModeEnum.auto) {
       return {
         maxToken: getLLMMaxChunkSize(agentModelData),
         model: agentModelData.model,

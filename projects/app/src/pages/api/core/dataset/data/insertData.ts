@@ -103,7 +103,6 @@ async function handler(req: NextApiRequest) {
     trainingType: effectiveTrainingType,
     autoIndexes: collection.autoIndexes,
     small2bigIndexes: collection.small2bigIndexes,
-    syntheticIndex: collection.syntheticIndex,
     imageIndex: false
   });
 
