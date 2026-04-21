@@ -300,6 +300,7 @@ export type DatasetTrainingSchemaType = {
   dataMetadata?: Record<string, any>;
   retryCount: number;
   errorMsg?: string;
+  useGpuQueue?: boolean;
 };
 
 export type CollectionWithDatasetType = DatasetCollectionSchemaType & {
