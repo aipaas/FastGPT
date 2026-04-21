@@ -19,6 +19,7 @@ import ReactFlow, { SelectionMode, useReactFlow } from 'reactflow';
 import { Box, IconButton, Tooltip, useDisclosure } from '@chakra-ui/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { WorkflowUIContext } from '../context/workflowUIContext';
+import { useSystemStore } from '@/web/common/system/useSystemStore';
 
 const NodeSimple = dynamic(() => import('./nodes/NodeSimple'));
 const NodeStopTool = React.memo((props: NodeProps<FlowNodeItemType>) => (
@@ -74,6 +75,9 @@ type WorkflowProps = {
 };
 
 const Workflow = ({ isCopilotOpen = false, onToggleCopilot }: WorkflowProps) => {
+  const { feConfigs } = useSystemStore();
+  const enableCopilot = feConfigs?.show_copilot ?? false;
+
   const nodes = useContextSelector(WorkflowInitContext, (v) => v.nodes);
   const edges = useContextSelector(WorkflowBufferDataContext, (v) => v.edges);
   const { reactFlowWrapperCallback, workflowControlMode, menu } = useContextSelector(
@@ -153,24 +157,27 @@ const Workflow = ({ isCopilotOpen = false, onToggleCopilot }: WorkflowProps) => 
             />
           </Box>
           <SearchButton />
-          <Box position={'absolute'} top={44} left={6} zIndex={1}>
-            <Tooltip label="Vibe Workflow AI 助手" placement="right">
-              <IconButton
-                icon={<MyIcon name="optimizer" w={5} />}
-                w={9}
-                h={9}
-                borderRadius={'50%'}
-                bg={isCopilotOpen ? 'myGray.100' : 'white'}
-                color={isCopilotOpen ? 'primary.500' : 'myGray.500'}
-                _hover={{ bg: 'myGray.100', color: 'primary.500' }}
-                aria-label={'vibe workflow copilot'}
-                boxShadow={
-                  '0 4px 10px 0 rgba(19, 51, 107, 0.20), 0 0 1px 0 rgba(19, 51, 107, 0.50)'
-                }
-                onClick={onToggleCopilot}
-              />
-            </Tooltip>
-          </Box>
+          {/* Vibe Workflow AI 助手 */}
+          {enableCopilot && (
+            <Box position={'absolute'} top={44} left={6} zIndex={1}>
+              <Tooltip label="Vibe Workflow AI 助手" placement="right">
+                <IconButton
+                  icon={<MyIcon name="optimizer" w={5} />}
+                  w={9}
+                  h={9}
+                  borderRadius={'50%'}
+                  bg={isCopilotOpen ? 'myGray.100' : 'white'}
+                  color={isCopilotOpen ? 'primary.500' : 'myGray.500'}
+                  _hover={{ bg: 'myGray.100', color: 'primary.500' }}
+                  aria-label={'vibe workflow copilot'}
+                  boxShadow={
+                    '0 4px 10px 0 rgba(19, 51, 107, 0.20), 0 0 1px 0 rgba(19, 51, 107, 0.50)'
+                  }
+                  onClick={onToggleCopilot}
+                />
+              </Tooltip>
+            </Box>
+          )}
           <NodeTemplatesModal isOpen={isOpenTemplate} onClose={onCloseTemplate} />
           <NodeTemplatesPopover />
         </>
@@ -227,3 +234,4 @@ const Workflow = ({ isCopilotOpen = false, onToggleCopilot }: WorkflowProps) => 
 };
 
 export default React.memo(Workflow);
+

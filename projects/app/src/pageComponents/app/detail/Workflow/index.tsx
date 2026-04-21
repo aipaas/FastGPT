@@ -17,6 +17,7 @@ import Flow from '../WorkflowComponents/Flow';
 import { ReactFlowCustomProvider } from '../WorkflowComponents/context/index';
 import { WorkflowUtilsContext } from '../WorkflowComponents/context/workflowUtilsContext';
 import CopilotPanel from '../WorkflowComponents/Flow/copilot';
+import { useSystemStore } from '@/web/common/system/useSystemStore';
 
 const Logs = dynamic(() => import('../Logs/index'));
 const PublishChannel = dynamic(() => import('../Publish'));
@@ -38,7 +39,10 @@ const WorkflowEdit = () => {
 
   const initData = useContextSelector(WorkflowUtilsContext, (v) => v.initData);
 
-  const [isCopilotOpen, setIsCopilotOpen] = useState(true);
+  const { feConfigs } = useSystemStore();
+  const enableCopilot = feConfigs?.show_copilot ?? false;
+
+  const [isCopilotOpen, setIsCopilotOpen] = useState(enableCopilot);
   const [copilotWidth, setCopilotWidth] = useState(COPILOT_DEFAULT_WIDTH);
 
   // Track drag state without causing re-renders on every mousemove
@@ -105,19 +109,21 @@ const WorkflowEdit = () => {
       {currentTab === TabEnum.appEdit ? (
         <Flex flex={1} minH={0} overflow={'hidden'}>
           {/* Copilot sidebar — always mounted to preserve conversation state */}
-          <Box
-            w={isCopilotOpen ? `${copilotWidth}px` : '0'}
-            flexShrink={0}
-            bg={'white'}
-            overflow={'hidden'}
-            h={'100%'}
-            transition={'width 0.2s'}
-          >
-            <CopilotPanel onClose={() => setIsCopilotOpen(false)} />
-          </Box>
+          {enableCopilot && (
+            <Box
+              w={isCopilotOpen ? `${copilotWidth}px` : '0'}
+              flexShrink={0}
+              bg={'white'}
+              overflow={'hidden'}
+              h={'100%'}
+              transition={'width 0.2s'}
+            >
+              <CopilotPanel onClose={() => setIsCopilotOpen(false)} />
+            </Box>
+          )}
 
           {/* Resize handle */}
-          {isCopilotOpen && (
+          {enableCopilot && isCopilotOpen && (
             <Box
               w={'4px'}
               flexShrink={0}
@@ -162,3 +168,4 @@ const Render = () => {
 };
 
 export default Render;
+
