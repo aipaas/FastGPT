@@ -259,12 +259,17 @@ export const createCollectionAndInsertData = async ({
         });
       } else {
         addLog.debug('[createCollectionAndInsertData] Pushing to parse queue');
+        const gpuParseExts = global.systemEnv?.gpuParseFileExtensions || ['.pdf'];
+        const useGpuQueue = gpuParseExts.some((ext) =>
+          (formatCreateCollectionParams.name || '').toLowerCase().endsWith(ext.toLowerCase())
+        );
         await pushDatasetToParseQueue({
           teamId,
           tmbId,
           datasetId: dataset._id,
           collectionId,
           billId: traingUsageId,
+          useGpuQueue,
           session
         });
         addLog.debug('[createCollectionAndInsertData] Successfully pushed to parse queue');
