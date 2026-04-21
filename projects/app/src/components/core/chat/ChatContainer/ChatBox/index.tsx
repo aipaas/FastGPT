@@ -1539,7 +1539,7 @@ const ChatBox = ({
           bg="linear-gradient(180deg, #FAFCFF, #FFFFFF)"
         >
           {/* 右上角装饰区域 */}
-          <BgDecoration showBg={false} />
+          <BgDecoration />
 
           {/* 居中区域：标题 + 输入框 */}
           <Flex
@@ -1585,7 +1585,7 @@ const ChatBox = ({
             <Box
               mx={'auto'}
               mt={entryPoints.length > 0 ? 10 : ['0', '10px']}
-              mb={['10px', '10px']}
+              mb={'24px'}
               w={'100%'}
               maxW={['100%', 'min(738px, 92%)']}
               sx={sx}

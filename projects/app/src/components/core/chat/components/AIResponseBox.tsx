@@ -38,6 +38,7 @@ import {
 import { WorkflowRuntimeContext } from '../ChatContainer/context/workflowRuntimeContext';
 import { useCreation } from 'ahooks';
 import { removeDatasetCiteText } from '@fastgpt/global/core/ai/llm/utils';
+import type { CiteSourceInfo } from '@/components/Markdown/A';
 
 const accordionButtonStyle = {
   w: 'auto',
@@ -121,16 +122,20 @@ const RenderResoningContent = React.memo(function RenderResoningContent({
 });
 const RenderText = React.memo(function RenderText({
   showAnimation,
+  hideCursor,
   text,
   chatItemDataId,
   onOpenCiteModal,
-  hideCiteIcon
+  hideCiteIcon,
+  citeSourceMap
 }: {
   showAnimation: boolean;
+  hideCursor?: boolean;
   text: string;
   chatItemDataId: string;
   onOpenCiteModal?: (e?: OnOpenCiteModalProps) => void;
   hideCiteIcon?: boolean;
+  citeSourceMap?: Map<string, CiteSourceInfo>;
 }) {
   const appId = useContextSelector(WorkflowRuntimeContext, (v) => v.appId);
   const chatId = useContextSelector(WorkflowRuntimeContext, (v) => v.chatId);
@@ -155,9 +160,11 @@ const RenderText = React.memo(function RenderText({
       source={source}
       citeStyle="index"
       showAnimation={showAnimation}
+      hideCursor={hideCursor}
       chatAuthData={chatAuthData}
       onOpenCiteModal={onOpenCiteModal}
       hideCiteIcon={hideCiteIcon}
+      citeSourceMap={citeSourceMap}
     />
   );
 });
@@ -336,7 +343,9 @@ const AIResponseBox = ({
   isChatting,
   onOpenCiteModal,
   hideCiteIcon,
-  durationSeconds
+  hideCursor,
+  durationSeconds,
+  citeSourceMap
 }: {
   chatItemDataId: string;
   value: UserChatItemValueItemType | AIChatItemValueItemType;
@@ -344,7 +353,9 @@ const AIResponseBox = ({
   isChatting: boolean;
   onOpenCiteModal?: (e?: OnOpenCiteModalProps) => void;
   hideCiteIcon?: boolean;
+  hideCursor?: boolean;
   durationSeconds?: number;
+  citeSourceMap?: Map<string, CiteSourceInfo>;
 }) => {
   const showRunningStatus = useContextSelector(ChatItemContext, (v) => v.showRunningStatus);
 
@@ -353,9 +364,11 @@ const AIResponseBox = ({
       <RenderText
         chatItemDataId={chatItemDataId}
         showAnimation={isChatting && isLastResponseValue}
+        hideCursor={hideCursor}
         text={value.text.content}
         onOpenCiteModal={onOpenCiteModal}
         hideCiteIcon={hideCiteIcon}
+        citeSourceMap={citeSourceMap}
       />
     );
   }
