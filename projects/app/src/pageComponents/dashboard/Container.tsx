@@ -1,5 +1,4 @@
 // @file Dashboard 容器组件，包含新版侧边导航栏（支持展开/折叠）
-'use client';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Box, Collapse, Flex, Text, VStack, useDisclosure } from '@chakra-ui/react';
 import BgDecoration from './BgDecoration';
@@ -521,7 +520,7 @@ export const DashboardNavbar = ({
             {/* 模板市场 */}
             <NavItem
               icon="core/importTemplateIcon"
-              label={t('common:template_market')}
+              label={t('common:app_market')}
               isActive={isActivePrefix(['/dashboard/templateMarket'])}
               isCollapsed={isCollapsed}
               onClick={() => router.push('/dashboard/templateMarket')}
