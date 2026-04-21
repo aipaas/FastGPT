@@ -184,7 +184,8 @@ export async function initSystemConfig() {
       show_dataset_enhance: licenseData?.functions?.datasetEnhance,
       show_batch_eval: licenseData?.functions?.batchEval,
       show_evaluation: process.env.SHOW_EVALUATION === 'true',
-      payFormUrl: process.env.PAY_FORM_URL || ''
+      payFormUrl: process.env.PAY_FORM_URL || '',
+      show_copilot: process.env.SHOW_COPILOT === 'true'
     },
     systemEnv: {
       ...fileRes.systemEnv,
