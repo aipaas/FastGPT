@@ -1356,6 +1356,8 @@
   "templateTags.Web_search": "聯網搜索",
   "templateTags.Writing": "文字創作",
   "template_market": "模板市場",
+  "app_market": "應用市場",
+  "unknown_author": "未知作者",
   "textarea_variable_picker_tip": "輸入「/」以選擇變數",
   "time_point": "時間點",
   "time_range": "時間段",
