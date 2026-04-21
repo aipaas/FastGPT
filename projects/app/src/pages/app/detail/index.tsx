@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Box } from '@chakra-ui/react';
 import dynamic from 'next/dynamic';
 import Loading from '@fastgpt/web/components/common/MyLoading';
@@ -12,7 +12,6 @@ import { useChatStore } from '@/web/core/chat/context/useChatStore';
 import { TabEnum } from '@/pageComponents/app/detail/context';
 import { useSystem } from '@fastgpt/web/hooks/useSystem';
 import { DashboardNavbar, SIDEBAR_COLLAPSED_WIDTH } from '@/pageComponents/dashboard/Container';
-
 const SimpleEdit = dynamic(() => import('@/pageComponents/app/detail/SimpleApp'), {
   ssr: false,
   loading: () => <Loading fixed={false} />
@@ -78,25 +77,35 @@ const AppDetail = () => {
   );
 };
 
-const Provider = () => {
+const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { isPc } = useSystem();
-  const [isCollapsed] = useState(true);
-  const sidebarWidth = SIDEBAR_COLLAPSED_WIDTH;
+  const appDetail = useContextSelector(AppContext, (e) => e.appDetail);
+  const hideSidebar = appDetail.type === AppTypeEnum.workflow;
 
   return (
-    <AppContextProvider>
-      {isPc && (
-        <DashboardNavbar isCollapsed={isCollapsed} setIsCollapsed={() => {}} hideCollapseButton />
+    <>
+      {isPc && !hideSidebar && (
+        <DashboardNavbar isCollapsed={true} setIsCollapsed={() => {}} hideCollapseButton />
       )}
       <Box
         h={'100%'}
-        pl={isPc ? sidebarWidth : 0}
+        pl={isPc && !hideSidebar ? SIDEBAR_COLLAPSED_WIDTH : 0}
         position={'relative'}
         bgGradient="linear(180deg, #F2F8FF 0%, #F7F9FC 12%)"
         transition="padding-left 0.2s ease"
       >
-        <AppDetail />
+        {children}
       </Box>
+    </>
+  );
+};
+
+const Provider = () => {
+  return (
+    <AppContextProvider>
+      <AppLayout>
+        <AppDetail />
+      </AppLayout>
     </AppContextProvider>
   );
 };
