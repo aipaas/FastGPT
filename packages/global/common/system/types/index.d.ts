@@ -137,6 +137,8 @@ export type FastGPTFeConfigsType = {
 export type SystemEnvType = {
   openapiPrefix?: string;
   parseMaxProcess?: number;
+  datasetParseNonGpuMaxProcess?: number; // 非 GPU 文件解析最大并发数，默认 100
+  gpuParseFileExtensions?: string[]; // 使用 GPU 解析队列的文件后缀列表，默认 ['.pdf']
   vectorMaxProcess: number;
   qaMaxProcess: number;
   hypeMaxProcess?: number;

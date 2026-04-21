@@ -88,19 +88,37 @@ const requestLLMPargraph = async ({
   return data;
 };
 
-const reduceQueue = () => {
+const reduceGpuQueue = () => {
   global.parseQueueLen = global.parseQueueLen > 0 ? global.parseQueueLen - 1 : 0;
 
   return global.parseQueueLen === 0;
 };
 
-export const datasetParseQueue = async (): Promise<any> => {
-  const max = global.systemEnv?.parseMaxProcess;
-  addLog.debug(`[Parse Queue] Queue size: ${global.parseQueueLen}`);
+const reduceNonGpuQueue = () => {
+  global.datasetParseNonGpuQueueLen =
+    global.datasetParseNonGpuQueueLen > 0 ? global.datasetParseNonGpuQueueLen - 1 : 0;
 
-  if (max != null && max > 0 && global.parseQueueLen >= max) return;
-  global.parseQueueLen++;
+  return global.datasetParseNonGpuQueueLen === 0;
+};
 
+const runParseQueue = async ({
+  queueName,
+  isGpuFilter,
+  getQueueLen,
+  incrementQueue,
+  decrementQueue,
+  max
+}: {
+  queueName: string;
+  isGpuFilter: boolean | { $ne: boolean };
+  getQueueLen: () => number;
+  incrementQueue: () => void;
+  decrementQueue: () => boolean;
+  max: number;
+}): Promise<any> => {
+  addLog.debug(`[${queueName}] Queue size: ${getQueueLen()}`);
+  if (max != null && max > 0 && getQueueLen() >= max) return;
+  incrementQueue();
   const startTime = Date.now();
   const timeout = global.systemEnv.customPdfParse?.timeout || 10;
 
@@ -115,6 +133,7 @@ export const datasetParseQueue = async (): Promise<any> => {
         const data = await MongoDatasetTraining.findOneAndUpdate(
           {
             mode: TrainingModeEnum.parse,
+            useGpuQueue: isGpuFilter,
             retryCount: { $gt: 0 },
             lockTime: { $lte: addMinutes(new Date(), -timeout) }
           },
@@ -157,7 +176,7 @@ export const datasetParseQueue = async (): Promise<any> => {
       break;
     }
     if (error) {
-      addLog.error(`[Parse Queue] Error`, error);
+      addLog.error(`[${queueName}] Error`, error);
       await delay(500);
       continue;
     }
@@ -170,12 +189,12 @@ export const datasetParseQueue = async (): Promise<any> => {
     const collection = data.collection;
 
     if (!dataset || !collection) {
-      addLog.warn(`[Parse Queue] data not found`, data);
+      addLog.warn(`[${queueName}] data not found`, data);
       await MongoDatasetTraining.deleteOne({ _id: data._id });
       break;
     }
 
-    addLog.info(`[Parse Queue] Start`);
+    addLog.info(`[${queueName}] Start`);
 
     try {
       const trainingMode = getTrainingModeByCollection({
@@ -224,7 +243,7 @@ export const datasetParseQueue = async (): Promise<any> => {
       })();
 
       if (!sourceReadType) {
-        addLog.warn(`[Parse Queue] Source read type is null, delete task`);
+        addLog.warn(`[${queueName}] Source read type is null, delete task`);
         await MongoDatasetTraining.deleteOne({
           _id: data._id
         });
@@ -279,7 +298,7 @@ export const datasetParseQueue = async (): Promise<any> => {
           insertLen: predictDataLimitLength(trainingMode, chunks)
         });
       } catch (error) {
-        addLog.warn(`[Parse Queue] Check dataset limit failed, lock the task`);
+        addLog.warn(`[${queueName}] Check dataset limit failed, lock the task`);
         await MongoDatasetTraining.updateOne(
           {
             _id: data._id
@@ -358,12 +377,12 @@ export const datasetParseQueue = async (): Promise<any> => {
         }
       });
 
-      addLog.debug(`[Parse Queue] Finish`, {
+      addLog.debug(`[${queueName}] Finish`, {
         time: Date.now() - startTime
       });
       break;
     } catch (err) {
-      addLog.error(`[Parse Queue] Error`, err);
+      addLog.error(`[${queueName}] Error`, err);
 
       await MongoDatasetTraining.updateOne(
         {
@@ -379,8 +398,37 @@ export const datasetParseQueue = async (): Promise<any> => {
     }
   }
 
-  if (reduceQueue()) {
-    addLog.info(`[Parse Queue] Done`);
+  if (decrementQueue()) {
+    addLog.info(`[${queueName}] Done`);
   }
-  addLog.debug(`[Parse Queue] break loop, current queue size: ${global.parseQueueLen}`);
+
+  addLog.debug(`[${queueName}] break loop`);
+};
+
+export const datasetParseQueue = async (): Promise<any> => {
+  const max = global.systemEnv?.parseMaxProcess || 10;
+  return runParseQueue({
+    queueName: 'Parse GPU Queue',
+    isGpuFilter: true,
+    getQueueLen: () => global.parseQueueLen,
+    incrementQueue: () => {
+      global.parseQueueLen++;
+    },
+    decrementQueue: reduceGpuQueue,
+    max
+  });
+};
+
+export const datasetParseNonGpuQueue = async (): Promise<any> => {
+  const max = global.systemEnv?.datasetParseNonGpuMaxProcess || 100;
+  return runParseQueue({
+    queueName: 'Parse NonGPU Queue',
+    isGpuFilter: { $ne: true },
+    getQueueLen: () => global.datasetParseNonGpuQueueLen,
+    incrementQueue: () => {
+      global.datasetParseNonGpuQueueLen++;
+    },
+    decrementQueue: reduceNonGpuQueue,
+    max
+  });
 };
