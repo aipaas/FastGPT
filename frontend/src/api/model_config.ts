@@ -5,6 +5,7 @@ export interface ModelOption {
   model_name: string
   api: string
   key: string
+  creator: string
 }
 
 export interface ModelOptionsByType {

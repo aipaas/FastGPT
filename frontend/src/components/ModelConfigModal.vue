@@ -141,7 +141,7 @@ onMounted(loadModelOptions)
           <div class="model-row">
             <select v-model="form.embeddingId" class="model-select">
               <option :value="null">-- 不配置 --</option>
-              <option v-for="m in (modelOptions.embedding || [])" :key="m.id" :value="m.id">{{ m.model_name }}</option>
+              <option v-for="m in (modelOptions.embedding || [])" :key="m.id" :value="m.id">{{ m.model_name }}{{ m.creator ? `（${m.creator}）` : '' }}</option>
             </select>
             <button
               class="btn btn-sm btn-probe-inline"
@@ -165,7 +165,7 @@ onMounted(loadModelOptions)
           <div class="model-row">
             <select v-model="form.rerankId" class="model-select">
               <option :value="null">-- 不配置 --</option>
-              <option v-for="m in (modelOptions.rerank || [])" :key="m.id" :value="m.id">{{ m.model_name }}</option>
+              <option v-for="m in (modelOptions.rerank || [])" :key="m.id" :value="m.id">{{ m.model_name }}{{ m.creator ? `（${m.creator}）` : '' }}</option>
             </select>
             <button
               class="btn btn-sm btn-probe-inline"
@@ -189,7 +189,7 @@ onMounted(loadModelOptions)
           <div class="model-row">
             <select v-model="form.p2tId" class="model-select">
               <option :value="null">-- 不配置 --</option>
-              <option v-for="m in (modelOptions.p2t || [])" :key="m.id" :value="m.id">{{ m.model_name }}</option>
+              <option v-for="m in (modelOptions.p2t || [])" :key="m.id" :value="m.id">{{ m.model_name }}{{ m.creator ? `（${m.creator}）` : '' }}</option>
             </select>
             <button
               class="btn btn-sm btn-probe-inline"
@@ -213,7 +213,7 @@ onMounted(loadModelOptions)
           <div class="model-row">
             <select v-model="form.llmId" class="model-select">
               <option :value="null">-- 不配置 --</option>
-              <option v-for="m in (modelOptions.LLM || [])" :key="m.id" :value="m.id">{{ m.model_name }}</option>
+              <option v-for="m in (modelOptions.LLM || [])" :key="m.id" :value="m.id">{{ m.model_name }}{{ m.creator ? `（${m.creator}）` : '' }}</option>
             </select>
             <button
               class="btn btn-sm btn-probe-inline"

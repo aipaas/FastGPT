@@ -78,6 +78,7 @@ def model_options(db: Session = Depends(get_db)):
             "model_name": row.model_name or '',
             "api": row.api or '',
             "key": row.key or '',
+            "creator": row.creator or '',
         })
     return result
 
