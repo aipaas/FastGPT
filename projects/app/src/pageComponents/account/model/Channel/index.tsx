@@ -126,7 +126,7 @@ const ChannelTable = ({ Tab }: { Tab: React.ReactNode }) => {
                 const providerData = aiproxyChannels.find(
                   (channel) => channel.channelId === item.type
                 ) || {
-                  name: 'Invalid provider',
+                  name: channelProviders[item.type]?.name || 'Invalid provider',
                   avatar: 'model/huggingface'
                 };
                 return (
