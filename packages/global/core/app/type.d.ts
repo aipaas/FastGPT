@@ -275,6 +275,11 @@ export type AppTemplateSchemaType = {
   };
   isQuickTemplate?: boolean;
   order?: number;
+  // 模板体验功能新增字段
+  isFeatured?: boolean;
+  experienceShareId?: string | null;
+  experienceAppId?: string | null;
+  contributor?: string;
   // TODO: 对于建议应用，是另一个格式
   workflow: WorkflowTemplateBasicType;
 };

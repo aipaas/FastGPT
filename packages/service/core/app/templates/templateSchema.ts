@@ -36,7 +36,25 @@ const AppTemplateSchema = new Schema({
     type: Number,
     default: -1
   },
-  workflow: Object
+  workflow: Object,
+  // 模板体验功能新增字段
+  isFeatured: {
+    type: Boolean,
+    default: false
+  },
+  experienceShareId: {
+    type: String,
+    default: null
+  },
+  experienceAppId: {
+    type: Schema.Types.ObjectId,
+    ref: 'app',
+    default: null
+  },
+  contributor: {
+    type: String,
+    default: ''
+  }
 });
 
 AppTemplateSchema.index({ templateId: 1 });

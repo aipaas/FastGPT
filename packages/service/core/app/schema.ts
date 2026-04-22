@@ -126,6 +126,12 @@ const AppSchema = new Schema(
     deleteTime: {
       type: Date,
       default: null // null表示未删除，有值表示删除时间
+    },
+
+    // 模板体验功能：标记是否为管理员模板应用
+    isAdminTemplateApp: {
+      type: Boolean,
+      default: false
     }
   },
   {

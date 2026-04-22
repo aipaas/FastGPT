@@ -160,14 +160,14 @@ async function handler(req: ApiRequestProps<ListAppBody>): Promise<ListAppRespon
       ...parseParentIdInMongo(parentId)
     };
   })();
-  const baseQuery = { ...findAppsQuery, deleteTime: null };
+  const baseQuery = { ...findAppsQuery, deleteTime: null, isAdminTemplateApp: { $ne: true } };
   const limit = (() => {
     if (searchKey) return 50;
     return;
   })();
 
   const myApps = await MongoApp.find(
-    { ...findAppsQuery, deleteTime: null },
+    { ...findAppsQuery, deleteTime: null, isAdminTemplateApp: { $ne: true } },
     '_id parentId avatar type name intro tmbId updateTime pluginData inheritPermission modules',
     {
       limit: limit
