@@ -1373,6 +1373,8 @@
   "templateTags.Web_search": "联网搜索",
   "templateTags.Writing": "文本创作",
   "template_market": "模板市场",
+  "app_market": "应用市场",
+  "unknown_author": "未知作者",
   "textarea_variable_picker_tip": "输入\"/\"可选择变量",
   "time_point": "时间点",
   "time_range": "时间段",

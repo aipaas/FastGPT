@@ -1409,6 +1409,8 @@
   "templateTags.Web_search": "Search",
   "templateTags.Writing": "Content creation",
   "template_market": "Templates",
+  "app_market": "App Market",
+  "unknown_author": "Unknown",
   "textarea_variable_picker_tip": "Enter a slash (/) to select a variable.",
   "time_point": "Time point",
   "time_range": "Time period",
