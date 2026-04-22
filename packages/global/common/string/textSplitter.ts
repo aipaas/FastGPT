@@ -11,12 +11,13 @@ export type SplitProps = {
 
   paragraphChunkDeep?: number; // Paragraph deep
   paragraphChunkMinSize?: number; // Paragraph min size, if too small, it will merge
+  mergeRatio?: number; // Merge threshold ratio, mergeMinSize = max(paragraphChunkMinSize, chunkSize * mergeRatio)
 
   maxSize?: number;
   overlapRatio?: number;
   customReg?: string[];
 };
-export type TextSplitProps = Omit<SplitProps, 'text' | 'chunkSize'> & {
+export type TextSplitProps = Omit<SplitProps, 'text' | 'chunkSize' | 'mergeRatio'> & {
   chunkSize?: number;
 };
 
@@ -119,6 +120,278 @@ ${mdSplitString}
   };
 };
 
+// 判断字符串是否为HTML的表格形式
+const strIsHtmlTable = (str: string) => {
+  const trimmedStr = str.trim();
+
+  // 检查是否以 <table 开头（严格检查）
+  if (!trimmedStr.match(/^<table[\s>]/i)) {
+    return false;
+  }
+
+  // 检查是否以 </table> 结尾（严格检查）
+  if (!trimmedStr.endsWith('</table>')) {
+    return false;
+  }
+
+  // 检查是否包含 tr 标签
+  if (!str.includes('<tr')) {
+    return false;
+  }
+
+  // 简单验证：至少包含一个 td 或 th
+  if (!str.includes('<td') && !str.includes('<th')) {
+    return false;
+  }
+
+  return true;
+};
+
+/**
+ * 构建HTML表格块
+ */
+const buildHtmlTableChunk = (
+  headerPrefix: string,
+  tableOpenTag: string,
+  tableCloseTag: string,
+  theadContent: string | null,
+  headerRow: string,
+  bodyContent: string
+): string => {
+  let chunk = `${headerPrefix}${tableOpenTag}\n`;
+  if (theadContent) {
+    chunk += `${theadContent}\n<tbody>\n`;
+  } else {
+    chunk += `<thead>\n${headerRow}\n</thead>\n<tbody>\n`;
+  }
+  chunk += `${bodyContent}</tbody>\n${tableCloseTag}`;
+  return chunk;
+};
+
+const htmlTableSplit = (props: SplitProps & { headerPrefix?: string }): SplitResponse => {
+  let { text = '', chunkSize, headerPrefix = '' } = props;
+
+  // 将 finalChunks 提升到函数作用域，以便在 catch 块中访问
+  let finalChunks: string[] = [];
+
+  try {
+    // 提取完整的 table 标签及其属性
+    const tableMatch = text.match(/<table[^>]*>/);
+    const tableOpenTag = tableMatch ? tableMatch[0] : '<table>';
+    const tableCloseTag = '</table>';
+
+    // 提取所有 tr 标签
+    const trMatches = text.match(/<tr[^>]*>[\s\S]*?<\/tr>/g);
+    if (!trMatches || trMatches.length === 0) {
+      return { chunks: [text], chars: text.length };
+    }
+
+    // 第一个 tr 作为表头（可能在 thead 中，也可能直接在 tbody 中）
+    const headerRow = trMatches[0];
+
+    // 提取 thead（如果存在）
+    const theadMatch = text.match(/<thead[^>]*>[\s\S]*?<\/thead>/);
+    const theadContent = theadMatch ? theadMatch[0] : '';
+
+    const chunks: string[] = [];
+
+    // 如果有 thead，使用 thead；否则使用第一个 tr
+    let currentBodyContent = '';
+
+    // 从第二个 tr 开始遍历（如果有 thead 则从第一个开始）
+    const startIndex = theadContent ? 0 : 1;
+
+    for (let i = startIndex; i < trMatches.length; i++) {
+      const currentRow = trMatches[i];
+      const currentChunk = buildHtmlTableChunk(
+        headerPrefix,
+        tableOpenTag,
+        tableCloseTag,
+        theadContent,
+        headerRow,
+        currentBodyContent
+      );
+      const chunkLength = getTextValidLength(currentChunk);
+      const rowLength = getTextValidLength(currentRow);
+
+      // 超过大小限制，创建新块
+      if (chunkLength + rowLength > chunkSize && i > startIndex) {
+        chunks.push(currentChunk);
+
+        // 开始新块，重置body内容
+        currentBodyContent = '';
+      }
+
+      currentBodyContent += `${currentRow}\n`;
+    }
+
+    // 添加最后一个块
+    if (currentBodyContent) {
+      chunks.push(
+        buildHtmlTableChunk(
+          headerPrefix,
+          tableOpenTag,
+          tableCloseTag,
+          theadContent,
+          headerRow,
+          currentBodyContent
+        )
+      );
+    }
+
+    // ========== 检查并切分超大的 chunk ==========
+    // finalChunks 已在函数作用域声明，直接使用
+
+    for (const tableChunk of chunks) {
+      const chunkTokens = getTextValidLength(tableChunk);
+
+      // 如果 chunk 超过 chunkSize，需要在单元格内部切分
+      if (chunkTokens > chunkSize) {
+        // 提取表格中的所有行
+        const chunkTrMatches = tableChunk.match(/<tr[^>]*>[\s\S]*?<\/tr>/g);
+        if (!chunkTrMatches || chunkTrMatches.length === 0) {
+          finalChunks.push(tableChunk);
+          continue;
+        }
+
+        // 找到表头行（第一个 tr 或 thead 中的 tr）
+        const chunkTheadMatch = tableChunk.match(/<thead[^>]*>[\s\S]*?<\/thead>/);
+        const chunkTheadContent = chunkTheadMatch ? chunkTheadMatch[0] : null;
+        const chunkHeaderRow = chunkTheadMatch
+          ? chunkTheadMatch[0].match(/<tr[^>]*>[\s\S]*?<\/tr>/)?.[0] || chunkTrMatches[0]
+          : chunkTrMatches[0];
+
+        // 遍历每一行，检查是否需要切分
+        // 跳过 thead 中的行（它们已在 theadContent 中，不应重复处理）
+        for (let j = chunkTheadMatch ? chunkTheadMatch[0].match(/<tr[^>]*>[\s\S]*?<\/tr>/g)?.length || 1 : 1; j < chunkTrMatches.length; j++) {
+          const row = chunkTrMatches[j];
+          const rowTokens = getTextValidLength(row);
+
+          // 如果单行超过 chunkSize，需要在单元格内部切分
+          if (rowTokens > chunkSize) {
+            // 提取单元格内容
+            const cellMatches = row.match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g);
+            if (!cellMatches || cellMatches.length === 0) {
+              // 无法解析单元格，保持原样
+              finalChunks.push(
+                buildHtmlTableChunk(
+                  headerPrefix,
+                  tableOpenTag,
+                  tableCloseTag,
+                  chunkTheadContent,
+                  chunkHeaderRow,
+                  `${row}\n`
+                )
+              );
+              continue;
+            }
+
+            // 对每个单元格的内容进行切分
+            const cellContents: { tag: string; content: string }[] = [];
+            for (const cell of cellMatches) {
+              const tagMatch = cell.match(/<(t[dh])([^>]*)>/);
+              const contentMatch = cell.match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/);
+              if (tagMatch && contentMatch) {
+                const tagName = tagMatch[1];
+                const tagAttrs = tagMatch[2];
+                const content = contentMatch[1];
+                cellContents.push({
+                  tag: `<${tagName}${tagAttrs}>`,
+                  content: content
+                });
+              }
+            }
+
+            // 对长文本单元格进行切分
+            const splitCells: string[][] = [];
+            for (const cell of cellContents) {
+              const cellTokens = getTextValidLength(cell.content);
+
+              if (cellTokens > chunkSize) {
+                // 单元格内容过长，需要切分
+                // 使用简单的字符切分（按 chunkSize 切分）
+                const cellChunks: string[] = [];
+                const contentLength = cell.content.length;
+                // 防止除零：HTML 标签多但可见内容少时，cellTokens 可能为 0
+                const avgCharsPerToken =
+                  cellTokens > 0 ? contentLength / cellTokens : contentLength;
+                const charsPerChunk = Math.max(1, Math.floor(chunkSize * avgCharsPerToken));
+
+                for (let pos = 0; pos < contentLength; pos += charsPerChunk) {
+                  cellChunks.push(cell.content.slice(pos, pos + charsPerChunk));
+                }
+                splitCells.push(cellChunks);
+              } else {
+                // 单元格内容不长，保持原样
+                splitCells.push([cell.content]);
+              }
+            }
+
+            // 计算需要生成多少行（取最大的切分数量）
+            const maxSplits = Math.max(...splitCells.map((c) => c.length));
+
+            // 生成多行，每行包含对应的单元格切片
+            for (let splitIndex = 0; splitIndex < maxSplits; splitIndex++) {
+              const rowCells = cellContents.map((cell, cellIndex) => {
+                const cellSplits = splitCells[cellIndex];
+                const content = splitIndex < cellSplits.length ? cellSplits[splitIndex] : '';
+                const closeTag = cell.tag.replace('<', '</').replace(/\s.*?>/, '>');
+                return `${cell.tag}${content}${closeTag}`;
+              });
+
+              const newRow = `<tr>\n${rowCells.join('\n')}\n</tr>`;
+
+              // 创建新的表格块
+              finalChunks.push(
+                buildHtmlTableChunk(
+                  headerPrefix,
+                  tableOpenTag,
+                  tableCloseTag,
+                  chunkTheadContent,
+                  chunkHeaderRow,
+                  `${newRow}\n`
+                )
+              );
+            }
+          } else {
+            // 单行不超过 chunkSize，保持原样
+            finalChunks.push(
+              buildHtmlTableChunk(
+                headerPrefix,
+                tableOpenTag,
+                tableCloseTag,
+                chunkTheadContent,
+                chunkHeaderRow,
+                `${row}\n`
+              )
+            );
+          }
+        }
+      } else {
+        // chunk 不超过 chunkSize，保持原样
+        finalChunks.push(tableChunk);
+      }
+    }
+
+    return {
+      chunks: finalChunks,
+      chars: finalChunks.reduce((sum, chunk) => sum + chunk.length, 0)
+    };
+  } catch (error) {
+    // 如果解析失败，尝试返回已处理的部分或原文本
+    if (finalChunks.length > 0) {
+      // 有部分处理成功的数据，返回这些数据而不是完全丢弃
+      return {
+        chunks: finalChunks,
+        chars: finalChunks.reduce((sum, chunk) => sum + chunk.length, 0)
+      };
+    } else {
+      // 完全失败，返回原文本作为降级处理
+      return { chunks: [text], chars: text.length };
+    }
+  }
+};
+
 const mergeSmallChunks = (chunks: string[], minSize: number, maxSize: number): string[] => {
   if (chunks.length <= 1) return chunks;
   const result: string[] = [];
@@ -127,8 +400,12 @@ const mergeSmallChunks = (chunks: string[], minSize: number, maxSize: number): s
     const chunkLen = getTextValidLength(chunk);
     if (prev !== undefined) {
       const mergedLen = getTextValidLength(prev) + chunkLen;
+      // HTML table chunk 不能与其他 HTML table chunk 合并，避免行数据交叉
+      const prevIsHtmlTable = prev.includes('</table>');
+      const chunkIsHtmlTable = chunk.includes('<table');
+      const bothHtmlTable = prevIsHtmlTable && chunkIsHtmlTable;
       // 当前 chunk 小于 minSize 且合并后不超过 maxSize → 向前合并
-      if (chunkLen < minSize && mergedLen <= maxSize) {
+      if (chunkLen < minSize && mergedLen <= maxSize && !bothHtmlTable) {
         result[result.length - 1] += chunk;
         continue;
       }
@@ -141,12 +418,65 @@ const mergeSmallChunks = (chunks: string[], minSize: number, maxSize: number): s
     const lastLen = getTextValidLength(last);
     if (lastLen < minSize) {
       const prev = result[result.length - 2];
-      if (getTextValidLength(prev) + lastLen <= maxSize) {
+      const prevIsHtmlTable = prev.includes('</table>');
+      const lastIsHtmlTable = last.includes('<table');
+      if (getTextValidLength(prev) + lastLen <= maxSize && !(prevIsHtmlTable && lastIsHtmlTable)) {
         result[result.length - 2] += last;
         result.pop();
       }
     }
   }
+  return result;
+};
+
+/**
+ * 按章节边界合并小块，防止跨章节合并
+ * 使用章节标记（如标题前缀）来识别边界
+ */
+const mergeSmallChunksBySection = (
+  chunks: string[],
+  minSize: number,
+  maxSize: number,
+  sectionMarker?: string
+): string[] => {
+  if (chunks.length <= 1) return chunks;
+
+  // 识别章节边界：包含特定标题标记的块
+  const sectionBoundaries: number[] = [];
+  const sectionPrefixRegex = /^#{1,6}\s/; // Markdown 标题前缀
+  
+  for (let i = 0; i < chunks.length; i++) {
+    // 如果块以标题开头，标记为章节边界
+    if (sectionPrefixRegex.test(chunks[i]) || (sectionMarker && chunks[i].includes(sectionMarker))) {
+      sectionBoundaries.push(i);
+    }
+  }
+
+  // 如果没有检测到边界，回退到普通合并
+  if (sectionBoundaries.length <= 1) {
+    return mergeSmallChunks(chunks, minSize, maxSize);
+  }
+
+  // 按章节分组合并
+  const result: string[] = [];
+  let currentGroup: string[] = [];
+  
+  for (let i = 0; i < chunks.length; i++) {
+    // 如果是新章节的开始（且当前组非空），先合并当前组
+    if (sectionBoundaries.includes(i) && currentGroup.length > 0) {
+      const merged = mergeSmallChunks(currentGroup, minSize, maxSize);
+      result.push(...merged);
+      currentGroup = [];
+    }
+    currentGroup.push(chunks[i]);
+  }
+  
+  // 合并最后一组
+  if (currentGroup.length > 0) {
+    const merged = mergeSmallChunks(currentGroup, minSize, maxSize);
+    result.push(...merged);
+  }
+
   return result;
 };
 
@@ -163,10 +493,18 @@ const commonSplit = (props: SplitProps): SplitResponse => {
     chunkSize,
     paragraphChunkDeep = 5,
     paragraphChunkMinSize = 400,
+    mergeRatio = 0.4,
     maxSize = defaultMaxChunkSize,
     overlapRatio = 0.15,
     customReg = []
   } = props;
+
+  // 合并阈值：当 paragraphChunkMinSize > 0 时，取 paragraphChunkMinSize 和 chunkSize * mergeRatio 的较大值；
+  // 当 paragraphChunkMinSize = 0 时（用户明确表示不合并），mergeMinSize = 0
+  const mergeMinSize =
+    paragraphChunkMinSize > 0
+      ? Math.max(paragraphChunkMinSize, Math.floor(chunkSize * mergeRatio))
+      : 0;
 
   const splitMarker = 'SPLIT_HERE_SPLIT_HERE';
   const codeBlockMarker = 'CODE_BLOCK_LINE_MARKER';
@@ -212,7 +550,7 @@ const commonSplit = (props: SplitProps): SplitResponse => {
     ...markdownHeaderRules,
 
     { reg: /([\n](```[\s\S]*?```|~~~[\s\S]*?~~~))/g, maxLen: maxSize }, // code block
-    // HTML Table tag 尽可能保障完整
+    { reg: /([\n]<table[\s\S]*?<\/table>)/gi, maxLen: chunkSize }, // HTML Table 尽可能保障完整
     {
       reg: /(\n\|(?:[^\n|]*\|)+\n\|(?:[:\-\s]*\|)+\n(?:\|(?:[^\n|]*\|)*\n)*)/g,
       maxLen: chunkSize
@@ -373,19 +711,102 @@ const commonSplit = (props: SplitProps): SplitResponse => {
       const newTextLen = getTextValidLength(newText);
 
       // split the current table if it will exceed after adding
-      if (strIsMdTable(currentText) && newTextLen > maxLen) {
+      if ((strIsMdTable(currentText) || strIsHtmlTable(currentText)) && newTextLen > maxLen) {
         if (lastTextLen > 0) {
           chunks.push(lastText);
           lastText = '';
         }
 
-        const { chunks: tableChunks } = markdownTableSplit({
-          text: currentText,
-          chunkSize: chunkSize * 1.2
-        });
+        let tableChunks: string[];
+        if (strIsHtmlTable(currentText)) {
+          const { chunks: htmlChunks } = htmlTableSplit({
+            text: currentText,
+            chunkSize: chunkSize * 1.2,
+            headerPrefix: parentTitle + (isMarkdownStep ? item.title : '')
+          });
+          tableChunks = htmlChunks;
+        } else {
+          const { chunks: mdChunks } = markdownTableSplit({
+            text: currentText,
+            chunkSize: chunkSize * 1.2
+          });
+          tableChunks = mdChunks;
+        }
 
         chunks.push(...tableChunks);
         continue;
+      }
+      // HTML table 始终通过 htmlTableSplit 处理，即使大小未超限
+      // 避免 table 累积到 lastText 中与后续内容合并导致结构破坏
+      if (strIsHtmlTable(currentText)) {
+        if (lastTextLen > 0) {
+          chunks.push(lastText);
+          lastText = '';
+        }
+        const { chunks: htmlChunks } = htmlTableSplit({
+          text: currentText,
+          chunkSize: chunkSize * 1.2,
+          headerPrefix: parentTitle + (isMarkdownStep ? item.title : '')
+        });
+        chunks.push(...htmlChunks);
+        continue;
+      }
+      // currentText 包含 HTML table 但不是纯 table（前面有非 table 文本）
+      // 需要拆分出 table 部分，避免 table 结构被当作普通文本处理
+      // 使用全局匹配提取所有 table，避免只取第一个导致后续 table 被遗漏
+      if (currentText.match(/<table[\s>]/i)) {
+        const tableRegex = /(<table[\s>][\s\S]*?<\/table>)/gi;
+        let lastIndex = 0;
+        let match: RegExpExecArray | null;
+        const parts: { type: 'text' | 'table'; content: string }[] = [];
+
+        while ((match = tableRegex.exec(currentText)) !== null) {
+          // match.index 之前的文本
+          if (match.index > lastIndex) {
+            const before = currentText.slice(lastIndex, match.index);
+            if (before.trim()) {
+              parts.push({ type: 'text', content: before });
+            }
+          }
+          parts.push({ type: 'table', content: match[1] });
+          lastIndex = match.index + match[0].length;
+        }
+        // 最后的非 table 文本
+        if (lastIndex < currentText.length) {
+          const remaining = currentText.slice(lastIndex);
+          if (remaining.trim()) {
+            parts.push({ type: 'text', content: remaining });
+          }
+        }
+
+        if (parts.length > 0) {
+          // 先 push lastText
+          if (lastTextLen > 0) {
+            chunks.push(lastText);
+            lastText = '';
+          }
+
+          for (const part of parts) {
+            if (part.type === 'table' && strIsHtmlTable(part.content)) {
+              const { chunks: htmlChunks } = htmlTableSplit({
+                text: part.content,
+                chunkSize: chunkSize * 1.2,
+                headerPrefix: parentTitle + (isMarkdownStep ? item.title : '')
+              });
+              chunks.push(...htmlChunks);
+            } else {
+              // 非表格文本，递归处理
+              const innerChunks = splitTextRecursively({
+                text: part.content,
+                step: step + 1,
+                lastText: '',
+                parentTitle
+              });
+              chunks.push(...innerChunks);
+            }
+          }
+          continue;
+        }
       }
       // Markdown 模式下，会强制向下拆分最小块，并再最后一个标题深度，给小块都补充上所有标题（包含父级标题）
       if (isMarkdownStep) {
@@ -397,8 +818,15 @@ const commonSplit = (props: SplitProps): SplitResponse => {
           parentTitle: parentTitle + item.title
         });
 
-        // 只有标题，没有内容，丢弃空节不产生仅标题分片
+        // ========== 修复 1：保留空标题节点，避免章节丢失 ==========
+        // 如果只有标题没有内容，保留标题作为占位，防止与后续章节合并
         if (innerChunks.length === 0) {
+          // 保留标题节点，避免丢失章节结构
+          // 使用特殊标记让后续合并逻辑识别这是一个章节边界
+          const titlePlaceholder = `${parentTitle}${item.title}`;
+          if (titlePlaceholder.trim()) {
+            chunks.push(titlePlaceholder);
+          }
           continue;
         }
 
@@ -488,12 +916,50 @@ const commonSplit = (props: SplitProps): SplitResponse => {
     }
 
     // Markdown 模式下，对同一父节点内的小分片执行跨子节合并。
-    // parentTitle !== '' 保证不跨越一级标题（顶层 parentTitle 为空）。
-    // 剥离公共前缀 parentTitle，合并后补回，避免重复标题。
-    if (isMarkdownStep && parentTitle !== '' && chunks.length > 1) {
-      const stripped = chunks.map((c) => (c.startsWith(parentTitle) ? c.slice(parentTitle.length) : c));
-      const merged = mergeSmallChunks(stripped, paragraphChunkMinSize, chunkSize);
-      return merged.map((c) => parentTitle + c);
+    // 使用 mergeMinSize（= max(paragraphChunkMinSize, chunkSize * mergeRatio)）作为合并阈值，
+    // 确保远小于 chunkSize 的分片也能被合并。
+    // ========== 修复 2：改进合并逻辑，防止跨章节合并 ==========
+    if (isMarkdownStep && chunks.length > 1) {
+      if (parentTitle !== '') {
+        // 非顶层：按章节边界分组合并
+        // 使用章节标记来识别边界，防止不同章节内容混在一起
+        const sectionMarker = parentTitle; // 使用父标题作为章节标识
+        
+        // 先去除父标题前缀，准备合并
+        const stripped = chunks.map((c) =>
+          c.startsWith(parentTitle) ? c.slice(parentTitle.length) : c
+        );
+        
+        // 使用按章节边界合并的版本，防止跨章节合并
+        const merged = mergeSmallChunksBySection(stripped, mergeMinSize, chunkSize, sectionMarker);
+        return merged.map((c) => parentTitle + c);
+      } else {
+        // 顶层：按 H1 标题分组，组内合并，组间不合并
+        const h1Reg = /^# [^\n]+\n/;
+        const groups: string[][] = [];
+        let currentGroup: string[] = [];
+
+        for (const chunk of chunks) {
+          if (h1Reg.test(chunk) && currentGroup.length > 0) {
+            groups.push(currentGroup);
+            currentGroup = [];
+          }
+          currentGroup.push(chunk);
+        }
+        if (currentGroup.length > 0) groups.push(currentGroup);
+
+        const result: string[] = [];
+        for (const group of groups) {
+          if (group.length === 1) {
+            result.push(group[0]);
+          } else {
+            // 组内合并时使用普通合并
+            const merged = mergeSmallChunks(group, mergeMinSize, chunkSize);
+            result.push(...merged);
+          }
+        }
+        return result;
+      }
     }
 
     return chunks;
@@ -529,24 +995,15 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
   let { text = '' } = props;
   const splitWithCustomSign = text.split(CUSTOM_SPLIT_SIGN);
 
-  console.log(`[TextSplitter] Start splitting text, length: ${text.length}, chunkSize: ${props.chunkSize}, customSignCount: ${splitWithCustomSign.length - 1}`);
-
   const splitResult = splitWithCustomSign.map((item, index) => {
-    console.log(`[TextSplitter] Processing segment ${index + 1}/${splitWithCustomSign.length}, length: ${item.length}`);
-
     let result: SplitResponse;
-    if (strIsMdTable(item)) {
-      console.log(`[TextSplitter] Segment ${index + 1} detected as Markdown table, using markdownTableSplit`);
+    if (strIsHtmlTable(item)) {
+      result = htmlTableSplit({ ...props, text: item });
+    } else if (strIsMdTable(item)) {
       result = markdownTableSplit({ ...props, text: item });
     } else {
-      console.log(`[TextSplitter] Segment ${index + 1} using commonSplit`);
       result = commonSplit({ ...props, text: item });
     }
-
-    console.log(`[TextSplitter] Segment ${index + 1} split into ${result.chunks.length} chunks, total chars: ${result.chars}`);
-    result.chunks.forEach((chunk, chunkIndex) => {
-      console.log(`[TextSplitter]   Chunk ${chunkIndex + 1}: length=${chunk.length}, preview="${chunk.slice(0, 100).replace(/\n/g, '\\n')}${chunk.length > 100 ? '...' : ''}"`);
-    });
 
     return result;
   });
@@ -556,8 +1013,6 @@ export const splitText2Chunks = (props: SplitProps): SplitResponse => {
     .flat()
     .map((chunk) => simpleText(chunk));
   const totalChars = splitResult.reduce((sum, item) => sum + item.chars, 0);
-
-  console.log(`[TextSplitter] Split complete. Total chunks: ${finalChunks.length}, total chars: ${totalChars}`);
 
   return {
     chunks: finalChunks,
