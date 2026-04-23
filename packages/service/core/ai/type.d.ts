@@ -17,14 +17,16 @@ export type SystemModelSchemaType = {
   _id: string;
   model: string;
   metadata: SystemModelItemType;
+  owner?: string | null;
+  isGlobal?: boolean;
 };
 
 export type SystemModelItemType =
-  | LLMModelItemType
-  | EmbeddingModelItemType
-  | TTSModelType
-  | STTModelType
-  | RerankModelItemType;
+  | (LLMModelItemType & { _owner?: string; _isGlobal?: boolean })
+  | (EmbeddingModelItemType & { _owner?: string; _isGlobal?: boolean })
+  | (TTSModelType & { _owner?: string; _isGlobal?: boolean })
+  | (STTModelType & { _owner?: string; _isGlobal?: boolean })
+  | (RerankModelItemType & { _owner?: string; _isGlobal?: boolean });
 
 export type SystemDefaultModelType = {
   [ModelTypeEnum.llm]?: LLMModelItemType;
