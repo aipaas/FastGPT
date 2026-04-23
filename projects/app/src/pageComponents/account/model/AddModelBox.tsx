@@ -282,7 +282,7 @@ export const ModelEditModal = ({
                         <Tr>
                           <Td>
                             <HStack spacing={1}>
-                              <Box>{t('account:model.input_price')}</Box>
+                              <Box>{t('common:model.input_price')}</Box>
                               <QuestionTip label={t('account:model.input_price_tip')} />
                             </HStack>
                           </Td>
@@ -303,7 +303,7 @@ export const ModelEditModal = ({
                         <Tr>
                           <Td>
                             <HStack spacing={1}>
-                              <Box>{t('account:model.output_price')}</Box>
+                              <Box>{t('common:model.output_price')}</Box>
                               <QuestionTip label={t('account:model.output_price_tip')} />
                             </HStack>
                           </Td>

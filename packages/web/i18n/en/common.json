@@ -1017,7 +1017,7 @@
   "model_yi": "01.AI",
   "month": "Monthly",
   "model.input_price": "Input price",
-  "model.output_price": "output price",
+  "model.output_price": "Output price",
   "model.price_tier_range": "Input interval: k/tokens",
   "model_loading": "Model loading...",
   "month_text": "month",
