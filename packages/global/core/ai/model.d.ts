@@ -21,6 +21,8 @@ type BaseModelItemType = {
   isDefaultDatasetImageModel?: boolean;
   isDefaultEvaluationModel?: boolean;
 
+  isGlobal?: boolean;
+
   // If has requestUrl, it will request the model directly
   requestUrl?: string;
   requestAuth?: string;
