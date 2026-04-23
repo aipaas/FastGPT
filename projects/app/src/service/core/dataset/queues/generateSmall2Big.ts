@@ -1,5 +1,4 @@
 import { MongoDatasetTraining } from '@fastgpt/service/core/dataset/training/schema';
-import { MongoDatasetData } from '@fastgpt/service/core/dataset/data/schema';
 import { TrainingModeEnum } from '@fastgpt/global/core/dataset/constants';
 import { DatasetDataIndexTypeEnum } from '@fastgpt/global/core/dataset/data/constants';
 import { addLog } from '@fastgpt/service/common/system/log';
@@ -7,13 +6,13 @@ import { addMinutes } from 'date-fns';
 import { getErrText } from '@fastgpt/global/common/error/utils';
 import { delay } from '@fastgpt/service/common/bullmq';
 import type {
-  DatasetDataIndexItemType,
   DatasetTrainingSchemaType,
   small2bigConfigType
 } from '@fastgpt/global/core/dataset/type';
+import { mongoSessionRun } from '@fastgpt/service/common/mongo/sessionRun';
 import { text2Chunks } from '@fastgpt/service/worker/function';
-import { getEmbeddingModel } from '@fastgpt/service/core/ai/model';
-import { insertDatasetDataVector } from '@fastgpt/service/common/vectorDB/controller';
+import { getTrainingModeByCollection } from '@fastgpt/service/core/dataset/collection/utils';
+import { DatasetCollectionDataProcessModeEnum } from '@fastgpt/global/core/dataset/constants';
 
 const reduceQueue = () => {
   global.small2bigQueueLen = global.small2bigQueueLen > 0 ? global.small2bigQueueLen - 1 : 0;
@@ -25,6 +24,8 @@ type PopulateType = {
   collection: {
     small2bigConfig?: small2bigConfigType;
     indexSize?: number;
+    autoIndexes?: boolean;
+    syntheticIndex?: boolean;
   };
 };
 
@@ -89,6 +90,7 @@ const processSmall2BigTask = async (data: TrainingDataType) => {
   const startTime = Date.now();
   try {
     const answerText = data.a;
+    // answer为空，或者 长度<chunkSize，进入下一阶段
 
     const childChunks = await chunkAnswerText({
       answerText,
@@ -96,7 +98,7 @@ const processSmall2BigTask = async (data: TrainingDataType) => {
     });
 
     addLog.debug(
-      `[Small2Big Queue] Generated ${childChunks.length} child chunks for chunk ${data.chunkIndex}`,
+      `[Small2Big Queue] Generated ${childChunks.length} child chunks for chunk ${data.chunkIndex} (answer length: ${answerText.length})`,
       {
         chunkIndex: data.chunkIndex,
         answerLength: answerText.length,
@@ -105,42 +107,46 @@ const processSmall2BigTask = async (data: TrainingDataType) => {
       }
     );
 
-    if (childChunks.length > 0) {
-      // 向量化 small2big indexes
-      const embModel = getEmbeddingModel(data.dataset.vectorModel);
-      const { insertIds } = await insertDatasetDataVector({
-        inputs: childChunks,
-        model: embModel,
-        teamId: data.teamId,
-        datasetId: data.datasetId,
-        collectionId: data.collectionId
+    const originalIndexes = data.indexes || [];
+    const small2bigIndexes = childChunks.map((text) => ({
+      type: DatasetDataIndexTypeEnum.small2Big,
+      text
+    }));
+    const allIndexes = [...originalIndexes, ...small2bigIndexes];
+
+    await mongoSessionRun(async (session) => {
+      const nextMode = getTrainingModeByCollection({
+        trainingType: DatasetCollectionDataProcessModeEnum.template,
+        autoIndexes: data.collection?.autoIndexes,
+        imageIndex: false,
+        small2bigIndexes: false,
+        syntheticIndex: data.collection?.syntheticIndex
       });
 
-      // 构造带 dataId 的 indexes
-      const indexesWithIds: DatasetDataIndexItemType[] = childChunks.map((text, i) => ({
-        type: DatasetDataIndexTypeEnum.small2Big,
-        text,
-        dataId: insertIds[i]
-      }));
-
-      // 追加到已存在的 dataset_datas 记录（post-write 模式）
-      await MongoDatasetData.updateOne(
-        { _id: data.dataId },
-        { $push: { indexes: { $each: indexesWithIds } } }
+      // 更新当前训练记录到下一阶段
+      await MongoDatasetTraining.updateOne(
+        { _id: data._id },
+        {
+          $set: {
+            mode: nextMode,
+            retryCount: 5,
+            indexes: allIndexes,
+            lockTime: new Date('2000/1/1')
+          }
+        },
+        { session }
       );
-    }
 
-    // 删除训练任务
-    await MongoDatasetTraining.deleteOne({ _id: data._id });
-
-    addLog.debug(
-      `[Small2Big Queue] Successfully appended ${childChunks.length} small2big indexes to dataId: ${data.dataId}`,
-      {
-        'totalTime(ms)': Date.now() - startTime,
-        chunkIndex: data.chunkIndex,
-        small2bigIndexesCount: childChunks.length
-      }
-    );
+      addLog.debug(
+        `[Small2Big Queue] Successfully processed chunk ${data.chunkIndex} with ${small2bigIndexes.length} small2big indexes, next mode: ${nextMode}`,
+        {
+          'totalTime(ms)': Date.now() - startTime,
+          chunkIndex: data.chunkIndex,
+          small2bigIndexesCount: small2bigIndexes.length,
+          nextMode
+        }
+      );
+    });
   } catch (error) {
     addLog.error(`[Small2Big Queue] Error processing task`, {
       error,
@@ -190,7 +196,7 @@ export async function generateSmall2Big(): Promise<any> {
               },
               {
                 path: 'collection',
-                select: 'small2bigConfig indexSize'
+                select: 'small2bigConfig indexSize autoIndexes syntheticIndex'
               }
             ])
             .lean();
@@ -220,20 +226,7 @@ export async function generateSmall2Big(): Promise<any> {
         continue;
       }
 
-      // dataId 是 MongoDatasetData._id，用于追加 small2big indexes
-      // 若无 dataId，说明是旧流程遗留任务，直接清理
-      if (!data.dataId) {
-        addLog.warn(`[Small2Big Queue] No dataId (legacy task), skipping`, {
-          _id: data._id,
-          chunkIndex: data.chunkIndex
-        });
-        await MongoDatasetTraining.deleteOne({ _id: data._id });
-        continue;
-      }
-
-      addLog.debug(
-        `[Small2Big Queue] Processing chunk: ${data.chunkIndex}, dataId: ${data.dataId}`
-      );
+      addLog.debug(`[Small2Big Queue] Processing chunk: ${data.chunkIndex}`);
       await processSmall2BigTask(data);
       await delay(100);
     }
@@ -246,5 +239,3 @@ export async function generateSmall2Big(): Promise<any> {
   }
   addLog.debug(`[Small2Big Queue] break loop, current queue size: ${global.small2bigQueueLen}`);
 }
-
-

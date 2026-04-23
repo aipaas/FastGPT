@@ -1,5 +1,5 @@
 import { MongoDatasetTraining } from '@fastgpt/service/core/dataset/training/schema';
-import { MongoDatasetData } from '@fastgpt/service/core/dataset/data/schema';
+import type { DatasetCollectionDataProcessModeEnum } from '@fastgpt/global/core/dataset/constants';
 import { TrainingModeEnum } from '@fastgpt/global/core/dataset/constants';
 import { addLog } from '@fastgpt/service/common/system/log';
 import { checkTeamAiPointsAndLock } from '../queues/utils';
@@ -8,10 +8,11 @@ import type { DatasetDataIndexItemType } from '@fastgpt/global/core/dataset/type
 import { DatasetDataIndexTypeEnum } from '@fastgpt/global/core/dataset/data/constants';
 import { getErrText } from '@fastgpt/global/common/error/utils';
 import { delay } from '@fastgpt/global/common/system/utils';
-import { getLLMModel, getEmbeddingModel } from '@fastgpt/service/core/ai/model';
+import { mongoSessionRun } from '@fastgpt/service/common/mongo/sessionRun';
+import { getTrainingModeByCollection } from '@fastgpt/service/core/dataset/collection/utils';
+import { getLLMModel } from '@fastgpt/service/core/ai/model';
 import { pushLLMTrainingUsage } from '@fastgpt/service/support/wallet/usage/controller';
 import { UsageItemTypeEnum } from '@fastgpt/global/support/wallet/usage/constants';
-import { insertDatasetDataVector } from '@fastgpt/service/common/vectorDB/controller';
 
 // Diting API response type
 type DitingResponse = {
@@ -36,6 +37,14 @@ const reduceQueue = () => {
 
 type PopulateType = {
   dataset: { vectorModel: string; agentModel: string; vlmModel: string };
+  collection: {
+    name: string;
+    trainingType: DatasetCollectionDataProcessModeEnum;
+    autoIndexes?: boolean;
+    imageIndex?: boolean;
+    small2bigIndexes?: boolean;
+    syntheticIndex?: boolean;
+  };
 };
 
 export async function generateSynthesis(): Promise<any> {
@@ -58,7 +67,7 @@ export async function generateSynthesis(): Promise<any> {
         const data = await MongoDatasetTraining.findOneAndUpdate(
           {
             mode: TrainingModeEnum.synthesis,
-            retryCount: { $gt: 0 }, // fix: $gte → $gt，避免 retryCount=0 时多消费一次导致 -1 卡死
+            retryCount: { $gte: 0 },
             lockTime: { $lte: addMinutes(new Date(), -10) }
           },
           {
@@ -70,6 +79,10 @@ export async function generateSynthesis(): Promise<any> {
             {
               path: 'dataset',
               select: 'vectorModel agentModel vlmModel'
+            },
+            {
+              path: 'collection',
+              select: 'name trainingType autoIndexes imageIndex small2bigIndexes syntheticIndex'
             }
           ])
           .lean();
@@ -102,30 +115,19 @@ export async function generateSynthesis(): Promise<any> {
 
     if (!data.dataset) {
       addLog.info(`[Synthesis Queue] Dataset not found`, data);
+      // Delete data
       await MongoDatasetTraining.deleteOne({ _id: data._id });
       continue;
     }
-
-    // dataId 是 MongoDatasetData._id，用于追加 synthesis indexes
-    // 若无 dataId，说明是旧流程遗留任务（已无对应 dataset_datas 记录），直接清理
-    if (!data.dataId) {
-      addLog.warn(`[Synthesis Queue] No dataId (legacy task), skipping`, {
-        _id: data._id,
-        chunkIndex: data.chunkIndex
-      });
-      await MongoDatasetTraining.deleteOne({ _id: data._id });
-      continue;
-    }
-
     // auth balance
     if (!(await checkTeamAiPointsAndLock(data.teamId))) {
       continue;
     }
 
-    addLog.info(`[Synthesis Queue] Start`, { chunkIndex: data.chunkIndex, dataId: data.dataId });
+    addLog.info(`[Synthesis Queue] Start`);
 
     try {
-      // Call Diting API
+      // Call Diting API directly (simplified)
       const ditingUrl = process.env.DITING_BASE_URL || 'http://diting:3000';
       const controller = new AbortController();
       const timeout = 600000; // 10 minutes
@@ -175,35 +177,44 @@ export async function generateSynthesis(): Promise<any> {
 
         // Format to synthesis indexes
         const synthesisIndexes = formatQuestionsToSynthesisIndexes({ questions });
+        const allIndexes = [...(data.indexes ?? []), ...synthesisIndexes];
 
-        if (synthesisIndexes.length > 0) {
-          // 向量化 synthesis indexes
-          const embModel = getEmbeddingModel(data.dataset.vectorModel);
-          const { insertIds } = await insertDatasetDataVector({
-            inputs: synthesisIndexes.map((idx) => idx.text),
-            model: embModel,
-            teamId: data.teamId,
-            datasetId: data.datasetId,
-            collectionId: data.collectionId
+        // Update current training record to next stage
+        await mongoSessionRun(async (session) => {
+          // Determine next mode (synthesis is done, so set syntheticIndex to false)
+          const nextMode = getTrainingModeByCollection({
+            trainingType: data.collection.trainingType,
+            autoIndexes: data.collection?.autoIndexes,
+            imageIndex: false,
+            small2bigIndexes: false,
+            syntheticIndex: false // synthesis is done
           });
 
-          // 构造带 dataId 的 indexes
-          const indexesWithIds: DatasetDataIndexItemType[] = synthesisIndexes.map((idx, i) => ({
-            ...idx,
-            dataId: insertIds[i]
-          }));
-
-          // 追加到已存在的 dataset_datas 记录（post-write 模式）
-          await MongoDatasetData.updateOne(
-            { _id: data.dataId },
-            { $push: { indexes: { $each: indexesWithIds } } }
+          // Update current training record to next stage
+          await MongoDatasetTraining.updateOne(
+            { _id: data._id },
+            {
+              $set: {
+                mode: nextMode,
+                retryCount: 5,
+                indexes: allIndexes,
+                lockTime: new Date('2000/1/1')
+              }
+            },
+            { session }
           );
-        }
 
-        // 删除训练任务
-        await MongoDatasetTraining.deleteOne({ _id: data._id });
+          addLog.debug(
+            `[Synthesis Queue] Successfully processed chunk ${data.chunkIndex} with ${synthesisIndexes.length} synthesis indexes, next mode: ${nextMode}`,
+            {
+              'time(ms)': Date.now() - startTime,
+              questionsCount: questions.length,
+              synthesisIndexesCount: synthesisIndexes.length
+            }
+          );
+        });
 
-        // Push usage
+        // Push usage after successful processing
         pushLLMTrainingUsage({
           teamId: data.teamId,
           inputTokens,
@@ -212,15 +223,6 @@ export async function generateSynthesis(): Promise<any> {
           model: agentModel.model,
           type: UsageItemTypeEnum.training_qa
         });
-
-        addLog.debug(
-          `[Synthesis Queue] Successfully appended ${synthesisIndexes.length} synthesis indexes to dataId: ${data.dataId}`,
-          {
-            'time(ms)': Date.now() - startTime,
-            questionsCount: questions.length,
-            synthesisIndexesCount: synthesisIndexes.length
-          }
-        );
       } catch (fetchError: any) {
         clearTimeout(timeoutId);
 
@@ -255,7 +257,7 @@ export async function generateSynthesis(): Promise<any> {
 }
 
 /**
- * Format questions from Diting into synthesis indexes with synId
+ * Format 10 questions from Diting into synthesis indexes with synId
  * Questions are paired: (q0,q1) -> synId:0, (q2,q3) -> synId:1, etc.
  */
 export const formatQuestionsToSynthesisIndexes = ({
@@ -269,4 +271,3 @@ export const formatQuestionsToSynthesisIndexes = ({
     synId: Math.floor(i / 2)
   }));
 };
-
