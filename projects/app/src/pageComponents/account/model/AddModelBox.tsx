@@ -25,6 +25,7 @@ import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import { getSystemModelDefaultConfig, putSystemModel } from '@/web/core/ai/config';
 import { type SystemModelItemType } from '@fastgpt/service/core/ai/type';
 import { useForm } from 'react-hook-form';
+import { useUserStore } from '@/web/support/user/useUserStore';
 import MyNumberInput from '@fastgpt/web/components/common/Input/NumberInput';
 import MyTextarea from '@/components/common/Textarea/MyTextarea';
 import JsonEditor from '@fastgpt/web/components/common/Textarea/JsonEditor';
@@ -92,6 +93,8 @@ export const ModelEditModal = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { feConfigs, getModelProviders } = useSystemStore();
+  const { userInfo } = useUserStore();
+  const isRoot = userInfo?.username === 'root';
 
   const { register, getValues, setValue, handleSubmit, watch, reset } =
     useForm<SystemModelItemType>({
@@ -232,6 +235,21 @@ export const ModelEditModal = ({
                     )}
                   </Td>
                 </Tr>
+                {isRoot && (
+                  <Tr>
+                    <Td>
+                      <HStack spacing={1}>
+                        <Box>全局可见</Box>
+                        <QuestionTip label="开启后所有用户都可以使用此模型" />
+                      </HStack>
+                    </Td>
+                    <Td textAlign={'right'}>
+                      <Flex justifyContent={'flex-end'}>
+                        <Switch {...register('isGlobal')} />
+                      </Flex>
+                    </Td>
+                  </Tr>
+                )}
                 <Tr>
                   <Td>{t('common:model.provider')}</Td>
                   <Td textAlign={'right'}>
