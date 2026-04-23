@@ -167,7 +167,9 @@ export const loadSystemModels = async (init = false, language = 'en') => {
 
       pushModel({
         ...dbModel.metadata,
-        isCustom: true
+        isCustom: true,
+        _owner: dbModel.owner?.toString(),
+        _isGlobal: dbModel.isGlobal ?? false
       });
     });
 
