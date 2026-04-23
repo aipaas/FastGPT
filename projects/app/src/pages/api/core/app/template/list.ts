@@ -113,6 +113,8 @@ async function handler(
       type: item.type,
       author: item.author,
       userGuide: item.userGuide,
+      experienceUrl: item.experienceUrl,
+      isMarketFeatured: item.isMarketFeatured ?? false,
       workflow: {}
     };
   });
