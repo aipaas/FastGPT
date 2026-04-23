@@ -25,7 +25,9 @@ export class MilvusVersionManager {
 
     try {
       // 调用 SDK getVersion()
+      addLog.info('[Milvus] Calling client.getVersion()...');
       const versionInfo = await client.getVersion();
+      addLog.info(`[Milvus] getVersion() raw response: ${JSON.stringify(versionInfo)}`);
       const version = versionInfo.version; // "v2.6.0" or "v2.4.19"
 
       addLog.info(`Milvus server version detected: ${version}`);

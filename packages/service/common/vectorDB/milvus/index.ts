@@ -49,47 +49,74 @@ export class MilvusCtrl implements VectorControllerType {
   private createMilvusCollection = async (client: MilvusClient, config: MilvusCollectionConfig) => {
     const { name, description, fields, indexParams, functions } = config;
 
+    logger.info(`[Milvus] Checking if collection ${name} exists...`);
     const { value: hasCollection } = await client.hasCollection({
       collection_name: name
     });
+    logger.info(`[Milvus] Collection ${name} exists: ${hasCollection}`);
 
     if (!hasCollection) {
-      const result = await client.createCollection({
-        collection_name: name,
-        description,
-        enableDynamicField: true,
-        fields,
-        index_params: indexParams,
-        functions: functions // Milvus 2.6+ BM25 Function
-      } as any);
-      logger.info(`Create milvus collection ${name}`, { result });
-      return;
+      logger.info(`[Milvus] Creating collection ${name}...`);
+      logger.info(
+        `[Milvus] Collection ${name} fields: ${JSON.stringify(fields.map((f) => ({ name: f.name, data_type: f.data_type, max_length: (f as any).max_length })))}`
+      );
+      logger.info(`[Milvus] Collection ${name} indexParams: ${JSON.stringify(indexParams)}`);
+      logger.info(`[Milvus] Collection ${name} functions: ${JSON.stringify(functions)}`);
+      try {
+        const result = await client.createCollection({
+          collection_name: name,
+          description,
+          enableDynamicField: true,
+          fields,
+          index_params: indexParams,
+          functions: functions // Milvus 2.6+ BM25 Function
+        } as any);
+        logger.info(`[Milvus] Create milvus collection ${name} success`, { result });
+        return;
+      } catch (error) {
+        logger.error(`[Milvus] Create milvus collection ${name} failed`, { error });
+        throw error;
+      }
     }
   };
 
   private loadCollection = async (client: MilvusClient, collectionName: string) => {
+    logger.info(`[Milvus] Checking load state for collection ${collectionName}...`);
     const { state } = await client.getLoadState({
       collection_name: collectionName
     });
+    logger.info(`[Milvus] Collection ${collectionName} load state: ${state}`);
 
     if (state === LoadState.LoadStateNotExist || state === LoadState.LoadStateNotLoad) {
+      logger.info(`[Milvus] Loading collection ${collectionName}...`);
       await client.loadCollectionSync({
         collection_name: collectionName
       });
-      logger.info(`Milvus collection ${collectionName} load success`);
+      logger.info(`[Milvus] Collection ${collectionName} load success`);
     }
   };
   init: VectorControllerType['init'] = async () => {
     const client = await this.getClient();
 
     // 版本检测（必须在集合创建之前完成）
-    await milvusVersionManager.detectVersion(client);
+    logger.info('[Milvus] Starting version detection...');
+    try {
+      await milvusVersionManager.detectVersion(client);
+      logger.info(
+        `[Milvus] Version detection completed, featureLevel: ${milvusVersionManager.getFeatureLevel()}, supportsFullText: ${milvusVersionManager.supportsFullText()}`
+      );
+    } catch (error) {
+      logger.error('[Milvus] Version detection failed', { error });
+      throw error;
+    }
 
     // init db(zilliz cloud will error)
     try {
       const { db_names } = await client.listDatabases();
+      logger.info(`[Milvus] Available databases: ${db_names?.join(', ')}`);
 
       if (!db_names.includes(DatasetVectorDbName)) {
+        logger.info(`[Milvus] Creating database: ${DatasetVectorDbName}`);
         await client.createDatabase({
           db_name: DatasetVectorDbName
         });
@@ -98,16 +125,26 @@ export class MilvusCtrl implements VectorControllerType {
       await client.useDatabase({
         db_name: DatasetVectorDbName
       });
+      logger.info(`[Milvus] Using database: ${DatasetVectorDbName}`);
     } catch (error) {
-      logger.warn('Milvus database initialization skipped or failed', { error });
+      logger.warn('[Milvus] Database initialization skipped or failed', { error });
     }
 
     // 在版本检测完成后，动态生成集合定义
     const collectionDefinitions = getMilvusCollectionDefinitions();
+    logger.info(`[Milvus] Collection definitions count: ${collectionDefinitions.length}`);
 
     for (const config of collectionDefinitions) {
-      await this.createMilvusCollection(client, config);
-      await this.loadCollection(client, config.name);
+      logger.info(
+        `[Milvus] Processing collection: ${config.name}, fields: ${config.fields.map((f) => f.name).join(', ')}`
+      );
+      try {
+        await this.createMilvusCollection(client, config);
+        await this.loadCollection(client, config.name);
+      } catch (error) {
+        logger.error(`[Milvus] Failed to create/load collection ${config.name}`, { error });
+        throw error;
+      }
     }
   };
 
