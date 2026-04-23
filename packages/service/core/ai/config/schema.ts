@@ -12,6 +12,15 @@ const SystemModelSchema = new Schema({
     type: Object,
     required: true,
     default: {}
+  },
+  owner: {
+    type: Schema.Types.ObjectId,
+    ref: 'team_members',
+    default: null
+  },
+  isGlobal: {
+    type: Boolean,
+    default: false
   }
 });
 
