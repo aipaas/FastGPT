@@ -17,6 +17,8 @@ export type SystemModelSchemaType = {
   _id: string;
   model: string;
   metadata: SystemModelItemType;
+  owner?: string | null;
+  isGlobal?: boolean;
 };
 
 export type SystemModelItemType =
