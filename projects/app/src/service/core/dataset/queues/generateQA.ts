@@ -153,7 +153,8 @@ export async function generateQA(): Promise<any> {
           billId: data.billId,
           vectorModel: data.dataset.vectorModel,
           agentModel: data.dataset.agentModel,
-          vlmModel: data.dataset.vlmModel
+          vlmModel: data.dataset.vlmModel,
+          isEnhanceIndex: true
         });
 
         // delete data from training

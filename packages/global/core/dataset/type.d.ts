@@ -215,6 +215,9 @@ export type DatasetCollectionSchemaType = ChunkSettingsType & {
 
   // Soft delete
   deleteTime?: Date | null;
+
+  // Training status (persistent state: chunking / enhancing / ready / error)
+  trainingStatus?: `${import('./constants').CollectionTrainingStatusEnum}`;
 };
 
 export type DatasetCollectionTagsSchemaType = {
@@ -301,6 +304,9 @@ export type DatasetTrainingSchemaType = {
   retryCount: number;
   errorMsg?: string;
   useGpuQueue?: boolean;
+
+  // Whether this training task is for enhanced index
+  isEnhanceIndex?: boolean;
 };
 
 export type CollectionWithDatasetType = DatasetCollectionSchemaType & {

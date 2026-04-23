@@ -1,6 +1,9 @@
 import { insertData2Dataset } from '@/service/core/dataset/data/controller';
 import { MongoDatasetTraining } from '@fastgpt/service/core/dataset/training/schema';
-import { TrainingModeEnum } from '@fastgpt/global/core/dataset/constants';
+import {
+  TrainingModeEnum,
+  CollectionTrainingStatusEnum
+} from '@fastgpt/global/core/dataset/constants';
 import { pushGenerateVectorUsage } from '@/service/support/wallet/usage/push';
 import { checkTeamAiPointsAndLock } from './utils';
 import { addMinutes } from 'date-fns';
@@ -20,6 +23,7 @@ import type {
 } from '@fastgpt/global/core/dataset/type';
 import { retryFn } from '@fastgpt/global/common/system/utils';
 import { delay } from '@fastgpt/service/common/bullmq';
+import { MongoDatasetCollection } from '@fastgpt/service/core/dataset/collection/schema';
 
 const reduceQueue = () => {
   global.vectorQueueLen = global.vectorQueueLen > 0 ? global.vectorQueueLen - 1 : 0;
@@ -328,7 +332,8 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
             chunkIndex: trainingData.chunkIndex,
             dataId: insertId, // MongoDatasetData._id for later appending indexes
             retryCount: 5,
-            billId: trainingData.billId
+            billId: trainingData.billId,
+            isEnhanceIndex: true
           }
         ],
         { session }
@@ -337,6 +342,35 @@ const insertData = async ({ trainingData }: { trainingData: TrainingDataType }) 
 
     // delete data from training
     await MongoDatasetTraining.deleteOne({ _id: trainingData._id }, { session });
+
+    // Update collection trainingStatus based on remaining tasks
+    const remainingTasks = await MongoDatasetTraining.countDocuments({
+      collectionId: trainingData.collectionId
+    });
+
+    if (remainingTasks === 0) {
+      // All tasks completed
+      await MongoDatasetCollection.updateOne(
+        { _id: trainingData.collectionId },
+        { trainingStatus: CollectionTrainingStatusEnum.ready },
+        { session }
+      );
+    } else if (!trainingData.isEnhanceIndex) {
+      // Base chunk completed, check if any base chunks remaining
+      const hasBaseChunkRemaining = await MongoDatasetTraining.exists({
+        collectionId: trainingData.collectionId,
+        isEnhanceIndex: false
+      });
+
+      if (!hasBaseChunkRemaining) {
+        // All base chunks done, entering enhancing phase
+        await MongoDatasetCollection.updateOne(
+          { _id: trainingData.collectionId },
+          { trainingStatus: CollectionTrainingStatusEnum.enhancing },
+          { session }
+        );
+      }
+    }
 
     return {
       tokens

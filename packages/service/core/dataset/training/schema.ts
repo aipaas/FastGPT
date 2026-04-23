@@ -101,6 +101,13 @@ const TrainingDataSchema = new Schema({
   useGpuQueue: {
     type: Boolean,
     default: false
+  },
+
+  // Whether this training task is for enhanced index (qa/synthesis/auto/small2Big/hype/image)
+  // Base chunk: false, Enhance index chunk: true
+  isEnhanceIndex: {
+    type: Boolean,
+    default: false
   }
 });
 

@@ -18,4 +18,7 @@ export type PushDataToTrainingQueueProps = {
 
   billId?: string;
   session?: ClientSession;
+
+  // Whether the training data is for enhanced index (qa/synthesis/auto/small2Big/hype/image)
+  isEnhanceIndex?: boolean;
 };
