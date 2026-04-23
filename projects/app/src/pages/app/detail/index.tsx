@@ -110,7 +110,9 @@ export async function getServerSideProps(context: any) {
         'dashboard_evaluation',
         'evaluation',
         'train',
-        'database_client'
+        'database_client',
+        'dataset',
+        'account_model'
       ]))
     }
   };

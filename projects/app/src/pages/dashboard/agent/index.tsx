@@ -340,7 +340,7 @@ export default ContextRender;
 export async function getServerSideProps(content: any) {
   return {
     props: {
-      ...(await serviceSideProps(content, ['app', 'user', 'skill', 'account']))
+      ...(await serviceSideProps(content, ['app', 'user', 'skill', 'account', 'file', 'workflow']))
     }
   };
 }
