@@ -162,12 +162,20 @@ export const DatasetStatusMap = {
 };
 
 /* ------------ collection -------------- */
-// 文件训练状态枚举
+// 文件训练状态枚举（前端展示用）
 export enum CollectionStatusEnum {
   ready = 'ready', // 已就绪
   training = 'training', // 处理中
   error = 'error', // 异常
   notExist = 'notExist' // 不存在（数据库知识库的表被删除）
+}
+
+// Collection 训练阶段枚举（持久化状态）
+export enum CollectionTrainingStatusEnum {
+  chunking = 'chunking', // 解析/分片中
+  enhancing = 'enhancing', // chunk 已完成，增强索引中
+  ready = 'ready', // 全部完成
+  error = 'error' // 出错
 }
 
 export enum DatasetCollectionTypeEnum {

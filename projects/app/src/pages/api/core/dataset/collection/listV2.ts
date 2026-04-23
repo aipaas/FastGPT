@@ -6,7 +6,8 @@ import { MongoDatasetCollection } from '@fastgpt/service/core/dataset/collection
 import {
   DatasetCollectionTypeEnum,
   DatasetTypeEnum,
-  CollectionStatusEnum
+  CollectionStatusEnum,
+  CollectionTrainingStatusEnum
 } from '@fastgpt/global/core/dataset/constants';
 import { authDataset } from '@fastgpt/service/support/permission/dataset/auth';
 import { NextAPI } from '@/service/middleware/entry';
@@ -33,6 +34,7 @@ function getFileStatus(item: {
   trainingAmount: number;
   hasError?: boolean;
   tableSchemaExist?: boolean; // 数据库表是否存在（仅数据库类型知识库）
+  trainingStatus?: `${CollectionTrainingStatusEnum}`;
 }): CollectionStatusEnum {
   // 不存在状态：数据库知识库的表被删除
   if (item.tableSchemaExist === false) {
@@ -41,6 +43,16 @@ function getFileStatus(item: {
   if (item.hasError) {
     return CollectionStatusEnum.error;
   }
+
+  // 优先使用持久化的 trainingStatus（新逻辑）
+  if (item.trainingStatus) {
+    if (item.trainingStatus === CollectionTrainingStatusEnum.ready) {
+      return CollectionStatusEnum.ready;
+    }
+    return CollectionStatusEnum.training;
+  }
+
+  // 兼容旧数据：按 trainingAmount 判断
   if (item.trainingAmount > 0) {
     // 有训练任务则为处理中状态（无论是否有数据产出）
     return CollectionStatusEnum.training;
@@ -71,25 +83,39 @@ type CollectionCacheItem = {
   parentId: string | null;
   type: string;
   tableSchema?: { exist?: boolean };
+  trainingStatus?: `${CollectionTrainingStatusEnum}`;
 };
 
 // 从预加载的 collection 列表中递归获取 folder 下所有子集合的 ID 和 tableSchema.exist 信息
 function getChildCollectionIdsFromCache(
   allCollections: CollectionCacheItem[],
   parentId: string
-): { id: Types.ObjectId; tableSchemaExist?: boolean }[] {
+): {
+  id: Types.ObjectId;
+  tableSchemaExist?: boolean;
+  trainingStatus?: `${CollectionTrainingStatusEnum}`;
+}[] {
   function findDescendantFileIds(
     pid: string
-  ): { id: Types.ObjectId; tableSchemaExist?: boolean }[] {
+  ): {
+    id: Types.ObjectId;
+    tableSchemaExist?: boolean;
+    trainingStatus?: `${CollectionTrainingStatusEnum}`;
+  }[] {
     const children = allCollections.filter((c) => String(c.parentId) === pid);
-    const result: { id: Types.ObjectId; tableSchemaExist?: boolean }[] = [];
+    const result: {
+      id: Types.ObjectId;
+      tableSchemaExist?: boolean;
+      trainingStatus?: `${CollectionTrainingStatusEnum}`;
+    }[] = [];
     for (const child of children) {
       if (child.type === DatasetCollectionTypeEnum.folder) {
         result.push(...findDescendantFileIds(String(child._id)));
       } else {
         result.push({
           id: new Types.ObjectId(String(child._id)),
-          tableSchemaExist: child.tableSchema?.exist
+          tableSchemaExist: child.tableSchema?.exist,
+          trainingStatus: child.trainingStatus
         });
       }
     }
@@ -106,14 +132,15 @@ async function preloadAllCollections(
 ): Promise<CollectionCacheItem[]> {
   const collections = await MongoDatasetCollection.find(
     { teamId, datasetId, deleteTime: null },
-    { _id: 1, parentId: 1, type: 1, 'tableSchema.exist': 1 }
+    { _id: 1, parentId: 1, type: 1, 'tableSchema.exist': 1, trainingStatus: 1 }
   ).lean();
 
   return collections.map((c) => ({
     _id: String(c._id),
     parentId: c.parentId ? String(c.parentId) : null,
     type: c.type,
-    tableSchema: c.tableSchema
+    tableSchema: c.tableSchema,
+    trainingStatus: c.trainingStatus
   }));
 }
 
@@ -183,17 +210,25 @@ async function computeFolderMatchingStatuses(
     dataResult.map((item: DataAggResult) => [String(item._id), item])
   );
 
+  // 创建 trainingStatus 映射
+  const trainingStatusMap = new Map<string, `${CollectionTrainingStatusEnum}` | undefined>();
+  childItems.forEach((item) => {
+    trainingStatusMap.set(String(item.id), item.trainingStatus);
+  });
+
   const childStatuses: CollectionStatusEnum[] = childIds.map((id: Types.ObjectId) => {
     const idStr = String(id);
     const training = trainingMap.get(idStr);
     const data = dataMap.get(idStr);
     const tableSchemaExist = tableSchemaExistMap.get(idStr);
+    const trainingStatus = trainingStatusMap.get(idStr);
 
     return getFileStatus({
       dataAmount: data?.count || 0,
       trainingAmount: training?.count || 0,
       hasError: training?.hasError || false,
-      tableSchemaExist
+      tableSchemaExist,
+      trainingStatus
     });
   });
 
@@ -271,6 +306,7 @@ async function handler(
     rawLink: 1,
     tags: 1,
     externalFileId: 1,
+    trainingStatus: 1,
     ...(isDatabaseDataset ? { tableSchema: 1 } : {}),
     ...(isStructureDocument ? { metadata: 1 } : {})
   };
@@ -310,7 +346,12 @@ async function handler(
           status:
             item.type === DatasetCollectionTypeEnum.folder
               ? CollectionStatusEnum.ready
-              : CollectionStatusEnum.training,
+              : getFileStatus({
+                  dataAmount: 0,
+                  trainingAmount: 0,
+                  hasError: false,
+                  trainingStatus: item.trainingStatus
+                }),
           permission,
           ...(isDatabaseDataset && item.tableSchema
             ? { tableSchemaDescription: item.tableSchema.description }
@@ -524,7 +565,8 @@ async function handleFieldSort({
         dataAmount,
         trainingAmount,
         hasError,
-        tableSchemaExist: item.tableSchema?.exist
+        tableSchemaExist: item.tableSchema?.exist,
+        trainingStatus: item.trainingStatus
       });
       return {
         ...item,
@@ -663,7 +705,7 @@ async function handleDataAmountSortOrStatusFilter({
       }
     },
 
-    // 计算状态
+    // 计算状态（优先使用持久化的 trainingStatus，兼容旧数据）
     {
       $addFields: {
         status: {
@@ -680,9 +722,20 @@ async function handleDataAmountSortOrStatusFilter({
                     then: CollectionStatusEnum.error,
                     else: {
                       $cond: {
-                        if: { $gt: ['$trainingAmount', 0] },
+                        if: {
+                          $and: [
+                            { $ifNull: ['$trainingStatus', false] },
+                            { $ne: ['$trainingStatus', CollectionTrainingStatusEnum.ready] }
+                          ]
+                        },
                         then: CollectionStatusEnum.training,
-                        else: CollectionStatusEnum.ready
+                        else: {
+                          $cond: {
+                            if: { $gt: ['$trainingAmount', 0] },
+                            then: CollectionStatusEnum.training,
+                            else: CollectionStatusEnum.ready
+                          }
+                        }
                       }
                     }
                   }
@@ -918,7 +971,8 @@ async function handleStatusFilterWithMemoryPagination({
         dataAmount: dataAmountVal,
         trainingAmount: trainingAmountVal,
         hasError: hasErrorVal,
-        tableSchemaExist: item.tableSchema?.exist
+        tableSchemaExist: item.tableSchema?.exist,
+        trainingStatus: item.trainingStatus
       });
       return {
         ...item,

@@ -1,7 +1,10 @@
 import { connectionMongo, getMongoModel } from '../../../common/mongo';
 const { Schema } = connectionMongo;
 import { type DatasetCollectionSchemaType } from '@fastgpt/global/core/dataset/type.d';
-import { DatasetCollectionTypeMap } from '@fastgpt/global/core/dataset/constants';
+import {
+  DatasetCollectionTypeMap,
+  CollectionTrainingStatusEnum
+} from '@fastgpt/global/core/dataset/constants';
 import { ChunkSettings, DatasetCollectionName } from '../schema';
 import {
   TeamCollectionName,
@@ -146,7 +149,14 @@ const DatasetCollectionSchema = new Schema({
   apiFileParentId: String,
 
   // Chunk settings
-  ...ChunkSettings
+  ...ChunkSettings,
+
+  // Training status (persistent state for chunk/enhance/ready)
+  trainingStatus: {
+    type: String,
+    enum: Object.values(CollectionTrainingStatusEnum),
+    default: CollectionTrainingStatusEnum.chunking
+  }
 });
 
 DatasetCollectionSchema.virtual('dataset', {

@@ -35,7 +35,8 @@ export async function pushDataListToTrainingQueue({
   billId,
   mode = TrainingModeEnum.chunk,
   indexSize,
-  session
+  session,
+  isEnhanceIndex = false
 }: PushDataToTrainingQueueProps): Promise<PushDatasetDataResponse> {
   // ✅ 双向互斥检查 (1/2): 训练入口检查是否有同义词处理任务
   // 说明: 此检查确保 chunk/qa/auto 等训练任务不会与 synonymStandardize/synonymRestore 并发
@@ -147,7 +148,8 @@ export async function pushDataListToTrainingQueue({
           weight: weight ?? 0,
           indexes: item.indexes,
           ...(item.metadata && { dataMetadata: item.metadata }),
-          retryCount: 5
+          retryCount: 5,
+          isEnhanceIndex
         })),
         {
           session,

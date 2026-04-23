@@ -5,7 +5,8 @@ import {
   DatasetCollectionDataProcessModeEnum,
   DatasetCollectionTypeEnum,
   DatasetSourceReadTypeEnum,
-  TrainingModeEnum
+  TrainingModeEnum,
+  CollectionTrainingStatusEnum
 } from '@fastgpt/global/core/dataset/constants';
 import type {
   DatasetCollectionSchemaType,
@@ -27,6 +28,8 @@ import { pushDataListToTrainingQueue } from '@fastgpt/service/core/dataset/train
 import { DatasetDataIndexTypeEnum } from '@fastgpt/global/core/dataset/data/constants';
 import { mongoSessionRun } from '@fastgpt/service/common/mongo/sessionRun';
 import { MongoDatasetCollection } from '@fastgpt/service/core/dataset/collection/schema';
+import { MongoDatasetData } from '@fastgpt/service/core/dataset/data/schema';
+import { MongoDatasetDataText } from '@fastgpt/service/core/dataset/data/dataTextSchema';
 import { hashStr } from '@fastgpt/global/common/string/tools';
 import { POST } from '@fastgpt/service/common/api/plusRequest';
 import { pushLLMTrainingUsage } from '@fastgpt/service/support/wallet/usage/controller';
@@ -320,18 +323,26 @@ const runParseQueue = async ({
         }
 
         await mongoSessionRun(async (session) => {
-          // 5. Update collection title(Link)
+          // 5. Clean up old data for idempotency (before pushing new training data)
+          await Promise.all([
+            MongoDatasetTraining.deleteMany({ collectionId: collection._id }, { session }),
+            MongoDatasetData.deleteMany({ collectionId: collection._id }, { session }),
+            MongoDatasetDataText.deleteMany({ collectionId: collection._id }, { session })
+          ]);
+
+          // 6. Update collection title(Link) and trainingStatus
           await MongoDatasetCollection.updateOne(
             { _id: collection._id },
             {
               ...(title && collection.type === DatasetCollectionTypeEnum.link && { name: title }),
               rawTextLength: resultText.length,
-              hashRawText: hashStr(resultText)
+              hashRawText: hashStr(resultText),
+              trainingStatus: CollectionTrainingStatusEnum.chunking
             },
             { session }
           );
 
-          // 6. Push to chunk queue
+          // 7. Push to chunk queue
           const trainingData = chunks.map((item, index) => ({
             ...item,
             indexes: item.indexes?.map((text) => ({
@@ -356,7 +367,7 @@ const runParseQueue = async ({
             session
           });
 
-          // 7. Delete task
+          // 8. Delete task
           try {
             await MongoDatasetTraining.deleteOne(
               {
@@ -386,6 +397,24 @@ const runParseQueue = async ({
             }
           }
         });
+
+        // Delete old vector data (outside transaction since vector DB doesn't support MongoDB sessions)
+        try {
+          const { deleteDatasetDataVector } = await import(
+            '@fastgpt/service/common/vectorDB/controller'
+          );
+          const { DatasetVectorTableName } = await import(
+            '@fastgpt/service/common/vectorDB/constants'
+          );
+          await deleteDatasetDataVector({
+            teamId: data.teamId,
+            datasetIds: [String(dataset._id)],
+            collectionIds: [String(collection._id)],
+            tableName: DatasetVectorTableName
+          });
+        } catch (vectorErr: any) {
+          addLog.warn(`[${queueName}] Failed to delete old vector data`, getErrText(vectorErr));
+        }
 
         addLog.debug(`[${queueName}] Finish`, {
           time: Date.now() - startTime
