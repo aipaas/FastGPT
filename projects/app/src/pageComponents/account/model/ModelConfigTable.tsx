@@ -59,6 +59,7 @@ const ModelTable = ({ Tab }: { Tab: React.ReactNode }) => {
   const { defaultModels, feConfigs, getModelProviders, getModelProvider } = useSystemStore();
 
   const isRoot = userInfo?.username === 'root';
+  const isTeamOwner = userInfo?.team?.role === 'owner' || isRoot;
 
   const [provider, setProvider] = useState<string | ''>('');
   const providerList = useRef<{ label: React.ReactNode; value: string | '' }[]>([
@@ -317,19 +318,21 @@ const ModelTable = ({ Tab }: { Tab: React.ReactNode }) => {
 
   return (
     <>
-      {isRoot && (
-        <Flex alignItems={'center'}>
-          {Tab}
-          <Box flex={1} />
-          <Button variant={'whiteBase'} mr={2} onClick={onOpenDefaultModel}>
-            {t('account:model.default_model')}
-          </Button>
-          <Button variant={'whiteBase'} mr={2} onClick={onOpenJsonConfig}>
-            {t('account:model.json_config')}
-          </Button>
-          <AddModelButton onCreate={onCreateModel} />
-        </Flex>
-      )}
+      <Flex alignItems={'center'}>
+        {Tab}
+        <Box flex={1} />
+        {isRoot && (
+          <>
+            <Button variant={'whiteBase'} mr={2} onClick={onOpenDefaultModel}>
+              {t('account:model.default_model')}
+            </Button>
+            <Button variant={'whiteBase'} mr={2} onClick={onOpenJsonConfig}>
+              {t('account:model.json_config')}
+            </Button>
+          </>
+        )}
+        <AddModelButton onCreate={onCreateModel} />
+      </Flex>
       <MyBox flex={'1 0 0'} isLoading={isLoading}>
         <Flex flexDirection={'column'} h={'100%'}>
           <Flex>
@@ -425,6 +428,16 @@ const ModelTable = ({ Tab }: { Tab: React.ReactNode }) => {
                         {item.toolChoice && (
                           <MyTag type="borderFill" colorSchema="adora" py={0.5}>
                             {t('account:model.tool_choice_tag')}
+                          </MyTag>
+                        )}
+                        {item.isGlobal && (
+                          <MyTag type="borderFill" colorSchema="green" py={0.5}>
+                            全局
+                          </MyTag>
+                        )}
+                        {!item.isGlobal && item.isCustom && (
+                          <MyTag type="borderFill" colorSchema="gray" py={0.5}>
+                            私有
                           </MyTag>
                         )}
                       </HStack>
