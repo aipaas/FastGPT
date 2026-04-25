@@ -669,5 +669,22 @@
   "featured_app": "Featured app",
   "normal_app": "Standard app",
   "dataset_index_config": "Index Config",
-  "dataset_index_config_title": "Dataset Index Configuration"
+  "dataset_index_config_title": "Dataset Index Configuration",
+  "experience_url_required": "Experience URL is required.",
+  "input_app_name": "Enter app name",
+  "recommend_text": "Recommended text",
+  "add_recommend_text": "Add recommended text (up to 16 characters)",
+  "intro": "Description",
+  "add_app_intro": "Add description (up to 100 characters)",
+  "experience_url": "Experience URL",
+  "experience_url_placeholder": "Enter the app's published link for marketplace preview",
+  "invalid_url": "Please enter a valid URL (starting with http:// or https://)",
+  "is_market_featured": "Set as featured app",
+  "is_market_featured_tip": "Featured apps can be previewed but not duplicated by users",
+  "promote_tags": "Promotion tags",
+  "promote_tags_desc": "Users with the following tags will see the \"Recommended\" badge",
+  "select_user_tag": "Select user tags",
+  "hide_tags": "Hide tags",
+  "hide_tags_desc": "Users with the following tags will not see this app",
+  "featured": "Featured"
 }
