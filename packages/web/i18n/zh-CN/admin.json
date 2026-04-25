@@ -669,5 +669,22 @@
   "featured_app": "精选应用",
   "normal_app": "普通应用",
   "dataset_index_config": "索引配置",
-  "dataset_index_config_title": "知识库索引配置"
+  "dataset_index_config_title": "知识库索引配置",
+  "experience_url_required": "体验地址为必填项",
+  "input_app_name": "请输入应用名称",
+  "recommend_text": "推荐语",
+  "add_recommend_text": "为这个应用添加一个推荐语（16字以内）",
+  "intro": "简介",
+  "add_app_intro": "为这个应用添加一个介绍（100字以内）",
+  "experience_url": "体验地址",
+  "experience_url_placeholder": "请填写应用的发布链接，可供用户在应用市场体验效果",
+  "invalid_url": "请输入有效的 URL（以 http:// 或 https:// 开头）",
+  "is_market_featured": "是否设置为精选应用",
+  "is_market_featured_tip": "设置为精选应用后，用户仅可体验，不可直接复制",
+  "promote_tags": "推荐标签",
+  "promote_tags_desc": "拥有以下标签的用户会看到\"推荐\"标识",
+  "select_user_tag": "选择用户标签",
+  "hide_tags": "隐藏标签",
+  "hide_tags_desc": "拥有以下标签的用户将完全看不到此应用",
+  "featured": "精选"
 }

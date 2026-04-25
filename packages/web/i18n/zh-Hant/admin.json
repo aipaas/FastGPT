@@ -669,5 +669,22 @@
   "featured_app": "精選應用",
   "normal_app": "普通應用",
   "dataset_index_config": "索引配置",
-  "dataset_index_config_title": "知識庫索引配置"
+  "dataset_index_config_title": "知識庫索引配置",
+  "experience_url_required": "體驗地址為必填項",
+  "input_app_name": "請輸入應用名稱",
+  "recommend_text": "推薦語",
+  "add_recommend_text": "為這個應用添加一個推薦語（16字以內）",
+  "intro": "簡介",
+  "add_app_intro": "為這個應用添加一個介紹（100字以內）",
+  "experience_url": "體驗地址",
+  "experience_url_placeholder": "請填寫應用的發佈連結，可供用戶在應用市場體驗效果",
+  "invalid_url": "請輸入有效的 URL（以 http:// 或 https:// 開頭）",
+  "is_market_featured": "是否設定為精選應用",
+  "is_market_featured_tip": "設定為精選應用後，用戶僅可體驗，不可直接複製",
+  "promote_tags": "推薦標籤",
+  "promote_tags_desc": "擁有以下標籤的用戶會看到\"推薦\"標識",
+  "select_user_tag": "選擇用戶標籤",
+  "hide_tags": "隱藏標籤",
+  "hide_tags_desc": "擁有以下標籤的用戶將完全看不到此應用",
+  "featured": "精選"
 }
