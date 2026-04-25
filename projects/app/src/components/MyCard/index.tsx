@@ -3,8 +3,8 @@ import Avatar from '@fastgpt/web/components/common/Avatar';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import { useTranslation } from 'next-i18next';
 import MyTag from '@fastgpt/web/components/common/Tag/index';
-import EllipsisTooltip from '@fastgpt/web/components/common/EllipsisTooltip';
-import React from 'react';
+import MyTooltip from '@fastgpt/web/components/common/MyTooltip';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 
 type MyCardProps = {
   avatar: string;
@@ -32,6 +32,20 @@ const MyCard = ({
   onClick
 }: MyCardProps) => {
   const { t } = useTranslation();
+
+  const introRef = useRef<HTMLDivElement>(null);
+  const [introOverflowed, setIntroOverflowed] = useState(false);
+
+  const checkOverflow = () => {
+    const el = introRef.current;
+    if (!el) return;
+    const clamp = Number(window.getComputedStyle(el).getPropertyValue('-webkit-line-clamp'));
+    setIntroOverflowed(
+      clamp > 1 ? el.clientHeight < el.scrollHeight : el.clientWidth < el.scrollWidth
+    );
+  };
+
+  useLayoutEffect(checkOverflow, [intro]);
 
   const handleClick = () => {
     if (isMarketFeatured) {
@@ -125,10 +139,8 @@ const MyCard = ({
         </Flex>
 
         {/* 简介 */}
-        <EllipsisTooltip
-          label={intro || ''}
-          lineClamp={2}
-          tooltipLabel={
+        <MyTooltip
+          label={
             <Box lineHeight={'24px'}>
               {isMarketFeatured && (
                 <Flex color="myGray.500" alignItems={'center'} mt="4px">
@@ -138,19 +150,32 @@ const MyCard = ({
                   </Text>
                 </Flex>
               )}
-              <Text fontSize={'12px'} color={'myWhite.1000'}>
-                {intro}
-              </Text>
+              {introOverflowed && (
+                <Text fontSize={'12px'} color={'myWhite.1000'}>
+                  {intro}
+                </Text>
+              )}
             </Box>
           }
-          flex="1"
-          mt="12px"
-          mb="36px"
-          fontSize="12px"
-          lineHeight="20px"
-          color="myWhite.900"
-          tooltipProps={{ maxW: '350px' }}
-        />
+          isDisabled={!isMarketFeatured && !introOverflowed}
+          hasArrow
+          maxW="350px"
+        >
+          <Box
+            ref={introRef}
+            onMouseEnter={checkOverflow}
+            flex="1"
+            mt="12px"
+            mb="36px"
+            fontSize="12px"
+            lineHeight="20px"
+            color="myWhite.900"
+            overflow="hidden"
+            sx={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 }}
+          >
+            {intro}
+          </Box>
+        </MyTooltip>
 
         {/* 底部：贡献者 */}
         {/* 用绝对定位，避免介绍不存在时位置不对 */}
