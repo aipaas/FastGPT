@@ -47,6 +47,7 @@ import MyBox from '@fastgpt/web/components/common/MyBox';
 export type HeaderControlProps = {
   appId: string;
   showSourceSelector?: boolean;
+  showDatePicker?: boolean;
   chatSources: ChatSourceEnum[];
   setChatSources: (value: ChatSourceEnum[]) => void;
   isSelectAllSource: boolean;
@@ -335,18 +336,7 @@ const LogChart = ({
 
   return (
     <MyBox isLoading={loading} display={'flex'} flexDir={'column'} h={'full'}>
-      <HeaderControl
-        px={px}
-        appId={appId}
-        chatSources={chatSources}
-        setChatSources={setChatSources}
-        isSelectAllSource={isSelectAllSource}
-        setIsSelectAllSource={setIsSelectAllSource}
-        dateRange={dateRange}
-        setDateRange={setDateRange}
-        showSourceSelector={showSourceSelector}
-      />
-      <Flex flexDir={'column'} flex={'1 0 0'} h={0} overflowY={'auto'} px={px}>
+      <Flex flexDir={'column'} flex={'1 0 0'} h={0} overflowY={'auto'} px={px} pt={2}>
         <TotalData appId={appId} />
         <Accordion defaultIndex={[0, 1, 2]} allowMultiple reduceMotion>
           <AccordionItem border={'none'}>

@@ -3,7 +3,6 @@ import {
   Button,
   Flex,
   HStack,
-  Input,
   Table,
   TableContainer,
   Tbody,
@@ -15,29 +14,8 @@ import {
 } from '@chakra-ui/react';
 import type { ChatSourceEnum } from '@fastgpt/global/core/chat/constants';
 import { ChatSourceMap } from '@fastgpt/global/core/chat/constants';
-import MultipleSelect, {
-  useMultipleSelect
-} from '@fastgpt/web/components/common/MySelect/MultipleSelect';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
-import DateRangePicker from '@fastgpt/web/components/common/DateRangePicker';
-import { useScrollPagination } from '@fastgpt/web/hooks/useScrollPagination';
-import { getTeamMembers } from '@/web/support/user/team/api';
-import Avatar from '@fastgpt/web/components/common/Avatar';
-import { useLocalStorageState } from 'ahooks';
-import { getLogKeys } from '@/web/core/app/api/log';
-import type { AppLogKeysType } from '@fastgpt/global/core/app/logs/type';
-import { useRequest } from '@fastgpt/web/hooks/useRequest';
-import {
-  AppLogKeysEnum,
-  AppLogKeysEnumMap,
-  DefaultAppLogKeys
-} from '@fastgpt/global/core/app/logs/constants';
-import { isEqual } from 'lodash';
-import SyncLogKeysPopover from './SyncLogKeysPopover';
-import LogKeysConfigPopover from './LogKeysConfigPopover';
-import PopoverConfirm from '@fastgpt/web/components/common/MyPopover/PopoverConfirm';
-import { downloadFetch } from '@/web/common/system/utils';
 import { usePagination } from '@fastgpt/web/hooks/usePagination';
 import { getAppChatLogs } from '@/web/core/app/api/log';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
@@ -47,140 +25,48 @@ import UserBox from '@fastgpt/web/components/common/UserBox';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import EmptyTip from '@fastgpt/web/components/common/EmptyTip';
 import dynamic from 'next/dynamic';
-import type { HeaderControlProps } from './LogChart';
 import FeedbackTypeFilter from './FeedbackTypeFilter';
-import UserIpTypeFilter, { type UserIpTypeValue } from './UserIpTypeFilter';
-import { useSystemStore } from '@/web/common/system/useSystemStore';
+import UserIpTypeFilter from './UserIpTypeFilter';
 import MyBox from '@fastgpt/web/components/common/MyBox';
-import { useContextSelector } from 'use-context-selector';
-import { AppContext } from '../context';
 import { useMemoEnhance } from '@fastgpt/web/hooks/useMemoEnhance';
 import { batchDeleteChatHistories } from '@/web/core/chat/history/api';
 import { useTableMultipleSelect } from '@fastgpt/web/hooks/useTableMultipleSelect';
 import MyIconButton from '@fastgpt/web/components/common/Icon/button';
 import { useConfirm } from '@fastgpt/web/hooks/useConfirm';
+import PopoverConfirm from '@fastgpt/web/components/common/MyPopover/PopoverConfirm';
+import { AppLogKeysEnum } from '@fastgpt/global/core/app/logs/constants';
+import { useRequest } from '@fastgpt/web/hooks/useRequest';
+import { useLogsFilter } from './context';
 
 const DetailLogsModal = dynamic(() => import('./DetailLogsModal'));
 
-const LogTable = ({
-  appId,
-  chatSources,
-  setChatSources,
-  isSelectAllSource,
-  setIsSelectAllSource,
-  dateRange,
-  setDateRange,
-  showSourceSelector = true,
-  px = [4, 8]
-}: HeaderControlProps) => {
+type LogTableProps = {
+  appId: string;
+  px?: [number, number];
+};
+
+const LogTable = ({ appId, px = [4, 8] }: LogTableProps) => {
   const { t } = useTranslation();
-  const { feConfigs } = useSystemStore();
+
+  const {
+    chatSources,
+    isSelectAllSource,
+    dateRange,
+    selectTmbIds,
+    isSelectAllTmb,
+    chatSearch,
+    logKeys,
+    feedbackType,
+    setFeedbackType,
+    unreadOnly,
+    setUnreadOnly,
+    userIpType,
+    setUserIpType,
+    setLogsTotal
+  } = useLogsFilter();
 
   const [detailLogsId, setDetailLogsId] = useState<string>();
-  const appName = useContextSelector(AppContext, (v) => v.appDetail.name);
-  const [feedbackType, setFeedbackType] = useState<'all' | 'has_feedback' | 'good' | 'bad'>('all');
-  const [unreadOnly, setUnreadOnly] = useState<boolean>(false);
-  const [userIpType, setUserIpType] = useState<UserIpTypeValue>('all');
 
-  // source
-  const sourceList = useMemo(
-    () =>
-      Object.entries(ChatSourceMap).map(([key, value]) => ({
-        label: t(value.name as any),
-        value: key as ChatSourceEnum
-      })),
-    [t]
-  );
-
-  // member
-  const [tmbInputValue, setTmbInputValue] = useState('');
-  const { data: members, ScrollData: TmbScrollData } = useScrollPagination(getTeamMembers, {
-    params: { searchKey: tmbInputValue },
-    refreshDeps: [tmbInputValue],
-    disabled: !feConfigs?.isPlus
-  });
-  const tmbList = useMemo(
-    () =>
-      members.map((item) => ({
-        label: (
-          <HStack spacing={1}>
-            <Avatar src={item.avatar} w={'1.2rem'} rounded={'full'} />
-            <Box color={'myGray.900'} className="textEllipsis">
-              {item.memberName}
-            </Box>
-          </HStack>
-        ),
-        value: item.tmbId
-      })),
-    [members]
-  );
-  const {
-    value: selectTmbIds,
-    setValue: setSelectTmbIds,
-    isSelectAll: isSelectAllTmb,
-    setIsSelectAll: setIsSelectAllTmb
-  } = useMultipleSelect<string>([], true);
-
-  // chat
-  const [chatSearch, setChatSearch] = useState('');
-
-  // log keys
-  const [logKeys = DefaultAppLogKeys, setLogKeys] = useLocalStorageState<AppLogKeysType[]>(
-    `app_log_keys_${appId}`
-  );
-  const { runAsync: fetchLogKeys, data: teamLogKeys } = useRequest(
-    async () => {
-      return getLogKeys({ appId });
-    },
-    {
-      manual: false,
-      refreshDeps: [appId],
-      onSuccess: (res) => {
-        if (logKeys.length > 0) return;
-        if (res.logKeys.length > 0) {
-          setLogKeys(res.logKeys);
-        } else if (res.logKeys.length === 0) {
-          setLogKeys(DefaultAppLogKeys);
-        }
-      }
-    }
-  );
-  const showSyncPopover = useMemo(() => {
-    const teamLogKeysList = (
-      teamLogKeys?.logKeys?.length ? teamLogKeys?.logKeys : DefaultAppLogKeys
-    ).filter((item) => item.enable);
-    const personalLogKeysList = logKeys.filter((item) => item.enable);
-    return !isEqual(teamLogKeysList, personalLogKeysList);
-  }, [teamLogKeys, logKeys]);
-
-  const { runAsync: exportLogs } = useRequest(async () => {
-    const enabledKeys = logKeys.filter((item) => item.enable).map((item) => item.key);
-    const headerTitle = enabledKeys.map((k) => t(AppLogKeysEnumMap[k])).join(',');
-    await downloadFetch({
-      url: '/api/core/app/logs/exportLogs',
-      filename: t('app:export_log_filename', { name: appName }),
-      body: {
-        appId,
-        dateStart: dayjs(dateRange.from || new Date()).format(),
-        dateEnd: dayjs(dateRange.to || new Date()).format(),
-        sources: isSelectAllSource ? undefined : chatSources,
-        tmbIds: isSelectAllTmb ? undefined : selectTmbIds,
-        chatSearch,
-        title: `${headerTitle},${t('app:logs_keys_chatDetails')}`,
-        logKeys: enabledKeys,
-        sourcesMap: Object.fromEntries(
-          Object.entries(ChatSourceMap).map(([key, config]) => [
-            key,
-            {
-              label: t(config.name as any)
-            }
-          ])
-        ),
-        feedbackType,
-        unreadOnly
-      }
-    });
-  });
   const params = useMemoEnhance(
     () => ({
       appId,
@@ -219,6 +105,10 @@ const LogTable = ({
     params,
     refreshDeps: [params]
   });
+
+  useEffect(() => {
+    setLogsTotal(total);
+  }, [total, setLogsTotal]);
 
   const {
     selectedItems,
@@ -438,139 +328,6 @@ const LogTable = ({
 
   return (
     <MyBox isLoading={isLoading} display={'flex'} flexDir={'column'} h={'full'} px={px}>
-      <Flex alignItems={'center'} gap={3} flexWrap={'wrap'}>
-        {showSourceSelector && (
-          <Flex>
-            <MultipleSelect<ChatSourceEnum>
-              list={sourceList}
-              value={chatSources}
-              onSelect={setChatSources}
-              isSelectAll={isSelectAllSource}
-              setIsSelectAll={setIsSelectAllSource}
-              h={10}
-              w={'200px'}
-              rounded={'8px'}
-              tagStyle={{
-                px: 1,
-                py: 1,
-                borderRadius: 'sm',
-                bg: 'myGray.100',
-                color: 'myGray.900'
-              }}
-              borderColor={'myGray.200'}
-              formLabel={t('app:logs_source')}
-              formLabelFontSize={'sm'}
-            />
-          </Flex>
-        )}
-        <Flex>
-          <DateRangePicker
-            defaultDate={dateRange}
-            onSuccess={(date) => {
-              setDateRange(date);
-            }}
-            bg={'white'}
-            h={10}
-            flex={'0 1 250px'}
-            rounded={'8px'}
-            borderColor={'myGray.200'}
-            formLabel={t('app:logs_date')}
-            _hover={{
-              borderColor: 'primary.300'
-            }}
-          />
-        </Flex>
-        {feConfigs?.isPlus && (
-          <Flex>
-            <MultipleSelect<string>
-              list={tmbList}
-              value={selectTmbIds}
-              onSelect={(val) => {
-                setSelectTmbIds(val as string[]);
-              }}
-              ScrollData={TmbScrollData}
-              isSelectAll={isSelectAllTmb}
-              setIsSelectAll={setIsSelectAllTmb}
-              h={10}
-              w={' 226px'}
-              rounded={'8px'}
-              formLabelFontSize={'sm'}
-              formLabel={t('common:member')}
-              tagStyle={{
-                px: 1,
-                borderRadius: 'sm',
-                bg: 'myGray.100',
-                w: '76px'
-              }}
-              inputValue={tmbInputValue}
-              setInputValue={setTmbInputValue}
-            />
-          </Flex>
-        )}
-        <Flex
-          flex={'0 1 230px'}
-          h={10}
-          alignItems={'center'}
-          rounded={'8px'}
-          border={'1px solid'}
-          borderColor={'myGray.200'}
-          _focusWithin={{
-            borderColor: 'primary.600',
-            boxShadow: '0 0 0 2.4px rgba(51, 112, 255, 0.15)'
-          }}
-          pl={3}
-        >
-          <Box rounded={'8px'} bg={'white'} fontSize={'sm'} border={'none'} whiteSpace={'nowrap'}>
-            {t('common:Search')}
-          </Box>
-          <Box w={'1px'} h={'12px'} bg={'myGray.200'} mx={2} />
-          <Input
-            placeholder={t('app:logs_search_chat')}
-            value={chatSearch}
-            onChange={(e) => setChatSearch(e.target.value)}
-            fontSize={'sm'}
-            border={'none'}
-            pl={0}
-            _focus={{
-              boxShadow: 'none'
-            }}
-            _placeholder={{
-              fontSize: 'sm'
-            }}
-          />
-        </Flex>
-
-        <Box flex={'1'} />
-        {showSyncPopover && (
-          <SyncLogKeysPopover
-            appId={appId}
-            logKeys={logKeys}
-            setLogKeys={setLogKeys}
-            teamLogKeys={teamLogKeys?.logKeys?.length ? teamLogKeys?.logKeys : DefaultAppLogKeys}
-            fetchLogKeys={fetchLogKeys}
-          />
-        )}
-        <LogKeysConfigPopover
-          logKeysList={logKeys.filter((item) => {
-            if (
-              (item.key === AppLogKeysEnum.SOURCE && !showSourceSelector) ||
-              item.key === AppLogKeysEnum.OPTIMIZED_COUNT
-            ) {
-              return false;
-            }
-            return true;
-          })}
-          setLogKeysList={setLogKeys}
-        />
-
-        <PopoverConfirm
-          Trigger={<Button size={'md'}>{t('common:Export')}</Button>}
-          showCancel
-          content={t('app:logs_export_confirm_tip', { total })}
-          onConfirm={exportLogs}
-        />
-      </Flex>
-
       <TableContainer mt={[2, 4]} flex={'1 0 0'} overflowY={'auto'}>
         <Table variant={'simple'} fontSize={'sm'}>
           <Thead>
