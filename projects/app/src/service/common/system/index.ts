@@ -119,7 +119,7 @@ const defaultFeConfigs: FastGPTFeConfigsType = {
     websiteSyncLimitMinuted: 0
   },
   scripts: [],
-  favicon: '/favicon.ico',
+  favicon: '/icon/huaneng-logo.png',
   uploadFileMaxSize: 500,
   chineseRedirectUrl: process.env.CHINESE_IP_REDIRECT_URL || ''
 };

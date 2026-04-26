@@ -109,7 +109,7 @@
   "setting.home.home_tab_title": "首页标题",
   "setting.home.home_tab_title_placeholder": "请输入首页标题",
   "setting.home.slogan": "Slogan",
-  "setting.home.slogan.default": "你好👋，我是 FastGPT ! 请问有什么可以帮你？",
+  "setting.home.slogan.default": "你好👋，我是华能AI助手！请问有什么可以帮你？",
   "setting.home.slogan_placeholder": "请输入 Slogan",
   "setting.home.title": "首页配置",
   "setting.incorrect_plan": "当前套餐不支持该功能，请升级订阅套餐",

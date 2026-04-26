@@ -48,7 +48,7 @@ const HomepageSetting = ({ Header, onDiagramShow }: Props) => {
       return {
         slogan: data?.slogan || t('chat:setting.home.slogan.default'),
         dialogTips: data?.dialogTips || t('chat:setting.home.dialogue_tips.default'),
-        homeTabTitle: data?.homeTabTitle || 'FastGPT',
+        homeTabTitle: data?.homeTabTitle || '华能AI助手',
         selectedTools: data?.selectedTools || [],
         wideLogoUrl: data?.wideLogoUrl,
         squareLogoUrl: data?.squareLogoUrl
@@ -252,17 +252,6 @@ const HomepageSetting = ({ Header, onDiagramShow }: Props) => {
             <Box fontWeight={'500'}>
               <Flex fontWeight={'500'} fontSize="14px" mb={2} alignItems={'center'} gap={2}>
                 <Box>{t('chat:setting.home.slogan')}</Box>
-
-                <Button
-                  variant={'link'}
-                  size={'sm'}
-                  color={'primary.600'}
-                  _hover={{ textDecoration: 'none', color: 'primary.400' }}
-                  _active={{ color: 'primary.600' }}
-                  onClick={() => onDiagramShow(true)}
-                >
-                  {t('chat:setting.home.diagram')}
-                </Button>
               </Flex>
 
               <Box>
@@ -277,17 +266,6 @@ const HomepageSetting = ({ Header, onDiagramShow }: Props) => {
             <Box fontWeight={'500'}>
               <Flex fontWeight={'500'} fontSize="14px" mb={2} alignItems={'center'} gap={2}>
                 <Box>{t('chat:setting.home.dialogue_tips')}</Box>
-
-                <Button
-                  variant={'link'}
-                  size={'sm'}
-                  color={'primary.600'}
-                  _hover={{ textDecoration: 'none', color: 'primary.400' }}
-                  _active={{ color: 'primary.600' }}
-                  onClick={() => onDiagramShow(true)}
-                >
-                  {t('chat:setting.home.diagram')}
-                </Button>
               </Flex>
 
               <Box>
@@ -322,17 +300,6 @@ const HomepageSetting = ({ Header, onDiagramShow }: Props) => {
                 <Box fontWeight={'500'}>
                   <Flex fontWeight={'500'} fontSize="14px" mb={2} alignItems={'center'} gap={2}>
                     <Box>{t('chat:setting.home.home_tab_title')}</Box>
-
-                    <Button
-                      variant={'link'}
-                      size={'sm'}
-                      color={'primary.600'}
-                      _hover={{ textDecoration: 'none', color: 'primary.400' }}
-                      _active={{ color: 'primary.600' }}
-                      onClick={() => onDiagramShow(true)}
-                    >
-                      {t('chat:setting.home.diagram')}
-                    </Button>
                   </Flex>
 
                   <Box>
@@ -348,17 +315,6 @@ const HomepageSetting = ({ Header, onDiagramShow }: Props) => {
                 <Box fontWeight={'500'}>
                   <Flex fontWeight={'500'} fontSize="14px" alignItems={'center'} gap={2} mb={2}>
                     <Box>{t('chat:setting.copyright.logo')}</Box>
-
-                    <Button
-                      variant={'link'}
-                      size={'sm'}
-                      color={'primary.600'}
-                      _hover={{ textDecoration: 'none', color: 'primary.400' }}
-                      _active={{ color: 'primary.600' }}
-                      onClick={() => onDiagramShow(true)}
-                    >
-                      {t('chat:setting.copyright.diagram')}
-                    </Button>
                   </Flex>
 
                   <Grid
