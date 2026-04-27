@@ -66,10 +66,7 @@ const EditForm = ({
   const showSandbox = feConfigs.show_agent_sandbox;
 
   const selectDatasets = useMemo(() => appForm?.dataset?.datasets, [appForm]);
-  const datasetVectorModel = useMemo(
-    () => selectDatasets[0]?.vectorModel?.model,
-    [selectDatasets]
-  );
+  const datasetVectorModel = useMemo(() => selectDatasets[0]?.vectorModel?.model, [selectDatasets]);
 
   // 知识库向量模型切换时，联动重置 embeddingModel
   const prevDatasetVectorModelRef = useRef<string | undefined>(undefined);

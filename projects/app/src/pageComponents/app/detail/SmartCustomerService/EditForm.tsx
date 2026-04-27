@@ -49,7 +49,10 @@ import {
 } from '@fastgpt/global/core/dataset/constants';
 import { isDatabaseDataset } from '@/pageComponents/dataset/utils/index';
 import MyTextarea from '@/components/common/Textarea/MyTextarea';
-import { type AppChatConfigType, type AppDatasetSearchParamsType } from '@fastgpt/global/core/app/type';
+import {
+  type AppChatConfigType,
+  type AppDatasetSearchParamsType
+} from '@fastgpt/global/core/app/type';
 import { getEmbeddingModelSelectList } from '@/web/core/app/utils';
 import SfRadio from '@/components/SF/SfRadio';
 import SfLeftRadio from '@/components/SF/SfLeftRadio';
@@ -128,10 +131,7 @@ const EditForm = ({
   const { llmModelList, embeddingModelList, reRankModelList, defaultModels } = useSystemStore();
 
   // 从选中知识库中获取向量模型 ID（所有知识库限制使用同一向量模型）
-  const datasetVectorModel = useMemo(
-    () => selectDatasets[0]?.vectorModel?.model,
-    [selectDatasets]
-  );
+  const datasetVectorModel = useMemo(() => selectDatasets[0]?.vectorModel?.model, [selectDatasets]);
 
   // 向量模型可选项：知识库为空时展示空列表；否则展示与知识库向量模型匹配的模型
   const embeddingModelSelectList = useMemo(
@@ -484,9 +484,7 @@ const EditForm = ({
               />
             </Box>
           </FormItem>
-          <FormItem
-            label={t('app:smart_customer_service_rerank_model')}
-          >
+          <FormItem label={t('app:smart_customer_service_rerank_model')}>
             <Box flex={1}>
               <AIModelSelector
                 h={'32px'}
