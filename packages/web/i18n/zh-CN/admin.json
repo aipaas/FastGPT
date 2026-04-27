@@ -679,7 +679,7 @@
   "experience_url": "体验地址",
   "experience_url_placeholder": "请填写应用的发布链接，可供用户在应用市场体验效果",
   "invalid_url": "请输入有效的 URL（以 http:// 或 https:// 开头）",
-  "is_market_featured": "是否设置为精选应用",
+  "is_market_featured": "设为精选应用",
   "is_market_featured_tip": "设置为精选应用后，用户仅可体验，不可直接复制",
   "promote_tags": "推荐标签",
   "promote_tags_desc": "拥有以下标签的用户会看到\"推荐\"标识",
