@@ -86,7 +86,7 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
       successToast: t('common:update_success')
     }
   );
-  const { llmModelList } = useSystemStore();
+  const { llmModelList, feConfigs } = useSystemStore();
   const evalModelList = useMemo(() => {
     return llmModelList.filter((item) => item.useInEvaluation);
   }, [llmModelList]);
@@ -262,25 +262,27 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
               </Flex>
             </Alert>
             {/* 评测模型选择 */}
-            <HStack w={'100%'}>
-              <FormLabel required>
-                <Text fontSize="14px" fontWeight="medium" color="myGray.900" mb={2}>
-                  {t('dashboard_evaluation:evaluation_model')}
-                </Text>
-              </FormLabel>
-              <Box flex={1}>
-                <AIModelSelector
-                  bg="myGray.50"
-                  value={evaluationModel}
-                  list={evalModelList.map((item) => ({
-                    value: item.model,
-                    label: item.name
-                  }))}
-                  onChange={(value) => setEvaluationModel(value)}
-                  placeholder={t('dashboard_evaluation:select_evaluation_model')}
-                />
-              </Box>
-            </HStack>
+            {feConfigs?.show_evaluation && (
+              <HStack w={'100%'}>
+                <FormLabel required>
+                  <Text fontSize="14px" fontWeight="medium" color="myGray.900" mb={2}>
+                    {t('dashboard_evaluation:evaluation_model')}
+                  </Text>
+                </FormLabel>
+                <Box flex={1}>
+                  <AIModelSelector
+                    bg="myGray.50"
+                    value={evaluationModel}
+                    list={evalModelList.map((item) => ({
+                      value: item.model,
+                      label: item.name
+                    }))}
+                    onChange={(value) => setEvaluationModel(value)}
+                    placeholder={t('dashboard_evaluation:select_evaluation_model')}
+                  />
+                </Box>
+              </HStack>
+            )}
           </VStack>
         </ModalBody>
         <ModalFooter>

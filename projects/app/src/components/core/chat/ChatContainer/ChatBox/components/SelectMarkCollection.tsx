@@ -10,6 +10,7 @@ import type { FileSelection } from './FilesCascader';
 import EvaluationDatasetSelector from './EvaluationDatasetSelector';
 import { getEvaluationList } from '@/web/core/evaluation/task';
 import { useUserStore } from '@/web/support/user/useUserStore';
+import { useSystemStore } from '@/web/common/system/useSystemStore';
 
 const InputDataModal = dynamic(() => import('@/pageComponents/dataset/detail/InputDataModal'));
 
@@ -40,6 +41,7 @@ const SelectMarkCollection = ({
   const { t } = useTranslation();
   const router = useRouter();
   const { userInfo } = useUserStore();
+  const { feConfigs } = useSystemStore();
 
   // 从路由查询参数获取appId
   const appId = useMemo(() => {
@@ -132,7 +134,7 @@ const SelectMarkCollection = ({
       >
         <ModalBody flex={'1 0 0'} overflowY={'auto'} p={6}>
           <VStack spacing={4} align="stretch">
-            {hasEvaluationPermission && (
+            {feConfigs?.show_evaluation && hasEvaluationPermission && (
               <EvaluationDatasetSelector
                 value={selectedEvaluationDataset}
                 onChange={handleEvaluationDatasetChange}
