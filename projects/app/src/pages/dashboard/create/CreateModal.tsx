@@ -66,7 +66,7 @@ const CreateModal = ({
       refreshDeps: [type]
     }
   );
-  const templateList = templateData?.list ?? [];
+  const templateList = (templateData?.list ?? []).filter((v) => !v.isMarketFeatured);
 
   const { register, setValue, watch, handleSubmit } = useForm<FormType>({
     defaultValues: {
