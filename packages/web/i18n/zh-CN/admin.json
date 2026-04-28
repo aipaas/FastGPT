@@ -675,7 +675,7 @@
   "recommend_text": "推荐语",
   "add_recommend_text": "为这个应用添加一个推荐语（16字以内）",
   "intro": "简介",
-  "add_app_intro": "为这个应用添加一个介绍（100字以内）",
+  "add_app_intro": "为这个应用添加一个介绍（500字以内）",
   "experience_url": "体验地址",
   "experience_url_placeholder": "请填写应用的发布链接，可供用户在应用市场体验效果",
   "invalid_url": "请输入有效的 URL（以 http:// 或 https:// 开头）",
