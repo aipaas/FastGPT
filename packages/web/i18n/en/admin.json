@@ -675,7 +675,7 @@
   "recommend_text": "Recommended text",
   "add_recommend_text": "Add recommended text (up to 16 characters)",
   "intro": "Description",
-  "add_app_intro": "Add description (up to 100 characters)",
+  "add_app_intro": "Add description (up to 500 characters)",
   "experience_url": "Experience URL",
   "experience_url_placeholder": "Enter the app's published link for marketplace preview",
   "invalid_url": "Please enter a valid URL (starting with http:// or https://)",
