@@ -204,22 +204,87 @@ export async function createAgentSandbox(
     //   - calls provider.ensureRunning() to ensure container is running (handles stopped→running)
     const client = await getSandboxClient({ sandboxId: existingInstance.sandboxId });
 
-    const reusedSkillIds = existingInstance.metadata?.skillIds
-      ? existingInstance.metadata.skillIds.map(String)
-      : skillIds;
-    const { skills, versionMap } = await fetchSkillsWithVersionMap(reusedSkillIds, teamId);
+    // Fetch skills for current skillIds and discover what's deployed
+    const { skills, versionMap } = await fetchSkillsWithVersionMap(skillIds, teamId);
+    const deployedSkills = await discoverSkillsInSandbox(client.provider, defaults.workDirectory);
+
+    // Sync: diff current skillIds with what was previously deployed
+    const existingDeployedIds = new Set((existingInstance.metadata?.skillIds || []).map(String));
+    const currentIds = new Set(skillIds.map(String));
+    const skillIdsToAdd = [...currentIds].filter((id) => !existingDeployedIds.has(id));
+    const skillIdsToRemove = [...existingDeployedIds].filter((id) => !currentIds.has(id));
+
+    // Deploy missing skills
+    if (skillIdsToAdd.length > 0) {
+      onProgress?.({ sandboxId: sessionId, phase: 'deployingSkills' });
+      const { skills: newSkills, versionMap: newVersionMap } = await fetchSkillsWithVersionMap(
+        skillIdsToAdd,
+        teamId
+      );
+      const deployable = newSkills.filter(
+        (s) => newVersionMap.get(String(s._id)) && s.currentStorage
+      );
+      if (deployable.length > 0) {
+        await deploySkillsToSandbox(
+          client.provider,
+          deployable,
+          newVersionMap,
+          defaults.workDirectory,
+          onProgress,
+          sessionId
+        );
+      }
+    }
+
+    // Remove stale skills — match deployed skill by name from MongoDB
+    if (skillIdsToRemove.length > 0) {
+      const skillsToRemove = await MongoAgentSkills.find({
+        _id: { $in: skillIdsToRemove },
+        teamId
+      }).lean();
+      const removeNames = new Set(skillsToRemove.map((s) => s.name));
+      for (const deployed of deployedSkills) {
+        if (removeNames.has(deployed.name) && deployed.directory) {
+          try {
+            await client.provider.execute(`rm -rf "${deployed.directory}"`);
+            logger.info('[Agent Sandbox] Removed stale skill directory', {
+              name: deployed.name,
+              directory: deployed.directory
+            });
+          } catch (err) {
+            logger.error('[Agent Sandbox] Failed to remove stale skill directory', {
+              name: deployed.name,
+              error: err
+            });
+          }
+        }
+      }
+    }
+
+    // Update metadata if skills changed
+    if (skillIdsToAdd.length > 0 || skillIdsToRemove.length > 0) {
+      await MongoSandboxInstance.updateOne(
+        { sandboxId: existingInstance.sandboxId },
+        { $set: { 'metadata.skillIds': skillIds } }
+      );
+    }
+
+    // Re-discover deployed skills when the set changed
+    const finalDeployedSkills =
+      skillIdsToAdd.length > 0 || skillIdsToRemove.length > 0
+        ? await discoverSkillsInSandbox(client.provider, defaults.workDirectory)
+        : deployedSkills;
 
     onProgress?.({ sandboxId: sessionId, phase: 'ready', isWarmStart: true });
     const mergedSkills = skills.map((skill) =>
       mergeSkillWithVersion(skill.toJSON(), versionMap.get(String(skill._id)))
     );
-    const deployedSkills = await discoverSkillsInSandbox(client.provider, defaults.workDirectory);
     return {
       sandbox: client.provider,
       providerSandboxId: existingInstance.sandboxId,
       sessionId,
       skills: mergedSkills,
-      deployedSkills,
+      deployedSkills: finalDeployedSkills,
       workDirectory: defaults.workDirectory,
       isReady: true
     };
