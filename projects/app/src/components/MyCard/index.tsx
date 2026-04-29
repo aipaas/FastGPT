@@ -35,9 +35,11 @@ const MyCard = ({
 
   const handleClick = () => {
     if (isMarketFeatured) {
-      if (experienceUrl) {
-        window.open(experienceUrl, '_blank');
-      }
+      if (experienceUrl) window.open(experienceUrl, '_blank');
+      return;
+    }
+    if (experienceUrl) {
+      window.open(experienceUrl, '_blank');
       return;
     }
     onClick?.();
