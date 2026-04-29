@@ -43,6 +43,13 @@ TABLE_CONFIG = {
         "fields": ["db_type", "db_version", "link", "login_info", "maintainer", "remark"],
         "owner_field": "maintainer",
     },
+    "fastgpt_auto_update_configs": {
+        "model": m.FastGPTAutoUpdateConfig,
+        "create_schema": s.FastGPTAutoUpdateConfigCreate,
+        "response_schema": s.FastGPTAutoUpdateConfigResponse,
+        "fields": ["env_ip", "enabled", "cron_hour", "cron_minute", "branch", "last_run_time", "last_run_status", "creator", "created_at", "remark"],
+        "owner_field": "creator",
+    },
 }
 
 # ---- FK options endpoints (registered first to avoid path conflicts) ----
@@ -81,6 +88,12 @@ def model_options(db: Session = Depends(get_db)):
             "creator": row.creator or '',
         })
     return result
+
+
+@router.get("/fastgpt_auto_update_configs/options")
+def fastgpt_auto_update_config_options(db: Session = Depends(get_db)):
+    rows = db.query(m.FastGPTAutoUpdateConfig.id, m.FastGPTAutoUpdateConfig.env_ip).all()
+    return [{"id": r.id, "env_ip": r.env_ip} for r in rows]
 
 
 # ---- Generic CRUD with permission control ----

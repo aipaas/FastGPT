@@ -2,7 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**v0.2.4.9**
+当前版本：**v0.2.4.10**
 
 ## 功能特性
 
@@ -12,6 +12,7 @@ AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金�
 - **权限控制**：3 级角色（root / admin / user），基于 JWT 的认证体系
 - **一键部署**：直接调用 HCI REST API 全流程部署 FastGPT 环境虚拟机，SSE 实时日志输出
 - **IP 探活**：部署前验证目标主机可达性
+- **定时自动更新**：配置定时任务，每天自动查询 Bello 获取最新构建包并更新指定 FastGPT 环境
 
 ## 技术栈
 
@@ -30,22 +31,24 @@ AI_Builder_ENV/
 │   ├── app/
 │   │   ├── main.py          # FastAPI 入口
 │   │   ├── auth.py          # JWT 认证
-│   │   ├── models.py        # ORM 模型（6 张表）
+│   │   ├── models.py        # ORM 模型（7 张表）
 │   │   ├── schemas.py       # Pydantic 数据模型
 │   │   ├── database.py      # 数据库连接与初始化
 │   │   └── routers/
 │   │       ├── auth.py      # 认证路由
 │   │       ├── crud.py      # CRUD 路由
 │   │       ├── deploy.py    # 部署路由（SSE）
-│   │       └── model_config.py  # 模型探测与配置路由
+│   │       ├── model_config.py  # 模型探测与配置路由
+│   │       └── auto_update.py  # 定时自动更新路由
 │   └── tools/
 │       ├── fastgpt_deploy.py          # FastGPT SSH 更新工具
-│       └── fastgpt_bello_deploy.py    # HCI 环境部署工具（直调 HCI API）
+│       ├── fastgpt_bello_deploy.py    # HCI 环境部署工具（直调 HCI API）
+│       └── scheduler.py               # 定时任务调度器
 ├── frontend/
 │   └── src/
 │       ├── api/             # axios 封装（auth/crud/deploy/model_config）
 │       ├── stores/          # Pinia 状态（auth/table/theme）
-│       ├── components/      # Vue 组件（16 个）
+│       ├── components/      # Vue 组件
 │       └── types/           # TypeScript 类型定义
 ├── data/                    # SQLite 数据库文件
 ├── changelogs/              # 详细版本记录
@@ -118,10 +121,13 @@ make dev-frontend  # http://localhost:5173（代理到 21554）
 | 部署 | `POST /api/fastgpt-bello-deploy` | HCI 环境部署（SSE 流） |
 | 模型 | `POST /api/model-probe` | 模型接口探测（curl） |
 | 模型 | `POST /api/fastgpt-model-config` | 将模型配置到 FastGPT 环境 |
+| 自动更新 | `POST /api/fastgpt_auto_update_configs/{id}/toggle` | 启用/禁用定时任务 |
+| 自动更新 | `POST /api/fastgpt_auto_update_configs/{id}/run-now` | 手动触发立即更新 |
+| 自动更新 | `GET /api/fastgpt_auto_update_configs/jobs` | 查询调度器任务列表 |
 | 工具 | `GET /api/ping/<ip>` | IP 探活检测 |
 | 工具 | `GET /api/models/options` | 模型列表（按类型分组） |
 
-数据表：`bare_metals` / `models` / `hci` / `fastgpt_envs` / `databases` / `users`
+数据表：`bare_metals` / `models` / `hci` / `fastgpt_envs` / `databases` / `users` / `fastgpt_auto_update_configs`
 
 ## 权限说明
 
@@ -137,6 +143,7 @@ make dev-frontend  # http://localhost:5173（代理到 21554）
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| [0.2.4.10](changelogs/v0.2.4.10.md) | 2026-04-29 | FastGPT定时自动更新：每天自动查询Bello获取最新构建包并更新指定环境 |
 | [0.2.4.9](changelogs/v0.2.4.9.md) | 2026-04-28 | VMA下载目录从内存改为磁盘 + 部署后自动清理残留文件 |
 | [0.2.4.8](changelogs/v0.2.4.8.md) | 2026-04-20 | FastGPT模型配置工具：下拉选项中备注模型创建人 |
 | [0.2.4.7](changelogs/v0.2.4.7.md) | 2026-04-09 | FastGPT更新工具修复：HTTP下载镜像tar后自动import到containerd，导入失败阻断helm upgrade |

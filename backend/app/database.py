@@ -62,6 +62,7 @@ SEED_USERS = [
 
 def init_db():
     """Create all tables that don't exist yet."""
+    from . import models  # noqa: F401 — ensure all tables are registered before create_all
     Base.metadata.create_all(bind=engine)
 
     # Add 'creator' column to bare_metals and models if missing (migration)
@@ -88,6 +89,20 @@ def init_db():
                     )
                 )
                 conn.commit()
+
+    # 迁移 fastgpt_auto_update_configs 表结构
+    try:
+        fau_cols = [c["name"] for c in insp.get_columns("fastgpt_auto_update_configs")]
+        if "branch" not in fau_cols:
+            with engine.connect() as conn:
+                conn.execute(__import__("sqlalchemy").text(
+                    "ALTER TABLE fastgpt_auto_update_configs ADD COLUMN branch TEXT DEFAULT 'aipaas-develop-1.3.0'"
+                ))
+                conn.commit()
+    except Exception:
+        pass
+
+    seed_users()
 
 
 def seed_users():
@@ -117,6 +132,5 @@ def seed_users():
         db.close()
 
 
-from . import models  # noqa: F401 — ensure all tables are registered before create_all
-init_db()
-seed_users()
+# 不在模块加载时初始化，改为在 main.py startup_event 中调用
+# init_db()

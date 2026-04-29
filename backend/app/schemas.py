@@ -100,6 +100,30 @@ class DatabaseResponse(DatabaseCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ---------- FastGPTAutoUpdateConfig ----------
+class FastGPTAutoUpdateConfigCreate(BaseModel):
+    env_ip: str = ""
+    cron_hour: int = 3
+    cron_minute: int = 0
+    branch: str = "aipaas-develop-1.3.0"  # 前端传递的分支
+    remark: str = ""
+
+
+class FastGPTAutoUpdateConfigResponse(BaseModel):
+    id: int
+    env_ip: str = ""
+    enabled: int = 0
+    cron_hour: int = 3
+    cron_minute: int = 0
+    branch: str = "aipaas-develop-1.3.0"
+    last_run_time: str = ""
+    last_run_status: str = ""
+    creator: str = ""
+    created_at: str = ""
+    remark: str = ""
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ---------- Auth ----------
 class LoginRequest(BaseModel):
     username: str

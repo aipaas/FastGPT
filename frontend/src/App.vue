@@ -94,6 +94,12 @@ function openAdd() {
       form[col.key] = auth.name
     }
   })
+  // 定时更新配置默认值
+  if (table.activeTab === 'fastgpt_auto_update_configs') {
+    form.cron_hour = 3
+    form.cron_minute = 0
+    form.branch = 'aipaas-develop-1.3.0'
+  }
   table.loadOptions()
   showForm.value = true
 }
@@ -101,6 +107,12 @@ function openAdd() {
 function openEdit(row: Record<string, any>) {
   editingId.value = row.id
   table.currentColumns.forEach((col) => { form[col.key] = row[col.key] ?? '' })
+  // 定时更新配置编辑时填充字段
+  if (table.activeTab === 'fastgpt_auto_update_configs') {
+    form.cron_hour = row.cron_hour ?? 3
+    form.cron_minute = row.cron_minute ?? 0
+    form.branch = row.branch ?? 'aipaas-develop-1.3.0'
+  }
   table.loadOptions()
   showForm.value = true
 }
