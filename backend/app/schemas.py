@@ -105,7 +105,8 @@ class FastGPTAutoUpdateConfigCreate(BaseModel):
     env_ip: str = ""
     cron_hour: int = 3
     cron_minute: int = 0
-    branch: str = "aipaas-develop-1.3.0"  # 前端传递的分支
+    branch: str = "aipaas-develop-1.3.0"
+    creator: str = ""  # 自动填充当前用户
     remark: str = ""
 
 
@@ -138,6 +139,14 @@ class ChangePasswordRequest(BaseModel):
 class DeployRequest(BaseModel):
     belloUrl: str
     host: str
+    port: str = "22345"
+    user: str = "root"
+    password: str = "adminsangfornetwork"
+
+
+class AutoUpdateRequest(BaseModel):
+    host: str
+    branch: str = "aipaas-develop-1.3.0"
     port: str = "22345"
     user: str = "root"
     password: str = "adminsangfornetwork"

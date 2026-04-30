@@ -1,4 +1,4 @@
-import type { DeployForm, BelloDeployForm, LogEvent } from '../types'
+import type { DeployForm, BelloDeployForm, AutoUpdateForm, LogEvent } from '../types'
 import client from './client'
 
 export async function startDeploy(
@@ -16,6 +16,55 @@ export async function startDeploy(
     body: JSON.stringify({
       belloUrl: form.belloUrl,
       host: form.host,
+      port: form.port || '22345',
+      user: form.user || 'root',
+      password: form.password || 'adminsangfornetwork',
+    }),
+  })
+
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) {
+      onDone()
+      break
+    }
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop()!
+    for (const part of parts) {
+      const match = part.match(/^data:\s*(.+)$/m)
+      if (match) {
+        try {
+          const data: LogEvent = JSON.parse(match[1])
+          onLog(data)
+          if (data.level === 'END') {
+            onDone()
+          }
+        } catch { /* ignore parse errors */ }
+      }
+    }
+  }
+}
+
+export async function startAutoUpdate(
+  form: AutoUpdateForm,
+  onLog: (event: LogEvent) => void,
+  onDone: () => void,
+) {
+  const token = localStorage.getItem('token')
+  const response = await fetch('/api/fastgpt-auto-update', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      host: form.host,
+      branch: form.branch || 'aipaas-develop-1.3.0',
       port: form.port || '22345',
       user: form.user || 'root',
       password: form.password || 'adminsangfornetwork',

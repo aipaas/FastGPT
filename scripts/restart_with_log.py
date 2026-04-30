@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""在远程服务器重新构建前端并重启后端（带日志）"""
+
+import paramiko
+import sys
+
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+REMOTE_HOST = "10.109.96.128"
+REMOTE_PORT = 22
+REMOTE_USER = "yangjh"
+REMOTE_PASSWORD = "yjh970706"
+REMOTE_DIR = "/home/yangjh/workspace/AI_Builder_ENV"
+
+ssh = paramiko.SSHClient()
+ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+ssh.connect(REMOTE_HOST, port=REMOTE_PORT, username=REMOTE_USER, password=REMOTE_PASSWORD)
+
+print("=== 在远程服务器执行操作 ===\n", flush=True)
+
+# 1. 杀掉所有uvicorn进程
+print(">>> 杀掉旧进程...", flush=True)
+stdin, stdout, stderr = ssh.exec_command(f"pkill -f 'uvicorn backend.app.main:app'")
+stdout.read()
+
+# 2. 创建日志目录
+print(">>> 创建日志目录...", flush=True)
+stdin, stdout, stderr = ssh.exec_command(f"mkdir -p {REMOTE_DIR}/logs")
+stdout.read()
+
+# 3. 启动后端（带日志）
+print(">>> 启动后端服务（带日志）...", flush=True)
+stdin, stdout, stderr = ssh.exec_command(f"cd {REMOTE_DIR} && nohup backend/venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 21554 --reload > logs/backend.log 2>&1 &")
+stdout.read()
+
+# 4. 等待启动并检查
+import time
+time.sleep(3)
+
+# 5. 检查进程
+stdin, stdout, stderr = ssh.exec_command(f"ps aux | grep uvicorn | grep -v grep")
+output = ''.join(c if ord(c) < 128 else ' ' for c in stdout.read().decode())
+print("\n>>> 服务状态:", flush=True)
+print(output, flush=True)
+
+# 6. 查看启动日志
+stdin, stdout, stderr = ssh.exec_command(f"tail -50 {REMOTE_DIR}/logs/backend.log")
+output = ''.join(c if ord(c) < 128 else ' ' for c in stdout.read().decode())
+print("\n>>> 启动日志:", flush=True)
+print(output, flush=True)
+
+print("\n=== 完成 ===", flush=True)
+print("访问: http://10.109.96.128:21554", flush=True)
+
+ssh.close()

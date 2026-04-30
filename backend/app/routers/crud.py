@@ -173,11 +173,34 @@ def _make_update(table_name, config):
                 raise HTTPException(status_code=404, detail="记录不存在")
             if not _can_modify(user, row, owner_field):
                 raise HTTPException(status_code=403, detail="无权编辑此记录")
+
+            # 记录旧的调度信息（仅针对 fastgpt_auto_update_configs）
+            old_cron = None
+            if table_name == "fastgpt_auto_update_configs":
+                old_cron = (row.cron_hour, row.cron_minute, row.enabled)
+
             for key, val in body.model_dump().items():
                 # Non-root users cannot change the owner field
                 if key == owner_field and user["role"] != "root":
                     continue
                 setattr(row, key, val)
+
+            # 同步调度器（仅当触发时间或启用状态有变动时）
+            if table_name == "fastgpt_auto_update_configs":
+                new_cron = (row.cron_hour, row.cron_minute, row.enabled)
+                if old_cron != new_cron:
+                    from tools.scheduler import get_updater
+                    scheduler = get_updater()
+                    scheduler.remove_job(f"fastgpt_auto_update_{item_id}")
+                    if row.enabled:
+                        scheduler.add_job(
+                            job_id=f"fastgpt_auto_update_{item_id}",
+                            env_ip=row.env_ip,
+                            branch=row.branch,
+                            cron_hour=row.cron_hour,
+                            cron_minute=row.cron_minute,
+                        )
+
             db.commit()
             db.refresh(row)
             return row
@@ -211,6 +234,13 @@ def _make_delete(table_name, config):
             return {"success": True}
         if not _can_modify(user, row, owner_field):
             raise HTTPException(status_code=403, detail="无权删除此记录")
+
+        # 同步调度器（仅针对 fastgpt_auto_update_configs）
+        if table_name == "fastgpt_auto_update_configs":
+            from tools.scheduler import get_updater
+            scheduler = get_updater()
+            scheduler.remove_job(f"fastgpt_auto_update_{item_id}")
+
         db.delete(row)
         db.commit()
         return {"success": True}

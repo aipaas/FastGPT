@@ -11,7 +11,7 @@ export interface ColumnDef {
   hideInEdit?: boolean    // 编辑时不显示
 }
 
-export type TableName = 'bare_metals' | 'models' | 'hci' | 'fastgpt_envs' | 'databases' | 'fastgpt_auto_update_configs'
+export type TableName = 'bare_metals' | 'models' | 'hci' | 'fastgpt_envs' | 'databases'
 
 export interface TabItem {
   key: TableName
@@ -59,4 +59,12 @@ export interface BelloDeployForm {
   cpu: number
   memory: number
   vmaUrl: string
+}
+
+export interface AutoUpdateForm {
+  host: string
+  branch: string
+  port?: string
+  user?: string
+  password?: string
 }

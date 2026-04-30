@@ -27,9 +27,9 @@ app.add_middleware(
 # API routes
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(crud.router, prefix="/api", tags=["crud"])
+app.include_router(auto_update.router, prefix="/api", tags=["auto_update"])
 app.include_router(deploy.router, prefix="/api", tags=["deploy"])
 app.include_router(model_config.router, prefix="/api", tags=["model_config"])
-app.include_router(auto_update.router, prefix="/api", tags=["auto_update"])
 
 
 @app.on_event("startup")

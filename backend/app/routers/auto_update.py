@@ -5,15 +5,25 @@ FastGPT 定时自动更新管理接口
 import json
 import logging
 from typing import Optional
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
 from ..auth import get_current_user
 from ..database import get_db
 from .. import models as m
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+class AutoUpdateConfigUpdate(BaseModel):
+    env_ip: Optional[str] = None
+    cron_hour: Optional[int] = None
+    cron_minute: Optional[int] = None
+    branch: Optional[str] = None
+    remark: Optional[str] = None
 
 
 def _get_scheduler():

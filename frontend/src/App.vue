@@ -3,7 +3,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { useAuthStore } from './stores/auth'
 import { useThemeStore } from './stores/theme'
 import { useTableStore } from './stores/table'
-import { startDeploy as apiStartDeploy, startBelloDeploy as apiStartBelloDeploy } from './api/deploy'
+import { startDeploy as apiStartDeploy, startBelloDeploy as apiStartBelloDeploy, startAutoUpdate as apiStartAutoUpdate } from './api/deploy'
 import type { LogEvent, TodoItem, BelloDeployForm } from './types'
 import AppHeader from './components/AppHeader.vue'
 import ToolsPanel from './components/ToolsPanel.vue'
@@ -18,6 +18,7 @@ import BelloDeployModal from './components/BelloDeployModal.vue'
 import TodoModal from './components/TodoModal.vue'
 import ChangePasswordModal from './components/ChangePasswordModal.vue'
 import ModelConfigModal from './components/ModelConfigModal.vue'
+import ScheduledTasksModal from './components/ScheduledTasksModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -31,6 +32,7 @@ const showDeploy = ref(false)
 const showBelloDeploy = ref(false)
 const showChangePassword = ref(false)
 const showModelConfig = ref(false)
+const showScheduledTasks = ref(false)
 const editingId = ref<number | null>(null)
 const form = reactive<Record<string, any>>({})
 
@@ -41,6 +43,15 @@ const deployLogs = ref<LogEvent[]>([])
 const deployForm = reactive({
   belloUrl: '',
   host: '',
+  port: '22345',
+  user: 'root',
+  password: 'adminsangfornetwork',
+})
+
+// Auto update form (for DeployModal auto mode)
+const autoUpdateForm = reactive({
+  host: '',
+  branch: 'aipaas-develop-1.3.0',
   port: '22345',
   user: 'root',
   password: 'adminsangfornetwork',
@@ -94,12 +105,6 @@ function openAdd() {
       form[col.key] = auth.name
     }
   })
-  // 定时更新配置默认值
-  if (table.activeTab === 'fastgpt_auto_update_configs') {
-    form.cron_hour = 3
-    form.cron_minute = 0
-    form.branch = 'aipaas-develop-1.3.0'
-  }
   table.loadOptions()
   showForm.value = true
 }
@@ -107,12 +112,6 @@ function openAdd() {
 function openEdit(row: Record<string, any>) {
   editingId.value = row.id
   table.currentColumns.forEach((col) => { form[col.key] = row[col.key] ?? '' })
-  // 定时更新配置编辑时填充字段
-  if (table.activeTab === 'fastgpt_auto_update_configs') {
-    form.cron_hour = row.cron_hour ?? 3
-    form.cron_minute = row.cron_minute ?? 0
-    form.branch = row.branch ?? 'aipaas-develop-1.3.0'
-  }
   table.loadOptions()
   showForm.value = true
 }
@@ -143,6 +142,23 @@ async function handleStartDeploy() {
   try {
     await apiStartDeploy(
       deployForm,
+      (event) => { deployLogs.value.push(event) },
+      () => { deployDone.value = true },
+    )
+  } catch {
+    deployLogs.value.push({ level: 'ERROR', message: '网络错误，无法连接服务器' })
+    deployDone.value = true
+  }
+}
+
+async function handleStartAutoUpdate() {
+  // 从 DeployModal 获取自动更新表单数据
+  deploying.value = true
+  deployDone.value = false
+  deployLogs.value = [{ level: 'INFO', message: '正在启动自动更新...' }]
+  try {
+    await apiStartAutoUpdate(
+      autoUpdateForm,
       (event) => { deployLogs.value.push(event) },
       () => { deployDone.value = true },
     )
@@ -213,7 +229,12 @@ onMounted(() => {
     @show-change-password="showChangePassword = true"
   />
 
-  <ToolsPanel @open-deploy="openDeploy" @open-bello-deploy="openBelloDeploy" @open-model-config="showModelConfig = true" />
+  <ToolsPanel
+    @open-deploy="openDeploy"
+    @open-bello-deploy="openBelloDeploy"
+    @open-model-config="showModelConfig = true"
+    @open-scheduled-tasks="showScheduledTasks = true"
+  />
 
   <section class="tools-panel">
     <h2 class="tools-title">环境测试</h2>
@@ -259,7 +280,9 @@ onMounted(() => {
     :deploy-done="deployDone"
     :deploy-logs="deployLogs"
     :deploy-form="deployForm"
+    :auto-form="autoUpdateForm"
     @start="handleStartDeploy"
+    @start-auto="handleStartAutoUpdate"
     @close="closeDeploy"
   />
 
@@ -286,4 +309,6 @@ onMounted(() => {
   <ChangePasswordModal v-model:show="showChangePassword" />
 
   <ModelConfigModal v-model:show="showModelConfig" />
+
+  <ScheduledTasksModal v-model:show="showScheduledTasks" />
 </template>

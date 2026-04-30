@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-model-config': [] }>()
+const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-model-config': [], 'open-scheduled-tasks': [] }>()
 </script>
 
 <template>
@@ -31,6 +31,15 @@ const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-mod
           </svg>
         </span>
         <span class="tool-label">FastGPT模型配置</span>
+      </button>
+      <button class="tool-card" @click="emit('open-scheduled-tasks')" title="周期性任务">
+        <span class="tool-icon">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </span>
+        <span class="tool-label">周期性任务</span>
       </button>
     </div>
   </section>

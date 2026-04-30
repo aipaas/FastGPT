@@ -50,17 +50,6 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'maintainer', label: '维护人', autoFill: 'maintainer' },
     { key: 'remark', label: '备注' },
   ],
-  fastgpt_auto_update_configs: [
-    // 表单字段
-    { key: 'env_ip', label: '目标环境', type: 'fk_fastgpt_env', required: true },
-    { key: 'cron_time', label: '定时时间', type: 'cron_time' },
-    { key: 'branch', label: '升级包分支', type: 'branch_select' },
-    { key: 'remark', label: '备注' },
-    // 只在列表显示的字段
-    { key: 'enabled', label: '状态', hideInCreate: true, hideInEdit: true },
-    { key: 'last_run_time', label: '上次执行时间', hideInCreate: true, hideInEdit: true },
-    { key: 'last_run_status', label: '上次执行状态', hideInCreate: true, hideInEdit: true },
-  ],
 }
 
 export const useTableStore = defineStore('table', () => {
@@ -80,7 +69,6 @@ export const useTableStore = defineStore('table', () => {
     const labels: Record<TableName, string> = {
       bare_metals: '裸金属', models: '模型', hci: 'HCI',
       fastgpt_envs: 'FastGPT', databases: '数据库',
-      fastgpt_auto_update_configs: '定时更新',
     }
     return labels[activeTab.value] || ''
   })
@@ -150,13 +138,6 @@ export const useTableStore = defineStore('table', () => {
         ? null : val
     })
 
-    // 定时更新配置特殊处理：传递 cron_hour/cron_minute/branch
-    if (activeTab.value === 'fastgpt_auto_update_configs') {
-      body.cron_hour = form.cron_hour ?? 3
-      body.cron_minute = form.cron_minute ?? 0
-      body.branch = form.branch ?? 'aipaas-develop-1.3.0'
-    }
-
     try {
       if (editingId) {
         await updateRow(activeTab.value, editingId, body)
@@ -174,7 +155,9 @@ export const useTableStore = defineStore('table', () => {
 
   async function removeRow(id: number) {
     if (!confirm('确认删除此条记录？')) return
+
     await apiDeleteRow(activeTab.value, id)
+
     await fetchRows()
     await loadOptions()
   }

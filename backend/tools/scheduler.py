@@ -4,6 +4,7 @@ FastGPT 定时自动更新调度器
 功能：每天凌晨3点自动查询 Bello 获取当天最新包并更新指定环境
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -289,6 +290,7 @@ class FastGPTAutoUpdater:
             是否添加成功
         """
         try:
+            logger.info(f"add_job: job_id={job_id}, cron={cron_hour}:{cron_minute}")
             # 移除已存在的同名任务
             self.remove_job(job_id)
 
@@ -404,19 +406,35 @@ class FastGPTAutoUpdater:
                 logger.warning(f"[{env_ip}] 未找到当天的成功构建记录，跳过更新")
                 return
 
-            build_id = build.get("id")
-            logger.info(f"[{env_ip}] 找到最新构建: ID={build_id}")
+            platform_pack_build_id = build.get("id")
+            logger.info(f"[{env_ip}] 找到 platform-pack 构建: ID={platform_pack_build_id}")
 
-            # 2. 获取 build_item_id 并构造 URL
-            build_item_id = await asyncio.get_event_loop().run_in_executor(
-                None, lambda: get_build_item_id(build_id)
+            # 2. 获取 platform-pack 的 build_item_id
+            platform_pack_item_id = await asyncio.get_event_loop().run_in_executor(
+                None, lambda: get_build_item_id(platform_pack_build_id)
             )
-            logger.info(f"[{env_ip}] build_item_id={build_item_id}")
+            logger.info(f"[{env_ip}] platform-pack build_item_id={platform_pack_item_id}")
 
-            # 构造 URL（detail/{build_item_id} 格式会被 fetch_artifacts_from_bello 解析）
-            bello_url = f"http://bello.sangfor.com/build/detail/{build_item_id}"
+            # 3. 从依赖中找到 fastgpt-chart 工程
+            logger.info(f"[{env_ip}] 查找依赖中的 fastgpt-chart 工程...")
+            requires = await asyncio.get_event_loop().run_in_executor(
+                None, lambda: get_requires_artifacts(platform_pack_item_id)
+            )
 
-            # 3. 执行部署
+            fastgpt_chart_item_id = None
+            for item in requires:
+                if item.get("project_name") == "fastgpt-chart":
+                    fastgpt_chart_item_id = item.get("id")
+                    break
+
+            if not fastgpt_chart_item_id:
+                logger.error(f"[{env_ip}] 未在依赖中找到 fastgpt-chart 工程")
+                return
+
+            logger.info(f"[{env_ip}] 找到 fastgpt-chart build_item_id={fastgpt_chart_item_id}")
+
+            # 4. 构造 URL 并执行部署
+            bello_url = f"http://bello.sangfor.com/build/detail/{fastgpt_chart_item_id}"
             logger.info(f"[{env_ip}] 开始部署...")
 
             gen = deploy_fastgpt(bello_url, env_ip, ssh_port, ssh_user, ssh_password)
