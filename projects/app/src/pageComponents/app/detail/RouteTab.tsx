@@ -31,7 +31,9 @@ const RouteTab = () => {
             { label: t('app:chat_logs'), value: TabEnum.logs }
           ]
         : []),
-      { label: t('app:auto_learning'), value: TabEnum.autoLearn },
+      ...(appDetail.permission.isOwner
+        ? [{ label: t('app:auto_learning'), value: TabEnum.autoLearn }]
+        : []),
       ...(appDetail.permission.hasWritePer
         ? [
             {
@@ -53,6 +55,7 @@ const RouteTab = () => {
     appDetail.permission.hasManagePer,
     appDetail.permission.hasReadChatLogPer,
     appDetail.permission.hasWritePer,
+    appDetail.permission.isOwner,
     appDetail.type,
     t
   ]);
