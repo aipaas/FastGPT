@@ -13,7 +13,7 @@ snapshot_updated_at: "2026-03-23 12:42:59"
 
 | 文件 | 说明 | 维护方式 |
 |------|------|----------|
-| [component-api.md](./component-api.md) | 核心组件 API 速查 + 代码规范 | 手动维护 |
+| [component-api.md](./component-api.md) | **完整组件参考**：projects/app/src/components/ 全量组件速查 | 手动维护 |
 | [component-snapshot.md](./component-snapshot.md) | 全量组件扫描快照 | 脚本自动生成 |
 | [gen-component-guide.mjs](./gen-component-guide.mjs) | 快照生成脚本 | — |
 
@@ -23,6 +23,12 @@ snapshot_updated_at: "2026-03-23 12:42:59"
 - 编写任何前端页面或组件时
 - 需要弹窗、下拉、菜单、表格、输入框等通用 UI 时
 - 审查前端代码，检查是否存在重复造轮子的情况时
+
+## 使用流程
+
+> 出码前，先在 [component-api.md](./component-api.md) 中搜索目标组件，确认项目已有实现后直接使用。
+>
+> component-api.md 覆盖了 `projects/app/src/components/` 全部组件，从通用 UI 到核心业务组件（AI 管理、聊天、权限等）均有收录。
 
 ## 图片触发流程
 
@@ -83,5 +89,8 @@ node .claude/skills/common/skills/component-guide/gen-component-guide.mjs
 
 ---
 
-> 详细 API 示例见 [component-api.md](./component-api.md)
+> **完整组件 API 速查 + 代码规范** → [component-api.md](./component-api.md)
+> 
+> component-api.md 已全量收录 `projects/app/src/components/` 下所有组件，按目录分组，含用途说明和关键 Props。
+> 
 > 完整组件清单见 [component-snapshot.md](./component-snapshot.md)

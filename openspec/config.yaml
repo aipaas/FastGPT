@@ -1,0 +1,91 @@
+schema: spec-driven
+
+# Project inventory — projects/app 目录结构速查
+context: |
+  ## 项目入口
+  projects/app/ — 主 NextJS 应用
+  ─ server.ts — 自定义 Node 服务器（含代理、WebSocket）
+  ─ next.config.ts — 配置 Rspack/Webpack、i18n(en/zh-CN/zh-Hant)、standalone 输出
+  ─ middleware.ts — API 请求代理（dev 模式）
+  ─ data/config.json — 应用配置
+  ─ data/config.local.json — 本地覆盖配置
+
+  ## 页面路由 (pages/)
+  首页     index.tsx
+  聊天     chat/index.tsx, chat/share.tsx
+  应用     app/detail/index.tsx
+  数据集   dataset/list/index.tsx, dataset/detail/index.tsx
+  技能     skill/detail.tsx
+  仪表盘   dashboard/agent|create|evaluation|mcpServer|skill|systemTool|templateMarket|tool
+  账号     account/apikey|bill|info|model|team|setting|usage|...
+  配置     config/tool
+  登录     login/index.tsx|fastlogin|provider
+  定价     price/index.tsx
+  OpenAPI   openapi.tsx
+  404      404.tsx
+
+  ## API 路由 (pages/api/)
+  api/
+  ├── core/          # 核心业务 API
+  │   ├── ai/        #   模型管理 agent|model|record|sandbox|token|optimizePrompt
+  │   ├── app/       #   应用 CRUD|copy|tool|mcpTools|folder|logs|version|template|...
+  │   ├── chat/      #   对话 init|history|record|feedback|quote|file|correction|outLink|...
+  │   ├── dataset/   #   数据集 CRUD|collection|data|training|synonym|searchTest|...
+  │   ├── workflow/  #   工作流 debug|sandbox|optimizeCode
+  │   ├── evaluation/#   评估
+  │   ├── plugin/    #   插件
+  │   ├── sandbox/   #   沙箱
+  │   └── train/     #   训练
+  ├── support/       # 支撑系统 API
+  │   ├── user/      #   用户 account|team
+  │   ├── wallet/    #   钱包 usage
+  │   ├── outLink/   #   外链
+  │   ├── openapi/   #   OpenAPI
+  │   ├── mcp/       #   MCP
+  │   └── marketing/ #   营销
+  ├── admin/         # 管理后台（数据迁移脚本）
+  ├── mcp/app/       # MCP 应用
+  ├── plugin/        # 插件接入
+  ├── system/file|img|plugin
+  ├── v1/audio|chat, v2/chat
+  └── common|invoke|lafApi|marketplace|proApi
+
+  ## 前端组件 (src/components/)
+  components/
+  ├── common/         # 通用 UI：Modal|Textarea|folder|secret|PromptEditor|...
+  ├── core/
+  │   ├── ai/         # AI 配置：AISettingModal|ModelTable|SettingLLMModel|...
+  │   ├── app/        # 应用配置：formRender|DatasetSelect|VariableEdit|TTSSelect|...
+  │   ├── chat/       # 聊天：ChatBox|PluginRunBox|HelperBot|AIResponseBox|...
+  │   └── dataset/    # 数据集：DatasetTypeTag|QuoteItem|SelectModal|...
+  ├── support/        # 支撑：permission|user|wallet|apikey|laf|activity
+  ├── Layout/         # 布局：navbar|auth|HelperBot
+  ├── Markdown/       # 渲染引擎：代码块|Mermaid|ECharts|音视频
+  └── Select/         # 选择器：AIModelSelector|AppSelect|FileUploadModal|...
+
+  ## 页面组件 (src/pageComponents/)
+  pageComponents/account/|app/|chat/|config/|dashboard/|dataset/|login/|price/
+
+  ## 前端业务层 (src/web/)
+  web/
+  ├── core/           # 前端业务逻辑
+  │   ├── ai/|app/|chat/|dataset/|evaluation/|plugin/|skill/|workflow/
+  ├── common/         # 通用：api|file|hooks|i18n|utils|...
+  └── support/        # 支撑前端：user|wallet|mcp|openapi|outLink|...
+
+  ## 后端业务层 (src/service/)
+  service/
+  ├── core/           # 后端业务逻辑 ai|app|chat|dataset|sandbox
+  ├── support/        # 后端支撑 permission/auth|user|wallet|mcp
+  └── middleware/     # 中间件
+
+  ## 全局类型 (src/types/, src/global/)
+  types/ app.d.ts|chat.ts|user.ts|common/
+  global/ core/|support/|aiproxy/
+
+  ## 关键依赖
+  @fastgpt/global, @fastgpt/service, @fastgpt/web (workspace)
+  @chakra-ui/react, @emotion/react
+  next, @tanstack/react-query, mongoose
+  @dagrejs/dagre (工作流), @monaco-editor/react (代码编辑器)
+  @modelcontextprotocol/sdk (MCP 集成)

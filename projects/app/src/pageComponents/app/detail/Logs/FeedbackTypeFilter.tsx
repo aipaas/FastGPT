@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect } from 'react';
+import React from 'react';
 import type { ButtonProps, PlacementWithLogical } from '@chakra-ui/react';
 import {
   Checkbox,
@@ -14,9 +14,6 @@ import {
 } from '@chakra-ui/react';
 import { useTranslation } from 'next-i18next';
 import MyIcon from '@fastgpt/web/components/common/Icon';
-import { useRequest } from '@fastgpt/web/hooks/useRequest';
-import { getFeedbackRecordIds } from '@/web/core/chat/feedback/api';
-import { eventBus, EventNameEnum } from '@/web/common/utils/eventbus';
 
 type FilterProps = {
   feedbackType: 'all' | 'has_feedback' | 'good' | 'bad';
@@ -173,136 +170,3 @@ const FeedbackTypeFilter = ({
 };
 
 export default FeedbackTypeFilter;
-
-// Enhanced FeedbackTypeFilter with navigation for DetailLogsModal
-export const DetailLogsModalFeedbackTypeFilter = ({
-  feedbackType,
-  setFeedbackType,
-  unreadOnly,
-  setUnreadOnly,
-  menuButtonProps,
-  appId,
-  chatId,
-  currentRecordId,
-  onRecordChange
-}: FilterProps & {
-  appId?: string;
-  chatId?: string;
-  currentRecordId?: string;
-  onRecordChange?: (recordId: string | undefined) => void;
-}) => {
-  const { t } = useTranslation();
-
-  // Get feedback record IDs when in feedback mode
-  const { data: feedbackRecords, runAsync: loadFeedbackRecords } = useRequest(
-    async (_feedbackType = feedbackType, _unreadOnly = unreadOnly) => {
-      if (!appId || !chatId || _feedbackType === 'all') return null;
-      return await getFeedbackRecordIds({
-        appId,
-        chatId,
-        feedbackType: _feedbackType,
-        unreadOnly: _unreadOnly
-      });
-    },
-    {
-      manual: false,
-      refreshDeps: [appId, chatId]
-    }
-  );
-
-  // Calculate current position
-  const currentIndex = feedbackRecords?.dataIds.findIndex((id) => id === currentRecordId) ?? -1;
-  const currentPosition = currentIndex >= 0 ? currentIndex + 1 : 0;
-  const totalCount = feedbackRecords?.total ?? 0;
-
-  // Handle feedback type change
-  const handleFeedbackTypeChange = useCallback(
-    (type: 'all' | 'has_feedback' | 'good' | 'bad') => {
-      setFeedbackType(type);
-
-      if (type === 'all') {
-        // Switch to all records - no feedbackRecordId
-        loadFeedbackRecords(type);
-      } else {
-        loadFeedbackRecords(type).then((records) => {
-          if (!records) return;
-          // Select the last (latest) feedback record
-          const lastRecordId = records.dataIds[records.dataIds.length - 1];
-          onRecordChange?.(lastRecordId);
-        });
-      }
-    },
-    [setFeedbackType, onRecordChange, loadFeedbackRecords]
-  );
-  const handleUnreadOnlyChange = useCallback(
-    (unreadOnly: boolean) => {
-      setUnreadOnly(unreadOnly);
-      loadFeedbackRecords(feedbackType, unreadOnly).then((records) => {
-        if (!records) return;
-        // Select the last (latest) feedback record
-        const lastRecordId = records.dataIds[records.dataIds.length - 1];
-        onRecordChange?.(lastRecordId);
-      });
-    },
-    [setUnreadOnly, loadFeedbackRecords, feedbackType, onRecordChange]
-  );
-
-  // Navigation handlers
-  const handlePrev = useCallback(() => {
-    if (!feedbackRecords) return;
-    if (currentIndex > 0) {
-      onRecordChange?.(feedbackRecords.dataIds[currentIndex - 1]);
-    } else {
-      onRecordChange?.(feedbackRecords.dataIds[feedbackRecords.dataIds.length - 1]);
-    }
-  }, [feedbackRecords, currentIndex, onRecordChange]);
-
-  const handleNext = useCallback(() => {
-    if (!feedbackRecords) return;
-    if (currentIndex < (feedbackRecords?.dataIds.length ?? 0) - 1) {
-      onRecordChange?.(feedbackRecords.dataIds[currentIndex + 1]);
-    } else {
-      onRecordChange?.(feedbackRecords.dataIds[0]);
-    }
-  }, [feedbackRecords, currentIndex, onRecordChange]);
-
-  const showNavigation = appId && chatId && feedbackType !== 'all';
-
-  useEffect(() => {
-    eventBus.on(EventNameEnum.refreshFeedback, () => {
-      loadFeedbackRecords();
-    });
-    return () => {
-      eventBus.off(EventNameEnum.refreshFeedback);
-    };
-  }, []);
-
-  return (
-    <Flex alignItems={'center'} gap={3} w={'100%'}>
-      <FeedbackTypeFilter
-        feedbackType={feedbackType}
-        setFeedbackType={handleFeedbackTypeChange}
-        unreadOnly={unreadOnly}
-        setUnreadOnly={handleUnreadOnlyChange}
-        menuButtonProps={menuButtonProps}
-      />
-
-      {showNavigation && (
-        <>
-          {/* Current position indicator */}
-          <Box fontSize={'sm'} color={'myGray.600'} whiteSpace={'nowrap'} flex={1}>
-            {currentPosition}/{totalCount}
-          </Box>
-
-          {/* Previous button */}
-          <Button size="sm" w={'100px'} variant={'whiteBase'} onClick={handlePrev}>
-            {t('chat:Previous')}
-          </Button>
-          <Button size="sm" w={'100px'} variant={'whiteBase'} onClick={handleNext}>
-            {t('chat:Next')}
-          </Button>
-        </>
-      )}
-    </Flex>
-  );
-};

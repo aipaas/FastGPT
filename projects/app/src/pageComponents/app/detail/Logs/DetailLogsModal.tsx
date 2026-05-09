@@ -1,5 +1,5 @@
-import React, { useMemo, useState, useCallback } from 'react';
-import { Flex, Box, IconButton } from '@chakra-ui/react';
+import React, { useMemo, useState } from 'react';
+import { Flex, Box, IconButton, Text } from '@chakra-ui/react';
 import { useTranslation } from 'next-i18next';
 import { HUMAN_ICON } from '@fastgpt/global/common/system/constants';
 import { getInitChatInfo } from '@/web/core/chat/api';
@@ -8,10 +8,10 @@ import { AppTypeEnum } from '@fastgpt/global/core/app/constants';
 
 import dynamic from 'next/dynamic';
 import LightRowTabs from '@fastgpt/web/components/common/Tabs/LightRowTabs';
+import FillRowTabs from '@fastgpt/web/components/common/Tabs/FillRowTabs';
 import { PluginRunBoxTabEnum } from '@/components/core/chat/ChatContainer/PluginRunBox/constants';
-import { useSystem } from '@fastgpt/web/hooks/useSystem';
-import { PcHeader } from '@/pageComponents/chat/ChatHeader';
 import { GetChatTypeEnum } from '@fastgpt/global/core/chat/constants';
+import { ChatLogsFilterEnum } from '@fastgpt/global/core/chat/correction/constants';
 import ChatItemContextProvider, { ChatItemContext } from '@/web/core/chat/context/chatItemContext';
 import ChatRecordContextProvider, {
   ChatRecordContext
@@ -20,9 +20,9 @@ import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import { useContextSelector } from 'use-context-selector';
 import ChatQuoteList from '@/pageComponents/chat/ChatQuoteList';
 import { ChatTypeEnum } from '@/components/core/chat/ChatContainer/ChatBox/constants';
-import { DetailLogsModalFeedbackTypeFilter } from './FeedbackTypeFilter';
 import { useSandboxEditor, useSandboxStatus } from '@/pageComponents/chat/SandboxEditor/hook';
 import MyIcon from '@fastgpt/web/components/common/Icon';
+import CloseIcon from '@fastgpt/web/components/common/Icon/close';
 
 const PluginRunBox = dynamic(() => import('@/components/core/chat/ChatContainer/PluginRunBox'));
 const ChatBox = dynamic(() => import('@/components/core/chat/ChatContainer/ChatBox'));
@@ -33,23 +33,14 @@ type Props = {
   onClose: () => void;
 };
 
-const DetailLogsModal = ({
-  appId,
-  chatId,
-  onClose,
-
-  feedbackRecordId,
-  handleRecordChange
-}: Props & {
-  feedbackRecordId: string | undefined;
-  handleRecordChange: (recordId: string | undefined) => void;
-}) => {
+const DetailLogsModal = ({ appId, chatId, onClose }: Props) => {
   const { t } = useTranslation();
-  const { isPc } = useSystem();
 
   const [refreshTrigger, setRefreshTrigger] = useState(false);
-  const [feedbackType, setFeedbackType] = useState<'all' | 'has_feedback' | 'good' | 'bad'>('all');
-  const [unreadOnly, setUnreadOnly] = useState<boolean>(false);
+
+  const chatLogsFilter =
+    useContextSelector(ChatRecordContext, (v) => v.chatLogsFilter) ?? ChatLogsFilterEnum.all;
+  const setChatLogsFilter = useContextSelector(ChatRecordContext, (v) => v.setChatLogsFilter);
 
   const resetVariables = useContextSelector(ChatItemContext, (v) => v.resetVariables);
   const setChatBoxData = useContextSelector(ChatItemContext, (v) => v.setChatBoxData);
@@ -60,6 +51,8 @@ const DetailLogsModal = ({
 
   const chatRecords = useContextSelector(ChatRecordContext, (v) => v.chatRecords);
   const totalRecordsCount = useContextSelector(ChatRecordContext, (v) => v.totalRecordsCount);
+  const goodTotal = useContextSelector(ChatRecordContext, (v) => v.goodTotal || 0);
+  const badTotal = useContextSelector(ChatRecordContext, (v) => v.badTotal || 0);
 
   const { data: chat } = useRequest(
     async () => {
@@ -84,7 +77,6 @@ const DetailLogsModal = ({
   );
 
   const title = chat?.title;
-  const chatModels = chat?.app?.chatModels;
   const isPlugin = chat?.app.type === AppTypeEnum.workflowTool;
 
   // Sandbox: Status Hook 负责网络同步，UI Hook 负责弹窗渲染
@@ -101,8 +93,7 @@ const DetailLogsModal = ({
         top={[0, '2%']}
         right={0}
         h={['100%', '96%']}
-        w={'100%'}
-        maxW={datasetCiteData ? ['100%', '1080px'] : ['100%', '600px']}
+        w={'960px'}
         bg={'white'}
         boxShadow={'3px 0 20px rgba(0,0,0,0.2)'}
         borderRadius={'md'}
@@ -148,104 +139,93 @@ const DetailLogsModal = ({
         ) : (
           <Flex
             alignItems={'center'}
-            px={[3, 5]}
+            px={[1, 1]}
+            w={'100%'}
+            justifyContent={'space-between'}
             h={['46px', '60px']}
             borderBottom={'base'}
             borderBottomColor={'gray.200'}
             color={'myGray.900'}
+            position={'relative'}
           >
-            {isPc ? (
-              <>
-                <PcHeader
-                  totalRecordsCount={totalRecordsCount}
-                  title={title || ''}
-                  chatModels={chatModels}
-                  chatId={chatId}
-                />
-                <Box flex={1} />
-              </>
-            ) : (
-              <>
-                <Flex px={3} alignItems={'center'} flex={'1 0 0'} w={0} justifyContent={'center'}>
-                  <Box ml={1} className="textEllipsis">
-                    {title}
-                  </Box>
-                </Flex>
-              </>
-            )}
+            {/* 左侧: 标题 */}
+            <Text maxW={'240px'} className="textEllipsis" title={title}>
+              {title}
+            </Text>
 
-            <SandboxEntryIcon size={'smSquare'} mr={2} onOpen={onOpenSandboxModal} />
-            <IconButton
-              variant={'whiteBase'}
-              size={'smSquare'}
-              aria-label="Close"
-              icon={<MyIcon name={'common/closeLight'} w={'16px'} />}
-              onClick={onClose}
+            {/* 中间: 筛选 tabs */}
+            <FillRowTabs<ChatLogsFilterEnum>
+              list={[
+                {
+                  label: `${t('app:logs_all_records')}(${totalRecordsCount})`,
+                  value: ChatLogsFilterEnum.all
+                },
+                {
+                  label: `${t('app:logs_has_good_feedback')}(${goodTotal})`,
+                  value: ChatLogsFilterEnum.good
+                },
+                {
+                  label: `${t('app:logs_has_bad_feedback')}(${badTotal})`,
+                  value: ChatLogsFilterEnum.bad
+                }
+              ]}
+              position={'absolute'}
+              transform={'translateX(-50%)'}
+              left={'50%'}
+              value={chatLogsFilter}
+              py={1}
+              onChange={(v) => setChatLogsFilter?.(v)}
             />
+
+            {/* 右侧: Sandbox + 关闭 */}
+            <Flex alignItems={'center'}>
+              <SandboxEntryIcon size={'smSquare'} mr={2} onOpen={onOpenSandboxModal} />
+              <CloseIcon onClick={onClose} />
+            </Flex>
           </Flex>
         )}
 
         {/* Chat container */}
-        <Flex pt={2} flex={'1 0 0'} h={0} flexDirection={'column'}>
-          <Flex flex={'1 0 0'} h={0}>
-            <Box flex={'1 0 0'} h={'100%'} overflow={'auto'}>
-              {isPlugin ? (
-                <Box px={5} py={2}>
-                  <PluginRunBox appId={appId} chatId={chatId} />
-                </Box>
-              ) : (
-                <ChatBox
-                  isReady
-                  appId={appId}
-                  chatId={chatId}
-                  feedbackType={'admin'}
-                  showMarkIcon
-                  showVoiceIcon={false}
-                  chatType={ChatTypeEnum.log}
-                  onTriggerRefresh={() => setRefreshTrigger((prev) => !prev)}
-                />
-              )}
-            </Box>
-
-            {datasetCiteData && (
-              <Box
-                flex={'1 0 0'}
-                w={0}
-                mr={4}
-                maxW={'460px'}
-                h={'98%'}
-                bg={'white'}
-                boxShadow={
-                  '0px 4px 10px 0px rgba(19, 51, 107, 0.10), 0px 0px 1px 0px rgba(19, 51, 107, 0.10)'
-                }
-                borderRadius={'md'}
-              >
-                <ChatQuoteList
-                  rawSearch={datasetCiteData.rawSearch}
-                  metadata={datasetCiteData.metadata}
-                  onClose={() => setCiteModalData(undefined)}
-                />
+        <Flex pt={2} flex={'1 0 0'} h={0}>
+          <Box flex={'1 0 0'} h={'100%'} overflow={'auto'}>
+            {isPlugin ? (
+              <Box px={5} py={2}>
+                <PluginRunBox appId={appId} chatId={chatId} />
               </Box>
+            ) : (
+              <ChatBox
+                isReady
+                appId={appId}
+                chatId={chatId}
+                feedbackType={'admin'}
+                showMarkIcon
+                showVoiceIcon={false}
+                chatType={ChatTypeEnum.log}
+                onTriggerRefresh={() => setRefreshTrigger((prev) => !prev)}
+              />
             )}
-          </Flex>
+          </Box>
 
-          {/* Feedback filter bar - commented out, moved to Render component */}
-          <Flex bg="white" px={6} py={3} borderTop="1px solid" borderColor="gray.200">
-            <DetailLogsModalFeedbackTypeFilter
-              feedbackType={feedbackType}
-              setFeedbackType={setFeedbackType}
-              unreadOnly={unreadOnly}
-              setUnreadOnly={setUnreadOnly}
-              appId={appId}
-              chatId={chatId}
-              currentRecordId={feedbackRecordId}
-              onRecordChange={handleRecordChange}
-              menuButtonProps={{
-                color: 'myGray.700',
-                _active: {}
-              }}
-            />
-          </Flex>
+          {datasetCiteData && (
+            <Box
+              flex={'1 0 0'}
+              w={0}
+              mr={4}
+              maxW={'460px'}
+              h={'98%'}
+              bg={'white'}
+              boxShadow={
+                '0px 4px 10px 0px rgba(19, 51, 107, 0.10), 0px 0px 1px 0px rgba(19, 51, 107, 0.10)'
+              }
+              borderRadius={'md'}
+            >
+              <ChatQuoteList
+                rawSearch={datasetCiteData.rawSearch}
+                metadata={datasetCiteData.metadata}
+                onClose={() => setCiteModalData(undefined)}
+              />
+            </Box>
+          )}
         </Flex>
       </MyBox>
 
@@ -257,7 +237,6 @@ const DetailLogsModal = ({
 
 const Render = (props: Props) => {
   const { appId, chatId } = props;
-  const [feedbackRecordId, setFeedbackRecordId] = useState<string | undefined>(undefined);
 
   const params = useMemo(() => {
     return {
@@ -269,10 +248,6 @@ const Render = (props: Props) => {
     };
   }, [appId, chatId]);
 
-  const handleRecordChange = useCallback((recordId: string | undefined) => {
-    setFeedbackRecordId(recordId);
-  }, []);
-
   return (
     <ChatItemContextProvider
       showRouteToDatasetDetail={true}
@@ -283,12 +258,8 @@ const Render = (props: Props) => {
       showSkillReferences={true}
       showWholeResponse={true}
     >
-      <ChatRecordContextProvider params={params} feedbackRecordId={feedbackRecordId}>
-        <DetailLogsModal
-          {...props}
-          feedbackRecordId={feedbackRecordId}
-          handleRecordChange={handleRecordChange}
-        />
+      <ChatRecordContextProvider params={params}>
+        <DetailLogsModal {...props} />
       </ChatRecordContextProvider>
     </ChatItemContextProvider>
   );
