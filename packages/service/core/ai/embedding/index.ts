@@ -144,16 +144,16 @@ export function formatVectors(vector: number[], normalization = false) {
   }
 
   // 超过上限，截断，并强制归一化
-  if (vector.length > 1536) {
-    logger.warn('Embedding vector dimension exceeded, truncating to 1536', {
+  if (vector.length > 2560) {
+    logger.warn('Embedding vector dimension exceeded, truncating to 2560', {
       vectorLength: vector.length,
-      limit: 1536
+      limit: 2560
     });
-    return normalizationVector(vector.slice(0, 1536));
-  } else if (vector.length < 1536) {
+    return normalizationVector(vector.slice(0, 2560));
+  } else if (vector.length < 2560) {
     const vectorLen = vector.length;
 
-    const zeroVector = new Array(1536 - vectorLen).fill(0);
+    const zeroVector = new Array(2560 - vectorLen).fill(0);
 
     vector = vector.concat(zeroVector);
   }

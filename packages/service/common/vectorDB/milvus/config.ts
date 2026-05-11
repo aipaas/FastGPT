@@ -10,7 +10,7 @@ import {
 } from '../constants';
 import { milvusVersionManager } from './version';
 
-export const MILVUS_VECTOR_DIMENSION = 1536;
+export const MILVUS_VECTOR_DIMENSION = 2560;
 export const MILVUS_TEXT_MAX_LENGTH = 65535;
 
 // Milvus 2.6+ 多语言分析器配置
