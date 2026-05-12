@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-model-config': [], 'open-scheduled-tasks': [] }>()
+const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-model-config': [], 'open-scheduled-tasks': [], 'open-mock-llm': [] }>()
 </script>
 
 <template>
@@ -40,6 +40,18 @@ const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-mod
           </svg>
         </span>
         <span class="tool-label">周期性任务</span>
+      </button>
+      <button class="tool-card" @click="emit('open-mock-llm')" title="Mock 模型">
+        <span class="tool-icon">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <path d="M8 21h8M12 17v4"/>
+            <circle cx="9" cy="10" r="1" fill="currentColor"/>
+            <circle cx="15" cy="10" r="1" fill="currentColor"/>
+            <path d="M9 13s1 1 3 1 3-1 3-1"/>
+          </svg>
+        </span>
+        <span class="tool-label">Mock 模型</span>
       </button>
     </div>
   </section>

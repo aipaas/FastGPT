@@ -1,0 +1,468 @@
+<script setup lang="ts">
+import { ref, watch, onUnmounted } from 'vue'
+import { useAuthStore } from '../stores/auth'
+import { startMockServer, stopMockServer, getAllMockStatus } from '../api/mock_llm'
+
+const props = defineProps<{ show: boolean }>()
+const emit = defineEmits<{ 'update:show': [value: boolean] }>()
+
+const auth = useAuthStore()
+
+interface MockConfig {
+  id: number
+  name: string
+  host: string
+  port: number
+  description: string
+  creator: string
+}
+
+const configs = ref<MockConfig[]>([])
+const loading = ref(false)
+const statusMap = ref<Record<string, { running: boolean; pid?: number }>>({})
+const actionLoading = ref<Record<number, boolean>>({})
+
+// 编辑表单
+const showForm = ref(false)
+const editingId = ref<number | null>(null)
+const form = ref({ name: '', host: '0.0.0.0', port: 8080, description: '' })
+
+// 状态轮询定时器
+let pollTimer: ReturnType<typeof setInterval> | null = null
+
+async function loadConfigs() {
+  loading.value = true
+  try {
+    const token = localStorage.getItem('token')
+    const res = await fetch('/api/mock_models', {
+      headers: { Authorization: `Bearer ${token || ''}` }
+    })
+    if (res.ok) configs.value = await res.json()
+  } finally {
+    loading.value = false
+  }
+}
+
+async function refreshStatus() {
+  try {
+    statusMap.value = await getAllMockStatus()
+  } catch { /* ignore */ }
+}
+
+function startPolling() {
+  if (pollTimer) return
+  refreshStatus()
+  pollTimer = setInterval(refreshStatus, 3000)
+}
+
+function stopPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+}
+
+watch(() => props.show, (val) => {
+  if (val) { loadConfigs(); startPolling() }
+  else { stopPolling() }
+})
+
+onUnmounted(stopPolling)
+
+function openAdd() {
+  editingId.value = null
+  form.value = { name: '', host: '0.0.0.0', port: 8080, description: '' }
+  showForm.value = true
+}
+
+function openEdit(row: MockConfig) {
+  editingId.value = row.id
+  form.value = { name: row.name, host: row.host, port: row.port, description: row.description }
+  showForm.value = true
+}
+
+async function handleSave() {
+  if (!form.value.name.trim()) { alert('请填写名称'); return }
+  if (!form.value.host.trim()) { alert('请填写 IP 地址'); return }
+  const token = localStorage.getItem('token')
+  const url = editingId.value ? `/api/mock_models/${editingId.value}` : '/api/mock_models'
+  const method = editingId.value ? 'PUT' : 'POST'
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
+      body: JSON.stringify(form.value)
+    })
+    if (res.ok) { showForm.value = false; loadConfigs() }
+    else { const d = await res.json().catch(() => ({})); alert(d.detail || '保存失败') }
+  } catch (e: any) { alert(e.message || '保存失败') }
+}
+
+async function handleDelete(id: number) {
+  if (!confirm('确认删除此 Mock 配置？')) return
+  const token = localStorage.getItem('token')
+  try {
+    await fetch(`/api/mock_models/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token || ''}` }
+    })
+    loadConfigs()
+  } catch (e: any) { alert(e.message || '删除失败') }
+}
+
+async function handleStart(row: MockConfig) {
+  actionLoading.value[row.id] = true
+  try {
+    await startMockServer(row.id)
+    await refreshStatus()
+  } catch (e: any) {
+    alert(e?.response?.data?.detail || e?.message || '启动失败')
+  } finally {
+    actionLoading.value[row.id] = false
+  }
+}
+
+async function handleStop(row: MockConfig) {
+  actionLoading.value[row.id] = true
+  try {
+    await stopMockServer(row.id)
+    await refreshStatus()
+  } catch (e: any) {
+    alert(e?.message || '停止失败')
+  } finally {
+    actionLoading.value[row.id] = false
+  }
+}
+
+function isRunning(id: number): boolean {
+  return !!statusMap.value[String(id)]?.running
+}
+
+function getPid(id: number): number | undefined {
+  return statusMap.value[String(id)]?.pid
+}
+
+function canEdit(row: MockConfig): boolean {
+  if (auth.role === 'root' || auth.role === 'admin') return true
+  return row.creator === auth.name
+}
+
+// 配置示例弹窗
+const showExample = ref(false)
+const exampleRow = ref<MockConfig | null>(null)
+
+function openExample(row: MockConfig) {
+  exampleRow.value = row
+  showExample.value = true
+}
+
+function displayHost(row: MockConfig) {
+  return row.host === '0.0.0.0' ? '<机器IP>' : row.host
+}
+</script>
+
+<template>
+  <div class="modal-overlay" v-if="show">
+    <div class="modal" style="width: 860px">
+      <h3>Mock 模型管理</h3>
+      <p class="subtitle">管理 Mock LLM Server 实例，支持启动/停止，用于 FastGPT 脱离真实模型测试。</p>
+
+      <div class="toolbar">
+        <button class="btn btn-primary btn-sm" @click="openAdd">新增配置</button>
+        <button class="btn btn-outline btn-sm" @click="loadConfigs(); refreshStatus()">刷新</button>
+      </div>
+
+      <div class="table-wrap" v-if="!loading">
+        <table>
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th>IP 地址</th>
+              <th>端口</th>
+              <th>状态</th>
+              <th>备注</th>
+              <th>创建人</th>
+              <th style="width:200px">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="configs.length === 0">
+              <td colspan="7" class="empty-cell">暂无配置，点击「新增配置」创建</td>
+            </tr>
+            <tr v-for="row in configs" :key="row.id">
+              <td><strong>{{ row.name || '-' }}</strong></td>
+              <td class="mono">{{ row.host }}</td>
+              <td class="mono">{{ row.port }}</td>
+              <td>
+                <span v-if="isRunning(row.id)" class="badge badge-running">
+                  运行中 <span class="pid">PID {{ getPid(row.id) }}</span>
+                </span>
+                <span v-else class="badge badge-stopped">已停止</span>
+              </td>
+              <td>{{ row.description || '-' }}</td>
+              <td>{{ row.creator || '-' }}</td>
+              <td>
+                <div class="actions">
+                  <button
+                    class="btn btn-sm btn-success"
+                    v-if="!isRunning(row.id)"
+                    :disabled="actionLoading[row.id]"
+                    @click="handleStart(row)"
+                  >
+                    {{ actionLoading[row.id] ? '启动中…' : '启动' }}
+                  </button>
+                  <button
+                    class="btn btn-sm btn-danger"
+                    v-else
+                    :disabled="actionLoading[row.id]"
+                    @click="handleStop(row)"
+                  >
+                    {{ actionLoading[row.id] ? '停止中…' : '停止' }}
+                  </button>
+                  <button
+                    class="btn btn-sm btn-outline"
+                    :disabled="!canEdit(row)"
+                    @click="openEdit(row)"
+                  >编辑</button>
+                  <button
+                    class="btn btn-sm btn-outline"
+                    @click="openExample(row)"
+                    title="查看模型配置示例"
+                  >示例</button>
+                  <button
+                    class="btn btn-sm btn-danger"
+                    :disabled="!canEdit(row) || isRunning(row.id)"
+                    :title="isRunning(row.id) ? '请先停止服务再删除' : ''"
+                    @click="handleDelete(row.id)"
+                  >删除</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-else class="loading">加载中...</div>
+
+      <div class="modal-actions">
+        <button class="btn btn-outline" @click="emit('update:show', false)">关闭</button>
+      </div>
+
+      <!-- 新增/编辑表单 -->
+      <div class="modal-overlay" v-if="showForm" @click.self="showForm = false">
+        <div class="modal" style="width: 420px">
+          <h3>{{ editingId ? '编辑 Mock 配置' : '新增 Mock 配置' }}</h3>
+          <div class="form-group">
+            <label>名称 <span style="color:var(--danger)">*</span></label>
+            <input v-model="form.name" placeholder="如：测试环境Mock" />
+          </div>
+          <div class="form-group">
+            <label>绑定 IP <span style="color:var(--danger)">*</span></label>
+            <input v-model="form.host" placeholder="0.0.0.0（监听所有网卡）或指定 IP" />
+            <small>0.0.0.0 表示监听所有网卡，填本机 IP 则仅该 IP 可访问</small>
+          </div>
+          <div class="form-group">
+            <label>端口</label>
+            <input type="number" v-model.number="form.port" min="1024" max="65535" />
+          </div>
+          <div class="form-group">
+            <label>备注</label>
+            <input v-model="form.description" placeholder="可选说明" />
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn-outline" @click="showForm = false">取消</button>
+            <button class="btn btn-primary" @click="handleSave">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 配置示例弹窗 -->
+      <div class="modal-overlay" v-if="showExample && exampleRow" @click.self="showExample = false">
+        <div class="modal" style="width: 680px">
+          <h3>{{ exampleRow.name }} — 模型配置示例</h3>
+          <p class="subtitle">
+            服务地址：<code>http://{{ displayHost(exampleRow) }}:{{ exampleRow.port }}</code>
+            <span v-if="isRunning(exampleRow.id)" class="badge-running" style="margin-left:8px;padding:1px 8px;border-radius:4px;font-size:12px">运行中</span>
+          </p>
+          <table class="tip-table">
+            <thead>
+              <tr>
+                <th>模型类型</th>
+                <th>API Base URL / 请求 URL</th>
+                <th>API Key</th>
+                <th>模型名称示例</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>大模型（LLM）</strong></td>
+                <td><code>http://{{ exampleRow.host }}:{{ exampleRow.port }}/v1</code></td>
+                <td><code>mock-key</code></td>
+                <td><code>gpt-4</code> &nbsp; <code>gpt-4o</code> &nbsp; <code>gpt-3.5-turbo</code></td>
+              </tr>
+              <tr>
+                <td><strong>Embedding 向量</strong></td>
+                <td><code>http://{{ exampleRow.host }}:{{ exampleRow.port }}/v1</code></td>
+                <td><code>mock-key</code></td>
+                <td><code>text-embedding-3-small</code> &nbsp; <code>text-embedding-ada-002</code></td>
+              </tr>
+              <tr>
+                <td><strong>Rerank 重排</strong></td>
+                <td><code>http://{{ exampleRow.host }}:{{ exampleRow.port }}/v1</code></td>
+                <td><code>mock-key</code></td>
+                <td><code>rerank-multilingual-v3.0</code></td>
+              </tr>
+              <tr>
+                <td><strong>P2T 图片转文字</strong></td>
+                <td><code>http://{{ exampleRow.host }}:{{ exampleRow.port }}/v1/pdfparse</code></td>
+                <td><code>mock-key</code></td>
+                <td>填写自定义解析服务 URL 即可，模型名不限</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="tip-note" v-if="exampleRow.host === '0.0.0.0'">
+            ⚠️ 绑定 IP 为 <code>0.0.0.0</code>（监听所有网卡），填写 FastGPT 配置时请将 <code>0.0.0.0</code> 替换为运行 Mock Server 的机器实际 IP。
+          </p>
+          <p class="tip-note" v-else>
+            API Key 填 <code>mock-key</code>（任意值均可）。三种模型共用同一 Base URL，P2T 填完整路径。
+          </p>
+          <div class="modal-actions">
+            <button class="btn btn-outline" @click="showExample = false">关闭</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.subtitle {
+  color: #888;
+  font-size: 13px;
+  margin: -8px 0 16px;
+}
+.toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.table-wrap {
+  max-height: 400px;
+  overflow-y: auto;
+}
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.table-wrap th,
+.table-wrap td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.table-wrap th {
+  background: var(--bg-secondary);
+  font-weight: 500;
+}
+.empty-cell {
+  text-align: center;
+  color: #888;
+  padding: 24px;
+}
+.mono { font-family: monospace; }
+.actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.badge-running {
+  background: #dcfce7;
+  color: #16a34a;
+}
+.badge-stopped {
+  background: var(--bg-secondary);
+  color: #888;
+}
+.pid {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.tip {
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: #eff6ff;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #1e3a5f;
+}
+.tip-title {
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #1d4ed8;
+}
+.tip-block {
+  margin-bottom: 10px;
+}
+.tip-instance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.pid-tag {
+  font-size: 11px;
+  background: #dbeafe;
+  padding: 1px 6px;
+  border-radius: 10px;
+  color: #2563eb;
+}
+.tip-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.tip-table th,
+.tip-table td {
+  padding: 4px 8px;
+  border: 1px solid #bfdbfe;
+  text-align: left;
+}
+.tip-table th {
+  background: #dbeafe;
+  font-weight: 500;
+}
+.tip-table code {
+  background: #e0f2fe;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+.tip-note {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #555;
+  line-height: 1.7;
+}
+.tip-note code {
+  background: #f1f5f9;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.loading {
+  text-align: center;
+  padding: 24px;
+  color: #888;
+}
+.form-group small {
+  display: block;
+  color: #888;
+  font-size: 11px;
+  margin-top: 3px;
+}
+</style>

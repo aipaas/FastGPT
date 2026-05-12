@@ -50,6 +50,13 @@ TABLE_CONFIG = {
         "fields": ["env_ip", "enabled", "cron_hour", "cron_minute", "branch", "last_run_time", "last_run_status", "creator", "created_at", "remark"],
         "owner_field": "creator",
     },
+    "mock_models": {
+        "model": m.MockModel,
+        "create_schema": s.MockModelCreate,
+        "response_schema": s.MockModelResponse,
+        "fields": ["name", "host", "port", "description", "creator"],
+        "owner_field": "creator",
+    },
 }
 
 # ---- FK options endpoints (registered first to avoid path conflicts) ----

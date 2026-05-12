@@ -50,6 +50,13 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'maintainer', label: '维护人', autoFill: 'maintainer' },
     { key: 'remark', label: '备注' },
   ],
+  mock_models: [
+    { key: 'name', label: '名称', required: true },
+    { key: 'host', label: 'IP 地址' },
+    { key: 'port', label: '端口' },
+    { key: 'description', label: '备注' },
+    { key: 'creator', label: '创建人', autoFill: 'creator' },
+  ],
 }
 
 export const useTableStore = defineStore('table', () => {
@@ -68,7 +75,7 @@ export const useTableStore = defineStore('table', () => {
   const currentTabLabel = computed(() => {
     const labels: Record<TableName, string> = {
       bare_metals: '裸金属', models: '模型', hci: 'HCI',
-      fastgpt_envs: 'FastGPT', databases: '数据库',
+      fastgpt_envs: 'FastGPT', databases: '数据库', mock_models: 'Mock模型',
     }
     return labels[activeTab.value] || ''
   })

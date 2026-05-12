@@ -11,7 +11,7 @@ export interface ColumnDef {
   hideInEdit?: boolean    // 编辑时不显示
 }
 
-export type TableName = 'bare_metals' | 'models' | 'hci' | 'fastgpt_envs' | 'databases'
+export type TableName = 'bare_metals' | 'models' | 'hci' | 'fastgpt_envs' | 'databases' | 'mock_models'
 
 export interface TabItem {
   key: TableName

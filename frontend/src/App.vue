@@ -19,6 +19,7 @@ import TodoModal from './components/TodoModal.vue'
 import ChangePasswordModal from './components/ChangePasswordModal.vue'
 import ModelConfigModal from './components/ModelConfigModal.vue'
 import ScheduledTasksModal from './components/ScheduledTasksModal.vue'
+import MockLLMModal from './components/MockLLMModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -32,6 +33,7 @@ const showDeploy = ref(false)
 const showBelloDeploy = ref(false)
 const showChangePassword = ref(false)
 const showModelConfig = ref(false)
+const showMockLLM = ref(false)
 const showScheduledTasks = ref(false)
 const editingId = ref<number | null>(null)
 const form = reactive<Record<string, any>>({})
@@ -234,6 +236,7 @@ onMounted(() => {
     @open-bello-deploy="openBelloDeploy"
     @open-model-config="showModelConfig = true"
     @open-scheduled-tasks="showScheduledTasks = true"
+    @open-mock-llm="showMockLLM = true"
   />
 
   <section class="tools-panel">
@@ -311,4 +314,6 @@ onMounted(() => {
   <ModelConfigModal v-model:show="showModelConfig" />
 
   <ScheduledTasksModal v-model:show="showScheduledTasks" />
+
+  <MockLLMModal v-model:show="showMockLLM" />
 </template>

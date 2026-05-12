@@ -125,6 +125,20 @@ class FastGPTAutoUpdateConfigResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ---------- MockModel ----------
+class MockModelCreate(BaseModel):
+    name: str = ""
+    host: str = "0.0.0.0"
+    port: int = 8080
+    description: str = ""
+    creator: str = ""
+
+
+class MockModelResponse(MockModelCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ---------- Auth ----------
 class LoginRequest(BaseModel):
     username: str

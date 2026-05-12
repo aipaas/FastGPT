@@ -90,3 +90,14 @@ class FastGPTAutoUpdateConfig(Base):
     creator = Column(Text, default="")
     created_at = Column(Text, default="")
     remark = Column(Text, default="")
+
+
+class MockModel(Base):
+    """Mock LLM Server 配置"""
+    __tablename__ = "mock_models"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")            # 配置名称
+    host = Column(Text, default="0.0.0.0")    # 绑定 IP
+    port = Column(Integer, default=8080)       # 端口
+    description = Column(Text, default="")     # 备注
+    creator = Column(Text, default="")
