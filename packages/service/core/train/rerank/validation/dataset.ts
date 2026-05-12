@@ -6,7 +6,7 @@ import { validateDatasetReadiness, type DatasetReadinessErrorConfig } from '../.
 const rerankErrorConfig: DatasetReadinessErrorConfig = {
   noDatasetConfigured: RerankTrainErrEnum.rerankValidationNoDatasetConfigured,
   datasetNoSynthesisIndex: RerankTrainErrEnum.rerankValidationDatasetNoSynthesisIndex,
-  insufficientChunks: RerankTrainErrEnum.rerankTaskInsufficientChunks
+  insufficientIndexes: RerankTrainErrEnum.rerankTaskInsufficientIndexes
 };
 
 /**

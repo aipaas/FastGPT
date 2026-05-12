@@ -242,6 +242,8 @@ export type SampledDataItem = {
   dataId: string;
   datasetId: string;
   collectionId: string;
+  /** Number of indexes matching the target indexType (populated when indexType is passed to sampleDataFromDataset) */
+  indexCount?: number;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -350,11 +352,15 @@ function filterToSampledItems(
 
     if (!isValidChunk(cleanedQ, config)) continue;
 
-    result.push({
+    const item: SampledDataItem = {
       dataId: doc._id.toString(),
       datasetId: doc.datasetId.toString(),
       collectionId: doc.collectionId?.toString() ?? ''
-    });
+    };
+    if (doc.indexCount != null) {
+      item.indexCount = doc.indexCount;
+    }
+    result.push(item);
   }
 
   return result;
@@ -390,32 +396,59 @@ export async function sampleDataFromDataset(
     sampleSize?: number;
     weights?: Record<string, number>;
     filterConfig?: ChunkFilterConfig;
+    /** Target index type. When provided, only chunks with this index type are sampled,
+     *  and each SampledDataItem includes the count of matching indexes. */
+    indexType?: string;
   } = {}
 ): Promise<SampledDataItem[]> {
-  const { sampleSize, datasetType = 'train', weights, filterConfig } = options;
+  const { sampleSize, datasetType = 'train', weights, filterConfig, indexType } = options;
   const config = { ...DEFAULT_FILTER_CONFIG, ...filterConfig };
 
   if (weights && !sampleSize) {
     throw new Error('sampleSize is required when weights are specified');
   }
 
-  // Only fetch _id, q, datasetId, collectionId — drop a and indexes.
-  // check 11 (indexes not empty) is pushed to the DB query via 'indexes.0': { $exists: true }.
-  const selectFields = '_id q datasetId collectionId';
-
   // Step 0 + 1: Quality filter + compute kb_count per KB
   const kbValidDocs: SampledDataItem[][] = [];
   const kbCounts: number[] = [];
 
   for (const datasetId of datasetIds) {
-    const match = {
-      datasetId: new Types.ObjectId(datasetId),
-      'indexes.0': { $exists: true }
-    };
+    addLog.info('Sampling data from dataset', { datasetId, datasetType, sampleSize, indexType });
 
-    addLog.info('Sampling data from dataset', { datasetId, datasetType, sampleSize });
+    let rawDocs: any[];
 
-    const rawDocs = await MongoDatasetData.find(match).select(selectFields).lean();
+    if (indexType) {
+      // Filter by target indexType and compute matching index count per document
+      rawDocs = await MongoDatasetData.aggregate([
+        {
+          $match: {
+            datasetId: new Types.ObjectId(datasetId),
+            'indexes.type': indexType
+          }
+        },
+        {
+          $addFields: {
+            indexCount: {
+              $size: {
+                $filter: {
+                  input: '$indexes',
+                  as: 'idx',
+                  cond: { $eq: ['$$idx.type', indexType] }
+                }
+              }
+            }
+          }
+        },
+        { $project: { _id: 1, q: 1, datasetId: 1, collectionId: 1, indexCount: 1 } }
+      ]);
+    } else {
+      // Legacy path: any chunk with at least one index (eval dataset generation etc.)
+      const match = {
+        datasetId: new Types.ObjectId(datasetId),
+        'indexes.0': { $exists: true }
+      };
+      rawDocs = await MongoDatasetData.find(match).select('_id q datasetId collectionId').lean();
+    }
 
     const validDocs = filterToSampledItems(rawDocs, config);
     const totalValid = validDocs.length;
@@ -695,17 +728,22 @@ export async function findMissingIndexType(
 }
 
 /**
- * Count total valid chunks across datasets.
- * "Valid" means the document has at least one index (indexes.0 exists).
+ * Count total valid indexes of the target type across datasets.
+ * Uses aggregation to count each matching index entry, not just documents.
  */
-export async function countValidChunksForDatasets(datasetIds: string[]): Promise<number> {
+export async function countValidIndexesForDatasets(
+  datasetIds: string[],
+  indexType: `${DatasetDataIndexTypeEnum}`
+): Promise<number> {
   let total = 0;
   for (const datasetId of datasetIds) {
-    const count = await MongoDatasetData.countDocuments({
-      datasetId,
-      'indexes.0': { $exists: true }
-    });
-    total += count;
+    const result = await MongoDatasetData.aggregate([
+      { $match: { datasetId: new Types.ObjectId(datasetId), 'indexes.type': indexType } },
+      { $unwind: '$indexes' },
+      { $match: { 'indexes.type': indexType } },
+      { $count: 'total' }
+    ]);
+    total += result[0]?.total ?? 0;
   }
   return total;
 }
@@ -716,7 +754,7 @@ export async function countValidChunksForDatasets(datasetIds: string[]): Promise
 export type DatasetReadinessErrorConfig = {
   noDatasetConfigured: string;
   datasetNoSynthesisIndex: string;
-  insufficientChunks: string;
+  insufficientIndexes: string;
 };
 
 /**
@@ -724,31 +762,31 @@ export type DatasetReadinessErrorConfig = {
  *
  * Performs two checks:
  * 1. Each dataset must have at least one document with the target index type.
- * 2. Total valid chunks across all datasets must meet the minimum threshold.
+ * 2. Total valid indexes of the target type across all datasets must meet the minimum threshold.
  *
  * @param datasetIds - Dataset IDs to validate
  * @param indexType - Target index type to look for
  * @param errorEnums - Module-specific error enum values
- * @param options.minChunkThreshold - Minimum chunk count (default: trainEnv.TRAIN_MIN_TASK_CHUNK_THRESHOLD)
+ * @param options.minIndexThreshold - Minimum index count (default: trainEnv.TRAIN_MIN_TASK_INDEX_THRESHOLD)
  * @throws Rejects with appropriate error enum value on validation failure
  */
 export async function validateDatasetReadiness(
   datasetIds: string[],
   indexType: `${DatasetDataIndexTypeEnum}`,
   errorEnums: DatasetReadinessErrorConfig,
-  options?: { minChunkThreshold?: number }
+  options?: { minIndexThreshold?: number }
 ): Promise<void> {
   if (datasetIds.length === 0) {
     return Promise.reject(errorEnums.noDatasetConfigured);
   }
 
-  const minChunkThreshold = options?.minChunkThreshold ?? trainEnv.TRAIN_MIN_TASK_CHUNK_THRESHOLD;
+  const minIndexThreshold = options?.minIndexThreshold ?? trainEnv.TRAIN_MIN_TASK_INDEX_THRESHOLD;
 
   addLog.info('Validating dataset readiness', {
     datasetCount: datasetIds.length,
     datasetIds,
     indexType,
-    minChunkThreshold
+    minIndexThreshold
   });
 
   // Check 1: index type availability
@@ -773,20 +811,20 @@ export async function validateDatasetReadiness(
     return Promise.reject(errorEnums.datasetNoSynthesisIndex);
   }
 
-  // Check 2: total chunk count threshold
-  const totalChunks = await countValidChunksForDatasets(datasetIds);
-  if (totalChunks < minChunkThreshold) {
-    addLog.warn('Dataset readiness check failed: insufficient chunks', {
+  // Check 2: total index count threshold
+  const totalIndexes = await countValidIndexesForDatasets(datasetIds, indexType);
+  if (totalIndexes < minIndexThreshold) {
+    addLog.warn('Dataset readiness check failed: insufficient indexes', {
       datasetIds,
-      totalChunks,
-      threshold: minChunkThreshold
+      totalIndexes,
+      threshold: minIndexThreshold
     });
-    return Promise.reject(errorEnums.insufficientChunks);
+    return Promise.reject(errorEnums.insufficientIndexes);
   }
 
   addLog.info('Dataset readiness validation successful', {
     validatedDatasets: datasetIds.length,
     indexType,
-    totalChunks
+    totalIndexes
   });
 }

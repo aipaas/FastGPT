@@ -70,7 +70,8 @@ export const embeddingTrainDataGenerateProcessor: Processor<
   const sampledItems = await sampleDataFromDataset(targetDatasetIds, {
     datasetType: 'train',
     sampleSize: generateConfig.sampleSize,
-    weights: generateConfig.weights
+    weights: generateConfig.weights,
+    indexType: generateConfig.indexType
   });
 
   if (sampledItems.length === 0) {
@@ -82,16 +83,18 @@ export const embeddingTrainDataGenerateProcessor: Processor<
     throw new TrainsetGenerationUnrecoverableError(error);
   }
 
-  if (sampledItems.length < trainEnv.TRAIN_MIN_CHUNK_COUNT) {
-    addLog.warn('Embedding trainset generation rejected: insufficient chunks after sampling', {
+  const totalIndexes = sampledItems.reduce((sum, item) => sum + (item.indexCount ?? 0), 0);
+  if (totalIndexes < trainEnv.TRAIN_MIN_INDEX_COUNT) {
+    addLog.warn('Embedding trainset generation rejected: insufficient indexes after sampling', {
       trainsetId,
       sampledCount: sampledItems.length,
-      required: trainEnv.TRAIN_MIN_CHUNK_COUNT
+      totalIndexes,
+      required: trainEnv.TRAIN_MIN_INDEX_COUNT
     });
     const error = createEmbeddingEnhancedError(
       null,
-      EmbeddingTrainErrEnum.embeddingTrainsetGenInsufficientChunks,
-      EmbeddingTrainSuggestionEnum.embeddingTrainsetGenInsufficientChunks
+      EmbeddingTrainErrEnum.embeddingTrainsetGenInsufficientIndexes,
+      EmbeddingTrainSuggestionEnum.embeddingTrainsetGenInsufficientIndexes
     );
     throw new TrainsetGenerationUnrecoverableError(error);
   }

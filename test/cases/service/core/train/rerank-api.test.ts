@@ -2,7 +2,7 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Use vi.hoisted to set environment variables before all module imports
 vi.hoisted(() => {
-  process.env.TRAIN_MIN_CHUNK_COUNT = '1';
+  process.env.TRAIN_MIN_INDEX_COUNT = '1';
 });
 
 import { Types } from '@fastgpt/service/common/mongo';
@@ -136,7 +136,8 @@ describe('Rerank Train Data API', () => {
         {
           datasetId: datasetId1,
           dataId: 'data_1',
-          collectionId: 'col_1'
+          collectionId: 'col_1',
+          indexCount: 1
         }
       ]);
 

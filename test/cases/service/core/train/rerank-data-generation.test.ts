@@ -2,7 +2,7 @@ import { describe, test, expect, vi, beforeEach, beforeAll, afterAll } from 'vit
 
 // Use vi.hoisted to set environment variables before all module imports
 vi.hoisted(() => {
-  process.env.TRAIN_MIN_CHUNK_COUNT = '1';
+  process.env.TRAIN_MIN_INDEX_COUNT = '1';
 });
 import {
   createManualRerankTrainData,
@@ -110,12 +110,14 @@ describe('Rerank Train Data Generation', () => {
         {
           datasetId: datasetId1,
           dataId: 'data_001',
-          collectionId: 'col_001'
+          collectionId: 'col_001',
+          indexCount: 1
         },
         {
           datasetId: datasetId2,
           dataId: 'data_002',
-          collectionId: 'col_002'
+          collectionId: 'col_002',
+          indexCount: 1
         }
       ]);
 
@@ -228,7 +230,7 @@ describe('Rerank Train Data Generation', () => {
 
       const { sampleDataFromDataset } = await import('@fastgpt/service/core/train/rerank/utils');
       (sampleDataFromDataset as any).mockResolvedValue([
-        { datasetId: datasetId1, dataId: 'data_001', collectionId: 'col_001' }
+        { datasetId: datasetId1, dataId: 'data_001', collectionId: 'col_001', indexCount: 1 }
       ]);
 
       const { buildFineTuneDataStream } = await import(
@@ -262,7 +264,7 @@ describe('Rerank Train Data Generation', () => {
 
       const { sampleDataFromDataset } = await import('@fastgpt/service/core/train/rerank/utils');
       (sampleDataFromDataset as any).mockResolvedValue([
-        { datasetId: datasetId1, dataId: 'data_001', collectionId: 'col_001' }
+        { datasetId: datasetId1, dataId: 'data_001', collectionId: 'col_001', indexCount: 1 }
       ]);
 
       const { buildFineTuneDataStream } = await import(

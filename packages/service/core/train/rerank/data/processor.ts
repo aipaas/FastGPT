@@ -70,7 +70,8 @@ export const rerankTrainDataGenerateProcessor: Processor<RerankTrainDataGenerate
   const sampledItems = await sampleDataFromDataset(targetDatasetIds, {
     datasetType: 'train',
     sampleSize: generateConfig.sampleSize,
-    weights: generateConfig.weights
+    weights: generateConfig.weights,
+    indexType: generateConfig.indexType
   });
 
   if (sampledItems.length === 0) {
@@ -82,16 +83,18 @@ export const rerankTrainDataGenerateProcessor: Processor<RerankTrainDataGenerate
     throw new TrainsetGenerationUnrecoverableError(error);
   }
 
-  if (sampledItems.length < trainEnv.TRAIN_MIN_CHUNK_COUNT) {
-    addLog.warn('Rerank trainset generation rejected: insufficient chunks after sampling', {
+  const totalIndexes = sampledItems.reduce((sum, item) => sum + (item.indexCount ?? 0), 0);
+  if (totalIndexes < trainEnv.TRAIN_MIN_INDEX_COUNT) {
+    addLog.warn('Rerank trainset generation rejected: insufficient indexes after sampling', {
       trainsetId,
       sampledCount: sampledItems.length,
-      required: trainEnv.TRAIN_MIN_CHUNK_COUNT
+      totalIndexes,
+      required: trainEnv.TRAIN_MIN_INDEX_COUNT
     });
     const error = createRerankEnhancedError(
       null,
-      RerankTrainErrEnum.rerankTrainsetGenInsufficientChunks,
-      RerankTrainSuggestionEnum.rerankTrainsetGenInsufficientChunks
+      RerankTrainErrEnum.rerankTrainsetGenInsufficientIndexes,
+      RerankTrainSuggestionEnum.rerankTrainsetGenInsufficientIndexes
     );
     throw new TrainsetGenerationUnrecoverableError(error);
   }

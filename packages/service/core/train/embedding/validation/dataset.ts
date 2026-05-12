@@ -6,7 +6,7 @@ import { validateDatasetReadiness, type DatasetReadinessErrorConfig } from '../.
 const embeddingErrorConfig: DatasetReadinessErrorConfig = {
   noDatasetConfigured: EmbeddingTrainErrEnum.embeddingValidationNoDatasetConfigured,
   datasetNoSynthesisIndex: EmbeddingTrainErrEnum.embeddingValidationDatasetNoSynthesisIndex,
-  insufficientChunks: EmbeddingTrainErrEnum.embeddingTaskInsufficientChunks
+  insufficientIndexes: EmbeddingTrainErrEnum.embeddingTaskInsufficientIndexes
 };
 
 /**

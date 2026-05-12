@@ -18,11 +18,11 @@ export const trainEnv = createEnv({
 
     // ===== Data Sampling =====
     TRAIN_DATA_SPLIT_RATIO: NumSchema.min(0).max(1).default(0.8),
-    TRAIN_MIN_CHUNK_COUNT: PositiveIntSchema.default(300),
+    TRAIN_MIN_INDEX_COUNT: PositiveIntSchema.default(300),
     TRAIN_MIN_EVAL_QA_COUNT: PositiveIntSchema.default(200),
 
     // ===== Training Task Threshold =====
-    TRAIN_MIN_TASK_CHUNK_THRESHOLD: PositiveIntSchema.default(500),
+    TRAIN_MIN_TASK_INDEX_THRESHOLD: PositiveIntSchema.default(500),
 
     // ===== DiTing Service Configuration =====
     DITING_BASE_URL: z.string().default('http://diting:3000'),
