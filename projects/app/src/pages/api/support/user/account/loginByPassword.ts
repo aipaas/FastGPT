@@ -23,6 +23,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     return Promise.reject(CommonErrEnum.invalidParams);
   }
 
+  if (typeof password !== 'string') {
+    return Promise.reject(CommonErrEnum.invalidParams);
+  }
+
   // Auth prelogin code
   await authCode({
     key: username,
