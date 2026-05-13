@@ -53,7 +53,8 @@ async function handler(req: ApiRequestProps, res: NextApiResponse) {
     feedbackType,
     feedbackFilter,
     unreadOnly,
-    errorFilter
+    errorFilter,
+    chatIds
   } = ExportChatLogsBodySchema.parse(req.body);
 
   const locale = getLocale(req);
@@ -171,7 +172,8 @@ async function handler(req: ApiRequestProps, res: NextApiResponse) {
           ]
         }
       : undefined),
-    ...(errorFilter === 'has_error' && { errorCount: { $gt: 0 } })
+    ...(errorFilter === 'has_error' && { errorCount: { $gt: 0 } }),
+    ...(chatIds?.length ? { chatId: { $in: chatIds } } : {})
   };
 
   res.setHeader('Content-Type', 'text/csv; charset=utf-8;');

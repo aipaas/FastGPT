@@ -2,7 +2,7 @@
  * @file 对话日志主组件
  * @description 智能客服应用的对话日志管理页面，包含日志列表和优化记录两个子Tab
  */
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useMemo } from 'react';
 import { Flex, Box, Button } from '@chakra-ui/react';
 import { useTranslation } from 'next-i18next';
 import { format } from 'date-fns';
@@ -18,6 +18,7 @@ import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import { exportChatCorrectionRecords } from '@/web/core/app/api/log';
 import { downloadFetch } from '@/web/common/system/utils';
 import { ChatSourceMap } from '@fastgpt/global/core/chat/constants';
+import type { AppLogsListItemType } from '@fastgpt/global/openapi/core/app/log/api';
 import { AppLogKeysEnumMap } from '@fastgpt/global/core/app/logs/constants';
 import MyTooltip from '@fastgpt/web/components/common/MyTooltip';
 import FillRowTabs from '@fastgpt/web/components/common/Tabs/FillRowTabs';
@@ -50,6 +51,14 @@ const ConversationLogs = () => {
 
   // 导出相关状态
   const [exportTotal, setExportTotal] = useState<number>(0);
+  const selectedItemsRef = useRef<AppLogsListItemType[]>([]);
+  const [selectedCount, setSelectedCount] = useState(0);
+
+  // 处理日志列表选中项变化
+  const handleSelectionChange = useCallback((items: AppLogsListItemType[]) => {
+    selectedItemsRef.current = items;
+    setSelectedCount(items.length);
+  }, []);
 
   // 处理日志筛选条件变化
   const handleLogFiltersChange = useCallback((filters: LogFiltersType) => {
@@ -79,6 +88,7 @@ const ConversationLogs = () => {
 
       const enabledKeys = logFilters.logKeys.filter((item) => item.enable).map((item) => item.key);
       const headerTitle = enabledKeys.map((k) => t(AppLogKeysEnumMap[k])).join(',');
+      const selectedChatIds = selectedItemsRef.current.map((item) => item.chatId);
 
       await downloadFetch({
         url: '/api/core/app/logs/exportLogs',
@@ -98,7 +108,8 @@ const ConversationLogs = () => {
               key,
               { label: t(config.name as any) }
             ])
-          )
+          ),
+          ...(selectedChatIds.length > 0 ? { chatIds: selectedChatIds } : {})
         }
       });
     },
@@ -155,7 +166,7 @@ const ConversationLogs = () => {
                 </Button>
               }
               showCancel
-              content={t('app:logs_export_confirm_tip', { total: exportTotal })}
+              content={t('app:logs_export_confirm_tip', { total: selectedCount > 0 ? selectedCount : exportTotal })}
               onConfirm={handleExportLogs}
             />
           </Flex>
@@ -172,14 +183,15 @@ const ConversationLogs = () => {
     handleExport,
     isExporting,
     handleExportLogs,
-    exportTotal
+    exportTotal,
+    selectedCount
   ]);
 
   return (
     <Flex flexDirection={'column'} h={'full'} bg={'white'} borderRadius={'8px'}>
       <Box px={4}>{SubTabHeader}</Box>
       <Box flex={'1 0 0'} h={0} my={4} bg={'white'} px={4}>
-        {subTab === 'list' && <LogList filters={logFilters} onTotalChange={setExportTotal} />}
+        {subTab === 'list' && <LogList filters={logFilters} onTotalChange={setExportTotal} onSelectionChange={handleSelectionChange} />}
         {subTab === 'optimize' && <OptimizeRecords dateRange={dateRange} />}
       </Box>
     </Flex>

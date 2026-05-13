@@ -2,13 +2,13 @@
  * @file 日志列表组件
  * @description 智能客服应用的对话日志列表页面，显示筛选后的日志数据
  */
-import { Box, Flex, Table, TableContainer, Tbody, Td, Th, Thead, Tr } from '@chakra-ui/react';
+import { Box, Flex, HStack, Checkbox, Table, TableContainer, Tbody, Td, Th, Thead, Tr } from '@chakra-ui/react';
 import { ChatSourceMap, FeedbackFilterEnum } from '@fastgpt/global/core/chat/constants';
 import React, { useMemo, useEffect, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { usePagination } from '@fastgpt/web/hooks/usePagination';
 import { getAppChatLogs } from '@/web/core/app/api/log';
-import type { AppLogsListItemType } from '@/types/app';
+import type { AppLogsListItemType } from '@fastgpt/global/openapi/core/app/log/api';
 import dayjs from 'dayjs';
 import UserBox from '@fastgpt/web/components/common/UserBox';
 import MyIcon from '@fastgpt/web/components/common/Icon';
@@ -19,15 +19,17 @@ import { useContextSelector } from 'use-context-selector';
 import { AppContext } from '../context';
 import type { LogFiltersType } from './LogFilters';
 import { AppLogKeysEnum } from '@fastgpt/global/core/app/logs/constants';
+import { useTableMultipleSelect } from '@fastgpt/web/hooks/useTableMultipleSelect';
 
 const DetailLogsModal = dynamic(() => import('./DetailLogs'));
 
 interface LogListProps {
   filters: LogFiltersType | null;
   onTotalChange?: (total: number) => void;
+  onSelectionChange?: (selectedItems: AppLogsListItemType[]) => void;
 }
 
-const LogList: React.FC<LogListProps> = ({ filters, onTotalChange }) => {
+const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, onSelectionChange }) => {
   const { t } = useTranslation();
   const [detailLogsId, setDetailLogsId] = useState<string>();
   const appId = useContextSelector(AppContext, (v) => v.appId);
@@ -66,6 +68,23 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange }) => {
   useEffect(() => {
     onTotalChange?.(total);
   }, [total, onTotalChange]);
+
+  // Selection
+  const {
+    selectedItems,
+    toggleSelect,
+    isSelected,
+    isSelecteAll,
+    selectAllTrigger
+  } = useTableMultipleSelect({
+    list: logs || [],
+    getItemId: (item) => (item as any)._id
+  });
+
+  // Report selected items to parent
+  useEffect(() => {
+    onSelectionChange?.(selectedItems);
+  }, [selectedItems, onSelectionChange]);
 
   const HeaderRenderMap: Record<string, React.ReactNode> = useMemo(() => {
     if (!filters?.logKeys) return {};
@@ -128,7 +147,7 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange }) => {
             item.outLinkUid
           ) : (
             <Box maxW={'150px'} whiteSpace={'nowrap'} overflow={'hidden'}>
-              {item.sourceMember.name}
+              {item.sourceMember?.name}
             </Box>
           )}
         </Box>
@@ -190,6 +209,9 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange }) => {
         <Table variant={'simple'} fontSize={'sm'}>
           <Thead>
             <Tr>
+              <Th>
+                <Checkbox isChecked={isSelecteAll} onChange={selectAllTrigger} />
+              </Th>
               {filters?.logKeys
                 .filter((logKey) => logKey.enable)
                 .map((logKey) => HeaderRenderMap[logKey.key])}
@@ -206,6 +228,14 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange }) => {
                   title={t('common:core.view_chat_detail')}
                   onClick={() => setDetailLogsId(item.chatId)}
                 >
+                  <Td>
+                    <HStack onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        isChecked={isSelected(item)}
+                        onChange={() => toggleSelect(item)}
+                      />
+                    </HStack>
+                  </Td>
                   {filters?.logKeys
                     .filter((logKey) => logKey.enable)
                     .map((logKey) => cellRenderMap[logKey.key])}

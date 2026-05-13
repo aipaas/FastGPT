@@ -172,7 +172,14 @@ export const ExportChatLogsBodySchema = GetAppChatLogsBodySchema.omit({
   logKeys: z.array(z.enum(AppLogKeysEnum)).meta({
     example: [AppLogKeysEnum.SOURCE, AppLogKeysEnum.CREATED_TIME],
     description: '日志键'
-  })
+  }),
+  chatIds: z
+    .array(z.string())
+    .optional()
+    .meta({
+      example: ['chat123', 'chat456'],
+      description: '指定导出的对话 ID 列表，传入时仅导出匹配的对话'
+    })
 });
 
 /* Get chart data */

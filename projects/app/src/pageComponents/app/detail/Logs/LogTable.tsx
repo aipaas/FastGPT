@@ -63,6 +63,7 @@ const LogTable = () => {
   const isSelectAllUser = useContextSelector(LogsContext, (v) => v.isSelectAllUser);
   const logKeys = useContextSelector(LogsContext, (v) => v.logKeys);
   const contextSetTotal = useContextSelector(LogsContext, (v) => v.setTotal);
+  const contextSetSelectedCount = useContextSelector(LogsContext, (v) => v.setSelectedCount);
   const setOnExport = useContextSelector(LogsContext, (v) => v.setOnExport);
 
   const { tmbIds, outLinkUids } = useMemo(() => {
@@ -100,7 +101,8 @@ const LogTable = () => {
           ),
           feedbackType,
           unreadOnly,
-          errorFilter: errorFilter === 'all' ? undefined : errorFilter
+          errorFilter: errorFilter === 'all' ? undefined : errorFilter,
+          ...(chatIds.length > 0 ? { chatIds } : {})
         }
       });
     },
@@ -170,6 +172,10 @@ const LogTable = () => {
     getItemId: (item) => item._id
   });
   const chatIds = useMemoEnhance(() => selectedItems.map((item) => item.chatId), [selectedItems]);
+
+  useEffect(() => {
+    contextSetSelectedCount(chatIds.length);
+  }, [chatIds.length, contextSetSelectedCount]);
 
   const { openConfirm: openConfirmDelete, ConfirmModal: ConfirmDeleteModal } = useConfirm({
     type: 'delete'

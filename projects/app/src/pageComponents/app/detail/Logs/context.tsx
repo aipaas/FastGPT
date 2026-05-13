@@ -36,6 +36,8 @@ export type LogsContextType = {
   fetchLogKeys: () => Promise<getLogKeysResponseType | undefined>;
   total: number;
   setTotal: Dispatch<SetStateAction<number>>;
+  selectedCount: number;
+  setSelectedCount: Dispatch<SetStateAction<number>>;
   onExport: (() => Promise<void>) | undefined;
   setOnExport: (fn: (() => Promise<void>) | undefined) => void;
 };
@@ -101,6 +103,7 @@ export const LogsContextProvider = ({
   }, [teamLogKeys, logKeys]);
 
   const [total, setTotal] = useState(0);
+  const [selectedCount, setSelectedCount] = useState(0);
   const [onExport, setOnExportState] = useState<(() => Promise<void>) | undefined>(undefined);
 
   const setOnExport = (fn: (() => Promise<void>) | undefined) => {
@@ -129,6 +132,8 @@ export const LogsContextProvider = ({
         fetchLogKeys,
         total,
         setTotal,
+        selectedCount,
+        setSelectedCount,
         onExport,
         setOnExport
       }}

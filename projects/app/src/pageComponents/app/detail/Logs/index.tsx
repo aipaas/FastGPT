@@ -48,6 +48,7 @@ const LogsInner = () => {
   const showSyncPopover = useContextSelector(LogsContext, (v) => v.showSyncPopover);
   const fetchLogKeys = useContextSelector(LogsContext, (v) => v.fetchLogKeys);
   const total = useContextSelector(LogsContext, (v) => v.total);
+  const selectedCount = useContextSelector(LogsContext, (v) => v.selectedCount);
   const onExport = useContextSelector(LogsContext, (v) => v.onExport);
 
   const sourceList = useMemo(
@@ -226,7 +227,7 @@ const LogsInner = () => {
                     </Button>
                   }
                   showCancel
-                  content={t('app:logs_export_confirm_tip', { total })}
+                  content={t('app:logs_export_confirm_tip', { total: selectedCount > 0 ? selectedCount : total })}
                   onConfirm={onExport ?? (() => {})}
                 />
               </>
