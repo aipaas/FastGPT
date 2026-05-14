@@ -241,10 +241,12 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
                   icon: 'delete',
                   type: 'danger' as const,
                   label: t('common:Delete'),
-                  disabled: !isFolder && (dataset.appCount ?? 0) > 0,
+                  disabled: (dataset.appCount ?? 0) > 0,
                   disabledTip:
-                    !isFolder && (dataset.appCount ?? 0) > 0
-                      ? t('common:delete_disabled_by_related_apps')
+                    (dataset.appCount ?? 0) > 0
+                      ? isFolder
+                        ? t('dataset:folder_delete_disabled_tip')
+                        : t('common:delete_disabled_by_related_apps')
                       : undefined,
                   onClick: () =>
                     openConfirmDel({
@@ -449,9 +451,7 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
         {/* 右侧：创建人 + 更新时间 */}
         <HStack spacing={'12px'}>
           {dataset.sourceMember?.name && (
-            <MyTooltip
-              label={t('dataset:creator_tooltip', { creator: dataset.sourceMember.name })}
-            >
+            <MyTooltip label={t('dataset:creator_tooltip', { creator: dataset.sourceMember.name })}>
               <HStack spacing={'4px'}>
                 <MyIcon name={'common/user'} w={'16px'} color={'#B4B9BF'} />
                 <Box
