@@ -9,6 +9,7 @@ import MyTooltip from '@fastgpt/web/components/common/MyTooltip';
 import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import { useTranslation } from 'next-i18next';
 import React, { useCallback, useMemo, useState } from 'react';
+import EllipsisTooltip from '@fastgpt/web/components/common/EllipsisTooltip';
 
 type Props = SelectProps & {
   disableTip?: string;
@@ -86,8 +87,10 @@ const OneRowSelector = ({
                 w={avatarSize}
                 fallbackSrc={HUGGING_FACE_ICON}
               />
-
-              <Box noOfLines={noOfLines}>{modelData.name}</Box>
+              <EllipsisTooltip
+                label={modelData.name}
+                tooltipLabel={<Box noOfLines={noOfLines}>{modelData.name}</Box>}
+              />
             </Flex>
           )
         };
@@ -256,7 +259,9 @@ const MultipleRowSelector = ({
           fallbackSrc={HUGGING_FACE_ICON}
           w={avatarSize}
         />
-        <Box noOfLines={noOfLines}>{modelData?.name}</Box>
+        <MyTooltip label={modelData?.name}>
+          <Box noOfLines={noOfLines}>{modelData?.name}</Box>
+        </MyTooltip>
       </Flex>
     );
   }, [props.value, t, modelList, getModelProvider, avatarSize, noOfLines]);
