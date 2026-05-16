@@ -217,7 +217,8 @@ const KnowledgeRecallNode = ({
           collectionId: rawItem.collectionId,
           sourceName: rawItem.sourceName,
           index: rawItem.chunkIndex,
-          score: rawItem.score
+          score: rawItem.score,
+          retrievalRank: rawItem.retrievalRank
         };
       })
       .filter(Boolean) as AssistantDatasetCiteItemWithScore[];
@@ -330,7 +331,7 @@ const KnowledgeRecallNode = ({
                           );
                         }
 
-                        // 构造描述列表 - 只显示全文检索和向量检索
+                        // 构造描述列表 - 显示全文检索、向量检索和召回排名
                         const descriptionList: string[] = [];
 
                         // 从 score 数组中提取 fullText 和 embedding 分数，按固定顺序显示
@@ -349,6 +350,13 @@ const KnowledgeRecallNode = ({
                             );
                           }
                         }
+
+                        // 计算召回排名：从 retrievalRank 字段获取（从 0 开始，显示时 +1）
+                        let recallRank = '-';
+                        if (item.retrievalRank !== undefined) {
+                          recallRank = `${item.retrievalRank + 1}`;
+                        }
+                        descriptionList.push(`${t('chat:recall_rank')}${recallRank}`);
 
                         // 根据 sourceType 获取标题文本
                         const title =

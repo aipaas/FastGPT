@@ -1090,7 +1090,8 @@ export async function searchDatasetDataForAssistant(
 
     return {
       ...item,
-      score: scores
+      score: scores,
+      retrievalRank: retrievalRankMap.get(item.id)
     };
   });
 
