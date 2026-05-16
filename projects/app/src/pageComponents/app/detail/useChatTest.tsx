@@ -120,7 +120,7 @@ export const useChatTest = ({
         variables: res.variables,
         variableList: variableList ?? res.app?.chatConfig?.variables
       });
-      // 与线上一致：同步会话生成状态，供 ChatBox enableAutoResume + streamResumeFetch 恢复未结束的流
+      // 同步会话生成状态（测试预览模式不启用 enableAutoResume，无需 streamResumeFetch 恢复）
       setChatBoxData((prev) => ({
         ...prev,
         title: res.title,
@@ -172,7 +172,6 @@ export const useChatTest = ({
           showMarkIcon
           debuggerMode={debuggerMode}
           chatType={ChatTypeEnum.test}
-          enableAutoResume
           onStartChat={startChat}
         />
       ),
