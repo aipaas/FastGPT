@@ -38,12 +38,34 @@ type FileParseContext = {
   usageId?: string;
 };
 
-const isPdfBufferEncrypted = (buffer: Buffer): boolean => {
-  // Only search in the last 2KB where the PDF trailer dictionary resides.
-  // A full-buffer search causes false positives when /Encrypt appears inside
-  // content streams or metadata but is NOT the actual trailer /Encrypt entry.
-  const trailerWindow = buffer.slice(Math.max(0, buffer.length - 2048));
-  return trailerWindow.includes(Buffer.from('/Encrypt'));
+// OLE2 / Compound File Binary magic bytes — encrypted OOXML (.docx/.xlsx/.pptx) and legacy
+// Office formats (.doc/.xls/.ppt) all share this header when encrypted with Office 2007+.
+const OLE2_MAGIC = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+// UTF-16LE "EncryptionInfo" — present as a CFB directory entry in every modern-encrypted Office file.
+const ENCRYPTION_INFO_UTF16LE = Buffer.from('EncryptionInfo', 'utf16le');
+
+const isFileBufferEncrypted = (buffer: Buffer, extension: string): boolean => {
+  switch (extension) {
+    case 'pdf': {
+      // Only inspect the last 2 KB (PDF trailer) to avoid false positives from content streams.
+      const trailerWindow = buffer.subarray(Math.max(0, buffer.length - 2048));
+      return trailerWindow.includes(Buffer.from('/Encrypt'));
+    }
+    case 'doc':
+    case 'xls':
+    case 'ppt':
+    case 'docx':
+    case 'xlsx':
+    case 'pptx': {
+      // Encrypted OOXML files are re-wrapped in an OLE2 container.
+      // Unencrypted OOXML files start with ZIP magic (50 4B), not OLE2.
+      // For legacy OLE2 formats, Office 2007+ encryption writes an "EncryptionInfo" stream.
+      if (buffer.length < 8 || !buffer.subarray(0, 8).equals(OLE2_MAGIC)) return false;
+      return buffer.includes(ENCRYPTION_INFO_UTF16LE);
+    }
+    default:
+      return false;
+  }
 };
 
 const parseByCustomService = async ({
@@ -72,11 +94,6 @@ const parseByCustomService = async ({
 
   const start = Date.now();
   addLog.info('Parsing files from an external service', { url, extension, filename });
-
-  // PDF 加密文件提前检测，避免将加密 PDF 发送给外部服务后收到 500 错误
-  if (extension === 'pdf' && isPdfBufferEncrypted(buffer)) {
-    return Promise.reject(new UserError(CommonErrEnum.pdfEncrypted));
-  }
 
   const data = new FormData();
   data.append('file', buffer, { filename: filename || `file.${extension}` });
@@ -244,6 +261,10 @@ export const readRawContentByFileBuffer = async ({
     return systemParse;
   };
 
+  if (isFileBufferEncrypted(buffer, extension)) {
+    return Promise.reject(new UserError(CommonErrEnum.fileEncrypted));
+  }
+
   const start = Date.now();
   addLog.debug(`Start parse file`, { extension });
 
@@ -343,6 +364,10 @@ export const readS3FileContentByBuffer = async ({
       return () => parseByDoc2x({ teamId, tmbId, buffer, extension, filename, usageId });
     return systemParse;
   };
+
+  if (isFileBufferEncrypted(buffer, extension)) {
+    return Promise.reject(new UserError(CommonErrEnum.fileEncrypted));
+  }
 
   const start = Date.now();
   addLog.debug(`Start parse file`, { extension });

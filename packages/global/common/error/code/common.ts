@@ -11,6 +11,7 @@ export enum CommonErrEnum {
   missingParams = 'missingParams',
   inheritPermissionError = 'inheritPermissionError',
   pdfEncrypted = 'pdfEncrypted',
+  fileEncrypted = 'fileEncrypted',
   pptxParseFailed = 'pptxParseFailed',
   fileTypeRequiresExternalParse = 'fileTypeRequiresExternalParse',
   unsupportedFileType = 'unsupportedFileType',
@@ -44,6 +45,10 @@ const datasetErr = [
   {
     statusText: CommonErrEnum.pdfEncrypted,
     message: i18nT('file:pdf_encrypted_error')
+  },
+  {
+    statusText: CommonErrEnum.fileEncrypted,
+    message: i18nT('file:file_encrypted_error')
   },
   {
     statusText: CommonErrEnum.pptxParseFailed,

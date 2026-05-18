@@ -33,6 +33,7 @@
   "image_description": "圖片描述",
   "image_description_tip": "請輸入圖片的描述內容",
   "pdf_encrypted_error": "此 PDF 已加密，無法解析，請上傳未加密的檔案",
+  "file_encrypted_error": "此文件已加密，無法解析，請上傳未加密的文件",
   "please_upload_image_first": "請先上傳圖片",
   "pptx_parse_failed": "PPT 檔案解析失敗，請確認檔案格式為 .pptx 且內容完整",
   "reached_max_file_count": "已達檔案數量上限",
