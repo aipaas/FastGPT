@@ -132,7 +132,8 @@ export const readFileRawTextByUrl = async ({
               // TODO: 链接解析出来的图片不过期，删除知识库时候也需要一起删
               prefix: fileParsedPrefix
             },
-            filename
+            filename,
+            datasetId
           });
         });
 
