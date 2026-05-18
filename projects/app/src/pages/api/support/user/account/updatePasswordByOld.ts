@@ -15,6 +15,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse<any>) {
     return Promise.reject('Params is missing');
   }
 
+  if (typeof oldPsw !== 'string' || typeof newPsw !== 'string') {
+    return Promise.reject('Params is missing');
+  }
+
   const { tmbId, teamId, sessionId } = await authCert({ req, authToken: true });
   const tmb = await MongoTeamMember.findById(tmbId);
   if (!tmb) {
