@@ -94,7 +94,7 @@ export class S3DatasetSource extends S3PrivateBucket {
   }
 
   async getDatasetFileRawText(params: GetDatasetFileContentParams) {
-    const { fileId, teamId, tmbId, customPdfParse, getFormatText, usageId } =
+    const { fileId, teamId, tmbId, customPdfParse, getFormatText, usageId, datasetId } =
       GetDatasetFileContentParamsSchema.parse(params);
 
     const rawTextBuffer = await this.rawTextSource.getRawTextBuffer({
@@ -139,7 +139,8 @@ export class S3DatasetSource extends S3PrivateBucket {
       filename,
       imageKeyOptions: {
         prefix: fileParsedPrefix
-      }
+      },
+      datasetId
     });
 
     this.rawTextSource.addRawTextBuffer({

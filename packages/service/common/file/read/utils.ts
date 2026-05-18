@@ -36,17 +36,49 @@ type FileParseContext = {
   extension: string;
   filename?: string;
   usageId?: string;
+  datasetId?: string;
 };
 
-const parseByCustomService = async ({
+const getDatasetSpecificParseConfig = (): Record<string, { url: string; key: string }> => {
+  try {
+    const raw = process.env.CUSTOM_PDF_PARSE_DATASET_CONFIG;
+    if (!raw) return {};
+    return JSON.parse(raw);
+  } catch {
+    addLog.warn('Failed to parse CUSTOM_PDF_PARSE_DATASET_CONFIG env');
+    return {};
+  }
+};
+
+export const parseByCustomService = async ({
   teamId,
   tmbId,
   buffer,
   extension,
   filename,
-  usageId
+  usageId,
+  datasetId
 }: FileParseContext): Promise<ReadFileResponse> => {
-  const { url, key: token, timeout = 10 } = global.systemEnv.customPdfParse ?? {};
+  const customConfig = global.systemEnv.customPdfParse ?? {};
+
+  let url: string | undefined;
+  let token: string | undefined;
+  let timeout = 10;
+
+  // 优先使用特定 datasetId 的配置
+  const datasetConfig = getDatasetSpecificParseConfig();
+  if (datasetId && datasetConfig[datasetId]) {
+    const specific = datasetConfig[datasetId];
+    url = specific.url;
+    token = specific.key;
+    timeout = customConfig.timeout ?? 10;
+    addLog.info('Using dataset-specific parse config', { datasetId, url });
+  } else {
+    url = customConfig.url;
+    token = customConfig.key;
+    timeout = customConfig.timeout ?? 10;
+  }
+
   if (!url || !token) {
     return Promise.reject(new Error('Custom PDF parse service URL and key must be configured'));
   }
@@ -180,7 +212,8 @@ export const readRawContentByFileBuffer = async ({
   customPdfParse = false,
   getFormatText = true,
   filename,
-  usageId
+  usageId,
+  datasetId
 }: {
   teamId: string;
   tmbId: string;
@@ -192,6 +225,7 @@ export const readRawContentByFileBuffer = async ({
   getFormatText?: boolean;
   filename?: string;
   usageId?: string;
+  datasetId?: string;
 }): Promise<ReadFileResponse> => {
   const systemParse = () => readRawContentFromBuffer({ extension, encoding, buffer });
 
@@ -222,10 +256,14 @@ export const readRawContentByFileBuffer = async ({
       'html',
       'csv'
     ].includes(extension);
-    if (isDocumentType && cfg?.url) {
-      if (!cfg?.key)
+    const datasetSpecificConfig = getDatasetSpecificParseConfig();
+    const hasDatasetSpecificConfig = !!(datasetId && datasetSpecificConfig[datasetId]);
+    const hasGlobalConfigUrl = !!cfg?.url;
+    if (isDocumentType && (hasGlobalConfigUrl || hasDatasetSpecificConfig)) {
+      if (!cfg?.key && !hasDatasetSpecificConfig)
         return () => Promise.reject(new UserError(CommonErrEnum.customParseMissingKey));
-      return () => parseByCustomService({ teamId, tmbId, buffer, extension, filename, usageId });
+      return () =>
+        parseByCustomService({ teamId, tmbId, buffer, extension, filename, usageId, datasetId });
     }
     if (extension === 'pdf' && cfg?.doc2xKey)
       return () => parseByDoc2x({ teamId, tmbId, buffer, extension, filename, usageId });
@@ -280,7 +318,8 @@ export const readS3FileContentByBuffer = async ({
   getFormatText = true,
   filename,
   usageId,
-  imageKeyOptions
+  imageKeyOptions,
+  datasetId
 }: {
   teamId: string;
   tmbId: string;
@@ -292,6 +331,7 @@ export const readS3FileContentByBuffer = async ({
   filename?: string;
   usageId?: string;
   imageKeyOptions?: { prefix: string; expiredTime?: Date };
+  datasetId?: string;
 }): Promise<ReadFileResponse> => {
   const systemParse = () => readRawContentFromBuffer({ extension, encoding, buffer });
 
@@ -322,10 +362,14 @@ export const readS3FileContentByBuffer = async ({
       'html',
       'csv'
     ].includes(extension);
-    if (isDocumentType && cfg?.url) {
-      if (!cfg?.key)
+    const datasetSpecificConfig = getDatasetSpecificParseConfig();
+    const hasDatasetSpecificConfig = !!(datasetId && datasetSpecificConfig[datasetId]);
+    const hasGlobalConfigUrl = !!cfg?.url;
+    if (isDocumentType && (hasGlobalConfigUrl || hasDatasetSpecificConfig)) {
+      if (!cfg?.key && !hasDatasetSpecificConfig)
         return () => Promise.reject(new UserError(CommonErrEnum.customParseMissingKey));
-      return () => parseByCustomService({ teamId, tmbId, buffer, extension, filename, usageId });
+      return () =>
+        parseByCustomService({ teamId, tmbId, buffer, extension, filename, usageId, datasetId });
     }
     if (extension === 'pdf' && cfg?.doc2xKey)
       return () => parseByDoc2x({ teamId, tmbId, buffer, extension, filename, usageId });
