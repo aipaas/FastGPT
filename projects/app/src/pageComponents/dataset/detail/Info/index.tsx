@@ -231,7 +231,7 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                       )
                     : undefined
                 }
-                list={embeddingModelList.map((item) => ({
+                list={embeddingModelList.filter((item) => !item.isTuned).map((item) => ({
                   label: item.name,
                   value: item.model
                 }))}

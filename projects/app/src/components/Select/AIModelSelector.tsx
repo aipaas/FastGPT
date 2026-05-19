@@ -365,11 +365,7 @@ const MultipleRowSelector = ({
 };
 
 const AIModelSelector = (props: Props) => {
-  return props.list.length > 10 ? (
-    <MultipleRowSelector {...props} />
-  ) : (
-    <OneRowSelector {...props} />
-  );
+  return <OneRowSelector {...props} />;
 };
 
 export default AIModelSelector;
