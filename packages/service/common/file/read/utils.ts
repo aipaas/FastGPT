@@ -35,10 +35,6 @@ type FileParseContext = {
   usageId?: string;
 };
 
-const isPdfBufferEncrypted = (buffer: Buffer): boolean => {
-  return buffer.includes(Buffer.from('/Encrypt'));
-};
-
 const parseByCustomService = async ({
   teamId,
   tmbId,
@@ -66,11 +62,6 @@ const parseByCustomService = async ({
   const start = Date.now();
   addLog.info('Parsing files from an external service', { url, extension, filename });
 
-  // PDF 加密文件提前检测，避免将加密 PDF 发送给外部服务后收到 500 错误
-  if (extension === 'pdf' && isPdfBufferEncrypted(buffer)) {
-    return Promise.reject(new UserError(CommonErrEnum.pdfEncrypted));
-  }
-
   const data = new FormData();
   data.append('file', buffer, { filename: filename || `file.${extension}` });
 
@@ -92,12 +83,16 @@ const parseByCustomService = async ({
     if (response.error) {
       addLog.warn('Custom PDF parse service returned error', { error: response.error });
       return Promise.reject(
-        new Error(typeof response.error === 'string' ? response.error : JSON.stringify(response.error))
+        new Error(
+          typeof response.error === 'string' ? response.error : JSON.stringify(response.error)
+        )
       );
     }
 
     if (typeof response.pages !== 'number' || response.pages < 0) {
-      return Promise.reject(new Error(`Invalid response: pages must be a non-negative number, got ${response.pages}`));
+      return Promise.reject(
+        new Error(`Invalid response: pages must be a non-negative number, got ${response.pages}`)
+      );
     }
     if (typeof response.markdown !== 'string') {
       return Promise.reject(new Error('Invalid response: markdown must be a string'));
@@ -200,9 +195,20 @@ export const readRawContentByFileBuffer = async ({
   const getParseFn = (): (() => Promise<ReadFileResponse>) => {
     if (!customPdfParse) return systemParse;
     const cfg = global.systemEnv.customPdfParse;
-    const isDocumentType = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'html', 'csv'].includes(extension);
+    const isDocumentType = [
+      'pdf',
+      'doc',
+      'docx',
+      'ppt',
+      'pptx',
+      'xls',
+      'xlsx',
+      'html',
+      'csv'
+    ].includes(extension);
     if (isDocumentType && cfg?.url) {
-      if (!cfg?.key) return () => Promise.reject(new UserError(CommonErrEnum.customParseMissingKey));
+      if (!cfg?.key)
+        return () => Promise.reject(new UserError(CommonErrEnum.customParseMissingKey));
       return () => parseByCustomService({ teamId, tmbId, buffer, extension, filename, usageId });
     }
     if (extension === 'pdf' && cfg?.doc2xKey)
@@ -276,9 +282,20 @@ export const readS3FileContentByBuffer = async ({
   const getParseFn = (): (() => Promise<ReadFileResponse>) => {
     if (!customPdfParse) return systemParse;
     const cfg = global.systemEnv.customPdfParse;
-    const isDocumentType = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'html', 'csv'].includes(extension);
+    const isDocumentType = [
+      'pdf',
+      'doc',
+      'docx',
+      'ppt',
+      'pptx',
+      'xls',
+      'xlsx',
+      'html',
+      'csv'
+    ].includes(extension);
     if (isDocumentType && cfg?.url) {
-      if (!cfg?.key) return () => Promise.reject(new UserError(CommonErrEnum.customParseMissingKey));
+      if (!cfg?.key)
+        return () => Promise.reject(new UserError(CommonErrEnum.customParseMissingKey));
       return () => parseByCustomService({ teamId, tmbId, buffer, extension, filename, usageId });
     }
     if (extension === 'pdf' && cfg?.doc2xKey)
@@ -328,4 +345,3 @@ export const readS3FileContentByBuffer = async ({
 
   return { rawText: getFormatText ? formatText || rawText : rawText };
 };
-
