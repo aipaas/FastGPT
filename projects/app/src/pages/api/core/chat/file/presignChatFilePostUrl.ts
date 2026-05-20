@@ -9,8 +9,6 @@ import { authFrequencyLimit } from '@fastgpt/service/common/system/frequencyLimi
 import { addSeconds } from 'date-fns';
 import { PresignChatFilePostUrlSchema } from '@fastgpt/global/openapi/core/chat/file/api';
 import { getTeamPlanStatus } from '@fastgpt/service/support/wallet/sub/utils';
-import { authApp } from '@fastgpt/service/support/permission/app/auth';
-import { WritePermissionVal } from '@fastgpt/global/support/permission/constant';
 import { S3ErrEnum } from '@fastgpt/global/common/error/code/s3';
 
 async function handler(req: ApiRequestProps): Promise<CreatePostPresignedUrlResponseType> {
@@ -29,17 +27,8 @@ async function handler(req: ApiRequestProps): Promise<CreatePostPresignedUrlResp
     getTeamPlanStatus({ teamId }),
     MongoApp.findById(appId, 'chatConfig.fileSelectConfig').lean()
   ]);
-  const effectiveFileSelectConfig = fileSelectConfig
-    ? await (async () => {
-        await authApp({
-          req,
-          authToken: true,
-          appId,
-          per: WritePermissionVal
-        });
-        return fileSelectConfig;
-      })()
-    : app?.chatConfig?.fileSelectConfig;
+  // fileSelectConfig 由前端在调试态或首页聊天时传入，已通过 authChatCrud 验证基本权限
+  const effectiveFileSelectConfig = fileSelectConfig ?? app?.chatConfig?.fileSelectConfig;
   const allowedExtensions = getAllowedExtensionsFromFileSelectConfig(effectiveFileSelectConfig);
 
   if (allowedExtensions.length === 0) {
