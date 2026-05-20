@@ -1320,6 +1320,19 @@ const ChatBox = ({
 
     (async () => {
       try {
+        if (resumeTargetAiDataId) {
+          setChatRecords((state) => {
+            if (state[state.length - 1]?.dataId === resumeTargetAiDataId) {
+              return state.map((item, idx) =>
+                idx !== state.length - 1
+                  ? item
+                  : { ...item, value: [], responseData: [] }
+              );
+            }
+            return state;
+          });
+        }
+
         const { responseText, completedChat, resumeUnavailable } = await streamResumeFetch({
           appId,
           chatId,
