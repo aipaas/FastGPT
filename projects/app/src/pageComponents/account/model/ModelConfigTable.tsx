@@ -367,7 +367,15 @@ const ModelTable = () => {
                 <Th fontSize={'xs'}>{t('common:model.model_type')}</Th>
                 {feConfigs?.isPlus && <Th fontSize={'xs'}>{t('common:model.billing')}</Th>}
                 <Th fontSize={'xs'}>
-                  {t('account:model.active')}({activeModelLength})
+                  <Box
+                    cursor={'pointer'}
+                    onClick={() =>
+                      setStatusFilter(statusFilter === 'active' ? '' : 'active')
+                    }
+                    color={statusFilter === 'active' ? 'primary.600' : 'myGray.600'}
+                  >
+                    {t('account:model.active')}({activeModelLength})
+                  </Box>
                 </Th>
                 <Th fontSize={'xs'}></Th>
               </Tr>
