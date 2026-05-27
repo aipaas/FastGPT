@@ -23,6 +23,7 @@ import { text2Chunks } from '@fastgpt/service/worker/function';
 import { getDatasetSynonymConfig } from '@fastgpt/service/core/dataset/indexTransform/controller';
 import { applySynonymTransform } from '@fastgpt/service/core/dataset/indexTransform/utils';
 import { addLog } from '@fastgpt/service/common/system/log';
+import { DatasetErrEnum } from '@fastgpt/global/common/error/code/dataset';
 
 const formatIndexes = async ({
   indexes = [],
@@ -480,7 +481,7 @@ export async function updateData2Dataset({
 
   // 1. Get mongo data
   const mongoData = await MongoDatasetData.findById(dataId);
-  if (!mongoData) return Promise.reject('core.dataset.error.Data not found');
+  if (!mongoData) return Promise.reject(DatasetErrEnum.unExistData);
 
   // ========== Get Synonym Config ==========
   let synonymFileId: string | undefined;

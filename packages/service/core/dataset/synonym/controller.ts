@@ -485,7 +485,7 @@ export async function uploadSynonymFile({
                         dataMetadata: {
                           synonymFileIds: data.synonymFileIds
                         },
-                        retryCount: 3,
+                        retryCount: 10,
                         billId
                       }
                     ],

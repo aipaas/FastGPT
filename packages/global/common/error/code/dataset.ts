@@ -32,7 +32,9 @@ export enum DatasetErrEnum {
   collectionNameMissingExtension = 'collectionNameMissingExtension',
   collectionNameExtensionMismatch = 'collectionNameExtensionMismatch',
   // Template import errors
-  templateImportModeNotFound = 'templateImportModeNotFound'
+  templateImportModeNotFound = 'templateImportModeNotFound',
+  // Data not found
+  unExistData = 'unExistData'
 }
 const datasetErr = [
   {
@@ -134,6 +136,10 @@ const datasetErr = [
   {
     statusText: DatasetErrEnum.templateImportModeNotFound,
     message: i18nT('dataset:template_import_mode_not_found')
+  },
+  {
+    statusText: DatasetErrEnum.unExistData,
+    message: i18nT('common:core.dataset.error.Data not found')
   }
 ];
 export default datasetErr.reduce((acc, cur, index) => {

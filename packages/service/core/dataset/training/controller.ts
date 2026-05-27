@@ -49,7 +49,8 @@ export async function pushDataListToTrainingQueue({
     datasetId: datasetId,
     mode: {
       $in: [TrainingModeEnum.synonymStandardize, TrainingModeEnum.synonymRestore]
-    }
+    },
+    retryCount: { $gt: 0 } // 失败的任务，不阻塞parse
   });
 
   if (hasSynonymTask) {
