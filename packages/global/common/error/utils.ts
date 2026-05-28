@@ -40,3 +40,10 @@ export class FileUploadError extends UserError {
     this.details = details;
   }
 }
+
+export class IgnoreError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'IgnoreError';
+  }
+}
