@@ -12,7 +12,8 @@ import { getCollectionWithDataset } from '../controller';
 import { mongoSessionRun } from '../../../common/mongo/sessionRun';
 import { type PushDataToTrainingQueueProps } from '@fastgpt/global/core/dataset/training/type';
 import { i18nT } from '../../../../web/i18n/utils';
-import { getLLMMaxChunkSize } from '../../../../global/core/dataset/training/utils';
+import { getLLMMaxChunkSize } from '@fastgpt/global/core/dataset/training/utils';
+import { IgnoreError } from '@fastgpt/global/common/error/utils';
 
 export const lockTrainingDataByTeamId = async (teamId: string): Promise<any> => {
   try {
@@ -49,11 +50,12 @@ export async function pushDataListToTrainingQueue({
     datasetId: datasetId,
     mode: {
       $in: [TrainingModeEnum.synonymStandardize, TrainingModeEnum.synonymRestore]
-    }
+    },
+    retryCount: { $gt: 0 } // 失败的任务，不阻塞parse
   });
 
   if (hasSynonymTask) {
-    throw new Error('知识库正在进行同义词处理,请等待处理完成后再训练');
+    throw new IgnoreError('知识库正在进行同义词处理,请等待处理完成后再训练');
   }
 
   const vectorModelData = getEmbeddingModel(vectorModel);

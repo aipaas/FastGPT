@@ -16,6 +16,7 @@ import { MongoDatasetTraining } from '@fastgpt/service/core/dataset/training/sch
 import { addMinutes } from 'date-fns';
 import { checkTeamAiPointsAndLock } from './utils';
 import { getErrText } from '@fastgpt/global/common/error/utils';
+import { IgnoreError } from '@fastgpt/global/common/error/utils';
 import { delay } from '@fastgpt/service/common/bullmq';
 import { rawText2Chunks, readDatasetSourceRawText } from '@fastgpt/service/core/dataset/read';
 import { getLLMModel } from '@fastgpt/service/core/ai/model';
@@ -363,17 +364,26 @@ export const datasetParseQueue = async (): Promise<any> => {
       });
       break;
     } catch (err) {
-      addLog.error(`[Parse Queue] Error`, err);
-
-      await MongoDatasetTraining.updateOne(
-        {
-          _id: data._id
-        },
-        {
-          errorMsg: getErrText(err, 'unknown error'),
-          lockTime: addMinutes(new Date(), -10)
-        }
-      );
+      if (err instanceof IgnoreError) {
+        addLog.warn(`[Parse Queue] ${err.message}`);
+        await MongoDatasetTraining.updateOne(
+          { _id: data._id },
+          {
+            retryCount: 5,
+            errorMsg: getErrText(err, 'unknown error'),
+            lockTime: addMinutes(new Date(), -5)
+          }
+        );
+      } else {
+        addLog.error(`[Parse Queue] Error`, err);
+        await MongoDatasetTraining.updateOne(
+          { _id: data._id },
+          {
+            errorMsg: getErrText(err, 'unknown error'),
+            lockTime: addMinutes(new Date(), -10)
+          }
+        );
+      }
 
       await delay(100);
     }
