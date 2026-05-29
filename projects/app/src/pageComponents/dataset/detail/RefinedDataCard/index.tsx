@@ -30,6 +30,8 @@ import {
 } from '@/web/core/dataset/api';
 import FolderPath from '@/components/common/folder/Path';
 import { DatasetCollectionDataProcessModeEnum } from '@fastgpt/global/core/dataset/constants';
+import { DatasetCollectionTypeEnum, ApiDatasetTypeMap } from '@fastgpt/global/core/dataset/constants';
+import { getCollectionSource } from '@/web/core/dataset/api/collection';
 import { useToast } from '@fastgpt/web/hooks/useToast';
 import { getErrText } from '@fastgpt/global/common/error/utils';
 import ContentIndexCard from './ContentIndexCard';
@@ -158,6 +160,46 @@ const RefinedDataCard = () => {
       }
     }
   );
+
+  const isApiDataset = !!(datasetDetail?.type && ApiDatasetTypeMap[datasetDetail.type]);
+  const isLink = collection?.type === DatasetCollectionTypeEnum.link;
+
+  const handleReadSource = React.useCallback(async () => {
+    if (!collectionId) return;
+    try {
+      const { value } = await getCollectionSource({ collectionId });
+
+      if (!value) {
+        throw new Error('No file found');
+      }
+
+      if (isApiDataset) {
+        const baseUrl = datasetDetail?.apiDatasetServer?.apiServer?.baseUrl || '';
+        const fullUrl = `${baseUrl.replace(/\/+$/, '')}${value}`;
+        window.open(fullUrl, '_blank');
+        return;
+      }
+
+      if (value.startsWith('/')) {
+        window.open(`${location.origin}${value}`, '_blank');
+      } else {
+        window.open(value, '_blank');
+      }
+    } catch (error) {
+      toast({
+        title: t(getErrText(error, t('common:error.fileNotFound'))),
+        status: 'error'
+      });
+    }
+  }, [collectionId, isApiDataset, datasetDetail?.apiDatasetServer?.apiServer?.baseUrl, t, toast]);
+
+  const sourceLabel = useMemo(() => {
+    if (!collection) return '';
+    if (isApiDataset) return t('dataset:view_original');
+    if (isLink || collection.name?.toLowerCase().endsWith('.txt')) return t('dataset:view_original');
+    if (collection.type === DatasetCollectionTypeEnum.images) return t('dataset:view_image');
+    return t('dataset:download_file');
+  }, [collection, isApiDataset, isLink, t]);
 
   // Fetch active card detail
   const { runAsync: fetchActiveDataDetail, loading: isLoadingDetail } = useRequest(
@@ -520,6 +562,7 @@ const RefinedDataCard = () => {
           minW={0}
           overflow={'hidden'}
           flexShrink={0}
+          gap={2}
         >
           <FolderPath
             paths={collectionPaths}
@@ -536,6 +579,22 @@ const RefinedDataCard = () => {
               });
             }}
           />
+          {collection && sourceLabel && (
+            <Button
+              variant={'whiteBase'}
+              size={'sm'}
+              flexShrink={0}
+              leftIcon={
+                <MyIcon
+                  name={isLink ? 'common/routePushLight' : 'common/download'}
+                  w={'14px'}
+                />
+              }
+              onClick={handleReadSource}
+            >
+              {sourceLabel}
+            </Button>
+          )}
         </Flex>
 
         {/* Main Content Container */}

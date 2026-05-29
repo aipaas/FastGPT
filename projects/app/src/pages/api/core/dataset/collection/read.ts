@@ -94,7 +94,13 @@ async function handler(req: ApiRequestProps): Promise<ReadCollectionSourceRespon
     return '';
   })();
 
-  return ReadCollectionSourceResponseSchema.parse({ type: 'url', value: sourceUrl });
+  return ReadCollectionSourceResponseSchema.parse({
+    type: 'url',
+    value: sourceUrl,
+    collectionType: collection.type,
+    isApiDataset: !!collection.dataset?.apiDatasetServer,
+    apiDatasetBaseUrl: collection.dataset?.apiDatasetServer?.apiServer?.baseUrl || ''
+  });
 }
 
 export default NextAPI(handler);

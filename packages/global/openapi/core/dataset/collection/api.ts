@@ -166,7 +166,10 @@ export type ReadCollectionSourceBodyType = z.infer<typeof ReadCollectionSourceBo
 
 export const ReadCollectionSourceResponseSchema = z.object({
   type: z.literal('url').meta({ description: '资源类型' }),
-  value: z.string().meta({ description: '资源 URL' })
+  value: z.string().meta({ description: '资源 URL' }),
+  collectionType: z.string().optional().meta({ description: '集合类型' }),
+  isApiDataset: z.boolean().optional().meta({ description: '是否 API 数据集' }),
+  apiDatasetBaseUrl: z.string().optional().meta({ description: 'API 数据集基础 URL' })
 });
 export type ReadCollectionSourceResponseType = z.infer<typeof ReadCollectionSourceResponseSchema>;
 
