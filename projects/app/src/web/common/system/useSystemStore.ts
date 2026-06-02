@@ -1,5 +1,4 @@
 import { create, devtools, persist, immer } from '@fastgpt/web/common/zustand';
-import axios from 'axios';
 import type { OAuthEnum } from '@fastgpt/global/support/user/constant';
 import type {
   TTSModelType,
@@ -46,8 +45,6 @@ type State = {
 
   loading: boolean;
   setLoading: (val: boolean) => null;
-  gitStar: number;
-  loadGitStar: () => Promise<void>;
 
   notSufficientModalType?: NotSufficientModalType;
   setNotSufficientModalType: (val?: NotSufficientModalType) => void;
@@ -125,18 +122,6 @@ export const useSystemStore = create<State>()(
             state.loading = val;
           });
           return null;
-        },
-
-        gitStar: 26500,
-        async loadGitStar() {
-          if (!get().feConfigs?.show_git) return;
-          try {
-            const { data: git } = await axios.get('https://api.github.com/repos/labring/FastGPT');
-
-            set((state) => {
-              state.gitStar = git.stargazers_count;
-            });
-          } catch (error) {}
         },
 
         notSufficientModalType: undefined,
@@ -261,48 +246,33 @@ export const useSystemStore = create<State>()(
       })),
       {
         name: 'globalStore',
-        partialize: (state) => {
-          const stripTrainTaskSummary = (list: any[]) =>
-            list?.map(({ trainTaskSummary, ...rest }: any) => ({
-              ...rest,
-              trainTaskSummary: trainTaskSummary
-                ? {
-                    totalCount: trainTaskSummary.totalCount,
-                    hasRunning: trainTaskSummary.hasRunning,
-                    hasError: trainTaskSummary.hasError,
-                    baseModelIds: trainTaskSummary.baseModelIds,
-                    latestTask: trainTaskSummary.latestTask
-                      ? {
-                          createTime: trainTaskSummary.latestTask.createTime,
-                          creatorName: trainTaskSummary.latestTask.creatorName,
-                          datasetIds: trainTaskSummary.latestTask.datasetIds
-                        }
-                      : undefined
-                  }
-                : undefined
-            }));
+        version: 1,
+        migrate: (persistedState: any, _version: number) => {
+          // v0→v1: remove model lists and initDataBufferId from old persisted data
+          const {
+            llmModelList,
+            embeddingModelList,
+            ttsModelList,
+            reRankModelList,
+            sttModelList,
+            initDataBufferId,
+            ...rest
+          } = persistedState as Record<string, unknown>;
+          return rest;
+        },
+        partialize: (state) => ({
+          loginStore: state.loginStore,
+          feConfigs: state.feConfigs,
+          subPlans: state.subPlans,
+          systemVersion: state.systemVersion,
 
-          return {
-            gitStar: state.gitStar,
-
-            loginStore: state.loginStore,
-            initDataBufferId: state.initDataBufferId,
-            feConfigs: state.feConfigs,
-            subPlans: state.subPlans,
-            systemVersion: state.systemVersion,
-
-            modelProviders: state.modelProviders,
-            modelProviderMap: state.modelProviderMap,
-            aiproxyChannels: state.aiproxyChannels,
-            defaultModels: state.defaultModels,
-            llmModelList: stripTrainTaskSummary(state.llmModelList),
-            embeddingModelList: stripTrainTaskSummary(state.embeddingModelList),
-            ttsModelList: stripTrainTaskSummary(state.ttsModelList),
-            reRankModelList: stripTrainTaskSummary(state.reRankModelList),
-            sttModelList: stripTrainTaskSummary(state.sttModelList)
-          };
-        }
+          modelProviders: state.modelProviders,
+          modelProviderMap: state.modelProviderMap,
+          aiproxyChannels: state.aiproxyChannels,
+          defaultModels: state.defaultModels
+        })
       }
     )
   )
 );
+
