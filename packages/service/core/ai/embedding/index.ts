@@ -23,7 +23,13 @@ type GetVectorProps = {
 };
 
 // text to vector
-export async function getVectorsByText({ model, input, type, headers, useInstruction = true }: GetVectorProps) {
+export async function getVectorsByText({
+  model,
+  input,
+  type,
+  headers,
+  useInstruction = true
+}: GetVectorProps) {
   if (!input) {
     return Promise.reject({
       code: 500,
@@ -145,16 +151,16 @@ export function formatVectors(vector: number[], normalization = false) {
   }
 
   // 超过上限，截断，并强制归一化
-  if (vector.length > 1536) {
-    logger.warn('Embedding vector dimension exceeded, truncating to 1536', {
+  if (vector.length > 4096) {
+    logger.warn('Embedding vector dimension exceeded, truncating to 4096', {
       vectorLength: vector.length,
-      limit: 1536
+      limit: 4096
     });
-    return normalizationVector(vector.slice(0, 1536));
-  } else if (vector.length < 1536) {
+    return normalizationVector(vector.slice(0, 4096));
+  } else if (vector.length < 4096) {
     const vectorLen = vector.length;
 
-    const zeroVector = new Array(1536 - vectorLen).fill(0);
+    const zeroVector = new Array(4096 - vectorLen).fill(0);
 
     vector = vector.concat(zeroVector);
   }

@@ -127,7 +127,7 @@ async function createProviders() {
       database: vsConfig.database as string | undefined,
       user: vsConfig.user as string | undefined,
       password: vsConfig.password as string | undefined,
-      vectorDimension: 1536 // FastGPT PG vectors are 1536-dim
+      vectorDimension: 4096 // FastGPT PG vectors are 4096-dim
     },
     mongodb: {
       connectionString: fsConfig.url,

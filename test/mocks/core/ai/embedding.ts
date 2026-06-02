@@ -8,7 +8,7 @@ import { vi } from 'vitest';
  * Generate a deterministic normalized vector based on text content
  * Uses a simple hash-based approach to ensure same text produces same vector
  */
-export const generateMockEmbedding = (text: string, dimension: number = 1536): number[] => {
+export const generateMockEmbedding = (text: string, dimension: number = 4096): number[] => {
   // Simple hash function to generate seed from text
   let hash = 0;
   for (let i = 0; i < text.length; i++) {
@@ -34,7 +34,7 @@ export const generateMockEmbedding = (text: string, dimension: number = 1536): n
 /**
  * Generate multiple mock embeddings for a list of texts
  */
-export const generateMockEmbeddings = (texts: string[], dimension: number = 1536): number[][] => {
+export const generateMockEmbeddings = (texts: string[], dimension: number = 4096): number[][] => {
   return texts.map((text) => generateMockEmbedding(text, dimension));
 };
 
@@ -43,7 +43,7 @@ export const generateMockEmbeddings = (texts: string[], dimension: number = 1536
  */
 export const createMockVectorsResponse = (
   texts: string | string[],
-  dimension: number = 1536
+  dimension: number = 4096
 ): { tokens: number; vectors: number[][] } => {
   const textArray = Array.isArray(texts) ? texts : [texts];
   const vectors = generateMockEmbeddings(textArray, dimension);

@@ -75,7 +75,7 @@ export function getDefaultPGVector() {
     USER: process.env.PG_USER || 'postgres',
     PASSWORD: process.env.PG_PASSWORD || 'password',
     TABLE_NAME: process.env.PG_TABLE_NAME || 'dataset_vectors',
-    VECTOR_DIMENSION: parseInt(process.env.PG_VECTOR_DIMENSION || '', 10) || 1536,
+    VECTOR_DIMENSION: parseInt(process.env.PG_VECTOR_DIMENSION || '', 10) || 4096,
     URL: process.env.PG_URL
   };
 }
@@ -88,7 +88,7 @@ export function getDefaultMilvus() {
     ADDRESS: process.env.MILVUS_ADDRESS || 'localhost:19530',
     DATABASE: process.env.MILVUS_DATABASE || 'default',
     COLLECTION_NAME: process.env.MILVUS_COLLECTION || 'dataset_vectors',
-    VECTOR_DIMENSION: parseInt(process.env.MILVUS_VECTOR_DIMENSION || '', 10) || 1536,
+    VECTOR_DIMENSION: parseInt(process.env.MILVUS_VECTOR_DIMENSION || '', 10) || 4096,
     TOKEN: process.env.MILVUS_TOKEN
   };
 }

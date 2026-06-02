@@ -1,4 +1,4 @@
-export const VECTOR_DIM = 1536;
+export const VECTOR_DIM = 4096;
 
 const buildBaseVector = () =>
   Array.from({ length: VECTOR_DIM }, (_, index) => ((index % 10) + 1) / 100);

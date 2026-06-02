@@ -29,7 +29,7 @@ export class PgVectorCtrl implements VectorControllerType {
         CREATE EXTENSION IF NOT EXISTS vector;
         CREATE TABLE IF NOT EXISTS ${DatasetVectorTableName} (
             id BIGSERIAL PRIMARY KEY,
-            vector ${isHalfVec ? 'HALFVEC(1536)' : 'VECTOR(1536)'} NOT NULL,
+            vector ${isHalfVec ? 'HALFVEC(4096)' : 'VECTOR(4096)'} NOT NULL,
             team_id VARCHAR(50) NOT NULL,
             dataset_id VARCHAR(50) NOT NULL,
             collection_id VARCHAR(50) NOT NULL,
@@ -40,7 +40,7 @@ export class PgVectorCtrl implements VectorControllerType {
       await PgClient.query(`
         CREATE TABLE IF NOT EXISTS ${DBDatasetVectorTableName} (
             id BIGSERIAL PRIMARY KEY,
-            vector VECTOR(1536) NOT NULL,
+            vector VECTOR(4096) NOT NULL,
             dataset_id VARCHAR(50) NOT NULL,
             collection_id VARCHAR(50) NOT NULL,
             column_des_index VARCHAR(1024) NOT NULL,
@@ -54,7 +54,7 @@ export class PgVectorCtrl implements VectorControllerType {
       await PgClient.query(`
         CREATE TABLE IF NOT EXISTS ${DBDatasetValueVectorTableName} (
             id BIGSERIAL PRIMARY KEY,
-            vector VECTOR(1536) NOT NULL,
+            vector VECTOR(4096) NOT NULL,
             team_id VARCHAR(50) NOT NULL,
             dataset_id VARCHAR(50) NOT NULL,
             collection_id VARCHAR(50) NOT NULL,

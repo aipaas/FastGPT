@@ -26,7 +26,7 @@ describe('RetrieveSkill', () => {
     mockFullTextSearch = new MockFullTextSearchProvider([
       { id: '3', content: 'Test chunk 3', score: 0.85, datasetId: 'd1', sourceName: 'test3' }
     ]);
-    mockEmbed = new MockEmbeddingProvider(1536);
+    mockEmbed = new MockEmbeddingProvider(4096);
 
     retrieveSkill.initialize(mockLLM);
     retrieveSkill.initializeProviders(mockVectorSearch, mockFullTextSearch, mockEmbed);

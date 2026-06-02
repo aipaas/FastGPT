@@ -403,7 +403,7 @@ export function createFastGPTEmbeddingProvider(config: FastGPTProvidersConfig): 
       const model = getEmbeddingModelById(config.embedModelId);
       return {
         name: model?.model || config.embedModelId,
-        dimension: model?.dimensions || 1536
+        dimension: model?.dimensions || 4096
       };
     }
   };

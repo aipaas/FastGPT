@@ -96,7 +96,7 @@ async function createProviders(options: {
         database: vsConfig.database as string | undefined,
         user: vsConfig.user as string | undefined,
         password: vsConfig.password as string | undefined,
-        vectorDimension: 1536
+        vectorDimension: 4096
       },
       mongodb: {
         connectionString: fsConfig.url || 'mongodb://localhost:27017',
@@ -346,7 +346,7 @@ program
             database: vsConfig.database as string | undefined,
             user: vsConfig.user as string | undefined,
             password: vsConfig.password as string | undefined,
-            vectorDimension: 1536
+            vectorDimension: 4096
           },
           mongodb: {
             connectionString: fsConfig2.url || 'mongodb://localhost:27017',

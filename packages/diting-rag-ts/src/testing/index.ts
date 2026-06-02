@@ -35,7 +35,7 @@ export function createMockProviders(options: {
     llm: new MockLLMProvider(llmOptions),
     vectorSearch: new MockVectorSearchProvider(),
     fullTextSearch: new MockFullTextSearchProvider(),
-    embed: new MockEmbeddingProvider(1536),
+    embed: new MockEmbeddingProvider(4096),
     reranker: new MockRerankProvider()
   } as unknown as AgenticSearchProviders;
 }

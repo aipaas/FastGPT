@@ -46,7 +46,7 @@ export class PGVectorAdapter implements VectorSearchProvider {
 
     this.pool = new Pool({ connectionString });
     this.tableName = config.tableName || 'modeldata'; // FastGPT uses 'modeldata'
-    this.vectorDimension = config.vectorDimension || 1536;
+    this.vectorDimension = config.vectorDimension || 4096;
     this.logger = config.logger;
   }
 

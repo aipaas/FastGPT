@@ -7,7 +7,7 @@ export class MockEmbeddingProvider implements EmbeddingProvider {
   public readonly type = 'openai' as const;
   private dimension: number;
 
-  constructor(dimension: number = 1536) {
+  constructor(dimension: number = 4096) {
     this.dimension = dimension;
   }
 

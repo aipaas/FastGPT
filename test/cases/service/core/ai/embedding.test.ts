@@ -25,12 +25,12 @@ describe('formatVectors function test', () => {
     return Math.abs(norm - 1) < 1e-10;
   };
 
-  describe('1536 dimension vectors', () => {
-    it('should handle normalized 1536-dim vector with normalization=true', () => {
-      const inputVector = createNormalizedVector(1536);
+  describe('4096 dimension vectors', () => {
+    it('should handle normalized 4096-dim vector with normalization=true', () => {
+      const inputVector = createNormalizedVector(4096);
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
       // Since input is already normalized, result should be very similar
       expect(result).toEqual(
@@ -38,120 +38,120 @@ describe('formatVectors function test', () => {
       );
     });
 
-    it('should handle normalized 1536-dim vector with normalization=false', () => {
-      const inputVector = createNormalizedVector(1536);
+    it('should handle normalized 4096-dim vector with normalization=false', () => {
+      const inputVector = createNormalizedVector(4096);
       const result = formatVectors(inputVector, false);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(result).toEqual(inputVector);
       expect(isNormalized(result)).toBe(true);
     });
 
-    it('should handle unnormalized 1536-dim vector with normalization=true', () => {
-      const inputVector = createUnnormalizedVector(1536);
+    it('should handle unnormalized 4096-dim vector with normalization=true', () => {
+      const inputVector = createUnnormalizedVector(4096);
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
       // Result should be different from input (normalized)
       expect(result).not.toEqual(inputVector);
     });
 
-    it('should handle unnormalized 1536-dim vector with normalization=false', () => {
-      const inputVector = createUnnormalizedVector(1536);
+    it('should handle unnormalized 4096-dim vector with normalization=false', () => {
+      const inputVector = createUnnormalizedVector(4096);
       const result = formatVectors(inputVector, false);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(result).toEqual(inputVector);
       expect(isNormalized(result)).toBe(false);
     });
   });
 
-  describe('Greater than 1536 dimension vectors', () => {
-    it('should handle normalized >1536-dim vector with normalization=true', () => {
-      const inputVector = createNormalizedVector(2048);
+  describe('Greater than 4096 dimension vectors', () => {
+    it('should handle normalized >4096-dim vector with normalization=true', () => {
+      const inputVector = createNormalizedVector(5120);
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
-      // Should be truncated to first 1536 elements and then normalized
+      // Should be truncated to first 4096 elements and then normalized
       expect(result).toEqual(
-        expect.arrayContaining(inputVector.slice(0, 1536).map((val) => expect.any(Number)))
+        expect.arrayContaining(inputVector.slice(0, 4096).map((val) => expect.any(Number)))
       );
     });
 
-    it('should handle normalized >1536-dim vector with normalization=false', () => {
-      const inputVector = createNormalizedVector(2048);
-      const result = formatVectors(inputVector, true); // Always normalized for >1536 dims
+    it('should handle normalized >4096-dim vector with normalization=false', () => {
+      const inputVector = createNormalizedVector(5120);
+      const result = formatVectors(inputVector, true); // Always normalized for >4096 dims
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
       // Should be truncated and normalized regardless of normalization flag
     });
 
-    it('should handle unnormalized >1536-dim vector with normalization=true', () => {
-      const inputVector = createUnnormalizedVector(2048);
+    it('should handle unnormalized >4096-dim vector with normalization=true', () => {
+      const inputVector = createUnnormalizedVector(5120);
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
-      // Should be truncated to first 1536 elements and then normalized
+      // Should be truncated to first 4096 elements and then normalized
     });
 
-    it('should handle unnormalized >1536-dim vector with normalization=false', () => {
-      const inputVector = createUnnormalizedVector(2048);
-      const result = formatVectors(inputVector, false); // Always normalized for >1536 dims
+    it('should handle unnormalized >4096-dim vector with normalization=false', () => {
+      const inputVector = createUnnormalizedVector(5120);
+      const result = formatVectors(inputVector, false); // Always normalized for >4096 dims
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
       // Should be truncated and normalized regardless of normalization flag
     });
   });
 
-  describe('Less than 1536 dimension vectors', () => {
-    it('should handle normalized <1536-dim vector with normalization=true', () => {
-      const inputVector = createNormalizedVector(512);
+  describe('Less than 4096 dimension vectors', () => {
+    it('should handle normalized <4096-dim vector with normalization=true', () => {
+      const inputVector = createNormalizedVector(1024);
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
-      // First 512 elements should match input, rest should be 0
-      expect(result.slice(0, 512)).toEqual(
+      // First 1024 elements should match input, rest should be 0
+      expect(result.slice(0, 1024)).toEqual(
         expect.arrayContaining(inputVector.map((val) => expect.any(Number)))
       );
-      expect(result.slice(512)).toEqual(new Array(1024).fill(0));
+      expect(result.slice(1024)).toEqual(new Array(3072).fill(0));
     });
 
-    it('should handle normalized <1536-dim vector with normalization=false', () => {
-      const inputVector = createNormalizedVector(512);
+    it('should handle normalized <4096-dim vector with normalization=false', () => {
+      const inputVector = createNormalizedVector(1024);
       const result = formatVectors(inputVector, false);
 
-      expect(result).toHaveLength(1536);
-      // First 512 elements should match input exactly, rest should be 0
-      expect(result.slice(0, 512)).toEqual(inputVector);
-      expect(result.slice(512)).toEqual(new Array(1024).fill(0));
+      expect(result).toHaveLength(4096);
+      // First 1024 elements should match input exactly, rest should be 0
+      expect(result.slice(0, 1024)).toEqual(inputVector);
+      expect(result.slice(1024)).toEqual(new Array(3072).fill(0));
       // The result remains normalized because adding zeros doesn't change the L2 norm
       expect(isNormalized(result)).toBe(true);
     });
 
-    it('should handle unnormalized <1536-dim vector with normalization=true', () => {
-      const inputVector = createUnnormalizedVector(512);
+    it('should handle unnormalized <4096-dim vector with normalization=true', () => {
+      const inputVector = createUnnormalizedVector(1024);
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
       // Should be padded with zeros and then normalized
-      expect(result.slice(512)).toEqual(new Array(1024).fill(0));
+      expect(result.slice(1024)).toEqual(new Array(3072).fill(0));
     });
 
-    it('should handle unnormalized <1536-dim vector with normalization=false', () => {
-      const inputVector = createUnnormalizedVector(512);
+    it('should handle unnormalized <4096-dim vector with normalization=false', () => {
+      const inputVector = createUnnormalizedVector(1024);
       const result = formatVectors(inputVector, false);
 
-      expect(result).toHaveLength(1536);
-      // First 512 elements should match input exactly, rest should be 0
-      expect(result.slice(0, 512)).toEqual(inputVector);
-      expect(result.slice(512)).toEqual(new Array(1024).fill(0));
+      expect(result).toHaveLength(4096);
+      // First 1024 elements should match input exactly, rest should be 0
+      expect(result.slice(0, 1024)).toEqual(inputVector);
+      expect(result.slice(1024)).toEqual(new Array(3072).fill(0));
       expect(isNormalized(result)).toBe(false);
     });
 
@@ -160,10 +160,10 @@ describe('formatVectors function test', () => {
       const baseVector = [3, 4]; // norm = 5, not normalized
       const result = formatVectors(baseVector, false);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(result[0]).toBe(3);
       expect(result[1]).toBe(4);
-      expect(result.slice(2)).toEqual(new Array(1534).fill(0));
+      expect(result.slice(2)).toEqual(new Array(4094).fill(0));
       expect(isNormalized(result)).toBe(false);
       expect(calculateNorm(result)).toBeCloseTo(5, 10);
     });
@@ -171,10 +171,10 @@ describe('formatVectors function test', () => {
 
   describe('Edge cases', () => {
     it('should handle zero vector', () => {
-      const inputVector = new Array(1536).fill(0);
+      const inputVector = new Array(4096).fill(0);
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(result).toEqual(inputVector); // Zero vector remains zero after normalization
     });
 
@@ -182,16 +182,16 @@ describe('formatVectors function test', () => {
       const inputVector = [5.0];
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(result[0]).toBeCloseTo(1.0, 10); // Normalized single element should be 1
-      expect(result.slice(1)).toEqual(new Array(1535).fill(0));
+      expect(result.slice(1)).toEqual(new Array(4095).fill(0));
     });
 
-    it('should handle exactly 1536 dimension vector', () => {
-      const inputVector = createNormalizedVector(1536);
+    it('should handle exactly 4096 dimension vector', () => {
+      const inputVector = createNormalizedVector(4096);
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
     });
 
@@ -199,7 +199,7 @@ describe('formatVectors function test', () => {
       const inputVector = [-1, -2, -3];
       const result = formatVectors(inputVector, true);
 
-      expect(result).toHaveLength(1536);
+      expect(result).toHaveLength(4096);
       expect(isNormalized(result)).toBe(true);
       expect(result[0]).toBeLessThan(0); // Should preserve negative values
       expect(result[1]).toBeLessThan(0);

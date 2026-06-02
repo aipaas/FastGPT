@@ -1259,7 +1259,7 @@ function buildAgentProviders(cfg: MultiLangConfig, mockChunks: ChunkResult[]) {
     llm,
     vectorSearch: new MockVectorSearchProvider(mockChunks),
     fullTextSearch: new MockFullTextSearchProvider(mockChunks),
-    embed: new MockEmbeddingProvider(1536),
+    embed: new MockEmbeddingProvider(4096),
     logger
   };
 }
@@ -1741,7 +1741,7 @@ function buildLangAwareAgent(cfg: MultiLangConfig, question: string) {
       LOW_RELEVANCE_CHUNKS,
       ['zh', 'en']
     ),
-    embed: new MockEmbeddingProvider(1536),
+    embed: new MockEmbeddingProvider(4096),
     logger
   };
   return createAgenticSearch({

@@ -42,7 +42,7 @@ export class MilvusAdapter implements VectorSearchProvider {
     this.token = config.token;
     this.database = config.database || 'default';
     this.collectionName = config.collectionName || 'dataset_vectors';
-    this.vectorDimension = config.vectorDimension || 1536;
+    this.vectorDimension = config.vectorDimension || 4096;
     this.logger = config.logger;
   }
 

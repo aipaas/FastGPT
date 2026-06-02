@@ -129,7 +129,7 @@ vi.mock('@fastgpt/service/core/ai/model', () => ({
     id: 'text-embedding-3-small',
     model: 'text-embedding-3-small',
     name: 'Text Embedding 3 Small',
-    dimensions: 1536
+    dimensions: 4096
   }),
   getDefaultRerankModel: vi.fn().mockReturnValue(null),
   getLLMModelById: vi.fn().mockReturnValue({

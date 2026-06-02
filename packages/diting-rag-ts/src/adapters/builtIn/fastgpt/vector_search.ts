@@ -182,7 +182,7 @@ export class FastGPTVectorSearchProvider implements VectorSearchProvider {
 
   /**
    * 将向量补零到目标维度
-   * FastGPT PG 存储 1536 维向量（bge-m3 输出 1024 维 + 补零）
+   * FastGPT PG 存储 4096 维向量（bge-m3 输出 1024 维 + 补零）
    */
   private padVector(vector: number[], targetDim: number): number[] {
     if (vector.length >= targetDim) {

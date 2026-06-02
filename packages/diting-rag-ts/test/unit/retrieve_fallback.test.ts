@@ -27,7 +27,9 @@ function makeChunk(id: string, content: string, score: number, datasetId = 'd1')
 // ── Always-failing mixedSearch ────────────────────────────────────────────
 class AlwaysFailingMixedSearch implements MixedSearchProvider {
   async search(
-    _query: string, _datasetIds: string[], _options: MixedSearchOptions,
+    _query: string,
+    _datasetIds: string[],
+    _options: MixedSearchOptions,
     _emb: { embeddingProvider?: EmbeddingProvider }
   ): Promise<SearchResult<ChunkResult>> {
     throw new Error('mixedSearch unavailable');
@@ -41,12 +43,18 @@ class AlwaysFailingEmbedding implements EmbeddingProvider {
     this.callCount++;
     throw new Error('EMB service down');
   }
-  getModelInfo() { return { name: 'broken-emb', dimension: 1536 }; }
+  getModelInfo() {
+    return { name: 'broken-emb', dimension: 4096 };
+  }
 }
 
 // ── Working providers (for fallback verification) ─────────────────────────
 const workingVectorSearch: VectorSearchProvider = {
-  async search(_vectors: number[][], _datasetIds: string[], _options: VectorSearchOptions): Promise<SearchResult<ChunkResult>> {
+  async search(
+    _vectors: number[][],
+    _datasetIds: string[],
+    _options: VectorSearchOptions
+  ): Promise<SearchResult<ChunkResult>> {
     return {
       chunks: [makeChunk('vs-1', 'vector result', 0.9)],
       error: undefined,
@@ -56,7 +64,11 @@ const workingVectorSearch: VectorSearchProvider = {
 };
 
 const workingFullTextSearch: FullTextSearchProvider = {
-  async search(_query: string, _datasetIds: string[], _options: FullTextSearchOptions): Promise<SearchResult<ChunkResult>> {
+  async search(
+    _query: string,
+    _datasetIds: string[],
+    _options: FullTextSearchOptions
+  ): Promise<SearchResult<ChunkResult>> {
     return {
       chunks: [makeChunk('ft-1', 'fulltext result', 0.7)],
       error: undefined,
@@ -67,9 +79,18 @@ const workingFullTextSearch: FullTextSearchProvider = {
 
 const workingEmbedding: EmbeddingProvider = {
   async embed(texts: string[]): Promise<EmbedResult> {
-    return { vectors: texts.map(() => Array(1536).fill(0).map(() => Math.random())), tokens: 100 };
+    return {
+      vectors: texts.map(() =>
+        Array(4096)
+          .fill(0)
+          .map(() => Math.random())
+      ),
+      tokens: 100
+    };
   },
-  getModelInfo() { return { name: 'ok-emb', dimension: 1536 }; }
+  getModelInfo() {
+    return { name: 'ok-emb', dimension: 4096 };
+  }
 };
 
 // ── Tests ─────────────────────────────────────────────────────────────────
@@ -88,7 +109,12 @@ describe('RetrieveSkill — mixedSearch 全失败降级到分离检索 (P1, 新�
     // Scenario: mixedSearch 每次都抛异常
     const mixedSearch = new AlwaysFailingMixedSearch();
 
-    skill.initializeProviders(workingVectorSearch, workingFullTextSearch, workingEmbedding, mixedSearch);
+    skill.initializeProviders(
+      workingVectorSearch,
+      workingFullTextSearch,
+      workingEmbedding,
+      mixedSearch
+    );
 
     const result = await skill.execute({
       context: null,
@@ -143,7 +169,11 @@ describe('RetrieveSkill — EMB 连续失败自动切换 searchMode (P1, 新功�
     const emb = new AlwaysFailingEmbedding();
     const fulltextSearch = workingFullTextSearch;
     const vectorSearch: VectorSearchProvider = {
-      async search(_vectors: number[][], _datasetIds: string[], _options: VectorSearchOptions): Promise<SearchResult<ChunkResult>> {
+      async search(
+        _vectors: number[][],
+        _datasetIds: string[],
+        _options: VectorSearchOptions
+      ): Promise<SearchResult<ChunkResult>> {
         return {
           chunks: [makeChunk('vs-1', 'vector result', 0.9)],
           error: undefined,
@@ -178,12 +208,20 @@ describe('RetrieveSkill — EMB 连续失败自动切换 searchMode (P1, 新功�
   it('returns empty result when all providers fail', async () => {
     const emb = new AlwaysFailingEmbedding();
     const failingFullText: FullTextSearchProvider = {
-      async search(_q: string, _ds: string[], _opts: FullTextSearchOptions): Promise<SearchResult<ChunkResult>> {
+      async search(
+        _q: string,
+        _ds: string[],
+        _opts: FullTextSearchOptions
+      ): Promise<SearchResult<ChunkResult>> {
         throw new Error('fulltext down');
       }
     };
     const failingVector: VectorSearchProvider = {
-      async search(_v: number[][], _ds: string[], _opts: VectorSearchOptions): Promise<SearchResult<ChunkResult>> {
+      async search(
+        _v: number[][],
+        _ds: string[],
+        _opts: VectorSearchOptions
+      ): Promise<SearchResult<ChunkResult>> {
         throw new Error('vector down');
       }
     };

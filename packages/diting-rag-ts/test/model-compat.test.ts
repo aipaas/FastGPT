@@ -1368,7 +1368,7 @@ function buildAgentProviders(cfg: CompatConfig, mockChunks: ChunkResult[], logge
     llm,
     vectorSearch: new MockVectorSearchProvider(mockChunks),
     fullTextSearch: new MockFullTextSearchProvider(mockChunks),
-    embed: new MockEmbeddingProvider(1536),
+    embed: new MockEmbeddingProvider(4096),
     // reranker: 不传，减少变量，让评测更聚焦于 LLM 行为
     logger: logger
   };

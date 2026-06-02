@@ -1,5 +1,10 @@
 /* oceanbase vector crud */
-import { DatasetVectorTableName, OceanBaseIndexConfig, DBDatasetVectorTableName, DBDatasetValueVectorTableName } from '../constants';
+import {
+  DatasetVectorTableName,
+  OceanBaseIndexConfig,
+  DBDatasetVectorTableName,
+  DBDatasetValueVectorTableName
+} from '../constants';
 import { ObClass } from './controller';
 import { type RowDataPacket } from 'mysql2/promise';
 import type {
@@ -24,7 +29,7 @@ export class ObVectorCtrl implements VectorControllerType {
       await this.obClient.query(`
         CREATE TABLE IF NOT EXISTS ${DatasetVectorTableName} (
             id BIGINT AUTO_INCREMENT PRIMARY KEY,
-            vector VECTOR(1536) NOT NULL,
+            vector VECTOR(4096) NOT NULL,
             team_id VARCHAR(50) NOT NULL,
             dataset_id VARCHAR(50) NOT NULL,
             collection_id VARCHAR(50) NOT NULL,
@@ -35,7 +40,7 @@ export class ObVectorCtrl implements VectorControllerType {
       await this.obClient.query(`
         CREATE TABLE IF NOT EXISTS ${DBDatasetVectorTableName} (
               id BIGINT AUTO_INCREMENT PRIMARY KEY,
-              vector VECTOR(1536) NOT NULL,
+              vector VECTOR(4096) NOT NULL,
               team_id VARCHAR(50) NOT NULL,
               dataset_id VARCHAR(50) NOT NULL,
               collection_id VARCHAR(50) NOT NULL,
@@ -47,7 +52,7 @@ export class ObVectorCtrl implements VectorControllerType {
       await this.obClient.query(`
         CREATE TABLE IF NOT EXISTS ${DBDatasetValueVectorTableName} (
             id BIGINT AUTO_INCREMENT PRIMARY KEY,
-            vector VECTOR(1536) NOT NULL,
+            vector VECTOR(4096) NOT NULL,
             team_id VARCHAR(50) NOT NULL,
             dataset_id VARCHAR(50) NOT NULL,
             collection_id VARCHAR(50) NOT NULL,
@@ -97,7 +102,6 @@ export class ObVectorCtrl implements VectorControllerType {
       });
     }
   };
-
 
   insert: VectorControllerType['insert'] = async (props) => {
     const {
@@ -252,7 +256,6 @@ export class ObVectorCtrl implements VectorControllerType {
     if (tableName == DBDatasetVectorTableName) index = 'column_des_index';
     if (tableName == DBDatasetValueVectorTableName) index = 'column_val_index';
 
-
     try {
       const forbidCollectionSql =
         forbidCollectionIdList.length > 0
@@ -261,15 +264,16 @@ export class ObVectorCtrl implements VectorControllerType {
               .join(',')})`
           : '';
       // cosine_distance(a,b)= 1 − cosine_similarity(a,b) , range [0,2]
-      const rows = await this.obClient.query<
-        ({
-          id: string;
-          collection_id: string;
-          index_field?: string;
-          distance: number;
-        } & RowDataPacket)[][]
-      >(
-        `BEGIN;
+      const rows = await this.obClient
+        .query<
+          ({
+            id: string;
+            collection_id: string;
+            index_field?: string;
+            distance: number;
+          } & RowDataPacket)[][]
+        >(
+          `BEGIN;
             SET ob_hnsw_ef_search = ${global.systemEnv?.hnswEfSearch || 100};
             SELECT id,
                    collection_id,
@@ -281,7 +285,8 @@ export class ObVectorCtrl implements VectorControllerType {
                 ${forbidCollectionSql}
               ORDER BY distance ASC APPROXIMATE LIMIT ${limit};
           COMMIT;`
-      ).then(([rows]) => rows[2] || []);
+        )
+        .then(([rows]) => rows[2] || []);
 
       return {
         results: rows.map((item) => ({
