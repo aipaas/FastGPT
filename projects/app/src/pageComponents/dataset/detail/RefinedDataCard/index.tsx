@@ -508,8 +508,7 @@ const RefinedDataCard = () => {
   }, [editingDataId, datasetDataList]);
 
   return (
-    <MyBox py={4} pl={4} h={'100%'}>
-      <Flex flexDirection={'column'} h={'100%'}>
+    <Flex flexDirection={'column'} py={4} pl={4} h={'100%'}>
         {/* Path breadcrumb */}
         <Flex
           alignItems={'center'}
@@ -539,7 +538,8 @@ const RefinedDataCard = () => {
         </Flex>
 
         {/* Main Content Container */}
-        <Flex gap={0} alignItems={'stretch'} flex={1} overflow={'hidden'} minH={0} mt={4}>
+        <MyBox flex={1} mt={4} overflow={'hidden'} minH={0}>
+          <Flex gap={0} alignItems={'stretch'} h={'100%'} overflow={'hidden'}>
           {/* Left Side - Data List */}
           <MyBox flex={1} display={'flex'} flexDirection={'column'} overflow={'hidden'} h={'100%'}>
             {/* Search Bar and Info */}
@@ -903,8 +903,8 @@ const RefinedDataCard = () => {
               )}
             </Flex>
           </MyBox>
-        </Flex>
-      </Flex>
+          </Flex>
+        </MyBox>
 
       {/* Add Content Modal */}
       {isAddingData && (
@@ -966,7 +966,7 @@ const RefinedDataCard = () => {
           }}
         />
       )}
-    </MyBox>
+    </Flex>
   );
 };
 
