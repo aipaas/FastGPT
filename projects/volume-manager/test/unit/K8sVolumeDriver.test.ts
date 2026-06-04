@@ -8,7 +8,8 @@ vi.mock('../../src/env', () => ({
     VM_K8S_NAMESPACE: 'opensandbox',
     VM_VOLUME_NAME_PREFIX: 'fastgpt-session',
     VM_K8S_PVC_STORAGE_CLASS: 'standard',
-    VM_K8S_PVC_STORAGE_SIZE: '1Gi'
+    VM_K8S_PVC_STORAGE_SIZE: '1Gi',
+    VM_K8S_PVC_ACCESS_MODE: 'ReadWriteOnce'
   }
 }));
 

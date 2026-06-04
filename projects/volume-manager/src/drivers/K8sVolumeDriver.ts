@@ -26,7 +26,7 @@ function pvcBody(name: string, sessionId: string): object {
       labels: { 'fastgpt/session-id': sessionId }
     },
     spec: {
-      accessModes: ['ReadWriteOnce'],
+      accessModes: [env.VM_K8S_PVC_ACCESS_MODE],
       resources: { requests: { storage: env.VM_K8S_PVC_STORAGE_SIZE } },
       storageClassName: env.VM_K8S_PVC_STORAGE_CLASS
     }
