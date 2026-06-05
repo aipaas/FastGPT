@@ -5,6 +5,18 @@ import { SecretValueTypeSchema } from '../../../common/secret/type';
 import { DatasetTypeEnum } from '../../dataset/constants';
 import z from 'zod';
 
+const optionalNumber = () =>
+  z
+    .preprocess(
+      (v) => {
+        if (v === '' || v === null || v === undefined) return undefined;
+        if (typeof v === 'string') return Number(v);
+        return v;
+      },
+      z.number()
+    )
+    .optional();
+
 /* Dataset node */
 export const SelectedDatasetSchema = z.object({
   datasetId: z.string(),
@@ -41,14 +53,14 @@ export const InputComponentPropsTypeSchema = z.object({
   referencePlaceholder: z.string().optional(),
   isRichText: z.boolean().optional(), // Prompt editor
   placeholder: z.string().optional(), // input,textarea
-  maxLength: z.number().optional(), // input,textarea
-  minLength: z.number().optional(), // password
+  maxLength: optionalNumber(), // input,textarea
+  minLength: optionalNumber(), // password
   list: z.array(z.object({ label: z.string(), value: z.string() })).optional(), // select
   markList: z.array(z.object({ label: z.string(), value: z.number() })).optional(), // slider
-  step: z.number().optional(), // slider
-  max: z.number().optional(), // slider, number input
-  min: z.number().optional(), // slider, number input
-  precision: z.number().optional(), // number input
+  step: optionalNumber(), // slider
+  max: optionalNumber(), // slider, number input
+  min: optionalNumber(), // slider, number input
+  precision: optionalNumber(), // number input
 
   llmModelType: z.string().optional(), // LLM model type filter
 
@@ -60,7 +72,7 @@ export const InputComponentPropsTypeSchema = z.object({
   customFileExtensionList: z.array(z.string()).optional(), // file select
   canLocalUpload: z.boolean().optional(), // file select
   canUrlUpload: z.boolean().optional(), // file select
-  maxFiles: z.number().optional(), // file select
+  maxFiles: optionalNumber(), // file select
 
   // Time
   timeGranularity: z.enum(['day', 'hour', 'minute', 'second']).optional(), // time point select, time range select
