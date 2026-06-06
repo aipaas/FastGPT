@@ -20,7 +20,7 @@ import { Types } from '@fastgpt/service/common/mongo';
 import { detectAndDecodeBuffer } from '@fastgpt/service/common/file/encoding';
 import { getS3DatasetSource } from '@fastgpt/service/common/s3/sources/dataset';
 import { removeS3TTL } from '@fastgpt/service/common/s3/utils';
-import { createTrainingUsage } from '@/service/support/wallet/usage/controller';
+import { createTrainingUsage } from '@fastgpt/service/support/wallet/usage/controller';
 import { UsageSourceEnum } from '@fastgpt/global/support/wallet/usage/constants';
 import { getEmbeddingModel } from '@fastgpt/service/core/ai/model';
 import fs from 'node:fs';

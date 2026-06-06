@@ -59,9 +59,10 @@ async function computeItem(
 
   const qResult = applySynonymTransform(q || '', synonymDict, synonymMappingMap);
   const aResult = a ? applySynonymTransform(a, synonymDict, synonymMappingMap) : null;
-  const qaHasTransformation =
+  const qaHasTransformation = !!(
     qResult.transformations.length > 0 ||
-    (aResult && aResult.transformations.length > 0);
+    (aResult && aResult.transformations.length > 0)
+  );
 
   const oldDataIds: string[] = [];
   const newTexts: string[] = [];
@@ -258,7 +259,7 @@ export const processSynonymStandardize = async ({
   }
 
   // Bulk update MongoDB
-  const dataOps = computed.map((c) => ({
+  const dataOps: any[] = computed.map((c) => ({
     updateOne: {
       filter: { _id: c.dataId },
       update: { $set: { indexes: c.newIndexes } }
@@ -266,10 +267,7 @@ export const processSynonymStandardize = async ({
   }));
   await retryFn(
     async () => {
-      await MongoDatasetData.bulkWrite(
-        dataOps.map((op) => op.updateOne),
-        { ordered: false }
-      );
+      await MongoDatasetData.bulkWrite(dataOps, { ordered: false });
     },
     5
   );
@@ -292,7 +290,7 @@ export const processSynonymStandardize = async ({
   );
 
   // Update full-text search
-  const textOps = computed
+  const textOps: any[] = computed
     .filter((c) => c.qaHasTransformation && c.fullTextToken)
     .map((c) => ({
       updateOne: {
@@ -311,10 +309,7 @@ export const processSynonymStandardize = async ({
   if (textOps.length > 0) {
     await retryFn(
       async () => {
-        await MongoDatasetDataText.bulkWrite(
-          textOps.map((op) => op.updateOne),
-          { ordered: false }
-        );
+        await MongoDatasetDataText.bulkWrite(textOps, { ordered: false });
       },
       5
     );
