@@ -263,7 +263,7 @@ export type DatasetDataSchemaType = DatasetDataFieldType & {
   metadata?: Record<string, any>;
 
   // 同义词处理状态 (标记数据需要被处理)
-  synonymProcessing?: 'standardize' | 'restore';
+  synonymProcessing?: 'standardize' | 'restore' | 'processing';
   synonymFileIds?: string[]; // 需要应用的同义词文件ID数组
 };
 

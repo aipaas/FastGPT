@@ -93,7 +93,7 @@ const DatasetDataSchema = new Schema({
   // 同义词处理状态
   synonymProcessing: {
     type: String,
-    enum: ['standardize', 'restore']
+    enum: ['standardize', 'restore', 'processing']
   },
   // 需要应用的同义词文件ID数组
   synonymFileIds: {
