@@ -6,6 +6,7 @@ import { type DatasetTrainingSchemaType } from '@fastgpt/global/core/dataset/typ
 import { MongoDatasetTraining } from '@fastgpt/service/core/dataset/training/schema';
 import { datasetParseQueue, datasetParseNonGpuQueue } from '../queues/datasetParse';
 import { generateSmall2Big } from '../queues/generateSmall2Big';
+import { generateHype } from '../queues/generateHype';
 
 export const createDatasetTrainingMongoWatch = () => {
   const changeStream = MongoDatasetTraining.watch();
@@ -26,6 +27,8 @@ export const createDatasetTrainingMongoWatch = () => {
           generateDatabaseSchemaEmbedding();
         } else if (mode === TrainingModeEnum.small2Big) {
           generateSmall2Big();
+        } else if (mode === TrainingModeEnum.hype) {
+          generateHype();
         }
       }
     } catch (error) {}
@@ -42,5 +45,6 @@ export const startTrainingQueue = (fast?: boolean) => {
     datasetParseNonGpuQueue();
     generateDatabaseSchemaEmbedding();
     generateSmall2Big();
+    generateHype();
   }
 };

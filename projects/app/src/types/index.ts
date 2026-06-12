@@ -7,6 +7,7 @@ declare global {
   var datasetParseQueueLen: number;
   var datasetParseNonGpuQueueLen: number;
   var small2bigQueueLen: number;
+  var hypeQueueLen: number;
   var synthesisQueueLen: number;
 
   interface Window {

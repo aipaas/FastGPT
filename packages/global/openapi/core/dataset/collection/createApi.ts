@@ -242,3 +242,24 @@ export const CsvTableCreateCollectionBodySchema = z.object({
 export type CsvTableCreateDatasetCollectionParams = z.infer<
   typeof CsvTableCreateCollectionBodySchema
 >;
+
+/* ============================================================================
+ * API: 触发集合增强索引
+ * Route: POST /core/dataset/collection/enhance
+ * ============================================================================ */
+export const TriggerEnhanceBodySchema = z.object({
+  collectionId: z.string().meta({ description: '集合 ID' }),
+  datasetId: z.string().meta({ description: '数据集 ID' }),
+  autoIndexes: z.boolean().optional().meta({ description: '触发自动索引（QA 生成）' }),
+  hypeIndexes: z.boolean().optional().meta({ description: '触发超级索引' }),
+  small2bigIndexes: z.boolean().optional().meta({ description: '触发小到大索引' })
+});
+export type TriggerEnhanceBodyType = z.infer<typeof TriggerEnhanceBodySchema>;
+
+export const TriggerEnhanceResponseSchema = z.object({
+  qaCount: z.number().meta({ description: 'QA 训练任务数量' }),
+  small2bigCount: z.number().meta({ description: 'Small2Big 训练任务数量' }),
+  hypeCount: z.number().meta({ description: 'Hype 训练任务数量' }),
+  totalChunks: z.number().meta({ description: '集合中总数据块数量' })
+});
+export type TriggerEnhanceResponseType = z.infer<typeof TriggerEnhanceResponseSchema>;
