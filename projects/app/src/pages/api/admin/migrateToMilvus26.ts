@@ -13,6 +13,9 @@ import { delay } from '@fastgpt/global/common/system/utils';
 import { startTrainingQueue } from '@/service/core/dataset/training/utils';
 import { milvusVersionManager } from '@fastgpt/service/common/vectorDB/milvus/version';
 import { addLog } from '@fastgpt/service/common/system/log';
+import { createTrainingUsage } from '@fastgpt/service/support/wallet/usage/controller';
+import { UsageSourceEnum } from '@fastgpt/global/support/wallet/usage/constants';
+import { getEmbeddingModel } from '@fastgpt/service/core/ai/model';
 
 export type MigrateToMilvus26Query = {
   dryRun?: boolean;
@@ -99,6 +102,16 @@ async function handler(
         );
         dataLength += data.matchedCount;
 
+        // 创建训练用量记录（迁移操作需要 billId）
+        const { usageId } = await createTrainingUsage({
+          teamId: dataset.teamId,
+          tmbId: dataset.tmbId,
+          appName: dataset.name,
+          billSource: UsageSourceEnum.training,
+          vectorModel: getEmbeddingModel(dataset.vectorModel)?.name,
+          session
+        });
+
         // 插入训练队列
         const max = global.systemEnv?.vectorMaxProcess || 10;
         const arr = new Array(max * 2).fill(0);
@@ -128,7 +141,8 @@ async function handler(
                       collectionId: data.collectionId,
                       mode: TrainingModeEnum.chunk,
                       model: dataset.vectorModel,
-                      dataId: data._id
+                      dataId: data._id,
+                      billId: usageId
                     }
                   ],
                   { session, ordered: true }
@@ -175,3 +189,4 @@ async function handler(
 }
 
 export default NextAPI(handler);
+
