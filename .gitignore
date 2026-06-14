@@ -8,6 +8,7 @@ out/
 .astro/
 
 .worktrees/
+.worktrees/
 # misc
 .DS_Store
 *.pem

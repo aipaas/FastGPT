@@ -20,6 +20,10 @@ async function handler(
 ): Promise<UpdatePasswordByOldResponseType> {
   const { oldPsw, newPsw } = UpdatePasswordByOldBodySchema.parse(req.body);
 
+  if (typeof oldPsw !== 'string' || typeof newPsw !== 'string') {
+    return Promise.reject('Params is missing');
+  }
+
   const { tmbId, teamId, sessionId } = await authCert({ req, authToken: true });
   const tmb = await MongoTeamMember.findById(tmbId);
   if (!tmb) {

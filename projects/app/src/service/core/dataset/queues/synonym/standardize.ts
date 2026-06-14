@@ -7,18 +7,16 @@ import {
   insertDatasetDataVector
 } from '@fastgpt/service/common/vectorDB/controller';
 import { getEmbeddingModelById } from '@fastgpt/service/core/ai/model';
-import { mongoSessionRun } from '@fastgpt/service/common/mongo/sessionRun';
 import { jiebaSplitWithCustomDict } from '@fastgpt/service/common/string/jieba';
 import type {
   DatasetDataSchemaType,
   DatasetTrainingSchemaType
 } from '@fastgpt/global/core/dataset/type';
-import { Types } from '@fastgpt/service/common/mongo';
+import type { Types } from '@fastgpt/service/common/mongo';
 import { countPromptTokens } from '@fastgpt/service/common/string/tiktoken/index';
 import { addLog } from '@fastgpt/service/common/system/log';
 import { retryFn } from '@fastgpt/global/common/system/utils';
 
-// Import synonym utilities
 import { getDatasetSynonymConfig } from '@fastgpt/service/core/dataset/indexTransform/controller';
 import {
   applySynonymTransform,
@@ -36,45 +34,101 @@ type TrainingDataType = DatasetTrainingSchemaType & {
   };
 };
 
-/**
- * 对比两次同义词标准化结果是否一致
- * 只对比转换的语义等价性（原始词→标准词的映射关系），不对比 synonymFileIds 和位置信息
- */
-function compareSynonymResult(
-  historyMeta: { synonymFileIds: string[]; transformations: any[] } | undefined,
-  currentResult: { transformations: any[] }
-): boolean {
-  // 无历史数据，视为不一致（需要更新）
-  if (!historyMeta) {
-    return false;
+type ComputedItem = {
+  dataId: Types.ObjectId;
+  collectionId: Types.ObjectId;
+  newIndexes: DatasetDataSchemaType['indexes'];
+  qaHasTransformation: boolean;
+  fullTextToken: string | null;
+  customWords: string[];
+  oldDataIds: string[];
+  newTexts: string[];
+};
+
+const COMPUTE_CONCURRENCY = 10;
+
+async function computeItem(
+  item: any,
+  synonymDict: Record<string, string[]>,
+  synonymMappingMap: Record<string, string>,
+  maxTokenLimit: number,
+  synonymFileIds: string[],
+  customWords: string[]
+): Promise<ComputedItem> {
+  const { _id, collectionId, q, a, indexes } = item;
+
+  const qResult = applySynonymTransform(q || '', synonymDict, synonymMappingMap);
+  const aResult = a ? applySynonymTransform(a, synonymDict, synonymMappingMap) : null;
+  const qaHasTransformation = !!(
+    qResult.transformations.length > 0 ||
+    (aResult && aResult.transformations.length > 0)
+  );
+
+  const oldDataIds: string[] = [];
+  const newTexts: string[] = [];
+  const newIndexes = [];
+
+  for (const index of indexes) {
+    let original = index.text || '';
+    const oldTransformations = index.synonymMetadata?.transformations;
+    if (oldTransformations?.length > 0) {
+      original = restoreOriginalText(original, oldTransformations);
+    }
+    const result = applySynonymTransform(original, synonymDict, synonymMappingMap);
+
+    if (result.transformations.length > 0) {
+      const tokenCount = await countPromptTokens(result.transformedText);
+      if (tokenCount > maxTokenLimit) {
+        addLog.warn('[SynonymStandardize] token overflow', {
+          dataId: String(_id),
+          tokenCount,
+          maxTokenLimit
+        });
+        newIndexes.push({ ...index });
+        continue;
+      }
+      oldDataIds.push(index.dataId);
+      newTexts.push(result.transformedText);
+      newIndexes.push({
+        ...index,
+        dataId: '',
+        _newTextIdx: newTexts.length - 1,
+        text: result.transformedText,
+        synonymMetadata: {
+          synonymFileIds,
+          transformations: result.transformations
+        }
+      });
+    } else {
+      if (index.synonymMetadata) {
+        newIndexes.push({
+          ...index,
+          synonymMetadata: { ...index.synonymMetadata, synonymFileIds }
+        });
+      } else {
+        newIndexes.push({ ...index });
+      }
+    }
   }
 
-  // 对比转换记录数量
-  const historyTransforms = historyMeta.transformations || [];
-  const currentTransforms = currentResult.transformations || [];
-  if (historyTransforms.length !== currentTransforms.length) {
-    return false;
+  let fullTextToken: string | null = null;
+  if (qaHasTransformation) {
+    const fullText = aResult
+      ? `${qResult.transformedText}\n${aResult.transformedText}`
+      : qResult.transformedText;
+    fullTextToken = await jiebaSplitWithCustomDict({ text: fullText, customWords });
   }
 
-  // 如果都没有转换，视为一致
-  if (historyTransforms.length === 0 && currentTransforms.length === 0) {
-    return true;
-  }
-
-  // 对比每个转换的语义等价性
-  for (let i = 0; i < historyTransforms.length; i++) {
-    const h = historyTransforms[i];
-    const c = currentTransforms[i];
-
-    // 核心：原始词 -> 标准词的映射关系是否相同
-    if (h.originalTerm !== c.originalTerm) return false;
-    if (h.standardizedTerm !== c.standardizedTerm) return false;
-
-    // 不对比位置信息（恢复原文后重新标准化，位置可能变化）
-    // 不对比 synonymMappingId（文件ID可能变化但映射关系相同）
-  }
-
-  return true;
+  return {
+    dataId: _id,
+    collectionId,
+    newIndexes,
+    qaHasTransformation,
+    fullTextToken,
+    customWords,
+    oldDataIds,
+    newTexts
+  };
 }
 
 export const processSynonymStandardize = async ({
@@ -87,396 +141,207 @@ export const processSynonymStandardize = async ({
     return { tokens: 0 };
   }
 
-  const { teamId, datasetId, dataId, dataMetadata } = trainingData;
+  const { teamId, datasetId, tmbId, dataMetadata } = trainingData;
   const synonymFileIds = dataMetadata?.synonymFileIds || [];
 
-  // 1. 获取同义词配置
   const synonymConfig = await getDatasetSynonymConfig({
     teamId: String(teamId),
     datasetId: String(datasetId)
   });
-
   if (!synonymConfig) {
-    // 没有同义词配置,删除任务
+    await MongoDatasetTraining.deleteOne({ _id: trainingData._id });
+    return { tokens: 0 };
+  }
+  const { synonymDict, synonymMappingMap } = synonymConfig;
+
+  const customWords: string[] = [];
+  Object.entries(synonymDict).forEach(([std, syns]) => {
+    customWords.push(std);
+    customWords.push(...syns);
+  });
+
+  const embeddingModel = getEmbeddingModelById(trainingData.dataset.vectorModelId);
+  const maxTokenLimit = embeddingModel?.maxToken || 8000;
+
+  // Recover stale processing items from previous crash
+  await MongoDatasetData.updateMany(
+    {
+      synonymProcessing: 'processing' as any,
+      teamId,
+      datasetId: trainingData.datasetId
+    },
+    { $set: { synonymProcessing: 'standardize' } }
+  );
+
+  const batchSize = (global as any).systemEnv?.synonymBatchSize || 50;
+
+  // Claim batch
+  const batch: any[] = [];
+  for (let i = 0; i < batchSize; i++) {
+    const data = await MongoDatasetData.findOneAndUpdate(
+      {
+        synonymProcessing: 'standardize',
+        teamId,
+        datasetId: trainingData.datasetId
+      },
+      { $set: { synonymProcessing: 'processing' } }
+    )
+      .select({ _id: 1, collectionId: 1, q: 1, a: 1, indexes: 1 })
+      .lean();
+    if (!data) break;
+    batch.push(data);
+  }
+
+  if (batch.length === 0) {
     await MongoDatasetTraining.deleteOne({ _id: trainingData._id });
     return { tokens: 0 };
   }
 
-  const { synonymDict, synonymMappingMap } = synonymConfig;
+  addLog.info(`[SynonymStandardize] batch: ${batch.length} items`);
 
-  // 提取所有词汇（标准词 + 同义词），用于 jieba 自定义词典
-  const customWords: string[] = [];
-  Object.entries(synonymDict).forEach(([standardTerm, synonyms]) => {
-    customWords.push(standardTerm); // 标准词
-    customWords.push(...synonyms); // 同义词
-  });
+  // Concurrent compute
+  const computed: ComputedItem[] = [];
+  for (let i = 0; i < batch.length; i += COMPUTE_CONCURRENCY) {
+    const chunk = batch.slice(i, i + COMPUTE_CONCURRENCY);
+    const results = await Promise.all(
+      chunk.map((item) =>
+        computeItem(
+          item,
+          synonymDict,
+          synonymMappingMap,
+          maxTokenLimit,
+          synonymFileIds,
+          customWords
+        )
+      )
+    );
+    computed.push(...results);
+  }
 
-  // 所有数据都要走增强，不再有跳过选项
-  addLog.info('[SynonymStandardize] Processing all data for enhancement', {
-    dataId: String(trainingData.dataId)
-  });
+  // Collect vector operations
+  const allOldDataIds: string[] = [];
+  const allNewTexts: string[] = [];
+  const insertionMap: Array<{ computedIdx: number; idxIdx: number; insertPos: number }> = [];
 
-  // ✅ 获取 embedding 模型的 maxToken 限制
-  const embeddingModel = getEmbeddingModelById(trainingData.dataset.vectorModelId);
-  const maxTokenLimit = embeddingModel?.maxToken || 8000;
-
-  // 2. 对 q/a 应用同义词 (仅用于全文检索,不存储)
-  const qStandardized = applySynonymTransform(trainingData.data.q, synonymDict, synonymMappingMap);
-  const aStandardized = trainingData.data.a
-    ? applySynonymTransform(trainingData.data.a, synonymDict, synonymMappingMap)
-    : null;
-
-  // 3. 【关键逻辑】处理每个 index（带增量对比）
-  const indexesToUpdate: Array<{
-    index: any;
-    indexResult: any;
-    arrayIndex: number;
-    clearMetadata?: boolean;
-  }> = [];
-  const indexesToUpdateFileIdOnly: Array<{
-    index: any;
-    arrayIndex: number;
-    newSynonymMetadata: any;
-  }> = [];
-
-  for (let i = 0; i < trainingData.data.indexes.length; i++) {
-    const index = trainingData.data.indexes[i];
-
-    // 【增量对比】如果该 index 已有同义词元数据，先恢复原文
-    let originalText: string;
-    if (index.synonymMetadata?.transformations) {
-      originalText = restoreOriginalText(index.text, index.synonymMetadata.transformations);
-    } else {
-      originalText = index.text;
-    }
-
-    // 用新的同义词配置进行标准化
-    const indexResult = applySynonymTransform(originalText, synonymDict, synonymMappingMap);
-
-    // 【增量对比】对比历史结果与当前结果（只对比转换语义，不对比 fileId）
-    const isSameTransform = compareSynonymResult(index.synonymMetadata, {
-      transformations: indexResult.transformations
-    });
-
-    if (isSameTransform) {
-      // 转换内容一致，检查 fileId 是否需要更新
-      const historyFileIds = index.synonymMetadata?.synonymFileIds?.sort() || [];
-      const currentFileIds = [...synonymFileIds].sort();
-      const isSameFileId =
-        historyFileIds.length === currentFileIds.length &&
-        historyFileIds.every((id: string, idx: number) => id === currentFileIds[idx]);
-
-      if (!isSameFileId && index.synonymMetadata) {
-        // 转换内容一致，但 fileId 不同，只更新元数据中的 fileId
-        indexesToUpdateFileIdOnly.push({
-          index,
-          arrayIndex: i,
-          newSynonymMetadata: {
-            synonymFileIds,
-            transformations: index.synonymMetadata.transformations // 保留原转换记录
-          }
-        });
+  for (let ci = 0; ci < computed.length; ci++) {
+    const c = computed[ci];
+    for (let ii = 0; ii < c.newIndexes.length; ii++) {
+      const idx = c.newIndexes[ii] as any;
+      if (idx._newTextIdx !== undefined) {
+        allOldDataIds.push(c.oldDataIds[idx._newTextIdx]);
+        insertionMap.push({ computedIdx: ci, idxIdx: ii, insertPos: allNewTexts.length });
+        allNewTexts.push(c.newTexts[idx._newTextIdx]);
       }
-      // 如果 fileId 也相同，完全无变化，跳过
-      continue;
     }
-
-    // 转换内容不一致，需要更新向量 + 更新元数据
-    if (indexResult.transformations.length > 0) {
-      // 【场景1/3/7/8】有新转换，检查 token 长度
-      const tokenCount = await countPromptTokens(indexResult.transformedText);
-
-      if (tokenCount > maxTokenLimit) {
-        addLog.warn('[SynonymStandardize] Standardized text exceeds maxToken, skipping', {
-          dataId: String(trainingData.dataId),
-          indexType: index.type,
-          originalLength: originalText.length,
-          standardizedLength: indexResult.transformedText.length,
-          tokenCount,
-          maxTokenLimit
-        });
-        continue; // 跳过该 index，保持原文
-      }
-
-      indexesToUpdate.push({ index, indexResult, arrayIndex: i });
-    } else if (index.synonymMetadata) {
-      // 【场景5】历史有转换记录，但新规则未命中
-      // 需要清空 synonymMetadata，用原文重建向量
-      indexesToUpdate.push({
-        index,
-        indexResult: { transformedText: originalText, transformations: [] },
-        arrayIndex: i,
-        clearMetadata: true // 标记需要移除 synonymMetadata
-      });
-    }
-    // 【场景2】无历史元数据且新规则未命中 → 跳过，不处理
   }
 
   let totalTokens = 0;
 
-  // 判断 q/a 是否发生了同义词转换
-  const qaHasTransformation =
-    qStandardized.transformations.length > 0 ||
-    (aStandardized && aStandardized.transformations.length > 0);
-
-  // 4. 批量更新向量（先删后插）—— 只有转换内容变化时才需要
-  let insertResult: { insertIds: string[]; tokens: number } | null = null;
-  if (indexesToUpdate.length > 0) {
-    // 删除旧向量
-    const oldDataIds = indexesToUpdate.map((item) => item.index.dataId);
-    await deleteDatasetDataVector({
+  // Insert new vectors first (before delete, for crash safety)
+  let insertIds: string[] = [];
+  if (allNewTexts.length > 0) {
+    const insertResult = await insertDatasetDataVector({
+      inputs: allNewTexts,
+      model: embeddingModel,
       teamId: String(teamId),
-      idList: oldDataIds
-    });
-
-    // 插入新向量
-    insertResult = await insertDatasetDataVector({
-      inputs: indexesToUpdate.map((item) => item.indexResult.transformedText),
-      model: getEmbeddingModelById(trainingData.dataset.vectorModelId),
-      teamId: String(teamId),
-      datasetId: String(datasetId),
+      datasetId: String(trainingData.datasetId),
       collectionId: String(trainingData.collectionId)
     });
-
-    totalTokens = insertResult.tokens;
+    totalTokens += insertResult.tokens;
+    insertIds = insertResult.insertIds;
   }
 
-  // 5. 构建新的 indexes 数组（两种情况都需要更新 MongoDB）
-  const hasAnyUpdate = indexesToUpdate.length > 0 || indexesToUpdateFileIdOnly.length > 0;
+  // Backfill dataIds
+  for (const m of insertionMap) {
+    const idx: any = computed[m.computedIdx].newIndexes[m.idxIdx];
+    idx.dataId = insertIds[m.insertPos];
+    delete idx._newTextIdx;
+  }
 
-  if (hasAnyUpdate) {
-    // 更新 indexes 数组
-    const newIndexes = trainingData.data.indexes.map((index, i) => {
-      // 情况1：转换内容变化，更新向量 + 更新元数据
-      const updateIndex = indexesToUpdate.findIndex((item) => item.arrayIndex === i);
-      if (updateIndex !== -1 && insertResult) {
-        const { indexResult, clearMetadata } = indexesToUpdate[updateIndex];
+  // Bulk update MongoDB
+  const dataOps: any[] = computed.map((c) => ({
+    updateOne: {
+      filter: { _id: c.dataId },
+      update: { $set: { indexes: c.newIndexes } }
+    }
+  }));
+  await retryFn(async () => {
+    await MongoDatasetData.bulkWrite(dataOps, { ordered: false });
+  }, 5);
 
-        if (clearMetadata) {
-          // 【场景5】新规则未命中，清空 synonymMetadata，用原文
-          const { synonymMetadata, ...rest } = index;
-          return {
-            ...rest,
-            dataId: insertResult.insertIds[updateIndex],
-            text: indexResult.transformedText // 原文
-            // 不设置 synonymMetadata，即移除该字段
-          };
-        }
-
-        return {
-          ...index,
-          dataId: insertResult.insertIds[updateIndex],
-          text: indexResult.transformedText,
-          synonymMetadata: {
-            synonymFileIds,
-            transformations: indexResult.transformations
-          }
-        };
-      }
-
-      // 情况2：转换内容一致但 fileId 变化，只更新元数据中的 fileId
-      const fileIdOnlyIndex = indexesToUpdateFileIdOnly.findIndex((item) => item.arrayIndex === i);
-      if (fileIdOnlyIndex !== -1) {
-        const { newSynonymMetadata } = indexesToUpdateFileIdOnly[fileIdOnlyIndex];
-        return {
-          ...index,
-          synonymMetadata: newSynonymMetadata
-        };
-      }
-
-      return index;
+  // Delete old vectors (idempotent, after MongoDB update)
+  if (allOldDataIds.length > 0) {
+    await deleteDatasetDataVector({
+      teamId: String(teamId),
+      idList: allOldDataIds
     });
-
-    // 5. 更新 MongoDB (使用 session 保证原子性)，不包含链式处理
-    await retryFn(
-      async () => {
-        await mongoSessionRun(async (session) => {
-          await MongoDatasetData.updateOne(
-            { _id: dataId },
-            {
-              $set: {
-                // q/a 不修改,保持原文
-                indexes: newIndexes
-              }
-            },
-            { session }
-          );
-
-          // 7. 如果 q/a 发生了同义词转换，更新全文检索
-          if (qaHasTransformation) {
-            const fullText =
-              trainingData.data.a && aStandardized
-                ? `${qStandardized.transformedText}\n${aStandardized.transformedText}`
-                : qStandardized.transformedText;
-            const fullTextToken = await jiebaSplitWithCustomDict({
-              text: fullText,
-              customWords: customWords
-            });
-
-            await MongoDatasetDataText.updateOne(
-              { dataId },
-              {
-                $set: {
-                  teamId,
-                  datasetId: trainingData.datasetId,
-                  collectionId: trainingData.collectionId,
-                  fullTextToken
-                }
-              },
-              { upsert: true, session }
-            );
-          }
-
-          // 8. 删除训练任务
-          await MongoDatasetTraining.deleteOne({ _id: trainingData._id }, { session });
-        });
-      },
-      3 // 最多重试3次
-    );
-
-    // 8. 链式处理:查找下一条需要处理的数据
-    // 链式失败不影响当前任务，下一条数据会被后续 Worker 自然拉取到
-    try {
-      await retryFn(() =>
-        mongoSessionRun(async (session) => {
-          const nextData = await MongoDatasetData.findOneAndUpdate(
-            {
-              synonymProcessing: 'standardize',
-              teamId,
-              datasetId: trainingData.datasetId
-            },
-            {
-              $unset: { synonymProcessing: null }
-            },
-            { session }
-          ).select({ _id: 1, collectionId: 1, synonymFileIds: 1 });
-
-          if (nextData) {
-            // 幂等性检查：避免重复创建任务
-            const existingTask = await MongoDatasetTraining.findOne(
-              {
-                datasetId: trainingData.datasetId,
-                dataId: nextData._id,
-                mode: TrainingModeEnum.synonymStandardize
-              },
-              { _id: 1 },
-              { session }
-            );
-
-            if (!existingTask) {
-              await MongoDatasetTraining.create(
-                [
-                  {
-                    teamId,
-                    tmbId: trainingData.tmbId,
-                    datasetId: trainingData.datasetId,
-                    collectionId: nextData.collectionId,
-                    mode: TrainingModeEnum.synonymStandardize,
-                    dataId: nextData._id,
-                    dataMetadata: {
-                      synonymFileIds: nextData.synonymFileIds
-                    },
-                    retryCount: 50,
-                    billId: trainingData.billId
-                  }
-                ],
-                { session, ordered: true }
-              );
-            }
-          }
-        })
-      );
-    } catch (error) {}
-  } else {
-    // indexes 无需更新的分支，不包含链式处理
-    await retryFn(
-      async () => {
-        await mongoSessionRun(async (session) => {
-          // 如果 q/a 发生了同义词转换，更新全文检索
-          if (qaHasTransformation) {
-            const fullText =
-              trainingData.data.a && aStandardized
-                ? `${qStandardized.transformedText}\n${aStandardized.transformedText}`
-                : qStandardized.transformedText;
-            const fullTextToken = await jiebaSplitWithCustomDict({
-              text: fullText,
-              customWords: customWords
-            });
-
-            await MongoDatasetDataText.updateOne(
-              { dataId },
-              {
-                $set: {
-                  teamId,
-                  datasetId: trainingData.datasetId,
-                  collectionId: trainingData.collectionId,
-                  fullTextToken
-                }
-              },
-              { upsert: true, session }
-            );
-          }
-
-          await MongoDatasetTraining.deleteOne({ _id: trainingData._id }, { session });
-        });
-      },
-      3 // 最多重试3次
-    );
-
-    // 链式处理下一条
-    // 链式失败不影响当前任务，下一条数据会被后续 Worker 自然拉取到
-    try {
-      await retryFn(() =>
-        mongoSessionRun(async (session) => {
-          const nextData = await MongoDatasetData.findOneAndUpdate(
-            {
-              synonymProcessing: 'standardize',
-              teamId,
-              datasetId: trainingData.datasetId
-            },
-            {
-              $unset: { synonymProcessing: null }
-            },
-            { session }
-          ).select({ _id: 1, collectionId: 1, synonymFileIds: 1 });
-
-          if (nextData) {
-            // 幂等性检查：避免重复创建任务
-            const existingTask = await MongoDatasetTraining.findOne(
-              {
-                datasetId: trainingData.datasetId,
-                dataId: nextData._id,
-                mode: TrainingModeEnum.synonymStandardize
-              },
-              { _id: 1 },
-              { session }
-            );
-
-            if (!existingTask) {
-              await MongoDatasetTraining.create(
-                [
-                  {
-                    teamId,
-                    tmbId: trainingData.tmbId,
-                    datasetId: trainingData.datasetId,
-                    collectionId: nextData.collectionId,
-                    mode: TrainingModeEnum.synonymStandardize,
-                    dataId: nextData._id,
-                    dataMetadata: {
-                      synonymFileIds: nextData.synonymFileIds
-                    },
-                    retryCount: 50,
-                    billId: trainingData.billId
-                  }
-                ],
-                { session, ordered: true }
-              );
-            }
-          }
-        })
-      );
-    } catch (error) {}
   }
+
+  // Clear processing flags
+  await MongoDatasetData.updateMany(
+    {
+      synonymProcessing: 'processing' as any,
+      datasetId: trainingData.datasetId
+    },
+    { $unset: { synonymProcessing: null } }
+  );
+
+  // Update full-text search
+  const textOps: any[] = computed
+    .filter((c) => c.qaHasTransformation && c.fullTextToken)
+    .map((c) => ({
+      updateOne: {
+        filter: { dataId: c.dataId },
+        update: {
+          $set: {
+            teamId,
+            datasetId: trainingData.datasetId,
+            collectionId: c.collectionId,
+            fullTextToken: c.fullTextToken
+          }
+        },
+        upsert: true
+      }
+    }));
+  if (textOps.length > 0) {
+    await retryFn(async () => {
+      await MongoDatasetDataText.bulkWrite(textOps, { ordered: false });
+    }, 5);
+  }
+
+  // Self-replenish: create 1 new task if queue non-empty
+  const remaining = await MongoDatasetData.countDocuments({
+    synonymProcessing: 'standardize',
+    datasetId: trainingData.datasetId
+  });
+  if (remaining > 0) {
+    const next = await MongoDatasetData.findOne(
+      { synonymProcessing: 'standardize', datasetId: trainingData.datasetId },
+      { _id: 1, collectionId: 1, synonymFileIds: 1 }
+    ).lean();
+    if (next) {
+      await MongoDatasetTraining.create({
+        teamId,
+        tmbId,
+        datasetId: trainingData.datasetId,
+        collectionId: (next as any).collectionId,
+        mode: TrainingModeEnum.synonymStandardize,
+        dataId: (next as any)._id,
+        billId: trainingData.billId,
+        dataMetadata: {
+          synonymFileIds: (next as any).synonymFileIds
+        },
+        retryCount: 50
+      });
+    }
+  }
+
+  // Delete current task
+  await MongoDatasetTraining.deleteOne({ _id: trainingData._id });
+
+  addLog.info(
+    `[SynonymStandardize] batch done: ${batch.length} items, ${allNewTexts.length} vectors`
+  );
 
   return { tokens: totalTokens };
 };

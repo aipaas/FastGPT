@@ -5,6 +5,7 @@ import { NextAPI } from '@/service/middleware/entry';
 import { useIPFrequencyLimit } from '@fastgpt/service/common/middle/reqFrequencyLimit';
 import { pushTrack } from '@fastgpt/service/common/middle/tracks/utils';
 import { UserErrEnum } from '@fastgpt/global/common/error/code/user';
+import { CommonErrEnum } from '@fastgpt/global/common/error/code/common';
 import { addAuditLog } from '@fastgpt/service/support/user/audit/util';
 import { AuditEventEnum } from '@fastgpt/global/support/user/audit/constants';
 import { UserAuthTypeEnum } from '@fastgpt/global/support/user/auth/constants';
@@ -26,6 +27,10 @@ async function handler(
   res: ApiResponseType
 ): Promise<LoginSuccessResponseType> {
   const { username, password, code, language, teamId } = LoginByPasswordBodySchema.parse(req.body);
+
+  if (typeof password !== 'string') {
+    return Promise.reject(CommonErrEnum.invalidParams);
+  }
 
   // Auth prelogin code
   await authCode({
