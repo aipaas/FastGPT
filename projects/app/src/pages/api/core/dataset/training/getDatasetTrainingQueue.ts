@@ -3,6 +3,7 @@ import { NextAPI } from '@/service/middleware/entry';
 import { authDataset } from '@fastgpt/service/support/permission/dataset/auth';
 import { MongoDatasetData } from '@fastgpt/service/core/dataset/data/schema';
 import { MongoDatasetTraining } from '@fastgpt/service/core/dataset/training/schema';
+import { MongoDatasetCollection } from '@fastgpt/service/core/dataset/collection/schema';
 import { ReadPermissionVal } from '@fastgpt/global/support/permission/constant';
 import { readFromSecondary } from '@fastgpt/service/common/mongo/utils';
 import {
@@ -35,8 +36,8 @@ async function handler(req: ApiRequestProps): Promise<GetDatasetTrainingQueueRes
         ...readFromSecondary
       }
     ),
-    MongoDatasetTraining.countDocuments(
-      { teamId, datasetId, errorMsg: { $exists: true, $ne: null } },
+    MongoDatasetCollection.countDocuments(
+      { teamId, datasetId, hasError: true },
       {
         ...readFromSecondary
       }
