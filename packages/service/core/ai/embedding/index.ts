@@ -4,6 +4,7 @@ import { countPromptTokens } from '../../../common/string/tiktoken/index';
 import { EmbeddingTypeEnm } from '@fastgpt/global/core/ai/constants';
 import { retryFn } from '@fastgpt/global/common/system/utils';
 import { getLogger, LogCategories } from '../../../common/logger';
+import { type OpenaiAccountType } from '@fastgpt/global/support/user/team/type';
 
 const logger = getLogger(LogCategories.MODULE.AI.EMBEDDING);
 
@@ -20,6 +21,7 @@ type GetVectorProps = {
   type?: `${EmbeddingTypeEnm}`;
   headers?: Record<string, string>;
   useInstruction?: boolean;
+  userKey?: OpenaiAccountType;
 };
 
 // text to vector
@@ -28,7 +30,8 @@ export async function getVectorsByText({
   input,
   type,
   headers,
-  useInstruction = true
+  useInstruction = true,
+  userKey
 }: GetVectorProps) {
   if (!input) {
     return Promise.reject({
@@ -39,7 +42,7 @@ export async function getVectorsByText({
   // 30-second timeout prevents workers from hanging indefinitely
   // when the embedding API is overloaded by concurrent requests.
   const embeddingTimeout = model.dbConfig?.timeout || model.defaultConfig?.timeout || 30000;
-  const ai = getAIApi({ timeout: embeddingTimeout });
+  const ai = getAIApi({ userKey, timeout: embeddingTimeout });
 
   const formatInput = Array.isArray(input) ? input : [input];
 
@@ -72,11 +75,13 @@ export async function getVectorsByText({
               ...(type === EmbeddingTypeEnm.db && model.dbConfig),
               ...(type === EmbeddingTypeEnm.query && model.queryConfig)
             },
-            model.requestUrl
+            model.requestUrl && !userKey
               ? {
                   path: model.requestUrl,
                   headers: {
-                    ...(model.requestAuth ? { Authorization: `Bearer ${model.requestAuth}` } : {}),
+                    ...(model.requestAuth && !userKey
+                      ? { Authorization: `Bearer ${model.requestAuth}` }
+                      : {}),
                     ...headers
                   }
                 }

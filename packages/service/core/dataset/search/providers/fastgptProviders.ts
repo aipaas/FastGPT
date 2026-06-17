@@ -47,11 +47,14 @@ import type {
   VectorSearchOptions
 } from 'diting-rag-ts';
 
+import type { OpenaiAccountType } from '@fastgpt/global/support/user/team/type';
+
 export interface FastGPTProvidersConfig {
   llmModelId: string;
   embedModelId: string;
   rerankModelId?: string;
   teamId: string;
+  userKey?: OpenaiAccountType;
 }
 
 /**
@@ -128,6 +131,7 @@ export function createFastGPTLLMProvider(config: FastGPTProvidersConfig): LLMPro
       const result = await createChatCompletion({
         modelData: modelData,
         body: filteredBody as unknown as ChatCompletionCreateParamsNonStreaming,
+        userKey: config.userKey,
         options: options?.requestOptions as any
       });
 
@@ -172,6 +176,7 @@ export function createFastGPTLLMProvider(config: FastGPTProvidersConfig): LLMPro
         const retryResult = await createChatCompletion({
           modelData: modelData,
           body: retryBody as unknown as ChatCompletionCreateParamsNonStreaming,
+          userKey: config.userKey,
           options: options?.requestOptions as any
         });
 
@@ -251,6 +256,7 @@ export function createFastGPTLLMProvider(config: FastGPTProvidersConfig): LLMPro
       const result = await createChatCompletion({
         modelData: modelData,
         body: filteredBody as unknown as ChatCompletionCreateParamsStreaming,
+        userKey: config.userKey,
         options: options?.requestOptions as any
       });
 
@@ -331,6 +337,7 @@ export function createFastGPTLLMProvider(config: FastGPTProvidersConfig): LLMPro
         const retryResult = await createChatCompletion({
           modelData: modelData,
           body: retryBody as unknown as ChatCompletionCreateParamsNonStreaming,
+          userKey: config.userKey,
           options: options?.requestOptions as any
         });
 
@@ -392,7 +399,8 @@ export function createFastGPTEmbeddingProvider(config: FastGPTProvidersConfig): 
       const model = getEmbeddingModelById(config.embedModelId);
       const result = await getVectorsByText({
         model: model as EmbeddingModelItemType,
-        input: texts
+        input: texts,
+        userKey: config.userKey
       });
 
       return {
@@ -601,7 +609,8 @@ export function createFastGPTRerankProvider(config: FastGPTProvidersConfig): Rer
         const result = await reRankRecall({
           query,
           documents,
-          model: rerankModelData
+          model: rerankModelData,
+          userKey: config.userKey
         });
 
         const rerankMap = new Map(result.results.map((r: any) => [r.id, r.score]));

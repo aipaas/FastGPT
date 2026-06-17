@@ -29,6 +29,7 @@ import { ChatRoleEnum } from '@fastgpt/global/core/chat/constants';
 import type { SearchDataResponseItemType } from '@fastgpt/global/core/dataset/type';
 import { i18nT } from '../../../../global/common/i18n/utils';
 import { formatAgenticLabel, getSearchingFallback } from './agenticSearchLabels';
+import type { OpenaiAccountType } from '@fastgpt/global/support/user/team/type';
 
 // 本地定义 AgentEvent 类型（避免依赖 diting-rag-ts 新版 dist）
 type AgentEvent = {
@@ -54,6 +55,8 @@ export type AgenticSearchDispatchProps = SearchDatasetDataProps & {
   preSearchRes?: SearchDataResponseItemType[];
   /** 调用方预先检测的用户查询语言（ISO 639-1），避免 agenticSearch 内部重复检测 */
   queryLanguage?: string;
+  /** 团队配置的自定义 OpenAI 账号（userKey），优先级高于模型级 requestUrl/requestAuth */
+  openaiAccount?: OpenaiAccountType;
 };
 
 /**
@@ -155,7 +158,8 @@ export async function agenticSearchDispatch(
     preResolvedQuery,
     preComputedQueries,
     preSearchRes,
-    queryLanguage
+    queryLanguage,
+    openaiAccount
   } = props;
 
   try {
@@ -180,7 +184,8 @@ export async function agenticSearchDispatch(
       llmModelId,
       embedModelId,
       rerankModelId,
-      teamId
+      teamId,
+      userKey: openaiAccount
     });
 
     // 创建 Logger

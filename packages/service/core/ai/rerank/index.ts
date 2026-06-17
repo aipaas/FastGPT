@@ -5,6 +5,7 @@ import { type RerankModelItemType } from '@fastgpt/global/core/ai/model.schema';
 import { countPromptTokens } from '../../../common/string/tiktoken';
 import { getLogger, LogCategories } from '../../../common/logger';
 import { text2Chunks } from '../../../worker/function';
+import { type OpenaiAccountType } from '@fastgpt/global/support/user/team/type';
 
 const logger = getLogger(LogCategories.MODULE.AI.RERANK);
 const DEFAULT_RERANK_MAX_TOKEN = 8000;
@@ -57,12 +58,14 @@ export async function reRankRecall({
   model = getDefaultRerankModel(),
   query,
   documents,
-  headers
+  headers,
+  userKey
 }: {
   model?: RerankModelItemType;
   query: string;
   documents: { id: string; text: string }[];
   headers?: Record<string, string>;
+  userKey?: OpenaiAccountType;
 }): Promise<ReRankCallResult> {
   if (!model) {
     return Promise.reject(new Error('No rerank model'));
@@ -118,7 +121,7 @@ export async function reRankRecall({
   // documentsTextArray 要跟 expandedDocuments 的顺序一致
   const documentsTextArray = expandedDocuments.map((doc) => doc.text);
 
-  const { baseUrl, authorization } = getAxiosConfig();
+  const { baseUrl, authorization } = getAxiosConfig({ userKey });
   const start = Date.now();
 
   const { documents: formattedDocuments } = formatRerankQuery(
@@ -128,7 +131,7 @@ export async function reRankRecall({
   );
 
   const apiResult = await POST<PostReRankResponse>(
-    model.requestUrl ? model.requestUrl : `${baseUrl}/rerank`,
+    model.requestUrl && !userKey ? model.requestUrl : `${baseUrl}/rerank`,
     {
       model: model.model,
       query: formattedQuery,
@@ -136,7 +139,8 @@ export async function reRankRecall({
     },
     {
       headers: {
-        Authorization: model.requestAuth ? `Bearer ${model.requestAuth}` : authorization,
+        Authorization:
+          model.requestAuth && !userKey ? `Bearer ${model.requestAuth}` : authorization,
         ...headers
       },
       timeout: 30000

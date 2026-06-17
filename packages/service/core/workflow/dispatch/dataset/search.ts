@@ -131,6 +131,7 @@ export async function dispatchDatasetSearch(
     variables,
     node,
     workflowStreamResponse,
+    externalProvider,
     lang,
     params: {
       datasets = [],
@@ -515,7 +516,8 @@ export async function dispatchDatasetSearch(
         rerankWeight,
         collectionFilterMatch,
         lang: lang ?? queryLanguage,
-        authForbidCollectionIds
+        authForbidCollectionIds,
+        openaiAccount: externalProvider.openaiAccount
       };
 
       // ===== App 级别：校正数据 & FAQ 优先检索 =====
