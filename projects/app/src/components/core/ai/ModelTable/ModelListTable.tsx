@@ -69,6 +69,7 @@ export type ModelListTableProps = {
   modelType: ModelTypeEnum | '';
   onModelTypeChange: (val: ModelTypeEnum | '') => void;
   modelTypeList: { label: string; value: ModelTypeEnum | '' }[];
+  onRefresh?: () => void;
 };
 
 type DatasetInfo = {
@@ -90,6 +91,7 @@ type ModelTableRowProps = {
   datasetInfo: DatasetInfo;
   showModelId: boolean;
   handleCollaboratorError: (references: ModelReference[]) => void;
+  onRefresh?: () => void;
 };
 
 type TableActionCellProps = {
@@ -101,6 +103,7 @@ type TableActionCellProps = {
   userPermission: TeamPermission;
   handleOpenTrainDrawer: OpenTrainModelHandler;
   handleCollaboratorError: (references: ModelReference[]) => void;
+  onRefresh?: () => void;
 };
 
 const ModelListTable = ({
@@ -122,7 +125,8 @@ const ModelListTable = ({
   setTrainDetailDrawer,
   modelType,
   onModelTypeChange,
-  modelTypeList
+  modelTypeList,
+  onRefresh
 }: ModelListTableProps) => {
   const showTrainedModelColumns = tabType === modelTableTabValues.custom;
   const showTrainTaskColumn = tabType === modelTableTabValues.base;
@@ -331,6 +335,7 @@ const ModelListTable = ({
                 datasetInfo={datasetInfo}
                 showModelId={showModelId}
                 handleCollaboratorError={handleCollaboratorError}
+                onRefresh={onRefresh}
               />
             ))}
           </Tbody>
@@ -408,7 +413,8 @@ const ModelTableRow = ({
   setTrainDetailDrawer,
   datasetInfo,
   showModelId,
-  handleCollaboratorError
+  handleCollaboratorError,
+  onRefresh
 }: ModelTableRowProps) => {
   const showTrainedModelColumns = tabType === modelTableTabValues.custom;
   const showTrainTaskColumn = tabType === modelTableTabValues.base;
@@ -580,6 +586,7 @@ const ModelTableRow = ({
           userPermission={userPermission}
           handleOpenTrainDrawer={handleOpenTrainDrawer}
           handleCollaboratorError={handleCollaboratorError}
+          onRefresh={onRefresh}
         />
       </Td>
     </Tr>
@@ -594,7 +601,8 @@ const ModelTableActionCell = ({
   hasManagePer,
   userPermission,
   handleOpenTrainDrawer,
-  handleCollaboratorError
+  handleCollaboratorError,
+  onRefresh
 }: TableActionCellProps) => {
   const showPermissionButton = permissionConfig && item.permission.hasManagePer;
   const showTrainButton = tabType === modelTableTabValues.base && !!item.trainableModelType;
@@ -645,6 +653,7 @@ const ModelTableActionCell = ({
             }
           }}
           permission={userPermission}
+          refetchResource={onRefresh}
         >
           {({ onOpenManageModal }) => (
             <Button size={'sm'} variant={'whiteBase'} fontSize={'12px'} onClick={onOpenManageModal}>

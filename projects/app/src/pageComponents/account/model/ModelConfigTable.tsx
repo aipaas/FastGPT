@@ -493,6 +493,7 @@ const ModelTable = () => {
                               }
                             }}
                             permission={userInfo!.team.permission}
+                            refetchResource={refreshModels}
                           >
                             {({ onOpenManageModal }) => (
                               <MyIconButton

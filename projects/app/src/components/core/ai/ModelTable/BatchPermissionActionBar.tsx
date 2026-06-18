@@ -10,13 +10,15 @@ export type BatchPermissionActionBarProps = {
   selectedItems: ModelRow[];
   permission: TeamPermission;
   t: I18nT;
+  onRefresh?: () => void;
 };
 
 const BatchPermissionActionBar = ({
   FloatingActionBar,
   selectedItems,
   permission,
-  t
+  t,
+  onRefresh
 }: BatchPermissionActionBarProps) => {
   const manageableItems = selectedItems.filter((item) => item.permission.hasManagePer);
   if (manageableItems.length === 0) return null;
@@ -43,6 +45,7 @@ const BatchPermissionActionBar = ({
             })
           }
           permission={permission}
+          refetchResource={onRefresh}
         >
           {({ onOpenManageModal }) => (
             <Button variant={'whiteBase'} onClick={onOpenManageModal}>

@@ -61,6 +61,7 @@ type TablePanelProps = TableSharedProps & {
     label: string;
     value: import('@fastgpt/global/core/ai/model').ModelTypeEnum | '';
   }[];
+  onRefresh?: () => void;
 };
 
 const ModelTable = ({ permissionConfig = false }: { permissionConfig?: boolean }) => {
@@ -150,7 +151,8 @@ const ModelTable = ({ permissionConfig = false }: { permissionConfig?: boolean }
             modelType: baseFilterState.modelType,
             onModelTypeChange: (modelType) =>
               setBaseFilterState((state) => ({ ...state, modelType })),
-            modelTypeList: selectModelTypeList
+            modelTypeList: selectModelTypeList,
+            onRefresh: () => clientInitData()
           }}
           FloatingActionBar={BaseFloatingActionBar}
         />
@@ -171,7 +173,8 @@ const ModelTable = ({ permissionConfig = false }: { permissionConfig?: boolean }
             modelType: customFilterState.modelType,
             onModelTypeChange: (modelType) =>
               setCustomFilterState((state) => ({ ...state, modelType })),
-            modelTypeList: selectModelTypeList
+            modelTypeList: selectModelTypeList,
+            onRefresh: () => clientInitData()
           }}
           FloatingActionBar={CustomFloatingActionBar}
         />
@@ -224,6 +227,7 @@ const ModelTabContent = ({
         selectedItems={tableProps.selectedItems}
         permission={tableProps.userPermission}
         t={tableProps.t}
+        onRefresh={tableProps.onRefresh}
       />
     </>
   );
