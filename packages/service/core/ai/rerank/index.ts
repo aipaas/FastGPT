@@ -4,8 +4,7 @@ import { getDefaultRerankModel } from '../model';
 import { getAxiosConfig } from '../config';
 import { type RerankModelItemType } from '@fastgpt/global/core/ai/model.d';
 import { countPromptTokens } from '../../../common/string/tiktoken';
-
-const DEFAULT_RERANK_INSTRUCTION =
+export const DEFAULT_RERANK_INSTRUCTION =
   'Given a customer service question, retrieve the relevant FAQ answer.';
 
 export function formatRerankQuery(
@@ -71,10 +70,15 @@ export function reRankRecall({
   let start = Date.now();
   const documentsTextArray = documents.map((doc) => doc.text);
 
+  const isQwen = /qwen/i.test(model.model?.trim() ?? '');
+  const instruction = isQwen
+    ? ((global as any).systemEnv?.rerankInstruction as string) ?? DEFAULT_RERANK_INSTRUCTION
+    : undefined;
+
   const { query: formattedQuery, documents: formattedDocuments } = formatRerankQuery(
     query,
     documentsTextArray,
-    global.systemEnv?.rerankInstruction || DEFAULT_RERANK_INSTRUCTION
+    instruction
   );
 
   return POST<PostReRankResponse>(
@@ -93,7 +97,7 @@ export function reRankRecall({
     }
   )
     .then(async (data) => {
-      addLog.info('ReRank finish:', { time: Date.now() - start });
+      addLog.info('ReRank finish:', { model: model.model, time: Date.now() - start });
 
       if (!data?.results || data?.results?.length === 0) {
         addLog.error('ReRank error, empty result', data);
@@ -110,7 +114,7 @@ export function reRankRecall({
       };
     })
     .catch((err) => {
-      addLog.error('rerank error', err);
+      addLog.error('rerank error', { model: model.model, err });
 
       return Promise.reject(err);
     });
