@@ -157,6 +157,9 @@ export type SystemEnvType = {
   // FAQ search similarity threshold
   faqSimilarityThreshold?: number;
 
+  // Reranker 自定义 instruction（环境变量配置，优先级低于模型级 instruction）
+  rerankInstruction?: string;
+
   // Assistant场景专用配置
   assistantRetrievalLimit?: number; // 检索结果数量限制
   assistantFinalResultLimit?: number; // 最终返回的检索结果数量限制
