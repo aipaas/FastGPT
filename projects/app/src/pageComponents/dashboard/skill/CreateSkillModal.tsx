@@ -8,10 +8,8 @@ import MyTooltip from '@fastgpt/web/components/common/MyTooltip';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import MyPopover from '@fastgpt/web/components/common/MyPopover';
 import { useTranslation } from 'next-i18next';
-import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import { useUploadAvatar } from '@fastgpt/web/common/file/hooks/useUploadAvatar';
 import { getUploadAvatarPresignedUrl } from '@/web/common/file/api';
-import { postCreateSkill } from '@/web/core/skill/api';
 import { useRouter } from 'next/router';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 
@@ -54,29 +52,27 @@ const CreateSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
       }
     });
 
-  const { runAsync: onCreate, loading: isCreating } = useRequest(
-    async ({ avatar, name, intro, requirement }: FormType) => {
-      const trimmedRequirement = requirement.trim();
-      const defaultModel = defaultModels.llm?.id;
-      return postCreateSkill({
+  const onCreate = ({ avatar, name, intro, requirement }: FormType) => {
+    const trimmedRequirement = requirement.trim();
+    const defaultModel = defaultModels.llm?.id;
+
+    // Save data to sessionStorage for the creating progress page
+    sessionStorage.setItem(
+      'skillCreatingData',
+      JSON.stringify({
         parentId: parentId ?? null,
         name: name.trim(),
         description: intro?.trim() || undefined,
         requirements: trimmedRequirement || undefined,
         modelId: trimmedRequirement && defaultModel ? defaultModel : undefined,
         avatar: avatar || undefined
-      });
-    },
-    {
-      onSuccess(skillId) {
-        onSuccess?.();
-        onClose();
-        router.push(`/skill/detail?skillId=${skillId}`);
-      },
-      successToast: t('common:create_success'),
-      errorToast: t('common:create_failed')
-    }
-  );
+      })
+    );
+
+    onSuccess?.();
+    onClose();
+    router.push('/skill/creating');
+  };
 
   return (
     <>
@@ -88,7 +84,7 @@ const CreateSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
         closeOnOverlayClick={false}
       >
         <ModalBody>
-          {/* 图标 & 名称 */}
+          {/* Icon & Name */}
           <Box mb={5}>
             <FormLabel required mb={2.5}>
               {t('common:app_icon_and_name')}
@@ -114,13 +110,13 @@ const CreateSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
             </Flex>
           </Box>
 
-          {/* 介绍 */}
+          {/* Intro */}
           <Box mb={5}>
             <FormLabel mb={2.5}>{t('skill:skill_intro_label')}</FormLabel>
             <Textarea {...register('intro')} rows={3} resize={'vertical'} />
           </Box>
 
-          {/* Skill 需求 */}
+          {/* Skill Requirement */}
           <Box>
             <Flex alignItems={'center'} mb={2.5}>
               <FormLabel required>{t('skill:skill_requirement_label')}</FormLabel>
@@ -168,9 +164,7 @@ const CreateSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
           <Button variant={'whiteBase'} onClick={onClose}>
             {t('common:Cancel')}
           </Button>
-          <Button isLoading={isCreating} onClick={handleSubmit((data) => onCreate(data))}>
-            {t('common:Confirm')}
-          </Button>
+          <Button onClick={handleSubmit((data) => onCreate(data))}>{t('common:Confirm')}</Button>
         </ModalFooter>
       </MyModal>
       <AvatarUploader />

@@ -103,6 +103,15 @@
   "skill_requirement_tooltip_example": "目標：\n根據會議記錄自動生成會議紀要。\n\n流程：\n1、識別會議主題和參與人員\n2、提取討論的關鍵要點\n3、整理出明確的結論和決策\n4、提取需要跟進的行動項，並標注負責人（如有）\n\n要求：\n1、結果以結構化格式輸出\n2、包含：會議主題、參與人、討論要點、決策結論、行動項\n3、內容簡潔清晰，避免冗余描述",
   "skill_requirement_tooltip_title": "示例：",
   "skill_select_limit_tip": "已達到單個應用可關聯 Skill 的上限（100 個）",
+  "creating_title": "正在建立技能",
+  "creating_step_validating": "正在驗證資訊...",
+  "creating_step_generating": "AI 正在生成 SKILL.md...",
+  "creating_step_packaging": "正在打包技能檔案...",
+  "creating_step_saving": "正在儲存...",
+  "creating_success": "技能建立成功！",
+  "creating_failed": "建立失敗",
+  "creating_retry": "重試",
+  "creating_back": "返回修改",
   "unsupported_file_format": "不支持 {{ext}} 文件格式",
   "update_time_tooltip": "更新時間：{{updateTime}}"
 }

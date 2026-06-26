@@ -27,7 +27,11 @@ export enum SseResponseEventEnum {
 
   // Helperbot
   collectionForm = 'collectionForm', // collection form for HelperBot
-  topAgentConfig = 'topAgentConfig' // form data for TopAgent
+  topAgentConfig = 'topAgentConfig', // form data for TopAgent
+
+  // Skill creation
+  skillProgress = 'skillProgress', // skill creation progress phase update
+  skillDone = 'skillDone' // skill creation complete
 }
 
 export const StreamResumePhaseEvent = 'resumePhase';

@@ -105,5 +105,14 @@
   "permission.des.read": "Viewable agent skills",
   "permission.des.write": "Editable agent skills",
   "permission.des.manage": "Managable agent skills and collaborators",
-  "duplicate_skill_name": "Skill already exists."
+  "duplicate_skill_name": "Skill already exists.",
+  "creating_title": "Creating Skill",
+  "creating_step_validating": "Validating...",
+  "creating_step_generating": "AI is generating SKILL.md...",
+  "creating_step_packaging": "Packaging skill files...",
+  "creating_step_saving": "Saving...",
+  "creating_success": "Skill created!",
+  "creating_failed": "Creation failed",
+  "creating_retry": "Retry",
+  "creating_back": "Go Back"
 }

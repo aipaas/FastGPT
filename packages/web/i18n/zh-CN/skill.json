@@ -103,6 +103,15 @@
   "skill_requirement_tooltip_example": "目标：\n根据会议记录自动生成会议纪要。\n\n流程：\n1、识别会议主题和参与人员\n2、提取讨论的关键要点\n3、整理出明确的结论和决策\n4、提取需要跟进的行动项，并标注负责人（如有）\n\n要求：\n1、结果以结构化格式输出\n2、包含：会议主题、参与人、讨论要点、决策结论、行动项\n3、内容简洁清晰，避免冗余描述",
   "skill_requirement_tooltip_title": "示例：",
   "skill_select_limit_tip": "已达到单个应用可关联 Skill 的上限（100 个）",
+  "creating_title": "正在创建技能",
+  "creating_step_validating": "正在验证信息...",
+  "creating_step_generating": "AI 正在生成 SKILL.md...",
+  "creating_step_packaging": "正在打包技能文件...",
+  "creating_step_saving": "正在保存...",
+  "creating_success": "技能创建成功！",
+  "creating_failed": "创建失败",
+  "creating_retry": "重试",
+  "creating_back": "返回修改",
   "unsupported_file_format": "不支持 {{ext}} 文件格式",
   "update_time_tooltip": "更新时间：{{updateTime}}"
 }
