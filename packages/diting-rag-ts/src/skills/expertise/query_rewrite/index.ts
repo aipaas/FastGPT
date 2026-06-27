@@ -5,6 +5,7 @@
 import type { SkillInput, SkillOutput } from '../../base';
 import { BaseSkill } from '../../base';
 import type { LLMMessage } from '../../../types/message';
+import { detectLang } from '../../../utils/lang';
 import { StrategyRegistry } from './registry';
 import type { RewriteStrategySpec } from './types';
 
@@ -21,6 +22,8 @@ export interface QueryRewriteOptions {
   strategy?: string;
   /** 调用方预先检索到的上下文（如 SQL 结果），引导改写生成补充性而非重复性查询 */
   priorContext?: string;
+  /** 多语言目标列表。非空时启用 multilingual_expand 策略探测 KB 语言分布 */
+  targetLanguages?: string[];
 }
 
 /** 单条改写结果（结构化） */
@@ -75,7 +78,9 @@ Return as JSON:
 const BATCH_REWRITE_PROMPT = `Rewrite the following query according to the specified strategies. \
 Each strategy should be executed independently to produce different query variants.
 
-**Language**: All rewritten queries MUST be in the same language as the original query.
+**Language**: Write queries in the language most likely to match documents in the knowledge base. \
+If the KB contains documents in multiple languages, use the language that maximizes recall for each query. \
+Do NOT force queries to match the original query's language if documents exist in other languages.
 
 ## Original Query
 {query}
@@ -137,7 +142,8 @@ export class QueryRewriteSkill extends BaseSkill {
     const {
       query,
       strategy: specifiedStrategy,
-      priorContext
+      priorContext,
+      targetLanguages
     } = input as unknown as QueryRewriteOptions;
 
     if (!this.llm) return this.fail('LLMProvider not initialized');
@@ -151,9 +157,21 @@ export class QueryRewriteSkill extends BaseSkill {
         selected = [specifiedStrategy];
         reasoning = `User-specified strategy: ${specifiedStrategy}`;
       } else {
-        const result = await this.selectStrategies(query);
-        selected = result.strategies;
-        reasoning = result.reasoning;
+        try {
+          const result = await this.selectStrategies(query);
+          selected = result.strategies;
+          reasoning = result.reasoning;
+        } catch {
+          // selectStrategies LLM 失败 → 默认 gqr
+          selected = ['gqr'];
+          reasoning = 'Strategy selection failed; using default';
+        }
+      }
+
+      // 多语言探测：targetLanguages 非空时，注入 multilingual_expand 策略
+      if (targetLanguages && targetLanguages.length > 0) {
+        selected = ['multilingual_expand'];
+        reasoning = 'Multilingual KB — probing document languages';
       }
 
       if (selected.length === 0) {
@@ -168,24 +186,62 @@ export class QueryRewriteSkill extends BaseSkill {
       // Step 1.5: 互斥组约束
       selected = this.registry.enforceExclusiveGroups(selected);
 
-      // Step 2: 批量改写（单次 LLM 调用，对齐 Python BATCH_REWRITE_PROMPT）
-      const rewriteResult = await this.batchRewrite(query, selected, priorContext);
-      const rewrites = rewriteResult.rewrites;
+      // Step 2: 批量改写，失败时 fallback 到原始 query
+      let rewrites: RewriteEntry[] = [];
+      let strategiesUsed = selected;
+      let selectionReasoning = reasoning;
+      let compareObjects: string[] | undefined;
+      let explicitDimensions: string[] | undefined;
+      let implicitDimensions: string[] | undefined;
+
+      try {
+        const rewriteResult = await this.batchRewrite(
+          query,
+          selected,
+          priorContext,
+          targetLanguages
+        );
+        rewrites = rewriteResult.rewrites || [];
+        compareObjects = rewriteResult.compare_objects;
+        explicitDimensions = rewriteResult.explicit_dimensions;
+        implicitDimensions = rewriteResult.implicit_dimensions;
+      } catch {
+        // batchRewrite LLM 调用失败 → fallback 到原始 query
+        strategiesUsed = ['fallback'];
+        selectionReasoning = 'Batch rewrite LLM call failed; using original query as fallback';
+      }
 
       // 扁平化 queries（兼容旧接口）
       const queries = rewrites.flatMap((r) => r.queries);
 
+      // 如果改写结果为空（无 queries 或无 rewrites），fallback 到原始 query
+      if (queries.length === 0 && rewrites.length === 0) {
+        return this.success({
+          rewrites: [{ strategy: 'fallback', queries: [query] }],
+          strategies_used: ['fallback'],
+          selection_reasoning:
+            'Batch rewrite produced no results; using original query as fallback',
+          queries: [query]
+        });
+      }
+
       return this.success({
         rewrites,
-        strategies_used: selected,
-        selection_reasoning: reasoning,
+        strategies_used: strategiesUsed,
+        selection_reasoning: selectionReasoning,
         queries,
-        compare_objects: rewriteResult.compare_objects,
-        explicit_dimensions: rewriteResult.explicit_dimensions,
-        implicit_dimensions: rewriteResult.implicit_dimensions
+        ...(compareObjects ? { compare_objects: compareObjects } : {}),
+        ...(explicitDimensions ? { explicit_dimensions: explicitDimensions } : {}),
+        ...(implicitDimensions ? { implicit_dimensions: implicitDimensions } : {})
       });
     } catch (error) {
-      return this.fail(`Query rewrite failed: ${error}`);
+      // 整体异常：fallback 到原始 query，而非直接 fail
+      return this.success({
+        rewrites: [{ strategy: 'fallback', queries: [query] }],
+        strategies_used: ['fallback'],
+        selection_reasoning: `Query rewrite failed unexpectedly; using original query as fallback`,
+        queries: [query]
+      });
     }
   }
 
@@ -231,14 +287,18 @@ export class QueryRewriteSkill extends BaseSkill {
   private async batchRewrite(
     query: string,
     strategies: string[],
-    priorContext?: string
+    priorContext?: string,
+    targetLanguages?: string[]
   ): Promise<{
     rewrites: RewriteEntry[];
     compare_objects?: string[];
     explicit_dimensions?: string[];
     implicit_dimensions?: string[];
   }> {
-    const instructions = this.registry.getRewriteInstructions(strategies, query);
+    const instructions = this.registry
+      .getRewriteInstructions(strategies, query)
+      .replace('{sourceLang}', detectLang(query))
+      .replace('{targetLanguages}', (targetLanguages ?? ['en']).join(', '));
     const priorContextSection = priorContext
       ? `## Prior Context (already retrieved, generate complementary queries)\n${priorContext}\n\n`
       : '';

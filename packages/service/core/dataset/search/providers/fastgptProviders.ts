@@ -8,7 +8,7 @@
 
 import { getVectorsByText } from '../../../ai/embedding';
 import type { EmbeddingModelItemType } from '@fastgpt/global/core/ai/model.d';
-import { getAIApi } from '../../../ai/config';
+import { createChatCompletion } from '../../../ai/config';
 import {
   getEmbeddingModel,
   getDefaultRerankModel,
@@ -18,6 +18,8 @@ import {
 import type { LLMModelItemType, RerankModelItemType } from '@fastgpt/global/core/ai/model.d';
 import { reRankRecall } from '../../../../core/ai/rerank';
 import { addLog } from '../../../../common/system/log';
+import { parseReasoningContent } from '../../../ai/utils';
+import { stripThinkBlocks } from 'diting-rag-ts';
 
 // 导入公共能力（从 capabilities.ts）
 import {
@@ -53,24 +55,191 @@ export interface FastGPTProvidersConfig {
 }
 
 /**
+ * 检测响应是否被截断（括号、引号不平衡）
+ */
+function detectTruncation(content: string): boolean {
+  let braceDepth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < content.length; i++) {
+    const c = content[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (c === '\\') {
+      escaped = true;
+      continue;
+    }
+    if (c === '"' && !escaped) {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+
+    if (c === '{') braceDepth++;
+    else if (c === '}') {
+      braceDepth--;
+      if (braceDepth < 0) return true;
+    }
+  }
+  if (inString) return true;
+  if (braceDepth !== 0) return true;
+  return false;
+}
+
+/**
  * 创建 FastGPT LLM Provider
+ *
+ * 使用 createChatCompletion 替代直接调用 ai.chat.completions.create，
+ * 复用模型名解析、requestUrl、requestAuth、超时等已有逻辑。
+ *
+ * 对齐 builtin adapter：
+ * - 不主动传 max_tokens，避免某些模型因 max_tokens 过小而截断 JSON 输出
+ * - 增加截断检测与自动重试（max_tokens 翻倍）
  */
 export function createFastGPTLLMProvider(config: FastGPTProvidersConfig): LLMProvider {
   return {
     async chat(messages: LLMMessage[], options?: LLMCallOptions): Promise<LLMResponse> {
-      const ai = getAIApi();
+      const modelData = getLLMModel(config.llmModel);
 
-      const response = await ai.chat.completions.create({
+      const body: Record<string, unknown> = {
         model: config.llmModel,
-        messages,
+        messages: messages.map((m) => {
+          const base: Record<string, unknown> = {
+            role: m.role,
+            content: m.content || (m.role === 'assistant' ? ' ' : m.content)
+          };
+          // standard assistant tool_calls
+          if (m.role === 'assistant' && m.toolCalls?.length) {
+            base.tool_calls = m.toolCalls;
+          }
+          // standard tool response with tool_call_id
+          if (m.role === 'tool' && m.toolCallId) {
+            base.tool_call_id = m.toolCallId;
+          }
+          return base;
+        }),
         temperature: options?.temperature,
-        max_tokens: options?.maxTokens
+        // 仅当调用方显式传了 maxTokens 时才发送，避免部分模型兼容问题
+        ...(options?.maxTokens !== undefined ? { max_tokens: options.maxTokens } : {}),
+        stream: false,
+        // enableThinking=false 时同时发送 enable_thinking 和 thinking，兼容 Qwen 和 DeepSeek 格式
+        ...(options?.enableThinking === false
+          ? { enable_thinking: false, thinking: { type: 'disabled' as const } }
+          : options?.enableThinking === true
+            ? { enable_thinking: true }
+            : {}),
+        ...options?.extra
+      };
+
+      // 添加 tools 和 tool_choice（agentic search function calling 依赖此参数）
+      if (options?.tools?.length) {
+        body.tools = options.tools;
+        body.tool_choice = options.toolChoice ?? 'auto';
+      }
+
+      // 过滤 undefined/null
+      const filteredBody = Object.fromEntries(
+        Object.entries(body).filter(([_, v]) => v !== null && v !== undefined)
+      );
+
+      const result = await createChatCompletion({
+        modelData: modelData ?? undefined,
+        body: filteredBody as any,
+        options: options?.requestOptions as any
       });
 
+      // createChatCompletion 返回 union 类型，根据 stream:false 收窄
+      if (result.isStreamResponse) {
+        throw new Error('Unexpected stream response for non-streaming request');
+      }
+
+      const response = result.response;
       const choice = response.choices[0];
+      const msg = choice?.message;
+      const rawContent = msg?.content || '';
+      const finishReason = choice?.finish_reason;
+      const reasoningContent = (msg as any)?.reasoning_content || (msg as any)?.reasoning;
+
+      // 处理 thinking 内容：API 已返回 reasoning_content 则直接用；
+      // 否则若模型是 reasoning 类型，从 content 中解析 <think> 标签
+      let content = rawContent;
+      let reasoning: string | undefined = reasoningContent || undefined;
+      if (modelData?.reasoning && !reasoningContent && rawContent) {
+        const [think, answer] = parseReasoningContent(rawContent);
+        content = answer;
+        reasoning = think || undefined;
+      }
+
+      // 截断检测与自动重试（对齐 builtin adapter）
+      const truncated =
+        finishReason === 'length' || (finishReason !== 'stop' && detectTruncation(content));
+
+      if (truncated && options?.maxTokens) {
+        addLog.warn('[FastGPTLLMProvider] response truncated, retrying with 2x maxTokens', {
+          model: config.llmModel,
+          maxTokens: options.maxTokens,
+          finishReason,
+          contentPreview: content.slice(0, 200)
+        });
+
+        const retryBody = {
+          ...filteredBody,
+          max_tokens: options.maxTokens * 2
+        };
+        const retryResult = await createChatCompletion({
+          modelData: modelData ?? undefined,
+          body: retryBody as any,
+          options: options?.requestOptions as any
+        });
+
+        if (!retryResult.isStreamResponse) {
+          const retryResponse = retryResult.response;
+          const retryChoice = retryResponse.choices[0];
+          const retryMsg = retryChoice?.message;
+          const retryRawContent = retryMsg?.content || '';
+          const retryReasoningContent =
+            (retryMsg as any)?.reasoning_content || (retryMsg as any)?.reasoning;
+
+          let retryContent = retryRawContent;
+          let retryReasoning: string | undefined = retryReasoningContent || undefined;
+          if (modelData?.reasoning && !retryReasoningContent && retryRawContent) {
+            const [think, answer] = parseReasoningContent(retryRawContent);
+            retryContent = answer;
+            retryReasoning = think || undefined;
+          }
+
+          return {
+            content: retryContent,
+            reasoning: retryReasoning,
+            toolCalls: (retryMsg?.tool_calls ?? msg?.tool_calls ?? []).map((tc: any) => ({
+              id: tc.id,
+              type: 'function' as const,
+              function: { name: tc.function.name, arguments: tc.function.arguments }
+            })),
+            usage: {
+              inputTokens: retryResponse.usage?.prompt_tokens ?? response.usage?.prompt_tokens,
+              outputTokens:
+                retryResponse.usage?.completion_tokens ?? response.usage?.completion_tokens
+            }
+          };
+        }
+      }
+
       return {
-        content: choice?.message?.content || '',
-        reasoning: (choice?.message as any)?.reasoning_content
+        content,
+        reasoning,
+        toolCalls: (msg?.tool_calls ?? []).map((tc: any) => ({
+          id: tc.id,
+          type: 'function' as const,
+          function: { name: tc.function.name, arguments: tc.function.arguments }
+        })),
+        usage: {
+          inputTokens: response.usage?.prompt_tokens,
+          outputTokens: response.usage?.completion_tokens
+        }
       };
     },
 
@@ -78,20 +247,167 @@ export function createFastGPTLLMProvider(config: FastGPTProvidersConfig): LLMPro
       messages: LLMMessage[],
       options?: LLMCallOptions
     ): AsyncIterable<LLMResponse> {
-      const ai = getAIApi();
-      const stream = await ai.chat.completions.create({
+      const modelData = getLLMModel(config.llmModel);
+
+      const body: Record<string, unknown> = {
         model: config.llmModel,
-        messages,
+        messages: messages.map((m) => {
+          const base: Record<string, unknown> = {
+            role: m.role,
+            content: m.content || (m.role === 'assistant' ? ' ' : m.content)
+          };
+          // standard assistant tool_calls
+          if (m.role === 'assistant' && m.toolCalls?.length) {
+            base.tool_calls = m.toolCalls;
+          }
+          // standard tool response with tool_call_id
+          if (m.role === 'tool' && m.toolCallId) {
+            base.tool_call_id = m.toolCallId;
+          }
+          return base;
+        }),
         temperature: options?.temperature,
-        max_tokens: options?.maxTokens,
-        stream: true
+        ...(options?.maxTokens !== undefined ? { max_tokens: options.maxTokens } : {}),
+        stream: true,
+        // enableThinking=false 时同时发送 enable_thinking 和 thinking，兼容 Qwen 和 DeepSeek 格式
+        ...(options?.enableThinking === false
+          ? { enable_thinking: false, thinking: { type: 'disabled' as const } }
+          : options?.enableThinking === true
+            ? { enable_thinking: true }
+            : {}),
+        ...options?.extra
+      };
+
+      // 添加 tools 和 tool_choice（agentic search function calling 依赖此参数）
+      if (options?.tools?.length) {
+        body.tools = options.tools;
+        body.tool_choice = options.toolChoice ?? 'auto';
+      }
+
+      const filteredBody = Object.fromEntries(
+        Object.entries(body).filter(([_, v]) => v !== null && v !== undefined)
+      );
+
+      const result = await createChatCompletion({
+        modelData: modelData ?? undefined,
+        body: filteredBody as any,
+        options: options?.requestOptions as any
       });
 
-      for await (const chunk of stream) {
-        const delta = chunk.choices[0]?.delta?.content || '';
-        const reasoning = (chunk.choices[0]?.delta as any)?.reasoning_content || '';
-        if (delta || reasoning) {
-          yield { content: delta, reasoning: reasoning || undefined } as LLMResponse;
+      // createChatCompletion 返回 union 类型，根据 stream:true 收窄
+      if (!result.isStreamResponse) {
+        throw new Error('Unexpected non-stream response for streaming request');
+      }
+
+      const response = result.response;
+
+      // 缓冲所有 chunk（不立即 yield），截断检测后再决定输出
+      type StreamChunk = {
+        content: string;
+        reasoning?: string;
+        toolCalls?: Array<{
+          id: string;
+          type: 'function';
+          function: { name: any; arguments: any };
+        }>;
+      };
+      const chunkBuffer: StreamChunk[] = [];
+      let accumulatedContent = '';
+      let accumulatedReasoning = '';
+      let streamFinishReason: string | undefined;
+
+      for await (const chunk of response) {
+        const delta = chunk.choices[0]?.delta;
+        const choice = chunk.choices[0];
+        if (choice?.finish_reason) streamFinishReason = choice.finish_reason;
+        if (!delta) continue;
+
+        const rawContent = delta.content || '';
+        const reasoningContent = (delta as any)?.reasoning_content || (delta as any)?.reasoning;
+
+        let content = rawContent;
+        let reasoning: string | undefined = reasoningContent || undefined;
+        if (modelData?.reasoning && !reasoningContent && rawContent) {
+          const [think, answer] = parseReasoningContent(rawContent);
+          content = answer;
+          reasoning = think || undefined;
+        }
+
+        if (content) accumulatedContent += content;
+        if (reasoning) accumulatedReasoning += reasoning;
+
+        if (content || reasoning || delta.tool_calls?.length) {
+          chunkBuffer.push({
+            content,
+            reasoning,
+            toolCalls: (delta.tool_calls ?? []).map((tc: any) => ({
+              id: tc.id,
+              type: 'function' as const,
+              function: { name: tc.function?.name, arguments: tc.function?.arguments }
+            }))
+          });
+        }
+      }
+
+      // 截断检测
+      const truncated =
+        streamFinishReason === 'length' ||
+        (streamFinishReason !== 'stop' && detectTruncation(accumulatedContent));
+
+      if (truncated && options?.maxTokens) {
+        addLog.warn('[FastGPTLLMProvider] stream truncated, retrying with 2x maxTokens', {
+          model: config.llmModel,
+          maxTokens: options.maxTokens,
+          finishReason: streamFinishReason,
+          contentPreview: accumulatedContent.slice(0, 200)
+        });
+
+        // 丢弃缓冲（截断内容），用 2x maxTokens 重试
+        const retryBody = {
+          ...filteredBody,
+          max_tokens: options.maxTokens * 2,
+          stream: false
+        };
+        const retryResult = await createChatCompletion({
+          modelData: modelData ?? undefined,
+          body: retryBody as any,
+          options: options?.requestOptions as any
+        });
+
+        if (!retryResult.isStreamResponse) {
+          const retryResponse = retryResult.response;
+          const retryChoice = retryResponse.choices[0];
+          const retryMsg = retryChoice?.message;
+          const retryRawContent = retryMsg?.content || '';
+          const retryReasoningContent =
+            (retryMsg as any)?.reasoning_content || (retryMsg as any)?.reasoning;
+
+          let retryContent = retryRawContent;
+          let retryReasoning: string | undefined = retryReasoningContent || undefined;
+          if (modelData?.reasoning && !retryReasoningContent && retryRawContent) {
+            const [think, answer] = parseReasoningContent(retryRawContent);
+            retryContent = answer;
+            retryReasoning = think || undefined;
+          }
+
+          yield {
+            content: retryContent,
+            reasoning: retryReasoning,
+            toolCalls: (retryMsg?.tool_calls ?? []).map((tc: any) => ({
+              id: tc.id,
+              type: 'function' as const,
+              function: { name: tc.function?.name, arguments: tc.function?.arguments }
+            })),
+            usage: {
+              inputTokens: retryResponse.usage?.prompt_tokens,
+              outputTokens: retryResponse.usage?.completion_tokens
+            }
+          };
+        }
+      } else {
+        // 未截断：yield 缓冲的 chunk
+        for (const c of chunkBuffer) {
+          yield c;
         }
       }
     },
@@ -171,6 +487,7 @@ export function createFastGPTVectorSearchProvider(
           sourceName: r.sourceName || '',
           collectionId: r.collectionId,
           metadata: r.metadata || {},
+          detectedLanguage: r.metadata?.detectedLanguage,
           vectorScore: r.score?.[0]?.value || 0,
           searchSource: 'vector',
           providerMetadata: {
@@ -250,6 +567,7 @@ export function createFastGPTFullTextSearchProvider(
             sourceName: r.sourceName || '',
             collectionId: r.collectionId,
             metadata: r.metadata || {},
+            detectedLanguage: r.metadata?.detectedLanguage,
             fullTextScore: rawScore,
             searchSource: 'fulltext',
             providerMetadata: {
@@ -433,6 +751,7 @@ export function createFastGPTMixedSearchProvider(
               sourceName: r.sourceName || '',
               collectionId: r.collectionId,
               metadata: r.metadata || {},
+              detectedLanguage: r.metadata?.detectedLanguage,
               searchSource: 'mixed',
               vectorScore,
               fullTextScore,

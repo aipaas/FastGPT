@@ -6,10 +6,7 @@ import { removeFilesByPaths } from '@fastgpt/service/common/file/utils';
 import { NextAPI } from '@/service/middleware/entry';
 import { CommonErrEnum } from '@fastgpt/global/common/error/code/common';
 import { DatasetErrEnum } from '@fastgpt/global/common/error/code/dataset';
-import {
-  parseSynonymCSV,
-  parseExcelToCSV
-} from '@fastgpt/service/core/dataset/synonym/controller';
+import { parseSynonymCSV, parseExcelToCSV } from '@fastgpt/service/core/dataset/synonym/controller';
 import { MongoDatasetSynonym } from '@fastgpt/service/core/dataset/synonym/schema';
 import { MongoDatasetSynonymMapping } from '@fastgpt/service/core/dataset/synonym/mappingSchema';
 import { MongoDatasetTraining } from '@fastgpt/service/core/dataset/training/schema';

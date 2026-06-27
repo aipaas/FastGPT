@@ -25,6 +25,7 @@ import { applySynonymTransform } from '@fastgpt/service/core/dataset/indexTransf
 import { addLog } from '@fastgpt/service/common/system/log';
 import { getS3DatasetSource } from '@fastgpt/service/common/s3/sources/dataset';
 import { removeS3TTL } from '@fastgpt/service/common/s3/utils';
+import { detectLang } from 'diting-rag-ts';
 
 const formatIndexes = async ({
   indexes = [],
@@ -428,6 +429,16 @@ export async function insertData2Dataset({
 
   // 2. Create or update mongo data (store normalized q and a)
   // 当 id 对应的占位记录已存在时（手动插入预写入场景），执行 upsert 而非分支 create/update
+  addLog.debug('[insertData2Dataset] Step 3: MongoDatasetData.create...', {
+    teamId: String(teamId),
+    datasetId: String(datasetId),
+    collectionId: String(collectionId),
+    resultCount: results.length
+  });
+
+  const detectedLanguage = detectLang(q);
+  const mergedMetadata = { ...(metadata || {}), detectedLanguage };
+
   const dataFields = {
     q,
     a,
@@ -435,7 +446,7 @@ export async function insertData2Dataset({
     imageDescMap,
     chunkIndex,
     indexes: results,
-    metadata
+    metadata: mergedMetadata
   };
 
   let _id: Types.ObjectId;

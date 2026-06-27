@@ -58,6 +58,7 @@ import { getNodeErrResponse } from '../utils';
 import { getDuckDBStoreConfig } from '../../../dataset/database/dative/utils';
 import { MongoApp } from '../../../app/schema';
 import { AppTypeEnum } from '@fastgpt/global/core/app/constants';
+import { detectLang } from 'diting-rag-ts';
 import type { VariableItemType } from '@fastgpt/global/core/app/type';
 import { ChatItemValueTypeEnum } from '@fastgpt/global/core/chat/constants';
 
@@ -270,6 +271,9 @@ export async function dispatchDatasetSearch(
         }
       | undefined = undefined; // 新增：Reranker 错误信息（仅 reranker 报错时有值）
     let agenticSearchResult: SearchDatasetDataResponse['agenticSearchResult'] = undefined; // 新增：agentic 检索的过程信息（仅 agentic 路径有值）
+
+    // 查询语言检测（eld 60 种语言），所有检索路径（agentic/standard/deepRag）均可利用
+    const queryLanguage = detectLang(userChatInput);
 
     const convertSqlResultsToChunks = async (
       singleSQLResult: SqlGenerationResponse,
@@ -685,6 +689,7 @@ export async function dispatchDatasetSearch(
             agenticSearchReasoning,
             datasetIds: commonDatasetIds,
             workflowStreamResponse,
+            queryLanguage,
             // 预计算结果：只在有值时传入，避免空值覆盖 diting-rag-ts 内部逻辑
             ...(preResolvedQuery ? { preResolvedQuery } : {}),
             ...(preComputedQueries?.length ? { preComputedQueries } : {}),

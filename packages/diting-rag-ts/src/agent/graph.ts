@@ -102,6 +102,7 @@ export function buildRequiredConfig(config?: AgenticSearchConfig): Required<Agen
     embeddingWeight: config?.embeddingWeight ?? DEFAULT_SEARCH_CONFIG.EMBEDDING_WEIGHT,
     similarity: config?.similarity ?? DEFAULT_SEARCH_CONFIG.SIMILARITY_THRESHOLD,
     rerankTopK: config?.rerankTopK ?? DEFAULT_SEARCH_CONFIG.RERANK_TOP_K,
+    retrieveLimit: config?.retrieveLimit ?? DEFAULT_SEARCH_CONFIG.RETRIEVE_LIMIT,
     answerMaxChunks: config?.answerMaxChunks ?? DEFAULT_SEARCH_CONFIG.ANSWER_MAX_CHUNKS,
     answerMaxTokens: config?.answerMaxTokens ?? DEFAULT_SEARCH_CONFIG.ANSWER_MAX_TOKENS,
     enableShowReferences: config?.enableShowReferences ?? true,
@@ -146,7 +147,7 @@ export function buildNativeGraph(
   const ctx = new RequestContext(config, [], providers, providers.logger);
 
   // 获取 tool 名称列表（用于 progress guidance）
-  const toolNames = ['search', 'query_rewrite', 'answer'];
+  const toolNames = ['search', 'query_rewrite', 'summary'];
 
   return new StateGraph(AgenticRAGState)
     .addNode('route_playbook', createRoutePlaybookNode(providers, config))
@@ -157,7 +158,7 @@ export function buildNativeGraph(
     .addNode('generate_answer', createGenerateAnswerNode(providers, skills, config))
     .addNode('plan_executor', createPlanExecutorNode(providers, skills, config, ctx))
     .addEdge(START, 'route_playbook')
-    .addEdge('route_playbook', 'agent')
+    .addEdge('route_playbook', 'sync_blackboard')
     .addConditionalEdges('agent', createShouldContinue(config, ctx), {
       tools: 'tools',
       select_chunks: 'select_chunks',
@@ -198,7 +199,7 @@ export function buildTextReActGraph(
   const ctx = new RequestContext(config, [], providers, providers.logger);
 
   // 获取 tool 名称列表
-  const toolNames = ['search', 'query_rewrite', 'answer'];
+  const toolNames = ['search', 'query_rewrite', 'summary'];
 
   return new StateGraph(AgenticRAGState)
     .addNode('route_playbook', createRoutePlaybookNode(providers, config))
@@ -209,7 +210,7 @@ export function buildTextReActGraph(
     .addNode('generate_answer', createGenerateAnswerNode(providers, skills, config))
     .addNode('plan_executor', createPlanExecutorNode(providers, skills, config, ctx))
     .addEdge(START, 'route_playbook')
-    .addEdge('route_playbook', 'agent')
+    .addEdge('route_playbook', 'sync_blackboard')
     .addConditionalEdges('agent', createShouldContinue(config, ctx), {
       tools: 'tools',
       select_chunks: 'select_chunks',
@@ -250,7 +251,7 @@ export function buildAutoGraph(
   const ctx = new RequestContext(config, [], providers, providers.logger);
 
   // 获取 tool 名称列表
-  const toolNames = ['search', 'query_rewrite', 'answer'];
+  const toolNames = ['search', 'query_rewrite', 'summary'];
 
   return new StateGraph(AgenticRAGState)
     .addNode('route_playbook', createRoutePlaybookNode(providers, config))
@@ -261,7 +262,7 @@ export function buildAutoGraph(
     .addNode('generate_answer', createGenerateAnswerNode(providers, skills, config))
     .addNode('plan_executor', createPlanExecutorNode(providers, skills, config, ctx))
     .addEdge(START, 'route_playbook')
-    .addEdge('route_playbook', 'agent')
+    .addEdge('route_playbook', 'sync_blackboard')
     .addConditionalEdges('agent', createShouldContinue(config, ctx), {
       tools: 'tools',
       select_chunks: 'select_chunks',

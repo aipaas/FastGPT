@@ -66,13 +66,13 @@ export class ChunkSelectorSkill extends BaseSkill {
   private infoGainCalc?: InformationGainCalculator;
   private config = {
     // 对齐 Python ChunkSelectorConfig 默认值
-    enableLLMRerank: true, // Python: use_llm = True
-    maxDocLength: 30000, // Python: llm_max_doc_length = 30000
-    llmScoreThreshold: 4.0, // Python: llm_score_threshold = 4.0（BGE*0.4 + LLM*0.6 合计分）
-    enableInfoGain: true, // Python: enable_info_gain = False
-    infoGainThreshold: 0.2, // Python: info_gain_threshold = 0.2
-    infoGainMaxHistory: 10, // Python: info_gain_max_history = 10
-    useLLMSubQuery: true, // Python: use_llm_sub_query = False
+    enableLLMRerank: true, // LLM Stage2 精排：默认开启；CHUNK_SELECTOR_USE_LLM=false 关闭
+    maxDocLength: 30000,
+    llmScoreThreshold: 4.0,
+    enableInfoGain: true,
+    infoGainThreshold: 0.2,
+    infoGainMaxHistory: 10,
+    useLLMSubQuery: true, // subQueryFilter LLM 评分：默认开启；CHUNK_SELECTOR_USE_LLM_SUB_QUERY=false 关闭
     llmSubQueryKeepTopK: 12, // Python: llm_sub_query_keep_top_k = 12
     // 内部扩展参数（无 Python 直接对应）
     stage1Threshold: 7.0,
@@ -421,7 +421,7 @@ export class ChunkSelectorSkill extends BaseSkill {
 
     const response = await this.llm!.chat([{ role: 'user', content: prompt }], {
       temperature: 0.1,
-      maxTokens: 8
+      maxTokens: 64
     });
 
     const content = response.content.trim();
@@ -632,10 +632,15 @@ export async function subQueryFilter(
         try {
           const response = await llm.chat([{ role: 'user', content: prompt }], {
             temperature: 0.0,
-            maxTokens: 8
+            maxTokens: 64
           });
           const raw = response.content.trim();
           const score = parseInt(raw, 10);
+          if (isNaN(score)) {
+            getLogger()?.debug(
+              `[subQueryFilter] LLM returned non-numeric: raw="${raw.substring(0, 100)}" chunkId=${chunk.id} → fallback to 5`
+            );
+          }
           return isNaN(score) ? 5 : Math.max(0, Math.min(10, score));
         } catch (e) {
           getLogger()?.warn('[subQueryFilter] LLM scoring failed for chunk:', {

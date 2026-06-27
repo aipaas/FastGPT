@@ -12,7 +12,7 @@ import type {
   DatasetDataSchemaType,
   DatasetTrainingSchemaType
 } from '@fastgpt/global/core/dataset/type';
-import { Types } from '@fastgpt/service/common/mongo';
+import type { Types } from '@fastgpt/service/common/mongo';
 import { countPromptTokens } from '@fastgpt/service/common/string/tiktoken/index';
 import { addLog } from '@fastgpt/service/common/system/log';
 import { retryFn } from '@fastgpt/global/common/system/utils';
@@ -265,12 +265,9 @@ export const processSynonymStandardize = async ({
       update: { $set: { indexes: c.newIndexes } }
     }
   }));
-  await retryFn(
-    async () => {
-      await MongoDatasetData.bulkWrite(dataOps, { ordered: false });
-    },
-    5
-  );
+  await retryFn(async () => {
+    await MongoDatasetData.bulkWrite(dataOps, { ordered: false });
+  }, 5);
 
   // Delete old vectors (idempotent, after MongoDB update)
   if (allOldDataIds.length > 0) {
@@ -307,12 +304,9 @@ export const processSynonymStandardize = async ({
       }
     }));
   if (textOps.length > 0) {
-    await retryFn(
-      async () => {
-        await MongoDatasetDataText.bulkWrite(textOps, { ordered: false });
-      },
-      5
-    );
+    await retryFn(async () => {
+      await MongoDatasetDataText.bulkWrite(textOps, { ordered: false });
+    }, 5);
   }
 
   // Self-replenish: create 1 new task if queue non-empty
@@ -344,7 +338,9 @@ export const processSynonymStandardize = async ({
   // Delete current task
   await MongoDatasetTraining.deleteOne({ _id: trainingData._id });
 
-  addLog.info(`[SynonymStandardize] batch done: ${batch.length} items, ${allNewTexts.length} vectors`);
+  addLog.info(
+    `[SynonymStandardize] batch done: ${batch.length} items, ${allNewTexts.length} vectors`
+  );
 
   return { tokens: totalTokens };
 };
