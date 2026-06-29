@@ -172,7 +172,7 @@ const CollectionCard = () => {
               statusKey: 'notExist'
             };
           }
-          if (collection.hasError) {
+          if (collection.status === CollectionStatusEnum.error) {
             return {
               statusText: t('dataset:exception_state'),
               colorSchema: 'red',
@@ -201,12 +201,20 @@ const CollectionCard = () => {
             };
           }
           // trainingAmount === 0 时，以 API 返回的 status 为准
-          // （新创建 / stats 未初始化的 collection 会返回 queued）
+          // （新创建 / stats 未初始化的 collection 会返回 queued
+          //   同义词处理中断的 collection 会返回 queued 或 indexing）
           if (collection.status === CollectionStatusEnum.queued) {
             return {
               statusText: t('common:core.dataset.collection.status.queued'),
               colorSchema: 'gray',
               statusKey: 'queued'
+            };
+          }
+          if (collection.status === CollectionStatusEnum.indexing) {
+            return {
+              statusText: `${t('common:core.dataset.collection.status.indexing')}(${collection.processedCount ?? 0}/${collection.dataAmount ?? 0})`,
+              colorSchema: 'blue',
+              statusKey: 'indexing'
             };
           }
           return {
@@ -219,7 +227,13 @@ const CollectionCard = () => {
         return {
           ...collection,
           icon,
-          ...status
+          ...status,
+          // 部分错误：有错误但状态不是 error（如解析中/索引中但有部分分片出错）
+          hasPartialError:
+            (collection.errorCount ?? 0) > 0 &&
+            status.statusKey !== 'error' &&
+            status.statusKey !== 'ready' &&
+            status.statusKey !== 'folder'
         };
       }),
     [displayedCollections, t]
@@ -530,8 +544,19 @@ const CollectionCard = () => {
             }}
           />
         ) : (
-          <TableContainer ref={scrollContainerRef} overflowY={'auto'} overflowX={'auto'} fontSize={'sm'} flex={'1 0 0'} h={0}>
-            <Table variant={'simple'} draggable={false} sx={{ tableLayout: 'fixed', width: '100%', minW: '1100px' }}>
+          <TableContainer
+            ref={scrollContainerRef}
+            overflowY={'auto'}
+            overflowX={'auto'}
+            fontSize={'sm'}
+            flex={'1 0 0'}
+            h={0}
+          >
+            <Table
+              variant={'simple'}
+              draggable={false}
+              sx={{ tableLayout: 'fixed', width: '100%', minW: '1100px' }}
+            >
               <Thead draggable={false}>
                 <Tr>
                   <Th py={4} w="25%" maxW="350px">
@@ -699,7 +724,11 @@ const CollectionCard = () => {
                             />
                             {isStructureDocument ? (
                               <MyTooltip label={collection.name} shouldWrapChildren={false}>
-                                <Box fontSize={'xs'} color={'myWhite.1000'} className="textEllipsis">
+                                <Box
+                                  fontSize={'xs'}
+                                  color={'myWhite.1000'}
+                                  className="textEllipsis"
+                                >
                                   {collection.name}
                                 </Box>
                               </MyTooltip>
@@ -761,15 +790,32 @@ const CollectionCard = () => {
                               </MyTag>
                             </MyTooltip>
                           ) : (
-                            <MyTag
-                              colorSchema={collection.colorSchema as any}
-                              type={'fill'}
-                              h={'28px'}
-                            >
-                              <Flex fontWeight={'medium'} alignItems={'center'} gap={1}>
-                                {t(collection.statusText as any)}
-                              </Flex>
-                            </MyTag>
+                            <Flex alignItems={'center'} gap={2}>
+                              <MyTag
+                                colorSchema={collection.colorSchema as any}
+                                type={'fill'}
+                                h={'28px'}
+                              >
+                                <Flex fontWeight={'medium'} alignItems={'center'} gap={1}>
+                                  {t(collection.statusText as any)}
+                                </Flex>
+                              </MyTag>
+                              {collection.hasPartialError && (
+                                <MyTooltip label={t('common:Click_to_expand')}>
+                                  <MyIcon
+                                    name={'common/circleAlert'}
+                                    w={'16px'}
+                                    cursor={'pointer'}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setExceptionInfoCollection({
+                                        collectionId: collection._id
+                                      });
+                                    }}
+                                  />
+                                </MyTooltip>
+                              )}
+                            </Flex>
                           )}
                         </Td>
                         {feConfigs?.isPlus && (
