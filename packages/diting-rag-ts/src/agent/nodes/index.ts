@@ -145,7 +145,8 @@ export async function createQueryRewriteNode(
   const result = await context.rewriteSkill.execute({
     query: question || '',
     history: (chatHistory || []) as any,
-    priorContext: context.priorContext || undefined
+    priorContext: context.priorContext || undefined,
+    queryAnalysis: context.analysis || undefined
   });
 
   if (!result.success) {

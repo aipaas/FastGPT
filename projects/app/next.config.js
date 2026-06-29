@@ -161,7 +161,8 @@ const nextConfig = {
       'bullmq',
       '@zilliz/milvus2-sdk-node',
       'tiktoken',
-      '@opentelemetry/api-logs'
+      '@opentelemetry/api-logs',
+      'eld'
     ],
     outputFileTracingRoot: path.join(__dirname, '../../'),
     instrumentationHook: true,

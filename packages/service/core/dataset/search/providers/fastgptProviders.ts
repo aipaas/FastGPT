@@ -107,8 +107,10 @@ export function createFastGPTLLMProvider(config: FastGPTProvidersConfig): LLMPro
       const body: Record<string, unknown> = {
         model: config.llmModel,
         messages: messages.map((m) => {
+          // tool 消息缺 toolCallId 时回退为 user，避免 API 拒绝
+          const role = m.role === 'tool' && !m.toolCallId ? 'user' : m.role;
           const base: Record<string, unknown> = {
-            role: m.role,
+            role,
             content: m.content || (m.role === 'assistant' ? ' ' : m.content)
           };
           // standard assistant tool_calls
@@ -252,8 +254,10 @@ export function createFastGPTLLMProvider(config: FastGPTProvidersConfig): LLMPro
       const body: Record<string, unknown> = {
         model: config.llmModel,
         messages: messages.map((m) => {
+          // tool 消息缺 toolCallId 时回退为 user，避免 API 拒绝
+          const role = m.role === 'tool' && !m.toolCallId ? 'user' : m.role;
           const base: Record<string, unknown> = {
-            role: m.role,
+            role,
             content: m.content || (m.role === 'assistant' ? ' ' : m.content)
           };
           // standard assistant tool_calls

@@ -39,7 +39,8 @@ export const TOOLS = {
   SUMMARY: 'summary',
   CHUNK_SELECTOR: 'chunk_selector',
   SEARCH: 'search',
-  ASSESS: 'assess'
+  ASSESS: 'assess',
+  DONE: 'done'
 } as const;
 
 /**
@@ -457,11 +458,17 @@ export function getStopWords(): Set<string> {
 // ============================================================
 
 /**
- * BGE/reranker score 低于此值视为不相关（无 LLM score 时使用）
- * 覆盖：AGENTIC_IRRELEVANT_BGE_THRESHOLD=0.15
+ * Reranker score 低于此值视为不相关（无 LLM score 时使用）
+ * 环境变量：AGENTIC_IRRELEVANT_RERANK_THRESHOLD（推荐）或 AGENTIC_IRRELEVANT_BGE_THRESHOLD（旧名兼容）
  */
-const bgeThreshold = parseFloat(process.env['AGENTIC_IRRELEVANT_BGE_THRESHOLD'] ?? '0.2');
-export const IRRELEVANT_BGE_THRESHOLD = Number.isNaN(bgeThreshold) ? 0.2 : bgeThreshold;
+const rerankThreshold = parseFloat(
+  process.env['AGENTIC_IRRELEVANT_RERANK_THRESHOLD'] ??
+    process.env['AGENTIC_IRRELEVANT_BGE_THRESHOLD'] ??
+    '0.2'
+);
+export const IRRELEVANT_RERANK_THRESHOLD = Number.isNaN(rerankThreshold) ? 0.2 : rerankThreshold;
+/** @deprecated 使用 IRRELEVANT_RERANK_THRESHOLD */
+export const IRRELEVANT_BGE_THRESHOLD = IRRELEVANT_RERANK_THRESHOLD;
 
 /**
  * LLM sub_query_score（0–10）低于此值视为不相关（优先使用）

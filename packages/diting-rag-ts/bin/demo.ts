@@ -12,7 +12,7 @@ import { createLogger, LogLevel } from '../src/ports/logger';
 // 加载环境变量
 dotenv.config({ path: '.env' });
 
-const DATASET_IDS = ['69b95de08e965a40d7d3102b'];
+const DATASET_IDS = ['69d2b4d8cfac8bcbcb1c92df'];
 
 interface DemoCase {
   name: string;
@@ -22,36 +22,38 @@ interface DemoCase {
 }
 
 const DEMO_QUERIES: DemoCase[] = [
+  // {
+  //   name: '简单查询',
+  //   question: '在不知道防火墙 IP 地址的情况下如何登录防火墙',
+  //   chatHistory: [],
+  //   priorContext: 'alias: NGFW, 防火墙, NGAF, NSF, Network Secure, Sangfor NSF'
+  // },
   {
-    name: '不相关查询',
-    question: '公司有多少员工',
-    chatHistory: [],
-    priorContext: '[Source <xxx.file>] 公司有8000人'
+    name: '追问-格式化',
+    question: '整理成 Markdown 表格',
+    chatHistory: [
+      { role: 'user', content: '在不知道防火墙 IP 地址的情况下如何登录防火墙' },
+      {
+        role: 'assistant',
+        content:
+          '在不知道防火墙 IP 地址的情况下，可以通过以下方法登录 Network Secure (NGAF) 防火墙：\n\n### 方法一：使用默认管理接口 eth0 的默认 IP 地址\nNetwork Secure (NGAF) 的默认管理接口为 eth0，其默认管理 IP 地址为 **10.251.251.251/24**。即使未配置任何网络参数，只要通过物理方式将管理计算机直接连接到防火墙的 eth0 接口，并将计算机的 IP 地址设置为与 10.251.251.251 同一网段（如 10.251.251.x），即可在浏览器中访问 `https://10.251.251.251` 登录管理界面。此默认地址在所有版本中均存在且不可删除，是恢复访问最可靠的方式 [69d2bbe1cfac8bcbcb2864fc](CITE)。\n\n### 方法二：通过高可用（HA）部署中的直连方式登录\n在高可用（HA）部署环境中，即使业务网络无法访问管理地址，仍可通过直接连接任一节点的 eth0 接口，使用默认 IP 10.251.251.251 登录。此方法完全不依赖网络路由，仅需物理连接，适合在忘记配置 IP 或网络策略阻止访问时使用 [69d2bc6fcfac8bcbcb28c918](CITE)。\n\n### 方法三：通过活动节点跳转到备用节点（仅限 HA 环境）\n如果已知活动节点的管理地址，可通过其 Web 界面中的 **[Manage Peer Device]** 功能，跳转至备用节点进行管理。该功能支持在 NGAF 8.0.2 及以上版本使用，适用于 8.0.48、8.0.95 等版本。但前提是活动节点必须可访问，且其 Web UI（端口 443 或 51443）未被禁用 [69d2bc6fcfac8bcbcb28c918](CITE)。\n\n> ⚠️ 注意：若已配置本地 ACL 限制登录 IP，但忘记了允许的 IP，仍可通过 eth0 接口的默认地址 10.251.251.251 绕过限制登录，因为该地址默认不受 ACL 策略限制 [69d2bdbbcfac8bcbcb29a480](CITE)。\n\n综上，在未知 IP 的情况下，**最直接有效的方法是物理连接 eth0 接口并使用默认地址 10.251.251.251 登录**。'
+      }
+    ],
+    priorContext: 'alias: NGFW, 防火墙, NGAF, NSF, Network Secure, Sangfor NSF'
   },
   {
-    name: '简单查询',
-    question: '超融合的默认密码是什么',
-    chatHistory: [],
-    priorContext: 'alias: 超融合, HCI'
+    name: '追问-实质追问',
+    question: '还有其它方法吗',
+    chatHistory: [
+      { role: 'user', content: '在不知道防火墙 IP 地址的情况下如何登录防火墙' },
+      {
+        role: 'assistant',
+        content:
+          '在不知道防火墙 IP 地址的情况下，可以通过以下方法登录 Network Secure (NGAF) 防火墙：\n\n### 方法一：使用默认管理接口 eth0 的默认 IP 地址\nNetwork Secure (NGAF) 的默认管理接口为 eth0，其默认管理 IP 地址为 **10.251.251.251/24**。即使未配置任何网络参数，只要通过物理方式将管理计算机直接连接到防火墙的 eth0 接口，并将计算机的 IP 地址设置为与 10.251.251.251 同一网段（如 10.251.251.x），即可在浏览器中访问 `https://10.251.251.251` 登录管理界面。此默认地址在所有版本中均存在且不可删除，是恢复访问最可靠的方式 [69d2bbe1cfac8bcbcb2864fc](CITE)。\n\n### 方法二：通过高可用（HA）部署中的直连方式登录\n在高可用（HA）部署环境中，即使业务网络无法访问管理地址，仍可通过直接连接任一节点的 eth0 接口，使用默认 IP 10.251.251.251 登录。此方法完全不依赖网络路由，仅需物理连接，适合在忘记配置 IP 或网络策略阻止访问时使用 [69d2bc6fcfac8bcbcb28c918](CITE)。\n\n### 方法三：通过活动节点跳转到备用节点（仅限 HA 环境）\n如果已知活动节点的管理地址，可通过其 Web 界面中的 **[Manage Peer Device]** 功能，跳转至备用节点进行管理。该功能支持在 NGAF 8.0.2 及以上版本使用，适用于 8.0.48、8.0.95 等版本。但前提是活动节点必须可访问，且其 Web UI（端口 443 或 51443）未被禁用 [69d2bc6fcfac8bcbcb28c918](CITE)。\n\n> ⚠️ 注意：若已配置本地 ACL 限制登录 IP，但忘记了允许的 IP，仍可通过 eth0 接口的默认地址 10.251.251.251 绕过限制登录，因为该地址默认不受 ACL 策略限制 [69d2bdbbcfac8bcbcb29a480](CITE)。\n\n综上，在未知 IP 的情况下，**最直接有效的方法是物理连接 eth0 接口并使用默认地址 10.251.251.251 登录**。'
+      }
+    ],
+    priorContext: 'alias: NGFW, 防火墙, NGAF, NSF, Network Secure, Sangfor NSF'
   }
-  // {
-  //   name: '故障排查',
-  //   question: 'password reset by usb',
-  //   chatHistory: [],
-  //   priorContext: ''
-  // },
-  // {
-  //   name: '对比分析',
-  //   question: 'vNGAF、vADC 、vIAG 的区别是什么？它们跟vm又有什么不同、',
-  //   chatHistory: [],
-  //   priorContext: ''
-  // },
-  // {
-  //   name: 'deep_search',
-  //   question: 'HCI到目前为止有哪些版本？',
-  //   chatHistory: [],
-  //   priorContext: ''
-  // }
 ];
 
 async function createProviders() {
@@ -203,7 +205,8 @@ async function runSingle(agent: ReturnType<typeof createAgenticSearch>, caseData
       query: caseData.question,
       datasetIds: DATASET_IDS,
       history: caseData.chatHistory,
-      priorContext: caseData.priorContext
+      priorContext: caseData.priorContext,
+      initialLanguageStats: { en: 200 }
     });
 
     for await (const item of stream) {

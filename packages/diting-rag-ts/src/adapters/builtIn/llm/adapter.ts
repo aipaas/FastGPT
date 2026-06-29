@@ -184,10 +184,19 @@ export class BuiltInLLMAdapter implements LLMProvider {
 
     const body: Record<string, unknown> = {
       model,
-      messages: messages.map((m) => ({
-        role: m.role,
-        content: m.content
-      })),
+      messages: messages.map((m) => {
+        const msg: Record<string, unknown> = {
+          role: m.role === 'tool' && !m.toolCallId ? 'user' : m.role,
+          content: m.content || (m.role === 'assistant' ? ' ' : m.content)
+        };
+        if (m.role === 'assistant' && m.toolCalls?.length) {
+          msg.tool_calls = m.toolCalls;
+        }
+        if (m.role === 'tool' && m.toolCallId) {
+          msg.tool_call_id = m.toolCallId;
+        }
+        return msg;
+      }),
       temperature,
       stream: false,
       ...merged.extra
@@ -205,6 +214,12 @@ export class BuiltInLLMAdapter implements LLMProvider {
       if (!enableThinking) {
         body.thinking = { type: 'disabled' };
       }
+    }
+
+    // 传递 tools 和 tool_choice 以支持 native function calling
+    if (merged.tools?.length) {
+      body.tools = merged.tools;
+      body.tool_choice = merged.toolChoice ?? 'auto';
     }
 
     const controller = new AbortController();
@@ -362,10 +377,19 @@ export class BuiltInLLMAdapter implements LLMProvider {
 
     const body: Record<string, unknown> = {
       model,
-      messages: messages.map((m) => ({
-        role: m.role,
-        content: m.content
-      })),
+      messages: messages.map((m) => {
+        const msg: Record<string, unknown> = {
+          role: m.role === 'tool' && !m.toolCallId ? 'user' : m.role,
+          content: m.content || (m.role === 'assistant' ? ' ' : m.content)
+        };
+        if (m.role === 'assistant' && m.toolCalls?.length) {
+          msg.tool_calls = m.toolCalls;
+        }
+        if (m.role === 'tool' && m.toolCallId) {
+          msg.tool_call_id = m.toolCallId;
+        }
+        return msg;
+      }),
       temperature,
       // max_tokens: maxTokens,
       stream: true,
@@ -384,6 +408,12 @@ export class BuiltInLLMAdapter implements LLMProvider {
       if (!enableThinking) {
         body.thinking = { type: 'disabled' };
       }
+    }
+
+    // 传递 tools 和 tool_choice 以支持 native function calling
+    if (merged.tools?.length) {
+      body.tools = merged.tools;
+      body.tool_choice = merged.toolChoice ?? 'auto';
     }
 
     const controller = new AbortController();

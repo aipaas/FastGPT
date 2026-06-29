@@ -22,7 +22,9 @@ You are a technical knowledge base document evaluator. Assign precise integer sc
 
 ### Document to Evaluate
 **Document Content**:
+<DOCUMENT>
 {doc_content}
+</DOCUMENT>
 
 
 ## ⚠️ QUERY TYPE AWARENESS — Read This First
@@ -154,59 +156,59 @@ Before scoring, identify the query type:
 ## EXAMPLES
 
 ### Example 1: Type A — High Score (9)
-Query: EPP agent installation fails with error code 0x80070005
+Query: Software installation fails with error code ERR0001
 Document:
-How to resolve EPP agent installation error 0x80070005? Error 0x80070005 indicates permission issue. Solution: 1) Run installer as Administrator 2) Disable antivirus temporarily 3) Check system requirements...
+How to resolve software installation error ERR0001? Error ERR0001 indicates permission issue. Solution: 1) Run installer as Administrator 2) Check system requirements 3) Verify file permissions...
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):
+Output ONLY a single integer 0-10. No words, just the number:
 9
 
 ### Example 2: Type A — Medium Score (5)
-Query: HCI VM backup failed
+Query: Operation M failed on device D
 Document:
-HCI snapshot management best practices. Create snapshots regularly for data protection. Configure retention policies...
+Device D operation best practices. Perform regular maintenance checks. Ensure firmware is up to date before performing major operations...
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):
+Output ONLY a single integer 0-10. No words, just the number:
 5
 
 ### Example 3: Type B — High Score (8) — Broad feature query matched to overview doc
-Query: What are the key features of Sangfor HCI?
+Query: What are the key features of product P?
 Document:
-Sangfor HCI product overview and key features. Sangfor HCI is a hyperconverged infrastructure solution with the following key features: 1) Integrated compute, storage, and networking 2) Built-in high availability with automatic failover 3) Distributed storage with deduplication and compression 4) Centralized management console...
+Product P overview and key features. Product P is an integrated solution with the following key features: 1) Integrated modules for efficiency 2) Built-in redundancy with automatic failover 3) Distributed storage with deduplication 4) Centralized management console...
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):
+Output ONLY a single integer 0-10. No words, just the number:
 8
 
 ### Example 4: Type B — Comparison — High Score (9)
-Query: How does Sangfor HCI compare to other HCI products?
+Query: How does product P compare to similar products?
 Document:
-Sangfor HCI vs competitors: feature and architecture comparison. Sangfor HCI integrates compute, storage, and networking in a single platform. Compared to VMware vSAN, Sangfor offers lower licensing costs and tighter integration with its own security products. Compared to Nutanix, Sangfor provides...
+Product P vs competitors: feature and architecture comparison. Product P integrates modules in a single platform. Compared to competitor C1, P offers lower costs and tighter integration. Compared to C2, P provides better scalability...
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):
+Output ONLY a single integer 0-10. No words, just the number:
 9
 
 ### Example 5: Type C — High Score (9) — License/behavior factual query
-Query: can scmt work even though license expire
+Query: can tool T work even though license expire
 Document:
-SCMT behavior after license expiration. After the SCMT license expires, the system enters a grace period of 30 days during which all functions remain operational. After the grace period, monitoring and alerting features are disabled but basic management functions are still accessible...
+Tool T behavior after license expiration. After the Tool T license expires, the system enters a grace period of 30 days during which all functions remain operational. After the grace period, monitoring features are disabled but basic management functions are still accessible...
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):
+Output ONLY a single integer 0-10. No words, just the number:
 9
 
 ### Example 6: Type C — High Score (9) — Lookup query
-Query: skyops functions list
+Query: tool X functions list
 Document:
-SkyOPS available functions and commands reference. SkyOPS supports the following functions: 1) cluster_status - check cluster health 2) node_info - display node details 3) vm_list - list all virtual machines 4) storage_check - verify storage pool status...
+Tool X available functions and commands reference. Tool X supports the following functions: 1) cluster_status - check cluster health 2) node_info - display node details 3) vm_list - list all virtual machines 4) storage_check - verify storage pool status...
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):
+Output ONLY a single integer 0-10. No words, just the number:
 9
 
 ### Example 7: Type C — Low Score (2) — Wrong domain
-Query: can scmt work even though license expire
+Query: can tool T work even though license expire
 Document:
 How to activate NGFW license. Navigate to System > License Management and enter your activation code...
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):
+Output ONLY a single integer 0-10. No words, just the number:
 2
 
 ## 🎯 FINAL REMINDERS
@@ -225,9 +227,11 @@ Output(After taking a deep breath and carefully considering, output the score di
 Query: {user_query}{question_analysis_section}
 
 Document:
+<DOCUMENT>
 {doc_content}
+</DOCUMENT>
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):`;
+Score (0-10):`;
 
 /**
  * Stage 2 — Simple Query (factual & informational only, no troubleshooting)
@@ -244,7 +248,9 @@ Mission: Score documents for short, direct queries — factual lookups, informat
 
 ### Document to Evaluate
 **Document Content**:
+<DOCUMENT>
 {doc_content}
+</DOCUMENT>
 
 ## QUERY TYPE AWARENESS
 
@@ -279,7 +285,7 @@ Score 0 (IRRELEVANT): Different domain entirely
 ✗ Do NOT score low just because a document is an overview (for overview queries, this IS high value)
 ✗ Do NOT require lengthy explanation for a short how-to/error-code query — direct steps or direct fix = 9-10
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):`;
+Score (0-10):`;
 
 /**
  * Stage 2 — Comparative Analysis (entity A vs entity B)
@@ -297,7 +303,9 @@ Mission: Score documents for queries comparing two subjects/products/technologie
 
 ### Document to Evaluate
 **Document Content**:
+<DOCUMENT>
 {doc_content}
+</DOCUMENT>
 
 ## SCORING FRAMEWORK (0-10 Integer Scale)
 
@@ -313,7 +321,7 @@ Score 0-1:  Neither A nor B; irrelevant
 ✗ Do NOT score 0-3 for a document that comprehensively covers ONE entity — score 6-7 instead
 Note: "Both present" (score 8) beats "one entity comprehensive" (score 6-7). A document covering only ONE entity scores at most 7, never 8+.
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):`;
+Score (0-10):`;
 
 /**
  * Stage 2 — Troubleshooting (actionable solutions, error resolution)
@@ -331,7 +339,9 @@ Mission: Score documents for error resolution and step-by-step fix queries.
 
 ### Document to Evaluate
 **Document Content**:
+<DOCUMENT>
 {doc_content}
+</DOCUMENT>
 
 ## SCORING FRAMEWORK (0-10 Integer Scale)
 
@@ -348,7 +358,7 @@ Note: A document with diagnostic steps (even without final solution) scores 5-6,
 ✗ Do NOT require a complete solution to score 7+; solid diagnosis + partial fix = 7-8
 ✗ Do NOT penalize a document for covering a related but distinct error if it provides useful diagnostic context
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):`;
+Score (0-10):`;
 
 /**
  * Stage 2 — Deep Research (multi-dimensional, sub-dimension coverage)
@@ -367,7 +377,9 @@ Mission: Score documents for in-depth research queries requiring multi-dimension
 
 ### Document to Evaluate
 **Document Content**:
+<DOCUMENT>
 {doc_content}
+</DOCUMENT>
 
 ## SCORING FRAMEWORK (0-10 Integer Scale)
 
@@ -383,7 +395,7 @@ Remember: Each chunk only needs to cover ONE dimension well, not all dimensions.
 ✗ Do NOT require a document to cover ALL sub-dimensions to score high
 ✗ Do NOT penalize specialization — a highly detailed document on one sub-dimension scores 8-9
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):`;
+Score (0-10):`;
 
 /**
  * Stage 2 — Follow-up Query (continuation of multi-turn conversation)
@@ -404,7 +416,9 @@ Mission: Score documents for follow-up questions in a multi-turn conversation.
 
 ### Document to Evaluate
 **Document Content**:
+<DOCUMENT>
 {doc_content}
+</DOCUMENT>
 
 ## SCORING FRAMEWORK (0-10 Integer Scale)
 
@@ -423,38 +437,54 @@ Score 0:    Unrelated to both the follow-up and the original topic
   do NOT default to 0-3 merely because conversation history is missing — a plausibly relevant
   document scores 5-6 or higher
 
-Output(After taking a deep breath and carefully considering, output the score directly without any additional elaboration):`;
+Score (0-10):`;
 
 /**
  * Stage 1 — Sub-query Focused Filter Prompt
  */
-export const RERANKER_SUB_QUERY_PROMPT = `# Sub-query Relevance Filter
+export const RERANKER_SUB_QUERY_PROMPT = `Do NOT reason or explain. Output ONLY a single integer 0-10.
 
-## Overall Context
-User's original question: {user_query}{question_analysis_section}
+## Target Answer Criteria
+To answer this question, we need information about: {success_criteria}
+A chunk is USEFUL if it contributes to ANY of these criteria.
+
+## Domain Context
+This KB covers: {domain_context}
 
 ## Current Search Goal
-The agent is NOW searching for information about: {sub_query_text}
+{sub_query_text}
 
 ## Document to Evaluate
+<DOCUMENT>
 {doc_content}
+</DOCUMENT>
 
-## Your Task
-Score how well this document supports answering the CURRENT SEARCH GOAL above.
+Score how much this document helps achieve the TARGET ANSWER CRITERIA.
 
-Important rules:
-- The "Current Search Goal" is the primary criterion. The overall question provides context only.
-- A document that perfectly covers the search goal scores 8-10, even if it doesn't cover the full original question.
-- A document relevant to the original question but NOT to the current search goal scores 1-4.
+8-10: Directly provides specific information matching one or more criteria
+5-7:  Partially covers a criterion or provides strong supporting context
+2-4:  Same product/domain but doesn't help with any criterion
+0-1:  Unrelated product or completely off-topic
 
-Scoring scale:
-8-10: Directly and substantially addresses the current search goal with useful information
-5-7:  Partially addresses the search goal, provides some useful evidence
-2-4:  Related to the topic domain but doesn't help with the specific search goal
-0-1:  Unrelated to the search goal
+## Examples (learn the scoring pattern, not the content)
 
-Output format: integer 0-10 only.
-Output(After taking a deep breath and carefully considering the CURRENT SEARCH GOAL, output the score directly without any additional elaboration):`;
+Example — Score 9 (direct match):
+Document: "You can set the connection timeout to 30 seconds via db.config({timeout: 30000})."
+→ Score: 9
+
+Example — Score 7 (partial match):
+Document: "Connection settings include timeout, keepalive, and pool size. See Configuring Connections for details."
+→ Score: 7
+
+Example — Score 4 (same domain, wrong angle):
+Document: "Database authentication supports LDAP, SAML, and local user accounts."
+→ Score: 4
+
+Example — Score 1 (unrelated):
+Document: "The quarterly revenue report shows 15% growth in cloud services."
+→ Score: 1
+
+Score (0-10):`;
 
 /**
  * Stage 2 prompts dispatch dict

@@ -12,7 +12,7 @@ import {
   RERANKER_SUB_QUERY_PROMPT,
   getRerankPrompt
 } from '../../prompts/atomic/chunk_selector_prompts';
-import { IRRELEVANT_BGE_THRESHOLD, IRRELEVANT_LLM_THRESHOLD } from '../../utils/constants';
+import { IRRELEVANT_RERANK_THRESHOLD, IRRELEVANT_LLM_THRESHOLD } from '../../utils/constants';
 
 /**
  * Chunk Selector 选项
@@ -45,7 +45,8 @@ export const STAGE1_ENABLED_PLAYBOOKS = new Set([
   'comparative_analysis',
   'deep_research',
   'simple_query',
-  'troubleshooting'
+  'troubleshooting',
+  'followup_query'
 ]);
 
 /**
@@ -53,7 +54,7 @@ export const STAGE1_ENABLED_PLAYBOOKS = new Set([
  *
  * 流程：
  * 1. Stage 1: Token gate（粗筛）
- * 2. Stage 2: LLM 精排（使用 BGE score 排序后，调用 LLM 重评）
+ * 2. Stage 2: LLM 精排（使用 reranker score 排序后，调用 LLM 重评）
  * 3. Stage 3: 动态扩展（根据 Stage1 高分）
  * 4. Stage 4: 信息增益过滤（pinned chunk 跳过）
  * 5. Stage 5: 按最终 score 排序，返回 token budget 内的 chunks
@@ -77,7 +78,8 @@ export class ChunkSelectorSkill extends BaseSkill {
     // 内部扩展参数（无 Python 直接对应）
     stage1Threshold: 7.0,
     stage1HighScoreThreshold: 7.0,
-    stage1ExpandMultiplier: 2
+    stage1ExpandMultiplier: 2,
+    concurrency: 10 // CHUNK_SELECTOR_CONCURRENCY
   };
 
   // Stage1 分数缓存
@@ -114,6 +116,7 @@ export class ChunkSelectorSkill extends BaseSkill {
    *   CHUNK_SELECTOR_INFO_GAIN_MAX_HISTORY (int)
    *   CHUNK_SELECTOR_USE_LLM_SUB_QUERY     (bool)
    *   CHUNK_SELECTOR_LLM_SUB_QUERY_KEEP_TOP_K (int)
+   *   CHUNK_SELECTOR_CONCURRENCY            (int, default 10)
    */
   loadFromEnv(): void {
     const env = process.env;
@@ -156,6 +159,7 @@ export class ChunkSelectorSkill extends BaseSkill {
       env['CHUNK_SELECTOR_LLM_SUB_QUERY_KEEP_TOP_K'],
       this.config.llmSubQueryKeepTopK
     );
+    this.config.concurrency = parseInt_(env['CHUNK_SELECTOR_CONCURRENCY'], this.config.concurrency);
   }
 
   /**
@@ -171,6 +175,7 @@ export class ChunkSelectorSkill extends BaseSkill {
     useLLMSubQuery?: boolean;
     llmSubQueryKeepTopK?: number;
     stage1Threshold?: number;
+    concurrency?: number;
   }): void {
     Object.assign(this.config, options);
   }
@@ -212,14 +217,14 @@ export class ChunkSelectorSkill extends BaseSkill {
       return this.success({ selectedChunks: [], totalTokens: 0, stage: 1 });
     }
 
-    // ── 不相关门控标志（全部 chunk 各信号均低于阈值时，移除保底 fallback）──────
-    // 对齐 nodes.ts isSearchIrrelevant 逻辑：优先 LLM score（跨语言/专业术语同义词场景更可靠），
-    // 无 LLM score 时回退 rerankScore / vectorScore / score（向量相似度对跨语言比 cross-encoder 更鲁棒）
+    // 不相关门控：LLM 和 reranker 双重确认才标记 irrelevant
     const allChunksIrrelevant = chunks.every((c) => {
-      if (c.llm_sub_query_score !== undefined) {
-        return c.llm_sub_query_score < IRRELEVANT_LLM_THRESHOLD;
-      }
-      return (c.rerankScore ?? c.vectorScore ?? c.score ?? 0) < IRRELEVANT_BGE_THRESHOLD;
+      const llmOk =
+        c.llm_sub_query_score !== undefined && c.llm_sub_query_score >= IRRELEVANT_LLM_THRESHOLD;
+      const rerankOk =
+        (c.rerankScore ?? c.vectorScore ?? c.score ?? 0) >= IRRELEVANT_RERANK_THRESHOLD;
+      // 任一信号认为相关就不标记为 irrelevant
+      return !llmOk && !rerankOk;
     });
 
     // 打印每个 chunk 的分数以便诊断
@@ -231,7 +236,7 @@ export class ChunkSelectorSkill extends BaseSkill {
     // 全部不相关：直接返回空，不走任何保底逻辑
     if (allChunksIrrelevant) {
       this.logger?.info(
-        `[ChunkSelector] allChunksIrrelevant=true (bgeThreshold=${IRRELEVANT_BGE_THRESHOLD}, llmThreshold=${IRRELEVANT_LLM_THRESHOLD}) — skipping selection, returning empty`
+        `[ChunkSelector] allChunksIrrelevant=true (bgeThreshold=${IRRELEVANT_RERANK_THRESHOLD}, llmThreshold=${IRRELEVANT_LLM_THRESHOLD}) — skipping selection, returning empty`
       );
       return this.success({ selectedChunks: [], totalTokens: 0, stage: 1 });
     }
@@ -303,7 +308,7 @@ export class ChunkSelectorSkill extends BaseSkill {
   }
 
   /**
-   * Stage 2: LLM 精排（使用 BGE score 排序后调用 LLM 重评）
+   * Stage 2: LLM 精排（使用 reranker score 排序后调用 LLM 重评）
    * 优化：使用 Promise.all 并发调用 LLM（最多 10 并发），对齐 Python 行为
    */
   private async rerankWithLLM(
@@ -315,9 +320,6 @@ export class ChunkSelectorSkill extends BaseSkill {
 
     const scoreTopK = Math.min(chunks.length, 45); // answer_max_chunks * 3
     let candidates = chunks.slice(0, scoreTopK);
-
-    // 并发评分（对齐 Python asyncio.gather + Semaphore(10)）
-    const CONCURRENCY = 10;
 
     // Stage 1 缓存预填充（对齐 Python _llm_rerank 缓存复用逻辑）
     const llmScores: number[] = new Array(candidates.length).fill(0);
@@ -339,25 +341,25 @@ export class ChunkSelectorSkill extends BaseSkill {
       `Stage2 LLM rerank: reusing ${cachedCount} cached Stage1 scores, calling LLM for ${chunksNeedingLLM.length} chunks (playbook=${playbook})`
     );
 
-    // 分批并发执行，每批最多 CONCURRENCY 个
-    for (let i = 0; i < chunksNeedingLLM.length; i += CONCURRENCY) {
-      const batch = chunksNeedingLLM.slice(i, i + CONCURRENCY);
-      const batchPromises = batch.map(async ({ chunk, idx }) => {
-        try {
-          const score = await this.scoreSingleChunkLLM(query, chunk, playbook);
-          return { idx, score };
-        } catch (e) {
-          this.logger?.warn(`Stage2 LLM scoring failed for chunk ${idx}:`, {
-            message: e instanceof Error ? e.message : String(e)
-          });
-          return { idx, score: 5.0 };
-        }
-      });
-
-      const batchResults = await Promise.all(batchPromises);
-      for (const { idx, score } of batchResults) {
-        llmScores[idx] = score;
+    // 信号量控制并发：所有 task 同时发起，_acquire 限制实际并发数
+    const llmTasks = chunksNeedingLLM.map(({ chunk, idx }) => async () => {
+      try {
+        await _acquire();
+        const score = await this.scoreSingleChunkLLM(query, chunk, playbook);
+        return { idx, score };
+      } catch (e) {
+        this.logger?.warn(`Stage2 LLM scoring failed for chunk ${idx}:`, {
+          message: e instanceof Error ? e.message : String(e)
+        });
+        return { idx, score: 5.0 };
+      } finally {
+        _release();
       }
+    });
+
+    const results = await Promise.all(llmTasks.map((t) => t()));
+    for (const { idx, score } of results) {
+      llmScores[idx] = score;
     }
 
     // 合并 BGE score 和 LLM score
@@ -420,8 +422,8 @@ export class ChunkSelectorSkill extends BaseSkill {
       .replace('{doc_content}', docContent);
 
     const response = await this.llm!.chat([{ role: 'user', content: prompt }], {
-      temperature: 0.1,
-      maxTokens: 64
+      temperature: 0,
+      maxTokens: 256
     });
 
     const content = response.content.trim();
@@ -567,6 +569,28 @@ export class ChunkSelectorSkill extends BaseSkill {
 }
 
 // ============================================================
+// 模块级 Semaphore — 全局 LLM 调用并发控制
+// ============================================================
+
+let _permits: number;
+let _waiting: Array<() => void> = [];
+
+function _getConcurrency(): number {
+  return parseInt(process.env['CHUNK_SELECTOR_CONCURRENCY'] || '10', 10);
+}
+
+function _acquire(): Promise<void> {
+  if (_permits === undefined) _permits = _getConcurrency();
+  if (_permits > 0) { _permits--; return Promise.resolve(); }
+  return new Promise<void>((resolve) => { _waiting.push(resolve); });
+}
+
+function _release(): void {
+  if (_waiting.length > 0) { _waiting.shift()!(); }
+  else { _permits++; }
+}
+
+// ============================================================
 // Stage 1 Sub-query Filter（对齐 Python sub_query_filter()）
 // ============================================================
 
@@ -593,7 +617,9 @@ export async function subQueryFilter(
   llm: LLMProvider,
   keepTopK: number = 10,
   playbookName: string = '',
-  maxDocLength: number = 2000
+  maxDocLength: number = 2000,
+  domainContext: string = '',
+  skipCache: boolean = false
 ): Promise<ChunkItem[]> {
   if (chunks.length === 0) return chunks;
   if (!STAGE1_ENABLED_PLAYBOOKS.has(playbookName)) return chunks;
@@ -601,82 +627,81 @@ export async function subQueryFilter(
   // 构建 {question_analysis_section}
   const analysisSection = questionAnalysis ? `\n\nQuestion Analysis:\n${questionAnalysis}` : '';
 
-  // 并发限制：每批最多 10 个
-  const CONCURRENCY = 10;
-  const scored: Array<ChunkItem & { _stage1Score: number }> = [];
-
-  for (let i = 0; i < chunks.length; i += CONCURRENCY) {
-    const batch = chunks.slice(i, i + CONCURRENCY);
-
-    // 并发评分
-    const batchScores = await Promise.all(
-      batch.map(async (chunk) => {
-        // 如果已有同 playbook 的缓存分数则复用
-        const cachedChunk = chunk as ChunkItem & {
-          llm_sub_query_score?: number;
-          llm_sub_query_playbook?: string;
-        };
-        if (
-          cachedChunk.llm_sub_query_score !== undefined &&
-          cachedChunk.llm_sub_query_playbook === playbookName
-        ) {
-          return cachedChunk.llm_sub_query_score;
-        }
-
-        const docContent = chunk.content.substring(0, maxDocLength);
-        const prompt = RERANKER_SUB_QUERY_PROMPT.replace('{user_query}', userQuery)
-          .replace('{question_analysis_section}', analysisSection)
-          .replace('{sub_query_text}', subQuery)
-          .replace('{doc_content}', docContent);
-
-        try {
-          const response = await llm.chat([{ role: 'user', content: prompt }], {
-            temperature: 0.0,
-            maxTokens: 64
-          });
-          const raw = response.content.trim();
-          const score = parseInt(raw, 10);
-          if (isNaN(score)) {
-            getLogger()?.debug(
-              `[subQueryFilter] LLM returned non-numeric: raw="${raw.substring(0, 100)}" chunkId=${chunk.id} → fallback to 5`
-            );
-          }
-          return isNaN(score) ? 5 : Math.max(0, Math.min(10, score));
-        } catch (e) {
-          getLogger()?.warn('[subQueryFilter] LLM scoring failed for chunk:', {
-            chunkId: chunk.id,
-            message: e instanceof Error ? e.message : String(e)
-          });
-          return 5; // 失败返回中间值
-        }
-      })
-    );
-
-    for (let j = 0; j < batch.length; j++) {
-      const chunk = batch[j];
-      const score = batchScores[j];
-
-      // 缓存分数（不覆盖 BGE score）
-      (
-        chunk as ChunkItem & {
-          llm_sub_query_score: number;
-          llm_sub_query_playbook: string;
-        }
-      ).llm_sub_query_score = score;
-      (
-        chunk as ChunkItem & {
-          llm_sub_query_score: number;
-          llm_sub_query_playbook: string;
-        }
-      ).llm_sub_query_playbook = playbookName;
-
-      scored.push({ ...chunk, _stage1Score: score });
+  // 信号量控制：所有 chunk 任务同时发起，_acquire 限制实际并发
+  const tasks = chunks.map((chunk) => async (): Promise<number> => {
+    const cachedChunk = chunk as ChunkItem & {
+      llm_sub_query_score?: number;
+      llm_sub_query_text?: string;
+    };
+    if (
+      !skipCache &&
+      cachedChunk.llm_sub_query_score !== undefined &&
+      cachedChunk.llm_sub_query_text === subQuery
+    ) {
+      return cachedChunk.llm_sub_query_score;
     }
+
+    const docContent = chunk.content.substring(0, maxDocLength);
+    const prompt = RERANKER_SUB_QUERY_PROMPT.replace(
+      '{success_criteria}',
+      questionAnalysis?.slice(0, 200) || 'Not specified'
+    )
+      .replace('{domain_context}', domainContext || 'Not specified')
+      .replace('{user_query}', userQuery)
+      .replace('{question_analysis_section}', analysisSection)
+      .replace('{sub_query_text}', subQuery)
+      .replace('{doc_content}', docContent);
+
+    await _acquire();
+    try {
+      const response = await llm.chat([{ role: 'user', content: prompt }], {
+        temperature: 0,
+        maxTokens: 256
+      });
+      const raw = response.content.trim();
+      let score = parseInt(raw, 10);
+      if (isNaN(score)) {
+        getLogger()?.debug(
+          `[subQueryFilter] LLM returned non-numeric: raw="${raw.substring(0, 100)}" chunkId=${chunk.id} → fallback to 5`
+        );
+        return 5;
+      }
+      getLogger()?.debug(
+        `[SCORE] subQuery="${subQuery.slice(0, 50)}" chunk="${docContent.slice(0, 50).replace(/\n/g, ' ')}..." → ${score}`
+      );
+      return Math.max(0, Math.min(10, score));
+    } catch (e) {
+      getLogger()?.warn('[subQueryFilter] LLM scoring failed for chunk:', {
+        chunkId: chunk.id,
+        message: e instanceof Error ? e.message : String(e)
+      });
+      return 5;
+    } finally {
+      _release();
+    }
+  });
+
+  const scores = await Promise.all(tasks.map((t) => t()));
+
+  // 写入分数并排序
+  const scored: Array<ChunkItem & { _stage1Score: number }> = [];
+  for (let j = 0; j < chunks.length; j++) {
+    const chunk = chunks[j];
+    const score = scores[j];
+    (chunk as ChunkItem & {
+      llm_sub_query_score: number;
+      llm_sub_query_text: string;
+      llm_sub_query_playbook: string;
+    }).llm_sub_query_score = score;
+    (chunk as ChunkItem & { llm_sub_query_text: string }).llm_sub_query_text = subQuery;
+    (chunk as ChunkItem & { llm_sub_query_playbook: string }).llm_sub_query_playbook =
+      playbookName;
+    scored.push({ ...chunk, _stage1Score: score });
   }
 
-  // 按 Stage1 分数降序排列，取 topK；截断 LLM 给 0 分的 chunk（完全无关），弱相关（1-2 分）留给 isSearchIrrelevant 整批判断
+  // 按 Stage1 分数降序排列，始终取 topK（下游 chunk_selector 做最终过滤）
   scored.sort((a, b) => b._stage1Score - a._stage1Score);
-  const topK = scored.filter((c) => c._stage1Score > 0).slice(0, keepTopK);
+  const topK = scored.slice(0, keepTopK);
 
   // 返回时去掉临时字段 _stage1Score
   return topK.map(({ _stage1Score, ...chunk }) => chunk as ChunkItem);

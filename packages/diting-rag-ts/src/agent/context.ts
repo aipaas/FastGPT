@@ -7,6 +7,7 @@
 
 import type { ChunkItem } from '../types/chunk';
 import type { LLMMessage } from '../types/message';
+import type { LLMProvider } from '../ports/llm';
 import type { AgenticSearchConfig, AgenticSearchProviders } from '../ports/agentic';
 import type { Logger } from '../ports/logger';
 import type { SearchSkill, AnswerSkill, QueryRewriteSkill } from '../skills/expertise/index';
@@ -139,6 +140,12 @@ export class RequestContext {
   // ─── LanguageTracker（sync_blackboard 初始化）────────
   languageTracker?: LanguageTracker;
 
+  // ─── Providers（sync_blackboard buildSystemMessage 提取 chunk 信息）────────
+  llmProvider?: LLMProvider;
+
+  // ─── followup 格式化标记（sync_blackboard 写入，agent 节点 filterTools 读取）────────
+  followupNoSearch: boolean = false;
+
   // ─── 语言异常压制早停（LanguageTracker 写入，simpleQuerySearchCapped 读取）
   suppressEarlyStop: boolean = false;
 
@@ -213,6 +220,7 @@ export class RequestContext {
     };
     this.datasetIds = datasetIds;
     this.logger = logger;
+    this.llmProvider = providers?.llm;
 
     // 如果提供了 providers，初始化 skills
     if (providers) {

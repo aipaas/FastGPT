@@ -9,6 +9,8 @@ export interface PlaybookDef {
   description: string;
   detail: string; // answer 模式
   detailSearchOnly: string; // searchOnly 模式
+  postSearch: string; // 搜索后首次评估指令（answer 模式，${done}=@summary）
+  postSearchSearchOnly: string; // 搜索后首次评估指令（searchOnly 模式，${done}=@done）
 }
 
 // ============================================================
@@ -129,9 +131,10 @@ This is a continuation of a previous conversation. The question references prior
 
 **MUST follow these steps:**
 1. Review the chat history to understand what was discussed.
-2. Identify what additional information is being asked.
-3. If the follow-up is about a specific item mentioned before, search for that specific item.
-4. If asking for clarification or expansion, search for more details on the topic.
+2. Check if the answer is already in the conversation history or Suggested Queries.
+3. If already answered — call @summary directly with that information.
+4. If the follow-up is about a specific item mentioned before, search for that specific item.
+5. If asking for clarification or expansion, search for more details on the topic.
 
 **Output Rule:**
 - You MUST use @summary tool to generate final response.
@@ -248,9 +251,10 @@ Review the Search Hints provided.
 export const FOLLOWUP_QUERY_DETAIL_SEARCH_ONLY = `## Scenario Guidance: Follow-up Query (Search-Only)
 
 **Step 0 — Priority Check (Execute First):**
-Review the Search Hints provided.
-- If the hints COMPLETELY answer the follow-up question → STOP. Call no tools.
-- If the hints are supplementary → use them to guide searches.
+Review the Search Hints AND Suggested Queries provided above.
+- If they COMPLETELY answer the follow-up question → STOP. Call no tools.
+- If the conversation history already contains the answer → STOP.
+- If supplementary → use Suggested Queries with @search ONLY if new info is needed.
 
 **Search Steps:**
 1. Review chat history to identify what is being asked.
@@ -288,37 +292,49 @@ export const PLAYBOOKS: Record<string, PlaybookDef> = {
     name: 'simple_query',
     description: 'Direct factual query with clear intent. Single answer expected.',
     detail: SIMPLE_QUERY_DETAIL,
-    detailSearchOnly: SIMPLE_QUERY_DETAIL_SEARCH_ONLY
+    detailSearchOnly: SIMPLE_QUERY_DETAIL_SEARCH_ONLY,
+    postSearch: `Initial search done. If best score ≥ 0.7 or any chunk clearly answers → \${done}. If direction wrong → @query_rewrite.`,
+    postSearchSearchOnly: `Initial search done. If best score ≥ 0.7 or any chunk clearly answers → \${done}. If direction wrong → @query_rewrite.`
   },
   comparative_analysis: {
     name: 'comparative_analysis',
     description: 'Compare multiple objects. Analyze differences and similarities.',
     detail: COMPARATIVE_ANALYSIS_DETAIL,
-    detailSearchOnly: COMPARATIVE_ANALYSIS_DETAIL_SEARCH_ONLY
+    detailSearchOnly: COMPARATIVE_ANALYSIS_DETAIL_SEARCH_ONLY,
+    postSearch: `Initial search gathered background context. Use @query_rewrite to generate precise search queries for each object or dimension. After searching rewrites → \${done}.`,
+    postSearchSearchOnly: `Initial search gathered background context. Use @query_rewrite to generate precise search queries for each object or dimension. After searching rewrites → \${done}.`
   },
   troubleshooting: {
     name: 'troubleshooting',
     description: 'Debug errors, fix problems, resolve issues.',
     detail: TROUBLESHOOTING_DETAIL,
-    detailSearchOnly: TROUBLESHOOTING_DETAIL_SEARCH_ONLY
+    detailSearchOnly: TROUBLESHOOTING_DETAIL_SEARCH_ONLY,
+    postSearch: `Initial search done. If chunks cover symptom, cause, and solution → \${done}. If only general context → @query_rewrite for diagnostic steps.`,
+    postSearchSearchOnly: `Initial search done. If chunks cover symptom, cause, and solution → \${done}. If only general context → @query_rewrite for diagnostic steps.`
   },
   deep_research: {
     name: 'deep_research',
     description: 'Comprehensive coverage needed. List all items, multiple aspects.',
     detail: DEEP_RESEARCH_DETAIL,
-    detailSearchOnly: DEEP_RESEARCH_DETAIL_SEARCH_ONLY
+    detailSearchOnly: DEEP_RESEARCH_DETAIL_SEARCH_ONLY,
+    postSearch: `Initial search gathered background context. Use @query_rewrite to decompose into specific sub-questions and search each. After searching rewrites → \${done}.`,
+    postSearchSearchOnly: `Initial search gathered background context. Use @query_rewrite to decompose into specific sub-questions and search each. After searching rewrites → \${done}.`
   },
   followup_query: {
     name: 'followup_query',
     description: 'Continuation of previous conversation. Clarify or expand.',
     detail: FOLLOWUP_QUERY_DETAIL,
-    detailSearchOnly: FOLLOWUP_QUERY_DETAIL_SEARCH_ONLY
+    detailSearchOnly: FOLLOWUP_QUERY_DETAIL_SEARCH_ONLY,
+    postSearch: `The conversation history or Suggested Queries may already answer this. If so → \${done}. If new info needed → @search with Suggested Queries.`,
+    postSearchSearchOnly: `The conversation history or Suggested Queries may already answer this. If so → \${done}. If new info needed → @search with Suggested Queries.`
   },
   general: {
     name: 'general',
     description: 'General query requiring analysis first.',
     detail: GENERAL_DETAIL,
-    detailSearchOnly: GENERAL_DETAIL_SEARCH_ONLY
+    detailSearchOnly: GENERAL_DETAIL_SEARCH_ONLY,
+    postSearch: `Initial search done. If chunks are usable → \${done}. If direction wrong → @query_rewrite.`,
+    postSearchSearchOnly: `Initial search done. If chunks are usable → \${done}. If direction wrong → @query_rewrite.`
   }
 };
 

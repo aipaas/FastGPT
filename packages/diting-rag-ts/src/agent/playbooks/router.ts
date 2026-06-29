@@ -254,8 +254,9 @@ export async function llmClassify(
   llm: LLMProvider,
   question: string,
   chatHistory?: LLMMessage[],
-  priorContext?: string
-): Promise<{ playbook: string; analysis: string; reason: string }> {
+  priorContext?: string,
+  queriesLang: string = 'en'
+): Promise<{ playbook: string; analysis: string; reason: string; queries: string[] }> {
   // 构建 playbook 描述
   const playbookNames = getAllPlaybookNames();
   const playbookDescriptions = playbookNames
@@ -277,7 +278,8 @@ export async function llmClassify(
     priorContext: priorContext || '',
     summary,
     question,
-    lang
+    lang,
+    queriesLang
   });
 
   // 调用 LLM
@@ -297,6 +299,7 @@ export async function llmClassify(
     playbook?: string;
     analysis?: string;
     reason?: string;
+    queries?: string[];
   }>(response.content);
 
   if (!parsed || !parsed.playbook) {
@@ -312,7 +315,8 @@ export async function llmClassify(
   return {
     playbook: parsed.playbook,
     analysis: parsed.analysis || '',
-    reason: parsed.reason || ''
+    reason: parsed.reason || '',
+    queries: parsed.queries || []
   };
 }
 
@@ -328,12 +332,19 @@ export async function routePlaybook(
   question: string,
   chatHistory?: LLMMessage[],
   priorContext?: string,
-  useLLM: boolean = true
-): Promise<{ playbook: string; analysis: string; reason: string; method: 'llm' | 'rule' }> {
+  useLLM: boolean = true,
+  queriesLang: string = 'en'
+): Promise<{
+  playbook: string;
+  analysis: string;
+  reason: string;
+  method: 'llm' | 'rule';
+  queries: string[];
+}> {
   // 优先尝试 LLM 分类
   if (useLLM) {
     try {
-      const result = await llmClassify(llm, question, chatHistory, priorContext);
+      const result = await llmClassify(llm, question, chatHistory, priorContext, queriesLang);
       return { ...result, method: 'llm' };
     } catch (error) {
       // LLM classification failed, will fallback to rules
@@ -347,7 +358,8 @@ export async function routePlaybook(
     playbook: ruleResult.playbook,
     analysis: '',
     reason: ruleResult.matched ? 'Matched by rules' : 'Default rule fallback',
-    method: 'rule'
+    method: 'rule',
+    queries: []
   };
 }
 

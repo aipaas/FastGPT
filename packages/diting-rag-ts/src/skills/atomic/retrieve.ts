@@ -274,7 +274,7 @@ export class RetrieveSkill extends BaseSkill {
     // RRF 分数仅用于跨来源排序，数量级远小于余弦相似度，不可直接用于相关性阈值判断
     const rrfMap = new Map<string, { chunk: ChunkItem; rrfScore: number; maxOrigScore: number }>();
 
-    const addList = (list: ChunkItem[], weight: number) => {
+    const addList = (list: ChunkItem[], weight: number, source: 'vector' | 'fulltext') => {
       list.forEach((chunk, index) => {
         const rank = index + 1;
         const rrfScore = weight * (1 / (60 + rank));
@@ -283,14 +283,27 @@ export class RetrieveSkill extends BaseSkill {
         if (existing) {
           existing.rrfScore += rrfScore;
           existing.maxOrigScore = Math.max(existing.maxOrigScore, origScore);
+          // 保留各来源的最高分数
+          if (source === 'vector' && chunk.vectorScore !== undefined) {
+            (existing.chunk as any).vectorScore = Math.max(
+              (existing.chunk as any).vectorScore ?? 0,
+              chunk.vectorScore
+            );
+          }
+          if (source === 'fulltext' && chunk.fullTextScore !== undefined) {
+            (existing.chunk as any).fullTextScore = Math.max(
+              (existing.chunk as any).fullTextScore ?? 0,
+              chunk.fullTextScore
+            );
+          }
         } else {
           rrfMap.set(chunk.id, { chunk, rrfScore, maxOrigScore: origScore });
         }
       });
     };
 
-    addList(embList, embWeight);
-    addList(ftList, ftWeight);
+    addList(embList, embWeight, 'vector');
+    addList(ftList, ftWeight, 'fulltext');
 
     return Array.from(rrfMap.values())
       .sort((a, b) => b.rrfScore - a.rrfScore)

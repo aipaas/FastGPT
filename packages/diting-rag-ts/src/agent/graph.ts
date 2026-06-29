@@ -151,7 +151,7 @@ export function buildNativeGraph(
 
   return new StateGraph(AgenticRAGState)
     .addNode('route_playbook', createRoutePlaybookNode(providers, config))
-    .addNode('agent', createNativeAgentNode(providers, config))
+    .addNode('agent', createNativeAgentNode(providers, config, ctx))
     .addNode('tools', createToolsNode(providers, skills, config, ctx))
     .addNode('sync_blackboard', createSyncBlackboardNode(ctx, config, toolNames))
     .addNode('select_chunks', createSelectChunksNode(providers, skills, config))
@@ -171,12 +171,7 @@ export function buildNativeGraph(
       select_chunks: 'select_chunks',
       [END]: END
     })
-    .addConditionalEdges('plan_executor', createAfterSyncRoute(ctx), {
-      plan_executor: 'plan_executor',
-      agent: 'agent',
-      select_chunks: 'select_chunks',
-      [END]: END
-    })
+    .addEdge('plan_executor', 'sync_blackboard')
     .addConditionalEdges('select_chunks', (state) => (state.done ? END : 'generate_answer'), {
       generate_answer: 'generate_answer',
       [END]: END
@@ -203,7 +198,7 @@ export function buildTextReActGraph(
 
   return new StateGraph(AgenticRAGState)
     .addNode('route_playbook', createRoutePlaybookNode(providers, config))
-    .addNode('agent', createTextAgentNode(providers, config))
+    .addNode('agent', createTextAgentNode(providers, config, ctx))
     .addNode('tools', createToolsNode(providers, skills, config, ctx))
     .addNode('sync_blackboard', createSyncBlackboardNode(ctx, config, toolNames))
     .addNode('select_chunks', createSelectChunksNode(providers, skills, config))
@@ -223,12 +218,7 @@ export function buildTextReActGraph(
       select_chunks: 'select_chunks',
       [END]: END
     })
-    .addConditionalEdges('plan_executor', createAfterSyncRoute(ctx), {
-      plan_executor: 'plan_executor',
-      agent: 'agent',
-      select_chunks: 'select_chunks',
-      [END]: END
-    })
+    .addEdge('plan_executor', 'sync_blackboard')
     .addConditionalEdges('select_chunks', (state) => (state.done ? END : 'generate_answer'), {
       generate_answer: 'generate_answer',
       [END]: END
@@ -255,7 +245,7 @@ export function buildAutoGraph(
 
   return new StateGraph(AgenticRAGState)
     .addNode('route_playbook', createRoutePlaybookNode(providers, config))
-    .addNode('agent', createAutoAgentNode(providers, config))
+    .addNode('agent', createAutoAgentNode(providers, config, ctx))
     .addNode('tools', createToolsNode(providers, skills, config, ctx))
     .addNode('sync_blackboard', createSyncBlackboardNode(ctx, config, toolNames))
     .addNode('select_chunks', createSelectChunksNode(providers, skills, config))
@@ -275,12 +265,7 @@ export function buildAutoGraph(
       select_chunks: 'select_chunks',
       [END]: END
     })
-    .addConditionalEdges('plan_executor', createAfterSyncRoute(ctx), {
-      plan_executor: 'plan_executor',
-      agent: 'agent',
-      select_chunks: 'select_chunks',
-      [END]: END
-    })
+    .addEdge('plan_executor', 'sync_blackboard')
     .addConditionalEdges('select_chunks', (state) => (state.done ? END : 'generate_answer'), {
       generate_answer: 'generate_answer',
       [END]: END

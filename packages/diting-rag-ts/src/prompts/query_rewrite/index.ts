@@ -54,35 +54,45 @@ export const DEFAULT_STRATEGIES: RewriteStrategySpec[] = [
       'Decompose a compound query into multiple sub-queries with dependency analysis. Supports parallel/sequential execution marking and comparison dimension discovery.',
     applicable_when:
       'Query involves multiple aspects, requires comparing multiple objects, or has chain dependencies',
-    prompt_template: `Decompose the following compound query into sub-queries. Analyze dependencies between sub-queries.
+    prompt_template: `You are a senior technical analyst. Use your domain knowledge to decompose the following query into well-structured sub-queries.
 
-  Query: {query}
+Query: {query}
 
-  Instructions:
-  - Identify independent sub-queries that can be searched in parallel
-  - Identify dependent sub-queries where one depends on results from another
-  - Group sub-queries into steps; assign parallel=true for independent groups
-  - Use depends_on to indicate which step a group depends on
-  - Add a brief note explaining each step's purpose
+Step 1 — Domain Analysis:
+- What technical domain(s) does this query span?
+- What are the key technical concepts, components, and relationships involved?
+- Based on your knowledge of this domain, what dimensions would a thorough investigation need to cover?
 
-  **IMPORTANT for comparison queries**:
-  - If the query asks for comparison (e.g., "A和B的区别", "A vs B"), also identify:
-    - compare_objects: list of objects being compared (e.g., ["product A", "product B"])
-    - explicit_dimensions: dimensions explicitly mentioned by user (e.g., ["features", "architecture"])
-    - implicit_dimensions: dimensions you infer should be compared (e.g., ["definition", "use cases"])
-  - When no explicit dimensions given, first round should focus on discovering dimensions:
-    - Round 1 queries: basic "What is X" for each object to understand what aspects exist
+Step 2 — Decomposition:
+- Identify independent sub-queries that can be searched in parallel
+- Identify dependent sub-queries where one depends on results from another
+- Group sub-queries into steps; assign parallel=true for independent groups
+- Use depends_on to indicate which step a group depends on
+- Add a note explaining each step's purpose
 
-  Return as JSON:
-  {{
-    "rewrites": [
-      {{"strategy": "decompose", "queries": ["sub-query 1", "sub-query 2"], "parallel": true, "step": 1, "note": "purpose of this step"}},
-      {{"strategy": "decompose", "queries": ["follow-up query"], "parallel": false, "depends_on": 1, "step": 2, "note": "purpose"}}
-    ],
-    "compare_objects": ["A", "B"],  // only for comparison queries
-    "explicit_dimensions": ["features"],  // dimensions mentioned in user query
-    "implicit_dimensions": ["definition", "use cases"]  // dimensions inferred to compare
-  }}`,
+**IMPORTANT for comparison queries**:
+- If the query asks for comparison (e.g., "A和B的区别", "A vs B"), use your domain knowledge to identify:
+  - compare_objects: list of objects being compared (e.g., ["product A", "product B"])
+  - explicit_dimensions: dimensions explicitly mentioned by user (e.g., ["features", "architecture"])
+  - implicit_dimensions: dimensions you know are important in this domain (e.g., performance, scalability, security, cost, compatibility, deployment complexity)
+- When no explicit dimensions given, first round should focus on discovering what each object IS:
+  - Round 1 queries: basic "What is X" / "X overview" for each object
+
+**IMPORTANT for multi-aspect queries** (non-comparison):
+- Use your domain knowledge to identify sub-topics that should be covered
+- Example: "how to secure a web server" → should cover firewall, SSL/TLS, access control, security patches, audit logging
+- Each sub-topic becomes a search query group
+
+Return as JSON:
+{{
+  "rewrites": [
+    {{"strategy": "decompose", "queries": ["sub-query 1", "sub-query 2"], "parallel": true, "step": 1, "note": "purpose of this step"}},
+    {{"strategy": "decompose", "queries": ["follow-up query"], "parallel": false, "depends_on": 1, "step": 2, "note": "purpose"}}
+  ],
+  "compare_objects": ["A", "B"],
+  "explicit_dimensions": ["features"],
+  "implicit_dimensions": ["definition", "use cases", "architecture"]
+}}`,
     examples: [
       {
         input:
@@ -110,7 +120,7 @@ export const DEFAULT_STRATEGIES: RewriteStrategySpec[] = [
       'Remove noise, resolve ambiguity, complete omitted information to produce a clearer query',
     applicable_when: 'Query contains colloquial expressions, noise, or ambiguous intent',
     prompt_template:
-      'Refine the following query into a clearer, unambiguous expression while preserving the original intent, DONOT output the similar query as the original query:\nOriginal: {query}',
+      'Refine the following query using the angles from Step 1. Apply these domain techniques:\n1. Map each angle to precise technical terminology used in documentation\n2. Replace vague/colloquial words with standard domain terms\n3. Infer and complete omitted context (product, scenario, system)\n4. Generate 3-5 queries — each query targets one specific angle\n\nOriginal: {query}',
     examples: [
       {
         input: 'that port forwarding thing',
@@ -133,7 +143,7 @@ export const DEFAULT_STRATEGIES: RewriteStrategySpec[] = [
     applicable_when:
       'Query is a natural language sentence that needs to be converted to keywords for retrieval matching',
     prompt_template:
-      'Extract core keyword combinations from the following query, separated by spaces::\nQuery: {query}',
+      'Extract keyword combinations from the angles in Step 1. For each angle:\n1. Map informal terms to standard technical equivalents (e.g., "find IP" → "ARP scan", "device discovery")\n2. Generate keyword sets at different specificity levels (broad category → narrow detail)\n3. Include technical abbreviations and variant phrasings\n4. Output 3-5 keyword combinations, each from a different angle\n\nQuery: {query}',
     examples: [
       {
         input: 'how to allow specific application traffic through the security gateway',
@@ -157,13 +167,20 @@ export const DEFAULT_STRATEGIES: RewriteStrategySpec[] = [
       'Generate a hypothetical answer as a query (HyDE approach) to bridge the semantic gap between query and documents',
     applicable_when:
       'Semantic gap exists between the query and knowledge base documents, e.g., user asks informally but documents use technical terminology',
-    prompt_template: `1. First, generate a brief hypothetical answer to the user's question (even if uncertain, make reasonable guesses)
-  2. Then, extract 3-8 factual keywords from the hypothetical answer for actual search
-  Keywords should be: product names, version numbers, error codes, technical terms. DO NOT copy full sentences.
+    prompt_template: `HyDE technique — use the angles from Step 1:
 
-  User question: {query}
+Step A — Hypothetical Answer:
+Write a brief technical answer using the angles above as if from a knowledge base article. Use proper domain terminology. Be specific — include plausible details from each angle.
 
-  Output JSON format (keywords must be in the same language as the user's question): {{"rewrites": [{{"strategy": "par", "queries": ["keyword1 keyword2 keyword3"]}}]}}`,
+Step B — Extract Queries:
+From your answer, extract keyword combinations targeting each angle (product names, technical terms, config keywords, error codes).
+
+Step C — Role-Play Search:
+As a support engineer, generate 4-6 search queries. Each query targets one specific angle from Step 1. Mix keyword searches and full-sentence queries. Different angles, different phrasings.
+
+Query: {query}
+
+Return as JSON: {{"rewrites": [{{"strategy": "par", "queries": ["kw query", "sentence query"]}}]}}`,
     examples: [
       {
         input: '系统默认管理员密码是什么',
@@ -186,7 +203,7 @@ export const DEFAULT_STRATEGIES: RewriteStrategySpec[] = [
     description: "Elevate the query's abstraction level to find broader background knowledge",
     applicable_when: 'A specific question requires more general background knowledge to answer',
     prompt_template:
-      'Transform the following specific question into a broader, more abstract query:\nQuery: {query}',
+      'For each angle from Step 1, elevate to a broader abstraction:\n1. Identify the technology category or concept class (e.g., "console login" → "out-of-band management", "ARP scan" → "network discovery protocols")\n2. Determine what foundational knowledge a reader would need\n3. Generate 2-4 abstracted queries based on the angles — each targets a broader concept behind one angle\n\nQuery: {query}',
     examples: [
       {
         input: '产品X v2.1 如何配置远程访问隧道',
@@ -278,16 +295,35 @@ Return as JSON:
 /**
  * 批量改写 Prompt（对齐 Python BATCH_REWRITE_PROMPT）
  */
-export const BATCH_REWRITE_PROMPT = `Rewrite the following query according to the specified strategies. \\
-Each strategy should be executed independently to produce different query variants.
+export const BATCH_REWRITE_PROMPT = `You are a senior technical knowledge base search expert. Rewrite a user query into precise, high-recall search queries.
 
-**Language**: All rewritten queries MUST be in the same language as the original query.
+## Pre-Analysis (from upstream classifier)
+{query_analysis}
+{prior_context_section}
+## Step 1 — Knowledge Activation
+Based on the pre-analysis above and the prior context (if any), activate your domain knowledge:
+- What technical domain and concepts are involved?
+- What are the standard technical terms, synonyms, abbreviations, and documentation conventions?
+- If prior context exists: what terminology patterns appear in the retrieved documents? Adopt those patterns.
+- If no prior context (first rewrite): use your training knowledge of this domain's terminology.
+
+**Use this domain knowledge to guide rewrites. Do NOT invent facts — only use your knowledge of terminology and concepts.**
+
+## Step 2 — Role-Play as a Domain Expert
+For each strategy below, role-play as the described persona. Write queries that a real expert would use to search documentation.
 
 ## Original Query
 {query}
 
 ## Instructions
 {strategy_instructions}
+
+## Critical Rules
+- DO NOT output the original query verbatim
+- Use precise technical terminology from the domain
+- Generate diverse query variants covering different angles and specificity levels
+- If prior context exists, avoid queries that would retrieve the same documents
+- Return ONLY the JSON, no extra text
 
 Return as JSON:
 {"rewrites": [{"strategy": "strategy_name", "queries": ["rewritten query"]}]}`;

@@ -144,6 +144,11 @@ function mapNodeUpdateToEvent(
       return [];
     }
 
+    case 'plan_executor': {
+      // SEARCHING 事件已通过 custom writer 提前发射，此处不再重复
+      return [];
+    }
+
     case 'tools': {
       const path = nodeOutput.executionPath ?? [];
       const lastPath = path[path.length - 1] ?? '';
@@ -459,11 +464,25 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
       try {
         // LangGraph stream 默认 "updates" 模式（每次 yield 节点增量 delta）
         const stream = await compiled.stream(initialInput as AgenticRAGStateType, {
-          recursionLimit
+          recursionLimit,
+          streamMode: ['updates', 'custom'] as any
         });
-        for await (const chunk of stream) {
+        for await (const [mode, data] of stream) {
+          // Custom events from plan_executor's config.writer() — emit immediately
+          if (mode === 'custom' && typeof data === 'object' && data !== null) {
+            const d = data as Record<string, unknown>;
+            if (d.step === 'searching') {
+              yield {
+                step: AGENT_EVENTS.SEARCHING,
+                extra: { queries: (d.queries as string[]) || [] },
+                timestamp: Date.now()
+              };
+            }
+            continue;
+          }
+          // Updates mode — standard LangGraph node output
           for (const [nodeName, nodeOutput] of Object.entries(
-            chunk as Record<string, Partial<AgenticRAGStateType>>
+            data as Record<string, Partial<AgenticRAGStateType>>
           )) {
             // 将 delta 合并到累积 state
             mergeStateUpdate(nodeOutput);

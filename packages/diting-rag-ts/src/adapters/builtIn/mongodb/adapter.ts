@@ -82,7 +82,10 @@ export class MongoDBAdapter implements FullTextSearchProvider {
 
   constructor(config: MongoDBConfig = {}) {
     this.connectionString =
-      config.connectionString || process.env.MONGODB_URI || 'mongodb://localhost:27017';
+      config.connectionString ||
+      process.env.MONGODB_URI ||
+      process.env.MONGODB_URL ||
+      'mongodb://localhost:27017';
     this.database = config.database || process.env.MONGODB_DATABASE || 'fastgpt';
     this.collectionName = config.collectionName || 'dataset_datas';
     this.logger = config.logger;
@@ -96,7 +99,7 @@ export class MongoDBAdapter implements FullTextSearchProvider {
       return { db: this.db, collection: this.collection };
     }
 
-    this.client = new MongoClient(this.connectionString);
+    this.client = new MongoClient(this.connectionString, { directConnection: true });
     await this.client.connect();
 
     this.db = this.client.db(this.database);

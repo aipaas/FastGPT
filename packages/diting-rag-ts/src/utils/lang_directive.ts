@@ -129,6 +129,10 @@ const MIN_LANG_RATIO = 0.1;
 /**
  * 从 DB 采样结果构建语言配置和 system prompt directive。
  * 不依赖 LanguageTracker 实例，可在 route_playbook 节点（无 ctx）中调用。
+ *
+ * 返回两个 directive 变体：
+ * - directive: 完整版本，适用于搜索场景
+ * - answerDirective: 仅回答语言约束，适用于 reformatting 等无需搜索的场景
  */
 export function buildLanguageConfig(
   stats: Record<string, number> | null | undefined,
@@ -167,7 +171,7 @@ export function buildLanguageConfig(
         : '';
     return {
       directive:
-        `DEFAULT SEARCH LANGUAGE: ${langName(dominantLang)} (KB is ${pct}% ${dominantLang}: ${breakdown})\n` +
+        `KB language: ${langName(dominantLang)} (${pct}%: ${breakdown})\n` +
         `${userHint}Final answer MUST be in: ${langName(userLang)}`.trim(),
       trackerConfig: { defaultLang: dominantLang, userLang, confidence: 'authoritative' }
     };
@@ -181,9 +185,8 @@ export function buildLanguageConfig(
       : '';
   return {
     directive:
-      `DEFAULT SEARCH LANGUAGE: ${langName(dominantLang)} (KB: ${breakdown})\n` +
-      `${userHint}Monitor results — if a topic returns mostly non-${langName(dominantLang)} chunks, adapt.\n` +
-      `Final answer MUST be in: ${langName(userLang)}`,
+      `KB language: ${langName(dominantLang)} (${breakdown})\n` +
+      `${userHint}Final answer MUST be in: ${langName(userLang)}`,
     trackerConfig: { defaultLang: dominantLang, userLang, confidence: 'tentative' }
   };
 }
@@ -268,16 +271,16 @@ export class LanguageTracker {
         .filter((s): s is number => s !== undefined),
       -Infinity
     );
-    const bestBGE = Math.max(...filteredChunks.map((c) => c.rerankScore ?? c.score ?? 0), 0);
+    const bestRerank = Math.max(...filteredChunks.map((c) => c.rerankScore ?? c.score ?? 0), 0);
 
     const LLM_RELEVANT = 5;
-    const BGE_RELEVANT = 0.3;
+    const RERANK_RELEVANT = 0.3;
 
     const isRelevant =
-      (bestLLM !== -Infinity && bestLLM >= LLM_RELEVANT) || bestBGE >= BGE_RELEVANT;
+      (bestLLM !== -Infinity && bestLLM >= LLM_RELEVANT) || bestRerank >= RERANK_RELEVANT;
 
     // DEBUG
-    const debugInfo = `queryLang=${last.queryLang} resultDominant=${resultDominant} defaultLang=${this.defaultLang} userLang=${this.userLang} bestLLM=${bestLLM} bestBGE=${bestBGE.toFixed(3)} isRel=${isRelevant} records=${this.records.length}`;
+    const debugInfo = `queryLang=${last.queryLang} resultDominant=${resultDominant} defaultLang=${this.defaultLang} userLang=${this.userLang} bestLLM=${bestLLM} bestRerank=${bestRerank.toFixed(3)} isRel=${isRelevant} records=${this.records.length}`;
     return this._buildGuidanceInner(last, resultDominant, isRelevant, debugInfo);
   }
 

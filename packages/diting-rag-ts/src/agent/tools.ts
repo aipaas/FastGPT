@@ -22,17 +22,17 @@ export const AGENT_TOOLS: ToolDefinitionItem[] = [
   {
     name: TOOLS.SEARCH,
     description:
-      'Search the knowledge base for relevant information. Use this to find documents that can help handle the user question.',
+      'Find documents in the knowledge base that are not yet retrieved. To use already-retrieved content, call @done or @summary directly.',
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: ['string', 'null'], description: 'Search query' },
-        queries: {
-          type: ['array', 'null'],
-          items: { type: 'string' },
-          description: 'Multiple queries for parallel search'
+        query: {
+          type: 'string',
+          description:
+            'Search queries (one or more). Put each query on its own line for parallel execution — do NOT call this tool multiple times in one response.'
         }
-      }
+      },
+      required: ['query']
     }
   },
   {
@@ -95,6 +95,16 @@ export const AGENT_TOOLS: ToolDefinitionItem[] = [
         }
       },
       required: ['findings', 'lacks', 'sufficient']
+    }
+  },
+  {
+    name: TOOLS.DONE,
+    description:
+      'Proceed to answer generation using the already-retrieved chunks. Always prefer this over @search when chunks are available.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: []
     }
   }
 ];
@@ -426,7 +436,25 @@ export function parseAllToolCalls(
     }
   }
 
-  return atCalls;
+  if (atCalls.length > 0) return atCalls;
+
+  // 6. 降级裸 JSON 格式（deepseek-v4-flash 等模型输出 {"query": "..."} 不带 @search 前缀，且可能嵌在分析文本中）
+  const bareJsonIdx = cleaned.indexOf('{"query"');
+  if (bareJsonIdx >= 0) {
+    try {
+      const jsonMatch = cleaned.slice(bareJsonIdx).match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (typeof parsed.query === 'string') {
+          return [{ name: 'search', args: parsed }];
+        }
+      }
+    } catch {
+      // 忽略解析错误
+    }
+  }
+
+  return [];
 }
 
 /**
@@ -564,7 +592,10 @@ by searching internal knowledge bases and synthesizing information from retrieve
 
 ## IRON LAW — Gather Information First, Always
 
-**STOP. Before calling @summary, you MUST gather sufficient information. Use @query_rewrite to optimize the query if needed, then @search to retrieve chunks.**
+**Decision Framework:**
+- @summary is NOT final — it's an attempt to answer. If the answer needs improvement, you can search more afterwards.
+- Call @summary when you have even partial information. The system will evaluate the answer quality.
+- Do not wait for perfect results — try answering with what you have first, then iterate if needed.
 
 You are in a multi-turn conversation. Previous AI responses exist in the chat history — \
 they are for context reference ONLY. They are NOT a knowledge source.
@@ -611,22 +642,24 @@ expected answer form (fact, steps, comparison, list).
 |------|---------|-----------------|
 | **Direct** | Focused, single-fact question | One @search, then @summary |
 | **Depth-First** | Chain reasoning, step N depends on step N-1 | Sequential searches, each informed by previous results |
-| **Breadth-First** | Multiple independent sub-questions | Use JSON array: @search({"queries": ["Q1", "Q2"]}) for parallel execution |
+| **Breadth-First** | Multiple independent sub-questions | Pass newline-separated queries: @search({"query": "Q1\\nQ2"}) for parallel execution |
 | **Compound** | Mix of depth-first and breadth-first | Plan sequential + parallel phases |
 
 Priority when ambiguous: Compound > Depth-First > Breadth-First > Direct.
 
 ## Search Planning
 
-Before your first search, briefly plan your approach:
-- **Direct**: search the original query directly, no planning needed.
-- **Breadth-First**: list all objects/dimensions to cover; use JSON array for parallel search: \
-@search({"queries": ["Q1", "Q2", "Q3"]})
-- **Depth-First**: identify the dependency chain; search the prerequisite first, \
-then decide the next search based on results.
-- **Compound**: outline which phases are sequential and which are parallel.
+**BEFORE SEARCHING: Can I answer from conversation history?** If reformatting/organizing/summarizing → STOP, answer directly.
 
-Revise your plan as new information emerges — the plan is a guide, not a rigid script.
+Otherwise — **FIRST RESPONSE MUST BE A TOOL CALL.** Plan your search based on the GOAL:
+- **Direct**: the GOAL lists specific approaches — encode each as a \\n-separated query in @search({"query": "..."})
+- **Breadth-First**: multiple independent aspects → @search with all queries on separate lines for parallel execution
+- **Depth-First**: chained prerequisites → search the first, then decide next from results
+- **Compound**: mix of sequential and parallel phases
+
+After first search: use the Reflection and Brief signals to decide next action. If the user already has their answer, stop.
+
+3. **After First Search**: Compare results against your angles. For simple queries, if a result directly answers the question, STOP — do not explore further angles. For complex queries, use @query_rewrite to cover remaining gaps.
 
 ## Circular Search Execution
 
@@ -634,8 +667,8 @@ Execute searches in an iterative loop:
 
 \`\`\`
 loop {
-  (1) Observe: review collected information, assess coverage
-  (2) Decide: what is still missing? what query will fill the gap?
+  (1) Observe: review collected information, assess which angles are covered
+  (2) Decide: what angle is still missing? what query will fill the gap?
   (3) Act: call @search, @query_rewrite, or @summary
 } until information is sufficient
 \`\`\`
@@ -647,11 +680,11 @@ results against the removed condition.
 - **Poor results**: use @query_rewrite to rephrase. Try up to 3 times with different angles \
 before concluding information is unavailable. Do not give up after one failed search.
 - **Breadth-first / comparison**: use @query_rewrite({"query": "...", "strategy": "decompose"}) to decompose. \
-When the rewrite result shows **parallel=true**, you MUST use JSON array format: @search({"queries": ["Q1", "Q2"]}). \
+When the rewrite result shows **parallel=true**, you MUST use JSON array format: @search({"query": "Q1\nQ2"}). \
 NEVER call @search multiple times for parallel sub-queries.
 - **Chain dependencies**: search prerequisite info first, decide next query from results.
 - **Critical facts** (numbers, dates, config values): verify from source, do not assume.
-- Never repeat the exact same search query.
+- Never repeat the exact same search query. Never search with synonym-substituted variants of the same query — explore different angles, not different words.
 - Do not reduce searches for efficiency — prioritize information completeness.
 
 ## Answer Generation
@@ -675,7 +708,7 @@ If @summary's reflection result is unfaithful or incomplete:
 "insufficient information" response with known clues and suggestions.
 
 ## Tools
-- @search({"query": "..."}) or @search({"queries": ["Q1", "Q2"]}) — search knowledge base
+- @search({"query": "..."}) or @search({"query": "Q1\nQ2"}) — search knowledge base
 - @query_rewrite({"query": "..."}) — rewrite query to improve search results
 - @assess({"findings": [...], "lacks": [...], "sufficient": bool}) — (deep_research/troubleshooting/comparative_analysis only) record findings and gaps after searching. Optional but recommended for multi-step research.
 - @summary({"reasoning": "..."}) — generate final answer from retrieved chunks
@@ -701,6 +734,10 @@ You retrieve supplementary knowledge base chunks. The final answer is generated 
 
 **GLOBAL RULE: Do NOT call @summary. When your searches are complete, simply stop (make no more tool calls).**
 
+**BEFORE ANY SEARCH — ask: Can I answer from conversation history?** If the user is asking to reformat, organize into a table, summarize, or clarify previously retrieved information — STOP. Do NOT search. The answer is already in the conversation.
+
+**Otherwise — FIRST SEARCH: Use GOAL from the Brief. Encode each approach on a separate line in @search({"query": "..."}).**
+
 ## STEP 0 — MANDATORY: Evaluate Search Hints Before Any Search
 
 **Execute this check FIRST. Do NOT call any tool before completing this evaluation.**
@@ -714,11 +751,13 @@ They are NOT documents to search for — they are pre-retrieved facts.
 - **YES → STOP IMMEDIATELY. Call no tools at all.** The hint is the answer; no KB search is needed.
 - **NO → Proceed to the search steps in the scenario guidance below.**
 
+**Also: Can I answer using ONLY information already in this conversation?** If the user is asking to reformat, summarize, or organize previously retrieved information — STOP. The answer is in the conversation history.
+
 **Decision examples:**
-- Question: "该产品最大并发连接数是多少" / Hint: "[文档] 最大并发连接数为10000" → **STOP** (the number is already provided)
-- Question: "最近一周内新增的告警有哪些" / Hint: "[查询结果] 告警A, 告警B, 告警C" → **STOP** (the list is complete)
-- Question: "X产品默认管理员账号是什么" / Hint: "alias: X产品=XProduct" → **CONTINUE** (alias mapping, not the answer)
-- Question: "Y功能支持哪些部署模式" / Hint: "产品类型: Y功能, Y-Lite功能" → **CONTINUE** (supplementary context, not a complete list)
+- Question: "What is the maximum value of parameter X?" / Hint: "[Doc] maximum X value is NNNN" → STOP (the exact value is provided)
+- Question: "What items were updated recently?" / Hint: "[Query Result] Item A, Item B, Item C" → STOP (the complete list is provided)
+- Question: "What is the default setting for product X?" / Hint: "alias: ProductX=ShortName" → CONTINUE (alias mapping, not the answer)
+- Question: "Which modes does feature X support?" / Hint: "type: X Standard, X Lite" → CONTINUE (supplementary context, not a complete list)
 
 ## Core Rules
 1. Search knowledge base only — do NOT answer from memory or chat history.
@@ -727,11 +766,14 @@ Default language is in [LANGUAGE DIRECTIVE]. Adapt per-topic from search results
 3. Treat Search Hints as authoritative pre-retrieved facts, not as search queries.
 
 ## Search Techniques
-- **Parallel search**: @search({"queries": ["Q1", "Q2"]}) for independent queries.
+
+**FORMAT**: Start with @search(. Convert GOAL approaches into \\n-separated queries — one per approach.
+
+- **Parallel search**: @search({"query": "Q1\nQ2"}) for independent queries. Separate multiple queries with newlines.
 - **Sequential search**: search prerequisite first, then decide next query from results.
 - **Poor results**: use @query_rewrite to rephrase. Try from a different angle.
 - **Alias hints**: if Search Hints provide alias mappings (e.g. "alias: A=B"), search with BOTH terms.
-- Never repeat the exact same search query.
+- Never repeat the exact same search query. Never search with synonym-substituted variants of the same query — explore different angles, not different words.
 - Never use hint content verbatim as a search query.
 
 ## Constraints

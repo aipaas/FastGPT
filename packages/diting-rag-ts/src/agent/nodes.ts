@@ -35,6 +35,8 @@ import type { AnswerSkill } from '../skills/expertise/answer';
 import { subQueryFilter, STAGE1_ENABLED_PLAYBOOKS } from '../skills/atomic/chunk_selector';
 import { InformationGainCalculator } from '../utils/info_gain';
 import type { PlanStep } from '../types/state';
+import { buildLLMReflection } from './nodes/reflection';
+import { buildSystemMessage } from './nodes/system_message';
 
 /** 获取 logger 的辅助函数 */
 const getNodeLogger = (providers: AgenticSearchProviders) => providers.logger;
@@ -42,10 +44,35 @@ const getNodeLogger = (providers: AgenticSearchProviders) => providers.logger;
 /** @assess 工具支持的 playbook */
 const ASSESS_PLAYBOOKS = new Set(['deep_research', 'troubleshooting', 'comparative_analysis']);
 
-/** 按 playbook 过滤 TOOL_DEFINITIONS（移除不适用的 @assess） */
-function filterToolsByPlaybook(playbook: string): ToolDefinition[] {
-  if (ASSESS_PLAYBOOKS.has(playbook)) return TOOL_DEFINITIONS;
-  return TOOL_DEFINITIONS.filter((t) => t.function.name !== TOOLS.ASSESS);
+/** 按 playbook 过滤 TOOL_DEFINITIONS（移除不适用的 @assess），followup 格式化时移除 @search */
+function filterToolsByPlaybook(playbook: string, noSearch?: boolean): ToolDefinition[] {
+  let tools = ASSESS_PLAYBOOKS.has(playbook)
+    ? TOOL_DEFINITIONS
+    : TOOL_DEFINITIONS.filter((t) => t.function.name !== TOOLS.ASSESS);
+  if (noSearch) {
+    tools = tools.filter(
+      (t) => t.function.name !== TOOLS.SEARCH && t.function.name !== TOOLS.QUERY_REWRITE
+    );
+  }
+  return tools;
+}
+
+// ============================================================
+// Semaphore — 异步并发控制
+// ============================================================
+
+class Semaphore {
+  private permits: number;
+  private waiting: Array<() => void> = [];
+  constructor(n: number) { this.permits = n; }
+  async acquire(): Promise<void> {
+    if (this.permits > 0) { this.permits--; return; }
+    return new Promise<void>((resolve) => { this.waiting.push(resolve); });
+  }
+  release(): void {
+    if (this.waiting.length > 0) { this.waiting.shift()!(); }
+    else { this.permits++; }
+  }
 }
 
 // ============================================================
@@ -117,7 +144,8 @@ async function retryWithGuidance(
   messages: LLMMessage[],
   assistantContent: string,
   playbook: string,
-  logger?: Logger
+  logger?: Logger,
+  noSearch?: boolean
 ): Promise<{
   toolCalls: ToolCall[];
   content: string;
@@ -133,14 +161,24 @@ async function retryWithGuidance(
   try {
     const guidedResponse = await llm.chat(
       [...messages, { role: 'assistant', content: assistantContent }, guidanceMsg],
-      { tools: filterToolsByPlaybook(playbook), temperature: 0.1 }
+      { tools: filterToolsByPlaybook(playbook, noSearch), temperature: 0.1 }
     );
 
     let guidedToolCalls: ToolCall[] = guidedResponse.toolCalls ?? [];
     let mode = 'guided_native';
 
+    // 后验过滤
+    const allowed = filterToolsByPlaybook(playbook, noSearch);
+    const allowedSet = new Set(allowed.map((t) => t.function.name));
+    if (guidedToolCalls.some((tc) => !allowedSet.has(tc.function.name))) {
+      guidedToolCalls = guidedToolCalls.filter((tc) => allowedSet.has(tc.function.name));
+      logger?.warn(`[agent] guidance retry dropped disallowed tools, remaining: ${guidedToolCalls.map((t) => t.function.name).join(',') || 'none'}`);
+    }
+
     if (guidedToolCalls.length === 0 && guidedResponse.content) {
-      const parsed = tryTextFallbackToolCalls(guidedResponse.content);
+      const parsed = tryTextFallbackToolCalls(guidedResponse.content).filter((tc) =>
+        allowedSet.has(tc.function.name)
+      );
       if (parsed.length > 0) {
         guidedToolCalls = parsed;
         mode = 'guided_text_fallback';
@@ -195,21 +233,11 @@ function agentRetryExhaustedUpdate(
 }
 
 // ============================================================
-// Blackboard Brief（对齐 Python _build_progress_guidance）
-// ============================================================
-
 const SIMPLE_QUERY_HIGH_SCORE = 0.7;
 const SIMPLE_QUERY_OVERLAP_THRESHOLD = 0.7;
+// LLM Reflection v2（三判断式：够了吗 / 值不值 / 计划对吗）
+// ============================================================
 
-/**
- * 判断本次搜索结果是否全部不相关
- *
- * 信号优先级：
- * 1. 优先用 llm_sub_query_score（语义评分，规避短问句/长chunk BGE稀释问题）
- * 2. LLM score 不可用时（STAGE1 未启用的 playbook）回退到 BGE score
- *
- * @param chunks - 搜索返回的 chunks（Stage1 过滤后）
- */
 export function isSearchIrrelevant(chunks: ChunkItem[]): boolean {
   if (chunks.length === 0) return true;
 
@@ -238,12 +266,23 @@ function buildProgressGuidance(
   suppressEarlyStop = false,
   searchOnly = false
 ): string {
-  // const lines: string[] = ['[Blackboard Brief]'];
-  const lines: string[] = [
-    '[Blackboard Brief]',
-    '',
-    'IRON LAW: You MUST call a tool. NEVER output free text or a direct answer. ONLY use the following tool formats:'
-  ];
+  const hasSearched = (state.searchCount ?? 0) > 0;
+  const lines: string[] = ['[Blackboard Brief]', ''];
+  const isFollowup = state.playbook === 'followup_query';
+  if (!hasSearched && isFollowup) {
+    const hasQueries = (state.rewriteQueries?.length ?? 0) > 0;
+    if (hasQueries) {
+      lines.push('Search the Suggested Queries above with @search to find new information.');
+    } else {
+      const done = searchOnly ? '@done' : '@summary';
+      lines.push(
+        `Call ${done} directly. The answer is in the conversation history. Do NOT search.`
+      );
+    }
+  } else if (!hasSearched && !isFollowup) {
+    lines.push('IRON LAW: You MUST call a tool. NEVER output free text or a direct answer.');
+    // post-search 不注入指令——决策完全由 system message 的 Search Status + postSearchInstructions 引导
+  }
 
   // searchOnly 模式：完成信号用 "stop making tool calls" 替代 "@summary"
   const completeSignal = searchOnly ? 'make no more tool calls (search complete)' : 'call @summary';
@@ -609,23 +648,58 @@ export function createRoutePlaybookNode(
 
       // 若有 priorContext，注入 system prompt 作为 Search Hints（对齐 Python playbook_router_node）
       const searchHints = state.priorContext
-        ? `\n\n## Search Hints\n\n${state.priorContext}\nUse these hints to guide your initial search queries. These hints may be in a different language than the default search language.`
+        ? `\n\n## Search Hints\n\n${state.priorContext}\nUse these hints to guide your initial search queries.`
         : '';
+
+      // followup_query：queries 作为 Suggested Queries 注入 system message，而非 pendingPlan
+      const isFollowup = routeResult.playbook === 'followup_query';
+      const followupHints =
+        isFollowup && routeResult.queries && routeResult.queries.length > 0
+          ? `\n\n## Suggested Queries\n${routeResult.queries.map((q) => `- ${q}`).join('\n')}\n\nUse only if conversation history lacks the answer.`
+          : '';
 
       const systemMsg: LLMMessage = {
         role: 'system',
-        content: baseSystemPrompt + '\n\n[LANGUAGE DIRECTIVE]\n' + languageDirective + searchHints
+        id: 'system-playbook',
+        content:
+          baseSystemPrompt +
+          '\n\n[LANGUAGE DIRECTIVE]\n' +
+          languageDirective +
+          searchHints +
+          followupHints
       };
       const userMsg: LLMMessage = {
         role: 'user',
         content: state.question
       };
 
+      // classifier 输出 queries → 非 followup 时创建 pendingPlan 让 plan_executor 执行初始搜索
+      const hasPrePlan =
+        routeResult.queries &&
+        routeResult.queries.length >= 2 &&
+        routeResult.playbook !== 'followup_query';
+
       return {
         playbook: routeResult.playbook,
         analysis: routeResult.analysis,
         messages: [systemMsg, userMsg],
         languageTrackerConfig: trackerConfig,
+        ...(hasPrePlan
+          ? {
+              rewriteQueries: routeResult.queries,
+              pendingPlan: [
+                {
+                  step: 1,
+                  queries: routeResult.queries,
+                  parallel: true,
+                  note: 'analysis-derived',
+                  strategy: 'decompose'
+                }
+              ]
+            }
+          : isFollowup
+            ? { rewriteQueries: routeResult.queries }
+            : {}),
         executionPath: [`route_playbook(${routeResult.playbook}:${routeResult.method})`],
         nodeHist: [{ node: 'route_playbook', toolCalls: [] }],
         findings:
@@ -648,6 +722,7 @@ export function createRoutePlaybookNode(
         messages: [
           {
             role: 'system',
+            id: 'system-playbook',
             content:
               getSystemPrompt('general', config.searchOnly) +
               '\n\n[LANGUAGE DIRECTIVE]\n' +
@@ -675,7 +750,8 @@ export function createRoutePlaybookNode(
  */
 export function createNativeAgentNode(
   providers: AgenticSearchProviders,
-  config: Required<AgenticSearchConfig>
+  config: Required<AgenticSearchConfig>,
+  ctx: RequestContext
 ) {
   return async function nativeAgentNode(state: AgenticRAGStateType): Promise<AgenticRAGUpdateType> {
     const logger = getNodeLogger(providers);
@@ -691,11 +767,13 @@ export function createNativeAgentNode(
     }
 
     // ── LLM 调用 + 重试 ──
+    const filteredTools = filterToolsByPlaybook(state.playbook, ctx.followupNoSearch);
+    logger?.debug(`[auto_agent] tools=[${filteredTools.map(t => t.function.name).join(',')}] followupNoSearch=${ctx.followupNoSearch} playbook=${state.playbook}`);
     const retryResult = await callLLMWithRetry(
       providers.llm,
       state.messages,
       {
-        tools: filterToolsByPlaybook(state.playbook),
+        tools: filteredTools,
         temperature: 0.1
       },
       logger
@@ -712,8 +790,19 @@ export function createNativeAgentNode(
 
     const { response } = retryResult;
     let toolCalls: ToolCall[] = response.toolCalls ?? [];
+
+    // 后验过滤：移除不在允许列表中的 tool call（Qwen3 等模型可能无视 tools 约束）
+    const allowedSet = new Set(filteredTools.map((t) => t.function.name));
+    const rejected = toolCalls.filter((tc) => !allowedSet.has(tc.function.name));
+    if (rejected.length > 0) {
+      logger?.warn(
+        `[agent] dropping disallowed tools: ${rejected.map((t) => t.function.name).join(',')} (allowed: ${[...allowedSet].join(',')})`
+      );
+      toolCalls = toolCalls.filter((tc) => allowedSet.has(tc.function.name));
+    }
     let mode = 'native';
 
+    // DIAGNOSTIC: log first agent round context
     // ── Text fallback：native FC 无返回时尝试文本解析 ──
     if (toolCalls.length === 0 && response.content) {
       const parsedCalls = tryTextFallbackToolCalls(response.content);
@@ -736,7 +825,8 @@ export function createNativeAgentNode(
         state.messages,
         response.content,
         state.playbook,
-        logger
+        logger,
+        ctx.followupNoSearch
       );
       if (guidanceResult) {
         const toolNames = guidanceResult.toolCalls.map((tc) => tc.function.name);
@@ -826,7 +916,8 @@ export function createNativeAgentNode(
  */
 export function createTextAgentNode(
   providers: AgenticSearchProviders,
-  config: Required<AgenticSearchConfig>
+  config: Required<AgenticSearchConfig>,
+  _ctx: RequestContext
 ) {
   return async function textAgentNode(state: AgenticRAGStateType): Promise<AgenticRAGUpdateType> {
     const logger = getNodeLogger(providers);
@@ -883,7 +974,8 @@ export function createTextAgentNode(
         state.messages,
         response.content,
         state.playbook,
-        logger
+        logger,
+        _ctx.followupNoSearch
       );
       if (guidanceResult) {
         const toolNames = guidanceResult.toolCalls.map((tc) => tc.function.name);
@@ -946,7 +1038,8 @@ export function createTextAgentNode(
  */
 export function createAutoAgentNode(
   providers: AgenticSearchProviders,
-  config: Required<AgenticSearchConfig>
+  config: Required<AgenticSearchConfig>,
+  ctx: RequestContext
 ) {
   return async function autoAgentNode(state: AgenticRAGStateType): Promise<AgenticRAGUpdateType> {
     const logger = getNodeLogger(providers);
@@ -964,11 +1057,13 @@ export function createAutoAgentNode(
     }
 
     // ── LLM 调用 + 重试 ──
+    const filteredTools = filterToolsByPlaybook(state.playbook, ctx.followupNoSearch);
+    logger?.debug(`[auto_agent] tools=[${filteredTools.map(t => t.function.name).join(',')}] followupNoSearch=${ctx.followupNoSearch} playbook=${state.playbook}`);
     const retryResult = await callLLMWithRetry(
       providers.llm,
       state.messages,
       {
-        tools: filterToolsByPlaybook(state.playbook),
+        tools: filteredTools,
         temperature: 0.1
       },
       logger
@@ -986,10 +1081,21 @@ export function createAutoAgentNode(
     const { response } = retryResult;
     let toolCalls: ToolCall[] = response.toolCalls ?? [];
 
+    // 后验过滤：移除不在允许列表中的 tool call（Qwen3 等模型可能无视 tools 约束）
+    const allowedSet = new Set(filteredTools.map((t) => t.function.name));
+    const rejected = toolCalls.filter((tc) => !allowedSet.has(tc.function.name));
+    if (rejected.length > 0) {
+      logger?.warn(
+        `[agent] dropping disallowed tools: ${rejected.map((t) => t.function.name).join(',')} (allowed: ${[...allowedSet].join(',')})`
+      );
+      toolCalls = toolCalls.filter((tc) => allowedSet.has(tc.function.name));
+    }
+
     // native 无返回时降级 text 解析
     if (toolCalls.length === 0 && response.content) {
       const ts = Date.now();
-      const parsedCalls = parseAllToolCalls(response.content);
+      const parsedCalls = parseAllToolCalls(response.content)
+        .filter((c) => allowedSet.has(c.name));
       toolCalls = parsedCalls.map((c, i) => ({
         id: `auto_call_${ts}_${i}_${Math.random().toString(36).substr(2, 9)}`,
         type: 'function' as const,
@@ -1022,7 +1128,8 @@ export function createAutoAgentNode(
           state.messages,
           response.content,
           state.playbook,
-          logger
+          logger,
+          ctx.followupNoSearch
         );
         if (guidanceResult) {
           const names = guidanceResult.toolCalls.map((tc) => tc.function.name);
@@ -1258,18 +1365,55 @@ export function createToolsNode(
                 newChunks.length > 0 &&
                 providers.llm
               ) {
-                for (const q of searchQueries) {
-                  newChunks = await subQueryFilter(
-                    newChunks,
-                    state.question,
-                    q,
-                    state.analysis,
-                    providers.llm,
-                    selectorCfg.llmSubQueryKeepTopK,
-                    state.playbook,
-                    selectorCfg.maxDocLength
-                  );
+                // 信号量控制并发：最多 2 个 subQueryFilter 同时跑，完成一个立即补一个
+                const sem = new Semaphore(2);
+                const chunksPool = [...newChunks];
+                const scoredResults = await Promise.all(
+                  searchQueries.map(async (q) => {
+                    await sem.acquire();
+                    try {
+                      return await subQueryFilter(
+                        [...chunksPool],
+                        state.question,
+                        q,
+                        state.analysis,
+                        providers.llm,
+                        selectorCfg.llmSubQueryKeepTopK,
+                        state.playbook,
+                        selectorCfg.maxDocLength,
+                        state.priorContext,
+                        true
+                      );
+                    } finally {
+                      sem.release();
+                    }
+                  })
+                );
+                // 合并：每个 chunk 取所有 sub-query 中的最高分
+                const bestScoreMap = new Map<string, number>();
+                for (const result of scoredResults) {
+                  for (const c of result) {
+                    const s =
+                      (c as ChunkItem & { llm_sub_query_score?: number }).llm_sub_query_score ?? 0;
+                    const existing = bestScoreMap.get(c.id) ?? 0;
+                    if (s > existing) bestScoreMap.set(c.id, s);
+                  }
                 }
+                for (const c of newChunks) {
+                  const best = bestScoreMap.get(c.id);
+                  if (best !== undefined) {
+                    (c as ChunkItem & { llm_sub_query_score: number }).llm_sub_query_score = best;
+                  }
+                }
+                newChunks = newChunks
+                  .filter((c) => bestScoreMap.has(c.id))
+                  .sort(
+                    (a, b) =>
+                      ((b as ChunkItem & { llm_sub_query_score?: number }).llm_sub_query_score ??
+                        0) -
+                      ((a as ChunkItem & { llm_sub_query_score?: number }).llm_sub_query_score ?? 0)
+                  )
+                  .slice(0, selectorCfg.llmSubQueryKeepTopK);
                 logger?.info(`[ToolsNode] after subQueryFilter: newChunks=${newChunks.length}`);
               }
 
@@ -1561,7 +1705,7 @@ export function createToolsNode(
         role: 'tool',
         content: `Tool @${toolName} returned:\n${toolResult}`,
         toolCallId: toolCall.id,
-        id: `tool-result-${ctx.toolResultRound}-${toolName}`
+        id: `tool-result-${ctx.toolResultRound}-${toolName}-${toolCall.id}`
       });
 
       if (done) break;
@@ -1626,7 +1770,28 @@ export function createToolsNode(
         suppressEarlyStop,
         config.searchOnly
       );
-      toolMessages.push({ role: 'user', content: guidance, id: 'progress-guidance' });
+
+      // Reflection: 独立 LLM 评价"值不值继续搜"
+      let reflectionText = '';
+      if (newChunks.length > 0 && state.allChunks.length > 0) {
+        reflectionText = await buildLLMReflection(
+          providers.llm,
+          newChunks,
+          state.allChunks,
+          state.question,
+          lastSearchOverlap,
+          ctx.searchCount,
+          config.maxSearchCalls,
+          state.analysis,
+          state.playbook,
+          logger
+        );
+      }
+      toolMessages.push({
+        role: 'user',
+        content: guidance + (reflectionText ? '\n\nReflection:\n' + reflectionText : ''),
+        id: 'progress-guidance'
+      });
     }
 
     // 更新 ctx（Blackboard 模式，对齐 Python tools 直接修改 ctx）
@@ -1784,6 +1949,12 @@ export function createShouldContinue(config: Required<AgenticSearchConfig>, ctx:
       return 'select_chunks';
     }
 
+    // @done 信号：agent 主动声明搜索完成 → select_chunks
+    if (toolNames.some((name) => name === TOOLS.DONE)) {
+      logger?.debug(`[shouldContinue] agent called @done -> select_chunks`);
+      return 'select_chunks';
+    }
+
     logger?.debug(`[shouldContinue] -> tools (pending=${JSON.stringify(toolNames)})`);
     return 'tools';
   };
@@ -1806,10 +1977,41 @@ function simpleQuerySearchCappedWithCtx(ctx: RequestContext): string | null {
     return null;
   }
 
-  // 信号1: 高分命中
-  const bestScore = Math.max(...ctx.allChunks.map((c) => c.rerankScore ?? c.score ?? 0));
-  if (bestScore >= SIMPLE_QUERY_HIGH_SCORE) {
-    return `high-score chunk found (best=${bestScore.toFixed(3)} >= ${SIMPLE_QUERY_HIGH_SCORE}) after ${ctx.searchCount} searches`;
+  // 信号1: 高分命中 — 同一 chunk 需通过 reranker + LLM 双重验证
+  // 使用 top-3 均值而非 max，降低单离群值主导判断的风险
+  const ranked = [...ctx.allChunks].sort(
+    (a, b) => (b.rerankScore ?? b.score ?? 0) - (a.rerankScore ?? a.score ?? 0)
+  );
+  const top3 = ranked.slice(0, 3);
+  const avgRerank = top3.reduce((s, c) => s + (c.rerankScore ?? c.score ?? 0), 0) / top3.length;
+  const avgLLM =
+    top3.map((c) => c.llm_sub_query_score ?? 0).reduce((s, v) => s + v, 0) / top3.length;
+
+  // 同一 chunk 同时满足两阈值（交叉验证指向同一证据）
+  const dualConfirmed = top3.some(
+    (c) => (c.rerankScore ?? c.score ?? 0) >= 0.95 && (c.llm_sub_query_score ?? 0) >= 8
+  );
+  if (dualConfirmed) {
+    return `dual-confirmed chunk (rerank≥0.95, llm≥8 on same chunk) after ${ctx.searchCount} searches`;
+  }
+  // LLM 压倒性信号 + reranker 确认（语义匹配强）
+  const llmStrong = top3.some(
+    (c) =>
+      (c.llm_sub_query_score ?? 0) >= 9 &&
+      (c.rerankScore ?? c.score ?? 0) >= SIMPLE_QUERY_HIGH_SCORE
+  );
+  if (llmStrong) {
+    return `LLM-strong chunk (llm≥9, rerank≥${SIMPLE_QUERY_HIGH_SCORE}) after ${ctx.searchCount} searches`;
+  }
+  // 中等信号 + 信息增益已递减（overlap 而非 searchCount）
+  const hasDiminishing = ctx.lastSearchOverlap >= 0.4;
+  if (
+    ctx.searchCount >= 2 &&
+    hasDiminishing &&
+    avgRerank >= SIMPLE_QUERY_HIGH_SCORE &&
+    avgLLM >= 5
+  ) {
+    return `moderate consensus with diminishing returns (avgRerank=${avgRerank.toFixed(2)}, avgLLM=${avgLLM.toFixed(1)}, overlap=${(ctx.lastSearchOverlap * 100).toFixed(0)}%, round ${ctx.searchCount})`;
   }
 
   // 信号2: 搜索空间饱和
@@ -1864,6 +2066,18 @@ export function createSelectChunksNode(
 
     // 守卫：无 chunks
     if (state.allChunks.length === 0) {
+      // searchOnly：外部系统处理答案，直接 done
+      if (state.playbook === 'followup_query' && config.searchOnly) {
+        logger?.info(
+          '[select_chunks] followup searchOnly with no chunks — delegating to external system'
+        );
+        return { done: true };
+      }
+      // full 模式：路由到 generate_answer，从对话历史生成答案
+      if (state.playbook === 'followup_query') {
+        logger?.info('[select_chunks] followup with no chunks — delegating to generate_answer');
+        return { selectedChunks: [] };
+      }
       logger?.warn('[select_chunks] No chunks collected, skipping');
       return {};
     }
@@ -1936,10 +2150,11 @@ export function createGenerateAnswerNode(
       return {};
     }
 
-    // search_only 防御性守卫（条件边已在 select_chunks 后截断，此处仅兜底）
+    // search_only 防御性守卫
     if (config.searchOnly) {
       return {
         done: true,
+        refuse: false,
         executionPath: ['generate_answer(search_only)'],
         nodeHist: [{ node: 'generate_answer', toolCalls: [] }]
       };
@@ -1954,9 +2169,32 @@ export function createGenerateAnswerNode(
       return state.selectedChunks?.length ? state.selectedChunks : state.allChunks;
     })();
 
-    // 守卫：无 chunks（由 irrelevant query 早停路径触发）
-    // 不调 LLM，直接返回标准 refuse 响应
+    // 守卫：无 chunks——followup 从对话历史生成答案
     if (chunks.length === 0) {
+      if (state.playbook === 'followup_query' && (state.chatHistory?.length ?? 0) > 0) {
+        logger?.info(`[generate_answer] followup with no chunks — generating from chat history`);
+        const historyText =
+          state.chatHistory?.map((m) => `${m.role}: ${m.content}`).join('\n\n') ?? '';
+        const resp = await providers.llm.chat(
+          [
+            {
+              role: 'system',
+              content: 'Format the conversation history as requested. Use ONLY the history below.'
+            },
+            { role: 'user', content: `${state.question}\n\nConversation history:\n${historyText}` }
+          ],
+          { temperature: 0.3, maxTokens: config.answerMaxTokens }
+        );
+        return {
+          answer: resp.content,
+          confidence: 0.5,
+          citedIds: [],
+          refuse: false,
+          done: true,
+          executionPath: ['generate_answer(followup_from_history)'],
+          nodeHist: [{ node: 'generate_answer', toolCalls: [] }]
+        };
+      }
       logger?.warn(
         '[generate_answer] No relevant chunks — query appears unrelated to knowledge base'
       );
@@ -2057,13 +2295,20 @@ export function createPlanExecutorNode(
   _ctx: RequestContext
 ) {
   return async function planExecutorNode(
-    state: AgenticRAGStateType
+    state: AgenticRAGStateType,
+    streamConfig?: { writer?: (event: unknown) => void }
   ): Promise<AgenticRAGUpdateType> {
     const logger = getNodeLogger(providers);
     const plan = [...(state.pendingPlan ?? [])];
     if (plan.length === 0) return {};
 
     logger?.info(`[plan_executor] Executing plan with ${plan.length} steps`);
+
+    // 提前发射 SEARCHING 事件——无需等 plan_executor 全部完成才显示"检索中…"
+    if (streamConfig?.writer) {
+      const allQueries = plan.flatMap((s) => s.queries || []);
+      streamConfig.writer({ step: 'searching', queries: allQueries, planSteps: plan.length });
+    }
 
     const stepsByOrder = [...plan].sort((a, b) => a.step - b.step);
     const executedSteps = new Set<number>();
@@ -2136,18 +2381,53 @@ export function createPlanExecutorNode(
         if (STAGE1_ENABLED_PLAYBOOKS.has(state.playbook) && newChunks.length > 0 && providers.llm) {
           const selectorCfg = skills.chunkSelectorSkill.getConfig();
           if (selectorCfg.useLLMSubQuery) {
-            for (const q of newQueries) {
-              newChunks = await subQueryFilter(
-                newChunks,
-                state.question,
-                q,
-                state.analysis,
-                providers.llm,
-                selectorCfg.llmSubQueryKeepTopK,
-                state.playbook,
-                selectorCfg.maxDocLength
-              );
+            // 信号量控制并发：最多 2 个 subQueryFilter 同时跑
+            const sem = new Semaphore(2);
+            const chunksPool = [...newChunks];
+            const scoredResults = await Promise.all(
+              newQueries.map(async (q) => {
+                await sem.acquire();
+                try {
+                  return await subQueryFilter(
+                    [...chunksPool],
+                    state.question,
+                    q,
+                    state.analysis,
+                    providers.llm,
+                    selectorCfg.llmSubQueryKeepTopK,
+                    state.playbook,
+                    selectorCfg.maxDocLength,
+                    state.priorContext,
+                    true
+                  );
+                } finally {
+                  sem.release();
+                }
+              })
+            );
+            // 合并：每个 chunk 取所有 sub-query 最高分
+            const bestScoreMap = new Map<string, number>();
+            for (const result of scoredResults) {
+              for (const c of result) {
+                const s = (c as ChunkItem & { llm_sub_query_score?: number }).llm_sub_query_score ?? 0;
+                const existing = bestScoreMap.get(c.id) ?? 0;
+                if (s > existing) bestScoreMap.set(c.id, s);
+              }
             }
+            for (const c of newChunks) {
+              const best = bestScoreMap.get(c.id);
+              if (best !== undefined) {
+                (c as ChunkItem & { llm_sub_query_score: number }).llm_sub_query_score = best;
+              }
+            }
+            newChunks = newChunks
+              .filter((c) => bestScoreMap.has(c.id))
+              .sort(
+                (a, b) =>
+                  ((b as ChunkItem & { llm_sub_query_score?: number }).llm_sub_query_score ?? 0) -
+                  ((a as ChunkItem & { llm_sub_query_score?: number }).llm_sub_query_score ?? 0)
+              )
+              .slice(0, selectorCfg.llmSubQueryKeepTopK);
           }
           // 信号追踪移出 useLLMSubQuery 条件块：BGE 分数仍可用于信号
           _ctx.recordDatasetSurvival(newChunks);
@@ -2156,7 +2436,7 @@ export function createPlanExecutorNode(
 
         accNewChunks.push(...newChunks);
         accSearchQueries.push(...newQueries);
-        searchCountInc += newQueries.length;
+        searchCountInc += 1; // 每 step 计 1 次搜索（非每个 query）
 
         // 更新 mergedAllChunks（smart merge）
         const existingIds = new Set(mergedAllChunks.map((c) => c.id));
@@ -2200,6 +2480,19 @@ export function createPlanExecutorNode(
       `[plan_executor] Done: ${executedSteps.size} executed, ${failedSteps.size} failed, ${remainingPlan.length} remaining`
     );
 
+    // 同步 ctx：plan_executor 直接写 ctx，sync_blackboard 才能读到最新数据生成 guidance
+    _ctx.searchCount = state.searchCount + searchCountInc;
+    for (const chunk of accNewChunks) {
+      if (!_ctx.allChunks.some((c) => c.id === chunk.id)) {
+        _ctx.allChunks.push(chunk);
+      }
+    }
+    for (const q of accSearchQueries) {
+      if (!_ctx.searchQueries.includes(q)) {
+        _ctx.searchQueries.push(q);
+      }
+    }
+
     return {
       allChunks: accNewChunks,
       searchQueries: accSearchQueries,
@@ -2218,14 +2511,19 @@ export function createPlanExecutorNode(
 export function createAfterSyncRoute(ctx: RequestContext) {
   return function afterSyncRoute(state: AgenticRAGStateType): string {
     const logger = ctx.logger;
+
+    // 同步 ctx 与 state（plan_executor 更新 state 但不更新 ctx）
+    if (state.searchCount !== undefined) ctx.searchCount = state.searchCount;
+    if (state.allChunks) ctx.allChunks = state.allChunks;
+
     // DEBUG: log routing decision inputs
     logger?.debug(
-      `[afterSyncRoute] done=${state.done}, pendingPlan=${ctx.pendingPlan?.length ?? 0}, searchCount=${state.searchCount}, allChunks=${state.allChunks?.length ?? 0}`
+      `[afterSyncRoute] done=${state.done}, pendingPlan=${ctx.pendingPlan?.length ?? 0}, searchCount=${ctx.searchCount}, allChunks=${ctx.allChunks?.length ?? 0}`
     );
 
     // 检查 state.done（可能在 agent 节点设置）
     if (state.done) {
-      logger?.debug(`[afterSyncRoute] -> END (state.done=true)`);
+      logger?.debug(`[afterSyncRoute] -> END`);
       return END;
     }
     // 检查 state.pendingPlan（由 query_rewrite 设置，plan_executor 消费后写回）
@@ -2233,9 +2531,8 @@ export function createAfterSyncRoute(ctx: RequestContext) {
       logger?.debug(`[afterSyncRoute] -> plan_executor (pendingPlan=${state.pendingPlan.length})`);
       return 'plan_executor';
     }
-    // 对齐 Python _after_sync_route：始终回到 agent，让 LLM 决策下一步
-    // Python 不在路由层做早停，由 createShouldContinue（工具调用前）和 LLM 自身决定
-    logger?.debug(`[afterSyncRoute] -> agent (default)`);
+    // 默认 → agent
+    logger?.debug(`[afterSyncRoute] -> agent`);
     return 'agent';
   };
 }
@@ -2250,6 +2547,7 @@ export function createAfterSyncRoute(ctx: RequestContext) {
  * 当提供 cfg 和 tool_names 时，节点会向 messages 注入 progress-summary
  * + decision-guidance 消息，帮助 agent 评估是否继续搜索或调用 @summary
  */
+// ============================================================
 export function createSyncBlackboardNode(
   ctx: RequestContext,
   config?: Required<AgenticSearchConfig>,
@@ -2263,6 +2561,8 @@ export function createSyncBlackboardNode(
         ctx.logger
       );
     }
+
+    ctx.logger?.debug(`[sync_blackboard] config=${!!config} tools=${toolNames?.length} lastAnswer=${!!ctx.lastAnswer}`);
 
     // 从 ctx 同步到 state
     // 注意：searchQueries 不在此同步，由 tools 节点通过 append reducer 正确累加。
@@ -2331,13 +2631,25 @@ export function createSyncBlackboardNode(
           config.searchOnly
         );
         // 使用固定 ID 替换之前的 guidance，避免消息历史膨胀
-        updates.messages = [
-          {
-            role: 'user',
-            content: guidance,
-            id: 'progress-guidance'
-          }
-        ];
+        const msgs: LLMMessage[] = [];
+
+        // 重建 system message（searchCount > 0 时注入搜索状态）
+        const sysMsg = buildSystemMessage(_state, config.searchOnly);
+        if (sysMsg) msgs.push(sysMsg);
+
+        // followup 格式化：buildSystemMessage 判断为 reformatting 时，阻止 agent 调 @search
+        ctx.followupNoSearch =
+          _state.playbook === 'followup_query' && (_state.rewriteQueries?.length ?? 0) === 0;
+        ctx.logger?.debug(
+          `[sync_blackboard] followupNoSearch=${ctx.followupNoSearch} playbook=${_state.playbook} rewriteLen=${_state.rewriteQueries?.length}`
+        );
+
+        msgs.push({
+          role: 'user',
+          content: guidance,
+          id: 'progress-guidance'
+        });
+        updates.messages = msgs;
       }
     }
 

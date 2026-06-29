@@ -20,8 +20,10 @@ export interface QueryRewriteOptions {
   query: string;
   history?: LLMMessage[];
   strategy?: string;
-  /** 调用方预先检索到的上下文（如 SQL 结果），引导改写生成补充性而非重复性查询 */
+  /** 调用方预先检索到的上下文（如 SQL 结果），以及后续轮次的搜索反馈摘要 */
   priorContext?: string;
+  /** 前置问题分析的领域/意图分析结果（来自 playbook classifier） */
+  queryAnalysis?: string;
   /** 多语言目标列表。非空时启用 multilingual_expand 策略探测 KB 语言分布 */
   targetLanguages?: string[];
 }
@@ -57,39 +59,71 @@ export type RewriteStrategy = 'cce' | 'decompose' | 'gqr' | 'kwr' | 'par' | 'ste
 // Prompts（对齐 Python）
 // ============================================================
 
-const STRATEGY_SELECTION_PROMPT = `You are a query analysis expert. Based on the characteristics of the user's query, \
-select the most appropriate rewrite strategies from the pool below.
+const STRATEGY_SELECTION_PROMPT = `You are a query analysis expert. Select the most appropriate rewrite strategies based on the pre-analysis and query.
+
+## Pre-Analysis (from upstream query classifier)
+{query_analysis}
+
+## User Query
+{query}
 
 ## Strategy Pool
 {strategy_descriptions}
 
 ## Rules
+- Use the pre-analysis to understand the domain and intent — do NOT redo domain analysis
 - Select 1-{max_strategies} most appropriate strategies
-- Not all strategies need to be used — selecting the right ones matters more than selecting many
-- For simple, clear queries, one strategy or even no rewrite may suffice
-- Return strategy names and reasoning
-
-## User Query
-{query}
+- For simple factual queries (clear terms, direct answer): 1 strategy or skip
+- For complex queries (comparisons, multi-aspect, troubleshooting): 2-3 strategies
+- For queries with colloquial/informal language: prioritize gqr or par
+- For queries spanning multiple distinct topics: prioritize decompose
 
 Return as JSON:
-{"strategies": ["strategy_name_1", "strategy_name_2"], "reasoning": "selection reasoning"}`;
+{"strategies": ["strategy_name_1"], "reasoning": "why these strategies fit the pre-analysis"}`;
 
-const BATCH_REWRITE_PROMPT = `Rewrite the following query according to the specified strategies. \
-Each strategy should be executed independently to produce different query variants.
+const BATCH_REWRITE_PROMPT = `You are a senior technical knowledge base search expert. Rewrite a user query into precise, high-recall search queries.
 
-**Language**: Write queries in the language most likely to match documents in the knowledge base. \
-If the KB contains documents in multiple languages, use the language that maximizes recall for each query. \
-Do NOT force queries to match the original query's language if documents exist in other languages.
+## Pre-Analysis (from upstream classifier)
+{query_analysis}
+{prior_context_section}
+## Step 1 — Externalize Domain Knowledge (MANDATORY)
+Based on the pre-analysis, your training knowledge, AND the search history above, list search ANGLES. Scale by query type:
+
+- **Simple/lookup** (factual, "default X", "how to Y"): 1-2 most likely angles.
+- **Troubleshooting / deep research / comparison**: 3-5 angles.
+
+If search history already contains a direct answer — stop adding new angles. If no results: try different terminology. If this is the first rewrite: use full training knowledge, scaled to complexity above.
+
+Format each angle as: "ANGLE: [specific approach — what procedure/tool/method/concept to search for]"
+
+Examples of diverse angles for "access device without knowing IP":
+- ANGLE: console/physical direct connection methods (serial cable, console port)
+- ANGLE: default IP address and factory settings documentation
+- ANGLE: network discovery tools (ARP scan, broadcast, DHCP lease table)
+- ANGLE: password reset or recovery procedures when locked out
+- ANGLE: alternative management access (out-of-band, dedicated management port)
+
+**Do NOT invent facts. Only use your knowledge of HOW documentation is structured and WHAT technical angles exist.**
+
+## Step 2 — Generate Queries from Angles
+For each strategy below, pick angles from your Step 1 list and generate ONE query per angle. Do NOT rephrase the original query — use the angles. Cover as many angles as possible across all strategies.
 
 ## Original Query
 {query}
 
-{prior_context_section}## Instructions
+## Rewrite Strategies
 {strategy_instructions}
 
+## Critical Rules
+- Each query MUST target a DIFFERENT angle from Step 1
+- ❌ Do NOT generate multiple queries for the same angle with different wording
+- ❌ Synonym substitution across queries is wasteful — different angles, not different words for the same concept
+- If you only have N distinct angles, generate exactly N queries — do NOT pad with rephrased variants
+- Use precise technical terminology
+- If prior context exists, avoid angles already covered by previous searches
+
 Return as JSON:
-{"rewrites": [{"strategy": "strategy_name", "queries": ["rewritten query"]}]}`;
+{"rewrites": [{"strategy": "strategy_name", "queries": ["query from angle 1", "query from angle 2"], "parallel": true}]}`;
 
 // ============================================================
 // 解析工具函数
@@ -143,6 +177,7 @@ export class QueryRewriteSkill extends BaseSkill {
       query,
       strategy: specifiedStrategy,
       priorContext,
+      queryAnalysis,
       targetLanguages
     } = input as unknown as QueryRewriteOptions;
 
@@ -158,7 +193,7 @@ export class QueryRewriteSkill extends BaseSkill {
         reasoning = `User-specified strategy: ${specifiedStrategy}`;
       } else {
         try {
-          const result = await this.selectStrategies(query);
+          const result = await this.selectStrategies(query, queryAnalysis);
           selected = result.strategies;
           reasoning = result.reasoning;
         } catch {
@@ -199,7 +234,8 @@ export class QueryRewriteSkill extends BaseSkill {
           query,
           selected,
           priorContext,
-          targetLanguages
+          targetLanguages,
+          queryAnalysis
         );
         rewrites = rewriteResult.rewrites || [];
         compareObjects = rewriteResult.compare_objects;
@@ -250,15 +286,18 @@ export class QueryRewriteSkill extends BaseSkill {
   // ============================================================
 
   private async selectStrategies(
-    query: string
+    query: string,
+    queryAnalysis?: string
   ): Promise<{ strategies: string[]; reasoning: string }> {
     const enabled = this.registry.listEnabled();
     if (enabled.length === 0) return { strategies: ['gqr'], reasoning: 'Default fallback' };
 
     const prompt = STRATEGY_SELECTION_PROMPT.replace(
-      '{strategy_descriptions}',
-      this.registry.formatForSelection()
+      '{query_analysis}',
+      queryAnalysis ||
+        'No pre-analysis available. The query classifier did not provide domain/intent analysis.'
     )
+      .replace('{strategy_descriptions}', this.registry.formatForSelection())
       .replace('{max_strategies}', String(this.maxStrategies))
       .replace('{query}', query);
 
@@ -267,7 +306,7 @@ export class QueryRewriteSkill extends BaseSkill {
         { role: 'system', content: 'You are a query analysis expert. Respond in JSON format.' },
         { role: 'user', content: prompt }
       ],
-      { temperature: 0.3, maxTokens: 512 }
+      { temperature: 0.3, maxTokens: 1024 }
     );
 
     const data = parseJsonSafe(response.content);
@@ -288,7 +327,8 @@ export class QueryRewriteSkill extends BaseSkill {
     query: string,
     strategies: string[],
     priorContext?: string,
-    targetLanguages?: string[]
+    targetLanguages?: string[],
+    queryAnalysis?: string
   ): Promise<{
     rewrites: RewriteEntry[];
     compare_objects?: string[];
@@ -300,9 +340,13 @@ export class QueryRewriteSkill extends BaseSkill {
       .replace('{sourceLang}', detectLang(query))
       .replace('{targetLanguages}', (targetLanguages ?? ['en']).join(', '));
     const priorContextSection = priorContext
-      ? `## Prior Context (already retrieved, generate complementary queries)\n${priorContext}\n\n`
+      ? `## Prior Context & Search History (external hints + previous search feedback)\n${priorContext}\n\n`
       : '';
-    const prompt = BATCH_REWRITE_PROMPT.replace('{query}', query)
+    const prompt = BATCH_REWRITE_PROMPT.replace(
+      '{query_analysis}',
+      queryAnalysis || 'No pre-analysis available.'
+    )
+      .replace('{query}', query)
       .replace('{prior_context_section}', priorContextSection)
       .replace('{strategy_instructions}', instructions);
 
@@ -311,7 +355,7 @@ export class QueryRewriteSkill extends BaseSkill {
         { role: 'system', content: 'You are a query rewriting expert. Respond in JSON format.' },
         { role: 'user', content: prompt }
       ],
-      { temperature: 0.7, maxTokens: 1024 }
+      { temperature: 0.7, maxTokens: 2048 }
     );
 
     const data = parseJsonSafe(response.content);
