@@ -202,6 +202,11 @@ export async function generateDatabaseSchemaEmbedding(): Promise<any> {
             errorMsg: getErrText(err, 'unknown error')
           }
         );
+        pushCollectionUpdateJob({
+          collectionId: String(data.collectionId),
+          datasetId: String(data.datasetId),
+          teamId: String(data.teamId)
+        });
         await delay(100);
       }
     }

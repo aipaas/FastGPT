@@ -8,7 +8,7 @@ import {
   markIndexingEnd,
   markDataTrainingPhaseTrace
 } from '@fastgpt/service/core/dataset/training/utils';
-import { pushCollectionUpdateJob } from '@fastgpt/service/core/dataset/collection/mq';
+import { pushCollectionUpdateJob, type CollectionUpdateJobData } from '@fastgpt/service/core/dataset/collection/mq';
 import { addMinutes } from 'date-fns';
 import { getLogger, LogCategories } from '@fastgpt/service/common/logger';
 import { MongoDatasetData } from '@fastgpt/service/core/dataset/data/schema';
@@ -56,6 +56,7 @@ export async function generateVector(): Promise<any> {
   global.vectorQueueLen++;
 
   try {
+    const erroredCollections = new Map<string, CollectionUpdateJobData>();
     while (true) {
       const start = Date.now();
 
@@ -248,13 +249,16 @@ export async function generateVector(): Promise<any> {
             errorMsg: getErrText(err, 'unknown error')
           }
         );
-        pushCollectionUpdateJob({
+        erroredCollections.set(String(data.collectionId), {
           collectionId: String(data.collectionId),
           datasetId: String(data.datasetId),
           teamId: String(data.teamId)
         });
         await delay(100);
       }
+    }
+    for (const jobData of erroredCollections.values()) {
+      pushCollectionUpdateJob(jobData).catch(() => {});
     }
   } catch (error) {
     logger.error('Vector queue loop failed', { error });
