@@ -338,11 +338,14 @@ export const processSynonymStandardize = async ({
     );
 
     // 更新 collection stats，确保前端状态反映当前处理进度
-    pushCollectionUpdateJob({
-      collectionId: String(trainingData.collectionId),
-      datasetId: String(trainingData.datasetId),
-      teamId: String(trainingData.teamId)
-    });
+    pushCollectionUpdateJob(
+      {
+        collectionId: String(trainingData.collectionId),
+        datasetId: String(trainingData.datasetId),
+        teamId: String(trainingData.teamId)
+      },
+      0
+    );
 
     // 8. 链式处理:查找下一条需要处理的数据
     // 链式失败不影响当前任务，下一条数据会被后续 Worker 自然拉取到
@@ -444,11 +447,14 @@ export const processSynonymStandardize = async ({
     );
 
     // 更新 collection stats，确保前端状态反映当前处理进度
-    pushCollectionUpdateJob({
-      collectionId: String(trainingData.collectionId),
-      datasetId: String(trainingData.datasetId),
-      teamId: String(trainingData.teamId)
-    });
+    pushCollectionUpdateJob(
+      {
+        collectionId: String(trainingData.collectionId),
+        datasetId: String(trainingData.datasetId),
+        teamId: String(trainingData.teamId)
+      },
+      0
+    );
 
     // 链式处理下一条
     // 链式失败不影响当前任务，下一条数据会被后续 Worker 自然拉取到
