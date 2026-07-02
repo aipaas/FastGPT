@@ -173,13 +173,11 @@ const processSmall2BigTask = async (data: TrainingDataType, phaseStartTime: Date
         lockTime: addMinutes(new Date(), -9)
       }
     );
-    if (data.retryCount <= 1) {
-      pushCollectionUpdateJob({
-        collectionId: String(data.collectionId),
-        datasetId: String(data.datasetId),
-        teamId: String(data.teamId)
-      });
-    }
+    pushCollectionUpdateJob({
+      collectionId: String(data.collectionId),
+      datasetId: String(data.datasetId),
+      teamId: String(data.teamId)
+    });
   }
 };
 

@@ -620,13 +620,11 @@ const runParseQueue = async ({
             lockTime: addMinutes(new Date(), -10)
           }
         );
-        if (data.retryCount <= 1) {
-          pushCollectionUpdateJob({
-            collectionId: String(data.collectionId),
-            datasetId: String(data.datasetId),
-            teamId: String(data.teamId)
-          });
-        }
+        pushCollectionUpdateJob({
+          collectionId: String(data.collectionId),
+          datasetId: String(data.datasetId),
+          teamId: String(data.teamId)
+        });
 
         await delay(100);
       }

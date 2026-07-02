@@ -277,13 +277,11 @@ export async function generateQA(): Promise<any> {
             errorMsg: getErrText(err, 'unknown error')
           }
         );
-        if (data.retryCount <= 1) {
-          pushCollectionUpdateJob({
-            collectionId: String(data.collectionId),
-            datasetId: String(data.datasetId),
-            teamId: String(data.teamId)
-          });
-        }
+        pushCollectionUpdateJob({
+          collectionId: String(data.collectionId),
+          datasetId: String(data.datasetId),
+          teamId: String(data.teamId)
+        });
 
         await delay(100);
       }
