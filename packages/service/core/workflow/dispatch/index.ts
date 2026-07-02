@@ -1089,6 +1089,10 @@ export class WorkflowQueue {
       if (stepSpan && this.isRootRuntime && mode === 'chat' && isLangfuseEnabled()) {
         stepSpan.setAttribute('langfuse.trace.name', 'message');
         stepSpan.setAttribute(
+          'langfuse.observation.metadata.app_id',
+          String(this.data.runningAppInfo.id)
+        );
+        stepSpan.setAttribute(
           'langfuse.observation.input',
           JSON.stringify(filterLangfuseNodeInput(params))
         );
