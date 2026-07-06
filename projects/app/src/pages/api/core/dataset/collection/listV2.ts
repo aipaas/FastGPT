@@ -230,13 +230,19 @@ async function handler(
   }
 
   // Get dataset type to check if it's database or structureDocument
-  const dataset = await MongoDataset.findById(datasetId).select('type').lean();
+  const dataset = await MongoDataset.findById(datasetId).select('type apiDatasetServer').lean();
   const isDatabaseDataset = dataset?.type === DatasetTypeEnum.database;
   const isStructureDocument = dataset?.type === DatasetTypeEnum.structureDocument;
 
   // 团队所有者跳过 collection 级别权限过滤
   const { permission: tmbPermission } = await getTmbInfoByTmbId({ tmbId });
-  const isTeamOwner = tmbPermission.isOwner;
+  // apiDataset 开启权限同步时，团队所有者不绕过鉴权（仅保留创建者 owner），与 authDatasetByTmbId 逻辑一致
+  const isApiDatasetWithPermissionSync =
+    dataset?.type === DatasetTypeEnum.apiDataset &&
+    !!(dataset?.apiDatasetServer as any)?.apiServer?.permissionSync;
+  const isTeamOwner = isApiDatasetWithPermissionSync
+    ? false
+    : tmbPermission.isOwner;
 
   // 计算当前目录层级的父级权限：
   // - 根目录（parentId=null）：使用 dataset 权限
