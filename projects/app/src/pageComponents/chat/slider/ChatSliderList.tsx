@@ -167,7 +167,9 @@ const ChatSliderList = ({ isShareMode }: Props) => {
                   </Box>
                 )}
                 <Box className="more" display={['block', 'none']}>
+                  {/* offset=[0,0] 消除按钮与浮层菜单之间的默认 5px 间隙，避免鼠标穿越死区导致菜单关闭 */}
                   <MyMenu
+                    offset={[0, 0]}
                     Button={
                       <IconButton
                         size={'xs'}
@@ -184,6 +186,7 @@ const ChatSliderList = ({ isShareMode }: Props) => {
                               ? t('common:core.chat.Unpin')
                               : t('common:core.chat.Pin'),
                             icon: 'core/chat/setTopLight',
+                            type: 'grayBg',
                             onClick: () => {
                               onUpdateHistory({
                                 chatId: item.id,
@@ -195,6 +198,7 @@ const ChatSliderList = ({ isShareMode }: Props) => {
                           {
                             label: t('common:custom_title'),
                             icon: 'common/customTitleLight',
+                            type: 'grayBg',
                             onClick: () => {
                               onOpenModal({
                                 defaultVal: item.customTitle || item.title,
