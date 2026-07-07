@@ -22,12 +22,21 @@ interface DemoCase {
 }
 
 const DEMO_QUERIES: DemoCase[] = [
-  // {
-  //   name: '简单查询',
-  //   question: '在不知道防火墙 IP 地址的情况下如何登录防火墙',
-  //   chatHistory: [],
-  //   priorContext: 'alias: NGFW, 防火墙, NGAF, NSF, Network Secure, Sangfor NSF'
-  // },
+  {
+    name: '简单查询',
+    question: 'How to configure bridge mode in 8.0.107?',
+    chatHistory: [],
+    priorContext:
+      'std-wrod\talias-words\nNGFW: 防火墙, NGAF, NSF, Network Secure, Sangfor NSF, AF\nlayer 2 mode: bridge mode'
+  },
+  {
+    name: '简单查询2',
+    question: '在不知道防火墙 IP 地址的情况下如何登录防火墙？',
+    chatHistory: [],
+    priorContext:
+      'std-wrod\talias-words\nNGFW: 防火墙, NGAF, NSF, Network Secure, Sangfor NSF, AF\nlayer 2 mode: bridge mode'
+  },
+  // Is it possible to upgrade the NGAF WITH HA with no downtime?
   {
     name: '追问-格式化',
     question: '整理成 Markdown 表格',
@@ -297,13 +306,18 @@ async function main() {
   for (const caseData of DEMO_QUERIES) {
     const result = await runSingle(agent, caseData);
     const isRefuseCase = caseData.name === '不相关查询';
+    // 格式化追问不搜索——done 即成功
+    const isReformattingFollowup =
+      result?.playbook === 'followup_query' && result?.searchCount === 0;
     const success =
       result &&
       (isRefuseCase
         ? result.chunks.length === 0
-        : searchOnly
-          ? result.chunks.length > 0
-          : !!result.answer);
+        : isReformattingFollowup
+          ? !result.refuse
+          : searchOnly
+            ? result.chunks.length > 0
+            : !!result.answer);
     if (success) {
       passed++;
     } else {

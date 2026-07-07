@@ -64,14 +64,24 @@ function filterToolsByPlaybook(playbook: string, noSearch?: boolean): ToolDefini
 class Semaphore {
   private permits: number;
   private waiting: Array<() => void> = [];
-  constructor(n: number) { this.permits = n; }
+  constructor(n: number) {
+    this.permits = n;
+  }
   async acquire(): Promise<void> {
-    if (this.permits > 0) { this.permits--; return; }
-    return new Promise<void>((resolve) => { this.waiting.push(resolve); });
+    if (this.permits > 0) {
+      this.permits--;
+      return;
+    }
+    return new Promise<void>((resolve) => {
+      this.waiting.push(resolve);
+    });
   }
   release(): void {
-    if (this.waiting.length > 0) { this.waiting.shift()!(); }
-    else { this.permits++; }
+    if (this.waiting.length > 0) {
+      this.waiting.shift()!();
+    } else {
+      this.permits++;
+    }
   }
 }
 
@@ -172,7 +182,9 @@ async function retryWithGuidance(
     const allowedSet = new Set(allowed.map((t) => t.function.name));
     if (guidedToolCalls.some((tc) => !allowedSet.has(tc.function.name))) {
       guidedToolCalls = guidedToolCalls.filter((tc) => allowedSet.has(tc.function.name));
-      logger?.warn(`[agent] guidance retry dropped disallowed tools, remaining: ${guidedToolCalls.map((t) => t.function.name).join(',') || 'none'}`);
+      logger?.warn(
+        `[agent] guidance retry dropped disallowed tools, remaining: ${guidedToolCalls.map((t) => t.function.name).join(',') || 'none'}`
+      );
     }
 
     if (guidedToolCalls.length === 0 && guidedResponse.content) {
@@ -768,7 +780,9 @@ export function createNativeAgentNode(
 
     // ── LLM 调用 + 重试 ──
     const filteredTools = filterToolsByPlaybook(state.playbook, ctx.followupNoSearch);
-    logger?.debug(`[auto_agent] tools=[${filteredTools.map(t => t.function.name).join(',')}] followupNoSearch=${ctx.followupNoSearch} playbook=${state.playbook}`);
+    logger?.debug(
+      `[auto_agent] tools=[${filteredTools.map((t) => t.function.name).join(',')}] followupNoSearch=${ctx.followupNoSearch} playbook=${state.playbook}`
+    );
     const retryResult = await callLLMWithRetry(
       providers.llm,
       state.messages,
@@ -1058,7 +1072,9 @@ export function createAutoAgentNode(
 
     // ── LLM 调用 + 重试 ──
     const filteredTools = filterToolsByPlaybook(state.playbook, ctx.followupNoSearch);
-    logger?.debug(`[auto_agent] tools=[${filteredTools.map(t => t.function.name).join(',')}] followupNoSearch=${ctx.followupNoSearch} playbook=${state.playbook}`);
+    logger?.debug(
+      `[auto_agent] tools=[${filteredTools.map((t) => t.function.name).join(',')}] followupNoSearch=${ctx.followupNoSearch} playbook=${state.playbook}`
+    );
     const retryResult = await callLLMWithRetry(
       providers.llm,
       state.messages,
@@ -1094,8 +1110,7 @@ export function createAutoAgentNode(
     // native 无返回时降级 text 解析
     if (toolCalls.length === 0 && response.content) {
       const ts = Date.now();
-      const parsedCalls = parseAllToolCalls(response.content)
-        .filter((c) => allowedSet.has(c.name));
+      const parsedCalls = parseAllToolCalls(response.content).filter((c) => allowedSet.has(c.name));
       toolCalls = parsedCalls.map((c, i) => ({
         id: `auto_call_${ts}_${i}_${Math.random().toString(36).substr(2, 9)}`,
         type: 'function' as const,
@@ -2409,7 +2424,8 @@ export function createPlanExecutorNode(
             const bestScoreMap = new Map<string, number>();
             for (const result of scoredResults) {
               for (const c of result) {
-                const s = (c as ChunkItem & { llm_sub_query_score?: number }).llm_sub_query_score ?? 0;
+                const s =
+                  (c as ChunkItem & { llm_sub_query_score?: number }).llm_sub_query_score ?? 0;
                 const existing = bestScoreMap.get(c.id) ?? 0;
                 if (s > existing) bestScoreMap.set(c.id, s);
               }
@@ -2562,7 +2578,9 @@ export function createSyncBlackboardNode(
       );
     }
 
-    ctx.logger?.debug(`[sync_blackboard] config=${!!config} tools=${toolNames?.length} lastAnswer=${!!ctx.lastAnswer}`);
+    ctx.logger?.debug(
+      `[sync_blackboard] config=${!!config} tools=${toolNames?.length} lastAnswer=${!!ctx.lastAnswer}`
+    );
 
     // 从 ctx 同步到 state
     // 注意：searchQueries 不在此同步，由 tools 节点通过 append reducer 正确累加。

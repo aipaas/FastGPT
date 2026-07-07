@@ -19,7 +19,7 @@ import type { LLMModelItemType, RerankModelItemType } from '@fastgpt/global/core
 import { reRankRecall } from '../../../../core/ai/rerank';
 import { addLog } from '../../../../common/system/log';
 import { parseReasoningContent } from '../../../ai/utils';
-import { stripThinkBlocks } from 'diting-rag-ts';
+import { stripThinkBlocks } from 'agentic-search-core';
 
 // 导入公共能力（从 capabilities.ts）
 import {
@@ -45,7 +45,7 @@ import type {
   MixedSearchOptions,
   FullTextSearchOptions,
   VectorSearchOptions
-} from 'diting-rag-ts';
+} from 'agentic-search-core';
 
 export interface FastGPTProvidersConfig {
   llmModel: string;
@@ -480,7 +480,8 @@ export function createFastGPTVectorSearchProvider(
           model: config.embedModel,
           limit: options.limit || 10,
           forbidCollectionIdList: [],
-          precomputedVectors: vectors
+          precomputedVectors: vectors,
+          textFilter: options.filter?.text || undefined
         });
 
         const chunks: ChunkResult[] = results.map((r) => ({
@@ -682,8 +683,10 @@ export function createFastGPTMixedSearchProvider(
 
       try {
         addLog.info(
-          `[MixedSearchProvider] query="${query}", datasetIds=${JSON.stringify(datasetIds)}, limit=${options.limit || 10}`
+          `[MixedSearchProvider] query="${query}", datasetIds=${JSON.stringify(datasetIds)}, limit=${options.limit || 10}${options.filter?.text ? `, textFilter="${options.filter.text}"` : ''}`
         );
+
+        const textFilter = options.filter?.text || undefined;
 
         // 使用 capabilities 中的 mixedRecall
         const result = await mixedRecall({
@@ -695,7 +698,8 @@ export function createFastGPTMixedSearchProvider(
           embeddingWeight: options.vectorWeight ?? 0.5,
           usingReRank: false,
           similarity: 0,
-          rerankWeight: 0.5
+          rerankWeight: 0.5,
+          textFilter
         });
 
         addLog.info(`[MixedSearchProvider] mixedRecall done: results=${result.results.length}`);

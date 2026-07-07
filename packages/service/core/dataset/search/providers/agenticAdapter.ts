@@ -4,7 +4,7 @@
  * 所有 FastGPT 平台特有字段从 providerMetadata 中读取
  */
 
-import type { ChunkItem } from 'diting-rag-ts';
+import type { ChunkItem } from 'agentic-search-core';
 import type { SearchDataResponseItemType } from '@fastgpt/global/core/dataset/type';
 
 type FastGPTChunkMeta = {

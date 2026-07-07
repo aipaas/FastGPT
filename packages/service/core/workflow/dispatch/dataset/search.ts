@@ -58,7 +58,7 @@ import { getNodeErrResponse } from '../utils';
 import { getDuckDBStoreConfig } from '../../../dataset/database/dative/utils';
 import { MongoApp } from '../../../app/schema';
 import { AppTypeEnum } from '@fastgpt/global/core/app/constants';
-import { detectLang } from 'diting-rag-ts';
+import { detectLang } from 'agentic-search-core';
 import type { VariableItemType } from '@fastgpt/global/core/app/type';
 import { ChatItemValueTypeEnum } from '@fastgpt/global/core/chat/constants';
 
@@ -681,6 +681,8 @@ export async function dispatchDatasetSearch(
           const preResolvedQuery =
             preComputedQueryExtension?.aiExtensionResult?.synonymRewriteResult?.coreferenceResolved;
           const preComputedQueries = preComputedQueryExtension?.aiExtensionResult?.extensionQueries;
+          const standardizedQuery =
+            preComputedQueryExtension?.aiExtensionResult?.synonymRewriteResult?.standardizedQuery;
 
           commonSearchResult = await agenticSearchDispatch({
             ...searchData,
@@ -692,6 +694,7 @@ export async function dispatchDatasetSearch(
             queryLanguage,
             // 预计算结果：只在有值时传入，避免空值覆盖 diting-rag-ts 内部逻辑
             ...(preResolvedQuery ? { preResolvedQuery } : {}),
+            ...(standardizedQuery ? { standardizedQuery } : {}),
             ...(preComputedQueries?.length ? { preComputedQueries } : {}),
             // 将 SQL 检索结果作为前置上下文传给 agent，使其能参考结构化数据后决定是否补充检索
             ...(searchRes.length > 0 ? { preSearchRes: searchRes } : {})

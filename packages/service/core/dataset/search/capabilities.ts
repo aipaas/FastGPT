@@ -19,11 +19,8 @@ import { datasetSearchResultConcat } from '@fastgpt/global/core/dataset/search/u
 import { hashStr } from '@fastgpt/global/common/string/tools';
 import { jiebaSplit, jiebaSplitWithCustomDict } from '../../../common/string/jieba/index';
 import { readFromSecondary } from '../../../common/mongo/utils';
-import type {
-  DatasetSearchModeEnum} from '@fastgpt/global/core/dataset/constants';
-import {
-  SearchScoreTypeEnum
-} from '@fastgpt/global/core/dataset/constants';
+import type { DatasetSearchModeEnum } from '@fastgpt/global/core/dataset/constants';
+import { SearchScoreTypeEnum } from '@fastgpt/global/core/dataset/constants';
 import type { SearchDataResponseItemType } from '@fastgpt/global/core/dataset/type';
 import type { DatasetDataSchemaType } from '@fastgpt/global/core/dataset/type';
 import type { DatasetCollectionSchemaType } from '@fastgpt/global/core/dataset/type';
@@ -32,11 +29,7 @@ import type { RerankModelItemType } from '@fastgpt/global/core/ai/model.d';
 import { addLog } from '../../../common/system/log';
 import { extractChunkSynonyms } from './synonym';
 import { MongoDatasetSynonymMapping } from '../synonym/mappingSchema';
-import {
-  MILVUS_ADDRESS,
-  PG_ADDRESS,
-  OCEANBASE_ADDRESS
-} from '../../../common/vectorDB/constants';
+import { MILVUS_ADDRESS, PG_ADDRESS, OCEANBASE_ADDRESS } from '../../../common/vectorDB/constants';
 import { MilvusCtrl } from '../../../common/vectorDB/milvus/index';
 import { milvusVersionManager } from '../../../common/vectorDB/milvus/version';
 
@@ -54,6 +47,9 @@ export interface RecallOptions {
   customWords?: string[];
   /** 预计算向量，提供时跳过 getVectorsByText 步骤，直接用于向量检索 */
   precomputedVectors?: number[][];
+  /** Milvus scalar filter expression applied as additional AND condition.
+   *  e.g. "NGFW" becomes 'and (text like "%NGFW%")' */
+  textFilter?: string;
 }
 
 export interface MultiQueryRecallResult {
@@ -73,6 +69,7 @@ export interface MixedRecallOptions extends RecallOptions {
   similarity?: number;
   rerankMethod?: any;
   rerankWeight?: number;
+  textFilter?: string;
 }
 
 export interface MixedRecallResult extends RecallResult {
@@ -86,7 +83,10 @@ export interface MixedRecallResult extends RecallResult {
 /**
  * 获取多个知识库的全部同义词词汇，作为 jieba 自定义词表
  */
-export async function getAllDatasetsSynonymWords(teamId: string, datasetIds: string[]): Promise<string[]> {
+export async function getAllDatasetsSynonymWords(
+  teamId: string,
+  datasetIds: string[]
+): Promise<string[]> {
   if (!datasetIds || datasetIds.length === 0) {
     return [];
   }
@@ -136,9 +136,7 @@ export async function getAllDatasetsSynonymWords(teamId: string, datasetIds: str
  * 向量检索
  * 将查询文本向量化后，从向量数据库检索相似文档
  */
-export async function embeddingRecall(
-  options: RecallOptions
-): Promise<RecallResult> {
+export async function embeddingRecall(options: RecallOptions): Promise<RecallResult> {
   const {
     teamId,
     datasetIds,
@@ -147,7 +145,8 @@ export async function embeddingRecall(
     limit,
     forbidCollectionIdList = [],
     filterCollectionIdList,
-    precomputedVectors
+    precomputedVectors,
+    textFilter
   } = options;
 
   // 若调用方已预先计算向量（如 VectorSearchProvider），跳过 embedding 步骤
@@ -177,7 +176,8 @@ export async function embeddingRecall(
         vector,
         limit,
         forbidCollectionIdList,
-        filterCollectionIdList
+        filterCollectionIdList,
+        textFilter
       });
     })
   );
@@ -190,10 +190,14 @@ export async function embeddingRecall(
     new Set(recallResults.map((item) => item.results.map((item) => item.id?.trim()).flat()).flat())
   );
 
-  addLog.debug(`[embeddingRecall] PG returned: indexDataIds=${indexDataIds.length}, collectionIds=${collectionIdList.length}`);
+  addLog.debug(
+    `[embeddingRecall] PG returned: indexDataIds=${indexDataIds.length}, collectionIds=${collectionIdList.length}`
+  );
   if (indexDataIds.length > 0) {
     addLog.debug(`[embeddingRecall] sample indexDataIds: ${indexDataIds.slice(0, 3).join(', ')}`);
-    addLog.debug(`[embeddingRecall] sample collectionIds: ${collectionIdList.slice(0, 3).join(', ')}`);
+    addLog.debug(
+      `[embeddingRecall] sample collectionIds: ${collectionIdList.slice(0, 3).join(', ')}`
+    );
   }
 
   const datasetDataSelectField =
@@ -222,14 +226,14 @@ export async function embeddingRecall(
             }
           });
         });
-        addLog.debug(`[embeddingRecall] MongoDB DatasetData: docs=${res.length}, indexMap=${map.size} (pgIds=${indexDataIds.length}, collIds=${collectionIdList.length})`);
+        addLog.debug(
+          `[embeddingRecall] MongoDB DatasetData: docs=${res.length}, indexMap=${map.size} (pgIds=${indexDataIds.length}, collIds=${collectionIdList.length})`
+        );
         return map;
       }),
-    MongoDatasetCollection.find(
-      { _id: { $in: collectionIdList } },
-      datasetCollectionSelectField,
-      { ...readFromSecondary }
-    )
+    MongoDatasetCollection.find({ _id: { $in: collectionIdList } }, datasetCollectionSelectField, {
+      ...readFromSecondary
+    })
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -299,7 +303,8 @@ export async function embeddingRecallPerQuery(
     model,
     limit,
     forbidCollectionIdList = [],
-    filterCollectionIdList
+    filterCollectionIdList,
+    textFilter
   } = options;
 
   if (limit === 0) {
@@ -322,7 +327,8 @@ export async function embeddingRecallPerQuery(
         vector,
         limit,
         forbidCollectionIdList,
-        filterCollectionIdList
+        filterCollectionIdList,
+        textFilter
       });
     })
   );
@@ -362,11 +368,9 @@ export async function embeddingRecallPerQuery(
         });
         return map;
       }),
-    MongoDatasetCollection.find(
-      { _id: { $in: collectionIdList } },
-      datasetCollectionSelectField,
-      { ...readFromSecondary }
-    )
+    MongoDatasetCollection.find({ _id: { $in: collectionIdList } }, datasetCollectionSelectField, {
+      ...readFromSecondary
+    })
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -380,51 +384,53 @@ export async function embeddingRecallPerQuery(
   // 每个 query 独立转换结果，保留 2D 结构
   const results = recallResults.map((queryResult) => {
     const set = new Set<string>();
-    return queryResult.results
-      .map((item, index) => {
-        const collection = collectionMaps.get(String(item.collectionId));
-        if (!collection) {
-          console.log('Collection is not found', item);
-          return null;
-        }
-        const data = dataMaps.get(String(item.id));
-        if (!data) {
-          console.log('Data is not found', item);
-          return null;
-        }
+    return (
+      queryResult.results
+        .map((item, index) => {
+          const collection = collectionMaps.get(String(item.collectionId));
+          if (!collection) {
+            console.log('Collection is not found', item);
+            return null;
+          }
+          const data = dataMaps.get(String(item.id));
+          if (!data) {
+            console.log('Data is not found', item);
+            return null;
+          }
 
-        // 提取该 chunk 的同义词映射
-        const synonymMappings = extractChunkSynonyms(data, String(item.id));
+          // 提取该 chunk 的同义词映射
+          const synonymMappings = extractChunkSynonyms(data, String(item.id));
 
-        return {
-          id: String(data._id),
-          updateTime: data.updateTime,
-          ...formatDatasetDataValue({
-            q: data.q,
-            a: data.a,
-            imageId: data.imageId,
-            imageDescMap: data.imageDescMap
-          }),
-          chunkIndex: data.chunkIndex,
-          datasetId: String(data.datasetId),
-          collectionId: String(data.collectionId),
-          ...getCollectionSourceData(collection),
-          score: [{ type: SearchScoreTypeEnum.embedding, value: item?.score || 0, index }],
-          metadata: data.metadata,
-          synonymMappings: synonymMappings.length > 0 ? synonymMappings : undefined
-        } as SearchDataResponseItemType;
-      })
-      // 同一路召回中每个 data id 只保留一份（取最高排名）
-      .filter((item): item is SearchDataResponseItemType => {
-        if (!item) return false;
-        if (set.has(item.id)) return false;
-        set.add(item.id);
-        return true;
-      })
-      .map((item, index) => ({
-        ...item,
-        score: item.score.map((s) => ({ ...s, index }))
-      }));
+          return {
+            id: String(data._id),
+            updateTime: data.updateTime,
+            ...formatDatasetDataValue({
+              q: data.q,
+              a: data.a,
+              imageId: data.imageId,
+              imageDescMap: data.imageDescMap
+            }),
+            chunkIndex: data.chunkIndex,
+            datasetId: String(data.datasetId),
+            collectionId: String(data.collectionId),
+            ...getCollectionSourceData(collection),
+            score: [{ type: SearchScoreTypeEnum.embedding, value: item?.score || 0, index }],
+            metadata: data.metadata,
+            synonymMappings: synonymMappings.length > 0 ? synonymMappings : undefined
+          } as SearchDataResponseItemType;
+        })
+        // 同一路召回中每个 data id 只保留一份（取最高排名）
+        .filter((item): item is SearchDataResponseItemType => {
+          if (!item) return false;
+          if (set.has(item.id)) return false;
+          set.add(item.id);
+          return true;
+        })
+        .map((item, index) => ({
+          ...item,
+          score: item.score.map((s) => ({ ...s, index }))
+        }))
+    );
   });
 
   return { results, tokens };
@@ -510,11 +516,9 @@ export async function fullTextRecall(options: RecallOptions): Promise<RecallResu
   );
 
   const [dataMaps, collectionMaps] = await Promise.all([
-    MongoDatasetData.find(
-      { _id: { $in: dataIds } },
-      datasetDataSelectField,
-      { ...readFromSecondary }
-    )
+    MongoDatasetData.find({ _id: { $in: dataIds } }, datasetDataSelectField, {
+      ...readFromSecondary
+    })
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetDataSchemaType>();
@@ -523,11 +527,9 @@ export async function fullTextRecall(options: RecallOptions): Promise<RecallResu
         });
         return map;
       }),
-    MongoDatasetCollection.find(
-      { _id: { $in: collectionIds } },
-      datasetCollectionSelectField,
-      { ...readFromSecondary }
-    )
+    MongoDatasetCollection.find({ _id: { $in: collectionIds } }, datasetCollectionSelectField, {
+      ...readFromSecondary
+    })
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -591,9 +593,17 @@ export async function fullTextRecallFromMilvus(options: {
   limit: number;
   forbidCollectionIdList: string[];
   filterCollectionIdList?: string[];
+  textFilter?: string;
 }): Promise<{ results: SearchDataResponseItemType[][] }> {
-  const { teamId, datasetIds, queries, limit, forbidCollectionIdList, filterCollectionIdList } =
-    options;
+  const {
+    teamId,
+    datasetIds,
+    queries,
+    limit,
+    forbidCollectionIdList,
+    filterCollectionIdList,
+    textFilter
+  } = options;
 
   const datasetDataSelectField =
     '_id datasetId collectionId updateTime q a imageId imageDescMap chunkIndex indexes metadata';
@@ -611,7 +621,8 @@ export async function fullTextRecallFromMilvus(options: {
         query,
         limit,
         forbidCollectionIdList,
-        filterCollectionIdList
+        filterCollectionIdList,
+        textFilter
       });
     })
   );
@@ -624,11 +635,9 @@ export async function fullTextRecallFromMilvus(options: {
   );
 
   const [dataMap, collectionMaps] = await Promise.all([
-    MongoDatasetData.find(
-      { 'indexes.dataId': { $in: vectorIds } },
-      datasetDataSelectField,
-      { ...readFromSecondary }
-    )
+    MongoDatasetData.find({ 'indexes.dataId': { $in: vectorIds } }, datasetDataSelectField, {
+      ...readFromSecondary
+    })
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetDataSchemaType>();
@@ -655,19 +664,19 @@ export async function fullTextRecallFromMilvus(options: {
   const results = recallResults.map((queryResults) => {
     return queryResults
       .map((item, index) => {
-          const collection = collectionMaps.get(String(item.collectionId));
-          if (!collection) {
-            console.log('Collection is not found', item);
-            return null;
-          }
+        const collection = collectionMaps.get(String(item.collectionId));
+        if (!collection) {
+          console.log('Collection is not found', item);
+          return null;
+        }
 
-          const data = dataMap.get(String(item.id));
-          if (!data) {
-            console.log('Data is not found', item);
-            return null;
-          }
+        const data = dataMap.get(String(item.id));
+        if (!data) {
+          console.log('Data is not found', item);
+          return null;
+        }
 
-          const synonymMappings = extractChunkSynonyms(data, String(item.id));
+        const synonymMappings = extractChunkSynonyms(data, String(item.id));
 
         return {
           id: String(data._id),
@@ -744,7 +753,11 @@ export async function fullTextRecallFromMongo(options: {
                     }
                   }
                 : forbidCollectionIdList?.length
-                  ? { collectionId: { $nin: forbidCollectionIdList.map((id) => new Types.ObjectId(id)) } }
+                  ? {
+                      collectionId: {
+                        $nin: forbidCollectionIdList.map((id) => new Types.ObjectId(id))
+                      }
+                    }
                   : {})
             }
           },
@@ -765,22 +778,18 @@ export async function fullTextRecallFromMongo(options: {
   );
 
   const [dataMaps, collectionMaps] = await Promise.all([
-    MongoDatasetData.find(
-      { _id: { $in: dataIds } },
-      datasetDataSelectField,
-      { ...readFromSecondary }
-    )
+    MongoDatasetData.find({ _id: { $in: dataIds } }, datasetDataSelectField, {
+      ...readFromSecondary
+    })
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetDataSchemaType>();
         res.forEach((item) => map.set(String(item._id), item));
         return map;
       }),
-    MongoDatasetCollection.find(
-      { _id: { $in: collectionIds } },
-      datasetCollectionSelectField,
-      { ...readFromSecondary }
-    )
+    MongoDatasetCollection.find({ _id: { $in: collectionIds } }, datasetCollectionSelectField, {
+      ...readFromSecondary
+    })
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -897,9 +906,18 @@ export async function milvusHybridRecall(options: {
   limit: number;
   forbidCollectionIdList: string[];
   filterCollectionIdList?: string[];
+  textFilter?: string;
 }): Promise<{ results: SearchDataResponseItemType[][]; tokens: number }> {
-  const { teamId, datasetIds, queries, model, limit, forbidCollectionIdList, filterCollectionIdList } =
-    options;
+  const {
+    teamId,
+    datasetIds,
+    queries,
+    model,
+    limit,
+    forbidCollectionIdList,
+    filterCollectionIdList,
+    textFilter
+  } = options;
 
   const datasetDataSelectField =
     '_id datasetId collectionId updateTime q a imageId imageDescMap chunkIndex indexes metadata';
@@ -923,7 +941,8 @@ export async function milvusHybridRecall(options: {
         query: queries[index],
         limit,
         forbidCollectionIdList,
-        filterCollectionIdList
+        filterCollectionIdList,
+        textFilter
       });
     })
   );
@@ -936,11 +955,9 @@ export async function milvusHybridRecall(options: {
   );
 
   const [dataMap, collectionMaps] = await Promise.all([
-    MongoDatasetData.find(
-      { 'indexes.dataId': { $in: vectorIds } },
-      datasetDataSelectField,
-      { ...readFromSecondary }
-    )
+    MongoDatasetData.find({ 'indexes.dataId': { $in: vectorIds } }, datasetDataSelectField, {
+      ...readFromSecondary
+    })
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetDataSchemaType>();
@@ -1043,7 +1060,7 @@ export async function rerank(
 
   const documents = results.map((r) => ({
     id: r.id,
-    text: r.q && r.a ? `${r.q}\n${r.a}` : (r.q || r.a || '')
+    text: r.q && r.a ? `${r.q}\n${r.a}` : r.q || r.a || ''
   }));
 
   try {
@@ -1179,9 +1196,7 @@ export function dedupeByContent(
  * 混合检索
  * 向量检索 + 全文检索 + RRF 融合 + 重排（可选）
  */
-export async function mixedRecall(
-  options: MixedRecallOptions
-): Promise<MixedRecallResult> {
+export async function mixedRecall(options: MixedRecallOptions): Promise<MixedRecallResult> {
   const {
     teamId,
     datasetIds,
@@ -1195,7 +1210,8 @@ export async function mixedRecall(
     rerankMethod,
     rerankWeight = 0.5,
     forbidCollectionIdList = [],
-    filterCollectionIdList
+    filterCollectionIdList,
+    textFilter
   } = options;
 
   const startTime = Date.now();
@@ -1209,7 +1225,8 @@ export async function mixedRecall(
       model,
       limit,
       forbidCollectionIdList,
-      filterCollectionIdList
+      filterCollectionIdList,
+      textFilter
     }),
     fullTextRecall({
       teamId,

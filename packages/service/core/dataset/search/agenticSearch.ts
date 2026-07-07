@@ -3,9 +3,9 @@
  * 调用 diting-rag-ts 的 createAgenticSearch 实现多轮智能检索
  */
 
-import { createAgenticSearch, createLogger, LogLevel } from 'diting-rag-ts';
-import type { AgenticSearchResult } from 'diting-rag-ts';
-import { detectLang } from 'diting-rag-ts';
+import { createAgenticSearch, createLogger, LogLevel } from 'agentic-search-core';
+import type { AgenticSearchResult } from 'agentic-search-core';
+import { detectLang } from 'agentic-search-core';
 import { chunkItemsToSearchResults } from './providers/agenticAdapter';
 import { createFastGPTProviders } from './providers/fastgptProviders';
 import { defaultSearchDatasetData, type SearchDatasetDataResponse } from './controller';
@@ -23,6 +23,7 @@ import type { ChatItemType } from '@fastgpt/global/core/chat/type';
 import { ChatRoleEnum } from '@fastgpt/global/core/chat/constants';
 import type { SearchDataResponseItemType } from '@fastgpt/global/core/dataset/type';
 import { formatAgenticLabel, getSearchingFallback } from './agenticSearchLabels';
+import { getSynonymMappings } from './utils';
 
 // 本地定义 AgentEvent 类型（避免依赖 diting-rag-ts 新版 dist）
 type AgentEvent = {
@@ -41,6 +42,10 @@ export type AgenticSearchDispatchProps = SearchDatasetDataProps & {
   workflowStreamResponse?: WorkflowResponseType;
   /** 调用方预先做过指代消解/同义词标准化的查询，优先作为 diting-rag-ts 的入口 query */
   preResolvedQuery?: string;
+  /** 同义词归一化后的查询（来自 synonymRewriteResult.standardizedQuery），含 KB 标准术语 */
+  standardizedQuery?: string;
+  /** KB 同义词映射表（标准化词 → 变体列表）。传入后 agent 用来做术语标准化，不重复获取 */
+  synonymDict?: Record<string, string[]>;
   /** 调用方预先计算的 query 变体列表，diting-rag-ts 用来跳过内部 query_rewrite LLM 调用 */
   preComputedQueries?: string[];
   /** 调用方在 agenticSearch 之前已检索到的结果（如 SQL 结构化数据），作为 priorContext 传给 agent */
@@ -146,6 +151,8 @@ export async function agenticSearchDispatch(
     histories,
     limit: maxTokens,
     preResolvedQuery,
+    standardizedQuery,
+    synonymDict: passedSynonymDict,
     preComputedQueries,
     preSearchRes,
     queryLanguage
@@ -191,9 +198,8 @@ export async function agenticSearchDispatch(
         fullTextSearch: providers.fullTextSearch,
         mixedSearch: providers.mixedSearch,
         reranker: providers.reranker,
-        logger // 注入 logger，使 nodes.ts 内部日志生效
+        logger // 注入 logger，使 agent 内部日志生效
       },
-      logger,
       config: {
         searchMode: 'mixedRecall',
         tokenBudget: maxTokens || 5000,
@@ -228,13 +234,34 @@ export async function agenticSearchDispatch(
     let finalResult: AgenticSearchResult | undefined;
     let accumulatedReasoningText = '';
 
-    // 将预先检索到的结果（如 SQL 数据）格式化为 priorContext 文本，供 diting-rag-ts agent 参考
-    const priorContext = preSearchRes?.length
-      ? formatPreSearchResAsContext(preSearchRes)
-      : undefined;
+    // 获取 KB 同义词映射表（如 "NGFW" ↔ "防火墙,NGAF,NSF"），使 agent 在
+    // 生成 @search queries 时参考标准术语而非自造英文词（如 "firewall"）。
+    // 若 workflow dispatch 已拉取并通过 props 传入则复用，否则在此获取。
+    const synonymDict =
+      passedSynonymDict && Object.keys(passedSynonymDict).length > 0
+        ? passedSynonymDict
+        : (
+            await getSynonymMappings({ teamId, datasetIds, query: agentQuery }).catch((e) => {
+              addLog.warn('[AgenticSearch] Failed to fetch synonym mappings', { error: e });
+              return { synonymDict: {} as Record<string, string[]>, synonymFileIds: [] };
+            })
+          ).synonymDict;
 
-    // DB 采样语言分布，用于初始化 LanguageTracker（不阻塞主检索流程）
+    // DB 采样语言分布，用于初始化 LanguageTracker
     const langSample = await sampleLanguageDistribution(datasetIds);
+
+    // 将同义词表格式化为结构化提示（agent 在 Search Hints 中可见）
+    const entries = Object.entries(synonymDict);
+    const synonymHints =
+      entries.length > 0
+        ? 'KB Synonym Dictionary (use these standardized terms in @search queries):\n' +
+          entries.map(([std, aliases]) => `  ${std} ← ${aliases.join(', ')}`).join('\n')
+        : '';
+
+    // 将预先检索到的结果（如 SQL 数据）格式化为 priorContext 文本
+    const preSearchContext = preSearchRes?.length ? formatPreSearchResAsContext(preSearchRes) : '';
+
+    const priorContext = [synonymHints, preSearchContext].filter(Boolean).join('\n\n') || undefined;
 
     const stream = agent.stream({
       query: agentQuery,

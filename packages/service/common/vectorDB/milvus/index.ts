@@ -234,8 +234,15 @@ export class MilvusCtrl implements VectorControllerType {
   };
   embRecall: VectorControllerType['embRecall'] = async (props) => {
     const client = await this.getClient();
-    const { teamId, datasetIds, vector, limit, forbidCollectionIdList, filterCollectionIdList } =
-      props;
+    const {
+      teamId,
+      datasetIds,
+      vector,
+      limit,
+      forbidCollectionIdList,
+      filterCollectionIdList,
+      textFilter
+    } = props;
 
     // Forbid collection
     const formatForbidCollectionIdList = (() => {
@@ -266,7 +273,7 @@ export class MilvusCtrl implements VectorControllerType {
     }
 
     const filterStr =
-      `(teamId == "${teamId}") and (datasetId in [${datasetIds.map((id) => `"${id}"`).join(',')}]) ${collectionIdQuery} ${forbidColQuery}`.trim();
+      `(teamId == "${teamId}") and (datasetId in [${datasetIds.map((id) => `"${id}"`).join(',')}]) ${collectionIdQuery} ${forbidColQuery}${textFilter ? ` and (text like "%${textFilter.replace(/"/g, '\\"')}%")` : ''}`.trim();
 
     const searchResult = await retryFn(() =>
       client.search({
@@ -301,7 +308,8 @@ export class MilvusCtrl implements VectorControllerType {
     query,
     limit,
     forbidCollectionIdList,
-    filterCollectionIdList
+    filterCollectionIdList,
+    textFilter
   }: {
     teamId: string;
     datasetIds: string[];
@@ -309,6 +317,7 @@ export class MilvusCtrl implements VectorControllerType {
     limit: number;
     forbidCollectionIdList: string[];
     filterCollectionIdList?: string[];
+    textFilter?: string;
   }): Promise<
     Array<{
       id: string;
@@ -352,7 +361,7 @@ export class MilvusCtrl implements VectorControllerType {
     const { results } = await retryFn(() =>
       client.search({
         collection_name: DatasetVectorTableName,
-        filter: `(teamId == "${teamId}") and (datasetId in [${datasetIds.map((id) => `"${id}"`).join(',')}]) ${collectionIdQuery} ${forbidColQuery}`,
+        filter: `(teamId == "${teamId}") and (datasetId in [${datasetIds.map((id) => `"${id}"`).join(',')}]) ${collectionIdQuery} ${forbidColQuery}${textFilter ? ` and (text like "%${textFilter.replace(/"/g, '\\"')}%")` : ''}`,
         output_fields: ['id', 'collectionId'],
         anns_field: 'sparse', // BM25 Function 生成的稀疏向量字段
         data: [query], // 直接传入原始文本，Milvus 自动转换为稀疏向量
@@ -383,7 +392,8 @@ export class MilvusCtrl implements VectorControllerType {
     query,
     limit,
     forbidCollectionIdList,
-    filterCollectionIdList
+    filterCollectionIdList,
+    textFilter
   }: {
     teamId: string;
     datasetIds: string[];
@@ -392,6 +402,7 @@ export class MilvusCtrl implements VectorControllerType {
     limit: number;
     forbidCollectionIdList: string[];
     filterCollectionIdList?: string[];
+    textFilter?: string;
   }): Promise<
     Array<{
       id: string;
@@ -432,7 +443,7 @@ export class MilvusCtrl implements VectorControllerType {
       client.search({
         collection_name: DatasetVectorTableName,
         limit,
-        filter: `(teamId == "${teamId}") and (datasetId in [${datasetIds.map((id) => `"${id}"`).join(',')}]) ${collectionIdQuery} ${forbidColQuery}`,
+        filter: `(teamId == "${teamId}") and (datasetId in [${datasetIds.map((id) => `"${id}"`).join(',')}]) ${collectionIdQuery} ${forbidColQuery}${textFilter ? ` and (text like "%${textFilter.replace(/"/g, '\\"')}%")` : ''}`,
         output_fields: ['id', 'collectionId'],
         data: [
           {

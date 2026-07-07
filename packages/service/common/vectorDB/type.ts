@@ -65,7 +65,9 @@ export const EmbeddingRecallCtrlPropsSchema = z.object({
   limit: z.number(),
   forbidCollectionIdList: z.array(z.string()),
   filterCollectionIdList: z.array(z.string()).optional(),
-  retry: z.number().optional()
+  retry: z.number().optional(),
+  /** Milvus scalar filter string appended as AND condition */
+  textFilter: z.string().optional()
 });
 export type EmbeddingRecallCtrlPropsType = z.infer<typeof EmbeddingRecallCtrlPropsSchema>;
 

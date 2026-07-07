@@ -581,13 +581,21 @@ function _getConcurrency(): number {
 
 function _acquire(): Promise<void> {
   if (_permits === undefined) _permits = _getConcurrency();
-  if (_permits > 0) { _permits--; return Promise.resolve(); }
-  return new Promise<void>((resolve) => { _waiting.push(resolve); });
+  if (_permits > 0) {
+    _permits--;
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    _waiting.push(resolve);
+  });
 }
 
 function _release(): void {
-  if (_waiting.length > 0) { _waiting.shift()!(); }
-  else { _permits++; }
+  if (_waiting.length > 0) {
+    _waiting.shift()!();
+  } else {
+    _permits++;
+  }
 }
 
 // ============================================================
@@ -688,14 +696,15 @@ export async function subQueryFilter(
   for (let j = 0; j < chunks.length; j++) {
     const chunk = chunks[j];
     const score = scores[j];
-    (chunk as ChunkItem & {
-      llm_sub_query_score: number;
-      llm_sub_query_text: string;
-      llm_sub_query_playbook: string;
-    }).llm_sub_query_score = score;
+    (
+      chunk as ChunkItem & {
+        llm_sub_query_score: number;
+        llm_sub_query_text: string;
+        llm_sub_query_playbook: string;
+      }
+    ).llm_sub_query_score = score;
     (chunk as ChunkItem & { llm_sub_query_text: string }).llm_sub_query_text = subQuery;
-    (chunk as ChunkItem & { llm_sub_query_playbook: string }).llm_sub_query_playbook =
-      playbookName;
+    (chunk as ChunkItem & { llm_sub_query_playbook: string }).llm_sub_query_playbook = playbookName;
     scored.push({ ...chunk, _stage1Score: score });
   }
 
