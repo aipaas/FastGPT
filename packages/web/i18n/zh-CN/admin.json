@@ -369,6 +369,8 @@
   "wechat_publish_channel_desc": "关闭后，发布渠道中不再显示公众号发布渠道",
   "wecom_publish_channel": "企业微信发布渠道",
   "wecom_publish_channel_desc": "关闭后，发布渠道中不再显示企业微信发布渠道",
+  "wechat_personal_publish_channel": "微信个人号发布渠道",
+  "wechat_personal_publish_channel_desc": "关闭后，发布渠道中不再显示微信个人号发布渠道",
   "content_security_review": "内容安全审查",
   "baidu_security_id": "百度安全 id",
   "baidu_security_secret": "百度安全 secret",

@@ -369,6 +369,8 @@
   "wechat_publish_channel_desc": "If disabled, WeChat official account will no longer be displayed in publishing channels.",
   "wecom_publish_channel": "WeCom publishing channel",
   "wecom_publish_channel_desc": "After closing, WeCom publishing channel will no longer be displayed in publishing channels.",
+  "wechat_personal_publish_channel": "WeChat personal account",
+  "wechat_personal_publish_channel_desc": "If disabled, WeChat personal account will no longer be displayed in publishing channels.",
   "content_security_review": "Content security audit",
   "baidu_security_id": "Baidu security ID",
   "baidu_security_secret": "Baidu security secret",
