@@ -42,7 +42,7 @@ const PopoverConfirm = ({
     const map = {
       info: {
         variant: 'primary',
-        icon: 'common/confirm/commonTip'
+        icon: 'common/confirm/info'
       },
       delete: {
         variant: 'dangerFill',
