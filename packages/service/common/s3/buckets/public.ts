@@ -115,27 +115,6 @@ export class S3PublicBucket extends S3BaseBucket {
           error
         });
       });
-
-    externalClient
-      ?.ensureBucket()
-      .then(() => {
-        if (!(externalClient instanceof MinioStorageAdapter)) {
-          return;
-        }
-
-        externalClient.ensurePublicBucketPolicy().catch((error) => {
-          logger.warn('Failed to ensure external public bucket policy', {
-            bucketName: externalClient.bucketName,
-            error
-          });
-        });
-      })
-      .catch((error) => {
-        logger.error('Failed to ensure external public bucket exists', {
-          bucketName: externalClient.bucketName,
-          error
-        });
-      });
   }
 
   createPublicUrl(objectKey: string): string {
