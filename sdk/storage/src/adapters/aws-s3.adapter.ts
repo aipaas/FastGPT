@@ -45,6 +45,8 @@ import type { Readable } from 'node:stream';
 import { camelCase, chunk, isNotNil, kebabCase, trim } from 'es-toolkit';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { DEFAULT_PRESIGNED_URL_EXPIRED_SECONDS } from '../constants';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
+import http from 'node:http';
 
 export class AwsS3StorageAdapter implements IStorage {
   protected readonly client: S3Client;
@@ -58,12 +60,23 @@ export class AwsS3StorageAdapter implements IStorage {
       throw new Error('Invalid storage vendor');
     }
 
+    const httpAgent = new http.Agent({
+      keepAlive: true,
+      maxSockets: 100,
+      keepAliveMsecs: 30000
+    });
+
     this.client = new S3Client({
       region: options.region,
       credentials: options.credentials,
       endpoint: options.endpoint,
       forcePathStyle: options.forcePathStyle,
-      maxAttempts: options.maxRetries
+      maxAttempts: options.maxRetries,
+      requestHandler: new NodeHttpHandler({
+        connectionTimeout: 10000,
+        socketTimeout: 30000,
+        httpAgent
+      })
     });
   }
 
