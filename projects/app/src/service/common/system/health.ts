@@ -32,9 +32,11 @@ export const instrumentationCheck = async () => {
         throw new Error('Root key is invalid');
       }
     } catch (error) {
-      const message = `[${InitialErrorEnum.PRO_ERROR}]: ${getErrText(error)}`;
-      console.error(message, { error });
-      return Promise.reject(message);
+      // License invalid/expired or Pro server unreachable - fall back to community mode
+      logger.warn('Pro license check failed, falling back to community mode', {
+        error: getErrText(error)
+      });
+      global.feConfigs.isPlus = false;
     }
   }
 

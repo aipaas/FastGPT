@@ -173,7 +173,17 @@ export async function initSystemConfig() {
         ...defaultFeConfigs.limit,
         ...(fastgptConfig.feConfigs?.limit || {})
       },
-      isPlus: !!licenseData,
+      isPlus: (() => {
+        if (!licenseData) return false;
+        if (licenseData.expiredTime && new Date(licenseData.expiredTime) < new Date()) {
+          logger.warn('License has expired, falling back to community mode', {
+            expiredTime: licenseData.expiredTime,
+            company: licenseData.company
+          });
+          return false;
+        }
+        return true;
+      })(),
       hideChatCopyrightSetting: process.env.HIDE_CHAT_COPYRIGHT_SETTING === 'true',
       show_aiproxy: !!process.env.AIPROXY_API_ENDPOINT,
       show_coupon: process.env.SHOW_COUPON === 'true',
