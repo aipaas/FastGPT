@@ -130,7 +130,8 @@ const sizeMapStyle: Record<
       w: '14px'
     },
     labelStyle: {
-      fontSize: 'mini'
+      fontSize: 'mini',
+      lineHeight: 'base' // 防止继承父级异常 lineHeight（如 ChatSliderList 的 36px）
     },
     dividerStyle: {
       my: 0.5
@@ -145,7 +146,8 @@ const sizeMapStyle: Record<
       w: '14px'
     },
     labelStyle: {
-      fontSize: 'sm'
+      fontSize: 'sm',
+      lineHeight: 'base'
     },
     dividerStyle: {
       my: 0.5
@@ -160,7 +162,8 @@ const sizeMapStyle: Record<
       w: '1rem'
     },
     labelStyle: {
-      fontSize: 'sm'
+      fontSize: 'sm',
+      lineHeight: 'base'
     },
     dividerStyle: {
       my: 1
@@ -179,7 +182,8 @@ const sizeMapStyle: Record<
       borderRadius: '6px'
     },
     labelStyle: {
-      fontSize: 'sm'
+      fontSize: 'sm',
+      lineHeight: 'base'
     },
     dividerStyle: {
       my: 1
