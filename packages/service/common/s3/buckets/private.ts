@@ -108,12 +108,5 @@ export class S3PrivateBucket extends S3BaseBucket {
           error
         });
       });
-
-    externalClient?.ensureBucket().catch((error) => {
-      logger.error('Failed to ensure external private bucket exists', {
-        bucketName: externalClient.bucketName,
-        error
-      });
-    });
   }
 }
