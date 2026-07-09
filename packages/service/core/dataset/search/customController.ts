@@ -634,6 +634,14 @@ export async function searchDatasetDataForAssistant(
       };
     }
 
+    // 召回数据为空时，跳过 rerank
+    if (dedupedRrfResults.length === 0) {
+      return {
+        results: [],
+        inputTokens: 0
+      };
+    }
+
     const rerankModel = getRerankModelById(rerankModelId);
     try {
       return await assistantDatasetReRank({
