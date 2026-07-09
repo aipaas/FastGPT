@@ -43,6 +43,15 @@ export const assistantDatasetReRank = async ({
     dataCount: data.length
   });
 
+  // 召回数据为空时，无需 rerank，直接返回空结果
+  if (data.length === 0) {
+    addLog.info('Assistant Rerank Skipped: no data to rerank');
+    return {
+      results: [],
+      inputTokens: 0
+    };
+  }
+
   // 准备文档数据
   const documents = data.map((item) => {
     let text = '';
