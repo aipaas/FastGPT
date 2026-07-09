@@ -790,5 +790,13 @@
   "enable_ssh": "Enable SSH",
   "disable_ssh": "Disable SSH",
   "ssh_port": "SSH Port",
-  "ssh_port_tip": "Contact technical support for remote assistance in diagnosing, troubleshooting, and resolving technical issues to restore services or improve system performance."
+  "ssh_port_tip": "Contact technical support for remote assistance in diagnosing, troubleshooting, and resolving technical issues to restore services or improve system performance.",
+  "fastgpt_help": "fastgpt-help",
+  "fastgpt_help_status": "Deployment Status",
+  "fastgpt_help_installed": "Installed",
+  "fastgpt_help_not_installed": "Not Installed",
+  "fastgpt_help_deploy_success": "Install/Upgrade succeeded",
+  "fastgpt_help_uninstall_success": "Uninstall succeeded",
+  "fastgpt_help_installing": "Installing...",
+  "fastgpt_help_uninstalling": "Uninstalling..."
 }

@@ -790,5 +790,13 @@
   "enable_ssh": "启用SSH",
   "disable_ssh": "禁用SSH",
   "ssh_port": "SSH端口",
-  "ssh_port_tip": "可联系技术服务远程协助排查、诊断、处理技术问题，以恢复业务或改善系统运行状态。"
+  "ssh_port_tip": "可联系技术服务远程协助排查、诊断、处理技术问题，以恢复业务或改善系统运行状态。",
+  "fastgpt_help": "fastgpt-help",
+  "fastgpt_help_status": "部署状态",
+  "fastgpt_help_installed": "已安装",
+  "fastgpt_help_not_installed": "未安装",
+  "fastgpt_help_deploy_success": "安装/升级成功",
+  "fastgpt_help_uninstall_success": "卸载成功",
+  "fastgpt_help_installing": "正在安装...",
+  "fastgpt_help_uninstalling": "正在卸载..."
 }
