@@ -15,16 +15,9 @@ import { addDays } from 'date-fns';
 import { useScrollPagination } from '@fastgpt/web/hooks/useScrollPagination';
 import { getTeamMembers } from '@/web/support/user/team/api';
 import Avatar from '@fastgpt/web/components/common/Avatar';
-import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import { FeedbackFilterEnum } from '@fastgpt/global/core/chat/constants';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
-import SyncLogKeysPopover from '../Logs/SyncLogKeysPopover';
-import LogKeysConfigPopover from '../Logs/LogKeysConfigPopover';
-import { useLocalStorageState } from 'ahooks';
-import { getLogKeys } from '@/web/core/app/api/log';
 import type { AppLogKeysType } from '@fastgpt/global/core/app/logs/type';
-import { DefaultAssistantLogKey } from '@fastgpt/global/core/app/logs/constants';
-import { isEqual } from 'lodash';
 import type { DateRangeType } from '@fastgpt/web/components/common/DateRangePicker';
 
 // 反馈筛选组件
@@ -73,9 +66,9 @@ const FeedbackSelect = ({
 };
 
 interface LogFiltersProps {
-  appId: string;
   onFiltersChange: (filters: LogFiltersType) => void;
   initialFilters?: Partial<LogFiltersType>;
+  logKeys: AppLogKeysType[];
 }
 
 export interface LogFiltersType {
@@ -90,7 +83,11 @@ export interface LogFiltersType {
   logKeys: AppLogKeysType[];
 }
 
-const LogFilters: React.FC<LogFiltersProps> = ({ appId, onFiltersChange, initialFilters }) => {
+const LogFilters: React.FC<LogFiltersProps> = ({
+  onFiltersChange,
+  initialFilters,
+  logKeys
+}) => {
   const { t } = useTranslation();
   const { feConfigs } = useSystemStore();
 
@@ -166,36 +163,6 @@ const LogFilters: React.FC<LogFiltersProps> = ({ appId, onFiltersChange, initial
 
   // chat
   const [chatSearch, setChatSearch] = useState(initialFilters?.chatSearch || '');
-
-  // log keys
-  const [logKeys = DefaultAssistantLogKey, setLogKeys] = useLocalStorageState<AppLogKeysType[]>(
-    `app_assistant_log_keys_${appId}`,
-    { defaultValue: initialFilters?.logKeys || DefaultAssistantLogKey }
-  );
-  const { runAsync: fetchLogKeys, data: teamLogKeys } = useRequest(
-    async () => {
-      return getLogKeys({ appId });
-    },
-    {
-      manual: false,
-      refreshDeps: [appId],
-      onSuccess: (res) => {
-        if (logKeys.length > 0) return;
-        if (res.logKeys.length > 0) {
-          setLogKeys(res.logKeys);
-        } else if (res.logKeys.length === 0) {
-          setLogKeys(DefaultAssistantLogKey);
-        }
-      }
-    }
-  );
-  const showSyncPopover = useMemo(() => {
-    const teamLogKeysList = (
-      teamLogKeys?.logKeys?.length ? teamLogKeys?.logKeys : DefaultAssistantLogKey
-    ).filter((item) => item.enable);
-    const personalLogKeysList = logKeys.filter((item) => item.enable);
-    return !isEqual(teamLogKeysList, personalLogKeysList);
-  }, [teamLogKeys, logKeys]);
 
   // 使用 useRef 来保存 onFiltersChange 的最新引用，避免依赖变化
   const onFiltersChangeRef = React.useRef(onFiltersChange);
@@ -349,17 +316,6 @@ const LogFilters: React.FC<LogFiltersProps> = ({ appId, onFiltersChange, initial
           }}
         />
       </Flex>
-
-      {showSyncPopover && (
-        <SyncLogKeysPopover
-          appId={appId}
-          logKeys={logKeys}
-          setLogKeys={setLogKeys}
-          teamLogKeys={teamLogKeys?.logKeys?.length ? teamLogKeys?.logKeys : DefaultAssistantLogKey}
-          fetchLogKeys={fetchLogKeys}
-        />
-      )}
-      <LogKeysConfigPopover logKeysList={logKeys} setLogKeysList={setLogKeys} isAssistant={true} />
     </Flex>
   );
 };

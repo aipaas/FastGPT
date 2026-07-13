@@ -21,8 +21,6 @@ import { AppReadChatLogPerVal } from '@fastgpt/global/support/permission/app/con
 import { addAuditLog, getI18nAppType } from '@fastgpt/service/support/user/audit/util';
 import { AuditEventEnum } from '@fastgpt/global/support/user/audit/constants';
 import { useIPFrequencyLimit } from '@fastgpt/service/common/middle/reqFrequencyLimit';
-import { getAppLatestVersion } from '@fastgpt/service/core/app/version/controller';
-import { VariableInputEnum } from '@fastgpt/global/core/workflow/constants';
 import { getTimezoneCodeFromStr } from '@fastgpt/global/common/time/timezone';
 import { getLocationFromIp } from '@fastgpt/service/common/geo';
 import { getLocale } from '@fastgpt/service/common/middle/i18n';
@@ -65,10 +63,6 @@ async function handler(req: ApiRequestProps, res: NextApiResponse) {
     appId,
     per: AppReadChatLogPerVal
   });
-  const { chatConfig } = await getAppLatestVersion(appId, app);
-  const variables = (chatConfig.variables || []).filter(
-    (item) => item.type !== VariableInputEnum.password
-  );
 
   // Get members
   const teamMemberWithContact = await MongoTeamMember.aggregate([
@@ -223,6 +217,11 @@ async function handler(req: ApiRequestProps, res: NextApiResponse) {
                     $cond: [{ $ifNull: ['$adminFeedback', false] }, 1, 0]
                   }
                 },
+                correctedCount: {
+                  $sum: {
+                    $cond: [{ $ifNull: ['$correctionId', false] }, 1, 0]
+                  }
+                },
                 totalResponseTime: {
                   $sum: {
                     $cond: [{ $eq: ['$obj', 'AI'] }, { $ifNull: ['$durationSeconds', 0] }, 0]
@@ -316,6 +315,9 @@ async function handler(req: ApiRequestProps, res: NextApiResponse) {
             $ifNull: [{ $arrayElemAt: ['$chatData.customFeedback', 0] }, 0]
           },
           markCount: { $ifNull: [{ $arrayElemAt: ['$chatData.adminMark', 0] }, 0] },
+          correctionCount: {
+            $ifNull: [{ $arrayElemAt: ['$chatData.correctedCount', 0] }, 0]
+          },
           averageResponseTime: {
             $cond: [
               {
@@ -399,6 +401,7 @@ async function handler(req: ApiRequestProps, res: NextApiResponse) {
           userBadFeedbackCount: 1,
           customFeedbacksCount: 1,
           markCount: 1,
+          correctionCount: 1,
           averageResponseTime: 1,
           errorCount: 1,
           totalPoints: 1,
@@ -425,9 +428,7 @@ async function handler(req: ApiRequestProps, res: NextApiResponse) {
     readStream: cursor
   });
 
-  write(
-    `\uFEFF${title},${variables.map((variable) => formatJsonString(variable.label)).join(',')}`
-  );
+  write(`\uFEFF${title}`);
 
   let rowCount = 0;
 
@@ -482,6 +483,7 @@ async function handler(req: ApiRequestProps, res: NextApiResponse) {
       [AppLogKeysEnum.RESPONSE_TIME]: () =>
         doc.averageResponseTime ? Number(doc.averageResponseTime).toFixed(2) : 0,
       [AppLogKeysEnum.ERROR_COUNT]: () => doc.errorCount || 0,
+      [AppLogKeysEnum.OPTIMIZED_COUNT]: () => doc.correctionCount || 0,
       [AppLogKeysEnum.POINTS]: () => (doc.totalPoints ? Number(doc.totalPoints).toFixed(2) : 0),
       [AppLogKeysEnum.REGION]: () => region,
       versionName: () => doc.versionName || '',
@@ -495,12 +497,6 @@ async function handler(req: ApiRequestProps, res: NextApiResponse) {
         return sanitizeCsvField(val ?? '');
       })
       .join(',');
-    rowStr += `,${variables
-      .map((variable) => {
-        const value = doc.variables[variable.key] || '';
-        return formatJsonString(value);
-      })
-      .join(',')}`;
 
     write(`\n${rowStr}`);
   });

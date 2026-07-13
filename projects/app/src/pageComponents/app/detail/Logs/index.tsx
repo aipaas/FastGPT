@@ -4,11 +4,17 @@ import { useContextSelector } from 'use-context-selector';
 import { AppContext } from '../context';
 import LogFilters, { type LogFiltersType } from '../ConversationLogs/LogFilters';
 import LogList from '../ConversationLogs/LogList';
+import LogActionsBar from './LogActionsBar';
+import { useLogKeys } from './useLogKeys';
 
 const Logs = () => {
   const appId = useContextSelector(AppContext, (v) => v.appId);
+  const appDetail = useContextSelector(AppContext, (v) => v.appDetail);
   const [logFilters, setLogFilters] = useState<LogFiltersType | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [exportTotal, setExportTotal] = useState<number>(0);
+
+  const { logKeys, setLogKeys, fetchLogKeys, teamLogKeys, showSyncPopover } = useLogKeys(appId);
 
   const handleLogFiltersChange = useCallback((filters: LogFiltersType) => {
     setLogFilters(filters);
@@ -27,10 +33,26 @@ const Logs = () => {
   return (
     <Flex flexDirection={'column'} h={'full'} bg={'white'} borderRadius={'8px'}>
       <Box px={4} pt={4}>
-        <LogFilters appId={appId} onFiltersChange={handleLogFiltersChange} />
+        <Flex alignItems={'center'} gap={2} justifyContent={'space-between'}>
+          <LogFilters
+            onFiltersChange={handleLogFiltersChange}
+            logKeys={logKeys}
+          />
+          <LogActionsBar
+            appId={appId}
+            appName={appDetail.name}
+            logKeys={logKeys}
+            setLogKeys={setLogKeys}
+            showSyncPopover={showSyncPopover}
+            teamLogKeys={teamLogKeys}
+            fetchLogKeys={fetchLogKeys}
+            logFilters={logFilters}
+            exportTotal={exportTotal}
+          />
+        </Flex>
       </Box>
       <Box flex={'1 0 0'} h={0} my={4} bg={'white'} px={4}>
-        <LogList filters={logFilters} refreshKey={refreshKey} />
+        <LogList filters={logFilters} onTotalChange={setExportTotal} refreshKey={refreshKey} />
       </Box>
     </Flex>
   );
