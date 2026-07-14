@@ -1,6 +1,8 @@
 import { MongoUser } from '@fastgpt/service/support/user/schema';
 import { hashStr } from '@fastgpt/global/common/string/tools';
 import { createDefaultTeam } from '@fastgpt/service/support/user/team/controller';
+import { MongoTeamMember } from '@fastgpt/service/support/user/team/teamMemberSchema';
+import { TeamMemberRoleEnum, TeamMemberStatusEnum } from '@fastgpt/global/support/user/team/constant';
 import { exit } from 'process';
 import { mongoSessionRun } from '@fastgpt/service/common/mongo/sessionRun';
 import { getLogger, LogCategories } from '@fastgpt/service/common/logger';
@@ -56,31 +58,62 @@ export async function initRootUser(retry = 3): Promise<any> {
   }
 }
 
-export async function initAgentUsers(): Promise<void> {
-  const agentUsernames = process.env.AGENT_USERS
-    ? process.env.AGENT_USERS.split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : ['agent_user_1', 'agent_user_2', 'agent_user_3'];
-  const psw = '123456789';
+export async function initAgentUsers(retry = 5): Promise<void> {
+  try {
+    const agentUsernames = process.env.AGENT_USERS
+      ? process.env.AGENT_USERS.split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : ['agent_user_1', 'agent_user_2', 'agent_user_3'];
+    const psw = 'Agent@123';
 
-  for (const username of agentUsernames) {
-    try {
-      const existingUser = await MongoUser.findOne({ username });
-      if (existingUser) {
-        addLog.debug(`agent user already exists: ${username}`);
-        continue;
-      }
-      await mongoSessionRun(async (session) => {
-        const [{ _id }] = await MongoUser.create([{ username, password: hashStr(psw) }], {
-          session,
-          ordered: true
-        });
-        await createDefaultTeam({ userId: _id, session });
-      });
-      console.log(`agent user created: ${username}`);
-    } catch (error) {
-      addLog.error(`init agent user error: ${username}`, { error });
+    // Find root team to place agent users
+    const rootUser = await MongoUser.findOne({ username: 'root' });
+    if (!rootUser) {
+      throw new Error('Root user not found');
     }
+    const rootTmb = await MongoTeamMember.findOne({ userId: rootUser._id });
+    if (!rootTmb) {
+      throw new Error('Root team member not found');
+    }
+
+    for (const username of agentUsernames) {
+      try {
+        const existingUser = await MongoUser.findOne({ username });
+        if (existingUser) {
+          addLog.debug(`agent user already exists: ${username}`);
+          continue;
+        }
+        await mongoSessionRun(async (session) => {
+          const [{ _id }] = await MongoUser.create([{ username, password: hashStr(psw) }], {
+            session,
+            ordered: true
+          });
+          await MongoTeamMember.create(
+            [
+              {
+                teamId: rootTmb.teamId,
+                userId: _id,
+                name: username,
+                role: TeamMemberRoleEnum.owner,
+                status: TeamMemberStatusEnum.active,
+                createTime: new Date()
+              }
+            ],
+            { session }
+          );
+          console.log(`agent user created: ${username}`);
+        });
+      } catch (error) {
+        addLog.error(`init agent user error: ${username}`, { error });
+      }
+    }
+  } catch (error) {
+    if (retry > 0) {
+      addLog.warn('Retrying agent users initialization', { retryLeft: retry - 1 });
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return initAgentUsers(retry - 1);
+    }
+    addLog.error('Agent users initialization failed after retries', { error });
   }
 }
