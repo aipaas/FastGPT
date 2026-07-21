@@ -2215,6 +2215,10 @@ const CopilotPanel = ({
   });
 
   const [messages, setMessages] = useState<MessageItem[]>([]);
+  const [lastGenerationTask, setLastGenerationTask] = useState<{
+    userMsg: string;
+    model: string;
+  } | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const trackerRef = useRef<LocalTracker | null>(null);
   // Thinking indicator: true when model is processing but no output yet (or between tool calls)
@@ -2550,6 +2554,14 @@ const CopilotPanel = ({
       } catch (err) {
         if (!sseController.signal.aborted && !sessionController.signal.aborted) {
           console.error('[Copilot] stream error:', err);
+          iterHasError = true;
+          appendText(
+            'assistant',
+            '\n\n' +
+              t('workflow:copilot_generation_error', {
+                message: err instanceof Error ? err.message : String(err)
+              })
+          );
         }
       } finally {
         await Promise.all(pendingToolExecutions);
@@ -2629,6 +2641,7 @@ const CopilotPanel = ({
       // 无工具调用（LLM 给出纯文本回复），但可能存在未修复的验证问题 → 强制重试
       else if (
         iterToolCalls.length === 0 &&
+        !iterHasError &&
         !sessionController.signal.aborted &&
         validationRetryCountRef.current < MAX_VALIDATION_RETRIES
       ) {
@@ -2776,6 +2789,7 @@ const CopilotPanel = ({
 
   const { runAsync: startGeneration, loading } = useRequest(
     async ({ userMsg, model }: { userMsg: string; model: string }) => {
+      setLastGenerationTask({ userMsg, model });
       generationModelRef.current = model;
       await runCopilotRequest(userMsg, []);
     }
@@ -2816,6 +2830,7 @@ const CopilotPanel = ({
 
     autoStartedRef.current = true;
     sessionStorage.removeItem(WORKFLOW_COPILOT_TASK_STORAGE_KEY);
+    setLastGenerationTask({ userMsg: task.requirement, model: task.model });
     startGeneration({ userMsg: task.requirement, model: task.model });
   }, [appDetail._id, setGenerationError, startGeneration, workflowStartNode]);
 
@@ -2825,8 +2840,14 @@ const CopilotPanel = ({
     if (ctrl) {
       ctrl.abort();
       abortControllerRef.current = null;
+      appendText('assistant', '\n\n' + t('workflow:copilot_stopped'));
     }
-  }, []);
+  }, [appendText, t]);
+
+  const handleRegenerate = useCallback(() => {
+    if (!lastGenerationTask || loading) return;
+    startGeneration(lastGenerationTask);
+  }, [lastGenerationTask, loading, startGeneration]);
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -2878,8 +2899,6 @@ const CopilotPanel = ({
     );
   };
 
-  const isDone = !loading;
-
   return (
     <Flex direction="column" h="full" bg="white" overflow="hidden">
       {/* Header */}
@@ -2923,13 +2942,30 @@ const CopilotPanel = ({
         <div ref={messagesEndRef} />
       </Box>
 
-      {/* Footer: only show when done */}
-      {isDone && (
+      {/* Footer */}
+      {loading ? (
         <Box px="20px" pt="10px" pb="20px" h="70px" flexShrink={0}>
-          <Button colorScheme="primary" variant="solid" w="full" h="40px" onClick={onClose}>
-            {t('workflow:copilot_done')}
+          <Button variant="outline" w="full" h="40px" onClick={handleStop}>
+            {t('workflow:copilot_stop')}
           </Button>
         </Box>
+      ) : (
+        <Flex px="20px" pt="10px" pb="20px" h="70px" flexShrink={0} gap={3}>
+          {lastGenerationTask && (
+            <Button
+              variant="outline"
+              flex={1}
+              h="40px"
+              leftIcon={<MyIcon name="common/refresh" w={4} />}
+              onClick={handleRegenerate}
+            >
+              {t('workflow:copilot_regenerate')}
+            </Button>
+          )}
+          <Button colorScheme="primary" variant="solid" flex={1} h="40px" onClick={onClose}>
+            {t('workflow:copilot_done')}
+          </Button>
+        </Flex>
       )}
     </Flex>
   );
