@@ -231,7 +231,9 @@ const QuickCreateDatasetModal = ({
 
         <Box>
           <FileSelector
-            fileType={'.txt, .docx, .csv, .xlsx, .pdf, .md, .html, .htm, .pptx, .doc, .xls, .ppt'}
+            fileType={
+              '.txt, .docx, .csv, .xlsx, .pdf, .md, .html, .htm, .pptx, .doc, .xls, .ppt, .wps, .ofd'
+            }
             selectFiles={selectFiles}
             onSelectFiles={handleSelectFiles}
           />

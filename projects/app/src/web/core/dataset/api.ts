@@ -302,7 +302,7 @@ export const postCreateDatasetLinkCollection = (data: LinkCreateDatasetCollectio
 
 /**
  * 综合文件上传 - 通过已上传的文件ID创建知识库集合
- * 支持多种文件格式: txt, md, html, pdf, docx, pptx, xlsx, csv, doc, ppt
+ * 支持多种文件格式: txt, md, html, pdf, docx, pptx, xlsx, csv, doc, ppt, xls, wps, ofd
  */
 export const postCreateCustomFileIdCollection = (
   data: CustomFileIdImportBody & { overwriteDuplicate?: boolean; enableEnhance?: boolean }

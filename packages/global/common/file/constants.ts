@@ -9,8 +9,11 @@ export const EndpointUrl = `${process.env.FILE_DOMAIN || process.env.FE_DOMAIN |
 export const ReadFileBaseUrl = `${EndpointUrl}/api/common/file/read`;
 
 export const documentFileType =
-  '.txt, .doc, .docx, .csv, .xls, .xlsx, .pdf, .md, .html, .ppt, .pptx';
+  '.txt, .doc, .docx, .csv, .xls, .xlsx, .pdf, .md, .html, .ppt, .pptx, .wps, .ofd';
 export const documentAndImageFileType = `${documentFileType}, .jpg, .jpeg, .png`;
+
+/** 需要通过外部自定义解析服务（customPdfParse）才能解析的文件扩展名 */
+export const externalFileType = '.doc, .ppt, .xls, .wps, .ofd';
 
 /** 图片数据集创建/追加图片（multer 直传）与 ImageDataset、InsertImageModal 的 fileType 一致 */
 export const datasetImageCollectionFileType = '.jpg, .jpeg, .png';

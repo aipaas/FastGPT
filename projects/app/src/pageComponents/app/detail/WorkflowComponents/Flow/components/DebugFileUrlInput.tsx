@@ -18,7 +18,8 @@ import MyIconButton from '@fastgpt/web/components/common/Icon/button';
 import FormLabel from '@fastgpt/web/components/common/MyBox/FormLabel';
 
 // Debug 模式下只支持文档类型，不支持图片上传
-const debugDocumentFileType = '.txt, .doc, .docx, .csv, .xlsx, .xls, .pdf, .md, .ppt, .pptx';
+const debugDocumentFileType =
+  '.txt, .doc, .docx, .csv, .xlsx, .xls, .pdf, .md, .ppt, .pptx, .wps, .ofd';
 
 type DebugFileItemType = {
   id: string;

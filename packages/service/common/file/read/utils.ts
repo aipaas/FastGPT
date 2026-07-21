@@ -261,7 +261,9 @@ export const readRawContentByFileBuffer = async ({
       'xls',
       'xlsx',
       'html',
-      'csv'
+      'csv',
+      'wps',
+      'ofd'
     ].includes(extension);
     if (isDocumentType && cfg?.url) {
       if (!cfg?.key)
@@ -374,7 +376,9 @@ export const readS3FileContentByBuffer = async ({
       'xls',
       'xlsx',
       'html',
-      'csv'
+      'csv',
+      'wps',
+      'ofd'
     ].includes(extension);
     if (isDocumentType && cfg?.url) {
       if (!cfg?.key)

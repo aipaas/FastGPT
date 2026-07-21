@@ -29,6 +29,11 @@ const officeZipFormats = [
     extension: '.pptx',
     mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     markers: ['ppt/', 'ppt/presentation.xml']
+  },
+  {
+    extension: '.ofd',
+    mime: 'application/ofd',
+    markers: ['OFD.xml']
   }
 ] as const;
 
