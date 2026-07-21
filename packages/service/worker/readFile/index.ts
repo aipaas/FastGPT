@@ -39,7 +39,7 @@ parentPort?.on(
           return readCsvRawText(params);
         default:
           return Promise.reject(
-            `Only support .txt, .md, .html, .pdf, .doc, .docx, .ppt, .pptx, .csv, .xls, .xlsx. "${params.extension}" is not supported.`
+            `Only support .txt, .md, .html, .pdf, .doc, .docx, .ppt, .pptx, .csv, .xls, .xlsx, .wps, .ofd. "${params.extension}" is not supported.`
           );
       }
     };
@@ -69,4 +69,3 @@ parentPort?.on(
     }
   }
 );
-

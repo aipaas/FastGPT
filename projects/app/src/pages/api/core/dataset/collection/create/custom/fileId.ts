@@ -61,7 +61,7 @@ export type CustomFileIdImportResponse = {
 
 // Supported file extensions
 const SUPPORTED_EXTENSIONS = ['txt', 'md', 'html', 'pdf', 'docx', 'pptx', 'xlsx', 'csv'];
-const EXTERNAL_REQUIRED_EXTENSIONS = ['doc', 'ppt', 'xls'];
+const EXTERNAL_REQUIRED_EXTENSIONS = ['doc', 'ppt', 'xls', 'wps', 'ofd'];
 
 /**
  * Get import mode configuration (use default mode from config)

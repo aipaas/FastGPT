@@ -7,6 +7,7 @@ import MyIcon from '@fastgpt/web/components/common/Icon';
 import { useTranslation } from 'next-i18next';
 import React, { type DragEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { getNanoid } from '@fastgpt/global/common/string/tools';
+import { externalFileType } from '@fastgpt/global/common/file/constants';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 import { useUserStore } from '@/web/support/user/useUserStore';
 import type { ImportSourceItemType } from '@/web/core/dataset/type';
@@ -31,6 +32,21 @@ const FileSelector = ({
 
   const { toast } = useToast();
   const { feConfigs } = useSystemStore();
+
+  // 未配置自定义解析服务时，过滤掉需要外部解析的文件类型（doc/ppt/xls/wps/ofd）
+  const effectiveFileType = useMemo(() => {
+    if (feConfigs.showCustomPdfParse) return fileType;
+    const externalExtensions = externalFileType
+      .split(',')
+      .map((ext) => ext.trim())
+      .filter(Boolean);
+    return fileType
+      .split(',')
+      .map((ext) => ext.trim())
+      .filter((ext) => !externalExtensions.includes(ext))
+      .join(', ');
+  }, [fileType, feConfigs.showCustomPdfParse]);
+
   const teamPlanStatus = useUserStore((s) => s.teamPlanStatus);
 
   const [teamPlanReady, setTeamPlanReady] = useState(
@@ -66,7 +82,7 @@ const FileSelector = ({
   }, [teamPlanReady, teamPlanStatus?.standard?.maxUploadFileSize, feConfigs?.uploadFileMaxSize]);
 
   const { File, onOpen } = useSelectFile({
-    fileType,
+    fileType: effectiveFileType,
     multiple: true,
     maxCount
   });
@@ -79,13 +95,13 @@ const FileSelector = ({
   const filterTypeReg = useMemo(
     () =>
       new RegExp(
-        `(${fileType
+        `(${effectiveFileType
           .split(',')
           .map((item) => item.trim())
           .join('|')})$`,
         'i'
       ),
-    [fileType]
+    [effectiveFileType]
   );
 
   const filterAndToastUnsupported = useCallback(
@@ -290,7 +306,7 @@ const FileSelector = ({
         <>
           <Box fontWeight={'bold'}>{t('common:Loading')}</Box>
           <Box color={'myGray.500'} fontSize={'xs'}>
-            {t('file:support_file_type', { fileType })}
+            {t('file:support_file_type', { fileType: effectiveFileType })}
           </Box>
         </>
       ) : (
@@ -302,7 +318,7 @@ const FileSelector = ({
           </Box>
           {/* file type */}
           <Box color={'myGray.500'} fontSize={'xs'}>
-            {t('file:support_file_type', { fileType })}
+            {t('file:support_file_type', { fileType: effectiveFileType })}
           </Box>
           <Box color={'myGray.500'} fontSize={'xs'}>
             {t('common:n_max_upload_file_limit', {
