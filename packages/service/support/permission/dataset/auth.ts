@@ -187,6 +187,11 @@ export async function authDatasetCollection({
     };
   }
 
+  // 校验 token 所属团队与 collection 所属团队一致，防止跨团队越权访问
+  if (String(collection.dataset.teamId) !== teamId) {
+    return Promise.reject(DatasetErrEnum.unAuthDatasetCollection);
+  }
+
   const permission = await getCollectionTmbPermission({
     collection,
     teamId,
