@@ -20,7 +20,7 @@ import { hashStr } from '@fastgpt/global/common/string/tools';
 import { jiebaSplit, jiebaSplitWithCustomDict } from '../../../common/string/jieba/index';
 import { readFromSecondary } from '../../../common/mongo/utils';
 import type { DatasetSearchModeEnum } from '@fastgpt/global/core/dataset/constants';
-import { SearchScoreTypeEnum } from '@fastgpt/global/core/dataset/constants';
+import { SearchScoreTypeEnum, RerankMethodEnum } from '@fastgpt/global/core/dataset/constants';
 import type { SearchDataResponseItemType } from '@fastgpt/global/core/dataset/type';
 import type { DatasetDataSchemaType } from '@fastgpt/global/core/dataset/type';
 import type { DatasetCollectionSchemaType } from '@fastgpt/global/core/dataset/type';
@@ -67,7 +67,8 @@ export interface MixedRecallOptions extends RecallOptions {
   usingReRank?: boolean;
   rerankModel?: RerankModelItemType;
   similarity?: number;
-  rerankMethod?: any;
+  /** rerank mode：question = 仅用 chunk.q，content = q+a 全文（默认） */
+  rerankMethod?: RerankMethodEnum;
   rerankWeight?: number;
   textFilter?: string;
 }
@@ -1040,13 +1041,29 @@ export function rrfFusion(
 /* ==================== 重排 ==================== */
 
 /**
+ * 单个 doc 截断长度（字符数）。
+ * bge-reranker-v2-m3 单 doc max ~8000 tokens（~32000 chars），取 4000 chars 留余量，
+ * 防止超长 doc 触发 rerank API "maximum context length exceeded" 400 错误。
+ */
+const RERANK_DOC_MAX_CHARS = 4000;
+/**
+ * 单批总字符上限。bge-reranker-v2-m3 max context 8194 tokens，留 1000 tokens 给 query+overhead，
+ * 剩 ~7000 tokens (~28000 chars)。超过此阈值则分批请求，合并分数。
+ */
+const RERANK_BATCH_CHAR_LIMIT = 28000;
+
+/**
  * 文档重排
  * 使用 Rerank 模型对检索结果进行重排
+ *
+ * @param rerankMethod 'question' = 仅用 chunk.q（短、快），'content' = q+a 全文（精度高）
+ * 当 doc 过长或总量超过 reranker context 上限时，自动截断 + 分批请求，合并分数
  */
 export async function rerank(
   query: string,
   results: SearchDataResponseItemType[],
-  rerankModel: RerankModelItemType
+  rerankModel: RerankModelItemType,
+  rerankMethod: RerankMethodEnum = RerankMethodEnum.content
 ): Promise<{
   results: SearchDataResponseItemType[];
   inputTokens: number;
@@ -1058,56 +1075,109 @@ export async function rerank(
 
   const startTime = Date.now();
 
-  const documents = results.map((r) => ({
-    id: r.id,
-    text: r.q && r.a ? `${r.q}\n${r.a}` : r.q || r.a || ''
-  }));
+  // 按 rerankMethod 构造 documents，并截断每个 doc 到 RERANK_DOC_MAX_CHARS
+  const documents = results.map((r) => {
+    let text = '';
+    switch (rerankMethod) {
+      case RerankMethodEnum.question:
+        text = r.q || '';
+        break;
+      case RerankMethodEnum.content:
+      default:
+        text = `${r.q || ''}\n${r.a || ''}`;
+    }
+    if (text.length > RERANK_DOC_MAX_CHARS) {
+      text = text.slice(0, RERANK_DOC_MAX_CHARS);
+    }
+    return { id: r.id, text };
+  });
 
-  try {
-    const result = await reRankRecall({
-      query,
-      documents,
-      model: rerankModel
-    });
+  // 分批：按 RERANK_BATCH_CHAR_LIMIT 累积字符，超过则开新批
+  const batches: { id: string; text: string }[][] = [];
+  let currentBatch: { id: string; text: string }[] = [];
+  let currentChars = 0;
+  for (const doc of documents) {
+    // 单 doc 超过批上限也独立成批（已截断过，最坏 ~4000 chars < 28000）
+    if (currentBatch.length > 0 && currentChars + doc.text.length > RERANK_BATCH_CHAR_LIMIT) {
+      batches.push(currentBatch);
+      currentBatch = [];
+      currentChars = 0;
+    }
+    currentBatch.push(doc);
+    currentChars += doc.text.length;
+  }
+  if (currentBatch.length > 0) batches.push(currentBatch);
 
-    const rerankScoreMap = new Map(result.results.map((r: any) => [r.id, r.score]));
+  // 逐批调用 reRankRecall，合并分数（每批独立，分数不跨批比较，但 reranker 本身就是相对排序，
+  // 跨批结果按原顺序保留分数即可，调用方按 rerankScore 降序排序时批次内顺序正确）
+  const scoreMap = new Map<string, number>();
+  let totalInputTokens = 0;
+  let batchFailCount = 0;
 
-    const rerankedResults = results.map((r) => {
-      const rerankScore = rerankScoreMap.get(r.id);
-      if (rerankScore !== undefined) {
-        return {
-          ...r,
-          score: [
-            ...r.score.filter((s) => s.type !== SearchScoreTypeEnum.reRank),
-            { type: SearchScoreTypeEnum.reRank as const, value: rerankScore, index: 0 }
-          ]
-        };
+  for (const batch of batches) {
+    try {
+      const result = await reRankRecall({
+        query,
+        documents: batch,
+        model: rerankModel
+      });
+      for (const item of result.results) {
+        const score = item.score ?? 0;
+        // 多批结果中同一 id 不会重复（每 doc 只属于一批），直接写入
+        if (!scoreMap.has(item.id)) {
+          scoreMap.set(item.id, score);
+        }
       }
-      return r;
-    });
+      totalInputTokens += result.inputTokens || 0;
+    } catch (error) {
+      batchFailCount++;
+      addLog.error('[rerank] batch failed', {
+        batchSize: batch.length,
+        batchFailCount,
+        error: error instanceof Error ? error.message : String(error)
+      });
+      // 失败的批保持 0 分，继续处理其他批
+    }
+  }
 
-    // 按 rerank score 排序
-    rerankedResults.sort((a, b) => {
-      const aScore = a.score.find((s) => s.type === SearchScoreTypeEnum.reRank)?.value || 0;
-      const bScore = b.score.find((s) => s.type === SearchScoreTypeEnum.reRank)?.value || 0;
-      return bScore - aScore;
-    });
-
-    const rerankTime = +((Date.now() - startTime) / 1000).toFixed(2);
-
-    return {
-      results: rerankedResults,
-      inputTokens: result.inputTokens || 0,
-      rerankTime
-    };
-  } catch (error) {
-    addLog.error('[rerank] Rerank failed', { error });
+  // 全部批失败 → 返回原顺序结果，让调用方降级（对齐原 rerank 失败 catch 行为）
+  if (scoreMap.size === 0) {
+    addLog.error('[rerank] All batches failed, returning original order');
     return {
       results,
       inputTokens: 0,
-      rerankTime: undefined
+      rerankTime: +((Date.now() - startTime) / 1000).toFixed(2)
     };
   }
+
+  // 将 rerank 分数附加到原 results 上，按 rerank 分数降序排序
+  const rerankedResults = results.map((r) => {
+    const rerankScore = scoreMap.get(r.id);
+    if (rerankScore !== undefined) {
+      return {
+        ...r,
+        score: [
+          ...r.score.filter((s) => s.type !== SearchScoreTypeEnum.reRank),
+          { type: SearchScoreTypeEnum.reRank as const, value: rerankScore, index: 0 }
+        ]
+      };
+    }
+    return r;
+  });
+
+  rerankedResults.sort((a, b) => {
+    const aScore = a.score.find((s) => s.type === SearchScoreTypeEnum.reRank)?.value || 0;
+    const bScore = b.score.find((s) => s.type === SearchScoreTypeEnum.reRank)?.value || 0;
+    return bScore - aScore;
+  });
+
+  const rerankTime = +((Date.now() - startTime) / 1000).toFixed(2);
+
+  return {
+    results: rerankedResults,
+    inputTokens: totalInputTokens,
+    rerankTime
+  };
 }
 
 /* ==================== 相似度过滤 ==================== */
@@ -1250,7 +1320,7 @@ export async function mixedRecall(options: MixedRecallOptions): Promise<MixedRec
   let rerankTime: number | undefined;
 
   if (usingReRank && rerankModel && fusedResults.length > 0) {
-    const rerankResult = await rerank(queries[0] || '', fusedResults, rerankModel);
+    const rerankResult = await rerank(queries[0] || '', fusedResults, rerankModel, rerankMethod);
     fusedResults = rerankResult.results;
     usingReRankResult = true;
     rerankTime = rerankResult.rerankTime;
@@ -1262,10 +1332,15 @@ export async function mixedRecall(options: MixedRecallOptions): Promise<MixedRec
     fusedResults = filtered;
   }
 
+  // 按 limit 截断（RRF + 去重 + rerank 后可能超过 limit，需截断到 limit）
+  // 对齐 FastGPT searchTest API 的行为：API 端 rerank 后按 limit 截断
+  // 不截断会导致下游 chunk_selector 输入膨胀，per_chunk LLM 调用次数翻倍
+  const finalResults = fusedResults.slice(0, limit);
+
   const retrievalTime = +((Date.now() - startTime) / 1000).toFixed(2);
 
   return {
-    results: fusedResults,
+    results: finalResults,
     tokens: embTokens,
     usingReRank: usingReRankResult,
     rerankTime,

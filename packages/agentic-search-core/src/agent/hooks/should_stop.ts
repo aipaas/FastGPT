@@ -9,6 +9,7 @@ import {
   SIMPLE_QUERY_OVERLAP_THRESHOLD,
   MIN_SEARCH_DIRECTIONS
 } from '../constants';
+import { LLM_DRIVEN_STOP } from '../../config/settings';
 import { InformationGainCalculator } from '../../utils/info_gain';
 
 export interface EarlyStopSignals {
@@ -115,12 +116,111 @@ export function shouldStopAfterTurn(session: RequestSession, signals: EarlyStopS
   if (session.consecutiveIrrelevantSearches >= 2) return true;
   if (session.forcedSummary) return true;
 
-  // Marginal gain collapse: last search found mostly duplicates
-  if (session.consecutiveLowGainCount >= 1) return true;
+  // 路径 C 改造 (b)：LLM 决策补搜替代 A2/B1/L1.3 代码逻辑早停
+  // 启用条件：AGENTIC_LLM_DRIVEN_STOP=true
+  // 启用时：跳过 A2/B1/L1.3 代码逻辑早停，让 LLM 在 reflection 中决策
+  //        "Worth more? [STOP/CONTINUE/CHANGE]"，主 LLM 自主决定调 @done 结束
+  // 关闭时：保持 0725b 行为（A2 confidence 震荡 / B1 playbook gap / L1.3 维度覆盖早停）
+  // AGENTIC_LLM_DRIVEN_STOP 默认 true，可通过 env 设 'false' 关闭
+  const llmDrivenStop = LLM_DRIVEN_STOP();
+
+  if (!llmDrivenStop) {
+    // A2: confidence 震荡早停判断（代码逻辑，不调 LLM）
+    // 由 @assess LLM 输出 0-100 confidence_score 写入 session.confidenceHistory
+    // 这里做震荡检测：
+    //   - 连续 2 轮 |Δconfidence| < 5 且 confidence >= 70 → 硬停（信息充足，模型稳定）
+    //   - 连续 2 轮 |Δconfidence| < 5 且 confidence < 70 → 触发 query_rewrite（搜偏了）
+    //   - consecutiveLowConfRewrite >= 2 → 强制 forcedSummary（兜底，由 assess.ts 处理）
+    const confHist = session.confidenceHistory;
+    if (confHist.length >= 3) {
+      const last = confHist[confHist.length - 1];
+      const prev = confHist[confHist.length - 2];
+      const prevPrev = confHist[confHist.length - 3];
+      const delta1 = Math.abs(last - prev);
+      const delta2 = Math.abs(prev - prevPrev);
+      if (delta1 < 5 && delta2 < 5) {
+        if (last >= 70) {
+          session.logger?.info(`[shouldStop] A2 confidence stable at ${last} (>=70), early stop`);
+          return true;
+        }
+        // confidence < 70 且震荡 → 触发 rewrite（搜偏了）
+        // 由调用方在 rewrite 后清零或累加 consecutiveLowConfRewrite（assess.ts 已处理）
+        session.consecutiveLowConfRewrite += 1;
+        session.logger?.info(
+          `[shouldStop] A2 confidence stale at ${last} (<70), consecutiveLowConfRewrite=${session.consecutiveLowConfRewrite}`
+        );
+      }
+    }
+
+    // Marginal gain collapse: last search found mostly duplicates
+    if (session.consecutiveLowGainCount >= 1) return true;
+
+    // B1: playbook 自适应 GAP 标签差异化早停
+    // hard_remaining=false 且 confidence>=70 → 硬停（软信息可以由 summary 阶段补足）
+    // hard_remaining=true → 必须继续搜（硬信息不能跳过，返回 false 不停）
+    // hard_remaining=true 且 consecutiveRewriteSteer>=2 → forcedSummary（A1 兜底已 set forcedSummary，
+    //   上面 `if (session.forcedSummary) return true` 已经处理，这里不重复）
+    if (session.lastGapStatus) {
+      const lastConf = session.confidenceHistory[session.confidenceHistory.length - 1];
+      if (!session.lastGapStatus.hard_remaining && lastConf !== undefined && lastConf >= 70) {
+        session.logger?.info(
+          `[shouldStop] B1 gap soft + confidence ${lastConf}>=70, early stop (soft gap handled by summary)`
+        );
+        return true;
+      }
+      if (session.lastGapStatus.hard_remaining) {
+        session.logger?.info(
+          `[shouldStop] B1 gap hard remaining, continue search (description: ${session.lastGapStatus.description})`
+        );
+        return false;
+      }
+    }
+  } else {
+    // 路径 C：LLM 主导补搜决策，保留基础早停信号
+    // consecutiveLowGainCount 仍是基础信号（连续 N 个 chunk 不相关），保留
+    if (session.consecutiveLowGainCount >= 1) return true;
+
+    session.logger?.info(
+      `[shouldStop] LLM-driven stop mode: skip A2/B1/L1.3, let LLM decide via reflection`
+    );
+  }
 
   // Language anomaly suppression — only suppresses the 5-level signals below,
   // NOT hard limits or irrelevant/forcedSummary (aligned with diting-rag-ts nodes.ts:1970-1978)
   if (session.suppressEarlyStop) return false;
+
+  // 路径 C：L1.3 维度覆盖早停也受 llmDrivenStop 控制
+  if (!llmDrivenStop) {
+    // ── Dimension coverage early-stop / veto (all playbooks, L1.3) ──────────
+    // When @query_rewrite has emitted missingDimensions + @assess has judged coverage:
+    //   - all covered → STOP (true early-stop, beats fuzzy lacks=0)
+    //   - any missing/partial → VETO playbook "info complete" signals below
+    //     (lacks=0 / findings>0 / saturated / dualConfirmed / lowInfoGain),
+    //     letting only hard limits (maxSearchCalls, consecutiveIrrelevant, forcedSummary)
+    //     trigger stop. This prevents premature stop when lacks=0 but dimensions
+    //     not actually covered.
+    const hasDimensionFramework =
+      session.missingDimensions.length > 0 && session.dimensionCoverage.size > 0;
+    if (hasDimensionFramework) {
+      const tracked = session.missingDimensions;
+      const allCovered = tracked.every((dim) => {
+        const entry = session.dimensionCoverage.get(dim);
+        return entry?.status === 'covered';
+      });
+      if (allCovered) {
+        session.logger?.info(
+          `[shouldStop] dimension-aware: all ${tracked.length} dimensions covered`
+        );
+        return true;
+      }
+      // Has missing/partial — veto playbook "info complete" signals below.
+      // Hard limits above (maxSearchCalls, consecutiveIrrelevant, forcedSummary) already passed.
+      session.logger?.info(
+        `[shouldStop] dimension-aware: deferring — dimensions not fully covered, veto playbook info-complete signals`
+      );
+      return false;
+    }
+  }
 
   // 5-level early stop signals (simple_query only, aligned with diting-rag-ts simpleQuerySearchCappedWithCtx)
   if (session.playbook === 'simple_query' && session.searchCount >= 1) {

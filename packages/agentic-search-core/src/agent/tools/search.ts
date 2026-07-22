@@ -9,9 +9,13 @@ import type { SkillBundle } from '../skills';
 import { parseSearchQueries, isSimilarQuery } from '../../utils/text';
 import type { ChunkItem } from '../../types/chunk';
 
+// Note: schema 只保留 query / text_filter 两个 string 字段。
+// 之前还有 queries: Type.Optional(Type.Array(Type.String()))，但 deepseek-v4-pro 网关
+// 偶发返回 "Invalid schema for function 'search': null is not of type array" 400 错误。
+// 推测是 deepseek 网关对 Optional+Array 的 schema 序列化边界条件触发。
+// 移除 array 字段后，LLM 用 query 换行分隔多 query（description 中已说明用法）。
 const SearchParams = Type.Object({
   query: Type.Optional(Type.String()),
-  queries: Type.Optional(Type.Array(Type.String())),
   text_filter: Type.Optional(Type.String())
 });
 
@@ -25,7 +29,6 @@ export function createSearchTool(
     description:
       'Search the knowledge base for documents matching your query. ' +
       'Use newline-separated queries for parallel search: @search({"query": "Q1\\nQ2"}). ' +
-      'Or pass JSON array: @search({"queries": ["Q1", "Q2"]}). ' +
       'Use text_filter to scope results to documents containing specific keywords ' +
       '(e.g. product names, error codes, version numbers). ' +
       'The KB uses standard terminology — put the KB term (NGFW) in text_filter even if the user said "firewall". ' +
@@ -33,12 +36,10 @@ export function createSearchTool(
       'text_filter uses SOFT weighting — matching chunks get score boost but non-matching chunks still appear via semantic search.',
     parameters: SearchParams,
     execute: async (_toolCallId: string, params: any) => {
-      // Parse queries
-      const rawQueries = params.queries as string[] | undefined;
+      // Parse queries — schema 只有 query 和 text_filter 两个字段
+      // 不再支持 queries 数组（v13 修复 deepseek 网关 schema 错误时已移除）
       const rawQuery = params.query as string | undefined;
-      const queryInput = rawQueries?.length
-        ? JSON.stringify(rawQueries)
-        : rawQuery || session.question;
+      const queryInput = rawQuery || session.question;
 
       let parsedQueries = parseSearchQueries(queryInput);
       if (!parsedQueries || parsedQueries.length === 0) {
@@ -95,8 +96,25 @@ export function createSearchTool(
         session.logger?.info(`[@search] synonym-standardized: ${JSON.stringify(standardized)}`);
       }
 
+      // Post-standardization dedup: synonym mapping can collapse distinct
+      // queries to the same standard term (e.g. "bridge mode" and "transparent
+      // mode" both → "layer 2 mode"). Re-dedup to avoid wasted retrieval calls
+      // on duplicate queries. Keep first occurrence order.
+      const seenStd = new Set<string>();
+      const dedupedStd = standardized.filter((q) => {
+        const key = q.toLowerCase();
+        if (seenStd.has(key)) return false;
+        seenStd.add(key);
+        return true;
+      });
+      if (dedupedStd.length < standardized.length) {
+        session.logger?.info(
+          `[@search] post-standardize dedup: ${standardized.length} → ${dedupedStd.length}`
+        );
+      }
+
       // Cap at 5 queries
-      const finalQueries = standardized.slice(0, 5);
+      const finalQueries = dedupedStd.slice(0, 5);
 
       // Extract text_filter from params → split into boost keywords
       const textFilter = ((params as any)?.text_filter as string) || '';
@@ -119,6 +137,7 @@ export function createSearchTool(
         topK: session.config.rerankTopK,
         retrieveLimit: session.config.retrieveLimit,
         originalQuery: session.question,
+        searchCount: session.searchCount,
         ...(boostKeywords ? { boostKeywords } : {})
       });
 

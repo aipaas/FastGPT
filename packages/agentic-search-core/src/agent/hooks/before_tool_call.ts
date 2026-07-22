@@ -29,6 +29,36 @@ export function createBeforeToolCall(session: RequestSession) {
 
     // @search: check early-stop before executing
     if (toolName === 'search') {
+      // L3.1 首轮 fan-out：sc=0 且 classifier 输出多个 queries 时，强制扩展 args.queries 为全集
+      // 让首轮并行检索所有 classificationQueries，而非 LLM 自选子集 → 减少后续迭代轮数
+      const toolArgs = (ctx.toolCall.arguments ?? {}) as Record<string, unknown>;
+      if (
+        session.searchCount === 0 &&
+        session.classificationQueries.length > 1 &&
+        Array.isArray(toolArgs.queries)
+      ) {
+        const current = toolArgs.queries as string[];
+        const fullSet = session.classificationQueries;
+        const merged = Array.from(new Set([...current, ...fullSet]));
+        if (merged.length > current.length) {
+          session.logger?.info(
+            `[beforeToolCall] L3.1 fan-out: expanding queries ${current.length} → ${merged.length} (classificationQueries)`
+          );
+          ctx.toolCall.arguments = { ...toolArgs, queries: merged };
+        }
+      } else if (
+        session.searchCount === 0 &&
+        session.classificationQueries.length > 1 &&
+        typeof toolArgs.query === 'string'
+      ) {
+        // LLM 用单 query 调 @search 但 classifier 有多 queries → 升级为多 query
+        session.logger?.info(
+          `[beforeToolCall] L3.1 fan-out: single query → multi (${session.classificationQueries.length} classificationQueries)`
+        );
+        const { query: _q, ...rest } = toolArgs;
+        ctx.toolCall.arguments = { ...rest, queries: session.classificationQueries };
+      }
+
       const signals = computeSignals(session);
       const shouldStop = shouldStopAfterTurn(session, signals);
 
@@ -73,6 +103,41 @@ export function createBeforeToolCall(session: RequestSession) {
     if (toolName === 'query_rewrite') {
       const signals = computeSignals(session);
       const shouldStop = shouldStopAfterTurn(session, signals);
+
+      // L1.2: inject missing/partial dimensions into @query_rewrite tool args
+      // so the rewrite LLM only generates queries for missing dimensions (no
+      // repeat covered dimensions). Built from session.dimensionCoverage status.
+      // Skipped for the first rewrite (searchCount === 0) — initial rewrite
+      // should freely decompose the query without dimension constraints.
+      if (session.searchCount >= 1 && session.dimensionCoverage.size > 0) {
+        type MissingDim = {
+          dimension: string;
+          status: 'partial' | 'missing';
+          suggested_query?: string;
+        };
+        const missingDims: MissingDim[] = [];
+        for (const dim of session.missingDimensions) {
+          const entry = session.dimensionCoverage.get(dim);
+          const status = entry?.status;
+          if (status === 'covered') continue;
+          const finalStatus: 'partial' | 'missing' = status === 'partial' ? 'partial' : 'missing';
+          missingDims.push({
+            dimension: dim,
+            status: finalStatus,
+            // 4.1 闭环：用 @assess LLM 生成的 suggested_query（建议查询词），
+            // 而非 covered_by[0]（chunk ID）。这让 @query_rewrite 能针对缺失维度
+            // 生成精准 queries，而非全量改写。
+            suggested_query: entry?.suggested_query
+          });
+        }
+        if (missingDims.length > 0) {
+          const toolArgs = (ctx.toolCall.arguments ?? {}) as Record<string, unknown>;
+          ctx.toolCall.arguments = { ...toolArgs, missingDimensions: missingDims };
+          session.logger?.info(
+            `[beforeToolCall] L1.2: inject ${missingDims.length} missing/partial dimensions into @query_rewrite`
+          );
+        }
+      }
 
       if (
         (shouldStop || session.searchCount >= session.config.maxSearchCalls) &&

@@ -58,7 +58,8 @@ export function getDefaultReranker():
   return {
     BASE_URL: process.env.RERANKER_BASE_URL || 'http://fastgpt-aiproxy.default:3000/v1',
     MODEL: process.env.RERANKER_MODEL || 'bge-reranker-large',
-    TOP_N: parseInt(process.env.RERANKER_TOP_K || '', 10) || 20,
+    // v27-A 验证有效值 50（原默认 20）——独立服务模式用；FastGPT 生产注入 reranker 时不用此处
+    TOP_N: parseInt(process.env.RERANKER_TOP_K || '50', 10) || 50,
     TIMEOUT: parseInt(process.env.RERANKER_TIMEOUT || '', 10) || 60000,
     API_KEY: process.env.RERANKER_API_KEY
   };
@@ -111,10 +112,22 @@ export function getDefaultAgent() {
       'mixedRecall',
     MAX_SEARCH_ROUNDS: parseInt(process.env.AGENTIC_MAX_SEARCH_ROUNDS || '', 10) || 50,
     MAX_TOOL_CALLS: parseInt(process.env.AGENTIC_MAX_TOOL_CALLS || '', 10) || 100,
-    EMBEDDING_WEIGHT: parseFloat(process.env.AGENTIC_EMBEDDING_WEIGHT || '') || 0.6,
+    // v27-A 验证有效值 0.65（默认 0.6 → 0.65）
+    EMBEDDING_WEIGHT: parseFloat(process.env.AGENTIC_EMBEDDING_WEIGHT || '') || 0.65,
     SIMILARITY: parseFloat(process.env.AGENTIC_SIMILARITY || '') || 0.0,
-    RERANK_TOP_K: parseInt(process.env.AGENTIC_RERANK_TOP_K || '', 10) || 12,
-    RETRIEVE_LIMIT: parseInt(process.env.AGENTIC_RETRIEVE_LIMIT || '', 10) || 30
+    // v27-A 验证有效值 50（默认 12 → 50）
+    RERANK_TOP_K: parseInt(process.env.AGENTIC_RERANK_TOP_K || '', 10) || 50,
+    // v27-A 验证有效值 100（默认 30 → 100）；v29k 实验扩大到 200，配合 ef_search=300 救回 hit@50
+    RETRIEVE_LIMIT: parseInt(process.env.AGENTIC_RETRIEVE_LIMIT || '', 10) || 200,
+    // v27-A 路径 C：LLM 主导检索决策开关（v27-A 验证全部开启，默认 false → true）
+    LLM_DRIVEN_REWRITE: process.env.AGENTIC_LLM_DRIVEN_REWRITE !== 'false',
+    LLM_DRIVEN_STOP: process.env.AGENTIC_LLM_DRIVEN_STOP !== 'false',
+    LLM_DRIVEN_SELECTOR: process.env.AGENTIC_LLM_DRIVEN_SELECTOR !== 'false',
+    // v27-A 验证有效值 50（默认 30 → 50）
+    LLM_SELECTOR_MAX_CANDIDATES:
+      parseInt(process.env.AGENTIC_LLM_SELECTOR_MAX_CANDIDATES || '', 10) || 50,
+    LLM_SELECTOR_TEMPERATURE: parseFloat(process.env.AGENTIC_LLM_SELECTOR_TEMPERATURE || '') || 0.1,
+    LLM_SELECTOR_MAX_TOKENS: parseInt(process.env.AGENTIC_LLM_SELECTOR_MAX_TOKENS || '', 10) || 4096
   };
 }
 
@@ -128,3 +141,48 @@ export function getDefaultFastGPT() {
     API_KEY: process.env.FASTGPT_API_KEY
   };
 }
+
+// ============================================================
+// 命名导出 getter —— 集中"散落各处的高频重复 env 读取"
+// 业务代码改为 import { LLM_DRIVEN_SELECTOR } from '../config/settings'
+// 而非各自 process.env.AGENTIC_LLM_DRIVEN_SELECTOR !== 'false'
+// v27-A 验证有效值已写入默认，env 可覆盖
+// ============================================================
+
+// ----- Agent 行为开关（bin/ 与生产共用） -----
+/** v27-A 默认 true，设 'false' 关闭 */
+export const LLM_DRIVEN_REWRITE = () => process.env.AGENTIC_LLM_DRIVEN_REWRITE !== 'false';
+/** v27-A 默认 true，设 'false' 关闭 */
+export const LLM_DRIVEN_STOP = () => process.env.AGENTIC_LLM_DRIVEN_STOP !== 'false';
+/** v27-A 默认 true，设 'false' 关闭 */
+export const LLM_DRIVEN_SELECTOR = () => process.env.AGENTIC_LLM_DRIVEN_SELECTOR !== 'false';
+
+// ----- chunk_selector / batch_llm_selector 配置（bin/ 与生产共用） -----
+/** v27-A 默认 batch_listwise（原 per_chunk） */
+export const L2_SCORING_MODE = () =>
+  (process.env.AGENTIC_L2_SCORING_MODE as 'batch_listwise' | 'per_chunk') ?? 'batch_listwise';
+/** v27-A 默认 50000（原 5000）—— deepseek-v4-pro listwise 单次 3-5s，p90 8s */
+export const BATCH_LLM_TIMEOUT_MS = () =>
+  parseInt(process.env.AGENTIC_BATCH_LLM_TIMEOUT_MS ?? '50000', 10) || 50000;
+/** batch listwise 候选 chunk 上限（路径 C 用 30，B3 默认 20） */
+export const BATCH_LLM_MAX_CHUNKS = () =>
+  parseInt(process.env.AGENTIC_BATCH_LLM_MAX_CHUNKS ?? '20', 10) || 20;
+/** v27-A 默认 50（原 30）—— LLM listwise selector 候选数上限 */
+export const LLM_SELECTOR_MAX_CANDIDATES = () =>
+  parseInt(process.env.AGENTIC_LLM_SELECTOR_MAX_CANDIDATES || '50', 10) || 50;
+
+// ----- 检索参数 getter（DEFAULT_SEARCH_CONFIG 与 buildRequiredConfig 共用单一真相源） -----
+/** v27-A 默认 50（原 5） */
+export const MAX_SEARCH_ROUNDS = () =>
+  parseInt(process.env.AGENTIC_MAX_SEARCH_ROUNDS || '', 10) || 50;
+/** v27-A 默认 100（原 10） */
+export const MAX_TOOL_CALLS = () => parseInt(process.env.AGENTIC_MAX_TOOL_CALLS || '', 10) || 100;
+/** v27-A 默认 0.65（原 0.5） */
+export const EMBEDDING_WEIGHT = () =>
+  parseFloat(process.env.AGENTIC_EMBEDDING_WEIGHT || '') || 0.65;
+/** v27-A 默认 0.0 */
+export const SIMILARITY = () => parseFloat(process.env.AGENTIC_SIMILARITY || '') || 0.0;
+/** v27-A 默认 50（原 12）—— 检索后保留数量 */
+export const RERANK_TOP_K = () => parseInt(process.env.AGENTIC_RERANK_TOP_K || '', 10) || 50;
+/** v27-A 默认 100（原 30）—— 检索召回数量；v29k 实验扩大到 200，配合 ef_search=300 救回 hit@50 */
+export const RETRIEVE_LIMIT = () => parseInt(process.env.AGENTIC_RETRIEVE_LIMIT || '', 10) || 200;

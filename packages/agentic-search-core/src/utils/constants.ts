@@ -1,20 +1,42 @@
 // src/utils/constants.ts
 // 全局常量定义
 
+import {
+  getDefaultAgent,
+  MAX_SEARCH_ROUNDS,
+  MAX_TOOL_CALLS,
+  EMBEDDING_WEIGHT,
+  SIMILARITY,
+  RERANK_TOP_K,
+  RETRIEVE_LIMIT
+} from '../config/settings';
+
 /**
  * 默认配置值（惰性求值——确保 dotenv 先加载）
+ * v27-A 验证有效值已写入 settings.ts 的 getter，DEFAULT_SEARCH_CONFIG 引用 settings 作为单一真相源
+ * 生产路径（FastGPT createAgenticSearch）和 bin/ 路径都通过此对象拿到 v27-A 默认值
  */
 export const DEFAULT_SEARCH_CONFIG = {
-  SEARCH_MODE: 'mixedRecall' as const,
-  MAX_SEARCH_ROUNDS: 5,
-  MAX_TOOL_CALLS: 10,
-  EMBEDDING_WEIGHT: 0.5,
-  SIMILARITY_THRESHOLD: 0.0,
+  get SEARCH_MODE() {
+    return getDefaultAgent().SEARCH_MODE;
+  },
+  get MAX_SEARCH_ROUNDS() {
+    return MAX_SEARCH_ROUNDS();
+  },
+  get MAX_TOOL_CALLS() {
+    return MAX_TOOL_CALLS();
+  },
+  get EMBEDDING_WEIGHT() {
+    return EMBEDDING_WEIGHT();
+  },
+  get SIMILARITY_THRESHOLD() {
+    return SIMILARITY();
+  },
   get RERANK_TOP_K() {
-    return parseInt(process.env['AGENTIC_RERANK_TOP_K'] ?? '12', 10) || 12;
+    return RERANK_TOP_K();
   },
   get RETRIEVE_LIMIT() {
-    return parseInt(process.env['AGENTIC_RETRIEVE_LIMIT'] ?? '30', 10) || 30;
+    return RETRIEVE_LIMIT();
   },
   DEFAULT_TOKEN_BUDGET_RATIO: 0.8,
   ANSWER_MAX_CHUNKS: 15,

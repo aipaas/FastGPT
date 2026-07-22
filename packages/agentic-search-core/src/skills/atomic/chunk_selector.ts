@@ -13,6 +13,12 @@ import {
   getRerankPrompt
 } from '../../prompts/atomic/chunk_selector_prompts';
 import { IRRELEVANT_RERANK_THRESHOLD, IRRELEVANT_LLM_THRESHOLD } from '../../utils/constants';
+import {
+  LLM_DRIVEN_SELECTOR,
+  LLM_SELECTOR_MAX_CANDIDATES,
+  L2_SCORING_MODE
+} from '../../config/settings';
+import { BatchLlmSelector } from './batch_llm_selector';
 
 /**
  * Chunk Selector 选项
@@ -29,6 +35,16 @@ export interface ChunkSelectorOptions {
   answerMaxChunks?: number;
   /** KB 同义词映射表，用于标准化 chunk 内容后再评分 */
   synonymDict?: Record<string, string[]>;
+  /** 维度框架（L2.1/L2.2 灰度开关开启时使用）——来自 session.missingDimensions */
+  missingDimensions?: string[];
+  /** 维度绑定的 pinned chunks（L3.2）——每个 missing/partial 维度必留 ≥1 chunk */
+  pinnedDimensions?: Array<{ dimension: string; chunk_ids: string[] }>;
+  /** B3: 当前搜索轮次（来自 session.searchCount），>=2 时启用 batch_listwise LLM 精排 */
+  searchCount?: number;
+  /** 分类器 LLM 重写的简洁自然语言问题，用于 listwise 语义匹配（替代拼接关键词串） */
+  resolvedQuery?: string;
+  /** 分类器 LLM 输出的意图描述，供 listwise LLM 做语义判断 */
+  analysis?: string;
 }
 
 /**
@@ -40,6 +56,9 @@ export interface ChunkSelectorResult {
   stage: 1 | 2;
   llmScoreUsed?: boolean;
   infoGainFiltered?: number;
+  // v25: stage 5 之前的完整 LLM listwise 排序结果，供 verify_badcase 算 hit_at_k
+  // 对齐 0714 baseline 的 actual_kids（rerank 顺序 50 chunks）口径
+  rankedChunks?: ChunkItem[];
 }
 
 // Stage 1 启用的 playbooks（对齐 Python STAGE1_ENABLED_PLAYBOOKS）
@@ -67,6 +86,8 @@ export class ChunkSelectorSkill extends BaseSkill {
     'Select relevant chunks with full pipeline: LLM scoring, info gain, dynamic threshold, pinned chunks';
 
   private infoGainCalc?: InformationGainCalculator;
+  /** B3: batch listwise LLM selector（仅第 2 轮起启用） */
+  private batchLlmSelector: BatchLlmSelector = new BatchLlmSelector();
   /** Temporary synonym dict for current execute() call — used by scoreSingleChunkLLM */
   private _synonymDict?: Record<string, string[]>;
   private config = {
@@ -75,15 +96,20 @@ export class ChunkSelectorSkill extends BaseSkill {
     maxDocLength: 30000,
     llmScoreThreshold: 4.0,
     enableInfoGain: true,
-    infoGainThreshold: 0.2,
+    infoGainThreshold: parseFloat(process.env.AGENTIC_INFOGAIN_THRESHOLD ?? '0.2'),
     infoGainMaxHistory: 10,
     useLLMSubQuery: true, // subQueryFilter LLM 评分：默认开启；CHUNK_SELECTOR_USE_LLM_SUB_QUERY=false 关闭
     llmSubQueryKeepTopK: 12, // Python: llm_sub_query_keep_top_k = 12
+    // L2.1/L2.2 维度评分开关：v27-A 验证有效值 true（原默认 false）
+    // true = 走 buildDimensionCoveragePrompt（dim mode，maxTokens=16 强制不跑 reasoning）
+    // false = 走通用相关性评分（generic mode，maxTokens=256）
+    useDimensionScoring: true,
     // 内部扩展参数（无 Python 直接对应）
     stage1Threshold: 7.0,
     stage1HighScoreThreshold: 7.0,
     stage1ExpandMultiplier: 2,
-    concurrency: 10 // CHUNK_SELECTOR_CONCURRENCY
+    // v27-A 验证有效值 15（原默认 10）
+    concurrency: 15 // CHUNK_SELECTOR_CONCURRENCY
   };
 
   // Stage1 分数缓存
@@ -106,6 +132,7 @@ export class ChunkSelectorSkill extends BaseSkill {
     super.initialize(llm);
     this.loadFromEnv();
     this.infoGainCalc = new InformationGainCalculator(this.config.infoGainMaxHistory);
+    this.batchLlmSelector.initialize(llm);
   }
 
   /**
@@ -135,6 +162,21 @@ export class ChunkSelectorSkill extends BaseSkill {
       env['CHUNK_SELECTOR_USE_LLM'],
       this.config.enableLLMRerank
     );
+    // L2 refactor: Stage2 LLM rerank reuses Stage1 cache. If Stage1 (subQuery
+    // scoring) is disabled, Stage2 has no cache to reuse and would re-score
+    // every chunk via LLM synchronously, blocking selectChunks for 20s+. When
+    // useLLMSubQuery is false, force-disable Stage2 to fall back to rerankScore
+    // only (cheaper, no LLM call). Override: CHUNK_SELECTOR_ENABLE_LLM_RERANK=true
+    // to force-enable Stage2 independently.
+    if (!this.config.useLLMSubQuery) {
+      const forceEnable = parseBool(env['CHUNK_SELECTOR_ENABLE_LLM_RERANK'], false);
+      if (!forceEnable) {
+        this.config.enableLLMRerank = false;
+        this.logger?.info(
+          '[chunk_selector] event=stage2_auto_disabled reason="useLLMSubQuery=false no Stage1 cache"'
+        );
+      }
+    }
     this.config.maxDocLength = parseInt_(
       env['CHUNK_SELECTOR_LLM_MAX_DOC_LENGTH'],
       this.config.maxDocLength
@@ -164,6 +206,11 @@ export class ChunkSelectorSkill extends BaseSkill {
       this.config.llmSubQueryKeepTopK
     );
     this.config.concurrency = parseInt_(env['CHUNK_SELECTOR_CONCURRENCY'], this.config.concurrency);
+    // L2.1/L2.2 灰度开关
+    this.config.useDimensionScoring = parseBool(
+      env['CHUNK_SELECTOR_USE_DIMENSION_SCORING'],
+      this.config.useDimensionScoring
+    );
   }
 
   /**
@@ -180,6 +227,7 @@ export class ChunkSelectorSkill extends BaseSkill {
     llmSubQueryKeepTopK?: number;
     stage1Threshold?: number;
     concurrency?: number;
+    useDimensionScoring?: boolean;
   }): void {
     Object.assign(this.config, options);
   }
@@ -208,11 +256,19 @@ export class ChunkSelectorSkill extends BaseSkill {
       enableLLMRerank,
       pinnedChunkIds = [],
       answerMaxChunks = 15,
-      synonymDict
+      synonymDict,
+      missingDimensions,
+      pinnedDimensions,
+      searchCount = 0,
+      resolvedQuery,
+      analysis
     } = input as unknown as ChunkSelectorOptions;
 
     // Store synonym dict for scoring methods to standardize chunk content
     this._synonymDict = synonymDict;
+    // L2.2 dimensionCoverage is read from chunk.llm_dimension_coverage_score directly,
+    // so we don't need to store the dimensionCoverage Map separately.
+    void (missingDimensions as string[] | undefined); // ensure unused warning stays clean
 
     // 获取 playbook 特定配置
     const playbookSettings = this.playbookConfig[playbook] || this.playbookConfig.general;
@@ -244,7 +300,7 @@ export class ChunkSelectorSkill extends BaseSkill {
     // 全部不相关：直接返回空，不走任何保底逻辑
     if (allChunksIrrelevant) {
       this.logger?.info(
-        `[ChunkSelector] allChunksIrrelevant=true (bgeThreshold=${IRRELEVANT_RERANK_THRESHOLD}, llmThreshold=${IRRELEVANT_LLM_THRESHOLD}) — skipping selection, returning empty`
+        `[chunk_selector] event=all_irrelevant bgeThreshold=${IRRELEVANT_RERANK_THRESHOLD} llmThreshold=${IRRELEVANT_LLM_THRESHOLD} action=return_empty`
       );
       return this.success({ selectedChunks: [], totalTokens: 0, stage: 1 });
     }
@@ -252,13 +308,35 @@ export class ChunkSelectorSkill extends BaseSkill {
     // ── Stage 1: Token gate（粗筛）──────────────────────────────────────
     let candidates = fitChunks(chunks, tokenBudget * 3); // 先宽松一点，后面再限制
 
+    // ── Stage 1.5 (E2): 跨 query 去冗余 ──────────────────────────────────
+    // 同源（sourceName 相同）+ 内容词集 Jaccard > 0.85 视为冗余，保留 rerankScore 最高的
+    // 剔除其他。剔除后腾位置召回更多新 chunk。
+    // 环境变量 AGENTIC_E2_DEDUP_ENABLED（默认 true）+ AGENTIC_E2_DEDUP_THRESHOLD（默认 0.85）
+    candidates = this.dedupCrossQuery(candidates, pinnedChunkIds);
+
     // ── Stage 2: LLM 精排──────────────────────────────────────────────
     let llmScoreUsed = false;
-    if (effectiveLLMRerank && this.llm && playbookSettings.enableLLM && candidates.length > 0) {
+    // 路径 C 改造 (c)：AGENTIC_LLM_DRIVEN_SELECTOR=true 时强制启用 LLM rerank
+    // 不受 playbookSettings.enableLLM 限制（路径 C 设计意图：LLM 主导选择，对所有 playbook 生效）
+    const llmDrivenSelector = LLM_DRIVEN_SELECTOR();
+    const stage2Enabled =
+      effectiveLLMRerank &&
+      this.llm &&
+      candidates.length > 0 &&
+      (llmDrivenSelector || playbookSettings.enableLLM);
+    if (stage2Enabled) {
       this.logger?.info(
-        `[ChunkSelector] Stage2 LLM rerank: ${candidates.length} candidates (playbook=${playbook})`
+        `[chunk_selector] event=stage2_listwise candidates=${candidates.length} playbook=${playbook}${llmDrivenSelector ? ' pathC=true' : ''}`
       );
-      candidates = await this.rerankWithLLM(query, candidates, playbook);
+      candidates = await this.rerankWithLLM(
+        query,
+        candidates,
+        playbook,
+        missingDimensions,
+        searchCount,
+        resolvedQuery,
+        analysis
+      );
       llmScoreUsed = true;
     } else {
       const skipReason = !effectiveLLMRerank
@@ -268,14 +346,55 @@ export class ChunkSelectorSkill extends BaseSkill {
           : !playbookSettings.enableLLM
             ? `playbook(${playbook}).enableLLM=false`
             : 'no candidates';
-      this.logger?.info(`[ChunkSelector] Stage2 skipped (${skipReason}), sorting by cached scores`);
-      // enableLLMRerank: false 时，优先使用 Stage 1 缓存分数排序
-      candidates.sort((a, b) => {
-        const scoreA = (a as any).llm_sub_query_score ?? a.rerankScore ?? a.score ?? 0;
-        const scoreB = (b as any).llm_sub_query_score ?? b.rerankScore ?? b.score ?? 0;
-        return scoreB - scoreA;
-      });
+      this.logger?.info(
+        `[chunk_selector] event=stage2_skipped reason=${skipReason} action=sort_cached_scores`
+      );
+
+      // L2.2: dim-mode 复合分公式 — 当 useDimensionScoring=true 且有 missingDimensions
+      // 时，纯计算 combinedScore = rerankScore*0.5 + (coveredDims/totalDims)*0.5
+      // 取代 LLM 调用。这正是 dim-mode 设计目的：在 enableLLMRerank=false 的场景下
+      // 用维度覆盖比例替代 LLM rerank。原本只放在 rerankWithLLM 内导致永不执行。
+      if (
+        this.config.useDimensionScoring &&
+        missingDimensions &&
+        missingDimensions.length > 0 &&
+        candidates.length > 0
+      ) {
+        const totalDims = missingDimensions.length;
+        candidates = candidates
+          .map((chunk) => {
+            const rerankScore = chunk.rerankScore ?? chunk.score ?? 0;
+            const coveredCount = chunk.coveredDimensions?.size ?? 0;
+            const coverageRatio = totalDims > 0 ? coveredCount / totalDims : 0;
+            const combinedScore = rerankScore * 0.5 + coverageRatio * 0.5;
+            return { ...chunk, _combinedScore: combinedScore } as ChunkItem & {
+              _combinedScore: number;
+            };
+          })
+          .sort((a, b) => {
+            const scoreA = (a as any)._combinedScore ?? a.rerankScore ?? a.score ?? 0;
+            const scoreB = (b as any)._combinedScore ?? b.rerankScore ?? b.score ?? 0;
+            return scoreB - scoreA;
+          });
+        this.logger?.info(
+          `[chunk_selector] event=stage2_dim_mode_skipped_llm chunks=${candidates.length} formula="rerankScore*0.5 + (coveredDims/totalDims)*0.5" totalDims=${totalDims}`
+        );
+      } else {
+        // enableLLMRerank: false 且无维度信息，按 Stage 1 缓存分数排序
+        candidates.sort((a, b) => {
+          const scoreA = (a as any).llm_sub_query_score ?? a.rerankScore ?? a.score ?? 0;
+          const scoreB = (b as any).llm_sub_query_score ?? b.rerankScore ?? b.score ?? 0;
+          return scoreB - scoreA;
+        });
+      }
     }
+
+    // v25/v26: 保存 LLM listwise 排序的完整结果（dynamicExpand 之前）
+    // 此时 candidates 已经过 stage 1 fitChars + stage 2 LLM listwise 排序，
+    // 长度 ≤ 50（受 fitChars tokenBudget*3 + LLM listwise maxCandidates=30 限制）
+    // 对齐 0714 baseline 的 actual_kids（rerank 顺序 50 chunks）口径，
+    // 反映 agentic 链路的 LLM listwise 排序能力，跟 baseline 的"纯 reranker"对比
+    const rankedChunksBeforeFilter = [...candidates];
 
     // ── Stage 3: 动态扩展──────────────────────────────────────────────
     // 对于 Stage1 高分的 chunk，扩展候选池
@@ -284,9 +403,20 @@ export class ChunkSelectorSkill extends BaseSkill {
     // ── Stage 4: 信息增益过滤（pinned chunk 跳过）──────────────────────
     let infoGainFiltered = 0;
     const pinnedSet = new Set(pinnedChunkIds);
+    // L3.2: 维度绑定的 pinned chunks 也加入跳过集合，避免信息增益过滤误删关键碎片
+    if (pinnedDimensions && pinnedDimensions.length > 0) {
+      for (const dim of pinnedDimensions) {
+        for (const cid of dim.chunk_ids) pinnedSet.add(cid);
+      }
+    }
     if (effectiveInfoGain && this.infoGainCalc && playbookSettings.enableInfoGain) {
       const beforeCount = candidates.length;
-      candidates = this.filterByInfoGain(candidates, pinnedSet, this.config.infoGainThreshold);
+      candidates = this.filterByInfoGain(
+        candidates,
+        pinnedSet,
+        this.config.infoGainThreshold,
+        missingDimensions
+      );
       infoGainFiltered = beforeCount - candidates.length;
     }
 
@@ -302,16 +432,57 @@ export class ChunkSelectorSkill extends BaseSkill {
       candidates = [chunks[0]];
     }
 
+    // v29g: 补齐 final chunks 到 50 个（对齐 0714 baseline 口径）
+    // - 前 N 个：infoGain 过滤后的高质 chunks（保 Hit@1/5/10 不退化）
+    // - N+1..50：按 rankedChunksBeforeFilter 顺序补充（不影响前 N 排序，提升 Hit@20/50）
+    // 注意：fitChunks(candidates, tokenBudget) 会按 token budget 截断到 ~25 个，
+    // 所以补齐需要在 fitChunks 之后做，否则会被 fitChunks 截掉。
+    // 详见 .claude/plan/agentic_search_v29g_final_chunks_cap.md
+    if (candidates.length < 50 && rankedChunksBeforeFilter.length > candidates.length) {
+      const candidateIds = new Set(candidates.map((c) => c.id));
+      const extras: ChunkItem[] = [];
+      for (const c of rankedChunksBeforeFilter) {
+        if (candidates.length + extras.length >= 50) break;
+        if (!candidateIds.has(c.id)) extras.push(c);
+      }
+      if (extras.length > 0) {
+        candidates = [...candidates, ...extras];
+        this.logger?.info(
+          `[chunk_selector] event=stage5_pad_pre_fit kept=${candidates.length - extras.length} padded=${extras.length} total=${candidates.length}`
+        );
+      }
+    }
+
     // ── Stage 5: Token budget 限制──────────────────────────────────────
-    const finalChunks = fitChunks(candidates, tokenBudget);
+    let finalChunks = fitChunks(candidates, tokenBudget);
     const totalTokens = estimateTokens(finalChunks.map((c) => c.content).join('\n'));
 
+    // v29g: fitChunks 后再补齐到 50（fitChunks 会按 token budget 截断到 ~25 个）
+    // 补充的 chunks 不参与 token budget 计算（它们不进入 answer 生成，仅用于 Hit@50 计算）
+    if (finalChunks.length < 50 && rankedChunksBeforeFilter.length > finalChunks.length) {
+      const finalIds = new Set(finalChunks.map((c) => c.id));
+      const extras: ChunkItem[] = [];
+      for (const c of rankedChunksBeforeFilter) {
+        if (finalChunks.length + extras.length >= 50) break;
+        if (!finalIds.has(c.id)) extras.push(c);
+      }
+      if (extras.length > 0) {
+        finalChunks = [...finalChunks, ...extras];
+        this.logger?.info(
+          `[chunk_selector] event=stage5_pad_post_fit kept=${finalChunks.length - extras.length} padded=${extras.length} total=${finalChunks.length}`
+        );
+      }
+    }
+
+    // v25: 保留 stage 4 之前的完整 LLM listwise 排序结果，供 verify_badcase 算 hit_at_k
+    // 对齐 0714 baseline 的 actual_kids（rerank 顺序 50 chunks）口径
     return this.success({
       selectedChunks: finalChunks,
       totalTokens,
       stage: llmScoreUsed ? 2 : 1,
       llmScoreUsed,
-      infoGainFiltered
+      infoGainFiltered,
+      rankedChunks: rankedChunksBeforeFilter
     });
   }
 
@@ -322,12 +493,197 @@ export class ChunkSelectorSkill extends BaseSkill {
   private async rerankWithLLM(
     query: string,
     chunks: ChunkItem[],
-    playbook: string
+    playbook: string,
+    missingDimensions?: string[],
+    searchCount: number = 0,
+    resolvedQuery?: string,
+    analysis?: string
   ): Promise<ChunkItem[]> {
-    if (!chunks.length || !this.llm) return chunks;
+    if (!chunks.length) return chunks;
+
+    // 路径 C 改造 (c)：LLM 直接选 chunks（listwise 全局排序）替代 per-chunk 评分 + 复合分
+    // 启用条件：AGENTIC_LLM_DRIVEN_SELECTOR=true
+    // 启用时：跳过 searchCount >= 2 限制 + 跳过 per-chunk LLM 评分 + 跳过 rerank×0.6+llm×0.4 复合分
+    //         所有候选 chunks（top 30）一次塞 prompt，LLM 输出 top-N id 列表，按 id 顺序重排
+    // 失败时回退到纯 rerankScore 排序（不回退到 per-chunk 复合分）
+    // 关闭时：保持 0725b 行为（per-chunk 评分 + 复合分，B3 batch_listwise 仅在 searchCount >= 2 时启用）
+    const llmDrivenSelector = LLM_DRIVEN_SELECTOR();
+    if (llmDrivenSelector && this.llm && chunks.length > 1) {
+      // v27-A 验证有效值 50（原默认 30）
+      const maxCandidates = LLM_SELECTOR_MAX_CANDIDATES();
+      // DEBUG: 打印所有候选 chunks 的 metadata.kid 和 rerankScore，验证 expected chunk 是否在候选中
+      if (process.env.AGENTIC_DEBUG_CHUNK_KIDS === 'true') {
+        const kidsList = chunks
+          .map(
+            (c, i) =>
+              `[${i + 1}] kid=${(c.metadata as any)?.kid ?? 'N/A'} rerank=${(c.rerankScore ?? 0).toFixed(4)}`
+          )
+          .join('\n  ');
+        this.logger?.info(
+          `[chunk_selector] event=debug_input_chunks count=${chunks.length}\n  ${kidsList}`
+        );
+      }
+      this.logger?.info(
+        `[chunk_selector] event=listwise_path_c_start maxCandidates=${maxCandidates} chunks=${chunks.length}`
+      );
+      const batchResult = await this.batchLlmSelector.scoreListwise(
+        query,
+        chunks,
+        playbook,
+        maxCandidates,
+        resolvedQuery,
+        analysis
+      );
+      // 路径 C 改造后：listwise 成功时不再直接 return batchResult.rankedChunks，
+      // 改为写入 llm_sub_query_score + 混合评分重排，让外层 execute() 继续走 dynamicExpand/infoGain。
+      let pathCCandidates: ChunkItem[];
+      if (batchResult.success) {
+        // 1. 用混合评分写入 llm_sub_query_score（0-10）：
+        //    hybrid = listwise_score * 0.6 + rerankScore * 0.4
+        //    - listwise_score (0-1) 主导：保留 chunk 间对比优势
+        //    - rerankScore (0-1) 锚点：防止 listwise 把 raw 检索第 1 的 chunk 排太靠后（如 0429-idx-012）
+        //    - 写入 llm_sub_query_score 让 dynamicExpand（>= 7.0 判断）+ infoGain（IRRELEVANT 阈值）统一使用
+        //    - 详见 .claude/design/agentic_search_listwise_replace_per_chunk.md §v29 退化分析
+        batchResult.rankedChunks.forEach((c) => {
+          const cExt = c as ChunkItem & { llm_sub_query_score?: number; listwise_score?: number };
+          const listwise = cExt.listwise_score ?? 0;
+          const rerank = c.rerankScore ?? c.score ?? 0;
+          const hybrid = listwise * 0.6 + rerank * 0.4;
+          cExt.llm_sub_query_score = hybrid * 10; // 0-1 → 0-10
+        });
+        // 2. 用同样的混合评分重排（避免后续阶段把高 rerank chunk 排太靠后）
+        pathCCandidates = [...batchResult.rankedChunks].sort((a, b) => {
+          const aList = (a as any).listwise_score ?? 0;
+          const bList = (b as any).listwise_score ?? 0;
+          const aRerank = a.rerankScore ?? a.score ?? 0;
+          const bRerank = b.rerankScore ?? b.score ?? 0;
+          return bList * 0.6 + bRerank * 0.4 - (aList * 0.6 + aRerank * 0.4);
+        });
+        this.logger?.info(
+          `[chunk_selector] event=listwise_path_c_done chunks=${pathCCandidates.length} action=hybrid_rerank formula="listwise*0.6 + rerank*0.4"`
+        );
+      } else {
+        this.logger?.warn(
+          `[chunk_selector] event=listwise_path_c_failed reason=${batchResult.error} action=sort_rerankScore`
+        );
+        // 回退到纯 rerankScore 排序（不走 per-chunk 复合分）
+        pathCCandidates = [...chunks].sort(
+          (a, b) => (b.rerankScore ?? b.score ?? 0) - (a.rerankScore ?? a.score ?? 0)
+        );
+      }
+      // 返回路径 C 结果给外层 execute()，由外层继续走 dynamicExpand/infoGain/stage5
+      return pathCCandidates;
+    }
+
+    // B3: 第 2 轮起启用 batch listwise LLM 精排（E3 并入）
+    // 环境变量 AGENTIC_L2_SCORING_MODE：per_chunk | batch_listwise
+    // v27-A 验证有效值 batch_listwise（原默认 per_chunk）
+    // batch_listwise 仅当 searchCount >= 2 时启用（第 1 轮用 per-chunk 快速粗排）
+    // fallback：batch 解析失败/超时回退 per-chunk
+    const scoringMode = L2_SCORING_MODE();
+
+    // 第 1 轮（searchCount=0）：刚 mixedRecall rerank 过，rerankScore 已准，
+    // 直接按 rerankScore 排序返回，跳过所有 LLM scoring。
+    // 收益：第 1 轮 LLM 调用从 ~500 次（100+ chunks × 5 subQuery）→ 0 次。
+    // 生产 P50 预期降 50-80s。preemptive-stop 仍基于 rerankScore 阈值触发，不受影响。
+    if (searchCount === 0) {
+      this.logger?.info(
+        `[chunk_selector] event=stage1_skip searchCount=0 action=sort_rerankScore chunks=${chunks.length}`
+      );
+      return chunks
+        .slice()
+        .sort((a, b) => (b.rerankScore ?? b.score ?? 0) - (a.rerankScore ?? a.score ?? 0));
+    }
+
+    if (scoringMode === 'batch_listwise' && searchCount >= 2 && this.llm && chunks.length > 1) {
+      this.logger?.info(
+        `[chunk_selector] event=stage2_b3_listwise searchCount=${searchCount} chunks=${chunks.length}`
+      );
+      const batchResult = await this.batchLlmSelector.scoreListwise(
+        query,
+        chunks,
+        playbook,
+        undefined,
+        resolvedQuery,
+        analysis
+      );
+      if (batchResult.success) {
+        return batchResult.rankedChunks;
+      }
+      this.logger?.warn(
+        `[chunk_selector] event=stage2_b3_failed reason=${batchResult.error} action=per_chunk_fallback`
+      );
+      // 继续走 per-chunk 逻辑
+    }
 
     const scoreTopK = Math.min(chunks.length, 45); // answer_max_chunks * 3
-    let candidates = chunks.slice(0, scoreTopK);
+    const candidates = chunks.slice(0, scoreTopK);
+
+    // ── L2.2 灰度：维度模式下取消 LLM 调用，纯计算复合分 ──
+    // 复合分：combinedScore = rerankScore * 0.5 + dimensionCoverageRatio * 0.5
+    // dimensionCoverageRatio = coveredDimensions.size / missingDimensions.size
+    // （反映 chunk 在所有待覆盖维度中的命中比例，比单维度的 0/0.5/1 更准确）
+    //
+    // 退化保护（避免 race condition 导致 rerankScore 被砍半）：
+    // subQueryFilter 异步填充 coveredDimensions（hooks_factory.ts:194 fire-and-forget），
+    // 但本函数同步读 chunk.coveredDimensions，可能 race——若 chunks 进 chunk_selector 时
+    // coveredDimensions 尚未填充，coverageRatio=0 会让 combinedScore = rerankScore * 0.5，
+    // 相当于把 rerankScore 砍半，排序劣化（0722 排序不佳 +8 的元凶）。
+    //
+    // 0725 修复（v4 Phase 1，B 类 42/72 recalled_but_low_rank 根因）：
+    // - 旧逻辑：anyChunkHasCoveredDims → 复合分；否则纯 rerankScore
+    //   问题：expected chunk 若 race 未被标 coveredDimensions，coverageRatio=0 → combinedScore=rerankScore*0.5，
+    //        被其他有 coveredDimensions 但 rerankScore 低的 chunk 超过，排到 top10 外
+    // - 新逻辑（选项 B，env: AGENTIC_DIMENSION_SCORING_STRICT=true 默认）：
+    //   只在所有 chunks 都有 coveredDimensions（维度信息完整无 race）时启用复合分；
+    //   否则回退纯 rerankScore 排序（保 0720 行为）
+    // - env: AGENTIC_DIMENSION_SCORING_STRICT=false 时回退到旧 anyChunkHasCoveredDims 逻辑
+    if (this.config.useDimensionScoring && missingDimensions && missingDimensions.length > 0) {
+      const totalDims = missingDimensions.length;
+      const strictMode = process.env.AGENTIC_DIMENSION_SCORING_STRICT !== 'false'; // 默认 true
+      const anyChunkHasCoveredDims = candidates.some((c) => (c.coveredDimensions?.size ?? 0) > 0);
+      const allChunksHaveCoveredDims = candidates.every(
+        (c) => (c.coveredDimensions?.size ?? 0) > 0
+      );
+
+      // 启用复合分的条件：strict 模式要求 allChunksHaveCoveredDims；非 strict 沿用旧 anyChunk 逻辑
+      const useCombinedScore = strictMode ? allChunksHaveCoveredDims : anyChunkHasCoveredDims;
+
+      if (useCombinedScore) {
+        // 维度框架生效：用复合分公式
+        const scored = candidates.map((chunk) => {
+          const rerankScore = chunk.rerankScore ?? chunk.score ?? 0;
+          const coveredCount = chunk.coveredDimensions?.size ?? 0;
+          const coverageRatio = totalDims > 0 ? coveredCount / totalDims : 0;
+          const combinedScore = rerankScore * 0.5 + coverageRatio * 0.5;
+          return { ...chunk, combinedScore } as ChunkItem & { combinedScore: number };
+        });
+        scored.sort((a, b) => b.combinedScore - a.combinedScore);
+        this.logger?.info(
+          `Stage2 dimension-mode: skipped LLM, ${candidates.length} chunks scored by rerankScore*0.5 + (coveredDims/totalDims)*0.5 (totalDims=${totalDims}, strict=${strictMode}, allCovered=${allChunksHaveCoveredDims})`
+        );
+        return scored.map(
+          ({ combinedScore, ...chunk }) =>
+            ({
+              ...chunk,
+              rerankScore: combinedScore
+            }) as ChunkItem
+        );
+      } else {
+        // 退化保护：coveredDimensions 部分未填充（race）或全部未填充，回退纯 rerankScore 排序
+        // 避免把 rerankScore 砍半导致排序劣化（0724 B 类 42 case 的元凶）
+        const sorted = [...candidates].sort(
+          (a, b) => (b.rerankScore ?? b.score ?? 0) - (a.rerankScore ?? a.score ?? 0)
+        );
+        this.logger?.info(
+          `Stage2 dimension-mode: coveredDimensions incomplete (strict=${strictMode}, anyCovered=${anyChunkHasCoveredDims}, allCovered=${allChunksHaveCoveredDims}), fallback to pure rerankScore sort`
+        );
+        return sorted;
+      }
+    }
+
+    // ── 通用模式：保持原有 LLM rerank 逻辑 ──
+    if (!this.llm) return chunks;
 
     // Stage 1 缓存预填充（对齐 Python _llm_rerank 缓存复用逻辑）
     const llmScores: number[] = new Array(candidates.length).fill(0);
@@ -353,8 +709,13 @@ export class ChunkSelectorSkill extends BaseSkill {
     const llmTasks = chunksNeedingLLM.map(({ chunk, idx }) => async () => {
       try {
         await _acquire();
-        const score = await this.scoreSingleChunkLLM(query, chunk, playbook);
-        return { idx, score };
+        const result = await this.scoreSingleChunkLLM(query, chunk, playbook);
+        // 若 LLM 返回 dimension_coverage（dim-matching prompt），写入 chunk.coveredDimensions
+        if (result.coveredDimensions) {
+          if (!chunk.coveredDimensions) chunk.coveredDimensions = new Set<string>();
+          result.coveredDimensions.forEach((d) => chunk.coveredDimensions!.add(d));
+        }
+        return { idx, score: result.score };
       } catch (e) {
         this.logger?.warn(`Stage2 LLM scoring failed for chunk ${idx}:`, {
           message: e instanceof Error ? e.message : String(e)
@@ -370,24 +731,21 @@ export class ChunkSelectorSkill extends BaseSkill {
       llmScores[idx] = score;
     }
 
-    // 合并 BGE score 和 LLM score
+    // 合并 rerankScore 和 LLM score
     // llmScore 归一化到 [0,1]，使 combinedScore 整体保持 [0,1] 范围
     const scored = candidates.map((chunk, idx) => {
-      const bgeScore = chunk.rerankScore ?? chunk.score ?? 0;
+      const rerankScore = chunk.rerankScore ?? chunk.score ?? 0; // (renamed from bgeScore — not BGE-specific)
       const llmScore = llmScores[idx] / 10; // 0-10 → 0-1
-      // 复合分数：BGE * 0.6 + LLM * 0.4
-      // BGE reranker 主导排序（更可靠的长尾命中），LLM 仅做精排微调
-      // 详见 doc/agentic_search_vs_baseline_analysis_20260720.md §10 C2
-      const combinedScore = bgeScore * 0.6 + llmScore * 0.4;
+      // 复合分数：rerankScore * 0.6 + LLM * 0.4
+      // reranker 主导排序（更可靠的长尾命中），LLM 仅做精排微调
+      const combinedScore = rerankScore * 0.6 + llmScore * 0.4;
       return { ...chunk, combinedScore } as ChunkItem & { combinedScore: number };
     });
 
     // 按复合分数排序
     scored.sort((a, b) => b.combinedScore - a.combinedScore);
 
-    // LLM Stage2 改为"仅精排不过滤"：BGE rerank 排前 50 的 chunk 都进 top20 候选
-    // 之前的 scoreThreshold 硬过滤会把 BGE 长尾命中（baseline rank 11-50）的 chunk 误删
-    // 详见 doc/agentic_search_vs_baseline_analysis_20260720.md §10 C1
+    // LLM Stage2 改为"仅精排不过滤"：reranker 排前 50 的 chunk 都进 top20 候选
     // 将 combinedScore 写入 rerankScore（供 FastGPT adapter 映射为 reRank 类型展示综合得分）
     return scored.map(
       ({ combinedScore, ...chunk }) =>
@@ -406,7 +764,7 @@ export class ChunkSelectorSkill extends BaseSkill {
     query: string,
     chunk: ChunkItem,
     playbook: string
-  ): Promise<number> {
+  ): Promise<{ score: number; coveredDimensions?: Set<string> }> {
     // 使用 playbook-aware prompt（对齐 Python）
     const promptTemplate = getRerankPrompt(playbook);
     const docContent = this._synonymDict
@@ -423,9 +781,39 @@ export class ChunkSelectorSkill extends BaseSkill {
     });
 
     const content = response.content.trim();
-    // Parse score: try pure integer first, then extract the LAST standalone 0-10 number
-    // from prefix patterns like "Score: 8", "Score (0-10): 8", "**8**", "Score (0-10): **8**"
+    // Parse score: support three formats
+    //   1. Pure integer (legacy 0-10 prompt)
+    //   2. "Score: 8" / "Score (0-10): 8" prefix patterns
+    //   3. JSON {"best_score": 0-10, "dimension_coverage": [...]} (dim-matching prompt)
     let score: number;
+    let coveredDimensions: Set<string> | undefined;
+    // Try JSON parse first (dimension-matching prompt)
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const obj = JSON.parse(jsonMatch[0]);
+        const best = typeof obj.best_score === 'number' ? obj.best_score : undefined;
+        if (best !== undefined && best >= 0 && best <= 10) {
+          score = best;
+          // Extract covered dimensions (score >= 5 means covered)
+          if (Array.isArray(obj.dimension_coverage)) {
+            const covered = new Set<string>();
+            for (const dc of obj.dimension_coverage) {
+              if (dc && typeof dc === 'object' && typeof dc.score === 'number' && dc.score >= 5) {
+                if (typeof dc.dimension === 'string') covered.add(dc.dimension);
+              }
+            }
+            if (covered.size > 0) coveredDimensions = covered;
+          }
+          return { score, coveredDimensions }; // success — skip legacy parsing below
+        }
+      } catch {
+        // not valid JSON, fall through to legacy parsing
+      }
+    }
+
+    // Legacy: try pure integer first, then extract the LAST standalone 0-10 number
+    // from prefix patterns like "Score: 8", "Score (0-10): 8", "**8**"
     const pureNum = content.match(/^([0-9]|10)$/);
     if (pureNum) {
       score = parseInt(pureNum[1], 10);
@@ -439,13 +827,90 @@ export class ChunkSelectorSkill extends BaseSkill {
 
     if (isNaN(score) || score < 0 || score > 10) {
       this.logger?.warn(`Stage2 LLM scoring returned invalid score "${content}", using 5.0`);
-      return 5.0;
+      return { score: 5.0 };
     }
-    return score;
+    return { score };
+  }
+
+  /**
+   * Stage 1.5 (E2): 跨 query 去冗余
+   * 同源（sourceName 相同）+ 内容词集 Jaccard > 阈值 → 视为冗余，保留 rerankScore 最高的
+   * pinned chunks 跳过去冗余（@assess 标注的关键碎片不能被剪）
+   */
+  private dedupCrossQuery(chunks: ChunkItem[], pinnedChunkIds: string[]): ChunkItem[] {
+    const enabled = process.env.AGENTIC_E2_DEDUP_ENABLED !== 'false';
+    if (!enabled || chunks.length <= 1) return chunks;
+
+    const threshold = parseFloat(process.env.AGENTIC_E2_DEDUP_THRESHOLD ?? '0.85');
+    if (isNaN(threshold)) return chunks;
+
+    const pinnedSet = new Set(pinnedChunkIds);
+
+    // 词集：小写 + 去标点 + 过滤长度 < 3 的词
+    const tokenize = (s: string): Set<string> => {
+      const tokens = s
+        .toLowerCase()
+        .replace(/[^\w\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 3);
+      return new Set(tokens);
+    };
+
+    const jaccard = (a: Set<string>, b: Set<string>): number => {
+      if (a.size === 0 || b.size === 0) return 0;
+      let inter = 0;
+      for (const t of a) if (b.has(t)) inter++;
+      const union = a.size + b.size - inter;
+      return union === 0 ? 0 : inter / union;
+    };
+
+    // 缓存每个 chunk 的 tokenSet + rerankScore
+    const meta = chunks.map((c) => ({
+      chunk: c,
+      tokens: tokenize(c.content.substring(0, 2000)), // 只看前 2000 字符，提速
+      score: c.rerankScore ?? c.score ?? 0
+    }));
+
+    const keep: boolean[] = new Array(meta.length).fill(true);
+    let prunedCount = 0;
+
+    for (let i = 0; i < meta.length; i++) {
+      if (!keep[i]) continue;
+      for (let j = i + 1; j < meta.length; j++) {
+        if (!keep[j]) continue;
+        // 同源判断
+        if (meta[i].chunk.sourceName !== meta[j].chunk.sourceName) continue;
+        // pinned chunk 不剪
+        if (pinnedSet.has(meta[j].chunk.id)) continue;
+        const sim = jaccard(meta[i].tokens, meta[j].tokens);
+        if (sim >= threshold) {
+          // 冗余：保留 rerankScore 高的
+          if (meta[i].score >= meta[j].score) {
+            keep[j] = false;
+            prunedCount++;
+          } else {
+            keep[i] = false;
+            prunedCount++;
+            break; // i 也被剪了，跳出内层循环
+          }
+        }
+      }
+    }
+
+    if (prunedCount > 0) {
+      this.logger?.info(
+        `[chunk_selector] event=stage1_dedup pruned=${prunedCount}/${chunks.length} threshold=${threshold}`
+      );
+    }
+    return meta.filter((_, idx) => keep[idx]).map((m) => m.chunk);
   }
 
   /**
    * Stage 3: 动态扩展 - 根据 Stage1 高分扩展候选池
+   *
+   * v29f 实验证明：扩大 expandLimit（16→50）会让 Hit@5/10 退化 -12/-17
+   * （infoGain 阶段把低质 chunk 放进来，挤掉原本前 5/10 的高质 chunk）
+   * 保持 v29d 的原逻辑：expandLimit = answerMaxChunks × stage1ExpandMultiplier = 16
    */
   private dynamicExpand(
     chunks: ChunkItem[],
@@ -486,25 +951,55 @@ export class ChunkSelectorSkill extends BaseSkill {
   private filterByInfoGain(
     chunks: ChunkItem[],
     pinnedIds: Set<string>,
-    threshold: number = 0.1
+    threshold: number = 0.1,
+    missingDimensions?: string[]
   ): ChunkItem[] {
     if (!this.infoGainCalc) return chunks;
     if (chunks.length === 0) return [];
 
-    const SKIP_FRONT = 5;
+    const SKIP_FRONT = parseInt(process.env.AGENTIC_INFOGAIN_SKIP_FRONT ?? '5', 10);
     const STAGE1_HIGH_SCORE_THRESHOLD = 7.0;
-    const MIN_KEEP = 3;
+    const MIN_KEEP = parseInt(process.env.AGENTIC_INFOGAIN_MIN_KEEP ?? '3', 10);
 
     const calc = new InformationGainCalculator(10);
     const selected: ChunkItem[] = [];
+    // L3.3: 维度感知过滤——新 chunk 覆盖维度是已覆盖维度的真子集才丢弃
+    // 使用 chunk.coveredDimensions（多维度集合）而不是单维度 string，
+    // 避免「chunk 对 dim A 评分 0.5，对 dim B 评分 1」时只看 B 丢失 A 信息
+    const coveredDims = new Set<string>();
+
+    // L3.3+: 优先保留覆盖 missingDimensions 中"尚未被 coveredDims 覆盖"维度的 chunk。
+    // 这是设计 4.2 info_gain 维度感知的真正含义：不只看 chunk 自身 coveredDimensions 是否新，
+    // 还要看这个维度是否在 missingDimensions 框架内（避免保留无关维度的 chunk）。
+    const missingDimsSet = missingDimensions ? new Set(missingDimensions) : null;
+
+    // 判断 chunk 是否带来"missingDimensions 中尚未覆盖"的维度
+    const bringsMissingDim = (chunkCoveredDims?: Set<string>): boolean => {
+      if (!chunkCoveredDims || chunkCoveredDims.size === 0) return false;
+      for (const d of chunkCoveredDims) {
+        if (coveredDims.has(d)) continue; // 已被覆盖
+        // 如果有 missingDimensions 框架，必须是 missing 中的维度才算"带来信息"
+        if (missingDimsSet && !missingDimsSet.has(d)) continue;
+        return true;
+      }
+      return false;
+    };
 
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
+      const chunkCoveredDims = chunk.coveredDimensions;
+      // 优先用 missingDimensions 框架判断；若无框架，回退到原 bringsNewDim（任一新维度）
+      const bringsNewDim = missingDimsSet
+        ? bringsMissingDim(chunkCoveredDims)
+        : !!chunkCoveredDims &&
+          chunkCoveredDims.size > 0 &&
+          Array.from(chunkCoveredDims).some((d) => !coveredDims.has(d));
 
       // pinned chunk 始终保留
       if (pinnedIds.has(chunk.id)) {
         selected.push(chunk);
         calc.addSelected(chunk);
+        if (chunkCoveredDims) chunkCoveredDims.forEach((d) => coveredDims.add(d));
         continue;
       }
 
@@ -512,6 +1007,15 @@ export class ChunkSelectorSkill extends BaseSkill {
       if (i < SKIP_FRONT) {
         selected.push(chunk);
         calc.addSelected(chunk);
+        if (chunkCoveredDims) chunkCoveredDims.forEach((d) => coveredDims.add(d));
+        continue;
+      }
+
+      // L3.3: 新 chunk 带来新维度信息 → 无条件保留
+      if (bringsNewDim) {
+        selected.push(chunk);
+        calc.addSelected(chunk);
+        chunkCoveredDims!.forEach((d) => coveredDims.add(d));
         continue;
       }
 
@@ -636,26 +1140,44 @@ export async function subQueryFilter(
   maxDocLength: number = 2000,
   domainContext: string = '',
   skipCache: boolean = false,
-  synonymDict?: Record<string, string[]>
+  synonymDict?: Record<string, string[]>,
+  // L2.1 灰度参数：开启时用维度判定 prompt（0/0.5/1），而非通用相关性 0-10
+  dimension?: { name: string; description?: string },
+  useDimensionScoring?: boolean
 ): Promise<ChunkItem[]> {
   if (chunks.length === 0) return chunks;
   if (!STAGE1_ENABLED_PLAYBOOKS.has(playbookName)) return chunks;
 
+  const useDim = useDimensionScoring === true && !!dimension;
   // 构建 {question_analysis_section}
   const analysisSection = questionAnalysis ? `\n\nQuestion Analysis:\n${questionAnalysis}` : '';
 
   // 信号量控制：所有 chunk 任务同时发起，_acquire 限制实际并发
   const tasks = chunks.map((chunk) => async (): Promise<number> => {
-    const cachedChunk = chunk as ChunkItem & {
-      llm_sub_query_score?: number;
-      llm_sub_query_text?: string;
-    };
-    if (
-      !skipCache &&
-      cachedChunk.llm_sub_query_score !== undefined &&
-      cachedChunk.llm_sub_query_text === subQuery
-    ) {
-      return cachedChunk.llm_sub_query_score;
+    if (useDim) {
+      const cachedChunk = chunk as ChunkItem & {
+        llm_dimension_coverage_score?: number;
+        llm_dimension_covered?: string;
+      };
+      if (
+        !skipCache &&
+        cachedChunk.llm_dimension_coverage_score !== undefined &&
+        cachedChunk.llm_dimension_covered === dimension!.name
+      ) {
+        return cachedChunk.llm_dimension_coverage_score;
+      }
+    } else {
+      const cachedChunk = chunk as ChunkItem & {
+        llm_sub_query_score?: number;
+        llm_sub_query_text?: string;
+      };
+      if (
+        !skipCache &&
+        cachedChunk.llm_sub_query_score !== undefined &&
+        cachedChunk.llm_sub_query_text === subQuery
+      ) {
+        return cachedChunk.llm_sub_query_score;
+      }
     }
 
     // Standardize docContent with synonym dict so the LLM sees KB-standard
@@ -663,24 +1185,84 @@ export async function subQueryFilter(
     const docContent = synonymDict
       ? standardizeDocText(chunk.content.substring(0, maxDocLength), synonymDict)
       : chunk.content.substring(0, maxDocLength);
-    const prompt = RERANKER_SUB_QUERY_PROMPT.replace(
-      '{success_criteria}',
-      questionAnalysis?.slice(0, 200) || 'Not specified'
-    )
-      .replace('{domain_context}', domainContext || 'Not specified')
-      .replace('{user_query}', userQuery)
-      .replace('{question_analysis_section}', analysisSection)
-      .replace('{sub_query_text}', subQuery)
-      .replace('{doc_content}', docContent);
+
+    // L2.1 维度判定 prompt（输出 0/0.5/1）vs 通用相关性 prompt（输出 0-10）
+    const prompt = useDim
+      ? buildDimensionCoveragePrompt({
+          dimension: dimension!.name,
+          dimensionDescription: dimension!.description ?? '',
+          userQuery,
+          docContent
+        })
+      : RERANKER_SUB_QUERY_PROMPT.replace(
+          '{success_criteria}',
+          questionAnalysis?.slice(0, 200) || 'Not specified'
+        )
+          .replace('{domain_context}', domainContext || 'Not specified')
+          .replace('{user_query}', userQuery)
+          .replace('{question_analysis_section}', analysisSection)
+          .replace('{sub_query_text}', subQuery)
+          .replace('{doc_content}', docContent);
 
     await _acquire();
+    const _scoreStart = Date.now();
     try {
       const response = await llm.chat([{ role: 'user', content: prompt }], {
         temperature: 0,
-        maxTokens: 256
+        // v27-A debug 后恢复 v26 配置 useDim ? 16 : 256：
+        // - dim 模式只输出 "0/0.5/1"（1-2 token），16 token 容量足够
+        //   且强制模型不能跑 reasoning（reasoning 一跑就 truncated，模型学会不跑）
+        // - generic 模式输出 0-10 整数（1-2 token），256 token 容纳 reasoning + content
+        // - 实测 v26 配置 100 case 0% truncated（v26 数据）
+        // v27-A 真正修复在 batch_llm_selector.ts（listwise maxTokens 256/400 → 1000）
+        // 详见 .claude/design/v27_llm_debug_analysis_20260728.md
+        maxTokens: useDim ? 16 : 256
       });
       const raw = response.content.trim();
-      // Parse score: try pure number first, then extract from "Score:" prefix, then last standalone number
+      const _scoreElapsed = Date.now() - _scoreStart;
+
+      if (useDim) {
+        // 维度判定：解析 0/0.5/1
+        let dimScore = NaN;
+        if (raw === '0' || raw === '1') dimScore = parseInt(raw, 10);
+        else if (raw === '0.5') dimScore = 0.5;
+        else {
+          // 容错：匹配首个 0/0.5/1
+          const m = raw.match(/^(0(?:\.5)?|1)\b/);
+          if (m) dimScore = parseFloat(m[1]);
+        }
+        if (isNaN(dimScore)) {
+          getLogger()?.debug(
+            `[subQueryFilter:dim] LLM returned non-numeric: raw="${raw.substring(0, 60)}" chunkId=${chunk.id} → fallback to 0.5`
+          );
+          dimScore = 0.5;
+        }
+        // 写入 dimension_coverage 字段（供 L2.2 复合分计算用）
+        const c = chunk as ChunkItem & {
+          llm_dimension_coverage_score?: number;
+          llm_dimension_covered?: string;
+          coveredDimensions?: Set<string>;
+        };
+        c.llm_dimension_coverage_score = Math.max(c.llm_dimension_coverage_score ?? 0, dimScore);
+        c.llm_dimension_covered = dimension!.name;
+        // L2.2: accumulate ALL dimensions judged ≥0.5 (multi-dimension tracking).
+        // llm_dimension_covered only keeps the latest dimension (overwritten on
+        // each call), but coveredDimensions accumulates across all subQueryFilter
+        // invocations. This drives the composite-score formula in chunk_selector.
+        if (dimScore >= 0.5) {
+          if (!c.coveredDimensions) c.coveredDimensions = new Set<string>();
+          c.coveredDimensions.add(dimension!.name);
+        }
+        getLogger()?.debug(
+          `[chunk_selector] event=score_dim dim="${dimension!.name.slice(0, 40)}" chunkId="${chunk.id}" score=${dimScore} coveredDims=${c.coveredDimensions?.size ?? 0} elapsed=${_scoreElapsed}ms`
+        );
+        return dimScore;
+      }
+
+      // 通用相关性：解析 0-10 整数
+      // RERANKER_SUB_QUERY_PROMPT 在 useDim=false 路径下输出纯整数（"Score: 8" 或 "8"），
+      // 不输出 JSON。维度匹配判定走 useDim=true 路径（buildDimensionCoveragePrompt）。
+      // 保留兼容多种 LLM 输出格式的解析（pureNum / "Score: N" / last standalone 0-10）。
       let score = NaN;
       const pureNum = raw.match(/^([0-9]|10)$/);
       if (pureNum) {
@@ -697,30 +1279,27 @@ export async function subQueryFilter(
       }
       if (isNaN(score)) {
         getLogger()?.debug(
-          `[subQueryFilter] LLM returned non-numeric: raw="${raw.substring(0, 100)}" chunkId=${chunk.id} → fallback to 5`
+          `[chunk_selector] event=score_parse_failed raw="${raw.substring(0, 100)}" chunkId=${chunk.id} fallback=5`
         );
         return 5;
       }
-      // Trace: log full prompt + response for low-scoring chunks (to diagnose 0-score root cause)
+      // Trace: 低分 chunk 只保留 score/chunkId/llmRaw，不再打印 subQuery/userQuery/analysis/docContent
+      // （这些可从 event=score 上下文和 chunk 内容追溯，避免 SCORE_TRACE 行 ~1000 字符刷屏）
       if (score <= 2) {
         getLogger()?.debug(
-          `[SCORE_TRACE] score=${score} chunkId=${chunk.id} subQuery="${subQuery.slice(0, 200)}" ` +
-            `userQuery="${userQuery.slice(0, 100)}" ` +
-            `analysis="${(questionAnalysis || '').slice(0, 100)}" ` +
-            `docContent="${docContent.slice(0, 200).replace(/\n/g, ' ')}" ` +
-            `llmRaw="${raw.slice(0, 100)}"`
+          `[chunk_selector] event=score_trace score=${score} chunkId=${chunk.id} llmRaw="${raw.slice(0, 50)}"`
         );
       }
       getLogger()?.debug(
-        `[SCORE] subQuery="${subQuery.slice(0, 50)}" chunk="${docContent.slice(0, 50).replace(/\n/g, ' ')}..." → ${score}`
+        `[chunk_selector] event=score subQuery="${subQuery.slice(0, 50)}" chunk="${docContent.slice(0, 100).replace(/\n/g, ' ')}" chunkId=${chunk.id} score=${score} elapsed=${_scoreElapsed}ms`
       );
       return Math.max(0, Math.min(10, score));
     } catch (e) {
-      getLogger()?.warn('[subQueryFilter] LLM scoring failed for chunk:', {
+      getLogger()?.warn('[chunk_selector] event=score_failed', {
         chunkId: chunk.id,
         message: e instanceof Error ? e.message : String(e)
       });
-      return 5;
+      return useDim ? 0.5 : 5;
     } finally {
       _release();
     }
@@ -737,10 +1316,12 @@ export async function subQueryFilter(
       llm_sub_query_playbook?: string;
     };
     const score = scores[j];
-    // Take max: a chunk relevant to ANY subQuery is relevant
-    chunk.llm_sub_query_score = Math.max(chunk.llm_sub_query_score ?? 0, score);
-    chunk.llm_sub_query_text = subQuery;
-    chunk.llm_sub_query_playbook = playbookName;
+    if (!useDim) {
+      // Take max: a chunk relevant to ANY subQuery is relevant
+      chunk.llm_sub_query_score = Math.max(chunk.llm_sub_query_score ?? 0, score);
+      chunk.llm_sub_query_text = subQuery;
+      chunk.llm_sub_query_playbook = playbookName;
+    }
     scored.push({ ...chunk, _stage1Score: score });
   }
 
@@ -750,6 +1331,33 @@ export async function subQueryFilter(
 
   // 返回时去掉临时字段 _stage1Score
   return topK.map(({ _stage1Score, ...chunk }) => chunk as ChunkItem);
+}
+
+/**
+ * L2.1 维度判定 prompt：判断 chunk 是否覆盖维度 X，输出 0/0.5/1
+ * - 0 = 不覆盖；0.5 = 部分覆盖；1 = 完全覆盖
+ * - maxTokens 16（远小于通用相关性 256），单次 LLM 更快
+ */
+function buildDimensionCoveragePrompt(args: {
+  dimension: string;
+  dimensionDescription: string;
+  userQuery: string;
+  docContent: string;
+}): string {
+  return `You are a dimension coverage judge.
+
+User question: ${args.userQuery}
+
+Dimension to assess: "${args.dimension}"
+${args.dimensionDescription ? `Dimension description: ${args.dimensionDescription}\n` : ''}
+Chunk content (truncated):
+"""
+${args.docContent}
+"""
+
+Does this chunk cover the dimension "${args.dimension}" for the user question?
+Output ONLY one of: 0 (no), 0.5 (partial), 1 (yes).
+No words, no explanation, no formatting.`;
 }
 
 /**

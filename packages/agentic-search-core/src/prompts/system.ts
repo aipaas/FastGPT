@@ -101,7 +101,7 @@ If @summary's reflection result is unfaithful or incomplete:
 ## Tools
 - @search({"query": "...", "text_filter": "..."}) or @search({"query": ["Q1", "Q2"], "text_filter": "..."}) — search with optional keyword filter
 - @query_rewrite({"query": "..."}) — rewrite query to improve search results
-- @assess({"findings":[...],"lacks":[...],"sufficient":bool}) — (deep_research/troubleshooting/comparative only)
+- @assess({"findings":[...],"lacks":[...],"sufficient":bool,"key_chunks":[{"chunk_id":"...","key_info":"..."}],"dimension_coverage":[{"dimension":"...","status":"covered|partial|missing","covered_by":["chunk_id"]}]) — (deep_research/troubleshooting/comparative only). Use dimension_coverage to track which dimensions from the @query_rewrite output are covered/partial/missing — this drives dimension-aware early-stop.
 - @summary({"reasoning":"..."}) — generate final answer from retrieved chunks
 
 ## CRITICAL — Language Rule

@@ -33,6 +33,15 @@ export interface ChunkItem extends ChunkResult {
   indexes?: number[];
   rerankScore?: number;
   llm_sub_query_score?: number;
+  // L2.2: dimensions covered by this chunk (accumulated across multiple
+  // dimension-scoring subQueryFilter calls). Populated when LLM judges
+  // dimension coverage ≥ 0.5. Used by chunk_selector composite-score formula
+  // and L3.3 dimension-aware info-gain filter.
+  coveredDimensions?: Set<string>;
+  // Legacy single-dimension marker (kept for backward compat — coveredDimensions
+  // supersedes this for multi-dimension tracking).
+  llm_dimension_covered?: string;
+  llm_dimension_coverage_score?: number;
   _rawChunk?: unknown;
 }
 

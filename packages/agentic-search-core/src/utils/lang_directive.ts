@@ -171,7 +171,7 @@ export function buildLanguageConfig(
         : '';
     return {
       directive:
-        `KB language: ${langName(dominantLang)} (${pct}%: ${breakdown})\n` +
+        `DEFAULT SEARCH LANGUAGE: ${langName(dominantLang)} (${pct}%: ${breakdown})\n` +
         `${userHint}Final answer MUST be in: ${langName(userLang)}`.trim(),
       trackerConfig: { defaultLang: dominantLang, userLang, confidence: 'authoritative' }
     };
@@ -185,8 +185,9 @@ export function buildLanguageConfig(
       : '';
   return {
     directive:
-      `KB language: ${langName(dominantLang)} (${breakdown})\n` +
-      `${userHint}Final answer MUST be in: ${langName(userLang)}`,
+      `DEFAULT SEARCH LANGUAGE: ${langName(dominantLang)} (${breakdown})\n` +
+      `${userHint}Final answer MUST be in: ${langName(userLang)}\n` +
+      `Monitor results — if a topic returns non-${dominantLang} chunks, adapt.`,
     trackerConfig: { defaultLang: dominantLang, userLang, confidence: 'tentative' }
   };
 }
@@ -243,7 +244,10 @@ export class LanguageTracker {
     const queryLang = detectLang(query);
     const resultStats: Record<string, number> = {};
     for (const c of chunks) {
-      const lang = c.detectedLanguage || detectLang(c.content || '');
+      // L4: chunk 没显式声明 detectedLanguage 时标记为 'unknown'，
+      // 不 fallback 到 detectLang(content) —— 短文本 detectLang 容易误判，
+      // 用 unknown 标记可避免污染语言统计（测试 L134-140 期望此行为）。
+      const lang = c.detectedLanguage || 'unknown';
       // 加权计数：高分 chunk 主导语言分布，噪声 dataset 的低分 chunk 权重低
       const weight = Math.max(c.rerankScore ?? c.score ?? 0, 0);
       resultStats[lang] = (resultStats[lang] || 0) + weight;
@@ -387,5 +391,82 @@ export class LanguageTracker {
     const entries = Object.entries(stats).filter(([, c]) => c > 0);
     if (entries.length === 0) return null;
     return entries.sort((a, b) => b[1] - a[1])[0][0];
+  }
+
+  /**
+   * 累积计算所有搜索记录中 KB 检索结果的主导语言（动态自适应）。
+   * 用于 @query_rewrite 的语言指令：每轮改写的检索词应跟随 KB 实际主导语言。
+   * 加权方式：每个 chunk 的权重 = rerankScore（recordSearch 时已加权）。
+   * 累积所有 records，避免单次噪声影响。
+   * 返回 null 表示尚无搜索结果（首轮改写前），此时应回退到 defaultLang。
+   */
+  getCurrentKbDominantLang(): string | null {
+    const cumulative = this.getCumulativeLangStats();
+    return this.getDominantLang(cumulative);
+  }
+
+  /**
+   * 累积所有搜索记录的语言统计，返回加权计数 Map。
+   * 内部 helper，被 getCurrentKbDominantLang 和 getLanguageDirective 共用。
+   */
+  private getCumulativeLangStats(): Record<string, number> {
+    const cumulative: Record<string, number> = {};
+    for (const rec of this.records) {
+      for (const [lang, weight] of Object.entries(rec.resultStats)) {
+        if (weight > 0) cumulative[lang] = (cumulative[lang] || 0) + weight;
+      }
+    }
+    return cumulative;
+  }
+
+  /**
+   * 按 KB 检索结果的语言集中度分档生成 @query_rewrite 的 languageDirective。
+   *
+   * 分档逻辑（避免一刀切翻译丢失术语精度）：
+   *   - 首轮（无搜索结果）：回退到 defaultLang vs queryLang，若不同则软提示
+   *   - 集中度高（dominant 占比 > 70%）：强制翻译到 dominantLang
+   *   - 集中度中（50-70%）：软提示，建议生成 dominantLang + userLang 双语 queries
+   *   - 集中度低（< 50%，多语种 KB）：不注入 directive，让 LLM 自行决定
+   *   - dominantLang === queryLang：不注入（同语言无需翻译）
+   *
+   * 输入到 agenticSearch 的 query 已被前序 RolePlayRewriter 改写适配 KB，
+   * 此 directive 仅作"补充提示"，不强求翻译——避免二次翻译丢术语。
+   */
+  getLanguageDirective(queryLang: string): string | undefined {
+    if (this.records.length === 0) {
+      // 首轮：用 defaultLang（启动探测的 KB 默认语言），软提示
+      const dominant = this.defaultLang;
+      if (dominant === queryLang || dominant === 'unknown') return undefined;
+      return `KB documents are primarily in "${dominant}". You MAY generate some queries in "${dominant}" to maximize recall, but keep the original terminology precision. Preserve specific identifiers (version numbers, product names, error codes) — do not over-translate them.`;
+    }
+
+    const cumulative = this.getCumulativeLangStats();
+    const entries = Object.entries(cumulative).filter(([, c]) => c > 0);
+    if (entries.length === 0) return undefined;
+    const total = entries.reduce((s, [, c]) => s + c, 0);
+    entries.sort((a, b) => b[1] - a[1]);
+    const [dominantLang, dominantCount] = entries[0];
+    const dominantRatio = dominantCount / total;
+
+    // 同语言或语言未知，不注入
+    if (dominantLang === queryLang || dominantLang === 'unknown') return undefined;
+
+    if (dominantRatio > 0.7) {
+      // 集中度高：强制翻译到 dominantLang，但保留术语精度提醒
+      return `KB documents are primarily in "${dominantLang}" (${(dominantRatio * 100).toFixed(0)}% of retrieved chunks). Generate queries in "${dominantLang}" to maximize retrieval recall. The user asked in "${queryLang}" — translate the search intent to "${dominantLang}" queries that match how KB documents are written. Preserve specific identifiers (version numbers, product names, error codes) — do not paraphrase them.`;
+    }
+
+    if (dominantRatio >= 0.5) {
+      // 集中度中：软提示，建议双语 queries
+      const secondLang = entries[1]?.[0];
+      const hint =
+        secondLang && secondLang !== queryLang
+          ? ` Include "${queryLang}" queries too since KB also contains ${langName(secondLang)} content.`
+          : '';
+      return `KB documents are mostly in "${dominantLang}" (${(dominantRatio * 100).toFixed(0)}%) but also contain other languages. Generate queries primarily in "${dominantLang}", with some "${queryLang}" queries to cover multilingual chunks.${hint} Preserve specific identifiers (version numbers, product names).`;
+    }
+
+    // 集中度低（< 50%）：KB 多语种，不强制翻译，让 LLM 自行决定
+    return undefined;
   }
 }

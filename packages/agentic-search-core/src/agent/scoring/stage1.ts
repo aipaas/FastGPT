@@ -17,6 +17,9 @@ export interface Stage1ScoringOptions {
   maxDocLength: number;
   priorContext: string;
   skipCache: boolean;
+  // L2.1 灰度参数
+  useDimensionScoring?: boolean;
+  missingDimensions?: string[];
 }
 
 export async function scoreChunks(options: Stage1ScoringOptions): Promise<ChunkItem[]> {
@@ -30,10 +33,14 @@ export async function scoreChunks(options: Stage1ScoringOptions): Promise<ChunkI
     playbook,
     maxDocLength,
     priorContext,
-    skipCache
+    skipCache,
+    useDimensionScoring,
+    missingDimensions = []
   } = options;
+  const useDim = useDimensionScoring === true && missingDimensions.length > 0;
+  const scoreTargets = useDim ? missingDimensions : subQueries;
   const results = await Promise.all(
-    subQueries.map((q) =>
+    scoreTargets.map((q) =>
       subQueryFilter(
         [...chunks],
         userQuery,
@@ -44,23 +51,32 @@ export async function scoreChunks(options: Stage1ScoringOptions): Promise<ChunkI
         playbook,
         maxDocLength,
         priorContext,
-        skipCache
+        skipCache,
+        undefined,
+        useDim ? { name: q } : undefined,
+        useDim
       )
     )
   );
   const best = new Map<string, number>();
   for (const r of results) {
     for (const c of r) {
-      const s = (c as any).llm_sub_query_score ?? 0;
+      const s = useDim
+        ? (c as any).llm_dimension_coverage_score ?? 0
+        : (c as any).llm_sub_query_score ?? 0;
       best.set(c.id, Math.max(best.get(c.id) ?? 0, s));
     }
   }
   for (const c of chunks) {
     const s = best.get(c.id);
-    if (s !== undefined) (c as any).llm_sub_query_score = s;
+    if (s !== undefined) {
+      if (useDim) (c as any).llm_dimension_coverage_score = s;
+      else (c as any).llm_sub_query_score = s;
+    }
   }
+  const scoreField = useDim ? 'llm_dimension_coverage_score' : 'llm_sub_query_score';
   return chunks
     .filter((c) => best.has(c.id))
-    .sort((a: any, b: any) => (b.llm_sub_query_score ?? 0) - (a.llm_sub_query_score ?? 0))
+    .sort((a: any, b: any) => ((b[scoreField] ?? 0) - (a[scoreField] ?? 0)) as number)
     .slice(0, keepTopK);
 }

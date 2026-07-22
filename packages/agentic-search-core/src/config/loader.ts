@@ -148,7 +148,13 @@ function loadAgentFromEnv(): AgentConfig {
     embedding_weight: defaults.EMBEDDING_WEIGHT,
     similarity: defaults.SIMILARITY,
     rerank_top_k: defaults.RERANK_TOP_K,
-    retrieve_limit: defaults.RETRIEVE_LIMIT
+    retrieve_limit: defaults.RETRIEVE_LIMIT,
+    // v27-A 路径 C：LLM 主导检索决策开关（bin/ 通过 typed config 入口拿到，生产路径绕过 loader
+    // 直接读 process.env——业务代码统一 import settings 的 getter，避免散落读取）
+    llm_driven_rewrite: defaults.LLM_DRIVEN_REWRITE,
+    llm_driven_stop: defaults.LLM_DRIVEN_STOP,
+    llm_driven_selector: defaults.LLM_DRIVEN_SELECTOR,
+    llm_selector_max_candidates: defaults.LLM_SELECTOR_MAX_CANDIDATES
   };
 }
 

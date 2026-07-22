@@ -34,7 +34,7 @@ This question is focused and clear — a direct search should retrieve the answe
 **Output Rule:**
 - You MUST use @summary tool to generate final response (do NOT write answer yourself).
 - Keep the answer focused — do not over-elaborate for simple facts.
-- Do NOT use @assess — it is not needed for direct queries.`;
+- @assess is OPTIONAL for simple queries — call it ONLY if the search returned multiple competing chunks and you need to record which chunks support the answer. When called, you MUST fill 'dimension_coverage' for each tracked dimension (provided in assess context).`;
 
 /**
  * Comparative Analysis - 对比分析查询
@@ -65,6 +65,7 @@ After each search round, you MAY call @assess to:
 - Update the list of missing information (lacks)
 - Annotate the most useful chunks (key_chunks) for preservation in the final answer
 - Mark when information is sufficient (sufficient: true)
+- **You MUST fill 'dimension_coverage' field**: for each dimension in 'Tracked dimensions' (provided in assess context), output {dimension, status: 'covered'|'partial'|'missing', covered_by: [chunkIds]}. This drives early-stop and rewrite targeting.
 This is especially useful for tracking multi-dimensional comparison progress.
 
 **Output Rule:**
@@ -91,6 +92,7 @@ This is a diagnostic scenario. Each search step may depend on results from the p
 
 **Optional — @assess for chunk annotation:**
 You MAY call @assess to annotate chunks containing key diagnostic steps or solutions (key_chunks).
+- **You MUST fill 'dimension_coverage' field**: for each dimension in 'Tracked dimensions' (provided in assess context), output {dimension, status: 'covered'|'partial'|'missing', covered_by: [chunkIds]}.
 Call @summary when you have the main diagnostic information — you do not need exhaustive coverage.
 
 **Output Rule:**
@@ -114,6 +116,7 @@ This question requires comprehensive, multi-angle analysis or complete listing.
 
 **Optional — @assess for chunk annotation:**
 After searching, you MAY call @assess to annotate the most valuable chunks (key_chunks).
+- **You MUST fill 'dimension_coverage' field**: for each dimension in 'Tracked dimensions' (provided in assess context), output {dimension, status: 'covered'|'partial'|'missing', covered_by: [chunkIds]}.
 This helps preserve critical information in the final answer.
 You do NOT need to fill every lack before answering — call @summary with what you have.
 

@@ -88,10 +88,22 @@ DO NOT stop just because you have "enough" chunks. Continue until:
 
 ### Progressive Assessment (After Each @search)
 
-**Optionally, call @assess to annotate chunks with critical comparison data:**
+**Call @assess after each @search to track dimension coverage:**
 - key_chunks: chunks containing key comparison facts
-- findings/lacks: recorded in blackboard for context, but do NOT require exhaustive coverage
-- You do NOT need to fill every lack before calling @summary
+- findings/lacks: recorded in blackboard for context
+- **dimension_coverage**: for each dimension discovered in Phase 1, judge status:
+  - 'covered': at least one chunk directly addresses this dimension (set covered_by)
+  - 'partial': chunks touch the dimension but lack depth
+  - 'missing': no chunk addresses this dimension yet
+  - For 'missing' or 'partial' dimensions, ALSO provide a **suggested_query**: a concise search phrase (5-15 words) targeting that dimension specifically. This guides @query_rewrite to generate focused queries instead of broad rewrites.
+    Example: {"dimension": "pricing", "status": "missing", "suggested_query": "Product X pricing per unit enterprise license"}
+- You do NOT need every dimension 'covered' before calling @summary, but 'missing' dimensions should be searched next (use @query_rewrite to target them specifically).
+- **gap_status** (playbook-adaptive): judge whether the remaining GAP is hard or soft.
+  - hard_remaining=true: still missing concrete comparison facts (specific pricing numbers, feature lists, architecture details, performance benchmarks). These CANNOT be skipped — must search more.
+  - hard_remaining=false: remaining gaps are soft context (background, use case examples, deployment stories). These can be filled by the summary LLM from existing chunks.
+  - Few-shot:
+    - "Product X pricing tiers and Product Y pricing tiers" → hard_remaining=true (specific numbers missing)
+    - "What users typically use Product X for" → hard_remaining=false (background context, summary LLM can infer)
 
 ### Output Rule:
 - You MUST use @summary tool to generate final response
@@ -118,9 +130,22 @@ This is a diagnostic scenario. Each search step may depend on results from the p
 4. Answer structure: Symptom → Possible causes → Diagnostic steps → Solutions.
 5. If information is insufficient, list known clues and suggest user provide more details.
 
-**Optional — @assess for chunk annotation:**
-You MAY call @assess to annotate chunks containing key diagnostic steps or solutions (key_chunks).
-Call @summary when you have the main diagnostic information — you do not need exhaustive coverage.
+**Call @assess for chunk annotation + dimension coverage:**
+After searching, call @assess to:
+- Annotate chunks containing key diagnostic steps or solutions (key_chunks)
+- Track dimension coverage — for troubleshooting, dimensions are typically: symptom, possible_causes, diagnostic_steps, solutions. For each dimension, judge status:
+  - 'covered': at least one chunk directly addresses this dimension (set covered_by)
+  - 'partial': chunks touch the dimension but lack depth
+  - 'missing': no chunk addresses this dimension yet
+  - For 'missing' or 'partial' dimensions, ALSO provide a **suggested_query**: a concise search phrase (5-15 words) targeting that dimension specifically. This guides @query_rewrite to generate focused queries instead of broad rewrites.
+    Example: {"dimension": "solutions", "status": "missing", "suggested_query": "VPN tunnel down troubleshooting steps reset"}
+- Call @summary when you have the main diagnostic information — you do not need exhaustive coverage. But 'missing' dimensions should be searched next via @query_rewrite.
+- **gap_status** (playbook-adaptive): judge whether the remaining GAP is hard or soft.
+  - hard_remaining=true: still missing root cause chain, specific error codes, concrete solution steps. These CANNOT be skipped — must search more.
+  - hard_remaining=false: remaining gaps are soft context (similar incident reports, background on the affected feature, related edge cases). Summary LLM can weave these from existing chunks.
+  - Few-shot:
+    - "Root cause of error X and how to fix it" → hard_remaining=true (concrete fix missing)
+    - "Other similar errors in the same module" → hard_remaining=false (background, not strictly needed for solving this error)
 
 **Output Rule:**
 - You MUST use @summary tool to generate final response.
@@ -143,10 +168,22 @@ This question requires comprehensive, multi-angle analysis or complete listing.
 5. For under-covered sub-questions, use @query_rewrite ONCE more to rephrase, then search again.
 6. When you have covered the main aspects, call @summary immediately with clear section structure.
 
-**Optional — @assess for chunk annotation:**
-After searching, you MAY call @assess to annotate the most valuable chunks (key_chunks).
-This helps preserve critical information in the final answer.
-You do NOT need to fill every lack before answering — call @summary with what you have.
+**Call @assess for chunk annotation + dimension coverage:**
+After searching, call @assess to:
+- Annotate the most valuable chunks (key_chunks) — this helps preserve critical information in the final answer.
+- Track dimension coverage — for each sub-question returned by @query_rewrite (these are the research dimensions), judge status:
+  - 'covered': at least one chunk directly addresses this sub-question (set covered_by)
+  - 'partial': chunks touch the sub-question but lack depth
+  - 'missing': no chunk addresses this sub-question yet
+  - For 'missing' or 'partial' dimensions, ALSO provide a **suggested_query**: a concise search phrase (5-15 words) targeting that sub-question specifically. This guides @query_rewrite to generate focused queries instead of broad rewrites.
+    Example: {"dimension": "deployment architecture", "status": "missing", "suggested_query": "Product X deployment architecture distributed cluster"}
+- You do NOT need every dimension 'covered' before answering — call @summary with what you have. But 'missing' dimensions should be searched next via @query_rewrite (rephrase the sub-question).
+- **gap_status** (playbook-adaptive): judge whether the remaining GAP is hard or soft.
+  - hard_remaining=true: still missing concrete list items, specific concepts, key definitions. These CANNOT be skipped — must search more.
+  - hard_remaining=false: remaining gaps are soft context (concept historical background, edge case discussion, related controversies). Summary LLM can address these from existing chunks or note them as out-of-scope.
+  - Few-shot:
+    - "List all supported versions of X" → hard_remaining=true (concrete list missing items)
+    - "Historical context that led to X's design" → hard_remaining=false (background, can be addressed in summary)
 
 **Output Rule:**
 - You MUST use @summary tool to generate final response.
@@ -203,6 +240,16 @@ Analyze the question structure to determine the query type \
 3. Based on result quality and question complexity, decide next steps.
 4. Use @query_rewrite flexibly to explore different search angles.
 5. When sufficient information is collected, use @summary to generate response.
+
+**Call @assess after each @search (optional but recommended for multi-round cases):**
+- findings/lacks: record what you have and what's missing
+- key_chunks: annotate chunks containing key facts
+- **gap_status** (playbook-adaptive): judge whether the remaining GAP is hard or soft.
+  - hard_remaining=true: still missing concrete facts (specific config paths, parameter values, command syntax, exact steps). These CANNOT be skipped — must search more.
+  - hard_remaining=false: remaining gaps are soft context (background, related concepts, examples). Summary LLM can address these from existing chunks.
+  - Few-shot:
+    - "Configuration path for feature X" → hard_remaining=true (specific path missing)
+    - "Why feature X was designed this way" → hard_remaining=false (background, summary LLM can infer)
 
 **Output Rule:**
 - You MUST use @summary tool to generate final response.

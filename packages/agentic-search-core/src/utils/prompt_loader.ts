@@ -97,6 +97,10 @@ export function buildClassifierPrompt(options: BuildClassifierPromptOptions): st
     ? `## Previous Question Types:\n- ${summary.previousPlaybooks.join('\n- ')}`
     : '## Previous Question Types:\nNone';
 
+  const previousTopicsSection = summary?.previousTopics?.length
+    ? `## Previous Topics Discussed:\n- ${summary.previousTopics.join('\n- ')}`
+    : '## Previous Topics Discussed:\nNone';
+
   const entitiesSection = summary?.entities?.length
     ? `## Key Entities from History:\n- ${summary.entities.join('\n- ')}`
     : '## Key Entities from History:\nNone';
@@ -128,6 +132,16 @@ Classification: {"playbook": "simple_query", "analysis": "ฉันต้อง�
 Question: "시스템 성능을 어떻게 최적화하나요?"
 Classification: {"playbook": "deep_research", "analysis": "설정 조정, 리소스 할당, 캐싱 전략, 부하 분산, 모니터링 도구 등 여러 차원의 최적화 기술을 검색하여 포괄적인 솔루션을 제공해야 한다.", "reason": "질문이 여러 최적화 차원에 걸쳐 있으며 전체적인 적용 범위가 필요함"}
 
+**Example 6** (Reformatting followup — queries MUST be [])
+Question (with chat history): "Please format the previous answer as a table"
+Classification: {"playbook": "followup_query", "resolvedQuery": "Please format the previous answer about <entity from chat history> as a table", "analysis": "User asks to reformat the prior answer — no new retrieval needed, the content is in chat history.", "queries": [], "queries_lang": "en", "reason": "Reformatting followup"}
+→ CRITICAL: queries MUST be [] for reformatting. resolvedQuery replaces pronouns with the actual entity.
+
+**Example 7** (Substantive followup — queries MUST be 2-4)
+Question (with chat history about <X>): "Are there other approaches?"
+Classification: {"playbook": "followup_query", "resolvedQuery": "Besides <prior approach from chat history>, are there other approaches to <X>?", "analysis": "User asks for alternative approaches — needs new retrieval.", "queries": ["<X> alternative methods", "<X> other approaches"], "queries_lang": "en", "reason": "Substantive followup — needs new retrieval"}
+→ CRITICAL: queries MUST be 2-4 for substantive followup. resolvedQuery replaces pronouns with the actual entity.
+
 **Negative Example** (DO NOT follow — analysis describes the question instead of retrieval action)
 Question: "Xの初期設定値は？"
 Bad: {"playbook": "simple_query", "analysis": "ユーザーがXの初期設定値を知りたがっている。質問は明確で直接的。", "reason": "..."}
@@ -146,6 +160,8 @@ ${priorContext || 'No additional context'}
 ${summaryStr}
 
 ${previousPlaybooksSection}
+
+${previousTopicsSection}
 
 ${entitiesSection}
 
@@ -190,9 +206,10 @@ ${fewShotExamples}
 
 ## Output Format (JSON, one line, no extra text):
 
-{"playbook": "...", "analysis": "...", "queries": ["q1", "q2"] or [], "queries_lang": "en or zh", "reason": "..."}
+{"playbook": "...", "resolvedQuery": "...", "analysis": "...", "queries": ["q1", "q2"] or [], "queries_lang": "en or zh", "reason": "..."}
 
 CRITICAL RULES:
+- "resolvedQuery": the user's question with pronouns/entities resolved using chat history. For followup_query: MUST replace pronouns ("它", "this", "那个") with the actual entity from Previous Topics / Key Entities. For non-followup: same as the original question unless chat history reveals context that changes meaning.
 - "analysis": MUST be written in ${lang}. Describe retrieval action. DO NOT introduce vendor names unless in question or Prior Context.
 - "queries": For reformatting followup_query: MUST be [] (empty array). For all other playbooks: 2-4 technical search queries written in ${queriesLang}. CRITICAL: each query must target a DISTINCT aspect or method — do NOT rephrase the same concept. Minimize shared keywords between queries. Cover complementary angles, not overlapping ones. Use generic technical terms — do NOT prefix every query with product names from Prior Context.
 - "queries_lang": the ISO 639-1 code of the language you wrote queries in (e.g., "en", "zh").

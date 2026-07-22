@@ -92,12 +92,17 @@ export type FastGPTConfig = z.infer<typeof FastGPTConfigSchema>;
  */
 export const AgentConfigSchema = z.object({
   search_mode: z.enum(['embedding', 'fullTextRecall', 'mixedRecall']).default('mixedRecall'),
-  max_search_rounds: z.number().positive().default(5),
-  max_tool_calls: z.number().positive().default(10),
-  embedding_weight: z.number().min(0).max(1).default(0.5),
+  max_search_rounds: z.number().positive().default(50),
+  max_tool_calls: z.number().positive().default(100),
+  embedding_weight: z.number().min(0).max(1).default(0.65),
   similarity: z.number().min(0).max(1).default(0.0),
-  rerank_top_k: z.number().positive().default(20),
-  retrieve_limit: z.number().positive().default(50)
+  rerank_top_k: z.number().positive().default(50),
+  retrieve_limit: z.number().positive().default(100),
+  // v27-A 路径 C：LLM 主导检索决策开关
+  llm_driven_rewrite: z.boolean().default(true),
+  llm_driven_stop: z.boolean().default(true),
+  llm_driven_selector: z.boolean().default(true),
+  llm_selector_max_candidates: z.number().positive().default(50)
 });
 
 export type AgentConfig = z.infer<typeof AgentConfigSchema>;

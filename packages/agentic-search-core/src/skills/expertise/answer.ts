@@ -216,7 +216,7 @@ export class AnswerSkill extends BaseSkill {
     const {
       query,
       chunks,
-      history: _history = [],
+      history = [],
       enableReflection: _enableReflection = true,
       mode = 'chat',
       playbook_hint = '',
@@ -269,7 +269,7 @@ export class AnswerSkill extends BaseSkill {
         .replace('{chunks_text}', chunksText);
 
       const t0 = Date.now();
-      const answerResult = await this.generateAnswer(systemPrompt, query);
+      const answerResult = await this.generateAnswer(systemPrompt, query, history);
       const ttftMs = Date.now() - t0; // non-streaming, approximate TTFT
       llmCalls++;
 
@@ -320,7 +320,7 @@ export class AnswerSkill extends BaseSkill {
           systemPrompt +
           `\n\nPrevious answer reflection: ${reflectionLabel} (${reflectionReason}). Please improve the answer.`;
 
-        const improvedResult = await this.generateAnswer(systemPromptV2, query);
+        const improvedResult = await this.generateAnswer(systemPromptV2, query, history);
         llmCalls++;
         answerText = improvedResult.answer;
       }
@@ -341,7 +341,7 @@ export class AnswerSkill extends BaseSkill {
         ).replace('{valid_ids}', [...validIndices].sort((a, b) => a - b).join(', '));
 
         const systemPromptFix = systemPrompt + `\n\n${fixPrompt}`;
-        const fixedResult = await this.generateAnswer(systemPromptFix, query);
+        const fixedResult = await this.generateAnswer(systemPromptFix, query, history);
         llmCalls++;
         answerText = fixedResult.answer;
 
@@ -383,6 +383,7 @@ export class AnswerSkill extends BaseSkill {
     const {
       query,
       chunks,
+      history = [],
       playbook_hint = '',
       analysis = '',
       startTime: inputStartTime
@@ -397,7 +398,7 @@ export class AnswerSkill extends BaseSkill {
     let refuse = false;
 
     // 遍历 answerStream 事件
-    for await (const event of this.answerStream(query, chunks, playbook_hint, analysis)) {
+    for await (const event of this.answerStream(query, chunks, playbook_hint, analysis, history)) {
       // 记录第一个 token 的时间（用于 TTFT）
       if (event.type === 'token' && !firstTokenTime) {
         firstTokenTime = Date.now();
@@ -437,10 +438,12 @@ export class AnswerSkill extends BaseSkill {
 
   private async generateAnswer(
     systemPrompt: string,
-    question: string
+    question: string,
+    history: LLMMessage[] = []
   ): Promise<{ answer: string }> {
     const messages: LLMMessage[] = [
       { role: 'system', content: systemPrompt },
+      ...history,
       { role: 'user', content: question }
     ];
 
@@ -464,7 +467,8 @@ export class AnswerSkill extends BaseSkill {
     question: string,
     chunks: ChunkItem[],
     playbookHint: string = '',
-    analysis: string = ''
+    analysis: string = '',
+    history: LLMMessage[] = []
   ): AsyncGenerator<Record<string, unknown>> {
     if (!this.llm) {
       yield {
@@ -514,6 +518,7 @@ export class AnswerSkill extends BaseSkill {
     // Step 1: 流式生成完整答案
     const messages: LLMMessage[] = [
       { role: 'system', content: systemPrompt },
+      ...history,
       { role: 'user', content: question }
     ];
 
@@ -598,6 +603,7 @@ export class AnswerSkill extends BaseSkill {
       for await (const ch of this.llm.chatStream(
         [
           { role: 'system', content: systemPromptV2 },
+          ...history,
           { role: 'user', content: question }
         ],
         { temperature: 0.7, maxTokens: 4096 }
@@ -639,6 +645,7 @@ export class AnswerSkill extends BaseSkill {
       const fixResult = await this.llm.chat(
         [
           { role: 'system', content: systemPromptFix },
+          ...history,
           { role: 'user', content: question }
         ],
         { temperature: 0.7, maxTokens: 4096 }

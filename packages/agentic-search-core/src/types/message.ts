@@ -34,13 +34,23 @@ export interface LLMCallOptions {
 
 /**
  * LLM 调用默认选项。
- * diting-rag-ts 的 agentic search 过程要求默认禁用 thinking，避免 Qwen3 等模型默认开启思考模式。
- * 各 provider 实现应在 chat/chatStream 中以此为基础，用调用方传入的 options 覆盖。
+ * diting-rag-ts 的 agentic search 过程要求默认禁用 thinking，避免 Qwen3 / deepseek-v4-pro 等模型
+ * 默认开启思考模式导致：
+ *   1. reasoningContent 占用 token，content 为空触发 retry（v26 日志 152 次 dim retry + 18 次 parse failed）
+ *   2. 耗时增加（thinking 阶段额外几秒）
+ *
+ * 同时发送三种格式，兼容各模型：
+ *   - enableThinking: false          → 通用字段
+ *   - extra.enable_thinking: false   → Qwen3 系列
+ *   - extra.chat_template_kwargs     → vLLM 部署的 Qwen3
+ *   - extra.thinking.type=disabled   → deepseek-v4-pro
  */
 export const DEFAULT_LLM_CALL_OPTIONS: LLMCallOptions = {
   enableThinking: false,
   extra: {
-    chat_template_kwargs: { enable_thinking: false }
+    enable_thinking: false,
+    chat_template_kwargs: { enable_thinking: false },
+    thinking: { type: 'disabled' }
   }
 };
 

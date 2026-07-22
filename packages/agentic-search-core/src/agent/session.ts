@@ -74,6 +74,9 @@ export class RequestSession {
   analysis: string = '';
   reason: string = '';
   classificationMethod: string = '';
+  // LLM 重写的简洁自然语言问题（用于 listwise 等 LLM 语义判断场景）
+  // 详见 .claude/design/agentic_search_listwise_query_semantic_fix.md
+  resolvedQuery: string = '';
 
   // ── Search results ─────────────────────────────────────
   allChunks: ChunkItem[] = [];
@@ -98,9 +101,14 @@ export class RequestSession {
   lastSearchDirection: string = '';
   consecutiveSameDirection: number = 0;
   searchedDirections: Set<string> = new Set();
+  // B2: 上一轮 search_query 的 embedding，用于漂移余弦判断（与 A1 lacks embedding 合并批次）
+  prevSearchQueryEmbedding: number[] | null = null;
 
   // ── Chunk selection ────────────────────────────────────
   selectedChunks: ChunkItem[] = [];
+  // v25: chunk_selector stage 5 之前的完整 LLM listwise 排序结果
+  // 用于 verify_badcase 算 hit_at_k，对齐 0714 baseline 的 actual_kids（rerank 顺序 50 chunks）口径
+  rankedChunks: ChunkItem[] = [];
   chunkSelectionDone: boolean = false;
 
   // ── Answer ─────────────────────────────────────────────
@@ -118,6 +126,15 @@ export class RequestSession {
   lacks: string[] = [];
   keyChunkAnnotations: Map<string, string | null> = new Map();
   prevLacksKey: string = '';
+  // A1: lacks embedding + L2 norm 跟踪 + rewrite 死循环兜底计数器
+  prevLacksEmbedding: number[] | null = null;
+  prevLacksNorm: number | null = null;
+  consecutiveRewriteSteer: number = 0;
+  // A2: confidence 震荡跟踪 + 低置信 rewrite 死循环兜底计数器
+  confidenceHistory: number[] = [];
+  consecutiveLowConfRewrite: number = 0;
+  // B1: playbook 自适应 GAP 标签（hard_remaining=true 还有硬信息未覆盖；false 全是软性上下文）
+  lastGapStatus?: { hard_remaining: boolean; description: string };
   forcedSummary: boolean = false;
 
   // ── Plan ───────────────────────────────────────────────
@@ -127,7 +144,24 @@ export class RequestSession {
   // ── Comparative analysis ───────────────────────────────
   compareObjects: string[] = [];
   discoveredDimensions: string[] = [];
-  dimensionCoverage: Map<string, { searched: boolean; saturated: boolean }> = new Map();
+  // dimensionCoverage value type extended for all-playbook dimension coverage tracking.
+  // Old fields (searched/saturated) kept optional for comparative_analysis backward compat.
+  // New fields (status/covered_by) drive dimension-aware early-stop + chunk_selector coverage guard.
+  // 4.1 闭环：suggested_query 由 @assess LLM 为 missing/partial 维度生成，
+  // 经 beforeToolCall 注入到 @query_rewrite 的 missingDimensions 参数，
+  // 让下一轮改写针对缺失维度精准生成 queries。
+  dimensionCoverage: Map<
+    string,
+    {
+      searched?: boolean;
+      saturated?: boolean;
+      status?: 'covered' | 'partial' | 'missing';
+      covered_by?: string[];
+      suggested_query?: string;
+    }
+  > = new Map();
+  // Dimensions emitted by @query_rewrite (explicit + implicit), consumed by @assess + should_stop.
+  missingDimensions: string[] = [];
   comparePhase: 'discovery' | 'enrichment' | 'done' = 'discovery';
   consecutiveLowGainCount: number = 0;
   // Direction effectiveness tracking (per-query LLM score aggregation)
@@ -399,6 +433,17 @@ export class RequestSession {
   buildResult() {
     return {
       chunks: this.chunkSelectionDone ? this.selectedChunks : this.allChunks,
+      // v25: session.allChunks（retrieve 后去重的所有 chunks，preemptive-stop 前）
+      // 供 verify_badcase 算 raw_hit_at_k，对齐 0714 baseline 的 actual_kids 口径
+      allChunks: this.allChunks,
+      // v25: chunk_selector stage 5 之前的完整 LLM listwise 排序结果
+      // 供 verify_badcase 算 hit_at_k，对齐 0714 baseline 的 actual_kids 口径
+      rankedChunks:
+        this.rankedChunks.length > 0
+          ? this.rankedChunks
+          : this.chunkSelectionDone
+            ? this.selectedChunks
+            : this.allChunks,
       searchQueries: this.searchQueries,
       searchCount: this.searchCount,
       toolCallCount: this.toolCallCount,

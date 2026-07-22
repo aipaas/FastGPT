@@ -688,6 +688,20 @@ export function createFastGPTMixedSearchProvider(
 
         const textFilter = options.filter?.text || undefined;
 
+        // 决定是否在 mixedRecall 内部完成 rerank + 用哪种 mode
+        // 仅 agentic search 路径会传 options.enableRerank/rerankMethod，
+        // agentic-search-core SearchSkill 按 searchCount 自适应（第 1 轮 question / 第 2 轮+ content）。
+        // 工作流配置的 rerankMethod 仅用于普通检索路径（controller.ts → datasetDataReRank），不影响 agentic search。
+        const enableRerank = options.enableRerank ?? false;
+        const rerankMethod = options.rerankMethod ?? 'content';
+
+        // 启用 rerank 时，让 capabilities.mixedRecall 内部调用 reranker（自带截断+分批保护）
+        // 调用方（agentic-search-core SearchSkill）检测到 chunks 已带 rerankScore 后跳过重复 rerank
+        let rerankModelData: RerankModelItemType | undefined;
+        if (enableRerank && config.rerankModel) {
+          rerankModelData = getRerankModel(config.rerankModel);
+        }
+
         // 使用 capabilities 中的 mixedRecall
         const result = await mixedRecall({
           teamId: config.teamId,
@@ -696,13 +710,17 @@ export function createFastGPTMixedSearchProvider(
           model: config.embedModel,
           limit: options.limit || 10,
           embeddingWeight: options.vectorWeight ?? 0.5,
-          usingReRank: false,
+          usingReRank: enableRerank && !!rerankModelData,
+          rerankModel: rerankModelData,
+          rerankMethod: rerankMethod as any,
           similarity: 0,
           rerankWeight: 0.5,
           textFilter
         });
 
-        addLog.info(`[MixedSearchProvider] mixedRecall done: results=${result.results.length}`);
+        addLog.info(
+          `[MixedSearchProvider] mixedRecall done: results=${result.results.length}, usingReRank=${result.usingReRank}, rerankMethod=${rerankMethod}`
+        );
 
         // 先收集所有 chunk 的原始分数，再统一处理
         type RawChunkInfo = {
@@ -763,6 +781,10 @@ export function createFastGPTMixedSearchProvider(
               searchSource: 'mixed',
               vectorScore,
               fullTextScore,
+              // 透传 rerank 分数到 rerankScore 字段：
+              // 1. 让 agentic-search-core SearchSkill 检测 alreadyReranked 跳过 RerankSkill（消除重复 rerank）
+              // 2. 让 chunk_selector 等下游能拿到独立 rerank 分数（与 vectorScore 解耦）
+              rerankScore: reRankScore,
               // 透传 FastGPT 平台所需的额外字段
               providerMetadata: {
                 updateTime: r.updateTime,

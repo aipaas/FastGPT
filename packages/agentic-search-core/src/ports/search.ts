@@ -77,6 +77,10 @@ export interface MixedSearchOptions {
   vectorWeight?: number;
   fullTextWeight?: number;
   rerankAfterMerge?: boolean;
+  /** 是否在 mixedSearch 内部完成 rerank（true）。false 时调用方需自行 rerank */
+  enableRerank?: boolean;
+  /** Rerank mode：'question' = 仅用 chunk.q，'content' = q+a 全文。需 enableRerank=true 才生效 */
+  rerankMethod?: 'question' | 'content';
   filter?: VectorSearchFilter & FullTextSearchFilter;
 }
 

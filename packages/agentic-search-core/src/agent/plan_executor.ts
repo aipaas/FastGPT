@@ -12,6 +12,7 @@ import type { RequestSession, PlanStep } from './session';
 import { subQueryFilter, STAGE1_ENABLED_PLAYBOOKS } from '../skills/atomic/chunk_selector';
 import { acquireSemaphore, releaseSemaphore } from './scoring/semaphore';
 import { compositeScore } from './hooks/after_tool_call';
+import { LLM_DRIVEN_SELECTOR } from '../config/settings';
 
 export async function executePlan(
   plan: PlanStep[],
@@ -64,7 +65,8 @@ export async function executePlan(
         enableRerank: !!providers.reranker,
         topK: config.rerankTopK,
         retrieveLimit: config.retrieveLimit,
-        originalQuery: session.question
+        originalQuery: session.question,
+        searchCount: session.searchCount
       });
 
       let newChunks: ChunkItem[] = [];
@@ -95,61 +97,93 @@ export async function executePlan(
       if (STAGE1_ENABLED_PLAYBOOKS.has(session.playbook) && newChunks.length > 0 && providers.llm) {
         const selectorCfg = skills.chunkSelectorSkill.getConfig();
         if (selectorCfg.useLLMSubQuery) {
-          const chunksToScore = [...newChunks];
-          const queriesToScore = [...newQueries];
-          session.scoringPromise = (async () => {
-            try {
-              const unscored = chunksToScore.filter(
-                (c: any) => c.llm_sub_query_score === undefined
-              );
-              if (unscored.length === 0) return;
-              // subQueryFilter writes llm_sub_query_score directly to chunk objects (same ref),
-              // taking MAX across queries. Just await completion.
-              await Promise.all(
-                queriesToScore.map(async (q) => {
-                  await acquireSemaphore();
-                  try {
-                    await subQueryFilter(
-                      [...unscored],
-                      session.question,
-                      q,
-                      session.analysis,
-                      providers.llm,
-                      selectorCfg.llmSubQueryKeepTopK,
-                      session.playbook,
-                      selectorCfg.maxDocLength,
-                      session.priorContext,
-                      false,
-                      session.synonymDict
-                    );
-                  } finally {
-                    releaseSemaphore();
-                  }
-                })
-              );
-              // ── LLM as Reranker: keep all, sort by quality ──
-              const before = session.allChunks.length;
-              const anchorIds = session.anchorChunkIds;
-              session.allChunks = session.allChunks.filter(
-                (c: ChunkItem) => anchorIds.has(c.id) || compositeScore(c) > 0.1
-              );
-              session.allChunks.sort((a: ChunkItem, b: ChunkItem) => {
-                const aAnchor = anchorIds.has(a.id) ? 2 : 0;
-                const bAnchor = anchorIds.has(b.id) ? 2 : 0;
-                return bAnchor + compositeScore(b) - (aAnchor + compositeScore(a));
-              });
-              if (session.allChunks.length < before) {
-                providers.logger?.info(
-                  `[plan_executor async] removed ${before - session.allChunks.length} dead chunks, kept ${session.allChunks.length}`
-                );
-              }
-              session.scoringReady = true;
-            } catch (e) {
-              providers.logger?.warn(
-                `[plan_executor async scoring] ${e instanceof Error ? e.message : String(e)}`
+          // 路径 C 改造：LLM_DRIVEN_SELECTOR=true 时跳过 per-chunk scoring，
+          // 由 chunk_selector 路径 C 一次性 listwise 排序替代。
+          // 收益：单 case LLM 调用从 ~89 次（subQueries × chunks）→ 1 次（listwise），
+          // 耗时从 ~100s → ~5s。llm_sub_query_score 不再预填，路径 C 走 listwise_score。
+          if (LLM_DRIVEN_SELECTOR()) {
+            session.logger?.info(
+              `[plan_executor] event=scoring_skipped reason=llm_driven_selector action=listwise_path_c chunks=${newChunks.length}`
+            );
+          } else {
+            const chunksToScore = [...newChunks];
+            // v27-B: 修复 useDimensionScoring=true 但 missingDimensions 空时跳过 LLM 打分的 bug
+            // 之前：useDimScoring=true && !hasDims 直接 skip LLM scoring，导致 1630 个 chunk
+            // 全部 llm_score=undefined（v26 日志），chunk_selector stage1 高分判断失效
+            // 修复：fallback 到 generic 0-10 模式（用 newQueries 作为 scoreTargets），
+            // 让所有 chunk 都获得 llm_sub_query_score，stage1 高分判断和 dynamicExpand 生效
+            const useDimScoring = selectorCfg.useDimensionScoring === true;
+            const hasDims = useDimScoring && session.missingDimensions.length > 0;
+            const effectiveUseDim = hasDims;
+            const effectiveScoreTargets = hasDims
+              ? [...session.missingDimensions]
+              : [...newQueries];
+
+            if (useDimScoring && !hasDims) {
+              session.logger?.info(
+                `[plan_executor] useDimensionScoring=true but missingDimensions empty → fallback to generic 0-10 scoring with newQueries`
               );
             }
-          })();
+            {
+              session.scoringPromise = (async () => {
+                try {
+                  const unscored = chunksToScore.filter((c: any) =>
+                    effectiveUseDim
+                      ? (c as any).llm_dimension_coverage_score === undefined
+                      : c.llm_sub_query_score === undefined
+                  );
+                  if (unscored.length === 0) return;
+                  // subQueryFilter writes llm_sub_query_score / llm_dimension_coverage_score directly
+                  // to chunk objects (same ref), taking MAX across queries. Just await completion.
+                  await Promise.all(
+                    effectiveScoreTargets.map(async (qOrDim) => {
+                      await acquireSemaphore();
+                      try {
+                        await subQueryFilter(
+                          [...unscored],
+                          session.question,
+                          qOrDim,
+                          session.analysis,
+                          providers.llm,
+                          selectorCfg.llmSubQueryKeepTopK,
+                          session.playbook,
+                          selectorCfg.maxDocLength,
+                          session.priorContext,
+                          false,
+                          session.synonymDict,
+                          hasDims ? { name: qOrDim } : undefined,
+                          effectiveUseDim
+                        );
+                      } finally {
+                        releaseSemaphore();
+                      }
+                    })
+                  );
+                  // ── LLM as Reranker: keep all, sort by quality ──
+                  const before = session.allChunks.length;
+                  const anchorIds = session.anchorChunkIds;
+                  session.allChunks = session.allChunks.filter(
+                    (c: ChunkItem) => anchorIds.has(c.id) || compositeScore(c) > 0.1
+                  );
+                  session.allChunks.sort((a: ChunkItem, b: ChunkItem) => {
+                    const aAnchor = anchorIds.has(a.id) ? 2 : 0;
+                    const bAnchor = anchorIds.has(b.id) ? 2 : 0;
+                    return bAnchor + compositeScore(b) - (aAnchor + compositeScore(a));
+                  });
+                  if (session.allChunks.length < before) {
+                    providers.logger?.info(
+                      `[plan_executor async] removed ${before - session.allChunks.length} dead chunks, kept ${session.allChunks.length}`
+                    );
+                  }
+                  session.scoringReady = true;
+                } catch (e) {
+                  providers.logger?.warn(
+                    `[plan_executor async scoring] ${e instanceof Error ? e.message : String(e)}`
+                  );
+                }
+              })();
+            }
+          }
         }
       }
     } catch (e) {

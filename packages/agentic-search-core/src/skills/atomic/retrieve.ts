@@ -20,6 +20,12 @@ export interface RetrieveOptions {
   limit?: number;
   searchMode?: 'embedding' | 'fullTextRecall' | 'mixedRecall';
   forbidCollectionIds?: string[];
+  /** 是否在 mixedSearch provider 内部完成 rerank。true 时 mixedSearch 会在返回前 rerank */
+  enableRerank?: boolean;
+  /** Rerank mode：'question' = 仅用 chunk.q，'content' = q+a 全文。需 enableRerank=true */
+  rerankMethod?: 'question' | 'content';
+  /** 向量检索权重（mixedRecall 模式下传给 mixedSearch） */
+  vectorWeight?: number;
 }
 
 /**
@@ -63,7 +69,10 @@ export class RetrieveSkill extends BaseSkill {
       datasetIds,
       limit = 20,
       searchMode = 'mixedRecall',
-      forbidCollectionIds
+      forbidCollectionIds,
+      enableRerank,
+      rerankMethod,
+      vectorWeight
     } = input as unknown as RetrieveOptions;
 
     if (!queries || queries.length === 0) {
@@ -77,7 +86,9 @@ export class RetrieveSkill extends BaseSkill {
       queries: queries?.slice(0, 2),
       datasetIds,
       limit,
-      searchMode
+      searchMode,
+      enableRerank,
+      rerankMethod
     });
 
     if (!this.vectorSearch || !this.fullTextSearch || !this.embed) {
@@ -88,7 +99,7 @@ export class RetrieveSkill extends BaseSkill {
       const results = await this.performSearch(
         queries,
         datasetIds,
-        { limit, forbidCollectionIds },
+        { limit, forbidCollectionIds, enableRerank, rerankMethod, vectorWeight },
         searchMode
       );
 
@@ -105,7 +116,13 @@ export class RetrieveSkill extends BaseSkill {
   private async performSearch(
     queries: string[],
     datasetIds: string[],
-    options: { limit: number; forbidCollectionIds?: string[] },
+    options: {
+      limit: number;
+      forbidCollectionIds?: string[];
+      enableRerank?: boolean;
+      rerankMethod?: 'question' | 'content';
+      vectorWeight?: number;
+    },
     searchMode: string
   ): Promise<{ chunks: ChunkItem[]; embeddingTokens: number }> {
     // mixedRecall 优先使用 MixedSearchProvider（调用 FastGPT capabilities.mixedRecall）
@@ -135,7 +152,13 @@ export class RetrieveSkill extends BaseSkill {
   private async performLocalSeparationSearch(
     queries: string[],
     datasetIds: string[],
-    options: { limit: number; forbidCollectionIds?: string[] },
+    options: {
+      limit: number;
+      forbidCollectionIds?: string[];
+      enableRerank?: boolean;
+      rerankMethod?: 'question' | 'content';
+      vectorWeight?: number;
+    },
     searchMode: string
   ): Promise<{ chunks: ChunkItem[]; embeddingTokens: number }> {
     const embeddingResults: ChunkResult[] = [];
@@ -202,13 +225,20 @@ export class RetrieveSkill extends BaseSkill {
   private async performMixedSearch(
     queries: string[],
     datasetIds: string[],
-    options: { limit: number; forbidCollectionIds?: string[]; textFilter?: string }
+    options: {
+      limit: number;
+      forbidCollectionIds?: string[];
+      textFilter?: string;
+      enableRerank?: boolean;
+      rerankMethod?: 'question' | 'content';
+      vectorWeight?: number;
+    }
   ): Promise<{ chunks: ChunkItem[]; embeddingTokens: number }> {
     const allResults: ChunkResult[] = [];
     let totalTokens = 0;
 
     this.logger?.info(
-      `[RetrieveSkill] performMixedSearch: queries=${JSON.stringify(queries)}, datasetIds=${JSON.stringify(datasetIds)}, limit=${options.limit}`
+      `[RetrieveSkill] performMixedSearch: queries=${JSON.stringify(queries)}, datasetIds=${JSON.stringify(datasetIds)}, limit=${options.limit}, enableRerank=${options.enableRerank}, rerankMethod=${options.rerankMethod}`
     );
 
     await Promise.all(
@@ -219,6 +249,9 @@ export class RetrieveSkill extends BaseSkill {
             datasetIds,
             {
               limit: options.limit,
+              vectorWeight: options.vectorWeight,
+              enableRerank: options.enableRerank,
+              rerankMethod: options.rerankMethod,
               filter: {
                 forbidCollectionIds: options.forbidCollectionIds,
                 ...(options.textFilter ? { text: options.textFilter } : {})

@@ -164,6 +164,9 @@ export async function agenticSearchDispatch(
     const llmModel = agenticSearchLLMModel || defaultLLM?.model;
     const defaultRerankModel = getDefaultRerankModel();
     const rerankModel = agenticSearchRerankModel || defaultRerankModel?.model;
+    // agentic search 路径的 rerankMethod 完全由 agentic-search-core 内部按 searchCount 自适应
+    // （第 1 轮 question mode / 第 2 轮+ content mode），不读工作流配置的 datasetSearchRerankMethod。
+    // 工作流配置的 rerankMethod 仅用于普通检索路径（controller.ts → datasetDataReRank）。
 
     addLog.info('[AgenticSearch] Starting', {
       llmModel,

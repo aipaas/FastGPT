@@ -80,8 +80,16 @@ Step 2 — Decomposition:
 
 **IMPORTANT for multi-aspect queries** (non-comparison):
 - Use your domain knowledge to identify sub-topics that should be covered
-- Example: "how to secure a web server" → should cover firewall, SSL/TLS, access control, security patches, audit logging
 - Each sub-topic becomes a search query group
+- MUST also output explicit_dimensions and implicit_dimensions:
+  - explicit_dimensions: dimensions explicitly mentioned by user (may be empty)
+  - implicit_dimensions: dimensions you know are important in this domain (may be empty)
+
+**REQUIRED OUTPUT FIELDS** (always include, even if empty array):
+- "rewrites": always required, list of {strategy, queries, parallel, step, note}
+- "compare_objects": always required, [] if not a comparison query
+- "explicit_dimensions": always required, [] if no explicit dimension mentioned
+- "implicit_dimensions": always required, [] if no implicit dimension inferred
 
 Return as JSON:
 {{
@@ -105,7 +113,7 @@ Return as JSON:
       },
       {
         input: 'What are the features of each product in the platform?',
-        output: `{"rewrites": [{"strategy": "decompose", "queries": ["product list"], "parallel": false, "step": 1, "note": "Get product list first"}, {"strategy": "decompose", "queries": [], "parallel": true, "depends_on": 1, "step": 2, "note": "Search features for each product in parallel"}]}`
+        output: `{"rewrites": [{"strategy": "decompose", "queries": ["product list"], "parallel": false, "step": 1, "note": "Get product list first"}, {"strategy": "decompose", "queries": [], "parallel": true, "depends_on": 1, "step": 2, "note": "Search features for each product in parallel"}], "compare_objects": [], "explicit_dimensions": ["features"], "implicit_dimensions": ["<dim-1>", "<dim-2>", "<dim-3>"]}`
       }
     ],
     priority: 20,
@@ -300,6 +308,7 @@ export const BATCH_REWRITE_PROMPT = `You are a senior technical knowledge base s
 ## Pre-Analysis (from upstream classifier)
 {query_analysis}
 {prior_context_section}
+{language_directive_section}
 ## Step 1 — Knowledge Activation
 Based on the pre-analysis above and the prior context (if any), activate your domain knowledge:
 - What technical domain and concepts are involved?
@@ -309,11 +318,15 @@ Based on the pre-analysis above and the prior context (if any), activate your do
 
 **Use this domain knowledge to guide rewrites. Do NOT invent facts — only use your knowledge of terminology and concepts.**
 
+{angles_section}
+
 ## Step 2 — Role-Play as a Domain Expert
 For each strategy below, role-play as the described persona. Write queries that a real expert would use to search documentation.
 
 ## Original Query
 {query}
+
+{missing_dimensions_section}
 
 ## Instructions
 {strategy_instructions}
@@ -323,10 +336,102 @@ For each strategy below, role-play as the described persona. Write queries that 
 - Use precise technical terminology from the domain
 - Generate diverse query variants covering different angles and specificity levels
 - If prior context exists, avoid queries that would retrieve the same documents
+- If "Missing dimensions to target" is provided, generate queries ONLY for those dimensions — do not repeat queries for already covered dimensions
+- If "Language Directive" is provided, generate queries in the specified target language — this maximizes retrieval recall against the KB
+- You MUST output 'compare_objects', 'explicit_dimensions', and 'implicit_dimensions' fields (empty array if not applicable). These are required for downstream dimension-aware scoring.
+- **C1 (expected_coverage)**: For EACH rewrite entry, output \`expected_coverage\` (integer 0-10) = your self-assessment of how much of the original question this entry's queries can answer if their retrieved documents are found. 0 = pure background/irrelevant to answering the question; 10 = alone sufficient to answer the question fully. Be strict: entries that only provide background context or duplicate other entries' coverage should score low (0-3). Entries that target the core question dimension should score 7-10. Low-scoring entries will be pruned to save retrieval budget.
 - Return ONLY the JSON, no extra text
 
 Return as JSON:
-{"rewrites": [{"strategy": "strategy_name", "queries": ["rewritten query"]}]}`;
+{"rewrites": [{"strategy": "strategy_name", "queries": ["rewritten query"], "expected_coverage": 8}], "compare_objects": ["<object-name>"], "explicit_dimensions": ["<dimension>"], "implicit_dimensions": ["<dimension>"]}`;
+
+/**
+ * 路径 C：LLM 一次调用同时选策略 + 执行改写（决策-执行压缩成 1 步）
+ *
+ * 与 BATCH_REWRITE_PROMPT 区别：
+ * - BATCH_REWRITE_PROMPT：先由 selectStrategies 选 1-3 种策略，再用所选策略的 instructions 改写（2 次 LLM）
+ * - SELECT_AND_REWRITE_PROMPT：把所有策略的 description + instructions 全塞 prompt，LLM 自己选 + 改写（1 次 LLM）
+ *
+ * 适用场景：模型上下文较长，能容纳所有策略 instructions。LLM 在一次调用中根据 query 特征选合适的 1-3 种策略并直接生成改写。
+ */
+export const SELECT_AND_REWRITE_PROMPT = `You are a senior technical knowledge base search expert. Analyze the user query, SELECT the most appropriate rewrite strategies from the pool, and DIRECTLY execute the rewrites in one response.
+
+## Pre-Analysis (from upstream classifier)
+{query_analysis}
+{prior_context_section}
+{language_directive_section}
+## Step 1 — Knowledge Activation
+Based on the pre-analysis above and the prior context (if any), activate your domain knowledge:
+- What technical domain and concepts are involved?
+- What are the standard technical terms, synonyms, abbreviations, and documentation conventions?
+- If prior context exists: what terminology patterns appear in the retrieved documents? Adopt those patterns.
+- If no prior context (first rewrite): use your training knowledge of this domain's terminology.
+
+**Use this domain knowledge to guide rewrites. Do NOT invent facts — only use your knowledge of terminology and concepts.**
+
+{angles_section}
+
+## Step 2 — Strategy Selection AND Execution (one step)
+Below is the FULL strategy pool with descriptions, when-to-use criteria, and rewrite instructions. Based on the query characteristics:
+1. SELECT 1-{max_strategies} most appropriate strategies (do NOT use all — only the ones that fit)
+2. For each selected strategy, role-play as the described persona and write queries that a real expert would use to search documentation
+3. Skip strategies that don't fit — selecting the right ones matters more than selecting many
+4. For simple factual queries, 1 strategy or "none" (return empty rewrites) may suffice
+
+## Original Query
+{query}
+
+{missing_dimensions_section}
+
+## Full Strategy Pool (LLM selects and executes)
+{all_strategy_instructions}
+
+## Critical Rules
+- DO NOT output the original query verbatim (the original query is pre-retrieved separately as anchor; rewriting should focus on expanding new semantic angles)
+- Use precise technical terminology from the domain
+- Generate diverse query variants covering different angles and specificity levels
+- If prior context exists, avoid queries that would retrieve the same documents
+- If "Missing dimensions to target" is provided, generate queries ONLY for those dimensions — do not repeat queries for already covered dimensions
+- If "Language Directive" is provided, generate queries in the specified target language — this maximizes retrieval recall against the KB
+- You MUST output 'compare_objects', 'explicit_dimensions', and 'implicit_dimensions' fields (empty array if not applicable). These are required for downstream dimension-aware scoring.
+- **C1 (expected_coverage)**: For EACH rewrite entry, output \`expected_coverage\` (integer 0-10) = your self-assessment of how much of the original question this entry's queries can answer if their retrieved documents are found. 0 = pure background/irrelevant to answering the question; 10 = alone sufficient to answer the question fully. Be strict: entries that only provide background context or duplicate other entries' coverage should score low (0-3). Entries that target the core question dimension should score 7-10. Low-scoring entries will be pruned to save retrieval budget.
+- Each rewrite entry MUST include the selected strategy name in "strategy" field
+- Return ONLY the JSON, no extra text
+
+Return as JSON:
+{"selected_strategies": ["strategy_name_1", "strategy_name_2"], "selection_reasoning": "why these strategies fit the pre-analysis", "rewrites": [{"strategy": "strategy_name", "queries": ["rewritten query"], "expected_coverage": 8}], "compare_objects": ["<object-name>"], "explicit_dimensions": ["<dimension>"], "implicit_dimensions": ["<dimension>"]}`;
+
+// 0725 修复（v4 Phase 2，B 类 10/72 A_not_recalled 中 0724 漏掉 term 的根因）：
+// 0720 BATCH_REWRITE_PROMPT 有 "Step 1 — Externalize Domain Knowledge (MANDATORY)" 段，
+// 强制 LLM 先列 ANGLES（不同搜索角度），再从 angles 生成 query。
+// 0724 删了这一段，10 个 case 漏掉了"add host new" / "interface" / "高可用性" / "policy" 等 ANGLES 覆盖的 term。
+// 这里恢复 ANGLES 段（保留 0724 的结构化输出，两者不冲突）。
+// env: AGENTIC_BATCH_REWRITE_ANGLES_ENABLED=false 时关闭（回退到 0724 行为）
+const ANGLES_SECTION = `## Step 1.5 — Externalize Domain Knowledge (MANDATORY)
+Based on the pre-analysis, your training knowledge, AND the search history above, list search ANGLES. Scale by query type:
+
+- **Simple/lookup** (factual, "default X", "how to Y"): 1-2 most likely angles.
+- **Troubleshooting / deep research / comparison**: 3-5 angles.
+
+If search history already contains a direct answer — stop adding new angles. If no results: try different terminology. If this is the first rewrite: use full training knowledge, scaled to complexity above.
+
+Format each angle as: "ANGLE: [specific approach — what procedure/tool/method/concept to search for]"
+
+Examples of diverse angles for "access device without knowing IP":
+- ANGLE: console/physical direct connection methods (serial cable, console port)
+- ANGLE: default IP address and factory settings documentation
+- ANGLE: network discovery tools (ARP scan, broadcast, DHCP lease table)
+- ANGLE: password reset or recovery procedures when locked out
+- ANGLE: alternative management access (out-of-band, dedicated management port)
+
+**Do NOT invent facts. Only use your knowledge of HOW documentation is structured and WHAT technical angles exist.**
+
+## Step 2 — Generate Queries from Angles
+For each strategy below, pick angles from your Step 1.5 list and generate ONE query per angle. Do NOT rephrase the original query — use the angles. Cover as many angles as possible across all strategies.`;
+
+export function getAnglesSection(): string {
+  return process.env.AGENTIC_BATCH_REWRITE_ANGLES_ENABLED === 'false' ? '' : ANGLES_SECTION;
+}
 
 /**
  * 将策略格式化为选择 Prompt 的一部分
@@ -344,6 +449,7 @@ export function formatStrategyDescriptions(strategies: RewriteStrategySpec[]): s
 
 /**
  * 获取策略的重写指令（带 few-shot examples）
+ * 仅包含传入的 strategies（用于 BATCH_REWRITE_PROMPT 的 {strategy_instructions}）
  */
 export function getRewriteInstructions(strategies: RewriteStrategySpec[], query: string): string {
   const instructions: string[] = [];
@@ -357,6 +463,36 @@ export function getRewriteInstructions(strategies: RewriteStrategySpec[], query:
     const prompt = spec.prompt_template.replace('{query}', query);
     instructions.push(
       `${i + 1}. Strategy **${spec.name}** (${spec.display_name}): ${prompt}${exampleStr}`
+    );
+  }
+  return instructions.join('\n');
+}
+
+/**
+ * 路径 C：获取 ALL 启用策略的重写指令（带 few-shot examples 和 when-to-use）
+ * 用于 SELECT_AND_REWRITE_PROMPT 的 {all_strategy_instructions} 占位符
+ *
+ * 与 getRewriteInstructions 区别：
+ * - getRewriteInstructions：仅传入的 strategies（已选好的）
+ * - getAllRewriteInstructions：所有 enabled 策略，带 applicable_when 让 LLM 自己选
+ */
+export function getAllRewriteInstructions(query: string): string {
+  const enabled = DEFAULT_STRATEGIES.filter((s) => s.enabled).sort(
+    (a, b) => b.priority - a.priority
+  );
+  const instructions: string[] = [];
+  for (let i = 0; i < enabled.length; i++) {
+    const spec = enabled[i];
+    let exampleStr = '';
+    if (spec.examples && spec.examples.length > 0) {
+      const ex = spec.examples[0];
+      exampleStr = `\n  Example input: ${ex.input}\n  Example output: ${ex.output}`;
+    }
+    const prompt = spec.prompt_template.replace('{query}', query);
+    instructions.push(
+      `${i + 1}. Strategy **${spec.name}** (${spec.display_name})
+   - When to use: ${spec.applicable_when}
+   - Instructions: ${prompt}${exampleStr}`
     );
   }
   return instructions.join('\n');

@@ -20,6 +20,7 @@ import { acquireSemaphore, releaseSemaphore } from '../scoring/semaphore';
 import type { SkillBundle } from '../skills';
 import type { AgenticSearchProviders } from '../../ports/agentic';
 import { FAST_STOP } from '../../utils/constants';
+import { LLM_DRIVEN_SELECTOR } from '../../config/settings';
 
 /**
  * Fast-stop check: when N+ high-scoring unique chunks accumulated, emit STOP
@@ -157,69 +158,97 @@ export function createHooks(
           if (selectorCfg?.getConfig) {
             const cfg = selectorCfg.getConfig();
             if (cfg?.useLLMSubQuery) {
-              // Fire-and-forget: score only NEW unscored chunks
-              session.scoringPromise = (async () => {
-                try {
-                  const typedChunks = newChunks as (ChunkItem & { llm_sub_query_score?: number })[];
-                  const unscored = typedChunks.filter((c) => c.llm_sub_query_score === undefined);
+              // 路径 C 改造：LLM_DRIVEN_SELECTOR=true 时跳过 per-chunk scoring，
+              // 由 chunk_selector 路径 C 一次性 listwise 排序替代。
+              // 收益：单 case LLM 调用从 ~89 次（subQueries × chunks）→ 1 次（listwise），
+              // 耗时从 ~100s → ~5s。llm_sub_query_score 不再预填，路径 C 走 listwise_score。
+              if (LLM_DRIVEN_SELECTOR()) {
+                session.logger?.info(
+                  `[hooks_factory] event=scoring_skipped reason=llm_driven_selector action=listwise_path_c chunks=${newChunks.length}`
+                );
+              } else {
+                // v27-B: 修复 useDimensionScoring=true 但 missingDimensions 空时跳过 LLM 打分的 bug
+                // 之前：useDimScoring=true && !hasDims 直接 skip LLM scoring，导致 1630 个 chunk
+                // 全部 llm_score=undefined（v26 日志），chunk_selector stage1 高分判断失效
+                // 修复：fallback 到 generic 0-10 模式（用 queries 作为 scoreTargets），
+                // 让所有 chunk 都获得 llm_sub_query_score，stage1 高分判断和 dynamicExpand 生效
+                const useDimScoring = cfg.useDimensionScoring === true;
+                const hasDims = session.missingDimensions.length > 0;
+                const effectiveUseDim = useDimScoring && hasDims;
+                const effectiveScoreTargets = effectiveUseDim
+                  ? [...session.missingDimensions]
+                  : queries;
 
-                  if (unscored.length > 0) {
-                    // subQueryFilter writes llm_sub_query_score directly to chunk objects (same ref),
-                    // taking MAX across queries. Just await completion.
-                    await Promise.all(
-                      queries.map(async (q: string) => {
-                        await acquireSemaphore();
-                        try {
-                          await subQueryFilter(
-                            [...unscored],
-                            session.question,
-                            q,
-                            session.analysis,
-                            session.providers.llm,
-                            (cfg.llmSubQueryKeepTopK as number) || 12,
-                            session.playbook,
-                            (cfg.maxDocLength as number) || 2000,
-                            session.priorContext,
-                            false,
-                            session.synonymDict
-                          );
-                        } finally {
-                          releaseSemaphore();
-                        }
-                      })
-                    );
-                  }
-                  // ── LLM as Reranker: keep all chunks, sort by quality ──
-                  // No hard filter — only completely dead chunks (all signals zero)
-                  // are removed. LLM scores + reranker scores + anchor status
-                  // determine sort order. Chunk_selector later uses the sorted
-                  // list to pick top candidates; low-signal chunks sink to bottom
-                  // but are never discarded, preserving recall.
-                  const before = session.allChunks.length;
-                  const anchorIds = session.anchorChunkIds;
-
-                  // Only remove truly dead chunks (all signals zero and not anchor)
-                  session.allChunks = session.allChunks.filter(
-                    (c: ChunkItem) => anchorIds.has(c.id) || compositeScore(c) > 0.1
-                  );
-                  // Sort: high → marginal → low, with anchor boost
-                  session.allChunks.sort((a: ChunkItem, b: ChunkItem) => {
-                    const aAnchor = anchorIds.has(a.id) ? 2 : 0;
-                    const bAnchor = anchorIds.has(b.id) ? 2 : 0;
-                    return bAnchor + compositeScore(b) - (aAnchor + compositeScore(a));
-                  });
-                  if (session.allChunks.length < before) {
-                    session.logger?.info(
-                      `[async scoring] removed ${before - session.allChunks.length} dead chunks, kept ${session.allChunks.length}`
-                    );
-                  }
-                  session.scoringReady = true;
-                } catch (e) {
-                  session.logger?.warn(
-                    `[async scoring] failed: ${e instanceof Error ? e.message : String(e)}`
+                if (useDimScoring && !hasDims) {
+                  session.logger?.info(
+                    `[async scoring] useDimensionScoring=true but missingDimensions empty → fallback to generic 0-10 scoring with queries`
                   );
                 }
-              })();
+
+                // Fire-and-forget: score only NEW unscored chunks
+                session.scoringPromise = (async () => {
+                  try {
+                    const typedChunks = newChunks as (ChunkItem & {
+                      llm_sub_query_score?: number;
+                      llm_dimension_coverage_score?: number;
+                    })[];
+                    const unscored = typedChunks.filter((c) =>
+                      effectiveUseDim
+                        ? c.llm_dimension_coverage_score === undefined
+                        : c.llm_sub_query_score === undefined
+                    );
+
+                    if (unscored.length > 0) {
+                      await Promise.all(
+                        effectiveScoreTargets.map(async (qOrDim: string) => {
+                          await acquireSemaphore();
+                          try {
+                            await subQueryFilter(
+                              [...unscored],
+                              session.question,
+                              qOrDim,
+                              session.analysis,
+                              session.providers.llm,
+                              (cfg.llmSubQueryKeepTopK as number) || 12,
+                              session.playbook,
+                              (cfg.maxDocLength as number) || 2000,
+                              session.priorContext,
+                              false,
+                              session.synonymDict,
+                              effectiveUseDim ? { name: qOrDim } : undefined,
+                              effectiveUseDim
+                            );
+                          } finally {
+                            releaseSemaphore();
+                          }
+                        })
+                      );
+                    }
+                    // ── LLM as Reranker: keep all chunks, sort by quality ──
+                    const before = session.allChunks.length;
+                    const anchorIds = session.anchorChunkIds;
+
+                    session.allChunks = session.allChunks.filter(
+                      (c: ChunkItem) => anchorIds.has(c.id) || compositeScore(c) > 0.1
+                    );
+                    session.allChunks.sort((a: ChunkItem, b: ChunkItem) => {
+                      const aAnchor = anchorIds.has(a.id) ? 2 : 0;
+                      const bAnchor = anchorIds.has(b.id) ? 2 : 0;
+                      return bAnchor + compositeScore(b) - (aAnchor + compositeScore(a));
+                    });
+                    if (session.allChunks.length < before) {
+                      session.logger?.info(
+                        `[async scoring] removed ${before - session.allChunks.length} dead chunks, kept ${session.allChunks.length}`
+                      );
+                    }
+                    session.scoringReady = true;
+                  } catch (e) {
+                    session.logger?.warn(
+                      `[async scoring] failed: ${e instanceof Error ? e.message : String(e)}`
+                    );
+                  }
+                })();
+              }
             }
           }
         }
@@ -255,26 +284,64 @@ export function createHooks(
                 session.config.maxSearchCalls,
                 session.analysis,
                 session.playbook,
-                session.logger
+                session.logger,
+                session
               );
             }
             if (text) {
               session.reflectionText = text;
-              // Reflection says STOP → steer the agent to stop immediately
+              // Reflection says STOP → 根据 dimensionCoverage 分叉（设计 4.3）：
+              //   - missing/partial 维度存在 → 注入 @query_rewrite(missing dimensions)
+              //     引导 agent 针对缺失维度补搜，避免直接 @done 导致答案不完整
+              //   - 所有维度 covered 或无维度框架 → @done/@summary 正常停止
+              // 这避免 LLM 在 missing 维度尚存时仍走 @done，是 4.3 的核心。
               if (text.includes('STOP')) {
                 const agent = (session as any)._agent;
                 if (agent?.steer) {
-                  const doneTool = session.searchOnly ? '@done' : '@summary';
-                  agent.steer({
-                    role: 'user',
-                    content: [
-                      {
-                        type: 'text',
-                        text: `[Reflection] ${text.replace(/\n  /g, ' | ')}\n→ Call ${doneTool} NOW.`
-                      }
-                    ]
-                  });
-                  session.logger?.info(`[Reflection] steer: STOP signal → injected guidance`);
+                  // 检查 dimensionCoverage 是否有 missing/partial 维度
+                  const hasMissingDims =
+                    session.missingDimensions.length > 0 &&
+                    session.dimensionCoverage.size > 0 &&
+                    session.missingDimensions.some((dim) => {
+                      const entry = session.dimensionCoverage.get(dim);
+                      return entry?.status === 'missing' || entry?.status === 'partial';
+                    });
+
+                  if (hasMissingDims) {
+                    // 4.3 分叉 A：missing/partial 存在 → 引导 @query_rewrite 针对性补搜
+                    const missingList = session.missingDimensions
+                      .filter((dim) => {
+                        const entry = session.dimensionCoverage.get(dim);
+                        return entry?.status === 'missing' || entry?.status === 'partial';
+                      })
+                      .map((dim) => `- ${dim}`)
+                      .join('\n');
+                    agent.steer({
+                      role: 'user',
+                      content: [
+                        {
+                          type: 'text',
+                          text: `[Reflection] ${text.replace(/\n  /g, ' | ')}\n\nSTOP blocked: dimensions still missing/partial:\n${missingList}\n\n→ Call @query_rewrite NOW to generate queries targeting ONLY these missing dimensions. Do NOT repeat queries already searched. Do NOT call @done until these dimensions are covered or determined unreachable.`
+                        }
+                      ]
+                    });
+                    session.logger?.info(
+                      `[Reflection] steer: STOP overridden → missing/partial dimensions, steer to @query_rewrite`
+                    );
+                  } else {
+                    // 4.3 分叉 B：所有维度 covered 或无维度框架 → 正常 STOP
+                    const doneTool = session.searchOnly ? '@done' : '@summary';
+                    agent.steer({
+                      role: 'user',
+                      content: [
+                        {
+                          type: 'text',
+                          text: `[Reflection] ${text.replace(/\n  /g, ' | ')}\n→ Call ${doneTool} NOW.`
+                        }
+                      ]
+                    });
+                    session.logger?.info(`[Reflection] steer: STOP signal → injected guidance`);
+                  }
                 }
               }
             }
@@ -293,6 +360,29 @@ export function createHooks(
         session.executionPath.push(`@done → selectedChunks=${session.selectedChunks.length}`);
       }
       if (toolName === 'query_rewrite') {
+        // L0.2 + L1.2: extract dimensions from rewrite tool result and write
+        // to session.missingDimensions + session.dimensionCoverage. The
+        // rewrite tool parses LLM output and returns dimensions in result.details.
+        const rewriteResult = ctx.result as Record<string, unknown> | undefined;
+        const rewriteDetails = rewriteResult?.details as Record<string, unknown> | undefined;
+        const explicitDims = (rewriteDetails?.explicit_dimensions as string[]) || [];
+        const implicitDims = (rewriteDetails?.implicit_dimensions as string[]) || [];
+        const compareObjects = (rewriteDetails?.compare_objects as string[]) || [];
+        const allDims = Array.from(new Set([...explicitDims, ...implicitDims]));
+        if (allDims.length > 0) {
+          session.missingDimensions = allDims;
+          for (const dim of allDims) {
+            const existing = session.dimensionCoverage.get(dim);
+            if (!existing) {
+              session.dimensionCoverage.set(dim, { status: 'missing' });
+            } else if (existing.status === undefined) {
+              session.dimensionCoverage.set(dim, { ...existing, status: 'missing' });
+            }
+          }
+          session.logger?.info(
+            `[afterToolCall] @query_rewrite dimensions: explicit=${explicitDims.length}, implicit=${implicitDims.length}, compare_objects=${compareObjects.length}, missingDimensions=${allDims.length}`
+          );
+        }
         handleRewriteResult(session);
         // Log rewritten queries if available
         const rwQueries = (args?.queries as string[]) || (args?.new_queries as string[]) || [];

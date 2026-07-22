@@ -23,6 +23,10 @@ export interface SearchOptions {
    *  Chunks whose content/q/a contains these keywords get a score multiplier.
    *  e.g. "NGFW" boosts chunks mentioning NGFW without excluding others. */
   boostKeywords?: string[];
+  /** 当前搜索轮次（来自 session.searchCount）。
+   *  searchCount=0 用 'question' mode（短、快），>=1 用 'content' mode（精度高）。
+   *  通过 MixedSearchProvider 透传给 capabilities.mixedRecall 的 rerankMethod。 */
+  searchCount?: number;
 }
 
 /**
@@ -61,15 +65,26 @@ export class SearchSkill extends BaseSkill {
       topK = DEFAULT_SEARCH_CONFIG.RERANK_TOP_K,
       retrieveLimit = DEFAULT_SEARCH_CONFIG.RETRIEVE_LIMIT,
       originalQuery,
-      boostKeywords
+      boostKeywords,
+      searchCount = 0
     } = input as unknown as SearchOptions;
 
     if (!this.retrieveSkill) {
       return this.fail('RetrieveSkill not initialized');
     }
 
+    // 自适应 rerank mode：第 1 轮用 'question'（仅 chunk.q，短、快、token 少），
+    // 第 2 轮+ 用 'content'（q+a 全文，精度高）。
+    // 通过 MixedSearchProvider 透传给 capabilities.mixedRecall → rerank()。
+    // rerank 在 mixedSearch 内部完成（启用 enableRerank），SearchSkill 后续检测 alreadyReranked 跳过 RerankSkill。
+    const rerankMethod: 'question' | 'content' = searchCount === 0 ? 'question' : 'content';
+
     try {
       // 并发检索所有查询（对齐 Python asyncio.gather()）
+      // 把 rerank 下放到 MixedSearchProvider 内部（mixedRecall.usingReRank=true），
+      // 避免后续 RerankSkill 重复调一次 reranker（消除重复 rerank + 超长 400 风险）
+      const enableRerankInMixedSearch = enableRerank && !!this.rerankSkill;
+      const _t0 = Date.now();
       const retrieveResults = await Promise.all(
         queries.map((query) =>
           this.retrieveSkill!.execute({
@@ -77,9 +92,15 @@ export class SearchSkill extends BaseSkill {
             queries: [query],
             datasetIds,
             limit: retrieveLimit,
-            searchMode: 'mixedRecall'
+            searchMode: 'mixedRecall',
+            enableRerank: enableRerankInMixedSearch,
+            rerankMethod
           })
         )
+      );
+      const _elapsed = Date.now() - _t0;
+      this.logger?.info(
+        `[search] event=retrieve_done elapsed=${_elapsed}ms queries=${queries.length} round=${searchCount} rerankMethod=${rerankMethod}`
       );
 
       const allChunks: ChunkItem[] = [];
@@ -105,8 +126,19 @@ export class SearchSkill extends BaseSkill {
       // Layer 1: Per-dataset cap — 基于检索召回量（RETRIEVE_LIMIT）而非最终保留量（topK）
       const activeDsCount = new Set(deduped.map((c) => c.datasetId)).size;
       const perDatasetCap = Math.max(3, Math.ceil(retrieveLimit / Math.max(activeDsCount, 1)));
+
+      // 启用 mixedSearch 内部 rerank 时，deduped 已带 rerankScore。
+      // 按 rerankScore 降序排序后再 per-dataset cap，让高分 chunk 优先保留，
+      // 避免 capped 中混入低分 chunk 占着 perDatasetCap 配额。
+      const alreadyRerankedPre = deduped.some(
+        (c) => typeof c.rerankScore === 'number' && c.rerankScore > 0
+      );
+      const sortedForCap = alreadyRerankedPre
+        ? deduped.slice().sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0))
+        : deduped;
+
       const cappedByDs = new Map<string, ChunkItem[]>();
-      for (const c of deduped) {
+      for (const c of sortedForCap) {
         const list = cappedByDs.get(c.datasetId) || [];
         if (list.length < perDatasetCap) {
           list.push(c);
@@ -119,13 +151,44 @@ export class SearchSkill extends BaseSkill {
       // 原因：agent 已做 alias 展开（如 "超融合 默认密码" + "HCI 默认密码"），
       //       reranker 对 "超融合" 不知道等价 "HCI"，但对 "HCI" 能正确评分。
       //       对所有 queries 求最高分，任意一个 query 命中即可保留 chunk。
+      //
+      // 但 maxScoreMap 抹平区分度：80% 劣化 case 是"不相关 chunk 通过某个改写 query 拿高分"
+      // 挤掉 expected chunk（详见 .claude/design/agentic_search_radical_optimization_v2.md）。
+      // 设 AGENTIC_SEARCH_SINGLE_QUERY_RERANK=true 时只用 originalQuery rerank 一次，对齐 baseline 工作流。
       let finalChunks = capped;
       let totalRerankInputTokens = 0;
-      if (enableRerank && this.rerankSkill && capped.length > 1) {
+      // 跳过 search.ts 内部 rerank：直接用 FastGPT API 返回的顺序（已经在 API 内部 rerank 过）
+      // 适用于 FastGPTSearchTestMixedProvider 这类已经在 API 端 rerank 的场景
+      const skipInternalRerank = process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK === 'true';
+      // 检测 mixedSearch provider 是否已在内部完成 rerank（chunks 已带 rerankScore > 0）
+      // 启用 enableRerankInMixedSearch 后，createFastGPTMixedSearchProvider 在 mixedRecall 内部 rerank，
+      // 此时 chunks 已有 rerankScore，无需再调 RerankSkill 重复 reranker 调用（消除重复 rerank + 超长 400 风险）
+      const alreadyReranked = capped.some(
+        (c) => typeof c.rerankScore === 'number' && c.rerankScore > 0
+      );
+      if (alreadyReranked) {
+        this.logger?.info(
+          `[SearchSkill] mixedSearch already reranked (rerankMethod=${rerankMethod}), skip internal RerankSkill`
+        );
+      }
+      if (
+        enableRerank &&
+        this.rerankSkill &&
+        capped.length > 1 &&
+        !skipInternalRerank &&
+        !alreadyReranked
+      ) {
         // 去重合并：originalQuery + 所有搜索 queries，避免重复调用
-        const rerankQueries = [...(originalQuery ? [originalQuery] : []), ...queries].filter(
+        const allRerankQueries = [...(originalQuery ? [originalQuery] : []), ...queries].filter(
           (q, i, arr) => arr.indexOf(q) === i
         );
+
+        // 单 query rerank 模式：只用 originalQuery（或第一个 query 作为 fallback）
+        // 跳过 maxScoreMap，对齐 baseline 工作流的单 query rerank 行为
+        const singleQueryRerank = process.env.AGENTIC_SEARCH_SINGLE_QUERY_RERANK === 'true';
+        const rerankQueries = singleQueryRerank
+          ? [originalQuery || allRerankQueries[0]].filter(Boolean)
+          : allRerankQueries;
 
         // 并发 rerank：所有 queries 并发调用 reranker，取每个 chunk 的最高得分
         const maxScoreMap = new Map<string, number>();
@@ -159,6 +222,13 @@ export class SearchSkill extends BaseSkill {
         // 的三分量 composite（rerank + llm + vector 均值），那里有完整 LLM 分数。
         finalChunks = capped
           .map((c) => ({ ...c, rerankScore: maxScoreMap.get(c.id) ?? c.rerankScore }))
+          .sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0))
+          .slice(0, topK);
+      } else if (alreadyReranked) {
+        // mixedSearch provider 已在内部完成 rerank（chunks 已带 rerankScore > 0）
+        // 直接按 rerankScore 降序排序 + topK 截断，跳过 RerankSkill 调用
+        finalChunks = capped
+          .slice()
           .sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0))
           .slice(0, topK);
       }

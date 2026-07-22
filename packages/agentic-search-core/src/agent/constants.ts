@@ -3,7 +3,11 @@
 // Used by hooks/should_stop.ts, hooks/progress.ts, and chunk_selector.
 
 // Early-stop threshold: reranker score considered "high enough"
-export const SIMPLE_QUERY_HIGH_SCORE = 0.7;
+// 可通过环境变量 SIMPLE_QUERY_HIGH_SCORE 覆盖（如设为 0.85 让 simple_query 多检索几轮）
+// v27-A 后从 0.7 降到 0.65：fastgpt 生产 bestRerank 0.65-0.7 的 case 也能第 1 轮 stop，
+// 避免多走一轮 chunk_selector（per_chunk LLM 调用 ~500 次）。
+// 风险：阈值降低可能让质量不够的 case 提前 stop，Hit@K 可能退化，需 verify_badcase 回归。
+export const SIMPLE_QUERY_HIGH_SCORE = Number(process.env.SIMPLE_QUERY_HIGH_SCORE ?? 0.65);
 
 // Early-stop threshold: search overlap considered "saturated"
 export const SIMPLE_QUERY_OVERLAP_THRESHOLD = 0.7;

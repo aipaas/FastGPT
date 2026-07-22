@@ -18,6 +18,7 @@ export interface ClassifierResult {
   queries: string[];
   queriesLang: string;
   method: 'llm' | 'rule';
+  resolvedQuery?: string;
 }
 
 // ── Rule-based routing (simplified, full version in router.ts) ──
@@ -43,9 +44,49 @@ function ruleBasedRoute(question: string): { playbook: string; matched: boolean 
   return { playbook: 'simple_query', matched: false };
 }
 
+/**
+ * L4.2: Fast path for non-followup short queries — skip LLM classifier when:
+ * 1. No chat history (no risk of missing pronoun reference)
+ * 2. Question is short (< 15 chars) — likely simple factual lookup
+ * 3. Rule-based routing matched a non-simple playbook (preserves existing rule behavior)
+ * Otherwise falls back to LLM classifier.
+ *
+ * Returns null when fast path is NOT applicable (LLM classifier required).
+ */
+function tryFastPath(session: RequestSession): ClassifierResult | null {
+  const { question, chatHistory } = session;
+  // Only skip LLM when there is no chat history AND question is short.
+  // Followup detection requires LLM analysis of chat history.
+  if (chatHistory.length > 0) return null;
+  if (question.length >= 15) return null;
+
+  const lang = detectLang(question);
+  const { trackerConfig } = buildLanguageConfig(session.initialLanguageStats, lang);
+  const queriesLang = trackerConfig.defaultLang;
+  const rule = ruleBasedRoute(question);
+
+  session.logger?.info(
+    `[classifier] fast-path: short query (${question.length} chars), no chat history → rule-based`
+  );
+
+  return {
+    playbook: rule.playbook,
+    analysis: '',
+    reason: 'Fast-path: short non-followup query',
+    queries: [question],
+    queriesLang,
+    method: 'rule',
+    resolvedQuery: question
+  };
+}
+
 // ── Main classify ───────────────────────────────────────
 
 export async function classify(session: RequestSession): Promise<ClassifierResult> {
+  // L4.2: fast-path for short non-followup queries without chat history
+  const fast = tryFastPath(session);
+  if (fast) return fast;
+
   const { question, chatHistory, priorContext, providers } = session;
   const llm = providers.llm;
   const lang = detectLang(question);
@@ -73,13 +114,15 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
         .join('\n')
     });
 
+    const _t0 = Date.now();
     const response = await llm.chat([{ role: 'user', content: prompt }], {
       temperature: 0.3,
       maxTokens: 1024
     });
-
+    const _elapsed = Date.now() - _t0;
     session.logger?.info(
-      `[classifier] question="${question.slice(0, 100)}" lang=${lang} queriesLang=${queriesLang} ` +
+      `[classifier] event=llm_done elapsed=${_elapsed}ms ` +
+        `question="${question.slice(0, 100)}" lang=${lang} queriesLang=${queriesLang} ` +
         `priorContext=${!!priorContext} chatHistory=${chatHistory.length} ` +
         `promptLen=${prompt.length} prompt="${prompt.slice(0, 300).replace(/\n/g, '↵')}" ` +
         `response="${response.content.slice(0, 300)}"`
@@ -96,26 +139,34 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
 
     const playbook = data.playbook as string;
     const llmQueries = (data.queries as string[]) || [];
+    const resolvedQuery = (data.resolvedQuery as string) || question;
+
+    // L4.2: For followup_query, only prepend resolvedQuery when the LLM
+    // actually resolved pronouns (resolvedQuery differs from the original
+    // question) AND the LLM provided substantive queries (llmQueries.length > 0).
+    //
+    // If llmQueries is [], the LLM has explicitly decided no retrieval is
+    // needed (e.g. reformatting followup "整理成 Markdown 表格"). Prepending
+    // resolvedQuery would inject a long descriptive sentence as a search
+    // query, triggering a wasteful retrieval that the LLM did not intend.
+    // The reformatting flow should bypass @search entirely (runner.ts:157
+    // followupNoSearch = playbook === 'followup_query' && queries.length === 0).
+    //
+    // For non-followup playbooks, keep the original session.question as
+    // the anchor (preserves terminology standardization from priorContext).
+    const isFollowupResolved =
+      playbook === 'followup_query' && resolvedQuery !== question && llmQueries.length > 0;
+    const anchorQuestion = isFollowupResolved ? resolvedQuery : session.question;
+    const shouldPrepend = !playbook || playbook !== 'followup_query' || isFollowupResolved;
 
     return {
       playbook,
       analysis: (data.analysis as string) || '',
       reason: (data.reason as string) || '',
-      // Prepend the original standardized question so the first search
-      // round always uses the exact KB terminology (from priorContext alias
-      // standardization, e.g. "NGFW" not "firewall"). Without this, the
-      // classifier's English queries lose standard terms, causing
-      // SEMANTIC_DEVIATION + TERMINOLOGY_GAP on otherwise recallable chunks.
-      //
-      // BUT: for followup_query, the original question is meaningless as a
-      // search query — formatting followups ("整理成 Markdown 表格") need no
-      // new search at all, and contextless followups ("还有其它方法吗") rely
-      // on the LLM-generated queries. Prepending the literal question would
-      // mislead the agent into searching it (wasting a round + embedding +
-      // MongoDB budget). Skip prepend for followup_query.
-      queries: playbook === 'followup_query' ? llmQueries : [session.question, ...llmQueries],
+      queries: shouldPrepend ? [anchorQuestion, ...llmQueries] : llmQueries,
       queriesLang: (data.queries_lang as string) || queriesLang,
-      method: 'llm'
+      method: 'llm',
+      resolvedQuery
     };
   } catch (e) {
     session.logger?.warn(`[classifier] LLM failed: ${e instanceof Error ? e.message : String(e)}`);

@@ -232,7 +232,16 @@ export function buildProgressGuidance(
     playbook: string;
     compareObjects: string[];
     discoveredDimensions: string[];
-    dimensionCoverage: Map<string, { searched?: boolean; saturated?: boolean }>;
+    dimensionCoverage: Map<
+      string,
+      {
+        searched?: boolean;
+        saturated?: boolean;
+        status?: 'covered' | 'partial' | 'missing';
+        covered_by?: string[];
+        suggested_query?: string;
+      }
+    >;
     comparePhase: string;
     rewriteQueries: string[];
     searchQueries: string[];
@@ -391,4 +400,30 @@ export function buildProgressGuidance(
   lines.push('REMINDER: Output ONLY a tool call. NEVER output free text.');
 
   return lines.join('\n');
+}
+
+/**
+ * Cosine similarity between two equal-length vectors. Returns 0 for zero vectors
+ * or length mismatch. B2 (search direction drift embedding) and A1 (lacks embedding)
+ * both use this — single source of truth.
+ */
+export function cosineSim(a: number[], b: number[]): number {
+  if (a.length !== b.length || a.length === 0) return 0;
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  if (na === 0 || nb === 0) return 0;
+  return dot / (Math.sqrt(na) * Math.sqrt(nb));
+}
+
+/** L2 norm of a vector. */
+export function l2Norm(vec: number[]): number {
+  let s = 0;
+  for (const v of vec) s += v * v;
+  return Math.sqrt(s);
 }

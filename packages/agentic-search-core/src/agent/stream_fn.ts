@@ -151,10 +151,21 @@ export function createStreamFn(options: StreamFnOptions) {
         ? llmMessages
         : [{ role: 'system' as const, content: ctx.systemPrompt }, ...llmMessages];
 
-      const toolsDef = ctx.tools?.map((t) => ({
-        type: 'function' as const,
-        function: { name: t.name, description: t.description, parameters: t.parameters }
-      }));
+      // toolsDef 序列化要点：
+      // 1. JSON.parse(JSON.stringify(...)) 清洗掉 TypeBox 的 symbol key 和 undefined 字段，
+      //    得到纯 JSON Schema 对象（避免 LLM 网关序列化边界条件问题）
+      // 2. 显式补 required: [] —— TypeBox Optional 不生成 required 字段，JSON.stringify 后丢失，
+      //    deepseek-v4-pro 网关严格要求 required 字段必须存在且是 array，缺失时报
+      //    "Invalid schema for function 'X': null is not of type array" 400 错误
+      //    （报错中的 function 名是 tools 数组中第一个被验证失败的，不一定是真实有问题的那个）
+      const toolsDef = ctx.tools?.map((t) => {
+        const cleanParams = JSON.parse(JSON.stringify(t.parameters ?? { type: 'object' }));
+        if (!Array.isArray(cleanParams.required)) cleanParams.required = [];
+        return {
+          type: 'function' as const,
+          function: { name: t.name, description: t.description, parameters: cleanParams }
+        };
+      });
 
       try {
         // ── STOP bypass: reflection says STOP OR session already done ──
@@ -186,15 +197,41 @@ export function createStreamFn(options: StreamFnOptions) {
           }
         }
 
-        const chatResult = await llm.chat(fullMessages as Parameters<typeof llm.chat>[0], {
+        const _t0 = Date.now();
+        const _debugReasoning = process.env.AGENTIC_DEBUG_REASONING === '1';
+        const _chatOpts: any = {
           temperature: (streamOpts.temperature as number) ?? 0.1,
           maxTokens: (streamOpts.maxTokens as number) ?? 8192,
           ...(toolsDef?.length ? { tools: toolsDef } : {})
-        });
-
-        logger?.info(
-          `[stream_fn] LLM_DECISION: finishReason=${chatResult.finishReason} hasTC=${!!chatResult.toolCalls?.length} textLen=${chatResult.content?.length || 0}`
+        };
+        if (_debugReasoning) {
+          _chatOpts.enableThinking = true;
+          _chatOpts.extra = {
+            enable_thinking: true,
+            chat_template_kwargs: { enable_thinking: true },
+            thinking: { type: 'enabled' }
+          };
+        }
+        const chatResult = await llm.chat(
+          fullMessages as Parameters<typeof llm.chat>[0],
+          _chatOpts
         );
+        const _elapsed = Date.now() - _t0;
+        const _tcNames =
+          chatResult.toolCalls
+            ?.map((tc) => `${tc.function.name}(${tc.function.arguments?.slice(0, 80) || ''})`)
+            .join('|') || '';
+        logger?.info(
+          `[stream_fn] event=llm_done elapsed=${_elapsed}ms finishReason=${chatResult.finishReason} hasTC=${!!chatResult.toolCalls?.length} tcCount=${chatResult.toolCalls?.length || 0} textLen=${chatResult.content?.length || 0} outTokens=${chatResult.usage?.outputTokens || 0} inTokens=${chatResult.usage?.inputTokens || 0} reasoningLen=${(chatResult as any).reasoning?.length || 0} tc=[${_tcNames}]`
+        );
+        if (_debugReasoning && (chatResult as any).reasoning) {
+          logger?.info(
+            `[stream_fn] event=reasoning_dump reasoning="""${(chatResult as any).reasoning}"""`
+          );
+        }
+        if (_debugReasoning && chatResult.content) {
+          logger?.info(`[stream_fn] event=content_dump content="""${chatResult.content}"""`);
+        }
         // Accumulate LLM token usage
         if (session && chatResult.usage) {
           session.llmInputTokens += chatResult.usage.inputTokens || 0;

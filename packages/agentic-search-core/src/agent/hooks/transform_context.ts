@@ -236,6 +236,40 @@ function buildSystemMessageUpdate(session: RequestSession): string | null {
       .join(', ')}\n`;
   }
 
+  // L4.2: Re-inject chat history context (previousTopics / chatEntities) into
+  // the replacement system message. The original system prompt (with chat
+  // history sections from prompt_loader) is overwritten when searchCount > 0,
+  // causing the agent to lose conversational context for follow-up queries
+  // after the first search round. Mirror prompt_loader's sections here so the
+  // LLM can still resolve pronouns / references to prior turns.
+  const topics = session.previousTopics ?? [];
+  const entities = session.chatEntities ?? [];
+  if (topics.length > 0 || entities.length > 0) {
+    prompt += `\n\n## Conversation Context (for reference only)\n`;
+    if (topics.length > 0) {
+      prompt += `Previous Topics Discussed:\n${topics.map((t) => `- ${t}`).join('\n')}\n`;
+    }
+    if (entities.length > 0) {
+      prompt += `Entities Mentioned:\n${entities.map((e) => `- ${e}`).join('\n')}\n`;
+    }
+    prompt += `Use these to resolve references in the current question. Do NOT treat prior turns as knowledge source — call @search for new info.\n`;
+  }
+
+  // L1.1: inject tracked dimensions so LLM knows what to fill in @assess
+  // dimension_coverage field and what to target in @query_rewrite. Only
+  // when session.missingDimensions is non-empty (set by @query_rewrite).
+  if (session.missingDimensions.length > 0) {
+    prompt += `\n## Tracked Dimensions\n`;
+    prompt += session.missingDimensions
+      .map((dim) => {
+        const entry = session.dimensionCoverage.get(dim);
+        const status = entry?.status ?? 'missing';
+        return `- ${dim}: ${status}`;
+      })
+      .join('\n');
+    prompt += `\n\nWhen calling @assess, you MUST fill 'dimension_coverage' field for each dimension above (status: 'covered'|'partial'|'missing', covered_by: [chunkIds]). When calling @query_rewrite, target ONLY dimensions with status 'missing' or 'partial'.\n`;
+  }
+
   // Full chunk content — the agent needs to READ what was retrieved to
   // decide whether more searches are needed. Snippets cause false decisions.
   if (session.allChunks.length > 0) {
@@ -262,6 +296,10 @@ function buildSystemMessageUpdate(session: RequestSession): string | null {
     );
     if (signals.bestRerank >= SIMPLE_QUERY_HIGH_SCORE) {
       session.logger?.info(`[preemptive-stop] TRIGGERED → forcing @summary`);
+      // v27-A: 直接 set session.done = true，让 stream_fn STOP bypass 跳过 7s LLM_DECISION
+      // 之前只改 system prompt 让 LLM 自己决定调 @summary，仍要花 7s LLM 调用
+      // preemptive-stop 已决定走 @summary，LLM 决策是冗余的
+      (session as any).done = true;
       prompt += `\n\n⚡ FIRST-SEARCH SUCCESS. Best score ${signals.bestRerank.toFixed(3)} ≥ ${SIMPLE_QUERY_HIGH_SCORE}.`;
       prompt += `\nYou have retrieved relevant results. Call ${done} NOW — do NOT search again.`;
       prompt += '\n\n[LANGUAGE DIRECTIVE]\n' + directive;

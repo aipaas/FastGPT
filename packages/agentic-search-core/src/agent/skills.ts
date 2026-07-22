@@ -9,6 +9,15 @@ import { ChunkSelectorSkill } from '../skills/atomic/chunk_selector';
 import { SearchSkill } from '../skills/expertise/search';
 import { AnswerSkill } from '../skills/expertise/answer';
 import { QueryRewriteSkill } from '../skills/expertise/query_rewrite/index';
+import {
+  getDefaultAgent,
+  MAX_SEARCH_ROUNDS,
+  MAX_TOOL_CALLS,
+  EMBEDDING_WEIGHT,
+  SIMILARITY,
+  RERANK_TOP_K,
+  RETRIEVE_LIMIT
+} from '../config/settings';
 import { DEFAULT_SEARCH_CONFIG } from '../utils/constants';
 
 export interface SkillBundle {
@@ -47,17 +56,25 @@ export function createSkills(providers: AgenticSearchProviders): SkillBundle {
 }
 
 export function buildRequiredConfig(config?: AgenticSearchConfig): Required<AgenticSearchConfig> {
+  // 回退源统一用 settings.ts 的 getter（v27-A 验证有效值已写入代码默认）
+  // 修复生产路径：FastGPT createAgenticSearch({config:{searchMode,tokenBudget,searchOnly}})
+  // 只传 3 个字段时，其余字段也能命中 v27-A 默认值（50/100/0.65），不再被
+  // DEFAULT_SEARCH_CONFIG 的旧静态值（5/10/0.5）覆盖
+  const dft = getDefaultAgent();
   return {
-    searchMode: config?.searchMode ?? DEFAULT_SEARCH_CONFIG.SEARCH_MODE,
-    maxSearchRounds: config?.maxSearchRounds ?? DEFAULT_SEARCH_CONFIG.MAX_SEARCH_ROUNDS,
-    maxToolCalls: config?.maxToolCalls ?? DEFAULT_SEARCH_CONFIG.MAX_TOOL_CALLS,
-    maxSearchCalls: config?.maxSearchCalls ?? 5,
+    searchMode: config?.searchMode ?? dft.SEARCH_MODE,
+    maxSearchRounds: config?.maxSearchRounds ?? MAX_SEARCH_ROUNDS(),
+    maxToolCalls: config?.maxToolCalls ?? MAX_TOOL_CALLS(),
+    // D3: maxSearchCalls 默认 5（多轮检索召回广度优先，避免砍轮次导致 Hit@50 下降）
+    // 第 1 轮跑全部 query；若 gap_status.hard_remaining=true 才跑第 2 轮（B1 已实现）
+    // 第 3+ 轮兜底。环境变量 AGENTIC_MAX_SEARCH_CALLS 可覆盖。
+    maxSearchCalls: config?.maxSearchCalls ?? Number(process.env.AGENTIC_MAX_SEARCH_CALLS ?? 5),
     maxIterations: config?.maxIterations ?? 20,
-    tokenBudget: config?.tokenBudget ?? 12000,
-    embeddingWeight: config?.embeddingWeight ?? DEFAULT_SEARCH_CONFIG.EMBEDDING_WEIGHT,
-    similarity: config?.similarity ?? DEFAULT_SEARCH_CONFIG.SIMILARITY_THRESHOLD,
-    rerankTopK: config?.rerankTopK ?? DEFAULT_SEARCH_CONFIG.RERANK_TOP_K,
-    retrieveLimit: config?.retrieveLimit ?? DEFAULT_SEARCH_CONFIG.RETRIEVE_LIMIT,
+    tokenBudget: config?.tokenBudget ?? Number(process.env.AGENTIC_TOKEN_BUDGET ?? 12000),
+    embeddingWeight: config?.embeddingWeight ?? EMBEDDING_WEIGHT(),
+    similarity: config?.similarity ?? SIMILARITY(),
+    rerankTopK: config?.rerankTopK ?? RERANK_TOP_K(),
+    retrieveLimit: config?.retrieveLimit ?? RETRIEVE_LIMIT(),
     answerMaxChunks: config?.answerMaxChunks ?? DEFAULT_SEARCH_CONFIG.ANSWER_MAX_CHUNKS,
     answerMaxTokens: config?.answerMaxTokens ?? DEFAULT_SEARCH_CONFIG.ANSWER_MAX_TOKENS,
     enableShowReferences: config?.enableShowReferences ?? true,

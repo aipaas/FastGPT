@@ -23,6 +23,7 @@ import { AGENT_EVENTS } from './stream';
 import { ASSESS_PLAYBOOKS } from './constants';
 import { STAGE1_ENABLED_PLAYBOOKS } from '../skills/atomic/chunk_selector';
 import { convertCitations } from '../utils/citation';
+import { LLM_DRIVEN_SELECTOR } from '../config/settings';
 import { Agent } from '@earendil-works/pi-agent-core';
 
 export interface CreateAgenticSearchOptions {
@@ -31,6 +32,12 @@ export interface CreateAgenticSearchOptions {
 }
 export interface AgenticSearchResult {
   chunks: any[];
+  // v25: session.allChunks（retrieve 后去重的所有 chunks，preemptive-stop 前）
+  // 供 verify_badcase 算 raw_hit_at_k，对齐 0714 baseline 的 actual_kids 口径
+  allChunks?: any[];
+  // v25: chunk_selector stage 5 之前的完整 LLM listwise 排序结果
+  // 供 verify_badcase 算 hit_at_k，对齐 0714 baseline 的 actual_kids 口径
+  rankedChunks?: any[];
   searchQueries: string[];
   searchCount: number;
   toolCallCount: number;
@@ -148,6 +155,9 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     session.reason = cls.reason;
     session.classificationQueries = cls.queries;
     session.classificationMethod = cls.method;
+    // 存分类器 LLM 重写的简洁问题，供 listwise 等 LLM 语义判断使用
+    // 详见 .claude/design/agentic_search_listwise_query_semantic_fix.md
+    session.resolvedQuery = cls.resolvedQuery || '';
     if (cls.playbook === 'followup_query' || cls.queries.length >= 2) {
       session.rewriteQueries = cls.queries;
     }
@@ -372,8 +382,12 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     if (!session.chunkSelectionDone && session.allChunks.length > 0 && !session.searchOnly) {
       session.logger?.info(`[runner] early-stop fallback: forcing chunk_selector + answerSkill`);
       try {
+        // 路径 C 改造 (c)：AGENTIC_LLM_DRIVEN_SELECTOR 默认 true，可通过 env 设 'false' 关闭
+        const llmDrivenSelector = LLM_DRIVEN_SELECTOR();
         const skipStage2 =
-          session.searchCount === 1 && STAGE1_ENABLED_PLAYBOOKS.has(session.playbook);
+          !llmDrivenSelector &&
+          session.searchCount === 1 &&
+          STAGE1_ENABLED_PLAYBOOKS.has(session.playbook);
         const pinnedChunkIds = session.getPinnedChunkIds();
         // Wider budget for retrieval eval; answerSkill truncates internally
         const evalBudget = Math.max(session.config.tokenBudget * 2, 20000);
@@ -384,11 +398,16 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
           tokenBudget: evalBudget,
           playbook: session.playbook,
           pinnedChunkIds,
+          resolvedQuery: session.resolvedQuery,
+          analysis: session.analysis,
           ...(skipStage2 ? { enableLLMRerank: false } : {})
         } as any);
         let finalChunks = session.allChunks;
         if (selectResult.success && selectResult.data) {
           finalChunks = (selectResult.data as any).selectedChunks || session.allChunks;
+          // v25: 保存 stage 5 之前的完整 LLM listwise 排序结果到 session
+          // 供 verify_badcase 算 hit_at_k，对齐 0714 baseline 的 actual_kids（rerank 顺序 50 chunks）口径
+          session.rankedChunks = (selectResult.data as any).rankedChunks || finalChunks;
         }
         session.selectedChunks = finalChunks;
         session.chunkSelectionDone = true;
@@ -417,8 +436,12 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     // searchOnly: just run chunk_selector
     if (!session.chunkSelectionDone && session.allChunks.length > 0 && session.searchOnly) {
       try {
+        // 路径 C 改造 (c)：AGENTIC_LLM_DRIVEN_SELECTOR 默认 true，可通过 env 设 'false' 关闭
+        const llmDrivenSelector = LLM_DRIVEN_SELECTOR();
         const skipStage2 =
-          session.searchCount === 1 && STAGE1_ENABLED_PLAYBOOKS.has(session.playbook);
+          !llmDrivenSelector &&
+          session.searchCount === 1 &&
+          STAGE1_ENABLED_PLAYBOOKS.has(session.playbook);
         const pinnedChunkIds = session.getPinnedChunkIds();
         const evalBudget = Math.max(session.config.tokenBudget * 3, 30000);
         const selectResult = await skills.chunkSelectorSkill.execute({
@@ -428,12 +451,17 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
           tokenBudget: evalBudget,
           playbook: session.playbook,
           pinnedChunkIds,
+          resolvedQuery: session.resolvedQuery,
+          analysis: session.analysis,
           ...(skipStage2 ? { enableLLMRerank: false } : {})
         } as any);
         if (selectResult.success && selectResult.data) {
           session.selectedChunks = (selectResult.data as any).selectedChunks || session.allChunks;
+          // v25: 保存完整 LLM listwise 排序结果到 session
+          session.rankedChunks = (selectResult.data as any).rankedChunks || session.selectedChunks;
         } else {
           session.selectedChunks = session.allChunks;
+          session.rankedChunks = session.allChunks;
         }
         session.chunkSelectionDone = true;
       } catch {
