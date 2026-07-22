@@ -1,5 +1,6 @@
 import z from 'zod';
 import { LafAccountSchema, OpenaiAccountSchema } from '../../../../support/user/team/type';
+import { TeamMemberStatusEnum } from '../../../../support/user/team/constant';
 
 export const TeamChangeOwnerBodySchema = z.object({
   userId: z.string().describe("the New Owner's UserId.")
@@ -9,6 +10,23 @@ export const TeamChangeOwnerResponseSchema = z.object();
 
 export type TeamChangeOwnerBodyType = z.infer<typeof TeamChangeOwnerBodySchema>;
 export type TeamChangeOwnerResponseType = z.infer<typeof TeamChangeOwnerResponseSchema>;
+
+/* ============================================================================
+ * API: 切换团队
+ * Route: PUT /api/support/user/team/switch
+ * ============================================================================ */
+export const TeamSwitchBodySchema = z.object({
+  teamId: z
+    .string()
+    .min(1, 'teamId is required')
+    .regex(/^[0-9a-fA-F]{24}$/, 'teamId must be a valid ObjectId')
+    .meta({
+      example: '507f1f77bcf86cd799439011',
+      description: '目标团队 ID (MongoDB ObjectId)'
+    })
+});
+export type TeamSwitchBodyType = z.infer<typeof TeamSwitchBodySchema>;
+export type TeamSwitchResponseType = string;
 
 /* ============================================================================
  * API: 更新团队信息
@@ -54,3 +72,56 @@ export type UpdateTeamBodyType = z.infer<typeof UpdateTeamBodySchema>;
 
 export const UpdateTeamResponseSchema = z.object({});
 export type UpdateTeamResponseType = z.infer<typeof UpdateTeamResponseSchema>;
+
+/* ============================================================================
+ * API: 管理员修改成员名称
+ * Route: PUT /api/support/user/team/member/updateNameByManager
+ * ============================================================================ */
+export const UpdateMemberNameByManagerBodySchema = z.object({
+  tmbId: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}$/, 'tmbId must be a valid ObjectId')
+    .meta({
+      example: '507f1f77bcf86cd799439011',
+      description: '团队成员 ID (MongoDB ObjectId)'
+    }),
+  name: z.string().min(1).max(50).meta({
+    example: '新名称',
+    description: '新成员名称'
+  })
+});
+export type UpdateMemberNameByManagerBodyType = z.infer<typeof UpdateMemberNameByManagerBodySchema>;
+
+/* ============================================================================
+ * API: 更新邀请状态
+ * Route: PUT /api/support/user/team/member/updateInvite
+ * ============================================================================ */
+export const UpdateInviteBodySchema = z.object({
+  tmbId: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}$/, 'tmbId must be a valid ObjectId')
+    .meta({
+      example: '507f1f77bcf86cd799439011',
+      description: '团队成员 ID (MongoDB ObjectId)'
+    }),
+  status: z.nativeEnum(TeamMemberStatusEnum).meta({
+    example: 'active',
+    description: '成员状态'
+  })
+});
+export type UpdateInviteBodyType = z.infer<typeof UpdateInviteBodySchema>;
+
+/* ============================================================================
+ * API: 恢复团队成员
+ * Route: POST /api/support/user/team/member/restore
+ * ============================================================================ */
+export const RestoreMemberBodySchema = z.object({
+  tmbId: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}$/, 'tmbId must be a valid ObjectId')
+    .meta({
+      example: '507f1f77bcf86cd799439011',
+      description: '团队成员 ID (MongoDB ObjectId)'
+    })
+});
+export type RestoreMemberBodyType = z.infer<typeof RestoreMemberBodySchema>;
