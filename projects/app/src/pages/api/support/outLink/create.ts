@@ -1,7 +1,8 @@
 import { MongoOutLink } from '@fastgpt/service/support/outLink/schema';
 import { authApp } from '@fastgpt/service/support/permission/app/auth';
 import type { OutLinkEditType } from '@fastgpt/global/support/outLink/type';
-import type { PublishChannelEnum } from '@fastgpt/global/support/outLink/constant';
+import type { WecomAppType } from '@fastgpt/global/support/outLink/type';
+import { PublishChannelEnum } from '@fastgpt/global/support/outLink/constant';
 import { ManagePermissionVal } from '@fastgpt/global/support/permission/constant';
 import type { ApiRequestProps } from '@fastgpt/service/type/next';
 import { NextAPI } from '@/service/middleware/entry';
@@ -9,6 +10,10 @@ import { addAuditLog } from '@fastgpt/service/support/user/audit/util';
 import { AuditEventEnum } from '@fastgpt/global/support/user/audit/constants';
 import { getI18nAppType } from '@fastgpt/service/support/user/audit/util';
 import { getNanoid } from '@fastgpt/global/common/string/tools';
+import { connectWecomWs } from '@fastgpt/service/support/outLink/wecom/connection';
+import { getLogger, LogCategories } from '@fastgpt/service/common/logger';
+
+const logger = getLogger(LogCategories.MODULE.OUTLINK.WECOM);
 
 export type OutLinkCreateQuery = {};
 export type OutLinkCreateBody = OutLinkEditType &
@@ -38,6 +43,22 @@ async function handler(
     appId,
     ...props
   });
+
+  // 企微长连接渠道创建：若 mode=websocket 且配置齐全，触发建连（设计 6.13.2）。
+  // 状态先置 online，由 onReady 在真实连接建立后再次确认（设计 6.13.1）。
+  if (props.type === PublishChannelEnum.wecom) {
+    const wecomApp = props.app as WecomAppType | undefined;
+    if (wecomApp?.mode === 'websocket' && wecomApp.botId && wecomApp.secret) {
+      await MongoOutLink.updateOne({ shareId }, { $set: { 'app.status': 'online' } });
+      connectWecomWs(shareId).catch((e) => {
+        logger.error('wecom ws connect failed', { shareId, error: e });
+        MongoOutLink.updateOne(
+          { shareId },
+          { $set: { 'app.status': 'error', 'app.lastError': '连接失败' } }
+        ).catch(() => {});
+      });
+    }
+  }
 
   (async () => {
     addAuditLog({

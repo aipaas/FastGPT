@@ -17,7 +17,7 @@ import MyIcon from '@fastgpt/web/components/common/Icon';
 import { useLoading } from '@fastgpt/web/hooks/useLoading';
 import { getShareChatList, delShareChatById } from '@/web/support/outLink/api';
 import { formatTimeToChatTime } from '@fastgpt/global/common/string/time';
-import { defaultOutLinkForm } from '@/web/core/app/constants';
+import { defaultWecomOutLinkForm } from '@/web/core/app/constants';
 import type { WecomAppType, OutLinkEditType } from '@fastgpt/global/support/outLink/type';
 import { PublishChannelEnum } from '@fastgpt/global/support/outLink/constant';
 import { Trans, useTranslation } from 'next-i18next';
@@ -29,6 +29,8 @@ import EmptyTip from '@fastgpt/web/components/common/EmptyTip';
 import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import { getDocPath } from '@/web/common/system/doc';
 import { listCustomDomain } from '@/web/support/customDomain/api';
+import MyTag from '@fastgpt/web/components/common/Tag';
+import type { ColorSchemaType } from '@fastgpt/web/components/common/Tag/index';
 
 const WecomEditModal = dynamic(() => import('./WecomEditModal'));
 const ShowShareLinkModal = dynamic(() => import('../components/showShareLinkModal'));
@@ -37,7 +39,7 @@ const Wecom = ({ appId }: { appId: string }) => {
   const { t } = useTranslation();
   const { Loading, setIsLoading } = useLoading();
   const { feConfigs } = useSystemStore();
-  const [editWecomData, setEditWecomData] = useState<OutLinkEditType<WecomAppType>>();
+  const [editWecomData, setEditWecomData] = useState<OutLinkEditType<WecomAppType> | undefined>();
   const [isEdit, setIsEdit] = useState<boolean>(false);
 
   const baseUrl = useMemo(
@@ -50,7 +52,9 @@ const Wecom = ({ appId }: { appId: string }) => {
     loading: isFetching,
     runAsync: refetchShareChatList
   } = useRequest(() => getShareChatList<WecomAppType>({ appId, type: PublishChannelEnum.wecom }), {
-    manual: false
+    manual: false,
+    refreshDeps: [appId],
+    pollingInterval: 30_000
   });
 
   const {
@@ -65,6 +69,17 @@ const Wecom = ({ appId }: { appId: string }) => {
     manual: false,
     refreshOnWindowFocus: true
   });
+
+  const statusBadge = (status?: string) => {
+    const map: Record<string, { colorSchema: ColorSchemaType; label: string }> = {
+      connecting: { colorSchema: 'blue', label: t('publish:wecom.status.connecting') },
+      online: { colorSchema: 'green', label: t('publish:wecom.status.online') },
+      offline: { colorSchema: 'gray', label: t('publish:wecom.status.offline') },
+      error: { colorSchema: 'red', label: t('publish:wecom.status.error') }
+    };
+    const cfg = map[status || 'offline'] ?? map['offline'];
+    return <MyTag colorSchema={cfg.colorSchema}>{cfg.label}</MyTag>;
+  };
 
   return (
     <Box position={'relative'} pt={3} px={5} minH={'50vh'}>
@@ -101,6 +116,15 @@ const Wecom = ({ appId }: { appId: string }) => {
             </Button>
           )}
           <Button
+            variant={'whiteBase'}
+            size={['sm', 'md']}
+            leftIcon={<MyIcon name={'common/refreshLight'} w="1rem" />}
+            isLoading={isFetching}
+            onClick={() => refetchShareChatList()}
+          >
+            {t('publish:wecom.refresh_status')}
+          </Button>
+          <Button
             variant={'primary'}
             colorScheme={'blue'}
             size={['sm', 'md']}
@@ -112,7 +136,7 @@ const Wecom = ({ appId }: { appId: string }) => {
                 }
               : {})}
             onClick={() => {
-              setEditWecomData(defaultOutLinkForm as any); // HACK
+              setEditWecomData(defaultWecomOutLinkForm);
               setIsEdit(false);
             }}
           >
@@ -125,7 +149,7 @@ const Wecom = ({ appId }: { appId: string }) => {
           <Thead>
             <Tr>
               <Th>{t('common:Name')} </Th>
-              <Th> {t('common:support.outlink.Usage points')} </Th>
+              <Th>{t('common:support.outlink.Usage points')} </Th>
               {feConfigs?.isPlus && (
                 <>
                   <Th>{t('common:core.app.share.Ip limit title')} </Th>
@@ -133,6 +157,7 @@ const Wecom = ({ appId }: { appId: string }) => {
                 </>
               )}
               <Th>{t('common:last_use_time')} </Th>
+              <Th>{t('publish:wecom.status')} </Th>
               <Th> </Th>
             </Tr>
           </Thead>
@@ -165,18 +190,21 @@ const Wecom = ({ appId }: { appId: string }) => {
                     ? t(formatTimeToChatTime(item.lastTime) as any).replace('#', ':')
                     : t('common:un_used')}
                 </Td>
+                <Td>{item.app?.mode === 'websocket' ? statusBadge(item.app?.status) : '-'}</Td>
                 <Td display={'flex'} alignItems={'center'}>
-                  <Button
-                    onClick={() => {
-                      setShowShareLink(`${baseUrl}/support/outLink/wecom/${item.shareId}`);
-                      openShowShareLinkModal();
-                    }}
-                    size={'sm'}
-                    mr={3}
-                    variant={'whitePrimary'}
-                  >
-                    {t('publish:request_address')}
-                  </Button>
+                  {item.app?.mode !== 'websocket' && (
+                    <Button
+                      onClick={() => {
+                        setShowShareLink(`${baseUrl}/support/outLink/wecom/${item.shareId}`);
+                        openShowShareLinkModal();
+                      }}
+                      size={'sm'}
+                      mr={3}
+                      variant={'whitePrimary'}
+                    >
+                      {t('publish:request_address')}
+                    </Button>
+                  )}
                   <MyMenu
                     Button={
                       <MyIcon

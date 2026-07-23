@@ -15,9 +15,24 @@ export interface DingtalkAppType {
   clientSecret: string;
 }
 
+export type WecomConnectionMode = 'webhook' | 'websocket';
+
 export interface WecomAppType {
-  CallbackToken: string;
-  CallbackEncodingAesKey: string;
+  // 连接模式：webhook（回调地址，旧模式）或 websocket（长连接模式）。
+  // 可选：旧数据未设置 mode，读取时一律按 'webhook' 处理（各读取处已兜底 ?? 'webhook'）。
+  mode?: WecomConnectionMode;
+
+  // Webhook 模式必填（mode='webhook' 时由保存接口与前端校验）
+  CallbackToken?: string;
+  CallbackEncodingAesKey?: string;
+
+  // 长连接模式必填（mode='websocket' 时由保存接口与前端校验）
+  botId?: string;
+  secret?: string;
+
+  // 运行时状态（仅长连接模式使用，不由用户直接填写）
+  status?: 'connecting' | 'online' | 'offline' | 'error';
+  lastError?: string;
 
   /** @deprecated */
   // AgentId: string;
