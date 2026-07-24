@@ -62,6 +62,12 @@ async function handler(req: ApiRequestProps, _res: NextApiResponse): Promise<Get
     .filter((item) => item._id.tmbId && !item._id.outLinkUid)
     .map((item) => item._id.tmbId);
 
+  // outLinkUid 也可能是登录用户的 tmbId（免密登录关闭场景），尝试按 ObjectId 查询
+  const outLinkTmbIds = aggregateResult
+    .filter((item) => item._id.outLinkUid && Types.ObjectId.isValid(item._id.outLinkUid))
+    .map((item) => new Types.ObjectId(item._id.outLinkUid));
+
+  // online/api 用户必须在 app 所属团队（teamId 过滤）
   const teamMembers = tmbIds.length
     ? await MongoTeamMember.find(
         {
@@ -72,7 +78,17 @@ async function handler(req: ApiRequestProps, _res: NextApiResponse): Promise<Get
       ).lean()
     : [];
 
-  const tmbMap = new Map(teamMembers.map((m) => [String(m._id), m]));
+  // share chat 用户可能在不同团队，不限制 teamId
+  const outLinkMembers = outLinkTmbIds.length
+    ? await MongoTeamMember.find(
+        {
+          _id: { $in: outLinkTmbIds }
+        },
+        '_id name avatar'
+      ).lean()
+    : [];
+
+  const tmbMap = new Map([...teamMembers, ...outLinkMembers].map((m) => [String(m._id), m]));
 
   const searchPattern = searchKey ? new RegExp(replaceRegChars(searchKey), 'i') : null;
 
@@ -82,11 +98,17 @@ async function handler(req: ApiRequestProps, _res: NextApiResponse): Promise<Get
 
     const { name, avatar } = (() => {
       if (outLinkUid) {
-        return { name: outLinkUid, avatar: DEFAULT_USER_AVATAR };
+        // share chat 场景：outLinkUid 才是真正的对话用户，tmbId 是发布者
+        // 使用 String() 转换确保类型一致：MongoDB 聚合可能返回 ObjectId 而非 String
+        const member = tmbMap.get(String(outLinkUid));
+        if (member) return { name: member.name, avatar: member.avatar };
+        return { name: String(outLinkUid), avatar: DEFAULT_USER_AVATAR };
       }
       if (tmbId) {
+        // online/api 场景：tmbId 是对话用户
         const member = tmbMap.get(tmbId);
-        return { name: member?.name || tmbId, avatar: member?.avatar || DEFAULT_USER_AVATAR };
+        if (member) return { name: member.name, avatar: member.avatar };
+        return { name: tmbId, avatar: DEFAULT_USER_AVATAR };
       }
       return { name: '-', avatar: DEFAULT_USER_AVATAR };
     })();

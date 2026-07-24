@@ -512,10 +512,15 @@ const Render = (props: Props) => {
     const checkAutoLogin = async () => {
       try {
         // 1. 尝试通过 tokenLogin 自动登录
-        await getTokenLogin();
+        const user = await getTokenLogin();
 
         // 2. 登录成功，验证应用权限
         await getInitChatInfo({ appId, chatId: getNanoid() });
+
+        // 3. 免密登录关闭场景：将 outLinkUid 设为登录用户的 tmbId，日志中显示用户名而非 shareChat-xxx
+        if (user?.team?.tmbId) {
+          setLocalUId(user.team.tmbId);
+        }
 
         setIsConfirmed(true);
       } catch (error: any) {
@@ -538,6 +543,18 @@ const Render = (props: Props) => {
       try {
         // 验证应用权限
         await getInitChatInfo({ appId, chatId: getNanoid() });
+
+        // 免密登录关闭场景：尝试获取登录用户 tmbId，将 outLinkUid 从 shareChat-xxx 替换为真实用户 ID
+        // 使用 try-catch 包裹，获取失败不影响登录流程
+        try {
+          const user = await getTokenLogin();
+          if (user?.team?.tmbId) {
+            setLocalUId(user.team.tmbId);
+          }
+        } catch {
+          // getTokenLogin 失败时（如 cookie 尚未设置），保留 shareChat-xxx
+        }
+
         setIsConfirmed(true);
         return true;
       } catch (e: any) {
