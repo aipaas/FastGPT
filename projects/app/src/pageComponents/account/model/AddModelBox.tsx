@@ -730,7 +730,7 @@ const DefaultConfigField = React.memo(function DefaultConfigField({
         resize
         onChange={(e) => {
           if (!e) {
-            setValue('defaultConfig', undefined);
+            setValue('defaultConfig', {});
             return;
           }
           try {
@@ -801,6 +801,7 @@ export const ModelEditModal = ({
     useForm<GetModelDetailResponse>({
       defaultValues: {
         ...modelData,
+        defaultConfig: (modelData as any).defaultConfig ?? {},
         priceTiers: (() => {
           if (modelData.type !== ModelTypeEnum.llm) return undefined;
           const tiers = modelData.priceTiers || [];
@@ -817,7 +818,7 @@ export const ModelEditModal = ({
             }
           ];
         })()
-      }
+      } as any
     });
 
   const isCustom = !!modelData.isCustom;
@@ -974,7 +975,11 @@ export const ModelEditModal = ({
             </FormLabel>
             <QuestionTip label={t('account:model.request_auth_tip')} />
           </Flex>
-          <Input {...register('requestAuth', { required: isNormalUser })} {...InputStyles} type={'password'} />
+          <Input
+            {...register('requestAuth', { required: isNormalUser })}
+            {...InputStyles}
+            type={'password'}
+          />
         </GridItem>
       </>
     ),
@@ -1248,6 +1253,7 @@ export const ModelEditModal = ({
               )}
               {(isLLMModel || isEmbeddingModel) && (
                 <DefaultConfigField
+                  key={key}
                   control={control}
                   setValue={setValue}
                   label={
