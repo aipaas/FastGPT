@@ -1,10 +1,21 @@
 import React, { useMemo } from 'react';
-import { Flex, Box, Button, ModalBody, Input, Link, ModalFooter, Grid } from '@chakra-ui/react';
+import {
+  Flex,
+  Box,
+  Button,
+  ModalBody,
+  Input,
+  Link,
+  ModalFooter,
+  Grid,
+  Alert,
+  AlertIcon
+} from '@chakra-ui/react';
 import MyModal from '@fastgpt/web/components/common/MyModal';
 import { PublishChannelEnum } from '@fastgpt/global/support/outLink/constant';
 import type { WecomAppType, OutLinkEditType } from '@fastgpt/global/support/outLink/type';
 import { useTranslation } from 'next-i18next';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { createShareChat, updateShareChat } from '@/web/support/outLink/api';
 import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import { getDocPath } from '@/web/common/system/doc';
@@ -13,9 +24,9 @@ import MyIcon from '@fastgpt/web/components/common/Icon';
 import FormLabel from '@fastgpt/web/components/common/MyBox/FormLabel';
 import { useMyStep } from '@fastgpt/web/hooks/useStep';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
-import { format } from 'date-fns';
-import { ShareLinkContainer } from '../components/showShareLinkModal';
 import { formatTime2YMDHM } from '@fastgpt/global/common/string/time';
+import MyRadio from '@/components/common/MyRadio';
+import { useToast } from '@fastgpt/web/hooks/useToast';
 
 const WecomEditModal = ({
   appId,
@@ -36,10 +47,16 @@ const WecomEditModal = ({
   const {
     register,
     setValue,
-    handleSubmit: submitShareChat
+    handleSubmit: submitShareChat,
+    control,
+    getValues
   } = useForm({
     defaultValues: defaultData
   });
+
+  const { toast } = useToast();
+
+  const mode = useWatch({ control, name: 'app.mode' }) || 'webhook';
 
   const {
     runAsync: onclickCreate,
@@ -79,8 +96,10 @@ const WecomEditModal = ({
   // 判断是否已经创建成功（有 createShareId 说明已经创建）
   const isCreated = useMemo(() => !!createShareId, [createShareId]);
   const isEditMode = useMemo(() => isEdit || isCreated, [isEdit, isCreated]);
+  const isWebsocketMode = mode === 'websocket';
 
   const { feConfigs } = useSystemStore();
+  // steps 固定为两步：长连接模式在第 1 步保存后直接关闭；URL 回调模式进入第 2 步显示回调地址。
   const { MyStep, activeStep, goToNext, goToPrevious } = useMyStep({
     steps: [
       {
@@ -97,6 +116,33 @@ const WecomEditModal = ({
     [feConfigs?.customApiDomain]
   );
 
+  const modeList = useMemo(
+    () => [
+      {
+        title: t('publish:wecom.connection_mode.websocket'),
+        desc: t('publish:wecom.connection_mode.websocket_desc'),
+        value: 'websocket'
+      },
+      {
+        title: t('publish:wecom.connection_mode.webhook'),
+        desc: t('publish:wecom.connection_mode.webhook_desc'),
+        value: 'webhook'
+      }
+    ],
+    [t]
+  );
+
+  const onSubmitStep = submitShareChat((data) => {
+    const submitAction = isEditMode ? onclickUpdate(data) : onclickCreate(data);
+    return submitAction.then(() => {
+      if (isWebsocketMode) {
+        onClose();
+      } else {
+        goToNext();
+      }
+    });
+  });
+
   return (
     <MyModal
       iconSrc="core/app/publish/wecom"
@@ -110,18 +156,12 @@ const WecomEditModal = ({
         <MyStep />
         {activeStep === 0 && (
           <>
-            <Grid
-              gridTemplateColumns={'200px 1fr'}
-              rowGap="4"
-              mt="4"
-              pb="24px"
-              borderBottom="1px solid"
-              borderColor="myGray.200"
-            >
-              <Box color="myGray.900" fontWeight={'500'}>
-                {t('publish:basic_info')}
-              </Box>
-              <Grid gridTemplateColumns={'1fr 1fr'} gap="4">
+            <Grid gridTemplateColumns={['1fr', '1fr 1fr']} gap={6} mt="4">
+              {/* 左栏：基本信息 */}
+              <Flex flexDir={'column'} gap="4">
+                <Box color="myGray.900" fontWeight={'500'}>
+                  {t('publish:basic_info')}
+                </Box>
                 <Flex flexDir={'column'} gap="2">
                   <FormLabel required>{t('common:Name')}</FormLabel>
                   <Input
@@ -178,66 +218,138 @@ const WecomEditModal = ({
                     }}
                   />
                 </Flex>
-              </Grid>
-            </Grid>
-
-            <Grid gridTemplateColumns={'200px 1fr'} rowGap="4" mt="24px">
-              <Flex h="min">
-                <Box color="myGray.900" fontWeight="500">
-                  {t('publish:wecom.api')}
-                </Box>
-                <Flex>
-                  {feConfigs?.docUrl && (
-                    <Link
-                      href={getDocPath('/docs/use-cases/external-integration/wecom')}
-                      target={'_blank'}
-                      ml={2}
-                      color={'primary.500'}
-                      fontSize={'sm'}
-                    >
-                      <Flex alignItems={'center'}>
-                        <MyIcon name="book" w={'17px'} h={'17px'} mr="1" />
-                        {t('common:read_doc')}
-                      </Flex>
-                    </Link>
-                  )}
-                </Flex>
               </Flex>
 
-              <Grid gridTemplateColumns={'1fr 1fr'} columnGap="4">
+              {/* 右栏：企微接口 */}
+              <Flex flexDir={'column'} gap="4">
+                <Flex h="min" alignItems={'center'}>
+                  <Box color="myGray.900" fontWeight="500">
+                    {t('publish:wecom.api')}
+                  </Box>
+                  <Flex>
+                    {feConfigs?.docUrl && (
+                      <Link
+                        href={getDocPath('/docs/use-cases/external-integration/wecom')}
+                        target={'_blank'}
+                        ml={2}
+                        color={'primary.500'}
+                        fontSize={'sm'}
+                      >
+                        <Flex alignItems={'center'}>
+                          <MyIcon name="book" w={'17px'} h={'17px'} mr="1" />
+                          {t('common:read_doc')}
+                        </Flex>
+                      </Link>
+                    )}
+                  </Flex>
+                </Flex>
+
                 <Flex flexDir={'column'} gap="2">
-                  <FormLabel required>Token</FormLabel>
-                  <Input
-                    placeholder="Token"
-                    {...register('app.CallbackToken', {
-                      required: true
-                    })}
+                  <FormLabel required>{t('publish:wecom.connection_mode')}</FormLabel>
+                  <MyRadio
+                    gridTemplateColumns={['repeat(1,1fr)', 'repeat(2,1fr)']}
+                    list={modeList}
+                    value={mode}
+                    onChange={(value) => {
+                      setValue('app.mode', value);
+                    }}
                   />
                 </Flex>
-                <Flex flexDir={'column'} gap="2">
-                  <FormLabel required>AES key</FormLabel>
-                  <Input
-                    placeholder="AES key"
-                    {...register('app.CallbackEncodingAesKey', { required: true })}
-                  />
-                </Flex>
-              </Grid>
+
+                {isWebsocketMode ? (
+                  <>
+                    <Flex flexDir={'column'} gap="2">
+                      <FormLabel required>{t('publish:wecom.bot_id')}</FormLabel>
+                      <Input
+                        placeholder="Bot ID"
+                        {...register('app.botId', {
+                          required: true
+                        })}
+                      />
+                    </Flex>
+                    <Flex flexDir={'column'} gap="2">
+                      <FormLabel required>{t('publish:wecom.secret')}</FormLabel>
+                      <Input
+                        placeholder="Secret"
+                        type="password"
+                        {...register('app.secret', { required: true })}
+                      />
+                    </Flex>
+                  </>
+                ) : (
+                  <>
+                    <Flex flexDir={'column'} gap="2">
+                      <FormLabel required>Token</FormLabel>
+                      <Input
+                        placeholder="Token"
+                        {...register('app.CallbackToken', {
+                          required: true
+                        })}
+                      />
+                    </Flex>
+                    <Flex flexDir={'column'} gap="2">
+                      <FormLabel required>AES key</FormLabel>
+                      <Input
+                        placeholder="AES key"
+                        {...register('app.CallbackEncodingAesKey', { required: true })}
+                      />
+                    </Flex>
+                    <Alert status="info" variant="left-accent" borderRadius={'md'}>
+                      <AlertIcon />
+                      {t('publish:wecom.callback_tip')}
+                    </Alert>
+                  </>
+                )}
+              </Flex>
             </Grid>
           </>
         )}
-        {activeStep === 1 && (
-          <Box mt="4">
-            <ShareLinkContainer
-              shareLink={`${baseUrl}/support/outLink/wecom/${shareId}`}
-              img="/imgs/outlink/wecom-copylink-instruction.png"
-              defaultDomain={false}
-              showCustomDomainSelector={true}
-            ></ShareLinkContainer>
-          </Box>
+        {activeStep === 1 && !isWebsocketMode && (
+          <Flex flexDir="column" alignItems="center" mt="8" px="8">
+            <Flex
+              w="64px"
+              h="64px"
+              borderRadius="full"
+              bg="green.50"
+              alignItems="center"
+              justifyContent="center"
+              mb="4"
+            >
+              <MyIcon name="check" w="32px" h="32px" color="green.500" />
+            </Flex>
+            <Box fontSize="lg" fontWeight="500" color="myGray.900" mb="2">
+              {t('publish:wecom.create_success')}
+            </Box>
+            <Box fontSize="sm" color="myGray.500" mb="8" textAlign="center">
+              {t('publish:wecom.create_success_tip')}
+            </Box>
+
+            <Box w="100%" maxW="480px">
+              <FormLabel>{t('publish:wecom.callback_address')}</FormLabel>
+              <Flex gap="2">
+                <Input value={`${baseUrl}/support/outLink/wecom/${shareId}`} isReadOnly flex="1" />
+                <Button
+                  variant="whitePrimary"
+                  onClick={() => {
+                    navigator.clipboard.writeText(`${baseUrl}/support/outLink/wecom/${shareId}`);
+                    toast({
+                      status: 'success',
+                      title: t('common:copy_successful')
+                    });
+                  }}
+                >
+                  {t('common:Copy')}
+                </Button>
+              </Flex>
+              <Box fontSize="sm" color="myGray.500" mt="2">
+                {t('publish:wecom.callback_verify_tip')}
+              </Box>
+            </Box>
+          </Flex>
         )}
       </ModalBody>
       <ModalFooter>
-        {activeStep === 1 && (
+        {activeStep === 1 && !isWebsocketMode && (
           <Button
             variant={'whiteBase'}
             mr={3}
@@ -252,15 +364,17 @@ const WecomEditModal = ({
           isLoading={creating || updating}
           onClick={() => {
             if (activeStep === 0) {
-              submitShareChat((data) =>
-                (isEditMode ? onclickUpdate(data) : onclickCreate(data)).then(() => goToNext())
-              )();
+              onSubmitStep();
             } else {
               onClose();
             }
           }}
         >
-          {t('common:Confirm')}
+          {activeStep === 1 && !isWebsocketMode
+            ? t('common:Finish')
+            : activeStep === 0
+              ? t('common:Confirm')
+              : t('common:Close')}
         </Button>
       </ModalFooter>
     </MyModal>

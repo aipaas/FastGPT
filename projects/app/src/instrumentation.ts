@@ -129,6 +129,12 @@ export async function register() {
       const { initEvaluationWorkers } = await import('@fastgpt/service/core/evaluation');
       initEvaluationWorkers();
 
+      // 初始化企微长连接恢复与定时健康检查（不依赖 BullMQ）
+      const { initWecomWsConnection } = await import(
+        '@fastgpt/service/support/outLink/wecom/connection'
+      );
+      initWecomWsConnection();
+
       // 初始化 Rerank 训练模块 Workers
       const { initRerankTrainWorkers } = await import('@fastgpt/service/core/train/rerank');
       initRerankTrainWorkers();

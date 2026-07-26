@@ -3,7 +3,8 @@ import { type AppDetailType } from '@fastgpt/global/core/app/type';
 import type {
   DingtalkAppType,
   FeishuAppType,
-  OutLinkEditType
+  OutLinkEditType,
+  WecomAppType
 } from '@fastgpt/global/support/outLink/type';
 import { AppPermission } from '@fastgpt/global/support/permission/app/controller';
 export const defaultApp: AppDetailType = {
@@ -51,6 +52,19 @@ export const defaultDingtalkOutlinkForm: OutLinkEditType<DingtalkAppType> = {
   limit: {
     QPM: 100,
     maxUsagePoints: -1
+  }
+};
+
+export const defaultWecomOutLinkForm: OutLinkEditType<WecomAppType> = {
+  name: '',
+  limit: {
+    QPM: 100,
+    maxUsagePoints: -1
+  },
+  app: {
+    mode: 'websocket',
+    botId: '',
+    secret: ''
   }
 };
 

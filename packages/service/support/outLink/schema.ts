@@ -6,7 +6,6 @@ import {
   TeamMemberCollectionName
 } from '@fastgpt/global/support/user/team/constant';
 import { AppCollectionName } from '../../core/app/schema';
-import { getLogger, LogCategories } from '../../common/logger';
 
 const OutLinkSchema = new Schema({
   shareId: {
@@ -113,14 +112,23 @@ OutLinkSchema.virtual('associatedApp', {
   justOne: true
 });
 
-const logger = getLogger(LogCategories.INFRA.MONGO);
-
 OutLinkSchema.index({ shareId: -1 });
 OutLinkSchema.index({ teamId: 1, tmbId: 1, appId: 1 });
 // Wechat polling recovery: find online channels on startup
 OutLinkSchema.index(
   { type: 1, 'app.status': 1 },
   { partialFilterExpression: { type: 'wechat', 'app.status': 'online' } }
+);
+// Wecom websocket recovery: find online long-connection channels on startup
+OutLinkSchema.index(
+  { type: 1, 'app.mode': 1, 'app.status': 1 },
+  {
+    partialFilterExpression: {
+      type: 'wecom',
+      'app.mode': 'websocket',
+      'app.status': 'online'
+    }
+  }
 );
 
 export const MongoOutLink = getMongoModel<OutLinkSchemaType>('outlinks', OutLinkSchema);
