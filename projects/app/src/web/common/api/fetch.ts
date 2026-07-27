@@ -733,6 +733,10 @@ export const onWorkflowCopilot = async ({
         if (event === SseResponseEventEnum.answer) {
           const text = parsed.choices?.[0]?.delta?.content;
           if (text) onText(text);
+        } else if (event === SseResponseEventEnum.error) {
+          const error = new Error(getErrText(parsed, 'Copilot服务异常'));
+          reject(error);
+          controller.abort(error.message);
         } else if (event === SseResponseEventEnum.toolCall && parsed.tool) {
           onToolCall({
             id: parsed.tool.id,
