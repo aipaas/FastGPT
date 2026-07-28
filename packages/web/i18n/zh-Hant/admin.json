@@ -281,6 +281,7 @@
   "show_protocol": "登錄頁顯示服務協議 & 隱私協議",
   "service_protocol": "服務協議",
   "privacy_protocol": "隱私協議",
+  "show_ownership": "登錄頁顯示所有權信息",
   "custom_api_domain": "自定義api域名",
   "custom_api_domain_desc": "可以設置一個額外的api地址，不使用主站的地址，需配置域名的cname和ssl證書。",
   "custom_share_link_domain": "自定義分享鏈接域名",

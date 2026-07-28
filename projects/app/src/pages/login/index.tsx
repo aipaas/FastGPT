@@ -232,19 +232,21 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
           </Flex>
 
           {/* 版权及支持信息 */}
-          <Box
-            position={'absolute'}
-            bottom={'24px'}
-            left={0}
-            w={'100%'}
-            textAlign={'center'}
-            fontSize={'12px'}
-            color={'#aaa'}
-            lineHeight={'24px'}
-          >
-            <Box>{t('login:copyright')}</Box>
-            <Box>{t('login:powered_by')}</Box>
-          </Box>
+          {feConfigs?.showOwnership !== false && (
+            <Box
+              position={'absolute'}
+              bottom={'24px'}
+              left={0}
+              w={'100%'}
+              textAlign={'center'}
+              fontSize={'12px'}
+              color={'#aaa'}
+              lineHeight={'24px'}
+            >
+              <Box>{t('login:copyright')}</Box>
+              <Box>{t('login:powered_by')}</Box>
+            </Box>
+          )}
         </Flex>
 
         {isOpen && <CommunityModal onClose={onClose} />}
