@@ -576,6 +576,15 @@ async function handler(req: ApiRequestProps<WorkflowCopilotBody>, res: ApiRespon
       }
     });
 
+    if (llmResponse.responseEmptyTip) {
+      responseWrite({
+        res,
+        event: SseResponseEventEnum.error,
+        data: JSON.stringify({ error: i18nT('common:error.model_response_empty') })
+      });
+      return;
+    }
+
     totalInputTokens += llmResponse.usage.inputTokens;
     totalOutputTokens += llmResponse.usage.outputTokens;
 
@@ -624,7 +633,7 @@ async function handler(req: ApiRequestProps<WorkflowCopilotBody>, res: ApiRespon
   } catch (error) {
     console.error(error);
     // 向客户端发送错误事件
-    const errorText = getErrText(error, 'Copilot服务异常');
+    const errorText = getErrText(error, i18nT('workflow:copilot_service_error'));
     responseWrite({
       res,
       event: SseResponseEventEnum.error,

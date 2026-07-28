@@ -11,6 +11,7 @@ import {
   STREAM_RESUME_REQUEST_HEADER_ENABLED
 } from '@fastgpt/global/core/chat/constants';
 import { getErrText } from '@fastgpt/global/common/error/utils';
+import { i18nT } from '@fastgpt/global/common/i18n/utils';
 import type { StartChatFnProps } from '@/components/core/chat/ChatContainer/type';
 import {
   EventStreamContentType,
@@ -734,9 +735,8 @@ export const onWorkflowCopilot = async ({
           const text = parsed.choices?.[0]?.delta?.content;
           if (text) onText(text);
         } else if (event === SseResponseEventEnum.error) {
-          const error = new Error(getErrText(parsed, 'Copilot服务异常'));
+          const error = new Error(getErrText(parsed, i18nT('workflow:copilot_service_error')));
           reject(error);
-          controller.abort(error.message);
         } else if (event === SseResponseEventEnum.toolCall && parsed.tool) {
           onToolCall({
             id: parsed.tool.id,
