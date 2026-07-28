@@ -281,6 +281,7 @@
   "show_protocol": "Display EULA and DPA on login page",
   "service_protocol": "EULA",
   "privacy_protocol": "DPA",
+  "show_ownership": "Display ownership info on login page",
   "custom_api_domain": "Custom API domain",
   "custom_api_domain_desc": "Set an additional API address. If you do not use this platform address, you need to configure the domain’s CNAME and SSL certificate.",
   "custom_share_link_domain": "Custom sharing link domain",

@@ -97,6 +97,7 @@ export type FastGPTFeConfigsType = {
   showProtocol?: boolean;
   serviceProtocol?: string;
   privacyProtocol?: string;
+  showOwnership?: boolean;
   scripts?: { [key: string]: string }[];
   favicon?: string;
 
