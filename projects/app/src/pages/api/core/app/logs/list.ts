@@ -10,6 +10,7 @@ import { NextAPI } from '@/service/middleware/entry';
 import { readFromSecondary } from '@fastgpt/service/common/mongo/utils';
 import { parsePaginationRequest } from '@fastgpt/service/common/api/pagination';
 import { addSourceMember } from '@fastgpt/service/support/user/utils';
+import { MongoTeamMember } from '@fastgpt/service/support/user/team/teamMemberSchema';
 import { replaceRegChars } from '@fastgpt/global/common/string/tools';
 import { getLocationFromIp } from '@fastgpt/service/common/geo';
 import { AppReadChatLogPerVal } from '@fastgpt/global/support/permission/app/constant';
@@ -344,12 +345,65 @@ async function handler(
     };
   });
 
-  // 获取有 tmbId 的人员
+  // 获取有 tmbId 的人员，online/api 场景 tmbId = 聊天用户，
+  // 外链渠道（企微/飞书/分享等）tmbId = 发布者，后续按 outLinkUid 修正
   const listWithSourceMember = await addSourceMember({ list: listWithRegion });
-  // 获取没有 tmbId 的人员
-  const listWithoutTmbId = listWithRegion.filter((item) => !item.tmbId);
+
+  // 对于有 outLinkUid 的记录（所有外链渠道），outLinkUid 是真正的对话用户标识，
+  // 若 outLinkUid 是合法 ObjectId（免密关闭场景的登录用户 tmbId），查询并覆盖 sourceMember
+  const itemsWithOutLinkUid = listWithRegion.filter((item) => item.outLinkUid);
+  const outLinkMemberMap = new Map<string, { name: string; avatar: string; status: string }>();
+  if (itemsWithOutLinkUid.length) {
+    const candidateTmbIds = itemsWithOutLinkUid
+      .filter((item) => Types.ObjectId.isValid(item.outLinkUid))
+      .map((item) => new Types.ObjectId(item.outLinkUid));
+    if (candidateTmbIds.length) {
+      const members = (await MongoTeamMember.find(
+        { _id: { $in: candidateTmbIds } },
+        '_id name avatar status'
+      ).lean()) as unknown as {
+        _id: Types.ObjectId;
+        name: string;
+        avatar: string;
+        status: string;
+      }[];
+      for (const m of members) {
+        outLinkMemberMap.set(String(m._id), {
+          name: m.name,
+          avatar: m.avatar,
+          status: m.status
+        });
+      }
+    }
+  }
+
+  // 合并：使用 Map 避免 O(n²) 查找
+  // - 有 outLinkUid 且能在 outLinkMemberMap 查到成员 → 用查到成员的 sourceMember 覆盖
+  // - 有 outLinkUid 但查不到成员 → 清除 sourceMember，前端回退显示原始 outLinkUid
+  // - 无 outLinkUid → 保留 addSourceMember 结果（online/api 场景）
+  const sourceMemberMap = new Map(listWithSourceMember.map((m) => [String(m._id), m]));
+
+  const listMerged = listWithRegion.map((item) => {
+    let result = sourceMemberMap.get(String(item._id)) || item;
+
+    if (item.outLinkUid) {
+      // 使用 String() 转换确保类型一致：MongoDB 可能返回 ObjectId 而非 String
+      const member = outLinkMemberMap.get(String(item.outLinkUid));
+      if (member) {
+        // 查到真实聊天用户 → 覆盖 sourceMember
+        result = { ...result, sourceMember: member };
+      } else {
+        // 没查到（企微等外渠道用户ID 或 shareChat-xxx）→ 清除发布者的 sourceMember
+        // 前端会回退显示 outLinkUid 原始文本
+        result = { ...result, sourceMember: undefined };
+      }
+    }
+
+    return result;
+  });
+
   return GetAppChatLogsResponseSchema.parse({
-    list: listWithSourceMember.concat(listWithoutTmbId),
+    list: listMerged,
     total
   });
 }

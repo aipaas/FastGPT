@@ -127,11 +127,21 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
     [AppLogKeysEnum.USER]: (
       <Td key={AppLogKeysEnum.USER}>
         <Box>
-          {!!item.outLinkUid ? (
+          {item.source === 'share' ? (
+            /* share 渠道：sourceMember（登录用户）优先于 outLinkUid（匿名回退） */
+            item.sourceMember ? (
+              <UserBox sourceMember={item.sourceMember} />
+            ) : !!item.outLinkUid ? (
+              item.outLinkUid
+            ) : (
+              '-'
+            )
+          ) : /* 其他渠道：保持原渲染逻辑 */
+          !!item.outLinkUid ? (
             item.outLinkUid
           ) : (
             <Box maxW={'150px'} whiteSpace={'nowrap'} overflow={'hidden'}>
-              {item.sourceMember.name}
+              {item.sourceMember?.name || '-'}
             </Box>
           )}
         </Box>
