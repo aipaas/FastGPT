@@ -41,7 +41,13 @@ import { userFilesInput } from '@fastgpt/global/core/workflow/template/system/wo
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type TextMessage = { kind: 'text'; id: string; role: 'user' | 'assistant'; content: string };
+type TextMessage = {
+  kind: 'text';
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  status?: 'error';
+};
 type ToolCallMessage = {
   kind: 'tool';
   id: string;
@@ -2259,11 +2265,25 @@ const CopilotPanel = ({
     if (role === 'assistant') setIsThinking(false); // model is outputting — stop thinking
     setMessages((prev) => {
       const last = prev[prev.length - 1];
-      if (last?.kind === 'text' && last.role === role) {
+      if (last?.kind === 'text' && last.role === role && !last.status) {
         return [...prev.slice(0, -1), { ...last, content: last.content + text }];
       }
       return [...prev, { kind: 'text', id: getNanoid(), role, content: text }];
     });
+  });
+
+  const appendErrorText = useMemoizedFn((text: string) => {
+    setIsThinking(false);
+    setMessages((prev) => [
+      ...prev,
+      { kind: 'text', id: getNanoid(), role: 'assistant', content: text, status: 'error' }
+    ]);
+  });
+
+  const getDisplayErrorMessage = useMemoizedFn((err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    const translated = t(message as any);
+    return translated && translated !== message ? translated : message;
   });
 
   // 暂存 finalizeToolCall 先于 addToolCall 执行的结果（竞态处理）
@@ -2555,11 +2575,10 @@ const CopilotPanel = ({
         if (!sseController.signal.aborted && !sessionController.signal.aborted) {
           console.error('[Copilot] stream error:', err);
           iterHasError = true;
-          appendText(
-            'assistant',
+          appendErrorText(
             '\n\n' +
               t('workflow:copilot_generation_error', {
-                message: err instanceof Error ? err.message : String(err)
+                message: getDisplayErrorMessage(err)
               })
           );
         }
@@ -2892,7 +2911,7 @@ const CopilotPanel = ({
 
     return (
       <Flex key={msg.id} mb={3}>
-        <Box flex={1} minW={0} fontSize="sm">
+        <Box flex={1} minW={0} fontSize="sm" color={msg.status === 'error' ? 'red.500' : undefined}>
           <Markdown source={msg.content} />
         </Box>
       </Flex>
