@@ -17,6 +17,10 @@ export type CommonRenderProps = {
   isDisabled?: boolean;
   isInvalid?: boolean;
 
+  // select & multipleSelect：是否启用纯前端搜索（仅下拉框本地过滤，不调接口）
+  // 单选经 MySelect 的 searchInPanel、多选经 MultipleSelect 的 searchable，搜索框均渲染在下拉面板顶部
+  isSearchable?: boolean;
+
   customRender?: (props: any) => React.ReactNode;
 } & Omit<BoxProps, 'onChange' | 'list' | 'value'>;
 
