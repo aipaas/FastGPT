@@ -34,6 +34,7 @@ import ChatRecordContextProvider, {
 } from '@/web/core/chat/context/chatRecordContext';
 import { useChatStore } from '@/web/core/chat/context/useChatStore';
 import { ChatSourceEnum } from '@fastgpt/global/core/chat/constants';
+import { AppErrEnum } from '@fastgpt/global/common/error/code/app';
 import { useI18nLng } from '@fastgpt/web/hooks/useI18n';
 import { type AppSchemaType } from '@fastgpt/global/core/app/type';
 import QuoteReader from '@/pageComponents/chat/ChatQuoteList/QuoteReader';
@@ -524,7 +525,7 @@ const Render = (props: Props) => {
 
         setIsConfirmed(true);
       } catch (error: any) {
-        if (error?.code && error.code >= 502000) {
+        if (error?.statusText === AppErrEnum.unAuthApp || (error?.code && error.code >= 502000)) {
           // 已登录但无应用权限，显示错误信息
           toast({ title: t('chat:no_auth_to_chat'), status: 'error' });
         }
@@ -558,7 +559,7 @@ const Render = (props: Props) => {
         setIsConfirmed(true);
         return true;
       } catch (e: any) {
-        if (e?.code && e.code >= 502000) {
+        if (e?.statusText === AppErrEnum.unAuthApp || (e?.code && e.code >= 502000)) {
           toast({ title: t('chat:no_auth_to_chat'), status: 'error' });
         } else {
           toast({ title: t('login:login_failed'), status: 'error' });
