@@ -227,6 +227,7 @@ export const FormInputComponent = React.memo(function FormInputComponent({
                       isInvalid={!!error}
                       isRichText={false}
                       data-testid="core-chat-components-interactive-interactive-components-inpu"
+                      isSearchable
                     />
                     {error && error.message && (
                       <FormErrorMessage data-testid="core-chat-components-interactive-interactive-components-10">

@@ -26,6 +26,7 @@ const InputRender = (props: InputRenderProps) => {
     onChange,
     isDisabled,
     isInvalid,
+    isSearchable,
     placeholder,
     bg = 'white',
     modelList
@@ -204,6 +205,7 @@ const InputRender = (props: InputRenderProps) => {
         {...commonProps}
         list={list}
         h={10}
+        searchInPanel={isSearchable}
         data-testid="core-app-form-render-index-select-1"
       />
     );
@@ -219,6 +221,7 @@ const InputRender = (props: InputRenderProps) => {
         onSelect={(e) => onChange?.(e)}
         isSelectAll={isSelectAll}
         itemWrap
+        searchable={isSearchable}
       />
     );
   }
