@@ -99,7 +99,7 @@ export class SearchSkill extends BaseSkill {
         )
       );
       const _elapsed = Date.now() - _t0;
-      this.logger?.info(
+      this.logger?.debug(
         `[search] event=retrieve_done elapsed=${_elapsed}ms queries=${queries.length} round=${searchCount} rerankMethod=${rerankMethod}`
       );
 
@@ -167,7 +167,7 @@ export class SearchSkill extends BaseSkill {
         (c) => typeof c.rerankScore === 'number' && c.rerankScore > 0
       );
       if (alreadyReranked) {
-        this.logger?.info(
+        this.logger?.debug(
           `[SearchSkill] mixedSearch already reranked (rerankMethod=${rerankMethod}), skip internal RerankSkill`
         );
       }
@@ -183,9 +183,11 @@ export class SearchSkill extends BaseSkill {
           (q, i, arr) => arr.indexOf(q) === i
         );
 
-        // 单 query rerank 模式：只用 originalQuery（或第一个 query 作为 fallback）
-        // 跳过 maxScoreMap，对齐 baseline 工作流的单 query rerank 行为
-        const singleQueryRerank = process.env.AGENTIC_SEARCH_SINGLE_QUERY_RERANK === 'true';
+        // 单 query rerank 模式（生产默认开启）：只用 originalQuery（或第一个 query 作为 fallback）
+        // 跳过 maxScoreMap 多 query rerank 抹平，对齐 baseline 工作流的单 query rerank 行为
+        // 根因：§6 maxScoreMap 抹平让泛化 query 上的 GEN-Q/SPTEN 高分挤掉 expected chunk（79 回归 case）
+        // 设 AGENTIC_SEARCH_SINGLE_QUERY_RERANK=false 可回退到多 query rerank 路径
+        const singleQueryRerank = process.env.AGENTIC_SEARCH_SINGLE_QUERY_RERANK !== 'false';
         const rerankQueries = singleQueryRerank
           ? [originalQuery || allRerankQueries[0]].filter(Boolean)
           : allRerankQueries;
@@ -282,12 +284,27 @@ export class SearchSkill extends BaseSkill {
   }
 
   private deduplicateChunks(chunks: ChunkItem[]): ChunkItem[] {
-    const seen = new Set<string>();
-    return chunks.filter((c) => {
-      if (seen.has(c.id)) return false;
-      seen.add(c.id);
-      return true;
-    });
+    // max-wins：按 rerankScore ?? score 取最大值保留
+    // 多 query 改写并发召回后合并，同一 chunk.id 可能从不同 query 上拿到不同分数：
+    //   - alias 改写（如 "HCI 默认密码"）的 query 上 expected chunk 拿 0.92
+    //   - originalQuery 上 expected chunk 只拿 0.45
+    // first-wins 会保留先到 query 的低分，让 expected chunk 在 perDatasetCap/topK 截断时被
+    // noise chunk（泛化 query 上的高分 0.80）挤掉。max-wins 让 expected chunk 拿到 alias 命中
+    // 的高分，对齐 §6 修复目标（消除多 query 抹平导致的退化）。
+    const best = new Map<string, ChunkItem>();
+    for (const c of chunks) {
+      const cur = best.get(c.id);
+      if (!cur) {
+        best.set(c.id, c);
+        continue;
+      }
+      const cScore = c.rerankScore ?? c.score ?? 0;
+      const curScore = cur.rerankScore ?? cur.score ?? 0;
+      if (cScore > curScore) {
+        best.set(c.id, c);
+      }
+    }
+    return Array.from(best.values());
   }
 
   private fitToTokenBudget(chunks: ChunkItem[], budget: number): ChunkItem[] {

@@ -221,16 +221,16 @@ export function createStreamFn(options: StreamFnOptions) {
           chatResult.toolCalls
             ?.map((tc) => `${tc.function.name}(${tc.function.arguments?.slice(0, 80) || ''})`)
             .join('|') || '';
-        logger?.info(
+        logger?.debug(
           `[stream_fn] event=llm_done elapsed=${_elapsed}ms finishReason=${chatResult.finishReason} hasTC=${!!chatResult.toolCalls?.length} tcCount=${chatResult.toolCalls?.length || 0} textLen=${chatResult.content?.length || 0} outTokens=${chatResult.usage?.outputTokens || 0} inTokens=${chatResult.usage?.inputTokens || 0} reasoningLen=${(chatResult as any).reasoning?.length || 0} tc=[${_tcNames}]`
         );
         if (_debugReasoning && (chatResult as any).reasoning) {
-          logger?.info(
+          logger?.debug(
             `[stream_fn] event=reasoning_dump reasoning="""${(chatResult as any).reasoning}"""`
           );
         }
         if (_debugReasoning && chatResult.content) {
-          logger?.info(`[stream_fn] event=content_dump content="""${chatResult.content}"""`);
+          logger?.debug(`[stream_fn] event=content_dump content="""${chatResult.content}"""`);
         }
         // Accumulate LLM token usage
         if (session && chatResult.usage) {

@@ -53,6 +53,30 @@ function checkFastStop(session: RequestSession): string {
       `On track? [OK]`
     );
   }
+  // v29g-p1 (2026-08-01): Top-1 dual-confirmed fast-stop.
+  // 当 top 1 chunk 同时满足 rerankScore ≥ RERANK_THRESHOLD 且 llm_sub_query_score ≥ LLM_THRESHOLD 时
+  // 视为 dual-confirmed，直接 STOP。避免 easy case 跑多轮引入排序噪声。
+  // 触发条件：AGENTIC_FAST_STOP_DUAL_CONFIRMED=true（默认 true）
+  // 阈值：RERANK_THRESHOLD=0.95，LLM_THRESHOLD 复用 FAST_STOP.LLM_THRESHOLD=8
+  const dualConfirmedEnabled =
+    (process.env.AGENTIC_FAST_STOP_DUAL_CONFIRMED ?? 'true').toLowerCase() === 'true';
+  if (dualConfirmedEnabled && session.allChunks.length > 0) {
+    const ranked = [...session.allChunks].sort(
+      (a, b) => (b.rerankScore ?? b.score ?? 0) - (a.rerankScore ?? a.score ?? 0)
+    );
+    const top1 = ranked[0];
+    const top1Rerank = top1?.rerankScore ?? top1?.score ?? 0;
+    const top1Llm = top1?.llm_sub_query_score ?? 0;
+    const rerankThreshold =
+      parseFloat(process.env.AGENTIC_FAST_STOP_RERANK_THRESHOLD ?? '0.95') || 0.95;
+    if (top1Rerank >= rerankThreshold && top1Llm >= threshold) {
+      return (
+        `Useful? [YES] — top1 rerank=${top1Rerank.toFixed(2)}, llm=${top1Llm.toFixed(1)}\n` +
+        `Worth more? [STOP] — top-1 dual-confirmed (rerank≥${rerankThreshold}, llm≥${threshold})\n` +
+        `On track? [OK]`
+      );
+    }
+  }
   return '';
 }
 
@@ -163,7 +187,7 @@ export function createHooks(
               // 收益：单 case LLM 调用从 ~89 次（subQueries × chunks）→ 1 次（listwise），
               // 耗时从 ~100s → ~5s。llm_sub_query_score 不再预填，路径 C 走 listwise_score。
               if (LLM_DRIVEN_SELECTOR()) {
-                session.logger?.info(
+                session.logger?.debug(
                   `[hooks_factory] event=scoring_skipped reason=llm_driven_selector action=listwise_path_c chunks=${newChunks.length}`
                 );
               } else {
@@ -180,7 +204,7 @@ export function createHooks(
                   : queries;
 
                 if (useDimScoring && !hasDims) {
-                  session.logger?.info(
+                  session.logger?.debug(
                     `[async scoring] useDimensionScoring=true but missingDimensions empty → fallback to generic 0-10 scoring with queries`
                   );
                 }
@@ -237,7 +261,7 @@ export function createHooks(
                       return bAnchor + compositeScore(b) - (aAnchor + compositeScore(a));
                     });
                     if (session.allChunks.length < before) {
-                      session.logger?.info(
+                      session.logger?.debug(
                         `[async scoring] removed ${before - session.allChunks.length} dead chunks, kept ${session.allChunks.length}`
                       );
                     }
@@ -270,7 +294,7 @@ export function createHooks(
             let text: string;
             if (fastStopText) {
               text = fastStopText;
-              session.logger?.info(
+              session.logger?.debug(
                 `[Reflection] fast-stop: ${FAST_STOP.MIN_CANDIDATES}+ candidates ≥${FAST_STOP.LLM_THRESHOLD} → SKIP LLM reflection`
               );
             } else {
@@ -325,7 +349,7 @@ export function createHooks(
                         }
                       ]
                     });
-                    session.logger?.info(
+                    session.logger?.debug(
                       `[Reflection] steer: STOP overridden → missing/partial dimensions, steer to @query_rewrite`
                     );
                   } else {
@@ -340,7 +364,7 @@ export function createHooks(
                         }
                       ]
                     });
-                    session.logger?.info(`[Reflection] steer: STOP signal → injected guidance`);
+                    session.logger?.debug(`[Reflection] steer: STOP signal → injected guidance`);
                   }
                 }
               }
@@ -350,7 +374,7 @@ export function createHooks(
           }
         })();
 
-        session.logger?.info(
+        session.logger?.debug(
           `[afterToolCall] @search done: ${chunks.length} chunks, total=${session.allChunks.length}`
         );
       }
@@ -379,7 +403,7 @@ export function createHooks(
               session.dimensionCoverage.set(dim, { ...existing, status: 'missing' });
             }
           }
-          session.logger?.info(
+          session.logger?.debug(
             `[afterToolCall] @query_rewrite dimensions: explicit=${explicitDims.length}, implicit=${implicitDims.length}, compare_objects=${compareObjects.length}, missingDimensions=${allDims.length}`
           );
         }

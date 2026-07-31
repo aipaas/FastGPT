@@ -102,7 +102,7 @@ export async function executePlan(
           // 收益：单 case LLM 调用从 ~89 次（subQueries × chunks）→ 1 次（listwise），
           // 耗时从 ~100s → ~5s。llm_sub_query_score 不再预填，路径 C 走 listwise_score。
           if (LLM_DRIVEN_SELECTOR()) {
-            session.logger?.info(
+            session.logger?.debug(
               `[plan_executor] event=scoring_skipped reason=llm_driven_selector action=listwise_path_c chunks=${newChunks.length}`
             );
           } else {

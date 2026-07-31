@@ -68,11 +68,12 @@ describe('production defaults (v27-A)', () => {
       });
 
       // v27-A 验证有效值（修复前会拿到 5/10/0.5）
+      // RETRIEVE_LIMIT: v29k 实验扩大到 200，配合 ef_search=300 救回 hit@50
       expect(cfg.maxSearchRounds).toBe(50);
       expect(cfg.maxToolCalls).toBe(100);
       expect(cfg.embeddingWeight).toBe(0.65);
       expect(cfg.rerankTopK).toBe(50);
-      expect(cfg.retrieveLimit).toBe(100);
+      expect(cfg.retrieveLimit).toBe(200);
       expect(cfg.similarity).toBe(0.0);
     });
 
@@ -110,7 +111,8 @@ describe('production defaults (v27-A)', () => {
       expect(DEFAULT_SEARCH_CONFIG.MAX_TOOL_CALLS).toBe(100);
       expect(DEFAULT_SEARCH_CONFIG.EMBEDDING_WEIGHT).toBe(0.65);
       expect(DEFAULT_SEARCH_CONFIG.RERANK_TOP_K).toBe(50);
-      expect(DEFAULT_SEARCH_CONFIG.RETRIEVE_LIMIT).toBe(100);
+      // v29k: RETRIEVE_LIMIT 200 + ef_search=300
+      expect(DEFAULT_SEARCH_CONFIG.RETRIEVE_LIMIT).toBe(200);
       expect(DEFAULT_SEARCH_CONFIG.SIMILARITY_THRESHOLD).toBe(0.0);
     });
 
@@ -157,13 +159,14 @@ describe('production defaults (v27-A)', () => {
       expect(LLM_SELECTOR_MAX_CANDIDATES()).toBe(30);
     });
 
-    it('retrieval params getters return v27-A defaults', () => {
+    it('retrieval params getters return v27-A + v29k defaults', () => {
       expect(MAX_SEARCH_ROUNDS()).toBe(50);
       expect(MAX_TOOL_CALLS()).toBe(100);
       expect(EMBEDDING_WEIGHT()).toBe(0.65);
       expect(SIMILARITY()).toBe(0.0);
       expect(RERANK_TOP_K()).toBe(50);
-      expect(RETRIEVE_LIMIT()).toBe(100);
+      // v29k: 200 (配合 ef_search=300 救回 hit@50)
+      expect(RETRIEVE_LIMIT()).toBe(200);
     });
   });
 });

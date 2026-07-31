@@ -81,7 +81,7 @@ export function createBeforeToolCall(session: RequestSession) {
               }
             ]
           });
-          session.logger?.info(`[beforeToolCall] steer: injected guidance`);
+          session.logger?.debug(`[beforeToolCall] steer: injected guidance`);
         }
         return {
           block: true,

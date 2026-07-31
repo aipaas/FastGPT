@@ -148,6 +148,18 @@ Bad: {"playbook": "simple_query", "analysis": "ユーザーがXの初期設定�
 → WRONG: analysis only describes the question, not the retrieval action.
 Corrected: {"playbook": "simple_query", "analysis": "Xの公式文書またはセットアップガイドで初期設定値に関する記述を検索し、具体的な数値または設定手順を抽出する。", "reason": "単一事実質問、特定の初期値を尋ねている、意図が明確"}
 `;
+  // 多语言 fallback：当 user 提问语言 (lang) 跟 KB 主语言 (queriesLang) 不一致时，
+  // 要求 queries 混合：queriesLang 主 queries + 至少 1 条 lang 备用 query。
+  // 修复 t2 生产路径 langSample 真实采样（KB 中文偏多）导致英文 query 被改写成纯中文 query
+  // 召回差的问题。保留 v27-A 设计意图（queriesLang 跟 KB 主语言最大化召回），同时加 userLang
+  // 备用 query 防止单语言 case 全 miss。
+  const crossLang = lang !== queriesLang;
+  const queriesRule = crossLang
+    ? `For all other playbooks: 3-5 technical search queries. Write the FIRST 2-3 queries in ${queriesLang} (KB dominant language, max recall). Include AT LEAST 1 query in ${lang} (user language) as a fallback — directly rephrasing the user's intent in ${lang}, covering the same technical concept from a ${lang}-documentation angle. This ${lang} fallback prevents zero recall when ${queriesLang} KB has no matching chunks. CRITICAL: each query must target a DISTINCT aspect or method — do NOT rephrase the same concept. Minimize shared keywords between queries. Use generic technical terms — do NOT prefix every query with product names from Prior Context.`
+    : `For all other playbooks: 2-4 technical search queries written in ${queriesLang}. CRITICAL: each query must target a DISTINCT aspect or method — do NOT rephrase the same concept. Minimize shared keywords between queries. Cover complementary angles, not overlapping ones. Use generic technical terms — do NOT prefix every query with product names from Prior Context.`;
+  const queriesLangRule = crossLang
+    ? `"queries_lang": "mixed" (when queries contain multiple languages) or the dominant language code.`
+    : `"queries_lang": the ISO 639-1 code of the language you wrote queries in (e.g., "en", "zh").`;
   return `You are a question classifier. Analyze the user's intent and select the most appropriate playbook with reason.
 
 ## Available Playbooks:
@@ -211,7 +223,7 @@ ${fewShotExamples}
 CRITICAL RULES:
 - "resolvedQuery": the user's question with pronouns/entities resolved using chat history. For followup_query: MUST replace pronouns ("它", "this", "那个") with the actual entity from Previous Topics / Key Entities. For non-followup: same as the original question unless chat history reveals context that changes meaning.
 - "analysis": MUST be written in ${lang}. Describe retrieval action. DO NOT introduce vendor names unless in question or Prior Context.
-- "queries": For reformatting followup_query: MUST be [] (empty array). For all other playbooks: 2-4 technical search queries written in ${queriesLang}. CRITICAL: each query must target a DISTINCT aspect or method — do NOT rephrase the same concept. Minimize shared keywords between queries. Cover complementary angles, not overlapping ones. Use generic technical terms — do NOT prefix every query with product names from Prior Context.
-- "queries_lang": the ISO 639-1 code of the language you wrote queries in (e.g., "en", "zh").
+- "queries": For reformatting followup_query: MUST be [] (empty array). ${queriesRule}
+- ${queriesLangRule}
 `;
 }

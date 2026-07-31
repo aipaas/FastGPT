@@ -279,8 +279,29 @@ export class RequestSession {
     for (const chunk of newChunks) {
       const idx = existing.get(chunk.id);
       if (idx !== undefined) {
-        if ((chunk.score ?? 0) > (this.allChunks[idx].score ?? 0)) {
-          this.allChunks[idx] = { ...this.allChunks[idx], score: chunk.score };
+        // v29-sort-align: 同步更新 rerankScore / llm_sub_query_score / listwise_score
+        // 原逻辑仅更新 score，第 2 轮 search 召回的同一 chunk 即使带回更高 rerankScore
+        // 也被丢弃，导致 progress bestScore 和 pathC hybrid 公式用旧值
+        // 详见 .claude/design/agentic_search_sort_alignment_v2.md 修复 4
+        const existingChunk = this.allChunks[idx];
+        const newScore = chunk.score ?? 0;
+        const oldScore = existingChunk.score ?? 0;
+        const newRerank = chunk.rerankScore ?? 0;
+        const oldRerank = existingChunk.rerankScore ?? 0;
+        const newLlm = (chunk as any).llm_sub_query_score ?? 0;
+        const oldLlm = (existingChunk as any).llm_sub_query_score ?? 0;
+
+        if (newScore > oldScore || newRerank > oldRerank || newLlm > oldLlm) {
+          this.allChunks[idx] = {
+            ...existingChunk,
+            ...(newScore > oldScore ? { score: chunk.score } : {}),
+            ...(newRerank > oldRerank ? { rerankScore: chunk.rerankScore } : {}),
+            ...(newLlm > oldLlm ? { llm_sub_query_score: (chunk as any).llm_sub_query_score } : {}),
+            // listwise_score 由 batch_llm_selector 每轮重新写入，直接覆盖
+            ...((chunk as any).listwise_score !== undefined
+              ? { listwise_score: (chunk as any).listwise_score }
+              : {})
+          } as ChunkItem;
         }
       } else {
         this.allChunks.push(chunk);

@@ -80,7 +80,7 @@ export class BatchLlmSelector {
       .sort((a, b) => (b.rerankScore ?? b.score ?? 0) - (a.rerankScore ?? a.score ?? 0))
       .slice(0, effectiveMaxChunks);
 
-    getLogger()?.info(
+    getLogger()?.debug(
       `[batch_llm] event=listwise_start chunks=${candidates.length} maxChunks=${effectiveMaxChunks} timeoutMs=${effectiveTimeout}`
     );
 
@@ -154,7 +154,7 @@ export class BatchLlmSelector {
           1 - i / Math.max(ranked.length, 1);
       });
 
-      getLogger()?.info(
+      getLogger()?.debug(
         `[batch_llm] event=listwise_done ranked=${rankedIds.length}/${candidates.length} elapsed=${_llmElapsed}ms`
       );
 

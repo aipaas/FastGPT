@@ -109,18 +109,18 @@ export function createTransformContext(session: RequestSession) {
     }
 
     // ── DEBUG: log message structure each turn ──
-    session.logger?.info(
+    session.logger?.debug(
       `[transformContext] sc=${session.searchCount} ch=${session.allChunks.length} ` +
         `playbook=${session.playbook} sysUpdate=${!!systemUpdate}(${systemUpdate?.length || 0}c) ` +
         `guidance=${!!guidance}(${guidance?.length || 0}c)`
     );
     if (systemUpdate) {
-      session.logger?.info(
+      session.logger?.debug(
         `[transformContext] sysUpdate preview: "${systemUpdate.substring(0, 400).replace(/\n/g, '↵')}"`
       );
     }
     if (guidance) {
-      session.logger?.info(
+      session.logger?.debug(
         `[transformContext] guidance preview: "${guidance.substring(0, 400).replace(/\n/g, '↵')}"`
       );
     }

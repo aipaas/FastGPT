@@ -253,18 +253,13 @@ export async function agenticSearchDispatch(
     // DB 采样语言分布，用于初始化 LanguageTracker
     const langSample = await sampleLanguageDistribution(datasetIds);
 
-    // 将同义词表格式化为结构化提示（agent 在 Search Hints 中可见）
-    const entries = Object.entries(synonymDict);
-    const synonymHints =
-      entries.length > 0
-        ? 'KB Synonym Dictionary (use these standardized terms in @search queries):\n' +
-          entries.map(([std, aliases]) => `  ${std} ← ${aliases.join(', ')}`).join('\n')
-        : '';
-
-    // 将预先检索到的结果（如 SQL 数据）格式化为 priorContext 文本
+    // priorContext 只承载预检索结果（如 SQL 数据），不再混入 synonymHints
+    // 原因：synonymHints 走 priorContext → injectSearchHints 会被标注为
+    // "Treat as pre-retrieved facts. Do NOT search for them"，与原意（引导 LLM
+    // 用标准术语搜索）相反。synonymDict 改为结构化字段直接传给 agent.stream，
+    // 由 runner.ts:injectSynonymHints 在每次工具调用前注入到 system prompt。
     const preSearchContext = preSearchRes?.length ? formatPreSearchResAsContext(preSearchRes) : '';
-
-    const priorContext = [synonymHints, preSearchContext].filter(Boolean).join('\n\n') || undefined;
+    const priorContext = preSearchContext || undefined;
 
     const stream = agent.stream({
       query: agentQuery,
@@ -276,6 +271,9 @@ export async function agenticSearchDispatch(
       // 若外部已有预先检索结果（如 SQL 数据），作为 priorContext 传入
       // diting-rag-ts Agent 在 Blackboard Brief 中参考这些内容，据此决定是否补充检索
       ...(priorContext ? { priorContext } : {}),
+      // KB 同义词映射表（标准化词 → 变体列表）。结构化字段直接传，
+      // 由 runner.ts:231 injectSynonymHints 在每次工具调用前拼到 system prompt
+      ...(Object.keys(synonymDict).length > 0 ? { synonymDict } : {}),
       initialLanguageStats: langSample
     });
 

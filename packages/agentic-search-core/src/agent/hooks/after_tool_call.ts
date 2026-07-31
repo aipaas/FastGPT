@@ -97,7 +97,7 @@ export function handleSearchResult(
   );
   const discardedCount = chunks.length - qualityChunks.length;
   if (discardedCount > 0) {
-    session.logger?.info(
+    session.logger?.debug(
       `[afterToolCall] filtered ${discardedCount}/${chunks.length} zero-signal chunks (pre-LLM-scoring)`
     );
   }
@@ -210,7 +210,7 @@ export function handleSearchResult(
             session.consecutiveSameDirection = 0;
             session.lastSearchDirection = directionKey;
           }
-          session.logger?.info(`[afterToolCall] B2 embedding failed, fallback to directionKey`);
+          session.logger?.debug(`[afterToolCall] B2 embedding failed, fallback to directionKey`);
         }
       })();
     } else {
@@ -224,7 +224,7 @@ export function handleSearchResult(
     }
   }
 
-  session.logger?.info(
+  session.logger?.debug(
     `[afterToolCall] @search: ${chunks.length} chunks, added=${addedCount}, irrelevant=${irrelevant}, consecutiveIrrelevant=${session.consecutiveIrrelevantSearches}`
   );
 }
@@ -296,7 +296,7 @@ export async function selectChunks(
     ...(skipStage2 ? { enableLLMRerank: false } : {})
   } as any);
 
-  session.logger?.info(
+  session.logger?.debug(
     `[selectChunks] input=${session.allChunks.length} ` +
       `skipStage2=${skipStage2} pinnedChunks=${pinnedChunkIds.length} ` +
       `tokenBudget=${session.config.tokenBudget} ` +

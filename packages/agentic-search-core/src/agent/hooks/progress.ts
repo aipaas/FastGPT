@@ -95,9 +95,20 @@ function buildProgressGuidanceFull(session: RequestSession): string {
   }
 
   // Best score for conditional signals
+  // v29-sort-align: 改用混合分（pathC 已写入 llm_sub_query_score = hybrid*10）
+  // 与 chunk_selector 排序口径对齐，避免 rerank 高但 listwise 判否的 case 被错误早停
+  // 详见 .claude/design/agentic_search_sort_alignment_v2.md 修复 3
   const bestScore =
     session.allChunks.length > 0
-      ? Math.max(...session.allChunks.map((c) => c.rerankScore ?? c.score ?? 0))
+      ? Math.max(
+          ...session.allChunks.map((c) => {
+            const llmScore = (c as any).llm_sub_query_score;
+            if (llmScore !== undefined && llmScore > 0) {
+              return llmScore / 10; // hybrid*10 → 0-1 区间，与 rerankScore 阈值 0.7 对齐
+            }
+            return c.rerankScore ?? c.score ?? 0;
+          })
+        )
       : 0;
 
   // Relevance warning
@@ -235,9 +246,16 @@ function buildProgressGuidanceCondensed(session: RequestSession): string {
   );
 
   // Best scores summary
+  // v29-sort-align: 改用混合分（llm_sub_query_score / 10），与 chunk_selector 排序口径对齐
   const bestScore =
     session.allChunks.length > 0
-      ? Math.max(...session.allChunks.map((c) => c.rerankScore ?? c.score ?? 0))
+      ? Math.max(
+          ...session.allChunks.map((c) => {
+            const llmScore = (c as any).llm_sub_query_score;
+            if (llmScore !== undefined && llmScore > 0) return llmScore / 10;
+            return c.rerankScore ?? c.score ?? 0;
+          })
+        )
       : 0;
   if (bestScore >= 0.7) {
     lines.push(`Best score: ${bestScore.toFixed(3)} ⚡`);
@@ -281,7 +299,13 @@ function buildProgressGuidanceMinimal(session: RequestSession): string {
 
   const bestScore =
     session.allChunks.length > 0
-      ? Math.max(...session.allChunks.map((c) => c.rerankScore ?? c.score ?? 0))
+      ? Math.max(
+          ...session.allChunks.map((c) => {
+            const llmScore = (c as any).llm_sub_query_score;
+            if (llmScore !== undefined && llmScore > 0) return llmScore / 10;
+            return c.rerankScore ?? c.score ?? 0;
+          })
+        )
       : 0;
   if (bestScore >= 0.7 && session.playbook === 'simple_query') {
     lines.push(`⚡ Best: ${bestScore.toFixed(2)} → STOP. Call @summary/@done NOW.`);

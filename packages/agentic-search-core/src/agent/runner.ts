@@ -324,7 +324,7 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     // ── Early-stop fallback: agent loop ended without calling @summary/@done ──
     // Mirrors diting-rag-ts shouldContinue early-stop → select_chunks → generate_answer
 
-    session.logger?.info(
+    session.logger?.debug(
       `[FALLBACK_TRACE] check: chunkSelectionDone=${session.chunkSelectionDone} ` +
         `allChunks=${session.allChunks.length} searchOnly=${session.searchOnly} ` +
         `scoringPromise=${!!session.scoringPromise} playbook=${session.playbook}`

@@ -237,7 +237,7 @@ export class RetrieveSkill extends BaseSkill {
     const allResults: ChunkResult[] = [];
     let totalTokens = 0;
 
-    this.logger?.info(
+    this.logger?.debug(
       `[RetrieveSkill] performMixedSearch: queries=${JSON.stringify(queries)}, datasetIds=${JSON.stringify(datasetIds)}, limit=${options.limit}, enableRerank=${options.enableRerank}, rerankMethod=${options.rerankMethod}`
     );
 
@@ -259,7 +259,7 @@ export class RetrieveSkill extends BaseSkill {
             },
             { embeddingProvider: this.embed }
           );
-          this.logger?.info(
+          this.logger?.debug(
             `[RetrieveSkill] mixedSearch.search("${query}") → chunks=${result.chunks.length}, error=${result.error?.code ?? 'none'}`
           );
           allResults.push(...result.chunks);
@@ -287,7 +287,7 @@ export class RetrieveSkill extends BaseSkill {
     deduped.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
     const finalChunks = deduped.slice(0, options.limit);
-    this.logger?.info(
+    this.logger?.debug(
       `[RetrieveSkill] performMixedSearch done: allResults=${allResults.length}, deduped=${deduped.length}, final=${finalChunks.length}`
     );
 

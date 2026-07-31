@@ -308,11 +308,10 @@ export class ChunkSelectorSkill extends BaseSkill {
     // ── Stage 1: Token gate（粗筛）──────────────────────────────────────
     let candidates = fitChunks(chunks, tokenBudget * 3); // 先宽松一点，后面再限制
 
-    // ── Stage 1.5 (E2): 跨 query 去冗余 ──────────────────────────────────
-    // 同源（sourceName 相同）+ 内容词集 Jaccard > 0.85 视为冗余，保留 rerankScore 最高的
-    // 剔除其他。剔除后腾位置召回更多新 chunk。
-    // 环境变量 AGENTIC_E2_DEDUP_ENABLED（默认 true）+ AGENTIC_E2_DEDUP_THRESHOLD（默认 0.85）
-    candidates = this.dedupCrossQuery(candidates, pinnedChunkIds);
+    // v29-sort-align: dedup 延后到 Stage 2 (listwise) 之后
+    // 原顺序: dedup → listwise，dedup 按 rerankScore 决胜会剪掉 listwise 可能更优的 chunk
+    // 新顺序: listwise → dedup，dedup 决胜分改为 llm_sub_query_score（已含 hybrid 信息）
+    // 详见 .claude/design/agentic_search_sort_alignment_v2.md 修复 1
 
     // ── Stage 2: LLM 精排──────────────────────────────────────────────
     let llmScoreUsed = false;
@@ -325,7 +324,7 @@ export class ChunkSelectorSkill extends BaseSkill {
       candidates.length > 0 &&
       (llmDrivenSelector || playbookSettings.enableLLM);
     if (stage2Enabled) {
-      this.logger?.info(
+      this.logger?.debug(
         `[chunk_selector] event=stage2_listwise candidates=${candidates.length} playbook=${playbook}${llmDrivenSelector ? ' pathC=true' : ''}`
       );
       candidates = await this.rerankWithLLM(
@@ -346,7 +345,7 @@ export class ChunkSelectorSkill extends BaseSkill {
           : !playbookSettings.enableLLM
             ? `playbook(${playbook}).enableLLM=false`
             : 'no candidates';
-      this.logger?.info(
+      this.logger?.debug(
         `[chunk_selector] event=stage2_skipped reason=${skipReason} action=sort_cached_scores`
       );
 
@@ -395,6 +394,11 @@ export class ChunkSelectorSkill extends BaseSkill {
     // 对齐 0714 baseline 的 actual_kids（rerank 顺序 50 chunks）口径，
     // 反映 agentic 链路的 LLM listwise 排序能力，跟 baseline 的"纯 reranker"对比
     const rankedChunksBeforeFilter = [...candidates];
+
+    // v29-sort-align: Stage 1.5 (E2) dedup 延后到此（listwise 之后）
+    // listwise 后 chunk 已带 llm_sub_query_score（pathC: hybrid*10），dedup 决胜分改为 hybrid
+    // 避免剪掉 listwise 更优但 rerankScore 略低的 chunk
+    candidates = this.dedupCrossQuery(candidates, pinnedChunkIds);
 
     // ── Stage 3: 动态扩展──────────────────────────────────────────────
     // 对于 Stage1 高分的 chunk，扩展候选池
@@ -447,7 +451,7 @@ export class ChunkSelectorSkill extends BaseSkill {
       }
       if (extras.length > 0) {
         candidates = [...candidates, ...extras];
-        this.logger?.info(
+        this.logger?.debug(
           `[chunk_selector] event=stage5_pad_pre_fit kept=${candidates.length - extras.length} padded=${extras.length} total=${candidates.length}`
         );
       }
@@ -468,7 +472,7 @@ export class ChunkSelectorSkill extends BaseSkill {
       }
       if (extras.length > 0) {
         finalChunks = [...finalChunks, ...extras];
-        this.logger?.info(
+        this.logger?.debug(
           `[chunk_selector] event=stage5_pad_post_fit kept=${finalChunks.length - extras.length} padded=${extras.length} total=${finalChunks.length}`
         );
       }
@@ -504,12 +508,12 @@ export class ChunkSelectorSkill extends BaseSkill {
     // 路径 C 改造 (c)：LLM 直接选 chunks（listwise 全局排序）替代 per-chunk 评分 + 复合分
     // 启用条件：AGENTIC_LLM_DRIVEN_SELECTOR=true
     // 启用时：跳过 searchCount >= 2 限制 + 跳过 per-chunk LLM 评分 + 跳过 rerank×0.6+llm×0.4 复合分
-    //         所有候选 chunks（top 30）一次塞 prompt，LLM 输出 top-N id 列表，按 id 顺序重排
+    //         所有候选 chunks（top 50）一次塞 prompt，LLM 输出 top-N id 列表，按 id 顺序重排
     // 失败时回退到纯 rerankScore 排序（不回退到 per-chunk 复合分）
     // 关闭时：保持 0725b 行为（per-chunk 评分 + 复合分，B3 batch_listwise 仅在 searchCount >= 2 时启用）
     const llmDrivenSelector = LLM_DRIVEN_SELECTOR();
     if (llmDrivenSelector && this.llm && chunks.length > 1) {
-      // v27-A 验证有效值 50（原默认 30）
+      // v27-A 验证有效值 50（默认）
       const maxCandidates = LLM_SELECTOR_MAX_CANDIDATES();
       // DEBUG: 打印所有候选 chunks 的 metadata.kid 和 rerankScore，验证 expected chunk 是否在候选中
       if (process.env.AGENTIC_DEBUG_CHUNK_KIDS === 'true') {
@@ -523,7 +527,7 @@ export class ChunkSelectorSkill extends BaseSkill {
           `[chunk_selector] event=debug_input_chunks count=${chunks.length}\n  ${kidsList}`
         );
       }
-      this.logger?.info(
+      this.logger?.debug(
         `[chunk_selector] event=listwise_path_c_start maxCandidates=${maxCandidates} chunks=${chunks.length}`
       );
       const batchResult = await this.batchLlmSelector.scoreListwise(
@@ -544,6 +548,8 @@ export class ChunkSelectorSkill extends BaseSkill {
         //    - rerankScore (0-1) 锚点：防止 listwise 把 raw 检索第 1 的 chunk 排太靠后（如 0429-idx-012）
         //    - 写入 llm_sub_query_score 让 dynamicExpand（>= 7.0 判断）+ infoGain（IRRELEVANT 阈值）统一使用
         //    - 详见 .claude/design/agentic_search_listwise_replace_per_chunk.md §v29 退化分析
+        // v29-sort-align: 修复 2 (hybrid 归一化 + 0.5/0.5 权重) 全集验证 hit@5/10/20/50 退化，已回滚
+        // 详见 .claude/design/agentic_search_sort_alignment_v2.md 修复 2 回滚说明
         batchResult.rankedChunks.forEach((c) => {
           const cExt = c as ChunkItem & { llm_sub_query_score?: number; listwise_score?: number };
           const listwise = cExt.listwise_score ?? 0;
@@ -559,7 +565,7 @@ export class ChunkSelectorSkill extends BaseSkill {
           const bRerank = b.rerankScore ?? b.score ?? 0;
           return bList * 0.6 + bRerank * 0.4 - (aList * 0.6 + aRerank * 0.4);
         });
-        this.logger?.info(
+        this.logger?.debug(
           `[chunk_selector] event=listwise_path_c_done chunks=${pathCCandidates.length} action=hybrid_rerank formula="listwise*0.6 + rerank*0.4"`
         );
       } else {
@@ -864,12 +870,17 @@ export class ChunkSelectorSkill extends BaseSkill {
       return union === 0 ? 0 : inter / union;
     };
 
-    // 缓存每个 chunk 的 tokenSet + rerankScore
-    const meta = chunks.map((c) => ({
-      chunk: c,
-      tokens: tokenize(c.content.substring(0, 2000)), // 只看前 2000 字符，提速
-      score: c.rerankScore ?? c.score ?? 0
-    }));
+    // 缓存每个 chunk 的 tokenSet + 决胜分
+    // v29-sort-align: 决胜分改为 llm_sub_query_score (pathC hybrid*10) 优先，
+    //                  让 listwise+rerank 混合分高的 chunk 在 dedup 中胜出
+    const meta = chunks.map((c) => {
+      const cExt = c as ChunkItem & { llm_sub_query_score?: number };
+      return {
+        chunk: c,
+        tokens: tokenize(c.content.substring(0, 2000)), // 只看前 2000 字符，提速
+        score: cExt.llm_sub_query_score ?? c.rerankScore ?? c.score ?? 0
+      };
+    });
 
     const keep: boolean[] = new Array(meta.length).fill(true);
     let prunedCount = 0;
@@ -898,7 +909,7 @@ export class ChunkSelectorSkill extends BaseSkill {
     }
 
     if (prunedCount > 0) {
-      this.logger?.info(
+      this.logger?.debug(
         `[chunk_selector] event=stage1_dedup pruned=${prunedCount}/${chunks.length} threshold=${threshold}`
       );
     }

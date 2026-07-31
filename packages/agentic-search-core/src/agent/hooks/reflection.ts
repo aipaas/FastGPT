@@ -78,7 +78,7 @@ export async function buildLLMReflection(
       maxTokens: 256
     });
     const _elapsed = Date.now() - _t0;
-    logger?.info(
+    logger?.debug(
       `[Reflection] event=llm_done elapsed=${_elapsed}ms new=${newChunks.length} total=${allChunks.length} best=${bestScore} overlap=${Math.round(lastSearchOverlap * 100)}`
     );
     const insight = response.content.trim();
@@ -124,7 +124,7 @@ export async function buildLLMReflection(
             }
           }
           if (missingDims.length > 0) {
-            logger?.info(
+            logger?.debug(
               `[reflection] missing dimensions: ${missingDims.join(', ')} → marked missing`
             );
           }
