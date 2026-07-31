@@ -465,4 +465,116 @@ describe('logs list API - errorFilter', () => {
     expect(res.data.list).toHaveLength(1);
     expect(res.data.list[0].chatId).toBe('chat-user-error-1');
   });
+
+  it('should match share records when filtering by member tmbId and resolve sourceMember', async () => {
+    const now = new Date();
+
+    // 免密登录关闭场景：分享用户属于另一个团队，outLinkUid 为其 tmbId
+    const shareUser = await MongoUser.create({
+      username: 'list-share-user',
+      password: 'test-password'
+    });
+    const shareTeam = await MongoTeam.create({
+      name: 'List Share Team',
+      ownerId: shareUser._id,
+      avatar: 'test-avatar',
+      createTime: new Date(),
+      balance: 0,
+      teamDomain: 'list-share-team-logs'
+    });
+    const shareMember = await MongoTeamMember.create({
+      teamId: shareTeam._id,
+      userId: shareUser._id,
+      name: 'List Share User',
+      role: TeamMemberRoleEnum.owner,
+      status: 'active',
+      createTime: new Date(),
+      defaultTeam: true
+    });
+
+    await MongoChat.create([
+      {
+        chatId: 'chat-share-member-1',
+        appId: testAppId,
+        teamId: testTeamId,
+        tmbId: testTmbId, // 发布者
+        outLinkUid: String(shareMember._id), // 登录用户 tmbId
+        source: 'share',
+        updateTime: now,
+        title: 'Share by member'
+      },
+      {
+        chatId: 'chat-share-anon-1',
+        appId: testAppId,
+        teamId: testTeamId,
+        tmbId: testTmbId,
+        outLinkUid: 'shareChat-anon-1',
+        source: 'share',
+        updateTime: now,
+        title: 'Share anonymous'
+      }
+    ]);
+
+    const dateStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const dateEnd = new Date(now.getTime() + 1000).toISOString();
+
+    // 按分享用户 tmbId 筛选：团队成员筛选需额外命中 share 记录的 outLinkUid
+    const res = await Call<getAppChatLogsBody, {}, getAppChatLogsResponseType>(listApi.default, {
+      auth: authUser,
+      cookies: {
+        NEXT_LOCALE: 'zh-CN'
+      },
+      body: {
+        appId: testAppId,
+        dateStart,
+        dateEnd,
+        tmbIds: [String(shareMember._id)]
+      }
+    });
+
+    expect(res.code).toBe(200);
+    expect(res.data.total).toBe(1);
+    expect(res.data.list[0].chatId).toBe('chat-share-member-1');
+    // outLinkUid 解析为登录用户名（而非发布者或原始 ID）
+    expect(res.data.list[0].sourceMember?.name).toBe('List Share User');
+  });
+
+  it('should keep chat records whose team member has been deleted', async () => {
+    const now = new Date();
+    // 不存在的成员 tmbId（MongoTeamMember 中查不到，addSourceMember 会丢弃）
+    const deletedMemberId = '5f6b7c8d9e0f1234567890ab';
+
+    await MongoChat.create({
+      chatId: 'chat-deleted-member-1',
+      appId: testAppId,
+      teamId: testTeamId,
+      tmbId: deletedMemberId,
+      source: 'online',
+      updateTime: now,
+      title: 'Deleted member chat'
+    });
+
+    const dateStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const dateEnd = new Date(now.getTime() + 1000).toISOString();
+
+    const res = await Call<getAppChatLogsBody, {}, getAppChatLogsResponseType>(listApi.default, {
+      auth: authUser,
+      cookies: {
+        NEXT_LOCALE: 'zh-CN'
+      },
+      body: {
+        appId: testAppId,
+        dateStart,
+        dateEnd
+      }
+    });
+
+    // member 已删除的记录不应从日志列表静默丢失
+    expect(res.code).toBe(200);
+    expect(res.data.total).toBe(1);
+    expect(res.data.list).toHaveLength(1);
+    expect(res.data.list[0].chatId).toBe('chat-deleted-member-1');
+    // 无成员信息，sourceMember 为空，前端回退显示 '-'
+    expect(res.data.list[0].sourceMember).toBeUndefined();
+  });
 });

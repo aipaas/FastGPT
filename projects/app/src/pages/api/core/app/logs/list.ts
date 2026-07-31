@@ -14,7 +14,7 @@ import { MongoTeamMember } from '@fastgpt/service/support/user/team/teamMemberSc
 import { replaceRegChars } from '@fastgpt/global/common/string/tools';
 import { getLocationFromIp } from '@fastgpt/service/common/geo';
 import { AppReadChatLogPerVal } from '@fastgpt/global/support/permission/app/constant';
-import { FeedbackFilterEnum } from '@fastgpt/global/core/chat/constants';
+import { FeedbackFilterEnum, ChatSourceEnum } from '@fastgpt/global/core/chat/constants';
 import { CommonErrEnum } from '@fastgpt/global/common/error/code/common';
 import type { ApiRequestProps } from '@fastgpt/service/type/next';
 import { getLocale } from '@fastgpt/service/common/middle/i18n';
@@ -118,7 +118,9 @@ async function handler(
               {
                 tmbId: { $in: tmbIds.map((id) => new Types.ObjectId(id)) },
                 outLinkUid: { $in: [null, ''] }
-              }
+              },
+              // 免密登录关闭的分享渠道：outLinkUid 即登录用户的 tmbId，团队成员筛选需额外匹配
+              { source: ChatSourceEnum.share, outLinkUid: { $in: tmbIds } }
             ]
           : []),
         ...(outLinkUids?.length ? [{ outLinkUid: { $in: outLinkUids } }] : [])
@@ -348,16 +350,21 @@ async function handler(
   // 获取有 tmbId 的人员，online/api 场景 tmbId = 聊天用户，
   // 外链渠道（企微/飞书/分享等）tmbId = 发布者，后续按 outLinkUid 修正
   const listWithSourceMember = await addSourceMember({ list: listWithRegion });
+  // addSourceMember 会丢弃匹配不到 MongoTeamMember 的记录，这里用 Map 兜底，避免日志静默丢失
+  const sourceMemberMap = new Map(listWithSourceMember.map((m) => [String(m._id), m]));
 
-  // 对于有 outLinkUid 的记录（所有外链渠道），outLinkUid 是真正的对话用户标识，
-  // 若 outLinkUid 是合法 ObjectId（免密关闭场景的登录用户 tmbId），查询并覆盖 sourceMember
-  const itemsWithOutLinkUid = listWithRegion.filter((item) => item.outLinkUid);
+  // 免密登录关闭的分享渠道：outLinkUid 为登录用户的 tmbId，解析成员信息覆盖 sourceMember。
+  // 仅对 share 渠道生效，不影响企微/飞书等其他外链渠道的显示
+  const shareItemsWithOutLinkUid = listWithRegion.filter(
+    (item) => item.source === 'share' && item.outLinkUid
+  );
   const outLinkMemberMap = new Map<string, { name: string; avatar: string; status: string }>();
-  if (itemsWithOutLinkUid.length) {
-    const candidateTmbIds = itemsWithOutLinkUid
+  if (shareItemsWithOutLinkUid.length) {
+    const candidateTmbIds = shareItemsWithOutLinkUid
       .filter((item) => Types.ObjectId.isValid(item.outLinkUid))
       .map((item) => new Types.ObjectId(item.outLinkUid));
     if (candidateTmbIds.length) {
+      // share 用户可能在不同团队，不限制 teamId
       const members = (await MongoTeamMember.find(
         { _id: { $in: candidateTmbIds } },
         '_id name avatar status'
@@ -377,33 +384,23 @@ async function handler(
     }
   }
 
-  // 合并：使用 Map 避免 O(n²) 查找
-  // - 有 outLinkUid 且能在 outLinkMemberMap 查到成员 → 用查到成员的 sourceMember 覆盖
-  // - 有 outLinkUid 但查不到成员 → 清除 sourceMember，前端回退显示原始 outLinkUid
-  // - 无 outLinkUid → 保留 addSourceMember 结果（online/api 场景）
-  const sourceMemberMap = new Map(listWithSourceMember.map((m) => [String(m._id), m]));
+  // 遍历全部记录（含 member 已删除的），保持 updateTime 排序，member 缺失时前端回退显示 outLinkUid/'-'
+  const finalList = listWithRegion.map((item) => {
+    const result = sourceMemberMap.get(String(item._id)) || { ...item, sourceMember: undefined };
 
-  const listMerged = listWithRegion.map((item) => {
-    let result = sourceMemberMap.get(String(item._id)) || item;
-
-    if (item.outLinkUid) {
-      // 使用 String() 转换确保类型一致：MongoDB 可能返回 ObjectId 而非 String
+    // share 渠道：
+    // - 查到真实聊天用户 → 用其 sourceMember 覆盖发布者信息
+    // - 查不到（shareChat-xxx 匿名或成员已删除）→ 清除发布者 sourceMember，前端回退显示 outLinkUid
+    if (item.source === 'share' && item.outLinkUid) {
       const member = outLinkMemberMap.get(String(item.outLinkUid));
-      if (member) {
-        // 查到真实聊天用户 → 覆盖 sourceMember
-        result = { ...result, sourceMember: member };
-      } else {
-        // 没查到（企微等外渠道用户ID 或 shareChat-xxx）→ 清除发布者的 sourceMember
-        // 前端会回退显示 outLinkUid 原始文本
-        result = { ...result, sourceMember: undefined };
-      }
+      if (member) return { ...result, sourceMember: member };
+      return { ...result, sourceMember: undefined };
     }
-
     return result;
   });
 
   return GetAppChatLogsResponseSchema.parse({
-    list: listMerged,
+    list: finalList,
     total
   });
 }

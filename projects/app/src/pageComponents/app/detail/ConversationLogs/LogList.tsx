@@ -10,7 +10,6 @@ import { usePagination } from '@fastgpt/web/hooks/usePagination';
 import { getAppChatLogs } from '@/web/core/app/api/log';
 import type { AppLogsListItemType } from '@/types/app';
 import dayjs from 'dayjs';
-import UserBox from '@fastgpt/web/components/common/UserBox';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import EmptyTip from '@fastgpt/web/components/common/EmptyTip';
 import dynamic from 'next/dynamic';
@@ -130,7 +129,9 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
           {item.source === 'share' ? (
             /* share 渠道：sourceMember（登录用户）优先于 outLinkUid（匿名回退） */
             item.sourceMember ? (
-              <UserBox sourceMember={item.sourceMember} />
+              <Box maxW={'150px'} whiteSpace={'nowrap'} overflow={'hidden'}>
+                {item.sourceMember.name || '-'}
+              </Box>
             ) : !!item.outLinkUid ? (
               item.outLinkUid
             ) : (
