@@ -26,6 +26,7 @@ const InputRender = (props: InputRenderProps) => {
     onChange,
     isDisabled,
     isInvalid,
+    isSearchable,
     placeholder,
     bg = 'white',
     modelList
@@ -180,7 +181,7 @@ const InputRender = (props: InputRenderProps) => {
   if (inputType === InputTypeEnum.select) {
     const list =
       props.list || props.enums?.map((item) => ({ label: item.value, value: item.value })) || [];
-    return <MySelect {...commonProps} list={list} h={10} />;
+    return <MySelect {...commonProps} list={list} h={10} searchInPanel={isSearchable} />;
   }
 
   if (inputType === InputTypeEnum.multipleSelect) {
@@ -193,6 +194,7 @@ const InputRender = (props: InputRenderProps) => {
         onSelect={(e) => onChange?.(e)}
         isSelectAll={isSelectAll}
         itemWrap
+        searchable={isSearchable}
       />
     );
   }

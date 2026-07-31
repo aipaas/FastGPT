@@ -26,6 +26,8 @@ import MyDivider from '../MyDivider';
 import type { useScrollPagination } from '../../../hooks/useScrollPagination';
 import Avatar from '../Avatar';
 import EmptyTip from '../EmptyTip';
+import SearchInput from '../Input/SearchInput';
+import { useTranslation } from 'next-i18next';
 
 /** 选择组件 Props 类型
  * value: 选中的值
@@ -41,6 +43,9 @@ export type SelectProps<T = any> = Omit<ButtonProps, 'onChange'> & {
   valueLabel?: string | React.ReactNode;
   placeholder?: string;
   isSearch?: boolean;
+  // 搜索框渲染在下拉面板顶部（与 MultipleSelect 的 searchable 形态一致），与 isSearch 互斥
+  searchInPanel?: boolean;
+  searchPlaceholder?: string;
   formLabel?: string;
   list: {
     alias?: string | React.ReactNode;
@@ -82,6 +87,8 @@ const MySelect = <T = any,>(
     value,
     valueLabel,
     isSearch = false,
+    searchInPanel = false,
+    searchPlaceholder,
     formLabel,
     width = '100%',
     list = [],
@@ -107,6 +114,8 @@ const MySelect = <T = any,>(
   const SelectedItemRef = useRef<HTMLDivElement>(null);
   const SearchInputRef = useRef<HTMLInputElement>(null);
 
+  const { t } = useTranslation();
+
   const { isOpen: rawIsOpen, onOpen: rawOnOpen, onClose: rawOnClose } = useDisclosure();
 
   const onOpen = useCallback(() => {
@@ -121,9 +130,12 @@ const MySelect = <T = any,>(
 
   const selectItem = useMemo(() => list.find((item) => item.value === value), [list, value]);
 
+  // isSearch：搜索框在触发器内；searchInPanel：搜索框在下拉面板顶部。两者互斥，但都走同一套过滤
+  const enableSearch = isSearch || searchInPanel;
+
   const [search, setSearch] = useState('');
   const filterList = useMemo(() => {
-    if (!isSearch || !search) {
+    if (!enableSearch || !search) {
       return list;
     }
     return list.filter((item) => {
@@ -131,7 +143,7 @@ const MySelect = <T = any,>(
       const regx = new RegExp(search, 'gi');
       return regx.test(text);
     });
-  }, [list, search, isSearch]);
+  }, [list, search, enableSearch]);
 
   useImperativeHandle(ref, () => ({
     focus() {
@@ -151,11 +163,11 @@ const MySelect = <T = any,>(
       const selectedItem = SelectedItemRef.current;
       menu.scrollTop = selectedItem.offsetTop - menu.offsetTop - 100;
 
-      if (isSearch) {
+      if (enableSearch) {
         setSearch('');
       }
     }
-  }, [isSearch, isOpen]);
+  }, [enableSearch, isOpen]);
 
   // Close on outside click (mousedown for Chrome 109 compat, matching DateTimePicker pattern)
   useEffect(() => {
@@ -429,6 +441,15 @@ const MySelect = <T = any,>(
               }
             }}
           >
+            {searchInPanel && (
+              <Box px={'6px'} pt={'6px'} pb={'6px'}>
+                <SearchInput
+                  placeholder={searchPlaceholder || t('common:search')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </Box>
+            )}
             {ScrollData ? <ScrollData>{ListRender}</ScrollData> : ListRender}
             {footer && footer(onClose)}
           </Box>,

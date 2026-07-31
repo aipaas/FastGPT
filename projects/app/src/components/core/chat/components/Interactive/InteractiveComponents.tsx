@@ -186,6 +186,7 @@ export const FormInputComponent = React.memo(function FormInputComponent({
                       isDisabled={submitted}
                       isInvalid={!!error}
                       isRichText={false}
+                      isSearchable
                     />
                     {error && error.message && <FormErrorMessage>{error.message}</FormErrorMessage>}
                   </FormControl>
