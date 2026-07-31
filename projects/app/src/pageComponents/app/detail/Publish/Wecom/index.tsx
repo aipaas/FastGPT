@@ -197,6 +197,9 @@ const Wecom = ({ appId }: { appId: string }) => {
             <Tr data-testid="app-detail-publish-wecom-index-tr-1">
               <Th data-testid="app-detail-publish-wecom-index-th-1">{t('common:Name')} </Th>
               <Th data-testid="app-detail-publish-wecom-index-th-2">
+                {t('publish:wecom.connection_mode')}{' '}
+              </Th>
+              <Th data-testid="app-detail-publish-wecom-index-th-3">
                 {t('common:support.outlink.Usage points')}{' '}
               </Th>
               {feConfigs?.isPlus && (
@@ -224,6 +227,15 @@ const Wecom = ({ appId }: { appId: string }) => {
               <Tr key={item._id} data-testid="app-detail-publish-wecom-index-tr-2">
                 <Td data-testid="app-detail-publish-wecom-index-td-1">{item.name} </Td>
                 <Td data-testid="app-detail-publish-wecom-index-td-2">
+                  {item.app?.mode === 'websocket' ? (
+                    <MyTag colorSchema="green">
+                      {t('publish:wecom.connection_mode.websocket')}
+                    </MyTag>
+                  ) : (
+                    <MyTag colorSchema="blue">{t('publish:wecom.connection_mode.webhook')}</MyTag>
+                  )}
+                </Td>
+                <Td data-testid="app-detail-publish-wecom-index-td-3">
                   {Math.round(item.usagePoints)}
                   {feConfigs?.isPlus
                     ? `${
@@ -269,7 +281,7 @@ const Wecom = ({ appId }: { appId: string }) => {
                       variant={'whitePrimary'}
                       data-testid="app-detail-publish-wecom-index-btn-4"
                     >
-                      {t('publish:request_address')}
+                      {t('publish:wecom.callback_address')}
                     </Button>
                   )}
                   <MyMenu

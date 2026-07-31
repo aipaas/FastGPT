@@ -31,7 +31,8 @@ export interface WecomAppType {
   secret?: string;
 
   // 运行时状态（仅长连接模式使用，不由用户直接填写）
-  status?: 'connecting' | 'online' | 'offline' | 'error';
+  // expired：分享链接 limit.expiredTime 到期被断开（区别于 offline，用于恢复判断）
+  status?: 'connecting' | 'online' | 'offline' | 'error' | 'expired';
   lastError?: string;
 
   /** @deprecated */

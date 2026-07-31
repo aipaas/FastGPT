@@ -234,13 +234,26 @@ export async function outlinkInvokeChat<T extends OutlinkAppType>({
       .join('\n')
       .trim();
     if (responseContent.length === 0) {
-      responseContent = DEFAULT_REPLY;
+      // 最终没有助手回复时，仅展示最后一个节点错误，避免将中间节点的恢复性错误一并暴露。
+      // 过滤 "null"：getErrText 对 null 值会返回字符串 "null"（String(null)），需剔除。
+      const errorResponse = [...flowResponses]
+        .reverse()
+        .find((response) => response.errorText && response.errorText !== 'null');
+      if (errorResponse?.errorText) {
+        responseContent = errorResponse.moduleName
+          ? `${errorResponse.moduleName}: ${errorResponse.errorText}`
+          : errorResponse.errorText;
+      } else {
+        responseContent = DEFAULT_REPLY;
+      }
     }
 
     const replyResult = await (async () => {
       try {
         if (streamId) {
-          // wecom model: Redis handles streaming, no reply needed
+          // wecom model: Redis handles streaming, no reply needed。
+          // 模型异常时的错误信息回填由 fastgpt-pro 的 wecom/[token].ts 负责，
+          // 此处不额外写入 Redis（避免与轮询时序冲突导致空消息）。
           return { success: true };
         }
         await onReply?.(responseContent);

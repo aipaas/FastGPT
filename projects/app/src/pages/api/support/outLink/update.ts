@@ -11,7 +11,7 @@ import { AuditEventEnum } from '@fastgpt/global/support/user/audit/constants';
 import { getI18nAppType } from '@fastgpt/service/support/user/audit/util';
 import { getLogger, LogCategories } from '@fastgpt/service/common/logger';
 import {
-  connectWecomWs,
+  connectWecomWsAndVerify,
   disconnectWecomWsClient
 } from '@fastgpt/service/support/outLink/wecom/connection';
 
@@ -92,18 +92,53 @@ async function handler(
       if (configChanged) {
         // 先断开本实例旧连接（用新 botId/secret 重连），再调度
         await disconnectWecomWsClient(doc.shareId);
-        // 状态先置 online，由 onReady 在真实连接建立后再次确认（设计 6.13.1）
-        await MongoOutLink.updateOne(
-          { shareId: doc.shareId },
-          { $set: { 'app.status': 'online' } }
-        );
-        connectWecomWs(doc.shareId).catch((e) => {
-          logger.error('wecom ws connect failed', { shareId: doc.shareId, error: e });
-          MongoOutLink.updateOne(
+        // 配置变更时若链接已过期：置 expired 不建连，避免前端先显示 online 再跳 expired
+        const expiredTime = limit?.expiredTime;
+        if (expiredTime && new Date(expiredTime).getTime() < Date.now()) {
+          await MongoOutLink.updateOne(
             { shareId: doc.shareId },
-            { $set: { 'app.status': 'error', 'app.lastError': '连接失败' } }
-          ).catch(() => {});
-        });
+            { $set: { 'app.status': 'expired' } }
+          );
+        } else {
+          // 状态先置 online，同步验证 botId/secret 是否正确
+          await MongoOutLink.updateOne(
+            { shareId: doc.shareId },
+            { $set: { 'app.status': 'online' } }
+          );
+          try {
+            await connectWecomWsAndVerify(doc.shareId);
+          } catch (e: any) {
+            logger.error('wecom ws update verify failed', {
+              shareId: doc.shareId,
+              error: e?.message || e
+            });
+            // 保留记录（status 已由 verify 置为 error），让用户修正配置后重试
+            return Promise.reject(e?.message || '连接失败，请检查 Bot ID 和 Secret 是否正确');
+          }
+        }
+      }
+
+      // 过期恢复：链接曾因 expiredTime 到期被置 expired，
+      // 用户改回有效时间（或清除过期时间）→ 置 online 让 30s 健康检查自愈重连。
+      // 不显式 connectWecomWs：多实例下靠抢锁接管最安全（延迟 ≤30s）。
+      // 仅 configChanged=false 时执行，避免与上面的重连分支冲突（该分支已置 online）。
+      if (!configChanged) {
+        const current = (await MongoOutLink.findById(_id, {
+          'app.status': 1,
+          limit: 1
+        }).lean()) as unknown as {
+          app: { status?: string };
+          limit?: { expiredTime?: Date };
+        } | null;
+        if (current?.app?.status === 'expired') {
+          const et = current.limit?.expiredTime;
+          // 清除过期时间（永久）或改为未来时间 → 恢复
+          if (!et || new Date(et).getTime() >= Date.now()) {
+            await MongoOutLink.updateOne({ _id }, { $set: { 'app.status': 'online' } }).catch(
+              () => {}
+            );
+          }
+        }
       }
     } else {
       // 切回 webhook 或配置不全：断开本实例长连接

@@ -10,7 +10,7 @@ import { addAuditLog } from '@fastgpt/service/support/user/audit/util';
 import { AuditEventEnum } from '@fastgpt/global/support/user/audit/constants';
 import { getI18nAppType } from '@fastgpt/service/support/user/audit/util';
 import { getNanoid } from '@fastgpt/global/common/string/tools';
-import { connectWecomWs } from '@fastgpt/service/support/outLink/wecom/connection';
+import { connectWecomWsAndVerify } from '@fastgpt/service/support/outLink/wecom/connection';
 import { getLogger, LogCategories } from '@fastgpt/service/common/logger';
 
 const logger = getLogger(LogCategories.MODULE.OUTLINK.WECOM);
@@ -36,28 +36,72 @@ async function handler(
   });
 
   const shareId = getNanoid(24);
-  await MongoOutLink.create({
-    shareId,
-    teamId,
-    tmbId,
-    appId,
-    ...props
-  });
+  const wecomApp = props.app as WecomAppType | undefined;
+  const isWebsocket =
+    props.type === PublishChannelEnum.wecom &&
+    wecomApp?.mode === 'websocket' &&
+    wecomApp.botId &&
+    wecomApp.secret;
 
-  // 企微长连接渠道创建：若 mode=websocket 且配置齐全，触发建连（设计 6.13.2）。
-  // 状态先置 online，由 onReady 在真实连接建立后再次确认（设计 6.13.1）。
-  if (props.type === PublishChannelEnum.wecom) {
-    const wecomApp = props.app as WecomAppType | undefined;
-    if (wecomApp?.mode === 'websocket' && wecomApp.botId && wecomApp.secret) {
-      await MongoOutLink.updateOne({ shareId }, { $set: { 'app.status': 'online' } });
-      connectWecomWs(shareId).catch((e) => {
-        logger.error('wecom ws connect failed', { shareId, error: e });
-        MongoOutLink.updateOne(
-          { shareId },
-          { $set: { 'app.status': 'error', 'app.lastError': '连接失败' } }
-        ).catch(() => {});
+  // 企微长连接渠道：先验证 botId/secret，认证成功才落库（避免失败留 error 记录）。
+  // 非长连接模式走原流程（直接落库）。
+  if (isWebsocket) {
+    const botId = wecomApp!.botId!;
+    const secret = wecomApp!.secret!;
+    const expiredTime = props.limit?.expiredTime;
+    const isExpired = !!(expiredTime && new Date(expiredTime).getTime() < Date.now());
+
+    if (!isExpired) {
+      // 认证成功 → onCreate 落库（status 直接置 online，跳过 connecting 中间态）
+      const persist = async () => {
+        await MongoOutLink.create({
+          shareId,
+          teamId,
+          tmbId,
+          appId,
+          ...props,
+          app: {
+            ...((props.app as unknown as WecomAppType) || {}),
+            status: 'online' as const
+          }
+        });
+      };
+      try {
+        await connectWecomWsAndVerify(shareId, 15_000, {
+          botId,
+          secret,
+          onCreate: persist
+        });
+      } catch (e: any) {
+        logger.error('wecom ws create verify failed', {
+          shareId,
+          error: e?.message || e
+        });
+        // 认证失败：未落库，无脏数据，直接反馈
+        return Promise.reject(e?.message || '连接失败，请检查 Bot ID 和 Secret 是否正确');
+      }
+    } else {
+      // 创建时链接已过期：不发起连接，直接落库置 expired
+      await MongoOutLink.create({
+        shareId,
+        teamId,
+        tmbId,
+        appId,
+        ...props,
+        app: {
+          ...((props.app as unknown as WecomAppType) || {}),
+          status: 'expired' as const
+        }
       });
     }
+  } else {
+    await MongoOutLink.create({
+      shareId,
+      teamId,
+      tmbId,
+      appId,
+      ...props
+    });
   }
 
   (async () => {
