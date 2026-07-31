@@ -147,3 +147,11 @@ export const TeamEvaluationCreatePermissionVal = TeamPerList.evaluationCreate;
 export const TeamSkillCreatePermissionVal = TeamPerList.skillCreate;
 export const TeamModelCreatePermissionVal = TeamPerList.modelCreate;
 export const TeamDefaultPermissionVal = TeamReadPermissionVal;
+
+/**
+ * 非 multi 模式下，新用户的默认团队角色权限：
+ *   创建应用 + 创建知识库 + 创建 Skill（不含创建模型）
+ * 用于手动添加用户、文件导入用户、SSO 同步用户三个渠道统一初始化权限。
+ */
+export const NewUserDefaultRoleVal =
+  TeamAppCreateRoleVal | TeamDatasetCreateRoleVal | TeamSkillCreateRoleVal;

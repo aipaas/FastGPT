@@ -133,6 +133,8 @@
   "username": "用戶名",
   "contact": "聯繫方式",
   "department": "部門",
+  "member_name": "成員名",
+  "department_single_team_only_hint": "僅單團隊模式支援匯入部門",
   "join_time": "加入時間",
   "update_time": "更新時間",
   "status": "狀態",
