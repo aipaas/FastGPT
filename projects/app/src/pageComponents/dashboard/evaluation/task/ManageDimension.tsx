@@ -124,8 +124,14 @@ const DimensionItem = ({
         borderColor: isDisabled ? 'myGray.200' : isSelected ? 'primary.600' : 'myGray.300'
       }}
       onClick={() => !isDisabled && onToggle(dimension, !isSelected)}
+      data-testid="dashboard-evaluation-task-manage-dimension-box-1"
     >
-      <HStack align="center" spacing={3} mb={3}>
+      <HStack
+        align="center"
+        spacing={3}
+        mb={3}
+        data-testid="dashboard-evaluation-task-manage-dimension-hstack-1"
+      >
         <Checkbox
           isChecked={isSelected}
           isDisabled={isDisabled}
@@ -135,23 +141,47 @@ const DimensionItem = ({
               onToggle(dimension, e.target.checked);
             }
           }}
+          data-testid="dashboard-evaluation-task-manage-dimension-checkbox-1"
         />
-        <VStack align="flex-start" flex={1} spacing={1}>
-          <HStack>
-            <Text fontWeight="medium" fontSize="sm">
+        <VStack
+          align="flex-start"
+          flex={1}
+          spacing={1}
+          data-testid="dashboard-evaluation-task-manage-dimension-vstack-1"
+        >
+          <HStack data-testid="dashboard-evaluation-task-manage-dimension-hstack-2">
+            <Text
+              fontWeight="medium"
+              fontSize="sm"
+              data-testid="dashboard-evaluation-task-manage-dimension-text-1"
+            >
               {dimension.name}
             </Text>
             {dimension.type === 'builtin' && (
-              <MyTag colorSchema="gray">{t('dashboard_evaluation:builtin')}</MyTag>
+              <MyTag
+                colorSchema="gray"
+                data-testid="dashboard-evaluation-task-manage-dimension-tag-1"
+              >
+                {t('dashboard_evaluation:builtin')}
+              </MyTag>
             )}
           </HStack>
-          <Text fontSize="xs" color="myGray.600">
+          <Text
+            fontSize="xs"
+            color="myGray.600"
+            data-testid="dashboard-evaluation-task-manage-dimension-text-2"
+          >
             {dimension.description || '-'}
           </Text>
         </VStack>
       </HStack>
 
-      <HStack spacing={2} w="full" px={8}>
+      <HStack
+        spacing={2}
+        w="full"
+        px={8}
+        data-testid="dashboard-evaluation-task-manage-dimension-hstack-3"
+      >
         {dimension.llmRequired && (
           <AIModelSelector
             w="300px"
@@ -173,6 +203,7 @@ const DimensionItem = ({
             disableTip={
               isDisabled ? t('dashboard_evaluation:please_select_dimension_first') : undefined
             }
+            data-testid="dashboard-evaluation-task-manage-dimension-model-selector-1"
           />
         )}
 
@@ -197,13 +228,20 @@ const DimensionItem = ({
             disableTip={
               isDisabled ? t('dashboard_evaluation:please_select_dimension_first') : undefined
             }
+            data-testid="dashboard-evaluation-task-manage-dimension-model-selector-2"
           />
         )}
 
         {/* 只有两种模型都需要的卡片才显示questionTip */}
         {dimension.llmRequired && dimension.embeddingRequired && (
-          <Box onClick={(e) => e.stopPropagation()}>
-            <QuestionTip label={t('dashboard_evaluation:model_evaluation_tip')} />
+          <Box
+            onClick={(e) => e.stopPropagation()}
+            data-testid="dashboard-evaluation-task-manage-dimension-box-2"
+          >
+            <QuestionTip
+              label={t('dashboard_evaluation:model_evaluation_tip')}
+              data-testid="dashboard-evaluation-task-manage-dimension-question-tip-1"
+            />
           </Box>
         )}
       </HStack>
@@ -398,27 +436,55 @@ const ManageDimension = ({
       maxH="90vh"
       isCentered
       overflow="hidden"
+      data-testid="dashboard-evaluation-task-manage-dimension-modal-1"
     >
-      <ModalBody flex={1} p={0} display="flex" flexDirection="column">
-        <Box p={6} pb={4}>
-          <Flex justify="space-between" align="center">
-            <Text fontSize="sm" color="myGray.600">
+      <ModalBody
+        flex={1}
+        p={0}
+        display="flex"
+        flexDirection="column"
+        data-testid="dashboard-evaluation-task-manage-dimension-modal-body-1"
+      >
+        <Box p={6} pb={4} data-testid="dashboard-evaluation-task-manage-dimension-box-3">
+          <Flex
+            justify="space-between"
+            align="center"
+            data-testid="dashboard-evaluation-task-manage-dimension-flex-1"
+          >
+            <Text
+              fontSize="sm"
+              color="myGray.600"
+              data-testid="dashboard-evaluation-task-manage-dimension-text-3"
+            >
               {t('dashboard_evaluation:selected_count')} {selectedCount}/{MAX_SELECTION_COUNT}
             </Text>
-            <HStack spacing={2}>
+            <HStack spacing={2} data-testid="dashboard-evaluation-task-manage-dimension-hstack-4">
               <Button variant="whiteBase" size="md" onClick={handleCreateDimension}>
                 {t('dashboard_evaluation:create_new_dimension')}
               </Button>
               <Button variant="whiteBase" size="md" onClick={handleRefresh}>
-                <MyIcon name="common/confirm/restoreTip" w="14px" />
+                <MyIcon
+                  name="common/confirm/restoreTip"
+                  w="14px"
+                  data-testid="dashboard-evaluation-task-manage-dimension-commonconfirmrest"
+                />
               </Button>
             </HStack>
           </Flex>
         </Box>
 
-        <MyBox flex={1} px={6} isLoading={isLoading} overflowY="auto">
+        <MyBox
+          flex={1}
+          px={6}
+          isLoading={isLoading}
+          overflowY="auto"
+          data-testid="dashboard-evaluation-task-manage-dimension-box-1-1"
+        >
           {fields.length === 0 && !isLoading ? (
-            <EmptyTip text={t('dashboard_evaluation:no_dimension_data')} />
+            <EmptyTip
+              text={t('dashboard_evaluation:no_dimension_data')}
+              data-testid="dashboard-evaluation-task-manage-dimension-empty-tip-1"
+            />
           ) : (
             fields.map((field, index) => {
               const dimension = watchedDimensions[index];
@@ -435,6 +501,7 @@ const ManageDimension = ({
                   evalModelList={evalModelList}
                   filterNotHiddenVectorModelList={filterNotHiddenVectorModelList}
                   isDisabled={isDisabled}
+                  data-testid="dashboard-evaluation-task-manage-dimension-dimensionitem-ite"
                 />
               );
             })
@@ -442,7 +509,7 @@ const ManageDimension = ({
         </MyBox>
       </ModalBody>
 
-      <ModalFooter>
+      <ModalFooter data-testid="dashboard-evaluation-task-manage-dimension-modal-footer-1">
         <Button variant="whiteBase" mr={4} onClick={onClose}>
           {t('common:Cancel')}
         </Button>

@@ -25,22 +25,64 @@ const NodeToolCall = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
 
   return (
-    <NodeCard minW={'480px'} selected={selected} {...data}>
-      <Container>
-        <IOTitle text={t('common:Input')} />
-        <RenderInput nodeId={nodeId} flowInputList={inputs} />
+    <NodeCard
+      minW={'480px'}
+      selected={selected}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-tool-call-nod"
+    >
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-tool-call-con">
+        <IOTitle
+          text={t('common:Input')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-tool-call-io-"
+        />
+        <RenderInput
+          nodeId={nodeId}
+          flowInputList={inputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-tool-call-ren"
+        />
       </Container>
-      <Container>
-        <IOTitle text={t('common:Output')} nodeId={nodeId} catchError={catchError} />
-        <RenderOutput nodeId={nodeId} flowOutputList={successOutputs} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-tool-cal-2">
+        <IOTitle
+          text={t('common:Output')}
+          nodeId={nodeId}
+          catchError={catchError}
+          data-testid="app-detail-workflow-components-flow-nodes-node-tool-cal-5"
+        />
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={successOutputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-tool-cal-3"
+        />
       </Container>
-      {catchError && <CatchError nodeId={nodeId} errorOutputs={errorOutputs} />}
+      {catchError && (
+        <CatchError
+          nodeId={nodeId}
+          errorOutputs={errorOutputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-tool-call-cat"
+        />
+      )}
 
-      <Box position={'relative'}>
-        <Box mb={-3} borderBottomRadius={'lg'} overflow={'hidden'}>
+      <Box
+        position={'relative'}
+        data-testid="app-detail-workflow-components-flow-nodes-node-tool-call-box"
+      >
+        <Box
+          mb={-3}
+          borderBottomRadius={'lg'}
+          overflow={'hidden'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-tool-cal-4"
+        >
           <Divider
             showBorderBottom={false}
-            icon={<MyIcon name="phoneTabbar/tool" w={'16px'} h={'16px'} />}
+            icon={
+              <MyIcon
+                name="phoneTabbar/tool"
+                w={'16px'}
+                h={'16px'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-tool-call-pho"
+              />
+            }
             text={t('common:core.workflow.tool.Select Tool')}
           />
         </Box>

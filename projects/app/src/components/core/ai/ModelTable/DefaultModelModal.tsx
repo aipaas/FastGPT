@@ -51,11 +51,14 @@ const DefaultModelModal = ({
       onClose={onClose}
       title={t('account:default_model_config')}
       iconSrc="modal/edit"
+      data-testid="core-ai-model-table-default-model-modal-modal-1"
     >
-      <ModalBody>
-        <Box>
-          <Box {...labelStyles}>{t('common:model.type.chat')}</Box>
-          <Box flex={1}>
+      <ModalBody data-testid="core-ai-model-table-default-model-modal-modal-body-1">
+        <Box data-testid="core-ai-model-table-default-model-modal-box-1">
+          <Box {...labelStyles} data-testid="core-ai-model-table-default-model-modal-box-2">
+            {t('common:model.type.chat')}
+          </Box>
+          <Box flex={1} data-testid="core-ai-model-table-default-model-modal-box-3">
             <AIModelSelector
               bg="myGray.50"
               value={defaultData.llm?.id}
@@ -71,12 +74,15 @@ const DefaultModelModal = ({
                   llm: llmModelList.find((item) => item.id === e)
                 }));
               }}
+              data-testid="core-ai-model-table-default-model-modal-model-selector-1"
             />
           </Box>
         </Box>
-        <Box mt={4}>
-          <Box {...labelStyles}>{t('common:model.type.embedding')}</Box>
-          <Box flex={1}>
+        <Box mt={4} data-testid="core-ai-model-table-default-model-modal-box-4">
+          <Box {...labelStyles} data-testid="core-ai-model-table-default-model-modal-box-5">
+            {t('common:model.type.embedding')}
+          </Box>
+          <Box flex={1} data-testid="core-ai-model-table-default-model-modal-box-6">
             <AIModelSelector
               bg="myGray.50"
               value={defaultData.embedding?.id}
@@ -92,12 +98,15 @@ const DefaultModelModal = ({
                   embedding: embeddingModelList.find((item) => item.id === e)
                 }));
               }}
+              data-testid="core-ai-model-table-default-model-modal-model-selector-2"
             />
           </Box>
         </Box>
-        <Box mt={4}>
-          <Box {...labelStyles}>{t('common:model.type.tts')}</Box>
-          <Box flex={1}>
+        <Box mt={4} data-testid="core-ai-model-table-default-model-modal-box-7">
+          <Box {...labelStyles} data-testid="core-ai-model-table-default-model-modal-box-8">
+            {t('common:model.type.tts')}
+          </Box>
+          <Box flex={1} data-testid="core-ai-model-table-default-model-modal-box-9">
             <AIModelSelector
               bg="myGray.50"
               value={defaultData.tts?.id}
@@ -113,12 +122,15 @@ const DefaultModelModal = ({
                   tts: ttsModelList.find((item) => item.id === e)
                 }));
               }}
+              data-testid="core-ai-model-table-default-model-modal-model-selector-3"
             />
           </Box>
         </Box>
-        <Box mt={4}>
-          <Box {...labelStyles}>{t('common:model.type.stt')}</Box>
-          <Box flex={1}>
+        <Box mt={4} data-testid="core-ai-model-table-default-model-modal-box-10">
+          <Box {...labelStyles} data-testid="core-ai-model-table-default-model-modal-box-11">
+            {t('common:model.type.stt')}
+          </Box>
+          <Box flex={1} data-testid="core-ai-model-table-default-model-modal-box-12">
             <AIModelSelector
               bg="myGray.50"
               value={defaultData.stt?.id}
@@ -134,12 +146,15 @@ const DefaultModelModal = ({
                   stt: sttModelList.find((item) => item.id === e)
                 }));
               }}
+              data-testid="core-ai-model-table-default-model-modal-model-selector-4"
             />
           </Box>
         </Box>
-        <Box mt={4}>
-          <Box {...labelStyles}>{t('common:model.type.reRank')}</Box>
-          <Box flex={1}>
+        <Box mt={4} data-testid="core-ai-model-table-default-model-modal-box-13">
+          <Box {...labelStyles} data-testid="core-ai-model-table-default-model-modal-box-14">
+            {t('common:model.type.reRank')}
+          </Box>
+          <Box flex={1} data-testid="core-ai-model-table-default-model-modal-box-15">
             <AIModelSelector
               bg="myGray.50"
               value={defaultData.rerank?.id}
@@ -155,16 +170,26 @@ const DefaultModelModal = ({
                   rerank: reRankModelList.find((item) => item.id === e)
                 }));
               }}
+              data-testid="core-ai-model-table-default-model-modal-model-selector-5"
             />
           </Box>
         </Box>
-        <MyDivider />
-        <Box>
-          <Flex {...labelStyles} alignItems={'center'}>
-            <Box mr={0.5}>{t('common:core.ai.model.Dataset Agent Model')}</Box>
-            <QuestionTip label={t('common:dataset_text_model_tip')} />
+        <MyDivider data-testid="core-ai-model-table-default-model-modal-divider-1" />
+        <Box data-testid="core-ai-model-table-default-model-modal-box-16">
+          <Flex
+            {...labelStyles}
+            alignItems={'center'}
+            data-testid="core-ai-model-table-default-model-modal-flex-1"
+          >
+            <Box mr={0.5} data-testid="core-ai-model-table-default-model-modal-box-17">
+              {t('common:core.ai.model.Dataset Agent Model')}
+            </Box>
+            <QuestionTip
+              label={t('common:dataset_text_model_tip')}
+              data-testid="core-ai-model-table-default-model-modal-question-tip-1"
+            />
           </Flex>
-          <Box flex={1}>
+          <Box flex={1} data-testid="core-ai-model-table-default-model-modal-box-18">
             <AIModelSelector
               bg="myGray.50"
               value={defaultData.datasetTextLLM?.id}
@@ -180,15 +205,26 @@ const DefaultModelModal = ({
                   datasetTextLLM: llmModelList.find((item) => item.id === e)
                 }));
               }}
+              data-testid="core-ai-model-table-default-model-modal-model-selector-6"
             />
           </Box>
         </Box>
-        <Box>
-          <Flex mt={4} {...labelStyles} alignItems={'center'}>
-            <Box mr={0.5}>{t('account_model:vlm_model')}</Box>
-            <QuestionTip label={t('account_model:vlm_model_tip')} />
+        <Box data-testid="core-ai-model-table-default-model-modal-box-19">
+          <Flex
+            mt={4}
+            {...labelStyles}
+            alignItems={'center'}
+            data-testid="core-ai-model-table-default-model-modal-flex-2"
+          >
+            <Box mr={0.5} data-testid="core-ai-model-table-default-model-modal-box-20">
+              {t('account_model:vlm_model')}
+            </Box>
+            <QuestionTip
+              label={t('account_model:vlm_model_tip')}
+              data-testid="core-ai-model-table-default-model-modal-question-tip-2"
+            />
           </Flex>
-          <Box flex={1}>
+          <Box flex={1} data-testid="core-ai-model-table-default-model-modal-box-21">
             <AIModelSelector
               bg="myGray.50"
               clearable
@@ -205,16 +241,26 @@ const DefaultModelModal = ({
                   datasetImageLLM: vlmModelList.find((item) => item.id === e)
                 }));
               }}
+              data-testid="core-ai-model-table-default-model-modal-model-selector-7"
             />
           </Box>
         </Box>
         {feConfigs?.show_evaluation && (
-          <Box mt={4}>
-            <Flex {...labelStyles} alignItems={'center'}>
-              <Box mr={0.5}>{t('account_model:evaluation_model')}</Box>
-              <QuestionTip label={t('account_model:evaluation_model_tip')} />
+          <Box mt={4} data-testid="core-ai-model-table-default-model-modal-box-22">
+            <Flex
+              {...labelStyles}
+              alignItems={'center'}
+              data-testid="core-ai-model-table-default-model-modal-flex-3"
+            >
+              <Box mr={0.5} data-testid="core-ai-model-table-default-model-modal-box-23">
+                {t('account_model:evaluation_model')}
+              </Box>
+              <QuestionTip
+                label={t('account_model:evaluation_model_tip')}
+                data-testid="core-ai-model-table-default-model-modal-question-tip-3"
+              />
             </Flex>
-            <Box flex={1}>
+            <Box flex={1} data-testid="core-ai-model-table-default-model-modal-box-24">
               <AIModelSelector
                 bg="myGray.50"
                 value={defaultData.evaluation?.id}
@@ -230,13 +276,19 @@ const DefaultModelModal = ({
                     evaluation: llmModelList.find((item) => item.id === e)
                   }));
                 }}
+                data-testid="core-ai-model-table-default-model-modal-model-selector-8"
               />
             </Box>
           </Box>
         )}
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={4} onClick={onClose}>
+      <ModalFooter data-testid="core-ai-model-table-default-model-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={4}
+          onClick={onClose}
+          data-testid="core-ai-model-table-default-model-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
@@ -253,6 +305,7 @@ const DefaultModelModal = ({
               evaluationId: defaultData.evaluation?.id
             })
           }
+          data-testid="core-ai-model-table-default-model-modal-btn-1"
         >
           {t('common:Confirm')}
         </Button>

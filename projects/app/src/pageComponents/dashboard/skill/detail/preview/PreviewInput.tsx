@@ -95,6 +95,7 @@ const PreviewInput = ({ appId, isChatting, onSend, onStop }: PreviewInputProps) 
           });
         }
       }}
+      data-testid="dashboard-skill-detail-preview-preview-input-box-1"
     >
       <Flex
         direction={'column'}
@@ -112,15 +113,24 @@ const PreviewInput = ({ appId, isChatting, onSend, onStop }: PreviewInputProps) 
               boxShadow: '0px 5px 16px -4px rgba(19, 51, 107, 0.08)'
             })}
         onClick={() => TextareaDom?.current?.focus()}
+        data-testid="dashboard-skill-detail-preview-preview-input-flex-1"
       >
-        <Box flex={1}>
+        <Box flex={1} data-testid="dashboard-skill-detail-preview-preview-input-box-2">
           {/* File preview */}
-          <Box px={3}>
-            <FilePreview fileList={fileList} removeFiles={removeFiles} />
+          <Box px={3} data-testid="dashboard-skill-detail-preview-preview-input-box-3">
+            <FilePreview
+              fileList={fileList}
+              removeFiles={removeFiles}
+              data-testid="dashboard-skill-detail-preview-preview-input-filepreview-pre"
+            />
           </Box>
 
           {/* Textarea */}
-          <Flex w={'100%'} mt={fileList.length > 0 ? 1 : 0}>
+          <Flex
+            w={'100%'}
+            mt={fileList.length > 0 ? 1 : 0}
+            data-testid="dashboard-skill-detail-preview-preview-input-flex-2"
+          >
             <Textarea
               ref={TextareaDom}
               py={0}
@@ -187,13 +197,26 @@ const PreviewInput = ({ appId, isChatting, onSend, onStop }: PreviewInputProps) 
               }}
               onFocus={onFocus}
               onBlur={offFocus}
+              data-testid="dashboard-skill-detail-preview-preview-input-textarea-1"
             />
           </Flex>
         </Box>
 
         {/* Button group */}
-        <Flex alignItems={'flex-start'} justifyContent={'flex-end'} w={'100%'} px={4} h={9} gap={1}>
-          <Flex alignItems={'center'} gap={1}>
+        <Flex
+          alignItems={'flex-start'}
+          justifyContent={'flex-end'}
+          w={'100%'}
+          px={4}
+          h={9}
+          gap={1}
+          data-testid="dashboard-skill-detail-preview-preview-input-flex-3"
+        >
+          <Flex
+            alignItems={'center'}
+            gap={1}
+            data-testid="dashboard-skill-detail-preview-preview-input-flex-4"
+          >
             {/* File selector */}
             <Flex
               alignItems={'center'}
@@ -208,20 +231,50 @@ const PreviewInput = ({ appId, isChatting, onSend, onStop }: PreviewInputProps) 
                 e.stopPropagation();
                 onOpenSelectFile();
               }}
+              data-testid="dashboard-skill-detail-preview-preview-input-flex-5"
             >
-              <MyTooltip label={selectFileLabel}>
-                <MyIcon name={selectFileIcon as any} {...iconSize} color={'#707070'} />
+              <MyTooltip
+                label={selectFileLabel}
+                data-testid="dashboard-skill-detail-preview-preview-input-tooltip-1"
+              >
+                <MyIcon
+                  name={selectFileIcon as any}
+                  {...iconSize}
+                  color={'#707070'}
+                  data-testid="dashboard-skill-detail-preview-preview-input-icon-1"
+                />
               </MyTooltip>
-              <File onSelect={(files) => onSelectFile({ files })} />
+              <File
+                onSelect={(files) => onSelectFile({ files })}
+                data-testid="dashboard-skill-detail-preview-preview-input-file-el-1"
+              />
             </Flex>
 
             {/* Divider */}
-            <Flex alignItems={'center'} justifyContent={'center'} w={2} h={4} mr={2}>
-              <Box w={'2px'} h={5} bg={'myGray.200'} />
+            <Flex
+              alignItems={'center'}
+              justifyContent={'center'}
+              w={2}
+              h={4}
+              mr={2}
+              data-testid="dashboard-skill-detail-preview-preview-input-flex-6"
+            >
+              <Box
+                w={'2px'}
+                h={5}
+                bg={'myGray.200'}
+                data-testid="dashboard-skill-detail-preview-preview-input-box-4"
+              />
             </Flex>
 
             {/* Send / Stop */}
-            <Flex alignItems={'center'} w={9} h={9} borderRadius={'lg'}>
+            <Flex
+              alignItems={'center'}
+              w={9}
+              h={9}
+              borderRadius={'lg'}
+              data-testid="dashboard-skill-detail-preview-preview-input-flex-7"
+            >
               <MyBox
                 display={'flex'}
                 alignItems={'center'}
@@ -243,12 +296,26 @@ const PreviewInput = ({ appId, isChatting, onSend, onStop }: PreviewInputProps) 
                   if (isChatting) return onStop();
                   return handleSend();
                 }}
+                data-testid="dashboard-skill-detail-preview-preview-input-box-1-1"
               >
                 {isChatting ? (
-                  <MyIcon {...iconSize} name={'stop'} color={'primary.600'} />
+                  <MyIcon
+                    {...iconSize}
+                    name={'stop'}
+                    color={'primary.600'}
+                    data-testid="dashboard-skill-detail-preview-preview-input-icon-2"
+                  />
                 ) : (
-                  <MyTooltip label={t('common:core.chat.Send Message')}>
-                    <MyIcon name={'core/chat/sendFill'} {...iconSize} color={'white'} />
+                  <MyTooltip
+                    label={t('common:core.chat.Send Message')}
+                    data-testid="dashboard-skill-detail-preview-preview-input-tooltip-2"
+                  >
+                    <MyIcon
+                      name={'core/chat/sendFill'}
+                      {...iconSize}
+                      color={'white'}
+                      data-testid="dashboard-skill-detail-preview-preview-input-icon-3"
+                    />
                   </MyTooltip>
                 )}
               </MyBox>

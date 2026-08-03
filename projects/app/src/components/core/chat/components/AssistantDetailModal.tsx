@@ -61,12 +61,14 @@ const NodeToggleIcon = ({ isOpen, canExpand = true }: { isOpen: boolean; canExpa
       alignItems={'center'}
       position="relative"
       zIndex={1}
+      data-testid="core-chat-components-assistant-detail-modal-flex-1"
     >
       <MyIcon
         name={isOpen ? 'core/chat/chevronDown' : 'core/chat/chevronRight'}
         w={'16px'}
         h={'16px'}
         color={color}
+        data-testid="core-chat-components-assistant-detail-modal-icon-1"
       />
     </Flex>
   );
@@ -108,62 +110,106 @@ const QuestionRewriteNode = ({ data }: { data?: ChatHistoryItemResType }) => {
   const { borderLeft } = getNodeItemStyle(isOpen);
 
   return (
-    <Box position="relative">
-      <Box position="absolute" left={'9px'} top={'24px'} bottom={0} borderLeft={borderLeft} />
+    <Box position="relative" data-testid="core-chat-components-assistant-detail-modal-box-1">
+      <Box
+        position="absolute"
+        left={'9px'}
+        top={'24px'}
+        bottom={0}
+        borderLeft={borderLeft}
+        data-testid="core-chat-components-assistant-detail-modal-box-2"
+      />
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
         cursor={canExpand ? 'pointer' : 'default'}
         onClick={canExpand ? onToggle : undefined}
+        data-testid="core-chat-components-assistant-detail-modal-flex-2"
       >
-        <Flex alignItems={'center'} flex={1}>
-          <NodeToggleIcon isOpen={isOpen} canExpand={canExpand} />
+        <Flex
+          alignItems={'center'}
+          flex={1}
+          data-testid="core-chat-components-assistant-detail-modal-flex-3"
+        >
+          <NodeToggleIcon
+            isOpen={isOpen}
+            canExpand={canExpand}
+            data-testid="core-chat-components-assistant-detail-modal-nodetoggleicon-i"
+          />
           <Box
             fontSize={'sm'}
             fontWeight={'medium'}
             color={'myGray.900'}
             display={'flex'}
             alignItems={'center'}
+            data-testid="core-chat-components-assistant-detail-modal-box-3"
           >
             {t('chat:question_rewrite')}
             {!rewrittenQuery && (
-              <MyTag colorSchema="blue" ml={2}>
+              <MyTag
+                colorSchema="blue"
+                ml={2}
+                data-testid="core-chat-components-assistant-detail-modal-tag-1"
+              >
                 {t('chat:no_rewrite_needed')}
               </MyTag>
             )}
             {rewrittenQuery && (
-              <MyTooltip label={t('common:Copy')}>
+              <MyTooltip
+                label={t('common:Copy')}
+                data-testid="core-chat-components-assistant-detail-modal-tooltip-1"
+              >
                 <Box
                   ml={1}
                   cursor={'pointer'}
                   onClick={handleCopy}
                   _hover={{ color: 'primary.600' }}
+                  data-testid="core-chat-components-assistant-detail-modal-box-4"
                 >
-                  <MyIcon name={'copy' as any} w={'16px'} h={'16px'} color={'myGray.600'} />
+                  <MyIcon
+                    name={'copy' as any}
+                    w={'16px'}
+                    h={'16px'}
+                    color={'myGray.600'}
+                    data-testid="core-chat-components-assistant-detail-modal-icon-2"
+                  />
                 </Box>
               </MyTooltip>
             )}
           </Box>
         </Flex>
-        <Box fontSize={'xs'} color={'myGray.500'}>
+        <Box
+          fontSize={'xs'}
+          color={'myGray.500'}
+          data-testid="core-chat-components-assistant-detail-modal-box-5"
+        >
           {rewriteTime}s
         </Box>
       </Flex>
 
       {isOpen && (
-        <Box pl={'28px'} pt={2} pb={0}>
+        <Box
+          pl={'28px'}
+          pt={2}
+          pb={0}
+          data-testid="core-chat-components-assistant-detail-modal-box-6"
+        >
           <Box
             borderRadius={'6px'}
             border={'1px solid'}
             bg="myGray.35"
             borderColor={'borderColor.low'}
             p={'12px 16px'}
+            data-testid="core-chat-components-assistant-detail-modal-box-7"
           >
-            <Markdown source={rewrittenQuery} />
+            <Markdown
+              source={rewrittenQuery}
+              data-testid="core-chat-components-assistant-detail-modal-markdown-1"
+            />
           </Box>
         </Box>
       )}
-      <Box h={6} />
+      <Box h={6} data-testid="core-chat-components-assistant-detail-modal-box-8" />
     </Box>
   );
 };
@@ -278,44 +324,84 @@ const KnowledgeRecallNode = ({
   const { borderLeft } = getNodeItemStyle(isOpen);
 
   return (
-    <Box position="relative">
-      <Box position="absolute" left={'9px'} top={'24px'} bottom={0} borderLeft={borderLeft} />
+    <Box position="relative" data-testid="core-chat-components-assistant-detail-modal-box-9">
+      <Box
+        position="absolute"
+        left={'9px'}
+        top={'24px'}
+        bottom={0}
+        borderLeft={borderLeft}
+        data-testid="core-chat-components-assistant-detail-modal-box-10"
+      />
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
         cursor={canExpand ? 'pointer' : 'default'}
         onClick={canExpand ? onToggle : undefined}
+        data-testid="core-chat-components-assistant-detail-modal-flex-4"
       >
-        <Flex alignItems={'center'} flex={1} mb={1}>
-          <NodeToggleIcon isOpen={isOpen} canExpand={canExpand} />
+        <Flex
+          alignItems={'center'}
+          flex={1}
+          mb={1}
+          data-testid="core-chat-components-assistant-detail-modal-flex-5"
+        >
+          <NodeToggleIcon
+            isOpen={isOpen}
+            canExpand={canExpand}
+            data-testid="core-chat-components-assistant-detail-modal-nodetogglei-2"
+          />
           <Box
             fontSize={'sm'}
             fontWeight={'medium'}
             color={'myGray.900'}
             display={'flex'}
             alignItems={'center'}
+            data-testid="core-chat-components-assistant-detail-modal-box-11"
           >
             {isAgenticRetrievalMode ? t('chat:agentic_search') : t('chat:knowledge_recall')}
             {recallTag && (
-              <MyTag colorSchema="blue" ml={2}>
+              <MyTag
+                colorSchema="blue"
+                ml={2}
+                data-testid="core-chat-components-assistant-detail-modal-tag-2"
+              >
                 {recallTag}
               </MyTag>
             )}
           </Box>
         </Flex>
-        <Box fontSize={'xs'} color={'myGray.500'}>
+        <Box
+          fontSize={'xs'}
+          color={'myGray.500'}
+          data-testid="core-chat-components-assistant-detail-modal-box-12"
+        >
           {recallTime}s
         </Box>
       </Flex>
 
       {isOpen && (
-        <Box pl={'28px'} pt={2} pb={0} ref={listRef}>
-          <MyBox isLoading={isLoading} minH={isLoading ? '100px' : 'auto'}>
+        <Box
+          pl={'28px'}
+          pt={2}
+          pb={0}
+          ref={listRef}
+          data-testid="core-chat-components-assistant-detail-modal-box-13"
+        >
+          <MyBox
+            isLoading={isLoading}
+            minH={isLoading ? '100px' : 'auto'}
+            data-testid="core-chat-components-assistant-detail-modal-box-1-1"
+          >
             {!isLoading && (
               <>
                 {mergedList.length > 0 ? (
                   <>
-                    <Flex flexDirection={'column'} gap={3}>
+                    <Flex
+                      flexDirection={'column'}
+                      gap={3}
+                      data-testid="core-chat-components-assistant-detail-modal-flex-6"
+                    >
                       {mergedList.slice(0, isShowAll ? undefined : maxCount).map((item, index) => {
                         // 如果 datasetSearchNode 的 retrievalType 为 'correction' 或 'faq'，使用 FaqContentCard
                         if (shouldUseFaqCard) {
@@ -325,11 +411,13 @@ const KnowledgeRecallNode = ({
                                 item._id ||
                                 `${item.collectionId || 'collection'}-${item.index || index}`
                               }
+                              data-testid="core-chat-components-assistant-detail-modal-box-14"
                             >
                               <FaqContentCard
                                 q={item.q}
                                 a={item.a || ''}
                                 retrievalType={data?.retrievalType}
+                                data-testid="core-chat-components-assistant-detail-modal-faqcontentcard-c"
                               />
                             </Box>
                           );
@@ -377,6 +465,7 @@ const KnowledgeRecallNode = ({
                               item._id ||
                               `${item.collectionId || 'collection'}-${item.index || index}`
                             }
+                            data-testid="core-chat-components-assistant-detail-modal-box-15"
                           >
                             <ChunkInfoCard
                               title={title}
@@ -385,6 +474,7 @@ const KnowledgeRecallNode = ({
                               linkUrl={linkUrl}
                               q={item.q}
                               a={item.a}
+                              data-testid="core-chat-components-assistant-detail-modal-chunkinfocard-ca"
                             />
                           </Box>
                         );
@@ -414,13 +504,18 @@ const KnowledgeRecallNode = ({
                         }}
                         w="100%"
                         variant={'primaryOutline'}
+                        data-testid="core-chat-components-assistant-detail-modal-btn-1"
                       >
                         {t('chat:view_all_knowledge', { count: mergedList.length })}
                       </Button>
                     )}
                   </>
                 ) : (
-                  <Box fontSize={'sm'} color={'myGray.600'}>
+                  <Box
+                    fontSize={'sm'}
+                    color={'myGray.600'}
+                    data-testid="core-chat-components-assistant-detail-modal-box-16"
+                  >
                     {t('chat:no_recall_content')}
                   </Box>
                 )}
@@ -429,7 +524,7 @@ const KnowledgeRecallNode = ({
           </MyBox>
         </Box>
       )}
-      <Box h={6} />
+      <Box h={6} data-testid="core-chat-components-assistant-detail-modal-box-17" />
     </Box>
   );
 };
@@ -454,39 +549,74 @@ const AgenticSearchNode = ({ data }: { data?: ChatHistoryItemResType }) => {
   const { borderLeft } = getNodeItemStyle(isOpen);
 
   return (
-    <Box position="relative">
-      <Box position="absolute" left={'9px'} top={'24px'} bottom={0} borderLeft={borderLeft} />
+    <Box position="relative" data-testid="core-chat-components-assistant-detail-modal-box-18">
+      <Box
+        position="absolute"
+        left={'9px'}
+        top={'24px'}
+        bottom={0}
+        borderLeft={borderLeft}
+        data-testid="core-chat-components-assistant-detail-modal-box-19"
+      />
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
         cursor={canExpand ? 'pointer' : 'default'}
         onClick={canExpand ? onToggle : undefined}
+        data-testid="core-chat-components-assistant-detail-modal-flex-7"
       >
-        <Flex alignItems={'center'} flex={1}>
-          <NodeToggleIcon isOpen={isOpen} canExpand={canExpand} />
-          <Box fontSize={'sm'} fontWeight={'medium'} color={'myGray.900'} bg="myGray.35">
+        <Flex
+          alignItems={'center'}
+          flex={1}
+          data-testid="core-chat-components-assistant-detail-modal-flex-8"
+        >
+          <NodeToggleIcon
+            isOpen={isOpen}
+            canExpand={canExpand}
+            data-testid="core-chat-components-assistant-detail-modal-nodetogglei-3"
+          />
+          <Box
+            fontSize={'sm'}
+            fontWeight={'medium'}
+            color={'myGray.900'}
+            bg="myGray.35"
+            data-testid="core-chat-components-assistant-detail-modal-box-20"
+          >
             {t('chat:agentic_search')}
           </Box>
         </Flex>
-        <Box fontSize={'xs'} color={'myGray.500'}>
+        <Box
+          fontSize={'xs'}
+          color={'myGray.500'}
+          data-testid="core-chat-components-assistant-detail-modal-box-21"
+        >
           {retrievalTime}s
         </Box>
       </Flex>
 
       {isOpen && (
-        <Box pl={'28px'} pt={2} pb={0}>
+        <Box
+          pl={'28px'}
+          pt={2}
+          pb={0}
+          data-testid="core-chat-components-assistant-detail-modal-box-22"
+        >
           <Box
             borderRadius={'6px'}
             border={'1px solid'}
             borderColor={'borderColor.low'}
             bg="myGray.35"
             p={'12px 16px'}
+            data-testid="core-chat-components-assistant-detail-modal-box-23"
           >
-            <Markdown source={reasoningText} />
+            <Markdown
+              source={reasoningText}
+              data-testid="core-chat-components-assistant-detail-modal-markdown-2"
+            />
           </Box>
         </Box>
       )}
-      <Box h={6} />
+      <Box h={6} data-testid="core-chat-components-assistant-detail-modal-box-24" />
     </Box>
   );
 };
@@ -572,27 +702,53 @@ const KnowledgeRerankNode = ({
   const { borderLeft } = getNodeItemStyle(isOpen);
 
   return (
-    <Box position="relative">
-      <Box position="absolute" left={'9px'} top={'24px'} bottom={0} borderLeft={borderLeft} />
+    <Box position="relative" data-testid="core-chat-components-assistant-detail-modal-box-25">
+      <Box
+        position="absolute"
+        left={'9px'}
+        top={'24px'}
+        bottom={0}
+        borderLeft={borderLeft}
+        data-testid="core-chat-components-assistant-detail-modal-box-26"
+      />
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
         cursor={canExpand ? 'pointer' : 'default'}
         onClick={canExpand ? onToggle : undefined}
+        data-testid="core-chat-components-assistant-detail-modal-flex-9"
       >
-        <Flex alignItems={'center'} flex={1}>
-          <NodeToggleIcon isOpen={isOpen} canExpand={canExpand} />
+        <Flex
+          alignItems={'center'}
+          flex={1}
+          data-testid="core-chat-components-assistant-detail-modal-flex-10"
+        >
+          <NodeToggleIcon
+            isOpen={isOpen}
+            canExpand={canExpand}
+            data-testid="core-chat-components-assistant-detail-modal-nodetogglei-4"
+          />
           <Box
             fontSize={'sm'}
             fontWeight={'medium'}
             color={'myGray.900'}
             display={'flex'}
             alignItems={'center'}
+            data-testid="core-chat-components-assistant-detail-modal-box-27"
           >
             {isAgenticMode ? (
-              <Flex alignItems={'center'}>
-                <Box>{t('chat:summarize_retrieval_results')} </Box>
-                <MyTag colorSchema="blue" ml={1}>
+              <Flex
+                alignItems={'center'}
+                data-testid="core-chat-components-assistant-detail-modal-flex-11"
+              >
+                <Box data-testid="core-chat-components-assistant-detail-modal-box-28">
+                  {t('chat:summarize_retrieval_results')}{' '}
+                </Box>
+                <MyTag
+                  colorSchema="blue"
+                  ml={1}
+                  data-testid="core-chat-components-assistant-detail-modal-tag-3"
+                >
                   {t('chat:summarize_retrieval_results_count', { count: mergedList.length })}
                 </MyTag>
               </Flex>
@@ -600,7 +756,11 @@ const KnowledgeRerankNode = ({
               <>
                 {t('chat:knowledge_rerank')}
                 {!hasError && !isLoading && (
-                  <MyTag colorSchema="blue" ml={2}>
+                  <MyTag
+                    colorSchema="blue"
+                    ml={2}
+                    data-testid="core-chat-components-assistant-detail-modal-tag-4"
+                  >
                     {mergedList.length > 0
                       ? t('chat:summarize_retrieval_results_count', { count: mergedList.length })
                       : t('chat:no_rerank_passed')}
@@ -609,31 +769,60 @@ const KnowledgeRerankNode = ({
               </>
             )}
             {hasError && (
-              <MyIcon name={'common/error'} w={'16px'} h={'16px'} color={'red.600'} ml={1} />
+              <MyIcon
+                name={'common/error'}
+                w={'16px'}
+                h={'16px'}
+                color={'red.600'}
+                ml={1}
+                data-testid="core-chat-components-assistant-detail-modal-icon-3"
+              />
             )}
           </Box>
         </Flex>
         {/* 多轮智能检索不显示汇总时间 */}
         {!isAgenticMode && (
-          <Box fontSize={'xs'} color={'myGray.500'}>
+          <Box
+            fontSize={'xs'}
+            color={'myGray.500'}
+            data-testid="core-chat-components-assistant-detail-modal-box-29"
+          >
             {rerankTime}s
           </Box>
         )}
       </Flex>
 
       {isOpen && (
-        <Box pl={'28px'} pt={2} pb={0} ref={listRef}>
-          <MyBox isLoading={isLoading} minH={isLoading ? '100px' : 'auto'}>
+        <Box
+          pl={'28px'}
+          pt={2}
+          pb={0}
+          ref={listRef}
+          data-testid="core-chat-components-assistant-detail-modal-box-30"
+        >
+          <MyBox
+            isLoading={isLoading}
+            minH={isLoading ? '100px' : 'auto'}
+            data-testid="core-chat-components-assistant-detail-modal-box-2-1"
+          >
             {!isLoading && (
               <>
                 {hasError ? (
-                  <Box fontSize={'sm'} color={'red.600'}>
+                  <Box
+                    fontSize={'sm'}
+                    color={'red.600'}
+                    data-testid="core-chat-components-assistant-detail-modal-box-31"
+                  >
                     {errorText}
                   </Box>
                 ) : (
                   mergedList.length > 0 && (
                     <>
-                      <Flex flexDirection={'column'} gap={3}>
+                      <Flex
+                        flexDirection={'column'}
+                        gap={3}
+                        data-testid="core-chat-components-assistant-detail-modal-flex-12"
+                      >
                         {mergedList
                           .slice(0, isShowAll ? undefined : maxCount)
                           .map((item, index) => {
@@ -687,6 +876,7 @@ const KnowledgeRerankNode = ({
                                   item._id ||
                                   `${item.collectionId || 'collection'}-${item.index || index}`
                                 }
+                                data-testid="core-chat-components-assistant-detail-modal-box-32"
                               >
                                 <ChunkInfoCard
                                   title={title}
@@ -695,6 +885,7 @@ const KnowledgeRerankNode = ({
                                   linkUrl={linkUrl}
                                   q={item.q}
                                   a={item.a}
+                                  data-testid="core-chat-components-assistant-detail-modal-chunkinfoca-2"
                                 />
                               </Box>
                             );
@@ -724,6 +915,7 @@ const KnowledgeRerankNode = ({
                           }}
                           w="100%"
                           variant={'primaryOutline'}
+                          data-testid="core-chat-components-assistant-detail-modal-btn-2"
                         >
                           {t('chat:view_all_knowledge', { count: mergedList.length })}
                         </Button>
@@ -736,7 +928,7 @@ const KnowledgeRerankNode = ({
           </MyBox>
         </Box>
       )}
-      <Box h={6} />
+      <Box h={6} data-testid="core-chat-components-assistant-detail-modal-box-33" />
     </Box>
   );
 };
@@ -838,58 +1030,109 @@ const FinalAnswerNode = ({
   );
 
   return (
-    <Box position="relative">
-      {isOpen && <Box position="absolute" left={'9px'} top={'24px'} bottom={0} />}
+    <Box position="relative" data-testid="core-chat-components-assistant-detail-modal-box-34">
+      {isOpen && (
+        <Box
+          position="absolute"
+          left={'9px'}
+          top={'24px'}
+          bottom={0}
+          data-testid="core-chat-components-assistant-detail-modal-box-35"
+        />
+      )}
       <Flex
         alignItems={'center'}
         justifyContent={'space-between'}
         cursor={'pointer'}
         onClick={onToggle}
+        data-testid="core-chat-components-assistant-detail-modal-flex-13"
       >
-        <Flex alignItems={'center'} flex={1}>
-          <NodeToggleIcon isOpen={isOpen} />
+        <Flex
+          alignItems={'center'}
+          flex={1}
+          data-testid="core-chat-components-assistant-detail-modal-flex-14"
+        >
+          <NodeToggleIcon
+            isOpen={isOpen}
+            data-testid="core-chat-components-assistant-detail-modal-nodetogglei-5"
+          />
           <Box
             fontSize={'sm'}
             fontWeight={'medium'}
             color={'myGray.900'}
             display={'flex'}
             alignItems={'center'}
+            data-testid="core-chat-components-assistant-detail-modal-box-36"
           >
             {t('chat:final_answer')}
             {isFallback && (
-              <MyTag colorSchema="blue" ml={2}>
+              <MyTag
+                colorSchema="blue"
+                ml={2}
+                data-testid="core-chat-components-assistant-detail-modal-tag-5"
+              >
                 {t('chat:fallback_reply')}
               </MyTag>
             )}
             {finalAnswer && !isError && (
-              <MyTooltip label={t('common:Copy')}>
+              <MyTooltip
+                label={t('common:Copy')}
+                data-testid="core-chat-components-assistant-detail-modal-tooltip-2"
+              >
                 <Box
                   ml={1}
                   cursor={'pointer'}
                   onClick={handleCopy}
                   _hover={{ color: 'primary.600' }}
+                  data-testid="core-chat-components-assistant-detail-modal-box-37"
                 >
-                  <MyIcon name={'copy' as any} w={'16px'} h={'16px'} color={'myGray.600'} />
+                  <MyIcon
+                    name={'copy' as any}
+                    w={'16px'}
+                    h={'16px'}
+                    color={'myGray.600'}
+                    data-testid="core-chat-components-assistant-detail-modal-icon-4"
+                  />
                 </Box>
               </MyTooltip>
             )}
             {isError && (
-              <MyIcon name={'common/error'} w={'16px'} h={'16px'} color={'red.600'} ml={1} />
+              <MyIcon
+                name={'common/error'}
+                w={'16px'}
+                h={'16px'}
+                color={'red.600'}
+                ml={1}
+                data-testid="core-chat-components-assistant-detail-modal-icon-5"
+              />
             )}
           </Box>
         </Flex>
-        <Box fontSize={'xs'} color={'myGray.500'}>
+        <Box
+          fontSize={'xs'}
+          color={'myGray.500'}
+          data-testid="core-chat-components-assistant-detail-modal-box-38"
+        >
           {totalRunningTime || 0}s
         </Box>
       </Flex>
 
       {isOpen && (
-        <Box pl={'28px'} pt={2} pb={0}>
+        <Box
+          pl={'28px'}
+          pt={2}
+          pb={0}
+          data-testid="core-chat-components-assistant-detail-modal-box-39"
+        >
           {finalAnswer && (
             <>
               {/* 错误状态：直接显示错误文本，不带边框 */}
               {isError ? (
-                <Box fontSize={'sm'} color={'red.600'}>
+                <Box
+                  fontSize={'sm'}
+                  color={'red.600'}
+                  data-testid="core-chat-components-assistant-detail-modal-box-40"
+                >
                   {finalAnswer}
                 </Box>
               ) : (
@@ -899,9 +1142,18 @@ const FinalAnswerNode = ({
                   bg="myGray.35"
                   borderColor={'borderColor.low'}
                   p={'12px'}
+                  data-testid="core-chat-components-assistant-detail-modal-box-41"
                 >
-                  <Box fontSize={'14px'} lineHeight={'22px'} color={'myGray.600'}>
-                    <Markdown source={finalAnswer} />
+                  <Box
+                    fontSize={'14px'}
+                    lineHeight={'22px'}
+                    color={'myGray.600'}
+                    data-testid="core-chat-components-assistant-detail-modal-box-42"
+                  >
+                    <Markdown
+                      source={finalAnswer}
+                      data-testid="core-chat-components-assistant-detail-modal-markdown-3"
+                    />
                   </Box>
                 </Box>
               )}
@@ -1088,8 +1340,9 @@ const ChatDetailModal = ({
       h={['90vh', '80vh']}
       isLoading={loading}
       title={t('chat:chat_details')}
+      data-testid="core-chat-components-assistant-detail-modal-modal-1"
     >
-      <ModalBody>
+      <ModalBody data-testid="core-chat-components-assistant-detail-modal-modal-body-1">
         {!loading && (
           <>
             {/* 用户问题区域 */}
@@ -1101,23 +1354,32 @@ const ChatDetailModal = ({
               borderRadius={6}
               border={'1px solid'}
               borderColor={'blue.100'}
+              data-testid="core-chat-components-assistant-detail-modal-box-43"
             >
               <Box
                 fontSize={'sm'}
                 lineHeight={'22px'}
                 color={'myWhite.1000'}
                 whiteSpace={'pre-wrap'}
+                data-testid="core-chat-components-assistant-detail-modal-box-44"
               >
                 {userQuestion}
               </Box>
             </Box>
 
             {/* 工作流节点列表 - 固定四个节点 */}
-            <Box flex={1} overflow={'auto'} display={'flex'} flexDirection={'column'}>
+            <Box
+              flex={1}
+              overflow={'auto'}
+              display={'flex'}
+              flexDirection={'column'}
+              data-testid="core-chat-components-assistant-detail-modal-box-45"
+            >
               <QuestionRewriteNode
                 data={workflowNodes.find(
                   (node) => node.moduleType === FlowNodeTypeEnum.datasetSearchNode
                 )}
+                data-testid="core-chat-components-assistant-detail-modal-questionrewriten"
               />
               {isAgenticMode ? (
                 <>
@@ -1125,6 +1387,7 @@ const ChatDetailModal = ({
                     data={workflowNodes.find(
                       (node) => node.moduleType === FlowNodeTypeEnum.datasetSearchNode
                     )}
+                    data-testid="core-chat-components-assistant-detail-modal-agenticsearchnod"
                   />
                   <KnowledgeRerankNode
                     data={workflowNodes.find(
@@ -1134,6 +1397,7 @@ const ChatDetailModal = ({
                     rawQuoteList={quoteList}
                     isLoading={rerankLoading}
                     isAgenticMode
+                    data-testid="core-chat-components-assistant-detail-modal-knowledgererankn"
                   />
                 </>
               ) : (
@@ -1147,6 +1411,7 @@ const ChatDetailModal = ({
                     }
                     rawRetrievalResults={isCorrectionOrFaq ? quoteList : retrievalResults}
                     isLoading={isCorrectionOrFaq ? rerankLoading : retrievalLoading}
+                    data-testid="core-chat-components-assistant-detail-modal-knowledgerecalln"
                   />
                   {!isCorrectionOrFaq && (
                     <KnowledgeRerankNode
@@ -1156,6 +1421,7 @@ const ChatDetailModal = ({
                       quoteList={rerankQuoteList}
                       rawQuoteList={quoteList}
                       isLoading={rerankLoading}
+                      data-testid="core-chat-components-assistant-detail-modal-knowledgere-2"
                     />
                   )}
                 </>
@@ -1168,6 +1434,7 @@ const ChatDetailModal = ({
                   (node) => node.moduleType === FlowNodeTypeEnum.chatNode
                 )}
                 workflowNodes={workflowNodes}
+                data-testid="core-chat-components-assistant-detail-modal-finalanswernode-"
               />
             </Box>
           </>

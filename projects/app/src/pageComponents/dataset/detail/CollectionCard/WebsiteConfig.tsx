@@ -112,12 +112,20 @@ const WebsiteConfigModal = ({
       title={t('common:core.dataset.website.Config')}
       onClose={onClose}
       w={'550px'}
+      data-testid="dataset-detail-collection-card-website-config-modal-1"
     >
-      <ModalBody w={'full'}>
-        <Stack w={'75%'} marginX={'auto'}>
-          <MyStep />
+      <ModalBody
+        w={'full'}
+        data-testid="dataset-detail-collection-card-website-config-modal-body-1"
+      >
+        <Stack
+          w={'75%'}
+          marginX={'auto'}
+          data-testid="dataset-detail-collection-card-website-config-stack-1"
+        >
+          <MyStep data-testid="dataset-detail-collection-card-website-config-mystep-el-1" />
         </Stack>
-        <MyDivider />
+        <MyDivider data-testid="dataset-detail-collection-card-website-config-divider-1" />
         {activeStep == 0 && (
           <>
             <Box
@@ -126,6 +134,7 @@ const WebsiteConfigModal = ({
               bgColor={'blue.50'}
               padding={'4'}
               borderRadius={'8px'}
+              data-testid="dataset-detail-collection-card-website-config-box-1"
             >
               {t('common:core.dataset.website.Config Description')}
               {feConfigs?.docUrl && (
@@ -135,34 +144,51 @@ const WebsiteConfigModal = ({
                   target="_blank"
                   textDecoration={'underline'}
                   color={'blue.700'}
+                  data-testid="dataset-detail-collection-card-website-config-link-1"
                 >
                   {t('common:read_course')}
                 </Link>
               )}
             </Box>
-            <Box mt={2}>
-              <Box>{t('common:core.dataset.website.Base Url')}</Box>
+            <Box mt={2} data-testid="dataset-detail-collection-card-website-config-box-2">
+              <Box data-testid="dataset-detail-collection-card-website-config-box-3">
+                {t('common:core.dataset.website.Base Url')}
+              </Box>
               <Input
                 placeholder={t('common:core.dataset.collection.Website Link')}
                 {...websiteInfoForm('url', {
                   required: true
                 })}
+                data-testid="dataset-detail-collection-card-website-config-input-el-1"
               />
             </Box>
-            <Box mt={3}>
-              <Box>
+            <Box mt={3} data-testid="dataset-detail-collection-card-website-config-box-4">
+              <Box data-testid="dataset-detail-collection-card-website-config-box-5">
                 {t('common:core.dataset.website.Selector')} ({t('common:choosable')})
               </Box>
-              <Input {...websiteInfoForm('selector')} placeholder="body .content #document" />
+              <Input
+                {...websiteInfoForm('selector')}
+                placeholder="body .content #document"
+                data-testid="dataset-detail-collection-card-website-config-input-el-2"
+              />
             </Box>
           </>
         )}
-        {activeStep == 1 && <CollectionChunkForm form={form} />}
+        {activeStep == 1 && (
+          <CollectionChunkForm
+            form={form}
+            data-testid="dataset-detail-collection-card-website-config-collectionchun"
+          />
+        )}
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter data-testid="dataset-detail-collection-card-website-config-modal-footer-1">
         {activeStep == 0 && (
           <>
-            <Button variant={'whiteBase'} onClick={onClose}>
+            <Button
+              variant={'whiteBase'}
+              onClick={onClose}
+              data-testid="dataset-detail-collection-card-website-config-close-btn"
+            >
               {t('common:Close')}
             </Button>
             <Button
@@ -178,6 +204,7 @@ const WebsiteConfigModal = ({
                 }
                 goToNext();
               })}
+              data-testid="dataset-detail-collection-card-website-config-website-info-h"
             >
               {t('common:next_step')}
             </Button>
@@ -185,11 +212,22 @@ const WebsiteConfigModal = ({
         )}
         {activeStep == 1 && (
           <>
-            <Button variant={'whiteBase'} onClick={goToPrevious}>
+            <Button
+              variant={'whiteBase'}
+              onClick={goToPrevious}
+              data-testid="dataset-detail-collection-card-website-config-go-to-previous"
+            >
               {t('common:last_step')}
             </Button>
             <PopoverConfirm
-              Trigger={<Button ml={2}>{t('common:core.dataset.website.Start Sync')}</Button>}
+              Trigger={
+                <Button
+                  ml={2}
+                  data-testid="dataset-detail-collection-card-website-config-button-el-1"
+                >
+                  {t('common:core.dataset.website.Start Sync')}
+                </Button>
+              }
               content={
                 isEdit
                   ? t('common:core.dataset.website.Confirm Update Tips')
@@ -207,6 +245,7 @@ const WebsiteConfigModal = ({
                   })
                 )()
               }
+              data-testid="dataset-detail-collection-card-website-config-popoverconfirm"
             />
           </>
         )}

@@ -160,21 +160,38 @@ const EditChannelModal = ({
         onClose={onClose}
         w={'100%'}
         maxW={['90vw', '800px']}
+        data-testid="account-model-channel-edit-channel-modal-modal-1"
       >
-        <ModalBody>
+        <ModalBody data-testid="account-model-channel-edit-channel-modal-modal-body-1">
           {/* Chnnel name */}
-          <Box>
-            <FormLabel required {...LabelStyles}>
+          <Box data-testid="account-model-channel-edit-channel-modal-box-1">
+            <FormLabel
+              required
+              {...LabelStyles}
+              data-testid="account-model-channel-edit-channel-modal-form-label-1"
+            >
               {t('account_model:channel_name')}
             </FormLabel>
-            <Input mt={1} {...register('name', { required: true })} />
+            <Input
+              mt={1}
+              {...register('name', { required: true })}
+              data-testid="account-model-channel-edit-channel-modal-input-el-1"
+            />
           </Box>
           {/* Provider */}
-          <Box alignItems={'center'} mt={4}>
-            <FormLabel required {...LabelStyles}>
+          <Box
+            alignItems={'center'}
+            mt={4}
+            data-testid="account-model-channel-edit-channel-modal-box-2"
+          >
+            <FormLabel
+              required
+              {...LabelStyles}
+              data-testid="account-model-channel-edit-channel-modal-form-label-2"
+            >
               {t('account_model:channel_type')}
             </FormLabel>
-            <Box mt={1}>
+            <Box mt={1} data-testid="account-model-channel-edit-channel-modal-box-3">
               <MySelect
                 list={providerList}
                 placeholder={t('account_model:select_provider_placeholder')}
@@ -183,38 +200,63 @@ const EditChannelModal = ({
                 onChange={(val) => {
                   setValue('type', val);
                 }}
+                data-testid="account-model-channel-edit-channel-modal-select-1"
               />
             </Box>
           </Box>
           {/* Model */}
-          <Box mt={4}>
-            <Flex alignItems={'center'}>
-              <FormLabel required flex={'1 0 0'}>
+          <Box mt={4} data-testid="account-model-channel-edit-channel-modal-box-4">
+            <Flex
+              alignItems={'center'}
+              data-testid="account-model-channel-edit-channel-modal-flex-1"
+            >
+              <FormLabel
+                required
+                flex={'1 0 0'}
+                data-testid="account-model-channel-edit-channel-modal-form-label-3"
+              >
                 {t('account_model:model')}({models.length})
               </FormLabel>
 
-              <AddModelButton onCreate={onCreateModel} size={'sm'} variant={'outline'} />
-              <Button ml={2} size={'sm'} variant={'outline'} onClick={() => setValue('models', [])}>
+              <AddModelButton
+                onCreate={onCreateModel}
+                size={'sm'}
+                variant={'outline'}
+                data-testid="account-model-channel-edit-channel-modal-addmodelbutton-btn-"
+              />
+              <Button
+                ml={2}
+                size={'sm'}
+                variant={'outline'}
+                onClick={() => setValue('models', [])}
+                data-testid="account-model-channel-edit-channel-modal-btn-1"
+              >
                 {t('account_model:clear_model')}
               </Button>
             </Flex>
-            <Box mt={2}>
+            <Box mt={2} data-testid="account-model-channel-edit-channel-modal-box-5">
               <MultipleSelect
                 value={models}
                 list={modelList}
                 onSelect={(val) => {
                   setValue('models', val);
                 }}
+                data-testid="account-model-channel-edit-channel-modal-multi-select-1"
               />
             </Box>
           </Box>
           {/* Mapping */}
-          <Box mt={4}>
-            <HStack>
-              <FormLabel>{t('account_model:mapping')}</FormLabel>
-              <QuestionTip label={t('account_model:mapping_tip')} />
+          <Box mt={4} data-testid="account-model-channel-edit-channel-modal-box-6">
+            <HStack data-testid="account-model-channel-edit-channel-modal-hstack-1">
+              <FormLabel data-testid="account-model-channel-edit-channel-modal-form-label-4">
+                {t('account_model:mapping')}
+              </FormLabel>
+              <QuestionTip
+                label={t('account_model:mapping_tip')}
+                data-testid="account-model-channel-edit-channel-modal-question-tip-1"
+              />
             </HStack>
-            <Box mt={2}>
+            <Box mt={2} data-testid="account-model-channel-edit-channel-modal-box-7">
               <JsonEditor
                 value={JSON.stringify(modelMapping, null, 2)}
                 onChange={(val) => {
@@ -226,21 +268,36 @@ const EditChannelModal = ({
                     } catch (error) {}
                   }
                 }}
+                data-testid="account-model-channel-edit-channel-modal-jsoneditor-editor-1"
               />
             </Box>
           </Box>
           {/* url and key */}
-          <Box mt={4}>
-            <Flex alignItems={'center'}>
-              <FormLabel>{t('account_model:base_url')}</FormLabel>
+          <Box mt={4} data-testid="account-model-channel-edit-channel-modal-box-8">
+            <Flex
+              alignItems={'center'}
+              data-testid="account-model-channel-edit-channel-modal-flex-2"
+            >
+              <FormLabel data-testid="account-model-channel-edit-channel-modal-form-label-5">
+                {t('account_model:base_url')}
+              </FormLabel>
               {selectedProvider && (
-                <Flex alignItems={'center'} fontSize={'xs'}>
-                  <Box>{'('}</Box>
-                  <Box mr={1}>{t('account_model:default_url')}:</Box>
-                  <CopyBox value={selectedProvider?.defaultBaseUrl || ''}>
+                <Flex
+                  alignItems={'center'}
+                  fontSize={'xs'}
+                  data-testid="account-model-channel-edit-channel-modal-flex-3"
+                >
+                  <Box data-testid="account-model-channel-edit-channel-modal-box-9">{'('}</Box>
+                  <Box mr={1} data-testid="account-model-channel-edit-channel-modal-box-10">
+                    {t('account_model:default_url')}:
+                  </Box>
+                  <CopyBox
+                    value={selectedProvider?.defaultBaseUrl || ''}
+                    data-testid="account-model-channel-edit-channel-modal-copybox-box-1"
+                  >
                     {selectedProvider?.defaultBaseUrl || ''}
                   </CopyBox>
-                  <Box>{')'}</Box>
+                  <Box data-testid="account-model-channel-edit-channel-modal-box-11">{')'}</Box>
                 </Flex>
               )}
             </Flex>
@@ -248,17 +305,31 @@ const EditChannelModal = ({
               mt={1}
               {...register('base_url')}
               placeholder={selectedProvider?.defaultBaseUrl || 'https://api.openai.com/v1'}
+              data-testid="account-model-channel-edit-channel-modal-input-el-2"
             />
           </Box>
-          <Box mt={4}>
-            <Flex alignItems={'center'}>
-              <FormLabel>{t('account_model:api_key')}</FormLabel>
+          <Box mt={4} data-testid="account-model-channel-edit-channel-modal-box-12">
+            <Flex
+              alignItems={'center'}
+              data-testid="account-model-channel-edit-channel-modal-flex-4"
+            >
+              <FormLabel data-testid="account-model-channel-edit-channel-modal-form-label-6">
+                {t('account_model:api_key')}
+              </FormLabel>
               {selectedProvider?.keyHelp && (
-                <Flex alignItems={'center'} fontSize={'xs'}>
-                  <Box>{'('}</Box>
-                  <Box mr={1}>{t('account_model:key_type')}</Box>
-                  <Box>{selectedProvider.keyHelp}</Box>
-                  <Box>{')'}</Box>
+                <Flex
+                  alignItems={'center'}
+                  fontSize={'xs'}
+                  data-testid="account-model-channel-edit-channel-modal-flex-5"
+                >
+                  <Box data-testid="account-model-channel-edit-channel-modal-box-13">{'('}</Box>
+                  <Box mr={1} data-testid="account-model-channel-edit-channel-modal-box-14">
+                    {t('account_model:key_type')}
+                  </Box>
+                  <Box data-testid="account-model-channel-edit-channel-modal-box-15">
+                    {selectedProvider.keyHelp}
+                  </Box>
+                  <Box data-testid="account-model-channel-edit-channel-modal-box-16">{')'}</Box>
                 </Flex>
               )}
             </Flex>
@@ -268,14 +339,24 @@ const EditChannelModal = ({
               type={'password'}
               placeholder={selectedProvider?.keyHelp || 'sk-1234567890'}
               autoComplete="new-password"
+              data-testid="account-model-channel-edit-channel-modal-input-el-3"
             />
           </Box>
         </ModalBody>
-        <ModalFooter>
-          <Button variant={'outline'} onClick={onClose} mr={4}>
+        <ModalFooter data-testid="account-model-channel-edit-channel-modal-modal-footer-1">
+          <Button
+            variant={'outline'}
+            onClick={onClose}
+            mr={4}
+            data-testid="account-model-channel-edit-channel-modal-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button variant={'primary'} onClick={handleSubmit(onSubmit)}>
+          <Button
+            variant={'primary'}
+            onClick={handleSubmit(onSubmit)}
+            data-testid="account-model-channel-edit-channel-modal-submit-btn"
+          >
             {isEdit ? t('common:Update') : t('common:new_create')}
           </Button>
         </ModalFooter>
@@ -285,6 +366,7 @@ const EditChannelModal = ({
           modelData={editModelData}
           onSuccess={refreshSystemModelList}
           onClose={() => setEditModelData(undefined)}
+          data-testid="account-model-channel-edit-channel-modal-modeleditmodal-moda"
         />
       )}
     </>
@@ -356,8 +438,15 @@ const MultipleSelect = ({ value = [], list = [], onSelect }: SelectProps) => {
   });
 
   return (
-    <Box ref={ref}>
-      <Menu autoSelect={false} isOpen={isOpen} strategy={'fixed'} matchWidth closeOnSelect={false}>
+    <Box ref={ref} data-testid="account-model-channel-edit-channel-modal-box-17">
+      <Menu
+        autoSelect={false}
+        isOpen={isOpen}
+        strategy={'fixed'}
+        matchWidth
+        closeOnSelect={false}
+        data-testid="account-model-channel-edit-channel-modal-menu-1"
+      >
         <Box
           position={'relative'}
           py={2}
@@ -383,8 +472,17 @@ const MultipleSelect = ({ value = [], list = [], onSelect }: SelectProps) => {
                   setSearch('');
                 }
               })}
+          data-testid="account-model-channel-edit-channel-modal-box-18"
         >
-          <MenuButton zIndex={0} position={'absolute'} bottom={0} left={0} right={0} top={0} />
+          <MenuButton
+            zIndex={0}
+            position={'absolute'}
+            bottom={0}
+            left={0}
+            right={0}
+            top={0}
+            data-testid="account-model-channel-edit-channel-modal-menu-btn-1"
+          />
           <Flex
             ref={BoxRef}
             position={'relative'}
@@ -394,13 +492,25 @@ const MultipleSelect = ({ value = [], list = [], onSelect }: SelectProps) => {
             pb={0}
             overflowY={'auto'}
             maxH={'200px'}
+            data-testid="account-model-channel-edit-channel-modal-flex-6"
           >
             {value.length === 0 ? (
-              <Box flex={'1 0 0'} color={'myGray.500'} fontSize={'xs'}>
+              <Box
+                flex={'1 0 0'}
+                color={'myGray.500'}
+                fontSize={'xs'}
+                data-testid="account-model-channel-edit-channel-modal-box-19"
+              >
                 {t('account_model:select_model_placeholder')}
               </Box>
             ) : (
-              <Flex flex={'1 0 0'} alignItems={'center'} gap={2} flexWrap={'wrap'}>
+              <Flex
+                flex={'1 0 0'}
+                alignItems={'center'}
+                gap={2}
+                flexWrap={'wrap'}
+                data-testid="account-model-channel-edit-channel-modal-flex-7"
+              >
                 {value.map((item) => (
                   <MyTag
                     key={item}
@@ -415,8 +525,9 @@ const MultipleSelect = ({ value = [], list = [], onSelect }: SelectProps) => {
                       e.stopPropagation();
                       copyData(item, t('account_model:copy_model_id_success'));
                     }}
+                    data-testid="account-model-channel-edit-channel-modal-tag-1"
                   >
-                    <Box>{item}</Box>
+                    <Box data-testid="account-model-channel-edit-channel-modal-box-20">{item}</Box>
                     <MyIcon
                       ml={0.5}
                       name={'common/closeLight'}
@@ -429,6 +540,7 @@ const MultipleSelect = ({ value = [], list = [], onSelect }: SelectProps) => {
                         e.stopPropagation();
                         onclickItem(item);
                       }}
+                      data-testid="account-model-channel-edit-channel-modal-icon-1"
                     />
                   </MyTag>
                 ))}
@@ -445,11 +557,18 @@ const MultipleSelect = ({ value = [], list = [], onSelect }: SelectProps) => {
                     onClick={(e) => {
                       e.stopPropagation();
                     }}
+                    data-testid="account-model-channel-edit-channel-modal-input-1"
                   />
                 )}
               </Flex>
             )}
-            <MyIcon name={'core/chat/chevronDown'} color={'myGray.600'} w={4} h={4} />
+            <MyIcon
+              name={'core/chat/chevronDown'}
+              color={'myGray.600'}
+              w={4}
+              h={4}
+              data-testid="account-model-channel-edit-channel-modal-icon-2"
+            />
           </Flex>
         </Box>
 
@@ -463,6 +582,7 @@ const MultipleSelect = ({ value = [], list = [], onSelect }: SelectProps) => {
           zIndex={99}
           maxH={'40vh'}
           overflowY={'auto'}
+          data-testid="account-model-channel-edit-channel-modal-menu-list-1"
         >
           {filterUnSelected.map((item, i) => {
             return (
@@ -476,9 +596,19 @@ const MultipleSelect = ({ value = [], list = [], onSelect }: SelectProps) => {
                 fontSize={'sm'}
                 gap={2}
                 {...menuItemStyles}
+                data-testid="account-model-channel-edit-channel-modal-menu-item-1"
               >
-                {item.icon && <MyAvatar src={item.icon} w={'1rem'} borderRadius={'0'} />}
-                <Box flex={'1 0 0'}>{item.label}</Box>
+                {item.icon && (
+                  <MyAvatar
+                    src={item.icon}
+                    w={'1rem'}
+                    borderRadius={'0'}
+                    data-testid="account-model-channel-edit-channel-modal-myavatar-el-1"
+                  />
+                )}
+                <Box flex={'1 0 0'} data-testid="account-model-channel-edit-channel-modal-box-21">
+                  {item.label}
+                </Box>
               </MenuItem>
             );
           })}

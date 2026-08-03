@@ -30,7 +30,12 @@ const RenderOutput = ({
   return (
     <>
       {addOutput && (
-        <DynamicOutputs nodeId={nodeId} outputs={filterAddOutput} addOutput={addOutput} />
+        <DynamicOutputs
+          nodeId={nodeId}
+          outputs={filterAddOutput}
+          addOutput={addOutput}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-335"
+        />
       )}
       <>
         {flowOutputList.map((output, i) => {
@@ -49,8 +54,13 @@ const RenderOutput = ({
               _notLast={{
                 mb: i !== flowOutputList.length - 1 ? 4 : 0
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-337"
             >
-              <OutputLabel nodeId={nodeId} output={output} />
+              <OutputLabel
+                nodeId={nodeId}
+                output={output}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-338"
+              />
             </FormLabel>
           );
         })}

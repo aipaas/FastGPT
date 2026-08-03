@@ -15,15 +15,28 @@ const Content = () => {
   const canWrite = Boolean(skillDetail?.permission?.hasWritePer);
 
   return (
-    <Box flex={1} display="flex" flexDirection="column" minH={0}>
+    <Box
+      flex={1}
+      display="flex"
+      flexDirection="column"
+      minH={0}
+      data-testid="dashboard-skill-detail-content-box-1"
+    >
       {/* Config Tab */}
       <Box
         flex={1}
         minH={0}
         display={currentTab === TabEnum.config ? 'flex' : 'none'}
         flexDirection="column"
+        data-testid="dashboard-skill-detail-content-box-2"
       >
-        {skillId && <AgentSkillEditor skillId={skillId} canWrite={canWrite} />}
+        {skillId && (
+          <AgentSkillEditor
+            skillId={skillId}
+            canWrite={canWrite}
+            data-testid="dashboard-skill-detail-content-agentskilleditor-editor-1"
+          />
+        )}
       </Box>
       {/* Preview Tab */}
       <Box
@@ -34,8 +47,9 @@ const Content = () => {
         borderRadius={'8px'}
         border={'1px solid #EBEDF0'}
         overflow={'hidden'}
+        data-testid="dashboard-skill-detail-content-box-3"
       >
-        <SkillPreview />
+        <SkillPreview data-testid="dashboard-skill-detail-content-skillpreview-preview-1" />
       </Box>
     </Box>
   );

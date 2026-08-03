@@ -51,36 +51,69 @@ const ExtractFieldModal = ({
       title={t('common:core.module.extract.Field Setting Title')}
       onClose={onClose}
       w={['90vw', '500px']}
+      data-testid="app-detail-workflow-components-flow-nodes-node-extract-extra"
     >
-      <ModalBody>
-        <Flex mt={2} alignItems={'center'}>
-          <Flex alignItems={'center'} flex={['1 0 80px', '1 0 100px']}>
-            <FormLabel>{t('common:core.module.extract.Required')}</FormLabel>
+      <ModalBody data-testid="app-detail-workflow-components-flow-nodes-node-extract--2">
+        <Flex
+          mt={2}
+          alignItems={'center'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--3"
+        >
+          <Flex
+            alignItems={'center'}
+            flex={['1 0 80px', '1 0 100px']}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--4"
+          >
+            <FormLabel data-testid="app-detail-workflow-components-flow-nodes-node-extract--5">
+              {t('common:core.module.extract.Required')}
+            </FormLabel>
             <QuestionTip
               ml={1}
               label={t('common:core.module.extract.Required Description')}
+              data-testid="app-detail-workflow-components-flow-nodes-node-extract--6"
             ></QuestionTip>
           </Flex>
-          <Switch {...register('required')} />
+          <Switch
+            {...register('required')}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--7"
+          />
         </Flex>
         {required && (
-          <Flex mt={5} alignItems={'center'}>
-            <FormLabel flex={['0 0 80px', '0 0 100px']}>
+          <Flex
+            mt={5}
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--8"
+          >
+            <FormLabel
+              flex={['0 0 80px', '0 0 100px']}
+              data-testid="app-detail-workflow-components-flow-nodes-node-extract--9"
+            >
               {t('common:core.module.Default value')}
             </FormLabel>
             <Input
               bg={'myGray.50'}
               placeholder={t('common:core.module.Default value placeholder')}
               {...register('defaultValue')}
+              data-testid="app-detail-workflow-components-flow-nodes-node-extract--10"
             />
           </Flex>
         )}
 
-        <Flex alignItems={'center'} mt={5}>
-          <FormLabel flex={['0 0 80px', '0 0 100px']}>
+        <Flex
+          alignItems={'center'}
+          mt={5}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--11"
+        >
+          <FormLabel
+            flex={['0 0 80px', '0 0 100px']}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--12"
+          >
             {t('common:core.module.Data Type')}
           </FormLabel>
-          <Box flex={'1 0 0'}>
+          <Box
+            flex={'1 0 0'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--13"
+          >
             <MySelect<string>
               list={toolValueTypeList}
               value={valueType}
@@ -91,34 +124,56 @@ const ExtractFieldModal = ({
           </Box>
         </Flex>
 
-        <Flex mt={5} alignItems={'center'}>
-          <FormLabel flex={['0 0 80px', '0 0 100px']}>{t('common:field_name')}</FormLabel>
+        <Flex
+          mt={5}
+          alignItems={'center'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--14"
+        >
+          <FormLabel
+            flex={['0 0 80px', '0 0 100px']}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--15"
+          >
+            {t('common:field_name')}
+          </FormLabel>
           <Input
             bg={'myGray.50'}
             placeholder="name/age/sql"
             maxLength={100}
             {...register('key', { required: true })}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--16"
           />
         </Flex>
-        <Flex mt={5} alignItems={'center'}>
-          <FormLabel flex={['0 0 80px', '0 0 100px']}>
+        <Flex
+          mt={5}
+          alignItems={'center'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--17"
+        >
+          <FormLabel
+            flex={['0 0 80px', '0 0 100px']}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--18"
+          >
             {t('common:core.module.Field Description')}
           </FormLabel>
           <Input
             bg={'myGray.50'}
             placeholder={t('common:core.module.extract.Field Description Placeholder')}
             {...register('desc', { required: true })}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--19"
           />
         </Flex>
         {(valueType === 'string' || valueType === 'number') && (
-          <Box mt={5}>
-            <Flex alignItems={'center'}>
-              <FormLabel>
+          <Box mt={5} data-testid="app-detail-workflow-components-flow-nodes-node-extract--20">
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-extract--21"
+            >
+              <FormLabel data-testid="app-detail-workflow-components-flow-nodes-node-extract--22">
                 {t('common:core.module.extract.Enum Value')} ({t('common:choosable')})
               </FormLabel>
               <QuestionTip
                 ml={1}
                 label={t('common:core.module.extract.Enum Description')}
+                data-testid="app-detail-workflow-components-flow-nodes-node-extract--23"
               ></QuestionTip>
             </Flex>
 
@@ -127,13 +182,19 @@ const ExtractFieldModal = ({
               bg={'myGray.50'}
               placeholder={'apple\npeach\nwatermelon'}
               {...register('enum')}
+              data-testid="app-detail-workflow-components-flow-nodes-node-extract--24"
             />
           </Box>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button onClick={handleSubmit(onSubmit)}>{t('common:Confirm')}</Button>
+      <ModalFooter data-testid="app-detail-workflow-components-flow-nodes-node-extract--25">
+        <Button
+          onClick={handleSubmit(onSubmit)}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--26"
+        >
+          {t('common:Confirm')}
+        </Button>
       </ModalFooter>
     </MyModal>
   );

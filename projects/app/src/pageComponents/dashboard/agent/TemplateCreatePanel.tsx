@@ -117,12 +117,14 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
       borderColor={'myGray.200'}
       pb={isCollapsed ? 2 : 5}
       mb={isCollapsed ? 3 : 5}
+      data-testid="dashboard-agent-template-create-panel-box-1"
     >
       <Flex
         mb={isCollapsed ? 0 : 5}
         transition={'all 0.2s ease-in-out'}
         justifyContent={'space-between'}
         alignItems={'center'}
+        data-testid="dashboard-agent-template-create-panel-flex-1"
       >
         <Box
           color={'myGray.900'}
@@ -130,21 +132,33 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
           fontWeight={'medium'}
           lineHeight="26px"
           letterSpacing="0.15px"
+          data-testid="dashboard-agent-template-create-panel-box-2"
         >
           {t('app:create_from_template')}
         </Box>
-        <Flex gap={4} alignItems={'center'}>
+        <Flex
+          gap={4}
+          alignItems={'center'}
+          data-testid="dashboard-agent-template-create-panel-flex-2"
+        >
           {!isCollapsed && !!templateData?.total && templateData.total > 12 && (
             <Button
               size={'sm'}
               variant={'transparentBase'}
               color={'primary.600'}
               fontSize={'mini'}
-              leftIcon={<MyIcon name={'common/refresh'} w={4} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/refresh'}
+                  w={4}
+                  data-testid="dashboard-agent-template-create-panel-icon-1"
+                />
+              }
               onClick={() => {
                 const currentIds = templateData?.list.map((item) => item.templateId);
                 fetchTemplates(currentIds);
               }}
+              data-testid="dashboard-agent-template-create-panel-btn-1"
             >
               {t('app:refresh_templates')}
             </Button>
@@ -155,9 +169,14 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
             size={'sm'}
             fontSize={'mini'}
             leftIcon={
-              <MyIcon name={isCollapsed ? 'core/chat/chevronDown' : 'core/chat/chevronUp'} w={4} />
+              <MyIcon
+                name={isCollapsed ? 'core/chat/chevronDown' : 'core/chat/chevronUp'}
+                w={4}
+                data-testid="dashboard-agent-template-create-panel-icon-2"
+              />
             }
             onClick={() => setIsCollapsed(!isCollapsed)}
+            data-testid="dashboard-agent-template-create-panel-btn-2"
           >
             {isCollapsed ? t('app:show_templates') : t('app:hide_templates')}
           </Button>
@@ -169,6 +188,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
         animateOpacity
         transition={{ enter: { duration: 0.2 }, exit: { duration: 0.2 } }}
         style={{ overflow: 'visible' }}
+        data-testid="dashboard-agent-template-create-panel-collapse-col-1"
       >
         <Box
           display={'grid'}
@@ -180,6 +200,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
             'repeat(4, 1fr) 160px'
           ]}
           gap={5}
+          data-testid="dashboard-agent-template-create-panel-box-3"
         >
           {isFetchingTemplates && !templateData?.list?.length
             ? Array.from({ length: randomNumber }).map((_, index) => (
@@ -190,12 +211,32 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                   borderRadius={'10px'}
                   border={'1px solid'}
                   borderColor={'myGray.200'}
+                  data-testid="dashboard-agent-template-create-panel-box-4"
                 >
-                  <Flex alignItems={'center'} gap={2} mb={2}>
-                    <SkeletonCircle size={'40px'} />
-                    <Flex flexDirection={'column'} gap={2} flex={1}>
-                      <Skeleton height={4} />
-                      <Skeleton height={4} />
+                  <Flex
+                    alignItems={'center'}
+                    gap={2}
+                    mb={2}
+                    data-testid="dashboard-agent-template-create-panel-flex-3"
+                  >
+                    <SkeletonCircle
+                      size={'40px'}
+                      data-testid="dashboard-agent-template-create-panel-skeletoncircle-el-1"
+                    />
+                    <Flex
+                      flexDirection={'column'}
+                      gap={2}
+                      flex={1}
+                      data-testid="dashboard-agent-template-create-panel-flex-4"
+                    >
+                      <Skeleton
+                        height={4}
+                        data-testid="dashboard-agent-template-create-panel-skeleton-el-1"
+                      />
+                      <Skeleton
+                        height={4}
+                        data-testid="dashboard-agent-template-create-panel-skeleton-el-2"
+                      />
                     </Flex>
                   </Flex>
                 </Box>
@@ -236,6 +277,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                     display={'flex'}
                     gap={2}
                     alignItems={'center'}
+                    data-testid="dashboard-agent-template-create-panel-box-1-1"
                   >
                     <Flex
                       className="template-content"
@@ -243,9 +285,21 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                       alignItems={'center'}
                       transition={'filter 0.1s ease-in-out'}
                       w={'full'}
+                      data-testid="dashboard-agent-template-create-panel-flex-5"
                     >
-                      <Avatar src={item.avatar} w={10} h={10} borderRadius={'4px'} />
-                      <Box flex={1} minW={0} h={12}>
+                      <Avatar
+                        src={item.avatar}
+                        w={10}
+                        h={10}
+                        borderRadius={'4px'}
+                        data-testid="dashboard-agent-template-create-panel-avatar-1"
+                      />
+                      <Box
+                        flex={1}
+                        minW={0}
+                        h={12}
+                        data-testid="dashboard-agent-template-create-panel-box-5"
+                      >
                         <Flex
                           fontSize={'16px'}
                           fontWeight={'medium'}
@@ -253,9 +307,20 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                           alignItems={'center'}
                           gap={1}
                           justifyContent={'space-between'}
+                          data-testid="dashboard-agent-template-create-panel-flex-6"
                         >
-                          <Flex alignItems={'center'} gap={'7px'} flex={1} minW={0}>
-                            <Box className="textEllipsis2" whiteSpace={'nowrap'}>
+                          <Flex
+                            alignItems={'center'}
+                            gap={'7px'}
+                            flex={1}
+                            minW={0}
+                            data-testid="dashboard-agent-template-create-panel-flex-7"
+                          >
+                            <Box
+                              className="textEllipsis2"
+                              whiteSpace={'nowrap'}
+                              data-testid="dashboard-agent-template-create-panel-box-6"
+                            >
                               {item.name}
                             </Box>
                             {item.isPromoted && (
@@ -264,6 +329,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                                 bgGradient={'linear(201deg, #E6B3FF 13.74%, #006AFF 89.76%)'}
                                 borderRadius={'full'}
                                 flexShrink={0}
+                                data-testid="dashboard-agent-template-create-panel-box-7"
                               >
                                 <Box
                                   px={1.5}
@@ -271,6 +337,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                                   bg={'myGray.25'}
                                   borderRadius={'full'}
                                   color={'myGray.900'}
+                                  data-testid="dashboard-agent-template-create-panel-box-8"
                                 >
                                   {t('app:template.recommended')}
                                 </Box>
@@ -284,6 +351,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                             w={4}
                             color={'myGray.900'}
                             flexShrink={0}
+                            data-testid="dashboard-agent-template-create-panel-icon-3"
                           />
                         </Flex>
                         <Box
@@ -292,6 +360,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                           color={'myGray.500'}
                           noOfLines={1}
                           mt={0.5}
+                          data-testid="dashboard-agent-template-create-panel-box-9"
                         >
                           {(item.isPromoted ? item.recommendText || item.intro : item.intro) ||
                             t('app:templateMarket.no_intro')}
@@ -311,6 +380,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                       bg={' linear-gradient(180deg, rgba(255, 255, 255, 0.00) 0%, #FFF 100%)'}
                       transition={'opacity 0.1s ease-in-out'}
                       cursor={'pointer'}
+                      data-testid="dashboard-agent-template-create-panel-flex-8"
                     >
                       <Flex
                         fontSize={'14px'}
@@ -322,6 +392,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
                         _hover={{
                           bg: 'rgba(17, 24, 36, 0.05)'
                         }}
+                        data-testid="dashboard-agent-template-create-panel-flex-9"
                       >
                         {t('app:templateMarket.Use')}
                       </Flex>
@@ -348,6 +419,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
             onMouseLeave={() => setIsHoverMoreButton(false)}
             minH={20}
             maxW={160}
+            data-testid="dashboard-agent-template-create-panel-box-10"
           >
             <Box
               as="img"
@@ -357,6 +429,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
               position={'absolute'}
               transition="transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)"
               transform={isHoverMoreButton ? 'scale(1.2)' : 'scale(1.1)'}
+              data-testid="dashboard-agent-template-create-panel-box-11"
             />
             <Box
               position={'relative'}
@@ -366,6 +439,7 @@ const TemplateCreatePanel = ({ type }: { type: AppTypeEnum | 'all' }) => {
               color={'myGray.600'}
               fontWeight={'medium'}
               ml={1}
+              data-testid="dashboard-agent-template-create-panel-box-12"
             >
               {t('common:More')}
             </Box>

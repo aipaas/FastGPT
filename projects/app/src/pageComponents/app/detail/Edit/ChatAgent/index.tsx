@@ -65,7 +65,13 @@ const AgentEdit = () => {
   );
 
   return (
-    <Flex h={'100%'} flexDirection={'column'} pl={'16px'} pr={[3, 3]}>
+    <Flex
+      h={'100%'}
+      flexDirection={'column'}
+      pl={'16px'}
+      pr={[3, 3]}
+      data-testid="app-detail-edit-chat-agent-index-flex-1"
+    >
       <Header
         appForm={appForm}
         forbiddenSaveSnapshot={forbiddenSaveSnapshot}
@@ -75,14 +81,32 @@ const AgentEdit = () => {
         saveSnapshot={saveSnapshot}
         form2WorkflowFn={agentForm2AppWorkflow}
         form2AppWorkflowFn={appWorkflow2AgentForm}
+        data-testid="app-detail-edit-chat-agent-index-header-1"
       />
       {currentTab === TabEnum.appEdit ? (
-        <Edit appForm={appForm} setAppForm={setAppForm} setPast={setPast} />
+        <Edit
+          appForm={appForm}
+          setAppForm={setAppForm}
+          setPast={setPast}
+          data-testid="app-detail-edit-chat-agent-index-edit-el-1"
+        />
       ) : (
-        <Box flex={'1 0 0'} h={0} mt={[4, 0]} mb={[2, 4]}>
-          {currentTab === TabEnum.dashboard && <Dashboard />}
-          {currentTab === TabEnum.publish && <PublishChannel />}
-          {currentTab === TabEnum.logs && <Logs />}
+        <Box
+          flex={'1 0 0'}
+          h={0}
+          mt={[4, 0]}
+          mb={[2, 4]}
+          data-testid="app-detail-edit-chat-agent-index-box-1"
+        >
+          {currentTab === TabEnum.dashboard && (
+            <Dashboard data-testid="app-detail-edit-chat-agent-index-dashboard-el-1" />
+          )}
+          {currentTab === TabEnum.publish && (
+            <PublishChannel data-testid="app-detail-edit-chat-agent-index-publishchannel-el-1" />
+          )}
+          {currentTab === TabEnum.logs && (
+            <Logs data-testid="app-detail-edit-chat-agent-index-logs-el-1" />
+          )}
         </Box>
       )}
     </Flex>

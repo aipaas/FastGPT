@@ -86,15 +86,23 @@ const CreateSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
         title={t('skill:create_skill')}
         w={'600px'}
         closeOnOverlayClick={false}
+        data-testid="dashboard-skill-create-skill-modal-modal-1"
       >
-        <ModalBody>
+        <ModalBody data-testid="dashboard-skill-create-skill-modal-modal-body-1">
           {/* 图标 & 名称 */}
-          <Box mb={5}>
-            <FormLabel required mb={2.5}>
+          <Box mb={5} data-testid="dashboard-skill-create-skill-modal-box-1">
+            <FormLabel
+              required
+              mb={2.5}
+              data-testid="dashboard-skill-create-skill-modal-form-label-1"
+            >
               {t('common:app_icon_and_name')}
             </FormLabel>
-            <Flex alignItems={'center'}>
-              <MyTooltip label={t('common:set_avatar')}>
+            <Flex alignItems={'center'} data-testid="dashboard-skill-create-skill-modal-flex-1">
+              <MyTooltip
+                label={t('common:set_avatar')}
+                data-testid="dashboard-skill-create-skill-modal-tooltip-1"
+              >
                 <Flex
                   borderRadius={'6px'}
                   w={10}
@@ -106,24 +114,47 @@ const CreateSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
                   mr={2.5}
                   cursor={'pointer'}
                   onClick={handleAvatarSelectorOpen}
+                  data-testid="dashboard-skill-create-skill-modal-flex-2"
                 >
-                  <Avatar src={avatar} borderRadius={'4.667px'} />
+                  <Avatar
+                    src={avatar}
+                    borderRadius={'4.667px'}
+                    data-testid="dashboard-skill-create-skill-modal-avatar-1"
+                  />
                 </Flex>
               </MyTooltip>
-              <Input flex={1} h={'34px'} {...register('name', { required: true })} />
+              <Input
+                flex={1}
+                h={'34px'}
+                {...register('name', { required: true })}
+                data-testid="dashboard-skill-create-skill-modal-input-el-1"
+              />
             </Flex>
           </Box>
 
           {/* 介绍 */}
-          <Box mb={5}>
-            <FormLabel mb={2.5}>{t('skill:skill_intro_label')}</FormLabel>
-            <Textarea {...register('intro')} rows={3} resize={'vertical'} />
+          <Box mb={5} data-testid="dashboard-skill-create-skill-modal-box-2">
+            <FormLabel mb={2.5} data-testid="dashboard-skill-create-skill-modal-form-label-2">
+              {t('skill:skill_intro_label')}
+            </FormLabel>
+            <Textarea
+              {...register('intro')}
+              rows={3}
+              resize={'vertical'}
+              data-testid="dashboard-skill-create-skill-modal-textarea-el-1"
+            />
           </Box>
 
           {/* Skill 需求 */}
-          <Box>
-            <Flex alignItems={'center'} mb={2.5}>
-              <FormLabel required>{t('skill:skill_requirement_label')}</FormLabel>
+          <Box data-testid="dashboard-skill-create-skill-modal-box-3">
+            <Flex
+              alignItems={'center'}
+              mb={2.5}
+              data-testid="dashboard-skill-create-skill-modal-flex-3"
+            >
+              <FormLabel required data-testid="dashboard-skill-create-skill-modal-form-label-3">
+                {t('skill:skill_requirement_label')}
+              </FormLabel>
               <MyPopover
                 trigger={'hover'}
                 placement={'right-start'}
@@ -131,14 +162,30 @@ const CreateSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
                 p={0}
                 w={'320px'}
                 Trigger={
-                  <Box ml={1} display={'inline-flex'} alignItems={'center'} cursor={'default'}>
-                    <MyIcon name={'help' as any} w={'16px'} color={'myGray.500'} />
+                  <Box
+                    ml={1}
+                    display={'inline-flex'}
+                    alignItems={'center'}
+                    cursor={'default'}
+                    data-testid="dashboard-skill-create-skill-modal-box-4"
+                  >
+                    <MyIcon
+                      name={'help' as any}
+                      w={'16px'}
+                      color={'myGray.500'}
+                      data-testid="dashboard-skill-create-skill-modal-icon-1"
+                    />
                   </Box>
                 }
               >
                 {() => (
-                  <Box p={'12px'}>
-                    <Box fontSize={'xs'} color={'#333'} mb={2}>
+                  <Box p={'12px'} data-testid="dashboard-skill-create-skill-modal-box-5">
+                    <Box
+                      fontSize={'xs'}
+                      color={'#333'}
+                      mb={2}
+                      data-testid="dashboard-skill-create-skill-modal-box-6"
+                    >
                       {t('skill:skill_requirement_tooltip_title')}
                     </Box>
                     <Box
@@ -149,6 +196,7 @@ const CreateSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
                       p={'10px'}
                       whiteSpace={'pre-wrap'}
                       cursor={'default'}
+                      data-testid="dashboard-skill-create-skill-modal-box-7"
                     >
                       {t('skill:skill_requirement_tooltip_example')}
                     </Box>
@@ -161,19 +209,28 @@ const CreateSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
               onChange={(e) => setValue('requirement', e.target.value)}
               minH={'200px'}
               resize={'vertical'}
+              data-testid="dashboard-skill-create-skill-modal-textarea-1"
             />
           </Box>
         </ModalBody>
-        <ModalFooter gap={2}>
-          <Button variant={'whiteBase'} onClick={onClose}>
+        <ModalFooter gap={2} data-testid="dashboard-skill-create-skill-modal-modal-footer-1">
+          <Button
+            variant={'whiteBase'}
+            onClick={onClose}
+            data-testid="dashboard-skill-create-skill-modal-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button isLoading={isCreating} onClick={handleSubmit((data) => onCreate(data))}>
+          <Button
+            isLoading={isCreating}
+            onClick={handleSubmit((data) => onCreate(data))}
+            data-testid="dashboard-skill-create-skill-modal-submit-btn"
+          >
             {t('common:Confirm')}
           </Button>
         </ModalFooter>
       </MyModal>
-      <AvatarUploader />
+      <AvatarUploader data-testid="dashboard-skill-create-skill-modal-avatar-uploader-1" />
     </>
   );
 };

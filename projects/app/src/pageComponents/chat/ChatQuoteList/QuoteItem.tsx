@@ -40,8 +40,14 @@ const QuoteItem = ({
         borderTopColor: 'myGray.50',
         '& .hover-data': { visibility: 'visible' }
       }}
+      data-testid="chat-chat-quote-list-quote-item-box-1"
     >
-      <Flex gap={2} alignItems={'center'} mb={2}>
+      <Flex
+        gap={2}
+        alignItems={'center'}
+        mb={2}
+        data-testid="chat-chat-quote-list-quote-item-flex-1"
+      >
         <Box
           alignItems={'center'}
           fontSize={'xs'}
@@ -55,6 +61,7 @@ const QuoteItem = ({
           overflow={'hidden'}
           display={'inline-flex'}
           height={6}
+          data-testid="chat-chat-quote-list-quote-item-box-2"
         >
           <Flex
             color={'myGray.500'}
@@ -66,34 +73,47 @@ const QuoteItem = ({
             alignItems={'center'}
             mr={1}
             flexShrink={0}
+            data-testid="chat-chat-quote-list-quote-item-flex-2"
           >
             {index + 1}
           </Flex>
-          <Flex px={1.5}>
-            <MyIcon name={icon as any} mr={1} flexShrink={0} w={'12px'} />
+          <Flex px={1.5} data-testid="chat-chat-quote-list-quote-item-flex-3">
+            <MyIcon
+              name={icon as any}
+              mr={1}
+              flexShrink={0}
+              w={'12px'}
+              data-testid="chat-chat-quote-list-quote-item-icon-1"
+            />
             <Box
               className={'textEllipsis'}
               wordBreak={'break-all'}
               flex={'1 0 0'}
               fontSize={'mini'}
               color={'myGray.900'}
+              data-testid="chat-chat-quote-list-quote-item-box-3"
             >
               {sourceName}
             </Box>
           </Flex>
         </Box>
         {score && !isDeleted && (
-          <Box className="hover-data" visibility={'hidden'} flexShrink={0}>
-            <ScoreTag {...score} />
+          <Box
+            className="hover-data"
+            visibility={'hidden'}
+            flexShrink={0}
+            data-testid="chat-chat-quote-list-quote-item-box-4"
+          >
+            <ScoreTag {...score} data-testid="chat-chat-quote-list-quote-item-scoretag-el-1" />
           </Box>
         )}
       </Flex>
       {!isDeleted ? (
         <>
-          <Markdown source={q} />
+          <Markdown source={q} data-testid="chat-chat-quote-list-quote-item-markdown-1" />
           {!!a && (
-            <Box>
-              <Markdown source={a} />
+            <Box data-testid="chat-chat-quote-list-quote-item-box-5">
+              <Markdown source={a} data-testid="chat-chat-quote-list-quote-item-markdown-2" />
             </Box>
           )}
         </>
@@ -105,8 +125,15 @@ const QuoteItem = ({
           py={2}
           bg={'#FAFAFA'}
           color={'myGray.500'}
+          data-testid="chat-chat-quote-list-quote-item-flex-4"
         >
-          <MyIcon name="common/info" w={'14px'} mr={1} color={'myGray.500'} />
+          <MyIcon
+            name="common/info"
+            w={'14px'}
+            mr={1}
+            color={'myGray.500'}
+            data-testid="chat-chat-quote-list-quote-item-commoninfo-icon"
+          />
           {t('chat:chat.quote.deleted')}
         </Flex>
       )}
@@ -117,8 +144,12 @@ const QuoteItem = ({
         right={5}
         gap={1.5}
         visibility={'hidden'}
+        data-testid="chat-chat-quote-list-quote-item-flex-5"
       >
-        <MyTooltip label={t('common:core.dataset.Quote Length')}>
+        <MyTooltip
+          label={t('common:core.dataset.Quote Length')}
+          data-testid="chat-chat-quote-list-quote-item-tooltip-1"
+        >
           <Flex
             alignItems={'center'}
             fontSize={'10px'}
@@ -131,12 +162,19 @@ const QuoteItem = ({
             boxShadow={
               '0px 1px 2px 0px rgba(19, 51, 107, 0.05), 0px 0px 1px 0px rgba(19, 51, 107, 0.08)'
             }
+            data-testid="chat-chat-quote-list-quote-item-flex-6"
           >
-            <MyIcon name="common/text/t" w={'14px'} mr={1} color={'myGray.500'} />
+            <MyIcon
+              name="common/text/t"
+              w={'14px'}
+              mr={1}
+              color={'myGray.500'}
+              data-testid="chat-chat-quote-list-quote-item-commontextt-icon"
+            />
             {q.length + (a?.length || 0)}
           </Flex>
         </MyTooltip>
-        <MyTooltip label={t('common:Copy')}>
+        <MyTooltip label={t('common:Copy')} data-testid="chat-chat-quote-list-quote-item-tooltip-2">
           <Flex
             alignItems={'center'}
             fontSize={'10px'}
@@ -153,8 +191,14 @@ const QuoteItem = ({
             onClick={() => {
               copyData(q + '\n' + a);
             }}
+            data-testid="chat-chat-quote-list-quote-item-flex-7"
           >
-            <MyIcon name="copy" w={'14px'} color={'myGray.500'} />
+            <MyIcon
+              name="copy"
+              w={'14px'}
+              color={'myGray.500'}
+              data-testid="chat-chat-quote-list-quote-item-copy-icon"
+            />
           </Flex>
         </MyTooltip>
       </Flex>

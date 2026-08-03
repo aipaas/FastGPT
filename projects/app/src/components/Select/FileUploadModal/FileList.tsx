@@ -16,16 +16,24 @@ const FileList: React.FC<FileListProps> = ({ files, onRemoveFile, disabled = fal
   }
 
   return (
-    <VStack spacing={2} align="stretch">
+    <VStack spacing={2} align="stretch" data-testid="select-file-upload-modal-file-list-vstack-1">
       {/* 文件网格列表 */}
-      <Box maxH="400px" overflowY="auto">
-        <Grid templateColumns="repeat(auto-fill, minmax(280px, 1fr))" gap={2}>
+      <Box maxH="400px" overflowY="auto" data-testid="select-file-upload-modal-file-list-box-1">
+        <Grid
+          templateColumns="repeat(auto-fill, minmax(280px, 1fr))"
+          gap={2}
+          data-testid="select-file-upload-modal-file-list-grid-1"
+        >
           {files.map((fileItem) => (
-            <GridItem key={fileItem.id}>
+            <GridItem
+              key={fileItem.id}
+              data-testid="select-file-upload-modal-file-list-grid-item-1"
+            >
               <FileItemComponent
                 fileItem={fileItem}
                 onRemove={() => onRemoveFile?.(fileItem.id)}
                 disabled={disabled}
+                data-testid="select-file-upload-modal-file-list-fileitemcomponent-item-1"
               />
             </GridItem>
           ))}

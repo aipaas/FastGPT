@@ -75,24 +75,48 @@ const HeaderTagPopOver = () => {
               boxShadow: '0px 0px 0px 2.4px rgba(51, 112, 255, 0.15)',
               borderColor: 'primary.300'
             }}
+            data-testid="dataset-detail-refined-collection-card-header-tag-pop-over-f"
           >
-            <Flex flex={'1 0 0'}>
+            <Flex
+              flex={'1 0 0'}
+              data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-2"
+            >
               {t('dataset:tag.tags')}
-              <Box as={'span'}>
+              <Box
+                as={'span'}
+                data-testid="dataset-detail-refined-collection-card-header-tag-pop-over-b"
+              >
                 {checkedTags.length > 0 && (
-                  <Box ml={1} fontSize={'xs'} color={'myGray.600'}>
+                  <Box
+                    ml={1}
+                    fontSize={'xs'}
+                    color={'myGray.600'}
+                    data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-11"
+                  >
                     {`(${checkedTags.length})`}
                   </Box>
                 )}
               </Box>
             </Flex>
-            <MyIcon name={'core/chat/chevronDown'} w={'14px'} />
+            <MyIcon
+              name={'core/chat/chevronDown'}
+              w={'14px'}
+              data-testid="dataset-detail-refined-collection-card-header-tag-pop-over-i"
+            />
           </Flex>
         }
       >
         {({ onClose }) => (
-          <MyBox isLoading={isCreateCollectionTagLoading} onClick={(e) => e.stopPropagation()}>
-            <Box px={1.5} pt={1.5}>
+          <MyBox
+            isLoading={isCreateCollectionTagLoading}
+            onClick={(e) => e.stopPropagation()}
+            data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-3"
+          >
+            <Box
+              px={1.5}
+              pt={1.5}
+              data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-4"
+            >
               <Input
                 pl={2}
                 h={8}
@@ -100,10 +124,17 @@ const HeaderTagPopOver = () => {
                 value={searchTagKey}
                 placeholder={t('dataset:tag.searchOrAddTag')}
                 onChange={(e) => setSearchTagKey(e.target.value)}
+                data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-12"
               />
             </Box>
 
-            <Box my={1} px={1.5} maxH={'240px'} overflow={'auto'}>
+            <Box
+              my={1}
+              px={1.5}
+              maxH={'240px'}
+              overflow={'auto'}
+              data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-5"
+            >
               {searchTagKey &&
                 !searchDatasetTagsResult.map((item) => item.tag).includes(searchTagKey) && (
                   <Flex
@@ -114,9 +145,18 @@ const HeaderTagPopOver = () => {
                     _hover={{ bg: '#1118240D', color: 'primary.700' }}
                     borderRadius={'xs'}
                     onClick={() => onCreateCollectionTag(searchTagKey)}
+                    data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-13"
                   >
-                    <MyIcon name={'common/addLight'} w={'16px'} />
-                    <Box ml={2} py={2}>
+                    <MyIcon
+                      name={'common/addLight'}
+                      w={'16px'}
+                      data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-14"
+                    />
+                    <Box
+                      ml={2}
+                      py={2}
+                      data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-6"
+                    >
                       {t('dataset:tag.add') + ` "${searchTagKey}"`}
                     </Box>
                   </Flex>
@@ -148,6 +188,7 @@ const HeaderTagPopOver = () => {
                       e.preventDefault();
                       checkTags(item);
                     }}
+                    data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-15"
                   >
                     <Checkbox
                       isChecked={checkedTags.includes(item._id)}
@@ -155,14 +196,30 @@ const HeaderTagPopOver = () => {
                         checkTags(item);
                       }}
                       size={'md'}
-                      icon={<MyIcon name={'common/check'} w={'12px'} />}
+                      icon={
+                        <MyIcon
+                          name={'common/check'}
+                          w={'12px'}
+                          data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-16"
+                        />
+                      }
+                      data-testid="dataset-detail-refined-collection-card-header-tag-pop-over-c"
                     />
-                    <Box ml={2}>{item.tag}</Box>
+                    <Box
+                      ml={2}
+                      data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-7"
+                    >
+                      {item.tag}
+                    </Box>
                   </Flex>
                 );
               })}
             </Box>
-            <Flex borderTop={'1px solid #E8EBF0'} color={'myGray.600'}>
+            <Flex
+              borderTop={'1px solid #E8EBF0'}
+              color={'myGray.600'}
+              data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-17"
+            >
               <Button
                 w={'full'}
                 fontSize={'sm'}
@@ -178,7 +235,11 @@ const HeaderTagPopOver = () => {
               >
                 {t('dataset:tag.cancel')}
               </Button>
-              <Box w={'1px'} bg={'myGray.200'}></Box>
+              <Box
+                w={'1px'}
+                bg={'myGray.200'}
+                data-testid="dataset-detail-refined-collection-card-header-tag-pop-o-9"
+              ></Box>
               <Button
                 w={'full'}
                 fontSize={'sm'}
@@ -202,6 +263,7 @@ const HeaderTagPopOver = () => {
             onCloseTagManageModal();
             if (refresh) getData(1);
           }}
+          data-testid="dataset-detail-refined-collection-card-header-tag-pop-over-t"
         />
       )}
     </>

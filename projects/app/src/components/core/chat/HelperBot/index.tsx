@@ -366,7 +366,13 @@ const ChatBox = ({ type, metadata, onApply, ChatBoxRef, ...props }: HelperBotPro
   }, []);
 
   return (
-    <MyBox display={'flex'} flexDirection={'column'} h={'100%'} position={'relative'}>
+    <MyBox
+      display={'flex'}
+      flexDirection={'column'}
+      h={'100%'}
+      position={'relative'}
+      data-testid="core-chat-helper-bot-index-box-1"
+    >
       <ScrollData
         ScrollContainerRef={ScrollContainerRef}
         flex={'1 0 0'}
@@ -375,6 +381,7 @@ const ChatBox = ({ type, metadata, onApply, ChatBoxRef, ...props }: HelperBotPro
         overflow={'overlay'}
         px={[4, 0]}
         pb={3}
+        data-testid="core-chat-helper-bot-index-scroll-data-1"
       >
         {chatRecords.map((item, index) => (
           <Box
@@ -386,14 +393,18 @@ const ChatBox = ({ type, metadata, onApply, ChatBoxRef, ...props }: HelperBotPro
             _notLast={{
               mb: 2
             }}
+            data-testid="core-chat-helper-bot-index-box-1-1"
           >
-            {item.obj === ChatRoleEnum.Human && <HumanItem chat={item} />}
+            {item.obj === ChatRoleEnum.Human && (
+              <HumanItem chat={item} data-testid="core-chat-helper-bot-index-humanitem-item-1" />
+            )}
             {item.obj === ChatRoleEnum.AI && (
               <AIItem
                 chat={item}
                 isChatting={isChatting}
                 isLastChild={index === chatRecords.length - 1}
                 onSubmitCollectionForm={(data) => handleSendMessage({ collectionFormData: data })}
+                data-testid="core-chat-helper-bot-index-aiitem-item-1"
               />
             )}
           </Box>
@@ -406,6 +417,7 @@ const ChatBox = ({ type, metadata, onApply, ChatBoxRef, ...props }: HelperBotPro
         maxW={['100%', 'min(738px, 92%)']}
         sx={sx}
         position="relative"
+        data-testid="core-chat-helper-bot-index-box-2"
       >
         <ChatInput
           TextareaDom={TextareaDom}
@@ -414,6 +426,7 @@ const ChatBox = ({ type, metadata, onApply, ChatBoxRef, ...props }: HelperBotPro
           isChatting={isChatting}
           onSendMessage={handleSendMessage}
           onStop={() => {}}
+          data-testid="core-chat-helper-bot-index-chatinput-input-1"
         />
       </Box>
     </MyBox>
@@ -422,8 +435,11 @@ const ChatBox = ({ type, metadata, onApply, ChatBoxRef, ...props }: HelperBotPro
 
 const index = (props: HelperBotProps) => {
   return (
-    <HelperBotContextProvider {...props}>
-      <ChatBox {...props} />
+    <HelperBotContextProvider
+      {...props}
+      data-testid="core-chat-helper-bot-index-helperbotcontextprovider-provi"
+    >
+      <ChatBox {...props} data-testid="core-chat-helper-bot-index-chatbox-box-1" />
     </HelperBotContextProvider>
   );
 };

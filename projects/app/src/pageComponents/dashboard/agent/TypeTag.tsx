@@ -18,6 +18,7 @@ const AppTypeTag = ({ type }: { type: AppTypeEnum }) => {
       borderRadius={'4px'}
       fontSize={'mini'}
       whiteSpace={'nowrap'}
+      data-testid="dashboard-agent-type-tag-box-1"
     >
       {t(data.label)}
     </Box>

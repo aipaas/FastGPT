@@ -83,9 +83,15 @@ const ModelTest = ({
 
             return {
               label: (
-                <HStack>
-                  <MyIcon name={provider.avatar as any} w={'1rem'} />
-                  <Box>{t(modelData.name as any)}</Box>
+                <HStack data-testid="account-model-channel-model-test-hstack-1">
+                  <MyIcon
+                    name={provider.avatar as any}
+                    w={'1rem'}
+                    data-testid="account-model-channel-model-test-icon-1"
+                  />
+                  <Box data-testid="account-model-channel-model-test-box-1">
+                    {t(modelData.name as any)}
+                  </Box>
                 </HStack>
               ),
               modelId: modelData.id,
@@ -200,35 +206,69 @@ const ModelTest = ({
       w={'100%'}
       maxW={['90vw', '1090px']}
       isOpen
+      data-testid="account-model-channel-model-test-modal-1"
     >
-      <ModalBody>
-        <TableContainer h={'100%'} overflowY={'auto'} fontSize={'sm'} maxH={'60vh'}>
-          <Table>
-            <Thead>
-              <Tr>
-                <Th>{t('account_model:model_name')}</Th>
-                <Th>{t('account:model.model_id')}</Th>
-                <Th>{t('common:model.name')}</Th>
-                <Th>{t('account_model:channel_status')}</Th>
-                <Th></Th>
+      <ModalBody data-testid="account-model-channel-model-test-modal-body-1">
+        <TableContainer
+          h={'100%'}
+          overflowY={'auto'}
+          fontSize={'sm'}
+          maxH={'60vh'}
+          data-testid="account-model-channel-model-test-table-container-1"
+        >
+          <Table data-testid="account-model-channel-model-test-table-1">
+            <Thead data-testid="account-model-channel-model-test-thead-1">
+              <Tr data-testid="account-model-channel-model-test-tr-1">
+                <Th data-testid="account-model-channel-model-test-th-1">
+                  {t('account_model:model_name')}
+                </Th>
+                <Th data-testid="account-model-channel-model-test-th-2">
+                  {t('account:model.model_id')}
+                </Th>
+                <Th data-testid="account-model-channel-model-test-th-3">
+                  {t('common:model.name')}
+                </Th>
+                <Th data-testid="account-model-channel-model-test-th-4">
+                  {t('account_model:channel_status')}
+                </Th>
+                <Th data-testid="account-model-channel-model-test-th-5"></Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="account-model-channel-model-test-tbody-1">
               {testModelList.map((item) => {
                 const data = statusMap.current[item.status];
                 return (
-                  <Tr key={item.modelId}>
-                    <Td>{item.label}</Td>
-                    <Td>{item.modelId}</Td>
-                    <Td>{item.providerModel}</Td>
-                    <Td>
-                      <Flex alignItems={'center'}>
-                        <MyTag mr={1} type="borderSolid" colorSchema={data.colorSchema as any}>
+                  <Tr key={item.modelId} data-testid="account-model-channel-model-test-tr-2">
+                    <Td data-testid="account-model-channel-model-test-td-1">{item.label}</Td>
+                    <Td data-testid="account-model-channel-model-test-td-2">{item.modelId}</Td>
+                    <Td data-testid="account-model-channel-model-test-td-3">
+                      {item.providerModel}
+                    </Td>
+                    <Td data-testid="account-model-channel-model-test-td-4">
+                      <Flex
+                        alignItems={'center'}
+                        data-testid="account-model-channel-model-test-flex-1"
+                      >
+                        <MyTag
+                          mr={1}
+                          type="borderSolid"
+                          colorSchema={data.colorSchema as any}
+                          data-testid="account-model-channel-model-test-tag-1"
+                        >
                           {data.label}
                         </MyTag>
-                        {item.message && <QuestionTip label={item.message} />}
+                        {item.message && (
+                          <QuestionTip
+                            label={item.message}
+                            data-testid="account-model-channel-model-test-question-tip-1"
+                          />
+                        )}
                         {item.status === 'success' && item.duration && (
-                          <Box fontSize={'sm'} color={'myGray.500'}>
+                          <Box
+                            fontSize={'sm'}
+                            color={'myGray.500'}
+                            data-testid="account-model-channel-model-test-box-2"
+                          >
                             {t('account_model:request_duration', {
                               duration: item.duration.toFixed(2)
                             })}
@@ -236,13 +276,14 @@ const ModelTest = ({
                         )}
                       </Flex>
                     </Td>
-                    <Td>
+                    <Td data-testid="account-model-channel-model-test-td-5">
                       {(!isAnyModelLoading || item.loading) && (
                         <MyIconButton
                           isLoading={item.loading}
                           icon={'core/chat/sendLight'}
                           tip={t('account:model.test_model')}
                           onClick={() => onTestOneModel(item.modelId)}
+                          data-testid="account-model-channel-model-test-icon-btn-1"
                         />
                       )}
                     </Td>
@@ -253,11 +294,21 @@ const ModelTest = ({
           </Table>
         </TableContainer>
       </ModalBody>
-      <ModalFooter>
-        <Button mr={4} variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter data-testid="account-model-channel-model-test-modal-footer-1">
+        <Button
+          mr={4}
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="account-model-channel-model-test-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
-        <Button isLoading={isTesting} variant={'primary'} onClick={onStartTest}>
+        <Button
+          isLoading={isTesting}
+          variant={'primary'}
+          onClick={onStartTest}
+          data-testid="account-model-channel-model-test-start-test-btn"
+        >
           {t('account_model:start_test', { num: testModelList.length })}
         </Button>
       </ModalFooter>

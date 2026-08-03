@@ -125,8 +125,15 @@ const OutLink = () => {
       pt={'16px'}
       bg="white"
       borderRadius={'16px'}
+      data-testid="app-detail-publish-index-box-1"
     >
-      <Box mx={'16px'} pb="16px" borderBottom={'1px solid'} borderColor={'myGray.150'}>
+      <Box
+        mx={'16px'}
+        pb="16px"
+        borderBottom={'1px solid'}
+        borderColor={'myGray.150'}
+        data-testid="app-detail-publish-index-box-2"
+      >
         <MyRadio
           gridTemplateColumns={[
             'repeat(1,1fr)',
@@ -149,20 +156,46 @@ const OutLink = () => {
               setLinkType(e as PublishChannelEnum);
             }
           }}
+          data-testid="app-detail-publish-index-myradio-el-1"
         />
       </Box>
 
-      <Flex flexDirection={'column'} mt={2} px={[4, 8]} py={[4, 6]} flex={1}>
+      <Flex
+        flexDirection={'column'}
+        mt={2}
+        px={[4, 8]}
+        py={[4, 6]}
+        flex={1}
+        data-testid="app-detail-publish-index-flex-1"
+      >
         {linkType === PublishChannelEnum.share && (
-          <Link appId={appId} type={PublishChannelEnum.share} />
+          <Link
+            appId={appId}
+            type={PublishChannelEnum.share}
+            data-testid="app-detail-publish-index-link-1"
+          />
         )}
-        {linkType === PublishChannelEnum.apikey && <API appId={appId} />}
-        {linkType === PublishChannelEnum.feishu && <FeiShu appId={appId} />}
-        {linkType === PublishChannelEnum.dingtalk && <DingTalk appId={appId} />}
-        {linkType === PublishChannelEnum.wecom && <Wecom appId={appId} />}
-        {linkType === PublishChannelEnum.officialAccount && <OffiAccount appId={appId} />}
-        {linkType === PublishChannelEnum.wechat && <Wechat appId={appId} />}
-        {linkType === PublishChannelEnum.playground && <Playground appId={appId} />}
+        {linkType === PublishChannelEnum.apikey && (
+          <API appId={appId} data-testid="app-detail-publish-index-api-el-1" />
+        )}
+        {linkType === PublishChannelEnum.feishu && (
+          <FeiShu appId={appId} data-testid="app-detail-publish-index-feishu-el-1" />
+        )}
+        {linkType === PublishChannelEnum.dingtalk && (
+          <DingTalk appId={appId} data-testid="app-detail-publish-index-dingtalk-el-1" />
+        )}
+        {linkType === PublishChannelEnum.wecom && (
+          <Wecom appId={appId} data-testid="app-detail-publish-index-wecom-el-1" />
+        )}
+        {linkType === PublishChannelEnum.officialAccount && (
+          <OffiAccount appId={appId} data-testid="app-detail-publish-index-offiaccount-el-1" />
+        )}
+        {linkType === PublishChannelEnum.wechat && (
+          <Wechat appId={appId} data-testid="app-detail-publish-index-wechat-el-1" />
+        )}
+        {linkType === PublishChannelEnum.playground && (
+          <Playground appId={appId} data-testid="app-detail-publish-index-playground-el-1" />
+        )}
       </Flex>
     </Box>
   );

@@ -62,17 +62,41 @@ const StyledButton = ({
       cursor="pointer"
       px={isMobile ? '6px' : '8px'}
       h={isMobile ? '24px' : '28px'}
+      data-testid="markdown-code-block-iframe-html-flex-1"
     >
       {isMobile ? (
-        <MyTooltip label={label} placement="bottom" hasArrow>
-          <Flex alignItems="center" justifyContent="center">
-            <Icon name={iconName} width="14px" height="14px" />
+        <MyTooltip
+          label={label}
+          placement="bottom"
+          hasArrow
+          data-testid="markdown-code-block-iframe-html-tooltip-1"
+        >
+          <Flex
+            alignItems="center"
+            justifyContent="center"
+            data-testid="markdown-code-block-iframe-html-flex-2"
+          >
+            <Icon
+              name={iconName}
+              width="14px"
+              height="14px"
+              data-testid="markdown-code-block-iframe-html-icon-1"
+            />
           </Flex>
         </MyTooltip>
       ) : (
-        <Flex alignItems="center" justifyContent="flex-start">
-          <Icon name={iconName} width="14px" height="14px" />
-          <Box ml={2} fontSize="sm">
+        <Flex
+          alignItems="center"
+          justifyContent="flex-start"
+          data-testid="markdown-code-block-iframe-html-flex-3"
+        >
+          <Icon
+            name={iconName}
+            width="14px"
+            height="14px"
+            data-testid="markdown-code-block-iframe-html-icon-2"
+          />
+          <Box ml={2} fontSize="sm" data-testid="markdown-code-block-iframe-html-box-1">
             {label}
           </Box>
         </Flex>
@@ -137,6 +161,7 @@ const IframeHtmlCodeBlock = ({
         boxShadow={
           '0px 1px 2px 0px rgba(19, 51, 107, 0.05), 0px 0px 1px 0px rgba(19, 51, 107, 0.08)'
         }
+        data-testid="markdown-code-block-iframe-html-box-2"
       >
         <Flex
           py={2}
@@ -155,12 +180,14 @@ const IframeHtmlCodeBlock = ({
             : {
                 bg: 'myGray.800'
               })}
+          data-testid="markdown-code-block-iframe-html-flex-4"
         >
           <Box
             flex={1}
             display="flex"
             alignItems="center"
             color={isPreview ? 'myGray.800' : 'rgba(255, 255, 255, 0.9)'}
+            data-testid="markdown-code-block-iframe-html-box-3"
           >
             {codeBoxName}
             <Flex
@@ -168,8 +195,13 @@ const IframeHtmlCodeBlock = ({
               onClick={() => copyData(String(children))}
               alignItems="center"
               ml={2}
+              data-testid="markdown-code-block-iframe-html-flex-5"
             >
-              <Icon name="copy" width="14px" />
+              <Icon
+                name="copy"
+                width="14px"
+                data-testid="markdown-code-block-iframe-html-copy-icon"
+              />
             </Flex>
           </Box>
           <StyledButton
@@ -179,6 +211,7 @@ const IframeHtmlCodeBlock = ({
             isActive={viewMode === 'source'}
             viewMode={viewMode}
             isMobile={isMobile}
+            data-testid="markdown-code-block-iframe-html-styledbutton-btn-1"
           />
           <StyledButton
             label={t('common:Preview')}
@@ -187,6 +220,7 @@ const IframeHtmlCodeBlock = ({
             isActive={viewMode === 'iframe'}
             viewMode={viewMode}
             isMobile={isMobile}
+            data-testid="markdown-code-block-iframe-html-styledbutton-btn-2"
           />
           <StyledButton
             label={t('common:FullScreen')}
@@ -194,22 +228,38 @@ const IframeHtmlCodeBlock = ({
             onClick={onOpen}
             viewMode={viewMode}
             isMobile={isMobile}
+            data-testid="markdown-code-block-iframe-html-styledbutton-btn-3"
           />
         </Flex>
         {isPreview ? (
-          <Box w={width} h="60vh">
+          <Box w={width} h="60vh" data-testid="markdown-code-block-iframe-html-box-4">
             {Iframe}
           </Box>
         ) : (
-          <SyntaxHighlighter style={codeLight as any} language={match?.[1]} PreTag="pre">
+          <SyntaxHighlighter
+            style={codeLight as any}
+            language={match?.[1]}
+            PreTag="pre"
+            data-testid="markdown-code-block-iframe-html-syntaxhighlighter-el-1"
+          >
             {String(children).replace(/&nbsp;/g, ' ')}
           </SyntaxHighlighter>
         )}
 
         {isOpen && (
-          <Modal onClose={onClose} isOpen size={'full'}>
-            <ModalOverlay />
-            <ModalContent h={'100vh'} display={'flex'} flexDirection={'column'}>
+          <Modal
+            onClose={onClose}
+            isOpen
+            size={'full'}
+            data-testid="markdown-code-block-iframe-html-modal-modal-1"
+          >
+            <ModalOverlay data-testid="markdown-code-block-iframe-html-modaloverlay-modal-1" />
+            <ModalContent
+              h={'100vh'}
+              display={'flex'}
+              flexDirection={'column'}
+              data-testid="markdown-code-block-iframe-html-modalcontent-modal-1"
+            >
               <ModalHeader
                 display="flex"
                 justifyContent="space-between"
@@ -219,14 +269,25 @@ const IframeHtmlCodeBlock = ({
                 borderBottom="1px solid"
                 borderColor="gray.300"
                 height="60px"
+                data-testid="markdown-code-block-iframe-html-modal-header-1"
               >
-                <Box fontSize="lg" color="myGray.900">
+                <Box
+                  fontSize="lg"
+                  color="myGray.900"
+                  data-testid="markdown-code-block-iframe-html-box-5"
+                >
                   {t('common:FullScreenLight')}
                 </Box>
-                <ModalCloseButton zIndex={1} position={'relative'} top={0} right={0} />
+                <ModalCloseButton
+                  zIndex={1}
+                  position={'relative'}
+                  top={0}
+                  right={0}
+                  data-testid="markdown-code-block-iframe-html-modal-close-btn-1"
+                />
               </ModalHeader>
 
-              <ModalBody p={0} flex="1">
+              <ModalBody p={0} flex="1" data-testid="markdown-code-block-iframe-html-modal-body-1">
                 {Iframe}
               </ModalBody>
             </ModalContent>

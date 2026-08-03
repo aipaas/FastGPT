@@ -397,6 +397,7 @@ export const useSkillManager = ({
                 configStatus: 'configured'
               })
             }
+            data-testid="app-detail-edit-chat-agent-hooks-use-skill-manager-configtoo"
           />
         )}
       </>

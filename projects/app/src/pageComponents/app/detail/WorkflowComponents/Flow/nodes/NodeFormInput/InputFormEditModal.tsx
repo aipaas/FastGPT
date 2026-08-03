@@ -115,10 +115,15 @@ const InputFormEditModal = ({
       maxW={['90vw', '1078px']}
       w={'100%'}
       isCentered
+      data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-39"
     >
-      <Flex h={'560px'}>
-        <Stack p={8}>
-          <FormLabel color={'myGray.600'} fontWeight={'medium'}>
+      <Flex h={'560px'} data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-40">
+        <Stack p={8} data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-41">
+          <FormLabel
+            color={'myGray.600'}
+            fontWeight={'medium'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-42"
+          >
             {t('common:core.module.Input Type')}
           </FormLabel>
           <InputTypeSelector
@@ -130,6 +135,7 @@ const InputFormEditModal = ({
               setValue('defaultValue', '');
               setValue('listReference', undefined);
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-43"
           />
         </Stack>
         <InputTypeConfig
@@ -141,6 +147,7 @@ const InputFormEditModal = ({
           onClose={onClose}
           onSubmitSuccess={onSubmitSuccess}
           onSubmitError={onSubmitError}
+          data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-44"
         />
       </Flex>
     </MyModal>

@@ -13,11 +13,32 @@ type Props = { collectionId: string; collectionName: string };
 const Detail = ({ collectionId, collectionName }: Props) => {
   return (
     <>
-      <NextHead title={collectionName} />
-      <Flex h={'100%'} py={3} pl={1} pr={3} gap={2}>
-        <Flex flex={1} w={0} bg={'white'} flexDir={'column'} boxShadow={'2'} borderRadius={'md'}>
-          <NavBar />
-          <DataList collectionId={collectionId} />
+      <NextHead
+        title={collectionName}
+        data-testid="dashboard-evaluation-dataset-detail-index-next-head-1"
+      />
+      <Flex
+        h={'100%'}
+        py={3}
+        pl={1}
+        pr={3}
+        gap={2}
+        data-testid="dashboard-evaluation-dataset-detail-index-flex-1"
+      >
+        <Flex
+          flex={1}
+          w={0}
+          bg={'white'}
+          flexDir={'column'}
+          boxShadow={'2'}
+          borderRadius={'md'}
+          data-testid="dashboard-evaluation-dataset-detail-index-flex-2"
+        >
+          <NavBar data-testid="dashboard-evaluation-dataset-detail-index-navbar-el-1" />
+          <DataList
+            collectionId={collectionId}
+            data-testid="dashboard-evaluation-dataset-detail-index-datalist-list-1"
+          />
         </Flex>
       </Flex>
     </>
@@ -28,8 +49,9 @@ const Render = (data: Props) => (
   <DatasetDetailPageContextProvider
     collectionId={data.collectionId}
     collectionName={data.collectionName}
+    data-testid="dashboard-evaluation-dataset-detail-index-datasetdetailpagec"
   >
-    <Detail {...data} />
+    <Detail {...data} data-testid="dashboard-evaluation-dataset-detail-index-detail-el-1" />
   </DatasetDetailPageContextProvider>
 );
 export default Render;

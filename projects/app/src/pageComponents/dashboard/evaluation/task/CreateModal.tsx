@@ -504,26 +504,59 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
         maxW={['90vw', '600px']}
         isOpen={isOpen}
         onClose={onClose}
+        data-testid="dashboard-evaluation-task-create-modal-modal-1"
       >
-        <ModalBody>
-          <VStack spacing={6} align="stretch">
+        <ModalBody data-testid="dashboard-evaluation-task-create-modal-modal-body-1">
+          <VStack
+            spacing={6}
+            align="stretch"
+            data-testid="dashboard-evaluation-task-create-modal-vstack-1"
+          >
             {/* 任务名 */}
-            <Flex align="center" gap={4}>
-              <FormLabel minW="120px" mb={0}>
+            <Flex
+              align="center"
+              gap={4}
+              data-testid="dashboard-evaluation-task-create-modal-flex-1"
+            >
+              <FormLabel
+                minW="120px"
+                mb={0}
+                data-testid="dashboard-evaluation-task-create-modal-form-label-1"
+              >
                 {t('dashboard_evaluation:task_name_input')}
               </FormLabel>
-              <Input {...register('name')} h={8} isInvalid={!!errors.name} flex={1} autoFocus />
+              <Input
+                data-testid="eval-task-name-input"
+                {...register('name')}
+                h={8}
+                isInvalid={!!errors.name}
+                flex={1}
+                autoFocus
+              />
             </Flex>
 
             {/* 评测应用 */}
-            <Flex align="center" gap={4}>
-              <FormLabel minW="120px" mb={0}>
-                <HStack>
-                  <Text>{t('dashboard_evaluation:evaluation_app_select')}</Text>
-                  <QuestionTip label={t('dashboard_evaluation:evaluation_app_support_tip')} />
+            <Flex
+              align="center"
+              gap={4}
+              data-testid="dashboard-evaluation-task-create-modal-flex-2"
+            >
+              <FormLabel
+                minW="120px"
+                mb={0}
+                data-testid="dashboard-evaluation-task-create-modal-form-label-2"
+              >
+                <HStack data-testid="dashboard-evaluation-task-create-modal-hstack-1">
+                  <Text data-testid="dashboard-evaluation-task-create-modal-text-1">
+                    {t('dashboard_evaluation:evaluation_app_select')}
+                  </Text>
+                  <QuestionTip
+                    label={t('dashboard_evaluation:evaluation_app_support_tip')}
+                    data-testid="dashboard-evaluation-task-create-modal-question-tip-1"
+                  />
                 </HStack>
               </FormLabel>
-              <Box flex={1}>
+              <Box flex={1} data-testid="dashboard-evaluation-task-create-modal-box-1">
                 <AppSelect
                   h={8}
                   bg="white"
@@ -533,16 +566,25 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
                     setValue('appId', id);
                     setValue('appVersion', '');
                   }}
+                  data-testid="dashboard-evaluation-task-create-modal-appselect-select-1"
                 />
               </Box>
             </Flex>
 
             {/* 评测应用版本 */}
-            <Flex align="center" gap={4}>
-              <FormLabel minW="120px" mb={0}>
+            <Flex
+              align="center"
+              gap={4}
+              data-testid="dashboard-evaluation-task-create-modal-flex-3"
+            >
+              <FormLabel
+                minW="120px"
+                mb={0}
+                data-testid="dashboard-evaluation-task-create-modal-form-label-3"
+              >
                 {t('dashboard_evaluation:evaluation_app_version_select')}
               </FormLabel>
-              <Box flex={1}>
+              <Box flex={1} data-testid="dashboard-evaluation-task-create-modal-box-2">
                 <MySelect
                   h={8}
                   placeholder={t('dashboard_evaluation:evaluation_app_version_select_placeholder')}
@@ -562,12 +604,20 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
             </Flex>
 
             {/* 评测数据集 */}
-            <Flex align="center" gap={4}>
-              <FormLabel minW="120px" mb={0}>
+            <Flex
+              align="center"
+              gap={4}
+              data-testid="dashboard-evaluation-task-create-modal-flex-4"
+            >
+              <FormLabel
+                minW="120px"
+                mb={0}
+                data-testid="dashboard-evaluation-task-create-modal-form-label-4"
+              >
                 {t('dashboard_evaluation:evaluation_dataset_select')}
               </FormLabel>
-              <HStack flex={1}>
-                <Box flex={1}>
+              <HStack flex={1} data-testid="dashboard-evaluation-task-create-modal-hstack-2">
+                <Box flex={1} data-testid="dashboard-evaluation-task-create-modal-box-3">
                   <MySelect
                     h={8}
                     placeholder={t('dashboard_evaluation:evaluation_dataset_select_placeholder')}
@@ -594,8 +644,13 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
                       children: [
                         {
                           label: (
-                            <Flex>
-                              <MyIcon name={'core/app/aiLightSmall'} w={'16px'} mr={2} />
+                            <Flex data-testid="dashboard-evaluation-task-create-modal-flex-5">
+                              <MyIcon
+                                name={'core/app/aiLightSmall'}
+                                w={'16px'}
+                                mr={2}
+                                data-testid="dashboard-evaluation-task-create-modal-icon-1"
+                              />
                               {t('dashboard_evaluation:smart_generation')}
                             </Flex>
                           ),
@@ -603,8 +658,13 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
                         },
                         {
                           label: (
-                            <Flex>
-                              <MyIcon name={'core/dataset/tableCollection'} mr={2} w={'16px'} />
+                            <Flex data-testid="dashboard-evaluation-task-create-modal-flex-6">
+                              <MyIcon
+                                name={'core/dataset/tableCollection'}
+                                mr={2}
+                                w={'16px'}
+                                data-testid="dashboard-evaluation-task-create-modal-icon-2"
+                              />
                               {t('dashboard_evaluation:file_import')}
                             </Flex>
                           ),
@@ -620,6 +680,7 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
                   flexShrink={0}
                   onClick={() => fetchDatasets({})}
                   p={0}
+                  data-testid="dashboard-evaluation-task-create-modal-btn-1"
                 >
                   <MyIcon name="common/confirm/restoreTip" w="14px" />
                 </Button>
@@ -627,11 +688,21 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
             </Flex>
 
             {/* 评测维度 */}
-            <Box mb={3}>
-              <Flex align="center" mb={2}>
-                <FormLabel minW="120px" mb={0}>
-                  <Flex align="center">
-                    <Text>{t('dashboard_evaluation:evaluation_dimensions_label')}</Text>
+            <Box mb={3} data-testid="dashboard-evaluation-task-create-modal-box-4">
+              <Flex
+                align="center"
+                mb={2}
+                data-testid="dashboard-evaluation-task-create-modal-flex-7"
+              >
+                <FormLabel
+                  minW="120px"
+                  mb={0}
+                  data-testid="dashboard-evaluation-task-create-modal-form-label-5"
+                >
+                  <Flex align="center" data-testid="dashboard-evaluation-task-create-modal-flex-8">
+                    <Text data-testid="dashboard-evaluation-task-create-modal-text-2">
+                      {t('dashboard_evaluation:evaluation_dimensions_label')}
+                    </Text>
                     <Box
                       cursor="pointer"
                       onClick={toggleDimensionExpanded}
@@ -649,6 +720,7 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
                         color="myGray.500"
                         verticalAlign="middle"
                         boxSizing="border-box"
+                        data-testid="dashboard-evaluation-task-create-modal-icon-3"
                       />
                     </Box>
                   </Flex>
@@ -656,17 +728,35 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
               </Flex>
 
               {recommendedDimensionText && (
-                <Text fontSize="sm" color="myGray.600" mb={3}>
+                <Text
+                  fontSize="sm"
+                  color="myGray.600"
+                  mb={3}
+                  data-testid="dashboard-evaluation-task-create-modal-text-3"
+                >
                   {recommendedDimensionText}
                 </Text>
               )}
 
-              <Collapse in={isDimensionExpanded}>
-                <VStack spacing={3} align="stretch">
+              <Collapse
+                in={isDimensionExpanded}
+                data-testid="dashboard-evaluation-task-create-modal-collapse-col-1"
+              >
+                <VStack
+                  spacing={3}
+                  align="stretch"
+                  data-testid="dashboard-evaluation-task-create-modal-vstack-2"
+                >
                   <Button
                     variant="whiteBase"
                     size="md"
-                    leftIcon={<MyIcon name="edit" w="14px" />}
+                    leftIcon={
+                      <MyIcon
+                        name="edit"
+                        w="14px"
+                        data-testid="dashboard-evaluation-task-create-modal-edit-icon"
+                      />
+                    }
                     onClick={handleOpenManageDimension}
                     alignSelf="flex-start"
                   >
@@ -679,9 +769,14 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
                     bg="myGray.50"
                     borderRadius="md"
                     overflow="hidden"
+                    data-testid="dashboard-evaluation-task-create-modal-vstack-3"
                   >
                     {selectedDimensions.length > 0 ? (
-                      <VStack spacing={0} align="stretch">
+                      <VStack
+                        spacing={0}
+                        align="stretch"
+                        data-testid="dashboard-evaluation-task-create-modal-vstack-4"
+                      >
                         {selectedDimensions.map((dimension) => {
                           // 优先显示评测模型，没有评测模型则显示向量模型
                           const displayModelName =
@@ -695,35 +790,50 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
                               justify="space-between"
                               p={3}
                               bg="myGray.50"
+                              data-testid="dashboard-evaluation-task-create-modal-flex-9"
                             >
-                              <HStack spacing={3}>
+                              <HStack
+                                spacing={3}
+                                data-testid="dashboard-evaluation-task-create-modal-hstack-3"
+                              >
                                 <Text
                                   fontSize="sm"
                                   fontWeight="medium"
                                   color={'myGray.900'}
                                   noOfLines={1}
                                   maxW="200px"
+                                  data-testid="dashboard-evaluation-task-create-modal-text-4"
                                 >
                                   {dimension.name}
                                 </Text>
                                 {dimension.type === 'builtin' && (
-                                  <MyTag colorSchema="gray" type="borderSolid" px={1.5}>
+                                  <MyTag
+                                    colorSchema="gray"
+                                    type="borderSolid"
+                                    px={1.5}
+                                    data-testid="dashboard-evaluation-task-create-modal-tag-1"
+                                  >
                                     {t('dashboard_evaluation:builtin_dimension')}
                                   </MyTag>
                                 )}
                                 {displayModelName && (
-                                  <HStack spacing={2}>
+                                  <HStack
+                                    spacing={2}
+                                    data-testid="dashboard-evaluation-task-create-modal-hstack-4"
+                                  >
                                     <Avatar
                                       borderRadius={'0'}
                                       src={modelInfo?.avatar}
                                       w="14px"
                                       h="14px"
+                                      data-testid="dashboard-evaluation-task-create-modal-avatar-1"
                                     />
                                     <Text
                                       fontSize="xs"
                                       color="myGray.600"
                                       noOfLines={1}
                                       maxW="200px"
+                                      data-testid="dashboard-evaluation-task-create-modal-text-5"
                                     >
                                       {modelInfo?.name || displayModelName}
                                     </Text>
@@ -744,17 +854,26 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
                         })}
                       </VStack>
                     ) : (
-                      <Box bg="myGray.50" p={4}>
+                      <Box
+                        bg="myGray.50"
+                        p={4}
+                        data-testid="dashboard-evaluation-task-create-modal-box-5"
+                      >
                         <EmptyTip
                           py={4}
                           iconSize="48px"
                           text={
-                            <Text fontSize="sm" color="myGray.500">
+                            <Text
+                              fontSize="sm"
+                              color="myGray.500"
+                              data-testid="dashboard-evaluation-task-create-modal-text-6"
+                            >
                               {t('dashboard_evaluation:no_dimensions_added')}
                               <Link
                                 color="primary.600"
                                 _hover={{ color: 'primary.700' }}
                                 onClick={handleOpenManageDimension}
+                                data-testid="dashboard-evaluation-task-create-modal-link-1"
                               >
                                 {t('dashboard_evaluation:click_to_add')}
                               </Link>
@@ -770,7 +889,7 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
           </VStack>
         </ModalBody>
 
-        <ModalFooter>
+        <ModalFooter data-testid="dashboard-evaluation-task-create-modal-modal-footer-1">
           <Button variant="whiteBase" mr={4} onClick={onClose}>
             {t('common:Cancel')}
           </Button>
@@ -796,6 +915,7 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
           onClose={() => setIsManageDimensionOpen(false)}
           selectedDimensions={selectedDimensions}
           onConfirm={handleDimensionsChange}
+          data-testid="dashboard-evaluation-task-create-modal-managedimension-el-1"
         />
       )}
 
@@ -806,6 +926,7 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
           onClose={onCloseIntelligentModal}
           onConfirm={handleIntelligentGenerationConfirm}
           returnDatasetId={true}
+          data-testid="dashboard-evaluation-task-create-modal-intelligentgeneration"
         />
       )}
     </>

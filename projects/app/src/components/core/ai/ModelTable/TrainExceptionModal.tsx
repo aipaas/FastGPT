@@ -42,8 +42,16 @@ const TrainExceptionModal = ({
       onClose={onClose}
       title={t('app:exception_info')}
       minW={['90vw', '600px']}
+      data-testid="core-ai-model-table-train-exception-modal-modal-1"
     >
-      <ModalBody px={9} minH={['200px']} display="flex" alignItems="center" justifyContent="center">
+      <ModalBody
+        px={9}
+        minH={['200px']}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        data-testid="core-ai-model-table-train-exception-modal-modal-body-1"
+      >
         <Box
           p={'24px 32px'}
           borderRadius={'8px'}
@@ -53,13 +61,23 @@ const TrainExceptionModal = ({
           whiteSpace={'pre-wrap'} // 保留换行符
           wordBreak={'break-word'}
           minW={'506px'}
+          data-testid="core-ai-model-table-train-exception-modal-box-1"
         >
           {displayContent}
         </Box>
       </ModalBody>
-      <ModalFooter px={9}>
-        <Flex justifyContent={'flex-end'} gap={4}>
-          <Button variant={'whiteBase'} onClick={onClose} isDisabled={isRetrying}>
+      <ModalFooter px={9} data-testid="core-ai-model-table-train-exception-modal-modal-footer-1">
+        <Flex
+          justifyContent={'flex-end'}
+          gap={4}
+          data-testid="core-ai-model-table-train-exception-modal-flex-1"
+        >
+          <Button
+            variant={'whiteBase'}
+            onClick={onClose}
+            isDisabled={isRetrying}
+            data-testid="core-ai-model-table-train-exception-modal-close-btn"
+          >
             {t('common:Close')}
           </Button>
           <Button
@@ -67,6 +85,7 @@ const TrainExceptionModal = ({
             onClick={onRetry}
             isLoading={isRetrying}
             isDisabled={isRetrying}
+            data-testid="core-ai-model-table-train-exception-modal-retry-btn"
           >
             {t('app:retry')}
           </Button>

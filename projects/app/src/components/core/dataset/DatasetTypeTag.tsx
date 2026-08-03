@@ -21,9 +21,16 @@ const DatasetTypeTag = ({ type, ...props }: { type: `${DatasetTypeEnum}` } & Fle
       fontSize={'xs'}
       alignItems={'center'}
       {...props}
+      data-testid="core-dataset-dataset-type-tag-flex-1"
     >
-      <MyIcon name={item.icon as any} w={'16px'} mr={2} color={'myGray.400'} />
-      <Box>{t(item.label as any)}</Box>
+      <MyIcon
+        name={item.icon as any}
+        w={'16px'}
+        mr={2}
+        color={'myGray.400'}
+        data-testid="core-dataset-dataset-type-tag-icon-1"
+      />
+      <Box data-testid="core-dataset-dataset-type-tag-box-1">{t(item.label as any)}</Box>
     </Flex>
   );
 };

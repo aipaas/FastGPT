@@ -79,7 +79,7 @@ const ChatTest = ({
   );
 
   return (
-    <Flex h={'full'} gap={2}>
+    <Flex h={'full'} gap={2} data-testid="app-detail-edit-httptools-chat-test-flex-1">
       <Box
         flex={'1 0 0'}
         w={0}
@@ -90,21 +90,31 @@ const ChatTest = ({
         py={4}
         {...cardStyles}
         boxShadow={'3'}
+        data-testid="app-detail-edit-httptools-chat-test-box-1"
       >
-        <Flex px={[2, 5]} pb={'17px'}>
-          <Box fontSize={['md', 'lg']} fontWeight={'bold'} color={'myGray.900'} mr={3}>
+        <Flex px={[2, 5]} pb={'17px'} data-testid="app-detail-edit-httptools-chat-test-flex-2">
+          <Box
+            fontSize={['md', 'lg']}
+            fontWeight={'bold'}
+            color={'myGray.900'}
+            mr={3}
+            data-testid="app-detail-edit-httptools-chat-test-box-2"
+          >
             {t('app:chat_debug')}
           </Box>
-          <Box flex={1} />
+          <Box flex={1} data-testid="app-detail-edit-httptools-chat-test-box-3" />
         </Flex>
 
         {!currentTool ? (
-          <Center>
-            <EmptyTip text={t('app:empty_tool_tips')} />
+          <Center data-testid="app-detail-edit-httptools-chat-test-center-1">
+            <EmptyTip
+              text={t('app:empty_tool_tips')}
+              data-testid="app-detail-edit-httptools-chat-test-empty-tip-1"
+            />
           </Center>
         ) : (
           <>
-            <Box px={[2, 5]} mb={6}>
+            <Box px={[2, 5]} mb={6} data-testid="app-detail-edit-httptools-chat-test-box-4">
               <LightRowTabs
                 gap={4}
                 list={tabList}
@@ -112,14 +122,26 @@ const ChatTest = ({
                 onChange={(value) => {
                   setActiveTab(value);
                 }}
+                data-testid="app-detail-edit-httptools-chat-test-light-row-tabs-1"
               />
             </Box>
 
             {activeTab === 'input' ? (
-              <Box flex={1} px={[2, 5]} overflow={'auto'}>
+              <Box
+                flex={1}
+                px={[2, 5]}
+                overflow={'auto'}
+                data-testid="app-detail-edit-httptools-chat-test-box-5"
+              >
                 {Object.keys(currentTool?.inputSchema?.properties || {}).length > 0 ? (
                   <>
-                    <Box border={'1px solid'} borderColor={'myGray.200'} borderRadius={'8px'} p={3}>
+                    <Box
+                      border={'1px solid'}
+                      borderColor={'myGray.200'}
+                      borderRadius={'8px'}
+                      p={3}
+                      data-testid="app-detail-edit-httptools-chat-test-box-6"
+                    >
                       {Object.entries(currentTool?.inputSchema?.properties || {}).map(
                         ([paramName, paramInfo]) => {
                           const inputType = valueTypeToInputType(
@@ -130,14 +152,24 @@ const ChatTest = ({
                           return (
                             <LabelAndFormRender
                               label={
-                                <HStack spacing={0} mr={2}>
-                                  <FormLabel required={required}>{paramName}</FormLabel>
+                                <HStack
+                                  spacing={0}
+                                  mr={2}
+                                  data-testid="app-detail-edit-httptools-chat-test-hstack-1"
+                                >
+                                  <FormLabel
+                                    required={required}
+                                    data-testid="app-detail-edit-httptools-chat-test-form-label-1"
+                                  >
+                                    {paramName}
+                                  </FormLabel>
                                   <ValueTypeLabel
                                     valueType={getNodeInputTypeFromSchemaInputType({
                                       type: paramInfo.type,
                                       arrayItems: paramInfo.items
                                     })}
                                     h={'auto'}
+                                    data-testid="app-detail-edit-httptools-chat-test-valuetypelabel-label-1"
                                   />
                                 </HStack>
                               }
@@ -154,20 +186,38 @@ const ChatTest = ({
                     </Box>
                   </>
                 ) : (
-                  <Box fontWeight={'medium'} pb={4} px={2}>
+                  <Box
+                    fontWeight={'medium'}
+                    pb={4}
+                    px={2}
+                    data-testid="app-detail-edit-httptools-chat-test-box-7"
+                  >
                     {t('app:this_tool_requires_no_input')}
                   </Box>
                 )}
 
-                <Button mt={3} isLoading={isRunning} onClick={handleSubmit(runTool)}>
+                <Button
+                  mt={3}
+                  isLoading={isRunning}
+                  onClick={handleSubmit(runTool)}
+                  data-testid="app-detail-edit-httptools-chat-test-submit-btn"
+                >
                   {t('common:Run')}
                 </Button>
               </Box>
             ) : (
-              <Box flex={1} px={[2, 5]} overflow={'auto'}>
+              <Box
+                flex={1}
+                px={[2, 5]}
+                overflow={'auto'}
+                data-testid="app-detail-edit-httptools-chat-test-box-8"
+              >
                 {output && (
-                  <Box>
-                    <Markdown source={`~~~json\n${output}`} />
+                  <Box data-testid="app-detail-edit-httptools-chat-test-box-9">
+                    <Markdown
+                      source={`~~~json\n${output}`}
+                      data-testid="app-detail-edit-httptools-chat-test-markdown-1"
+                    />
                   </Box>
                 )}
               </Box>
@@ -210,13 +260,18 @@ const Render = ({
       showRunningStatus={true}
       showSkillReferences={true}
       showWholeResponse={true}
+      data-testid="app-detail-edit-httptools-chat-test-chatitemcontextprovider-"
     >
-      <ChatRecordContextProvider params={chatRecordProviderParams}>
+      <ChatRecordContextProvider
+        params={chatRecordProviderParams}
+        data-testid="app-detail-edit-httptools-chat-test-chatrecordcontextprovide"
+      >
         <ChatTest
           currentTool={currentTool}
           baseUrl={baseUrl}
           headerSecret={headerSecret}
           customHeaders={customHeaders}
+          data-testid="app-detail-edit-httptools-chat-test-chattest-el-1"
         />
       </ChatRecordContextProvider>
     </ChatItemContextProvider>

@@ -84,17 +84,37 @@ export function ChangeOwnerModal({
       onClose={onClose}
       title={t('common:permission.change_owner')}
       isLoading={loading}
+      data-testid="support-permission-change-owner-modal-index-modal-1"
     >
-      <ModalBody>
-        <HStack>
-          <Avatar src={avatar} w={'1.75rem'} borderRadius={'md'} />
-          <Box>{name}</Box>
+      <ModalBody data-testid="support-permission-change-owner-modal-index-modal-body-1">
+        <HStack data-testid="support-permission-change-owner-modal-index-hstack-1">
+          <Avatar
+            src={avatar}
+            w={'1.75rem'}
+            borderRadius={'md'}
+            data-testid="support-permission-change-owner-modal-index-avatar-1"
+          />
+          <Box data-testid="support-permission-change-owner-modal-index-box-1">{name}</Box>
         </HStack>
-        <Flex mt={4} justify="start" flexDirection="column">
-          <Box fontSize="14px" fontWeight="500">
+        <Flex
+          mt={4}
+          justify="start"
+          flexDirection="column"
+          data-testid="support-permission-change-owner-modal-index-flex-1"
+        >
+          <Box
+            fontSize="14px"
+            fontWeight="500"
+            data-testid="support-permission-change-owner-modal-index-box-2"
+          >
             {t('common:permission.change_owner_to')}
           </Box>
-          <Flex mt="4" alignItems="center" position={'relative'}>
+          <Flex
+            mt="4"
+            alignItems="center"
+            position={'relative'}
+            data-testid="support-permission-change-owner-modal-index-flex-2"
+          >
             {selectedMember && (
               <Avatar
                 src={selectedMember.avatar}
@@ -102,6 +122,7 @@ export function ChangeOwnerModal({
                 borderRadius={'md'}
                 position="absolute"
                 left={3}
+                data-testid="support-permission-change-owner-modal-index-avatar-2"
               />
             )}
             <Input
@@ -116,6 +137,7 @@ export function ChangeOwnerModal({
                 setSelectedMember(null);
               }}
               {...(selectedMember && { pl: '10' })}
+              data-testid="support-permission-change-owner-modal-index-input-1"
             />
           </Flex>
           {isOpenMemberListMenu && memberList.length > 0 && (
@@ -131,8 +153,9 @@ export function ChangeOwnerModal({
               zIndex={10}
               maxH={'300px'}
               overflow={'auto'}
+              data-testid="support-permission-change-owner-modal-index-flex-3"
             >
-              <ScrollData>
+              <ScrollData data-testid="support-permission-change-owner-modal-index-scroll-data-1">
                 {memberList.map((item) => (
                   <Box
                     key={item.tmbId}
@@ -146,10 +169,20 @@ export function ChangeOwnerModal({
                       setSelectedMember(item);
                       onCloseMemberListMenu();
                     }}
+                    data-testid="support-permission-change-owner-modal-index-box-3"
                   >
-                    <Flex align="center">
-                      <Avatar src={item.avatar} w="1.25rem" />
-                      <Box ml="2">{item.memberName}</Box>
+                    <Flex
+                      align="center"
+                      data-testid="support-permission-change-owner-modal-index-flex-4"
+                    >
+                      <Avatar
+                        src={item.avatar}
+                        w="1.25rem"
+                        data-testid="support-permission-change-owner-modal-index-avatar-3"
+                      />
+                      <Box ml="2" data-testid="support-permission-change-owner-modal-index-box-4">
+                        {item.memberName}
+                      </Box>
                     </Flex>
                   </Box>
                 ))}
@@ -157,18 +190,37 @@ export function ChangeOwnerModal({
             </Flex>
           )}
 
-          <MyTag mt="4" colorSchema="blue">
-            <Icon name="common/info" w="1rem" />
-            <Box ml="2">{t('common:permission.change_owner_tip')}</Box>
+          <MyTag
+            mt="4"
+            colorSchema="blue"
+            data-testid="support-permission-change-owner-modal-index-tag-1"
+          >
+            <Icon
+              name="common/info"
+              w="1rem"
+              data-testid="support-permission-change-owner-modal-index-commoninfo-ico"
+            />
+            <Box ml="2" data-testid="support-permission-change-owner-modal-index-box-5">
+              {t('common:permission.change_owner_tip')}
+            </Box>
           </MyTag>
         </Flex>
       </ModalBody>
-      <ModalFooter>
-        <HStack>
-          <Button onClick={onClose} variant={'whiteBase'}>
+      <ModalFooter data-testid="support-permission-change-owner-modal-index-modal-footer-1">
+        <HStack data-testid="support-permission-change-owner-modal-index-hstack-2">
+          <Button
+            onClick={onClose}
+            variant={'whiteBase'}
+            data-testid="support-permission-change-owner-modal-index-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button onClick={onConfirm}>{t('common:Confirm')}</Button>
+          <Button
+            onClick={onConfirm}
+            data-testid="support-permission-change-owner-modal-index-confirm-btn"
+          >
+            {t('common:Confirm')}
+          </Button>
         </HStack>
       </ModalFooter>
     </MyModal>

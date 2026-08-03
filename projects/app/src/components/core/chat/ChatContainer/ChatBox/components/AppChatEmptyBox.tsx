@@ -22,6 +22,7 @@ const AppChatEmptyBox = () => {
         WebkitLineClamp: 2,
         WebkitBoxOrient: 'vertical'
       }}
+      data-testid="core-chat-chat-container-chat-box-components-app-chat-empty-"
     >
       {appName ? t('chat:greeting_with_name', { appName }) : ''}
     </Text>

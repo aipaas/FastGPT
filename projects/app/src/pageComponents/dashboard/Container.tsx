@@ -49,6 +49,7 @@ type NavItemProps = {
   isCollapsed: boolean;
   onClick: () => void;
   indent?: boolean;
+  testId?: string;
 };
 
 const NavItem = ({
@@ -58,12 +59,14 @@ const NavItem = ({
   isActive,
   isCollapsed,
   onClick,
-  indent = false
+  indent = false,
+  testId
 }: NavItemProps) => {
   const isCollapsedMain = isCollapsed && !indent;
 
   return (
     <Flex
+      data-testid={testId}
       role="group"
       direction={isCollapsedMain ? 'column' : 'row'}
       align="center"
@@ -85,6 +88,7 @@ const NavItem = ({
           h={isCollapsedMain ? '20px' : '16px'}
           color={isActive ? '#156AD9' : '#505F73'}
           flexShrink={0}
+          data-testid="dashboard-container-icon-1"
         />
       )}
       {isCollapsedMain ? (
@@ -97,6 +101,7 @@ const NavItem = ({
           textAlign="center"
           lineHeight="1.2"
           whiteSpace="nowrap"
+          data-testid="dashboard-container-text-1"
         >
           {collapsedLabel || label}
         </Text>
@@ -109,6 +114,7 @@ const NavItem = ({
             color={isActive ? '#156AD9' : indent ? '#3E4A59' : '#2D3540'}
             _groupHover={{ color: isActive ? '#156AD9' : indent ? '#3E4A59' : '#2D3540' }}
             whiteSpace="nowrap"
+            data-testid="dashboard-container-text-2"
           >
             {label}
           </Text>
@@ -127,9 +133,10 @@ type SubNavGroupProps = {
   isCollapsed: boolean;
   isExpanded: boolean;
   onToggle: () => void;
-  items: { key: string; label: string; path: string; activePaths?: string[] }[];
+  items: { key: string; label: string; path: string; activePaths?: string[]; testId?: string }[];
   currentPath: string;
   onItemClick: (path: string) => void;
+  testId?: string;
 };
 
 const isPathActive = (currentPath: string, itemPath: string) =>
@@ -145,10 +152,12 @@ const SubNavGroup = ({
   onToggle,
   items,
   currentPath,
-  onItemClick
+  onItemClick,
+  testId
 }: SubNavGroupProps) => (
-  <Box>
+  <Box data-testid="dashboard-container-box-1">
     <Flex
+      data-testid={testId}
       role="group"
       direction={isCollapsed ? 'column' : 'row'}
       align="center"
@@ -171,6 +180,7 @@ const SubNavGroup = ({
             h="20px"
             color={isActive ? '#156AD9' : '#505F73'}
             flexShrink={0}
+            data-testid="dashboard-container-icon-2"
           />
           <Text
             mt="4px"
@@ -181,19 +191,21 @@ const SubNavGroup = ({
             textAlign="center"
             lineHeight="1.2"
             whiteSpace="nowrap"
+            data-testid="dashboard-container-text-3"
           >
             {collapsedLabel || label}
           </Text>
         </>
       ) : (
         <>
-          <Flex align="center">
+          <Flex align="center" data-testid="dashboard-container-flex-1">
             <MyIcon
               name={icon as any}
               w="16px"
               h="16px"
               color={isActive ? '#156AD9' : '#505F73'}
               flexShrink={0}
+              data-testid="dashboard-container-icon-3"
             />
             <Text
               ml="9px"
@@ -202,6 +214,7 @@ const SubNavGroup = ({
               color={isActive ? '#156AD9' : '#2D3540'}
               _groupHover={{ color: isActive ? '#156AD9' : '#2D3540' }}
               whiteSpace="nowrap"
+              data-testid="dashboard-container-text-4"
             >
               {label}
             </Text>
@@ -212,13 +225,14 @@ const SubNavGroup = ({
             h="16px"
             color="#505F73"
             flexShrink={0}
+            data-testid="dashboard-container-icon-4"
           />
         </>
       )}
     </Flex>
     {!isCollapsed && (
-      <Collapse in={isExpanded} animateOpacity>
-        <VStack spacing={0} align="stretch">
+      <Collapse in={isExpanded} animateOpacity data-testid="dashboard-container-collapse-col-1">
+        <VStack spacing={0} align="stretch" data-testid="dashboard-container-vstack-1">
           {items.map((item) => (
             <NavItem
               key={item.key}
@@ -232,6 +246,8 @@ const SubNavGroup = ({
               isCollapsed={false}
               onClick={() => onItemClick(item.path)}
               indent
+              testId={item.testId}
+              data-testid="dashboard-container-navitem-item-1"
             />
           ))}
         </VStack>
@@ -246,6 +262,7 @@ type SettingsItem = {
   label: string;
   path?: string;
   isLogout?: boolean;
+  testId?: string;
 };
 
 type SubNavSettingsProps = {
@@ -259,6 +276,7 @@ type SubNavSettingsProps = {
   items: SettingsItem[];
   currentPath: string;
   onItemClick: (item: SettingsItem) => void;
+  testId?: string;
 };
 
 const SubNavSettings = ({
@@ -271,10 +289,12 @@ const SubNavSettings = ({
   onToggle,
   items,
   currentPath,
-  onItemClick
+  onItemClick,
+  testId
 }: SubNavSettingsProps) => (
-  <Box>
+  <Box data-testid="dashboard-container-box-2">
     <Flex
+      data-testid={testId}
       role="group"
       direction={isCollapsed ? 'column' : 'row'}
       align="center"
@@ -297,6 +317,7 @@ const SubNavSettings = ({
             h="20px"
             color={isActive ? '#156AD9' : '#505F73'}
             flexShrink={0}
+            data-testid="dashboard-container-icon-5"
           />
           <Text
             mt="4px"
@@ -307,19 +328,21 @@ const SubNavSettings = ({
             textAlign="center"
             lineHeight="1.2"
             whiteSpace="nowrap"
+            data-testid="dashboard-container-text-5"
           >
             {collapsedLabel || label}
           </Text>
         </>
       ) : (
         <>
-          <Flex align="center">
+          <Flex align="center" data-testid="dashboard-container-flex-2">
             <MyIcon
               name={icon as any}
               w="16px"
               h="16px"
               color={isActive ? '#156AD9' : '#505F73'}
               flexShrink={0}
+              data-testid="dashboard-container-icon-6"
             />
             <Text
               ml="9px"
@@ -328,6 +351,7 @@ const SubNavSettings = ({
               color={isActive ? '#156AD9' : '#2D3540'}
               _groupHover={{ color: isActive ? '#156AD9' : '#2D3540' }}
               whiteSpace="nowrap"
+              data-testid="dashboard-container-text-6"
             >
               {label}
             </Text>
@@ -338,16 +362,18 @@ const SubNavSettings = ({
             h="16px"
             color="#505F73"
             flexShrink={0}
+            data-testid="dashboard-container-icon-7"
           />
         </>
       )}
     </Flex>
     {!isCollapsed && (
-      <Collapse in={isExpanded} animateOpacity>
-        <VStack spacing={0} align="stretch">
+      <Collapse in={isExpanded} animateOpacity data-testid="dashboard-container-collapse-col-2">
+        <VStack spacing={0} align="stretch" data-testid="dashboard-container-vstack-2">
           {items.map((item) => (
             <Flex
               key={item.key}
+              data-testid={item.testId}
               role="group"
               align="center"
               h="36px"
@@ -371,6 +397,7 @@ const SubNavSettings = ({
                   color: item.path && isPathActive(currentPath, item.path) ? '#156AD9' : '#3E4A59'
                 }}
                 whiteSpace="nowrap"
+                data-testid="dashboard-container-text-7"
               >
                 {item.label}
               </Text>
@@ -443,50 +470,121 @@ export const DashboardNavbar = ({
 
   const settingsItems: SettingsItem[] = [
     ...(feConfigs?.isPlus
-      ? [{ key: 'usage', label: t('common:usage_records'), path: '/account/usage' }]
+      ? [
+          {
+            key: 'usage',
+            label: t('common:usage_records'),
+            path: '/account/usage',
+            testId: 'nav-usage'
+          }
+        ]
       : []),
-    { key: 'model', label: t('common:model_provider'), path: '/account/model' },
+    {
+      key: 'model',
+      label: t('common:model_provider'),
+      path: '/account/model',
+      testId: 'nav-model-management'
+    },
     ...(userInfo?.username === 'root'
-      ? [{ key: 'config', label: t('common:system_tool_manage'), path: '/config/tool' }]
+      ? [
+          {
+            key: 'config',
+            label: t('common:system_tool_manage'),
+            path: '/config/tool',
+            testId: 'nav-system-tool'
+          }
+        ]
       : []),
-    ...(feConfigs?.isPlus ? [{ key: 'team', label: t('common:team'), path: '/account/team' }] : []),
-    ...(userInfo?.team?.permission.hasApikeyCreatePer
-      ? [{ key: 'apikey', label: t('common:api_key'), path: '/account/apikey' }]
-      : []),
-    { key: 'thirdParty', label: t('common:third_party'), path: '/account/thirdParty' },
     ...(feConfigs?.isPlus
-      ? [{ key: 'inform', label: t('common:notifications'), path: '/account/inform' }]
+      ? [{ key: 'team', label: t('common:team'), path: '/account/team', testId: 'nav-team' }]
       : []),
-    { key: 'setting', label: t('common:language'), path: '/account/setting' },
-    { key: 'info', label: t('common:personal_information'), path: '/account/info' },
+    ...(userInfo?.team?.permission.hasApikeyCreatePer
+      ? [
+          {
+            key: 'apikey',
+            label: t('common:api_key'),
+            path: '/account/apikey',
+            testId: 'nav-apikey'
+          }
+        ]
+      : []),
+    {
+      key: 'thirdParty',
+      label: t('common:third_party'),
+      path: '/account/thirdParty',
+      testId: 'nav-third-party'
+    },
+    ...(feConfigs?.isPlus
+      ? [
+          {
+            key: 'inform',
+            label: t('common:notifications'),
+            path: '/account/inform',
+            testId: 'nav-notifications'
+          }
+        ]
+      : []),
+    {
+      key: 'setting',
+      label: t('common:language'),
+      path: '/account/setting',
+      testId: 'nav-settings-lang'
+    },
+    {
+      key: 'info',
+      label: t('common:personal_information'),
+      path: '/account/info',
+      testId: 'nav-personal-info'
+    },
     ...(feConfigs?.show_pay && userInfo?.team?.permission.hasManagePer
-      ? [{ key: 'bill', label: t('common:bills_and_invoices'), path: '/account/bill' }]
+      ? [
+          {
+            key: 'bill',
+            label: t('common:bills_and_invoices'),
+            path: '/account/bill',
+            testId: 'nav-bill'
+          }
+        ]
       : []),
     ...(feConfigs?.isPlus && feConfigs?.customDomain?.enable
       ? [
           {
             key: 'customDomain',
             label: t('common:custom_domain'),
-            path: '/account/customDomain'
+            path: '/account/customDomain',
+            testId: 'nav-custom-domain'
           }
         ]
       : []),
     ...(feConfigs?.show_promotion && userInfo?.team?.permission.isOwner
-      ? [{ key: 'promotion', label: t('common:promotion_records'), path: '/account/promotion' }]
+      ? [
+          {
+            key: 'promotion',
+            label: t('common:promotion_records'),
+            path: '/account/promotion',
+            testId: 'nav-promotion'
+          }
+        ]
       : []),
-    { key: 'loginout', label: t('common:logout'), isLogout: true }
+    { key: 'loginout', label: t('common:logout'), isLogout: true, testId: 'nav-logout' }
   ];
 
   const appBuildItems = [
-    { key: 'agent', label: t('common:App'), path: '/dashboard/agent' },
-    { key: 'skill', label: t('common:navbar.Skill'), path: '/dashboard/skill' },
+    { key: 'agent', label: t('common:App'), path: '/dashboard/agent', testId: 'nav-agent' },
+    {
+      key: 'skill',
+      label: t('common:navbar.Skill'),
+      path: '/dashboard/skill',
+      testId: 'nav-skill'
+    },
     {
       key: 'tool',
       label: t('common:navbar.Tools'),
       path: '/dashboard/tool',
-      activePaths: ['/dashboard/tool', '/dashboard/systemTool']
+      activePaths: ['/dashboard/tool', '/dashboard/systemTool'],
+      testId: 'nav-tools'
     },
-    { key: 'mcp', label: t('common:mcp_server'), path: '/dashboard/mcpServer' }
+    { key: 'mcp', label: t('common:mcp_server'), path: '/dashboard/mcpServer', testId: 'nav-mcp' }
   ];
 
   const sidebarWidth = isCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH;
@@ -515,26 +613,51 @@ export const DashboardNavbar = ({
         borderRight="1px solid"
         borderColor="myGray.200"
         userSelect="none"
+        data-testid="dashboard-container-box-3"
       >
         {/* 顶部 Logo */}
-        <Flex h="64px" pl="18px" align="center" flexShrink={0}>
+        <Flex
+          h="64px"
+          pl="18px"
+          align="center"
+          flexShrink={0}
+          data-testid="dashboard-container-flex-3"
+        >
           <MyImage
             w="32px"
             h="32px"
             src={feConfigs?.systemLogo || LOGO_ICON}
             flexShrink={0}
             borderRadius="8px"
+            data-testid="dashboard-container-image-1"
           />
           {!isCollapsed && (
-            <Text ml="8px" fontSize="18px" fontWeight={600} color="#12161A" whiteSpace="nowrap">
+            <Text
+              ml="8px"
+              fontSize="18px"
+              fontWeight={600}
+              color="#12161A"
+              whiteSpace="nowrap"
+              data-testid="dashboard-container-text-8"
+            >
               {feConfigs?.systemShortName || DEFAULT_SYSTEM_SHORT_NAME}
             </Text>
           )}
         </Flex>
 
         {/* 导航菜单区域 */}
-        <Box flex={1} overflowY="auto" overflowX="hidden" px="8px">
-          <VStack spacing={isCollapsed ? '16px' : 0} align="stretch">
+        <Box
+          flex={1}
+          overflowY="auto"
+          overflowX="hidden"
+          px="8px"
+          data-testid="dashboard-container-box-4"
+        >
+          <VStack
+            spacing={isCollapsed ? '16px' : 0}
+            align="stretch"
+            data-testid="dashboard-container-vstack-3"
+          >
             {/* 门户 */}
             <NavItem
               icon="navbar/chatLightNew"
@@ -542,6 +665,8 @@ export const DashboardNavbar = ({
               isActive={isActivePrefix(['/chat'])}
               isCollapsed={isCollapsed}
               onClick={() => window.open(`/chat?appId=${lastChatAppId}&pane=${lastPane}`)}
+              testId="nav-chat"
+              data-testid="dashboard-container-navitem-item-2"
             />
 
             {/* 知识库 */}
@@ -551,6 +676,8 @@ export const DashboardNavbar = ({
               isActive={isActivePrefix(['/dataset'])}
               isCollapsed={isCollapsed}
               onClick={() => router.push('/dataset/list')}
+              testId="nav-datasets"
+              data-testid="dashboard-container-navitem-item-3"
             />
 
             {/* 应用构建（可展开） */}
@@ -578,6 +705,8 @@ export const DashboardNavbar = ({
               items={appBuildItems}
               currentPath={pathname}
               onItemClick={(path) => router.push(path)}
+              testId="nav-app-build"
+              data-testid="dashboard-container-subnavgroup-group-1"
             />
 
             {/* 模板市场 */}
@@ -587,6 +716,8 @@ export const DashboardNavbar = ({
               isActive={isActivePrefix(['/dashboard/templateMarket'])}
               isCollapsed={isCollapsed}
               onClick={() => router.push('/dashboard/templateMarket')}
+              testId="nav-template-market"
+              data-testid="dashboard-container-navitem-item-4"
             />
 
             {/* 应用测评（Beta） */}
@@ -598,6 +729,8 @@ export const DashboardNavbar = ({
                 isActive={isActivePrefix(['/dashboard/evaluation'])}
                 isCollapsed={isCollapsed}
                 onClick={() => router.push('/dashboard/evaluation')}
+                testId="nav-evaluation"
+                data-testid="dashboard-container-navitem-item-5"
               />
             )}
 
@@ -626,30 +759,46 @@ export const DashboardNavbar = ({
                 if (item.isLogout) handleLogout();
                 else if (item.path) router.push(item.path);
               }}
+              testId="nav-settings"
+              data-testid="dashboard-container-subnavsettings-el-1"
             />
           </VStack>
         </Box>
 
         {/* 底部：团队计划卡片 + 折叠按钮 */}
-        <Box flexShrink={0}>
+        <Box flexShrink={0} data-testid="dashboard-container-box-5">
           {!isCollapsed && (
-            <Box px="10px" pb="8px">
-              <TeamPlanStatusCard />
+            <Box px="10px" pb="8px" data-testid="dashboard-container-box-6">
+              <TeamPlanStatusCard data-testid="dashboard-container-teamplanstatuscard-card-1" />
             </Box>
           )}
           {!hideCollapseButton && (
-            <Flex h="48px" align="center">
+            <Flex h="48px" align="center" data-testid="dashboard-container-flex-4">
               <Flex
                 w={SIDEBAR_COLLAPSED_WIDTH}
                 justify="center"
                 flexShrink={0}
                 cursor="pointer"
                 onClick={() => setIsCollapsed(!isCollapsed)}
+                data-testid="dashboard-container-flex-5"
               >
-                <MyIcon name="navbar/bottomIcon" w="14px" color="#3E4A59" flexShrink={0} />
+                <MyIcon
+                  name="navbar/bottomIcon"
+                  w="14px"
+                  color="#3E4A59"
+                  flexShrink={0}
+                  data-testid="dashboard-container-navbarbottom-icon-icon"
+                />
               </Flex>
               {!isCollapsed && (
-                <Box fontSize={'xs'} color={'#2D3540'} pr={3} flex={1} textAlign={'right'}>
+                <Box
+                  fontSize={'xs'}
+                  color={'#2D3540'}
+                  pr={3}
+                  flex={1}
+                  textAlign={'right'}
+                  data-testid="dashboard-container-box-7"
+                >
                   {AGENT_BUILDER_VERSION}
                 </Box>
               )}
@@ -657,7 +806,7 @@ export const DashboardNavbar = ({
           )}
         </Box>
       </Box>
-      <ConfirmModal />
+      <ConfirmModal data-testid="dashboard-container-confirm-modal-1" />
     </>
   );
 };
@@ -730,7 +879,7 @@ const DashboardContainer = ({
 
   const MenuIcon = useMemo(
     () => (
-      <Flex alignItems={'center'}>
+      <Flex alignItems={'center'} data-testid="dashboard-container-flex-6">
         {isOpenSidebar && (
           <Box
             position="fixed"
@@ -741,9 +890,16 @@ const DashboardContainer = ({
             bg="blackAlpha.600"
             onClick={onCloseSidebar}
             zIndex={99}
+            data-testid="dashboard-container-box-8"
           />
         )}
-        <MyIcon name="menu" w={'1.25rem'} mr={1.5} onClick={onOpenSidebar} />
+        <MyIcon
+          name="menu"
+          w={'1.25rem'}
+          mr={1.5}
+          onClick={onOpenSidebar}
+          data-testid="dashboard-container-menu-icon"
+        />
       </Flex>
     ),
     [isOpenSidebar, onCloseSidebar, onOpenSidebar]
@@ -752,9 +908,15 @@ const DashboardContainer = ({
   const isLoading = isLoadingTemplatesTags || isLoadingTemplates;
 
   return (
-    <MyBox isLoading={isLoading} h={'100%'}>
+    <MyBox isLoading={isLoading} h={'100%'} data-testid="dashboard-container-box-1-1">
       {/* 新版侧边栏（仅 PC） */}
-      {isPc && <DashboardNavbar isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} />}
+      {isPc && (
+        <DashboardNavbar
+          isCollapsed={isCollapsed}
+          setIsCollapsed={setIsCollapsed}
+          data-testid="dashboard-container-dashboardnavbar-el-1"
+        />
+      )}
 
       {/* 内容区域，左侧 padding 跟随侧边栏宽度 */}
       <Box
@@ -763,6 +925,7 @@ const DashboardContainer = ({
         position={'relative'}
         bgGradient="linear(180deg, #F2F8FF 0%, #F7F9FC 12%)"
         transition="padding-left 0.2s ease"
+        data-testid="dashboard-container-box-9"
       >
         {[
           '/dashboard/agent',
@@ -772,8 +935,10 @@ const DashboardContainer = ({
           '/dashboard/templateMarket',
           '/dashboard/evaluation',
           '/dashboard/mcpServer'
-        ].includes(router.pathname) && <BgDecoration />}
-        <Box position="relative" zIndex={1} h="100%">
+        ].includes(router.pathname) && (
+          <BgDecoration data-testid="dashboard-container-bgdecoration-el-1" />
+        )}
+        <Box position="relative" zIndex={1} h="100%" data-testid="dashboard-container-box-10">
           {children({
             templateTags,
             templateList,

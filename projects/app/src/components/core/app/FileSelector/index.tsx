@@ -385,7 +385,7 @@ const FileSelector = ({
   return (
     <>
       {/* Selector */}
-      <VStack>
+      <VStack data-testid="core-app-file-selector-index-vstack-1">
         {canLocalUpload && (
           <MyBox
             w={'100%'}
@@ -422,28 +422,47 @@ const FileSelector = ({
                   onClick: onOpen
                 })}
           >
-            <MyIcon name={'common/uploadFileFill'} w={'32px'} />
+            <MyIcon
+              name={'common/uploadFileFill'}
+              w={'32px'}
+              data-testid="core-app-file-selector-index-icon-1"
+            />
             {isMaxSelected ? (
               <>
-                <Box fontWeight={'500'} fontSize={'sm'}>
+                <Box
+                  fontWeight={'500'}
+                  fontSize={'sm'}
+                  data-testid="core-app-file-selector-index-box-1"
+                >
                   {t('file:reached_max_file_count')}
                 </Box>
               </>
             ) : (
               <>
-                <Box fontWeight={'500'} fontSize={'sm'}>
+                <Box
+                  fontWeight={'500'}
+                  fontSize={'sm'}
+                  data-testid="core-app-file-selector-index-box-2"
+                >
                   {isDragging
                     ? t('file:release_the_mouse_to_upload_the_file')
                     : t('file:select_and_drag_file_tip')}
                 </Box>
-                <File onSelect={(files) => onSelectFile(files)} />
+                <File
+                  onSelect={(files) => onSelectFile(files)}
+                  data-testid="core-app-file-selector-index-file-el-1"
+                />
               </>
             )}
           </MyBox>
         )}
         {canUrlUpload && (
-          <Box w={'100%'}>
-            <InputGroup display={'flex'} alignItems={'center'}>
+          <Box w={'100%'} data-testid="core-app-file-selector-index-box-3">
+            <InputGroup
+              display={'flex'}
+              alignItems={'center'}
+              data-testid="core-app-file-selector-index-input-group-1"
+            >
               <MyIcon
                 position={'absolute'}
                 left={2.5}
@@ -451,6 +470,7 @@ const FileSelector = ({
                 w={'1.2rem'}
                 color={'primary.600'}
                 zIndex={10}
+                data-testid="core-app-file-selector-index-commonadd-light-icon"
               />
               <Input
                 isDisabled={isMaxSelected || disabled}
@@ -473,6 +493,7 @@ const FileSelector = ({
                   borderColor: isInvalid ? 'red.500' : 'primary.600',
                   boxShadow: isInvalid ? '0 0 0 1px var(--chakra-colors-red-500)' : undefined
                 }}
+                data-testid="core-app-file-selector-index-input-1"
               />
             </InputGroup>
           </Box>
@@ -482,15 +503,26 @@ const FileSelector = ({
       {/* Preview */}
       {value.length > 0 && (
         <>
-          <MyDivider />
-          <VStack>
+          <MyDivider data-testid="core-app-file-selector-index-divider-1" />
+          <VStack data-testid="core-app-file-selector-index-vstack-2">
             {value.map((file) => {
               const fileIcon =
                 file.type === ChatFileTypeEnum.image ? file.url : getFileIcon(file?.name);
               return (
-                <Box key={file?.id} w={'full'}>
-                  <HStack py={1} px={3} bg={'white'} borderRadius={'md'} border={'sm'}>
-                    <MyAvatar src={fileIcon} w={'1.2rem'} />
+                <Box key={file?.id} w={'full'} data-testid="core-app-file-selector-index-box-4">
+                  <HStack
+                    py={1}
+                    px={3}
+                    bg={'white'}
+                    borderRadius={'md'}
+                    border={'sm'}
+                    data-testid="core-app-file-selector-index-hstack-1"
+                  >
+                    <MyAvatar
+                      src={fileIcon}
+                      w={'1.2rem'}
+                      data-testid="core-app-file-selector-index-myavatar-el-1"
+                    />
                     <Box
                       fontSize={'sm'}
                       flex={'1 0 0'}
@@ -499,6 +531,7 @@ const FileSelector = ({
                       {...(file?.error && {
                         color: 'red.600'
                       })}
+                      data-testid="core-app-file-selector-index-box-5"
                     >
                       {file?.name}
                     </Box>
@@ -506,15 +539,22 @@ const FileSelector = ({
                     {/* Status icon */}
                     <>
                       {!!file?.url || !!file?.error || file.process === undefined ? (
-                        <HStack spacing={1}>
+                        <HStack spacing={1} data-testid="core-app-file-selector-index-hstack-2">
                           {/* View button - 查看文件 */}
                           {file?.url && (
                             <IconButton
                               size={'xsSquare'}
                               variant={'grayGhost'}
                               aria-label={'View file'}
-                              icon={<MyIcon name={'common/viewLight'} w={'1rem'} />}
+                              icon={
+                                <MyIcon
+                                  name={'common/viewLight'}
+                                  w={'1rem'}
+                                  data-testid="core-app-file-selector-index-icon-2"
+                                />
+                              }
                               onClick={() => window.open(file.url, '_blank')}
+                              data-testid="core-app-file-selector-index-icon-btn-1"
                             />
                           )}
                           {/* Delete button - 只在未禁用时显示 */}
@@ -524,25 +564,43 @@ const FileSelector = ({
                               borderRadius={'xs'}
                               variant={'transparentDanger'}
                               aria-label={'Delete file'}
-                              icon={<MyIcon name={'close'} w={'1rem'} />}
+                              icon={
+                                <MyIcon
+                                  name={'close'}
+                                  w={'1rem'}
+                                  data-testid="core-app-file-selector-index-icon-3"
+                                />
+                              }
                               onClick={() => handleDeleteFile(file?.id)}
+                              data-testid="core-app-file-selector-index-icon-btn-2"
                             />
                           )}
                         </HStack>
                       ) : (
-                        <HStack w={'24px'} h={'24px'} justifyContent={'center'}>
+                        <HStack
+                          w={'24px'}
+                          h={'24px'}
+                          justifyContent={'center'}
+                          data-testid="core-app-file-selector-index-hstack-3"
+                        >
                           <CircularProgress
                             value={file.process}
                             color="primary.600"
                             bg={'white'}
                             size={'1.2rem'}
+                            data-testid="core-app-file-selector-index-circularprogress-el-1"
                           />
                         </HStack>
                       )}
                     </>
                   </HStack>
                   {file?.error && (
-                    <Box mt={1} fontSize={'xs'} color={'red.600'}>
+                    <Box
+                      mt={1}
+                      fontSize={'xs'}
+                      color={'red.600'}
+                      data-testid="core-app-file-selector-index-box-6"
+                    >
                       {t(file.error)}
                     </Box>
                   )}

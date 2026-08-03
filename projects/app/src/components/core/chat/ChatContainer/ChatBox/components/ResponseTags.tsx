@@ -160,12 +160,20 @@ const ResponseTags = ({
       {/* quote */}
       {citationRenderList.length > 0 && (
         <>
-          <Flex justifyContent={'space-between'} alignItems={'center'}>
-            <Box width={'100%'}>
+          <Flex
+            justifyContent={'space-between'}
+            alignItems={'center'}
+            data-testid="core-chat-chat-container-chat-box-components-response-tags-f"
+          >
+            <Box
+              width={'100%'}
+              data-testid="core-chat-chat-container-chat-box-components-response-tags-b"
+            >
               <ChatBoxDivider
                 icon="core/chat/quoteFill"
                 text={t('common:core.chat.Quote')}
                 iconColor="#E82F72"
+                data-testid="core-chat-chat-container-chat-box-components-response-tags-c"
               />
             </Box>
             {quoteFolded && quoteIsOverflow && (
@@ -174,6 +182,7 @@ const ResponseTags = ({
                 name="core/chat/chevronDown"
                 w={'14px'}
                 onClick={() => setQuoteFolded(!quoteFolded)}
+                data-testid="core-chat-chat-container-chat-box-components-response-t-2"
               />
             )}
           </Flex>
@@ -201,12 +210,14 @@ const ResponseTags = ({
                   }
                 : {}
             }
+            data-testid="core-chat-chat-container-chat-box-components-response-t-8"
           >
             {citationRenderList.map((item, index) => {
               return (
                 <MyTooltip
                   key={item.key}
                   label={item.disabled ? '' : t('common:core.chat.quote.Read Quote')}
+                  data-testid="core-chat-chat-container-chat-box-components-response-tags-t"
                 >
                   <Flex
                     alignItems={'center'}
@@ -226,6 +237,7 @@ const ResponseTags = ({
                       item.onClick?.();
                     }}
                     height={6}
+                    data-testid="core-chat-chat-container-chat-box-components-response-t-3"
                   >
                     <Flex
                       color={'myGray.500'}
@@ -235,16 +247,27 @@ const ResponseTags = ({
                       fontSize={'10px'}
                       h={'full'}
                       alignItems={'center'}
+                      data-testid="core-chat-chat-container-chat-box-components-response-t-4"
                     >
                       {index + 1}
                     </Flex>
-                    <Flex px={1.5}>
-                      <MyIcon name={item.icon as any} mr={1} flexShrink={0} w={'12px'} />
+                    <Flex
+                      px={1.5}
+                      data-testid="core-chat-chat-container-chat-box-components-response-t-5"
+                    >
+                      <MyIcon
+                        name={item.icon as any}
+                        mr={1}
+                        flexShrink={0}
+                        w={'12px'}
+                        data-testid="core-chat-chat-container-chat-box-components-response-tags-i"
+                      />
                       <Box
                         className="textEllipsis3"
                         wordBreak={'break-all'}
                         flex={'1 0 0'}
                         fontSize={'mini'}
+                        data-testid="core-chat-chat-container-chat-box-components-response-t-9"
                       >
                         {item.displayText}
                       </Box>
@@ -262,6 +285,7 @@ const ResponseTags = ({
                 name="core/chat/chevronUp"
                 w={'14px'}
                 onClick={() => setQuoteFolded(!quoteFolded)}
+                data-testid="core-chat-chat-container-chat-box-components-response-t-11"
               />
             )}
           </Flex>
@@ -269,17 +293,34 @@ const ResponseTags = ({
       )}
 
       {notEmptyTags && (
-        <Flex alignItems={'center'} mt={3} flexWrap={'wrap'} gap={2}>
+        <Flex
+          alignItems={'center'}
+          mt={3}
+          flexWrap={'wrap'}
+          gap={2}
+          data-testid="core-chat-chat-container-chat-box-components-response-t-6"
+        >
           {isPc && durationSeconds > 0 && (
-            <MyTooltip label={t('chat:module_runtime_and')}>
-              <MyTag colorSchema="purple" type="borderSolid" cursor={'default'}>
+            <MyTooltip
+              label={t('chat:module_runtime_and')}
+              data-testid="core-chat-chat-container-chat-box-components-response-t-10"
+            >
+              <MyTag
+                colorSchema="purple"
+                type="borderSolid"
+                cursor={'default'}
+                data-testid="core-chat-chat-container-chat-box-components-response-t-12"
+              >
                 {durationSeconds.toFixed(2)}s
               </MyTag>
             </MyTooltip>
           )}
 
           {quoteList.length > 0 && (
-            <MyTooltip label={t('chat:view_citations')}>
+            <MyTooltip
+              label={t('chat:view_citations')}
+              data-testid="core-chat-chat-container-chat-box-components-response-t-13"
+            >
               <MyTag
                 colorSchema="blue"
                 type="borderSolid"
@@ -288,6 +329,7 @@ const ResponseTags = ({
                   e.stopPropagation();
                   onOpenCiteModal();
                 }}
+                data-testid="core-chat-chat-container-chat-box-components-response-t-14"
               >
                 {t('chat:citations', { num: quoteList.length })}
               </MyTag>
@@ -295,12 +337,16 @@ const ResponseTags = ({
           )}
 
           {notSharePage && showWholeResponse && (
-            <MyTooltip label={t('common:core.chat.response.Read complete response tips')}>
+            <MyTooltip
+              label={t('common:core.chat.response.Read complete response tips')}
+              data-testid="core-chat-chat-container-chat-box-components-response-t-15"
+            >
               <MyTag
                 colorSchema="gray"
                 type="borderSolid"
                 cursor={'pointer'}
                 onClick={handleViewFullResponse}
+                data-testid="core-chat-chat-container-chat-box-components-response-t-7"
               >
                 {t('common:core.chat.response.Read complete response')}
               </MyTag>
@@ -317,10 +363,16 @@ const ResponseTags = ({
           appId={chatBoxData.appId}
           chatId={chatBoxData.chatId}
           outLinkAuthData={chatBoxData.outLinkAuthData}
+          data-testid="core-chat-chat-container-chat-box-components-response-tags-a"
         />
       )}
       {isOpenWholeModal && !isAssistantType && (
-        <WholeResponseModal dataId={dataId} chatTime={chatTime} onClose={onCloseWholeModal} />
+        <WholeResponseModal
+          dataId={dataId}
+          chatTime={chatTime}
+          onClose={onCloseWholeModal}
+          data-testid="core-chat-chat-container-chat-box-components-response-tags-w"
+        />
       )}
     </>
   );

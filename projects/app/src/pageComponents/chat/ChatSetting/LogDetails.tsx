@@ -26,7 +26,7 @@ const LogsFilterBar = () => {
   const setLogKeys = useContextSelector(LogsContext, (v) => v.setLogKeys);
 
   return (
-    <Flex gap={3}>
+    <Flex gap={3} data-testid="chat-chat-setting-log-details-flex-1">
       <HeaderControl
         chatSources={chatSources}
         setChatSources={setChatSources}
@@ -35,8 +35,14 @@ const LogsFilterBar = () => {
         dateRange={dateRange}
         setDateRange={setDateRange}
         px={[2, 0]}
+        data-testid="chat-chat-setting-log-details-headercontrol-header-1"
       />
-      <Flex alignItems="center" gap={3} px={[2, 0]}>
+      <Flex
+        alignItems="center"
+        gap={3}
+        px={[2, 0]}
+        data-testid="chat-chat-setting-log-details-flex-2"
+      >
         <Flex
           flex={'0 1 240px'}
           rounded={'4px'}
@@ -50,11 +56,25 @@ const LogsFilterBar = () => {
           pl={3}
           h={'36px'}
           flexShrink={0}
+          data-testid="chat-chat-setting-log-details-flex-3"
         >
-          <Box rounded={'4px'} bg={'white'} fontSize={'sm'} border={'none'} whiteSpace={'nowrap'}>
+          <Box
+            rounded={'4px'}
+            bg={'white'}
+            fontSize={'sm'}
+            border={'none'}
+            whiteSpace={'nowrap'}
+            data-testid="chat-chat-setting-log-details-box-1"
+          >
             {t('common:Search')}
           </Box>
-          <Box w={'1px'} h={'12px'} bg={'myGray.200'} mx={2} />
+          <Box
+            w={'1px'}
+            h={'12px'}
+            bg={'myGray.200'}
+            mx={2}
+            data-testid="chat-chat-setting-log-details-box-2"
+          />
           <Input
             placeholder={t('app:logs_search_title')}
             value={chatSearch}
@@ -64,6 +84,7 @@ const LogsFilterBar = () => {
             pl={0}
             _focus={{ boxShadow: 'none' }}
             _placeholder={{ fontSize: 'sm' }}
+            data-testid="chat-chat-setting-log-details-input-1"
           />
         </Flex>
         <LogKeysConfigPopover
@@ -71,6 +92,7 @@ const LogsFilterBar = () => {
           setLogKeysList={(value) =>
             setLogKeys(typeof value === 'function' ? value(logKeys) : value)
           }
+          data-testid="chat-chat-setting-log-details-logkeysconfigpopover-popover-1"
         />
       </Flex>
     </Flex>
@@ -82,18 +104,31 @@ const LogDetails = ({ Header }: Props) => {
 
   if (!appId) {
     return (
-      <Flex gap={'13px'} flexDir="column" h={['calc(100vh - 69px)', 'full']}>
-        <Header />
+      <Flex
+        gap={'13px'}
+        flexDir="column"
+        h={['calc(100vh - 69px)', 'full']}
+        data-testid="chat-chat-setting-log-details-flex-4"
+      >
+        <Header data-testid="chat-chat-setting-log-details-header-1" />
       </Flex>
     );
   }
 
   return (
-    <LogsContextProvider appId={appId}>
-      <Flex gap={'13px'} flexDir="column" h={['calc(100vh - 69px)', 'full']}>
-        <Header />
-        <LogsFilterBar />
-        <LogTable appId={appId} />
+    <LogsContextProvider
+      appId={appId}
+      data-testid="chat-chat-setting-log-details-logscontextprovider-provider-1"
+    >
+      <Flex
+        gap={'13px'}
+        flexDir="column"
+        h={['calc(100vh - 69px)', 'full']}
+        data-testid="chat-chat-setting-log-details-flex-5"
+      >
+        <Header data-testid="chat-chat-setting-log-details-header-2" />
+        <LogsFilterBar data-testid="chat-chat-setting-log-details-logsfilterbar-el-1" />
+        <LogTable appId={appId} data-testid="chat-chat-setting-log-details-logtable-tab-1" />
       </Flex>
     </LogsContextProvider>
   );

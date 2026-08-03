@@ -299,7 +299,11 @@ const HomeChatWindow = () => {
         <>
           {/* 模型选择 */}
           {availableModels.length > 0 && (
-            <Box w={[0, 'auto']} flex={['1 0 0', '0 0 auto']}>
+            <Box
+              w={[0, 'auto']}
+              flex={['1 0 0', '0 0 auto']}
+              data-testid="chat-chat-window-home-chat-window-box-1"
+            >
               <AIModelSelector
                 cacheModel={false}
                 h={['30px', '36px']}
@@ -326,13 +330,19 @@ const HomeChatWindow = () => {
                   }));
                   setSelectedModel(model);
                 }}
+                data-testid="chat-chat-window-home-chat-window-model-selector-1"
               />
             </Box>
           )}
 
           {/* 工具选择下拉框 */}
           {availableTools.length > 0 && (
-            <Menu isLazy closeOnSelect={false} autoSelect={false}>
+            <Menu
+              isLazy
+              closeOnSelect={false}
+              autoSelect={false}
+              data-testid="chat-chat-window-home-chat-window-menu-1"
+            >
               <MenuButton
                 as={Button}
                 h={['30px', '36px']}
@@ -340,7 +350,13 @@ const HomeChatWindow = () => {
                 size="sm"
                 rounded="full"
                 variant="whiteBase"
-                leftIcon={<MyIcon name="core/app/toolCall" w="14px" />}
+                leftIcon={
+                  <MyIcon
+                    name="core/app/toolCall"
+                    w="14px"
+                    data-testid="chat-chat-window-home-chat-window-coreapptool-call-icon"
+                  />
+                }
                 flexShrink={0}
                 _active={{
                   transform: 'none'
@@ -357,7 +373,7 @@ const HomeChatWindow = () => {
                     : t('chat:home.select_tools')
                   : `：${selectedTools.length}`}
               </MenuButton>
-              <MenuList px={2}>
+              <MenuList px={2} data-testid="chat-chat-window-home-chat-window-menu-list-1">
                 {availableTools.map((tool) => {
                   const toolId = tool.pluginId || '';
                   const isSelected = selectedToolIds.includes(toolId);
@@ -380,11 +396,28 @@ const HomeChatWindow = () => {
                       }}
                       _notLast={{ mb: 1 }}
                       borderRadius={'md'}
+                      data-testid="chat-chat-window-home-chat-window-menu-item-1"
                     >
-                      <Checkbox size={'sm'} isChecked={isSelected} mr={3} />
-                      <Flex alignItems="center" gap={2}>
-                        <Avatar src={tool.avatar} w={5} borderRadius="xs" />
-                        <Box fontSize="sm">{tool.name}</Box>
+                      <Checkbox
+                        size={'sm'}
+                        isChecked={isSelected}
+                        mr={3}
+                        data-testid="chat-chat-window-home-chat-window-checkbox-el-1"
+                      />
+                      <Flex
+                        alignItems="center"
+                        gap={2}
+                        data-testid="chat-chat-window-home-chat-window-flex-1"
+                      >
+                        <Avatar
+                          src={tool.avatar}
+                          w={5}
+                          borderRadius="xs"
+                          data-testid="chat-chat-window-home-chat-window-avatar-1"
+                        />
+                        <Box fontSize="sm" data-testid="chat-chat-window-home-chat-window-box-2">
+                          {tool.name}
+                        </Box>
                       </Flex>
                     </MenuItem>
                   );
@@ -410,21 +443,33 @@ const HomeChatWindow = () => {
   );
 
   return (
-    <Flex h={'100%'} flexDirection={['column', 'row']}>
+    <Flex
+      h={'100%'}
+      flexDirection={['column', 'row']}
+      data-testid="chat-chat-window-home-chat-window-flex-2"
+    >
       {/* set window title and icon */}
-      <NextHead title={feConfigs?.systemTitle || DEFAULT_SYSTEM_TITLE} />
+      <NextHead
+        title={feConfigs?.systemTitle || DEFAULT_SYSTEM_TITLE}
+        data-testid="chat-chat-window-home-chat-window-next-head-1"
+      />
 
       {/* show history slider */}
       {isPc ? (
-        <SideBar externalTrigger={Boolean(datasetCiteData)}>
+        <SideBar
+          externalTrigger={Boolean(datasetCiteData)}
+          data-testid="chat-chat-window-home-chat-window-sidebar-el-1"
+        >
           <ChatHistorySidebar
             title={appId === homeAppId ? t('chat:history_slider.home.title') : undefined}
             menuConfirmButtonText={t('common:core.chat.Confirm to clear history')}
+            data-testid="chat-chat-window-home-chat-window-chathistorysidebar-el-1"
           />
         </SideBar>
       ) : (
         <ChatSliderMobileDrawer
           menuConfirmButtonText={t('common:core.chat.Confirm to clear history')}
+          data-testid="chat-chat-window-home-chat-window-chatslidermobiledrawer-dra"
         />
       )}
 
@@ -435,6 +480,7 @@ const HomeChatWindow = () => {
         w={['100%', 0]}
         flex={'1 0 0'}
         flexDirection={'column'}
+        data-testid="chat-chat-window-home-chat-window-flex-3"
       >
         {isPc ? (
           chatBoxData?.title && (
@@ -447,6 +493,7 @@ const HomeChatWindow = () => {
               fontWeight={500}
               color="myGray.600"
               alignItems="center"
+              data-testid="chat-chat-window-home-chat-window-flex-4"
             >
               {chatBoxData?.title}
             </Flex>
@@ -458,10 +505,11 @@ const HomeChatWindow = () => {
             showHistory
             history={chatRecords}
             totalRecordsCount={totalRecordsCount}
+            data-testid="chat-chat-window-home-chat-window-chatheader-header-1"
           />
         )}
 
-        <Box flex={'1 0 0'} bg={'white'}>
+        <Box flex={'1 0 0'} bg={'white'} data-testid="chat-chat-window-home-chat-window-box-3">
           <ChatBox
             appId={appId}
             chatId={chatId}
@@ -476,6 +524,7 @@ const HomeChatWindow = () => {
             quickAppList={chatSettings?.quickAppList || []}
             currentQuickAppId={isQuickApp ? appId : undefined}
             onSwitchQuickApp={handleSwitchQuickApp}
+            data-testid="chat-chat-window-home-chat-window-chatbox-box-1"
           />
         </Box>
       </Flex>

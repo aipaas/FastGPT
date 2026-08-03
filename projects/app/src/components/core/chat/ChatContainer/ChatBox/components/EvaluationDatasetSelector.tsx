@@ -79,17 +79,34 @@ const EvaluationDatasetSelector: React.FC<EvaluationDatasetSelectorProps> = ({
 
   return (
     <>
-      <Flex flexDirection={'column'}>
-        <HStack spacing={2} mb={2}>
-          <Box flex={1}>
-            <Text fontSize="14px" fontWeight="medium" color="myGray.900">
+      <Flex
+        flexDirection={'column'}
+        data-testid="core-chat-chat-container-chat-box-components-evaluation-data"
+      >
+        <HStack
+          spacing={2}
+          mb={2}
+          data-testid="core-chat-chat-container-chat-box-components-evaluation-2"
+        >
+          <Box flex={1} data-testid="core-chat-chat-container-chat-box-components-evaluation-3">
+            <Text
+              fontSize="14px"
+              fontWeight="medium"
+              color="myGray.900"
+              data-testid="core-chat-chat-container-chat-box-components-evaluation-4"
+            >
               {t('dashboard_evaluation:join_evaluation_dataset')}
             </Text>
           </Box>
           <MyMenu
             offset={[0, 5]}
             Button={
-              <Button variant="whiteBase" size="md" flexShrink={0}>
+              <Button
+                variant="whiteBase"
+                size="md"
+                flexShrink={0}
+                data-testid="core-chat-chat-container-chat-box-components-evaluation-5"
+              >
                 {t('dashboard_evaluation:create_new_dataset_btn_text')}
               </Button>
             }
@@ -98,8 +115,13 @@ const EvaluationDatasetSelector: React.FC<EvaluationDatasetSelectorProps> = ({
                 children: [
                   {
                     label: (
-                      <Flex>
-                        <MyIcon name={'core/app/aiLightSmall'} w={'16px'} mr={2} />
+                      <Flex data-testid="core-chat-chat-container-chat-box-components-evaluation-6">
+                        <MyIcon
+                          name={'core/app/aiLightSmall'}
+                          w={'16px'}
+                          mr={2}
+                          data-testid="core-chat-chat-container-chat-box-components-evaluation-7"
+                        />
                         {t('dashboard_evaluation:smart_generation')}
                       </Flex>
                     ),
@@ -107,8 +129,13 @@ const EvaluationDatasetSelector: React.FC<EvaluationDatasetSelectorProps> = ({
                   },
                   {
                     label: (
-                      <Flex>
-                        <MyIcon name={'core/dataset/tableCollection'} mr={2} w={'16px'} />
+                      <Flex data-testid="core-chat-chat-container-chat-box-components-evaluation-8">
+                        <MyIcon
+                          name={'core/dataset/tableCollection'}
+                          mr={2}
+                          w={'16px'}
+                          data-testid="core-chat-chat-container-chat-box-components-evaluation-9"
+                        />
                         {t('dashboard_evaluation:file_import')}
                       </Flex>
                     ),
@@ -125,6 +152,7 @@ const EvaluationDatasetSelector: React.FC<EvaluationDatasetSelectorProps> = ({
           list={evaluationDatasetSelectList}
           isLoading={isLoadingDatasets}
           onChange={onChange}
+          data-testid="core-chat-chat-container-chat-box-components-evaluation-10"
         />
       </Flex>
 
@@ -135,6 +163,7 @@ const EvaluationDatasetSelector: React.FC<EvaluationDatasetSelectorProps> = ({
           onClose={onCloseIntelligentModal}
           onConfirm={handleIntelligentGenerationConfirm}
           returnDatasetId={true}
+          data-testid="core-chat-chat-container-chat-box-components-evaluation-11"
         />
       )}
     </>

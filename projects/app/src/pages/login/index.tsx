@@ -86,7 +86,13 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
     // @ts-ignore
     const Component = TypeMap[pageType];
 
-    return <Component setPageType={setPageType} loginSuccess={loginSuccess} />;
+    return (
+      <Component
+        setPageType={setPageType}
+        loginSuccess={loginSuccess}
+        data-testid="login-index-component-el-1"
+      />
+    );
   }, [pageType, loginSuccess]);
 
   /* default login type */
@@ -143,10 +149,11 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
       {feConfigs.googleClientVerKey && (
         <Script
           src={`https://www.recaptcha.net/recaptcha/api.js?render=${feConfigs.googleClientVerKey}`}
+          data-testid="login-index-script-el-1"
         ></Script>
       )}
 
-      <Flex h={'100%'} userSelect={'none'}>
+      <Flex h={'100%'} userSelect={'none'} data-testid="login-index-flex-1">
         <Flex
           position={'absolute'}
           top={'24px'}
@@ -155,16 +162,17 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
           zIndex={10}
           alignItems={'center'}
           justifyContent={'right'}
+          data-testid="login-index-flex-2"
         >
-          {/* <Flex alignItems={'center'}>
-            <Flex w={'40px'} h={'40px'} alignItems={'center'} justifyContent={'center'}>
-              <MyImage src={LOGO_ICON} w={'24px'} alt={'icon'} />
+          {/* <Flex alignItems={'center'} data-testid="login-index-flex-3">
+            <Flex w={'40px'} h={'40px'} alignItems={'center'} justifyContent={'center'} data-testid="login-index-flex-4">
+              <MyImage src={LOGO_ICON} w={'24px'} alt={'icon'}  data-testid="login-index-image-1"/>
             </Flex>
-            <Box ml={2} fontSize={'lg'} fontWeight={'bold'} color={'myGray.900'}>
+            <Box ml={2} fontSize={'lg'} fontWeight={'bold'} color={'myGray.900'} data-testid="login-index-box-1">
               {feConfigs?.systemTitle}
             </Box>
           </Flex> */}
-          <I18nLngSelector />
+          <I18nLngSelector data-testid="login-index-i18nlngselector-select-1" />
         </Flex>
 
         {/* 左侧内容区域 - 仅在PC端显示 */}
@@ -176,19 +184,20 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
             bg={`url('${feConfigs?.systemBackground ? feConfigs.systemBackground : getWebReqUrl('/icon/sangfor-login-bg2.svg')}') center / cover no-repeat`}
             position={'relative'}
             padding={'6% 5% 0'}
+            data-testid="login-index-flex-5"
           >
             {/* 左侧文案内容 */}
-            {/* <Box maxW={'680px'}>
+            {/* <Box maxW={'680px'} data-testid="login-index-box-2">
               <Box
                 fontSize={'40px'}
                 fontWeight={'bold'}
                 color={'#666'}
                 mb={'20px'}
                 lineHeight={'48px'}
-              >
+               data-testid="login-index-box-3">
                 {t('sangfor:support.user.login.fastgpt_sxf_com')}
               </Box>
-              <Box fontSize={'14px'} color={'#666'} lineHeight={'28px'} letterSpacing={'normal'}>
+              <Box fontSize={'14px'} color={'#666'} lineHeight={'28px'} letterSpacing={'normal'} data-testid="login-index-box-4">
                 {t('sangfor:support.user.login.sxf_com_platform_desc')}
               </Box>
             </Box> */}
@@ -205,14 +214,26 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
           backgroundSize={'cover'}
           minH={'100vh'}
           position={'relative'}
+          data-testid="login-index-flex-6"
         >
-          <Flex flexDirection={'column'} w={'60%'} minWidth={'320px'} bg={'white'}>
-            <Box w={'100%'}>
+          <Flex
+            flexDirection={'column'}
+            w={'60%'}
+            minWidth={'320px'}
+            bg={'white'}
+            data-testid="login-index-flex-7"
+          >
+            <Box w={'100%'} data-testid="login-index-box-5">
               {pageType ? (
                 DynamicComponent
               ) : (
-                <Center w={'full'} h={'full'} position={'relative'}>
-                  <Loading fixed={false} />
+                <Center
+                  w={'full'}
+                  h={'full'}
+                  position={'relative'}
+                  data-testid="login-index-center-1"
+                >
+                  <Loading fixed={false} data-testid="login-index-loading-1" />
                 </Center>
               )}
             </Box>
@@ -225,6 +246,7 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
                 cursor={'pointer'}
                 textAlign={'center'}
                 onClick={onOpen}
+                data-testid="login-index-box-6"
               >
                 {t('common:support.user.login.can_not_login')}
               </Box>
@@ -242,14 +264,17 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
               fontSize={'12px'}
               color={'#aaa'}
               lineHeight={'24px'}
+              data-testid="login-index-box-7"
             >
-              <Box>{t('login:copyright')}</Box>
-              <Box>{t('login:powered_by')}</Box>
+              <Box data-testid="login-index-box-8">{t('login:copyright')}</Box>
+              <Box data-testid="login-index-box-9">{t('login:powered_by')}</Box>
             </Box>
           )}
         </Flex>
 
-        {isOpen && <CommunityModal onClose={onClose} />}
+        {isOpen && (
+          <CommunityModal onClose={onClose} data-testid="login-index-communitymodal-modal-1" />
+        )}
       </Flex>
 
       {showRedirect && (
@@ -258,6 +283,7 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
           onClose={onCloseRedirect}
           onRedirect={() => router.push(ChineseRedirectUrl)}
           disableDrawer={() => setShowRedirect(false)}
+          data-testid="login-index-redirectdrawer-drawer-1"
         />
       )}
       {isOpenCookiesDrawer && (
@@ -267,6 +293,7 @@ const Login = ({ ChineseRedirectUrl }: { ChineseRedirectUrl: string }) => {
             onCloseCookiesDrawer();
           }}
           onClose={onCloseCookiesDrawer}
+          data-testid="login-index-cookiesdrawer-drawer-1"
         />
       )}
     </>
@@ -286,13 +313,27 @@ function RedirectDrawer({
 }) {
   const { t } = useTranslation();
   return (
-    <Drawer placement="bottom" size={'xs'} isOpen={isOpen} onClose={onClose}>
-      <DrawerOverlay backgroundColor={'rgba(0,0,0,0.2)'} />
-      <DrawerContent py={'1.75rem'} px={'3rem'}>
-        <DrawerCloseButton size={'sm'} />
-        <Flex align={'center'} justify={'space-between'}>
-          <Box>
-            <Box color={'myGray.900'} fontWeight={'500'} fontSize={'1rem'}>
+    <Drawer
+      placement="bottom"
+      size={'xs'}
+      isOpen={isOpen}
+      onClose={onClose}
+      data-testid="login-index-drawer-drawer-1"
+    >
+      <DrawerOverlay
+        backgroundColor={'rgba(0,0,0,0.2)'}
+        data-testid="login-index-draweroverlay-drawer-1"
+      />
+      <DrawerContent py={'1.75rem'} px={'3rem'} data-testid="login-index-drawercontent-drawer-1">
+        <DrawerCloseButton size={'sm'} data-testid="login-index-drawerclosebutton-drawer-1" />
+        <Flex align={'center'} justify={'space-between'} data-testid="login-index-flex-8">
+          <Box data-testid="login-index-box-10">
+            <Box
+              color={'myGray.900'}
+              fontWeight={'500'}
+              fontSize={'1rem'}
+              data-testid="login-index-box-11"
+            >
               {t('login:Chinese_ip_tip')}
             </Box>
             <Box
@@ -302,11 +343,12 @@ function RedirectDrawer({
               textDecorationLine={'underline'}
               cursor={'pointer'}
               onClick={disableDrawer}
+              data-testid="login-index-box-12"
             >
               {t('login:no_remind')}
             </Box>
           </Box>
-          <Button ml={'0.75rem'} onClick={onRedirect}>
+          <Button ml={'0.75rem'} onClick={onRedirect} data-testid="login-index-redirect-btn">
             {t('login:redirect')}
           </Button>
         </Flex>
@@ -319,13 +361,27 @@ function CookiesDrawer({ onClose, onAgree }: { onClose: () => void; onAgree: () 
   const { t } = useTranslation();
 
   return (
-    <Drawer placement="bottom" size={'xs'} isOpen={true} onClose={onClose}>
-      <DrawerOverlay backgroundColor={'rgba(0,0,0,0.2)'} />
-      <DrawerContent py={'1.75rem'} px={'3rem'}>
-        <DrawerCloseButton size={'sm'} />
-        <Flex align={'center'} justify={'space-between'}>
-          <Box>
-            <Box color={'myGray.900'} fontWeight={'500'} fontSize={'1rem'}>
+    <Drawer
+      placement="bottom"
+      size={'xs'}
+      isOpen={true}
+      onClose={onClose}
+      data-testid="login-index-drawer-drawer-2"
+    >
+      <DrawerOverlay
+        backgroundColor={'rgba(0,0,0,0.2)'}
+        data-testid="login-index-draweroverlay-drawer-2"
+      />
+      <DrawerContent py={'1.75rem'} px={'3rem'} data-testid="login-index-drawercontent-drawer-2">
+        <DrawerCloseButton size={'sm'} data-testid="login-index-drawerclosebutton-drawer-2" />
+        <Flex align={'center'} justify={'space-between'} data-testid="login-index-flex-9">
+          <Box data-testid="login-index-box-13">
+            <Box
+              color={'myGray.900'}
+              fontWeight={'500'}
+              fontSize={'1rem'}
+              data-testid="login-index-box-14"
+            >
               {t('login:cookies_tip')}
             </Box>
             <Box
@@ -336,11 +392,12 @@ function CookiesDrawer({ onClose, onAgree }: { onClose: () => void; onAgree: () 
               cursor={'pointer'}
               w={'fit-content'}
               onClick={() => window.open(getDocPath('/docs/agreement/privacy/'), '_blank')}
+              data-testid="login-index-box-15"
             >
               {t('login:privacy_policy')}
             </Box>
           </Box>
-          <Button ml={'0.75rem'} onClick={onAgree}>
+          <Button ml={'0.75rem'} onClick={onAgree} data-testid="login-index-agree-btn">
             {t('login:agree')}
           </Button>
         </Flex>

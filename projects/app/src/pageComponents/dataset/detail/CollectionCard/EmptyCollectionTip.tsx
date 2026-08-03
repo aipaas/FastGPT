@@ -28,12 +28,18 @@ const EmptyCollectionTip = () => {
       {(datasetDetail.type === DatasetTypeEnum.dataset ||
         datasetDetail.type === DatasetTypeEnum.structureDocument ||
         datasetDetail.type === DatasetTypeEnum.externalFile) && (
-        <EmptyTip text={t('common:core.dataset.collection.Empty Tip')} />
+        <EmptyTip
+          text={t('common:core.dataset.collection.Empty Tip')}
+          data-testid="dataset-detail-collection-card-empty-collection-tip-empty-ti"
+        />
       )}
       {datasetDetail.type === DatasetTypeEnum.websiteDataset && (
         <EmptyTip
           text={
-            <Flex whiteSpace={'pre-wrap'}>
+            <Flex
+              whiteSpace={'pre-wrap'}
+              data-testid="dataset-detail-collection-card-empty-collection-tip-flex-1"
+            >
               {datasetDetail.status === DatasetStatusEnum.syncing && (
                 <>{t('common:core.dataset.status.syncing')}</>
               )}
@@ -50,6 +56,7 @@ const EmptyCollectionTip = () => {
                         textDecoration={'underline'}
                         cursor={'pointer'}
                         onClick={onOpenWebsiteModal}
+                        data-testid="dataset-detail-collection-card-empty-collection-tip-box-1"
                       >
                         {t('common:core.dataset.collection.Click top config website')}
                       </Box>
@@ -67,13 +74,14 @@ const EmptyCollectionTip = () => {
         <EmptyTip
           text={
             !hasDatabaseConfig ? (
-              <Flex>
+              <Flex data-testid="dataset-detail-collection-card-empty-collection-tip-flex-2">
                 {t('common:no_database_connection')}
                 {i18n.language === 'en' ? ' ' : ''}
                 <Box
                   textDecoration={'underline'}
                   cursor={'pointer'}
                   onClick={() => handleOpenConfigPage('create')}
+                  data-testid="dataset-detail-collection-card-empty-collection-tip-box-2"
                 >
                   {t('common:click_config_database')}
                 </Box>
@@ -84,7 +92,12 @@ const EmptyCollectionTip = () => {
           }
         />
       )}
-      {isApiDataset && <EmptyTip text={t('common:core.dataset.collection.Empty Tip')} />}
+      {isApiDataset && (
+        <EmptyTip
+          text={t('common:core.dataset.collection.Empty Tip')}
+          data-testid="dataset-detail-collection-card-empty-collection-tip-emp-4"
+        />
+      )}
     </>
   );
 };

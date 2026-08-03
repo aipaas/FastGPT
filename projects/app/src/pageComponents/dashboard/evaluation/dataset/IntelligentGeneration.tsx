@@ -218,17 +218,29 @@ const IntelligentGeneration = ({
       w={'100%'}
       maxW={['90vw', '600px']}
       isCentered
+      data-testid="dashboard-evaluation-dataset-intelligent-generation-modal-1"
     >
-      <ModalBody>
-        <VStack as="form" spacing={6} align="stretch" px={2}>
+      <ModalBody data-testid="dashboard-evaluation-dataset-intelligent-generation-modal-bo">
+        <VStack
+          as="form"
+          spacing={6}
+          align="stretch"
+          px={2}
+          data-testid="dashboard-evaluation-dataset-intelligent-generation-vstack-1"
+        >
           {/* 取个名字 - 仅在数据集场景下显示 */}
           {scene === 'dataset' && (
-            <Box>
-              <FormLabel required mb={1}>
+            <Box data-testid="dashboard-evaluation-dataset-intelligent-generation-box-1">
+              <FormLabel
+                required
+                mb={1}
+                data-testid="dashboard-evaluation-dataset-intelligent-generation-form-lab"
+              >
                 {t('dashboard_evaluation:dataset_name_input')}
               </FormLabel>
               <Input
                 bgColor="myGray.50"
+                data-testid="eval-gen-name-input"
                 {...register('name', { required: scene === 'dataset' })}
                 isInvalid={!!errors.name}
                 placeholder={t('dashboard_evaluation:dataset_name_input_placeholder')}
@@ -237,8 +249,12 @@ const IntelligentGeneration = ({
           )}
 
           {/* 生成依据 - 选择知识库 */}
-          <Box>
-            <FormLabel required mb={2}>
+          <Box data-testid="dashboard-evaluation-dataset-intelligent-generation-box-2">
+            <FormLabel
+              required
+              mb={2}
+              data-testid="dashboard-evaluation-dataset-intelligent-generation-for-2"
+            >
               {t('dashboard_evaluation:generation_basis')}
             </FormLabel>
             <Grid
@@ -246,10 +262,17 @@ const IntelligentGeneration = ({
               gridGap={4}
               minW={'350px'}
               w={'100%'}
+              data-testid="dashboard-evaluation-dataset-intelligent-generation-grid-1"
             >
               <Button
                 h={10}
-                leftIcon={<MyIcon name={'common/selectLight'} w={'14px'} />}
+                leftIcon={
+                  <MyIcon
+                    name={'common/selectLight'}
+                    w={'14px'}
+                    data-testid="dashboard-evaluation-dataset-intelligent-generation-icon-1"
+                  />
+                }
                 onClick={onOpenDatasetSelect}
                 colorScheme="blue"
               >
@@ -265,8 +288,14 @@ const IntelligentGeneration = ({
                   border={'base'}
                   px={2}
                   borderRadius={'md'}
+                  data-testid="dashboard-evaluation-dataset-intelligent-generation-flex-1"
                 >
-                  <Avatar src={item.avatar} w={'18px'} borderRadius={'xs'} />
+                  <Avatar
+                    src={item.avatar}
+                    w={'18px'}
+                    borderRadius={'xs'}
+                    data-testid="dashboard-evaluation-dataset-intelligent-generation-avatar-1"
+                  />
                   <Box
                     ml={1.5}
                     flex={'1 0 0'}
@@ -274,6 +303,7 @@ const IntelligentGeneration = ({
                     className="textEllipsis"
                     fontWeight={'bold'}
                     fontSize={['sm', 'sm']}
+                    data-testid="dashboard-evaluation-dataset-intelligent-generation-box-3"
                   >
                     {item.name}
                   </Box>
@@ -283,8 +313,12 @@ const IntelligentGeneration = ({
           </Box>
 
           {/* 数据量 */}
-          <Box>
-            <FormLabel required mb={1}>
+          <Box data-testid="dashboard-evaluation-dataset-intelligent-generation-box-4">
+            <FormLabel
+              required
+              mb={1}
+              data-testid="dashboard-evaluation-dataset-intelligent-generation-for-3"
+            >
               {t('dashboard_evaluation:data_amount')}
             </FormLabel>
             <MyNumberInput
@@ -316,12 +350,17 @@ const IntelligentGeneration = ({
                   }
                 }
               }}
+              data-testid="dashboard-evaluation-dataset-intelligent-generation-num-inpu"
             />
           </Box>
 
           {/* 生成模型 */}
-          <Box>
-            <FormLabel required mb={1}>
+          <Box data-testid="dashboard-evaluation-dataset-intelligent-generation-box-5">
+            <FormLabel
+              required
+              mb={1}
+              data-testid="dashboard-evaluation-dataset-intelligent-generation-for-4"
+            >
               {t('dashboard_evaluation:generation_model')}
             </FormLabel>
             <AIModelSelector
@@ -333,12 +372,13 @@ const IntelligentGeneration = ({
               }))}
               onChange={(value) => setValue('generationModel', value)}
               placeholder={t('dashboard_evaluation:generation_model_placeholder')}
+              data-testid="dashboard-evaluation-dataset-intelligent-generation-model-se"
             />
           </Box>
         </VStack>
       </ModalBody>
 
-      <ModalFooter>
+      <ModalFooter data-testid="dashboard-evaluation-dataset-intelligent-generation-modal-fo">
         <Button variant="whiteBase" mr={4} onClick={onClose}>
           {t('common:Cancel')}
         </Button>
@@ -366,6 +406,7 @@ const IntelligentGeneration = ({
           onChange={handleDatasetSelect}
           onClose={onCloseDatasetSelect}
           scene="smartGenerate"
+          data-testid="dashboard-evaluation-dataset-intelligent-generation-datasets"
         />
       )}
     </MyModal>

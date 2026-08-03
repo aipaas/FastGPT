@@ -10,7 +10,15 @@ const SideTag = ({ type, ...props }: { type: `${DatasetTypeEnum}` } & FlexProps)
   const item = DatasetTypeMap[type] || DatasetTypeMap['dataset'];
 
   return (
-    <Box bg={'myGray.100'} py={0.75} px={'8px'} borderRadius={'md'} fontSize={'mini'} {...props}>
+    <Box
+      bg={'myGray.100'}
+      py={0.75}
+      px={'8px'}
+      borderRadius={'md'}
+      fontSize={'mini'}
+      {...props}
+      data-testid="dataset-list-side-tag-box-1"
+    >
       {t(item.label)}
     </Box>
   );

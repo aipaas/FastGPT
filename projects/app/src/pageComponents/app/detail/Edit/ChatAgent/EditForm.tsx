@@ -64,7 +64,12 @@ const FormItem: React.FC<{
   tooltip?: string | React.ReactNode;
   h?: string | number;
 }> = ({ label, children, tooltip, h }) => (
-  <Flex alignItems={'center'} w={'100%'} h={h}>
+  <Flex
+    alignItems={'center'}
+    w={'100%'}
+    h={h}
+    data-testid="app-detail-edit-chat-agent-edit-form-flex-1"
+  >
     <FormLabel
       display={'flex'}
       alignItems={'center'}
@@ -73,9 +78,16 @@ const FormItem: React.FC<{
       w={'92px'}
       flexShrink={0}
       mr={4}
+      data-testid="app-detail-edit-chat-agent-edit-form-form-label-1"
     >
       {label}
-      {tooltip && <QuestionTip ml={1} label={tooltip} />}
+      {tooltip && (
+        <QuestionTip
+          ml={1}
+          label={tooltip}
+          data-testid="app-detail-edit-chat-agent-edit-form-question-tip-1"
+        />
+      )}
     </FormLabel>
     {children}
   </Flex>
@@ -83,7 +95,13 @@ const FormItem: React.FC<{
 
 // ===== 卡片包装 =====
 const SectionCard: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Box mt={4} {...cardStyles} border="1px solid;" borderColor="myGray.200">
+  <Box
+    mt={4}
+    {...cardStyles}
+    border="1px solid;"
+    borderColor="myGray.200"
+    data-testid="app-detail-edit-chat-agent-edit-form-box-1"
+  >
     {children}
   </Box>
 );
@@ -309,11 +327,17 @@ const EditForm = ({
   return (
     <>
       {/* 模块一：AI 配置 */}
-      <SectionCard>
-        <AccordionSection title={t('app:ai_settings')}>
+      <SectionCard data-testid="app-detail-edit-chat-agent-edit-form-sectioncard-card-1">
+        <AccordionSection
+          title={t('app:ai_settings')}
+          data-testid="app-detail-edit-chat-agent-edit-form-accordionsection-accord"
+        >
           {/* AI 模型 */}
-          <FormItem label={t('common:core.ai.Model')}>
-            <Box flex={1}>
+          <FormItem
+            label={t('common:core.ai.Model')}
+            data-testid="app-detail-edit-chat-agent-edit-form-form-item-1"
+          >
+            <Box flex={1} data-testid="app-detail-edit-chat-agent-edit-form-box-2">
               <SettingLLMModel
                 bg="myGray.50"
                 defaultData={appForm.aiSettings}
@@ -336,13 +360,19 @@ const EditForm = ({
                     }
                   }));
                 }}
+                data-testid="app-detail-edit-chat-agent-edit-form-settingllmmodel-el-1"
               />
             </Box>
           </FormItem>
 
           {/* 提示词 */}
-          <Box>
-            <FormLabel fontSize={'12px'} fontWeight={'500'} mb={2}>
+          <Box data-testid="app-detail-edit-chat-agent-edit-form-box-3">
+            <FormLabel
+              fontSize={'12px'}
+              fontWeight={'500'}
+              mb={2}
+              data-testid="app-detail-edit-chat-agent-edit-form-form-label-2"
+            >
               {t('common:core.ai.Prompt')}
             </FormLabel>
             <PromptEditor
@@ -360,15 +390,16 @@ const EditForm = ({
                   aiSettings: { ...state.aiSettings, systemPrompt: e }
                 }))
               }
+              data-testid="app-detail-edit-chat-agent-edit-form-prompteditor-editor-1"
             />
           </Box>
         </AccordionSection>
       </SectionCard>
 
       {/* 模块二：Skill + 工具 */}
-      <SectionCard>
+      <SectionCard data-testid="app-detail-edit-chat-agent-edit-form-sectioncard-card-2">
         <>
-          <Box pt="16px" px="25px" pb={4}>
+          <Box pt="16px" px="25px" pb={4} data-testid="app-detail-edit-chat-agent-edit-form-box-4">
             <SkillSelect
               title="Skill"
               selectedSkills={appForm.selectedAgentSkills || []}
@@ -385,11 +416,17 @@ const EditForm = ({
                     state.selectedAgentSkills?.filter((item) => item.skillId !== skillId) || []
                 }))
               }
+              data-testid="app-detail-edit-chat-agent-edit-form-skill-select"
             />
           </Box>
-          <Box h="1px" bg="myGray.200" mx="16px" />
+          <Box
+            h="1px"
+            bg="myGray.200"
+            mx="16px"
+            data-testid="app-detail-edit-chat-agent-edit-form-box-5"
+          />
         </>
-        <Box pt="16px" px="25px" pb={4}>
+        <Box pt="16px" px="25px" pb={4} data-testid="app-detail-edit-chat-agent-edit-form-box-6">
           <ToolSelect
             selectedModel={selectedModel}
             selectedTools={appForm.selectedTools}
@@ -413,36 +450,65 @@ const EditForm = ({
                 selectedTools: state.selectedTools?.filter((item) => item.pluginId !== id) || []
               }))
             }
+            data-testid="app-detail-edit-chat-agent-edit-form-toolselect-select-1"
           />
         </Box>
       </SectionCard>
 
       {/* 模块三：知识库 */}
-      <SectionCard>
+      <SectionCard data-testid="app-detail-edit-chat-agent-edit-form-sectioncard-card-3">
         {/* 知识库列表 */}
-        <Box pt="16px" px="25px" pb="16px">
-          <Flex h={'32px'} alignItems={'center'}>
-            <Flex alignItems={'center'} flex={1}>
-              <FormLabel fontSize={'14px'} fontWeight={'600'} color={'myWhite.1000'}>
+        <Box pt="16px" px="25px" pb="16px" data-testid="app-detail-edit-chat-agent-edit-form-box-7">
+          <Flex
+            h={'32px'}
+            alignItems={'center'}
+            data-testid="app-detail-edit-chat-agent-edit-form-flex-2"
+          >
+            <Flex
+              alignItems={'center'}
+              flex={1}
+              data-testid="app-detail-edit-chat-agent-edit-form-flex-3"
+            >
+              <FormLabel
+                fontSize={'14px'}
+                fontWeight={'600'}
+                color={'myWhite.1000'}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-label-3"
+              >
                 {t('common:core.dataset.Dataset')}
               </FormLabel>
             </Flex>
             <Button
               variant={'transparentBase'}
               leftIcon={
-                <MyIcon name="core/chat/sendLight" w={'14px'} transform="rotate(-135deg)" />
+                <MyIcon
+                  name="core/chat/sendLight"
+                  w={'14px'}
+                  transform="rotate(-135deg)"
+                  data-testid="app-detail-edit-chat-agent-edit-form-corechatsend-light-icon"
+                />
               }
               mr={'-5px'}
               size={'sm'}
               fontSize={'sm'}
               onClick={onOpenKbSelect}
+              data-testid="app-detail-edit-chat-agent-edit-form-open-kb-select-btn"
             >
               {t('common:Choose')}
             </Button>
           </Flex>
-          <Grid mt="16px" gridTemplateColumns={'repeat(2, minmax(0, 1fr))'} gridGap={[2, 2]}>
+          <Grid
+            mt="16px"
+            gridTemplateColumns={'repeat(2, minmax(0, 1fr))'}
+            gridGap={[2, 2]}
+            data-testid="app-detail-edit-chat-agent-edit-form-grid-1"
+          >
             {selectDatasets.map((item) => (
-              <MyTooltip key={item.datasetId} label={t('common:core.dataset.Read Dataset')}>
+              <MyTooltip
+                key={item.datasetId}
+                label={t('common:core.dataset.Read Dataset')}
+                data-testid="app-detail-edit-chat-agent-edit-form-tooltip-1"
+              >
                 <Flex
                   overflow={'hidden'}
                   alignItems={'center'}
@@ -459,8 +525,14 @@ const EditForm = ({
                       query: { datasetId: item.datasetId }
                     })
                   }
+                  data-testid="app-detail-edit-chat-agent-edit-form-flex-4"
                 >
-                  <Avatar src={item.avatar} w={4} h={4} />
+                  <Avatar
+                    src={item.avatar}
+                    w={4}
+                    h={4}
+                    data-testid="app-detail-edit-chat-agent-edit-form-avatar-1"
+                  />
                   <Box
                     ml={2}
                     flex={'1 0 0'}
@@ -469,6 +541,7 @@ const EditForm = ({
                     fontSize={'sm'}
                     color={'myGray.900'}
                     lineHeight={'20px'}
+                    data-testid="app-detail-edit-chat-agent-edit-form-box-8"
                   >
                     {item.name}
                   </Box>
@@ -477,23 +550,40 @@ const EditForm = ({
             ))}
           </Grid>
         </Box>
-        <Box h="1px" bg="myGray.200" mx="16px" />
-        <AccordionSection title={<Box py={2}>{t('app:retrieval_config')}</Box>} defaultIndex={[0]}>
+        <Box
+          h="1px"
+          bg="myGray.200"
+          mx="16px"
+          data-testid="app-detail-edit-chat-agent-edit-form-box-9"
+        />
+        <AccordionSection
+          title={
+            <Box py={2} data-testid="app-detail-edit-chat-agent-edit-form-box-10">
+              {t('app:retrieval_config')}
+            </Box>
+          }
+          defaultIndex={[0]}
+        >
           {/* 检索方式 */}
           <FormItem
             label={t('app:retrieval_config')}
             tooltip={
-              <Box lineHeight={'24px'} fontSize={'12px'}>
-                <Box>
+              <Box
+                lineHeight={'24px'}
+                fontSize={'12px'}
+                data-testid="app-detail-edit-chat-agent-edit-form-box-11"
+              >
+                <Box data-testid="app-detail-edit-chat-agent-edit-form-box-12">
                   <span style={{ fontWeight: 600 }}>{t('app:retrieval_mode_single_title')}</span>
                   <span>{t('app:retrieval_mode_single_desc')}</span>
                 </Box>
-                <Box>
+                <Box data-testid="app-detail-edit-chat-agent-edit-form-box-13">
                   <span style={{ fontWeight: 600 }}>{t('app:retrieval_mode_multiple_title')}</span>
                   <span>{t('app:retrieval_mode_multiple_desc')}</span>
                 </Box>
               </Box>
             }
+            data-testid="app-detail-edit-chat-agent-edit-form-form-item-2"
           >
             <SfRadio
               flex={1}
@@ -531,6 +621,7 @@ const EditForm = ({
                   }
                 }))
               }
+              data-testid="app-detail-edit-chat-agent-edit-form-sfradio-el-1"
             />
           </FormItem>
 
@@ -541,8 +632,9 @@ const EditForm = ({
               <FormItem
                 label={t('app:smart_customer_service_embedding_model')}
                 tooltip={t('app:smart_customer_service_embedding_model_tip')}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-item-3"
               >
-                <Box flex={1}>
+                <Box flex={1} data-testid="app-detail-edit-chat-agent-edit-form-box-14">
                   <AIModelSelector
                     h={'32px'}
                     value={appForm.dataset.embeddingModelId}
@@ -558,11 +650,15 @@ const EditForm = ({
                         dataset: { ...state.dataset, embeddingModelId: model }
                       }))
                     }
+                    data-testid="app-detail-edit-chat-agent-edit-form-model-selector-1"
                   />
                 </Box>
               </FormItem>
-              <FormItem label={t('app:smart_customer_service_rerank_model')}>
-                <Box flex={1}>
+              <FormItem
+                label={t('app:smart_customer_service_rerank_model')}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-item-4"
+              >
+                <Box flex={1} data-testid="app-detail-edit-chat-agent-edit-form-box-15">
                   <AIModelSelector
                     h={'32px'}
                     value={appForm.dataset.agenticSearchRerankModelId || defaultModels.rerank?.id}
@@ -573,19 +669,29 @@ const EditForm = ({
                         dataset: { ...state.dataset, agenticSearchRerankModelId: model }
                       }))
                     }
+                    data-testid="app-detail-edit-chat-agent-edit-form-model-selector-2"
                   />
                 </Box>
               </FormItem>
             </>
           ) : showDatasetSearchParams ? (
             /* 标准检索 + 开关开启: 参数配置入口 */
-            <FormItem label={t('app:Params_config')}>
-              <Box flex={1} display="flex" alignItems="center">
+            <FormItem
+              label={t('app:Params_config')}
+              data-testid="app-detail-edit-chat-agent-edit-form-form-item-5"
+            >
+              <Box
+                flex={1}
+                display="flex"
+                alignItems="center"
+                data-testid="app-detail-edit-chat-agent-edit-form-box-16"
+              >
                 <MyIcon
                   name="common/settingLight"
                   w="16px"
                   cursor="pointer"
                   onClick={onOpenDatasetParamsModal}
+                  data-testid="app-detail-edit-chat-agent-edit-form-commonsetting-light-ico"
                 />
               </Box>
             </FormItem>
@@ -595,8 +701,9 @@ const EditForm = ({
               <FormItem
                 label={t('app:smart_customer_service_embedding_model')}
                 tooltip={t('app:smart_customer_service_embedding_model_tip')}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-item-6"
               >
-                <Box flex={1}>
+                <Box flex={1} data-testid="app-detail-edit-chat-agent-edit-form-box-17">
                   <AIModelSelector
                     h={'32px'}
                     value={appForm.dataset.embeddingModelId}
@@ -612,11 +719,15 @@ const EditForm = ({
                         dataset: { ...state.dataset, embeddingModelId: model }
                       }))
                     }
+                    data-testid="app-detail-edit-chat-agent-edit-form-model-selector-3"
                   />
                 </Box>
               </FormItem>
-              <FormItem label={t('app:smart_customer_service_rerank_model')}>
-                <Box flex={1}>
+              <FormItem
+                label={t('app:smart_customer_service_rerank_model')}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-item-7"
+              >
+                <Box flex={1} data-testid="app-detail-edit-chat-agent-edit-form-box-18">
                   <AIModelSelector
                     h={'32px'}
                     value={appForm.dataset.rerankModelId || defaultModels.rerank?.id}
@@ -627,6 +738,7 @@ const EditForm = ({
                         dataset: { ...state.dataset, rerankModelId: model }
                       }))
                     }
+                    data-testid="app-detail-edit-chat-agent-edit-form-model-selector-4"
                   />
                 </Box>
               </FormItem>
@@ -639,6 +751,7 @@ const EditForm = ({
               <FormItem
                 label={t('common:core.module.template.Query extension')}
                 tooltip={t('common:core.dataset.Query extension intro')}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-item-8"
               >
                 <Switch
                   isChecked={appForm.dataset.datasetSearchUsingExtensionQuery ?? true}
@@ -651,6 +764,7 @@ const EditForm = ({
                       }
                     }))
                   }
+                  data-testid="app-detail-edit-chat-agent-edit-form-switch-1"
                 />
               </FormItem>
             )}
@@ -660,6 +774,7 @@ const EditForm = ({
             <FormItem
               label={t('app:retrieval_output_thinking')}
               tooltip={t('app:retrieval_output_thinking_tooltip')}
+              data-testid="app-detail-edit-chat-agent-edit-form-form-item-9"
             >
               <Switch
                 isChecked={appForm.dataset.agenticSearchReasoning ?? true}
@@ -672,12 +787,18 @@ const EditForm = ({
                     }
                   }))
                 }
+                data-testid="app-detail-edit-chat-agent-edit-form-switch-2"
               />
             </FormItem>
           )}
         </AccordionSection>
-        <Box h="1px" bg="myGray.200" mx="16px" />
-        <Box px="25px" py="16px">
+        <Box
+          h="1px"
+          bg="myGray.200"
+          mx="16px"
+          data-testid="app-detail-edit-chat-agent-edit-form-box-19"
+        />
+        <Box px="25px" py="16px" data-testid="app-detail-edit-chat-agent-edit-form-box-20">
           <TagFilterSection
             datasets={selectDatasets}
             value={appForm.dataset.collectionFilterMatch}
@@ -694,15 +815,25 @@ const EditForm = ({
                 dataset: { ...state.dataset, collectionFilterMatch: v }
               }))
             }
+            data-testid="app-detail-edit-chat-agent-edit-form-tagfiltersection-el-1"
           />
         </Box>
       </SectionCard>
 
       {/* 模块四：问答配置 */}
-      <SectionCard>
-        <AccordionSection title={t('app:smart_customer_service_qa_config')} spacing={2}>
+      <SectionCard data-testid="app-detail-edit-chat-agent-edit-form-sectioncard-card-4">
+        <AccordionSection
+          title={t('app:smart_customer_service_qa_config')}
+          spacing={2}
+          data-testid="app-detail-edit-chat-agent-edit-form-accordionsection-a-2"
+        >
           {/* 对话开场白 */}
-          <Flex alignItems={'center'} w={'100%'} h={'32px'}>
+          <Flex
+            alignItems={'center'}
+            w={'100%'}
+            h={'32px'}
+            data-testid="app-detail-edit-chat-agent-edit-form-flex-5"
+          >
             <FormLabel
               display={'flex'}
               alignItems={'center'}
@@ -711,9 +842,13 @@ const EditForm = ({
               w={'92px'}
               flexShrink={0}
               mr={4}
+              data-testid="app-detail-edit-chat-agent-edit-form-form-label-4"
             >
               {t('common:core.app.Welcome Text')}
-              <ChatFunctionTip type={'welcome'} />
+              <ChatFunctionTip
+                type={'welcome'}
+                data-testid="app-detail-edit-chat-agent-edit-form-chatfunctiontip-el-1"
+              />
             </FormLabel>
             <Input
               flex={1}
@@ -726,11 +861,17 @@ const EditForm = ({
                   chatConfig: { ...state.chatConfig, welcomeText: e.target.value }
                 }))
               }
+              data-testid="app-detail-edit-chat-agent-edit-form-input-1"
             />
           </Flex>
 
           {/* 文件上传开关 */}
-          <Flex alignItems={'center'} w={'100%'} h={'32px'}>
+          <Flex
+            alignItems={'center'}
+            w={'100%'}
+            h={'32px'}
+            data-testid="app-detail-edit-chat-agent-edit-form-flex-6"
+          >
             <FormLabel
               display={'flex'}
               alignItems={'center'}
@@ -739,9 +880,13 @@ const EditForm = ({
               w={'92px'}
               flexShrink={0}
               mr={4}
+              data-testid="app-detail-edit-chat-agent-edit-form-form-label-5"
             >
               {t('app:file_upload')}
-              <ChatFunctionTip type={'file'} />
+              <ChatFunctionTip
+                type={'file'}
+                data-testid="app-detail-edit-chat-agent-edit-form-chatfunctiontip-el-2"
+              />
             </FormLabel>
             <Switch
               isChecked={!!canUploadFile}
@@ -758,6 +903,7 @@ const EditForm = ({
                   });
                 }
               }}
+              data-testid="app-detail-edit-chat-agent-edit-form-switch-3"
             />
           </Flex>
 
@@ -769,6 +915,7 @@ const EditForm = ({
                 label={t('app:upload_file_max_amount')}
                 tooltip={t('app:upload_file_max_amount_tip')}
                 h={'32px'}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-item-10"
               >
                 <MyNumberInput
                   min={1}
@@ -780,14 +927,29 @@ const EditForm = ({
                   onChange={(val) => {
                     if (val !== undefined && !isNaN(val)) updateFileSelectConfig({ maxFiles: val });
                   }}
+                  data-testid="app-detail-edit-chat-agent-edit-form-num-input-1"
                 />
               </FormItem>
 
               {/* 支持上传类型 */}
-              <FormItem label={t('app:upload_file_extension_types')} h={'32px'}>
-                <Flex flex={1} alignItems={'center'} gap={2} flexWrap={'wrap'}>
+              <FormItem
+                label={t('app:upload_file_extension_types')}
+                h={'32px'}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-item-11"
+              >
+                <Flex
+                  flex={1}
+                  alignItems={'center'}
+                  gap={2}
+                  flexWrap={'wrap'}
+                  data-testid="app-detail-edit-chat-agent-edit-form-flex-7"
+                >
                   {fileTypeTags.map((tag) => (
-                    <MyTag key={tag} colorSchema={'gray'}>
+                    <MyTag
+                      key={tag}
+                      colorSchema={'gray'}
+                      data-testid="app-detail-edit-chat-agent-edit-form-tag-1"
+                    >
                       {tag}
                     </MyTag>
                   ))}
@@ -801,6 +963,7 @@ const EditForm = ({
                       setLocalFileConfig(fileSelectConfig);
                       onOpenFileTypeModal();
                     }}
+                    data-testid="app-detail-edit-chat-agent-edit-form-icon-1"
                   />
                 </Flex>
               </FormItem>
@@ -814,8 +977,9 @@ const EditForm = ({
             isOpen={isOpenFileTypeModal}
             onClose={onCloseFileTypeModal}
             w={'500px'}
+            data-testid="app-detail-edit-chat-agent-edit-form-modal-1"
           >
-            <ModalBody>
+            <ModalBody data-testid="app-detail-edit-chat-agent-edit-form-modal-body-1">
               <VStack
                 w="full"
                 spacing={3}
@@ -824,22 +988,25 @@ const EditForm = ({
                 borderColor="myGray.200"
                 borderRadius="md"
                 p={4}
+                data-testid="app-detail-edit-chat-agent-edit-form-vstack-1"
               >
                 <FileTypeSelectorPanel
                   value={localFileConfig}
                   onChange={(newValue) =>
                     setLocalFileConfig({ ...newValue, customPdfParse: newValue.canSelectFile })
                   }
+                  data-testid="app-detail-edit-chat-agent-edit-form-filetypeselectorpanel-s"
                 />
               </VStack>
             </ModalBody>
-            <ModalFooter>
+            <ModalFooter data-testid="app-detail-edit-chat-agent-edit-form-modal-footer-1">
               <Button
                 onClick={() => {
                   updateFileSelectConfig(localFileConfig);
                   onCloseFileTypeModal();
                 }}
                 px={8}
+                data-testid="app-detail-edit-chat-agent-edit-form-btn-1"
               >
                 {t('common:Confirm')}
               </Button>
@@ -847,10 +1014,15 @@ const EditForm = ({
           </MyModal>
 
           {/* 语音输入开关 */}
-          <FormItem label={t('common:core.app.Whisper')} h={'32px'}>
+          <FormItem
+            label={t('common:core.app.Whisper')}
+            h={'32px'}
+            data-testid="app-detail-edit-chat-agent-edit-form-form-item-12"
+          >
             <Switch
               isChecked={whisperConfig.open}
               onChange={(e) => updateWhisperConfig({ open: e.target.checked })}
+              data-testid="app-detail-edit-chat-agent-edit-form-switch-4"
             />
           </FormItem>
 
@@ -862,10 +1034,12 @@ const EditForm = ({
                 label={t('common:core.app.whisper.Auto send')}
                 tooltip={t('common:core.app.whisper.Auto send tip')}
                 h={'32px'}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-item-13"
               >
                 <Switch
                   isChecked={whisperConfig.autoSend}
                   onChange={(e) => updateWhisperConfig({ autoSend: e.target.checked })}
+                  data-testid="app-detail-edit-chat-agent-edit-form-switch-5"
                 />
               </FormItem>
 
@@ -875,10 +1049,12 @@ const EditForm = ({
                   label={t('common:core.app.whisper.Auto tts response')}
                   tooltip={t('common:core.app.whisper.Auto tts response tip')}
                   h={'32px'}
+                  data-testid="app-detail-edit-chat-agent-edit-form-form-item-14"
                 >
                   <Switch
                     isChecked={whisperConfig.autoTTSResponse}
                     onChange={(e) => updateWhisperConfig({ autoTTSResponse: e.target.checked })}
+                    data-testid="app-detail-edit-chat-agent-edit-form-switch-6"
                   />
                 </FormItem>
               )}
@@ -903,9 +1079,10 @@ const EditForm = ({
               dataset: { ...state.dataset, datasets: e }
             }))
           }
+          data-testid="app-detail-edit-chat-agent-edit-form-datasetselectmodal-moda"
         />
       )}
-      <SkillModal />
+      <SkillModal data-testid="app-detail-edit-chat-agent-edit-form-skillmodal-modal-1" />
       {/* 标准检索参数配置弹窗 */}
       {isOpenDatasetParamsModal && (
         <DatasetParamsModal
@@ -926,6 +1103,7 @@ const EditForm = ({
               dataset: { ...state.dataset, ...e }
             }));
           }}
+          data-testid="app-detail-edit-chat-agent-edit-form-datasetparamsmodal-moda"
         />
       )}
     </>

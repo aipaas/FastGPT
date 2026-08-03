@@ -56,6 +56,7 @@ const SaveButton = ({
           width: 'auto'
         }
       }}
+      data-testid="app-detail-workflow-components-save-button-box-1"
     >
       <MyPopover
         placement={'bottom-end'}
@@ -66,19 +67,28 @@ const SaveButton = ({
         onCloseFunc={() => setIsSave(false)}
         trigger={'hover'}
         Trigger={
-          <Button w={'95px'} h={'34px'} bg={bg} color={'white'}>
-            <Flex gap={2}>
-              <Box>{t('common:Save')}</Box>
+          <Button
+            w={'95px'}
+            h={'34px'}
+            bg={bg}
+            color={'white'}
+            data-testid="app-detail-workflow-components-save-button-button-el-1"
+          >
+            <Flex gap={2} data-testid="app-detail-workflow-components-save-button-flex-1">
+              <Box data-testid="app-detail-workflow-components-save-button-box-2">
+                {t('common:Save')}
+              </Box>
               <MyIcon
                 name={isSave ? 'core/chat/chevronUp' : 'core/chat/chevronDown'}
                 w={['14px', '16px']}
+                data-testid="app-detail-workflow-components-save-button-icon-1"
               />
             </Flex>
           </Button>
         }
       >
         {({ onClose }) => (
-          <Box p={1.5}>
+          <Box p={1.5} data-testid="app-detail-workflow-components-save-button-box-3">
             <MyBox
               display={'flex'}
               alignItems={'center'}
@@ -99,9 +109,16 @@ const SaveButton = ({
                 onClose();
                 setIsSave(false);
               }}
+              data-testid="app-detail-workflow-components-save-button-box-1-1"
             >
-              <MyIcon name={'core/workflow/upload'} w={'1rem'} />
-              <Box fontSize={'sm'}>{t('common:core.workflow.Save to cloud')}</Box>
+              <MyIcon
+                name={'core/workflow/upload'}
+                w={'1rem'}
+                data-testid="app-detail-workflow-components-save-button-icon-2"
+              />
+              <Box fontSize={'sm'} data-testid="app-detail-workflow-components-save-button-box-4">
+                {t('common:core.workflow.Save to cloud')}
+              </Box>
             </MyBox>
             <HStack
               p={1.5}
@@ -116,9 +133,16 @@ const SaveButton = ({
                 onClose();
                 setIsSave(false);
               }}
+              data-testid="app-detail-workflow-components-save-button-hstack-1"
             >
-              <MyIcon name={'core/workflow/publish'} w={'1rem'} />
-              <Box fontSize={'sm'}>{t('common:core.workflow.Save and publish')}</Box>
+              <MyIcon
+                name={'core/workflow/publish'}
+                w={'1rem'}
+                data-testid="app-detail-workflow-components-save-button-icon-3"
+              />
+              <Box fontSize={'sm'} data-testid="app-detail-workflow-components-save-button-box-5">
+                {t('common:core.workflow.Save and publish')}
+              </Box>
             </HStack>
           </Box>
         )}
@@ -128,6 +152,7 @@ const SaveButton = ({
           isLoading={isLoading}
           onClose={onSaveAndPublishModalClose}
           onClickSave={onClickSave}
+          data-testid="app-detail-workflow-components-save-button-saveandpublishmod"
         />
       )}
     </Box>

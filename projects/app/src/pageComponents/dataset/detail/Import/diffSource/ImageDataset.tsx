@@ -20,7 +20,7 @@ import SparkMD5 from 'spark-md5';
 const fileType = '.jpg, .jpeg, .png';
 
 const ImageDataset = () => {
-  return <SelectFile />;
+  return <SelectFile data-testid="dataset-detail-import-diff-source-image-dataset-selectfile-s" />;
 };
 
 export default React.memo(ImageDataset);
@@ -108,9 +108,23 @@ const SelectFile = React.memo(function SelectFile() {
   );
 
   return (
-    <Flex flexDirection={'column'} maxW={'850px'} mx={'auto'} mt={7}>
-      <Flex alignItems="center" width="100%">
-        <FormLabel required width={['100px', '140px']}>
+    <Flex
+      flexDirection={'column'}
+      maxW={'850px'}
+      mx={'auto'}
+      mt={7}
+      data-testid="dataset-detail-import-diff-source-image-dataset-flex-1"
+    >
+      <Flex
+        alignItems="center"
+        width="100%"
+        data-testid="dataset-detail-import-diff-source-image-dataset-flex-2"
+      >
+        <FormLabel
+          required
+          width={['100px', '140px']}
+          data-testid="dataset-detail-import-diff-source-image-dataset-form-label-1"
+        >
           {t('dataset:collection_name')}
         </FormLabel>
 
@@ -119,24 +133,41 @@ const SelectFile = React.memo(function SelectFile() {
           bg="myGray.50"
           placeholder={t('dataset:collection_name')}
           {...register('name', { required: true })}
+          data-testid="dataset-detail-import-diff-source-image-dataset-input-el-1"
         />
       </Flex>
 
-      <Flex mt={7} alignItems="flex-start" width="100%">
-        <FormLabel required width={['100px', '140px']}>
+      <Flex
+        mt={7}
+        alignItems="flex-start"
+        width="100%"
+        data-testid="dataset-detail-import-diff-source-image-dataset-flex-3"
+      >
+        <FormLabel
+          required
+          width={['100px', '140px']}
+          data-testid="dataset-detail-import-diff-source-image-dataset-form-label-2"
+        >
           {t('common:core.dataset.collection.Collection raw text')}
         </FormLabel>
 
-        <Box flex={'1 0 0'}>
-          <Box>
+        <Box flex={'1 0 0'} data-testid="dataset-detail-import-diff-source-image-dataset-box-1">
+          <Box data-testid="dataset-detail-import-diff-source-image-dataset-box-2">
             <FileSelector
               fileType={fileType}
               selectFiles={selectFiles}
               onSelectFiles={onSelectFiles}
+              data-testid="dataset-detail-import-diff-source-image-dataset-fileselector"
             />
           </Box>
           {selectFiles.length > 0 && (
-            <Flex flexWrap={'wrap'} gap={4} mt={3} width="100%">
+            <Flex
+              flexWrap={'wrap'}
+              gap={4}
+              mt={3}
+              width="100%"
+              data-testid="dataset-detail-import-diff-source-image-dataset-flex-4"
+            >
               {selectFiles.map((file, index) => (
                 <Box
                   key={index}
@@ -151,6 +182,7 @@ const SelectFile = React.memo(function SelectFile() {
                   border={'base'}
                   borderStyle={'dashed'}
                   p={1}
+                  data-testid="dataset-detail-import-diff-source-image-dataset-box-3"
                 >
                   <MyImage
                     src={file.icon}
@@ -158,6 +190,7 @@ const SelectFile = React.memo(function SelectFile() {
                     h={'100%'}
                     objectFit={'contain'}
                     alt={file.sourceName}
+                    data-testid="dataset-detail-import-diff-source-image-dataset-image-1"
                   />
                   <MyIcon
                     name={'closeSolid'}
@@ -175,6 +208,7 @@ const SelectFile = React.memo(function SelectFile() {
                     className="close-icon"
                     display={['', 'none']}
                     zIndex={10}
+                    data-testid="dataset-detail-import-diff-source-image-dataset-icon-1"
                   />
                 </Box>
               ))}
@@ -183,24 +217,39 @@ const SelectFile = React.memo(function SelectFile() {
         </Box>
       </Flex>
 
-      <Flex width="100%" justifyContent="flex-end" mt="9">
-        <Button isDisabled={selectFiles.length === 0 || creating} onClick={handleSubmit(onCreate)}>
+      <Flex
+        width="100%"
+        justifyContent="flex-end"
+        mt="9"
+        data-testid="dataset-detail-import-diff-source-image-dataset-flex-5"
+      >
+        <Button
+          isDisabled={selectFiles.length === 0 || creating}
+          onClick={handleSubmit(onCreate)}
+          data-testid="dataset-detail-import-diff-source-image-dataset-submit-btn"
+        >
           {creating ? (
             uploadProgress >= 100 ? (
-              <Box>{t('dataset:images_creating')}</Box>
+              <Box data-testid="dataset-detail-import-diff-source-image-dataset-box-4">
+                {t('dataset:images_creating')}
+              </Box>
             ) : (
-              <Box>{t('dataset:uploading_progress', { num: uploadProgress })}</Box>
+              <Box data-testid="dataset-detail-import-diff-source-image-dataset-box-5">
+                {t('dataset:uploading_progress', { num: uploadProgress })}
+              </Box>
             )
           ) : selectFiles.length > 0 ? (
             <>
-              <Box>
+              <Box data-testid="dataset-detail-import-diff-source-image-dataset-box-6">
                 {t('dataset:confirm_import_images', {
                   num: selectFiles.length
                 })}
               </Box>
             </>
           ) : (
-            <Box>{t('common:comfirn_create')}</Box>
+            <Box data-testid="dataset-detail-import-diff-source-image-dataset-box-7">
+              {t('common:comfirn_create')}
+            </Box>
           )}
         </Button>
       </Flex>

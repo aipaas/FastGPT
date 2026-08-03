@@ -99,6 +99,7 @@ const NodeTemplatesPopover = () => {
       closeOnEsc={true}
       autoFocus={true}
       isLazy
+      data-testid="app-detail-workflow-components-flow-node-templates-popover-p"
     >
       <PopoverContent
         position="fixed"
@@ -108,8 +109,13 @@ const NodeTemplatesPopover = () => {
         height={popoverHeight}
         boxShadow="3px 0 20px rgba(0,0,0,0.2)"
         border={'none'}
+        data-testid="app-detail-workflow-components-flow-node-templates-popo-2"
       >
-        <PopoverBody padding={0} h={'full'}>
+        <PopoverBody
+          padding={0}
+          h={'full'}
+          data-testid="app-detail-workflow-components-flow-node-templates-popo-3"
+        >
           <MyBox
             isLoading={templatesIsLoading}
             display={'flex'}
@@ -117,6 +123,7 @@ const NodeTemplatesPopover = () => {
             py={4}
             h={'full'}
             userSelect="none"
+            data-testid="app-detail-workflow-components-flow-node-templates-popover-b"
           >
             <NodeTemplateListHeader
               isPopover={true}
@@ -129,6 +136,7 @@ const NodeTemplatesPopover = () => {
               toolTags={toolTags}
               selectedTagIds={selectedTagIds}
               setSelectedTagIds={setSelectedTagIds}
+              data-testid="app-detail-workflow-components-flow-node-templates-popover-n"
             />
             <NodeTemplateList
               onAddNode={onAddNode}
@@ -136,6 +144,7 @@ const NodeTemplatesPopover = () => {
               templates={templates}
               templateType={templateType}
               onUpdateParentId={onUpdateParentId}
+              data-testid="app-detail-workflow-components-flow-node-templates-popo-4"
             />
           </MyBox>
         </PopoverBody>

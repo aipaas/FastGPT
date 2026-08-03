@@ -48,25 +48,51 @@ const InputLabel = ({ nodeId, input, RightComponent, AfterSwitchComponent }: Pro
   const renderType = renderTypeList?.[selectedTypeIndex || 0];
 
   return (
-    <Flex className="nodrag" cursor={'default'} alignItems={'center'} position={'relative'}>
-      <Flex alignItems={'center'} position={'relative'} fontWeight={'medium'}>
-        <FormLabel required={required} color={'myGray.600'}>
+    <Flex
+      className="nodrag"
+      cursor={'default'}
+      alignItems={'center'}
+      position={'relative'}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-25"
+    >
+      <Flex
+        alignItems={'center'}
+        position={'relative'}
+        fontWeight={'medium'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-26"
+      >
+        <FormLabel
+          required={required}
+          color={'myGray.600'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-27"
+        >
           {t(label as any)}
         </FormLabel>
-        {description && <QuestionTip ml={1} label={t(description as any)}></QuestionTip>}
+        {description && (
+          <QuestionTip
+            ml={1}
+            label={t(description as any)}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-28"
+          ></QuestionTip>
+        )}
       </Flex>
       {/* value type */}
       {[FlowNodeInputTypeEnum.reference, FlowNodeInputTypeEnum.fileSelect].includes(renderType) && (
-        <ValueTypeLabel valueType={valueType} valueDesc={valueDesc} />
+        <ValueTypeLabel
+          valueType={valueType}
+          valueDesc={valueDesc}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-29"
+        />
       )}
 
       {/* input type select */}
       {renderTypeList && renderTypeList.length > 1 && (
-        <Box ml={2}>
+        <Box ml={2} data-testid="app-detail-workflow-components-flow-nodes-render-render-30">
           <NodeInputSelect
             renderTypeList={renderTypeList}
             renderTypeIndex={selectedTypeIndex}
             onChange={onChangeRenderType}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-31"
           />
         </Box>
       )}
@@ -76,8 +102,14 @@ const InputLabel = ({ nodeId, input, RightComponent, AfterSwitchComponent }: Pro
 
       {input.deprecated && (
         <>
-          <Box flex={'1'} />
-          <MyTooltip label={t('app:Click_to_delete_this_field')}>
+          <Box
+            flex={'1'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-32"
+          />
+          <MyTooltip
+            label={t('app:Click_to_delete_this_field')}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-33"
+          >
             <Flex
               px={1.5}
               py={1}
@@ -96,9 +128,21 @@ const InputLabel = ({ nodeId, input, RightComponent, AfterSwitchComponent }: Pro
                   key: input.key
                 });
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-34"
             >
-              <MyIcon name={'common/info'} color={'adora.600'} w={4} mr={1} />
-              <Box color={'adora.600'}>{t('app:Filed_is_deprecated')}</Box>
+              <MyIcon
+                name={'common/info'}
+                color={'adora.600'}
+                w={4}
+                mr={1}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-35"
+              />
+              <Box
+                color={'adora.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-36"
+              >
+                {t('app:Filed_is_deprecated')}
+              </Box>
             </Flex>
           </MyTooltip>
         </>
@@ -107,7 +151,10 @@ const InputLabel = ({ nodeId, input, RightComponent, AfterSwitchComponent }: Pro
       {/* Right Component */}
       {!input.deprecated && RightComponent && (
         <>
-          <Box flex={'1'} />
+          <Box
+            flex={'1'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-37"
+          />
           {RightComponent}
         </>
       )}

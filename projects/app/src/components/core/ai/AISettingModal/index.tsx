@@ -142,8 +142,8 @@ const AIChatSettingsModal = ({
       iconSrc="/imgs/workflow/AI.png"
       onClose={onClose}
       title={
-        <HStack>
-          <Box>{t('app:ai_settings')}</Box>
+        <HStack data-testid="core-ai-aisetting-modal-index-hstack-1">
+          <Box data-testid="core-ai-aisetting-modal-index-box-1">{t('app:ai_settings')}</Box>
           {feConfigs?.docUrl && (
             <MyIcon
               name="book"
@@ -153,18 +153,23 @@ const AIChatSettingsModal = ({
               onClick={() => {
                 window.open(getDocPath('/docs/introduction/guide/course/ai_settings/'), '_blank');
               }}
+              data-testid="core-ai-aisetting-modal-index-book-icon"
             />
           )}
         </HStack>
       }
       w={'500px'}
     >
-      <ModalBody overflowY={'auto'} overflowX={'hidden'}>
-        <Flex alignItems={'center'}>
-          <Box {...LabelStyles} w={'5rem'}>
+      <ModalBody
+        overflowY={'auto'}
+        overflowX={'hidden'}
+        data-testid="core-ai-aisetting-modal-index-modal-body-1"
+      >
+        <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-1">
+          <Box {...LabelStyles} w={'5rem'} data-testid="core-ai-aisetting-modal-index-box-2">
             {t('common:core.ai.Model')}
           </Box>
-          <Box flex={'1 0 0'}>
+          <Box flex={'1 0 0'} data-testid="core-ai-aisetting-modal-index-box-3">
             <AIModelSelector
               width={'100%'}
               value={modelId}
@@ -173,6 +178,7 @@ const AIChatSettingsModal = ({
                 label: item.name
               }))}
               onChange={onChangeModel}
+              data-testid="core-ai-aisetting-modal-index-model-selector-1"
             />
           </Box>
         </Flex>
@@ -183,50 +189,69 @@ const AIChatSettingsModal = ({
           borderRadius={'lg'}
           borderWidth={'1px'}
           borderColor={'primary.1'}
+          data-testid="core-ai-aisetting-modal-index-table-container-1"
         >
-          <Table fontSize={'xs'} overflow={'overlay'}>
-            <Thead>
-              <Tr bg={'transparent !important'} color={'myGray.600'}>
-                <Th fontSize={'mini'} pb={2}>
-                  <HStack spacing={1}>
-                    <Box> {t('app:ai_point_price')}</Box>
-                    <ModelPriceModal>
+          <Table
+            fontSize={'xs'}
+            overflow={'overlay'}
+            data-testid="core-ai-aisetting-modal-index-table-1"
+          >
+            <Thead data-testid="core-ai-aisetting-modal-index-thead-1">
+              <Tr
+                bg={'transparent !important'}
+                color={'myGray.600'}
+                data-testid="core-ai-aisetting-modal-index-tr-1"
+              >
+                <Th fontSize={'mini'} pb={2} data-testid="core-ai-aisetting-modal-index-th-1">
+                  <HStack spacing={1} data-testid="core-ai-aisetting-modal-index-hstack-2">
+                    <Box data-testid="core-ai-aisetting-modal-index-box-4">
+                      {' '}
+                      {t('app:ai_point_price')}
+                    </Box>
+                    <ModelPriceModal data-testid="core-ai-aisetting-modal-index-modelpricemodal-modal-1">
                       {({ onOpen }) => (
                         <QuestionTip
                           label={t('app:look_ai_point_price')}
                           pointerEvents={'auto'}
                           onClick={onOpen}
+                          data-testid="core-ai-aisetting-modal-index-question-tip-1"
                         />
                       )}
                     </ModelPriceModal>
                   </HStack>
                 </Th>
-                <Th fontSize={'mini'} pb={2}>
+                <Th fontSize={'mini'} pb={2} data-testid="core-ai-aisetting-modal-index-th-2">
                   {t('common:core.ai.Max context')}
                 </Th>
-                <Th fontSize={'mini'} pb={2}>
-                  <HStack spacing={1}>
-                    <Box>{t('common:core.ai.Support tool')}</Box>
-                    <QuestionTip label={t('common:core.module.template.AI support tool tip')} />
+                <Th fontSize={'mini'} pb={2} data-testid="core-ai-aisetting-modal-index-th-3">
+                  <HStack spacing={1} data-testid="core-ai-aisetting-modal-index-hstack-3">
+                    <Box data-testid="core-ai-aisetting-modal-index-box-5">
+                      {t('common:core.ai.Support tool')}
+                    </Box>
+                    <QuestionTip
+                      label={t('common:core.module.template.AI support tool tip')}
+                      data-testid="core-ai-aisetting-modal-index-question-tip-2"
+                    />
                   </HStack>
                 </Th>
               </Tr>
             </Thead>
-            <Tbody>
-              <Tr color={'myGray.900'}>
-                <Td pt={0} pb={2}>
+            <Tbody data-testid="core-ai-aisetting-modal-index-tbody-1">
+              <Tr color={'myGray.900'} data-testid="core-ai-aisetting-modal-index-tr-2">
+                <Td pt={0} pb={2} data-testid="core-ai-aisetting-modal-index-td-1">
                   {!!selectedModel && (
                     <PriceTiersLabel
                       config={selectedModel}
                       unitLabel={t('common:support.wallet.subscription.point') + ' / 1K Tokens'}
+                      data-testid="core-ai-aisetting-modal-index-pricetierslabel-label-1"
                     />
                   )}
                 </Td>
 
-                <Td pt={0} pb={2}>
+                <Td pt={0} pb={2} data-testid="core-ai-aisetting-modal-index-td-2">
                   {Math.round((selectedModel?.maxContext || 4096) / 1000)}K
                 </Td>
-                <Td pt={0} pb={2}>
+                <Td pt={0} pb={2} data-testid="core-ai-aisetting-modal-index-td-3">
                   {selectedModel?.toolChoice || selectedModel?.functionCall
                     ? t('common:support')
                     : t('common:not_support')}
@@ -237,14 +262,19 @@ const AIChatSettingsModal = ({
         </TableContainer>
 
         {showMaxHistoriesSlider && (
-          <Flex {...FlexItemStyles}>
-            <Box {...LabelStyles}>
-              <Flex alignItems={'center'}>
-                <Box>{t('app:max_histories_number')}</Box>
-                <QuestionTip label={t('app:max_histories_number_tip')} />
+          <Flex {...FlexItemStyles} data-testid="core-ai-aisetting-modal-index-flex-2">
+            <Box {...LabelStyles} data-testid="core-ai-aisetting-modal-index-box-6">
+              <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-3">
+                <Box data-testid="core-ai-aisetting-modal-index-box-7">
+                  {t('app:max_histories_number')}
+                </Box>
+                <QuestionTip
+                  label={t('app:max_histories_number_tip')}
+                  data-testid="core-ai-aisetting-modal-index-question-tip-3"
+                />
               </Flex>
             </Box>
-            <Box flex={'1 0 0'}>
+            <Box flex={'1 0 0'} data-testid="core-ai-aisetting-modal-index-box-8">
               <InputSlider
                 min={0}
                 max={30}
@@ -254,23 +284,25 @@ const AIChatSettingsModal = ({
                   setValue('maxHistories', e);
                   setRefresh(!refresh);
                 }}
+                data-testid="core-ai-aisetting-modal-index-inputslider-input-1"
               />
             </Box>
           </Flex>
         )}
         {showMaxToken && (
-          <Flex {...FlexItemStyles}>
-            <Box {...LabelStyles}>
-              <Box>{t('app:max_tokens')}</Box>
+          <Flex {...FlexItemStyles} data-testid="core-ai-aisetting-modal-index-flex-4">
+            <Box {...LabelStyles} data-testid="core-ai-aisetting-modal-index-box-9">
+              <Box data-testid="core-ai-aisetting-modal-index-box-10">{t('app:max_tokens')}</Box>
               <Switch
                 isChecked={maxToken !== undefined}
                 size={'sm'}
                 onChange={(e) => {
                   setValue('maxToken', e.target.checked ? tokenLimit / 2 : undefined);
                 }}
+                data-testid="core-ai-aisetting-modal-index-switch-1"
               />
             </Box>
-            <Box flex={'1 0 0'}>
+            <Box flex={'1 0 0'} data-testid="core-ai-aisetting-modal-index-box-11">
               <InputSlider
                 min={0}
                 max={tokenLimit}
@@ -281,16 +313,20 @@ const AIChatSettingsModal = ({
                   setValue(NodeInputKeyEnum.aiChatMaxToken, val);
                   setRefresh(!refresh);
                 }}
+                data-testid="core-ai-aisetting-modal-index-inputslider-input-2"
               />
             </Box>
           </Flex>
         )}
         {supportParams.temperature && showTemperature && (
-          <Flex {...FlexItemStyles}>
-            <Box {...LabelStyles}>
-              <Flex alignItems={'center'}>
+          <Flex {...FlexItemStyles} data-testid="core-ai-aisetting-modal-index-flex-5">
+            <Box {...LabelStyles} data-testid="core-ai-aisetting-modal-index-box-12">
+              <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-6">
                 {t('app:temperature')}
-                <QuestionTip label={t('app:temperature_tip')} />
+                <QuestionTip
+                  label={t('app:temperature_tip')}
+                  data-testid="core-ai-aisetting-modal-index-question-tip-4"
+                />
               </Flex>
               <Switch
                 isChecked={temperature !== undefined}
@@ -298,9 +334,10 @@ const AIChatSettingsModal = ({
                 onChange={(e) => {
                   setValue('temperature', e.target.checked ? 0 : undefined);
                 }}
+                data-testid="core-ai-aisetting-modal-index-switch-2"
               />
             </Box>
-            <Box flex={'1 0 0'}>
+            <Box flex={'1 0 0'} data-testid="core-ai-aisetting-modal-index-box-13">
               <InputSlider
                 min={0}
                 max={10}
@@ -311,16 +348,22 @@ const AIChatSettingsModal = ({
                   setValue(NodeInputKeyEnum.aiChatTemperature, e);
                   setRefresh(!refresh);
                 }}
+                data-testid="core-ai-aisetting-modal-index-inputslider-input-3"
               />
             </Box>
           </Flex>
         )}
         {supportParams.topP && showTopP && (
-          <Flex {...FlexItemStyles}>
-            <Box {...LabelStyles}>
-              <Flex alignItems={'center'}>
-                <Box mr={0.5}>Top_p</Box>
-                <QuestionTip label={t('app:show_top_p_tip')} />
+          <Flex {...FlexItemStyles} data-testid="core-ai-aisetting-modal-index-flex-7">
+            <Box {...LabelStyles} data-testid="core-ai-aisetting-modal-index-box-14">
+              <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-8">
+                <Box mr={0.5} data-testid="core-ai-aisetting-modal-index-box-15">
+                  Top_p
+                </Box>
+                <QuestionTip
+                  label={t('app:show_top_p_tip')}
+                  data-testid="core-ai-aisetting-modal-index-question-tip-5"
+                />
               </Flex>
               <Switch
                 isChecked={topP !== undefined}
@@ -328,9 +371,10 @@ const AIChatSettingsModal = ({
                 onChange={(e) => {
                   setValue(NodeInputKeyEnum.aiChatTopP, e.target.checked ? 1 : undefined);
                 }}
+                data-testid="core-ai-aisetting-modal-index-switch-3"
               />
             </Box>
-            <Box flex={'1 0 0'}>
+            <Box flex={'1 0 0'} data-testid="core-ai-aisetting-modal-index-box-16">
               <InputSlider
                 min={0}
                 max={1}
@@ -341,15 +385,18 @@ const AIChatSettingsModal = ({
                   setValue(NodeInputKeyEnum.aiChatTopP, e);
                   setRefresh(!refresh);
                 }}
+                data-testid="core-ai-aisetting-modal-index-inputslider-input-4"
               />
             </Box>
           </Flex>
         )}
         {showStopSign && supportParams.stop && (
-          <Flex {...FlexItemStyles}>
-            <Box {...LabelStyles}>
-              <Flex alignItems={'center'}>
-                <Box mr={0.5}>{t('app:stop_sign')}</Box>
+          <Flex {...FlexItemStyles} data-testid="core-ai-aisetting-modal-index-flex-9">
+            <Box {...LabelStyles} data-testid="core-ai-aisetting-modal-index-box-17">
+              <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-10">
+                <Box mr={0.5} data-testid="core-ai-aisetting-modal-index-box-18">
+                  {t('app:stop_sign')}
+                </Box>
               </Flex>
               <Switch
                 isChecked={stopSign !== undefined}
@@ -357,23 +404,27 @@ const AIChatSettingsModal = ({
                 onChange={(e) => {
                   setValue(NodeInputKeyEnum.aiChatStopSign, e.target.checked ? '' : undefined);
                 }}
+                data-testid="core-ai-aisetting-modal-index-switch-4"
               />
             </Box>
-            <Box flex={'1 0 0'}>
+            <Box flex={'1 0 0'} data-testid="core-ai-aisetting-modal-index-box-19">
               <Input
                 isDisabled={stopSign === undefined}
                 size={'sm'}
                 {...register(NodeInputKeyEnum.aiChatStopSign)}
                 placeholder={t('app:stop_sign_placeholder')}
                 bg={'myGray.25'}
+                data-testid="core-ai-aisetting-modal-index-input-el-1"
               />
             </Box>
           </Flex>
         )}
         {showResponseFormat && supportParams.responseFormat && (
-          <Flex {...FlexItemStyles}>
-            <Box {...LabelStyles}>
-              <Flex alignItems={'center'}>{t('app:response_format')}</Flex>
+          <Flex {...FlexItemStyles} data-testid="core-ai-aisetting-modal-index-flex-11">
+            <Box {...LabelStyles} data-testid="core-ai-aisetting-modal-index-box-20">
+              <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-12">
+                {t('app:response_format')}
+              </Flex>
               <Switch
                 isChecked={responseFormat !== undefined}
                 size={'sm'}
@@ -383,9 +434,10 @@ const AIChatSettingsModal = ({
                     e.target.checked ? selectedModel?.responseFormatList?.[0] : undefined
                   );
                 }}
+                data-testid="core-ai-aisetting-modal-index-switch-5"
               />
             </Box>
-            <Box flex={'1 0 0'}>
+            <Box flex={'1 0 0'} data-testid="core-ai-aisetting-modal-index-box-21">
               <MySelect<string>
                 isDisabled={responseFormat === undefined}
                 size={'sm'}
@@ -406,44 +458,59 @@ const AIChatSettingsModal = ({
         )}
         {/* Json schema */}
         {showResponseFormat && responseFormat === 'json_schema' && (
-          <Flex {...FlexItemStyles} h="auto">
-            <Box {...LabelStyles}>
-              <Flex alignItems={'center'}>
-                <Box>JSON Schema</Box>
-                <QuestionTip label={t('app:json_schema_tip')} />
+          <Flex {...FlexItemStyles} h="auto" data-testid="core-ai-aisetting-modal-index-flex-13">
+            <Box {...LabelStyles} data-testid="core-ai-aisetting-modal-index-box-22">
+              <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-14">
+                <Box data-testid="core-ai-aisetting-modal-index-box-23">JSON Schema</Box>
+                <QuestionTip
+                  label={t('app:json_schema_tip')}
+                  data-testid="core-ai-aisetting-modal-index-question-tip-6"
+                />
               </Flex>
             </Box>
-            <Box flex={'1 0 0'}>
+            <Box flex={'1 0 0'} data-testid="core-ai-aisetting-modal-index-box-24">
               <JsonEditor
                 value={jsonSchema || ''}
                 onChange={(e) => {
                   setValue(NodeInputKeyEnum.aiChatJsonSchema, e);
                 }}
                 bg={'myGray.25'}
+                data-testid="core-ai-aisetting-modal-index-jsoneditor-editor-1"
               />
             </Box>
           </Flex>
         )}
         {supportParams.reasoning && showReasoning && (
-          <Flex {...FlexItemStyles} h={'25px'}>
-            <Box {...LabelStyles}>
-              <Flex alignItems={'center'}>{t('app:hide_ai_thinking')}</Flex>
+          <Flex {...FlexItemStyles} h={'25px'} data-testid="core-ai-aisetting-modal-index-flex-15">
+            <Box {...LabelStyles} data-testid="core-ai-aisetting-modal-index-box-25">
+              <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-16">
+                {t('app:hide_ai_thinking')}
+              </Flex>
               <Switch
                 isChecked={reasoning === false}
                 size={'sm'}
                 onChange={(e) => {
                   setValue(NodeInputKeyEnum.aiChatReasoning, !e.target.checked);
                 }}
+                data-testid="core-ai-aisetting-modal-index-switch-6"
               />
             </Box>
           </Flex>
         )}
         {showVisionSwitch && (
-          <Flex {...FlexItemStyles} h={'25px'}>
-            <Box {...LabelStyles} w={supportParams.vision ? '9rem' : 'auto'}>
-              <Flex alignItems={'center'}>
+          <Flex {...FlexItemStyles} h={'25px'} data-testid="core-ai-aisetting-modal-index-flex-17">
+            <Box
+              {...LabelStyles}
+              w={supportParams.vision ? '9rem' : 'auto'}
+              data-testid="core-ai-aisetting-modal-index-box-26"
+            >
+              <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-18">
                 {t('app:llm_use_vision')}
-                <QuestionTip ml={1} label={t('app:llm_use_vision_tip')}></QuestionTip>
+                <QuestionTip
+                  ml={1}
+                  label={t('app:llm_use_vision_tip')}
+                  data-testid="core-ai-aisetting-modal-index-question-tip-7"
+                ></QuestionTip>
               </Flex>
               {supportParams.vision ? (
                 <Switch
@@ -453,9 +520,15 @@ const AIChatSettingsModal = ({
                     const value = e.target.checked;
                     setValue(NodeInputKeyEnum.aiChatVision, value);
                   }}
+                  data-testid="core-ai-aisetting-modal-index-switch-7"
                 />
               ) : (
-                <Box ml={3} fontSize={'sm'} color={'myGray.500'}>
+                <Box
+                  ml={3}
+                  fontSize={'sm'}
+                  color={'myGray.500'}
+                  data-testid="core-ai-aisetting-modal-index-box-27"
+                >
                   {t('app:llm_not_support_vision')}
                 </Box>
               )}
@@ -463,11 +536,15 @@ const AIChatSettingsModal = ({
           </Flex>
         )}
         {showResponseAnswerText && (
-          <Flex {...FlexItemStyles} h={'25px'}>
-            <Box {...LabelStyles}>
-              <Flex alignItems={'center'}>
+          <Flex {...FlexItemStyles} h={'25px'} data-testid="core-ai-aisetting-modal-index-flex-19">
+            <Box {...LabelStyles} data-testid="core-ai-aisetting-modal-index-box-28">
+              <Flex alignItems={'center'} data-testid="core-ai-aisetting-modal-index-flex-20">
                 {t('app:stream_response')}
-                <QuestionTip ml={1} label={t('app:stream_response_tip')}></QuestionTip>
+                <QuestionTip
+                  ml={1}
+                  label={t('app:stream_response_tip')}
+                  data-testid="core-ai-aisetting-modal-index-question-tip-8"
+                ></QuestionTip>
               </Flex>
               <Switch
                 isChecked={getValues(NodeInputKeyEnum.aiChatIsResponseText)}
@@ -477,16 +554,25 @@ const AIChatSettingsModal = ({
                   setValue(NodeInputKeyEnum.aiChatIsResponseText, value);
                   setRefresh((state) => !state);
                 }}
+                data-testid="core-ai-aisetting-modal-index-switch-8"
               />
             </Box>
           </Flex>
         )}
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter data-testid="core-ai-aisetting-modal-index-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="core-ai-aisetting-modal-index-close-btn"
+        >
           {t('common:Close')}
         </Button>
-        <Button ml={4} onClick={handleSubmit(onSuccess)}>
+        <Button
+          ml={4}
+          onClick={handleSubmit(onSuccess)}
+          data-testid="core-ai-aisetting-modal-index-submit-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

@@ -81,9 +81,13 @@ const ModelTable = () => {
     { label: t('common:model.all_provider'), value: '' },
     ...getModelProviders(i18n.language).map((item) => ({
       label: (
-        <HStack>
-          <Avatar src={item.avatar} w={'1rem'} />
-          <Box>{item.name}</Box>
+        <HStack data-testid="account-model-model-config-table-hstack-1">
+          <Avatar
+            src={item.avatar}
+            w={'1rem'}
+            data-testid="account-model-model-config-table-avatar-1"
+          />
+          <Box data-testid="account-model-model-config-table-box-1">{item.name}</Box>
         </HStack>
       ),
       value: item.id
@@ -158,14 +162,20 @@ const ModelTable = () => {
             <PriceTiersLabel
               config={item}
               unitLabel={`${t('common:support.wallet.subscription.point')} / 1K Tokens`}
+              data-testid="account-model-model-config-table-pricetierslabel-label-1"
             />
           );
         }
         if (item.type === ModelTypeEnum.embedding || item.type === ModelTypeEnum.rerank) {
           return typeof item.charsPointsPrice === 'number' ? (
-            <Flex color={'myGray.700'}>
+            <Flex color={'myGray.700'} data-testid="account-model-model-config-table-flex-1">
               {`${t('common:Input')}: `}
-              <Box fontWeight={'bold'} color={'myGray.900'} mx={0.5}>
+              <Box
+                fontWeight={'bold'}
+                color={'myGray.900'}
+                mx={0.5}
+                data-testid="account-model-model-config-table-box-2"
+              >
                 {item.charsPointsPrice}
               </Box>
               {` ${t('common:support.wallet.subscription.point')}/1K tokens`}
@@ -176,8 +186,13 @@ const ModelTable = () => {
         }
         if (item.type === ModelTypeEnum.tts) {
           return typeof item.charsPointsPrice === 'number' ? (
-            <Flex color={'myGray.700'}>
-              <Box fontWeight={'bold'} color={'myGray.900'} mr={0.5}>
+            <Flex color={'myGray.700'} data-testid="account-model-model-config-table-flex-2">
+              <Box
+                fontWeight={'bold'}
+                color={'myGray.900'}
+                mr={0.5}
+                data-testid="account-model-model-config-table-box-3"
+              >
                 {item.charsPointsPrice}
               </Box>
               {` ${t('common:support.wallet.subscription.point')}/1K ${t('common:unit.character')}`}
@@ -188,8 +203,13 @@ const ModelTable = () => {
         }
         if (item.type === ModelTypeEnum.stt) {
           return typeof item.charsPointsPrice === 'number' ? (
-            <Flex color={'myGray.700'}>
-              <Box fontWeight={'bold'} color={'myGray.900'} mr={0.5}>
+            <Flex color={'myGray.700'} data-testid="account-model-model-config-table-flex-3">
+              <Box
+                fontWeight={'bold'}
+                color={'myGray.900'}
+                mr={0.5}
+                data-testid="account-model-model-config-table-box-4"
+              >
                 {item.charsPointsPrice}
               </Box>
               {` ${t('common:support.wallet.subscription.point')}/60${t('common:unit.seconds')}`}
@@ -299,8 +319,14 @@ const ModelTable = () => {
 
   return (
     <>
-      <Flex alignItems={'center'} mb={4} gap={3} flexShrink={0}>
-        <HStack flexShrink={0}>
+      <Flex
+        alignItems={'center'}
+        mb={4}
+        gap={3}
+        flexShrink={0}
+        data-testid="account-model-model-config-table-flex-4"
+      >
+        <HStack flexShrink={0} data-testid="account-model-model-config-table-hstack-2">
           <MySelect
             h={'36px'}
             w={'150px'}
@@ -308,44 +334,77 @@ const ModelTable = () => {
             value={provider}
             onChange={setProvider}
             list={filterProviderList}
+            data-testid="account-model-model-config-table-select-1"
           />
         </HStack>
-        <Box flex={1} />
-        <Box flex={'0 0 250px'}>
+        <Box flex={1} data-testid="account-model-model-config-table-box-5" />
+        <Box flex={'0 0 250px'} data-testid="account-model-model-config-table-box-6">
           <SearchInput
             h={'36px'}
             bg={'white'}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('common:model.search_name_placeholder')}
+            data-testid="account-model-model-config-table-search-1"
           />
         </Box>
         {isRoot && (
           <>
-            <Button h={'36px'} variant={'whiteBase'} onClick={onOpenJsonConfig}>
+            <Button
+              h={'36px'}
+              variant={'whiteBase'}
+              onClick={onOpenJsonConfig}
+              data-testid="account-model-model-config-table-open-json-config-btn"
+            >
               {t('account:model.json_config')}
             </Button>
           </>
         )}
-        {canCreateModel && <AddModelButton h={'36px'} onCreate={onCreateModel} />}
+        {canCreateModel && (
+          <AddModelButton
+            h={'36px'}
+            onCreate={onCreateModel}
+            data-testid="account-model-model-config-table-addmodelbutton-btn-1"
+          />
+        )}
       </Flex>
-      <MyBox flex={'1 0 0'} h={0} isLoading={isLoading} display={'flex'} flexDirection={'column'}>
-        <TableContainer flex={'1 0 0'} h={0} overflowY={'auto'}>
-          <Table>
-            <Thead>
-              <Tr color={'myGray.600'}>
-                <Th fontSize={'xs'}>
+      <MyBox
+        flex={'1 0 0'}
+        h={0}
+        isLoading={isLoading}
+        display={'flex'}
+        flexDirection={'column'}
+        data-testid="account-model-model-config-table-box-1-1"
+      >
+        <TableContainer
+          flex={'1 0 0'}
+          h={0}
+          overflowY={'auto'}
+          data-testid="account-model-model-config-table-table-container-1"
+        >
+          <Table data-testid="account-model-model-config-table-table-1">
+            <Thead data-testid="account-model-model-config-table-thead-1">
+              <Tr color={'myGray.600'} data-testid="account-model-model-config-table-tr-1">
+                <Th fontSize={'xs'} data-testid="account-model-model-config-table-th-1">
                   <HStack
                     spacing={1}
                     cursor={'pointer'}
                     onClick={() => setShowModelId(!showModelId)}
+                    data-testid="account-model-model-config-table-hstack-3"
                   >
-                    <Box>{showModelId ? t('account:model.model_id') : t('common:model.name')}</Box>
-                    <MyIcon name={'modal/changePer'} w={'1rem'} />
+                    <Box data-testid="account-model-model-config-table-box-7">
+                      {showModelId ? t('account:model.model_id') : t('common:model.name')}
+                    </Box>
+                    <MyIcon
+                      name={'modal/changePer'}
+                      w={'1rem'}
+                      data-testid="account-model-model-config-table-icon-1"
+                    />
                   </HStack>
                 </Th>
-                <Th fontSize={'xs'}>
+                <Th fontSize={'xs'} data-testid="account-model-model-config-table-th-2">
                   <TableHeaderFilter
+                    testId="model-type-filter"
                     value={modelType}
                     onChange={(val) => setModelType(val as ModelTypeEnum)}
                     options={modelTypeList.map((item) => ({
@@ -354,13 +413,23 @@ const ModelTable = () => {
                     }))}
                     label={t('common:model.model_type')}
                     allLabel={t('common:model.all_type')}
+                    data-testid="account-model-model-config-table-tableheaderfilter-tab-1"
                   />
                 </Th>
-                {feConfigs?.isPlus && <Th fontSize={'xs'}>{t('common:model.billing')}</Th>}
-                <Th fontSize={'xs'}>{t('account:model.creator')}</Th>
-                <Th fontSize={'xs'}>{t('account:model.permission_label')}</Th>
-                <Th fontSize={'xs'}>
+                {feConfigs?.isPlus && (
+                  <Th fontSize={'xs'} data-testid="account-model-model-config-table-th-3">
+                    {t('common:model.billing')}
+                  </Th>
+                )}
+                <Th fontSize={'xs'} data-testid="account-model-model-config-table-th-4">
+                  {t('account:model.creator')}
+                </Th>
+                <Th fontSize={'xs'} data-testid="account-model-model-config-table-th-5">
+                  {t('account:model.permission_label')}
+                </Th>
+                <Th fontSize={'xs'} data-testid="account-model-model-config-table-th-6">
                   <TableHeaderFilter
+                    testId="model-status-filter"
                     label={`${t('account:model.active')}(${activeTotal})`}
                     value={statusFilter}
                     onChange={setStatusFilter}
@@ -369,61 +438,111 @@ const ModelTable = () => {
                       { key: 'inactive', label: t('account_model:forbid_channel') }
                     ]}
                     allLabel={t('account_model:model_status_all')}
+                    data-testid="account-model-model-config-table-tableheaderfilter-tab-2"
                   />
                 </Th>
-                <Th fontSize={'xs'}></Th>
+                <Th fontSize={'xs'} data-testid="account-model-model-config-table-th-7"></Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="account-model-model-config-table-tbody-1">
               {modelList.map((item, index) => (
-                <Tr key={item.id} _hover={{ bg: 'myGray.50' }}>
-                  <Td fontSize={'sm'}>
-                    <HStack>
-                      <Avatar src={item.avatar} w={'1.2rem'} borderRadius={'50%'} />
-                      <Flex alignItems={'center'} gap={1} minW={0}>
+                <Tr
+                  key={item.id}
+                  _hover={{ bg: 'myGray.50' }}
+                  data-testid="account-model-model-config-table-tr-2"
+                >
+                  <Td fontSize={'sm'} data-testid="account-model-model-config-table-td-1">
+                    <HStack data-testid="account-model-model-config-table-hstack-4">
+                      <Avatar
+                        src={item.avatar}
+                        w={'1.2rem'}
+                        borderRadius={'50%'}
+                        data-testid="account-model-model-config-table-avatar-2"
+                      />
+                      <Flex
+                        alignItems={'center'}
+                        gap={1}
+                        minW={0}
+                        data-testid="account-model-model-config-table-flex-5"
+                      >
                         <CopyBox
                           value={showModelId ? item.id : item.name}
                           color={'myGray.900'}
                           fontWeight={'500'}
+                          data-testid="account-model-model-config-table-copybox-box-1"
                         >
                           {showModelId ? item.id : item.name}
                         </CopyBox>
-                        {item.testMode && <TestModeBetaTag />}
+                        {item.testMode && (
+                          <TestModeBetaTag data-testid="account-model-model-config-table-testmodebetatag-el-1" />
+                        )}
                       </Flex>
                     </HStack>
-                    <HStack mt={2}>
+                    <HStack mt={2} data-testid="account-model-model-config-table-hstack-5">
                       {item.contextToken && (
-                        <MyTag type="borderFill" colorSchema="blue" py={0.5}>
+                        <MyTag
+                          type="borderFill"
+                          colorSchema="blue"
+                          py={0.5}
+                          data-testid="account-model-model-config-table-tag-1"
+                        >
                           {Math.floor(item.contextToken / 1000)}k
                         </MyTag>
                       )}
                       {item.vision && (
-                        <MyTag type="borderFill" colorSchema="green" py={0.5}>
+                        <MyTag
+                          type="borderFill"
+                          colorSchema="green"
+                          py={0.5}
+                          data-testid="account-model-model-config-table-tag-2"
+                        >
                           {t('account:model.vision_tag')}
                         </MyTag>
                       )}
                       {item.toolChoice && (
-                        <MyTag type="borderFill" colorSchema="adora" py={0.5}>
+                        <MyTag
+                          type="borderFill"
+                          colorSchema="adora"
+                          py={0.5}
+                          data-testid="account-model-model-config-table-tag-3"
+                        >
                           {t('account:model.tool_choice_tag')}
                         </MyTag>
                       )}
                     </HStack>
                   </Td>
-                  <Td>
-                    <MyTag colorSchema={item.tagColor as any}>{item.typeLabel}</MyTag>
+                  <Td data-testid="account-model-model-config-table-td-2">
+                    <MyTag
+                      colorSchema={item.tagColor as any}
+                      data-testid="account-model-model-config-table-tag-4"
+                    >
+                      {item.typeLabel}
+                    </MyTag>
                   </Td>
-                  {feConfigs?.isPlus && <Td fontSize={'sm'}>{item.priceLabel}</Td>}
-                  <Td fontSize={'sm'} color={'myGray.700'}>
+                  {feConfigs?.isPlus && (
+                    <Td fontSize={'sm'} data-testid="account-model-model-config-table-td-3">
+                      {item.priceLabel}
+                    </Td>
+                  )}
+                  <Td
+                    fontSize={'sm'}
+                    color={'myGray.700'}
+                    data-testid="account-model-model-config-table-td-4"
+                  >
                     {item.sourceMember?.name || (item.isCustom ? '-' : 'System')}
                   </Td>
-                  <Td fontSize={'sm'}>
-                    <MyTag type="borderFill" colorSchema={item.isShared ? 'blue' : 'gray'}>
+                  <Td fontSize={'sm'} data-testid="account-model-model-config-table-td-5">
+                    <MyTag
+                      type="borderFill"
+                      colorSchema={item.isShared ? 'blue' : 'gray'}
+                      data-testid="account-model-model-config-table-tag-5"
+                    >
                       {item.isShared
                         ? t('account:model.permission_public')
                         : t('account:model.permission_private')}
                     </MyTag>
                   </Td>
-                  <Td fontSize={'sm'}>
+                  <Td fontSize={'sm'} data-testid="account-model-model-config-table-td-6">
                     <Switch
                       size={'sm'}
                       isChecked={item.isActive}
@@ -435,14 +554,16 @@ const ModelTable = () => {
                         })
                       }
                       colorScheme={'myBlue'}
+                      data-testid="account-model-model-config-table-switch-1"
                     />
                   </Td>
-                  <Td>
-                    <HStack>
+                  <Td data-testid="account-model-model-config-table-td-7">
+                    <HStack data-testid="account-model-model-config-table-hstack-6">
                       <MyIconButton
                         icon={'core/chat/sendLight'}
                         tip={t('account:model.test_model')}
                         onClick={() => onTestModel({ id: item.id })}
+                        data-testid="account-model-model-config-table-icon-btn-1"
                       />
                       {item.permission.hasManagePer && (
                         <>
@@ -450,6 +571,7 @@ const ModelTable = () => {
                             icon={'common/settingLight'}
                             tip={t('account:model.edit_model')}
                             onClick={() => onEditModel(item.id)}
+                            data-testid="account-model-model-config-table-icon-btn-2"
                           />
                           <LazyCollaboratorProvider
                             selectedHint={
@@ -483,20 +605,26 @@ const ModelTable = () => {
                             }}
                             refetchResource={refreshModels}
                             permission={userInfo!.team.permission}
+                            data-testid="account-model-model-config-table-lazycollaboratorprovider-co"
                           >
                             {({ onOpenManageModal }) => (
                               <MyIconButton
                                 icon={'key'}
                                 tip={t('common:permission.Permission config')}
                                 onClick={onOpenManageModal}
+                                data-testid="account-model-model-config-table-open-manage-modal-icon-btn"
                               />
                             )}
                           </LazyCollaboratorProvider>
                           {item.isCustom && (
                             <PopoverConfirm
                               Trigger={
-                                <Box>
-                                  <MyIconButton icon={'delete'} hoverColor={'red.500'} />
+                                <Box data-testid="account-model-model-config-table-box-8">
+                                  <MyIconButton
+                                    icon={'delete'}
+                                    hoverColor={'red.500'}
+                                    data-testid="account-model-model-config-table-myiconbutton-el-1"
+                                  />
                                 </Box>
                               }
                               type="delete"
@@ -513,8 +641,12 @@ const ModelTable = () => {
             </Tbody>
           </Table>
         </TableContainer>
-        <Flex mt={3} justifyContent={'center'}>
-          <Pagination />
+        <Flex
+          mt={3}
+          justifyContent={'center'}
+          data-testid="account-model-model-config-table-flex-6"
+        >
+          <Pagination data-testid="account-model-model-config-table-pagination-el-1" />
         </Flex>
       </MyBox>
 
@@ -524,10 +656,15 @@ const ModelTable = () => {
           onSuccess={refreshModels}
           onClose={() => setEditModelData(undefined)}
           isNormalUser={!isRoot}
+          data-testid="account-model-model-config-table-modeleditmodal-modal-1"
         />
       )}
       {isOpenJsonConfig && (
-        <JsonConfigModal onClose={onCloseJsonConfig} onSuccess={refreshModels} />
+        <JsonConfigModal
+          onClose={onCloseJsonConfig}
+          onSuccess={refreshModels}
+          data-testid="account-model-model-config-table-jsonconfigmodal-modal-1"
+        />
       )}
 
       {/* Reference warning dialog — shown when model deletion/permission revocation is blocked */}
@@ -535,6 +672,7 @@ const ModelTable = () => {
         isOpen={referenceDialog.isOpen}
         references={referenceDialog.references}
         onClose={() => setReferenceDialog({ isOpen: false, references: [] })}
+        data-testid="account-model-model-config-table-modelreferencemodal-modal-1"
       />
     </>
   );
@@ -573,25 +711,56 @@ const JsonConfigModal = ({
       title={t('account:model.json_config')}
       w={'100%'}
       h={'100%'}
+      data-testid="account-model-model-config-table-modal-1"
     >
-      <ModalBody display={'flex'} flexDirection={'column'}>
-        <Box fontSize={'sm'} color={'myGray.500'}>
+      <ModalBody
+        display={'flex'}
+        flexDirection={'column'}
+        data-testid="account-model-model-config-table-modal-body-1"
+      >
+        <Box
+          fontSize={'sm'}
+          color={'myGray.500'}
+          data-testid="account-model-model-config-table-box-9"
+        >
           {t('account:model.json_config_tip')}
         </Box>
-        <Box mt={2} flex={1} w={'100%'} overflow={'hidden'}>
-          <JsonEditor value={data} onChange={setData} resize h={'100%'} />
+        <Box
+          mt={2}
+          flex={1}
+          w={'100%'}
+          overflow={'hidden'}
+          data-testid="account-model-model-config-table-box-10"
+        >
+          <JsonEditor
+            value={data}
+            onChange={setData}
+            resize
+            h={'100%'}
+            data-testid="account-model-model-config-table-jsoneditor-editor-1"
+          />
         </Box>
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={4} onClick={onClose}>
+      <ModalFooter data-testid="account-model-model-config-table-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={4}
+          onClick={onClose}
+          data-testid="account-model-model-config-table-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
 
         <PopoverConfirm
-          Trigger={<Button>{t('common:Confirm')}</Button>}
+          Trigger={
+            <Button data-testid="account-model-model-config-table-button-el-1">
+              {t('common:Confirm')}
+            </Button>
+          }
           type="info"
           content={t('account:model.json_config_confirm')}
           onConfirm={() => runAsync({ config: data })}
+          data-testid="account-model-model-config-table-popoverconfirm-popover-1"
         />
       </ModalFooter>
     </MyModal>

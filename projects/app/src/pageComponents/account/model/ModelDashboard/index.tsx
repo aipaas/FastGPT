@@ -392,13 +392,19 @@ const ModelDashboard = () => {
 
   return (
     <>
-      <HStack spacing={4} justifyContent="space-between" mb={4}>
-        <HStack spacing={2}>
+      <HStack
+        spacing={4}
+        justifyContent="space-between"
+        mb={4}
+        data-testid="account-model-model-dashboard-index-hstack-1"
+      >
+        <HStack spacing={2} data-testid="account-model-model-dashboard-index-hstack-2">
           <DateRangePicker
             h={'36px'}
             defaultDate={filterProps.dateRange}
             dateRange={filterProps.dateRange}
             onSuccess={handleDateRangeChange}
+            data-testid="account-model-model-dashboard-index-daterangepicker-el-1"
           />
           <MySelect<string>
             h={'36px'}
@@ -455,11 +461,17 @@ const ModelDashboard = () => {
         />
       </HStack>
 
-      <MyBox flex={'1 0 0'} h={0} overflowY={'auto'} isLoading={isLoading}>
+      <MyBox
+        flex={'1 0 0'}
+        h={0}
+        overflowY={'auto'}
+        isLoading={isLoading}
+        data-testid="account-model-model-dashboard-index-box-1"
+      >
         {viewMode === 'chart' ? (
           dashboardData.length > 0 && (
             <>
-              <Box {...ChartsBoxStyles}>
+              <Box {...ChartsBoxStyles} data-testid="account-model-model-dashboard-index-box-1-1">
                 <AreaChartComponent
                   data={chartData}
                   title={t('account_model:model_request_times')}
@@ -478,11 +490,17 @@ const ModelDashboard = () => {
                       color: theme.colors.primary['600']
                     }
                   ]}
+                  data-testid="account-model-model-dashboard-index-areachartcomponent-ch"
                 />
               </Box>
 
-              <Grid mt={5} gridTemplateColumns={['1fr', '1fr 1fr']} gap={5}>
-                <Box {...ChartsBoxStyles}>
+              <Grid
+                mt={5}
+                gridTemplateColumns={['1fr', '1fr 1fr']}
+                gap={5}
+                data-testid="account-model-model-dashboard-index-grid-1"
+              >
+                <Box {...ChartsBoxStyles} data-testid="account-model-model-dashboard-index-box-2">
                   <AreaChartComponent
                     data={chartData}
                     title={t('account_model:model_error_request_times')}
@@ -501,9 +519,10 @@ const ModelDashboard = () => {
                         color: '#f98e1a'
                       }
                     ]}
+                    data-testid="account-model-model-dashboard-index-areachartcomponent-ch-1"
                   />
                 </Box>
-                <Box {...ChartsBoxStyles}>
+                <Box {...ChartsBoxStyles} data-testid="account-model-model-dashboard-index-box-3">
                   <AreaChartComponent
                     data={chartData}
                     title={t('account_model:model_error_rate')}
@@ -522,11 +541,16 @@ const ModelDashboard = () => {
                         color: '#e84738'
                       }
                     ]}
+                    data-testid="account-model-model-dashboard-index-areachartcomponent-ch-2"
                   />
                 </Box>
               </Grid>
 
-              <Box mt={5} {...ChartsBoxStyles}>
+              <Box
+                mt={5}
+                {...ChartsBoxStyles}
+                data-testid="account-model-model-dashboard-index-box-4"
+              >
                 <AreaChartComponent
                   data={chartData}
                   title={t('account_model:dashboard_token_usage')}
@@ -567,11 +591,16 @@ const ModelDashboard = () => {
                       onChange={(val) => setTokensUsageType(val)}
                     />
                   }
+                  data-testid="account-model-model-dashboard-index-areachartcomponent-ch-3"
                 />
               </Box>
 
               {feConfigs?.isPlus && (
-                <Box mt={5} {...ChartsBoxStyles}>
+                <Box
+                  mt={5}
+                  {...ChartsBoxStyles}
+                  data-testid="account-model-model-dashboard-index-box-5"
+                >
                   <AreaChartComponent
                     data={chartData}
                     title={t('account_model:aipoint_usage')}
@@ -590,12 +619,18 @@ const ModelDashboard = () => {
                         color: '#8774EE'
                       }
                     ]}
+                    data-testid="account-model-model-dashboard-index-areachartcomponent-ch-4"
                   />
                 </Box>
               )}
 
-              <Grid mt={5} gridTemplateColumns={['1fr', '1fr 1fr']} gap={5}>
-                <Box {...ChartsBoxStyles}>
+              <Grid
+                mt={5}
+                gridTemplateColumns={['1fr', '1fr 1fr']}
+                gap={5}
+                data-testid="account-model-model-dashboard-index-grid-2"
+              >
+                <Box {...ChartsBoxStyles} data-testid="account-model-model-dashboard-index-box-6">
                   <AreaChartComponent
                     data={chartData}
                     title={t('account_model:avg_response_time')}
@@ -615,9 +650,10 @@ const ModelDashboard = () => {
                         formatter: (value: number) => `${value.toFixed(2)}`
                       }
                     ]}
+                    data-testid="account-model-model-dashboard-index-areachartcomponent-ch-5"
                   />
                 </Box>
-                <Box {...ChartsBoxStyles}>
+                <Box {...ChartsBoxStyles} data-testid="account-model-model-dashboard-index-box-7">
                   <AreaChartComponent
                     data={chartData}
                     title={t('account_model:avg_ttfb')}
@@ -637,13 +673,19 @@ const ModelDashboard = () => {
                         formatter: (value: number) => `${value.toFixed(2)}`
                       }
                     ]}
+                    data-testid="account-model-model-dashboard-index-areachartcomponent-ch-6"
                   />
                 </Box>
               </Grid>
 
               {filterProps?.model && (
-                <Grid mt={5} gridTemplateColumns={['1fr', '1fr 1fr']} gap={5}>
-                  <Box {...ChartsBoxStyles}>
+                <Grid
+                  mt={5}
+                  gridTemplateColumns={['1fr', '1fr 1fr']}
+                  gap={5}
+                  data-testid="account-model-model-dashboard-index-grid-3"
+                >
+                  <Box {...ChartsBoxStyles} data-testid="account-model-model-dashboard-index-box-8">
                     <AreaChartComponent
                       data={chartData}
                       title={t('account_model:max_rpm')}
@@ -662,9 +704,10 @@ const ModelDashboard = () => {
                           color: '#6554C0'
                         }
                       ]}
+                      data-testid="account-model-model-dashboard-index-areachartcomponent-ch-7"
                     />
                   </Box>
-                  <Box {...ChartsBoxStyles}>
+                  <Box {...ChartsBoxStyles} data-testid="account-model-model-dashboard-index-box-9">
                     <AreaChartComponent
                       data={chartData}
                       title={t('account_model:max_tpm')}
@@ -683,6 +726,7 @@ const ModelDashboard = () => {
                           color: '#FF8B00'
                         }
                       ]}
+                      data-testid="account-model-model-dashboard-index-areachartcomponent-ch-8"
                     />
                   </Box>
                 </Grid>
@@ -690,7 +734,11 @@ const ModelDashboard = () => {
 
               {/* Cache hit */}
               {(!filterProps?.model || isLLMModel(filterProps.model)) && (
-                <Box mt={5} {...ChartsBoxStyles}>
+                <Box
+                  mt={5}
+                  {...ChartsBoxStyles}
+                  data-testid="account-model-model-dashboard-index-box-10"
+                >
                   <AreaChartComponent
                     data={chartData}
                     title={t('account_model:cache_hit_analysis')}
@@ -714,6 +762,7 @@ const ModelDashboard = () => {
                         color: theme.colors.green['600']
                       }
                     ]}
+                    data-testid="account-model-model-dashboard-index-areachartcomponent-ch-9"
                   />
                 </Box>
               )}
@@ -727,6 +776,7 @@ const ModelDashboard = () => {
             modelPriceMap={modelPriceMap}
             onViewDetail={handleViewDetail}
             isLLMModel={isLLMModel}
+            data-testid="account-model-model-dashboard-index-datatablecomponent-ta"
           />
         )}
       </MyBox>

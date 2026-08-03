@@ -56,6 +56,7 @@ function MemberItemCard({
         if (disabled) return;
         onChange?.();
       }}
+      data-testid="support-permission-member-manager-member-item-card-flex-1"
     >
       <Flex
         flexDirection={'row'}
@@ -64,17 +65,46 @@ function MemberItemCard({
         alignItems={'center'}
         gap="2"
         w="full"
+        data-testid="support-permission-member-manager-member-item-card-flex-2"
       >
         {isChecked !== undefined && (
-          <Checkbox isDisabled={disabled} isChecked={isChecked} pointerEvents="none" />
+          <Checkbox
+            isDisabled={disabled}
+            isChecked={isChecked}
+            pointerEvents="none"
+            data-testid="support-permission-member-manager-member-item-card-checkbox-"
+          />
         )}
-        <Avatar src={avatar} w="1.5rem" borderRadius={'50%'} />
-        <Box flex={'1 0 0'} w={0}>
-          <Box fontSize={'sm'} w={'100%'} noOfLines={1}>
+        <Avatar
+          src={avatar}
+          w="1.5rem"
+          borderRadius={'50%'}
+          data-testid="support-permission-member-manager-member-item-card-avatar-1"
+        />
+        <Box
+          flex={'1 0 0'}
+          w={0}
+          data-testid="support-permission-member-manager-member-item-card-box-1"
+        >
+          <Box
+            fontSize={'sm'}
+            w={'100%'}
+            noOfLines={1}
+            data-testid="support-permission-member-manager-member-item-card-box-2"
+          >
             {name === DefaultGroupName ? userInfo?.team.teamName : name}
           </Box>
-          <Box lineHeight={1} w={'100%'}>
-            {orgs && orgs.length > 0 && <OrgTags orgs={orgs} />}
+          <Box
+            lineHeight={1}
+            w={'100%'}
+            data-testid="support-permission-member-manager-member-item-card-box-3"
+          >
+            {orgs && orgs.length > 0 && (
+              <OrgTags
+                orgs={orgs}
+                data-testid="support-permission-member-manager-member-item-card-orgtags-e"
+              />
+            )}
           </Box>
         </Box>
       </Flex>
@@ -93,17 +123,34 @@ function MemberItemCard({
               p="1"
               alignItems={'end'}
               justifyContent={'space-between'}
+              data-testid="support-permission-member-manager-member-item-card-flex-3"
             >
-              <RoleTags permission={role} />
-              <Flex h="18px" alignItems={'center'} justifyContent={'center'}>
-                <ChevronDownIcon fontSize="md" />
+              <RoleTags
+                permission={role}
+                data-testid="support-permission-member-manager-member-item-card-roletags-"
+              />
+              <Flex
+                h="18px"
+                alignItems={'center'}
+                justifyContent={'center'}
+                data-testid="support-permission-member-manager-member-item-card-flex-4"
+              >
+                <ChevronDownIcon
+                  fontSize="md"
+                  data-testid="support-permission-member-manager-member-item-card-chevron-d"
+                />
               </Flex>
             </Flex>
           }
           onChange={onRoleChange}
         />
       )}
-      <Flex flexDirection={'row'} h={showRoleSelect ? '36px' : 'unset'} alignItems={'center'}>
+      <Flex
+        flexDirection={'row'}
+        h={showRoleSelect ? '36px' : 'unset'}
+        alignItems={'center'}
+        data-testid="support-permission-member-manager-member-item-card-flex-5"
+      >
         {onDelete !== undefined && !disabled ? (
           <MyIcon
             name="common/closeLight"
@@ -116,9 +163,13 @@ function MemberItemCard({
               if (disabled) return;
               onDelete?.();
             }}
+            data-testid="support-permission-member-manager-member-item-card-commonclo"
           />
         ) : (
-          <Box minW="16px"></Box>
+          <Box
+            minW="16px"
+            data-testid="support-permission-member-manager-member-item-card-box-4"
+          ></Box>
         )}
       </Flex>
       {!!rightSlot && rightSlot}

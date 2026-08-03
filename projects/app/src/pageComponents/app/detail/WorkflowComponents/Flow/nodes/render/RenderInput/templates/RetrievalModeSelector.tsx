@@ -23,11 +23,12 @@ const RetrievalModeSelector = ({ value, onChange }: RetrievalModeSelectorProps) 
   ];
 
   return (
-    <Box>
+    <Box data-testid="app-detail-workflow-components-flow-nodes-render-render-93">
       <SfRadio
         list={modeList}
         value={value}
         onChange={(v: any) => onChange(v as `${DatasetRetrievalModeEnum}`)}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-94"
       />
     </Box>
   );

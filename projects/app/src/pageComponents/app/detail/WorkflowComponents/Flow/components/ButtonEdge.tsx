@@ -200,8 +200,11 @@ const ButtonEdge = (props: EdgeProps) => {
     })();
 
     return (
-      <EdgeLabelRenderer>
-        <Box hidden={isFolded}>
+      <EdgeLabelRenderer data-testid="app-detail-workflow-components-flow-components-button-edge-e">
+        <Box
+          hidden={isFolded}
+          data-testid="app-detail-workflow-components-flow-components-button-edge-b"
+        >
           <Flex
             display={isHover || highlightEdge ? 'flex' : 'none'}
             alignItems={'center'}
@@ -216,8 +219,13 @@ const ButtonEdge = (props: EdgeProps) => {
             cursor={'pointer'}
             zIndex={defaultZIndex + 1000}
             onClick={() => onDelConnect(id)}
+            data-testid="app-detail-workflow-components-flow-components-button-edge-f"
           >
-            <MyIcon name={'core/workflow/closeEdge'} w={'100%'}></MyIcon>
+            <MyIcon
+              name={'core/workflow/closeEdge'}
+              w={'100%'}
+              data-testid="app-detail-workflow-components-flow-components-button-edge-i"
+            ></MyIcon>
           </Flex>
           {!isToolEdge && (
             <Flex
@@ -229,11 +237,13 @@ const ButtonEdge = (props: EdgeProps) => {
               w={highlightEdge ? '18px' : '16px'}
               h={highlightEdge ? '18px' : '16px'}
               zIndex={highlightEdge ? defaultZIndex + 1000 : defaultZIndex}
+              data-testid="app-detail-workflow-components-flow-components-button-e-2"
             >
               <MyIcon
                 name={highlightEdge ? 'core/workflow/edgeArrowBold' : 'core/workflow/edgeArrow'}
                 w={'100%'}
                 color={edgeColor}
+                data-testid="app-detail-workflow-components-flow-components-button-e-4"
               />
             </Flex>
           )}
@@ -299,6 +309,7 @@ const ButtonEdge = (props: EdgeProps) => {
           stroke: edgeColor,
           display: isFolded ? 'none' : 'block'
         }}
+        data-testid="app-detail-workflow-components-flow-components-button-e-3"
       />
     );
   }, [

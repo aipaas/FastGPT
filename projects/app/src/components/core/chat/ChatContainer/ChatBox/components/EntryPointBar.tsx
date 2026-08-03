@@ -12,7 +12,13 @@ const EntryPointBar = ({ entryPoints, selected, onChange }: Props) => {
   if (!entryPoints?.length) return null;
 
   return (
-    <Flex alignItems="center" gap={2} flexWrap="nowrap" overflowX="auto">
+    <Flex
+      alignItems="center"
+      gap={2}
+      flexWrap="nowrap"
+      overflowX="auto"
+      data-testid="core-chat-chat-container-chat-box-components-entry-point-bar"
+    >
       {entryPoints.map((entry) => {
         const isActive = selected === entry.name;
         return (
@@ -26,7 +32,16 @@ const EntryPointBar = ({ entryPoints, selected, onChange }: Props) => {
             fontWeight={400}
             letterSpacing="0.5px"
             flexShrink={0}
-            leftIcon={entry.icon ? <MyImage src={entry.icon} w="16px" h={'16px'} /> : undefined}
+            leftIcon={
+              entry.icon ? (
+                <MyImage
+                  src={entry.icon}
+                  w="16px"
+                  h={'16px'}
+                  data-testid="core-chat-chat-container-chat-box-components-entry-poin-2"
+                />
+              ) : undefined
+            }
             color={isActive ? 'primary.700' : 'myGray.700'}
             borderColor={isActive ? 'primary.500' : 'myGray.200'}
             bg="transparent"
@@ -35,6 +50,7 @@ const EntryPointBar = ({ entryPoints, selected, onChange }: Props) => {
               bg: isActive ? 'primary.50' : 'myGray.50'
             }}
             onClick={() => onChange(isActive ? null : entry.name)}
+            data-testid="core-chat-chat-container-chat-box-components-entry-poin-3"
           >
             {entry.name}
           </Button>

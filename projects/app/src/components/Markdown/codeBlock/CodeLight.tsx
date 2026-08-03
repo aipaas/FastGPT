@@ -315,6 +315,7 @@ const CodeLight = ({
         boxShadow={
           '0px 0px 1px 0px rgba(19, 51, 107, 0.08), 0px 1px 2px 0px rgba(19, 51, 107, 0.05)'
         }
+        data-testid="markdown-code-block-code-light-box-1"
       >
         <Flex
           className="code-header"
@@ -324,14 +325,34 @@ const CodeLight = ({
           color={'white'}
           fontSize={'sm'}
           userSelect={'none'}
+          data-testid="markdown-code-block-code-light-flex-1"
         >
-          <Box flex={1}>{codeBoxName}</Box>
-          <Flex cursor={'pointer'} onClick={() => copyData(String(children))} alignItems={'center'}>
-            <Icon name={'copy'} width={15} height={15}></Icon>
-            <Box ml={1}>{t('common:Copy')}</Box>
+          <Box flex={1} data-testid="markdown-code-block-code-light-box-2">
+            {codeBoxName}
+          </Box>
+          <Flex
+            cursor={'pointer'}
+            onClick={() => copyData(String(children))}
+            alignItems={'center'}
+            data-testid="markdown-code-block-code-light-flex-2"
+          >
+            <Icon
+              name={'copy'}
+              width={15}
+              height={15}
+              data-testid="markdown-code-block-code-light-icon-1"
+            ></Icon>
+            <Box ml={1} data-testid="markdown-code-block-code-light-box-3">
+              {t('common:Copy')}
+            </Box>
           </Flex>
         </Flex>
-        <SyntaxHighlighter style={codeLight as any} language={match?.[1]} PreTag="pre">
+        <SyntaxHighlighter
+          style={codeLight as any}
+          language={match?.[1]}
+          PreTag="pre"
+          data-testid="markdown-code-block-code-light-syntaxhighlighter-el-1"
+        >
           {String(children).replace(/&nbsp;/g, ' ')}
         </SyntaxHighlighter>
       </Box>

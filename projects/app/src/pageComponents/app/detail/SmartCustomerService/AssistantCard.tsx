@@ -55,10 +55,27 @@ const AssistantCard = () => {
   return (
     <>
       {/* basic info */}
-      <Box p={6} position={'relative'}>
-        <Flex alignItems={'center'} mb={4}>
-          <Avatar src={appDetail.avatar} borderRadius={'md'} w={'32px'} />
-          <MyTooltip label={appDetail.name} shouldWrapChildren={false}>
+      <Box
+        p={6}
+        position={'relative'}
+        data-testid="app-detail-smart-customer-service-assistant-card-box-1"
+      >
+        <Flex
+          alignItems={'center'}
+          mb={4}
+          data-testid="app-detail-smart-customer-service-assistant-card-flex-1"
+        >
+          <Avatar
+            src={appDetail.avatar}
+            borderRadius={'md'}
+            w={'32px'}
+            data-testid="app-detail-smart-customer-service-assistant-card-avatar-1"
+          />
+          <MyTooltip
+            label={appDetail.name}
+            shouldWrapChildren={false}
+            data-testid="app-detail-smart-customer-service-assistant-card-tooltip-1"
+          >
             <Box
               ml={2}
               fontWeight={'500'}
@@ -66,42 +83,77 @@ const AssistantCard = () => {
               flex={'1 0 0'}
               color={'myGray.600'}
               className="textEllipsis"
+              data-testid="app-detail-smart-customer-service-assistant-card-box-2"
             >
               {appDetail.name}
             </Box>
           </MyTooltip>
           {/* 按钮移到标题右侧，只显示图标，顺序为：编辑、对话、权限 */}
-          <HStack spacing={2} ml={2}>
+          <HStack
+            spacing={2}
+            ml={2}
+            data-testid="app-detail-smart-customer-service-assistant-card-hstack-1"
+          >
             {appDetail.permission.hasManagePer && (
-              <MyTooltip label={t('app:app_detail_edit')}>
+              <MyTooltip
+                label={t('app:app_detail_edit')}
+                data-testid="app-detail-smart-customer-service-assistant-card-tooltip-2"
+              >
                 <IconButton
                   size={['smSquare', 'mdSquare']}
                   variant={'whitePrimary'}
-                  icon={<MyIcon name={'edit'} w={'16px'} />}
+                  icon={
+                    <MyIcon
+                      name={'edit'}
+                      w={'16px'}
+                      data-testid="app-detail-smart-customer-service-assistant-card-icon-1"
+                    />
+                  }
                   aria-label={'edit'}
                   onClick={onOpenInfoEdit}
+                  data-testid="app-detail-smart-customer-service-assistant-card-open-info-e"
                 />
               </MyTooltip>
             )}
-            <MyTooltip label={t('app:app_detail_chat')}>
+            <MyTooltip
+              label={t('app:app_detail_chat')}
+              data-testid="app-detail-smart-customer-service-assistant-card-tooltip-3"
+            >
               <IconButton
                 size={['smSquare', 'mdSquare']}
                 variant={'whitePrimary'}
-                icon={<MyIcon name={'core/chat/chatLight'} w={'16px'} />}
+                icon={
+                  <MyIcon
+                    name={'core/chat/chatLight'}
+                    w={'16px'}
+                    data-testid="app-detail-smart-customer-service-assistant-card-icon-2"
+                  />
+                }
                 aria-label={'chat'}
                 onClick={() =>
                   router.push(`/chat?appId=${appId}&pane=${ChatSidebarPaneEnum.RECENTLY_USED_APPS}`)
                 }
+                data-testid="app-detail-smart-customer-service-assistant-card-icon-btn-1"
               />
             </MyTooltip>
             {appDetail.permission.hasManagePer && (
-              <MyTooltip label={t('app:app_detail_permission')}>
+              <MyTooltip
+                label={t('app:app_detail_permission')}
+                data-testid="app-detail-smart-customer-service-assistant-card-tooltip-4"
+              >
                 <IconButton
                   size={['smSquare', 'mdSquare']}
                   variant={'whitePrimary'}
-                  icon={<MyIcon name={'key'} w={'16px'} />}
+                  icon={
+                    <MyIcon
+                      name={'key'}
+                      w={'16px'}
+                      data-testid="app-detail-smart-customer-service-assistant-card-icon-3"
+                    />
+                  }
                   aria-label={'permission'}
                   onClick={() => setEditPerAppId(appDetail._id)}
+                  data-testid="app-detail-smart-customer-service-assistant-card-icon-btn-2"
                 />
               </MyTooltip>
             )}
@@ -110,6 +162,7 @@ const AssistantCard = () => {
         <MyTooltip
           label={appDetail.intro || t('common:core.app.tip.Add a intro to app')}
           shouldWrapChildren={false}
+          data-testid="app-detail-smart-customer-service-assistant-card-tooltip-5"
         >
           <Box
             flex={1}
@@ -118,6 +171,7 @@ const AssistantCard = () => {
             color={'myGray.500'}
             fontSize={'12px'}
             lineHeight={'16px'}
+            data-testid="app-detail-smart-customer-service-assistant-card-box-3"
           >
             {appDetail.intro || t('common:core.app.tip.Add a intro to app')}
           </Box>
@@ -161,6 +215,7 @@ const AssistantCard = () => {
             refreshDeps: [editPerApp.inheritPermission]
           }}
           onClose={() => setEditPerAppId(undefined)}
+          data-testid="app-detail-smart-customer-service-assistant-card-configpermo"
         />
       )}
     </>

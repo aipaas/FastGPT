@@ -22,8 +22,8 @@ const formatPriceSummary = ({
 
   if (tiers.length === 1) {
     return (
-      <Box>
-        <Box as="span" fontWeight={'bold'}>
+      <Box data-testid="core-ai-price-tiers-label-box-1">
+        <Box as="span" fontWeight={'bold'} data-testid="core-ai-price-tiers-label-box-2">
           {prices[0]}
         </Box>
         {` ${compactUnitLabel}`}
@@ -41,8 +41,9 @@ const formatPriceSummary = ({
         textUnderlineOffset: 'auto',
         textUnderlinePosition: 'from-font'
       }}
+      data-testid="core-ai-price-tiers-label-box-3"
     >
-      <Box as="span" fontWeight={'bold'}>
+      <Box as="span" fontWeight={'bold'} data-testid="core-ai-price-tiers-label-box-4">
         {`${minPrice}~${maxPrice}`}
       </Box>
       {` ${compactUnitLabel}`}
@@ -55,7 +56,7 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
   const tiers = useMemo(() => config.priceTiers || [], [config]);
 
   if (tiers.length === 0) {
-    return <Box>-</Box>;
+    return <Box data-testid="core-ai-price-tiers-label-box-5">-</Box>;
   }
 
   return (
@@ -69,8 +70,14 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
                 fontSize: '12px'
               }
             }}
+            data-testid="core-ai-price-tiers-label-box-6"
           >
-            <Box borderRadius={'md'} overflow={'hidden'} border={'base'}>
+            <Box
+              borderRadius={'md'}
+              overflow={'hidden'}
+              border={'base'}
+              data-testid="core-ai-price-tiers-label-box-7"
+            >
               <Table
                 size={'sm'}
                 boxShadow={'none'}
@@ -85,9 +92,10 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
                     verticalAlign: 'middle'
                   }
                 }}
+                data-testid="core-ai-price-tiers-label-table-1"
               >
-                <Thead>
-                  <Tr bg={'#F8FAFC'}>
+                <Thead data-testid="core-ai-price-tiers-label-thead-1">
+                  <Tr bg={'#F8FAFC'} data-testid="core-ai-price-tiers-label-tr-1">
                     <Th
                       textTransform={'none'}
                       w={'210px'}
@@ -96,6 +104,7 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
                       borderRight={'1px solid'}
                       borderColor={'myGray.200'}
                       whiteSpace={'nowrap'}
+                      data-testid="core-ai-price-tiers-label-th-1"
                     >
                       {t('common:model.price_tier_range')}
                     </Th>
@@ -107,6 +116,7 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
                       borderRight={'1px solid'}
                       borderColor={'myGray.200'}
                       whiteSpace={'nowrap'}
+                      data-testid="core-ai-price-tiers-label-th-2"
                     >
                       {t('common:model.input_price')}
                     </Th>
@@ -117,15 +127,17 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
                       textAlign={'center'}
                       borderColor={'myGray.200'}
                       whiteSpace={'nowrap'}
+                      data-testid="core-ai-price-tiers-label-th-3"
                     >
                       {t('common:model.output_price')}
                     </Th>
                   </Tr>
                 </Thead>
-                <Tbody>
+                <Tbody data-testid="core-ai-price-tiers-label-tbody-1">
                   {tiers.map((tier, index) => (
                     <Tr
                       key={`${tier.minInputTokens ?? 1}-${tier.maxInputTokens ?? 'open'}-${index}`}
+                      data-testid="core-ai-price-tiers-label-tr-2"
                     >
                       <Td
                         px={3}
@@ -135,6 +147,7 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
                         borderRight={'1px solid'}
                         borderColor={'myGray.200'}
                         whiteSpace={'nowrap'}
+                        data-testid="core-ai-price-tiers-label-td-1"
                       >
                         <Flex
                           gap={1}
@@ -142,11 +155,14 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
                           justifyContent={'center'}
                           color={'myGray.700'}
                           whiteSpace={'nowrap'}
+                          data-testid="core-ai-price-tiers-label-flex-1"
                         >
-                          <Box>{`${getTierLowerBoundLabel(tier)} < `}</Box>
-                          <Box>{t('common:Input')}</Box>
+                          <Box data-testid="core-ai-price-tiers-label-box-8">{`${getTierLowerBoundLabel(tier)} < `}</Box>
+                          <Box data-testid="core-ai-price-tiers-label-box-9">
+                            {t('common:Input')}
+                          </Box>
                           {typeof tier.maxInputTokens === 'number' ? (
-                            <Box>{` <= ${tier.maxInputTokens}`}</Box>
+                            <Box data-testid="core-ai-price-tiers-label-box-10">{` <= ${tier.maxInputTokens}`}</Box>
                           ) : null}
                         </Flex>
                       </Td>
@@ -158,6 +174,7 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
                         borderRight={'1px solid'}
                         borderColor={'myGray.200'}
                         whiteSpace={'nowrap'}
+                        data-testid="core-ai-price-tiers-label-td-2"
                       >
                         {`${tier.inputPrice} ${t('common:support.wallet.subscription.point')}`}
                       </Td>
@@ -168,6 +185,7 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
                         borderTop={'1px solid'}
                         borderColor={'myGray.200'}
                         whiteSpace={'nowrap'}
+                        data-testid="core-ai-price-tiers-label-td-3"
                       >
                         {`${tier.outputPrice} ${t('common:support.wallet.subscription.point')}`}
                       </Td>
@@ -183,17 +201,29 @@ const PriceTiersLabel = ({ config, unitLabel }: { config: PriceType; unitLabel: 
       py={0}
       maxW={'420px'}
     >
-      <Box cursor={'default'}>
-        <Flex fontSize={'sm'} color={'myGray.700'} lineHeight={1.5} gap={0.5}>
-          <Box>{t('common:Input')}:</Box>
+      <Box cursor={'default'} data-testid="core-ai-price-tiers-label-box-11">
+        <Flex
+          fontSize={'sm'}
+          color={'myGray.700'}
+          lineHeight={1.5}
+          gap={0.5}
+          data-testid="core-ai-price-tiers-label-flex-2"
+        >
+          <Box data-testid="core-ai-price-tiers-label-box-12">{t('common:Input')}:</Box>
           {formatPriceSummary({
             tiers,
             priceKey: 'inputPrice',
             unitLabel
           })}
         </Flex>
-        <Flex fontSize={'sm'} color={'myGray.700'} lineHeight={1.5} gap={0.5}>
-          <Box>{t('common:Output')}:</Box>
+        <Flex
+          fontSize={'sm'}
+          color={'myGray.700'}
+          lineHeight={1.5}
+          gap={0.5}
+          data-testid="core-ai-price-tiers-label-flex-3"
+        >
+          <Box data-testid="core-ai-price-tiers-label-box-13">{t('common:Output')}:</Box>
           {formatPriceSummary({
             tiers,
             priceKey: 'outputPrice',

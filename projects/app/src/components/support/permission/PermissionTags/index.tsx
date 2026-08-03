@@ -50,14 +50,23 @@ const PermissionTag = ({
     t
   ]);
   return (
-    <HStack>
+    <HStack data-testid="support-permission-permission-tags-index-hstack-1">
       {commonLabel && (
-        <MyTag type="fill" colorSchema="blue">
+        <MyTag
+          type="fill"
+          colorSchema="blue"
+          data-testid="support-permission-permission-tags-index-tag-1"
+        >
           {commonLabel}
         </MyTag>
       )}
       {otherLabels.map((tag, i) => (
-        <MyTag key={i} type="fill" colorSchema="purple">
+        <MyTag
+          key={i}
+          type="fill"
+          colorSchema="purple"
+          data-testid="support-permission-permission-tags-index-tag-2"
+        >
           {tag}
         </MyTag>
       ))}

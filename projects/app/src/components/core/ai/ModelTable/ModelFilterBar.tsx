@@ -25,10 +25,21 @@ const ModelFilterBar = ({
   actionSlot
 }: ModelFilterBarProps) => {
   return (
-    <Flex alignItems={'center'} justifyContent={'space-between'} gap={3}>
-      {tabSlot ? <Box flexShrink={0}>{tabSlot}</Box> : <Box />}
-      <Flex alignItems={'center'} gap={3}>
-        <Box flexShrink={0} minW={'120px'}>
+    <Flex
+      alignItems={'center'}
+      justifyContent={'space-between'}
+      gap={3}
+      data-testid="core-ai-model-table-model-filter-bar-flex-1"
+    >
+      {tabSlot ? (
+        <Box flexShrink={0} data-testid="core-ai-model-table-model-filter-bar-box-1">
+          {tabSlot}
+        </Box>
+      ) : (
+        <Box data-testid="core-ai-model-table-model-filter-bar-box-2" />
+      )}
+      <Flex alignItems={'center'} gap={3} data-testid="core-ai-model-table-model-filter-bar-flex-2">
+        <Box flexShrink={0} minW={'120px'} data-testid="core-ai-model-table-model-filter-bar-box-3">
           <MySelect
             w={'100%'}
             h={'36px'}
@@ -36,15 +47,17 @@ const ModelFilterBar = ({
             value={filterState.provider}
             onChange={(provider) => setFilterState((state) => ({ ...state, provider }))}
             list={providerList}
+            data-testid="core-ai-model-table-model-filter-bar-select-1"
           />
         </Box>
-        <Box minW={0} maxW={'350px'}>
+        <Box minW={0} maxW={'350px'} data-testid="core-ai-model-table-model-filter-bar-box-4">
           <SearchInput
             h={'36px'}
             bg={'white'}
             value={filterState.search}
             onChange={(e) => setFilterState((state) => ({ ...state, search: e.target.value }))}
             placeholder={t('common:model.search_name_placeholder')}
+            data-testid="core-ai-model-table-model-filter-bar-search-1"
           />
         </Box>
         {actionSlot}

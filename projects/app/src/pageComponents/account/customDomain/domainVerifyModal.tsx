@@ -30,23 +30,52 @@ function domainVerifyModal({ onClose, domain }: { onClose: () => void; domain: s
   );
 
   return (
-    <MyModal isOpen onClose={onClose} title={t('account:custom_domain.domain_verify')} minW="800px">
-      <ModalBody>
-        <Grid gridTemplateColumns="1fr 1fr" gap="16px">
-          <Box>
-            <FormLabel required>{t('account:custom_domain.domain_verify.path')}</FormLabel>
-            <Input {...register('path')} />
+    <MyModal
+      isOpen
+      onClose={onClose}
+      title={t('account:custom_domain.domain_verify')}
+      minW="800px"
+      data-testid="account-custom-domain-domain-verify-modal-modal-1"
+    >
+      <ModalBody data-testid="account-custom-domain-domain-verify-modal-modal-body-1">
+        <Grid
+          gridTemplateColumns="1fr 1fr"
+          gap="16px"
+          data-testid="account-custom-domain-domain-verify-modal-grid-1"
+        >
+          <Box data-testid="account-custom-domain-domain-verify-modal-box-1">
+            <FormLabel
+              required
+              data-testid="account-custom-domain-domain-verify-modal-form-label-1"
+            >
+              {t('account:custom_domain.domain_verify.path')}
+            </FormLabel>
+            <Input
+              {...register('path')}
+              data-testid="account-custom-domain-domain-verify-modal-input-el-1"
+            />
           </Box>
-          <Box>
-            <FormLabel required>{t('account:custom_domain.domain_verify.content')}</FormLabel>
-            <Input {...register('content')} />
+          <Box data-testid="account-custom-domain-domain-verify-modal-box-2">
+            <FormLabel
+              required
+              data-testid="account-custom-domain-domain-verify-modal-form-label-2"
+            >
+              {t('account:custom_domain.domain_verify.content')}
+            </FormLabel>
+            <Input
+              {...register('content')}
+              data-testid="account-custom-domain-domain-verify-modal-input-el-2"
+            />
           </Box>
         </Grid>
-        <Box mt="2">{t('account:custom_domain.domain_verify.desc', { domain, path, content })}</Box>
+        <Box mt="2" data-testid="account-custom-domain-domain-verify-modal-box-3">
+          {t('account:custom_domain.domain_verify.desc', { domain, path, content })}
+        </Box>
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter data-testid="account-custom-domain-domain-verify-modal-modal-footer-1">
         <Button
           onClick={handleSubmit(() => updateVerifyFile({ domain, path, content }))}
+          data-testid="account-custom-domain-domain-verify-modal-submit-btn"
           isLoading={isUpdating}
         >
           {t('common:Confirm')}

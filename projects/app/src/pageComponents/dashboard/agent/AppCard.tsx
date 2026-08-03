@@ -74,19 +74,48 @@ const RelatedAppsContent = ({ appId }: { appId: string }) => {
   }, [appId]);
 
   return (
-    <MyBox isLoading={isLoading} minH={isLoading ? '80px' : 'auto'} px={'14px'} py={'8px'}>
-      <Box maxH={RELATED_APPS_MAX_H} overflowY={'auto'}>
+    <MyBox
+      isLoading={isLoading}
+      minH={isLoading ? '80px' : 'auto'}
+      px={'14px'}
+      py={'8px'}
+      data-testid="dashboard-agent-app-card-box-1"
+    >
+      <Box
+        maxH={RELATED_APPS_MAX_H}
+        overflowY={'auto'}
+        data-testid="dashboard-agent-app-card-box-1-1"
+      >
         {apps.map((relatedApp, index) => (
-          <Box key={relatedApp._id}>
-            {index > 0 && <Box h={'1px'} bg={'#E8EBF0'} my={'8px'} />}
-            <Flex h={'36px'} px={'8px'} align={'center'} justify={'space-between'}>
-              <Flex align={'center'} gap={'8px'} overflow={'hidden'}>
+          <Box key={relatedApp._id} data-testid="dashboard-agent-app-card-box-2">
+            {index > 0 && (
+              <Box
+                h={'1px'}
+                bg={'#E8EBF0'}
+                my={'8px'}
+                data-testid="dashboard-agent-app-card-box-3"
+              />
+            )}
+            <Flex
+              h={'36px'}
+              px={'8px'}
+              align={'center'}
+              justify={'space-between'}
+              data-testid="dashboard-agent-app-card-flex-1"
+            >
+              <Flex
+                align={'center'}
+                gap={'8px'}
+                overflow={'hidden'}
+                data-testid="dashboard-agent-app-card-flex-2"
+              >
                 <Avatar
                   src={relatedApp.avatar}
                   w={'20px'}
                   h={'20px'}
                   borderRadius={'sm'}
                   flexShrink={0}
+                  data-testid="dashboard-agent-app-card-avatar-1"
                 />
                 <Box
                   fontSize={'14px'}
@@ -96,13 +125,24 @@ const RelatedAppsContent = ({ appId }: { appId: string }) => {
                   overflow={'hidden'}
                   textOverflow={'ellipsis'}
                   whiteSpace={'nowrap'}
+                  data-testid="dashboard-agent-app-card-box-4"
                 >
                   {relatedApp.name}
                 </Box>
               </Flex>
               {relatedApp.sourceMember && (
-                <HStack spacing={'4px'} flexShrink={0} ml={'8px'}>
-                  <MyIcon name={'common/user'} w={'16px'} color={'#B4B9BF'} />
+                <HStack
+                  spacing={'4px'}
+                  flexShrink={0}
+                  ml={'8px'}
+                  data-testid="dashboard-agent-app-card-hstack-1"
+                >
+                  <MyIcon
+                    name={'common/user'}
+                    w={'16px'}
+                    color={'#B4B9BF'}
+                    data-testid="dashboard-agent-app-card-icon-1"
+                  />
                   <Box
                     color={'#999'}
                     maxW={'80px'}
@@ -110,6 +150,7 @@ const RelatedAppsContent = ({ appId }: { appId: string }) => {
                     textOverflow={'ellipsis'}
                     whiteSpace={'nowrap'}
                     fontSize={'xs'}
+                    data-testid="dashboard-agent-app-card-box-5"
                   >
                     {relatedApp.sourceMember.name}
                   </Box>
@@ -135,17 +176,27 @@ const RelatedAppsPopover = ({ appId, count }: { appId: string; count: number }) 
       border={'none'}
       boxShadow={'0 4px 16px 0 #E8EBF0'}
       Trigger={
-        <HStack spacing={'4px'} cursor={'pointer'}>
-          <Box color={'#666'} fontSize={'mini'}>
+        <HStack spacing={'4px'} cursor={'pointer'} data-testid="dashboard-agent-app-card-hstack-2">
+          <Box color={'#666'} fontSize={'mini'} data-testid="dashboard-agent-app-card-box-6">
             {t('app:related_agent')}
           </Box>
-          <Box color={'#333'} fontWeight={'bold'} fontSize={'sm'}>
+          <Box
+            color={'#333'}
+            fontWeight={'bold'}
+            fontSize={'sm'}
+            data-testid="dashboard-agent-app-card-box-7"
+          >
             {count}
           </Box>
         </HStack>
       }
     >
-      {() => <RelatedAppsContent appId={appId} />}
+      {() => (
+        <RelatedAppsContent
+          appId={appId}
+          data-testid="dashboard-agent-app-card-relatedappscontent-el-1"
+        />
+      )}
     </MyPopover>
   );
 };
@@ -313,8 +364,12 @@ const AppCard = React.memo(function AppCard({
                       {
                         type: 'grayBg' as MenuItemType,
                         label: (
-                          <Flex>
-                            <ExportConfigPopover appName={app.name} appId={app._id} />
+                          <Flex data-testid="dashboard-agent-app-card-flex-3">
+                            <ExportConfigPopover
+                              appName={app.name}
+                              appId={app._id}
+                              data-testid="dashboard-agent-app-card-exportconfigpopover-popover-1"
+                            />
                           </Flex>
                         )
                       }
@@ -430,17 +485,32 @@ const AppCard = React.memo(function AppCard({
         dataId: app._id,
         isFolder: app.type === AppTypeEnum.folder || app.type === AppTypeEnum.toolFolder
       })}
+      data-testid="dashboard-agent-app-card-box-2-1"
     >
       {/* 标题行：头像 + 名称 + 类型标签/菜单按钮 */}
-      <Flex alignItems={'center'} gap={2}>
-        <Avatar src={app.avatar} borderRadius={6} w={'28px'} flexShrink={0} />
-        <Flex width="0" flex="1" alignItems="center" gap={1} overflow="hidden">
+      <Flex alignItems={'center'} gap={2} data-testid="dashboard-agent-app-card-flex-4">
+        <Avatar
+          src={app.avatar}
+          borderRadius={6}
+          w={'28px'}
+          flexShrink={0}
+          data-testid="dashboard-agent-app-card-avatar-2"
+        />
+        <Flex
+          width="0"
+          flex="1"
+          alignItems="center"
+          gap={1}
+          overflow="hidden"
+          data-testid="dashboard-agent-app-card-flex-5"
+        >
           <Box
             className="textEllipsis"
             color={'myGray.900'}
             fontWeight={'medium'}
             flexShrink={1}
             minW={0}
+            data-testid="dashboard-agent-app-card-box-8"
           >
             {app.name}
           </Box>
@@ -454,15 +524,16 @@ const AppCard = React.memo(function AppCard({
               fontSize="12px"
               px={2}
               lineHeight="16px"
+              data-testid="dashboard-agent-app-card-box-9"
             >
               {t('common:core.chat.Pin')}
             </Box>
           )}
         </Flex>
         {/* 右侧：类型 tag 和菜单按钮叠加切换 */}
-        <Box flexShrink={0} position={'relative'}>
-          <Box className="type-tag">
-            <AppTypeTag type={app.type} />
+        <Box flexShrink={0} position={'relative'} data-testid="dashboard-agent-app-card-box-10">
+          <Box className="type-tag" data-testid="dashboard-agent-app-card-box-11">
+            <AppTypeTag type={app.type} data-testid="dashboard-agent-app-card-apptypetag-el-1" />
           </Box>
           {hasBtnPer && (
             <Box
@@ -474,6 +545,7 @@ const AppCard = React.memo(function AppCard({
               visibility={'hidden'}
               opacity={0}
               onClick={(e) => e.stopPropagation()}
+              data-testid="dashboard-agent-app-card-box-12"
             >
               <MyMenu
                 closeOnBlur={false}
@@ -481,7 +553,14 @@ const AppCard = React.memo(function AppCard({
                   <IconButton
                     size={'xsSquare'}
                     variant={'whitePrimary'}
-                    icon={<MyIcon name={'more'} w={'12px'} color={'myGray.500'} />}
+                    icon={
+                      <MyIcon
+                        name={'more'}
+                        w={'12px'}
+                        color={'myGray.500'}
+                        data-testid="dashboard-agent-app-card-icon-2"
+                      />
+                    }
                     aria-label={''}
                   />
                 }
@@ -503,8 +582,14 @@ const AppCard = React.memo(function AppCard({
           wordBreak={'break-all'}
           fontSize={'xs'}
           color={'#666'}
+          data-testid="dashboard-agent-app-card-box-13"
         >
-          <Box className={'textEllipsis2'} whiteSpace={'pre-wrap'} lineHeight={'20px'}>
+          <Box
+            className={'textEllipsis2'}
+            whiteSpace={'pre-wrap'}
+            lineHeight={'20px'}
+            data-testid="dashboard-agent-app-card-box-14"
+          >
             {app.intro}
           </Box>
         </Box>
@@ -518,18 +603,28 @@ const AppCard = React.memo(function AppCard({
         w="full"
         mt={app.intro ? 2 : 'auto'}
         pt={app.intro ? 0 : 3}
+        data-testid="dashboard-agent-app-card-hstack-3"
       >
         {/* Tool 场景左侧：关联 Agent 数量 */}
         {isTool && !isFolder ? (
-          <Box onClick={(e) => e.stopPropagation()}>
+          <Box onClick={(e) => e.stopPropagation()} data-testid="dashboard-agent-app-card-box-15">
             {relatedAppCount !== undefined && relatedAppCount > 0 ? (
-              <RelatedAppsPopover appId={app._id} count={relatedAppCount} />
+              <RelatedAppsPopover
+                appId={app._id}
+                count={relatedAppCount}
+                data-testid="dashboard-agent-app-card-relatedappspopover-popover-1"
+              />
             ) : (
-              <HStack spacing={'4px'}>
-                <Box color={'#666'} fontSize={'mini'}>
+              <HStack spacing={'4px'} data-testid="dashboard-agent-app-card-hstack-4">
+                <Box color={'#666'} fontSize={'mini'} data-testid="dashboard-agent-app-card-box-16">
                   {t('app:related_agent')}
                 </Box>
-                <Box color={'#333'} fontWeight={'bold'} fontSize={'sm'}>
+                <Box
+                  color={'#333'}
+                  fontWeight={'bold'}
+                  fontSize={'sm'}
+                  data-testid="dashboard-agent-app-card-box-17"
+                >
                   {relatedAppCount ?? 0}
                 </Box>
               </HStack>
@@ -537,11 +632,19 @@ const AppCard = React.memo(function AppCard({
           </Box>
         ) : (
           /* Agent 场景左侧：创建人 + 更新时间 */
-          <HStack spacing={'12px'}>
+          <HStack spacing={'12px'} data-testid="dashboard-agent-app-card-hstack-5">
             {app.sourceMember?.name && (
-              <MyTooltip label={t('common:creator_tooltip', { creator: app.sourceMember.name })}>
-                <HStack spacing={'4px'}>
-                  <MyIcon name={'common/user'} w={'16px'} color={'#B4B9BF'} />
+              <MyTooltip
+                label={t('common:creator_tooltip', { creator: app.sourceMember.name })}
+                data-testid="dashboard-agent-app-card-tooltip-1"
+              >
+                <HStack spacing={'4px'} data-testid="dashboard-agent-app-card-hstack-6">
+                  <MyIcon
+                    name={'common/user'}
+                    w={'16px'}
+                    color={'#B4B9BF'}
+                    data-testid="dashboard-agent-app-card-icon-3"
+                  />
                   <Box
                     color={'#999'}
                     maxW={'60px'}
@@ -549,6 +652,7 @@ const AppCard = React.memo(function AppCard({
                     overflow={'hidden'}
                     textOverflow={'ellipsis'}
                     whiteSpace={'nowrap'}
+                    data-testid="dashboard-agent-app-card-box-18"
                   >
                     {app.sourceMember.name}
                   </Box>
@@ -556,25 +660,43 @@ const AppCard = React.memo(function AppCard({
               </MyTooltip>
             )}
             {app.updateTime && (
-              <MyTooltip label={t('common:update_time_tooltip', { updateTime: updateTimeFullStr })}>
-                <HStack spacing={'4px'}>
-                  <MyIcon name={'history'} w={'14px'} color={'#B4B9BF'} />
-                  <Box color={'#999'}>{updateTimeStr}</Box>
+              <MyTooltip
+                label={t('common:update_time_tooltip', { updateTime: updateTimeFullStr })}
+                data-testid="dashboard-agent-app-card-tooltip-2"
+              >
+                <HStack spacing={'4px'} data-testid="dashboard-agent-app-card-hstack-7">
+                  <MyIcon
+                    name={'history'}
+                    w={'14px'}
+                    color={'#B4B9BF'}
+                    data-testid="dashboard-agent-app-card-icon-4"
+                  />
+                  <Box color={'#999'} data-testid="dashboard-agent-app-card-box-19">
+                    {updateTimeStr}
+                  </Box>
                 </HStack>
               </MyTooltip>
             )}
           </HStack>
         )}
 
-        <Spacer />
+        <Spacer data-testid="dashboard-agent-app-card-spacer-el-1" />
 
         {/* Tool 场景右侧：创建人 + 更新时间 */}
         {isTool && !isFolder && (
-          <HStack spacing={'12px'}>
+          <HStack spacing={'12px'} data-testid="dashboard-agent-app-card-hstack-8">
             {app.sourceMember?.name && (
-              <MyTooltip label={t('common:creator_tooltip', { creator: app.sourceMember.name })}>
-                <HStack spacing={'4px'}>
-                  <MyIcon name={'common/user'} w={'16px'} color={'#B4B9BF'} />
+              <MyTooltip
+                label={t('common:creator_tooltip', { creator: app.sourceMember.name })}
+                data-testid="dashboard-agent-app-card-tooltip-3"
+              >
+                <HStack spacing={'4px'} data-testid="dashboard-agent-app-card-hstack-9">
+                  <MyIcon
+                    name={'common/user'}
+                    w={'16px'}
+                    color={'#B4B9BF'}
+                    data-testid="dashboard-agent-app-card-icon-5"
+                  />
                   <Box
                     color={'#999'}
                     maxW={'60px'}
@@ -582,6 +704,7 @@ const AppCard = React.memo(function AppCard({
                     overflow={'hidden'}
                     textOverflow={'ellipsis'}
                     whiteSpace={'nowrap'}
+                    data-testid="dashboard-agent-app-card-box-20"
                   >
                     {app.sourceMember.name}
                   </Box>
@@ -589,10 +712,20 @@ const AppCard = React.memo(function AppCard({
               </MyTooltip>
             )}
             {app.updateTime && (
-              <MyTooltip label={t('common:update_time_tooltip', { updateTime: updateTimeFullStr })}>
-                <HStack spacing={'4px'}>
-                  <MyIcon name={'history'} w={'14px'} color={'#B4B9BF'} />
-                  <Box color={'#999'}>{updateTimeStr}</Box>
+              <MyTooltip
+                label={t('common:update_time_tooltip', { updateTime: updateTimeFullStr })}
+                data-testid="dashboard-agent-app-card-tooltip-4"
+              >
+                <HStack spacing={'4px'} data-testid="dashboard-agent-app-card-hstack-10">
+                  <MyIcon
+                    name={'history'}
+                    w={'14px'}
+                    color={'#B4B9BF'}
+                    data-testid="dashboard-agent-app-card-icon-6"
+                  />
+                  <Box color={'#999'} data-testid="dashboard-agent-app-card-box-21">
+                    {updateTimeStr}
+                  </Box>
                 </HStack>
               </MyTooltip>
             )}

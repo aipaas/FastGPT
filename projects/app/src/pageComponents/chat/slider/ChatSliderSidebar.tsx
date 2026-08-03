@@ -32,10 +32,17 @@ const ChatHistorySidebar = ({ title, isShareMode }: Props) => {
       {...shareModeStyles}
       borderWidth={'0px 1px 0px 0px'}
       whiteSpace={'nowrap'}
+      data-testid="chat-slider-chat-slider-sidebar-box-1"
     >
-      <ChatSliderHeader title={title} />
-      <ChatSliderMenu />
-      <ChatSliderList isShareMode={isShareMode} />
+      <ChatSliderHeader
+        title={title}
+        data-testid="chat-slider-chat-slider-sidebar-chatsliderheader-header-1"
+      />
+      <ChatSliderMenu data-testid="chat-slider-chat-slider-sidebar-chatslidermenu-menu-1" />
+      <ChatSliderList
+        isShareMode={isShareMode}
+        data-testid="chat-slider-chat-slider-sidebar-chatsliderlist-list-1"
+      />
     </MyBox>
   );
 };

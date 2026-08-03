@@ -59,10 +59,22 @@ const ImageUpload = ({
 
   const renderUploadArea = () => {
     if (loading) {
-      return <MyLoading fixed={false} />;
+      return (
+        <MyLoading
+          fixed={false}
+          data-testid="chat-chat-setting-image-upload-index-myloading-el-1"
+        />
+      );
     }
     if (isHovered && !isDragging) {
-      return <MyIcon name={'upload'} w="24px" h="24px" />;
+      return (
+        <MyIcon
+          name={'upload'}
+          w="24px"
+          h="24px"
+          data-testid="chat-chat-setting-image-upload-index-icon-1"
+        />
+      );
     }
 
     // show uploaded image
@@ -74,13 +86,14 @@ const ImageUpload = ({
         width="100%"
         height="100%"
         objectFit="contain"
+        data-testid="chat-chat-setting-image-upload-index-image-el-1"
       />
     );
   };
 
   return (
-    <Box position="relative">
-      <SelectFileComponent />
+    <Box position="relative" data-testid="chat-chat-setting-image-upload-index-box-1">
+      <SelectFileComponent data-testid="chat-chat-setting-image-upload-index-selectfilecomponent-s" />
 
       <Box
         width={width}
@@ -106,14 +119,27 @@ const ImageUpload = ({
         onDragOver={!disabled ? handleDragOver : undefined}
         onDrop={!disabled ? handleDrop : undefined}
         opacity={disabled ? 0.6 : 1}
+        data-testid="chat-chat-setting-image-upload-index-box-2"
       >
-        <Flex width="100%" height="100%" align="center" justify="center" position="relative">
+        <Flex
+          width="100%"
+          height="100%"
+          align="center"
+          justify="center"
+          position="relative"
+          data-testid="chat-chat-setting-image-upload-index-flex-1"
+        >
           {renderUploadArea()}
         </Flex>
       </Box>
 
       {tips && (
-        <Box fontSize="xs" color="gray.500" textAlign="start">
+        <Box
+          fontSize="xs"
+          color="gray.500"
+          textAlign="start"
+          data-testid="chat-chat-setting-image-upload-index-box-3"
+        >
           {tips}
         </Box>
       )}

@@ -26,6 +26,7 @@ const RenderFilePreview = ({
       userSelect={'none'}
       mb={fileList.length > 0 ? 2 : 0}
       gap={'6px'}
+      data-testid="core-chat-chat-container-components-file-preview-flex-1"
     >
       {fileList.map((item, index) => {
         const isFile = item.type === ChatFileTypeEnum.file;
@@ -38,6 +39,7 @@ const RenderFilePreview = ({
             maxW={isFile ? 56 : 14}
             w={isFile ? 'calc(50% - 3px)' : '12.5%'}
             aspectRatio={isFile ? 4 : 1}
+            data-testid="core-chat-chat-container-components-file-preview-box-1"
           >
             <Box
               bg={'myGray.50'}
@@ -50,6 +52,7 @@ const RenderFilePreview = ({
               h={'full'}
               alignItems={'center'}
               pl={isFile ? 1 : 0}
+              data-testid="core-chat-chat-container-components-file-preview-box-1-1"
             >
               {removeFiles && (
                 <MyIcon
@@ -68,6 +71,7 @@ const RenderFilePreview = ({
                   className="close-icon"
                   display={['', 'none']}
                   zIndex={10}
+                  data-testid="core-chat-chat-container-components-file-preview-icon-1"
                 />
               )}
               {isImage && (
@@ -78,12 +82,28 @@ const RenderFilePreview = ({
                   h={'full'}
                   borderRadius={'md'}
                   objectFit={'contain'}
+                  data-testid="core-chat-chat-container-components-file-preview-image-1"
                 />
               )}
               {isFile && (
-                <HStack alignItems={'center'} h={'full'}>
-                  <MyIcon name={icon as any} w={['1.5rem', '2rem']} h={['1.5rem', '2rem']} />
-                  <Box flex={'1 0 0'} pr={2} className="textEllipsis" fontSize={'xs'}>
+                <HStack
+                  alignItems={'center'}
+                  h={'full'}
+                  data-testid="core-chat-chat-container-components-file-preview-hstack-1"
+                >
+                  <MyIcon
+                    name={icon as any}
+                    w={['1.5rem', '2rem']}
+                    h={['1.5rem', '2rem']}
+                    data-testid="core-chat-chat-container-components-file-preview-icon-2"
+                  />
+                  <Box
+                    flex={'1 0 0'}
+                    pr={2}
+                    className="textEllipsis"
+                    fontSize={'xs'}
+                    data-testid="core-chat-chat-container-components-file-preview-box-2"
+                  >
                     {item.name}
                   </Box>
                 </HStack>
@@ -96,14 +116,16 @@ const RenderFilePreview = ({
                   bg="rgba(255,255,255,0.4)"
                   alignItems="center"
                   justifyContent="center"
+                  data-testid="core-chat-chat-container-components-file-preview-flex-2"
                 >
                   <CircularProgress
                     value={item.process}
                     color="primary.600"
                     bg={'white'}
                     size={isPc ? '30px' : '35px'}
+                    data-testid="core-chat-chat-container-components-file-preview-circularpro"
                   >
-                    {/* <CircularProgressLabel>{item.process ?? 0}%</CircularProgressLabel> */}
+                    {/* <CircularProgressLabel data-testid="core-chat-chat-container-components-file-preview-progress-la">{item.process ?? 0}%</CircularProgressLabel> */}
                   </CircularProgress>
                 </Flex>
               )}

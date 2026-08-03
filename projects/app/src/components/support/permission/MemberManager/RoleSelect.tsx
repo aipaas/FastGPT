@@ -118,7 +118,13 @@ function RoleSelect({
   });
 
   return selectedSingleValue !== undefined ? (
-    <Menu offset={offset} isOpen={isOpen} autoSelect={false} direction={'ltr'}>
+    <Menu
+      offset={offset}
+      isOpen={isOpen}
+      autoSelect={false}
+      direction={'ltr'}
+      data-testid="support-permission-member-manager-role-select-menu-1"
+    >
       <Box
         ref={ref}
         w="fit-content"
@@ -136,6 +142,7 @@ function RoleSelect({
             }, 100);
           }
         }}
+        data-testid="support-permission-member-manager-role-select-box-1"
       >
         <MenuButton
           position={'relative'}
@@ -146,6 +153,7 @@ function RoleSelect({
               setIsOpen(!isOpen);
             }
           }}
+          data-testid="support-permission-member-manager-role-select-menu-btn-1"
         >
           {Button}
         </MenuButton>
@@ -160,6 +168,7 @@ function RoleSelect({
           overflowY={'auto'}
           whiteSpace={'pre-wrap'}
           userSelect={'none'}
+          data-testid="support-permission-member-manager-role-select-menu-list-1"
         >
           {/* The list of single select permissions */}
           {roleOptions.singleOptions.map((item) => {
@@ -181,11 +190,21 @@ function RoleSelect({
                 {...MenuStyle}
                 onClick={change}
                 maxW={['70vw', '260px']}
+                data-testid="support-permission-member-manager-role-select-flex-1"
               >
-                <Radio isChecked={selectedSingleValue === item.value} />
-                <Box ml={4}>
-                  <Box>{t(item.name as any)}</Box>
-                  <Box color={'myGray.500'} fontSize={'mini'}>
+                <Radio
+                  isChecked={selectedSingleValue === item.value}
+                  data-testid="support-permission-member-manager-role-select-radio-radio-1"
+                />
+                <Box ml={4} data-testid="support-permission-member-manager-role-select-box-2">
+                  <Box data-testid="support-permission-member-manager-role-select-box-3">
+                    {t(item.name as any)}
+                  </Box>
+                  <Box
+                    color={'myGray.500'}
+                    fontSize={'mini'}
+                    data-testid="support-permission-member-manager-role-select-box-4"
+                  >
                     {t(item.description as any)}
                   </Box>
                 </Box>
@@ -195,8 +214,14 @@ function RoleSelect({
 
           {roleOptions.checkboxList.length > 0 && roleOptions.singleOptions.length > 0 && (
             <>
-              <MyDivider />
-              <Box pb="2" px="3" fontSize={'sm'} color={'myGray.900'}>
+              <MyDivider data-testid="support-permission-member-manager-role-select-divider-1" />
+              <Box
+                pb="2"
+                px="3"
+                fontSize={'sm'}
+                color={'myGray.900'}
+                data-testid="support-permission-member-manager-role-select-box-5"
+              >
                 {t('common:permission_other')}
               </Box>
             </>
@@ -227,11 +252,27 @@ function RoleSelect({
                   if (disabled) return;
                   change(e);
                 }}
+                data-testid="support-permission-member-manager-role-select-flex-2"
               >
-                <Checkbox size="sm" isChecked={isChecked} />
-                <Flex ml={4} flexDirection="column" flex={'1 0 0'}>
-                  <Box>{t(item.name as any)}</Box>
-                  <Box color={'myGray.500'} fontSize={'mini'}>
+                <Checkbox
+                  size="sm"
+                  isChecked={isChecked}
+                  data-testid="support-permission-member-manager-role-select-checkbox-el-1"
+                />
+                <Flex
+                  ml={4}
+                  flexDirection="column"
+                  flex={'1 0 0'}
+                  data-testid="support-permission-member-manager-role-select-flex-3"
+                >
+                  <Box data-testid="support-permission-member-manager-role-select-box-6">
+                    {t(item.name as any)}
+                  </Box>
+                  <Box
+                    color={'myGray.500'}
+                    fontSize={'mini'}
+                    data-testid="support-permission-member-manager-role-select-box-7"
+                  >
                     {t(item.description as any)}
                   </Box>
                 </Flex>
@@ -240,16 +281,32 @@ function RoleSelect({
           })}
           {onDelete && (
             <>
-              <MyDivider my={2} h={'2px'} borderColor={'myGray.200'} />
+              <MyDivider
+                my={2}
+                h={'2px'}
+                borderColor={'myGray.200'}
+                data-testid="support-permission-member-manager-role-select-divider-2"
+              />
               <HStack
                 {...MenuStyle}
                 onClick={() => {
                   onDelete();
                   // setIsOpen(false);
                 }}
+                data-testid="support-permission-member-manager-role-select-hstack-1"
               >
-                <MyIcon name="delete" w="20px" color="red.600" />
-                <Box color="red.600">{t('common:Remove')}</Box>
+                <MyIcon
+                  name="delete"
+                  w="20px"
+                  color="red.600"
+                  data-testid="support-permission-member-manager-role-select-delete-icon"
+                />
+                <Box
+                  color="red.600"
+                  data-testid="support-permission-member-manager-role-select-box-8"
+                >
+                  {t('common:Remove')}
+                </Box>
               </HStack>
             </>
           )}

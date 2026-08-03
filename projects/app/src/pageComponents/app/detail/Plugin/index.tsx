@@ -50,27 +50,42 @@ const WorkflowEdit = () => {
   });
 
   return (
-    <Flex {...workflowBoxStyles}>
-      <Header />
+    <Flex {...workflowBoxStyles} data-testid="app-detail-plugin-index-flex-1">
+      <Header data-testid="app-detail-plugin-index-header-1" />
 
       {currentTab === TabEnum.appEdit ? (
-        <Flow />
+        <Flow data-testid="app-detail-plugin-index-flow-el-1" />
       ) : (
-        <Flex flexDirection={'column'} h={'100%'} mt={'72px'} px={4} pb={4} bg={'white'}>
-          {currentTab === TabEnum.publish && <PublishChannel />}
-          {currentTab === TabEnum.logs && <Logs />}
+        <Flex
+          flexDirection={'column'}
+          h={'100%'}
+          mt={'72px'}
+          px={4}
+          pb={4}
+          bg={'white'}
+          data-testid="app-detail-plugin-index-flex-2"
+        >
+          {currentTab === TabEnum.publish && (
+            <PublishChannel data-testid="app-detail-plugin-index-publishchannel-el-1" />
+          )}
+          {currentTab === TabEnum.logs && <Logs data-testid="app-detail-plugin-index-logs-el-1" />}
         </Flex>
       )}
 
-      {!isV2Workflow && <ConfirmModal countDown={0} />}
+      {!isV2Workflow && (
+        <ConfirmModal countDown={0} data-testid="app-detail-plugin-index-confirm-modal-1" />
+      )}
     </Flex>
   );
 };
 
 const Render = () => {
   return (
-    <ReactFlowCustomProvider templates={pluginSystemModuleTemplates}>
-      <WorkflowEdit />
+    <ReactFlowCustomProvider
+      templates={pluginSystemModuleTemplates}
+      data-testid="app-detail-plugin-index-reactflowcustomprovider-provider"
+    >
+      <WorkflowEdit data-testid="app-detail-plugin-index-workflowedit-el-1" />
     </ReactFlowCustomProvider>
   );
 };

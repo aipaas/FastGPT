@@ -36,7 +36,7 @@ const MyRadio = ({
   const { toast } = useToast();
 
   return (
-    <Grid gridGap={[3, 5]} {...props}>
+    <Grid gridGap={[3, 5]} {...props} data-testid="common-my-radio-index-grid-1">
       {list.map((item) => (
         <Flex
           key={item.value}
@@ -72,23 +72,39 @@ const MyRadio = ({
               onChange(item.value);
             }
           }}
+          data-testid="common-my-radio-index-flex-1"
         >
           {!!item.icon && (
             <>
-              <Avatar src={item.icon} w={iconSize} mr={'14px'} />
+              <Avatar
+                src={item.icon}
+                w={iconSize}
+                mr={'14px'}
+                data-testid="common-my-radio-index-avatar-1"
+              />
             </>
           )}
-          <Box pr={hiddenCircle ? 0 : 2} flex={'1 0 0'}>
-            <Box fontSize={'sm'} color={'myGray.800'}>
+          <Box pr={hiddenCircle ? 0 : 2} flex={'1 0 0'} data-testid="common-my-radio-index-box-1">
+            <Box fontSize={'sm'} color={'myGray.800'} data-testid="common-my-radio-index-box-2">
               {typeof item.title === 'string' ? t(item.title as any) : item.title}
             </Box>
             {!!item.desc && (
-              <Box fontSize={'mini'} color={'myGray.500'} lineHeight={1.2}>
+              <Box
+                fontSize={'mini'}
+                color={'myGray.500'}
+                lineHeight={1.2}
+                data-testid="common-my-radio-index-box-3"
+              >
                 {t(item.desc as any)}
               </Box>
             )}
           </Box>
-          {!hiddenCircle && <Radio isChecked={value === item.value} />}
+          {!hiddenCircle && (
+            <Radio
+              isChecked={value === item.value}
+              data-testid="common-my-radio-index-radio-radio-1"
+            />
+          )}
         </Flex>
       ))}
     </Grid>

@@ -19,9 +19,21 @@ const PermissionIconText = ({
   const per = Private ? 'private' : 'public';
 
   return PermissionTypeMap[per] ? (
-    <HStack spacing={1} fontSize={fontSize} {...props}>
-      <MyIcon name={PermissionTypeMap[per]?.iconLight as any} w={w} color={iconColor} />
-      <Box lineHeight={1}>{t(PermissionTypeMap[per]?.label as any)}</Box>
+    <HStack
+      spacing={1}
+      fontSize={fontSize}
+      {...props}
+      data-testid="support-permission-icon-text-index-hstack-1"
+    >
+      <MyIcon
+        name={PermissionTypeMap[per]?.iconLight as any}
+        w={w}
+        color={iconColor}
+        data-testid="support-permission-icon-text-index-icon-1"
+      />
+      <Box lineHeight={1} data-testid="support-permission-icon-text-index-box-1">
+        {t(PermissionTypeMap[per]?.label as any)}
+      </Box>
     </HStack>
   ) : null;
 };

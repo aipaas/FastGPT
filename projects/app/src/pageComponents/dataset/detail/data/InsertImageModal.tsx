@@ -66,17 +66,28 @@ const InsertImageModal = ({
       iconSrc="core/dataset/imageFill"
       title={t('dataset:insert_images')}
       maxW={['90vw', '605px']}
+      data-testid="dataset-detail-data-insert-image-modal-modal-1"
     >
-      <ModalBody userSelect={'none'}>
-        <Box>
+      <ModalBody
+        userSelect={'none'}
+        data-testid="dataset-detail-data-insert-image-modal-modal-body-1"
+      >
+        <Box data-testid="dataset-detail-data-insert-image-modal-box-1">
           <FileSelector
             fileType={fileType}
             selectFiles={selectFiles}
             setSelectFiles={onSelectFiles}
+            data-testid="dataset-detail-data-insert-image-modal-fileselector-select-1"
           />
         </Box>
         {selectFiles.length > 0 && (
-          <Flex flexWrap={'wrap'} gap={3} mt={3} width="100%">
+          <Flex
+            flexWrap={'wrap'}
+            gap={3}
+            mt={3}
+            width="100%"
+            data-testid="dataset-detail-data-insert-image-modal-flex-1"
+          >
             {selectFiles.map((file, index) => (
               <Box
                 key={index}
@@ -91,8 +102,15 @@ const InsertImageModal = ({
                 border={'base'}
                 borderStyle={'dashed'}
                 p={1}
+                data-testid="dataset-detail-data-insert-image-modal-box-2"
               >
-                <MyImage src={file.previewUrl} w="100%" h={'100%'} objectFit={'contain'} />
+                <MyImage
+                  src={file.previewUrl}
+                  w="100%"
+                  h={'100%'}
+                  objectFit={'contain'}
+                  data-testid="dataset-detail-data-insert-image-modal-image-1"
+                />
                 <MyIcon
                   name={'closeSolid'}
                   w={'1rem'}
@@ -109,25 +127,37 @@ const InsertImageModal = ({
                   className="close-icon"
                   display={['', 'none']}
                   zIndex={10}
+                  data-testid="dataset-detail-data-insert-image-modal-icon-1"
                 />
               </Box>
             ))}
           </Flex>
         )}
       </ModalBody>
-      <ModalFooter>
-        <Button isDisabled={inserting} variant={'whitePrimary'} mr={4} onClick={onClose}>
+      <ModalFooter data-testid="dataset-detail-data-insert-image-modal-modal-footer-1">
+        <Button
+          isDisabled={inserting}
+          variant={'whitePrimary'}
+          mr={4}
+          onClick={onClose}
+          data-testid="dataset-detail-data-insert-image-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
           isDisabled={selectFiles.length === 0 || inserting}
           variant={'primary'}
           onClick={onInsertImages}
+          data-testid="dataset-detail-data-insert-image-modal-insert-images-btn"
         >
           {inserting ? (
-            <Box>{t('dataset:uploading_progress', { num: uploadProgress })}</Box>
+            <Box data-testid="dataset-detail-data-insert-image-modal-box-3">
+              {t('dataset:uploading_progress', { num: uploadProgress })}
+            </Box>
           ) : (
-            <Box>{t('common:Confirm')}</Box>
+            <Box data-testid="dataset-detail-data-insert-image-modal-box-4">
+              {t('common:Confirm')}
+            </Box>
           )}
         </Button>
       </ModalFooter>

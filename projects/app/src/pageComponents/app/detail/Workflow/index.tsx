@@ -106,11 +106,11 @@ const WorkflowEdit = () => {
   });
 
   return (
-    <Flex {...workflowBoxStyles}>
-      <Header />
+    <Flex {...workflowBoxStyles} data-testid="app-detail-workflow-index-flex-1">
+      <Header data-testid="app-detail-workflow-index-header-1" />
 
       {currentTab === TabEnum.appEdit ? (
-        <Flex flex={1} minH={0} overflow={'hidden'}>
+        <Flex flex={1} minH={0} overflow={'hidden'} data-testid="app-detail-workflow-index-flex-2">
           <Box
             w={isCopilotOpen ? `${copilotWidth}px` : '0'}
             flexShrink={0}
@@ -122,40 +122,72 @@ const WorkflowEdit = () => {
             bg={'white'}
             boxShadow={isCopilotOpen ? '0px 2px 10px 0px rgba(19, 51, 107, 0.16)' : 'none'}
             zIndex={1}
+            data-testid="app-detail-workflow-index-box-1"
           >
             <CopilotPanel
               onClose={() => setIsCopilotOpen(false)}
               onLoadingChange={setIsCopilotLoading}
+              data-testid="app-detail-workflow-index-copilotpanel-el-1"
             />
           </Box>
 
-          <Flex flex={1} minW={0} flexDirection={'column'} position={'relative'}>
+          <Flex
+            flex={1}
+            minW={0}
+            flexDirection={'column'}
+            position={'relative'}
+            data-testid="app-detail-workflow-index-flex-3"
+          >
             <Flow
               isCopilotOpen={isCopilotOpen}
               onToggleCopilot={() => setIsCopilotOpen((v) => !v)}
               nodesInteractive={!isCopilotLoading}
+              data-testid="app-detail-workflow-index-flow-el-1"
             />
           </Flex>
         </Flex>
       ) : (
-        <Flex flexDirection={'column'} h={'100%'} mt={'48px'} p={4}>
-          <Box flex={1} minH={0} overflow={'hidden'} {...cardStyles}>
-            {currentTab === TabEnum.dashboard && <Dashboard />}
-            {currentTab === TabEnum.publish && <PublishChannel />}
-            {currentTab === TabEnum.logs && <Logs />}
+        <Flex
+          flexDirection={'column'}
+          h={'100%'}
+          mt={'48px'}
+          p={4}
+          data-testid="app-detail-workflow-index-flex-4"
+        >
+          <Box
+            flex={1}
+            minH={0}
+            overflow={'hidden'}
+            {...cardStyles}
+            data-testid="app-detail-workflow-index-box-2"
+          >
+            {currentTab === TabEnum.dashboard && (
+              <Dashboard data-testid="app-detail-workflow-index-dashboard-el-1" />
+            )}
+            {currentTab === TabEnum.publish && (
+              <PublishChannel data-testid="app-detail-workflow-index-publishchannel-el-1" />
+            )}
+            {currentTab === TabEnum.logs && (
+              <Logs data-testid="app-detail-workflow-index-logs-el-1" />
+            )}
           </Box>
         </Flex>
       )}
 
-      {!isV2Workflow && <ConfirmModal countDown={0} />}
+      {!isV2Workflow && (
+        <ConfirmModal countDown={0} data-testid="app-detail-workflow-index-confirm-modal-1" />
+      )}
     </Flex>
   );
 };
 
 const Render = () => {
   return (
-    <ReactFlowCustomProvider templates={appSystemModuleTemplates}>
-      <WorkflowEdit />
+    <ReactFlowCustomProvider
+      templates={appSystemModuleTemplates}
+      data-testid="app-detail-workflow-index-reactflowcustomprovider-provid"
+    >
+      <WorkflowEdit data-testid="app-detail-workflow-index-workflowedit-el-1" />
     </ReactFlowCustomProvider>
   );
 };

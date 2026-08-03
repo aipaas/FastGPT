@@ -394,7 +394,13 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
 
   if (toolsError && !loadingTools) {
     return (
-      <Box h={'full'} py={6} pr={6} position={'relative'}>
+      <Box
+        h={'full'}
+        py={6}
+        pr={6}
+        position={'relative'}
+        data-testid="config-tool-marketplace-box-1"
+      >
         <MyIconButton
           icon={'common/closeLight'}
           size={'6'}
@@ -403,6 +409,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
           zIndex={'999'}
           top={8}
           left={4}
+          data-testid="config-tool-marketplace-icon-btn-1"
         />
         <MyBox
           bg={'white'}
@@ -413,19 +420,41 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
           flexDirection={'column'}
           alignItems={'center'}
           justifyContent={'center'}
+          data-testid="config-tool-marketplace-box-1-1"
         >
-          <VStack whiteSpace={'pre-wrap'} justifyContent={'center'} pb={16}>
-            <MyIcon name="empty" w={16} color={'transparent'} />
-            <Box mt={4} fontSize={'sm'} textAlign={'center'}>
+          <VStack
+            whiteSpace={'pre-wrap'}
+            justifyContent={'center'}
+            pb={16}
+            data-testid="config-tool-marketplace-vstack-1"
+          >
+            <MyIcon
+              name="empty"
+              w={16}
+              color={'transparent'}
+              data-testid="config-tool-marketplace-empty-icon"
+            />
+            <Box
+              mt={4}
+              fontSize={'sm'}
+              textAlign={'center'}
+              data-testid="config-tool-marketplace-box-2"
+            >
               {t('app:plugin_offline_tips')}
             </Box>
-            <Flex fontSize={'sm'} alignItems={'center'} mt={4}>
+            <Flex
+              fontSize={'sm'}
+              alignItems={'center'}
+              mt={4}
+              data-testid="config-tool-marketplace-flex-1"
+            >
               {t('app:plugin_offline_url')}：{marketplaceUrl.replace('https://', '')}
               <Button
                 variant={'whiteBase'}
                 size={'xs'}
                 ml={6}
                 onClick={() => copyData(marketplaceUrl)}
+                data-testid="config-tool-marketplace-btn-1"
               >
                 {t('common:Copy')}
               </Button>
@@ -438,15 +467,22 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
 
   return (
     <>
-      {isPc && <DashboardNavbar isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} />}
+      {isPc && (
+        <DashboardNavbar
+          isCollapsed={isCollapsed}
+          setIsCollapsed={setIsCollapsed}
+          data-testid="config-tool-marketplace-dashboardnavbar-el-1"
+        />
+      )}
       <Box
         h={'100%'}
         pl={isPc ? sidebarWidth : 0}
         position={'relative'}
         bg={'white'}
         transition="padding-left 0.2s ease"
+        data-testid="config-tool-marketplace-box-3"
       >
-        <Box h={'full'} py={6} pr={6}>
+        <Box h={'full'} py={6} pr={6} data-testid="config-tool-marketplace-box-4">
           <MyBox
             bg={'white'}
             h={'full'}
@@ -455,8 +491,15 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
             display={'flex'}
             flexDirection={'column'}
             isLoading={loadingTools && displayTools.length === 0}
+            data-testid="config-tool-marketplace-box-2-1"
           >
-            <Box px={8} flexShrink={0} position={'relative'} zIndex={'999'}>
+            <Box
+              px={8}
+              flexShrink={0}
+              position={'relative'}
+              zIndex={'999'}
+              data-testid="config-tool-marketplace-box-5"
+            >
               <MyIconButton
                 icon={'common/closeLight'}
                 size={'6'}
@@ -465,11 +508,22 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                 top={4}
                 zIndex={1000}
                 {...(showCompactSearch ? { right: 4 } : { left: 4 })}
+                data-testid="config-tool-marketplace-icon-btn-2"
               />
               {!showCompactSearch && (
-                <Flex gap={3} position={'absolute'} right={4} top={4}>
+                <Flex
+                  gap={3}
+                  position={'absolute'}
+                  right={4}
+                  top={4}
+                  data-testid="config-tool-marketplace-flex-2"
+                >
                   {updatableTools.length > 0 && (
-                    <Button variant="whitePrimary" onClick={() => setShowBatchUpdateDrawer(true)}>
+                    <Button
+                      variant="whitePrimary"
+                      onClick={() => setShowBatchUpdateDrawer(true)}
+                      data-testid="config-tool-marketplace-btn-2"
+                    >
                       {t('app:toolkit_updatable')} ({updatableTools.length})
                     </Button>
                   )}
@@ -481,6 +535,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                           window.open(url, '_blank');
                         }
                       }}
+                      data-testid="config-tool-marketplace-btn-3"
                     >
                       {t('app:toolkit_contribute_resource')}
                     </Button>
@@ -491,6 +546,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                       onClick={() => {
                         window.open(feConfigs.submitPluginRequestUrl);
                       }}
+                      data-testid="config-tool-marketplace-btn-4"
                     >
                       {t('app:toolkit_marketplace_submit_request')}
                     </Button>
@@ -507,22 +563,30 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                 left={0}
                 roundedTop={'md'}
                 px={8}
+                data-testid="config-tool-marketplace-box-6"
               >
                 <Box
                   opacity={showCompactSearch ? 1 : 0}
                   transition={'opacity 0.15s ease-out'}
                   pointerEvents={showCompactSearch ? 'auto' : 'none'}
+                  data-testid="config-tool-marketplace-box-7"
                 >
-                  <Flex mt={2} pt={4} alignItems={'start'}>
+                  <Flex
+                    mt={2}
+                    pt={4}
+                    alignItems={'start'}
+                    data-testid="config-tool-marketplace-flex-3"
+                  >
                     <Flex
                       alignItems={'center'}
                       transition={'all 0.3s'}
                       w={isSearchExpanded ? '320px' : 'auto'}
                       mr={4}
                       flexShrink={0}
+                      data-testid="config-tool-marketplace-flex-4"
                     >
                       {isSearchExpanded ? (
-                        <InputGroup>
+                        <InputGroup data-testid="config-tool-marketplace-input-group-1">
                           <MyIcon
                             position={'absolute'}
                             zIndex={10}
@@ -532,6 +596,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                             color={'primary.600'}
                             top={'50%'}
                             transform={'translateY(-50%)'}
+                            data-testid="config-tool-marketplace-icon-1"
                           />
                           <Input
                             px={8}
@@ -542,6 +607,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                             onChange={(e) => setInputValue(e.target.value)}
                             onFocus={() => setIsFocused(true)}
                             onBlur={() => setIsFocused(false)}
+                            data-testid="config-tool-marketplace-input-1"
                           />
                           {inputValue && (
                             <MyIcon
@@ -557,6 +623,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                               onClick={() => {
                                 setInputValue('');
                               }}
+                              data-testid="config-tool-marketplace-icon-2"
                             />
                           )}
                         </InputGroup>
@@ -572,19 +639,37 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                           border={'1px solid'}
                           borderColor={'myGray.200'}
                           onClick={() => setIsSearchExpanded(true)}
+                          data-testid="config-tool-marketplace-flex-5"
                         >
-                          <MyIcon name={'common/searchLight'} w={5} color={'primary.600'} mr={2} />
-                          <Box fontSize={'16px'} fontWeight={'medium'} color={'myGray.500'}>
+                          <MyIcon
+                            name={'common/searchLight'}
+                            w={5}
+                            color={'primary.600'}
+                            mr={2}
+                            data-testid="config-tool-marketplace-icon-3"
+                          />
+                          <Box
+                            fontSize={'16px'}
+                            fontWeight={'medium'}
+                            color={'myGray.500'}
+                            data-testid="config-tool-marketplace-box-8"
+                          >
                             {t('common:Search')}
                           </Box>
                         </Flex>
                       )}
                     </Flex>
-                    <Box overflow={'auto'} mr={6} mb={-1}>
+                    <Box
+                      overflow={'auto'}
+                      mr={6}
+                      mb={-1}
+                      data-testid="config-tool-marketplace-box-9"
+                    >
                       <ToolTagFilterBox
                         tags={allTags}
                         selectedTagIds={tagIds}
                         onTagSelect={handleTagSelect}
+                        data-testid="config-tool-marketplace-tooltagfilterbox-box-1"
                       />
                     </Box>
                   </Flex>
@@ -592,8 +677,17 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
               </Box>
             </Box>
 
-            <ScrollData flex={1} pb={3}>
-              <VStack ref={heroSectionRef} w={'full'} gap={8} px={8} pt={4} pb={8} mt={8}>
+            <ScrollData flex={1} pb={3} data-testid="config-tool-marketplace-scroll-data-1">
+              <VStack
+                ref={heroSectionRef}
+                w={'full'}
+                gap={8}
+                px={8}
+                pt={4}
+                pb={8}
+                mt={8}
+                data-testid="config-tool-marketplace-vstack-2"
+              >
                 <Box
                   position={'relative'}
                   display={'inline-flex'}
@@ -620,14 +714,23 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                     WebkitBackgroundClip: 'text',
                     WebkitTextFillColor: 'transparent'
                   }}
+                  data-testid="config-tool-marketplace-box-10"
                 >
                   Assets for FastGPT
                 </Box>
-                <Box fontSize={'45px'} fontWeight={'semibold'} color={'black'}>
+                <Box
+                  fontSize={'45px'}
+                  fontWeight={'semibold'}
+                  color={'black'}
+                  data-testid="config-tool-marketplace-box-11"
+                >
                   {t('app:toolkit_marketplace_title')}
                 </Box>
-                <Box>
-                  <InputGroup position={'relative'}>
+                <Box data-testid="config-tool-marketplace-box-12">
+                  <InputGroup
+                    position={'relative'}
+                    data-testid="config-tool-marketplace-input-group-2"
+                  >
                     <MyIcon
                       position={'absolute'}
                       zIndex={10}
@@ -637,6 +740,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                       top={'50%'}
                       transform={'translateY(-50%)'}
                       color={'myGray.600'}
+                      data-testid="config-tool-marketplace-icon-4"
                     />
                     <Input
                       fontSize="sm"
@@ -650,12 +754,13 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                       onChange={(e) => setInputValue(e.target.value)}
                       onFocus={() => setIsFocused(true)}
                       onBlur={() => setIsFocused(false)}
+                      data-testid="config-tool-marketplace-input-2"
                     />
                   </InputGroup>
                 </Box>
               </VStack>
 
-              <Box px={8} pb={6}>
+              <Box px={8} pb={6} data-testid="config-tool-marketplace-box-13">
                 <Flex
                   mt={2}
                   mb={4}
@@ -664,20 +769,37 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                   transition={'opacity 0.15s ease-out'}
                   pointerEvents={showCompactSearch ? 'none' : 'auto'}
                   userSelect={'none'}
+                  data-testid="config-tool-marketplace-flex-6"
                 >
-                  <Box flex={'1'} overflow={'auto'} mb={-1}>
+                  <Box
+                    flex={'1'}
+                    overflow={'auto'}
+                    mb={-1}
+                    data-testid="config-tool-marketplace-box-14"
+                  >
                     <ToolTagFilterBox
                       tags={allTags}
                       selectedTagIds={tagIds}
                       onTagSelect={handleTagSelect}
+                      data-testid="config-tool-marketplace-tooltagfilterbox-box-2"
                     />
                   </Box>
                   <MyMenu
                     trigger="hover"
                     Button={
-                      <Flex alignItems={'center'} cursor={'pointer'} pl={1}>
-                        <MyIcon name="core/chat/chevronDown" w={4} mr={1} />
-                        <Box fontSize={'12px'}>
+                      <Flex
+                        alignItems={'center'}
+                        cursor={'pointer'}
+                        pl={1}
+                        data-testid="config-tool-marketplace-flex-7"
+                      >
+                        <MyIcon
+                          name="core/chat/chevronDown"
+                          w={4}
+                          mr={1}
+                          data-testid="config-tool-marketplace-corechatchevron-dow-icon"
+                        />
+                        <Box fontSize={'12px'} data-testid="config-tool-marketplace-box-15">
                           {installedFilter ? t('app:toolkit_uninstalled') : t('common:All')}
                         </Box>
                       </Flex>
@@ -705,6 +827,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                     gridTemplateColumns={['1fr', 'repeat(2,1fr)', 'repeat(3,1fr)', 'repeat(4,1fr)']}
                     gridGap={5}
                     alignItems={'stretch'}
+                    data-testid="config-tool-marketplace-grid-1"
                   >
                     {displayTools.map((tool) => {
                       return (
@@ -718,12 +841,13 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
                           onDelete={() => handleDeleteTool(tool)}
                           onUpdate={() => handleUpdateTool(tool)}
                           onClickCard={() => setSelectedTool(tool)}
+                          data-testid="config-tool-marketplace-toolcard-card-1"
                         />
                       );
                     })}
                   </Grid>
                 ) : (
-                  <EmptyTip />
+                  <EmptyTip data-testid="config-tool-marketplace-empty-tip-1" />
                 )}
               </Box>
             </ScrollData>
@@ -748,6 +872,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
               // TODO：这里复用 plugin 的类型，可以去掉 ts-ignore
               //@ts-ignore
               onFetchDetail={async (toolId: string) => await getMarketplaceToolDetail({ toolId })}
+              data-testid="config-tool-marketplace-tooldetaildrawer-drawer-1"
             />
           )}
 
@@ -760,6 +885,7 @@ const ToolkitMarketplace = ({ marketplaceUrl }: { marketplaceUrl: string }) => {
               isBatchUpdating={isBatchUpdating}
               //@ts-ignore
               onFetchDetail={async (toolId: string) => await getMarketplaceToolDetail({ toolId })}
+              data-testid="config-tool-marketplace-batchupdatedrawer-drawer-1"
             />
           )}
         </Box>

@@ -8,7 +8,14 @@ const TimeBox = ({ time }: { time: Date }) => {
   const { t } = useTranslation();
 
   return (
-    <Box w={'100%'} fontSize={'mini'} textAlign={'center'} color={'myGray.500'} fontWeight={'400'}>
+    <Box
+      w={'100%'}
+      fontSize={'mini'}
+      textAlign={'center'}
+      color={'myGray.500'}
+      fontWeight={'400'}
+      data-testid="core-chat-chat-container-chat-box-components-time-box-box-1"
+    >
       {t(formatTimeToChatItemTime(time) as any, {
         time: dayjs(time).format('HH#mm')
       }).replace('#', ':')}

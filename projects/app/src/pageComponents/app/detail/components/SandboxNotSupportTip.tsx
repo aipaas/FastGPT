@@ -29,7 +29,10 @@ const SandboxNotSupportTip = ({ type }: { type: 'systemDisable' | 'freeDisable' 
 
   return (
     <>
-      <MyTooltip label={map.tip}>
+      <MyTooltip
+        label={map.tip}
+        data-testid="app-detail-components-sandbox-not-support-tip-tooltip-1"
+      >
         <MyTag
           cursor={map.tip ? 'pointer' : 'default'}
           onClick={() => {
@@ -37,13 +40,18 @@ const SandboxNotSupportTip = ({ type }: { type: 'systemDisable' | 'freeDisable' 
               onRechargeModalOpen();
             }
           }}
+          data-testid="app-detail-components-sandbox-not-support-tip-tag-1"
         >
           {map.title}
         </MyTag>
       </MyTooltip>
 
       {isRechargeModalOpen && (
-        <RechargeModal onClose={onRechargeModalClose} onPaySuccess={onRechargeModalClose} />
+        <RechargeModal
+          onClose={onRechargeModalClose}
+          onPaySuccess={onRechargeModalClose}
+          data-testid="app-detail-components-sandbox-not-support-tip-rechargemodal-"
+        />
       )}
     </>
   );

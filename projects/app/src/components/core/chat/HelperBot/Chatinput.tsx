@@ -110,9 +110,13 @@ const ChatInput = ({
 
   const RenderTextarea = useMemo(
     () => (
-      <Flex direction={'column'} mt={fileList.length > 0 ? 1 : 0}>
+      <Flex
+        direction={'column'}
+        mt={fileList.length > 0 ? 1 : 0}
+        data-testid="core-chat-helper-bot-chatinput-flex-1"
+      >
         {/* Textarea */}
-        <Flex w={'100%'}>
+        <Flex w={'100%'} data-testid="core-chat-helper-bot-chatinput-flex-2">
           {/* Prompt Container */}
           <Textarea
             ref={TextareaDom}
@@ -210,6 +214,7 @@ const ChatInput = ({
             }}
             onFocus={onFocus}
             onBlur={offFocus}
+            data-testid="core-chat-helper-bot-chatinput-textarea-1"
           />
         </Flex>
       </Flex>
@@ -245,12 +250,27 @@ const ChatInput = ({
         pl={[3, 4]}
         h={[8, 9]}
         gap={[0, 1]}
+        data-testid="core-chat-helper-bot-chatinput-flex-3"
       >
-        <Flex alignItems={'center'} gap={2} flex={'1 0 0'} w={0} />
+        <Flex
+          alignItems={'center'}
+          gap={2}
+          flex={'1 0 0'}
+          w={0}
+          data-testid="core-chat-helper-bot-chatinput-flex-4"
+        />
         {/* Right button group */}
-        <Flex alignItems={'center'} gap={[0, 1]}>
+        <Flex
+          alignItems={'center'}
+          gap={[0, 1]}
+          data-testid="core-chat-helper-bot-chatinput-flex-5"
+        >
           {/* Attachment Group */}
-          <Flex alignItems={'center'} h={[8, 9]}>
+          <Flex
+            alignItems={'center'}
+            h={[8, 9]}
+            data-testid="core-chat-helper-bot-chatinput-flex-6"
+          >
             {/* file selector button */}
             {canUploadFile && (
               <Flex
@@ -266,24 +286,55 @@ const ChatInput = ({
                   e.stopPropagation();
                   onOpenSelectFile();
                 }}
+                data-testid="core-chat-helper-bot-chatinput-flex-7"
               >
-                <MyTooltip label={selectFileLabel}>
-                  <MyIcon name={selectFileIcon as any} w="18px" h="18px" color={'myWhite.850'} />
+                <MyTooltip
+                  label={selectFileLabel}
+                  data-testid="core-chat-helper-bot-chatinput-tooltip-1"
+                >
+                  <MyIcon
+                    name={selectFileIcon as any}
+                    w="18px"
+                    h="18px"
+                    color={'myWhite.850'}
+                    data-testid="core-chat-helper-bot-chatinput-icon-1"
+                  />
                 </MyTooltip>
-                <File onSelect={(files) => onSelectFile({ files })} />
+                <File
+                  onSelect={(files) => onSelectFile({ files })}
+                  data-testid="core-chat-helper-bot-chatinput-file-el-1"
+                />
               </Flex>
             )}
           </Flex>
 
           {/* Divider Container */}
           {canUploadFile && (
-            <Flex alignItems={'center'} justifyContent={'center'} w={2} h={4} mr={2}>
-              <Box w={'2px'} h={5} bg={'myGray.200'} />
+            <Flex
+              alignItems={'center'}
+              justifyContent={'center'}
+              w={2}
+              h={4}
+              mr={2}
+              data-testid="core-chat-helper-bot-chatinput-flex-8"
+            >
+              <Box
+                w={'2px'}
+                h={5}
+                bg={'myGray.200'}
+                data-testid="core-chat-helper-bot-chatinput-box-1"
+              />
             </Flex>
           )}
 
           {/* Send Button Container */}
-          <Flex alignItems={'center'} w={[8, 9]} h={[8, 9]} borderRadius={'lg'}>
+          <Flex
+            alignItems={'center'}
+            w={[8, 9]}
+            h={[8, 9]}
+            borderRadius={'lg'}
+            data-testid="core-chat-helper-bot-chatinput-flex-9"
+          >
             <MyBox
               display={'flex'}
               alignItems={'center'}
@@ -302,12 +353,28 @@ const ChatInput = ({
                 }
                 return handleSend();
               }}
+              data-testid="core-chat-helper-bot-chatinput-box-1-1"
             >
               {isChatting ? (
-                <Image src="/imgs/stop.svg" w={iconSize.w} h={iconSize.h} alt="stop" />
+                <Image
+                  src="/imgs/stop.svg"
+                  w={iconSize.w}
+                  h={iconSize.h}
+                  alt="stop"
+                  data-testid="core-chat-helper-bot-chatinput-image-el-1"
+                />
               ) : (
-                <MyTooltip label={t('common:core.chat.Send Message')}>
-                  <Image src="/imgs/sendIcon.svg" w={iconSize.w} h={iconSize.h} alt="send" />
+                <MyTooltip
+                  label={t('common:core.chat.Send Message')}
+                  data-testid="core-chat-helper-bot-chatinput-tooltip-2"
+                >
+                  <Image
+                    src="/imgs/sendIcon.svg"
+                    w={iconSize.w}
+                    h={iconSize.h}
+                    alt="send"
+                    data-testid="core-chat-helper-bot-chatinput-image-el-2"
+                  />
                 </MyTooltip>
               )}
             </MyBox>
@@ -362,6 +429,7 @@ const ChatInput = ({
           });
         }
       }}
+      data-testid="core-chat-helper-bot-chatinput-box-2"
     >
       {/* Real Chat Input */}
       <Flex
@@ -382,19 +450,27 @@ const ChatInput = ({
               boxShadow: '0px 2px 6px 0px rgba(0, 65, 178, 0.06)'
             })}
         onClick={() => TextareaDom?.current?.focus()}
+        data-testid="core-chat-helper-bot-chatinput-flex-10"
       >
-        <Box flex={1}>
+        <Box flex={1} data-testid="core-chat-helper-bot-chatinput-box-3">
           {/* file preview */}
-          <Box px={[2, 3]}>
-            <FilePreview fileList={fileList} removeFiles={removeFiles} />
+          <Box px={[2, 3]} data-testid="core-chat-helper-bot-chatinput-box-4">
+            <FilePreview
+              fileList={fileList}
+              removeFiles={removeFiles}
+              data-testid="core-chat-helper-bot-chatinput-filepreview-preview-1"
+            />
           </Box>
 
           {RenderTextarea}
         </Box>
 
-        <Box>{RenderButtonGroup}</Box>
+        <Box data-testid="core-chat-helper-bot-chatinput-box-5">{RenderButtonGroup}</Box>
       </Flex>
-      <ComplianceTip type={'chat'} />
+      <ComplianceTip
+        type={'chat'}
+        data-testid="core-chat-helper-bot-chatinput-compliancetip-el-1"
+      />
     </Box>
   );
 };

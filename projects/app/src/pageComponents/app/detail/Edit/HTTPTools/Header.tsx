@@ -39,15 +39,22 @@ const Header = () => {
   );
 
   return (
-    <Box h={14}>
-      <Flex w={'full'} alignItems={'center'} position={'relative'} h={'full'}>
-        <Box flex={'1'}>
+    <Box h={14} data-testid="app-detail-edit-httptools-header-box-1">
+      <Flex
+        w={'full'}
+        alignItems={'center'}
+        position={'relative'}
+        h={'full'}
+        data-testid="app-detail-edit-httptools-header-flex-1"
+      >
+        <Box flex={'1'} data-testid="app-detail-edit-httptools-header-box-2">
           <FolderPath
             rootName={t('common:All')}
             paths={paths}
             hoverStyle={{ color: 'primary.600' }}
             onClick={onClickRoute}
             fontSize={'14px'}
+            data-testid="app-detail-edit-httptools-header-folder-path-1"
           />
         </Box>
       </Flex>

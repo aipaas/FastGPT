@@ -26,6 +26,7 @@ const LogsFilterBar = () => {
       dateRange={dateRange}
       setDateRange={setDateRange}
       px={[2, 0]}
+      data-testid="chat-chat-setting-data-dashboard-headercontrol-header-1"
     />
   );
 };
@@ -34,11 +35,19 @@ const DataDashboard = ({ Header }: Props) => {
   const appId = useContextSelector(ChatPageContext, (v) => v.chatSettings?.appId || '');
 
   return (
-    <LogsContextProvider appId={appId}>
-      <Flex gap={'13px'} flexDir="column" h={['calc(100vh - 69px)', 'full']}>
-        <Header />
-        <LogsFilterBar />
-        <LogChart appId={appId} />
+    <LogsContextProvider
+      appId={appId}
+      data-testid="chat-chat-setting-data-dashboard-logscontextprovider-provide"
+    >
+      <Flex
+        gap={'13px'}
+        flexDir="column"
+        h={['calc(100vh - 69px)', 'full']}
+        data-testid="chat-chat-setting-data-dashboard-flex-1"
+      >
+        <Header data-testid="chat-chat-setting-data-dashboard-header-1" />
+        <LogsFilterBar data-testid="chat-chat-setting-data-dashboard-logsfilterbar-el-1" />
+        <LogChart appId={appId} data-testid="chat-chat-setting-data-dashboard-logchart-chart-1" />
       </Flex>
     </LogsContextProvider>
   );

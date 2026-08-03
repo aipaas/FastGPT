@@ -14,7 +14,13 @@ function WorkorderEntrance() {
   };
 
   return (
-    <Button variant={'primaryOutline'} w={'100%'} mb={2} onClick={handleClick}>
+    <Button
+      variant={'primaryOutline'}
+      w={'100%'}
+      mb={2}
+      onClick={handleClick}
+      data-testid="chat-workorder-entrance-click-btn"
+    >
       {t('common:question_feedback')}
     </Button>
   );

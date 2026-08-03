@@ -131,13 +131,35 @@ const PluginOutputEditModal = ({
       iconSrc="core/workflow/template/pluginOutput"
       title={isEdit ? t('workflow:edit_output') : t('workflow:add_new_output')}
       overflow={'unset'}
+      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-186"
     >
-      <ModalBody w={'100%'} overflow={'auto'} display={'flex'} flexDirection={['column', 'row']}>
-        <Stack w={'100%'} spacing={3}>
+      <ModalBody
+        w={'100%'}
+        overflow={'auto'}
+        display={'flex'}
+        flexDirection={['column', 'row']}
+        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-187"
+      >
+        <Stack
+          w={'100%'}
+          spacing={3}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-188"
+        >
           {showValueTypeSelect && (
-            <Flex alignItems={'center'}>
-              <FormLabel flex={'0 0 70px'}>{t('common:core.module.Data Type')}</FormLabel>
-              <Box flex={1}>
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-189"
+            >
+              <FormLabel
+                flex={'0 0 70px'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-190"
+              >
+                {t('common:core.module.Data Type')}
+              </FormLabel>
+              <Box
+                flex={1}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-191"
+              >
                 <MySelect<WorkflowIOValueTypeEnum>
                   w={'full'}
                   list={valueTypeSelectList.filter(
@@ -152,8 +174,16 @@ const PluginOutputEditModal = ({
             </Flex>
           )}
           {/* key */}
-          <Flex mt={3} alignItems={'center'}>
-            <FormLabel flex={'0 0 70px'} required>
+          <Flex
+            mt={3}
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-192"
+          >
+            <FormLabel
+              flex={'0 0 70px'}
+              required
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-193"
+            >
               {t('common:core.module.Field Name')}
             </FormLabel>
             <Input
@@ -162,26 +192,66 @@ const PluginOutputEditModal = ({
               {...register('key', {
                 required: true
               })}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-194"
             />
           </Flex>
 
-          <Flex mt={3} alignItems={'center'}>
-            <FormLabel flex={'0 0 70px'}>{t('workflow:input_description')}</FormLabel>
-            <Textarea bg={'myGray.50'} {...register('description', {})} />
+          <Flex
+            mt={3}
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-195"
+          >
+            <FormLabel
+              flex={'0 0 70px'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-196"
+            >
+              {t('workflow:input_description')}
+            </FormLabel>
+            <Textarea
+              bg={'myGray.50'}
+              {...register('description', {})}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-197"
+            />
           </Flex>
-          <Flex mt={3} alignItems={'center'}>
-            <FormLabel>{t('workflow:is_tool_output_label')}</FormLabel>
-            <QuestionTip label={t('workflow:plugin_output_tool')} ml={1} />
-            <Box flex={1} />
-            <Switch {...register('isToolOutput')} />
+          <Flex
+            mt={3}
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-198"
+          >
+            <FormLabel data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-199">
+              {t('workflow:is_tool_output_label')}
+            </FormLabel>
+            <QuestionTip
+              label={t('workflow:plugin_output_tool')}
+              ml={1}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-200"
+            />
+            <Box
+              flex={1}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-201"
+            />
+            <Switch
+              {...register('isToolOutput')}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-202"
+            />
           </Flex>
         </Stack>
       </ModalBody>
-      <ModalFooter gap={3}>
-        <Button variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter
+        gap={3}
+        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-203"
+      >
+        <Button
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-204"
+        >
           {t('common:Close')}
         </Button>
-        <Button onClick={handleSubmit(onSubmitSuccess, onSubmitError)}>
+        <Button
+          onClick={handleSubmit(onSubmitSuccess, onSubmitError)}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-205"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

@@ -150,24 +150,36 @@ const Layout = ({ children }: { children: JSX.Element }) => {
 
   return (
     <>
-      <Box h={'100%'} bg={'myGray.100'}>
+      <Box h={'100%'} bg={'myGray.100'} data-testid="layout-index-box-1">
         {isPc === true && (
           <>
             {isHideNavbar ? (
-              <Auth>{children}</Auth>
+              <Auth data-testid="layout-index-auth-el-1">{children}</Auth>
             ) : isDashboardPage ? (
               // Dashboard 页面：每个页面自行管理滚动，Layout 不接管 overflow
-              <Auth>
-                <Box h={'100%'} overflow={'hidden'}>
+              <Auth data-testid="layout-index-auth-el-2">
+                <Box h={'100%'} overflow={'hidden'} data-testid="layout-index-box-2">
                   {children}
                 </Box>
               </Auth>
             ) : (
-              <Auth>
-                <Box h={'100%'} position={'fixed'} left={0} top={0} w={navbarWidth}>
-                  <Navbar unread={unread} />
+              <Auth data-testid="layout-index-auth-el-3">
+                <Box
+                  h={'100%'}
+                  position={'fixed'}
+                  left={0}
+                  top={0}
+                  w={navbarWidth}
+                  data-testid="layout-index-box-3"
+                >
+                  <Navbar unread={unread} data-testid="layout-index-navbar-el-1" />
                 </Box>
-                <Box h={'100%'} ml={navbarWidth} overflow={'overlay'}>
+                <Box
+                  h={'100%'}
+                  ml={navbarWidth}
+                  overflow={'overlay'}
+                  data-testid="layout-index-box-4"
+                >
                   {children}
                 </Box>
               </Auth>
@@ -177,15 +189,19 @@ const Layout = ({ children }: { children: JSX.Element }) => {
         {isPc === false && (
           <>
             {phoneUnShowLayoutRoute[router.pathname] || isChatPage ? (
-              <Auth>{children}</Auth>
+              <Auth data-testid="layout-index-auth-el-4">{children}</Auth>
             ) : (
-              <Auth>
-                <Flex h={'100%'} flexDirection={'column'}>
-                  <Box flex={'1 0 0'} h={0}>
+              <Auth data-testid="layout-index-auth-el-5">
+                <Flex h={'100%'} flexDirection={'column'} data-testid="layout-index-flex-1">
+                  <Box flex={'1 0 0'} h={0} data-testid="layout-index-box-5">
                     {children}
                   </Box>
-                  <Box h={'50px'} borderTop={'1px solid rgba(0,0,0,0.1)'}>
-                    <NavbarPhone unread={unread} />
+                  <Box
+                    h={'50px'}
+                    borderTop={'1px solid rgba(0,0,0,0.1)'}
+                    data-testid="layout-index-box-6"
+                  >
+                    <NavbarPhone unread={unread} data-testid="layout-index-navbarphone-el-1" />
                   </Box>
                 </Flex>
               </Auth>
@@ -195,22 +211,30 @@ const Layout = ({ children }: { children: JSX.Element }) => {
       </Box>
       {feConfigs?.isPlus && (
         <>
-          <NotSufficientModal />
-          <SystemMsgModal />
+          <NotSufficientModal data-testid="layout-index-notsufficientmodal-modal-1" />
+          <SystemMsgModal data-testid="layout-index-systemmsgmodal-modal-1" />
           {showUpdateNotification && (
-            <UpdateContact onClose={() => setIsUpdateNotification(false)} mode="contact" />
+            <UpdateContact
+              onClose={() => setIsUpdateNotification(false)}
+              mode="contact"
+              data-testid="layout-index-updatecontact-el-1"
+            />
           )}
           {!!userInfo && importantInforms.length > 0 && (
-            <ImportantInform informs={importantInforms} refetch={refetchUnRead} />
+            <ImportantInform
+              informs={importantInforms}
+              refetch={refetchUnRead}
+              data-testid="layout-index-importantinform-form-1"
+            />
           )}
-          <ResetExpiredPswModal />
-          <HelperBot />
+          <ResetExpiredPswModal data-testid="layout-index-resetexpiredpswmodal-modal-1" />
+          <HelperBot data-testid="layout-index-helperbot-el-1" />
         </>
       )}
 
-      <ManualCopyModal />
-      <ActivityAdModal />
-      <Loading loading={loading} zIndex={999999} />
+      <ManualCopyModal data-testid="layout-index-manualcopymodal-modal-1" />
+      <ActivityAdModal data-testid="layout-index-activityadmodal-modal-1" />
+      <Loading loading={loading} zIndex={999999} data-testid="layout-index-loading-1" />
     </>
   );
 };

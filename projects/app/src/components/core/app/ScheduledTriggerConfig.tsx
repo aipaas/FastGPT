@@ -63,13 +63,33 @@ const ScheduledTriggerConfig = ({
 
   return (
     <>
-      <Flex alignItems={'center'}>
-        <MyIcon name={'core/app/schedulePlan'} w={'20px'} />
-        <HStack ml={2} flex={1} spacing={1}>
-          <FormLabel color={'myGray.600'}>{t('common:core.app.Interval timer run')}</FormLabel>
-          <QuestionTip label={t('common:core.app.Interval timer tip')} />
+      <Flex alignItems={'center'} data-testid="core-app-scheduled-trigger-config-flex-1">
+        <MyIcon
+          name={'core/app/schedulePlan'}
+          w={'20px'}
+          data-testid="core-app-scheduled-trigger-config-icon-1"
+        />
+        <HStack
+          ml={2}
+          flex={1}
+          spacing={1}
+          data-testid="core-app-scheduled-trigger-config-hstack-1"
+        >
+          <FormLabel
+            color={'myGray.600'}
+            data-testid="core-app-scheduled-trigger-config-form-label-1"
+          >
+            {t('common:core.app.Interval timer run')}
+          </FormLabel>
+          <QuestionTip
+            label={t('common:core.app.Interval timer tip')}
+            data-testid="core-app-scheduled-trigger-config-question-tip-1"
+          />
         </HStack>
-        <MyTooltip label={t('common:core.app.Config schedule plan')}>
+        <MyTooltip
+          label={t('common:core.app.Config schedule plan')}
+          data-testid="core-app-scheduled-trigger-config-tooltip-1"
+        >
           <Button
             variant={'transparentBase'}
             iconSpacing={1}
@@ -77,6 +97,7 @@ const ScheduledTriggerConfig = ({
             mr={'-5px'}
             color={'myGray.600'}
             onClick={onOpen}
+            data-testid="core-app-scheduled-trigger-config-open-btn"
           >
             {cronString2Label(value?.cronString ?? '', t)}
           </Button>
@@ -89,10 +110,20 @@ const ScheduledTriggerConfig = ({
         iconSrc={'core/app/schedulePlan'}
         title={t('common:core.app.Interval timer config')}
         overflow={'unset'}
+        data-testid="core-app-scheduled-trigger-config-modal-1"
       >
-        <ModalBody>
-          <Flex justifyContent={'space-between'} alignItems={'center'}>
-            <FormLabel flex={'0 0 80px'}>{t('common:core.app.schedule.Open schedule')}</FormLabel>
+        <ModalBody data-testid="core-app-scheduled-trigger-config-modal-body-1">
+          <Flex
+            justifyContent={'space-between'}
+            alignItems={'center'}
+            data-testid="core-app-scheduled-trigger-config-flex-2"
+          >
+            <FormLabel
+              flex={'0 0 80px'}
+              data-testid="core-app-scheduled-trigger-config-form-label-2"
+            >
+              {t('common:core.app.schedule.Open schedule')}
+            </FormLabel>
             <Switch
               isChecked={isOpenSchedule}
               onChange={(e) => {
@@ -102,34 +133,57 @@ const ScheduledTriggerConfig = ({
                   onUpdate({ cronString: '' });
                 }
               }}
+              data-testid="core-app-scheduled-trigger-config-switch-1"
             />
           </Flex>
           {isOpenSchedule && (
             <>
-              <Flex alignItems={'center'} mt={5}>
-                <FormLabel flex={'0 0 80px'}>{t('app:execute_time')}</FormLabel>
-                <Box flex={'1 0 0'}>
+              <Flex
+                alignItems={'center'}
+                mt={5}
+                data-testid="core-app-scheduled-trigger-config-flex-3"
+              >
+                <FormLabel
+                  flex={'0 0 80px'}
+                  data-testid="core-app-scheduled-trigger-config-form-label-3"
+                >
+                  {t('app:execute_time')}
+                </FormLabel>
+                <Box flex={'1 0 0'} data-testid="core-app-scheduled-trigger-config-box-1">
                   <ScheduleTimeSelect
                     cronString={value?.cronString}
                     onChange={(e) => {
                       onUpdate({ cronString: e });
                     }}
+                    data-testid="core-app-scheduled-trigger-config-scheduletimeselect-select-"
                   />
                 </Box>
               </Flex>
-              <Flex alignItems={'center'} mt={5}>
-                <FormLabel flex={'0 0 80px'}>{t('app:time_zone')}</FormLabel>
-                <Box flex={'1 0 0'}>
+              <Flex
+                alignItems={'center'}
+                mt={5}
+                data-testid="core-app-scheduled-trigger-config-flex-4"
+              >
+                <FormLabel
+                  flex={'0 0 80px'}
+                  data-testid="core-app-scheduled-trigger-config-form-label-4"
+                >
+                  {t('app:time_zone')}
+                </FormLabel>
+                <Box flex={'1 0 0'} data-testid="core-app-scheduled-trigger-config-box-2">
                   <TimezoneSelect
                     value={timezone}
                     onChange={(e) => {
                       onUpdate({ timezone: e });
                     }}
+                    data-testid="core-app-scheduled-trigger-config-timezoneselect-select-1"
                   />
                 </Box>
               </Flex>
-              <Box mt={5}>
-                <FormLabel mb={1}>{t('common:core.app.schedule.Default prompt')}</FormLabel>
+              <Box mt={5} data-testid="core-app-scheduled-trigger-config-box-3">
+                <FormLabel mb={1} data-testid="core-app-scheduled-trigger-config-form-label-5">
+                  {t('common:core.app.schedule.Default prompt')}
+                </FormLabel>
                 <Textarea
                   value={defaultPrompt}
                   rows={8}
@@ -138,6 +192,7 @@ const ScheduledTriggerConfig = ({
                   onChange={(e) => {
                     onUpdate({ defaultPrompt: e.target.value });
                   }}
+                  data-testid="core-app-scheduled-trigger-config-textarea-1"
                 />
               </Box>
             </>

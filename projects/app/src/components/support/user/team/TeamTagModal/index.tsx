@@ -96,17 +96,36 @@ const TeamTagsAsync = ({ onClose }: { onClose: () => void }) => {
         bg={'white'}
         overflow={'hidden'}
         title={
-          <Box>
-            <Box>{teamInfo?.teamName}</Box>
-            <Box color={'myGray.500'} fontSize={'xs'} fontWeight={'normal'}>
+          <Box data-testid="support-user-team-team-tag-modal-index-box-1">
+            <Box data-testid="support-user-team-team-tag-modal-index-box-2">
+              {teamInfo?.teamName}
+            </Box>
+            <Box
+              color={'myGray.500'}
+              fontSize={'xs'}
+              fontWeight={'normal'}
+              data-testid="support-user-team-team-tag-modal-index-box-3"
+            >
               {t('user:synchronization.title')}
             </Box>
           </Box>
         }
+        data-testid="support-user-team-team-tag-modal-index-modal-1"
       >
-        <ModalBody style={{ padding: '10rpx' }}>
-          <Flex mt={3} alignItems={'center'}>
-            <Box mb={2} fontWeight="semibold">
+        <ModalBody
+          style={{ padding: '10rpx' }}
+          data-testid="support-user-team-team-tag-modal-index-modal-body-1"
+        >
+          <Flex
+            mt={3}
+            alignItems={'center'}
+            data-testid="support-user-team-team-tag-modal-index-flex-1"
+          >
+            <Box
+              mb={2}
+              fontWeight="semibold"
+              data-testid="support-user-team-team-tag-modal-index-box-4"
+            >
               {t('common:sync_link')}
             </Box>
             <Input
@@ -118,16 +137,37 @@ const TeamTagsAsync = ({ onClose }: { onClose: () => void }) => {
               {...register('teamDomain', {
                 required: true
               })}
+              data-testid="support-user-team-team-tag-modal-index-input-el-1"
             />
           </Flex>
-          <Flex mt={3} alignItems={'center'}>
-            <Box mb={2} fontWeight="semibold">
+          <Flex
+            mt={3}
+            alignItems={'center'}
+            data-testid="support-user-team-team-tag-modal-index-flex-2"
+          >
+            <Box
+              mb={2}
+              fontWeight="semibold"
+              data-testid="support-user-team-team-tag-modal-index-box-5"
+            >
               {t('common:share_link')}
             </Box>
             {/* code */}
-            <Box ml={4} borderRadius={'md'} overflow={'hidden'}>
-              <Flex>
-                <Box whiteSpace={'pre'} p={3} overflowX={'auto'} bg={'myWhite.600'} color="blue">
+            <Box
+              ml={4}
+              borderRadius={'md'}
+              overflow={'hidden'}
+              data-testid="support-user-team-team-tag-modal-index-box-6"
+            >
+              <Flex data-testid="support-user-team-team-tag-modal-index-flex-3">
+                <Box
+                  whiteSpace={'pre'}
+                  p={3}
+                  overflowX={'auto'}
+                  bg={'myWhite.600'}
+                  color="blue"
+                  data-testid="support-user-team-team-tag-modal-index-box-7"
+                >
                   {linkUrl}
                 </Box>
                 <MyIcon
@@ -141,12 +181,21 @@ const TeamTagsAsync = ({ onClose }: { onClose: () => void }) => {
                   onClick={() => {
                     copyData(linkUrl);
                   }}
+                  data-testid="support-user-team-team-tag-modal-index-icon-1"
                 />
               </Flex>
             </Box>
           </Flex>
-          <Flex mt={3} alignItems={'center'}>
-            <Box mb={2} fontWeight="semibold">
+          <Flex
+            mt={3}
+            alignItems={'center'}
+            data-testid="support-user-team-team-tag-modal-index-flex-4"
+          >
+            <Box
+              mb={2}
+              fontWeight="semibold"
+              data-testid="support-user-team-team-tag-modal-index-box-8"
+            >
               {t('common:tag_list')}
             </Box>
             <HStack
@@ -162,16 +211,25 @@ const TeamTagsAsync = ({ onClose }: { onClose: () => void }) => {
                 overflow: 'scroll'
               }}
               spacing={1}
+              data-testid="support-user-team-team-tag-modal-index-hstack-1"
             >
               {teamTags.map((item, index) => {
                 return (
-                  <Tag key={index} mt={2} size={'md'} colorScheme="red" borderRadius="full">
+                  <Tag
+                    key={index}
+                    mt={2}
+                    size={'md'}
+                    colorScheme="red"
+                    borderRadius="full"
+                    data-testid="support-user-team-team-tag-modal-index-tag-1"
+                  >
                     <Avatar
                       src="https://bit.ly/sage-adeb"
                       size="xs"
                       name={item.label}
                       ml={-2}
                       mr={2}
+                      data-testid="support-user-team-team-tag-modal-index-sage-adeb-avatar"
                     />
                     {item.label}
                   </Tag>
@@ -182,18 +240,30 @@ const TeamTagsAsync = ({ onClose }: { onClose: () => void }) => {
               isLoading={isSyncing}
               ml={4}
               size="md"
-              leftIcon={<RepeatIcon />}
+              leftIcon={
+                <RepeatIcon data-testid="support-user-team-team-tag-modal-index-repeat-icon-1" />
+              }
               onClick={handleSubmit((data) => onclickTagAsync(data))}
+              data-testid="support-user-team-team-tag-modal-index-submit-btn"
             >
               {t('user:synchronization.button')}
             </Button>
           </Flex>
         </ModalBody>
-        <ModalFooter mb={2}>
-          <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+        <ModalFooter mb={2} data-testid="support-user-team-team-tag-modal-index-modal-footer-1">
+          <Button
+            variant={'whiteBase'}
+            mr={3}
+            onClick={onClose}
+            data-testid="support-user-team-team-tag-modal-index-close-btn"
+          >
             {t('common:Close')}
           </Button>
-          <Button isLoading={isUpdating} onClick={handleSubmit((data) => onclickUpdate(data))}>
+          <Button
+            isLoading={isUpdating}
+            onClick={handleSubmit((data) => onclickUpdate(data))}
+            data-testid="support-user-team-team-tag-modal-index-submit-btn-1"
+          >
             {t('common:user.team.Tags Async')}
           </Button>
         </ModalFooter>

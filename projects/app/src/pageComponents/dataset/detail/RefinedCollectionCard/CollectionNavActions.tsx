@@ -157,13 +157,35 @@ const CollectionNavActions = () => {
         position: 'bottom-right',
         duration: null,
         render: () => (
-          <Alert status="success" bgColor={'green.50'} alignItems={'start'} variant="subtle">
-            <AlertIcon w={6} h={6} />
-            <Box flex={1} color={'myGray.900'}>
-              <AlertTitle fontWeight={'md'}>{t('dataset:refresh_success')}</AlertTitle>
+          <Alert
+            status="success"
+            bgColor={'green.50'}
+            alignItems={'start'}
+            variant="subtle"
+            data-testid="dataset-detail-refined-collection-card-collection-nav-action"
+          >
+            <AlertIcon
+              w={6}
+              h={6}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-2"
+            />
+            <Box
+              flex={1}
+              color={'myGray.900'}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-3"
+            >
+              <AlertTitle
+                fontWeight={'md'}
+                data-testid="dataset-detail-refined-collection-card-collection-nav-a-4"
+              >
+                {t('dataset:refresh_success')}
+              </AlertTitle>
               {(result.summary.modifiedTables > 0 || result.summary.deletedTables > 0) && (
-                <AlertDescription fontSize={'14px'}>
-                  <Box>
+                <AlertDescription
+                  fontSize={'14px'}
+                  data-testid="dataset-detail-refined-collection-card-collection-nav-a-5"
+                >
+                  <Box data-testid="dataset-detail-refined-collection-card-collection-nav-a-6">
                     {getTips(result)}
                     <Button
                       variant="link"
@@ -175,6 +197,7 @@ const CollectionNavActions = () => {
                         toast.close(toastId);
                         handleOpenConfigPage('edit');
                       }}
+                      data-testid="dataset-detail-refined-collection-card-collection-nav-a-7"
                     >
                       {t('dataset:config')}
                     </Button>
@@ -188,6 +211,7 @@ const CollectionNavActions = () => {
               right={-1}
               top={-1}
               onClick={() => toast.close(toastId)}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-8"
             />
           </Alert>
         )
@@ -197,13 +221,36 @@ const CollectionNavActions = () => {
         position: 'bottom-right',
         duration: null,
         render: () => (
-          <Alert status="error" bgColor={'red.50'} alignItems={'start'} variant="subtle">
-            <Box mr={3}>
-              <MyIcon name="core/workflow/runError" w={6} h={6} />
+          <Alert
+            status="error"
+            bgColor={'red.50'}
+            alignItems={'start'}
+            variant="subtle"
+            data-testid="dataset-detail-refined-collection-card-collection-nav-a-9"
+          >
+            <Box mr={3} data-testid="dataset-detail-refined-collection-card-collection-nav-a-10">
+              <MyIcon
+                name="core/workflow/runError"
+                w={6}
+                h={6}
+                data-testid="dataset-detail-refined-collection-card-collection-nav-a-11"
+              />
             </Box>
-            <Box flex={1} color={'myGray.900'}>
-              <AlertTitle fontWeight={'md'}>{t('dataset:refresh_failed')}</AlertTitle>
-              <AlertDescription fontSize={'14px'}>
+            <Box
+              flex={1}
+              color={'myGray.900'}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-12"
+            >
+              <AlertTitle
+                fontWeight={'md'}
+                data-testid="dataset-detail-refined-collection-card-collection-nav-a-13"
+              >
+                {t('dataset:refresh_failed')}
+              </AlertTitle>
+              <AlertDescription
+                fontSize={'14px'}
+                data-testid="dataset-detail-refined-collection-card-collection-nav-a-14"
+              >
                 {t(error?.message) || t('dataset:unknown_error')}
               </AlertDescription>
             </Box>
@@ -213,6 +260,7 @@ const CollectionNavActions = () => {
               right={-1}
               top={-1}
               onClick={() => toast.close(toastId)}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-15"
             />
           </Alert>
         )
@@ -244,7 +292,11 @@ const CollectionNavActions = () => {
     datasetDetail.permission.hasWritePer;
 
   return (
-    <HStack spacing={2} flexShrink={0}>
+    <HStack
+      spacing={2}
+      flexShrink={0}
+      data-testid="dataset-detail-refined-collection-card-collection-nav-a-16"
+    >
       {/* 搜索框 */}
       <MyInput
         maxW={'180px'}
@@ -256,7 +308,13 @@ const CollectionNavActions = () => {
         }
         value={searchText}
         leftIcon={
-          <MyIcon name="common/searchLight" position={'absolute'} w={'16px'} color={'myGray.500'} />
+          <MyIcon
+            name="common/searchLight"
+            position={'absolute'}
+            w={'16px'}
+            color={'myGray.500'}
+            data-testid="dataset-detail-refined-collection-card-collection-nav-a-17"
+          />
         }
         onChange={(e) => setSearchText(e.target.value)}
       />
@@ -265,7 +323,14 @@ const CollectionNavActions = () => {
       {datasetDetail.permission.hasManagePer && (
         <MyMenu
           offset={[0, 5]}
-          Button={<Button variant={'whiteBase'}>{t('common:More')}</Button>}
+          Button={
+            <Button
+              variant={'whiteBase'}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-18"
+            >
+              {t('common:More')}
+            </Button>
+          }
           menuList={[
             {
               children: [
@@ -282,6 +347,7 @@ const CollectionNavActions = () => {
               ]
             }
           ]}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-19"
         />
       )}
 
@@ -289,7 +355,11 @@ const CollectionNavActions = () => {
       {isApiDataset && datasetDetail.permission.hasWritePer && feConfigs?.isPlus && (
         <>
           {datasetDetail.status === DatasetStatusEnum.active && !hasTrainingData && (
-            <Button variant={'whitePrimary'} onClick={openDatasetSyncConfirm}>
+            <Button
+              variant={'whitePrimary'}
+              onClick={openDatasetSyncConfirm}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-20"
+            >
               {t('dataset:sync')}
             </Button>
           )}
@@ -300,6 +370,7 @@ const CollectionNavActions = () => {
               px={3}
               h={'36px'}
               DotStyles={{ w: '8px', h: '8px', animation: 'zoomStopIcon 0.5s infinite alternate' }}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-21"
             >
               {t('common:core.dataset.status.syncing')}
             </MyTag>
@@ -311,15 +382,31 @@ const CollectionNavActions = () => {
               px={3}
               h={'36px'}
               DotStyles={{ w: '8px', h: '8px', animation: 'zoomStopIcon 0.5s infinite alternate' }}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-22"
             >
               {t('common:core.dataset.status.waiting')}
             </MyTag>
           )}
           {datasetDetail.status === DatasetStatusEnum.error && (
-            <MyTag colorSchema="red" showDot px={3} h={'36px'}>
-              <HStack spacing={1}>
-                <Box>{t('dataset:status_error')}</Box>
-                <QuestionTip color={'red.500'} label={datasetDetail.errorMsg} />
+            <MyTag
+              colorSchema="red"
+              showDot
+              px={3}
+              h={'36px'}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-23"
+            >
+              <HStack
+                spacing={1}
+                data-testid="dataset-detail-refined-collection-card-collection-nav-a-24"
+              >
+                <Box data-testid="dataset-detail-refined-collection-card-collection-nav-a-25">
+                  {t('dataset:status_error')}
+                </Box>
+                <QuestionTip
+                  color={'red.500'}
+                  label={datasetDetail.errorMsg}
+                  data-testid="dataset-detail-refined-collection-card-collection-nav-a-26"
+                />
               </HStack>
             </MyTag>
           )}
@@ -332,7 +419,11 @@ const CollectionNavActions = () => {
         feConfigs?.isPlus &&
         datasetDetail.status === DatasetStatusEnum.active &&
         !hasTrainingData && (
-          <Button variant={'whitePrimary'} onClick={openDatasetSyncConfirm}>
+          <Button
+            variant={'whitePrimary'}
+            onClick={openDatasetSyncConfirm}
+            data-testid="dataset-detail-refined-collection-card-collection-nav-a-27"
+          >
             {t('dataset:sync')}
           </Button>
         )}
@@ -347,6 +438,7 @@ const CollectionNavActions = () => {
               px={3}
               h={'36px'}
               DotStyles={{ w: '8px', h: '8px', animation: 'zoomStopIcon 0.5s infinite alternate' }}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-28"
             >
               {t('common:core.dataset.status.syncing')}
             </MyTag>
@@ -358,15 +450,31 @@ const CollectionNavActions = () => {
               px={3}
               h={'36px'}
               DotStyles={{ w: '8px', h: '8px', animation: 'zoomStopIcon 0.5s infinite alternate' }}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-29"
             >
               {t('common:core.dataset.status.waiting')}
             </MyTag>
           )}
           {datasetDetail.status === DatasetStatusEnum.error && (
-            <MyTag colorSchema="red" showDot px={3} h={'36px'}>
-              <HStack spacing={1}>
-                <Box>{t('dataset:status_error')}</Box>
-                <QuestionTip color={'red.500'} label={datasetDetail.errorMsg} />
+            <MyTag
+              colorSchema="red"
+              showDot
+              px={3}
+              h={'36px'}
+              data-testid="dataset-detail-refined-collection-card-collection-nav-a-30"
+            >
+              <HStack
+                spacing={1}
+                data-testid="dataset-detail-refined-collection-card-collection-nav-a-31"
+              >
+                <Box data-testid="dataset-detail-refined-collection-card-collection-nav-a-32">
+                  {t('dataset:status_error')}
+                </Box>
+                <QuestionTip
+                  color={'red.500'}
+                  label={datasetDetail.errorMsg}
+                  data-testid="dataset-detail-refined-collection-card-collection-nav-a-33"
+                />
               </HStack>
             </MyTag>
           )}
@@ -375,14 +483,23 @@ const CollectionNavActions = () => {
 
       {/* 刷新数据源（database，已配置时显示） */}
       {isDatabase && hasDatabaseConfig && datasetDetail.permission.hasWritePer && (
-        <Button variant={'whitePrimary'} onClick={handleRefreshDataSource} isLoading={isDetecting}>
+        <Button
+          variant={'whitePrimary'}
+          onClick={handleRefreshDataSource}
+          isLoading={isDetecting}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-34"
+        >
           {t('dataset:refresh_datasource')}
         </Button>
       )}
 
       {/* 标签管理（非 database + Plus + Write） */}
       {showTagManageBtn && (
-        <Button variant={'whiteBase'} onClick={() => setShowTagManage(true)}>
+        <Button
+          variant={'whiteBase'}
+          onClick={() => setShowTagManage(true)}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-35"
+        >
           {t('dataset:tag.manage')}
         </Button>
       )}
@@ -391,14 +508,27 @@ const CollectionNavActions = () => {
       {datasetDetail.type === DatasetTypeEnum.dataset && datasetDetail.permission.hasWritePer && (
         <MyMenu
           offset={[0, 5]}
-          Button={<Button>{t('dataset:add')}</Button>}
+          Button={
+            <Button data-testid="dataset-detail-refined-collection-card-collection-nav-a-36">
+              {t('dataset:add')}
+            </Button>
+          }
           menuList={[
             {
               children: [
                 {
                   label: (
-                    <Flex alignItems="center">
-                      <MyIcon name={'core/dataset/article'} w={'16px'} h={'16px'} mr={2} />
+                    <Flex
+                      alignItems="center"
+                      data-testid="dataset-detail-refined-collection-card-collection-nav-a-37"
+                    >
+                      <MyIcon
+                        name={'core/dataset/article'}
+                        w={'16px'}
+                        h={'16px'}
+                        mr={2}
+                        data-testid="dataset-detail-refined-collection-card-collection-nav-a-38"
+                      />
                       {t('dataset:file')}
                     </Flex>
                   ),
@@ -406,8 +536,17 @@ const CollectionNavActions = () => {
                 },
                 {
                   label: (
-                    <Flex alignItems="center">
-                      <MyIcon name={'common/folderFill'} w={'16px'} h={'16px'} mr={2} />
+                    <Flex
+                      alignItems="center"
+                      data-testid="dataset-detail-refined-collection-card-collection-nav-a-39"
+                    >
+                      <MyIcon
+                        name={'common/folderFill'}
+                        w={'16px'}
+                        h={'16px'}
+                        mr={2}
+                        data-testid="dataset-detail-refined-collection-card-collection-nav-a-40"
+                      />
                       {t('common:Folder')}
                     </Flex>
                   ),
@@ -421,19 +560,32 @@ const CollectionNavActions = () => {
 
       {/* 添加按钮（structureDocument：直接上传） */}
       {isStructureDocument && datasetDetail.permission.hasWritePer && (
-        <Button onClick={onOpenFileUploadModal}>{t('dataset:add')}</Button>
+        <Button
+          onClick={onOpenFileUploadModal}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-41"
+        >
+          {t('dataset:add')}
+        </Button>
       )}
 
       {/* 添加按钮（API 数据集：直接弹窗选择文件） */}
       {isApiDataset &&
         datasetDetail.permission.hasWritePer &&
         datasetDetail.status === DatasetStatusEnum.active && (
-          <Button onClick={() => setShowAPIFileSelectModal(true)}>{t('dataset:select')}</Button>
+          <Button
+            onClick={() => setShowAPIFileSelectModal(true)}
+            data-testid="dataset-detail-refined-collection-card-collection-nav-a-42"
+          >
+            {t('dataset:select')}
+          </Button>
         )}
 
       {/* 配置按钮（database） */}
       {isDatabase && datasetDetail.permission.hasWritePer && (
-        <Button onClick={() => handleOpenConfigPage(hasDatabaseConfig ? 'edit' : 'create')}>
+        <Button
+          onClick={() => handleOpenConfigPage(hasDatabaseConfig ? 'edit' : 'create')}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-43"
+        >
           {hasDatabaseConfig
             ? t('dataset:database_config')
             : t('common:core.dataset.Set Website Config')}
@@ -448,6 +600,7 @@ const CollectionNavActions = () => {
             setShowTagManage(false);
             if (refresh) getData(1);
           }}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-44"
         />
       )}
 
@@ -489,6 +642,7 @@ const CollectionNavActions = () => {
             })
           }
           onClose={() => setEditPerOpen(false)}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-45"
         />
       )}
 
@@ -498,6 +652,7 @@ const CollectionNavActions = () => {
           editId={datasetDetail._id}
           onClose={() => setShowCreateModal(false)}
           onUpdateSuccess={() => loadDatasetDetail(datasetDetail._id)}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-46"
         />
       )}
 
@@ -518,6 +673,7 @@ const CollectionNavActions = () => {
           }}
           isEdit={!!editFolderData.id}
           name={editFolderData.name}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-47"
         />
       )}
 
@@ -528,6 +684,7 @@ const CollectionNavActions = () => {
           datasetId={datasetDetail._id}
           parentId={parentId}
           onFinish={() => getData(1)}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-48"
         />
       )}
 
@@ -544,6 +701,7 @@ const CollectionNavActions = () => {
           confirmText={t('common:Confirm')}
           datasetId={datasetDetail._id}
           parentId={parentId}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-49"
         />
       )}
 
@@ -553,6 +711,7 @@ const CollectionNavActions = () => {
           onClose={() => setShowAPIFileSelectModal(false)}
           parentId={parentId}
           onSuccess={() => getData(1)}
+          data-testid="dataset-detail-refined-collection-card-collection-nav-a-50"
         />
       )}
     </HStack>

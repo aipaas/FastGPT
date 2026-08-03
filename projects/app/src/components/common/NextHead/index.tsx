@@ -17,7 +17,7 @@ const NextHead = ({ title, icon, desc }: { title?: string; icon?: string; desc?:
   }, [icon, defaultIcon]);
 
   return (
-    <Head>
+    <Head data-testid="common-next-head-index-head-el-1">
       <title>{title}</title>
       <meta
         name="viewport"

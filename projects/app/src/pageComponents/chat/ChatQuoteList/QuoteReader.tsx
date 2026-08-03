@@ -104,7 +104,7 @@ const QuoteReader = ({
   const otherKnowledgeQuote = useMemo(() => {
     return (
       <>
-        <Flex flexDir={'column'} gap={3}>
+        <Flex flexDir={'column'} gap={3} data-testid="chat-chat-quote-list-quote-reader-flex-1">
           {otherKnowledgeBaseDataList?.map((item, index) => (
             <QuoteItem
               key={item.id}
@@ -114,6 +114,7 @@ const QuoteReader = ({
               score={item.score}
               q={item.q}
               a={item.a}
+              data-testid="chat-chat-quote-list-quote-reader-quoteitem-item-1"
             />
           ))}
         </Flex>
@@ -137,6 +138,7 @@ const QuoteReader = ({
               borderTopColor: 'myGray.50',
               '& .hover-data': { visibility: 'visible' }
             }}
+            data-testid="chat-chat-quote-list-quote-reader-box-1"
           >
             <Box
               alignItems={'center'}
@@ -151,6 +153,7 @@ const QuoteReader = ({
               overflow={'hidden'}
               display={'inline-flex'}
               height={6}
+              data-testid="chat-chat-quote-list-quote-reader-box-2"
             >
               <Flex
                 color={'myGray.500'}
@@ -162,16 +165,18 @@ const QuoteReader = ({
                 alignItems={'center'}
                 mr={1}
                 flexShrink={0}
+                data-testid="chat-chat-quote-list-quote-reader-flex-2"
               >
                 {i + 1}
               </Flex>
-              <Flex px={1.5}>
+              <Flex px={1.5} data-testid="chat-chat-quote-list-quote-reader-flex-3">
                 <MyIcon
                   name="core/dataset/databaseColor"
                   color={'myGray.600'}
                   mr={1}
                   flexShrink={0}
                   w={'12px'}
+                  data-testid="chat-chat-quote-list-quote-reader-coredatasetdatabas-icon"
                 />
                 <Box
                   className={'textEllipsis'}
@@ -179,23 +184,34 @@ const QuoteReader = ({
                   flex={'1 0 0'}
                   fontSize={'mini'}
                   color={'myGray.900'}
+                  data-testid="chat-chat-quote-list-quote-reader-box-3"
                 >
                   {v.sourceName}
                 </Box>
               </Flex>
             </Box>
-            <Box py={2} color={'myGray.600'}>
-              <Box>
-                <Text mb={2} fontWeight={600} fontSize={'1.5rem'}>
+            <Box py={2} color={'myGray.600'} data-testid="chat-chat-quote-list-quote-reader-box-4">
+              <Box data-testid="chat-chat-quote-list-quote-reader-box-5">
+                <Text
+                  mb={2}
+                  fontWeight={600}
+                  fontSize={'1.5rem'}
+                  data-testid="chat-chat-quote-list-quote-reader-text-1"
+                >
                   {t('common:database_sql_query')}
                 </Text>
-                <Text>{v.a || '-'}</Text>
+                <Text data-testid="chat-chat-quote-list-quote-reader-text-2">{v.a || '-'}</Text>
               </Box>
-              <Box mt={4}>
-                <Text mb={2} fontWeight={600} fontSize={'1.5rem'}>
+              <Box mt={4} data-testid="chat-chat-quote-list-quote-reader-box-6">
+                <Text
+                  mb={2}
+                  fontWeight={600}
+                  fontSize={'1.5rem'}
+                  data-testid="chat-chat-quote-list-quote-reader-text-3"
+                >
                   {t('common:search_result')}
                 </Text>
-                <Text>{v.q || '-'}</Text>
+                <Text data-testid="chat-chat-quote-list-quote-reader-text-4">{v.q || '-'}</Text>
               </Box>
             </Box>
           </Box>
@@ -207,11 +223,13 @@ const QuoteReader = ({
   const renderOtherKnowledgeQuote = useMemo(
     () =>
       hasDatabase ? (
-        <Box>
-          <Text mb={1} fontSize={'0.875rem'}>
+        <Box data-testid="chat-chat-quote-list-quote-reader-box-7">
+          <Text mb={1} fontSize={'0.875rem'} data-testid="chat-chat-quote-list-quote-reader-text-5">
             {t('common:other_knowledge_base')}
           </Text>
-          <Box {...borderSty}>{otherKnowledgeQuote}</Box>
+          <Box {...borderSty} data-testid="chat-chat-quote-list-quote-reader-box-8">
+            {otherKnowledgeQuote}
+          </Box>
         </Box>
       ) : (
         otherKnowledgeQuote
@@ -221,11 +239,13 @@ const QuoteReader = ({
 
   const renderDataBaseKnowledgeQuote = useMemo(() => {
     return hasOtherKnowledgeBase ? (
-      <Box mb={4}>
-        <Text mb={1} fontSize={'0.875rem'}>
+      <Box mb={4} data-testid="chat-chat-quote-list-quote-reader-box-9">
+        <Text mb={1} fontSize={'0.875rem'} data-testid="chat-chat-quote-list-quote-reader-text-6">
           {t('common:core.app.workflow.search_knowledge.database')}
         </Text>
-        <Box {...borderSty}>{dataBaseKnowledgeQuote}</Box>
+        <Box {...borderSty} data-testid="chat-chat-quote-list-quote-reader-box-10">
+          {dataBaseKnowledgeQuote}
+        </Box>
       </Box>
     ) : (
       dataBaseKnowledgeQuote
@@ -233,7 +253,11 @@ const QuoteReader = ({
   }, [dataBaseKnowledgeQuote, borderSty, hasOtherKnowledgeBase, t, otherKnowledgeQuote]);
 
   return (
-    <Flex flexDirection={'column'} h={'full'}>
+    <Flex
+      flexDirection={'column'}
+      h={'full'}
+      data-testid="chat-chat-quote-list-quote-reader-flex-4"
+    >
       {/* title */}
       <Flex
         w={'full'}
@@ -241,9 +265,10 @@ const QuoteReader = ({
         px={5}
         borderBottom={'1px solid'}
         borderColor={'myGray.150'}
+        data-testid="chat-chat-quote-list-quote-reader-flex-5"
       >
-        <Box flex={1} py={4}>
-          <Flex gap={2} mr={2} mb={1}>
+        <Box flex={1} py={4} data-testid="chat-chat-quote-list-quote-reader-box-11">
+          <Flex gap={2} mr={2} mb={1} data-testid="chat-chat-quote-list-quote-reader-flex-6">
             {metadata.sourceId ? (
               <>
                 <MyIcon
@@ -255,6 +280,7 @@ const QuoteReader = ({
                   }
                   w={['1rem', '1.25rem']}
                   color={'primary.600'}
+                  data-testid="chat-chat-quote-list-quote-reader-icon-1"
                 />
                 <Box
                   ml={1}
@@ -264,6 +290,7 @@ const QuoteReader = ({
                   fontSize={'sm'}
                   color={'myGray.900'}
                   fontWeight={'medium'}
+                  data-testid="chat-chat-quote-list-quote-reader-box-12"
                 >
                   {metadata.sourceName || t('common:unknow_source')}
                 </Box>
@@ -274,6 +301,7 @@ const QuoteReader = ({
                   name={'core/chat/quoteFill'}
                   w={['1rem', '1.25rem']}
                   color={'primary.600'}
+                  data-testid="chat-chat-quote-list-quote-reader-icon-2"
                 />
                 <Box
                   maxW={['200px', '300px']}
@@ -281,13 +309,18 @@ const QuoteReader = ({
                   wordBreak={'break-all'}
                   color={'myGray.900'}
                   fontWeight={'medium'}
+                  data-testid="chat-chat-quote-list-quote-reader-box-13"
                 >
                   {t('common:core.chat.Quote Amount', { amount: filterRawSearch.length })}
                 </Box>
               </>
             )}
           </Flex>
-          <Box fontSize={'mini'} color={'myGray.500'}>
+          <Box
+            fontSize={'mini'}
+            color={'myGray.500'}
+            data-testid="chat-chat-quote-list-quote-reader-box-14"
+          >
             {t('common:core.chat.quote.Quote Tip')}
           </Box>
         </Box>
@@ -299,13 +332,27 @@ const QuoteReader = ({
             bg: 'myGray.100'
           }}
           onClick={onClose}
+          data-testid="chat-chat-quote-list-quote-reader-box-15"
         >
-          <MyIcon name="common/closeLight" color={'myGray.900'} w={6} />
+          <MyIcon
+            name="common/closeLight"
+            color={'myGray.900'}
+            w={6}
+            data-testid="chat-chat-quote-list-quote-reader-commonclose-light-icon"
+          />
         </Box>
       </Flex>
 
       {/* quote list */}
-      <MyBox flex={'1 0 0'} mt={2} px={5} py={1} overflow={'auto'} isLoading={loading}>
+      <MyBox
+        flex={'1 0 0'}
+        mt={2}
+        px={5}
+        py={1}
+        overflow={'auto'}
+        isLoading={loading}
+        data-testid="chat-chat-quote-list-quote-reader-box-1-1"
+      >
         {!loading && hasDatabase && renderDataBaseKnowledgeQuote}
         {!loading && hasOtherKnowledgeBase && renderOtherKnowledgeQuote}
       </MyBox>

@@ -103,6 +103,7 @@ const DetailLogsModal = ({ appId, chatId, onClose, title }: Props) => {
         borderRadius={'md'}
         overflow={'hidden'}
         transition={'.2s ease'}
+        data-testid="app-detail-conversation-logs-detail-logs-box-1"
       >
         {/* Header */}
         {isPlugin ? (
@@ -113,6 +114,7 @@ const DetailLogsModal = ({ appId, chatId, onClose, title }: Props) => {
             pt={3}
             bg={'myGray.25'}
             borderBottom={'base'}
+            data-testid="app-detail-conversation-logs-detail-logs-flex-1"
           >
             <LightRowTabs<PluginRunBoxTabEnum>
               list={[
@@ -132,7 +134,10 @@ const DetailLogsModal = ({ appId, chatId, onClose, title }: Props) => {
               fontSize={'sm'}
             />
 
-            <CloseIcon onClick={onClose} />
+            <CloseIcon
+              onClick={onClose}
+              data-testid="app-detail-conversation-logs-detail-logs-close-icon-1"
+            />
           </Flex>
         ) : (
           <Flex
@@ -142,6 +147,7 @@ const DetailLogsModal = ({ appId, chatId, onClose, title }: Props) => {
             borderBottom={'base'}
             borderBottomColor={'gray.200'}
             color={'myGray.900'}
+            data-testid="app-detail-conversation-logs-detail-logs-flex-2"
           >
             <Header
               activeTab={activeTab}
@@ -157,21 +163,45 @@ const DetailLogsModal = ({ appId, chatId, onClose, title }: Props) => {
               notFoundTotal={notFoundTotal}
               showNotFoundKnowledgeTab={isAssistant}
               leftElement={
-                <SandboxEntryIcon size={'smSquare'} mr={2} onOpen={onOpenSandboxModal} />
+                <SandboxEntryIcon
+                  size={'smSquare'}
+                  mr={2}
+                  onOpen={onOpenSandboxModal}
+                  data-testid="app-detail-conversation-logs-detail-logs-sandboxentryicon-ic"
+                />
               }
+              data-testid="app-detail-conversation-logs-detail-logs-header-1"
             />
           </Flex>
         )}
 
         {/* Chat container */}
-        <Flex pt={2} flex={'1 0 0'} h={0}>
-          <Box flex={'1 0 0'} h={'100%'} overflow={'auto'}>
+        <Flex
+          pt={2}
+          flex={'1 0 0'}
+          h={0}
+          data-testid="app-detail-conversation-logs-detail-logs-flex-3"
+        >
+          <Box
+            flex={'1 0 0'}
+            h={'100%'}
+            overflow={'auto'}
+            data-testid="app-detail-conversation-logs-detail-logs-box-1-1"
+          >
             {isPlugin ? (
-              <Box px={5} py={2}>
-                <PluginRunBox appId={appId} chatId={chatId} />
+              <Box px={5} py={2} data-testid="app-detail-conversation-logs-detail-logs-box-2">
+                <PluginRunBox
+                  appId={appId}
+                  chatId={chatId}
+                  data-testid="app-detail-conversation-logs-detail-logs-pluginrunbox-box-1"
+                />
               </Box>
             ) : (
-              <ChatHistory showMarkIcon onCloseCustomFeedback={() => () => {}} />
+              <ChatHistory
+                showMarkIcon
+                onCloseCustomFeedback={() => () => {}}
+                data-testid="app-detail-conversation-logs-detail-logs-chathistory-el-1"
+              />
             )}
           </Box>
 
@@ -187,17 +217,19 @@ const DetailLogsModal = ({ appId, chatId, onClose, title }: Props) => {
                 '0px 4px 10px 0px rgba(19, 51, 107, 0.10), 0px 0px 1px 0px rgba(19, 51, 107, 0.10)'
               }
               borderRadius={'md'}
+              data-testid="app-detail-conversation-logs-detail-logs-box-3"
             >
               <ChatQuoteList
                 rawSearch={datasetCiteData.rawSearch}
                 metadata={datasetCiteData.metadata}
                 onClose={() => setCiteModalData(undefined)}
+                data-testid="app-detail-conversation-logs-detail-logs-chatquotelist-list-"
               />
             </Box>
           )}
         </Flex>
       </MyBox>
-      <SandboxEditorModal />
+      <SandboxEditorModal data-testid="app-detail-conversation-logs-detail-logs-sandboxeditormodal-" />
     </>
   );
 };
@@ -223,10 +255,22 @@ const Render = (props: Props) => {
       showRunningStatus={true}
       showSkillReferences={true}
       showWholeResponse={true}
+      data-testid="app-detail-conversation-logs-detail-logs-chatitemcontextprov"
     >
-      <ChatRecordContextProvider params={params}>
-        <ChatBoxContextProvider appId={appId} chatId={chatId} chatType={ChatTypeEnum.log}>
-          <DetailLogsModal {...props} />
+      <ChatRecordContextProvider
+        params={params}
+        data-testid="app-detail-conversation-logs-detail-logs-chatrecordcontextpr"
+      >
+        <ChatBoxContextProvider
+          appId={appId}
+          chatId={chatId}
+          chatType={ChatTypeEnum.log}
+          data-testid="app-detail-conversation-logs-detail-logs-chatboxcontextprovi"
+        >
+          <DetailLogsModal
+            {...props}
+            data-testid="app-detail-conversation-logs-detail-logs-detaillogsmodal-mod"
+          />
         </ChatBoxContextProvider>
       </ChatRecordContextProvider>
     </ChatItemContextProvider>

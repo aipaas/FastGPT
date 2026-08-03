@@ -40,12 +40,33 @@ const ModelProvider = () => {
   }, [feConfigs.show_aiproxy, isRoot, t]);
 
   const header = (
-    <Flex alignItems={'center'} position={'relative'} flex={1}>
-      <Box fontSize={'lg'} fontWeight={'medium'} color={'myGray.900'}>
+    <Flex
+      alignItems={'center'}
+      position={'relative'}
+      flex={1}
+      data-testid="account-model-index-flex-1"
+    >
+      <Box
+        fontSize={'lg'}
+        fontWeight={'medium'}
+        color={'myGray.900'}
+        data-testid="account-model-index-box-1"
+      >
         {t('account_model:model_management')}
       </Box>
-      <Box position={'absolute'} left={'50%'} transform={'translateX(-50%)'}>
-        <MyTabs tabs={tabList} value={tab} onChange={(value) => setTab(value as TabType)} />
+      <Box
+        position={'absolute'}
+        left={'50%'}
+        transform={'translateX(-50%)'}
+        data-testid="account-model-index-box-2"
+      >
+        <MyTabs
+          tabs={tabList}
+          value={tab}
+          onChange={(value) => setTab(value as TabType)}
+          testIdPrefix="model-tab"
+          data-testid="account-model-index-mytabs-tab-1"
+        />
       </Box>
     </Flex>
   );
@@ -55,14 +76,30 @@ const ModelProvider = () => {
       header={header}
       wrapperContainerProps={{ py: 0 }}
       containerInsertProps={{ borderRadius: '8px' }}
+      data-testid="account-model-index-accountcontainer-container-1"
     >
-      <Flex h={'100%'} flexDirection={'column'} p={4}>
-        <Flex flex={'1 0 0'} overflow={'hidden'} direction={'column'}>
-          {tab === 'model' && <ValidModelTable />}
-          {tab === 'config' && <ModelConfigTable />}
-          {tab === 'channel' && <ChannelTable />}
-          {tab === 'channel_log' && <ChannelLog />}
-          {tab === 'account_model' && <ModelDashboard />}
+      <Flex h={'100%'} flexDirection={'column'} p={4} data-testid="account-model-index-flex-2">
+        <Flex
+          flex={'1 0 0'}
+          overflow={'hidden'}
+          direction={'column'}
+          data-testid="account-model-index-flex-3"
+        >
+          {tab === 'model' && (
+            <ValidModelTable data-testid="account-model-index-validmodeltable-tab-1" />
+          )}
+          {tab === 'config' && (
+            <ModelConfigTable data-testid="account-model-index-modelconfigtable-tab-1" />
+          )}
+          {tab === 'channel' && (
+            <ChannelTable data-testid="account-model-index-channeltable-tab-1" />
+          )}
+          {tab === 'channel_log' && (
+            <ChannelLog data-testid="account-model-index-channellog-el-1" />
+          )}
+          {tab === 'account_model' && (
+            <ModelDashboard data-testid="account-model-index-modeldashboard-el-1" />
+          )}
         </Flex>
       </Flex>
     </AccountContainer>
@@ -87,5 +124,5 @@ export async function getServerSideProps(content: any) {
 export default ModelProvider;
 
 const ValidModelTable = () => {
-  return <ModelTable permissionConfig={true} />;
+  return <ModelTable permissionConfig={true} data-testid="account-model-index-modeltable-tab-1" />;
 };

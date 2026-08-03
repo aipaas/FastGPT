@@ -110,8 +110,15 @@ const HeaderAuthConfig = ({
         variant={'grayGhost'}
         borderRadius={'md'}
         {...buttonProps}
-        leftIcon={<MyIcon name={'common/setting'} w={4} />}
+        leftIcon={
+          <MyIcon
+            name={'common/setting'}
+            w={4}
+            data-testid="common-secret-header-auth-config-icon-1"
+          />
+        }
         onClick={onOpen}
+        data-testid="common-secret-header-auth-config-open-btn"
       >
         {t('common:auth_config')}
       </Button>
@@ -124,13 +131,29 @@ const HeaderAuthConfig = ({
           iconColor={'primary.600'}
           title={t('common:auth_config')}
           w={480}
+          data-testid="common-secret-header-auth-config-modal-1"
         >
-          <ModalBody px={9}>
-            <HeaderAuthForm headerSecretValue={formValues} onChange={setFormValues} />
+          <ModalBody px={9} data-testid="common-secret-header-auth-config-modal-body-1">
+            <HeaderAuthForm
+              headerSecretValue={formValues}
+              onChange={setFormValues}
+              data-testid="common-secret-header-auth-config-headerauthform-form-1"
+            />
           </ModalBody>
-          <ModalFooter px={9} display={'flex'} flexDirection={'column'}>
-            <Flex justifyContent={'end'} w={'full'}>
-              <Button onClick={onSubmit}>{t('common:Save')}</Button>
+          <ModalFooter
+            px={9}
+            display={'flex'}
+            flexDirection={'column'}
+            data-testid="common-secret-header-auth-config-modal-footer-1"
+          >
+            <Flex
+              justifyContent={'end'}
+              w={'full'}
+              data-testid="common-secret-header-auth-config-flex-1"
+            >
+              <Button onClick={onSubmit} data-testid="common-secret-header-auth-config-submit-btn">
+                {t('common:Save')}
+              </Button>
             </Flex>
           </ModalFooter>
           <Box
@@ -141,6 +164,7 @@ const HeaderAuthConfig = ({
             textAlign={'center'}
             py={2}
             borderBottomRadius={'md'}
+            data-testid="common-secret-header-auth-config-box-1"
           >
             {t('common:secret_tips')}
           </Box>

@@ -83,12 +83,29 @@ const CustomDomain = () => {
 
   return (
     <>
-      <AccountContainer>
-        <Flex flexDirection="column" h="100%" padding="24px">
-          <TableContainer flex="1" display="flex" flexDirection="column">
-            {loadingCustomDomainList ? <MyLoading /> : null}
-            <Flex justifyContent="space-between" alignItems="center" w="100%">
-              <Box fontSize="20px" fontWeight="500">
+      <AccountContainer data-testid="account-custom-domain-index-accountcontainer-container-1">
+        <Flex
+          flexDirection="column"
+          h="100%"
+          padding="24px"
+          data-testid="account-custom-domain-index-flex-1"
+        >
+          <TableContainer
+            flex="1"
+            display="flex"
+            flexDirection="column"
+            data-testid="account-custom-domain-index-table-container-1"
+          >
+            {loadingCustomDomainList ? (
+              <MyLoading data-testid="account-custom-domain-index-myloading-el-1" />
+            ) : null}
+            <Flex
+              justifyContent="space-between"
+              alignItems="center"
+              w="100%"
+              data-testid="account-custom-domain-index-flex-2"
+            >
+              <Box fontSize="20px" fontWeight="500" data-testid="account-custom-domain-index-box-1">
                 {t('common:custom_domain')}
                 {customDomainList?.length ? (
                   `: (${customDomainList.length}/${teamPlanStatus?.standard?.customDomain})`
@@ -101,41 +118,50 @@ const CustomDomain = () => {
                 variant="whitePrimaryOutline"
                 onClick={onOpenCreateModal}
                 isDisabled={!isSupportCustomDomain}
+                data-testid="account-custom-domain-index-open-create-modal-btn"
               >
                 {t('common:Add')}
               </Button>
             </Flex>
 
-            <Table marginTop="12px">
-              <Thead>
-                <Tr>
-                  <Td>{t('account:custom_domain.domain')}</Td>
-                  <Td>CNAME</Td>
-                  <Td>{t('account:custom_domain.provider')}</Td>
-                  <Td>{t('common:Status')}</Td>
-                  <Td>{t('common:Action')}</Td>
+            <Table marginTop="12px" data-testid="account-custom-domain-index-table-1">
+              <Thead data-testid="account-custom-domain-index-thead-1">
+                <Tr data-testid="account-custom-domain-index-tr-1">
+                  <Td data-testid="account-custom-domain-index-td-1">
+                    {t('account:custom_domain.domain')}
+                  </Td>
+                  <Td data-testid="account-custom-domain-index-td-2">CNAME</Td>
+                  <Td data-testid="account-custom-domain-index-td-3">
+                    {t('account:custom_domain.provider')}
+                  </Td>
+                  <Td data-testid="account-custom-domain-index-td-4">{t('common:Status')}</Td>
+                  <Td data-testid="account-custom-domain-index-td-5">{t('common:Action')}</Td>
                 </Tr>
               </Thead>
-              <Tbody>
+              <Tbody data-testid="account-custom-domain-index-tbody-1">
                 {customDomainList?.length ? (
                   customDomainList.map((customDomain) => (
-                    <Tr key={customDomain.domain}>
-                      <Td>{customDomain.domain}</Td>
-                      <Td>{customDomain.cnameDomain}</Td>
-                      <Td>{t(providerMap[customDomain.provider])}</Td>
-                      <Td>
+                    <Tr key={customDomain.domain} data-testid="account-custom-domain-index-tr-2">
+                      <Td data-testid="account-custom-domain-index-td-6">{customDomain.domain}</Td>
+                      <Td data-testid="account-custom-domain-index-td-7">
+                        {customDomain.cnameDomain}
+                      </Td>
+                      <Td data-testid="account-custom-domain-index-td-8">
+                        {t(providerMap[customDomain.provider])}
+                      </Td>
+                      <Td data-testid="account-custom-domain-index-td-9">
                         {customDomain.status === 'active' ? (
-                          <Tag colorSchema="green">
+                          <Tag colorSchema="green" data-testid="account-custom-domain-index-tag-1">
                             {t(customDomainStatusMap[customDomain.status])}
                           </Tag>
                         ) : (
-                          <Tag colorSchema="red">
+                          <Tag colorSchema="red" data-testid="account-custom-domain-index-tag-2">
                             {t(customDomainStatusMap[customDomain.status])}
                           </Tag>
                         )}
                       </Td>
-                      <Td>
-                        <Flex gap="2">
+                      <Td data-testid="account-custom-domain-index-td-10">
+                        <Flex gap="2" data-testid="account-custom-domain-index-flex-3">
                           <Button
                             variant="whiteDanger"
                             onClick={() => {
@@ -143,6 +169,7 @@ const CustomDomain = () => {
                                 onConfirm: () => onDelete(customDomain.domain)
                               })();
                             }}
+                            data-testid="account-custom-domain-index-btn-1"
                           >
                             {t('common:Delete')}
                           </Button>
@@ -153,6 +180,7 @@ const CustomDomain = () => {
                                 setEditDomain(customDomain);
                                 onOpenCreateModal();
                               }}
+                              data-testid="account-custom-domain-index-btn-2"
                             >
                               {t('common:Edit')}
                             </Button>
@@ -173,8 +201,13 @@ const CustomDomain = () => {
                     </Tr>
                   ))
                 ) : (
-                  <Tr h="100%">
-                    <Td colSpan={5} textAlign="center" h="100%">
+                  <Tr h="100%" data-testid="account-custom-domain-index-tr-3">
+                    <Td
+                      colSpan={5}
+                      textAlign="center"
+                      h="100%"
+                      data-testid="account-custom-domain-index-td-11"
+                    >
                       <Flex
                         h="100%"
                         alignItems="center"
@@ -182,17 +215,25 @@ const CustomDomain = () => {
                         minH="400px"
                         flexDirection="column"
                         gap={4}
+                        data-testid="account-custom-domain-index-flex-4"
                       >
                         <EmptyTip
                           text={
                             !isSupportCustomDomain && (
-                              <Flex flexDir="column" alignItems="center">
-                                <Box>{t('account:upgrade_to_use_custom_domain')}</Box>
+                              <Flex
+                                flexDir="column"
+                                alignItems="center"
+                                data-testid="account-custom-domain-index-flex-5"
+                              >
+                                <Box data-testid="account-custom-domain-index-box-2">
+                                  {t('account:upgrade_to_use_custom_domain')}
+                                </Box>
                                 <Button
                                   mt="4"
                                   variant="primary"
                                   onClick={() => router.push('/price')}
                                   size="md"
+                                  data-testid="account-custom-domain-index-btn-4"
                                 >
                                   {t('account:upgrade_plan')}
                                 </Button>
@@ -209,7 +250,7 @@ const CustomDomain = () => {
           </TableContainer>
         </Flex>
       </AccountContainer>
-      <ConfirmModal />
+      <ConfirmModal data-testid="account-custom-domain-index-confirm-modal-1" />
       {isOpenCreateModal && (
         <CreateCustomDomainModal
           onClose={() => {
@@ -219,6 +260,7 @@ const CustomDomain = () => {
           }}
           type={editDomain ? 'refresh' : 'create'}
           data={editDomain!}
+          data-testid="account-custom-domain-index-createcustomdomainmodal-modal"
         />
       )}
       {/*{isOpenDomainVerify && editDomain?.domain && (
@@ -228,7 +270,7 @@ const CustomDomain = () => {
             onCloseDomainVerify();
             setEditDomain(undefined);
           }}
-        />
+         data-testid="account-custom-domain-index-domainverifymodal-modal-1"/>
       )}*/}
     </>
   );

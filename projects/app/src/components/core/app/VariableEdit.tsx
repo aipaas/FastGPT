@@ -88,16 +88,25 @@ const VariableEdit = ({
   }, [variables]);
 
   return (
-    <Box className="nodrag">
+    <Box className="nodrag" data-testid="core-app-variable-edit-box-1">
       {/* Row box */}
-      <Flex alignItems={'center'}>
-        <MyIcon name={'core/app/simpleMode/variable'} w={'20px'} />
-        <FormLabel ml={2}>{t('common:core.module.Variable')}</FormLabel>
-        <ChatFunctionTip type={'variable'} />
-        <Box flex={1} />
+      <Flex alignItems={'center'} data-testid="core-app-variable-edit-flex-1">
+        <MyIcon
+          name={'core/app/simpleMode/variable'}
+          w={'20px'}
+          data-testid="core-app-variable-edit-icon-1"
+        />
+        <FormLabel ml={2} data-testid="core-app-variable-edit-form-label-1">
+          {t('common:core.module.Variable')}
+        </FormLabel>
+        <ChatFunctionTip
+          type={'variable'}
+          data-testid="core-app-variable-edit-chatfunctiontip-el-1"
+        />
+        <Box flex={1} data-testid="core-app-variable-edit-box-2" />
         <Button
           variant={'transparentBase'}
-          leftIcon={<SmallAddIcon />}
+          leftIcon={<SmallAddIcon data-testid="core-app-variable-edit-smalladdicon-icon-1" />}
           iconSpacing={1}
           size={'sm'}
           color={'myGray.600'}
@@ -105,19 +114,26 @@ const VariableEdit = ({
           onClick={() => {
             setEditingVariable(addVariable());
           }}
+          data-testid="core-app-variable-edit-btn-1"
         >
           {t('common:add_new')}
         </Button>
       </Flex>
       {/* Form render */}
       {formatVariables.length > 0 && (
-        <TableContainer mt={2} borderRadius={'md'} overflow={'hidden'} borderWidth={'1px'}>
-          <Table variant={'workflow'}>
-            <Thead>
-              <Tr>
-                <Th>{t('workflow:Variable_name')}</Th>
-                <Th>{t('common:Required_input')}</Th>
-                <Th>{t('common:Operation')}</Th>
+        <TableContainer
+          mt={2}
+          borderRadius={'md'}
+          overflow={'hidden'}
+          borderWidth={'1px'}
+          data-testid="core-app-variable-edit-table-container-1"
+        >
+          <Table variant={'workflow'} data-testid="core-app-variable-edit-table-1">
+            <Thead data-testid="core-app-variable-edit-thead-1">
+              <Tr data-testid="core-app-variable-edit-tr-1">
+                <Th data-testid="core-app-variable-edit-th-1">{t('workflow:Variable_name')}</Th>
+                <Th data-testid="core-app-variable-edit-th-2">{t('common:Required_input')}</Th>
+                <Th data-testid="core-app-variable-edit-th-3">{t('common:Operation')}</Th>
               </Tr>
             </Thead>
             <DndDrag<VariableItemType>
@@ -133,14 +149,24 @@ const VariableEdit = ({
                   onEdit={setEditingVariable}
                   onChange={onChange}
                   variables={variables}
+                  data-testid="core-app-variable-edit-tableitem-tab-1"
                 />
               )}
               zoom={zoom}
             >
               {({ provided }) => (
-                <Tbody {...provided.droppableProps} ref={provided.innerRef}>
+                <Tbody
+                  {...provided.droppableProps}
+                  ref={provided.innerRef}
+                  data-testid="core-app-variable-edit-tbody-1"
+                >
                   {formatVariables.map((item, index) => (
-                    <Draggable key={item.key} draggableId={item.key} index={index}>
+                    <Draggable
+                      key={item.key}
+                      draggableId={item.key}
+                      index={index}
+                      data-testid="core-app-variable-edit-draggable-el-1"
+                    >
                       {(provided, snapshot) => (
                         <TableItem
                           provided={provided}
@@ -150,6 +176,7 @@ const VariableEdit = ({
                           onChange={onChange}
                           variables={variables}
                           key={item.key}
+                          data-testid="core-app-variable-edit-tableitem-tab-2"
                         />
                       )}
                     </Draggable>
@@ -168,6 +195,7 @@ const VariableEdit = ({
           variable={editingVariable}
           variables={variables}
           onChange={onChange}
+          data-testid="core-app-variable-edit-variableeditmodal-modal-1"
         />
       )}
     </Box>
@@ -200,20 +228,37 @@ const TableItem = ({
         ...provided.draggableProps.style,
         opacity: snapshot.isDragging ? 0.8 : 1
       }}
+      data-testid="core-app-variable-edit-tr-2"
     >
-      <Td fontWeight={'medium'}>
-        <Flex alignItems={'center'}>
-          <MyIcon name={item.icon as any} w={'16px'} color={'myGray.400'} mr={1} />
+      <Td fontWeight={'medium'} data-testid="core-app-variable-edit-td-1">
+        <Flex alignItems={'center'} data-testid="core-app-variable-edit-flex-2">
+          <MyIcon
+            name={item.icon as any}
+            w={'16px'}
+            color={'myGray.400'}
+            mr={1}
+            data-testid="core-app-variable-edit-icon-2"
+          />
           {item.label}
         </Flex>
       </Td>
-      <Td>
-        <Flex alignItems={'center'}>
-          {item.required ? <MyIcon name={'check'} w={'16px'} color={'myGray.900'} mr={2} /> : ''}
+      <Td data-testid="core-app-variable-edit-td-2">
+        <Flex alignItems={'center'} data-testid="core-app-variable-edit-flex-3">
+          {item.required ? (
+            <MyIcon
+              name={'check'}
+              w={'16px'}
+              color={'myGray.900'}
+              mr={2}
+              data-testid="core-app-variable-edit-icon-3"
+            />
+          ) : (
+            ''
+          )}
         </Flex>
       </Td>
-      <Td>
-        <Flex>
+      <Td data-testid="core-app-variable-edit-td-3">
+        <Flex data-testid="core-app-variable-edit-flex-4">
           <MyIconButton
             icon={'common/settingLight'}
             onClick={() => {
@@ -226,11 +271,13 @@ const TableItem = ({
               };
               onEdit(formattedItem);
             }}
+            data-testid="core-app-variable-edit-icon-btn-1"
           />
           <MyIconButton
             icon={'delete'}
             hoverColor={'red.500'}
             onClick={() => onChange(variables.filter((variable) => variable.key !== item.key))}
+            data-testid="core-app-variable-edit-icon-btn-2"
           />
         </Flex>
       </Td>

@@ -187,18 +187,31 @@ const LogTable = (props: { appId?: string }) => {
 
   const HeaderRenderMap = useMemoEnhance(
     () => ({
-      [AppLogKeysEnum.SOURCE]: <Th key={AppLogKeysEnum.SOURCE}>{t('app:logs_keys_source')}</Th>,
+      [AppLogKeysEnum.SOURCE]: (
+        <Th key={AppLogKeysEnum.SOURCE} data-testid="app-detail-logs-log-table-th-1">
+          {t('app:logs_keys_source')}
+        </Th>
+      ),
       [AppLogKeysEnum.CREATED_TIME]: (
-        <Th key={AppLogKeysEnum.CREATED_TIME}>{t('app:logs_keys_createdTime')}</Th>
+        <Th key={AppLogKeysEnum.CREATED_TIME} data-testid="app-detail-logs-log-table-th-2">
+          {t('app:logs_keys_createdTime')}
+        </Th>
       ),
       [AppLogKeysEnum.LAST_CONVERSATION_TIME]: (
-        <Th key={AppLogKeysEnum.LAST_CONVERSATION_TIME}>
+        <Th
+          key={AppLogKeysEnum.LAST_CONVERSATION_TIME}
+          data-testid="app-detail-logs-log-table-th-3"
+        >
           {t('app:logs_keys_lastConversationTime')}
         </Th>
       ),
-      [AppLogKeysEnum.USER]: <Th key={AppLogKeysEnum.USER}>{t('app:logs_chat_user')}</Th>,
+      [AppLogKeysEnum.USER]: (
+        <Th key={AppLogKeysEnum.USER} data-testid="app-detail-logs-log-table-th-4">
+          {t('app:logs_chat_user')}
+        </Th>
+      ),
       [AppLogKeysEnum.REGION]: (
-        <Th key={AppLogKeysEnum.REGION}>
+        <Th key={AppLogKeysEnum.REGION} data-testid="app-detail-logs-log-table-th-5">
           <UserIpTypeFilter
             userIpType={userIpType}
             setUserIpType={setUserIpType}
@@ -210,18 +223,27 @@ const LogTable = (props: { appId?: string }) => {
               _hover: {},
               _active: {}
             }}
+            data-testid="app-detail-logs-log-table-useriptypefilter-el-1"
           />
         </Th>
       ),
-      [AppLogKeysEnum.TITLE]: <Th key={AppLogKeysEnum.TITLE}>{t('app:logs_title')}</Th>,
+      [AppLogKeysEnum.TITLE]: (
+        <Th key={AppLogKeysEnum.TITLE} data-testid="app-detail-logs-log-table-th-6">
+          {t('app:logs_title')}
+        </Th>
+      ),
       [AppLogKeysEnum.SESSION_ID]: (
-        <Th key={AppLogKeysEnum.SESSION_ID}>{t('app:logs_keys_sessionId')}</Th>
+        <Th key={AppLogKeysEnum.SESSION_ID} data-testid="app-detail-logs-log-table-th-7">
+          {t('app:logs_keys_sessionId')}
+        </Th>
       ),
       [AppLogKeysEnum.MESSAGE_COUNT]: (
-        <Th key={AppLogKeysEnum.MESSAGE_COUNT}>{t('app:logs_message_total')}</Th>
+        <Th key={AppLogKeysEnum.MESSAGE_COUNT} data-testid="app-detail-logs-log-table-th-8">
+          {t('app:logs_message_total')}
+        </Th>
       ),
       [AppLogKeysEnum.FEEDBACK]: (
-        <Th key={AppLogKeysEnum.FEEDBACK}>
+        <Th key={AppLogKeysEnum.FEEDBACK} data-testid="app-detail-logs-log-table-th-9">
           <FeedbackTypeFilter
             feedbackType={feedbackType}
             setFeedbackType={setFeedbackType}
@@ -236,27 +258,33 @@ const LogTable = (props: { appId?: string }) => {
               _hover: {},
               _active: {}
             }}
+            data-testid="app-detail-logs-log-table-feedbacktypefilter-el-1"
           />
         </Th>
       ),
       [AppLogKeysEnum.CUSTOM_FEEDBACK]: (
-        <Th key={AppLogKeysEnum.CUSTOM_FEEDBACK}>
+        <Th key={AppLogKeysEnum.CUSTOM_FEEDBACK} data-testid="app-detail-logs-log-table-th-10">
           {t('common:core.app.feedback.Custom feedback')}
         </Th>
       ),
       [AppLogKeysEnum.ANNOTATED_COUNT]: (
-        <Th key={AppLogKeysEnum.ANNOTATED_COUNT}>
-          <Flex gap={1} alignItems={'center'}>
+        <Th key={AppLogKeysEnum.ANNOTATED_COUNT} data-testid="app-detail-logs-log-table-th-11">
+          <Flex gap={1} alignItems={'center'} data-testid="app-detail-logs-log-table-flex-1">
             {t('app:mark_count')}
-            <QuestionTip label={t('common:core.chat.Mark Description')} />
+            <QuestionTip
+              label={t('common:core.chat.Mark Description')}
+              data-testid="app-detail-logs-log-table-question-tip-1"
+            />
           </Flex>
         </Th>
       ),
       [AppLogKeysEnum.RESPONSE_TIME]: (
-        <Th key={AppLogKeysEnum.RESPONSE_TIME}>{t('app:logs_response_time')}</Th>
+        <Th key={AppLogKeysEnum.RESPONSE_TIME} data-testid="app-detail-logs-log-table-th-12">
+          {t('app:logs_response_time')}
+        </Th>
       ),
       [AppLogKeysEnum.ERROR_COUNT]: (
-        <Th key={AppLogKeysEnum.ERROR_COUNT}>
+        <Th key={AppLogKeysEnum.ERROR_COUNT} data-testid="app-detail-logs-log-table-th-13">
           <ErrorCountFilter
             errorFilter={errorFilter}
             setErrorFilter={setErrorFilter}
@@ -269,15 +297,24 @@ const LogTable = (props: { appId?: string }) => {
               _hover: {},
               _active: {}
             }}
+            data-testid="app-detail-logs-log-table-errorcountfilter-el-1"
           />
         </Th>
       ),
-      [AppLogKeysEnum.POINTS]: <Th key={AppLogKeysEnum.POINTS}>{t('app:logs_points')}</Th>,
+      [AppLogKeysEnum.POINTS]: (
+        <Th key={AppLogKeysEnum.POINTS} data-testid="app-detail-logs-log-table-th-14">
+          {t('app:logs_points')}
+        </Th>
+      ),
       [AppLogKeysEnum.OPTIMIZED_COUNT]: (
-        <Th key={AppLogKeysEnum.OPTIMIZED_COUNT}>{t('app:logs_keys_optimizedCount')}</Th>
+        <Th key={AppLogKeysEnum.OPTIMIZED_COUNT} data-testid="app-detail-logs-log-table-th-15">
+          {t('app:logs_keys_optimizedCount')}
+        </Th>
       ),
       [AppLogKeysEnum.VERSION_NAME]: (
-        <Th key={AppLogKeysEnum.VERSION_NAME}>{t('app:logs_keys_versionName')}</Th>
+        <Th key={AppLogKeysEnum.VERSION_NAME} data-testid="app-detail-logs-log-table-th-16">
+          {t('app:logs_keys_versionName')}
+        </Th>
       )
     }),
     [t, feedbackType, unreadOnly, userIpType, errorFilter]
@@ -286,26 +323,32 @@ const LogTable = (props: { appId?: string }) => {
   const getCellRenderMap = useCallback(
     (item: AppLogsListItemType) => ({
       [AppLogKeysEnum.SOURCE]: (
-        <Td key={AppLogKeysEnum.SOURCE}>
+        <Td key={AppLogKeysEnum.SOURCE} data-testid="app-detail-logs-log-table-td-1">
           {/* @ts-ignore */}
           {item.sourceName || t(ChatSourceMap[item.source]?.name) || item.source}
         </Td>
       ),
       [AppLogKeysEnum.CREATED_TIME]: (
-        <Td key={AppLogKeysEnum.CREATED_TIME}>
+        <Td key={AppLogKeysEnum.CREATED_TIME} data-testid="app-detail-logs-log-table-td-2">
           {dayjs(item.createTime).format('YYYY/MM/DD HH:mm')}
         </Td>
       ),
       [AppLogKeysEnum.LAST_CONVERSATION_TIME]: (
-        <Td key={AppLogKeysEnum.LAST_CONVERSATION_TIME}>
+        <Td
+          key={AppLogKeysEnum.LAST_CONVERSATION_TIME}
+          data-testid="app-detail-logs-log-table-td-3"
+        >
           {dayjs(item.updateTime).format('YYYY/MM/DD HH:mm')}
         </Td>
       ),
       [AppLogKeysEnum.USER]: (
-        <Td key={AppLogKeysEnum.USER}>
-          <Box>
+        <Td key={AppLogKeysEnum.USER} data-testid="app-detail-logs-log-table-td-4">
+          <Box data-testid="app-detail-logs-log-table-box-1">
             {item.sourceMember ? (
-              <UserBox sourceMember={item.sourceMember} />
+              <UserBox
+                sourceMember={item.sourceMember}
+                data-testid="app-detail-logs-log-table-userbox-box-1"
+              />
             ) : !!item.outLinkUid ? (
               item.outLinkUid
             ) : (
@@ -315,7 +358,7 @@ const LogTable = (props: { appId?: string }) => {
         </Td>
       ),
       [AppLogKeysEnum.REGION]: (
-        <Td key={AppLogKeysEnum.REGION}>
+        <Td key={AppLogKeysEnum.REGION} data-testid="app-detail-logs-log-table-td-5">
           {userIpType === 'only_ip'
             ? item.originIp || '-'
             : userIpType === 'only_region'
@@ -328,30 +371,54 @@ const LogTable = (props: { appId?: string }) => {
         </Td>
       ),
       [AppLogKeysEnum.TITLE]: (
-        <Td key={AppLogKeysEnum.TITLE} className="textEllipsis" maxW={'250px'}>
+        <Td
+          key={AppLogKeysEnum.TITLE}
+          className="textEllipsis"
+          maxW={'250px'}
+          data-testid="app-detail-logs-log-table-td-6"
+        >
           {item.customTitle || item.title}
         </Td>
       ),
       [AppLogKeysEnum.SESSION_ID]: (
-        <Td key={AppLogKeysEnum.SESSION_ID} className="textEllipsis" maxW={'200px'}>
+        <Td
+          key={AppLogKeysEnum.SESSION_ID}
+          className="textEllipsis"
+          maxW={'200px'}
+          data-testid="app-detail-logs-log-table-td-7"
+        >
           {item.chatId || '-'}
         </Td>
       ),
       [AppLogKeysEnum.MESSAGE_COUNT]: (
-        <Td key={AppLogKeysEnum.MESSAGE_COUNT}>{item.messageCount}</Td>
+        <Td key={AppLogKeysEnum.MESSAGE_COUNT} data-testid="app-detail-logs-log-table-td-8">
+          {item.messageCount}
+        </Td>
       ),
       [AppLogKeysEnum.FEEDBACK]: (
-        <Td key={AppLogKeysEnum.FEEDBACK}>
-          <Flex gap={3} px={1}>
+        <Td key={AppLogKeysEnum.FEEDBACK} data-testid="app-detail-logs-log-table-td-9">
+          <Flex gap={3} px={1} data-testid="app-detail-logs-log-table-flex-2">
             {!!item?.userGoodFeedbackCount && (
-              <Flex alignItems={'center'}>
-                <MyIcon mr={1} name={'core/chat/feedback/goodLight'} color={'green.500'} w={4} />
+              <Flex alignItems={'center'} data-testid="app-detail-logs-log-table-flex-3">
+                <MyIcon
+                  mr={1}
+                  name={'core/chat/feedback/goodLight'}
+                  color={'green.500'}
+                  w={4}
+                  data-testid="app-detail-logs-log-table-icon-1"
+                />
                 {item.userGoodFeedbackCount}
               </Flex>
             )}
             {!!item?.userBadFeedbackCount && (
-              <Flex alignItems={'center'}>
-                <MyIcon mr={1} name={'core/chat/feedback/badLight'} color={'yellow.500'} w={4} />
+              <Flex alignItems={'center'} data-testid="app-detail-logs-log-table-flex-4">
+                <MyIcon
+                  mr={1}
+                  name={'core/chat/feedback/badLight'}
+                  color={'yellow.500'}
+                  w={4}
+                  data-testid="app-detail-logs-log-table-icon-2"
+                />
                 {item.userBadFeedbackCount}
               </Flex>
             )}
@@ -360,50 +427,77 @@ const LogTable = (props: { appId?: string }) => {
         </Td>
       ),
       [AppLogKeysEnum.CUSTOM_FEEDBACK]: (
-        <Td key={AppLogKeysEnum.CUSTOM_FEEDBACK}>{item.customFeedbacksCount || '-'}</Td>
+        <Td key={AppLogKeysEnum.CUSTOM_FEEDBACK} data-testid="app-detail-logs-log-table-td-10">
+          {item.customFeedbacksCount || '-'}
+        </Td>
       ),
       [AppLogKeysEnum.ANNOTATED_COUNT]: (
-        <Td key={AppLogKeysEnum.ANNOTATED_COUNT}>{item.markCount}</Td>
+        <Td key={AppLogKeysEnum.ANNOTATED_COUNT} data-testid="app-detail-logs-log-table-td-11">
+          {item.markCount}
+        </Td>
       ),
       [AppLogKeysEnum.RESPONSE_TIME]: (
-        <Td key={AppLogKeysEnum.RESPONSE_TIME}>
+        <Td key={AppLogKeysEnum.RESPONSE_TIME} data-testid="app-detail-logs-log-table-td-12">
           {item.averageResponseTime ? `${item.averageResponseTime.toFixed(2)}s` : '-'}
         </Td>
       ),
       [AppLogKeysEnum.ERROR_COUNT]: (
-        <Td key={AppLogKeysEnum.ERROR_COUNT}>{item.errorCount || '-'}</Td>
+        <Td key={AppLogKeysEnum.ERROR_COUNT} data-testid="app-detail-logs-log-table-td-13">
+          {item.errorCount || '-'}
+        </Td>
       ),
       [AppLogKeysEnum.POINTS]: (
-        <Td key={AppLogKeysEnum.POINTS}>
+        <Td key={AppLogKeysEnum.POINTS} data-testid="app-detail-logs-log-table-td-14">
           {item.totalPoints ? `${item.totalPoints.toFixed(2)}` : '-'}
         </Td>
       ),
       [AppLogKeysEnum.OPTIMIZED_COUNT]: (
-        <Td key={AppLogKeysEnum.OPTIMIZED_COUNT}> {item.correctionCount} </Td>
+        <Td key={AppLogKeysEnum.OPTIMIZED_COUNT} data-testid="app-detail-logs-log-table-td-15">
+          {' '}
+          {item.correctionCount}{' '}
+        </Td>
       ),
       [AppLogKeysEnum.VERSION_NAME]: (
-        <Td key={AppLogKeysEnum.VERSION_NAME}>{item.versionName || '-'}</Td>
+        <Td key={AppLogKeysEnum.VERSION_NAME} data-testid="app-detail-logs-log-table-td-16">
+          {item.versionName || '-'}
+        </Td>
       )
     }),
     [t, userIpType]
   );
 
   return (
-    <MyBox isLoading={isLoading} display={'flex'} flexDir={'column'} h={'full'} px={'16px'}>
-      <TableContainer mt={[2, 4]} flex={'1 0 0'} overflowY={'auto'}>
-        <Table variant={'simple'} fontSize={'sm'}>
-          <Thead>
-            <Tr>
-              <Th>
-                <Checkbox isChecked={isSelecteAll} onChange={selectAllTrigger} />
+    <MyBox
+      isLoading={isLoading}
+      display={'flex'}
+      flexDir={'column'}
+      h={'full'}
+      px={'16px'}
+      data-testid="app-detail-logs-log-table-box-1-1"
+    >
+      <TableContainer
+        mt={[2, 4]}
+        flex={'1 0 0'}
+        overflowY={'auto'}
+        data-testid="app-detail-logs-log-table-table-container-1"
+      >
+        <Table variant={'simple'} fontSize={'sm'} data-testid="app-detail-logs-log-table-table-1">
+          <Thead data-testid="app-detail-logs-log-table-thead-1">
+            <Tr data-testid="app-detail-logs-log-table-tr-1">
+              <Th data-testid="app-detail-logs-log-table-th-17">
+                <Checkbox
+                  isChecked={isSelecteAll}
+                  onChange={selectAllTrigger}
+                  data-testid="app-detail-logs-log-table-checkbox-1"
+                />
               </Th>
               {logKeys
                 .filter((logKey) => logKey.enable)
                 .map((logKey) => HeaderRenderMap[logKey.key])}
-              <Th>{t('common:Action')}</Th>
+              <Th data-testid="app-detail-logs-log-table-th-18">{t('common:Action')}</Th>
             </Tr>
           </Thead>
-          <Tbody fontSize={'xs'}>
+          <Tbody fontSize={'xs'} data-testid="app-detail-logs-log-table-tbody-1">
             {logs.map((item) => {
               const cellRenderMap = getCellRenderMap(item);
               return (
@@ -412,23 +506,39 @@ const LogTable = (props: { appId?: string }) => {
                   _hover={{ bg: 'myWhite.600' }}
                   cursor={'pointer'}
                   onClick={() => setDetailLogsId(item.chatId)}
+                  data-testid="app-detail-logs-log-table-tr-2"
                 >
-                  <Td>
-                    <HStack onClick={(e) => e.stopPropagation()}>
-                      <Checkbox isChecked={isSelected(item)} onChange={() => toggleSelect(item)} />
+                  <Td data-testid="app-detail-logs-log-table-td-17">
+                    <HStack
+                      onClick={(e) => e.stopPropagation()}
+                      data-testid="app-detail-logs-log-table-hstack-1"
+                    >
+                      <Checkbox
+                        isChecked={isSelected(item)}
+                        onChange={() => toggleSelect(item)}
+                        data-testid="app-detail-logs-log-table-checkbox-2"
+                      />
                     </HStack>
                   </Td>
                   {logKeys
                     .filter((logKey) => logKey.enable)
                     .map((logKey) => cellRenderMap[logKey.key as AppLogKeysEnum])}
-                  <Td onClick={(e) => e.stopPropagation()}>
+                  <Td
+                    onClick={(e) => e.stopPropagation()}
+                    data-testid="app-detail-logs-log-table-td-18"
+                  >
                     <PopoverConfirm
                       content={t('app:confirm_delete_chat_content')}
                       type="delete"
                       onConfirm={() => handleDelete([item.chatId])}
                       Trigger={
-                        <Flex>
-                          <MyIconButton icon={'delete'} hoverColor={'red.600'} hoverBg="red.100" />
+                        <Flex data-testid="app-detail-logs-log-table-flex-5">
+                          <MyIconButton
+                            icon={'delete'}
+                            hoverColor={'red.600'}
+                            hoverBg="red.100"
+                            data-testid="app-detail-logs-log-table-myiconbutton-el-1"
+                          />
                         </Flex>
                       }
                     />
@@ -438,13 +548,18 @@ const LogTable = (props: { appId?: string }) => {
             })}
           </Tbody>
         </Table>
-        {logs.length === 0 && !isLoading && <EmptyTip text={t('app:logs_empty')}></EmptyTip>}
+        {logs.length === 0 && !isLoading && (
+          <EmptyTip
+            text={t('app:logs_empty')}
+            data-testid="app-detail-logs-log-table-empty-tip-1"
+          ></EmptyTip>
+        )}
       </TableContainer>
 
       <FloatingActionBar
         pb={0}
         Controler={
-          <HStack>
+          <HStack data-testid="app-detail-logs-log-table-hstack-2">
             <Button
               variant={'whiteDanger'}
               onClick={() =>
@@ -455,6 +570,7 @@ const LogTable = (props: { appId?: string }) => {
                   })
                 })()
               }
+              data-testid="app-detail-logs-log-table-btn-1"
             >
               {t('common:Delete')} ({chatIds.length})
             </Button>
@@ -462,8 +578,8 @@ const LogTable = (props: { appId?: string }) => {
         }
       >
         {total > pageSize && (
-          <Flex justifyContent={'center'}>
-            <Pagination />
+          <Flex justifyContent={'center'} data-testid="app-detail-logs-log-table-flex-6">
+            <Pagination data-testid="app-detail-logs-log-table-pagination-el-1" />
           </Flex>
         )}
       </FloatingActionBar>
@@ -476,10 +592,11 @@ const LogTable = (props: { appId?: string }) => {
             setDetailLogsId(undefined);
             getData(pageNum);
           }}
+          data-testid="app-detail-logs-log-table-detaillogsmodal-modal-1"
         />
       )}
 
-      <ConfirmDeleteModal />
+      <ConfirmDeleteModal data-testid="app-detail-logs-log-table-confirmdeletemodal-modal-1" />
     </MyBox>
   );
 };

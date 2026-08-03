@@ -242,9 +242,18 @@ const ProgressView = ({
   ]);
 
   return (
-    <Flex flexDirection={'column'} gap={6}>
+    <Flex
+      flexDirection={'column'}
+      gap={6}
+      data-testid="dataset-detail-collection-card-training-states-flex-1"
+    >
       {statesArray.map((item, index) => (
-        <Flex alignItems={'center'} pl={4} key={index}>
+        <Flex
+          alignItems={'center'}
+          pl={4}
+          key={index}
+          data-testid="dataset-detail-collection-card-training-states-flex-2"
+        >
           {/* Status round */}
           <Box
             w={'14px'}
@@ -278,9 +287,15 @@ const ProgressView = ({
                 left: '4px'
               }
             })}
+            data-testid="dataset-detail-collection-card-training-states-box-1"
           >
             {item.status === TrainingStatus.Ready && (
-              <MyIcon name="common/check" w={3} color={'white'} />
+              <MyIcon
+                name="common/check"
+                w={3}
+                color={'white'}
+                data-testid="dataset-detail-collection-card-training-states-commoncheck-i"
+              />
             )}
           </Box>
           {/* Card */}
@@ -300,12 +315,14 @@ const ProgressView = ({
             borderRadius={'8px'}
             flex={1}
             h={'53px'}
+            data-testid="dataset-detail-collection-card-training-states-flex-3"
           >
             <Box
               fontSize={'14px'}
               fontWeight={'medium'}
               color={item.status === TrainingStatus.NotStart ? 'myGray.400' : 'myGray.900'}
               mr={2}
+              data-testid="dataset-detail-collection-card-training-states-box-2"
             >
               {t(item.label as any)}
             </Box>
@@ -318,13 +335,18 @@ const ProgressView = ({
                 borderRadius={'md'}
                 h={5}
                 colorSchema={'red'}
+                data-testid="dataset-detail-collection-card-training-states-tag-1"
               >
                 {t('dataset:training.Error', { count: item.errorCount })}
               </MyTag>
             )}
-            <Box flex={1} />
+            <Box flex={1} data-testid="dataset-detail-collection-card-training-states-box-3" />
             {!!item.statusText && (
-              <Flex fontSize={'sm'} alignItems={'center'}>
+              <Flex
+                fontSize={'sm'}
+                alignItems={'center'}
+                data-testid="dataset-detail-collection-card-training-states-flex-4"
+              >
                 {item.statusText}
               </Flex>
             )}
@@ -371,7 +393,7 @@ const ErrorView = ({
     params: {
       collectionId
     },
-    EmptyTip: <EmptyTip />
+    EmptyTip: <EmptyTip data-testid="dataset-detail-collection-card-training-states-empty-tip-1" />
   });
 
   const { runAsync: getData, loading: getDataLoading } = useRequest(
@@ -413,52 +435,107 @@ const ErrorView = ({
             ...data
           });
         }}
+        data-testid="dataset-detail-collection-card-training-states-editview-el-1"
       />
     );
   }
 
   return (
-    <ScrollData h={'400px'} isLoading={isLoading || updateLoading || getDataLoading}>
-      <TableContainer overflowY={'auto'} fontSize={'12px'}>
-        <Table variant={'simple'}>
-          <Thead>
-            <Tr>
-              <Th pr={0}>{t('dataset:dataset.Chunk_Number')}</Th>
-              <Th pr={0}>{t('dataset:dataset.Training_Status')}</Th>
-              <Th>{t('dataset:dataset.Error_Message')}</Th>
-              <Th w={'220px'}>{t('dataset:dataset.Operation')}</Th>
+    <ScrollData
+      h={'400px'}
+      isLoading={isLoading || updateLoading || getDataLoading}
+      data-testid="dataset-detail-collection-card-training-states-scroll-data-1"
+    >
+      <TableContainer
+        overflowY={'auto'}
+        fontSize={'12px'}
+        data-testid="dataset-detail-collection-card-training-states-table-contain"
+      >
+        <Table
+          variant={'simple'}
+          data-testid="dataset-detail-collection-card-training-states-table-1"
+        >
+          <Thead data-testid="dataset-detail-collection-card-training-states-thead-1">
+            <Tr data-testid="dataset-detail-collection-card-training-states-tr-1">
+              <Th pr={0} data-testid="dataset-detail-collection-card-training-states-th-1">
+                {t('dataset:dataset.Chunk_Number')}
+              </Th>
+              <Th pr={0} data-testid="dataset-detail-collection-card-training-states-th-2">
+                {t('dataset:dataset.Training_Status')}
+              </Th>
+              <Th data-testid="dataset-detail-collection-card-training-states-th-3">
+                {t('dataset:dataset.Error_Message')}
+              </Th>
+              <Th w={'220px'} data-testid="dataset-detail-collection-card-training-states-th-4">
+                {t('dataset:dataset.Operation')}
+              </Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="dataset-detail-collection-card-training-states-tbody-1">
             {errorList.map((item, index) => (
-              <Tr key={index}>
-                <Td>{item.chunkIndex}</Td>
-                <Td>{TrainingText[item.mode]}</Td>
-                <Td maxW={50}>
-                  <MyTooltip shouldWrapChildren={false} placement={'auto'} label={t(item.errorMsg)}>
+              <Tr key={index} data-testid="dataset-detail-collection-card-training-states-tr-2">
+                <Td data-testid="dataset-detail-collection-card-training-states-td-1">
+                  {item.chunkIndex}
+                </Td>
+                <Td data-testid="dataset-detail-collection-card-training-states-td-2">
+                  {TrainingText[item.mode]}
+                </Td>
+                <Td maxW={50} data-testid="dataset-detail-collection-card-training-states-td-3">
+                  <MyTooltip
+                    shouldWrapChildren={false}
+                    placement={'auto'}
+                    label={t(item.errorMsg)}
+                    data-testid="dataset-detail-collection-card-training-states-tooltip-1"
+                  >
                     {t(item.errorMsg)}
                   </MyTooltip>
                 </Td>
-                <Td w={'220px'} px={3}>
-                  <Flex alignItems={'center'}>
+                <Td
+                  w={'220px'}
+                  px={3}
+                  data-testid="dataset-detail-collection-card-training-states-td-4"
+                >
+                  <Flex
+                    alignItems={'center'}
+                    data-testid="dataset-detail-collection-card-training-states-flex-5"
+                  >
                     <Button
                       variant={'ghost'}
                       size={'sm'}
                       color={'myGray.600'}
-                      leftIcon={<MyIcon name={'common/confirm/restoreTip'} w={4} />}
+                      leftIcon={
+                        <MyIcon
+                          name={'common/confirm/restoreTip'}
+                          w={4}
+                          data-testid="dataset-detail-collection-card-training-states-icon-1"
+                        />
+                      }
                       fontSize={'mini'}
                       onClick={() => updateData({ datasetId, collectionId, dataId: item._id })}
+                      data-testid="dataset-detail-collection-card-training-states-btn-1"
                     >
                       {t('dataset:dataset.ReTrain')}
                     </Button>
-                    <Box w={'1px'} height={'16px'} bg={'myGray.200'} />
+                    <Box
+                      w={'1px'}
+                      height={'16px'}
+                      bg={'myGray.200'}
+                      data-testid="dataset-detail-collection-card-training-states-box-4"
+                    />
                     <Button
                       variant={'ghost'}
                       size={'sm'}
                       color={'myGray.600'}
-                      leftIcon={<MyIcon name={'edit'} w={4} />}
+                      leftIcon={
+                        <MyIcon
+                          name={'edit'}
+                          w={4}
+                          data-testid="dataset-detail-collection-card-training-states-icon-2"
+                        />
+                      }
                       fontSize={'mini'}
                       onClick={() => getData({ datasetId, collectionId, dataId: item._id })}
+                      data-testid="dataset-detail-collection-card-training-states-btn-2"
                     >
                       {t('dataset:dataset.Edit_Chunk')}
                     </Button>
@@ -493,19 +570,37 @@ const EditView = ({
   });
 
   return (
-    <Flex flexDirection={'column'} gap={4}>
+    <Flex
+      flexDirection={'column'}
+      gap={4}
+      data-testid="dataset-detail-collection-card-training-states-flex-6"
+    >
       {editChunk?.imagePreviewUrl && (
-        <Box>
-          <FormLabel>{t('file:image')}</FormLabel>
-          <Box w={'100%'} h={'200px'} border={'base'} borderRadius={'md'}>
-            <MyImage src={editChunk.imagePreviewUrl} alt="image" w={'100%'} h={'100%'} />
+        <Box data-testid="dataset-detail-collection-card-training-states-box-5">
+          <FormLabel data-testid="dataset-detail-collection-card-training-states-form-label-1">
+            {t('file:image')}
+          </FormLabel>
+          <Box
+            w={'100%'}
+            h={'200px'}
+            border={'base'}
+            borderRadius={'md'}
+            data-testid="dataset-detail-collection-card-training-states-box-6"
+          >
+            <MyImage
+              src={editChunk.imagePreviewUrl}
+              alt="image"
+              w={'100%'}
+              h={'100%'}
+              data-testid="dataset-detail-collection-card-training-states-image-1"
+            />
           </Box>
         </Box>
       )}
 
-      <Box>
+      <Box data-testid="dataset-detail-collection-card-training-states-box-7">
         {(editChunk?.a || editChunk?.imagePreviewUrl) && (
-          <FormLabel>
+          <FormLabel data-testid="dataset-detail-collection-card-training-states-form-label-2">
             {editChunk?.a
               ? t('common:dataset_data_input_chunk_content')
               : t('common:dataset_data_input_q')}
@@ -514,20 +609,40 @@ const EditView = ({
         <MyTextarea
           {...register('q', { required: true })}
           minH={editChunk?.a || editChunk?.imagePreviewUrl ? 200 : 400}
+          data-testid="dataset-detail-collection-card-training-states-mytextarea-el"
         />
       </Box>
 
       {editChunk?.a && (
-        <Box>
-          <Box>{t('common:dataset_data_input_a')}</Box>
-          <MyTextarea {...register('a')} minH={200} />
+        <Box data-testid="dataset-detail-collection-card-training-states-box-8">
+          <Box data-testid="dataset-detail-collection-card-training-states-box-9">
+            {t('common:dataset_data_input_a')}
+          </Box>
+          <MyTextarea
+            {...register('a')}
+            minH={200}
+            data-testid="dataset-detail-collection-card-training-states-mytextar-2"
+          />
         </Box>
       )}
-      <Flex justifyContent={'flex-end'} gap={4}>
-        <Button variant={'outline'} onClick={onCancel}>
+      <Flex
+        justifyContent={'flex-end'}
+        gap={4}
+        data-testid="dataset-detail-collection-card-training-states-flex-7"
+      >
+        <Button
+          variant={'outline'}
+          onClick={onCancel}
+          data-testid="dataset-detail-collection-card-training-states-cancel-btn"
+        >
           {t('common:Cancel')}
         </Button>
-        <Button isLoading={loading} variant={'primary'} onClick={handleSubmit(onSave)}>
+        <Button
+          isLoading={loading}
+          variant={'primary'}
+          onClick={handleSubmit(onSave)}
+          data-testid="dataset-detail-collection-card-training-states-submit-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </Flex>
@@ -584,9 +699,19 @@ const TrainingStates = ({
       title={t('dataset:dataset.Training Process')}
       minW={['90vw', '712px']}
       isLoading={!trainingDetail && loading && tab === 'states'}
+      data-testid="dataset-detail-collection-card-training-states-modal-1"
     >
-      <ModalBody px={9} minH={['90vh', '500px']}>
-        <Flex align="center" justify="space-between" mb={4}>
+      <ModalBody
+        px={9}
+        minH={['90vh', '500px']}
+        data-testid="dataset-detail-collection-card-training-states-modal-body-1"
+      >
+        <Flex
+          align="center"
+          justify="space-between"
+          mb={4}
+          data-testid="dataset-detail-collection-card-training-states-flex-8"
+        >
           <FillRowTabs
             py={1}
             value={tab}
@@ -598,19 +723,32 @@ const TrainingStates = ({
                 value: 'errors'
               }
             ]}
+            data-testid="dataset-detail-collection-card-training-states-row-tabs-1"
           />
           {tab === 'errors' && errorCounts > 0 && (
-            <Button variant={'whiteBase'} size="sm" isLoading={retrying} onClick={handleRetryAll}>
+            <Button
+              variant={'whiteBase'}
+              size="sm"
+              isLoading={retrying}
+              onClick={handleRetryAll}
+              data-testid="dataset-detail-collection-card-training-states-retry-all-btn"
+            >
               {t('dataset:retry_all')}
             </Button>
           )}
         </Flex>
-        {tab === 'states' && trainingDetail && <ProgressView trainingDetail={trainingDetail} />}
+        {tab === 'states' && trainingDetail && (
+          <ProgressView
+            trainingDetail={trainingDetail}
+            data-testid="dataset-detail-collection-card-training-states-progressview-"
+          />
+        )}
         {tab === 'errors' && (
           <ErrorView
             datasetId={datasetId}
             collectionId={collectionId}
             refreshTrainingDetail={refreshTrainingDetail}
+            data-testid="dataset-detail-collection-card-training-states-errorview-el-"
           />
         )}
       </ModalBody>

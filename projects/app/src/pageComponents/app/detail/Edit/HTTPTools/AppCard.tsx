@@ -20,10 +20,27 @@ const AppCard = () => {
 
   return (
     <>
-      <Box px={[4, 6]} py={4} position={'relative'}>
-        <Flex alignItems={'center'}>
-          <Avatar src={appDetail.avatar} borderRadius={'md'} w={'28px'} />
-          <Box ml={3} fontWeight={'bold'} fontSize={'md'} flex={'1 0 0'} color={'myGray.900'}>
+      <Box
+        px={[4, 6]}
+        py={4}
+        position={'relative'}
+        data-testid="app-detail-edit-httptools-app-card-box-1"
+      >
+        <Flex alignItems={'center'} data-testid="app-detail-edit-httptools-app-card-flex-1">
+          <Avatar
+            src={appDetail.avatar}
+            borderRadius={'md'}
+            w={'28px'}
+            data-testid="app-detail-edit-httptools-app-card-avatar-1"
+          />
+          <Box
+            ml={3}
+            fontWeight={'bold'}
+            fontSize={'md'}
+            flex={'1 0 0'}
+            color={'myGray.900'}
+            data-testid="app-detail-edit-httptools-app-card-box-2"
+          >
             {appDetail.name}
           </Box>
         </Flex>
@@ -36,16 +53,24 @@ const AppCard = () => {
           color={'myGray.600'}
           fontSize={'xs'}
           minH={'46px'}
+          data-testid="app-detail-edit-httptools-app-card-box-3"
         >
           {appDetail.intro || t('common:core.app.tip.Add a intro to app')}
         </Box>
-        <HStack alignItems={'center'}>
+        <HStack alignItems={'center'} data-testid="app-detail-edit-httptools-app-card-hstack-1">
           {appDetail.permission.hasManagePer && (
             <Button
               size={['sm', 'md']}
               variant={'whitePrimary'}
-              leftIcon={<MyIcon name={'common/settingLight'} w={'16px'} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/settingLight'}
+                  w={'16px'}
+                  data-testid="app-detail-edit-httptools-app-card-icon-1"
+                />
+              }
               onClick={onOpenInfoEdit}
+              data-testid="app-detail-edit-httptools-app-card-open-info-edit-btn"
             >
               {t('common:Setting')}
             </Button>
@@ -57,7 +82,13 @@ const AppCard = () => {
                 <IconButton
                   variant={'whitePrimary'}
                   size={['smSquare', 'mdSquare']}
-                  icon={<MyIcon name={'more'} w={'1rem'} />}
+                  icon={
+                    <MyIcon
+                      name={'more'}
+                      w={'1rem'}
+                      data-testid="app-detail-edit-httptools-app-card-icon-2"
+                    />
+                  }
                   aria-label={''}
                 />
               }
@@ -75,10 +106,15 @@ const AppCard = () => {
               ]}
             />
           )}
-          <Box flex={1} />
+          <Box flex={1} data-testid="app-detail-edit-httptools-app-card-box-4" />
         </HStack>
       </Box>
-      {TeamTagsSet && <TagsEditModal onClose={() => setTeamTagsSet(undefined)} />}
+      {TeamTagsSet && (
+        <TagsEditModal
+          onClose={() => setTeamTagsSet(undefined)}
+          data-testid="app-detail-edit-httptools-app-card-tagseditmodal-modal-1"
+        />
+      )}
     </>
   );
 };

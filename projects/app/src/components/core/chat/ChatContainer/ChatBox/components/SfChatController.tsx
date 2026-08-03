@@ -107,12 +107,23 @@ const ChatController = ({
 
   return (
     <>
-      <Flex alignItems={'center'} gap={2}>
+      <Flex
+        alignItems={'center'}
+        gap={2}
+        data-testid="core-chat-chat-container-chat-box-components-sf-chat-control"
+      >
         {/* 调试操作区域 - 图标+文字格式，显示在前 */}
         {showDebugSection && (
           <>
-            <Flex alignItems={'center'} gap={1}>
-              <MyTooltip label={t('common:core.chat.response.Read complete response')}>
+            <Flex
+              alignItems={'center'}
+              gap={1}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-2"
+            >
+              <MyTooltip
+                label={t('common:core.chat.response.Read complete response')}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-3"
+              >
                 <Flex
                   alignItems={'center'}
                   gap={'4px'}
@@ -125,13 +136,23 @@ const ChatController = ({
                   fontSize={'xs'}
                   _hover={{ color: 'primary.600', borderColor: 'primary.300' }}
                   onClick={handleViewDetail}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-4"
                 >
-                  <MyIcon name={'common/userInfo'} w={'12px'} />
-                  <Box>{t('common:Detail')}</Box>
+                  <MyIcon
+                    name={'common/userInfo'}
+                    w={'12px'}
+                    data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-5"
+                  />
+                  <Box data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-6">
+                    {t('common:Detail')}
+                  </Box>
                 </Flex>
               </MyTooltip>
               {!!onCorrectError && (
-                <MyTooltip label={t('app:chat_item_correct_error')}>
+                <MyTooltip
+                  label={t('app:chat_item_correct_error')}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-7"
+                >
                   <Flex
                     alignItems={'center'}
                     gap={'4px'}
@@ -144,56 +165,86 @@ const ChatController = ({
                     fontSize={'xs'}
                     _hover={{ color: 'primary.600', borderColor: 'primary.300' }}
                     onClick={onCorrectError}
+                    data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-8"
                   >
-                    <MyIcon name={'kbTest'} w={'12px'} />
-                    <Box>{t('app:chat_item_correct_error')}</Box>
+                    <MyIcon
+                      name={'kbTest'}
+                      w={'12px'}
+                      data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-9"
+                    />
+                    <Box data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-10">
+                      {t('app:chat_item_correct_error')}
+                    </Box>
                   </Flex>
                 </MyTooltip>
               )}
             </Flex>
             {/* 分隔线 */}
-            <Box w={'1px'} h={'14px'} bg={'myGray.200'} flexShrink={0} />
+            <Box
+              w={'1px'}
+              h={'14px'}
+              bg={'myGray.200'}
+              flexShrink={0}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-11"
+            />
           </>
         )}
 
         {/* 用户操作区域 - 单图标格式 */}
-        <Flex {...controlContainerStyle} alignItems={'center'} gap={'4px'}>
-          <MyTooltip label={t('common:Copy')}>
+        <Flex
+          {...controlContainerStyle}
+          alignItems={'center'}
+          gap={'4px'}
+          data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-12"
+        >
+          <MyTooltip
+            label={t('common:Copy')}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-13"
+          >
             <MyIcon
               {...controlIconStyle}
               name={'copy'}
               _hover={{ color: 'primary.600', borderColor: 'primary.300' }}
               onClick={() => copyData(chatText)}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-14"
             />
           </MyTooltip>
           {!!onRetry && !isChatting && chatType !== 'log' && (
-            <MyTooltip label={t('common:core.chat.retry')}>
+            <MyTooltip
+              label={t('common:core.chat.retry')}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-15"
+            >
               <MyIcon
                 {...controlIconStyle}
                 name={'common/retryLight'}
                 _hover={{ color: 'primary.600', borderColor: 'primary.300' }}
                 onClick={onRetry}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-16"
               />
             </MyTooltip>
           )}
           {!!onDelete && !isChatting && chatType !== 'log' && (
-            <MyTooltip label={t('common:Delete')}>
+            <MyTooltip
+              label={t('common:Delete')}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-17"
+            >
               <MyIcon
                 {...controlIconStyle}
                 name={'delete'}
                 _hover={{ color: 'primary.600', borderColor: 'primary.300' }}
                 onClick={onDelete}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-18"
               />
             </MyTooltip>
           )}
           {/* {!!onMark && !isAssistantType && (
-            <MyTooltip label={t('common:core.chat.Mark')}>
+            <MyTooltip label={t('common:core.chat.Mark')} data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-19">
               <MyIcon
                 {...controlIconStyle}
                 name={'core/app/markLight'}
                 _hover={{ color: 'primary.600', borderColor: 'primary.300' }}
                 onClick={onMark}
-              />
+               data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-20"/>
             </MyTooltip>
           )} */}
           {isAIMsg && (
@@ -202,12 +253,16 @@ const ChatController = ({
               {isLogMode ? (
                 <>
                   {!!chat.userGoodFeedback && (
-                    <Box position={'relative'}>
+                    <Box
+                      position={'relative'}
+                      data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-21"
+                    >
                       <MyIcon
                         {...controlIconStyle}
                         color={'green.500'}
                         name={'core/chat/feedback/goodLight'}
                         cursor={'not-allowed'}
+                        data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-22"
                       />
                       {!chat.isFeedbackRead && (
                         <Box
@@ -219,18 +274,23 @@ const ChatController = ({
                           bg={'red.500'}
                           borderRadius={'full'}
                           border={'1px solid white'}
+                          data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-23"
                         />
                       )}
                     </Box>
                   )}
 
                   {!!chat.userBadFeedback && (
-                    <Box position={'relative'}>
+                    <Box
+                      position={'relative'}
+                      data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-24"
+                    >
                       <MyIcon
                         {...controlIconStyle}
                         color={'yellow.500'}
                         name={'core/chat/feedback/badLight'}
                         cursor={'not-allowed'}
+                        data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-25"
                       />
                       {!chat.isFeedbackRead && (
                         <Box
@@ -242,6 +302,7 @@ const ChatController = ({
                           bg={'red.500'}
                           borderRadius={'full'}
                           border={'1px solid white'}
+                          data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-26"
                         />
                       )}
                     </Box>
@@ -263,6 +324,7 @@ const ChatController = ({
                           })}
                       name={'core/chat/feedback/goodLight'}
                       onClick={onAddUserLike}
+                      data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-27"
                     />
                   )}
                   {!!onAddUserDislike && (
@@ -279,6 +341,7 @@ const ChatController = ({
                           })}
                       name={'core/chat/feedback/badLight'}
                       onClick={onAddUserDislike}
+                      data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-28"
                     />
                   )}
                 </>
@@ -296,6 +359,7 @@ const ChatController = ({
             colorSchema="green"
             border={'none'}
             borderRadius={'22px'}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-29"
           >
             {t('app:chat_item_optimized')}
           </MyTag>
@@ -315,6 +379,7 @@ const ChatController = ({
                   _hover={{ color: 'primary.600' }}
                   isLoading={isLoadingOnToggleFeedbackReadStatus}
                   onClick={requestOnToggleFeedbackReadStatus}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-30"
                 >
                   {t('chat:log.feedback.read')}
                 </Button>
@@ -326,6 +391,7 @@ const ChatController = ({
                   h={'22px'}
                   isLoading={isLoadingOnToggleFeedbackReadStatus}
                   onClick={requestOnToggleFeedbackReadStatus}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-31"
                 >
                   {t('chat:log.feedback.mark_as_read')}
                 </Button>
@@ -338,6 +404,7 @@ const ChatController = ({
                   h={'22px'}
                   onClick={onToggleFeedbackContent}
                   color={'primary.600'}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-32"
                 >
                   {t('chat:log.feedback.show_feedback')}
                 </Button>
@@ -355,6 +422,7 @@ const ChatController = ({
           appId={appId}
           chatId={chatId}
           outLinkAuthData={outLinkAuthData}
+          data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-33"
         />
       )}
       {isOpenDetailModal && !isAssistantType && (
@@ -362,6 +430,7 @@ const ChatController = ({
           dataId={chat.dataId}
           chatTime={chat.time || new Date()}
           onClose={onCloseDetailModal}
+          data-testid="core-chat-chat-container-chat-box-components-sf-chat-co-34"
         />
       )}
     </>

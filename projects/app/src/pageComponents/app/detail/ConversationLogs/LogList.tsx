@@ -71,66 +71,122 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
     if (!filters?.logKeys) return {};
 
     return {
-      [AppLogKeysEnum.SOURCE]: <Th key={AppLogKeysEnum.SOURCE}>{t('app:logs_keys_source')}</Th>,
+      [AppLogKeysEnum.SOURCE]: (
+        <Th key={AppLogKeysEnum.SOURCE} data-testid="app-detail-conversation-logs-log-list-th-1">
+          {t('app:logs_keys_source')}
+        </Th>
+      ),
       [AppLogKeysEnum.CREATED_TIME]: (
-        <Th key={AppLogKeysEnum.CREATED_TIME}>{t('app:logs_keys_createdTime')}</Th>
+        <Th
+          key={AppLogKeysEnum.CREATED_TIME}
+          data-testid="app-detail-conversation-logs-log-list-th-2"
+        >
+          {t('app:logs_keys_createdTime')}
+        </Th>
       ),
       [AppLogKeysEnum.LAST_CONVERSATION_TIME]: (
-        <Th key={AppLogKeysEnum.LAST_CONVERSATION_TIME}>
+        <Th
+          key={AppLogKeysEnum.LAST_CONVERSATION_TIME}
+          data-testid="app-detail-conversation-logs-log-list-th-3"
+        >
           {t('app:logs_keys_lastConversationTime')}
         </Th>
       ),
-      [AppLogKeysEnum.USER]: <Th key={AppLogKeysEnum.USER}>{t('app:logs_chat_user')}</Th>,
+      [AppLogKeysEnum.USER]: (
+        <Th key={AppLogKeysEnum.USER} data-testid="app-detail-conversation-logs-log-list-th-4">
+          {t('app:logs_chat_user')}
+        </Th>
+      ),
       [AppLogKeysEnum.TITLE]: (
-        <Th w={'336px'} key={AppLogKeysEnum.TITLE}>
+        <Th
+          w={'336px'}
+          key={AppLogKeysEnum.TITLE}
+          data-testid="app-detail-conversation-logs-log-list-th-5"
+        >
           {t('app:logs_title')}
         </Th>
       ),
       [AppLogKeysEnum.MESSAGE_COUNT]: (
-        <Th key={AppLogKeysEnum.MESSAGE_COUNT}>{t('app:logs_message_total')}</Th>
+        <Th
+          key={AppLogKeysEnum.MESSAGE_COUNT}
+          data-testid="app-detail-conversation-logs-log-list-th-6"
+        >
+          {t('app:logs_message_total')}
+        </Th>
       ),
       [AppLogKeysEnum.FEEDBACK]: (
-        <Th key={AppLogKeysEnum.FEEDBACK}>{t('app:logs_keys_feedback')}</Th>
+        <Th key={AppLogKeysEnum.FEEDBACK} data-testid="app-detail-conversation-logs-log-list-th-7">
+          {t('app:logs_keys_feedback')}
+        </Th>
       ),
       [AppLogKeysEnum.OPTIMIZED_COUNT]: (
-        <Th key={AppLogKeysEnum.OPTIMIZED_COUNT}>{t('app:logs_keys_optimizedCount')}</Th>
+        <Th
+          key={AppLogKeysEnum.OPTIMIZED_COUNT}
+          data-testid="app-detail-conversation-logs-log-list-th-8"
+        >
+          {t('app:logs_keys_optimizedCount')}
+        </Th>
       ),
       [AppLogKeysEnum.RESPONSE_TIME]: (
-        <Th key={AppLogKeysEnum.RESPONSE_TIME}>{t('app:logs_response_time')}</Th>
+        <Th
+          key={AppLogKeysEnum.RESPONSE_TIME}
+          data-testid="app-detail-conversation-logs-log-list-th-9"
+        >
+          {t('app:logs_response_time')}
+        </Th>
       ),
       [AppLogKeysEnum.ERROR_COUNT]: (
-        <Th key={AppLogKeysEnum.ERROR_COUNT}>{t('app:logs_error_count')}</Th>
+        <Th
+          key={AppLogKeysEnum.ERROR_COUNT}
+          data-testid="app-detail-conversation-logs-log-list-th-10"
+        >
+          {t('app:logs_error_count')}
+        </Th>
       ),
       [AppLogKeysEnum.VERSION_NAME]: (
-        <Th key={AppLogKeysEnum.VERSION_NAME}>{t('app:logs_keys_versionName')}</Th>
+        <Th
+          key={AppLogKeysEnum.VERSION_NAME}
+          data-testid="app-detail-conversation-logs-log-list-th-11"
+        >
+          {t('app:logs_keys_versionName')}
+        </Th>
       )
     };
   }, [t, filters?.logKeys]);
 
   const getCellRenderMap = (item: AppLogsListItemType): Record<string, React.ReactNode> => ({
     [AppLogKeysEnum.SOURCE]: (
-      <Td key={AppLogKeysEnum.SOURCE}>
+      <Td key={AppLogKeysEnum.SOURCE} data-testid="app-detail-conversation-logs-log-list-td-1">
         {/* @ts-ignore */}
         {item.sourceName || t(ChatSourceMap[item.source]?.name) || item.source}
       </Td>
     ),
     [AppLogKeysEnum.CREATED_TIME]: (
-      <Td key={AppLogKeysEnum.CREATED_TIME}>
+      <Td
+        key={AppLogKeysEnum.CREATED_TIME}
+        data-testid="app-detail-conversation-logs-log-list-td-2"
+      >
         {dayjs(item.createTime).format('YYYY-MM-DD HH:mm:ss')}
       </Td>
     ),
     [AppLogKeysEnum.LAST_CONVERSATION_TIME]: (
-      <Td key={AppLogKeysEnum.LAST_CONVERSATION_TIME}>
+      <Td
+        key={AppLogKeysEnum.LAST_CONVERSATION_TIME}
+        data-testid="app-detail-conversation-logs-log-list-td-3"
+      >
         {dayjs(item.updateTime).format('YYYY-MM-DD HH:mm:ss')}
       </Td>
     ),
     [AppLogKeysEnum.USER]: (
-      <Td key={AppLogKeysEnum.USER}>
-        <Box>
+      <Td key={AppLogKeysEnum.USER} data-testid="app-detail-conversation-logs-log-list-td-4">
+        <Box data-testid="app-detail-conversation-logs-log-list-box-1">
           {item.source === 'share' ? (
             /* share 渠道：sourceMember（登录用户）优先于 outLinkUid（匿名回退） */
             item.sourceMember ? (
-              <UserBox sourceMember={item.sourceMember} />
+              <UserBox
+                sourceMember={item.sourceMember}
+                data-testid="app-detail-conversation-logs-log-list-userbox-box-1"
+              />
             ) : !!item.outLinkUid ? (
               item.outLinkUid
             ) : (
@@ -140,7 +196,12 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
           !!item.outLinkUid ? (
             item.outLinkUid
           ) : (
-            <Box maxW={'150px'} whiteSpace={'nowrap'} overflow={'hidden'}>
+            <Box
+              maxW={'150px'}
+              whiteSpace={'nowrap'}
+              overflow={'hidden'}
+              data-testid="app-detail-conversation-logs-log-list-box-2"
+            >
               {item.sourceMember?.name || '-'}
             </Box>
           )}
@@ -148,14 +209,31 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
       </Td>
     ),
     [AppLogKeysEnum.TITLE]: (
-      <Td w={'336px'} key={AppLogKeysEnum.TITLE} className="textEllipsis" maxW={'336px'}>
+      <Td
+        w={'336px'}
+        key={AppLogKeysEnum.TITLE}
+        className="textEllipsis"
+        maxW={'336px'}
+        data-testid="app-detail-conversation-logs-log-list-td-5"
+      >
         {item.customTitle || item.title}
       </Td>
     ),
-    [AppLogKeysEnum.MESSAGE_COUNT]: <Td key={AppLogKeysEnum.MESSAGE_COUNT}>{item.messageCount}</Td>,
+    [AppLogKeysEnum.MESSAGE_COUNT]: (
+      <Td
+        key={AppLogKeysEnum.MESSAGE_COUNT}
+        data-testid="app-detail-conversation-logs-log-list-td-6"
+      >
+        {item.messageCount}
+      </Td>
+    ),
     [AppLogKeysEnum.FEEDBACK]: (
-      <Td key={AppLogKeysEnum.FEEDBACK} w={'100px'}>
-        <Flex>
+      <Td
+        key={AppLogKeysEnum.FEEDBACK}
+        w={'100px'}
+        data-testid="app-detail-conversation-logs-log-list-td-7"
+      >
+        <Flex data-testid="app-detail-conversation-logs-log-list-flex-1">
           {!!item?.userGoodFeedbackCount && (
             <Flex
               mb={item?.userGoodFeedbackCount ? 1 : 0}
@@ -164,8 +242,15 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
               alignItems={'center'}
               justifyContent={'center'}
               borderRadius={'sm'}
+              data-testid="app-detail-conversation-logs-log-list-flex-2"
             >
-              <MyIcon mr={1} name={'core/chat/feedback/goodLight'} w={'16px'} color={'green.500'} />
+              <MyIcon
+                mr={1}
+                name={'core/chat/feedback/goodLight'}
+                w={'16px'}
+                color={'green.500'}
+                data-testid="app-detail-conversation-logs-log-list-icon-1"
+              />
               {item.userGoodFeedbackCount}
             </Flex>
           )}
@@ -177,8 +262,15 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
               alignSelf={'baseline'}
               justifyContent={'center'}
               borderRadius={'sm'}
+              data-testid="app-detail-conversation-logs-log-list-flex-3"
             >
-              <MyIcon color={'yellow.500'} mr={1} name={'core/chat/feedback/badLight'} w={'16px'} />
+              <MyIcon
+                color={'yellow.500'}
+                mr={1}
+                name={'core/chat/feedback/badLight'}
+                w={'16px'}
+                data-testid="app-detail-conversation-logs-log-list-icon-2"
+              />
               {item.userBadFeedbackCount}
             </Flex>
           )}
@@ -187,33 +279,65 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
       </Td>
     ),
     [AppLogKeysEnum.OPTIMIZED_COUNT]: (
-      <Td key={AppLogKeysEnum.OPTIMIZED_COUNT}>{item.correctionCount || 0}</Td>
+      <Td
+        key={AppLogKeysEnum.OPTIMIZED_COUNT}
+        data-testid="app-detail-conversation-logs-log-list-td-8"
+      >
+        {item.correctionCount || 0}
+      </Td>
     ),
     [AppLogKeysEnum.RESPONSE_TIME]: (
-      <Td key={AppLogKeysEnum.RESPONSE_TIME}>
+      <Td
+        key={AppLogKeysEnum.RESPONSE_TIME}
+        data-testid="app-detail-conversation-logs-log-list-td-9"
+      >
         {item.averageResponseTime ? `${item.averageResponseTime.toFixed(2)}s` : '-'}
       </Td>
     ),
     [AppLogKeysEnum.ERROR_COUNT]: (
-      <Td key={AppLogKeysEnum.ERROR_COUNT}>{item.errorCount || '-'}</Td>
+      <Td
+        key={AppLogKeysEnum.ERROR_COUNT}
+        data-testid="app-detail-conversation-logs-log-list-td-10"
+      >
+        {item.errorCount || '-'}
+      </Td>
     ),
     [AppLogKeysEnum.VERSION_NAME]: (
-      <Td key={AppLogKeysEnum.VERSION_NAME}>{item.versionName || '-'}</Td>
+      <Td
+        key={AppLogKeysEnum.VERSION_NAME}
+        data-testid="app-detail-conversation-logs-log-list-td-11"
+      >
+        {item.versionName || '-'}
+      </Td>
     )
   });
 
   return (
-    <MyBox isLoading={isLoading} display={'flex'} flexDir={'column'} h={'full'}>
-      <TableContainer flex={'1 0 0'} overflowY={'auto'}>
-        <Table variant={'simple'} fontSize={'sm'}>
-          <Thead>
-            <Tr>
+    <MyBox
+      isLoading={isLoading}
+      display={'flex'}
+      flexDir={'column'}
+      h={'full'}
+      data-testid="app-detail-conversation-logs-log-list-box-1-1"
+    >
+      <TableContainer
+        flex={'1 0 0'}
+        overflowY={'auto'}
+        data-testid="app-detail-conversation-logs-log-list-table-container-1"
+      >
+        <Table
+          variant={'simple'}
+          fontSize={'sm'}
+          data-testid="app-detail-conversation-logs-log-list-table-1"
+        >
+          <Thead data-testid="app-detail-conversation-logs-log-list-thead-1">
+            <Tr data-testid="app-detail-conversation-logs-log-list-tr-1">
               {filters?.logKeys
                 .filter((logKey) => logKey.enable)
                 .map((logKey) => HeaderRenderMap[logKey.key])}
             </Tr>
           </Thead>
-          <Tbody fontSize={'xs'}>
+          <Tbody fontSize={'xs'} data-testid="app-detail-conversation-logs-log-list-tbody-1">
             {logs?.map((item) => {
               const cellRenderMap = getCellRenderMap(item as any);
               return (
@@ -223,6 +347,7 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
                   cursor={'pointer'}
                   title={t('common:core.view_chat_detail')}
                   onClick={() => setDetailLogsId(item.chatId)}
+                  data-testid="app-detail-conversation-logs-log-list-tr-2"
                 >
                   {filters?.logKeys
                     .filter((logKey) => logKey.enable)
@@ -233,12 +358,19 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
           </Tbody>
         </Table>
         {(!logs || logs.length === 0) && !isLoading && (
-          <EmptyTip text={t('app:logs_empty')}></EmptyTip>
+          <EmptyTip
+            text={t('app:logs_empty')}
+            data-testid="app-detail-conversation-logs-log-list-empty-tip-1"
+          ></EmptyTip>
         )}
       </TableContainer>
 
-      <Flex mt={3} justifyContent={'center'}>
-        <Pagination />
+      <Flex
+        mt={3}
+        justifyContent={'center'}
+        data-testid="app-detail-conversation-logs-log-list-flex-4"
+      >
+        <Pagination data-testid="app-detail-conversation-logs-log-list-pagination-el-1" />
       </Flex>
 
       {!!detailLogsId && (
@@ -249,6 +381,7 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
           onClose={() => {
             setDetailLogsId(undefined);
           }}
+          data-testid="app-detail-conversation-logs-log-list-detaillogsmodal-modal-"
         />
       )}
     </MyBox>

@@ -104,19 +104,29 @@ const EvaluationDimensions = ({ Tab }: { Tab: React.ReactNode }) => {
 
   return (
     <>
-      <Flex alignItems={'center'}>
+      <Flex alignItems={'center'} data-testid="dashboard-evaluation-dimension-index-flex-1">
         {Tab}
-        <Box flex={1} />
-        <HStack spacing={4} flexShrink={0}>
-          <InputGroup w={'250px'}>
-            <InputLeftElement>
-              <MyIcon name={'common/searchLight'} w={'16px'} color={'myGray.500'} />
+        <Box flex={1} data-testid="dashboard-evaluation-dimension-index-box-1" />
+        <HStack
+          spacing={4}
+          flexShrink={0}
+          data-testid="dashboard-evaluation-dimension-index-hstack-1"
+        >
+          <InputGroup w={'250px'} data-testid="dashboard-evaluation-dimension-index-input-group-1">
+            <InputLeftElement data-testid="dashboard-evaluation-dimension-index-inputleftelement-in">
+              <MyIcon
+                name={'common/searchLight'}
+                w={'16px'}
+                color={'myGray.500'}
+                data-testid="dashboard-evaluation-dimension-index-icon-1"
+              />
             </InputLeftElement>
             <Input
               placeholder={t('dashboard_evaluation:search_dimension')}
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
               bg={'white'}
+              data-testid="dashboard-evaluation-dimension-index-input-1"
             />
           </InputGroup>
           <Button
@@ -126,26 +136,51 @@ const EvaluationDimensions = ({ Tab }: { Tab: React.ReactNode }) => {
             h={9}
             px={4}
             flexShrink={0}
-            leftIcon={<MyIcon name={'common/addLight'} w={4} />}
+            leftIcon={
+              <MyIcon
+                name={'common/addLight'}
+                w={4}
+                data-testid="dashboard-evaluation-dimension-index-icon-2"
+              />
+            }
+            data-testid="dashboard-evaluation-dimension-index-btn-1"
           >
             {t('dashboard_evaluation:create_dimension')}
           </Button>
         </HStack>
       </Flex>
 
-      <MyBox flex={'1 0 0'} h={0} isLoading={isLoading}>
-        <TableContainer h={'100%'} overflowY={'auto'} fontSize={'sm'}>
-          <Table>
-            <Thead>
-              <Tr>
-                <Th>{t('dashboard_evaluation:dimension_name')}</Th>
-                <Th>{t('dashboard_evaluation:description')}</Th>
-                <Th>{t('dashboard_evaluation:create_update_time')}</Th>
-                <Th>{t('dashboard_evaluation:creator')}</Th>
-                <Th></Th>
+      <MyBox
+        flex={'1 0 0'}
+        h={0}
+        isLoading={isLoading}
+        data-testid="dashboard-evaluation-dimension-index-box-1-1"
+      >
+        <TableContainer
+          h={'100%'}
+          overflowY={'auto'}
+          fontSize={'sm'}
+          data-testid="dashboard-evaluation-dimension-index-table-container-1"
+        >
+          <Table data-testid="dashboard-evaluation-dimension-index-table-1">
+            <Thead data-testid="dashboard-evaluation-dimension-index-thead-1">
+              <Tr data-testid="dashboard-evaluation-dimension-index-tr-1">
+                <Th data-testid="dashboard-evaluation-dimension-index-th-1">
+                  {t('dashboard_evaluation:dimension_name')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-dimension-index-th-2">
+                  {t('dashboard_evaluation:description')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-dimension-index-th-3">
+                  {t('dashboard_evaluation:create_update_time')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-dimension-index-th-4">
+                  {t('dashboard_evaluation:creator')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-dimension-index-th-5"></Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="dashboard-evaluation-dimension-index-tbody-1">
               {filteredDimensions.map((dimension) => (
                 <Tr
                   key={dimension._id}
@@ -161,43 +196,67 @@ const EvaluationDimensions = ({ Tab }: { Tab: React.ReactNode }) => {
                         }
                       : undefined
                   }
+                  data-testid="dashboard-evaluation-dimension-index-tr-2"
                 >
-                  <Td>
-                    <HStack spacing={2}>
-                      <Text>{dimension.name}</Text>
+                  <Td data-testid="dashboard-evaluation-dimension-index-td-1">
+                    <HStack spacing={2} data-testid="dashboard-evaluation-dimension-index-hstack-2">
+                      <Text data-testid="dashboard-evaluation-dimension-index-text-1">
+                        {dimension.name}
+                      </Text>
                       {dimension.type === EvalMetricTypeEnum.Builtin && (
-                        <MyTag colorSchema="gray">{t('dashboard_evaluation:builtin')}</MyTag>
+                        <MyTag
+                          colorSchema="gray"
+                          data-testid="dashboard-evaluation-dimension-index-tag-1"
+                        >
+                          {t('dashboard_evaluation:builtin')}
+                        </MyTag>
                       )}
                     </HStack>
                   </Td>
-                  <Td>{dimension.description || '-'}</Td>
-                  <Td>
+                  <Td data-testid="dashboard-evaluation-dimension-index-td-2">
+                    {dimension.description || '-'}
+                  </Td>
+                  <Td data-testid="dashboard-evaluation-dimension-index-td-3">
                     {dimension.type === EvalMetricTypeEnum.Builtin ? (
-                      <Box>-</Box>
+                      <Box data-testid="dashboard-evaluation-dimension-index-box-2">-</Box>
                     ) : (
                       <>
-                        <Box>{format(new Date(dimension.createTime), 'yyyy-MM-dd HH:mm:ss')}</Box>
-                        <Box>{format(new Date(dimension.updateTime), 'yyyy-MM-dd HH:mm:ss')}</Box>
+                        <Box data-testid="dashboard-evaluation-dimension-index-box-3">
+                          {format(new Date(dimension.createTime), 'yyyy-MM-dd HH:mm:ss')}
+                        </Box>
+                        <Box data-testid="dashboard-evaluation-dimension-index-box-4">
+                          {format(new Date(dimension.updateTime), 'yyyy-MM-dd HH:mm:ss')}
+                        </Box>
                       </>
                     )}
                   </Td>
-                  <Td>
+                  <Td data-testid="dashboard-evaluation-dimension-index-td-4">
                     {dimension.sourceMember?.name ? (
-                      <Flex alignItems={'center'} gap={1.5}>
+                      <Flex
+                        alignItems={'center'}
+                        gap={1.5}
+                        data-testid="dashboard-evaluation-dimension-index-flex-2"
+                      >
                         <Avatar
                           src={dimension.sourceMember?.avatar}
                           w={5}
                           borderRadius={'full'}
                           border={'1px solid'}
                           borderColor={'myGray.200'}
+                          data-testid="dashboard-evaluation-dimension-index-avatar-1"
                         />
-                        <Box>{dimension.sourceMember.name}</Box>
+                        <Box data-testid="dashboard-evaluation-dimension-index-box-5">
+                          {dimension.sourceMember.name}
+                        </Box>
                       </Flex>
                     ) : (
-                      <Box>-</Box>
+                      <Box data-testid="dashboard-evaluation-dimension-index-box-6">-</Box>
                     )}
                   </Td>
-                  <Td onClick={(e) => e.stopPropagation()}>
+                  <Td
+                    onClick={(e) => e.stopPropagation()}
+                    data-testid="dashboard-evaluation-dimension-index-td-5"
+                  >
                     {dimension.type === EvalMetricTypeEnum.Custom && (
                       <MyIconButton
                         icon="delete"
@@ -213,6 +272,7 @@ const EvaluationDimensions = ({ Tab }: { Tab: React.ReactNode }) => {
                             customContent: t('dashboard_evaluation:confirm_delete_dimension')
                           })()
                         }
+                        data-testid="dashboard-evaluation-dimension-index-delete-icon-btn"
                       />
                     )}
                   </Td>
@@ -221,12 +281,16 @@ const EvaluationDimensions = ({ Tab }: { Tab: React.ReactNode }) => {
             </Tbody>
           </Table>
           {filteredDimensions.length === 0 && (
-            <EmptyTip text={t('dashboard_evaluation:no_data')} pt={'30vh'} />
+            <EmptyTip
+              text={t('dashboard_evaluation:no_data')}
+              pt={'30vh'}
+              data-testid="dashboard-evaluation-dimension-index-empty-tip-1"
+            />
           )}
         </TableContainer>
       </MyBox>
 
-      <ConfirmModal />
+      <ConfirmModal data-testid="dashboard-evaluation-dimension-index-confirm-modal-1" />
     </>
   );
 };

@@ -50,10 +50,17 @@ const MyTextarea = React.forwardRef<HTMLTextAreaElement, Props>(function MyTexta
         showResize={!autoHeight}
         {...childProps}
         onOpenModal={onOpen}
+        data-testid="common-textarea-my-textarea-index-editor-editor-1"
       />
       {isOpen && (
-        <MyModal iconSrc={iconSrc} title={title} isOpen onClose={onClose}>
-          <ModalBody>
+        <MyModal
+          iconSrc={iconSrc}
+          title={title}
+          isOpen
+          onClose={onClose}
+          data-testid="common-textarea-my-textarea-index-modal-1"
+        >
+          <ModalBody data-testid="common-textarea-my-textarea-index-modal-body-1">
             <Editor
               textareaRef={ModalTextareaRef}
               onChange={onChange}
@@ -62,9 +69,10 @@ const MyTextarea = React.forwardRef<HTMLTextAreaElement, Props>(function MyTexta
               minH={500}
               minW={['100%', '512px']}
               showResize={false}
+              data-testid="common-textarea-my-textarea-index-editor-editor-2"
             />
           </ModalBody>
-          <ModalFooter>
+          <ModalFooter data-testid="common-textarea-my-textarea-index-modal-footer-1">
             <Button
               onClick={() => {
                 if (ModalTextareaRef.current && TextareaRef.current) {
@@ -73,6 +81,7 @@ const MyTextarea = React.forwardRef<HTMLTextAreaElement, Props>(function MyTexta
 
                 onClose();
               }}
+              data-testid="common-textarea-my-textarea-index-btn-1"
             >
               {t('common:Confirm')}
             </Button>
@@ -123,8 +132,8 @@ const Editor = React.memo(function Editor({
   }, []);
 
   return (
-    <Box h={'100%'} w={'100%'}>
-      <Box position={'relative'}>
+    <Box h={'100%'} w={'100%'} data-testid="common-textarea-my-textarea-index-box-1">
+      <Box position={'relative'} data-testid="common-textarea-my-textarea-index-box-2">
         <Textarea
           ref={textareaRef}
           maxW={'100%'}
@@ -143,6 +152,7 @@ const Editor = React.memo(function Editor({
           maxH={`${maxH}px`}
           minH={`${minH}px`}
           onChange={handleChange}
+          data-testid="common-textarea-my-textarea-index-textarea-1"
         />
         {onOpenModal &&
           maxH &&
@@ -155,9 +165,18 @@ const Editor = React.memo(function Editor({
               right={2}
               cursor={'pointer'}
               onClick={onOpenModal}
+              data-testid="common-textarea-my-textarea-index-box-3"
             >
-              <MyTooltip label={t('common:ui.textarea.Magnifying')}>
-                <MyIcon name={'common/fullScreenLight'} w={'14px'} color={'myGray.600'} />
+              <MyTooltip
+                label={t('common:ui.textarea.Magnifying')}
+                data-testid="common-textarea-my-textarea-index-tooltip-1"
+              >
+                <MyIcon
+                  name={'common/fullScreenLight'}
+                  w={'14px'}
+                  color={'myGray.600'}
+                  data-testid="common-textarea-my-textarea-index-icon-1"
+                />
               </MyTooltip>
             </Box>
           )}

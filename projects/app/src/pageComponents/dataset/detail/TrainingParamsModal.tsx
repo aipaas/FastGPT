@@ -134,19 +134,31 @@ const AdjustTrainingParamsModal = ({
     tipKey: string,
     promptType?: PromptType
   ) => (
-    <HStack flex={'1'} spacing={1}>
-      <MyTooltip label={!feConfigs?.isPlus ? t('common:commercial_function_tip') : ''}>
+    <HStack flex={'1'} spacing={1} data-testid="dataset-detail-training-params-modal-hstack-1">
+      <MyTooltip
+        label={!feConfigs?.isPlus ? t('common:commercial_function_tip') : ''}
+        data-testid="dataset-detail-training-params-modal-tooltip-1"
+      >
         <Checkbox
           isDisabled={!feConfigs?.isPlus}
           isChecked={indexes[type]}
           onChange={(e) => handleIndexChange(type, e.target.checked)}
+          data-testid="dataset-detail-training-params-modal-checkbox-1"
         >
-          <FormLabel>{t(labelKey)}</FormLabel>
+          <FormLabel data-testid="dataset-detail-training-params-modal-form-label-1">
+            {t(labelKey)}
+          </FormLabel>
         </Checkbox>
       </MyTooltip>
-      <QuestionTip label={t(tipKey)} />
+      <QuestionTip
+        label={t(tipKey)}
+        data-testid="dataset-detail-training-params-modal-question-tip-1"
+      />
       {promptType && (
-        <MyTooltip label={t('dataset:config_prompt')}>
+        <MyTooltip
+          label={t('dataset:config_prompt')}
+          data-testid="dataset-detail-training-params-modal-tooltip-2"
+        >
           <MyIcon
             name={'common/settingLight'}
             w={'16px'}
@@ -154,6 +166,7 @@ const AdjustTrainingParamsModal = ({
             color={feConfigs?.isPlus ? 'myGray.500' : 'myGray.300'}
             _hover={{ color: feConfigs?.isPlus ? 'primary.500' : 'myGray.300' }}
             onClick={() => feConfigs?.isPlus && handleOpenConfigPrompt(promptType)}
+            data-testid="dataset-detail-training-params-modal-icon-1"
           />
         </MyTooltip>
       )}
@@ -170,14 +183,23 @@ const AdjustTrainingParamsModal = ({
         onClose={onClose}
         w={'500px'}
         h={'auto'}
+        data-testid="dataset-detail-training-params-modal-modal-1"
       >
-        <ModalBody py={6} px={8}>
-          <Box fontSize={'sm'} fontWeight={500} color={'myGray.900'}>
-            <Box mb={3}>{t('dataset:enhanced_indexes')}</Box>
+        <ModalBody py={6} px={8} data-testid="dataset-detail-training-params-modal-modal-body-1">
+          <Box
+            fontSize={'sm'}
+            fontWeight={500}
+            color={'myGray.900'}
+            data-testid="dataset-detail-training-params-modal-box-1"
+          >
+            <Box mb={3} data-testid="dataset-detail-training-params-modal-box-2">
+              {t('dataset:enhanced_indexes')}
+            </Box>
             <Grid
               gridTemplateColumns={i18n.language === 'en' ? '1fr' : '1fr 1fr'}
               rowGap={[1, 4]}
               columnGap={[3, 7]}
+              data-testid="dataset-detail-training-params-modal-grid-1"
             >
               {renderIndexOption(
                 'autoIndexes',
@@ -199,11 +221,20 @@ const AdjustTrainingParamsModal = ({
             </Grid>
           </Box>
         </ModalBody>
-        <ModalFooter>
-          <Button variant="whiteBase" mr={2} onClick={onClose}>
+        <ModalFooter data-testid="dataset-detail-training-params-modal-modal-footer-1">
+          <Button
+            variant="whiteBase"
+            mr={2}
+            onClick={onClose}
+            data-testid="dataset-detail-training-params-modal-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button onClick={handleConfirm} isLoading={isLoading}>
+          <Button
+            onClick={handleConfirm}
+            isLoading={isLoading}
+            data-testid="dataset-detail-training-params-modal-confirm-btn"
+          >
             {t('common:Confirm')}
           </Button>
         </ModalFooter>
@@ -216,6 +247,7 @@ const AdjustTrainingParamsModal = ({
           onClose={onCloseConfigPrompt}
           defaultValue={currentPromptValue}
           onConfirm={handleSavePrompt}
+          data-testid="dataset-detail-training-params-modal-configpromptmodal-modal"
         />
       )}
     </>

@@ -31,22 +31,38 @@ const RedeemCouponModal = ({
       onClose={onClose}
       iconSrc="support/account/coupon"
       title={t('account_info:redeem_coupon')}
+      data-testid="account-info-redeem-coupon-modal-modal-1"
     >
-      <ModalBody>
-        <Box fontWeight={500} color={'myGray.900'} mb={'1'}>
+      <ModalBody data-testid="account-info-redeem-coupon-modal-modal-body-1">
+        <Box
+          fontWeight={500}
+          color={'myGray.900'}
+          mb={'1'}
+          data-testid="account-info-redeem-coupon-modal-box-1"
+        >
           {t('account_info:redeem_coupon')}
         </Box>
         <Input
           placeholder={t('account_info:redeem_coupon')}
           value={couponCode}
           onChange={(e) => setCouponCode(e.target.value)}
+          data-testid="account-info-redeem-coupon-modal-input-1"
         />
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter data-testid="account-info-redeem-coupon-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="account-info-redeem-coupon-modal-close-btn"
+        >
           {t('account_info:cancel')}
         </Button>
-        <Button ml={2} isLoading={loading} onClick={() => redeemCouponAsync(couponCode)}>
+        <Button
+          ml={2}
+          isLoading={loading}
+          onClick={() => redeemCouponAsync(couponCode)}
+          data-testid="account-info-redeem-coupon-modal-btn-1"
+        >
           {t('account_info:confirm')}
         </Button>
       </ModalFooter>

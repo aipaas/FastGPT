@@ -13,6 +13,7 @@ const BgDecoration = (props: { hideBgImg?: boolean }) => {
       overflow="hidden"
       pointerEvents="none"
       zIndex={0}
+      data-testid="dashboard-bg-decoration-box-1"
     >
       {/* 主装饰图 */}
       {!props.hideBgImg && (
@@ -24,6 +25,7 @@ const BgDecoration = (props: { hideBgImg?: boolean }) => {
           h="255px"
           top="0"
           right="0"
+          data-testid="dashboard-bg-decoration-box-2"
         />
       )}
     </Box>

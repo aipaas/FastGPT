@@ -90,10 +90,26 @@ const EChartsCodeBlock = ({ code }: { code: string }) => {
   }, [width]);
 
   return (
-    <Box overflowX={'auto'} bg={'white'} borderRadius={'md'}>
-      <Box h={'400px'} w={`${width}px`} ref={chartRef} />
+    <Box
+      overflowX={'auto'}
+      bg={'white'}
+      borderRadius={'md'}
+      data-testid="markdown-img-echarts-code-block-box-1"
+    >
+      <Box
+        h={'400px'}
+        w={`${width}px`}
+        ref={chartRef}
+        data-testid="markdown-img-echarts-code-block-box-2"
+      />
       {!option && (
-        <Skeleton isLoaded={true} fadeDuration={2} h={'400px'} w={`${width}px`}></Skeleton>
+        <Skeleton
+          isLoaded={true}
+          fadeDuration={2}
+          h={'400px'}
+          w={`${width}px`}
+          data-testid="markdown-img-echarts-code-block-skeleton-el-1"
+        ></Skeleton>
       )}
     </Box>
   );

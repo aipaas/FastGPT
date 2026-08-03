@@ -79,56 +79,112 @@ const ConfigPerModal = ({
 
   return (
     <>
-      <MyModal isOpen onClose={onClose} title={t('common:permission.Permission config')}>
+      <MyModal
+        isOpen
+        onClose={onClose}
+        title={t('common:permission.Permission config')}
+        data-testid="support-permission-config-per-modal-index-modal-1"
+      >
         <CollaboratorContextProvider
           {...managePer}
           refetchResource={refetchResource}
           isInheritPermission={isInheritPermission}
           hasParent={hasParent}
+          data-testid="support-permission-config-per-modal-index-collaboratorcont"
         >
           {({ MemberListCard, onOpenManageModal, collaboratorList, refetchCollaboratorList }) => (
             <>
-              <ModalBody>
+              <ModalBody data-testid="support-permission-config-per-modal-index-modal-body-1">
                 {/* 资源信息 */}
-                <HStack>
-                  <Avatar src={avatar} w={'1.75rem'} borderRadius={'md'} />
-                  <Box>{name}</Box>
+                <HStack data-testid="support-permission-config-per-modal-index-hstack-1">
+                  <Avatar
+                    src={avatar}
+                    w={'1.75rem'}
+                    borderRadius={'md'}
+                    data-testid="support-permission-config-per-modal-index-avatar-1"
+                  />
+                  <Box data-testid="support-permission-config-per-modal-index-box-1">{name}</Box>
                 </HStack>
 
                 {/* 继承权限提示 */}
                 {!isInheritPermission && hasParent && (
-                  <Box mt={3}>
-                    <ResumeInherit onResume={resumeInheritPermission} />
+                  <Box mt={3} data-testid="support-permission-config-per-modal-index-box-2">
+                    <ResumeInherit
+                      onResume={resumeInheritPermission}
+                      data-testid="support-permission-config-per-modal-index-resumeinherit-el"
+                    />
                   </Box>
                 )}
 
                 {/* 生效范围 */}
                 {showEffectScope && (
-                  <Box mt={4}>
-                    <Box fontSize={'12px'} fontWeight={'medium'} mb={2} color={'myWhite.1000'}>
+                  <Box mt={4} data-testid="support-permission-config-per-modal-index-box-3">
+                    <Box
+                      fontSize={'12px'}
+                      fontWeight={'medium'}
+                      mb={2}
+                      color={'myWhite.1000'}
+                      data-testid="support-permission-config-per-modal-index-box-4"
+                    >
                       {t('common:permission.Effect scope')}
                     </Box>
                     <RadioGroup
                       value={localEffectScope}
                       onChange={(val) => setLocalEffectScope(val as PermissionEffectScopeEnum)}
+                      data-testid="support-permission-config-per-modal-index-radiogroup-group"
                     >
-                      <Stack spacing={1}>
-                        <Radio value={PermissionEffectScopeEnum.allChildren}>
-                          <Box fontSize={'12px'} py={2}>
-                            <Box as="span" fontWeight={500} color={'#111824'}>
+                      <Stack
+                        spacing={1}
+                        data-testid="support-permission-config-per-modal-index-stack-1"
+                      >
+                        <Radio
+                          value={PermissionEffectScopeEnum.allChildren}
+                          data-testid="support-permission-config-per-modal-index-radio-radio-1"
+                        >
+                          <Box
+                            fontSize={'12px'}
+                            py={2}
+                            data-testid="support-permission-config-per-modal-index-box-5"
+                          >
+                            <Box
+                              as="span"
+                              fontWeight={500}
+                              color={'#111824'}
+                              data-testid="support-permission-config-per-modal-index-box-6"
+                            >
                               {t('common:permission.All children scope')}
                             </Box>
-                            <Box as="span" color={'#666666'}>
+                            <Box
+                              as="span"
+                              color={'#666666'}
+                              data-testid="support-permission-config-per-modal-index-box-7"
+                            >
                               {t('common:permission.All children scope desc')}
                             </Box>
                           </Box>
                         </Radio>
-                        <Radio value={PermissionEffectScopeEnum.currentOnly}>
-                          <Box fontSize={'12px'} py={2}>
-                            <Box as="span" fontWeight={500} color={'#111824'}>
+                        <Radio
+                          value={PermissionEffectScopeEnum.currentOnly}
+                          data-testid="support-permission-config-per-modal-index-radio-radio-2"
+                        >
+                          <Box
+                            fontSize={'12px'}
+                            py={2}
+                            data-testid="support-permission-config-per-modal-index-box-8"
+                          >
+                            <Box
+                              as="span"
+                              fontWeight={500}
+                              color={'#111824'}
+                              data-testid="support-permission-config-per-modal-index-box-9"
+                            >
                               {t('common:permission.Current only scope')}
                             </Box>
-                            <Box as="span" color={'#666666'}>
+                            <Box
+                              as="span"
+                              color={'#666666'}
+                              data-testid="support-permission-config-per-modal-index-box-10"
+                            >
                               {t('common:permission.Current only scope desc')}
                             </Box>
                           </Box>
@@ -139,33 +195,65 @@ const ConfigPerModal = ({
                 )}
 
                 {/* 协作者管理 */}
-                <Box mt={4}>
+                <Box mt={4} data-testid="support-permission-config-per-modal-index-box-11">
                   <Flex
                     alignItems="center"
                     flexDirection="row"
                     justifyContent="space-between"
                     w="full"
+                    data-testid="support-permission-config-per-modal-index-flex-1"
                   >
-                    <Box fontSize={'xs'}>{t('common:permission.Collaborator')}</Box>
-                    <HStack spacing={2}>
+                    <Box
+                      fontSize={'xs'}
+                      data-testid="support-permission-config-per-modal-index-box-12"
+                    >
+                      {t('common:permission.Collaborator')}
+                    </Box>
+                    <HStack
+                      spacing={2}
+                      data-testid="support-permission-config-per-modal-index-hstack-2"
+                    >
                       {onChangeOwner && (
-                        <Button size="xs" variant="whitePrimary" onClick={onOpenChangeOwnerModal}>
+                        <Button
+                          size="xs"
+                          variant="whitePrimary"
+                          onClick={onOpenChangeOwnerModal}
+                          data-testid="support-permission-config-per-modal-index-open-change-owne"
+                        >
                           {t('common:permission.change_owner')}
                         </Button>
                       )}
-                      <Button size="xs" variant="whitePrimary" onClick={onOpenManageModal}>
+                      <Button
+                        size="xs"
+                        variant="whitePrimary"
+                        onClick={onOpenManageModal}
+                        data-testid="support-permission-config-per-modal-index-open-manage-moda"
+                      >
                         {t('common:permission.Manage')}
                       </Button>
                     </HStack>
                   </Flex>
-                  <MemberListCard mt={2} p={1.5} bg="myGray.100" borderRadius="md" />
+                  <MemberListCard
+                    mt={2}
+                    p={1.5}
+                    bg="myGray.100"
+                    borderRadius="md"
+                    data-testid="support-permission-config-per-modal-index-memberlistcard-l"
+                  />
                 </Box>
               </ModalBody>
 
-              <ModalFooter>
+              <ModalFooter data-testid="support-permission-config-per-modal-index-modal-footer-1">
                 {onConfirmPermission ? (
-                  <HStack spacing={3}>
-                    <Button variant="whiteBase" onClick={onClose}>
+                  <HStack
+                    spacing={3}
+                    data-testid="support-permission-config-per-modal-index-hstack-3"
+                  >
+                    <Button
+                      variant="whiteBase"
+                      onClick={onClose}
+                      data-testid="support-permission-config-per-modal-index-close-btn"
+                    >
                       {t('common:Cancel')}
                     </Button>
                     <Button
@@ -186,12 +274,17 @@ const ConfigPerModal = ({
                             });
                           });
                       }}
+                      data-testid="support-permission-config-per-modal-index-btn-1"
                     >
                       {t('common:Confirm')}
                     </Button>
                   </HStack>
                 ) : (
-                  <Button variant="whiteBase" onClick={onClose}>
+                  <Button
+                    variant="whiteBase"
+                    onClick={onClose}
+                    data-testid="support-permission-config-per-modal-index-close-btn-1"
+                  >
                     {t('common:Close')}
                   </Button>
                 )}
@@ -206,6 +299,7 @@ const ConfigPerModal = ({
                   avatar={avatar}
                   name={name}
                   onChangeOwner={onChangeOwner}
+                  data-testid="support-permission-config-per-modal-index-changeownermodal"
                 />
               )}
             </>

@@ -23,6 +23,7 @@ function IconButton({
         color: 'primary.600'
       }}
       {...props}
+      data-testid="account-team-org-manage-icon-button-icon-1"
     />
   );
 }

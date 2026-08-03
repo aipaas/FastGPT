@@ -106,7 +106,7 @@ const EvaluationTasks = ({ Tab }: { Tab: React.ReactNode }) => {
         searchKey: searchValue,
         appFilter
       },
-      EmptyTip: <EmptyTip />,
+      EmptyTip: <EmptyTip data-testid="dashboard-evaluation-task-index-empty-tip-1" />,
       refreshDeps: [searchValue, appFilter]
     }
   );
@@ -150,7 +150,11 @@ const EvaluationTasks = ({ Tab }: { Tab: React.ReactNode }) => {
       task.status === EvaluationStatusEnum.error &&
       task.statistics?.error === task.statistics?.total
     ) {
-      return <Box color={'red.600'}>{t('dashboard_evaluation:error')}</Box>;
+      return (
+        <Box color={'red.600'} data-testid="dashboard-evaluation-task-index-box-1">
+          {t('dashboard_evaluation:error')}
+        </Box>
+      );
     }
 
     // 2. 当状态为queuing或evaluating时，显示灰色的"评测中"
@@ -158,7 +162,11 @@ const EvaluationTasks = ({ Tab }: { Tab: React.ReactNode }) => {
       task.status === EvaluationStatusEnum.queuing ||
       task.status === EvaluationStatusEnum.evaluating
     ) {
-      return <Box color={'myGray.500'}>{t('dashboard_evaluation:evaluating')}</Box>;
+      return (
+        <Box color={'myGray.500'} data-testid="dashboard-evaluation-task-index-box-2">
+          {t('dashboard_evaluation:evaluating')}
+        </Box>
+      );
     }
 
     // 3. 其他场景判断summaryConfigs
@@ -166,7 +174,7 @@ const EvaluationTasks = ({ Tab }: { Tab: React.ReactNode }) => {
       // 如果summaryConfigs数组长度大于等于3，显示aggregateScore
       if (task.summaryData?.summaryConfigs.length >= 3) {
         return (
-          <Box color={'myGray.900'}>
+          <Box color={'myGray.900'} data-testid="dashboard-evaluation-task-index-box-3">
             {task.aggregateScore !== undefined ? formatScoreToPercentage(task.aggregateScore) : '-'}
           </Box>
         );
@@ -174,18 +182,27 @@ const EvaluationTasks = ({ Tab }: { Tab: React.ReactNode }) => {
 
       // summaryConfigs数组长度小于3，显示各个维度的分数（换行显示）
       return (
-        <Box color={'myGray.900'}>
+        <Box color={'myGray.900'} data-testid="dashboard-evaluation-task-index-box-4">
           {task.summaryData?.summaryConfigs.map((config, index) => {
             const builtinInfo = getBuiltinDimensionInfo(config.metricName);
             const displayName = builtinInfo?.name || config.metricName;
             const score = formatScoreToPercentage(config.score);
-            return <Box key={index}>{`${score}(${t(displayName)})`}</Box>;
+            return (
+              <Box
+                key={index}
+                data-testid="dashboard-evaluation-task-index-box-5"
+              >{`${score}(${t(displayName)})`}</Box>
+            );
           })}
         </Box>
       );
     }
 
-    return <Box color={'myGray.600'}>-</Box>;
+    return (
+      <Box color={'myGray.600'} data-testid="dashboard-evaluation-task-index-box-6">
+        -
+      </Box>
+    );
   };
 
   const handleDeleteTask = (evalId: string) => {
@@ -222,52 +239,94 @@ const EvaluationTasks = ({ Tab }: { Tab: React.ReactNode }) => {
 
   return (
     <>
-      <Flex alignItems={'center'}>
+      <Flex alignItems={'center'} data-testid="dashboard-evaluation-task-index-flex-1">
         {Tab}
-        <Box flex={1} />
-        <HStack spacing={4} flexShrink={0}>
-          <Box w={'250px'}>
-            <AppSelectWithAll value={appFilter} onSelect={setAppFilter} showAllOption={true} />
+        <Box flex={1} data-testid="dashboard-evaluation-task-index-box-7" />
+        <HStack spacing={4} flexShrink={0} data-testid="dashboard-evaluation-task-index-hstack-1">
+          <Box w={'250px'} data-testid="dashboard-evaluation-task-index-box-8">
+            <AppSelectWithAll
+              value={appFilter}
+              onSelect={setAppFilter}
+              showAllOption={true}
+              data-testid="dashboard-evaluation-task-index-appselectwithall-select-"
+            />
           </Box>
-          <InputGroup w={'205px'}>
-            <InputLeftElement>
-              <MyIcon name={'common/searchLight'} w={'16px'} color={'myGray.500'} />
+          <InputGroup w={'205px'} data-testid="dashboard-evaluation-task-index-input-group-1">
+            <InputLeftElement data-testid="dashboard-evaluation-task-index-inputleftelement-input-1">
+              <MyIcon
+                name={'common/searchLight'}
+                w={'16px'}
+                color={'myGray.500'}
+                data-testid="dashboard-evaluation-task-index-icon-1"
+              />
             </InputLeftElement>
             <Input
               placeholder={t('dashboard_evaluation:search_evaluation_task')}
               value={localSearchValue}
               onChange={(e) => handleSearch(e.target.value)}
               bg={'white'}
+              data-testid="dashboard-evaluation-task-index-input-1"
             />
           </InputGroup>
           <Button
             h={9}
             px={4}
             flexShrink={0}
-            leftIcon={<MyIcon name={'common/addLight'} w={4} />}
+            leftIcon={
+              <MyIcon
+                name={'common/addLight'}
+                w={4}
+                data-testid="dashboard-evaluation-task-index-icon-2"
+              />
+            }
             onClick={handleCreateNewTask}
+            data-testid="dashboard-evaluation-task-index-create-new-task-btn"
           >
             {t('dashboard_evaluation:create_new')}
           </Button>
         </HStack>
       </Flex>
 
-      <MyBox flex={'1 0 0'} h={0} isLoading={isLoading}>
-        <TableContainer h={'100%'} overflowY={'auto'} fontSize={'sm'}>
-          <Table>
-            <Thead>
-              <Tr>
-                <Th>{t('dashboard_evaluation:task_name_column')}</Th>
-                <Th>{t('dashboard_evaluation:progress_column')}</Th>
-                <Th>{t('dashboard_evaluation:evaluation_app_column')}</Th>
-                <Th>{t('dashboard_evaluation:app_version_column')}</Th>
-                <Th>{t('dashboard_evaluation:evaluation_result_column')}</Th>
-                <Th>{t('dashboard_evaluation:start_finish_time_column')}</Th>
-                <Th>{t('dashboard_evaluation:executor_column')}</Th>
-                <Th></Th>
+      <MyBox
+        flex={'1 0 0'}
+        h={0}
+        isLoading={isLoading}
+        data-testid="dashboard-evaluation-task-index-box-1-1"
+      >
+        <TableContainer
+          h={'100%'}
+          overflowY={'auto'}
+          fontSize={'sm'}
+          data-testid="dashboard-evaluation-task-index-table-container-1"
+        >
+          <Table data-testid="dashboard-evaluation-task-index-table-1">
+            <Thead data-testid="dashboard-evaluation-task-index-thead-1">
+              <Tr data-testid="dashboard-evaluation-task-index-tr-1">
+                <Th data-testid="dashboard-evaluation-task-index-th-1">
+                  {t('dashboard_evaluation:task_name_column')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-task-index-th-2">
+                  {t('dashboard_evaluation:progress_column')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-task-index-th-3">
+                  {t('dashboard_evaluation:evaluation_app_column')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-task-index-th-4">
+                  {t('dashboard_evaluation:app_version_column')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-task-index-th-5">
+                  {t('dashboard_evaluation:evaluation_result_column')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-task-index-th-6">
+                  {t('dashboard_evaluation:start_finish_time_column')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-task-index-th-7">
+                  {t('dashboard_evaluation:executor_column')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-task-index-th-8"></Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="dashboard-evaluation-task-index-tbody-1">
               {tasks.map((task) => (
                 <Tr
                   key={task._id}
@@ -281,23 +340,36 @@ const EvaluationTasks = ({ Tab }: { Tab: React.ReactNode }) => {
                       }
                     });
                   }}
+                  data-testid="dashboard-evaluation-task-index-tr-2"
                 >
-                  <Td>{task.name}</Td>
-                  <Td>
+                  <Td data-testid="dashboard-evaluation-task-index-td-1">{task.name}</Td>
+                  <Td data-testid="dashboard-evaluation-task-index-td-2">
                     {task.status === EvaluationStatusEnum.queuing && (
-                      <Box color={'myGray.600'}>{t(EvaluationStatusMap[task.status]?.name)}</Box>
+                      <Box color={'myGray.600'} data-testid="dashboard-evaluation-task-index-box-9">
+                        {t(EvaluationStatusMap[task.status]?.name)}
+                      </Box>
                     )}
                     {task.status === EvaluationStatusEnum.completed &&
                     task.statistics?.completed === task.statistics?.total ? (
-                      <Box color={'green.600'}>{t(EvaluationStatusMap[task.status]?.name)}</Box>
+                      <Box color={'green.600'} data-testid="dashboard-evaluation-task-index-box-10">
+                        {t(EvaluationStatusMap[task.status]?.name)}
+                      </Box>
                     ) : (
                       task.status !== EvaluationStatusEnum.queuing && (
-                        <HStack spacing={1}>
-                          <Box>
-                            <Box as="span" color={'myGray.900'}>
+                        <HStack spacing={1} data-testid="dashboard-evaluation-task-index-hstack-2">
+                          <Box data-testid="dashboard-evaluation-task-index-box-11">
+                            <Box
+                              as="span"
+                              color={'myGray.900'}
+                              data-testid="dashboard-evaluation-task-index-box-12"
+                            >
                               {task.statistics?.completed || 0}
                             </Box>
-                            <Box as="span" color={'myGray.600'}>
+                            <Box
+                              as="span"
+                              color={'myGray.600'}
+                              data-testid="dashboard-evaluation-task-index-box-13"
+                            >
                               /{task.statistics?.total || 0}
                             </Box>
                           </Box>
@@ -306,43 +378,72 @@ const EvaluationTasks = ({ Tab }: { Tab: React.ReactNode }) => {
                               label={t('dashboard_evaluation:error_data_tooltip', {
                                 count: task.statistics.error
                               })}
+                              data-testid="dashboard-evaluation-task-index-tooltip-1"
                             >
-                              <MyIcon name={'common/info'} w={'14px'} color={'red.600'} />
+                              <MyIcon
+                                name={'common/info'}
+                                w={'14px'}
+                                color={'red.600'}
+                                data-testid="dashboard-evaluation-task-index-icon-3"
+                              />
                             </MyTooltip>
                           )}
                         </HStack>
                       )
                     )}
                   </Td>
-                  <Td>
-                    <HStack>
-                      <Avatar src={task.target.config.avatar} borderRadius={'sm'} w={'1.5rem'} />
-                      <Box flex={'1 0 0'}>{task.target.config.appName}</Box>
+                  <Td data-testid="dashboard-evaluation-task-index-td-3">
+                    <HStack data-testid="dashboard-evaluation-task-index-hstack-3">
+                      <Avatar
+                        src={task.target.config.avatar}
+                        borderRadius={'sm'}
+                        w={'1.5rem'}
+                        data-testid="dashboard-evaluation-task-index-avatar-1"
+                      />
+                      <Box flex={'1 0 0'} data-testid="dashboard-evaluation-task-index-box-14">
+                        {task.target.config.appName}
+                      </Box>
                     </HStack>
                   </Td>
-                  <Td>{task.target.config.versionName || '-'}</Td>
-                  <Td>{renderEvaluationResult(task)}</Td>
-                  <Td>
-                    <Box>{format(new Date(task.createTime), 'yyyy-MM-dd HH:mm:ss')}</Box>
-                    <Box>
+                  <Td data-testid="dashboard-evaluation-task-index-td-4">
+                    {task.target.config.versionName || '-'}
+                  </Td>
+                  <Td data-testid="dashboard-evaluation-task-index-td-5">
+                    {renderEvaluationResult(task)}
+                  </Td>
+                  <Td data-testid="dashboard-evaluation-task-index-td-6">
+                    <Box data-testid="dashboard-evaluation-task-index-box-15">
+                      {format(new Date(task.createTime), 'yyyy-MM-dd HH:mm:ss')}
+                    </Box>
+                    <Box data-testid="dashboard-evaluation-task-index-box-16">
                       {task.finishTime
                         ? format(new Date(task.finishTime), 'yyyy-MM-dd HH:mm:ss')
                         : '-'}
                     </Box>
                   </Td>
-                  <Td>
-                    <Flex alignItems={'center'} gap={1.5}>
+                  <Td data-testid="dashboard-evaluation-task-index-td-7">
+                    <Flex
+                      alignItems={'center'}
+                      gap={1.5}
+                      data-testid="dashboard-evaluation-task-index-flex-2"
+                    >
                       <Avatar
                         src={task.sourceMember.avatar}
                         w={5}
                         borderRadius={'full'}
                         border={'1px solid'}
                         borderColor={'myGray.200'}
+                        data-testid="dashboard-evaluation-task-index-avatar-2"
                       />
-                      <Box>{task.sourceMember.name}</Box>
+                      <Box data-testid="dashboard-evaluation-task-index-box-17">
+                        {task.sourceMember.name}
+                      </Box>
                     </Flex>
                   </Td>
-                  <Td onClick={(e) => e.stopPropagation()}>
+                  <Td
+                    onClick={(e) => e.stopPropagation()}
+                    data-testid="dashboard-evaluation-task-index-td-8"
+                  >
                     <MyMenu
                       menuList={[
                         {
@@ -381,28 +482,41 @@ const EvaluationTasks = ({ Tab }: { Tab: React.ReactNode }) => {
                           ]
                         }
                       ]}
-                      Button={<MyIconButton icon={'more'} />}
+                      Button={
+                        <MyIconButton
+                          icon={'more'}
+                          data-testid="dashboard-evaluation-task-index-myiconbutton-el-1"
+                        />
+                      }
+                      data-testid="dashboard-evaluation-task-index-mymenu-menu-1"
                     />
                   </Td>
                 </Tr>
               ))}
             </Tbody>
           </Table>
-          {total === 0 && <EmptyTip text={t('dashboard_evaluation:no_data')} pt={'30vh'} />}
+          {total === 0 && (
+            <EmptyTip
+              text={t('dashboard_evaluation:no_data')}
+              pt={'30vh'}
+              data-testid="dashboard-evaluation-task-index-empty-tip-2"
+            />
+          )}
         </TableContainer>
       </MyBox>
 
-      <Flex mt={4} justifyContent="center">
-        <Pagination />
+      <Flex mt={4} justifyContent="center" data-testid="dashboard-evaluation-task-index-flex-3">
+        <Pagination data-testid="dashboard-evaluation-task-index-pagination-el-1" />
       </Flex>
 
-      <ConfirmModal />
-      <EditTitleModal />
+      <ConfirmModal data-testid="dashboard-evaluation-task-index-confirm-modal-1" />
+      <EditTitleModal data-testid="dashboard-evaluation-task-index-edittitlemodal-modal-1" />
       {isCreateModalOpen && (
         <CreateModal
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
           onSubmit={handleCreateTaskConfirm}
+          data-testid="dashboard-evaluation-task-index-createmodal-modal-1"
         />
       )}
     </>

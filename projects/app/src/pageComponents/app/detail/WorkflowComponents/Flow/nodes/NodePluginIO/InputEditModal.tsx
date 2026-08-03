@@ -180,10 +180,15 @@ const FieldEditModal = ({
       maxW={['90vw', '1078px']}
       w={'100%'}
       isCentered
+      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-io-inp"
     >
-      <Flex h={'560px'}>
-        <Stack p={8}>
-          <FormLabel color={'myGray.600'} fontWeight={'medium'}>
+      <Flex h={'560px'} data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-2">
+        <Stack p={8} data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-3">
+          <FormLabel
+            color={'myGray.600'}
+            fontWeight={'medium'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-4"
+          >
             {t('common:core.module.Input Type')}
           </FormLabel>
           <InputTypeSelector
@@ -197,6 +202,7 @@ const FieldEditModal = ({
                 setValue('defaultValue', '');
               }
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-5"
           />
         </Stack>
         <InputTypeConfig
@@ -208,6 +214,7 @@ const FieldEditModal = ({
           defaultValueType={defaultValueType}
           onSubmitSuccess={onSubmitSuccess}
           onSubmitError={onSubmitError}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-6"
         />
       </Flex>
     </MyModal>

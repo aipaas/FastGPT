@@ -109,12 +109,32 @@ const TemplateMarket = ({
   }, [templateList, activeTab, searchKey]);
 
   return (
-    <MyBox ref={containerRef} h="100%" isLoading={isCreating}>
-      <Flex flexDirection="column" h="100%" py={6}>
+    <MyBox
+      ref={containerRef}
+      h="100%"
+      isLoading={isCreating}
+      data-testid="dashboard-template-market-index-box-1"
+    >
+      <Flex
+        flexDirection="column"
+        h="100%"
+        py={6}
+        data-testid="dashboard-template-market-index-flex-1"
+      >
         {/* 头部：标题 + 搜索框 */}
-        <Flex alignItems="center" px={4} mb={4}>
+        <Flex
+          alignItems="center"
+          px={4}
+          mb={4}
+          data-testid="dashboard-template-market-index-flex-2"
+        >
           {isPc ? (
-            <Box fontSize="lg" color="myGray.900" fontWeight="medium">
+            <Box
+              fontSize="lg"
+              color="myGray.900"
+              fontWeight="medium"
+              data-testid="dashboard-template-market-index-box-1-1"
+            >
               {t('common:app_market')}
             </Box>
           ) : (
@@ -123,23 +143,46 @@ const TemplateMarket = ({
         </Flex>
 
         {/* Tab 过滤栏和搜索框同行 */}
-        <Flex px={4} mb={4} alignItems="center">
-          <Box flex={1} minW={0}>
-            <AppMarketTabBar tabs={tabs} activeKey={activeTab} onChange={setActiveTab} />
+        <Flex
+          px={4}
+          mb={4}
+          alignItems="center"
+          data-testid="dashboard-template-market-index-flex-3"
+        >
+          <Box flex={1} minW={0} data-testid="dashboard-template-market-index-box-2">
+            <AppMarketTabBar
+              tabs={tabs}
+              activeKey={activeTab}
+              onChange={setActiveTab}
+              testIdPrefix="template-tab"
+              data-testid="dashboard-template-market-index-appmarkettabbar-tab-1"
+            />
           </Box>
-          <Box w="240px" flexShrink={0} ml="40px">
+          <Box
+            w="240px"
+            flexShrink={0}
+            ml="40px"
+            data-testid="dashboard-template-market-index-box-3"
+          >
             <SearchInput
               h="36px"
               bg="white"
               placeholder={t('app:templateMarket.Search_template')}
               value={searchKey}
               onChange={(e) => setSearchKey(e.target.value)}
+              data-testid="dashboard-template-market-index-search-1"
             />
           </Box>
         </Flex>
 
         {/* 卡片网格 */}
-        <Flex flex="1 0 0" px={4} overflow="auto" flexDirection="column">
+        <Flex
+          flex="1 0 0"
+          px={4}
+          overflow="auto"
+          flexDirection="column"
+          data-testid="dashboard-template-market-index-flex-4"
+        >
           {filteredList.length > 0 ? (
             <Grid
               gridTemplateColumns={[
@@ -153,6 +196,7 @@ const TemplateMarket = ({
               gridGap={4}
               alignItems="stretch"
               pb={5}
+              data-testid="dashboard-template-market-index-grid-1"
             >
               {filteredList.map((item) => (
                 <AppMarketCard
@@ -160,6 +204,7 @@ const TemplateMarket = ({
                   item={item}
                   templateTags={templateTags}
                   onClick={onUseTemplate}
+                  data-testid="dashboard-template-market-index-appmarketcard-card-1"
                 />
               ))}
             </Grid>
@@ -169,6 +214,7 @@ const TemplateMarket = ({
               justifyContent="center"
               py={0}
               text={t('app:template_market_empty_data')}
+              data-testid="dashboard-template-market-index-empty-tip-1"
             />
           )}
         </Flex>
@@ -179,12 +225,13 @@ const TemplateMarket = ({
 
 const TemplateMarketContainer = () => {
   return (
-    <DashboardContainer>
+    <DashboardContainer data-testid="dashboard-template-market-index-dashboardcontainer-contai">
       {({ templateTags, templateList, MenuIcon }) => (
         <TemplateMarket
           templateTags={templateTags}
           templateList={templateList}
           MenuIcon={MenuIcon}
+          data-testid="dashboard-template-market-index-templatemarket-el-1"
         />
       )}
     </DashboardContainer>

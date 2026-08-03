@@ -92,29 +92,63 @@ const SkillSelectModal = ({
       maxW={['90vw', '700px']}
       w={'700px'}
       h={['90vh', '80vh']}
+      data-testid="app-detail-edit-form-component-tool-selector-skill-select-mo"
     >
       {/* Header: search */}
-      <Box px={[3, 6]} pt={4} display={'flex'} justifyContent={'flex-end'} w={'full'}>
-        <Box w={200}>
+      <Box
+        px={[3, 6]}
+        pt={4}
+        display={'flex'}
+        justifyContent={'flex-end'}
+        w={'full'}
+        data-testid="app-detail-edit-form-component-tool-selector-skill-sele-32"
+      >
+        <Box w={200} data-testid="app-detail-edit-form-component-tool-selector-skill-sele-33">
           <SearchInput
             value={searchKey}
             onChange={(e) => setSearchKey(e.target.value)}
             placeholder={t('skill:search_skill')}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-sele-4"
           />
         </Box>
       </Box>
 
       {/* 面包屑导航 */}
       {!searchKey && navStack.length > 0 && (
-        <Flex mt={1} px={[3, 6]}>
-          <FolderPath paths={paths} FirstPathDom={null} onClick={onUpdateParentId} />
+        <Flex
+          mt={1}
+          px={[3, 6]}
+          data-testid="app-detail-edit-form-component-tool-selector-skill-sele-5"
+        >
+          <FolderPath
+            paths={paths}
+            FirstPathDom={null}
+            onClick={onUpdateParentId}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-sele-6"
+          />
         </Flex>
       )}
 
-      <MyBox isLoading={isLoading} mt={2} pb={3} flex={'1 0 0'} h={0}>
-        <Box overflow={'overlay'} height={'100%'}>
+      <MyBox
+        isLoading={isLoading}
+        mt={2}
+        pb={3}
+        flex={'1 0 0'}
+        h={0}
+        data-testid="app-detail-edit-form-component-tool-selector-skill-sele-7"
+      >
+        <Box
+          overflow={'overlay'}
+          height={'100%'}
+          data-testid="app-detail-edit-form-component-tool-selector-skill-sele-8"
+        >
           {skillList.length > 0 ? (
-            <Grid gridTemplateColumns={['1fr', '1fr 1fr']} gap={3} px={[3, 6]}>
+            <Grid
+              gridTemplateColumns={['1fr', '1fr 1fr']}
+              gap={3}
+              px={[3, 6]}
+              data-testid="app-detail-edit-form-component-tool-selector-skill-sele-9"
+            >
               {skillList.map((item) => (
                 <SkillCard
                   key={item._id}
@@ -138,11 +172,15 @@ const SkillSelectModal = ({
                   }}
                   onRemove={() => onRemoveSkill(item._id)}
                   onOpenFolder={() => onEnterFolder(item)}
+                  data-testid="app-detail-edit-form-component-tool-selector-skill-sele-10"
                 />
               ))}
             </Grid>
           ) : (
-            <EmptyTip text={t('skill:no_skills')} />
+            <EmptyTip
+              text={t('skill:no_skills')}
+              data-testid="app-detail-edit-form-component-tool-selector-skill-sele-11"
+            />
           )}
         </Box>
       </MyBox>
@@ -173,14 +211,23 @@ const SkillCard = React.memo(function SkillCard({
   return (
     <MyTooltip
       label={
-        <Box py={2} minW={['auto', '250px']}>
-          <Flex alignItems={'center'} w={'100%'}>
+        <Box
+          py={2}
+          minW={['auto', '250px']}
+          data-testid="app-detail-edit-form-component-tool-selector-skill-sele-12"
+        >
+          <Flex
+            alignItems={'center'}
+            w={'100%'}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-sele-13"
+          >
             {isFolder ? (
               <MyIcon
                 name={'common/folderFill'}
                 w={'1.75rem'}
                 color={'myGray.500'}
                 flexShrink={0}
+                data-testid="app-detail-edit-form-component-tool-selector-skill-sele-14"
               />
             ) : (
               <MyAvatar
@@ -188,14 +235,28 @@ const SkillCard = React.memo(function SkillCard({
                 w={'1.75rem'}
                 objectFit={'contain'}
                 borderRadius={'sm'}
+                data-testid="app-detail-edit-form-component-tool-selector-skill-sele-15"
               />
             )}
-            <Box fontWeight={'bold'} ml={3} color={'myGray.900'} flex={'1 0 0'} overflow={'hidden'}>
+            <Box
+              fontWeight={'bold'}
+              ml={3}
+              color={'myGray.900'}
+              flex={'1 0 0'}
+              overflow={'hidden'}
+              data-testid="app-detail-edit-form-component-tool-selector-skill-sele-16"
+            >
               {item.name}
             </Box>
           </Flex>
           {item.description && (
-            <Box mt={2} color={'myGray.500'} maxH={'100px'} overflow={'hidden'}>
+            <Box
+              mt={2}
+              color={'myGray.500'}
+              maxH={'100px'}
+              overflow={'hidden'}
+              data-testid="app-detail-edit-form-component-tool-selector-skill-sele-17"
+            >
               {item.description}
             </Box>
           )}
@@ -209,32 +270,58 @@ const SkillCard = React.memo(function SkillCard({
         _hover={{ bg: 'myWhite.600' }}
         borderRadius={'sm'}
         h={'100%'}
+        data-testid="app-detail-edit-form-component-tool-selector-skill-sele-18"
       >
         {isFolder ? (
-          <MyIcon name={'common/folderFill'} w={'1.75rem'} color={'myGray.500'} flexShrink={0} />
+          <MyIcon
+            name={'common/folderFill'}
+            w={'1.75rem'}
+            color={'myGray.500'}
+            flexShrink={0}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-sele-19"
+          />
         ) : (
           <MyAvatar
             src={item.avatar || 'core/skill/default'}
             w={'1.75rem'}
             borderRadius={'sm'}
             flexShrink={0}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-sele-20"
           />
         )}
-        <Box flex={'1 0 0'} ml={3}>
-          <Box color={'myGray.900'} fontWeight={'500'} fontSize={'sm'} className={'textEllipsis'}>
+        <Box
+          flex={'1 0 0'}
+          ml={3}
+          data-testid="app-detail-edit-form-component-tool-selector-skill-sele-21"
+        >
+          <Box
+            color={'myGray.900'}
+            fontWeight={'500'}
+            fontSize={'sm'}
+            className={'textEllipsis'}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-sele-22"
+          >
             {item.name}
           </Box>
         </Box>
-        <Box flex={1} />
+        <Box flex={1} data-testid="app-detail-edit-form-component-tool-selector-skill-sele-23" />
 
         {isFolder ? (
           <Button
             size={'sm'}
             variant={'whiteBase'}
-            leftIcon={<MyIcon name={'common/arrowRight'} w={'16px'} mr={-1.5} />}
+            leftIcon={
+              <MyIcon
+                name={'common/arrowRight'}
+                w={'16px'}
+                mr={-1.5}
+                data-testid="app-detail-edit-form-component-tool-selector-skill-sele-24"
+              />
+            }
             onClick={onOpenFolder}
             px={2}
             fontSize={'mini'}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-sele-25"
           >
             {t('common:Open')}
           </Button>
@@ -242,23 +329,42 @@ const SkillCard = React.memo(function SkillCard({
           <Button
             size={'sm'}
             variant={'grayDanger'}
-            leftIcon={<MyIcon name={'delete'} w={'16px'} mr={-1} />}
+            leftIcon={
+              <MyIcon
+                name={'delete'}
+                w={'16px'}
+                mr={-1}
+                data-testid="app-detail-edit-form-component-tool-selector-skill-sele-26"
+              />
+            }
             onClick={onRemove}
             px={2}
             fontSize={'mini'}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-sele-27"
           >
             {t('common:Remove')}
           </Button>
         ) : (
-          <MyTooltip label={isAtLimit ? t('skill:skill_select_limit_tip') : undefined}>
+          <MyTooltip
+            label={isAtLimit ? t('skill:skill_select_limit_tip') : undefined}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-sele-28"
+          >
             <Button
               size={'sm'}
               variant={'primaryOutline'}
-              leftIcon={<MyIcon name={'common/addLight'} w={'16px'} mr={-1.5} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/addLight'}
+                  w={'16px'}
+                  mr={-1.5}
+                  data-testid="app-detail-edit-form-component-tool-selector-skill-sele-29"
+                />
+              }
               isDisabled={isAtLimit}
               onClick={onAdd}
               px={2}
               fontSize={'mini'}
+              data-testid="app-detail-edit-form-component-tool-selector-skill-sele-30"
             >
               {t('common:Add')}
             </Button>

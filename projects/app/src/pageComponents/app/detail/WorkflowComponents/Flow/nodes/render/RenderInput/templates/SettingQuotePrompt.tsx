@@ -201,11 +201,27 @@ const EditModal = ({ onClose, ...props }: RenderInputProps & { onClose: () => vo
         h={['90vh', '85vh']}
         maxW={['90vw', '700px']}
         isCentered
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-147"
       >
-        <ModalBody flex={'1 0 0'} overflow={'auto'}>
-          <Flex {...LabelStyles} alignItems={'center'}>
-            <FormLabel>{t('workflow:dataset_quote_role')}</FormLabel>
-            <QuestionTip label={t('workflow:dataset_quote_role_tip')} ml={1} mr={5} />
+        <ModalBody
+          flex={'1 0 0'}
+          overflow={'auto'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-148"
+        >
+          <Flex
+            {...LabelStyles}
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-149"
+          >
+            <FormLabel data-testid="app-detail-workflow-components-flow-nodes-render-render-150">
+              {t('workflow:dataset_quote_role')}
+            </FormLabel>
+            <QuestionTip
+              label={t('workflow:dataset_quote_role_tip')}
+              ml={1}
+              mr={5}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-151"
+            />
             <MySelect<AiChatQuoteRoleType>
               value={aiChatQuoteRole}
               list={[
@@ -224,24 +240,41 @@ const EditModal = ({ onClose, ...props }: RenderInputProps & { onClose: () => vo
                 setValue('quoteRole', e);
               }}
             />
-            <Box ml={5}>
+            <Box ml={5} data-testid="app-detail-workflow-components-flow-nodes-render-render-152">
               {aiChatQuoteRole === 'user' ? (
-                <LightTip text={t('workflow:quote_role_user_tip')} />
+                <LightTip
+                  text={t('workflow:quote_role_user_tip')}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-153"
+                />
               ) : (
-                <LightTip text={t('workflow:quote_role_system_tip')} />
+                <LightTip
+                  text={t('workflow:quote_role_system_tip')}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-154"
+                />
               )}
             </Box>
           </Flex>
-          <Box mt={4}>
-            <Flex {...LabelStyles} mb={1} alignItems={'center'}>
-              <FormLabel>{t('common:core.app.Quote templates')}</FormLabel>
+          <Box mt={4} data-testid="app-detail-workflow-components-flow-nodes-render-render-155">
+            <Flex
+              {...LabelStyles}
+              mb={1}
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-156"
+            >
+              <FormLabel data-testid="app-detail-workflow-components-flow-nodes-render-render-157">
+                {t('common:core.app.Quote templates')}
+              </FormLabel>
               <QuestionTip
                 ml={1}
                 label={t('workflow:quote_content_tip', {
                   default: getQuoteTemplate(nodeVersion)
                 })}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-158"
               />
-              <Box flex={1} />
+              <Box
+                flex={1}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-159"
+              />
               <Box
                 {...selectTemplateBtn}
                 fontSize={'sm'}
@@ -251,6 +284,7 @@ const EditModal = ({ onClose, ...props }: RenderInputProps & { onClose: () => vo
                     templates: Prompt_QuoteTemplateList
                   })
                 }
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-160"
               >
                 {t('common:select_template')}
               </Box>
@@ -265,19 +299,32 @@ const EditModal = ({ onClose, ...props }: RenderInputProps & { onClose: () => vo
               onChange={(e) => {
                 setValue('quoteTemplate', e);
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-161"
             />
           </Box>
-          <Box mt={4}>
-            <Flex {...LabelStyles} mb={1} alignItems={'center'}>
-              <FormLabel>{t('common:core.app.Quote prompt')}</FormLabel>
+          <Box mt={4} data-testid="app-detail-workflow-components-flow-nodes-render-render-162">
+            <Flex
+              {...LabelStyles}
+              mb={1}
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-163"
+            >
+              <FormLabel data-testid="app-detail-workflow-components-flow-nodes-render-render-164">
+                {t('common:core.app.Quote prompt')}
+              </FormLabel>
               <QuestionTip
                 ml={1}
                 maxW={600}
                 label={t('workflow:quote_prompt_tip', {
                   default: getQuotePrompt(nodeVersion, aiChatQuoteRole)
                 })}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-165"
               />
-              <LightTip ml={4} text={t('workflow:quote_cite_tip')} />
+              <LightTip
+                ml={4}
+                text={t('workflow:quote_cite_tip')}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-166"
+              />
             </Flex>
             <PromptEditor
               variables={quotePromptVariables}
@@ -290,14 +337,25 @@ const EditModal = ({ onClose, ...props }: RenderInputProps & { onClose: () => vo
               onChange={(e) => {
                 setValue('quotePrompt', e);
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-167"
             />
           </Box>
         </ModalBody>
-        <ModalFooter>
-          <Button variant={'whiteBase'} mr={2} onClick={onClose}>
+        <ModalFooter data-testid="app-detail-workflow-components-flow-nodes-render-render-168">
+          <Button
+            variant={'whiteBase'}
+            mr={2}
+            onClick={onClose}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-169"
+          >
             {t('common:Close')}
           </Button>
-          <Button onClick={handleSubmit(onSubmit)}>{t('common:Confirm')}</Button>
+          <Button
+            onClick={handleSubmit(onSubmit)}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-170"
+          >
+            {t('common:Confirm')}
+          </Button>
         </ModalFooter>
       </MyModal>
       {/* Prompt template */}
@@ -314,6 +372,7 @@ const EditModal = ({ onClose, ...props }: RenderInputProps & { onClose: () => vo
             setValue('quoteTemplate', Object.values(quoteVal)[0]);
             setValue('quotePrompt', Object.values(promptVal)[0]);
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-171"
         />
       )}
     </>
@@ -327,30 +386,55 @@ const SettingQuotePrompt = (props: RenderInputProps) => {
   const Render = useMemo(() => {
     return (
       <>
-        <Flex className="nodrag" cursor={'default'} alignItems={'center'} position={'relative'}>
-          <FormLabel position={'relative'} color={'myGray.600'} fontWeight={'medium'}>
+        <Flex
+          className="nodrag"
+          cursor={'default'}
+          alignItems={'center'}
+          position={'relative'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-172"
+        >
+          <FormLabel
+            position={'relative'}
+            color={'myGray.600'}
+            fontWeight={'medium'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-173"
+          >
             {t('common:core.module.Dataset quote.label')}
           </FormLabel>
           <ValueTypeLabel
             valueType={WorkflowIOValueTypeEnum.datasetQuote}
             valueDesc={datasetQuoteValueDesc}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-174"
           />
 
-          <MyTooltip label={t('common:core.module.Setting quote prompt')}>
+          <MyTooltip
+            label={t('common:core.module.Setting quote prompt')}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-175"
+          >
             <MyIcon
               ml={1}
               name={'common/settingLight'}
               w={'14px'}
               cursor={'pointer'}
               onClick={onOpen}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-176"
             />
           </MyTooltip>
         </Flex>
-        <Box mt={3}>
-          <Reference {...props} />
+        <Box mt={3} data-testid="app-detail-workflow-components-flow-nodes-render-render-177">
+          <Reference
+            {...props}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-178"
+          />
         </Box>
 
-        {isOpen && <EditModal {...props} onClose={onClose} />}
+        {isOpen && (
+          <EditModal
+            {...props}
+            onClose={onClose}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-179"
+          />
+        )}
       </>
     );
   }, [isOpen, onClose, onOpen, props, t]);

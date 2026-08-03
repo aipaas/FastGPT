@@ -37,28 +37,48 @@ const Individuation = () => {
   );
 
   return (
-    <AccountContainer>
-      <Box py={[3, '28px']} px={['5vw', '64px']}>
-        <Flex alignItems={'center'} fontSize={'16px'} color={'myGray.900'}>
-          <MyIcon mr={2} name={'common/settingLight'} w={'20px'} />
+    <AccountContainer data-testid="account-setting-accountcontainer-container-1">
+      <Box py={[3, '28px']} px={['5vw', '64px']} data-testid="account-setting-box-1">
+        <Flex
+          alignItems={'center'}
+          fontSize={'16px'}
+          color={'myGray.900'}
+          data-testid="account-setting-flex-1"
+        >
+          <MyIcon
+            mr={2}
+            name={'common/settingLight'}
+            w={'20px'}
+            data-testid="account-setting-icon-1"
+          />
           {t('common:Setting')}
         </Flex>
 
-        <Card mt={6} px={[3, 10]} py={[3, 7]} fontSize={'sm'}>
-          <Flex alignItems={'center'} w={['85%', '350px']}>
-            <Box flex={'0 0 80px'}>{t('account_setting:language')}:&nbsp;</Box>
-            <Box flex={'1 0 0'}>
-              <I18nLngSelector />
+        <Card mt={6} px={[3, 10]} py={[3, 7]} fontSize={'sm'} data-testid="account-setting-card-1">
+          <Flex alignItems={'center'} w={['85%', '350px']} data-testid="account-setting-flex-2">
+            <Box flex={'0 0 80px'} data-testid="account-setting-box-2">
+              {t('account_setting:language')}:&nbsp;
+            </Box>
+            <Box flex={'1 0 0'} data-testid="account-setting-box-3">
+              <I18nLngSelector data-testid="account-setting-i18nlngselector-select-1" />
             </Box>
           </Flex>
-          <Flex mt={6} alignItems={'center'} w={['85%', '350px']}>
-            <Box flex={'0 0 80px'}>{t('account_setting:timezone')}:&nbsp;</Box>
+          <Flex
+            mt={6}
+            alignItems={'center'}
+            w={['85%', '350px']}
+            data-testid="account-setting-flex-3"
+          >
+            <Box flex={'0 0 80px'} data-testid="account-setting-box-4">
+              {t('account_setting:timezone')}:&nbsp;
+            </Box>
             <TimezoneSelect
               value={userInfo?.timezone}
               onChange={(e) => {
                 if (!userInfo) return;
                 onclickSave({ ...userInfo, timezone: e });
               }}
+              data-testid="account-setting-timezoneselect-select-1"
             />
           </Flex>
         </Card>

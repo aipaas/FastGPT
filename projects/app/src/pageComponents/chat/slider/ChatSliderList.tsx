@@ -92,7 +92,13 @@ const ChatSliderList = ({ isShareMode }: Props) => {
 
   return (
     <>
-      <ScrollData flex={'1 0 0'} h={0} px={[2, 5]} overflow={'overlay'}>
+      <ScrollData
+        flex={'1 0 0'}
+        h={0}
+        px={[2, 5]}
+        overflow={'overlay'}
+        data-testid="chat-slider-chat-slider-list-scroll-data-1"
+      >
         {concatHistory.map((item, i) => (
           <Flex
             position={'relative'}
@@ -133,13 +139,23 @@ const ChatSliderList = ({ isShareMode }: Props) => {
             {...(i !== concatHistory.length - 1 && {
               mb: '4px'
             })}
+            data-testid="chat-slider-chat-slider-list-flex-1"
           >
-            <Box flex={'1 0 0'} ml={'8px'} className="textEllipsis" w={0} color={'myGray.600'}>
-              <Box className="textEllipsis">{item.customTitle || item.title}</Box>
+            <Box
+              flex={'1 0 0'}
+              ml={'8px'}
+              className="textEllipsis"
+              w={0}
+              color={'myGray.600'}
+              data-testid="chat-slider-chat-slider-list-box-1"
+            >
+              <Box className="textEllipsis" data-testid="chat-slider-chat-slider-list-box-2">
+                {item.customTitle || item.title}
+              </Box>
             </Box>
 
             {!!item.id && (
-              <Flex gap={2} alignItems={'center'}>
+              <Flex gap={2} alignItems={'center'} data-testid="chat-slider-chat-slider-list-flex-2">
                 {item.hasBeenRead === false &&
                 item.chatGenerateStatus !== ChatGenerateStatusEnum.generating ? (
                   <Box
@@ -149,6 +165,7 @@ const ChatSliderList = ({ isShareMode }: Props) => {
                     borderRadius={'full'}
                     bg={'primary.500'}
                     flexShrink={0}
+                    data-testid="chat-slider-chat-slider-list-box-3"
                   />
                 ) : (
                   <Box
@@ -161,12 +178,17 @@ const ChatSliderList = ({ isShareMode }: Props) => {
                         ? 'primary.600'
                         : 'myGray.500'
                     }
+                    data-testid="chat-slider-chat-slider-list-box-4"
                   >
                     {item.chatGenerateStatus === ChatGenerateStatusEnum.generating &&
                       t('chat:history_generating')}
                   </Box>
                 )}
-                <Box className="more" display={['block', 'none']}>
+                <Box
+                  className="more"
+                  display={['block', 'none']}
+                  data-testid="chat-slider-chat-slider-list-box-5"
+                >
                   {/* offset=[0,0] 消除按钮与浮层菜单之间的默认 5px 间隙，避免鼠标穿越死区导致菜单关闭 */}
                   <MyMenu
                     offset={[0, 0]}
@@ -174,7 +196,14 @@ const ChatSliderList = ({ isShareMode }: Props) => {
                       <IconButton
                         size={'xs'}
                         variant={'whiteBase'}
-                        icon={<MyIcon name={'more'} w={'14px'} p={1} />}
+                        icon={
+                          <MyIcon
+                            name={'more'}
+                            w={'14px'}
+                            p={1}
+                            data-testid="chat-slider-chat-slider-list-icon-1"
+                          />
+                        }
                         aria-label={''}
                       />
                     }
@@ -233,7 +262,7 @@ const ChatSliderList = ({ isShareMode }: Props) => {
         ))}
       </ScrollData>
 
-      <EditTitleModal />
+      <EditTitleModal data-testid="chat-slider-chat-slider-list-edittitlemodal-modal-1" />
     </>
   );
 };

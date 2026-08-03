@@ -94,6 +94,7 @@ const NavbarPhone = ({ unread }: { unread: number }) => {
         backgroundColor={'white'}
         position={'relative'}
         px={4}
+        data-testid="layout-navbar-phone-flex-1"
       >
         {navbarList.map((item) => (
           <Flex
@@ -122,16 +123,20 @@ const NavbarPhone = ({ unread }: { unread: number }) => {
               }
               router.push(item.link);
             }}
+            data-testid="layout-navbar-phone-flex-2"
           >
-            <Badge isDot count={item.unread}>
+            <Badge isDot count={item.unread} data-testid="layout-navbar-phone-badge-1">
               <MyIcon
                 name={
                   (item.activeLink.includes(router.pathname) ? item.activeIcon : item.icon) as any
                 }
                 width={'20px'}
                 height={'20px'}
+                data-testid="layout-navbar-phone-icon-1"
               />
-              <Box fontSize={'12px'}>{item.label}</Box>
+              <Box fontSize={'12px'} data-testid="layout-navbar-phone-box-1">
+                {item.label}
+              </Box>
             </Badge>
           </Flex>
         ))}

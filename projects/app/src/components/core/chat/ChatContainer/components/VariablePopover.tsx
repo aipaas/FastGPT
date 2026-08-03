@@ -83,16 +83,30 @@ const VariablePopover = ({ chatType }: { chatType: ChatTypeEnum }) => {
           border={'none'}
           color="#475466"
           size={'sm'}
-          leftIcon={<MyIcon name={'edit'} w={4} />}
+          leftIcon={
+            <MyIcon
+              name={'edit'}
+              w={4}
+              data-testid="core-chat-chat-container-components-variable-popover-icon-1"
+            />
+          }
         >
           {t('common:core.module.Variable')}
         </Button>
       }
     >
       {({ onClose }) => (
-        <Box p={4} maxH={'60vh'} overflow={'auto'}>
+        <Box
+          p={4}
+          maxH={'60vh'}
+          overflow={'auto'}
+          data-testid="core-chat-chat-container-components-variable-popover-box-1"
+        >
           {internalVariableList.length > 0 && (
-            <Box textAlign={'left'}>
+            <Box
+              textAlign={'left'}
+              data-testid="core-chat-chat-container-components-variable-popover-box-2"
+            >
               <Flex
                 color={'primary.600'}
                 bg={'primary.100'}
@@ -102,8 +116,14 @@ const VariablePopover = ({ chatType }: { chatType: ChatTypeEnum }) => {
                 gap={1}
                 fontSize={'mini'}
                 rounded={'sm'}
+                data-testid="core-chat-chat-container-components-variable-popover-flex-1"
               >
-                <MyIcon name={'common/info'} color={'primary.600'} w={4} />
+                <MyIcon
+                  name={'common/info'}
+                  color={'primary.600'}
+                  w={4}
+                  data-testid="core-chat-chat-container-components-variable-popover-icon-2"
+                />
                 {t('chat:internal_variables_tip')}
               </Flex>
               {internalVariableList.map((item) => (
@@ -114,15 +134,24 @@ const VariablePopover = ({ chatType }: { chatType: ChatTypeEnum }) => {
                   inputType={variableInputTypeToInputType(item.type)}
                   form={variablesForm}
                   fieldName={`variables.${item.key}`}
+                  data-testid="core-chat-chat-container-components-variable-popover-labelan"
                 />
               ))}
             </Box>
           )}
           {internalVariableList.length > 0 &&
-            [...commonVariableList, externalVariableList].length > 0 && <MyDivider h={'1px'} />}
+            [...commonVariableList, externalVariableList].length > 0 && (
+              <MyDivider
+                h={'1px'}
+                data-testid="core-chat-chat-container-components-variable-popover-divider"
+              />
+            )}
 
           {externalVariableList.length > 0 && (
-            <Box textAlign={'left'}>
+            <Box
+              textAlign={'left'}
+              data-testid="core-chat-chat-container-components-variable-popover-box-3"
+            >
               {chatType !== ChatTypeEnum.chat && (
                 <Flex
                   color={'primary.600'}
@@ -133,8 +162,14 @@ const VariablePopover = ({ chatType }: { chatType: ChatTypeEnum }) => {
                   gap={1}
                   fontSize={'mini'}
                   rounded={'sm'}
+                  data-testid="core-chat-chat-container-components-variable-popover-flex-2"
                 >
-                  <MyIcon name={'common/info'} color={'primary.600'} w={4} />
+                  <MyIcon
+                    name={'common/info'}
+                    color={'primary.600'}
+                    w={4}
+                    data-testid="core-chat-chat-container-components-variable-popover-icon-3"
+                  />
                   {t('chat:variable_invisable_in_share')}
                 </Flex>
               )}
@@ -146,16 +181,20 @@ const VariablePopover = ({ chatType }: { chatType: ChatTypeEnum }) => {
                   inputType={variableInputTypeToInputType(item.type)}
                   form={variablesForm}
                   fieldName={`variables.${item.key}`}
+                  data-testid="core-chat-chat-container-components-variable-popover-la-2"
                 />
               ))}
             </Box>
           )}
           {externalVariableList.length > 0 && commonVariableList.length > 0 && (
-            <MyDivider h={'1px'} />
+            <MyDivider
+              h={'1px'}
+              data-testid="core-chat-chat-container-components-variable-popover-di-2"
+            />
           )}
 
           {commonVariableList.length > 0 && (
-            <Box>
+            <Box data-testid="core-chat-chat-container-components-variable-popover-box-4">
               {commonVariableList.map((item) => (
                 <LabelAndFormRender
                   {...item}
@@ -164,6 +203,7 @@ const VariablePopover = ({ chatType }: { chatType: ChatTypeEnum }) => {
                   inputType={variableInputTypeToInputType(item.type)}
                   form={variablesForm}
                   fieldName={`variables.${item.key}`}
+                  data-testid="core-chat-chat-container-components-variable-popover-la-3"
                 />
               ))}
             </Box>

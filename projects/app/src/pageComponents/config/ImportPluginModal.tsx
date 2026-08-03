@@ -192,12 +192,21 @@ const ImportPluginModal = ({
       h={'98%'}
       mt={'0.5%'}
       px={0}
+      data-testid="config-import-plugin-modal-myrightdrawer-drawer-1"
     >
-      <Flex justify={'flex-end'} px={8} pt={4} pb={3}>
+      <Flex
+        justify={'flex-end'}
+        px={8}
+        pt={4}
+        pb={3}
+        data-testid="config-import-plugin-modal-flex-1"
+      >
         <Button
           variant={'link'}
           size={'sm'}
-          leftIcon={<MyIcon name={'book'} w={'14px'} />}
+          leftIcon={
+            <MyIcon name={'book'} w={'14px'} data-testid="config-import-plugin-modal-icon-1" />
+          }
           color={'primary.600'}
           onClick={() => {
             window.open(
@@ -210,13 +219,14 @@ const ImportPluginModal = ({
         </Button>
       </Flex>
 
-      <Box flex={1} px={8} overflow={'auto'}>
+      <Box flex={1} px={8} overflow={'auto'} data-testid="config-import-plugin-modal-box-1">
         <FileSelectorBox
           maxCount={100}
           fileType=".pkg"
           selectFiles={selectFiles}
           setSelectFiles={onSelectFiles}
           h={120}
+          data-testid="config-import-plugin-modal-fileselectorbox-select-1"
         />
 
         <Flex
@@ -226,42 +236,69 @@ const ImportPluginModal = ({
           borderBottom={'1px solid'}
           borderColor={'myGray.200'}
           mt={4}
+          data-testid="config-import-plugin-modal-flex-2"
         >
-          <Box w={'20%'} px={1} py={'15px'}>
+          <Box w={'20%'} px={1} py={'15px'} data-testid="config-import-plugin-modal-box-2">
             {t('common:name')}
           </Box>
-          <Box w={'20%'} px={1} py={'15px'}>
+          <Box w={'20%'} px={1} py={'15px'} data-testid="config-import-plugin-modal-box-3">
             {t('app:toolkit_tags')}
           </Box>
-          <Box w={'40%'} px={1} py={'15px'}>
+          <Box w={'40%'} px={1} py={'15px'} data-testid="config-import-plugin-modal-box-4">
             {t('common:Intro')}
           </Box>
-          <Box w={'10%'} px={1} py={'15px'}>
+          <Box w={'10%'} px={1} py={'15px'} data-testid="config-import-plugin-modal-box-5">
             {t('common:Status')}
           </Box>
-          <Box w={'10%'} px={1} py={'15px'}>
+          <Box w={'10%'} px={1} py={'15px'} data-testid="config-import-plugin-modal-box-6">
             {t('common:Action')}
           </Box>
         </Flex>
 
         {uploadedFiles.length > 0 && (
-          <VStack mt={1} gap={1}>
+          <VStack mt={1} gap={1} data-testid="config-import-plugin-modal-vstack-1">
             {uploadedFiles.map((item, index) => (
-              <Flex key={index} w={'full'} fontSize={'12px'}>
-                <Flex w={'20%'} px={1} py={'15px'} align={'center'} gap={2}>
-                  <Avatar src={item.icon} borderRadius={'xs'} w={'20px'} />
+              <Flex
+                key={index}
+                w={'full'}
+                fontSize={'12px'}
+                data-testid="config-import-plugin-modal-flex-3"
+              >
+                <Flex
+                  w={'20%'}
+                  px={1}
+                  py={'15px'}
+                  align={'center'}
+                  gap={2}
+                  data-testid="config-import-plugin-modal-flex-4"
+                >
+                  <Avatar
+                    src={item.icon}
+                    borderRadius={'xs'}
+                    w={'20px'}
+                    data-testid="config-import-plugin-modal-avatar-1"
+                  />
                   <Box
                     color={'myGray.900'}
                     overflow={'hidden'}
                     textOverflow={'ellipsis'}
                     whiteSpace={'nowrap'}
+                    data-testid="config-import-plugin-modal-box-7"
                   >
                     {(item.status === 'success' || item.status === 'duplicate') && item.toolName
                       ? item.toolName
                       : item.name}
                   </Box>
                 </Flex>
-                <Flex w={'20%'} px={1} py={'15px'} align={'center'} gap={1} flexWrap={'wrap'}>
+                <Flex
+                  w={'20%'}
+                  px={1}
+                  py={'15px'}
+                  align={'center'}
+                  gap={1}
+                  flexWrap={'wrap'}
+                  data-testid="config-import-plugin-modal-flex-5"
+                >
                   {(item.status === 'success' || item.status === 'duplicate') &&
                   item.toolTags &&
                   item.toolTags.length > 0 ? (
@@ -277,12 +314,15 @@ const ImportPluginModal = ({
                         fontSize={'xs'}
                         flexShrink={0}
                         data-tag-item
+                        data-testid="config-import-plugin-modal-box-8"
                       >
                         {tag}
                       </Box>
                     ))
                   ) : (
-                    <Box color={'myGray.400'}>-</Box>
+                    <Box color={'myGray.400'} data-testid="config-import-plugin-modal-box-9">
+                      -
+                    </Box>
                   )}
                 </Flex>
                 <Flex
@@ -293,18 +333,20 @@ const ImportPluginModal = ({
                   textOverflow={'ellipsis'}
                   whiteSpace={'nowrap'}
                   alignItems={'center'}
+                  data-testid="config-import-plugin-modal-flex-6"
                 >
                   {(item.status === 'success' || item.status === 'duplicate') && item.toolIntro
                     ? item.toolIntro
                     : '-'}
                 </Flex>
-                <Flex w={'10%'} px={1} py={'15px'}>
+                <Flex w={'10%'} px={1} py={'15px'} data-testid="config-import-plugin-modal-flex-7">
                   {(item.status === 'uploading' || item.status === 'parsing') && (
                     <Flex
                       alignItems={'center'}
                       fontSize={'xs'}
                       fontWeight={'medium'}
                       color={'blue.500'}
+                      data-testid="config-import-plugin-modal-flex-8"
                     >
                       {item.status === 'uploading'
                         ? t('app:custom_plugin_uploading')
@@ -318,9 +360,13 @@ const ImportPluginModal = ({
                       fontWeight={'medium'}
                       color={'yellow.500'}
                       gap={1}
+                      data-testid="config-import-plugin-modal-flex-9"
                     >
                       {t('app:custom_plugin_duplicate')}
-                      <QuestionTip label={t('app:custom_plugin_duplicate_tip')} />
+                      <QuestionTip
+                        label={t('app:custom_plugin_duplicate_tip')}
+                        data-testid="config-import-plugin-modal-question-tip-1"
+                      />
                     </Flex>
                   )}
                   {item.status === 'success' && (
@@ -329,6 +375,7 @@ const ImportPluginModal = ({
                       fontSize={'xs'}
                       fontWeight={'medium'}
                       color={'green.500'}
+                      data-testid="config-import-plugin-modal-flex-10"
                     >
                       {t('app:custom_plugin_uploaded')}
                     </Flex>
@@ -340,13 +387,24 @@ const ImportPluginModal = ({
                       fontWeight={'medium'}
                       color={'red.500'}
                       gap={1}
+                      data-testid="config-import-plugin-modal-flex-11"
                     >
                       {t('app:custom_plugin_upload_failed')}
-                      <QuestionTip label={item.errorMsg} />
+                      <QuestionTip
+                        label={item.errorMsg}
+                        data-testid="config-import-plugin-modal-question-tip-2"
+                      />
                     </Flex>
                   )}
                 </Flex>
-                <Flex w={'10%'} px={1} py={'15px'} align={'center'} gap={2}>
+                <Flex
+                  w={'10%'}
+                  px={1}
+                  py={'15px'}
+                  align={'center'}
+                  gap={2}
+                  data-testid="config-import-plugin-modal-flex-12"
+                >
                   {item.status === 'error' && (
                     <Box
                       p={2}
@@ -358,7 +416,11 @@ const ImportPluginModal = ({
                         color: 'primary.600'
                       }}
                     >
-                      <MyIcon name={'common/confirm/restoreTip'} w={4} />
+                      <MyIcon
+                        name={'common/confirm/restoreTip'}
+                        w={4}
+                        data-testid="config-import-plugin-modal-icon-2"
+                      />
                     </Box>
                   )}
                   <Box
@@ -371,7 +433,7 @@ const ImportPluginModal = ({
                       color: 'red.600'
                     }}
                   >
-                    <MyIcon name={'delete'} w={4} />
+                    <MyIcon name={'delete'} w={4} data-testid="config-import-plugin-modal-icon-3" />
                   </Box>
                 </Flex>
               </Flex>
@@ -380,8 +442,8 @@ const ImportPluginModal = ({
         )}
       </Box>
 
-      <Flex justify={'flex-end'} gap={2} p={4}>
-        <Button variant="whiteBase" onClick={onClose}>
+      <Flex justify={'flex-end'} gap={2} p={4} data-testid="config-import-plugin-modal-flex-13">
+        <Button variant="whiteBase" data-testid="import-plugin-cancel-btn" onClick={onClose}>
           {t('common:Cancel')}
         </Button>
         <Button

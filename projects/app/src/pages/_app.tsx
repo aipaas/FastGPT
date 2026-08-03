@@ -63,9 +63,10 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
             title={title}
             desc={process.env.SYSTEM_DESCRIPTION || t('common:system_intro', { title })}
             icon={getWebReqUrl(feConfigs?.systemLogo || process.env.SYSTEM_FAVICON || LOGO_ICON)}
+            data-testid="_app-next-head-1"
           />
         )}
-        {setLayout(<Component {...pageProps} />)}
+        {setLayout(<Component {...pageProps} data-testid="_app-component-el-1" />)}
       </>
     );
   }
@@ -77,21 +78,27 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
           title={title}
           desc={process.env.SYSTEM_DESCRIPTION || t('common:system_intro', { title })}
           icon={getWebReqUrl(feConfigs?.systemLogo || process.env.SYSTEM_FAVICON || LOGO_ICON)}
+          data-testid="_app-next-head-2"
         />
       )}
 
-      {scripts?.map((item, i) => <Script key={i} strategy="lazyOnload" {...item}></Script>)}
+      {scripts?.map((item, i) => (
+        <Script key={i} strategy="lazyOnload" {...item} data-testid="_app-script-el-1"></Script>
+      ))}
 
-      <QueryClientContext>
+      <QueryClientContext data-testid="_app-queryclientcontext-provider-1">
         <SystemStoreContextProvider
           device={pageProps.deviceSize}
           systemLogo={feConfigs?.systemLogo}
+          data-testid="_app-systemstorecontextprovider-provider-1"
         >
-          <ChakraUIContext>
+          <ChakraUIContext data-testid="_app-chakrauicontext-icon-1">
             {shouldUseLayout ? (
-              <Layout>{setLayout(<Component {...pageProps} />)}</Layout>
+              <Layout data-testid="_app-layout-el-1">
+                {setLayout(<Component {...pageProps} data-testid="_app-component-el-2" />)}
+              </Layout>
             ) : (
-              setLayout(<Component {...pageProps} />)
+              setLayout(<Component {...pageProps} data-testid="_app-component-el-3" />)
             )}
           </ChakraUIContext>
         </SystemStoreContextProvider>

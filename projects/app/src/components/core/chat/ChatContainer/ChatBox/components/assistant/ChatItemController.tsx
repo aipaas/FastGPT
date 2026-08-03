@@ -69,9 +69,23 @@ const IconButton = ({
   [key: string]: any;
 }) => {
   return (
-    <MyTooltip label={tooltip}>
-      <Box {...iconButtonStyle} _hover={{ color: 'primary.600' }} {...props}>
-        <MyIcon {...iconStyle} p="5px" name={name as any} onClick={onClick} />
+    <MyTooltip
+      label={tooltip}
+      data-testid="core-chat-chat-container-chat-box-components-assistant--53"
+    >
+      <Box
+        {...iconButtonStyle}
+        _hover={{ color: 'primary.600' }}
+        {...props}
+        data-testid="core-chat-chat-container-chat-box-components-assistant--54"
+      >
+        <MyIcon
+          {...iconStyle}
+          p="5px"
+          name={name as any}
+          onClick={onClick}
+          data-testid="core-chat-chat-container-chat-box-components-assistant--55"
+        />
       </Box>
     </MyTooltip>
   );
@@ -124,6 +138,7 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
         name="copy"
         onClick={() => copyData(chatText)}
         tooltip={t('common:Copy')}
+        data-testid="core-chat-chat-container-chat-box-components-assistant--56"
       />
     );
 
@@ -136,13 +151,29 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
           name="common/userInfo"
           onClick={handleViewFullResponse}
           tooltip={t('chat:chat_response_complete')}
+          data-testid="core-chat-chat-container-chat-box-components-assistant--57"
         />
       );
 
       controls.push(
-        <Box key="correct" {...correctButtonStyle} onClick={() => onCorrectError?.()}>
-          <MyIcon {...iconStyle} p={0} mr={1} name={'kbTest'} />
-          <Text fontSize={'11px'} color={'myGray.600'}>
+        <Box
+          key="correct"
+          {...correctButtonStyle}
+          onClick={() => onCorrectError?.()}
+          data-testid="core-chat-chat-container-chat-box-components-assistant--58"
+        >
+          <MyIcon
+            {...iconStyle}
+            p={0}
+            mr={1}
+            name={'kbTest'}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--59"
+          />
+          <Text
+            fontSize={'11px'}
+            color={'myGray.600'}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--60"
+          >
             {t('app:chat_item_correct_error')}
           </Text>
         </Box>
@@ -161,6 +192,7 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
             colorSchema="green"
             border={'none'}
             borderRadius={'22px'}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--61"
           >
             {t('app:chat_item_optimized')}
           </MyTag>
@@ -168,7 +200,14 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
       }
     }
 
-    return <Flex alignItems={'center'}>{controls}</Flex>;
+    return (
+      <Flex
+        alignItems={'center'}
+        data-testid="core-chat-chat-container-chat-box-components-assistant--62"
+      >
+        {controls}
+      </Flex>
+    );
   };
 
   // 渲染右侧反馈和时间信息
@@ -178,9 +217,23 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
     if (isAI) {
       if (chat.userGoodFeedback) {
         elements.push(
-          <MyTag key="good-feedback" colorSchema="green">
-            <MyIcon name="core/chat/feedback/goodLight" w="14px" h="14px" mr={1} />
-            <Text fontSize="xs" fontWeight={500}>
+          <MyTag
+            key="good-feedback"
+            colorSchema="green"
+            data-testid="core-chat-chat-container-chat-box-components-assistant--63"
+          >
+            <MyIcon
+              name="core/chat/feedback/goodLight"
+              w="14px"
+              h="14px"
+              mr={1}
+              data-testid="core-chat-chat-container-chat-box-components-assistant--64"
+            />
+            <Text
+              fontSize="xs"
+              fontWeight={500}
+              data-testid="core-chat-chat-container-chat-box-components-assistant--65"
+            >
               {t('app:chat_item_liked')}
             </Text>
           </MyTag>
@@ -188,10 +241,26 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
       }
       if (chat.userBadFeedback) {
         elements.push(
-          <MyTooltip label={chat.userBadFeedback}>
-            <MyTag colorSchema="yellow">
-              <MyIcon name="core/chat/feedback/badLight" w="14px" h="14px" mr={1} />
-              <Text fontSize="xs" fontWeight={500}>
+          <MyTooltip
+            label={chat.userBadFeedback}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--66"
+          >
+            <MyTag
+              colorSchema="yellow"
+              data-testid="core-chat-chat-container-chat-box-components-assistant--67"
+            >
+              <MyIcon
+                name="core/chat/feedback/badLight"
+                w="14px"
+                h="14px"
+                mr={1}
+                data-testid="core-chat-chat-container-chat-box-components-assistant--68"
+              />
+              <Text
+                fontSize="xs"
+                fontWeight={500}
+                data-testid="core-chat-chat-container-chat-box-components-assistant--69"
+              >
                 {truncateFeedback(chat.userBadFeedback)}
               </Text>
             </MyTag>
@@ -201,10 +270,27 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
       // 使用新字段quoteList是检索最终结果，totalQuoteList是llm返回结果中带cite的逆向解释出来的
       if ((chat as ChatItemType).quoteList && (chat as ChatItemType).quoteList!.length === 0) {
         elements.push(
-          <MyTag key="quote-list" colorSchema="pink" showDot={false}>
-            <Flex alignItems={'center'}>
-              <MyIcon w={'14px'} name="common/info" mr={1} />
-              <Text fontSize="xs" fontWeight={500}>
+          <MyTag
+            key="quote-list"
+            colorSchema="pink"
+            showDot={false}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--70"
+          >
+            <Flex
+              alignItems={'center'}
+              data-testid="core-chat-chat-container-chat-box-components-assistant--71"
+            >
+              <MyIcon
+                w={'14px'}
+                name="common/info"
+                mr={1}
+                data-testid="core-chat-chat-container-chat-box-components-assistant--72"
+              />
+              <Text
+                fontSize="xs"
+                fontWeight={500}
+                data-testid="core-chat-chat-container-chat-box-components-assistant--73"
+              >
                 {t('app:logs_filter_not_found_knowledge')}
               </Text>
             </Flex>
@@ -215,13 +301,23 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
 
     // 时间显示
     elements.push(
-      <Box key="time" fontSize="xs" color="#CCCCCC" whiteSpace="nowrap">
+      <Box
+        key="time"
+        fontSize="xs"
+        color="#CCCCCC"
+        whiteSpace="nowrap"
+        data-testid="core-chat-chat-container-chat-box-components-assistant--74"
+      >
         {dayjs(chatTime).format('MM-DD HH:mm:ss')}
       </Box>
     );
 
     return (
-      <Flex alignItems="center" gap={2}>
+      <Flex
+        alignItems="center"
+        gap={2}
+        data-testid="core-chat-chat-container-chat-box-components-assistant--75"
+      >
         {elements}
       </Flex>
     );
@@ -229,7 +325,13 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
 
   return (
     <>
-      <Flex justifyContent="space-between" alignItems="center" w="100%" className="dd">
+      <Flex
+        justifyContent="space-between"
+        alignItems="center"
+        w="100%"
+        className="dd"
+        data-testid="core-chat-chat-container-chat-box-components-assistant--76"
+      >
         {/* 左侧控制按钮 */}
         {renderLeftControls()}
 
@@ -246,6 +348,7 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
           appId={appId || ''}
           chatId={chatId}
           outLinkAuthData={outLinkAuthData}
+          data-testid="core-chat-chat-container-chat-box-components-assistant--77"
         />
       )}
       {isOpenWholeModal && !isAssistantType && (
@@ -257,6 +360,7 @@ const ChatItemController = ({ chat, onCorrectError }: ChatItemControllerProps & 
           chatId={chatId}
           chatTime={chatTime}
           outLinkAuthData={outLinkAuthData}
+          data-testid="core-chat-chat-container-chat-box-components-assistant--78"
         />
       )}
     </>

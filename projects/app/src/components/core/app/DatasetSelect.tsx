@@ -120,6 +120,7 @@ export const DatasetSelect = ({
       h="100%"
       overflow="hidden"
       minH={0}
+      data-testid="core-app-dataset-select-grid-1"
     >
       {/* Left: search and dataset list */}
       <Flex
@@ -130,19 +131,30 @@ export const DatasetSelect = ({
         py={4}
         overflow="hidden"
         minH={0}
+        data-testid="core-app-dataset-select-flex-1"
       >
         {/* Search box */}
-        <Box mb={2} px={4}>
+        <Box mb={2} px={4} data-testid="core-app-dataset-select-box-1">
           <SearchInput
             placeholder={t('app:search_placeholder')}
             value={searchKey}
             onChange={(e) => setSearchKey(e.target.value?.trim())}
             size="md"
+            data-testid="core-app-dataset-select-search-1"
           />
         </Box>
 
         {/* Path display area - always occupies space, content changes based on search state */}
-        <Box mb={2} py={1} px={4} fontSize="sm" minH={8} display="flex" alignItems="center">
+        <Box
+          mb={2}
+          py={1}
+          px={4}
+          fontSize="sm"
+          minH={8}
+          display="flex"
+          alignItems="center"
+          data-testid="core-app-dataset-select-box-2"
+        >
           {searchKey && (
             <Box
               w="100%"
@@ -151,13 +163,14 @@ export const DatasetSelect = ({
               alignItems="center"
               fontSize="sm"
               color="myGray.500"
+              data-testid="core-app-dataset-select-box-3"
             >
               {t('app:chat_search_results')}
             </Box>
           )}
           {!searchKey && paths.length === 0 && (
             // Root directory path
-            <Flex flex={1} alignItems="center">
+            <Flex flex={1} alignItems="center" data-testid="core-app-dataset-select-flex-2">
               <Box
                 fontSize={'12px'}
                 py={0.5}
@@ -169,10 +182,17 @@ export const DatasetSelect = ({
                 cursor="pointer"
                 _hover={{ bg: 'myGray.100' }}
                 onClick={() => setParentId('')}
+                data-testid="core-app-dataset-select-box-4"
               >
                 {t('common:root_folder')}
               </Box>
-              <MyIcon name="common/line" color="myGray.500" mx={1} w="5px" />
+              <MyIcon
+                name="common/line"
+                color="myGray.500"
+                mx={1}
+                w="5px"
+                data-testid="core-app-dataset-select-commonline-icon"
+              />
             </Flex>
           )}
           {!searchKey && paths.length > 0 && (
@@ -186,15 +206,30 @@ export const DatasetSelect = ({
               fontSize={'12px'}
               FirstPathDom={t('common:root_folder')}
               onClick={(e) => setParentId(e || '')}
+              data-testid="core-app-dataset-select-folder-path-1"
             />
           )}
         </Box>
 
         {/* Dataset list */}
-        <VStack align="stretch" spacing={1.5} flex={1} px={4} overflowY="auto" h={0} minH={0}>
-          {datasets.length === 0 && !isFetching && <EmptyTip text={t('common:folder.empty')} />}
+        <VStack
+          align="stretch"
+          spacing={1.5}
+          flex={1}
+          px={4}
+          overflowY="auto"
+          h={0}
+          minH={0}
+          data-testid="core-app-dataset-select-vstack-1"
+        >
+          {datasets.length === 0 && !isFetching && (
+            <EmptyTip
+              text={t('common:folder.empty')}
+              data-testid="core-app-dataset-select-empty-tip-1"
+            />
+          )}
           {datasets.map((item: DatasetListItemType) => (
-            <Box key={item._id} userSelect={'none'}>
+            <Box key={item._id} userSelect={'none'} data-testid="core-app-dataset-select-box-5">
               <Flex
                 align="center"
                 pr={2}
@@ -213,15 +248,20 @@ export const DatasetSelect = ({
                     onSelect(item, !isDatasetSelected(item._id));
                   }
                 }}
+                data-testid="core-app-dataset-select-flex-3"
               >
                 <Flex
                   w={'5'}
                   align="center"
                   justify="center"
                   onClick={(e) => e.stopPropagation()} // Prevent parent click when clicking checkbox
+                  data-testid="core-app-dataset-select-flex-4"
                 >
                   {item.type !== DatasetTypeEnum.folder && (
-                    <MyTooltip label={getDisableTip(item)}>
+                    <MyTooltip
+                      label={getDisableTip(item)}
+                      data-testid="core-app-dataset-select-tooltip-1"
+                    >
                       <Checkbox
                         isChecked={isDatasetSelected(item._id)}
                         isDisabled={isDatasetDisabled(item)}
@@ -231,25 +271,45 @@ export const DatasetSelect = ({
                         }}
                         colorScheme="blue"
                         size="sm"
+                        data-testid="core-app-dataset-select-checkbox-1"
                       />
                     </MyTooltip>
                   )}
                 </Flex>
 
                 {/* Avatar */}
-                <Avatar src={item.avatar} w={7} h={7} borderRadius="sm" ml={3} mr={2.5} />
+                <Avatar
+                  src={item.avatar}
+                  w={7}
+                  h={7}
+                  borderRadius="sm"
+                  ml={3}
+                  mr={2.5}
+                  data-testid="core-app-dataset-select-avatar-1"
+                />
 
                 {/* Name and type */}
-                <Flex flex={1} minW={0} align="center">
-                  <Box fontSize="sm" color={'myGray.900'} lineHeight={1}>
+                <Flex flex={1} minW={0} align="center" data-testid="core-app-dataset-select-flex-5">
+                  <Box
+                    fontSize="sm"
+                    color={'myGray.900'}
+                    lineHeight={1}
+                    data-testid="core-app-dataset-select-box-6"
+                  >
                     {item.name}
                   </Box>
                 </Flex>
 
                 {/* Folder expand arrow */}
                 {item.type === DatasetTypeEnum.folder && (
-                  <Flex mr={10} align="center">
-                    <ChevronRightIcon w={5} h={5} color="myGray.500" strokeWidth="1px" />
+                  <Flex mr={10} align="center" data-testid="core-app-dataset-select-flex-6">
+                    <ChevronRightIcon
+                      w={5}
+                      h={5}
+                      color="myGray.500"
+                      strokeWidth="1px"
+                      data-testid="core-app-dataset-select-chevron-right-icon-1"
+                    />
                   </Flex>
                 )}
               </Flex>
@@ -258,15 +318,40 @@ export const DatasetSelect = ({
         </VStack>
       </Flex>
       {/* Right: selected datasets display */}
-      <Flex h="100%" py={4} direction="column" overflow="hidden" minH={0}>
+      <Flex
+        h="100%"
+        py={4}
+        direction="column"
+        overflow="hidden"
+        minH={0}
+        data-testid="core-app-dataset-select-flex-7"
+      >
         {/* Selected count display */}
-        <Box mb={3} px={4} fontSize="sm" color="myGray.600">
+        <Box
+          mb={3}
+          px={4}
+          fontSize="sm"
+          color="myGray.600"
+          data-testid="core-app-dataset-select-box-7"
+        >
           {t('app:Selected')}: {selectedDatasets.length}
         </Box>
         {/* Selected dataset list */}
-        <VStack align="stretch" spacing={1} flex={1} px={4} overflowY="auto" h={0} minH={0}>
+        <VStack
+          align="stretch"
+          spacing={1}
+          flex={1}
+          px={4}
+          overflowY="auto"
+          h={0}
+          minH={0}
+          data-testid="core-app-dataset-select-vstack-2"
+        >
           {selectedDatasets.length === 0 && !isFetching && (
-            <EmptyTip text={t('app:No_selected_dataset')} />
+            <EmptyTip
+              text={t('app:No_selected_dataset')}
+              data-testid="core-app-dataset-select-empty-tip-2"
+            />
           )}
           {selectedDatasets.map((item) => (
             <Flex
@@ -277,14 +362,26 @@ export const DatasetSelect = ({
               _hover={{ bg: 'myGray.50' }}
               cursor="pointer"
               alignItems="center"
+              data-testid="core-app-dataset-select-flex-8"
             >
-              <Avatar src={item.avatar} w={6} h={6} borderRadius="sm" mr={3} />
-              <Box flex={1} minW={0}>
-                <Box fontSize="sm">{item.name}</Box>
+              <Avatar
+                src={item.avatar}
+                w={6}
+                h={6}
+                borderRadius="sm"
+                mr={3}
+                data-testid="core-app-dataset-select-avatar-2"
+              />
+              <Box flex={1} minW={0} data-testid="core-app-dataset-select-box-8">
+                <Box fontSize="sm" data-testid="core-app-dataset-select-box-9">
+                  {item.name}
+                </Box>
               </Box>
               <IconButton
                 aria-label="Remove"
-                icon={<CloseIcon w={2.5} h={2.5} />}
+                icon={
+                  <CloseIcon w={2.5} h={2.5} data-testid="core-app-dataset-select-close-icon-1" />
+                }
                 size="xs"
                 variant="ghost"
                 color="black"
@@ -294,6 +391,7 @@ export const DatasetSelect = ({
                     prev.filter((dataset) => dataset.datasetId !== item.datasetId)
                   )
                 }
+                data-testid="core-app-dataset-select-remove-icon-btn"
               />
             </Flex>
           ))}

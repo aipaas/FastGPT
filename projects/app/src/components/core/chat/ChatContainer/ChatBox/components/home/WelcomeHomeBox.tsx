@@ -10,8 +10,18 @@ const WelcomeHomeBox = () => {
   const { feConfigs } = useSystemStore();
 
   return (
-    <Flex flexDir="column" justifyContent="flex-end" alignItems="center" gap={4}>
-      <Flex align="center" gap="8px">
+    <Flex
+      flexDir="column"
+      justifyContent="flex-end"
+      alignItems="center"
+      gap={4}
+      data-testid="core-chat-chat-container-chat-box-components-home-welcome-ho"
+    >
+      <Flex
+        align="center"
+        gap="8px"
+        data-testid="core-chat-chat-container-chat-box-components-home-welco-2"
+      >
         <MyImage
           alt="logo"
           w="32px"
@@ -19,12 +29,24 @@ const WelcomeHomeBox = () => {
           src={feConfigs?.systemLogo || LOGO_ICON}
           borderRadius="8px"
           flexShrink={0}
+          data-testid="core-chat-chat-container-chat-box-components-home-welco-3"
         />
-        <Text fontSize="18px" fontWeight={600} color="myGray.900" whiteSpace="nowrap">
+        <Text
+          fontSize="18px"
+          fontWeight={600}
+          color="myGray.900"
+          whiteSpace="nowrap"
+          data-testid="core-chat-chat-container-chat-box-components-home-welco-4"
+        >
           {feConfigs?.systemTitle}
         </Text>
       </Flex>
-      <Box color="myGray.500">{slogan}</Box>
+      <Box
+        color="myGray.500"
+        data-testid="core-chat-chat-container-chat-box-components-home-welco-5"
+      >
+        {slogan}
+      </Box>
     </Flex>
   );
 };

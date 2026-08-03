@@ -52,11 +52,27 @@ const EditAPIDatasetInfoModal = ({
   );
 
   return (
-    <MyModal isOpen onClose={onClose} w={'450px'} iconSrc="modal/edit" title={title}>
-      <ModalBody>
+    <MyModal
+      isOpen
+      onClose={onClose}
+      w={'450px'}
+      iconSrc="modal/edit"
+      title={title}
+      data-testid="dataset-detail-info-components-edit-api-service-modal-modal-"
+    >
+      <ModalBody data-testid="dataset-detail-info-components-edit-api-service-modal-m-2">
         {DatasetTypeMap[type]?.courseUrl && (
-          <Flex alignItems={'center'} justifyContent={'space-between'}>
-            <Box color={'myGray.900'} fontSize={'sm'} fontWeight={500}>
+          <Flex
+            alignItems={'center'}
+            justifyContent={'space-between'}
+            data-testid="dataset-detail-info-components-edit-api-service-modal-flex-1"
+          >
+            <Box
+              color={'myGray.900'}
+              fontSize={'sm'}
+              fontWeight={500}
+              data-testid="dataset-detail-info-components-edit-api-service-modal-box-1"
+            >
               {t('dataset:apidataset_configuration')}
             </Box>
             <Flex
@@ -66,17 +82,32 @@ const EditAPIDatasetInfoModal = ({
               fontSize={'sm'}
               cursor={'pointer'}
               onClick={() => window.open(getDocPath(DatasetTypeMap[type].courseUrl!), '_blank')}
+              data-testid="dataset-detail-info-components-edit-api-service-modal-flex-2"
             >
-              <MyIcon name={'book'} w={4} mr={0.5} />
+              <MyIcon
+                name={'book'}
+                w={4}
+                mr={0.5}
+                data-testid="dataset-detail-info-components-edit-api-service-modal-icon-1"
+              />
               {t('common:Instructions')}
             </Flex>
           </Flex>
         )}
-        {/* @ts-ignore */}
-        <ApiDatasetForm datasetId={datasetDetail._id} type={type} form={form} />
+        <ApiDatasetForm
+          datasetId={datasetDetail._id}
+          type={type}
+          form={form as any}
+          data-testid="dataset-detail-info-components-edit-api-service-modal-apidat"
+        />
       </ModalBody>
-      <ModalFooter>
-        <Button isLoading={loading} onClick={form.handleSubmit(onSave)} px={6}>
+      <ModalFooter data-testid="dataset-detail-info-components-edit-api-service-modal-m-3">
+        <Button
+          isLoading={loading}
+          onClick={form.handleSubmit(onSave)}
+          px={6}
+          data-testid="dataset-detail-info-components-edit-api-service-modal-form-b"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

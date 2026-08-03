@@ -185,6 +185,7 @@ function DatasetContextProvider({ children }: { children: React.ReactNode }) {
           title={t('common:Move')}
           onClose={() => setMoveDatasetId(undefined)}
           onConfirm={(parentId) => onMoveDataset(parentId)}
+          data-testid="dataset-list-context-movemodal-modal-1"
         />
       )}
       {!!pendingMoveData && (
@@ -194,16 +195,25 @@ function DatasetContextProvider({ children }: { children: React.ReactNode }) {
           maxW={['90vw', '400px']}
           title={t('common:Move')}
           onClose={() => setPendingMoveData(undefined)}
+          data-testid="dataset-list-context-modal-1"
         >
-          <ModalBody pt={5} whiteSpace={'pre-wrap'} fontSize={'sm'}>
-            <Box>{t('dataset:move.permission_choice_tip')}</Box>
+          <ModalBody
+            pt={5}
+            whiteSpace={'pre-wrap'}
+            fontSize={'sm'}
+            data-testid="dataset-list-context-modal-body-1"
+          >
+            <Box data-testid="dataset-list-context-box-1">
+              {t('dataset:move.permission_choice_tip')}
+            </Box>
           </ModalBody>
-          <ModalFooter gap={2}>
+          <ModalFooter gap={2} data-testid="dataset-list-context-modal-footer-1">
             <Button
               size={'sm'}
               px={5}
               variant={'whiteBase'}
               onClick={() => setPendingMoveData(undefined)}
+              data-testid="dataset-list-context-btn-1"
             >
               {t('common:Cancel')}
             </Button>
@@ -220,6 +230,7 @@ function DatasetContextProvider({ children }: { children: React.ReactNode }) {
                 setPendingMoveData(undefined);
                 toast({ status: 'success', title: t('common:move_success') });
               }}
+              data-testid="dataset-list-context-async-btn"
             >
               {t('dataset:move.inherit_folder_permission')}
             </Button>
@@ -236,6 +247,7 @@ function DatasetContextProvider({ children }: { children: React.ReactNode }) {
                 setPendingMoveData(undefined);
                 toast({ status: 'success', title: t('common:move_success') });
               }}
+              data-testid="dataset-list-context-async-btn-1"
             >
               {t('dataset:move.keep_independent_permission')}
             </Button>

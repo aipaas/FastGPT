@@ -78,6 +78,7 @@ const InputRender = (props: InputRenderProps) => {
         minH={40}
         maxH={120}
         isRichText={props.isRichText}
+        data-testid="core-app-form-render-index-prompteditor-editor-1"
       />
     );
   }
@@ -94,6 +95,7 @@ const InputRender = (props: InputRenderProps) => {
         minH={100}
         maxH={300}
         ExtensionPopover={props.ExtensionPopover}
+        data-testid="core-app-form-render-index-prompteditor-editor-2"
       />
     );
   }
@@ -119,9 +121,10 @@ const InputRender = (props: InputRenderProps) => {
         autoComplete="new-password"
         data-form-type="other"
         data-lpignore="true"
+        data-testid="core-app-form-render-index-input-1"
       />
     ) : (
-      <Flex alignItems="center" gap={2}>
+      <Flex alignItems="center" gap={2} data-testid="core-app-form-render-index-flex-1">
         <Flex
           flex={1}
           borderRadius={'6px'}
@@ -133,21 +136,35 @@ const InputRender = (props: InputRenderProps) => {
           alignItems={'center'}
           gap={1}
           opacity={isDisabled ? 0.6 : 1}
+          data-testid="core-app-form-render-index-flex-2"
         >
-          <MyIcon name="checkCircle" w={'16px'} color={'primary.600'} />
-          <Box fontSize={'sm'} fontWeight={'medium'} color={'primary.600'}>
+          <MyIcon
+            name="checkCircle"
+            w={'16px'}
+            color={'primary.600'}
+            data-testid="core-app-form-render-index-check-circle-icon"
+          />
+          <Box
+            fontSize={'sm'}
+            fontWeight={'medium'}
+            color={'primary.600'}
+            data-testid="core-app-form-render-index-box-1"
+          >
             {t('common:had_auth_value')}
           </Box>
         </Flex>
         {!isDisabled && (
           <IconButton
             aria-label="Edit password"
-            icon={<MyIcon name="edit" w={'16px'} />}
+            icon={
+              <MyIcon name="edit" w={'16px'} data-testid="core-app-form-render-index-edit-icon" />
+            }
             size="sm"
             variant="ghost"
             color={'myGray.500'}
             _hover={{ color: 'primary.600' }}
             onClick={() => setIsPasswordEditing(true)}
+            data-testid="core-app-form-render-index-edit-password-icon-btn"
           />
         )}
       </Flex>
@@ -163,6 +180,7 @@ const InputRender = (props: InputRenderProps) => {
         max={props.max}
         bg={undefined}
         inputFieldProps={{ bg: bg }}
+        data-testid="core-app-form-render-index-num-input-1"
       />
     );
   }
@@ -173,6 +191,7 @@ const InputRender = (props: InputRenderProps) => {
         isChecked={value}
         onChange={(e) => onChange?.(e.target.checked)}
         isDisabled={isDisabled}
+        data-testid="core-app-form-render-index-switch-1"
       />
     );
   }
@@ -180,7 +199,14 @@ const InputRender = (props: InputRenderProps) => {
   if (inputType === InputTypeEnum.select) {
     const list =
       props.list || props.enums?.map((item) => ({ label: item.value, value: item.value })) || [];
-    return <MySelect {...commonProps} list={list} h={10} />;
+    return (
+      <MySelect
+        {...commonProps}
+        list={list}
+        h={10}
+        data-testid="core-app-form-render-index-select-1"
+      />
+    );
   }
 
   if (inputType === InputTypeEnum.multipleSelect) {
@@ -198,7 +224,13 @@ const InputRender = (props: InputRenderProps) => {
   }
 
   if (inputType === InputTypeEnum.JSONEditor) {
-    return <JSONEditor {...commonProps} resize />;
+    return (
+      <JSONEditor
+        {...commonProps}
+        resize
+        data-testid="core-app-form-render-index-jsoneditor-editor-1"
+      />
+    );
   }
 
   if (inputType === InputTypeEnum.selectLLMModel) {
@@ -210,6 +242,7 @@ const InputRender = (props: InputRenderProps) => {
           value: item.id,
           label: item.name
         }))}
+        data-testid="core-app-form-render-index-model-selector-1"
       />
     );
   }
@@ -231,6 +264,7 @@ const InputRender = (props: InputRenderProps) => {
         customFileExtensionList={props.customFileExtensionList}
         canLocalUpload={props.canLocalUpload}
         canUrlUpload={props.canUrlUpload}
+        data-testid="core-app-form-render-index-fileselector-select-1"
       />
     );
   }
@@ -282,6 +316,7 @@ const InputRender = (props: InputRenderProps) => {
         minDate={timeRangeStart ? new Date(timeRangeStart) : undefined}
         maxDate={timeRangeEnd ? new Date(timeRangeEnd) : undefined}
         isDisabled={isDisabled}
+        data-testid="core-app-form-render-index-timeinput-input-1"
       />
     );
   }
@@ -291,9 +326,14 @@ const InputRender = (props: InputRenderProps) => {
     const rangeArray = Array.isArray(value) ? value : [null, null];
     const [startDate, endDate] = rangeArray;
     return (
-      <Box>
-        <Box mb={2}>
-          <Box fontSize="12px" color="myGray.500" mb={1}>
+      <Box data-testid="core-app-form-render-index-box-2">
+        <Box mb={2} data-testid="core-app-form-render-index-box-3">
+          <Box
+            fontSize="12px"
+            color="myGray.500"
+            mb={1}
+            data-testid="core-app-form-render-index-box-4"
+          >
             {t('app:time_range_start')}
           </Box>
           <TimeInput
@@ -309,10 +349,16 @@ const InputRender = (props: InputRenderProps) => {
             }
             minDate={timeRangeStart ? new Date(timeRangeStart) : undefined}
             isDisabled={isDisabled}
+            data-testid="core-app-form-render-index-timeinput-input-2"
           />
         </Box>
-        <Box>
-          <Box fontSize="12px" color="myGray.500" mb={1}>
+        <Box data-testid="core-app-form-render-index-box-5">
+          <Box
+            fontSize="12px"
+            color="myGray.500"
+            mb={1}
+            data-testid="core-app-form-render-index-box-6"
+          >
             {t('app:time_range_end')}
           </Box>
           <TimeInput
@@ -332,6 +378,7 @@ const InputRender = (props: InputRenderProps) => {
             }
             maxDate={timeRangeEnd ? new Date(timeRangeEnd) : undefined}
             isDisabled={isDisabled}
+            data-testid="core-app-form-render-index-timeinput-input-3"
           />
         </Box>
       </Box>

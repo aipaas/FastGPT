@@ -91,7 +91,13 @@ const ConversationLogs = () => {
 
   const SubTabHeader = useMemo(() => {
     return (
-      <Flex gap={2} pt={4} alignItems={'center'} justifyContent={'space-between'}>
+      <Flex
+        gap={2}
+        pt={4}
+        alignItems={'center'}
+        justifyContent={'space-between'}
+        data-testid="app-detail-conversation-logs-index-flex-1"
+      >
         <FillRowTabs
           list={[
             { label: t('app:log_detail'), value: 'list' as SubTabType },
@@ -100,10 +106,11 @@ const ConversationLogs = () => {
           h={'36px'}
           value={subTab}
           onChange={(val) => setSubTab(val)}
+          data-testid="app-detail-conversation-logs-index-row-tabs-1"
         />
 
         {subTab === 'optimize' && (
-          <Flex gap={2} alignItems="center">
+          <Flex gap={2} alignItems="center" data-testid="app-detail-conversation-logs-index-flex-2">
             <DateRangePicker
               dateRange={dateRange}
               onSuccess={handleDateRangeConfirm}
@@ -116,19 +123,34 @@ const ConversationLogs = () => {
               _hover={{
                 borderColor: 'primary.300'
               }}
+              data-testid="app-detail-conversation-logs-index-daterangepicker-el-1"
             />
-            <MyTooltip label={t('app:export_optimize_records_tip')}>
-              <Button h={'36px'} variant="whiteBase" isLoading={isExporting} onClick={handleExport}>
+            <MyTooltip
+              label={t('app:export_optimize_records_tip')}
+              data-testid="app-detail-conversation-logs-index-tooltip-1"
+            >
+              <Button
+                h={'36px'}
+                variant="whiteBase"
+                isLoading={isExporting}
+                onClick={handleExport}
+                data-testid="app-detail-conversation-logs-index-export-btn"
+              >
                 {t('common:Export')}
               </Button>
             </MyTooltip>
           </Flex>
         )}
         {subTab === 'list' && (
-          <Flex alignItems={'center'} gap={2}>
+          <Flex
+            alignItems={'center'}
+            gap={2}
+            data-testid="app-detail-conversation-logs-index-flex-3"
+          >
             <LogFilters
               onFiltersChange={handleLogFiltersChange}
               logKeys={logKeys}
+              data-testid="app-detail-conversation-logs-index-logfilters-el-1"
             />
             <LogActionsBar
               appId={appId}
@@ -141,6 +163,7 @@ const ConversationLogs = () => {
               logFilters={logFilters}
               exportTotal={exportTotal}
               isAssistant={true}
+              data-testid="app-detail-conversation-logs-index-logactionsbar-el-1"
             />
           </Flex>
         )}
@@ -166,13 +189,39 @@ const ConversationLogs = () => {
   ]);
 
   return (
-    <Flex flexDirection={'column'} h={'full'} bg={'white'} borderRadius={'8px'}>
-      <Box px={4}>{SubTabHeader}</Box>
-      <Box flex={'1 0 0'} h={0} my={4} bg={'white'} px={4}>
+    <Flex
+      flexDirection={'column'}
+      h={'full'}
+      bg={'white'}
+      borderRadius={'8px'}
+      data-testid="app-detail-conversation-logs-index-flex-4"
+    >
+      <Box px={4} data-testid="app-detail-conversation-logs-index-box-1">
+        {SubTabHeader}
+      </Box>
+      <Box
+        flex={'1 0 0'}
+        h={0}
+        my={4}
+        bg={'white'}
+        px={4}
+        data-testid="app-detail-conversation-logs-index-box-2"
+      >
         {subTab === 'list' && (
-          <LogList filters={logFilters} onTotalChange={setExportTotal} refreshKey={refreshKey} />
+          <LogList
+            filters={logFilters}
+            onTotalChange={setExportTotal}
+            refreshKey={refreshKey}
+            data-testid="app-detail-conversation-logs-index-loglist-list-1"
+          />
         )}
-        {subTab === 'optimize' && <OptimizeRecords dateRange={dateRange} refreshKey={refreshKey} />}
+        {subTab === 'optimize' && (
+          <OptimizeRecords
+            dateRange={dateRange}
+            refreshKey={refreshKey}
+            data-testid="app-detail-conversation-logs-index-optimizerecords-el-1"
+          />
+        )}
       </Box>
     </Flex>
   );

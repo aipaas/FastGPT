@@ -231,7 +231,14 @@ const CollaboratorContextProvider = ({
           onClose={() => {
             onCloseManageModal();
           }}
-          SelectedTip={selectedHint ? <LightTip text={selectedHint} /> : undefined}
+          SelectedTip={
+            selectedHint ? (
+              <LightTip
+                text={selectedHint}
+                data-testid="support-permission-member-manager-context-lighttip-1"
+              />
+            ) : undefined
+          }
         />
       )}
     </CollaboratorContext.Provider>
@@ -259,7 +266,10 @@ export const LazyCollaboratorProvider = ({
 
   // Provider 已挂载，渲染完整的协作者管理功能
   return (
-    <CollaboratorContextProvider {...props}>
+    <CollaboratorContextProvider
+      {...props}
+      data-testid="support-permission-member-manager-context-collaboratorconte"
+    >
       {({ onOpenManageModal }) => {
         // 组件挂载后自动打开模态框
         useEffect(() => {

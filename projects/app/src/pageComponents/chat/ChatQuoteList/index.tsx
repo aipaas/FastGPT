@@ -14,9 +14,23 @@ const ChatQuoteList = ({
   onClose: () => void;
 }) => {
   if ('collectionId' in metadata) {
-    return <CollectionQuoteReader rawSearch={rawSearch} metadata={metadata} onClose={onClose} />;
+    return (
+      <CollectionQuoteReader
+        rawSearch={rawSearch}
+        metadata={metadata}
+        onClose={onClose}
+        data-testid="chat-chat-quote-list-index-collectionquotereader-col-1"
+      />
+    );
   } else if ('collectionIdList' in metadata) {
-    return <QuoteReader rawSearch={rawSearch} metadata={metadata} onClose={onClose} />;
+    return (
+      <QuoteReader
+        rawSearch={rawSearch}
+        metadata={metadata}
+        onClose={onClose}
+        data-testid="chat-chat-quote-list-index-quotereader-el-1"
+      />
+    );
   }
 
   return null;

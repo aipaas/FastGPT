@@ -266,7 +266,12 @@ const RefinedDataCard = () => {
   });
 
   const EmptyTipDom = useMemo(
-    () => <EmptyTip text={t('common:core.dataset.data.Empty Tip')} />,
+    () => (
+      <EmptyTip
+        text={t('common:core.dataset.data.Empty Tip')}
+        data-testid="dataset-detail-refined-data-card-index-empty-tip-1"
+      />
+    ),
     [t]
   );
 
@@ -495,22 +500,59 @@ const RefinedDataCard = () => {
   }, [editingDataId, datasetDataList]);
 
   return (
-    <MyBox py={4} pl={4} h={'100%'}>
-      <Flex flexDirection={'column'} h={'100%'}>
+    <MyBox py={4} pl={4} h={'100%'} data-testid="dataset-detail-refined-data-card-index-box-1">
+      <Flex
+        flexDirection={'column'}
+        h={'100%'}
+        data-testid="dataset-detail-refined-data-card-index-flex-1"
+      >
         {/* Main Content Container */}
-        <Flex gap={0} alignItems={'stretch'} flex={1} overflow={'hidden'} minH={0}>
+        <Flex
+          gap={0}
+          alignItems={'stretch'}
+          flex={1}
+          overflow={'hidden'}
+          minH={0}
+          data-testid="dataset-detail-refined-data-card-index-flex-2"
+        >
           {/* Left Side - Data List */}
-          <MyBox flex={1} display={'flex'} flexDirection={'column'} overflow={'hidden'} h={'100%'}>
+          <MyBox
+            flex={1}
+            display={'flex'}
+            flexDirection={'column'}
+            overflow={'hidden'}
+            h={'100%'}
+            data-testid="dataset-detail-refined-data-card-index-box-2"
+          >
             {/* Search Bar and Info */}
-            <Flex alignItems={'center'} pb={4} flexShrink={0} pr={4}>
-              <Flex alignItems={'center'} gap={'8px'}>
-                <Box as={'span'} fontSize={'sm'} fontWeight={'bold'} color={'myGray.900'}>
+            <Flex
+              alignItems={'center'}
+              pb={4}
+              flexShrink={0}
+              pr={4}
+              data-testid="dataset-detail-refined-data-card-index-flex-3"
+            >
+              <Flex
+                alignItems={'center'}
+                gap={'8px'}
+                data-testid="dataset-detail-refined-data-card-index-flex-4"
+              >
+                <Box
+                  as={'span'}
+                  fontSize={'sm'}
+                  fontWeight={'bold'}
+                  color={'myGray.900'}
+                  data-testid="dataset-detail-refined-data-card-index-box-1-1"
+                >
                   {collection?.trainingType === DatasetCollectionDataProcessModeEnum.template
                     ? t('dataset:faq_total', { total })
                     : t('dataset:chunk_total', { total })}
                 </Box>
                 {!!collection?.errorCount && (
-                  <MyTooltip label={t('common:Click_to_expand')}>
+                  <MyTooltip
+                    label={t('common:Click_to_expand')}
+                    data-testid="dataset-detail-refined-data-card-index-tooltip-1"
+                  >
                     <MyTag
                       colorSchema={'red'}
                       type={'fill'}
@@ -520,16 +562,26 @@ const RefinedDataCard = () => {
                         e.stopPropagation();
                         setShowExceptionModal(true);
                       }}
+                      data-testid="dataset-detail-refined-data-card-index-tag-1"
                     >
-                      <Flex fontWeight={'medium'} alignItems={'center'} gap={1}>
+                      <Flex
+                        fontWeight={'medium'}
+                        alignItems={'center'}
+                        gap={1}
+                        data-testid="dataset-detail-refined-data-card-index-flex-5"
+                      >
                         {t('dataset:exception_count', { count: collection.errorCount || 0 })}
-                        <MyIcon name={'common/maximize'} w={'11px'} />
+                        <MyIcon
+                          name={'common/maximize'}
+                          w={'11px'}
+                          data-testid="dataset-detail-refined-data-card-index-icon-1"
+                        />
                       </Flex>
                     </MyTag>
                   </MyTooltip>
                 )}
               </Flex>
-              <Box flex={1} mr={1} />
+              <Box flex={1} mr={1} data-testid="dataset-detail-refined-data-card-index-box-2-1" />
               <MyInput
                 leftIcon={
                   <MyIcon
@@ -537,6 +589,7 @@ const RefinedDataCard = () => {
                     position={'absolute'}
                     w={'14px'}
                     color={'myGray.600'}
+                    data-testid="dataset-detail-refined-data-card-index-commonsearch-light-"
                   />
                 }
                 borderColor={'myGray.200'}
@@ -555,6 +608,7 @@ const RefinedDataCard = () => {
                     variant={'whiteBase'}
                     size={'md'}
                     onClick={() => setIsAddingData(true)}
+                    data-testid="dataset-detail-refined-data-card-index-btn-1"
                   >
                     {t('dataset:add_chunk_btn')}
                   </Button>
@@ -569,11 +623,16 @@ const RefinedDataCard = () => {
               isLoading={isLoading && datasetDataList.length === 0}
               pr={4}
               pb={2}
+              data-testid="dataset-detail-refined-data-card-index-box-3"
             >
               {datasetDataList.length === 0 ? (
                 !isLoading && EmptyTipDom
               ) : (
-                <Flex flexDir={'column'} gap={2}>
+                <Flex
+                  flexDir={'column'}
+                  gap={2}
+                  data-testid="dataset-detail-refined-data-card-index-flex-6"
+                >
                   {datasetDataList.map((item, index) => {
                     const isImageType =
                       collection?.trainingType === DatasetCollectionDataProcessModeEnum.imageParse;
@@ -602,10 +661,19 @@ const RefinedDataCard = () => {
                           '& .action-buttons': { visibility: 'visible' }
                         }}
                         onClick={() => handleCardClick(item._id)}
+                        data-testid="dataset-detail-refined-data-card-index-card-1"
                       >
                         {/* Header - 序号和字符数 */}
-                        <Flex alignItems={'center'} h={'24px'} mb={2}>
-                          <MyTooltip label={t(isFolded ? 'common:Expand' : 'common:Collapse')}>
+                        <Flex
+                          alignItems={'center'}
+                          h={'24px'}
+                          mb={2}
+                          data-testid="dataset-detail-refined-data-card-index-flex-7"
+                        >
+                          <MyTooltip
+                            label={t(isFolded ? 'common:Expand' : 'common:Collapse')}
+                            data-testid="dataset-detail-refined-data-card-index-tooltip-2"
+                          >
                             <Flex
                               alignItems={'center'}
                               cursor={'pointer'}
@@ -615,11 +683,23 @@ const RefinedDataCard = () => {
                                 bg: 'rgba(206, 221, 255, 0.3)'
                               }}
                               onClick={(e) => handleToggleFold(item._id, e)}
+                              data-testid="dataset-detail-refined-data-card-index-flex-8"
                             >
-                              <Box color={'myGray.500'} fontSize={'xs'} fontWeight={500}>
+                              <Box
+                                color={'myGray.500'}
+                                fontSize={'xs'}
+                                fontWeight={500}
+                                data-testid="dataset-detail-refined-data-card-index-box-3-1"
+                              >
                                 #{item.chunkIndex ?? '-'}
                               </Box>
-                              <Box ml={3} color={'myGray.500'} fontSize={'xs'} fontWeight={500}>
+                              <Box
+                                ml={3}
+                                color={'myGray.500'}
+                                fontSize={'xs'}
+                                fontWeight={500}
+                                data-testid="dataset-detail-refined-data-card-index-box-4"
+                              >
                                 {item.imageSize ? (
                                   <>{formatFileSize(item.imageSize)}</>
                                 ) : (
@@ -631,7 +711,10 @@ const RefinedDataCard = () => {
                               </Box>
                             </Flex>
                           </MyTooltip>
-                          <Box flex={1} />
+                          <Box
+                            flex={1}
+                            data-testid="dataset-detail-refined-data-card-index-box-5"
+                          />
                           {/* 编辑和删除按钮 */}
                           {canWrite && (
                             <Flex
@@ -640,6 +723,7 @@ const RefinedDataCard = () => {
                               gap={2}
                               mr={2}
                               visibility={activeCardId === item._id ? 'visible' : 'hidden'}
+                              data-testid="dataset-detail-refined-data-card-index-flex-9"
                             >
                               <MyTooltip
                                 label={
@@ -647,12 +731,19 @@ const RefinedDataCard = () => {
                                     ? t('dataset:training_cannot_edit')
                                     : ''
                                 }
+                                data-testid="dataset-detail-refined-data-card-index-tooltip-3"
                               >
                                 <IconButton
                                   display={'flex'}
                                   p={1}
                                   boxShadow={'1'}
-                                  icon={<MyIcon name={'edit'} w={'14px'} />}
+                                  icon={
+                                    <MyIcon
+                                      name={'edit'}
+                                      w={'14px'}
+                                      data-testid="dataset-detail-refined-data-card-index-icon-2"
+                                    />
+                                  }
                                   variant={'whiteBase'}
                                   size={'xsSquare'}
                                   aria-label={'edit'}
@@ -661,6 +752,7 @@ const RefinedDataCard = () => {
                                     e.stopPropagation();
                                     setEditingDataId(item._id);
                                   }}
+                                  data-testid="dataset-detail-refined-data-card-index-icon-btn-1"
                                 />
                               </MyTooltip>
                               <PopoverConfirm
@@ -669,13 +761,20 @@ const RefinedDataCard = () => {
                                     display={'flex'}
                                     p={1}
                                     boxShadow={'1'}
-                                    icon={<MyIcon name={'common/trash'} w={'14px'} />}
+                                    icon={
+                                      <MyIcon
+                                        name={'common/trash'}
+                                        w={'14px'}
+                                        data-testid="dataset-detail-refined-data-card-index-icon-3"
+                                      />
+                                    }
                                     variant={'whiteDanger'}
                                     size={'xsSquare'}
                                     aria-label={'delete'}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                     }}
+                                    data-testid="dataset-detail-refined-data-card-index-icon-btn-2"
                                   />
                                 }
                                 content={
@@ -689,7 +788,10 @@ const RefinedDataCard = () => {
                               />
                             </Flex>
                           )}
-                          <MyTooltip label={t(isFolded ? 'common:Expand' : 'common:Collapse')}>
+                          <MyTooltip
+                            label={t(isFolded ? 'common:Expand' : 'common:Collapse')}
+                            data-testid="dataset-detail-refined-data-card-index-tooltip-4"
+                          >
                             <Flex
                               alignItems={'center'}
                               h={'24px'}
@@ -700,9 +802,16 @@ const RefinedDataCard = () => {
                                 bg: 'rgba(206, 221, 255, 0.3)'
                               }}
                               onClick={(e) => handleToggleFold(item._id, e)}
+                              data-testid="dataset-detail-refined-data-card-index-flex-10"
                             >
                               {!isFolded && (
-                                <Box color={'myGray.500'} fontSize={'xs'} fontWeight={500} mr={1}>
+                                <Box
+                                  color={'myGray.500'}
+                                  fontSize={'xs'}
+                                  fontWeight={500}
+                                  mr={1}
+                                  data-testid="dataset-detail-refined-data-card-index-box-6"
+                                >
                                   {t('dataset:collapse')}
                                 </Box>
                               )}
@@ -710,6 +819,7 @@ const RefinedDataCard = () => {
                                 name={isFolded ? 'core/chat/chevronRight' : 'core/chat/chevronDown'}
                                 w={'14px'}
                                 color={'myGray.500'}
+                                data-testid="dataset-detail-refined-data-card-index-icon-4"
                               />
                             </Flex>
                           </MyTooltip>
@@ -734,20 +844,31 @@ const RefinedDataCard = () => {
                             : {
                                 maxH: 'auto'
                               })}
+                          data-testid="dataset-detail-refined-data-card-index-box-7"
                         >
                           {item.imagePreviewUrl ? (
-                            <Box fontSize="sm">
+                            <Box
+                              fontSize="sm"
+                              data-testid="dataset-detail-refined-data-card-index-box-8"
+                            >
                               <MyImage
                                 src={item.imagePreviewUrl}
                                 alt={''}
                                 maxH={'300px'}
                                 objectFit="contain"
                                 mb={4}
+                                data-testid="dataset-detail-refined-data-card-index-image-1"
                               />
-                              <Markdown source={item.q} />
+                              <Markdown
+                                source={item.q}
+                                data-testid="dataset-detail-refined-data-card-index-markdown-1"
+                              />
                             </Box>
                           ) : (
-                            <Box wordBreak={'break-all'}>
+                            <Box
+                              wordBreak={'break-all'}
+                              data-testid="dataset-detail-refined-data-card-index-box-9"
+                            >
                               {!!item.a ? (
                                 <>
                                   <Box
@@ -755,17 +876,39 @@ const RefinedDataCard = () => {
                                     fontWeight={500}
                                     lineHeight={'20px'}
                                     color={'myGray.900'}
+                                    data-testid="dataset-detail-refined-data-card-index-box-10"
                                   >
-                                    <Markdown source={item.q} />
+                                    <Markdown
+                                      source={item.q}
+                                      data-testid="dataset-detail-refined-data-card-index-markdown-2"
+                                    />
                                   </Box>
-                                  <MyDivider my={2} h={'1px'} />
-                                  <Box fontSize={'xs'} lineHeight={'20px'} color={'myGray.500'}>
-                                    <Markdown source={item.a} />
+                                  <MyDivider
+                                    my={2}
+                                    h={'1px'}
+                                    data-testid="dataset-detail-refined-data-card-index-divider-1"
+                                  />
+                                  <Box
+                                    fontSize={'xs'}
+                                    lineHeight={'20px'}
+                                    color={'myGray.500'}
+                                    data-testid="dataset-detail-refined-data-card-index-box-11"
+                                  >
+                                    <Markdown
+                                      source={item.a}
+                                      data-testid="dataset-detail-refined-data-card-index-markdown-3"
+                                    />
                                   </Box>
                                 </>
                               ) : (
-                                <Box fontSize={'sm'}>
-                                  <Markdown source={item.q} />
+                                <Box
+                                  fontSize={'sm'}
+                                  data-testid="dataset-detail-refined-data-card-index-box-12"
+                                >
+                                  <Markdown
+                                    source={item.q}
+                                    data-testid="dataset-detail-refined-data-card-index-markdown-4"
+                                  />
                                 </Box>
                               )}
                             </Box>
@@ -780,21 +923,51 @@ const RefinedDataCard = () => {
 
             {/* Pagination - Fixed at bottom */}
             {total > 0 && (
-              <Box pt={3} flexShrink={0}>
-                <Pagination />
+              <Box
+                pt={3}
+                flexShrink={0}
+                data-testid="dataset-detail-refined-data-card-index-box-13"
+              >
+                <Pagination data-testid="dataset-detail-refined-data-card-index-pagination-el-1" />
               </Box>
             )}
           </MyBox>
 
           {/* Vertical Divider */}
-          <MyDivider orientation={'vertical'} mx={0} my={0} h={'100%'} />
+          <MyDivider
+            orientation={'vertical'}
+            mx={0}
+            my={0}
+            h={'100%'}
+            data-testid="dataset-detail-refined-data-card-index-divider-2"
+          />
 
           {/* Right Side - Index Content */}
-          <MyBox w={'470px'} flexShrink={0} h={'100%'} isLoading={isLoadingDetail}>
-            <Flex flexDirection={'column'} h={'100%'}>
+          <MyBox
+            w={'470px'}
+            flexShrink={0}
+            h={'100%'}
+            isLoading={isLoadingDetail}
+            data-testid="dataset-detail-refined-data-card-index-box-4-1"
+          >
+            <Flex
+              flexDirection={'column'}
+              h={'100%'}
+              data-testid="dataset-detail-refined-data-card-index-flex-11"
+            >
               {/* Header */}
-              <Flex alignItems={'center'} justifyContent={'space-between'} mb={4} px={4}>
-                <FormLabel fontWeight={'bold'} mb={0}>
+              <Flex
+                alignItems={'center'}
+                justifyContent={'space-between'}
+                mb={4}
+                px={4}
+                data-testid="dataset-detail-refined-data-card-index-flex-12"
+              >
+                <FormLabel
+                  fontWeight={'bold'}
+                  mb={0}
+                  data-testid="dataset-detail-refined-data-card-index-form-label-1"
+                >
                   {t('dataset:content_index_total', {
                     total: activeDataDetail ? filteredIndexes.length : 0
                   })}
@@ -811,6 +984,7 @@ const RefinedDataCard = () => {
                       activeDataDetail?.trainingStatus === 'training'
                     }
                     isLoading={isSavingNewIndex}
+                    data-testid="dataset-detail-refined-data-card-index-add-new-index-btn"
                   >
                     {t('dataset:add_index')}
                   </Button>
@@ -819,9 +993,20 @@ const RefinedDataCard = () => {
 
               {/* Index List */}
               {activeDataDetail?.trainingStatus === 'training' ? (
-                <Flex direction={'column'} align={'center'} justify={'center'} flex={1} gap={2}>
-                  <BuildingAnimation />
-                  <Box fontSize={'sm'} color={'myGray.500'}>
+                <Flex
+                  direction={'column'}
+                  align={'center'}
+                  justify={'center'}
+                  flex={1}
+                  gap={2}
+                  data-testid="dataset-detail-refined-data-card-index-flex-13"
+                >
+                  <BuildingAnimation data-testid="dataset-detail-refined-data-card-index-buildinganimation-e" />
+                  <Box
+                    fontSize={'sm'}
+                    color={'myGray.500'}
+                    data-testid="dataset-detail-refined-data-card-index-box-14"
+                  >
                     {t('dataset:rebuilding_edit_tip')}
                   </Box>
                 </Flex>
@@ -834,6 +1019,7 @@ const RefinedDataCard = () => {
                   pl={4}
                   pr={2}
                   pb={2}
+                  data-testid="dataset-detail-refined-data-card-index-vstack-1"
                 >
                   {/* New Index Input */}
                   {isAddingNewIndex && (
@@ -843,6 +1029,7 @@ const RefinedDataCard = () => {
                       onEdit={handleNewIndexContentChange}
                       onCancel={handleCancelNewIndex}
                       isLoading={isSavingNewIndex}
+                      data-testid="dataset-detail-refined-data-card-index-contentindexcard-ca"
                     />
                   )}
 
@@ -858,17 +1045,35 @@ const RefinedDataCard = () => {
                           onDelete={() => {
                             handleDeleteIndex(index);
                           }}
+                          data-testid="dataset-detail-refined-data-card-index-contentindexcard-ca-1"
                         />
                       ))
                     : !isAddingNewIndex && (
-                        <Flex alignItems={'center'} justifyContent={'center'} h={'100%'}>
-                          <EmptyTip text={t('dataset:no_indexes')} />
+                        <Flex
+                          alignItems={'center'}
+                          justifyContent={'center'}
+                          h={'100%'}
+                          data-testid="dataset-detail-refined-data-card-index-flex-14"
+                        >
+                          <EmptyTip
+                            text={t('dataset:no_indexes')}
+                            data-testid="dataset-detail-refined-data-card-index-empty-tip-2"
+                          />
                         </Flex>
                       )}
                 </VStack>
               ) : (
-                <Flex alignItems={'center'} justifyContent={'center'} flex={1} px={4}>
-                  <EmptyTip text={t('dataset:no_indexes')} />
+                <Flex
+                  alignItems={'center'}
+                  justifyContent={'center'}
+                  flex={1}
+                  px={4}
+                  data-testid="dataset-detail-refined-data-card-index-flex-15"
+                >
+                  <EmptyTip
+                    text={t('dataset:no_indexes')}
+                    data-testid="dataset-detail-refined-data-card-index-empty-tip-3"
+                  />
                 </Flex>
               )}
             </Flex>
@@ -887,6 +1092,7 @@ const RefinedDataCard = () => {
           onSuccess={() => {
             fetchData();
           }}
+          data-testid="dataset-detail-refined-data-card-index-editcontentmodal-mo"
         />
       )}
 
@@ -934,6 +1140,7 @@ const RefinedDataCard = () => {
             reloadCollection();
             fetchData(1);
           }}
+          data-testid="dataset-detail-refined-data-card-index-exceptioninfomodal-"
         />
       )}
     </MyBox>

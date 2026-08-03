@@ -157,8 +157,8 @@ const ToolKitProvider = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
   }, [tools, searchText, selectedTagId, tags, i18n.language]);
 
   return (
-    <Flex flexDirection={'column'} h={'full'}>
-      <Box flex={'1 0 0'} h={0} px={4} pb={4}>
+    <Flex flexDirection={'column'} h={'full'} data-testid="dashboard-system-tool-index-flex-1">
+      <Box flex={'1 0 0'} h={0} px={4} pb={4} data-testid="dashboard-system-tool-index-box-1">
         <MyBox
           h={'full'}
           rounded={'8px'}
@@ -166,51 +166,85 @@ const ToolKitProvider = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
           display={'flex'}
           flexDirection={'column'}
           isLoading={loadingTools && displayTools.length === 0}
+          data-testid="dashboard-system-tool-index-box-1-1"
         >
-          <Box pt={6} flexShrink={0}>
+          <Box pt={6} flexShrink={0} data-testid="dashboard-system-tool-index-box-2">
             {/* 第一行：标题 + MyTabs 居中 */}
             {isPc ? (
-              <Flex alignItems="center" mb={4} position="relative" minH="36px">
-                <Box fontSize="20px" fontWeight="medium" color="myGray.900">
+              <Flex
+                alignItems="center"
+                mb={4}
+                position="relative"
+                minH="36px"
+                data-testid="dashboard-system-tool-index-flex-2"
+              >
+                <Box
+                  fontSize="20px"
+                  fontWeight="medium"
+                  color="myGray.900"
+                  data-testid="dashboard-system-tool-index-box-3"
+                >
                   {t('common:navbar.Tools')}
                 </Box>
-                <Box position="absolute" left="50%" transform="translateX(-50%)">
+                <Box
+                  position="absolute"
+                  left="50%"
+                  transform="translateX(-50%)"
+                  data-testid="dashboard-system-tool-index-box-4"
+                >
                   <MyTabs
                     tabs={toolTabList}
                     value="system"
+                    testIdPrefix="tool-tab"
                     onChange={(value) => {
                       const tab = toolTabList.find((t) => t.value === value);
                       if (tab) router.push(tab.path);
                     }}
+                    data-testid="dashboard-system-tool-index-mytabs-tab-1"
                   />
                 </Box>
               </Flex>
             ) : (
-              <Box mb={4}>{MenuIcon}</Box>
+              <Box mb={4} data-testid="dashboard-system-tool-index-box-5">
+                {MenuIcon}
+              </Box>
             )}
 
             {/* 第二行：MyTabBar tag 筛选（左）+ 搜索框（右） */}
-            <Flex mb={4} alignItems="center" gap={3}>
-              <Box flex={1} minW={0}>
+            <Flex
+              mb={4}
+              alignItems="center"
+              gap={3}
+              data-testid="dashboard-system-tool-index-flex-3"
+            >
+              <Box flex={1} minW={0} data-testid="dashboard-system-tool-index-box-6">
                 <MyTabBar
                   tabs={filterTabList}
                   activeKey={selectedTagId}
                   onChange={(key) => setSelectedTagId(key)}
+                  testIdPrefix="system-tool-type-tab"
+                  data-testid="dashboard-system-tool-index-mytabbar-tab-1"
                 />
               </Box>
-              <Box w="250px" flexShrink={0} ml={'40px'}>
+              <Box
+                w="250px"
+                flexShrink={0}
+                ml={'40px'}
+                data-testid="dashboard-system-tool-index-box-7"
+              >
                 <SearchInput
                   h="36px"
                   bg="white"
                   placeholder={t('common:Search')}
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
+                  data-testid="dashboard-system-tool-index-search-1"
                 />
               </Box>
             </Flex>
           </Box>
 
-          <Box flex={1} overflowY={'auto'} pb={6}>
+          <Box flex={1} overflowY={'auto'} pb={6} data-testid="dashboard-system-tool-index-box-8">
             {displayTools.length > 0 ? (
               <Grid
                 gridTemplateColumns={[
@@ -222,6 +256,7 @@ const ToolKitProvider = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                 ]}
                 gridGap={3}
                 alignItems={'stretch'}
+                data-testid="dashboard-system-tool-index-grid-1"
               >
                 {displayTools.map((tool) => {
                   return (
@@ -234,21 +269,23 @@ const ToolKitProvider = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                       onDelete={() => toggleInstall({ pluginId: tool.id, installed: false })}
                       onClickCard={() => setSelectedTool(tool)}
                       isInstallingOrDeleting={loadingPluginIds.has(tool.id)}
+                      data-testid="dashboard-system-tool-index-toolcard-card-1"
                     />
                   );
                 })}
               </Grid>
             ) : (
-              <VStack>
+              <VStack data-testid="dashboard-system-tool-index-vstack-1">
                 {!loadingTools && (
                   <>
-                    <EmptyTip pb={4} />
+                    <EmptyTip pb={4} data-testid="dashboard-system-tool-index-empty-tip-1" />
                     {userInfo?.username === 'root' && (
                       <Button
                         onClick={() => {
                           router.push('/config/tool');
                         }}
                         w={'160px'}
+                        data-testid="dashboard-system-tool-index-btn-1"
                       >
                         {t('app:click_to_config')}
                       </Button>
@@ -281,6 +318,7 @@ const ToolKitProvider = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
             };
           }}
           mode="team"
+          data-testid="dashboard-system-tool-index-tooldetaildrawer-drawer-1"
         />
       )}
     </Flex>
@@ -289,8 +327,13 @@ const ToolKitProvider = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
 
 function ContextRender() {
   return (
-    <DashboardContainer>
-      {({ MenuIcon }) => <ToolKitProvider MenuIcon={MenuIcon} />}
+    <DashboardContainer data-testid="dashboard-system-tool-index-dashboardcontainer-container-">
+      {({ MenuIcon }) => (
+        <ToolKitProvider
+          MenuIcon={MenuIcon}
+          data-testid="dashboard-system-tool-index-toolkitprovider-provider-1"
+        />
+      )}
     </DashboardContainer>
   );
 }

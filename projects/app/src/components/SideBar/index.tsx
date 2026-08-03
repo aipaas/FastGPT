@@ -64,6 +64,7 @@ const SideBar = (e?: Props) => {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       {...props}
+      data-testid="side-bar-index-box-1"
     >
       <Flex
         position={'absolute'}
@@ -84,15 +85,22 @@ const SideBar = (e?: Props) => {
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         onClick={() => setIsFolded(!isFolded)}
+        data-testid="side-bar-index-flex-1"
       >
         <MyIcon
           name={'common/backLight'}
           transform={isFolded ? 'rotate(180deg)' : ''}
           w={'14px'}
           color={'myGray.550'}
+          data-testid="side-bar-index-icon-1"
         />
       </Flex>
-      <Box position={'relative'} h={'100%'} overflow={isFolded ? 'hidden' : 'visible'}>
+      <Box
+        position={'relative'}
+        h={'100%'}
+        overflow={isFolded ? 'hidden' : 'visible'}
+        data-testid="side-bar-index-box-2"
+      >
         {children}
       </Box>
     </Box>

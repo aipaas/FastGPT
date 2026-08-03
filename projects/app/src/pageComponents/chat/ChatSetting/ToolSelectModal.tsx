@@ -120,41 +120,69 @@ const ToolSelectModal = ({ onClose, ...props }: Props & { onClose: () => void })
       maxW={['90vw', '700px']}
       w={'700px'}
       h={['90vh', '80vh']}
+      data-testid="chat-chat-setting-tool-select-modal-modal-1"
     >
       {/* Header: search */}
-      <Box px={[3, 6]} pt={4} display={'flex'} justifyContent={'flex-end'} w={'full'}>
-        <Box w={300}>
+      <Box
+        px={[3, 6]}
+        pt={4}
+        display={'flex'}
+        justifyContent={'flex-end'}
+        w={'full'}
+        data-testid="chat-chat-setting-tool-select-modal-box-1"
+      >
+        <Box w={300} data-testid="chat-chat-setting-tool-select-modal-box-2">
           <SearchInput
             value={searchKey}
             onChange={(e) => setSearchKey(e.target.value)}
             placeholder={t('common:search_tool')}
+            data-testid="chat-chat-setting-tool-select-modal-search-1"
           />
         </Box>
       </Box>
       {/* Tag filter */}
       {allTags.length > 0 && (
-        <Box mt={3} mb={-1} px={[3, 6]}>
+        <Box mt={3} mb={-1} px={[3, 6]} data-testid="chat-chat-setting-tool-select-modal-box-3">
           <ToolTagFilterBox
             size="sm"
             tags={allTags}
             selectedTagIds={selectedTagIds}
             onTagSelect={setSelectedTagIds}
+            data-testid="chat-chat-setting-tool-select-modal-tooltagfilterbox-box-1"
           />
         </Box>
       )}
       {/* route components */}
       {!searchKey && parentId && (
-        <Flex mt={2} px={[3, 6]}>
-          <FolderPath paths={paths} FirstPathDom={null} onClick={onUpdateParentId} />
+        <Flex mt={2} px={[3, 6]} data-testid="chat-chat-setting-tool-select-modal-flex-1">
+          <FolderPath
+            paths={paths}
+            FirstPathDom={null}
+            onClick={onUpdateParentId}
+            data-testid="chat-chat-setting-tool-select-modal-folder-path-1"
+          />
         </Flex>
       )}
-      <MyBox isLoading={isLoading} mt={2} pb={3} flex={'1 0 0'} h={0}>
-        <Box px={[3, 6]} overflow={'overlay'} height={'100%'}>
+      <MyBox
+        isLoading={isLoading}
+        mt={2}
+        pb={3}
+        flex={'1 0 0'}
+        h={0}
+        data-testid="chat-chat-setting-tool-select-modal-box-1-1"
+      >
+        <Box
+          px={[3, 6]}
+          overflow={'overlay'}
+          height={'100%'}
+          data-testid="chat-chat-setting-tool-select-modal-box-4"
+        >
           <RenderList
             templates={templates}
             setParentId={onUpdateParentId}
             allTags={allTags}
             {...props}
+            data-testid="chat-chat-setting-tool-select-modal-renderlist-list-1"
           />
         </Box>
       </MyBox>
@@ -280,7 +308,13 @@ const RenderList = React.memo(function RenderList({
     return (
       <>
         {templates.length > 0 ? (
-          <Grid gridTemplateColumns={gridStyle.gridTemplateColumns} rowGap={3} columnGap={3} mt={3}>
+          <Grid
+            gridTemplateColumns={gridStyle.gridTemplateColumns}
+            rowGap={3}
+            columnGap={3}
+            mt={3}
+            data-testid="chat-chat-setting-tool-select-modal-grid-1"
+          >
             {templates.map((template) => {
               const selected = selectedTools.some((tool) => tool.pluginId === template.id);
 
@@ -289,25 +323,48 @@ const RenderList = React.memo(function RenderList({
                   key={template.id}
                   placement={'right'}
                   label={
-                    <Box py={2}>
-                      <Flex alignItems={'center'}>
+                    <Box py={2} data-testid="chat-chat-setting-tool-select-modal-box-5">
+                      <Flex
+                        alignItems={'center'}
+                        data-testid="chat-chat-setting-tool-select-modal-flex-2"
+                      >
                         <MyAvatar
                           src={template.avatar}
                           w={'1.75rem'}
                           objectFit={'contain'}
                           borderRadius={'sm'}
+                          data-testid="chat-chat-setting-tool-select-modal-myavatar-el-1"
                         />
-                        <Box fontWeight={'bold'} ml={3} color={'myGray.900'} flex={'1'}>
+                        <Box
+                          fontWeight={'bold'}
+                          ml={3}
+                          color={'myGray.900'}
+                          flex={'1'}
+                          data-testid="chat-chat-setting-tool-select-modal-box-6"
+                        >
                           {template.name}
                         </Box>
-                        <Box color={'myGray.500'}>
+                        <Box
+                          color={'myGray.500'}
+                          data-testid="chat-chat-setting-tool-select-modal-box-7"
+                        >
                           By {template.author || feConfigs?.systemTitle}
                         </Box>
                       </Flex>
-                      <Box mt={2} color={'myGray.500'} maxH={'100px'} overflow={'hidden'}>
+                      <Box
+                        mt={2}
+                        color={'myGray.500'}
+                        maxH={'100px'}
+                        overflow={'hidden'}
+                        data-testid="chat-chat-setting-tool-select-modal-box-8"
+                      >
                         {template.intro || t('common:core.workflow.Not intro')}
                       </Box>
-                      <CostTooltip cost={template.currentCost} hasTokenFee={template.hasTokenFee} />
+                      <CostTooltip
+                        cost={template.currentCost}
+                        hasTokenFee={template.hasTokenFee}
+                        data-testid="chat-chat-setting-tool-select-modal-costtooltip-el-1"
+                      />
                     </Box>
                   }
                 >
@@ -318,6 +375,7 @@ const RenderList = React.memo(function RenderList({
                     _hover={{ bg: 'myWhite.600' }}
                     borderRadius={'sm'}
                     h={'100%'}
+                    data-testid="chat-chat-setting-tool-select-modal-flex-3"
                   >
                     <MyAvatar
                       src={template.avatar}
@@ -325,13 +383,19 @@ const RenderList = React.memo(function RenderList({
                       objectFit={'contain'}
                       borderRadius={'sm'}
                       flexShrink={0}
+                      data-testid="chat-chat-setting-tool-select-modal-myavatar-el-2"
                     />
-                    <Box flex={'1 0 0'} ml={3}>
+                    <Box
+                      flex={'1 0 0'}
+                      ml={3}
+                      data-testid="chat-chat-setting-tool-select-modal-box-9"
+                    >
                       <Box
                         color={'myGray.900'}
                         fontWeight={'500'}
                         fontSize={'sm'}
                         className="textEllipsis"
+                        data-testid="chat-chat-setting-tool-select-modal-box-10"
                       >
                         {t(parseI18nString(template.name, i18n.language))}
                       </Box>
@@ -341,34 +405,58 @@ const RenderList = React.memo(function RenderList({
                       <Button
                         size={'sm'}
                         variant={'grayDanger'}
-                        leftIcon={<MyIcon name={'delete'} w={'16px'} mr={-1} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'delete'}
+                            w={'16px'}
+                            mr={-1}
+                            data-testid="chat-chat-setting-tool-select-modal-icon-1"
+                          />
+                        }
                         onClick={() => onRemoveTool(template)}
                         px={2}
                         fontSize={'mini'}
+                        data-testid="chat-chat-setting-tool-select-modal-btn-1"
                       >
                         {t('common:Remove')}
                       </Button>
                     ) : template.flowNodeType === 'toolSet' ? (
-                      <Flex gap={2}>
+                      <Flex gap={2} data-testid="chat-chat-setting-tool-select-modal-flex-4">
                         <Button
                           size={'sm'}
                           variant={'whiteBase'}
                           isLoading={isLoading}
-                          leftIcon={<MyIcon name={'common/arrowRight'} w={'16px'} mr={-1.5} />}
+                          leftIcon={
+                            <MyIcon
+                              name={'common/arrowRight'}
+                              w={'16px'}
+                              mr={-1.5}
+                              data-testid="chat-chat-setting-tool-select-modal-icon-2"
+                            />
+                          }
                           onClick={() => setParentId(template.id)}
                           px={2}
                           fontSize={'mini'}
+                          data-testid="chat-chat-setting-tool-select-modal-btn-2"
                         >
                           {t('common:Open')}
                         </Button>
                         <Button
                           size={'sm'}
                           variant={'primaryOutline'}
-                          leftIcon={<MyIcon name={'common/addLight'} w={'16px'} mr={-1.5} />}
+                          leftIcon={
+                            <MyIcon
+                              name={'common/addLight'}
+                              w={'16px'}
+                              mr={-1.5}
+                              data-testid="chat-chat-setting-tool-select-modal-icon-3"
+                            />
+                          }
                           isLoading={isLoading}
                           onClick={() => onClickAdd(template)}
                           px={2}
                           fontSize={'mini'}
+                          data-testid="chat-chat-setting-tool-select-modal-btn-3"
                         >
                           {t('common:Add')}
                         </Button>
@@ -377,10 +465,18 @@ const RenderList = React.memo(function RenderList({
                       <Button
                         size={'sm'}
                         variant={'whiteBase'}
-                        leftIcon={<MyIcon name={'common/arrowRight'} w={'16px'} mr={-1.5} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'common/arrowRight'}
+                            w={'16px'}
+                            mr={-1.5}
+                            data-testid="chat-chat-setting-tool-select-modal-icon-4"
+                          />
+                        }
                         onClick={() => setParentId(template.id)}
                         px={2}
                         fontSize={'mini'}
+                        data-testid="chat-chat-setting-tool-select-modal-btn-4"
                       >
                         {t('common:Open')}
                       </Button>
@@ -388,11 +484,19 @@ const RenderList = React.memo(function RenderList({
                       <Button
                         size={'sm'}
                         variant={'primaryOutline'}
-                        leftIcon={<MyIcon name={'common/addLight'} w={'16px'} mr={-1.5} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'common/addLight'}
+                            w={'16px'}
+                            mr={-1.5}
+                            data-testid="chat-chat-setting-tool-select-modal-icon-5"
+                          />
+                        }
                         isLoading={isLoading}
                         onClick={() => onClickAdd(template)}
                         px={2}
                         fontSize={'mini'}
+                        data-testid="chat-chat-setting-tool-select-modal-btn-5"
                       >
                         {t('common:Add')}
                       </Button>
@@ -403,7 +507,10 @@ const RenderList = React.memo(function RenderList({
             })}
           </Grid>
         ) : (
-          <EmptyTip text={t('app:module.No Modules')} />
+          <EmptyTip
+            text={t('app:module.No Modules')}
+            data-testid="chat-chat-setting-tool-select-modal-empty-tip-1"
+          />
         )}
       </>
     );
@@ -411,13 +518,14 @@ const RenderList = React.memo(function RenderList({
 
   return (
     <>
-      <PluginListRender />
+      <PluginListRender data-testid="chat-chat-setting-tool-select-modal-pluginlistrender-list-1" />
 
       {!!configTool && (
         <ConfigToolModal
           configTool={configTool}
           onCloseConfigTool={onCloseConfigTool}
           onAddTool={onAddTool}
+          data-testid="chat-chat-setting-tool-select-modal-configtoolmodal-modal-1"
         />
       )}
     </>

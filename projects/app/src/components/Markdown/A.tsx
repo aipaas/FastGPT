@@ -54,13 +54,17 @@ export type AProps = {
 const EmptyHrefLink = function EmptyHrefLink({ content }: { content: string }) {
   const { t } = useTranslation();
   return (
-    <MyTooltip label={t('common:core.chat.markdown.Quick Question')}>
+    <MyTooltip
+      label={t('common:core.chat.markdown.Quick Question')}
+      data-testid="markdown-a-tooltip-1"
+    >
       <Button
         variant={'whitePrimary'}
         size={'xs'}
         borderRadius={'md'}
         my={1}
         onClick={() => eventBus.emit(EventNameEnum.sendQuestion, { text: content })}
+        data-testid="markdown-a-btn-1"
       >
         {content}
       </Button>
@@ -110,7 +114,7 @@ const CiteLinkIndex = React.memo(function CiteLinkIndex({
   };
 
   return (
-    <MyTooltip label={sourceInfo?.sourceName}>
+    <MyTooltip label={sourceInfo?.sourceName} data-testid="markdown-a-tooltip-2">
       <chakra.span
         display={'inline-flex'}
         alignItems={'center'}
@@ -179,22 +183,36 @@ const CiteLinkIcon = React.memo(function CiteLinkIcon({
       }}
       trigger={'hover'}
       gutter={4}
+      data-testid="markdown-a-popover-1"
     >
-      <PopoverTrigger>
-        <Button variant={'unstyled'} minH={0} minW={0} h={'auto'}>
+      <PopoverTrigger data-testid="markdown-a-popover-trigger-1">
+        <Button
+          variant={'unstyled'}
+          minH={0}
+          minW={0}
+          h={'auto'}
+          data-testid="markdown-a-button-el-1"
+        >
           <MyIcon
             name={'core/chat/quoteSign'}
             w={'1rem'}
             color={'primary.700'}
             cursor={'pointer'}
+            data-testid="markdown-a-icon-1"
           />
         </Button>
       </PopoverTrigger>
-      <PopoverContent boxShadow={'lg'} w={'500px'} maxW={'90vw'} py={4}>
-        <MyBox isLoading={loading || showAnimation}>
-          <PopoverArrow />
-          <PopoverBody py={0} px={0} fontSize={'sm'}>
-            <Flex px={4} pb={1} justifyContent={'space-between'}>
+      <PopoverContent
+        boxShadow={'lg'}
+        w={'500px'}
+        maxW={'90vw'}
+        py={4}
+        data-testid="markdown-a-popover-content-1"
+      >
+        <MyBox isLoading={loading || showAnimation} data-testid="markdown-a-box-1">
+          <PopoverArrow data-testid="markdown-a-popover-arrow-1" />
+          <PopoverBody py={0} px={0} fontSize={'sm'} data-testid="markdown-a-popover-body-1">
+            <Flex px={4} pb={1} justifyContent={'space-between'} data-testid="markdown-a-flex-1">
               <Box
                 alignItems={'center'}
                 fontSize={'xs'}
@@ -204,15 +222,23 @@ const CiteLinkIcon = React.memo(function CiteLinkIcon({
                 display={'inline-flex'}
                 height={6}
                 mr={1}
+                data-testid="markdown-a-box-1-1"
               >
-                <Flex px={1.5}>
-                  <MyIcon name={icon as any} mr={1} flexShrink={0} w={'12px'} />
+                <Flex px={1.5} data-testid="markdown-a-flex-2">
+                  <MyIcon
+                    name={icon as any}
+                    mr={1}
+                    flexShrink={0}
+                    w={'12px'}
+                    data-testid="markdown-a-icon-2"
+                  />
                   <Box
                     className={'textEllipsis'}
                     wordBreak={'break-all'}
                     flex={'1 0 0'}
                     fontSize={'mini'}
                     color={'myGray.900'}
+                    data-testid="markdown-a-box-2"
                   >
                     {sourceData.sourceName}
                   </Box>
@@ -232,13 +258,16 @@ const CiteLinkIcon = React.memo(function CiteLinkIcon({
                     collectionId: datasetCiteData?.collection._id
                   });
                 }}
+                data-testid="markdown-a-btn-2"
               >
                 {t('common:all_quotes')}
               </Button>
             </Flex>
-            <Box h={'300px'} overflow={'auto'} px={4}>
-              <Markdown source={datasetCiteData?.q} />
-              {datasetCiteData?.a && <Markdown source={datasetCiteData?.a} />}
+            <Box h={'300px'} overflow={'auto'} px={4} data-testid="markdown-a-box-3">
+              <Markdown source={datasetCiteData?.q} data-testid="markdown-a-markdown-1" />
+              {datasetCiteData?.a && (
+                <Markdown source={datasetCiteData?.a} data-testid="markdown-a-markdown-2" />
+              )}
             </Box>
           </PopoverBody>
         </MyBox>
@@ -268,7 +297,7 @@ const A = ({
 
   // empty href link
   if (!props.href && typeof children?.[0] === 'string') {
-    return <EmptyHrefLink content={content} />;
+    return <EmptyHrefLink content={content} data-testid="markdown-a-emptyhreflink-el-1" />;
   }
 
   // Cite
@@ -286,6 +315,7 @@ const A = ({
           onOpenCiteModal={onOpenCiteModal}
           chatType={chatType}
           isShowFullText={isShowFullText}
+          data-testid="markdown-a-citelinkindex-el-1"
         />
       );
     }
@@ -295,11 +325,16 @@ const A = ({
         chatAuthData={chatAuthData}
         onOpenCiteModal={onOpenCiteModal}
         showAnimation={showAnimation}
+        data-testid="markdown-a-citelinkicon-icon-1"
       />
     );
   }
 
-  return <Link {...props}>{children || props?.href}</Link>;
+  return (
+    <Link {...props} data-testid="markdown-a-link-1">
+      {children || props?.href}
+    </Link>
+  );
 };
 
 export default React.memo(A);

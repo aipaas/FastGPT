@@ -31,11 +31,21 @@ const NodeCQNode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
       }: FlowNodeInputItemType) => {
         const agents = value as ClassifyQuestionAgentItemType[];
         return (
-          <Box>
+          <Box data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-box-1">
             {agents.map((item, i) => (
-              <Box key={item.key} mb={4}>
-                <Flex alignItems={'center'}>
-                  <MyTooltip label={t('common:Delete')}>
+              <Box
+                key={item.key}
+                mb={4}
+                data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-box-2"
+              >
+                <Flex
+                  alignItems={'center'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-flex-1"
+                >
+                  <MyTooltip
+                    label={t('common:Delete')}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-toolti"
+                  >
                     <MyIcon
                       mt={1}
                       mr={2}
@@ -63,13 +73,22 @@ const NodeCQNode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                           }
                         ]);
                       }}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-icon-1"
                     />
                   </MyTooltip>
-                  <Box flex={1} color={'myGray.600'} fontWeight={'medium'}>
+                  <Box
+                    flex={1}
+                    color={'myGray.600'}
+                    fontWeight={'medium'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-box-3"
+                  >
                     {t('common:classification') + ' ' + (i + 1)}
                   </Box>
                 </Flex>
-                <Box position={'relative'}>
+                <Box
+                  position={'relative'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-box-4"
+                >
                   <Textarea
                     rows={2}
                     mt={1}
@@ -96,12 +115,14 @@ const NodeCQNode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                         }
                       });
                     }}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-textar"
                   />
                   <MySourceHandle
                     nodeId={nodeId}
                     handleId={getHandleId(nodeId, 'source', item.key)}
                     position={Position.Right}
                     translate={[34, 0]}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-mysour"
                   />
                 </Box>
               </Box>
@@ -122,6 +143,7 @@ const NodeCQNode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                   }
                 });
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-btn-1"
             >
               {t('common:core.module.Add question type')}
             </Button>
@@ -134,9 +156,19 @@ const NodeCQNode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
 
   const Render = useMemo(() => {
     return (
-      <NodeCard minW={'400px'} selected={selected} {...data}>
-        <Container>
-          <RenderInput nodeId={nodeId} flowInputList={inputs} CustomComponent={CustomComponent} />
+      <NodeCard
+        minW={'400px'}
+        selected={selected}
+        {...data}
+        data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-node-c"
+      >
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-contai">
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={inputs}
+            CustomComponent={CustomComponent}
+            data-testid="app-detail-workflow-components-flow-nodes-node-cqnode-render"
+          />
         </Container>
       </NodeCard>
     );

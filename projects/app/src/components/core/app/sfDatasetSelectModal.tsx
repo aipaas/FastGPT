@@ -76,9 +76,22 @@ export const SfDatasetSelectModal = ({
       maxH={'90vh'}
       isCentered
       isLoading={isFetching}
+      data-testid="core-app-sf-dataset-select-modal-modal-1"
     >
-      <Flex h="100%" direction="column" flex={1} overflow="hidden" minH={0}>
-        <ModalBody flex={1} overflow="hidden" minH={0}>
+      <Flex
+        h="100%"
+        direction="column"
+        flex={1}
+        overflow="hidden"
+        minH={0}
+        data-testid="core-app-sf-dataset-select-modal-flex-1"
+      >
+        <ModalBody
+          flex={1}
+          overflow="hidden"
+          minH={0}
+          data-testid="core-app-sf-dataset-select-modal-modal-body-1"
+        >
           <DatasetSelect
             paths={paths}
             setParentId={setParentId}
@@ -89,31 +102,53 @@ export const SfDatasetSelectModal = ({
             selectedDatasets={selectedDatasets}
             setSelectedDatasets={setSelectedDatasets}
             scene={scene}
+            data-testid="core-app-sf-dataset-select-modal-datasetselect-select-1"
           />
         </ModalBody>
 
         {/* Modal footer button area */}
-        <ModalFooter>
-          <HStack spacing={4} w="full" align="center">
+        <ModalFooter data-testid="core-app-sf-dataset-select-modal-modal-footer-1">
+          <HStack
+            spacing={4}
+            w="full"
+            align="center"
+            data-testid="core-app-sf-dataset-select-modal-hstack-1"
+          >
             {!isRootEmpty && userInfo?.team?.permission.hasDatasetCreatePer && (
               <Button
-                leftIcon={<MyIcon name="common/addLight" w={4} />}
+                leftIcon={
+                  <MyIcon
+                    name="common/addLight"
+                    w={4}
+                    data-testid="core-app-sf-dataset-select-modal-commonadd-light-icon"
+                  />
+                }
                 variant={'transparentBase'}
                 color={'primary.700'}
                 fontSize={'mini'}
                 onClick={onOpenQuickCreate}
+                data-testid="core-app-sf-dataset-select-modal-open-quick-create-btn"
               >
                 {t('common:new_create')}
               </Button>
             )}
-            <Spacer />
-            <HStack spacing={3} align="center">
-              <Button variant={'whiteBase'} onClick={onClose}>
+            <Spacer data-testid="core-app-sf-dataset-select-modal-spacer-el-1" />
+            <HStack
+              spacing={3}
+              align="center"
+              data-testid="core-app-sf-dataset-select-modal-hstack-2"
+            >
+              <Button
+                variant={'whiteBase'}
+                onClick={onClose}
+                data-testid="core-app-sf-dataset-select-modal-close-btn"
+              >
                 {t('common:Cancel')}
               </Button>
               <MyTooltip
                 label={t('app:files_cascader_select_first')}
                 isDisabled={selectedDatasets.length > 0}
+                data-testid="core-app-sf-dataset-select-modal-tooltip-1"
               >
                 <Button
                   colorScheme="blue"
@@ -123,6 +158,7 @@ export const SfDatasetSelectModal = ({
                     onClose();
                     onChange(selectedDatasets);
                   }}
+                  data-testid="core-app-sf-dataset-select-modal-btn-1"
                 >
                   {t('common:Confirm')}
                 </Button>
@@ -140,6 +176,7 @@ export const SfDatasetSelectModal = ({
             setSelectedDatasets((prev) => [...prev, newDataset]);
             loadDatasets();
           }}
+          data-testid="core-app-sf-dataset-select-modal-quickcreatedatasetmodal-mod"
         />
       )}
     </MyModal>

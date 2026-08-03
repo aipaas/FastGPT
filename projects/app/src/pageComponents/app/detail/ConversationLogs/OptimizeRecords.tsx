@@ -43,7 +43,16 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
   const [isEditOpen, setIsEditOpen] = useState(false);
 
   // 空状态组件
-  const EmptyTipDom = useMemo(() => <EmptyTip mt={0} text={t('app:logs_empty')} />, [t]);
+  const EmptyTipDom = useMemo(
+    () => (
+      <EmptyTip
+        mt={0}
+        text={t('app:logs_empty')}
+        data-testid="app-detail-conversation-logs-optimize-records-empty-tip-1"
+      />
+    ),
+    [t]
+  );
 
   // 构建请求参数
   const requestParams = useMemo(() => {
@@ -129,8 +138,18 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
   const renderEditRecord = useCallback((correctionData: CorrectionDataType) => {
     return (
       <>
-        <Divider my={3} borderColor="myGray.200" />
-        <Text fontSize="mini" color="myGray.500" lineHeight="20px" className={'textEllipsis3'}>
+        <Divider
+          my={3}
+          borderColor="myGray.200"
+          data-testid="app-detail-conversation-logs-optimize-records-divider-1"
+        />
+        <Text
+          fontSize="mini"
+          color="myGray.500"
+          lineHeight="20px"
+          className={'textEllipsis3'}
+          data-testid="app-detail-conversation-logs-optimize-records-text-1"
+        >
           {correctionData.correctedAnswer}
         </Text>
       </>
@@ -143,11 +162,26 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
       const quoteCount = correctionData.correctedQuoteList?.length || 0;
       return (
         <>
-          <Divider my={3} borderColor="myGray.200" />
-          <Text fontSize="xs" color="#667085" mb={3}>
+          <Divider
+            my={3}
+            borderColor="myGray.200"
+            data-testid="app-detail-conversation-logs-optimize-records-divider-2"
+          />
+          <Text
+            fontSize="xs"
+            color="#667085"
+            mb={3}
+            data-testid="app-detail-conversation-logs-optimize-records-text-2"
+          >
             {t('app:answer_quote_knowledge_count', { count: quoteCount })}
           </Text>
-          <Flex className={styles.quoteTagContainer} overflowX="hidden" gap={3} flexWrap="nowrap">
+          <Flex
+            className={styles.quoteTagContainer}
+            overflowX="hidden"
+            gap={3}
+            flexWrap="nowrap"
+            data-testid="app-detail-conversation-logs-optimize-records-flex-1"
+          >
             {correctionData.correctedQuoteList?.map((quote: CorrectedQuoteItem, index: number) => (
               <Box
                 key={quote.datasetDataId}
@@ -162,6 +196,7 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                 px="16px"
                 display="flex"
                 flexDirection="column"
+                data-testid="app-detail-conversation-logs-optimize-records-box-1"
               >
                 {quote.a ? (
                   <>
@@ -170,10 +205,16 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                       color="#485264"
                       lineHeight="20px"
                       className={'textEllipsis'}
+                      data-testid="app-detail-conversation-logs-optimize-records-text-3"
                     >
                       {quote.q}
                     </Text>
-                    <Box h="1px" bg="myGray.200" my="4px" />
+                    <Box
+                      h="1px"
+                      bg="myGray.200"
+                      my="4px"
+                      data-testid="app-detail-conversation-logs-optimize-records-box-2"
+                    />
                     <Text
                       fontSize="mini"
                       color="#485264"
@@ -181,6 +222,7 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                       className={'textEllipsis2'}
                       flex={1}
                       mb="8px"
+                      data-testid="app-detail-conversation-logs-optimize-records-text-4"
                     >
                       {quote.a}
                     </Text>
@@ -193,6 +235,7 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                     className={'textEllipsis3'}
                     flex={1}
                     mb="8px"
+                    data-testid="app-detail-conversation-logs-optimize-records-text-5"
                   >
                     {quote.q}
                   </Text>
@@ -206,6 +249,7 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                   py={1}
                   alignSelf="flex-start"
                   maxW="100%"
+                  data-testid="app-detail-conversation-logs-optimize-records-tag-3"
                 >
                   <Text
                     fontSize="12px"
@@ -215,6 +259,7 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                     overflow="hidden"
                     textOverflow="ellipsis"
                     whiteSpace="nowrap"
+                    data-testid="app-detail-conversation-logs-optimize-records-text-6"
                   >
                     {quote.sourceName}
                   </Text>
@@ -229,11 +274,19 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
   );
 
   return (
-    <Flex flexDirection="column" h="full">
+    <Flex
+      flexDirection="column"
+      h="full"
+      data-testid="app-detail-conversation-logs-optimize-records-flex-2"
+    >
       {/* 列表内容 */}
-      <Box flex={1}>
-        <ScrollData>
-          <VStack align="stretch" spacing={3}>
+      <Box flex={1} data-testid="app-detail-conversation-logs-optimize-records-box-3">
+        <ScrollData data-testid="app-detail-conversation-logs-optimize-records-scroll-data-1">
+          <VStack
+            align="stretch"
+            spacing={3}
+            data-testid="app-detail-conversation-logs-optimize-records-vstack-1"
+          >
             {optimizeRecords.map((record: ChatCorrectionListItem, index: number) => (
               <Card
                 key={record._id}
@@ -255,9 +308,14 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                 onClick={(e) => {
                   e.stopPropagation();
                 }}
+                data-testid="app-detail-conversation-logs-optimize-records-card-1"
               >
                 {/* 头部信息区域 */}
-                <Flex alignItems={'center'} gap={2}>
+                <Flex
+                  alignItems={'center'}
+                  gap={2}
+                  data-testid="app-detail-conversation-logs-optimize-records-flex-3"
+                >
                   <Text
                     fontSize="sm"
                     color="myGray.800"
@@ -268,21 +326,38 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                     textOverflow="ellipsis"
                     whiteSpace="nowrap"
                     mr={2}
+                    data-testid="app-detail-conversation-logs-optimize-records-text-7"
                   >
                     {record.correctionData.question}
                   </Text>
-                  <Flex alignItems={'center'} gap={2} flexShrink={0}>
-                    <MyTag colorSchema="gray" type="borderFill">
+                  <Flex
+                    alignItems={'center'}
+                    gap={2}
+                    flexShrink={0}
+                    data-testid="app-detail-conversation-logs-optimize-records-flex-4"
+                  >
+                    <MyTag
+                      colorSchema="gray"
+                      type="borderFill"
+                      data-testid="app-detail-conversation-logs-optimize-records-tag-1"
+                    >
                       {record.userName || '-'}
                     </MyTag>
-                    <MyTag colorSchema="gray" type="borderFill">
+                    <MyTag
+                      colorSchema="gray"
+                      type="borderFill"
+                      data-testid="app-detail-conversation-logs-optimize-records-tag-2"
+                    >
                       {formatTime(record.updateTime)}
                     </MyTag>
                   </Flex>
                 </Flex>
 
                 {/* 记录内容 */}
-                <Box wordBreak={'break-all'}>
+                <Box
+                  wordBreak={'break-all'}
+                  data-testid="app-detail-conversation-logs-optimize-records-box-4"
+                >
                   {record.correctionData.correctionMode === CorrectionModeEnum.edit
                     ? renderEditRecord(record.correctionData)
                     : renderAnnotateRecord(record.correctionData)}
@@ -299,12 +374,19 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                   visibility={'hidden'}
                   fontSize={'mini'}
                   gap={2}
+                  data-testid="app-detail-conversation-logs-optimize-records-flex-5"
                 >
                   <IconButton
                     display={'flex'}
                     p={1}
                     boxShadow={'1'}
-                    icon={<MyIcon name={'edit'} w={'14px'} />}
+                    icon={
+                      <MyIcon
+                        name={'edit'}
+                        w={'14px'}
+                        data-testid="app-detail-conversation-logs-optimize-records-icon-1"
+                      />
+                    }
                     variant={'whiteBase'}
                     size={'xsSquare'}
                     aria-label={'edit'}
@@ -312,6 +394,7 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                       e.stopPropagation();
                       handleEdit(record);
                     }}
+                    data-testid="app-detail-conversation-logs-optimize-records-icon-btn-1"
                   />
                   <PopoverConfirm
                     Trigger={
@@ -319,13 +402,20 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
                         display={'flex'}
                         p={1}
                         boxShadow={'1'}
-                        icon={<MyIcon name={'common/trash'} w={'14px'} />}
+                        icon={
+                          <MyIcon
+                            name={'common/trash'}
+                            w={'14px'}
+                            data-testid="app-detail-conversation-logs-optimize-records-icon-2"
+                          />
+                        }
                         variant={'whiteDanger'}
                         size={'xsSquare'}
                         aria-label={'delete'}
                         onClick={(e: React.MouseEvent) => {
                           e.stopPropagation();
                         }}
+                        data-testid="app-detail-conversation-logs-optimize-records-icon-btn-2"
                       />
                     }
                     content={t('common:dataset.Confirm to delete the data')}
@@ -350,6 +440,7 @@ const OptimizeRecords: React.FC<OptimizeRecordsProps> = ({ dateRange, refreshKey
           defaultCorrectionData={selectedRecord.correctionData}
           onSubmit={handleEditSubmit}
           mode="edit"
+          data-testid="app-detail-conversation-logs-optimize-records-correctionmoda"
         />
       )}
     </Flex>

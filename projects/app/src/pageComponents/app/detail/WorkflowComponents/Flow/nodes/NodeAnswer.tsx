@@ -10,9 +10,17 @@ const NodeAnswer = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
 
   const Render = useMemo(() => {
     return (
-      <NodeCard selected={selected} {...data}>
-        <Container>
-          <RenderInput nodeId={nodeId} flowInputList={inputs} />
+      <NodeCard
+        selected={selected}
+        {...data}
+        data-testid="app-detail-workflow-components-flow-nodes-node-answer-node-c"
+      >
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-answer-contai">
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={inputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-answer-render"
+          />
         </Container>
       </NodeCard>
     );

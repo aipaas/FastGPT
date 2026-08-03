@@ -78,10 +78,15 @@ const EditForm = ({
 
   return (
     <>
-      <Box p={6}>
-        <Flex alignItems={'center'}>
-          <MyIcon name={'common/list'} w={'20px'} color={'primary.600'} />
-          <FormLabel ml={2} flex={1}>
+      <Box p={6} data-testid="app-detail-edit-httptools-edit-form-box-1">
+        <Flex alignItems={'center'} data-testid="app-detail-edit-httptools-edit-form-flex-1">
+          <MyIcon
+            name={'common/list'}
+            w={'20px'}
+            color={'primary.600'}
+            data-testid="app-detail-edit-httptools-edit-form-icon-1"
+          />
+          <FormLabel ml={2} flex={1} data-testid="app-detail-edit-httptools-edit-form-form-label-1">
             {t('app:HTTP_tools_list_with_number', {
               total: toolList?.length || 0
             })}
@@ -93,16 +98,24 @@ const EditForm = ({
                 <MyIcon
                   name={toolList?.length && toolList.length > 0 ? 'change' : 'common/setting'}
                   w={'18px'}
+                  data-testid="app-detail-edit-httptools-edit-form-icon-2"
                 />
               }
               onClick={onOpenConfigModal}
+              data-testid="app-detail-edit-httptools-edit-form-open-config-modal-btn"
             >
               {toolList?.length && toolList.length > 0 ? t('common:Config') : t('app:Start_config')}
             </Button>
           ) : (
             <Button
               px={'2'}
-              leftIcon={<MyIcon name={'common/addLight'} w={'18px'} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/addLight'}
+                  w={'18px'}
+                  data-testid="app-detail-edit-httptools-edit-form-icon-3"
+                />
+              }
               onClick={() =>
                 setEditingManualTool({
                   name: '',
@@ -113,13 +126,18 @@ const EditForm = ({
                   method: 'POST'
                 })
               }
+              data-testid="app-detail-edit-httptools-edit-form-btn-1"
             >
               {t('common:Add')}
             </Button>
           )}
         </Flex>
 
-        <MyBox mt={3} isLoading={isDeletingTool}>
+        <MyBox
+          mt={3}
+          isLoading={isDeletingTool}
+          data-testid="app-detail-edit-httptools-edit-form-box-1-1"
+        >
           {toolList && toolList.length > 0 ? (
             toolList.map((tool, index) => {
               return (
@@ -151,11 +169,34 @@ const EditForm = ({
                   onClick={() => {
                     setCurrentTool?.(tool);
                   }}
+                  data-testid="app-detail-edit-httptools-edit-form-box-2"
                 >
-                  <Flex alignItems={'center'} py={3} px={3}>
-                    <Box maxW={'full'} pl={2} position="relative" width="calc(100% - 30px)">
-                      <Flex alignItems="center" gap={2} mb={1} w={'full'}>
-                        <Box flex={'0 0 40px'}>{renderHttpMethod(tool.method)}</Box>
+                  <Flex
+                    alignItems={'center'}
+                    py={3}
+                    px={3}
+                    data-testid="app-detail-edit-httptools-edit-form-flex-2"
+                  >
+                    <Box
+                      maxW={'full'}
+                      pl={2}
+                      position="relative"
+                      width="calc(100% - 30px)"
+                      data-testid="app-detail-edit-httptools-edit-form-box-2-1"
+                    >
+                      <Flex
+                        alignItems="center"
+                        gap={2}
+                        mb={1}
+                        w={'full'}
+                        data-testid="app-detail-edit-httptools-edit-form-flex-3"
+                      >
+                        <Box
+                          flex={'0 0 40px'}
+                          data-testid="app-detail-edit-httptools-edit-form-box-3"
+                        >
+                          {renderHttpMethod(tool.method)}
+                        </Box>
                         <Box
                           color={'myGray.900'}
                           fontSize={'14px'}
@@ -165,10 +206,16 @@ const EditForm = ({
                           overflow={'hidden'}
                           textOverflow={'ellipsis'}
                           maxW={'200px'}
+                          data-testid="app-detail-edit-httptools-edit-form-box-4"
                         >
                           {tool.name}
                         </Box>
-                        <Box w={'1px'} h={'12px'} bg={'myGray.250'}></Box>
+                        <Box
+                          w={'1px'}
+                          h={'12px'}
+                          bg={'myGray.250'}
+                          data-testid="app-detail-edit-httptools-edit-form-box-5"
+                        ></Box>
                         <Box
                           color={'myGray.600'}
                           fontSize={'14px'}
@@ -178,6 +225,7 @@ const EditForm = ({
                           overflow={'hidden'}
                           textOverflow={'ellipsis'}
                           maxW={'200px'}
+                          data-testid="app-detail-edit-httptools-edit-form-box-6"
                         >
                           {tool.path}
                         </Box>
@@ -190,11 +238,12 @@ const EditForm = ({
                         fontSize={'12px'}
                         lineHeight={'16px'}
                         letterSpacing={'0.048px'}
+                        data-testid="app-detail-edit-httptools-edit-form-box-7"
                       >
                         {tool.description || t('app:tools_no_description')}
                       </Box>
                     </Box>
-                    <Box flex={1} />
+                    <Box flex={1} data-testid="app-detail-edit-httptools-edit-form-box-8" />
                   </Flex>
 
                   <Flex
@@ -207,6 +256,7 @@ const EditForm = ({
                     _groupHover={{ display: 'flex' }}
                     bg="linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 15%, rgba(255,255,255,1) 100%)"
                     paddingLeft="20px"
+                    data-testid="app-detail-edit-httptools-edit-form-flex-4"
                   >
                     {isBatchMode ? (
                       <MyIconButton
@@ -222,6 +272,7 @@ const EditForm = ({
                           e.stopPropagation();
                           setToolDetail(tool);
                         }}
+                        data-testid="app-detail-edit-httptools-edit-form-icon-btn-1"
                       />
                     ) : (
                       <>
@@ -238,6 +289,7 @@ const EditForm = ({
                             e.stopPropagation();
                             setEditingManualTool(tool);
                           }}
+                          data-testid="app-detail-edit-httptools-edit-form-icon-btn-2"
                         />
                         <MyIconButton
                           size={'16px'}
@@ -257,6 +309,7 @@ const EditForm = ({
                               toolList?.filter((t) => t.name !== tool.name) || [];
                             runDeleteHttpTool(updatedToolList);
                           }}
+                          data-testid="app-detail-edit-httptools-edit-form-icon-btn-3"
                         />
                       </>
                     )}
@@ -265,14 +318,23 @@ const EditForm = ({
               );
             })
           ) : (
-            <Center h={24} fontSize={'14px'}>
+            <Center
+              h={24}
+              fontSize={'14px'}
+              data-testid="app-detail-edit-httptools-edit-form-center-1"
+            >
               {isBatchMode ? t('app:http_toolset_config_tips') : t('app:http_toolset_add_tips')}
             </Center>
           )}
         </MyBox>
       </Box>
 
-      {isOpenConfigModal && <SchemaConfigModal onClose={onCloseConfigModal} />}
+      {isOpenConfigModal && (
+        <SchemaConfigModal
+          onClose={onCloseConfigModal}
+          data-testid="app-detail-edit-httptools-edit-form-schemaconfigmodal-modal-"
+        />
+      )}
       {toolDetail && (
         <ToolDetailModal
           tool={toolDetail}
@@ -282,12 +344,14 @@ const EditForm = ({
           apiSchemaStr={apiSchemaStr || ''}
           headerSecret={headerSecret || {}}
           customHeaders={customHeaders || '{}'}
+          data-testid="app-detail-edit-httptools-edit-form-tooldetailmodal-modal-1"
         />
       )}
       {editingManualTool && (
         <ManualToolModal
           onClose={() => setEditingManualTool(null)}
           editingTool={editingManualTool}
+          data-testid="app-detail-edit-httptools-edit-form-manualtoolmodal-modal-1"
         />
       )}
     </>
@@ -348,15 +412,34 @@ const ToolDetailModal = ({
       title={t('app:tool_detail')}
       onClose={onClose}
       w={'530px'}
+      data-testid="app-detail-edit-httptools-edit-form-modal-1"
     >
-      <ModalBody pt={0}>
-        <Flex py={6} borderBottom={'1px solid'} borderColor={'myGray.200'}>
-          <Avatar src={appDetail.avatar} borderRadius={'md'} w={'40px'} />
-          <Box ml={'14px'}>
-            <Box fontSize={'16px'} color={'myGray.900'}>
+      <ModalBody pt={0} data-testid="app-detail-edit-httptools-edit-form-modal-body-1">
+        <Flex
+          py={6}
+          borderBottom={'1px solid'}
+          borderColor={'myGray.200'}
+          data-testid="app-detail-edit-httptools-edit-form-flex-5"
+        >
+          <Avatar
+            src={appDetail.avatar}
+            borderRadius={'md'}
+            w={'40px'}
+            data-testid="app-detail-edit-httptools-edit-form-avatar-1"
+          />
+          <Box ml={'14px'} data-testid="app-detail-edit-httptools-edit-form-box-9">
+            <Box
+              fontSize={'16px'}
+              color={'myGray.900'}
+              data-testid="app-detail-edit-httptools-edit-form-box-10"
+            >
               {tool.name}
             </Box>
-            <Box fontSize={'12px'} color={'myGray.500'}>
+            <Box
+              fontSize={'12px'}
+              color={'myGray.500'}
+              data-testid="app-detail-edit-httptools-edit-form-box-11"
+            >
               {tool.description}
             </Box>
           </Box>
@@ -368,8 +451,11 @@ const ToolDetailModal = ({
           borderColor={'myGray.200'}
           gap={2}
           alignItems={'center'}
+          data-testid="app-detail-edit-httptools-edit-form-flex-6"
         >
-          <Box>{renderHttpMethod(tool.method)}</Box>
+          <Box data-testid="app-detail-edit-httptools-edit-form-box-12">
+            {renderHttpMethod(tool.method)}
+          </Box>
           <Box
             color={'myGray.600'}
             fontSize={'14px'}
@@ -377,12 +463,18 @@ const ToolDetailModal = ({
             fontWeight={'400'}
             lineHeight={'20px'}
             letterSpacing={'0.25px'}
+            data-testid="app-detail-edit-httptools-edit-form-box-13"
           >
             {tool.path}
           </Box>
         </Flex>
 
-        <Box mt={6} color={'myGray.900'} fontWeight={'medium'}>
+        <Box
+          mt={6}
+          color={'myGray.900'}
+          fontWeight={'medium'}
+          data-testid="app-detail-edit-httptools-edit-form-box-14"
+        >
           {t('common:Params')}
         </Box>
 
@@ -396,15 +488,26 @@ const ToolDetailModal = ({
           color={'myGray.600'}
           fontSize={'12px'}
           fontWeight={'500'}
+          data-testid="app-detail-edit-httptools-edit-form-flex-7"
         >
-          <Box>{t('workflow:tool_params.params_description')}</Box>
-          <Box display={'flex'} alignItems={'center'} gap={1}>
+          <Box data-testid="app-detail-edit-httptools-edit-form-box-15">
+            {t('workflow:tool_params.params_description')}
+          </Box>
+          <Box
+            display={'flex'}
+            alignItems={'center'}
+            gap={1}
+            data-testid="app-detail-edit-httptools-edit-form-box-16"
+          >
             {t('workflow:field_used_as_tool_input')}
-            <QuestionTip label={t('app:tool_tip')} />
+            <QuestionTip
+              label={t('app:tool_tip')}
+              data-testid="app-detail-edit-httptools-edit-form-question-tip-1"
+            />
           </Box>
         </Flex>
 
-        <Box mt={3} px={3}>
+        <Box mt={3} px={3} data-testid="app-detail-edit-httptools-edit-form-box-17">
           {Object.entries(tool.inputSchema?.properties || {}).map(
             ([paramName, paramInfo]: [string, any]) => (
               <Box
@@ -415,15 +518,27 @@ const ToolDetailModal = ({
                 display={'flex'}
                 justifyContent={'space-between'}
                 alignItems={'center'}
+                data-testid="app-detail-edit-httptools-edit-form-box-18"
               >
-                <Box pr={4}>
-                  <Flex alignItems="center">
+                <Box pr={4} data-testid="app-detail-edit-httptools-edit-form-box-19">
+                  <Flex
+                    alignItems="center"
+                    data-testid="app-detail-edit-httptools-edit-form-flex-8"
+                  >
                     {tool.inputSchema?.required?.includes(paramName) && (
-                      <Box mr={1} color="red.500">
+                      <Box
+                        mr={1}
+                        color="red.500"
+                        data-testid="app-detail-edit-httptools-edit-form-box-20"
+                      >
                         *
                       </Box>
                     )}
-                    <Box fontSize="14px" color="myGray.900">
+                    <Box
+                      fontSize="14px"
+                      color="myGray.900"
+                      data-testid="app-detail-edit-httptools-edit-form-box-21"
+                    >
                       {paramName}
                     </Box>
 
@@ -436,11 +551,17 @@ const ToolDetailModal = ({
                       borderRadius={'sm'}
                       border={'1px solid'}
                       borderColor={'myGray.200'}
+                      data-testid="app-detail-edit-httptools-edit-form-box-22"
                     >
                       {paramInfo.type}
                     </Box>
                   </Flex>
-                  <Box mt={1} fontSize="13px" color="myGray.600">
+                  <Box
+                    mt={1}
+                    fontSize="13px"
+                    color="myGray.600"
+                    data-testid="app-detail-edit-httptools-edit-form-box-23"
+                  >
                     {paramInfo.description}
                   </Box>
                 </Box>
@@ -458,14 +579,24 @@ const ToolDetailModal = ({
                       return next;
                     });
                   }}
+                  data-testid="app-detail-edit-httptools-edit-form-switch-1"
                 />
               </Box>
             )
           )}
         </Box>
       </ModalBody>
-      <ModalFooter mx={'28px'} px={0} gap={3}>
-        <Button variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter
+        mx={'28px'}
+        px={0}
+        gap={3}
+        data-testid="app-detail-edit-httptools-edit-form-modal-footer-1"
+      >
+        <Button
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="app-detail-edit-httptools-edit-form-close-btn"
+        >
           {t('common:Close')}
         </Button>
         {Object.keys(tool.inputSchema?.properties || {}).length > 0 && (
@@ -502,6 +633,7 @@ const ToolDetailModal = ({
                 customHeaders
               });
             }}
+            data-testid="app-detail-edit-httptools-edit-form-btn-2"
           >
             {t('common:Confirm')}
           </Button>
@@ -539,6 +671,7 @@ const renderHttpMethod = (method?: string) => {
       fontWeight="500"
       lineHeight="16px"
       {...style}
+      data-testid="app-detail-edit-httptools-edit-form-box-24"
     >
       {methodUpper}
     </Box>

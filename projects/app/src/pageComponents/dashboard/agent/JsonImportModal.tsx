@@ -177,13 +177,21 @@ const JsonImportModal = ({ onClose }: { onClose: () => void }) => {
         title={t('app:type.Import from json')}
         iconSrc="common/importLight"
         iconColor={'primary.600'}
+        data-testid="dashboard-agent-json-import-modal-modal-1"
       >
-        <ModalBody>
-          <Box color={'myGray.800'} fontWeight={'bold'}>
+        <ModalBody data-testid="dashboard-agent-json-import-modal-modal-body-1">
+          <Box
+            color={'myGray.800'}
+            fontWeight={'bold'}
+            data-testid="dashboard-agent-json-import-modal-box-1"
+          >
             {t('common:input_name')}
           </Box>
-          <Flex mt={2} alignItems={'center'}>
-            <MyTooltip label={t('common:set_avatar')}>
+          <Flex mt={2} alignItems={'center'} data-testid="dashboard-agent-json-import-modal-flex-1">
+            <MyTooltip
+              label={t('common:set_avatar')}
+              data-testid="dashboard-agent-json-import-modal-tooltip-1"
+            >
               <Avatar
                 flexShrink={0}
                 src={selectedAvatar}
@@ -192,6 +200,7 @@ const JsonImportModal = ({ onClose }: { onClose: () => void }) => {
                 cursor={'pointer'}
                 borderRadius={'md'}
                 onClick={handleAvatarSelectorOpen}
+                data-testid="dashboard-agent-json-import-modal-avatar-1"
               />
             </MyTooltip>
             <Input
@@ -204,22 +213,23 @@ const JsonImportModal = ({ onClose }: { onClose: () => void }) => {
               })}
             />
           </Flex>
-          <Box mt={5}>
+          <Box mt={5} data-testid="dashboard-agent-json-import-modal-box-2">
             <ImportAppConfigEditor
               value={workflowStr}
               onChange={(e) => setValue('workflowStr', e)}
               rows={10}
+              data-testid="dashboard-agent-json-import-modal-importappconfigeditor-edit"
             />
           </Box>
         </ModalBody>
-        <ModalFooter gap={4}>
+        <ModalFooter gap={4} data-testid="dashboard-agent-json-import-modal-modal-footer-1">
           <Button variant={'whiteBase'} onClick={handleCloseJsonImportModal}>
             {t('common:Cancel')}
           </Button>
           <Button onClick={handleSubmit(onSubmit)}>{t('common:Confirm')}</Button>
         </ModalFooter>
       </MyModal>
-      <AvatarUploader />
+      <AvatarUploader data-testid="dashboard-agent-json-import-modal-avatar-uploader-1" />
     </>
   );
 };

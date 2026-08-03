@@ -139,21 +139,32 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
       iconColor={'primary.600'}
       title={t('app:Params_config')}
       w={600}
+      data-testid="app-detail-edit-httptools-schema-config-modal-modal-1"
     >
-      <ModalBody px={9}>
-        <Box mt={2}>
+      <ModalBody px={9} data-testid="app-detail-edit-httptools-schema-config-modal-modal-body-1">
+        <Box mt={2} data-testid="app-detail-edit-httptools-schema-config-modal-box-1">
           <Box
             color={'myGray.800'}
             fontWeight={'bold'}
             justifyContent={'space-between'}
             display={'flex'}
+            data-testid="app-detail-edit-httptools-schema-config-modal-box-2"
           >
-            <Box my={'auto'} color={'myGray.900'} fontSize={'14px'} fontWeight={'medium'}>
+            <Box
+              my={'auto'}
+              color={'myGray.900'}
+              fontSize={'14px'}
+              fontWeight={'medium'}
+              data-testid="app-detail-edit-httptools-schema-config-modal-box-3"
+            >
               OpenAPI Schema
             </Box>
 
-            <Box>
-              <Flex alignItems={'center'}>
+            <Box data-testid="app-detail-edit-httptools-schema-config-modal-box-4">
+              <Flex
+                alignItems={'center'}
+                data-testid="app-detail-edit-httptools-schema-config-modal-flex-1"
+              >
                 <Input
                   mr={2}
                   placeholder={t('common:plugin.Import from URL')}
@@ -161,12 +172,14 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
                   w={['150px', '250px']}
                   fontSize={'sm'}
                   onBlur={(e) => setSchemaUrl(e.target.value)}
+                  data-testid="app-detail-edit-httptools-schema-config-modal-input-1"
                 />
                 <Button
                   size={'sm'}
                   variant={'whitePrimary'}
                   isLoading={isLoadingUrlApi}
                   onClick={onClickUrlLoadApi}
+                  data-testid="app-detail-edit-httptools-schema-config-modal-click-url-load"
                 >
                   {t('common:Import')}
                 </Button>
@@ -181,13 +194,21 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
             rows={10}
             minH={40}
             mt={3}
+            data-testid="app-detail-edit-httptools-schema-config-modal-textarea-el-1"
           />
         </Box>
 
-        <Box mt={6} mb={2} color={'myGray.900'} fontSize={'14px'} fontWeight={'medium'}>
+        <Box
+          mt={6}
+          mb={2}
+          color={'myGray.900'}
+          fontSize={'14px'}
+          fontWeight={'medium'}
+          data-testid="app-detail-edit-httptools-schema-config-modal-box-5"
+        >
           {t('common:auth_config')}
         </Box>
-        <Box mt={2}>
+        <Box mt={2} data-testid="app-detail-edit-httptools-schema-config-modal-box-6">
           <HeaderAuthForm
             headerSecretValue={storeHeader2HeaderValue(headerSecret)}
             onChange={(data) => {
@@ -195,10 +216,18 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
               setValue('headerSecret', storeData);
             }}
             fontWeight="normal"
+            data-testid="app-detail-edit-httptools-schema-config-modal-headerauthform"
           />
         </Box>
 
-        <Box mt={6} mb={2} color={'myGray.900'} fontSize={'14px'} fontWeight={'medium'}>
+        <Box
+          mt={6}
+          mb={2}
+          color={'myGray.900'}
+          fontSize={'14px'}
+          fontWeight={'medium'}
+          data-testid="app-detail-edit-httptools-schema-config-modal-box-7"
+        >
           {t('app:request_headers')}
         </Box>
         <Box
@@ -207,23 +236,43 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
           overflow={'hidden'}
           borderWidth={'1px'}
           borderBottom={'none'}
+          data-testid="app-detail-edit-httptools-schema-config-modal-box-8"
         >
-          <TableContainer overflowY={'visible'} overflowX={'unset'}>
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th px={2} borderRadius="none !important">
+          <TableContainer
+            overflowY={'visible'}
+            overflowX={'unset'}
+            data-testid="app-detail-edit-httptools-schema-config-modal-table-containe"
+          >
+            <Table data-testid="app-detail-edit-httptools-schema-config-modal-table-1">
+              <Thead data-testid="app-detail-edit-httptools-schema-config-modal-thead-1">
+                <Tr data-testid="app-detail-edit-httptools-schema-config-modal-tr-1">
+                  <Th
+                    px={2}
+                    borderRadius="none !important"
+                    data-testid="app-detail-edit-httptools-schema-config-modal-th-1"
+                  >
                     {t('common:core.module.http.Props name')}
                   </Th>
-                  <Th px={2} borderRadius="none !important">
+                  <Th
+                    px={2}
+                    borderRadius="none !important"
+                    data-testid="app-detail-edit-httptools-schema-config-modal-th-2"
+                  >
                     {t('common:core.module.http.Props value')}
                   </Th>
                 </Tr>
               </Thead>
-              <Tbody>
+              <Tbody data-testid="app-detail-edit-httptools-schema-config-modal-tbody-1">
                 {customHeaders?.map((item, index) => (
-                  <Tr key={`${index}`}>
-                    <Td p={0} w={'150px'}>
+                  <Tr
+                    key={`${index}`}
+                    data-testid="app-detail-edit-httptools-schema-config-modal-tr-2"
+                  >
+                    <Td
+                      p={0}
+                      w={'150px'}
+                      data-testid="app-detail-edit-httptools-schema-config-modal-td-1"
+                    >
                       <HttpInput
                         placeholder={t('common:core.module.http.Props name')}
                         value={item.key}
@@ -241,10 +290,15 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
                           });
                         }}
                         updateTrigger={updateTrigger}
+                        data-testid="app-detail-edit-httptools-schema-config-modal-httpinput-inpu"
                       />
                     </Td>
-                    <Td p={0}>
-                      <Box display={'flex'} alignItems={'center'}>
+                    <Td p={0} data-testid="app-detail-edit-httptools-schema-config-modal-td-2">
+                      <Box
+                        display={'flex'}
+                        alignItems={'center'}
+                        data-testid="app-detail-edit-httptools-schema-config-modal-box-9"
+                      >
                         <HttpInput
                           placeholder={t('common:core.module.http.Props value')}
                           value={item.value}
@@ -261,6 +315,7 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
                               return newHeaders;
                             })
                           }
+                          data-testid="app-detail-edit-httptools-schema-config-modal-httpinput-2"
                         />
                         <MyIcon
                           name={'delete'}
@@ -278,13 +333,18 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
                               return newHeaders;
                             })
                           }
+                          data-testid="app-detail-edit-httptools-schema-config-modal-icon-1"
                         />
                       </Box>
                     </Td>
                   </Tr>
                 ))}
-                <Tr>
-                  <Td p={0} w={'150px'}>
+                <Tr data-testid="app-detail-edit-httptools-schema-config-modal-tr-3">
+                  <Td
+                    p={0}
+                    w={'150px'}
+                    data-testid="app-detail-edit-httptools-schema-config-modal-td-3"
+                  >
                     <HttpInput
                       placeholder={t('common:core.module.http.Add props')}
                       value={''}
@@ -302,11 +362,19 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
                         });
                         setUpdateTrigger((prev) => !prev);
                       }}
+                      data-testid="app-detail-edit-httptools-schema-config-modal-httpinput-3"
                     />
                   </Td>
-                  <Td p={0}>
-                    <Box display={'flex'} alignItems={'center'}>
-                      <HttpInput placeholder={t('common:core.module.http.Add_props_value')} />
+                  <Td p={0} data-testid="app-detail-edit-httptools-schema-config-modal-td-4">
+                    <Box
+                      display={'flex'}
+                      alignItems={'center'}
+                      data-testid="app-detail-edit-httptools-schema-config-modal-box-10"
+                    >
+                      <HttpInput
+                        placeholder={t('common:core.module.http.Add_props_value')}
+                        data-testid="app-detail-edit-httptools-schema-config-modal-httpinput-4"
+                      />
                     </Box>
                   </Td>
                 </Tr>
@@ -316,15 +384,31 @@ const SchemaConfigModal = ({ onClose }: { onClose: () => void }) => {
         </Box>
       </ModalBody>
 
-      <ModalFooter px={9} display={'flex'} flexDirection={'column'}>
-        <Box display={'flex'} justifyContent={'end'} w={'full'} gap={3}>
-          <Button variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter
+        px={9}
+        display={'flex'}
+        flexDirection={'column'}
+        data-testid="app-detail-edit-httptools-schema-config-modal-modal-footer-1"
+      >
+        <Box
+          display={'flex'}
+          justifyContent={'end'}
+          w={'full'}
+          gap={3}
+          data-testid="app-detail-edit-httptools-schema-config-modal-box-11"
+        >
+          <Button
+            variant={'whiteBase'}
+            onClick={onClose}
+            data-testid="app-detail-edit-httptools-schema-config-modal-close-btn"
+          >
             {t('common:Close')}
           </Button>
           <Button
             isDisabled={!apiSchemaStr}
             onClick={handleSubmit((data) => onUpdateHttpTool(data))}
             isLoading={isUpdatingHttpTool}
+            data-testid="app-detail-edit-httptools-schema-config-modal-submit-btn"
           >
             {t('common:Save')}
           </Button>

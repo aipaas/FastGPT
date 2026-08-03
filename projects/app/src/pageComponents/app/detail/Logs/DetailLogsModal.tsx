@@ -108,6 +108,7 @@ const DetailLogsModal = ({
         borderRadius={'md'}
         overflow={'hidden'}
         transition={'.2s ease'}
+        data-testid="app-detail-logs-detail-logs-modal-box-1"
       >
         {/* Header */}
         {isPlugin ? (
@@ -118,6 +119,7 @@ const DetailLogsModal = ({
             pt={3}
             bg={'myGray.25'}
             borderBottom={'base'}
+            data-testid="app-detail-logs-detail-logs-modal-flex-1"
           >
             <LightRowTabs<PluginRunBoxTabEnum>
               list={[
@@ -140,9 +142,16 @@ const DetailLogsModal = ({
             <IconButton
               variant={'whiteBase'}
               size={'smSquare'}
-              icon={<MyIcon name={'common/closeLight'} w={'16px'} />}
+              icon={
+                <MyIcon
+                  name={'common/closeLight'}
+                  w={'16px'}
+                  data-testid="app-detail-logs-detail-logs-modal-icon-1"
+                />
+              }
               onClick={onClose}
               aria-label="Close"
+              data-testid="app-detail-logs-detail-logs-modal-close-icon-btn"
             />
           </Flex>
         ) : (
@@ -153,6 +162,7 @@ const DetailLogsModal = ({
             borderBottom={'base'}
             borderBottomColor={'gray.200'}
             color={'myGray.900'}
+            data-testid="app-detail-logs-detail-logs-modal-flex-2"
           >
             {isPc ? (
               <>
@@ -161,37 +171,76 @@ const DetailLogsModal = ({
                   title={title || ''}
                   chatModels={chatModels}
                   chatId={chatId}
+                  data-testid="app-detail-logs-detail-logs-modal-pcheader-header-1"
                 />
-                <Box flex={1} />
+                <Box flex={1} data-testid="app-detail-logs-detail-logs-modal-box-1-1" />
               </>
             ) : (
               <>
-                <Flex px={3} alignItems={'center'} flex={'1 0 0'} w={0} justifyContent={'center'}>
-                  <Box ml={1} className="textEllipsis">
+                <Flex
+                  px={3}
+                  alignItems={'center'}
+                  flex={'1 0 0'}
+                  w={0}
+                  justifyContent={'center'}
+                  data-testid="app-detail-logs-detail-logs-modal-flex-3"
+                >
+                  <Box
+                    ml={1}
+                    className="textEllipsis"
+                    data-testid="app-detail-logs-detail-logs-modal-box-2"
+                  >
                     {title}
                   </Box>
                 </Flex>
               </>
             )}
 
-            <SandboxEntryIcon size={'smSquare'} mr={2} onOpen={onOpenSandboxModal} />
+            <SandboxEntryIcon
+              size={'smSquare'}
+              mr={2}
+              onOpen={onOpenSandboxModal}
+              data-testid="app-detail-logs-detail-logs-modal-sandboxentryicon-icon-1"
+            />
             <IconButton
               variant={'whiteBase'}
               size={'smSquare'}
               aria-label="Close"
-              icon={<MyIcon name={'common/closeLight'} w={'16px'} />}
+              icon={
+                <MyIcon
+                  name={'common/closeLight'}
+                  w={'16px'}
+                  data-testid="app-detail-logs-detail-logs-modal-icon-2"
+                />
+              }
               onClick={onClose}
+              data-testid="app-detail-logs-detail-logs-modal-close-icon-btn-1"
             />
           </Flex>
         )}
 
         {/* Chat container */}
-        <Flex pt={2} flex={'1 0 0'} h={0} flexDirection={'column'}>
-          <Flex flex={'1 0 0'} h={0}>
-            <Box flex={'1 0 0'} h={'100%'} overflow={'auto'}>
+        <Flex
+          pt={2}
+          flex={'1 0 0'}
+          h={0}
+          flexDirection={'column'}
+          data-testid="app-detail-logs-detail-logs-modal-flex-4"
+        >
+          <Flex flex={'1 0 0'} h={0} data-testid="app-detail-logs-detail-logs-modal-flex-5">
+            <Box
+              flex={'1 0 0'}
+              h={'100%'}
+              overflow={'auto'}
+              data-testid="app-detail-logs-detail-logs-modal-box-3"
+            >
               {isPlugin ? (
-                <Box px={5} py={2}>
-                  <PluginRunBox appId={appId} chatId={chatId} />
+                <Box px={5} py={2} data-testid="app-detail-logs-detail-logs-modal-box-4">
+                  <PluginRunBox
+                    appId={appId}
+                    chatId={chatId}
+                    data-testid="app-detail-logs-detail-logs-modal-pluginrunbox-box-1"
+                  />
                 </Box>
               ) : (
                 <ChatBox
@@ -203,6 +252,7 @@ const DetailLogsModal = ({
                   showVoiceIcon={false}
                   chatType={ChatTypeEnum.log}
                   onTriggerRefresh={() => setRefreshTrigger((prev) => !prev)}
+                  data-testid="app-detail-logs-detail-logs-modal-chatbox-box-1"
                 />
               )}
             </Box>
@@ -219,18 +269,27 @@ const DetailLogsModal = ({
                   '0px 4px 10px 0px rgba(19, 51, 107, 0.10), 0px 0px 1px 0px rgba(19, 51, 107, 0.10)'
                 }
                 borderRadius={'md'}
+                data-testid="app-detail-logs-detail-logs-modal-box-5"
               >
                 <ChatQuoteList
                   rawSearch={datasetCiteData.rawSearch}
                   metadata={datasetCiteData.metadata}
                   onClose={() => setCiteModalData(undefined)}
+                  data-testid="app-detail-logs-detail-logs-modal-chatquotelist-list-1"
                 />
               </Box>
             )}
           </Flex>
 
           {/* Feedback filter bar - commented out, moved to Render component */}
-          <Flex bg="white" px={6} py={3} borderTop="1px solid" borderColor="gray.200">
+          <Flex
+            bg="white"
+            px={6}
+            py={3}
+            borderTop="1px solid"
+            borderColor="gray.200"
+            data-testid="app-detail-logs-detail-logs-modal-flex-6"
+          >
             <DetailLogsModalFeedbackTypeFilter
               feedbackType={feedbackType}
               setFeedbackType={setFeedbackType}
@@ -244,13 +303,23 @@ const DetailLogsModal = ({
                 color: 'myGray.700',
                 _active: {}
               }}
+              data-testid="app-detail-logs-detail-logs-modal-detaillogsmodalfeedbacktyp"
             />
           </Flex>
         </Flex>
       </MyBox>
 
-      <Box zIndex={2} position={'fixed'} top={0} left={0} bottom={0} right={0} onClick={onClose} />
-      <SandboxEditorModal />
+      <Box
+        zIndex={2}
+        position={'fixed'}
+        top={0}
+        left={0}
+        bottom={0}
+        right={0}
+        onClick={onClose}
+        data-testid="app-detail-logs-detail-logs-modal-box-6"
+      />
+      <SandboxEditorModal data-testid="app-detail-logs-detail-logs-modal-sandboxeditormodal-modal-1" />
     </>
   );
 };
@@ -282,12 +351,18 @@ const Render = (props: Props) => {
       showRunningStatus={true}
       showSkillReferences={true}
       showWholeResponse={true}
+      data-testid="app-detail-logs-detail-logs-modal-chatitemcontextprovider-it"
     >
-      <ChatRecordContextProvider params={params} feedbackRecordId={feedbackRecordId}>
+      <ChatRecordContextProvider
+        params={params}
+        feedbackRecordId={feedbackRecordId}
+        data-testid="app-detail-logs-detail-logs-modal-chatrecordcontextprovider-"
+      >
         <DetailLogsModal
           {...props}
           feedbackRecordId={feedbackRecordId}
           handleRecordChange={handleRecordChange}
+          data-testid="app-detail-logs-detail-logs-modal-detaillogsmodal-modal-1"
         />
       </ChatRecordContextProvider>
     </ChatItemContextProvider>

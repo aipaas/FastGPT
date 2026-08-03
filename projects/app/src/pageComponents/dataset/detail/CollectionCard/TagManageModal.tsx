@@ -127,7 +127,12 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
       searchText
     },
     refreshDeps: [searchText],
-    EmptyTip: <EmptyTip text={t('dataset:dataset.no_tags')} />
+    EmptyTip: (
+      <EmptyTip
+        text={t('dataset:dataset.no_tags')}
+        data-testid="dataset-detail-collection-card-tag-manage-modal-empty-tip-1"
+      />
+    )
   });
 
   // Collections list
@@ -141,7 +146,12 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
         searchText
       },
       refreshDeps: [searchText],
-      EmptyTip: <EmptyTip text={t('dataset:dataset.no_collections')} />
+      EmptyTip: (
+        <EmptyTip
+          text={t('dataset:dataset.no_collections')}
+          data-testid="dataset-detail-collection-card-tag-manage-modal-empty-tip-2"
+        />
+      )
     }
   );
 
@@ -160,6 +170,7 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
       w={'580px'}
       h={'600px'}
       closeOnOverlayClick={false}
+      data-testid="dataset-detail-collection-card-tag-manage-modal-modal-1"
     >
       {currentAddTag === undefined ? (
         <>
@@ -170,9 +181,19 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
             borderBottom={'1px solid #E8EBF0'}
             mx={8}
             pt={6}
+            data-testid="dataset-detail-collection-card-tag-manage-modal-flex-1"
           >
-            <MyIcon name="menu" w={5} />
-            <Box ml={2} fontWeight={'semibold'} flex={'1 0 0'}>
+            <MyIcon
+              name="menu"
+              w={5}
+              data-testid="dataset-detail-collection-card-tag-manage-modal-menu-icon"
+            />
+            <Box
+              ml={2}
+              fontWeight={'semibold'}
+              flex={'1 0 0'}
+              data-testid="dataset-detail-collection-card-tag-manage-modal-box-1"
+            >
               {t('dataset:tag.total_tags', {
                 total: tagsTotal
               })}
@@ -185,22 +206,40 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
               onChange={(e) => {
                 setSearchText(e.target.value);
               }}
+              data-testid="dataset-detail-collection-card-tag-manage-modal-myinput-inpu"
             />
             <Button
               size={'sm'}
-              leftIcon={<MyIcon name="common/addLight" w={4} />}
+              leftIcon={
+                <MyIcon
+                  name="common/addLight"
+                  w={4}
+                  data-testid="dataset-detail-collection-card-tag-manage-modal-commonadd-li"
+                />
+              }
               variant={'outline'}
               fontSize={'xs'}
               onClick={() => {
                 setNewTag('');
               }}
+              data-testid="dataset-detail-collection-card-tag-manage-modal-btn-1"
             >
               {t('dataset:tag.add_new')}
             </Button>
           </Flex>
-          <Flex px={8} w={'full'}>
+          <Flex
+            px={8}
+            w={'full'}
+            data-testid="dataset-detail-collection-card-tag-manage-modal-flex-2"
+          >
             {newTag !== undefined && (
-              <Flex py={3} px={2} w={'full'} borderBottom={'1px solid #E8EBF0'}>
+              <Flex
+                py={3}
+                px={2}
+                w={'full'}
+                borderBottom={'1px solid #E8EBF0'}
+                data-testid="dataset-detail-collection-card-tag-manage-modal-flex-3"
+              >
                 <Input
                   placeholder={t('dataset:tag.Add_new_tag')}
                   value={newTag}
@@ -214,11 +253,18 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                     }
                     setNewTag(undefined);
                   }}
+                  data-testid="dataset-detail-collection-card-tag-manage-modal-input-1"
                 />
               </Flex>
             )}
           </Flex>
-          <ScrollData px={8} flex={'1 0 0'} fontSize={'sm'} pb={2}>
+          <ScrollData
+            px={8}
+            flex={'1 0 0'}
+            fontSize={'sm'}
+            pb={2}
+            data-testid="dataset-detail-collection-card-tag-manage-modal-scroll-data-"
+          >
             {collectionTags.map((item) => {
               const tagUsage = tagUsages?.find((tagUsage) => tagUsage.tagId === item._id);
               const collections = tagUsage?.collections || [];
@@ -234,6 +280,7 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                     }
                   }}
                   key={item._id}
+                  data-testid="dataset-detail-collection-card-tag-manage-modal-flex-4"
                 >
                   <Flex
                     px={2}
@@ -242,6 +289,7 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                     _hover={{ bg: 'myGray.100' }}
                     alignItems={'center'}
                     borderRadius={'xs'}
+                    data-testid="dataset-detail-collection-card-tag-manage-modal-flex-5"
                   >
                     <Flex
                       flex={'1 0 0'}
@@ -250,6 +298,7 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                         setCurrentAddTag({ ...item, collections });
                       }}
                       cursor={'pointer'}
+                      data-testid="dataset-detail-collection-card-tag-manage-modal-flex-6"
                     >
                       {currentEditTag?._id !== item._id ? (
                         <Box
@@ -259,6 +308,7 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                           color={'#0884DD'}
                           fontSize={'xs'}
                           borderRadius={'sm'}
+                          data-testid="dataset-detail-collection-card-tag-manage-modal-box-2"
                         >
                           {item.tag}
                         </Box>
@@ -287,9 +337,15 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                             setCurrentEditTag(undefined);
                             setCurrentEditTagContent(undefined);
                           }}
+                          data-testid="dataset-detail-collection-card-tag-manage-modal-input-2"
                         />
                       )}
-                      <Box as={'span'} color={'myGray.500'} ml={2}>{`(${usage})`}</Box>
+                      <Box
+                        as={'span'}
+                        color={'myGray.500'}
+                        ml={2}
+                        data-testid="dataset-detail-collection-card-tag-manage-modal-box-3"
+                      >{`(${usage})`}</Box>
                     </Flex>
                     <Box
                       className="icon-box"
@@ -303,8 +359,13 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                         setSearchText('');
                       }}
                       cursor={'pointer'}
+                      data-testid="dataset-detail-collection-card-tag-manage-modal-box-4"
                     >
-                      <MyIcon name="common/add2" w={4} />
+                      <MyIcon
+                        name="common/add2"
+                        w={4}
+                        data-testid="dataset-detail-collection-card-tag-manage-modal-commonadd2-i"
+                      />
                     </Box>
                     <Box
                       className="icon-box"
@@ -318,8 +379,13 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                         setCurrentEditTag(item);
                         editInputRef.current?.focus();
                       }}
+                      data-testid="dataset-detail-collection-card-tag-manage-modal-box-5"
                     >
-                      <MyIcon name="edit" w={4} />
+                      <MyIcon
+                        name="edit"
+                        w={4}
+                        data-testid="dataset-detail-collection-card-tag-manage-modal-edit-icon"
+                      />
                     </Box>
                     <PopoverConfirm
                       showCancel
@@ -333,8 +399,13 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                           p={1}
                           borderRadius={'sm'}
                           cursor={'pointer'}
+                          data-testid="dataset-detail-collection-card-tag-manage-modal-box-6"
                         >
-                          <MyIcon name="delete" w={4} />
+                          <MyIcon
+                            name="delete"
+                            w={4}
+                            data-testid="dataset-detail-collection-card-tag-manage-modal-delete-icon"
+                          />
                         </Box>
                       }
                       onConfirm={() => onDeleteCollectionTag(item._id)}
@@ -353,6 +424,7 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
           setSearchText={setSearchText}
           collectionsList={collectionsList}
           ScrollDataCollections={ScrollDataCollections}
+          data-testid="dataset-detail-collection-card-tag-manage-modal-addtagtocoll"
         />
       )}
     </MyModal>
@@ -407,7 +479,14 @@ const AddTagToCollections = ({
 
   return (
     <>
-      <Flex alignItems={'center'} pb={2} mx={8} pt={6} borderBottom={'1px solid #E8EBF0'}>
+      <Flex
+        alignItems={'center'}
+        pb={2}
+        mx={8}
+        pt={6}
+        borderBottom={'1px solid #E8EBF0'}
+        data-testid="dataset-detail-collection-card-tag-manage-modal-flex-7"
+      >
         <MyIcon
           name="common/backFill"
           w={4}
@@ -416,9 +495,13 @@ const AddTagToCollections = ({
             setCurrentAddTag(undefined);
             setSearchText('');
           }}
+          data-testid="dataset-detail-collection-card-tag-manage-modal-commonback-f"
         />
         {
-          <Flex alignItems={'center'}>
+          <Flex
+            alignItems={'center'}
+            data-testid="dataset-detail-collection-card-tag-manage-modal-flex-8"
+          >
             <Box
               ml={2}
               px={3}
@@ -427,6 +510,7 @@ const AddTagToCollections = ({
               color={'#0884DD'}
               fontSize={'sm'}
               borderRadius={'sm'}
+              data-testid="dataset-detail-collection-card-tag-manage-modal-box-7"
             >
               {currentAddTag.tag}
             </Box>
@@ -435,10 +519,14 @@ const AddTagToCollections = ({
               fontSize={'sm'}
               color={'myGray.500'}
               ml={2}
+              data-testid="dataset-detail-collection-card-tag-manage-modal-box-8"
             >{`(${selectedCollections.length})`}</Box>
           </Flex>
         }
-        <Box flex={'1 0 0'}></Box>
+        <Box
+          flex={'1 0 0'}
+          data-testid="dataset-detail-collection-card-tag-manage-modal-box-9"
+        ></Box>
         <MyInput
           placeholder={t('common:Search')}
           w={'200px'}
@@ -446,9 +534,16 @@ const AddTagToCollections = ({
           onChange={(e) => {
             setSearchText(e.target.value);
           }}
+          data-testid="dataset-detail-collection-card-tag-manage-modal-myinput-2"
         />
         <Button
-          leftIcon={<MyIcon name="save" w={4} />}
+          leftIcon={
+            <MyIcon
+              name="save"
+              w={4}
+              data-testid="dataset-detail-collection-card-tag-manage-modal-save-icon"
+            />
+          }
           onClick={() => {
             onSaveCollectionTag({
               tag: currentAddTag._id,
@@ -457,11 +552,18 @@ const AddTagToCollections = ({
             });
             setOriginCollections(selectedCollections);
           }}
+          data-testid="dataset-detail-collection-card-tag-manage-modal-btn-2"
         >
           {t('common:Save')}
         </Button>
       </Flex>
-      <ScrollDataCollections px={8} mt={2} flex={'1 0 0'} fontSize={'sm'}>
+      <ScrollDataCollections
+        px={8}
+        mt={2}
+        flex={'1 0 0'}
+        fontSize={'sm'}
+        data-testid="dataset-detail-collection-card-tag-manage-modal-scrolldataco"
+      >
         {formatCollections.map((collection) => {
           return (
             <Flex
@@ -488,11 +590,18 @@ const AddTagToCollections = ({
                   }
                 });
               }}
+              data-testid="dataset-detail-collection-card-tag-manage-modal-flex-9"
             >
               <Checkbox
                 size={'md'}
                 mr={2}
-                icon={<MyIcon name="common/check" w={'12px'} />}
+                icon={
+                  <MyIcon
+                    name="common/check"
+                    w={'12px'}
+                    data-testid="dataset-detail-collection-card-tag-manage-modal-commoncheck-"
+                  />
+                }
                 onChange={() => {
                   setSelectedCollections((prev) => {
                     if (prev.includes(collection.id)) {
@@ -503,9 +612,20 @@ const AddTagToCollections = ({
                   });
                 }}
                 isChecked={selectedCollections.includes(collection.id)}
+                data-testid="dataset-detail-collection-card-tag-manage-modal-checkbox-1"
               />
-              <MyIcon name={collection.icon as any} w={'20px'} mr={2} />
-              <Box fontSize={'sm'} borderRadius={'sm'} color={'myGray.900'}>
+              <MyIcon
+                name={collection.icon as any}
+                w={'20px'}
+                mr={2}
+                data-testid="dataset-detail-collection-card-tag-manage-modal-icon-1"
+              />
+              <Box
+                fontSize={'sm'}
+                borderRadius={'sm'}
+                color={'myGray.900'}
+                data-testid="dataset-detail-collection-card-tag-manage-modal-box-10"
+              >
                 {collection.name}
               </Box>
             </Flex>

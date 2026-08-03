@@ -16,7 +16,7 @@ function MyLink(e: any) {
   const text = String(e.children);
 
   return !!href ? (
-    <Link href={href} target={'_blank'}>
+    <Link href={href} target={'_blank'} data-testid="markdown-chat-guide-link-1">
       {text}
     </Link>
   ) : (
@@ -26,6 +26,7 @@ function MyLink(e: any) {
       sx={{
         listStylePosition: 'inside'
       }}
+      data-testid="markdown-chat-guide-box-1"
     >
       <Box
         as={'span'}
@@ -35,6 +36,7 @@ function MyLink(e: any) {
         onClick={() => {
           eventBus.emit(EventNameEnum.sendQuestion, { text });
         }}
+        data-testid="markdown-chat-guide-box-2"
       >
         {text}
       </Box>
@@ -58,6 +60,7 @@ const Guide = ({ text }: { text: string }) => {
         p: 'div',
         img: Image
       }}
+      data-testid="markdown-chat-guide-reactmarkdown-el-1"
     >
       {formatText}
     </ReactMarkdown>

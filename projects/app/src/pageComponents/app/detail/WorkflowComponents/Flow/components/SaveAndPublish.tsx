@@ -40,12 +40,19 @@ const SaveAndPublishModal = ({
       maxW={'400px'}
       isOpen
       onClose={onClose}
+      data-testid="app-detail-workflow-components-flow-components-save-and-publ"
     >
-      <ModalBody>
-        <Box mb={2.5} color={'myGray.900'} fontSize={'14px'} fontWeight={'500'}>
+      <ModalBody data-testid="app-detail-workflow-components-flow-components-save-and-2">
+        <Box
+          mb={2.5}
+          color={'myGray.900'}
+          fontSize={'14px'}
+          fontWeight={'500'}
+          data-testid="app-detail-workflow-components-flow-components-save-and-3"
+        >
           {t('common:Name')}
         </Box>
-        <Box mb={3}>
+        <Box mb={3} data-testid="app-detail-workflow-components-flow-components-save-and-4">
           <Input
             autoFocus
             placeholder={t('app:app.Version name')}
@@ -53,16 +60,23 @@ const SaveAndPublishModal = ({
             {...register('versionName', {
               required: t('app:app.version_name_tips')
             })}
+            data-testid="app-detail-workflow-components-flow-components-save-and-5"
           />
         </Box>
-        <Box fontSize={'14px'}>{t('app:app.version_publish_tips')}</Box>
+        <Box
+          fontSize={'14px'}
+          data-testid="app-detail-workflow-components-flow-components-save-and-6"
+        >
+          {t('app:app.version_publish_tips')}
+        </Box>
       </ModalBody>
-      <ModalFooter gap={3}>
+      <ModalFooter gap={3} data-testid="app-detail-workflow-components-flow-components-save-and-7">
         <Button
           onClick={() => {
             onClose();
           }}
           variant={'whiteBase'}
+          data-testid="app-detail-workflow-components-flow-components-save-and-8"
         >
           {t('common:Cancel')}
         </Button>
@@ -78,6 +92,7 @@ const SaveAndPublishModal = ({
             });
             onClose();
           })}
+          data-testid="app-detail-workflow-components-flow-components-save-and-9"
         >
           {t('common:Confirm')}
         </Button>

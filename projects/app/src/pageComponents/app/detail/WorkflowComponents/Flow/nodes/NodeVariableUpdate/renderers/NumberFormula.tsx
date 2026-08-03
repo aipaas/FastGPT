@@ -26,7 +26,14 @@ const OPERATORS: { value: NumberOperator; label: React.ReactNode }[] = (
   ['=', '+', '-', '*', '/'] as NumberOperator[]
 ).map((op) => ({
   value: op,
-  label: <MyIcon name={OPERATOR_ICONS[op]} w={'1rem'} color={'myGray.700'} />
+  label: (
+    <MyIcon
+      name={OPERATOR_ICONS[op]}
+      w={'1rem'}
+      color={'myGray.700'}
+      data-testid="app-detail-workflow-components-flow-nodes-node-variable-37"
+    />
+  )
 }));
 
 type Props = {
@@ -39,7 +46,11 @@ type Props = {
 
 const NumberFormula = ({ operator = '=', value, variables, variableLabels, onChange }: Props) => {
   return (
-    <Flex gap={2} alignItems={'center'}>
+    <Flex
+      gap={2}
+      alignItems={'center'}
+      data-testid="app-detail-workflow-components-flow-nodes-node-variable-38"
+    >
       <MySelect<NumberOperator>
         width={'126px'}
         h={10}
@@ -48,13 +59,14 @@ const NumberFormula = ({ operator = '=', value, variables, variableLabels, onCha
         value={operator}
         onChange={(v) => onChange({ operator: v })}
       />
-      <Box flex={1} w={0}>
+      <Box flex={1} w={0} data-testid="app-detail-workflow-components-flow-nodes-node-variable-39">
         <InputRender
           inputType={InputTypeEnum.numberInput}
           value={value as any}
           onChange={(v) => onChange({ value: v })}
           variables={variables}
           variableLabels={variableLabels}
+          data-testid="app-detail-workflow-components-flow-nodes-node-variable-40"
         />
       </Box>
     </Flex>

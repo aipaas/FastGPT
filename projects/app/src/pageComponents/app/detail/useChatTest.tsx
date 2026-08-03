@@ -155,13 +155,14 @@ export const useChatTest = ({
   const CustomChatContainer = useCallback(
     () =>
       appDetail.type === AppTypeEnum.workflowTool ? (
-        <Box p={5} pb={16}>
+        <Box p={5} pb={16} data-testid="app-detail-use-chat-test-box-1">
           <PluginRunBox
             appId={appId}
             chatId={chatId}
             onNewChat={restartChat}
             onStartChat={startChat}
             runtimeFileSelectConfig={chatConfig.fileSelectConfig}
+            data-testid="app-detail-use-chat-test-pluginrunbox-box-1"
           />
         </Box>
       ) : (
@@ -174,6 +175,7 @@ export const useChatTest = ({
           chatType={ChatTypeEnum.test}
           enableAutoResume
           onStartChat={startChat}
+          data-testid="app-detail-use-chat-test-chatbox-box-1"
         />
       ),
     [appDetail.type, appId, chatId, isReady, restartChat, startChat, chatConfig, debuggerMode]

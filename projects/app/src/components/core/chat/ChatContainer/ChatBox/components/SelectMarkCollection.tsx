@@ -131,28 +131,57 @@ const SelectMarkCollection = ({
         title={t('app:select_join_location')}
         w={'600px'}
         h={'400px'}
+        data-testid="core-chat-chat-container-chat-box-components-select-mark-col"
       >
-        <ModalBody flex={'1 0 0'} overflowY={'auto'} p={6}>
-          <VStack spacing={4} align="stretch">
+        <ModalBody
+          flex={'1 0 0'}
+          overflowY={'auto'}
+          p={6}
+          data-testid="core-chat-chat-container-chat-box-components-select-mar-2"
+        >
+          <VStack
+            spacing={4}
+            align="stretch"
+            data-testid="core-chat-chat-container-chat-box-components-select-mar-3"
+          >
             {hasEvaluationPermission && (
               <EvaluationDatasetSelector
                 value={selectedEvaluationDataset}
                 onChange={handleEvaluationDatasetChange}
+                data-testid="core-chat-chat-container-chat-box-components-select-mar-4"
               />
             )}
-            <FormControl>
-              <FormLabel fontSize="14px" fontWeight="medium" color="myGray.900">
+            <FormControl data-testid="core-chat-chat-container-chat-box-components-select-mar-5">
+              <FormLabel
+                fontSize="14px"
+                fontWeight="medium"
+                color="myGray.900"
+                data-testid="core-chat-chat-container-chat-box-components-select-mar-6"
+              >
                 {t('dashboard_evaluation:join_knowledge_base')}
               </FormLabel>
-              <FilesCascader value={cascaderValue} onChange={handleCascaderChange} />
+              <FilesCascader
+                value={cascaderValue}
+                onChange={handleCascaderChange}
+                data-testid="core-chat-chat-container-chat-box-components-select-mar-7"
+              />
             </FormControl>
           </VStack>
         </ModalBody>
-        <ModalFooter>
-          <Button variant={'whiteBase'} mr={2} onClick={onClose}>
+        <ModalFooter data-testid="core-chat-chat-container-chat-box-components-select-mar-8">
+          <Button
+            variant={'whiteBase'}
+            mr={2}
+            onClick={onClose}
+            data-testid="core-chat-chat-container-chat-box-components-select-mar-9"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button onClick={handleConfirm} isDisabled={!canConfirm}>
+          <Button
+            onClick={handleConfirm}
+            isDisabled={!canConfirm}
+            data-testid="core-chat-chat-container-chat-box-components-select-mar-10"
+          >
             {t('common:Confirm')}
           </Button>
         </ModalFooter>
@@ -192,6 +221,7 @@ const SelectMarkCollection = ({
             });
             onClose();
           }}
+          data-testid="core-chat-chat-container-chat-box-components-select-mar-11"
         />
       )}
     </>

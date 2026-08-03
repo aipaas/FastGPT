@@ -61,6 +61,7 @@ const NodeTemplatesModal = ({ isOpen, onClose }: ModuleTemplateListProps) => {
         maxW={'100%'}
         onClick={onClose}
         fontSize={'sm'}
+        data-testid="app-detail-workflow-components-flow-node-templates-modal-box"
       />
       <MyBox
         isLoading={templatesIsLoading}
@@ -80,6 +81,7 @@ const NodeTemplatesModal = ({ isOpen, onClose }: ModuleTemplateListProps) => {
         transition={'.2s ease'}
         userSelect={'none'}
         overflow={isOpen ? 'none' : 'hidden'}
+        data-testid="app-detail-workflow-components-flow-node-templates-moda-2"
       >
         <NodeTemplateListHeader
           onClose={onClose}
@@ -92,12 +94,14 @@ const NodeTemplatesModal = ({ isOpen, onClose }: ModuleTemplateListProps) => {
           selectedTagIds={selectedTagIds}
           setSelectedTagIds={setSelectedTagIds}
           toolTags={toolTags}
+          data-testid="app-detail-workflow-components-flow-node-templates-modal-nod"
         />
         <NodeTemplateList
           onAddNode={onAddNode}
           templates={templates}
           templateType={templateType}
           onUpdateParentId={onUpdateParentId}
+          data-testid="app-detail-workflow-components-flow-node-templates-moda-3"
         />
       </MyBox>
     </>

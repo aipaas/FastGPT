@@ -239,8 +239,15 @@ const ManualToolModal = ({
       h={'100%'}
       maxW={['90vh', '1080px']}
       minH={['90vh', '600px']}
+      data-testid="app-detail-edit-httptools-manual-tool-modal-modal-1"
     >
-      <ModalBody display={'flex'} h={'100%'} px={0} py={5}>
+      <ModalBody
+        display={'flex'}
+        h={'100%'}
+        px={0}
+        py={5}
+        data-testid="app-detail-edit-httptools-manual-tool-modal-modal-body-1"
+      >
         <Flex
           flex={4}
           px={10}
@@ -249,34 +256,66 @@ const ManualToolModal = ({
           borderRight={'base'}
           h={'100%'}
           overflow={'auto'}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-flex-1"
         >
-          <Flex gap={8} alignItems={'center'}>
-            <FormLabel>{t('app:Tool_name')}</FormLabel>
+          <Flex
+            gap={8}
+            alignItems={'center'}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-flex-2"
+          >
+            <FormLabel data-testid="app-detail-edit-httptools-manual-tool-modal-form-label-1">
+              {t('app:Tool_name')}
+            </FormLabel>
             <Input
               h={8}
               {...register('name', { required: true })}
               placeholder={t('app:Tool_name')}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-input-el-1"
             />
           </Flex>
-          <Box>
-            <FormLabel mb={2}>{t('app:Tool_description')}</FormLabel>
+          <Box data-testid="app-detail-edit-httptools-manual-tool-modal-box-1">
+            <FormLabel
+              mb={2}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-form-label-2"
+            >
+              {t('app:Tool_description')}
+            </FormLabel>
             <Textarea
               {...register('description')}
               rows={6}
               minH={'100px'}
               placeholder={t('app:Tool_description')}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-textarea-el-1"
             />
           </Box>
-          <Box>
-            <Flex alignItems={'center'} mb={2}>
-              <FormLabel flex={1} alignItems={'center'}>
+          <Box data-testid="app-detail-edit-httptools-manual-tool-modal-box-2">
+            <Flex
+              alignItems={'center'}
+              mb={2}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-flex-3"
+            >
+              <FormLabel
+                flex={1}
+                alignItems={'center'}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-form-label-3"
+              >
                 {t('app:Custom_params')}
-                <QuestionTip ml={1} label={t('app:input_params_tips')} />
+                <QuestionTip
+                  ml={1}
+                  label={t('app:input_params_tips')}
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-question-tip-1"
+                />
               </FormLabel>
               <Button
                 size={'sm'}
                 variant={'whitePrimary'}
-                leftIcon={<MyIcon name={'common/addLight'} w={'14px'} />}
+                leftIcon={
+                  <MyIcon
+                    name={'common/addLight'}
+                    w={'14px'}
+                    data-testid="app-detail-edit-httptools-manual-tool-modal-icon-1"
+                  />
+                }
                 onClick={() => {
                   setEditingParam({
                     key: '',
@@ -286,6 +325,7 @@ const ManualToolModal = ({
                     isTool: true
                   });
                 }}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-btn-1"
               >
                 {t('common:add_new')}
               </Button>
@@ -301,35 +341,64 @@ const ManualToolModal = ({
                   customParams.filter((_, i) => i !== index)
                 );
               }}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-customparamstabl"
             />
           </Box>
         </Flex>
 
-        <Flex flex={5} px={10} flexDirection={'column'} gap={6} h={'100%'} overflow={'auto'}>
-          <Box px={2}>
-            <Flex mb={2} alignItems={'center'} justifyContent={'space-between'}>
-              <FormLabel>{t('common:core.module.Http request settings')}</FormLabel>
-              <Button size={'sm'} onClick={onOpenCurlImport}>
+        <Flex
+          flex={5}
+          px={10}
+          flexDirection={'column'}
+          gap={6}
+          h={'100%'}
+          overflow={'auto'}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-flex-4"
+        >
+          <Box px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-box-3">
+            <Flex
+              mb={2}
+              alignItems={'center'}
+              justifyContent={'space-between'}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-flex-5"
+            >
+              <FormLabel data-testid="app-detail-edit-httptools-manual-tool-modal-form-label-4">
+                {t('common:core.module.Http request settings')}
+              </FormLabel>
+              <Button
+                size={'sm'}
+                onClick={onOpenCurlImport}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-open-curl-import"
+              >
                 {t('common:core.module.http.curl import')}
               </Button>
             </Flex>
-            <Flex gap={2}>
+            <Flex gap={2} data-testid="app-detail-edit-httptools-manual-tool-modal-flex-6">
               <MySelect
                 h={9}
                 w={'100px'}
                 value={method}
                 list={HTTP_METHODS.map((method) => ({ label: method, value: method }))}
                 onChange={(e) => setValue('method', e)}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-select-1"
               />
               <Input
                 {...register('path', { required: true })}
                 placeholder={t('common:core.module.input.label.Http Request Url')}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-input-el-2"
               />
             </Flex>
           </Box>
 
-          <Accordion allowMultiple defaultIndex={[0, 1, 2]}>
-            <AccordionItem border={'none'}>
+          <Accordion
+            allowMultiple
+            defaultIndex={[0, 1, 2]}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-1"
+          >
+            <AccordionItem
+              border={'none'}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-item-1"
+            >
               <AccordionButton
                 fontSize={'sm'}
                 fontWeight={'500'}
@@ -340,11 +409,17 @@ const ManualToolModal = ({
                 px={2}
                 py={2}
                 _hover={{ bg: 'myGray.50' }}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-btn-1"
               >
                 {t('common:auth_config')}
-                <AccordionIcon />
+                <AccordionIcon data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-icon-1" />
               </AccordionButton>
-              <AccordionPanel py={1} px={2} mb={5}>
+              <AccordionPanel
+                py={1}
+                px={2}
+                mb={5}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-panel-"
+              >
                 <HeaderAuthForm
                   headerSecretValue={storeHeader2HeaderValue(headerSecret)}
                   onChange={(data) => {
@@ -352,11 +427,15 @@ const ManualToolModal = ({
                     setValue('headerSecret', storeData);
                   }}
                   fontWeight="normal"
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-headerauthform-f"
                 />
               </AccordionPanel>
             </AccordionItem>
 
-            <AccordionItem border={'none'}>
+            <AccordionItem
+              border={'none'}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-item-2"
+            >
               <AccordionButton
                 fontSize={'sm'}
                 fontWeight={'500'}
@@ -367,21 +446,31 @@ const ManualToolModal = ({
                 px={2}
                 py={2}
                 _hover={{ bg: 'myGray.50' }}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-btn-2"
               >
                 Params
-                <AccordionIcon />
+                <AccordionIcon data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-icon-2" />
               </AccordionButton>
-              <AccordionPanel py={1} px={2} mb={5}>
+              <AccordionPanel
+                py={1}
+                px={2}
+                mb={5}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-p-2"
+              >
                 <ParamsTable
                   list={params}
                   setList={(newParams) => setValue('params', newParams)}
                   variableLabels={formatVariables}
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-paramstable-tab-"
                 />
               </AccordionPanel>
             </AccordionItem>
 
             {hasBody && (
-              <AccordionItem border={'none'}>
+              <AccordionItem
+                border={'none'}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-item-3"
+              >
                 <AccordionButton
                   fontSize={'sm'}
                   fontWeight={'500'}
@@ -392,11 +481,17 @@ const ManualToolModal = ({
                   px={2}
                   py={2}
                   _hover={{ bg: 'myGray.50' }}
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-btn-3"
                 >
                   Body
-                  <AccordionIcon />
+                  <AccordionIcon data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-icon-3" />
                 </AccordionButton>
-                <AccordionPanel py={1} px={2} mb={5}>
+                <AccordionPanel
+                  py={1}
+                  px={2}
+                  mb={5}
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-p-3"
+                >
                   <Flex
                     mb={2}
                     p={1}
@@ -406,6 +501,7 @@ const ManualToolModal = ({
                     borderColor={'myGray.200'}
                     borderRadius={'8px'}
                     justifyContent={'space-between'}
+                    data-testid="app-detail-edit-httptools-manual-tool-modal-flex-7"
                   >
                     {Object.values(ContentTypes).map((type) => (
                       <Box
@@ -424,6 +520,7 @@ const ManualToolModal = ({
                             : ''
                         }
                         onClick={() => setValue('bodyType', type)}
+                        data-testid="app-detail-edit-httptools-manual-tool-modal-box-4"
                       >
                         {type}
                       </Box>
@@ -439,6 +536,7 @@ const ManualToolModal = ({
                       value={bodyContent}
                       placeholder={t('workflow:http_body_placeholder')}
                       onChange={(e) => setValue('bodyContent', e)}
+                      data-testid="app-detail-edit-httptools-manual-tool-modal-prompteditor-edi"
                     />
                   )}
                   {isFormBody && (
@@ -446,13 +544,17 @@ const ManualToolModal = ({
                       list={bodyFormData}
                       setList={(newFormData) => setValue('bodyFormData', newFormData)}
                       variableLabels={formatVariables}
+                      data-testid="app-detail-edit-httptools-manual-tool-modal-paramstable-2"
                     />
                   )}
                 </AccordionPanel>
               </AccordionItem>
             )}
 
-            <AccordionItem border={'none'}>
+            <AccordionItem
+              border={'none'}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-item-4"
+            >
               <AccordionButton
                 fontSize={'sm'}
                 fontWeight={'500'}
@@ -463,15 +565,21 @@ const ManualToolModal = ({
                 px={2}
                 py={2}
                 _hover={{ bg: 'myGray.50' }}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-btn-4"
               >
                 Headers
-                <AccordionIcon />
+                <AccordionIcon data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-icon-4" />
               </AccordionButton>
-              <AccordionPanel py={1} px={2}>
+              <AccordionPanel
+                py={1}
+                px={2}
+                data-testid="app-detail-edit-httptools-manual-tool-modal-accordion-p-4"
+              >
                 <ParamsTable
                   list={headers}
                   setList={(newHeaders) => setValue('headers', newHeaders)}
                   variableLabels={formatVariables}
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-paramstable-3"
                 />
               </AccordionPanel>
             </AccordionItem>
@@ -479,11 +587,20 @@ const ManualToolModal = ({
         </Flex>
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-edit-httptools-manual-tool-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-close-btn"
+        >
           {t('common:Close')}
         </Button>
-        <Button onClick={handleSubmit((data) => onSubmit(data))} isLoading={isSubmitting}>
+        <Button
+          onClick={handleSubmit((data) => onSubmit(data))}
+          isLoading={isSubmitting}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-submit-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>
@@ -512,6 +629,7 @@ const ManualToolModal = ({
             }
             onCloseCurlImport();
           }}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-curlimportmodal-"
         />
       )}
       {editingParam && (
@@ -528,6 +646,7 @@ const ManualToolModal = ({
               setValue('customParams', [...customParams, newParam]);
             }
           }}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-customparameditm"
         />
       )}
     </MyModal>
@@ -562,49 +681,107 @@ const CustomParamEditModal = ({
       iconColor={'primary.600'}
       title={isEdit ? t('app:edit_param') : t('common:add_new_param')}
       w={500}
+      data-testid="app-detail-edit-httptools-manual-tool-modal-modal-2"
     >
-      <ModalBody px={9}>
-        <Flex mb={6} alignItems={'center'}>
-          <FormLabel w={'120px'}>{t('common:core.module.http.Props name')}</FormLabel>
+      <ModalBody px={9} data-testid="app-detail-edit-httptools-manual-tool-modal-modal-body-2">
+        <Flex
+          mb={6}
+          alignItems={'center'}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-flex-8"
+        >
+          <FormLabel
+            w={'120px'}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-form-label-5"
+          >
+            {t('common:core.module.http.Props name')}
+          </FormLabel>
           <Input
             {...register('key', { required: true })}
             placeholder={t('common:core.module.http.Props name')}
             bg={'myGray.50'}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-input-el-3"
           />
         </Flex>
 
-        <Flex mb={6}>
-          <FormLabel w={'120px'}>{t('common:plugin.Description')}</FormLabel>
+        <Flex mb={6} data-testid="app-detail-edit-httptools-manual-tool-modal-flex-9">
+          <FormLabel
+            w={'120px'}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-form-label-6"
+          >
+            {t('common:plugin.Description')}
+          </FormLabel>
           <Textarea
             {...register('description', { required: isTool })}
             rows={4}
             placeholder={t('app:tool_params_description_tips')}
             bg={'myGray.50'}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-textarea-el-2"
           />
         </Flex>
 
-        <Flex mb={6} alignItems={'center'}>
-          <FormLabel w={'120px'}>{t('common:core.module.Data Type')}</FormLabel>
+        <Flex
+          mb={6}
+          alignItems={'center'}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-flex-10"
+        >
+          <FormLabel
+            w={'120px'}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-form-label-7"
+          >
+            {t('common:core.module.Data Type')}
+          </FormLabel>
           <MySelect
             value={type}
             list={toolValueTypeList}
             onChange={(val) => setValue('type', val)}
             flex={1}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-select-2"
           />
         </Flex>
 
-        <Flex mb={6} alignItems={'center'}>
-          <FormLabel w={'120px'}>{t('common:Required_input')}</FormLabel>
-          <Switch isChecked={required} onChange={(e) => setValue('required', e.target.checked)} />
+        <Flex
+          mb={6}
+          alignItems={'center'}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-flex-11"
+        >
+          <FormLabel
+            w={'120px'}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-form-label-8"
+          >
+            {t('common:Required_input')}
+          </FormLabel>
+          <Switch
+            isChecked={required}
+            onChange={(e) => setValue('required', e.target.checked)}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-switch-1"
+          />
         </Flex>
 
-        <Flex mb={6} alignItems={'center'}>
-          <FormLabel w={'120px'}>{t('workflow:field_used_as_tool_input')}</FormLabel>
-          <Switch isChecked={isTool} onChange={(e) => setValue('isTool', e.target.checked)} />
+        <Flex
+          mb={6}
+          alignItems={'center'}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-flex-12"
+        >
+          <FormLabel
+            w={'120px'}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-form-label-9"
+          >
+            {t('workflow:field_used_as_tool_input')}
+          </FormLabel>
+          <Switch
+            isChecked={isTool}
+            onChange={(e) => setValue('isTool', e.target.checked)}
+            data-testid="app-detail-edit-httptools-manual-tool-modal-switch-2"
+          />
         </Flex>
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-edit-httptools-manual-tool-modal-modal-footer-2">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-close-btn-1"
+        >
           {t('common:Close')}
         </Button>
         <Button
@@ -612,6 +789,7 @@ const CustomParamEditModal = ({
             onConfirm(data);
             onClose();
           })}
+          data-testid="app-detail-edit-httptools-manual-tool-modal-submit-btn-1"
         >
           {t('common:Confirm')}
         </Button>
@@ -638,37 +816,73 @@ const CustomParamsTable = ({
       borderWidth={'1px'}
       borderBottom={'none'}
       bg={'white'}
+      data-testid="app-detail-edit-httptools-manual-tool-modal-box-5"
     >
-      <TableContainer overflowY={'visible'} overflowX={'auto'}>
-        <Table size={'sm'}>
-          <Thead>
-            <Tr bg={'myGray.50'} h={8}>
-              <Th px={2}>{t('common:core.module.http.Props name')}</Th>
-              <Th px={2}>{t('common:plugin.Description')}</Th>
-              <Th px={2}>{t('common:support.standard.type')}</Th>
-              <Th px={2}>{t('workflow:tool_input')}</Th>
-              <Th px={2}>{t('common:Operation')}</Th>
+      <TableContainer
+        overflowY={'visible'}
+        overflowX={'auto'}
+        data-testid="app-detail-edit-httptools-manual-tool-modal-table-container-"
+      >
+        <Table size={'sm'} data-testid="app-detail-edit-httptools-manual-tool-modal-table-1">
+          <Thead data-testid="app-detail-edit-httptools-manual-tool-modal-thead-1">
+            <Tr
+              bg={'myGray.50'}
+              h={8}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-tr-1"
+            >
+              <Th px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-th-1">
+                {t('common:core.module.http.Props name')}
+              </Th>
+              <Th px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-th-2">
+                {t('common:plugin.Description')}
+              </Th>
+              <Th px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-th-3">
+                {t('common:support.standard.type')}
+              </Th>
+              <Th px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-th-4">
+                {t('workflow:tool_input')}
+              </Th>
+              <Th px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-th-5">
+                {t('common:Operation')}
+              </Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="app-detail-edit-httptools-manual-tool-modal-tbody-1">
             {list.map((item, index) => (
-              <Tr key={index} h={8}>
-                <Td px={2} maxW={'250px'} textOverflow={'ellipsis'} overflow={'hidden'}>
+              <Tr key={index} h={8} data-testid="app-detail-edit-httptools-manual-tool-modal-tr-2">
+                <Td
+                  px={2}
+                  maxW={'250px'}
+                  textOverflow={'ellipsis'}
+                  overflow={'hidden'}
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-td-1"
+                >
                   {item.key}
                 </Td>
-                <Td px={2} maxW={20} textOverflow={'ellipsis'} overflow={'hidden'}>
+                <Td
+                  px={2}
+                  maxW={20}
+                  textOverflow={'ellipsis'}
+                  overflow={'hidden'}
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-td-2"
+                >
                   {item.description}
                 </Td>
-                <Td px={2}>{item.type}</Td>
-                <Td px={2}>{item.isTool ? t('common:yes') : t('common:no')}</Td>
-                <Td px={2}>
-                  <Flex gap={2}>
+                <Td px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-td-3">
+                  {item.type}
+                </Td>
+                <Td px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-td-4">
+                  {item.isTool ? t('common:yes') : t('common:no')}
+                </Td>
+                <Td px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-td-5">
+                  <Flex gap={2} data-testid="app-detail-edit-httptools-manual-tool-modal-flex-13">
                     <MyIcon
                       name={'edit'}
                       cursor={'pointer'}
                       _hover={{ color: 'primary.600' }}
                       w={'14px'}
                       onClick={() => onEdit(item)}
+                      data-testid="app-detail-edit-httptools-manual-tool-modal-icon-2"
                     />
                     <MyIcon
                       name={'delete'}
@@ -676,6 +890,7 @@ const CustomParamsTable = ({
                       _hover={{ color: 'red.600' }}
                       w={'14px'}
                       onClick={() => onDelete(index)}
+                      data-testid="app-detail-edit-httptools-manual-tool-modal-icon-3"
                     />
                   </Flex>
                 </Td>
@@ -702,19 +917,43 @@ const ParamsTable = ({
   const [updateTrigger, setUpdateTrigger] = useState(false);
 
   return (
-    <Box borderRadius={'md'} overflow={'hidden'} borderWidth={'1px'} borderBottom={'none'}>
-      <TableContainer overflowY={'visible'} overflowX={'unset'}>
-        <Table size={'sm'}>
-          <Thead>
-            <Tr bg={'myGray.50'} h={8}>
-              <Th px={2}>{t('common:core.module.http.Props name')}</Th>
-              <Th px={2}>{t('common:core.module.http.Props value')}</Th>
+    <Box
+      borderRadius={'md'}
+      overflow={'hidden'}
+      borderWidth={'1px'}
+      borderBottom={'none'}
+      data-testid="app-detail-edit-httptools-manual-tool-modal-box-6"
+    >
+      <TableContainer
+        overflowY={'visible'}
+        overflowX={'unset'}
+        data-testid="app-detail-edit-httptools-manual-tool-modal-table-conta-2"
+      >
+        <Table size={'sm'} data-testid="app-detail-edit-httptools-manual-tool-modal-table-2">
+          <Thead data-testid="app-detail-edit-httptools-manual-tool-modal-thead-2">
+            <Tr
+              bg={'myGray.50'}
+              h={8}
+              data-testid="app-detail-edit-httptools-manual-tool-modal-tr-3"
+            >
+              <Th px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-th-6">
+                {t('common:core.module.http.Props name')}
+              </Th>
+              <Th px={2} data-testid="app-detail-edit-httptools-manual-tool-modal-th-7">
+                {t('common:core.module.http.Props value')}
+              </Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="app-detail-edit-httptools-manual-tool-modal-tbody-2">
             {[...list, { key: '', value: '' }].map((item, index) => (
-              <Tr key={index}>
-                <Td w={1 / 2} p={0} borderRight={'1px solid'} borderColor={'myGray.150'}>
+              <Tr key={index} data-testid="app-detail-edit-httptools-manual-tool-modal-tr-4">
+                <Td
+                  w={1 / 2}
+                  p={0}
+                  borderRight={'1px solid'}
+                  borderColor={'myGray.150'}
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-td-6"
+                >
                   <HttpInput
                     placeholder={'key'}
                     value={item.key}
@@ -738,10 +977,20 @@ const ParamsTable = ({
                     }}
                     updateTrigger={updateTrigger}
                     variableLabels={variableLabels}
+                    data-testid="app-detail-edit-httptools-manual-tool-modal-httpinput-input-"
                   />
                 </Td>
-                <Td w={1 / 2} p={0} borderColor={'myGray.150'}>
-                  <Box display={'flex'} alignItems={'center'}>
+                <Td
+                  w={1 / 2}
+                  p={0}
+                  borderColor={'myGray.150'}
+                  data-testid="app-detail-edit-httptools-manual-tool-modal-td-7"
+                >
+                  <Box
+                    display={'flex'}
+                    alignItems={'center'}
+                    data-testid="app-detail-edit-httptools-manual-tool-modal-box-7"
+                  >
                     <HttpInput
                       placeholder={'value'}
                       value={item.value}
@@ -751,6 +1000,7 @@ const ParamsTable = ({
                       }}
                       updateTrigger={updateTrigger}
                       variableLabels={variableLabels}
+                      data-testid="app-detail-edit-httptools-manual-tool-modal-httpinput-i-2"
                     />
                     {index !== list.length && (
                       <MyIcon
@@ -761,6 +1011,7 @@ const ParamsTable = ({
                         mx={'2'}
                         display={'block'}
                         onClick={() => setList(list.filter((_, i) => i !== index))}
+                        data-testid="app-detail-edit-httptools-manual-tool-modal-icon-4"
                       />
                     )}
                   </Box>

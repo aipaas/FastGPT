@@ -107,7 +107,7 @@ const NodeUserSelect = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
         const options = rawOptions ?? defaultManualOptions;
 
         return (
-          <Box>
+          <Box data-testid="app-detail-workflow-components-flow-nodes-node-user-select-b">
             <DndDrag<UserSelectOptionItemType>
               onDragEndCb={(list) => {
                 onChangeNode({
@@ -130,14 +130,24 @@ const NodeUserSelect = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                   nodeId={nodeId}
                   itemValue={v}
                   index={rubric.source.index}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-user-select-o"
                 />
               )}
               zoom={zoom}
             >
               {({ provided }) => (
-                <Box ref={provided.innerRef} {...provided.droppableProps}>
+                <Box
+                  ref={provided.innerRef}
+                  {...provided.droppableProps}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-2"
+                >
                   {options.map((item, i) => (
-                    <Draggable key={item.key} index={i} draggableId={item.key}>
+                    <Draggable
+                      key={item.key}
+                      index={i}
+                      draggableId={item.key}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-user-select-d"
+                    >
                       {(provided, snapshot) => (
                         <OptionItem
                           provided={provided}
@@ -147,6 +157,7 @@ const NodeUserSelect = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                           itemValue={v}
                           index={i}
                           key={item.key}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-7"
                         />
                       )}
                     </Draggable>
@@ -156,7 +167,13 @@ const NodeUserSelect = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
             </DndDrag>
             <Button
               fontSize={'sm'}
-              leftIcon={<MyIcon name={'common/addLight'} w={4} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/addLight'}
+                  w={4}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-user-select-i"
+                />
+              }
               onClick={() => {
                 onChangeNode({
                   nodeId,
@@ -169,6 +186,7 @@ const NodeUserSelect = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                   }
                 });
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-3"
             >
               {t('common:core.module.Add_option')}
             </Button>
@@ -180,13 +198,30 @@ const NodeUserSelect = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
 
   return (
-    <NodeCard minW={'400px'} selected={selected} {...data}>
-      <Container>
-        <RenderInput nodeId={nodeId} flowInputList={inputs} CustomComponent={CustomComponent} />
+    <NodeCard
+      minW={'400px'}
+      selected={selected}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-user-select-n"
+    >
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-user-select-c">
+        <RenderInput
+          nodeId={nodeId}
+          flowInputList={inputs}
+          CustomComponent={CustomComponent}
+          data-testid="app-detail-workflow-components-flow-nodes-node-user-select-r"
+        />
       </Container>
-      <Container>
-        <IOTitle text={t('common:Output')} />
-        <RenderOutput nodeId={nodeId} flowOutputList={outputs} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-8">
+        <IOTitle
+          text={t('common:Output')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-4"
+        />
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={outputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-5"
+        />
       </Container>
     </NodeCard>
   );
@@ -238,9 +273,17 @@ const OptionItem = ({
         ...provided.draggableProps.style,
         opacity: snapshot.isDragging ? 0.8 : 1
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-9"
     >
-      <HStack spacing={1} {...provided.dragHandleProps}>
-        <MyTooltip label={t('common:Delete')}>
+      <HStack
+        spacing={1}
+        {...provided.dragHandleProps}
+        data-testid="app-detail-workflow-components-flow-nodes-node-user-select-h"
+      >
+        <MyTooltip
+          label={t('common:Delete')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-user-select-t"
+        >
           <MyIcon
             mt={0.5}
             name={'circleMinus'}
@@ -264,18 +307,29 @@ const OptionItem = ({
                 }
               });
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-11"
           />
         </MyTooltip>
-        <Box color={'myGray.600'} fontWeight={'medium'} fontSize={'sm'}>
+        <Box
+          color={'myGray.600'}
+          fontWeight={'medium'}
+          fontSize={'sm'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-10"
+        >
           {t('common:option') + ' ' + (index + 1)}
         </Box>
       </HStack>
-      <Box position={'relative'} mt={1}>
+      <Box
+        position={'relative'}
+        mt={1}
+        data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-6"
+      >
         <Input
           value={item.value}
           bg={'white'}
           fontSize={'sm'}
           onChange={(e) => updateOptionValue(e.target.value)}
+          data-testid="app-detail-workflow-components-flow-nodes-node-user-sel-12"
         />
         {!snapshot.isDragging && (
           <MySourceHandle
@@ -283,6 +337,7 @@ const OptionItem = ({
             handleId={getOptionSourceHandleId(nodeId, item.key)}
             position={Position.Right}
             translate={[34, 0]}
+            data-testid="app-detail-workflow-components-flow-nodes-node-user-select-m"
           />
         )}
       </Box>

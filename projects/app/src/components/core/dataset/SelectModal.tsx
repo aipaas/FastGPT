@@ -34,7 +34,7 @@ const DatasetSelectContainer = ({
     <MyModal
       iconSrc="/imgs/workflow/db.png"
       title={
-        <Box fontWeight={'normal'}>
+        <Box fontWeight={'normal'} data-testid="core-dataset-select-modal-box-1">
           <FolderPath
             paths={paths.map((path, i) => ({
               parentId: path.parentId,
@@ -44,9 +44,15 @@ const DatasetSelectContainer = ({
             onClick={(e) => {
               setParentId(e);
             }}
+            data-testid="core-dataset-select-modal-folder-path-1"
           />
           {!!tips && (
-            <Box fontSize={'sm'} color={'myGray.500'} fontWeight={'normal'}>
+            <Box
+              fontSize={'sm'}
+              color={'myGray.500'}
+              fontWeight={'normal'}
+              data-testid="core-dataset-select-modal-box-2"
+            >
               {tips}
             </Box>
           )}
@@ -58,8 +64,9 @@ const DatasetSelectContainer = ({
       w={'100%'}
       maxW={['90vw', '900px']}
       isCentered
+      data-testid="core-dataset-select-modal-tips-modal"
     >
-      <MyBox isLoading={isLoading} h={'100%'}>
+      <MyBox isLoading={isLoading} h={'100%'} data-testid="core-dataset-select-modal-box-1-1">
         {children}
       </MyBox>
     </MyModal>

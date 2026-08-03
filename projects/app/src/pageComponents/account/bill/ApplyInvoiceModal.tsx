@@ -124,22 +124,45 @@ const ApplyInvoiceModal = ({ onClose }: { onClose: () => void }) => {
       onClose={onClose}
       isLoading={isLoading}
       title={t('account_bill:support_wallet_apply_invoice')}
+      data-testid="account-bill-apply-invoice-modal-modal-1"
     >
       {isOpenSettleModal ? (
         <>
-          <ModalBody>
-            <Box w={'100%'} fontSize={'0.875rem'}>
-              <Flex w={'100%'} justifyContent={'space-between'}>
-                <Box>{t('account_bill:total_amount')}</Box>
-                <Box>{t('account:yuan', { amount: formatStorePrice2Read(totalPrice) })}</Box>
+          <ModalBody data-testid="account-bill-apply-invoice-modal-modal-body-1">
+            <Box
+              w={'100%'}
+              fontSize={'0.875rem'}
+              data-testid="account-bill-apply-invoice-modal-box-1"
+            >
+              <Flex
+                w={'100%'}
+                justifyContent={'space-between'}
+                data-testid="account-bill-apply-invoice-modal-flex-1"
+              >
+                <Box data-testid="account-bill-apply-invoice-modal-box-2">
+                  {t('account_bill:total_amount')}
+                </Box>
+                <Box data-testid="account-bill-apply-invoice-modal-box-3">
+                  {t('account:yuan', { amount: formatStorePrice2Read(totalPrice) })}
+                </Box>
               </Flex>
-              <Box w={'100%'} py={4}>
-                <Divider showBorderBottom={false} />
+              <Box w={'100%'} py={4} data-testid="account-bill-apply-invoice-modal-box-4">
+                <Divider
+                  showBorderBottom={false}
+                  data-testid="account-bill-apply-invoice-modal-divider-1"
+                />
               </Box>
             </Box>
-            <MyBox isLoading={isLoadingHeader}>
-              <Flex justify={'center'}>
-                <InvoiceHeaderSingleForm inputForm={inputForm} required />
+            <MyBox
+              isLoading={isLoadingHeader}
+              data-testid="account-bill-apply-invoice-modal-box-1-1"
+            >
+              <Flex justify={'center'} data-testid="account-bill-apply-invoice-modal-flex-2">
+                <InvoiceHeaderSingleForm
+                  inputForm={inputForm}
+                  required
+                  data-testid="account-bill-apply-invoice-modal-invoiceheadersingleform-for"
+                />
               </Flex>
             </MyBox>
             <Flex
@@ -152,24 +175,53 @@ const ApplyInvoiceModal = ({ onClose }: { onClose: () => void }) => {
               bg={'blue.50'}
               borderRadius={'sm'}
               color={'blue.600'}
+              data-testid="account-bill-apply-invoice-modal-flex-3"
             >
-              <MyIcon name="infoRounded" w={'14px'} h={'14px'} />
-              <Box ml={2} fontSize={'0.6875rem'}>
+              <MyIcon
+                name="infoRounded"
+                w={'14px'}
+                h={'14px'}
+                data-testid="account-bill-apply-invoice-modal-info-rounded-icon"
+              />
+              <Box
+                ml={2}
+                fontSize={'0.6875rem'}
+                data-testid="account-bill-apply-invoice-modal-box-5"
+              >
                 {t('account_bill:invoice_sending_info')}
               </Box>
             </Flex>
           </ModalBody>
-          <ModalFooter>
-            <Button variant={'outline'} mr={'0.75rem'} px="0" onClick={handleBack}>
-              <Flex alignItems={'center'}>
-                <Box px={'1.25rem'} py={'0.5rem'}>
+          <ModalFooter data-testid="account-bill-apply-invoice-modal-modal-footer-1">
+            <Button
+              variant={'outline'}
+              mr={'0.75rem'}
+              px="0"
+              onClick={handleBack}
+              data-testid="account-bill-apply-invoice-modal-back-btn"
+            >
+              <Flex alignItems={'center'} data-testid="account-bill-apply-invoice-modal-flex-4">
+                <Box
+                  px={'1.25rem'}
+                  py={'0.5rem'}
+                  data-testid="account-bill-apply-invoice-modal-box-6"
+                >
                   {t('account_bill:back')}
                 </Box>
               </Flex>
             </Button>
-            <Button isLoading={isSubmitting} px="0" onClick={inputForm.handleSubmit(onSubmitApply)}>
-              <Flex alignItems={'center'}>
-                <Box px={'1.25rem'} py={'0.5rem'}>
+            <Button
+              isLoading={isSubmitting}
+              px="0"
+              onClick={inputForm.handleSubmit(onSubmitApply)}
+              data-testid="account-bill-apply-invoice-modal-input-form-btn"
+            >
+              <Flex alignItems={'center'} data-testid="account-bill-apply-invoice-modal-flex-5">
+                <Box
+                  px={'1.25rem'}
+                  py={'0.5rem'}
+                  data-testid="account-bill-apply-invoice-modal-box-7"
+                >
                   {t('account_bill:confirm')}
                 </Box>
               </Flex>
@@ -178,15 +230,23 @@ const ApplyInvoiceModal = ({ onClose }: { onClose: () => void }) => {
         </>
       ) : (
         <>
-          <ModalBody>
-            <Box fontWeight={500} fontSize={'1rem'} pb={'0.75rem'}>
+          <ModalBody data-testid="account-bill-apply-invoice-modal-modal-body-2">
+            <Box
+              fontWeight={500}
+              fontSize={'1rem'}
+              pb={'0.75rem'}
+              data-testid="account-bill-apply-invoice-modal-box-8"
+            >
               {t('account_bill:support_wallet_apply_invoice')}
             </Box>
-            <TableContainer minH={'50vh'}>
-              <Table>
-                <Thead>
-                  <Tr>
-                    <Th>
+            <TableContainer
+              minH={'50vh'}
+              data-testid="account-bill-apply-invoice-modal-table-container-1"
+            >
+              <Table data-testid="account-bill-apply-invoice-modal-table-1">
+                <Thead data-testid="account-bill-apply-invoice-modal-thead-1">
+                  <Tr data-testid="account-bill-apply-invoice-modal-tr-1">
+                    <Th data-testid="account-bill-apply-invoice-modal-th-1">
                       <Checkbox
                         isChecked={
                           chosenBillDataList.length === billsList?.length && billsList?.length !== 0
@@ -201,14 +261,21 @@ const ApplyInvoiceModal = ({ onClose }: { onClose: () => void }) => {
                                 })) || []
                               );
                         }}
+                        data-testid="account-bill-apply-invoice-modal-checkbox-1"
                       />
                     </Th>
-                    <Th>{t('account_bill:type')}</Th>
-                    <Th>{t('account_bill:time')}</Th>
-                    <Th>{t('account:support_wallet_amount')}</Th>
+                    <Th data-testid="account-bill-apply-invoice-modal-th-2">
+                      {t('account_bill:type')}
+                    </Th>
+                    <Th data-testid="account-bill-apply-invoice-modal-th-3">
+                      {t('account_bill:time')}
+                    </Th>
+                    <Th data-testid="account-bill-apply-invoice-modal-th-4">
+                      {t('account:support_wallet_amount')}
+                    </Th>
                   </Tr>
                 </Thead>
-                <Tbody fontSize={'0.875rem'}>
+                <Tbody fontSize={'0.875rem'} data-testid="account-bill-apply-invoice-modal-tbody-1">
                   {billsList?.map((item) => (
                     <Tr
                       cursor={'pointer'}
@@ -220,20 +287,26 @@ const ApplyInvoiceModal = ({ onClose }: { onClose: () => void }) => {
                       _hover={{
                         bg: 'blue.50'
                       }}
+                      data-testid="account-bill-apply-invoice-modal-tr-2"
                     >
-                      <Td>
+                      <Td data-testid="account-bill-apply-invoice-modal-td-1">
                         <Checkbox
                           name="check"
                           isChecked={chosenBillDataList.some((i) => i._id === item._id)}
+                          data-testid="account-bill-apply-invoice-modal-check-el"
                         />
                       </Td>
-                      <Td>{t(billTypeMap[item.type]?.label as any)}</Td>
-                      <Td>
+                      <Td data-testid="account-bill-apply-invoice-modal-td-2">
+                        {t(billTypeMap[item.type]?.label as any)}
+                      </Td>
+                      <Td data-testid="account-bill-apply-invoice-modal-td-3">
                         {item.createTime
                           ? dayjs(item.createTime).format('YYYY/MM/DD HH:mm:ss')
                           : '-'}
                       </Td>
-                      <Td>{t('account:yuan', { amount: formatStorePrice2Read(item.price) })}</Td>
+                      <Td data-testid="account-bill-apply-invoice-modal-td-4">
+                        {t('account:yuan', { amount: formatStorePrice2Read(item.price) })}
+                      </Td>
                     </Tr>
                   ))}
                 </Tbody>
@@ -244,16 +317,27 @@ const ApplyInvoiceModal = ({ onClose }: { onClose: () => void }) => {
                   flexDirection={'column'}
                   alignItems={'center'}
                   justifyContent={'center'}
+                  data-testid="account-bill-apply-invoice-modal-flex-6"
                 >
-                  <MyIcon name="empty" w={'48px'} h={'48px'} color={'transparent'} />
-                  <Box mt={2} color={'myGray.500'}>
+                  <MyIcon
+                    name="empty"
+                    w={'48px'}
+                    h={'48px'}
+                    color={'transparent'}
+                    data-testid="account-bill-apply-invoice-modal-empty-icon"
+                  />
+                  <Box
+                    mt={2}
+                    color={'myGray.500'}
+                    data-testid="account-bill-apply-invoice-modal-box-9"
+                  >
                     {t('account_bill:no_invoice_record')}
                   </Box>
                 </Flex>
               )}
             </TableContainer>
           </ModalBody>
-          <ModalFooter>
+          <ModalFooter data-testid="account-bill-apply-invoice-modal-modal-footer-2">
             <Button
               variant={'primary'}
               px="0"
@@ -264,9 +348,14 @@ const ApplyInvoiceModal = ({ onClose }: { onClose: () => void }) => {
                 setTotalPrice(total);
                 onOpenSettleModal();
               }}
+              data-testid="account-bill-apply-invoice-modal-btn-1"
             >
-              <Flex alignItems={'center'}>
-                <Box px={'1.25rem'} py={'0.5rem'}>
+              <Flex alignItems={'center'} data-testid="account-bill-apply-invoice-modal-flex-7">
+                <Box
+                  px={'1.25rem'}
+                  py={'0.5rem'}
+                  data-testid="account-bill-apply-invoice-modal-box-10"
+                >
                   {t('account_bill:confirm')}
                 </Box>
               </Flex>

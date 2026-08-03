@@ -82,10 +82,16 @@ const Header = ({
       borderBottomColor={'gray.200'}
       color={'myGray.900'}
       position={'relative'}
+      data-testid="app-detail-conversation-logs-header-flex-1"
     >
-      <Flex alignItems={'center'}>
+      <Flex alignItems={'center'} data-testid="app-detail-conversation-logs-header-flex-2">
         {leftElement}
-        <Text maxW={'240px'} className="textEllipsis" title={title}>
+        <Text
+          maxW={'240px'}
+          className="textEllipsis"
+          title={title}
+          data-testid="app-detail-conversation-logs-header-text-1"
+        >
           {title}
         </Text>
       </Flex>
@@ -98,7 +104,7 @@ const Header = ({
         left={'50%'}
         onChange={onTabChange}
       />
-      <CloseIcon onClick={onClose} />
+      <CloseIcon onClick={onClose} data-testid="app-detail-conversation-logs-header-close-icon-1" />
     </Flex>
   );
 };

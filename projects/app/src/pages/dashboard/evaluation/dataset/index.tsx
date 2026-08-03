@@ -101,7 +101,7 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
     params: {
       searchKey: searchValue
     },
-    EmptyTip: <EmptyTip />,
+    EmptyTip: <EmptyTip data-testid="dashboard-evaluation-dataset-index-empty-tip-1" />,
     refreshDeps: [searchValue]
   });
 
@@ -149,7 +149,7 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
 
     // 如果状态配置不存在，返回默认状态
     if (!config) {
-      return <Text>-</Text>;
+      return <Text data-testid="dashboard-evaluation-dataset-index-text-1">-</Text>;
     }
 
     const isErrorStatus = dataset.status === 'error';
@@ -158,6 +158,7 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
       <MyTooltip
         label={isErrorStatus ? t('dashboard_evaluation:click_to_view_details') : undefined}
         isDisabled={!isErrorStatus}
+        data-testid="dashboard-evaluation-dataset-index-tooltip-1"
       >
         <MyTag
           showDot
@@ -173,10 +174,22 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
                 }
               : undefined
           }
+          data-testid="dashboard-evaluation-dataset-index-tag-1"
         >
-          <Flex fontWeight={'medium'} alignItems={'center'} gap={1}>
+          <Flex
+            fontWeight={'medium'}
+            alignItems={'center'}
+            gap={1}
+            data-testid="dashboard-evaluation-dataset-index-flex-1"
+          >
             {config.label}
-            {isErrorStatus && <MyIcon name={'common/maximize'} w={'11px'} />}
+            {isErrorStatus && (
+              <MyIcon
+                name={'common/maximize'}
+                w={'11px'}
+                data-testid="dashboard-evaluation-dataset-index-icon-1"
+              />
+            )}
           </Flex>
         </MyTag>
       </MyTooltip>
@@ -219,25 +232,43 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
 
   return (
     <>
-      <Flex alignItems={'center'}>
+      <Flex alignItems={'center'} data-testid="dashboard-evaluation-dataset-index-flex-2">
         {Tab}
-        <Box flex={1} />
-        <HStack spacing={4} flexShrink={0}>
-          <InputGroup w={'250px'}>
-            <InputLeftElement>
-              <MyIcon name={'common/searchLight'} w={'16px'} color={'myGray.500'} />
+        <Box flex={1} data-testid="dashboard-evaluation-dataset-index-box-1" />
+        <HStack
+          spacing={4}
+          flexShrink={0}
+          data-testid="dashboard-evaluation-dataset-index-hstack-1"
+        >
+          <InputGroup w={'250px'} data-testid="dashboard-evaluation-dataset-index-input-group-1">
+            <InputLeftElement data-testid="dashboard-evaluation-dataset-index-inputleftelement-inpu">
+              <MyIcon
+                name={'common/searchLight'}
+                w={'16px'}
+                color={'myGray.500'}
+                data-testid="dashboard-evaluation-dataset-index-icon-2"
+              />
             </InputLeftElement>
             <Input
               placeholder={t('dashboard_evaluation:dataset_name_placeholder')}
               value={localSearchValue}
               onChange={(e) => handleSearch(e.target.value)}
               bg={'white'}
+              data-testid="dashboard-evaluation-dataset-index-input-1"
             />
           </InputGroup>
           <MyMenu
             offset={[0, 5]}
             Button={
-              <Button leftIcon={<MyIcon name={'common/addLight'} w={4} />}>
+              <Button
+                leftIcon={
+                  <MyIcon
+                    name={'common/addLight'}
+                    w={4}
+                    data-testid="dashboard-evaluation-dataset-index-icon-3"
+                  />
+                }
+              >
                 {' '}
                 {t('dashboard_evaluation:create_new_dataset')}
               </Button>
@@ -247,8 +278,13 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
                 children: [
                   {
                     label: (
-                      <Flex>
-                        <MyIcon name={'core/app/aiLightSmall'} w={'20px'} mr={2} />
+                      <Flex data-testid="dashboard-evaluation-dataset-index-flex-3">
+                        <MyIcon
+                          name={'core/app/aiLightSmall'}
+                          w={'20px'}
+                          mr={2}
+                          data-testid="dashboard-evaluation-dataset-index-icon-4"
+                        />
                         {t('dashboard_evaluation:smart_generation')}
                       </Flex>
                     ),
@@ -256,8 +292,13 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
                   },
                   {
                     label: (
-                      <Flex>
-                        <MyIcon name={'core/dataset/tableCollection'} mr={2} w={'20px'} />
+                      <Flex data-testid="dashboard-evaluation-dataset-index-flex-4">
+                        <MyIcon
+                          name={'core/dataset/tableCollection'}
+                          mr={2}
+                          w={'20px'}
+                          data-testid="dashboard-evaluation-dataset-index-icon-5"
+                        />
                         {t('dashboard_evaluation:file_import')}
                       </Flex>
                     ),
@@ -270,20 +311,40 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
         </HStack>
       </Flex>
 
-      <MyBox flex={'1 0 0'} h={0} isLoading={isLoading}>
-        <TableContainer h={'100%'} overflowY={'auto'} fontSize={'sm'}>
-          <Table>
-            <Thead>
-              <Tr>
-                <Th>{t('dashboard_evaluation:table_header_name')}</Th>
-                <Th>{t('dashboard_evaluation:table_header_data_count')}</Th>
-                <Th>{t('dashboard_evaluation:table_header_time')}</Th>
-                <Th>{t('dashboard_evaluation:table_header_status')}</Th>
-                <Th>{t('dashboard_evaluation:table_header_creator')}</Th>
-                <Th></Th>
+      <MyBox
+        flex={'1 0 0'}
+        h={0}
+        isLoading={isLoading}
+        data-testid="dashboard-evaluation-dataset-index-box-1-1"
+      >
+        <TableContainer
+          h={'100%'}
+          overflowY={'auto'}
+          fontSize={'sm'}
+          data-testid="dashboard-evaluation-dataset-index-table-container-1"
+        >
+          <Table data-testid="dashboard-evaluation-dataset-index-table-1">
+            <Thead data-testid="dashboard-evaluation-dataset-index-thead-1">
+              <Tr data-testid="dashboard-evaluation-dataset-index-tr-1">
+                <Th data-testid="dashboard-evaluation-dataset-index-th-1">
+                  {t('dashboard_evaluation:table_header_name')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-dataset-index-th-2">
+                  {t('dashboard_evaluation:table_header_data_count')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-dataset-index-th-3">
+                  {t('dashboard_evaluation:table_header_time')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-dataset-index-th-4">
+                  {t('dashboard_evaluation:table_header_status')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-dataset-index-th-5">
+                  {t('dashboard_evaluation:table_header_creator')}
+                </Th>
+                <Th data-testid="dashboard-evaluation-dataset-index-th-6"></Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="dashboard-evaluation-dataset-index-tbody-1">
               {datasets.map((dataset) => (
                 <Tr
                   key={dataset._id}
@@ -298,15 +359,24 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
                       }
                     });
                   }}
+                  data-testid="dashboard-evaluation-dataset-index-tr-2"
                 >
-                  <Td>{dataset.name}</Td>
-                  <Td>{dataset.dataItemsCount || 0}</Td>
-                  <Td color={'myGray.900'}>
-                    <Box>{format(new Date(dataset.createTime), 'yyyy-MM-dd HH:mm:ss')}</Box>
-                    <Box>{format(new Date(dataset.updateTime), 'yyyy-MM-dd HH:mm:ss')}</Box>
+                  <Td data-testid="dashboard-evaluation-dataset-index-td-1">{dataset.name}</Td>
+                  <Td data-testid="dashboard-evaluation-dataset-index-td-2">
+                    {dataset.dataItemsCount || 0}
                   </Td>
-                  <Td>{renderStatus(dataset)}</Td>
-                  <Td>
+                  <Td color={'myGray.900'} data-testid="dashboard-evaluation-dataset-index-td-3">
+                    <Box data-testid="dashboard-evaluation-dataset-index-box-2">
+                      {format(new Date(dataset.createTime), 'yyyy-MM-dd HH:mm:ss')}
+                    </Box>
+                    <Box data-testid="dashboard-evaluation-dataset-index-box-3">
+                      {format(new Date(dataset.updateTime), 'yyyy-MM-dd HH:mm:ss')}
+                    </Box>
+                  </Td>
+                  <Td data-testid="dashboard-evaluation-dataset-index-td-4">
+                    {renderStatus(dataset)}
+                  </Td>
+                  <Td data-testid="dashboard-evaluation-dataset-index-td-5">
                     <UserBox
                       sourceMember={{
                         avatar: dataset.creatorAvatar,
@@ -315,9 +385,10 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
                       }}
                       fontSize="sm"
                       spacing={1}
+                      data-testid="dashboard-evaluation-dataset-index-userbox-box-1"
                     />
                   </Td>
-                  <Td>
+                  <Td data-testid="dashboard-evaluation-dataset-index-td-6">
                     <MyMenu
                       menuList={[
                         {
@@ -352,19 +423,31 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
                           ]
                         }
                       ]}
-                      Button={<MyIconButton icon={'more'} />}
+                      Button={
+                        <MyIconButton
+                          icon={'more'}
+                          data-testid="dashboard-evaluation-dataset-index-myiconbutton-el-1"
+                        />
+                      }
+                      data-testid="dashboard-evaluation-dataset-index-mymenu-menu-1"
                     />
                   </Td>
                 </Tr>
               ))}
             </Tbody>
           </Table>
-          {total === 0 && <EmptyTip text={t('dashboard_evaluation:no_data')} pt={'30vh'} />}
+          {total === 0 && (
+            <EmptyTip
+              text={t('dashboard_evaluation:no_data')}
+              pt={'30vh'}
+              data-testid="dashboard-evaluation-dataset-index-empty-tip-2"
+            />
+          )}
         </TableContainer>
       </MyBox>
 
-      <Flex mt={4} justifyContent="center">
-        <Pagination />
+      <Flex mt={4} justifyContent="center" data-testid="dashboard-evaluation-dataset-index-flex-5">
+        <Pagination data-testid="dashboard-evaluation-dataset-index-pagination-el-1" />
       </Flex>
 
       {/* 异常详情弹窗 */}
@@ -373,11 +456,18 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
           isOpen={isErrorModalOpen}
           onClose={handleCloseErrorModal}
           collectionId={selectedDataset._id}
+          data-testid="dashboard-evaluation-dataset-index-errormodal-modal-1"
         />
       )}
 
-      <ConfirmModal confirmText={t('common:Delete')} />
-      <EditTitleModal closeBtnText={t('common:Cancel')} />
+      <ConfirmModal
+        confirmText={t('common:Delete')}
+        data-testid="dashboard-evaluation-dataset-index-confirm-modal-1"
+      />
+      <EditTitleModal
+        closeBtnText={t('common:Cancel')}
+        data-testid="dashboard-evaluation-dataset-index-edittitlemodal-modal-"
+      />
 
       {/* 智能生成数据集弹窗 */}
       {isIntelligentModalOpen && (
@@ -385,6 +475,7 @@ const EvaluationDatasets = ({ Tab }: { Tab: React.ReactNode }) => {
           isOpen={isIntelligentModalOpen}
           onClose={onCloseIntelligentModal}
           onConfirm={handleIntelligentGenerationConfirm}
+          data-testid="dashboard-evaluation-dataset-index-intelligentgeneration"
         />
       )}
     </>

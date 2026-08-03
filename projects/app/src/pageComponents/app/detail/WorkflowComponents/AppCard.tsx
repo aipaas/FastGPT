@@ -46,9 +46,10 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
           w={'116px'}
           trigger={'hover'}
           Trigger={children}
+          data-testid="app-detail-workflow-components-app-card-mypopover-popover-1"
         >
           {({ onClose }) => (
-            <Box p={1.5}>
+            <Box p={1.5} data-testid="app-detail-workflow-components-app-card-box-1">
               <MyBox
                 display={'flex'}
                 size={'md'}
@@ -58,9 +59,17 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
                 _hover={{ color: 'primary.600', bg: 'rgba(17, 24, 36, 0.05)' }}
                 cursor={'pointer'}
                 onClick={onOpenInfoEdit}
+                data-testid="app-detail-workflow-components-app-card-box-1-1"
               >
-                <MyIcon name={'edit'} w={'16px'} mr={2} />
-                <Box fontSize={'sm'}>{t('app:edit_info')}</Box>
+                <MyIcon
+                  name={'edit'}
+                  w={'16px'}
+                  mr={2}
+                  data-testid="app-detail-workflow-components-app-card-icon-1"
+                />
+                <Box fontSize={'sm'} data-testid="app-detail-workflow-components-app-card-box-2">
+                  {t('app:edit_info')}
+                </Box>
               </MyBox>
               <MyBox
                 display={'flex'}
@@ -71,11 +80,25 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
                 _hover={{ color: 'primary.600', bg: 'rgba(17, 24, 36, 0.05)' }}
                 cursor={'pointer'}
                 onClick={onOpenInfoEdit}
+                data-testid="app-detail-workflow-components-app-card-box-2-1"
               >
-                <MyIcon name={'key'} w={'16px'} mr={2} />
-                <Box fontSize={'sm'}>{t('app:Role_setting')}</Box>
+                <MyIcon
+                  name={'key'}
+                  w={'16px'}
+                  mr={2}
+                  data-testid="app-detail-workflow-components-app-card-icon-2"
+                />
+                <Box fontSize={'sm'} data-testid="app-detail-workflow-components-app-card-box-3">
+                  {t('app:Role_setting')}
+                </Box>
               </MyBox>
-              <Box w={'full'} h={'1px'} bg={'myGray.200'} my={1} />
+              <Box
+                w={'full'}
+                h={'1px'}
+                bg={'myGray.200'}
+                my={1}
+                data-testid="app-detail-workflow-components-app-card-box-4"
+              />
               <MyBox
                 display={'flex'}
                 size={'md'}
@@ -85,9 +108,17 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
                 _hover={{ color: 'primary.600', bg: 'rgba(17, 24, 36, 0.05)' }}
                 cursor={'pointer'}
                 onClick={onOpenImport}
+                data-testid="app-detail-workflow-components-app-card-box-3-1"
               >
-                <MyIcon name={'common/importLight'} w={'16px'} mr={2} />
-                <Box fontSize={'sm'}>{t('app:import_configs')}</Box>
+                <MyIcon
+                  name={'common/importLight'}
+                  w={'16px'}
+                  mr={2}
+                  data-testid="app-detail-workflow-components-app-card-icon-3"
+                />
+                <Box fontSize={'sm'} data-testid="app-detail-workflow-components-app-card-box-5">
+                  {t('app:import_configs')}
+                </Box>
               </MyBox>
               <MyBox
                 display={'flex'}
@@ -98,9 +129,17 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
                 _hover={{ color: 'primary.600', bg: 'rgba(17, 24, 36, 0.05)' }}
                 cursor={'pointer'}
                 onClick={onOpenExportSkill}
+                data-testid="app-detail-workflow-components-app-card-box-4-1"
               >
-                <MyIcon name={'core/skill/skill'} w={'16px'} mr={2} />
-                <Box fontSize={'sm'}>{t('skill:export_as_skill')}</Box>
+                <MyIcon
+                  name={'core/skill/skill'}
+                  w={'16px'}
+                  mr={2}
+                  data-testid="app-detail-workflow-components-app-card-icon-4"
+                />
+                <Box fontSize={'sm'} data-testid="app-detail-workflow-components-app-card-box-6">
+                  {t('skill:export_as_skill')}
+                </Box>
               </MyBox>
               <MyBox
                 display={'flex'}
@@ -110,17 +149,25 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
                 rounded={'4px'}
                 _hover={{ color: 'primary.600', bg: 'rgba(17, 24, 36, 0.05)' }}
                 cursor={'pointer'}
+                data-testid="app-detail-workflow-components-app-card-box-5-1"
               >
                 <ExportConfigPopover
                   chatConfig={appDetail.chatConfig}
                   appName={appDetail.name}
                   appIntro={appDetail.intro}
                   getWorkflowData={flowData2StoreData}
+                  data-testid="app-detail-workflow-components-app-card-exportconfigpopover-"
                 />
               </MyBox>
               {appDetail.permission.hasWritePer && feConfigs?.show_team_chat && (
                 <>
-                  <Box w={'full'} h={'1px'} bg={'myGray.200'} my={1} />
+                  <Box
+                    w={'full'}
+                    h={'1px'}
+                    bg={'myGray.200'}
+                    my={1}
+                    data-testid="app-detail-workflow-components-app-card-box-7"
+                  />
 
                   <MyBox
                     display={'flex'}
@@ -131,16 +178,33 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
                     _hover={{ color: 'primary.600', bg: 'rgba(17, 24, 36, 0.05)' }}
                     cursor={'pointer'}
                     onClick={onOpenTeamTagModal}
+                    data-testid="app-detail-workflow-components-app-card-box-6-1"
                   >
-                    <MyIcon name={'core/dataset/tag'} w={'16px'} mr={2} />
-                    <Box fontSize={'sm'}>{t('app:Team_Tags')}</Box>
+                    <MyIcon
+                      name={'core/dataset/tag'}
+                      w={'16px'}
+                      mr={2}
+                      data-testid="app-detail-workflow-components-app-card-icon-5"
+                    />
+                    <Box
+                      fontSize={'sm'}
+                      data-testid="app-detail-workflow-components-app-card-box-8"
+                    >
+                      {t('app:Team_Tags')}
+                    </Box>
                   </MyBox>
                 </>
               )}
 
               {appDetail.permission.isOwner && (
                 <>
-                  <Box w={'full'} h={'1px'} bg={'myGray.200'} my={1} />
+                  <Box
+                    w={'full'}
+                    h={'1px'}
+                    bg={'myGray.200'}
+                    my={1}
+                    data-testid="app-detail-workflow-components-app-card-box-9"
+                  />
 
                   <MyBox
                     display={'flex'}
@@ -152,9 +216,20 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
                     _hover={{ bg: 'rgba(17, 24, 36, 0.05)' }}
                     cursor={'pointer'}
                     onClick={onDelApp}
+                    data-testid="app-detail-workflow-components-app-card-box-7-1"
                   >
-                    <MyIcon name={'delete'} w={'16px'} mr={2} />
-                    <Box fontSize={'sm'}>{t('common:Delete')}</Box>
+                    <MyIcon
+                      name={'delete'}
+                      w={'16px'}
+                      mr={2}
+                      data-testid="app-detail-workflow-components-app-card-icon-6"
+                    />
+                    <Box
+                      fontSize={'sm'}
+                      data-testid="app-detail-workflow-components-app-card-box-10"
+                    >
+                      {t('common:Delete')}
+                    </Box>
                   </MyBox>
                 </>
               )}
@@ -181,10 +256,21 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
 
   const Render = useMemo(() => {
     return (
-      <HStack>
-        <Avatar src={appDetail.avatar} w={'30px'} borderRadius={'md'} />
-        <Box>
-          <HStack px={1} spacing={2} alignItems={'center'} h="24px">
+      <HStack data-testid="app-detail-workflow-components-app-card-hstack-1">
+        <Avatar
+          src={appDetail.avatar}
+          w={'30px'}
+          borderRadius={'md'}
+          data-testid="app-detail-workflow-components-app-card-avatar-1"
+        />
+        <Box data-testid="app-detail-workflow-components-app-card-box-11">
+          <HStack
+            px={1}
+            spacing={2}
+            alignItems={'center'}
+            h="24px"
+            data-testid="app-detail-workflow-components-app-card-hstack-2"
+          >
             <Box
               color={'myGray.550'}
               maxW={'320px'}
@@ -192,13 +278,21 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
               fontWeight={500}
               textOverflow={'ellipsis'}
               whiteSpace={'nowrap'}
+              data-testid="app-detail-workflow-components-app-card-box-12"
             >
               {appDetail.name}
             </Box>
-            <InfoMenu>
+            <InfoMenu data-testid="app-detail-workflow-components-app-card-infomenu-menu-1">
               <IconButton
                 aria-label="Expand"
-                icon={<MyIcon name={'common/select'} w={'16px'} color={'myGray.500'} />}
+                icon={
+                  <MyIcon
+                    name={'common/select'}
+                    w={'16px'}
+                    color={'myGray.500'}
+                    data-testid="app-detail-workflow-components-app-card-icon-7"
+                  />
+                }
                 w={'16px'}
                 h={'16px'}
                 minW={'unset'}
@@ -208,7 +302,11 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
             </InfoMenu>
           </HStack>
           {showSaveStatus && (
-            <Flex alignItems={'center'} fontSize={'mini'}>
+            <Flex
+              alignItems={'center'}
+              fontSize={'mini'}
+              data-testid="app-detail-workflow-components-app-card-flex-1"
+            >
               <MyTag
                 py={0}
                 px={1}
@@ -221,6 +319,7 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
                     ? publishStatusStyle.published.colorSchema
                     : publishStatusStyle.unPublish.colorSchema
                 }
+                data-testid="app-detail-workflow-components-app-card-tag-1"
               >
                 {t(isSaved ? publishStatusStyle.published.text : publishStatusStyle.unPublish.text)}
               </MyTag>
@@ -228,13 +327,19 @@ const AppCard = ({ showSaveStatus, isSaved }: { showSaveStatus: boolean; isSaved
           )}
         </Box>
 
-        {isOpenImport && <ImportSettings onClose={onCloseImport} />}
+        {isOpenImport && (
+          <ImportSettings
+            onClose={onCloseImport}
+            data-testid="app-detail-workflow-components-app-card-importsettings-el-1"
+          />
+        )}
         {isOpenExportSkill && (
           <ExportSkillModal
             appId={appDetail._id}
             appName={appDetail.name}
             appIntro={appDetail.intro}
             onClose={onCloseExportSkill}
+            data-testid="app-detail-workflow-components-app-card-exportskillmodal-mod"
           />
         )}
       </HStack>

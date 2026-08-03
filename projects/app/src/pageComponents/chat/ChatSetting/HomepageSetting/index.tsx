@@ -122,16 +122,30 @@ const HomepageSetting = ({ Header }: Props) => {
   } = useDisclosure();
 
   return (
-    <Flex gap={['26px', '52px']} flexDir="column" h="100%">
-      <Header>
+    <Flex
+      gap={['26px', '52px']}
+      flexDir="column"
+      h="100%"
+      data-testid="chat-chat-setting-homepage-setting-index-flex-1"
+    >
+      <Header data-testid="chat-chat-setting-homepage-setting-index-header-1">
         <Button
           variant={'outline'}
           borderColor={'primary.300'}
           _hover={{ bg: 'primary.50' }}
           color={'primary.700'}
           isLoading={isSaving}
-          leftIcon={<MyIcon name={'save'} w="14px" h="14px" color="primary.700" />}
+          leftIcon={
+            <MyIcon
+              name={'save'}
+              w="14px"
+              h="14px"
+              color="primary.700"
+              data-testid="chat-chat-setting-homepage-setting-index-icon-1"
+            />
+          }
           onClick={handleSubmit(onSubmit)}
+          data-testid="chat-chat-setting-homepage-setting-index-submit-btn"
         >
           {t('chat:setting.save')}
         </Button>
@@ -147,24 +161,55 @@ const HomepageSetting = ({ Header }: Props) => {
         alignSelf="center"
         alignItems="center"
         justifyContent="flex-start"
+        data-testid="chat-chat-setting-homepage-setting-index-flex-2"
       >
-        <Flex w={['100%', '630px']}>
-          <Flex flexDir="column" gap={6} w="100%">
+        <Flex w={['100%', '630px']} data-testid="chat-chat-setting-homepage-setting-index-flex-3">
+          <Flex
+            flexDir="column"
+            gap={6}
+            w="100%"
+            data-testid="chat-chat-setting-homepage-setting-index-flex-4"
+          >
             {/* ENABLE HOME */}
-            <Box fontWeight={'500'}>
-              <Flex fontWeight={'500'} fontSize="14px" alignItems={'center'} gap={2}>
-                <Box>{t('chat:setting.home.enable')}</Box>
-                <Switch size="sm" {...register('enableHome')} />
+            <Box fontWeight={'500'} data-testid="chat-chat-setting-homepage-setting-index-box-1">
+              <Flex
+                fontWeight={'500'}
+                fontSize="14px"
+                alignItems={'center'}
+                gap={2}
+                data-testid="chat-chat-setting-homepage-setting-index-flex-5"
+              >
+                <Box data-testid="chat-chat-setting-homepage-setting-index-box-2">
+                  {t('chat:setting.home.enable')}
+                </Box>
+                <Switch
+                  size="sm"
+                  {...register('enableHome')}
+                  data-testid="chat-chat-setting-homepage-setting-index-switch-el-1"
+                />
               </Flex>
             </Box>
 
             {/* QUICK APPS */}
-            <Box fontWeight={'500'}>
-              <Flex fontWeight={'500'} fontSize="14px" mb={2} alignItems={'center'} gap={2}>
-                <Box>{t('chat:setting.home.quick_apps')}</Box>
+            <Box fontWeight={'500'} data-testid="chat-chat-setting-homepage-setting-index-box-3">
+              <Flex
+                fontWeight={'500'}
+                fontSize="14px"
+                mb={2}
+                alignItems={'center'}
+                gap={2}
+                data-testid="chat-chat-setting-homepage-setting-index-flex-6"
+              >
+                <Box data-testid="chat-chat-setting-homepage-setting-index-box-4">
+                  {t('chat:setting.home.quick_apps')}
+                </Box>
               </Flex>
 
-              <Flex alignItems="center" gap={2}>
+              <Flex
+                alignItems="center"
+                gap={2}
+                data-testid="chat-chat-setting-homepage-setting-index-flex-7"
+              >
                 <Flex
                   flex="1"
                   minH="40px"
@@ -175,9 +220,14 @@ const HomepageSetting = ({ Header }: Props) => {
                   p={2}
                   alignItems="center"
                   gap={2}
+                  data-testid="chat-chat-setting-homepage-setting-index-flex-8"
                 >
                   {(formQuickApps || []).length > 0 ? (
-                    <Flex flexWrap="wrap" gap={3}>
+                    <Flex
+                      flexWrap="wrap"
+                      gap={3}
+                      data-testid="chat-chat-setting-homepage-setting-index-flex-9"
+                    >
                       {formQuickApps.map((q) => (
                         <Flex
                           key={q._id}
@@ -188,14 +238,30 @@ const HomepageSetting = ({ Header }: Props) => {
                             borderRight: 'sm',
                             borderColor: 'myGray.300'
                           }}
+                          data-testid="chat-chat-setting-homepage-setting-index-flex-10"
                         >
-                          <Avatar src={q.avatar} w={5} borderRadius="xs" />
-                          <Box fontSize="xs">{q.name}</Box>
+                          <Avatar
+                            src={q.avatar}
+                            w={5}
+                            borderRadius="xs"
+                            data-testid="chat-chat-setting-homepage-setting-index-avatar-1"
+                          />
+                          <Box
+                            fontSize="xs"
+                            data-testid="chat-chat-setting-homepage-setting-index-box-5"
+                          >
+                            {q.name}
+                          </Box>
                         </Flex>
                       ))}
                     </Flex>
                   ) : (
-                    <Box fontSize="xs" fontWeight="400" userSelect="none">
+                    <Box
+                      fontSize="xs"
+                      fontWeight="400"
+                      userSelect="none"
+                      data-testid="chat-chat-setting-homepage-setting-index-box-6"
+                    >
                       {t('chat:setting.home.quick_apps.placeholder')}
                     </Box>
                   )}
@@ -203,18 +269,26 @@ const HomepageSetting = ({ Header }: Props) => {
 
                 <IconButton
                   flexShrink="0"
-                  icon={<MyIcon name="common/setting" w="20px" color="myGray.500" />}
+                  icon={
+                    <MyIcon
+                      name="common/setting"
+                      w="20px"
+                      color="myGray.500"
+                      data-testid="chat-chat-setting-homepage-setting-index-commonsetting-ico"
+                    />
+                  }
                   aria-label="add quick apps"
                   variant="ghost"
                   size="sm"
                   color="primary.700"
                   onClick={onOpenAddQuickApp}
+                  data-testid="chat-chat-setting-homepage-setting-index-add-quick-apps-ic"
                 />
               </Flex>
             </Box>
 
             {/* AVAILABLE TOOLS */}
-            <Box fontWeight={'500'}>
+            <Box fontWeight={'500'} data-testid="chat-chat-setting-homepage-setting-index-box-7">
               <Flex
                 fontWeight={'500'}
                 fontSize="14px"
@@ -222,18 +296,30 @@ const HomepageSetting = ({ Header }: Props) => {
                 justifyContent={'space-between'}
                 alignItems={'center'}
                 gap={2}
+                data-testid="chat-chat-setting-homepage-setting-index-flex-11"
               >
-                <Box>{t('chat:setting.home.available_tools')}</Box>
+                <Box data-testid="chat-chat-setting-homepage-setting-index-box-8">
+                  {t('chat:setting.home.available_tools')}
+                </Box>
 
                 {selectedTools.length > 0 && (
                   <Button
                     color="myGray.600"
-                    leftIcon={<MyIcon w="12px" h="12px" fill="currentColor" name={'common/add2'} />}
+                    leftIcon={
+                      <MyIcon
+                        w="12px"
+                        h="12px"
+                        fill="currentColor"
+                        name={'common/add2'}
+                        data-testid="chat-chat-setting-homepage-setting-index-icon-2"
+                      />
+                    }
                     _hover={{ bg: 'primary.50' }}
                     variant={'outline'}
                     size={'sm'}
                     fontWeight={'400'}
                     onClick={() => setToolSelectModalOpen(true)}
+                    data-testid="chat-chat-setting-homepage-setting-index-btn-1"
                   >
                     {t('chat:setting.home.available_tools.add')}
                   </Button>
@@ -253,14 +339,26 @@ const HomepageSetting = ({ Header }: Props) => {
                   color="myGray.400"
                   _hover={{ borderColor: 'primary.200', bg: 'primary.50', color: 'primary.500' }}
                   onClick={() => setToolSelectModalOpen(true)}
+                  data-testid="chat-chat-setting-homepage-setting-index-flex-12"
                 >
-                  <MyIcon w="13px" h="13px" name={'common/add2'} />
-                  <Box fontSize="14px">{t('chat:setting.home.available_tools.add')}</Box>
+                  <MyIcon
+                    w="13px"
+                    h="13px"
+                    name={'common/add2'}
+                    data-testid="chat-chat-setting-homepage-setting-index-icon-3"
+                  />
+                  <Box fontSize="14px" data-testid="chat-chat-setting-homepage-setting-index-box-9">
+                    {t('chat:setting.home.available_tools.add')}
+                  </Box>
                 </Flex>
               )}
 
               {selectedTools.length > 0 && (
-                <Grid templateColumns={['repeat(1, 1fr)', 'repeat(3, 1fr)']} gap={2}>
+                <Grid
+                  templateColumns={['repeat(1, 1fr)', 'repeat(3, 1fr)']}
+                  gap={2}
+                  data-testid="chat-chat-setting-homepage-setting-index-grid-1"
+                >
                   {selectedTools.map((tool) => (
                     <Flex
                       key={tool.pluginId}
@@ -273,10 +371,26 @@ const HomepageSetting = ({ Header }: Props) => {
                       bg="white"
                       boxShadow="sm"
                       _hover={{ '.chakra-icon': { display: 'block' } }}
+                      data-testid="chat-chat-setting-homepage-setting-index-flex-13"
                     >
-                      <Flex alignItems="center" gap={2} flex={1}>
-                        <Avatar src={tool.avatar} w={4} borderRadius="xs" />
-                        <Box fontSize="xs">{tool.name}</Box>
+                      <Flex
+                        alignItems="center"
+                        gap={2}
+                        flex={1}
+                        data-testid="chat-chat-setting-homepage-setting-index-flex-14"
+                      >
+                        <Avatar
+                          src={tool.avatar}
+                          w={4}
+                          borderRadius="xs"
+                          data-testid="chat-chat-setting-homepage-setting-index-avatar-2"
+                        />
+                        <Box
+                          fontSize="xs"
+                          data-testid="chat-chat-setting-homepage-setting-index-box-10"
+                        >
+                          {tool.name}
+                        </Box>
                       </Flex>
                       <MyIcon
                         name="common/trash"
@@ -287,6 +401,7 @@ const HomepageSetting = ({ Header }: Props) => {
                         display="none"
                         _hover={{ color: 'red.500' }}
                         onClick={() => handleRemoveToolById(tool.pluginId)}
+                        data-testid="chat-chat-setting-homepage-setting-index-commontrash-icon"
                       />
                     </Flex>
                   ))}
@@ -299,20 +414,31 @@ const HomepageSetting = ({ Header }: Props) => {
                   onAddTool={handleAddTool}
                   onRemoveTool={(tool) => handleRemoveToolById(tool.id)}
                   onClose={() => setToolSelectModalOpen(false)}
+                  data-testid="chat-chat-setting-homepage-setting-index-toolselectmodal-m"
                 />
               )}
             </Box>
 
             {/* SLOGAN */}
-            <Box fontWeight={'500'}>
-              <Flex fontWeight={'500'} fontSize="14px" mb={2} alignItems={'center'} gap={2}>
-                <Box>{t('chat:setting.home.slogan')}</Box>
+            <Box fontWeight={'500'} data-testid="chat-chat-setting-homepage-setting-index-box-11">
+              <Flex
+                fontWeight={'500'}
+                fontSize="14px"
+                mb={2}
+                alignItems={'center'}
+                gap={2}
+                data-testid="chat-chat-setting-homepage-setting-index-flex-15"
+              >
+                <Box data-testid="chat-chat-setting-homepage-setting-index-box-12">
+                  {t('chat:setting.home.slogan')}
+                </Box>
               </Flex>
 
-              <Box>
+              <Box data-testid="chat-chat-setting-homepage-setting-index-box-13">
                 <Input
                   placeholder={t('chat:setting.home.slogan_placeholder')}
                   {...register('slogan', { required: true })}
+                  data-testid="chat-chat-setting-homepage-setting-index-input-el-1"
                 />
               </Box>
             </Box>
@@ -325,6 +451,7 @@ const HomepageSetting = ({ Header }: Props) => {
           selectedIds={(formQuickApps || []).map((q) => q._id)}
           onClose={onCloseAddQuickApp}
           onConfirm={(list) => setValue('quickAppList', list)}
+          data-testid="chat-chat-setting-homepage-setting-index-addquickappmodal-"
         />
       )}
     </Flex>

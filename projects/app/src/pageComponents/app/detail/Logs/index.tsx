@@ -31,12 +31,24 @@ const Logs = () => {
   }, []);
 
   return (
-    <Flex flexDirection={'column'} h={'full'} bg={'white'} borderRadius={'8px'}>
-      <Box px={4} pt={4}>
-        <Flex alignItems={'center'} gap={2} justifyContent={'space-between'}>
+    <Flex
+      flexDirection={'column'}
+      h={'full'}
+      bg={'white'}
+      borderRadius={'8px'}
+      data-testid="app-detail-logs-index-flex-1"
+    >
+      <Box px={4} pt={4} data-testid="app-detail-logs-index-box-1">
+        <Flex
+          alignItems={'center'}
+          gap={2}
+          justifyContent={'space-between'}
+          data-testid="app-detail-logs-index-flex-2"
+        >
           <LogFilters
             onFiltersChange={handleLogFiltersChange}
             logKeys={logKeys}
+            data-testid="app-detail-logs-index-logfilters-el-1"
           />
           <LogActionsBar
             appId={appId}
@@ -48,11 +60,24 @@ const Logs = () => {
             fetchLogKeys={fetchLogKeys}
             logFilters={logFilters}
             exportTotal={exportTotal}
+            data-testid="app-detail-logs-index-logactionsbar-el-1"
           />
         </Flex>
       </Box>
-      <Box flex={'1 0 0'} h={0} my={4} bg={'white'} px={4}>
-        <LogList filters={logFilters} onTotalChange={setExportTotal} refreshKey={refreshKey} />
+      <Box
+        flex={'1 0 0'}
+        h={0}
+        my={4}
+        bg={'white'}
+        px={4}
+        data-testid="app-detail-logs-index-box-2"
+      >
+        <LogList
+          filters={logFilters}
+          onTotalChange={setExportTotal}
+          refreshKey={refreshKey}
+          data-testid="app-detail-logs-index-loglist-list-1"
+        />
       </Box>
     </Flex>
   );

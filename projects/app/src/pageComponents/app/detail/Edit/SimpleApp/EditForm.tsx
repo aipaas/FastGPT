@@ -215,6 +215,7 @@ const EditForm = ({
               }
             }));
           }}
+          data-testid="app-detail-edit-simple-app-edit-form-optimizerpopover-popove"
         />
       );
     },
@@ -223,18 +224,32 @@ const EditForm = ({
 
   return (
     <>
-      <Box>
+      <Box data-testid="app-detail-edit-simple-app-edit-form-box-1">
         {/* ai */}
-        <Box {...BoxStyles}>
-          <Flex alignItems={'center'}>
-            <MyIcon name={'core/app/simpleMode/ai'} w={'20px'} />
-            <FormLabel ml={2} flex={1}>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-2">
+          <Flex alignItems={'center'} data-testid="app-detail-edit-simple-app-edit-form-flex-1">
+            <MyIcon
+              name={'core/app/simpleMode/ai'}
+              w={'20px'}
+              data-testid="app-detail-edit-simple-app-edit-form-icon-1"
+            />
+            <FormLabel
+              ml={2}
+              flex={1}
+              data-testid="app-detail-edit-simple-app-edit-form-form-label-1"
+            >
               {t('app:ai_settings')}
             </FormLabel>
           </Flex>
-          <Flex alignItems={'center'} mt={5}>
-            <Box {...LabelStyles}>{t('common:core.ai.Model')}</Box>
-            <Box flex={'1 0 0'}>
+          <Flex
+            alignItems={'center'}
+            mt={5}
+            data-testid="app-detail-edit-simple-app-edit-form-flex-2"
+          >
+            <Box {...LabelStyles} data-testid="app-detail-edit-simple-app-edit-form-box-3">
+              {t('common:core.ai.Model')}
+            </Box>
+            <Box flex={'1 0 0'} data-testid="app-detail-edit-simple-app-edit-form-box-4">
               <SettingLLMModel
                 bg="myGray.50"
                 defaultData={{
@@ -258,19 +273,32 @@ const EditForm = ({
                     }
                   }));
                 }}
+                data-testid="app-detail-edit-simple-app-edit-form-settingllmmodel-el-1"
               />
             </Box>
           </Flex>
 
-          <Box mt={4}>
-            <HStack {...LabelStyles} w={'100%'}>
-              <Box>{t('common:core.ai.Prompt')}</Box>
-              <QuestionTip label={t('common:core.app.tip.systemPromptTip')} />
+          <Box mt={4} data-testid="app-detail-edit-simple-app-edit-form-box-5">
+            <HStack
+              {...LabelStyles}
+              w={'100%'}
+              data-testid="app-detail-edit-simple-app-edit-form-hstack-1"
+            >
+              <Box data-testid="app-detail-edit-simple-app-edit-form-box-6">
+                {t('common:core.ai.Prompt')}
+              </Box>
+              <QuestionTip
+                label={t('common:core.app.tip.systemPromptTip')}
+                data-testid="app-detail-edit-simple-app-edit-form-question-tip-1"
+              />
 
-              <Box flex={1} />
-              <VariableTip color={'myGray.500'} />
+              <Box flex={1} data-testid="app-detail-edit-simple-app-edit-form-box-7" />
+              <VariableTip
+                color={'myGray.500'}
+                data-testid="app-detail-edit-simple-app-edit-form-variabletip-el-1"
+              />
             </HStack>
-            <Box mt={1}>
+            <Box mt={1} data-testid="app-detail-edit-simple-app-edit-form-box-8">
               <PromptEditor
                 minH={150}
                 value={appForm.aiSettings.systemPrompt}
@@ -292,24 +320,39 @@ const EditForm = ({
                 title={t('common:core.ai.Prompt')}
                 ExtensionPopover={[OptimizerPopverComponent]}
                 isRichText={true}
+                data-testid="app-detail-edit-simple-app-edit-form-prompteditor-editor-1"
               />
             </Box>
           </Box>
         </Box>
 
         {/* Use Computer */}
-        <Box {...BoxStyles}>
-          <Flex alignItems={'center'}>
-            <Flex alignItems={'center'} flex={1}>
-              <MyIcon name={SANDBOX_ICON} w={'20px'} />
-              <FormLabel ml={2}>{t('app:use_agent_sandbox')}</FormLabel>
-              <QuestionTip ml={1} label={t('app:use_computer_desc')} />
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-9">
+          <Flex alignItems={'center'} data-testid="app-detail-edit-simple-app-edit-form-flex-3">
+            <Flex
+              alignItems={'center'}
+              flex={1}
+              data-testid="app-detail-edit-simple-app-edit-form-flex-4"
+            >
+              <MyIcon
+                name={SANDBOX_ICON}
+                w={'20px'}
+                data-testid="app-detail-edit-simple-app-edit-form-icon-2"
+              />
+              <FormLabel ml={2} data-testid="app-detail-edit-simple-app-edit-form-form-label-2">
+                {t('app:use_agent_sandbox')}
+              </FormLabel>
+              <QuestionTip
+                ml={1}
+                label={t('app:use_computer_desc')}
+                data-testid="app-detail-edit-simple-app-edit-form-question-tip-2"
+              />
             </Flex>
             {showSandbox ? (
               enableSandbox ? (
                 <>
-                  <Box mr={2}>
-                    <SandboxTipTag />
+                  <Box mr={2} data-testid="app-detail-edit-simple-app-edit-form-box-10">
+                    <SandboxTipTag data-testid="app-detail-edit-simple-app-edit-form-sandboxtiptag-box-1" />
                   </Box>
                   <Switch
                     isChecked={appForm.aiSettings.useAgentSandbox ?? false}
@@ -322,19 +365,26 @@ const EditForm = ({
                         }
                       }));
                     }}
+                    data-testid="app-detail-edit-simple-app-edit-form-switch-1"
                   />
                 </>
               ) : (
-                <SandboxNotSupportTip type="freeDisable" />
+                <SandboxNotSupportTip
+                  type="freeDisable"
+                  data-testid="app-detail-edit-simple-app-edit-form-sandboxnotsupporttip-bo"
+                />
               )
             ) : (
-              <SandboxNotSupportTip type="systemDisable" />
+              <SandboxNotSupportTip
+                type="systemDisable"
+                data-testid="app-detail-edit-simple-app-edit-form-sandboxnotsupportt-2"
+              />
             )}
           </Flex>
         </Box>
 
         {/* tool choice */}
-        <Box {...BoxStyles}>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-11">
           <ToolSelect
             selectedModel={selectedModel}
             selectedTools={appForm.selectedTools}
@@ -358,40 +408,61 @@ const EditForm = ({
                 selectedTools: state.selectedTools?.filter((item) => item.pluginId !== id) || []
               }));
             }}
+            data-testid="app-detail-edit-simple-app-edit-form-toolselect-select-1"
           />
         </Box>
 
         {/* dataset */}
-        <Box {...BoxStyles}>
-          <Flex alignItems={'center'}>
-            <Flex alignItems={'center'} flex={1}>
-              <MyIcon name={'core/app/simpleMode/dataset'} w={'20px'} />
-              <FormLabel ml={2}>{t('app:dataset')}</FormLabel>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-12">
+          <Flex alignItems={'center'} data-testid="app-detail-edit-simple-app-edit-form-flex-5">
+            <Flex
+              alignItems={'center'}
+              flex={1}
+              data-testid="app-detail-edit-simple-app-edit-form-flex-6"
+            >
+              <MyIcon
+                name={'core/app/simpleMode/dataset'}
+                w={'20px'}
+                data-testid="app-detail-edit-simple-app-edit-form-icon-3"
+              />
+              <FormLabel ml={2} data-testid="app-detail-edit-simple-app-edit-form-form-label-3">
+                {t('app:dataset')}
+              </FormLabel>
             </Flex>
             <Button
               variant={'transparentBase'}
-              leftIcon={<MyIcon name={'edit'} w={'14px'} />}
+              leftIcon={
+                <MyIcon
+                  name={'edit'}
+                  w={'14px'}
+                  data-testid="app-detail-edit-simple-app-edit-form-icon-4"
+                />
+              }
               iconSpacing={1}
               size={'sm'}
               fontSize={'sm'}
               onClick={onOpenDatasetParams}
+              data-testid="app-detail-edit-simple-app-edit-form-open-dataset-params-btn"
             >
               {t('common:Params')}
             </Button>
             <Button
               mr={'-5px'}
               variant={'transparentBase'}
-              leftIcon={<SmallAddIcon />}
+              leftIcon={
+                <SmallAddIcon data-testid="app-detail-edit-simple-app-edit-form-smalladdicon-icon-1" />
+              }
               iconSpacing={1}
               size={'sm'}
               fontSize={'sm'}
               onClick={onOpenDatasetSelect}
+              data-testid="app-detail-edit-simple-app-edit-form-open-dataset-select-btn"
             >
               {t('common:Choose')}
             </Button>
           </Flex>
           {appForm.dataset.datasets?.length > 0 && (
-            <Box my={3}>
+            <Box my={3} data-testid="app-detail-edit-simple-app-edit-form-box-13">
               <SearchParamsTip
                 searchMode={appForm.dataset.searchMode}
                 similarity={appForm.dataset.similarity}
@@ -401,10 +472,15 @@ const EditForm = ({
                 queryExtensionModel={appForm.dataset.datasetSearchExtensionModelId}
                 generateSqlModelId={appForm.dataset.generateSqlModelId}
                 {...knowledgeTypeConfig}
+                data-testid="app-detail-edit-simple-app-edit-form-searchparamstip-el-1"
               />
             </Box>
           )}
-          <Grid gridTemplateColumns={'repeat(2, minmax(0, 1fr))'} gridGap={[2, 4]}>
+          <Grid
+            gridTemplateColumns={'repeat(2, minmax(0, 1fr))'}
+            gridGap={[2, 4]}
+            data-testid="app-detail-edit-simple-app-edit-form-grid-1"
+          >
             {selectDatasets.map((item) => (
               <Flex
                 key={item.datasetId}
@@ -420,8 +496,14 @@ const EditForm = ({
                     display: 'flex'
                   }
                 }}
+                data-testid="app-detail-edit-simple-app-edit-form-flex-7"
               >
-                <Avatar src={item.avatar} w={'1.5rem'} borderRadius={'sm'} />
+                <Avatar
+                  src={item.avatar}
+                  w={'1.5rem'}
+                  borderRadius={'sm'}
+                  data-testid="app-detail-edit-simple-app-edit-form-avatar-1"
+                />
                 <Box
                   ml={2}
                   flex={'1 0 0'}
@@ -429,12 +511,18 @@ const EditForm = ({
                   className={'textEllipsis'}
                   fontSize={'sm'}
                   color={'myGray.900'}
+                  data-testid="app-detail-edit-simple-app-edit-form-box-14"
                 >
                   {item.name}
                 </Box>
 
                 {/* Icon */}
-                <Box className="controler" display={['flex', 'none']} alignItems={'center'}>
+                <Box
+                  className="controler"
+                  display={['flex', 'none']}
+                  alignItems={'center'}
+                  data-testid="app-detail-edit-simple-app-edit-form-box-15"
+                >
                   <MyIconButton
                     icon={'common/viewLight'}
                     onClick={() =>
@@ -445,6 +533,7 @@ const EditForm = ({
                         }
                       })
                     }
+                    data-testid="app-detail-edit-simple-app-edit-form-icon-btn-1"
                   />
                   <MyDeleteIconButton
                     onClick={() => {
@@ -459,6 +548,7 @@ const EditForm = ({
                         }
                       }));
                     }}
+                    data-testid="app-detail-edit-simple-app-edit-form-mydeleteiconbutton-btn-"
                   />
                 </Box>
               </Flex>
@@ -467,7 +557,7 @@ const EditForm = ({
         </Box>
 
         {/* File select */}
-        <Box {...BoxStyles}>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-16">
           <FileSelectConfig
             forbidVision={!selectedModel?.vision}
             value={appForm.chatConfig.fileSelectConfig}
@@ -480,11 +570,12 @@ const EditForm = ({
                 }
               }));
             }}
+            data-testid="app-detail-edit-simple-app-edit-form-fileselectconfig-select"
           />
         </Box>
 
         {/* variable */}
-        <Box {...BoxStyles}>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-17">
           <VariableEdit
             variables={appForm.chatConfig.variables}
             onChange={(e) => {
@@ -496,11 +587,12 @@ const EditForm = ({
                 }
               }));
             }}
+            data-testid="app-detail-edit-simple-app-edit-form-variableedit-el-1"
           />
         </Box>
 
         {/* welcome */}
-        <Box {...BoxStyles}>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-18">
           <WelcomeTextConfig
             value={appForm.chatConfig.welcomeText}
             onChange={(e) => {
@@ -512,11 +604,12 @@ const EditForm = ({
                 }
               }));
             }}
+            data-testid="app-detail-edit-simple-app-edit-form-welcometextconfig-el-1"
           />
         </Box>
 
         {/* tts */}
-        <Box {...BoxStyles}>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-19">
           <TTSSelect
             value={appForm.chatConfig.ttsConfig}
             onChange={(e) => {
@@ -528,11 +621,12 @@ const EditForm = ({
                 }
               }));
             }}
+            data-testid="app-detail-edit-simple-app-edit-form-ttsselect-select-1"
           />
         </Box>
 
         {/* whisper */}
-        <Box {...BoxStyles}>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-20">
           <WhisperConfig
             isOpenAudio={appForm.chatConfig.ttsConfig?.type !== TTSTypeEnum.none}
             value={appForm.chatConfig.whisperConfig}
@@ -545,11 +639,12 @@ const EditForm = ({
                 }
               }));
             }}
+            data-testid="app-detail-edit-simple-app-edit-form-whisperconfig-el-1"
           />
         </Box>
 
         {/* question guide */}
-        <Box {...BoxStyles}>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-21">
           <QGConfig
             value={appForm.chatConfig.questionGuide}
             onChange={(e) => {
@@ -561,11 +656,12 @@ const EditForm = ({
                 }
               }));
             }}
+            data-testid="app-detail-edit-simple-app-edit-form-qgconfig-el-1"
           />
         </Box>
 
         {/* question tips */}
-        <Box {...BoxStyles}>
+        <Box {...BoxStyles} data-testid="app-detail-edit-simple-app-edit-form-box-22">
           <InputGuideConfig
             appId={appDetail._id}
             value={appForm.chatConfig.chatInputGuide}
@@ -578,6 +674,7 @@ const EditForm = ({
                 }
               }));
             }}
+            data-testid="app-detail-edit-simple-app-edit-form-inputguideconfig-input-"
           />
         </Box>
       </Box>
@@ -601,6 +698,7 @@ const EditForm = ({
               }
             }));
           }}
+          data-testid="app-detail-edit-simple-app-edit-form-datasetselectmodal-moda"
         />
       )}
       {isOpenDatasetParams && (
@@ -620,6 +718,7 @@ const EditForm = ({
               }
             }));
           }}
+          data-testid="app-detail-edit-simple-app-edit-form-datasetparamsmodal-moda"
         />
       )}
     </>

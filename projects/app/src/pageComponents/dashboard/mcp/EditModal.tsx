@@ -123,14 +123,16 @@ const SelectAppModal = ({
       maxH={'90vh'}
       isCentered
       isLoading={isLoading}
+      data-testid="dashboard-mcp-edit-modal-modal-1"
     >
-      <ModalBody flex={'1'}>
+      <ModalBody flex={'1'} data-testid="dashboard-mcp-edit-modal-modal-body-1">
         <Grid
           border="1px solid"
           borderColor="myGray.200"
           borderRadius="0.5rem"
           gridTemplateColumns="1fr 1fr"
           h={'100%'}
+          data-testid="dashboard-mcp-edit-modal-grid-1"
         >
           <Flex
             h={'100%'}
@@ -138,20 +140,33 @@ const SelectAppModal = ({
             borderRight="1px solid"
             borderColor="myGray.200"
             p="4"
+            data-testid="dashboard-mcp-edit-modal-flex-1"
           >
             <SearchInput
               placeholder={t('dashboard_mcp:search_app')}
               bgColor="myGray.50"
               onChange={(e) => setSearchKey(e.target.value)}
+              data-testid="dashboard-mcp-edit-modal-search-1"
             />
 
             {paths.length > 0 && !searchKey && (
-              <Box mt={3}>
-                <Path paths={paths} hoverStyle={{ bg: 'myGray.200' }} onClick={setParentId} />
+              <Box mt={3} data-testid="dashboard-mcp-edit-modal-box-1">
+                <Path
+                  paths={paths}
+                  hoverStyle={{ bg: 'myGray.200' }}
+                  onClick={setParentId}
+                  data-testid="dashboard-mcp-edit-modal-path-el-1"
+                />
               </Box>
             )}
 
-            <Box mt="3" overflow={'auto'} flex={'1 0 0'} h={0}>
+            <Box
+              mt="3"
+              overflow={'auto'}
+              flex={'1 0 0'}
+              h={0}
+              data-testid="dashboard-mcp-edit-modal-box-2"
+            >
               {apps.map((item) => {
                 const selected = selectedList.some((app) => app.appId === item._id);
                 const isFolder = AppFolderTypeList.includes(item.type);
@@ -186,24 +201,54 @@ const SelectAppModal = ({
                       bg: 'myGray.100'
                     }}
                     onClick={handleItemClick}
+                    data-testid="dashboard-mcp-edit-modal-hstack-1"
                   >
-                    <Flex alignItems={'center'} w={'1.25rem'} onClick={(e) => e.stopPropagation()}>
-                      {!isFolder && <Checkbox isChecked={selected} onChange={handleItemClick} />}
+                    <Flex
+                      alignItems={'center'}
+                      w={'1.25rem'}
+                      onClick={(e) => e.stopPropagation()}
+                      data-testid="dashboard-mcp-edit-modal-flex-2"
+                    >
+                      {!isFolder && (
+                        <Checkbox
+                          isChecked={selected}
+                          onChange={handleItemClick}
+                          data-testid="dashboard-mcp-edit-modal-checkbox-1"
+                        />
+                      )}
                     </Flex>
-                    <Avatar src={item.avatar} w="1.5rem" borderRadius={'sm'} />
-                    <Box>{item.name}</Box>
+                    <Avatar
+                      src={item.avatar}
+                      w="1.5rem"
+                      borderRadius={'sm'}
+                      data-testid="dashboard-mcp-edit-modal-avatar-1"
+                    />
+                    <Box data-testid="dashboard-mcp-edit-modal-box-3">{item.name}</Box>
                   </HStack>
                 );
               })}
             </Box>
           </Flex>
 
-          <Flex h={'100%'} p="4" flexDirection="column">
-            <Box>
+          <Flex
+            h={'100%'}
+            p="4"
+            flexDirection="column"
+            data-testid="dashboard-mcp-edit-modal-flex-3"
+          >
+            <Box data-testid="dashboard-mcp-edit-modal-box-4">
               {`${t('dashboard_mcp:has_chosen')}: `}
               {selectedList.length}
             </Box>
-            <Flex flexDirection="column" mt="2" gap={1} overflow={'auto'} flex={'1 0 0'} h={0}>
+            <Flex
+              flexDirection="column"
+              mt="2"
+              gap={1}
+              overflow={'auto'}
+              flex={'1 0 0'}
+              h={0}
+              data-testid="dashboard-mcp-edit-modal-flex-4"
+            >
               {selectedList.map((item) => {
                 return (
                   <HStack
@@ -215,9 +260,15 @@ const SelectAppModal = ({
                     _hover={{
                       bg: 'myGray.100'
                     }}
+                    data-testid="dashboard-mcp-edit-modal-hstack-2"
                   >
-                    <Avatar src={item.avatar} w="1.5rem" borderRadius={'sm'} />
-                    <Box ml="2" flex={'1 0 0'}>
+                    <Avatar
+                      src={item.avatar}
+                      w="1.5rem"
+                      borderRadius={'sm'}
+                      data-testid="dashboard-mcp-edit-modal-avatar-2"
+                    />
+                    <Box ml="2" flex={'1 0 0'} data-testid="dashboard-mcp-edit-modal-box-5">
                       {item.toolName}
                     </Box>
                     <MyIcon
@@ -230,6 +281,7 @@ const SelectAppModal = ({
                       onClick={() => {
                         setSelectedList((state) => state.filter((app) => app.appId !== item.appId));
                       }}
+                      data-testid="dashboard-mcp-edit-modal-commonclose-light-icon"
                     />
                   </HStack>
                 );
@@ -238,8 +290,13 @@ const SelectAppModal = ({
           </Flex>
         </Grid>
       </ModalBody>
-      <ModalFooter>
-        <Button ml="4" h={'32px'} onClick={() => onConfirm(selectedList)}>
+      <ModalFooter data-testid="dashboard-mcp-edit-modal-modal-footer-1">
+        <Button
+          ml="4"
+          h={'32px'}
+          onClick={() => onConfirm(selectedList)}
+          data-testid="dashboard-mcp-edit-modal-btn-1"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>
@@ -323,61 +380,100 @@ const EditMcpModal = ({
         maxW={['90vw', '800px']}
         isOpen
         onClose={onClose}
+        data-testid="dashboard-mcp-edit-modal-modal-2"
       >
-        <ModalBody>
-          <Box>
-            <FormLabel required mb={0.5}>
+        <ModalBody data-testid="dashboard-mcp-edit-modal-modal-body-2">
+          <Box data-testid="dashboard-mcp-edit-modal-box-6">
+            <FormLabel required mb={0.5} data-testid="dashboard-mcp-edit-modal-form-label-1">
               {t('common:input_name')}
             </FormLabel>
-            <Input {...register('name', { required: true })} bg={'myGray.50'} />
+            <Input
+              {...register('name', { required: true })}
+              bg={'myGray.50'}
+              data-testid="dashboard-mcp-edit-modal-input-el-1"
+            />
           </Box>
-          <Box mt={6}>
-            <Flex justifyContent={'space-between'} alignItems={'center'}>
-              <FormLabel>{t('dashboard_mcp:apps')}</FormLabel>
-              <Button variant={'whiteBase'} size={'sm'} onClick={onOpenSelectApp}>
+          <Box mt={6} data-testid="dashboard-mcp-edit-modal-box-7">
+            <Flex
+              justifyContent={'space-between'}
+              alignItems={'center'}
+              data-testid="dashboard-mcp-edit-modal-flex-5"
+            >
+              <FormLabel data-testid="dashboard-mcp-edit-modal-form-label-2">
+                {t('dashboard_mcp:apps')}
+              </FormLabel>
+              <Button
+                variant={'whiteBase'}
+                size={'sm'}
+                onClick={onOpenSelectApp}
+                data-testid="dashboard-mcp-edit-modal-open-select-app-btn"
+              >
                 {t('dashboard_mcp:manage_app')}
               </Button>
             </Flex>
-            <TableContainer mt={2} position={'relative'}>
-              <Table>
-                <Thead>
-                  <Tr>
-                    <Th>
+            <TableContainer
+              mt={2}
+              position={'relative'}
+              data-testid="dashboard-mcp-edit-modal-table-container-1"
+            >
+              <Table data-testid="dashboard-mcp-edit-modal-table-1">
+                <Thead data-testid="dashboard-mcp-edit-modal-thead-1">
+                  <Tr data-testid="dashboard-mcp-edit-modal-tr-1">
+                    <Th data-testid="dashboard-mcp-edit-modal-th-1">
                       {t('dashboard_mcp:tool_name')}
-                      <QuestionTip label={t('dashboard_mcp:tool_name_tip')} />
+                      <QuestionTip
+                        label={t('dashboard_mcp:tool_name_tip')}
+                        data-testid="dashboard-mcp-edit-modal-question-tip-1"
+                      />
                     </Th>
-                    <Th>{t('dashboard_mcp:app_name')}</Th>
-                    <Th>{t('dashboard_mcp:app_description')}</Th>
-                    <Th></Th>
+                    <Th data-testid="dashboard-mcp-edit-modal-th-2">
+                      {t('dashboard_mcp:app_name')}
+                    </Th>
+                    <Th data-testid="dashboard-mcp-edit-modal-th-3">
+                      {t('dashboard_mcp:app_description')}
+                    </Th>
+                    <Th data-testid="dashboard-mcp-edit-modal-th-4"></Th>
                   </Tr>
                 </Thead>
-                <Tbody fontSize={'sm'}>
+                <Tbody fontSize={'sm'} data-testid="dashboard-mcp-edit-modal-tbody-1">
                   {apps.map((app, index) => {
                     return (
-                      <Tr key={app.id} fontWeight={500} fontSize={'mini'} color={'myGray.900'}>
-                        <Td>
+                      <Tr
+                        key={app.id}
+                        fontWeight={500}
+                        fontSize={'mini'}
+                        color={'myGray.900'}
+                        data-testid="dashboard-mcp-edit-modal-tr-2"
+                      >
+                        <Td data-testid="dashboard-mcp-edit-modal-td-1">
                           <Input
                             {...register(`apps.${index}.toolName`, { required: true })}
                             placeholder={t('dashboard_mcp:tool_name_placeholder')}
                             bg={'myGray.50'}
                             w={'100%'}
+                            data-testid="dashboard-mcp-edit-modal-input-el-2"
                           />
                         </Td>
-                        <Td>{app.appName}</Td>
-                        <Td>
+                        <Td data-testid="dashboard-mcp-edit-modal-td-2">{app.appName}</Td>
+                        <Td data-testid="dashboard-mcp-edit-modal-td-3">
                           <Input
                             {...register(`apps.${index}.description`, { required: true })}
                             bg={'myGray.50'}
                             w={'100%'}
+                            data-testid="dashboard-mcp-edit-modal-input-el-3"
                           />
                         </Td>
-                        <Td>
-                          <Flex justifyContent={'flex-end'}>
+                        <Td data-testid="dashboard-mcp-edit-modal-td-4">
+                          <Flex
+                            justifyContent={'flex-end'}
+                            data-testid="dashboard-mcp-edit-modal-flex-6"
+                          >
                             <MyIconButton
                               icon="delete"
                               hoverColor={'red.600'}
                               onClick={() => remove(index)}
                               color={'myGray.600'}
+                              data-testid="dashboard-mcp-edit-modal-delete-icon-btn"
                             />
                           </Flex>
                         </Td>
@@ -386,12 +482,17 @@ const EditMcpModal = ({
                   })}
                 </Tbody>
               </Table>
-              {apps.length === 0 && <EmptyTip />}
+              {apps.length === 0 && <EmptyTip data-testid="dashboard-mcp-edit-modal-empty-tip-1" />}
             </TableContainer>
           </Box>
         </ModalBody>
-        <ModalFooter>
-          <Button variant={'whiteBase'} mr={4} onClick={onClose}>
+        <ModalFooter data-testid="dashboard-mcp-edit-modal-modal-footer-2">
+          <Button
+            variant={'whiteBase'}
+            mr={4}
+            onClick={onClose}
+            data-testid="dashboard-mcp-edit-modal-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
           <Button
@@ -404,6 +505,7 @@ const EditMcpModal = ({
               }
               return createMcp(data);
             })}
+            data-testid="dashboard-mcp-edit-modal-submit-btn"
           >
             {t('common:Confirm')}
           </Button>
@@ -425,6 +527,7 @@ const EditMcpModal = ({
             );
             onCloseSelectApp();
           }}
+          data-testid="dashboard-mcp-edit-modal-selectappmodal-modal-1"
         />
       )}
     </>

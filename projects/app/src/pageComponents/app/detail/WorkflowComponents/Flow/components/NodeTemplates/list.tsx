@@ -86,22 +86,47 @@ const NodeTemplateListItem = ({
     <MyTooltip
       placement={'right'}
       label={
-        <Box py={2} minW={['auto', '250px']}>
-          <Flex alignItems={'center'}>
+        <Box
+          py={2}
+          minW={['auto', '250px']}
+          data-testid="app-detail-workflow-components-flow-components-node-tem-22"
+        >
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-components-node-tem-23"
+          >
             <MyAvatar
               src={template.avatar}
               w={'1.75rem'}
               objectFit={'contain'}
               borderRadius={'sm'}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-24"
             />
-            <Box fontWeight={'bold'} ml={3} color={'myGray.900'} flex={'1'}>
+            <Box
+              fontWeight={'bold'}
+              ml={3}
+              color={'myGray.900'}
+              flex={'1'}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-25"
+            >
               {template.name}
             </Box>
             {isSystemTool && (
-              <Box color={'myGray.500'}>By {template.author || feConfigs?.systemTitle}</Box>
+              <Box
+                color={'myGray.500'}
+                data-testid="app-detail-workflow-components-flow-components-node-tem-26"
+              >
+                By {template.author || feConfigs?.systemTitle}
+              </Box>
             )}
           </Flex>
-          <Box mt={2} color={'myGray.500'} maxH={'100px'} overflow={'hidden'}>
+          <Box
+            mt={2}
+            color={'myGray.500'}
+            maxH={'100px'}
+            overflow={'hidden'}
+            data-testid="app-detail-workflow-components-flow-components-node-tem-27"
+          >
             {template.intro || t('common:core.workflow.Not intro')}
           </Box>
           {isSystemTool && (
@@ -109,6 +134,7 @@ const NodeTemplateListItem = ({
               cost={template.currentCost}
               hasTokenFee={template.hasTokenFee}
               isFolder={template.isFolder}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-29"
             />
           )}
         </Box>
@@ -160,6 +186,7 @@ const NodeTemplateListItem = ({
 
           handleAddNode({ template, position });
         }}
+        data-testid="app-detail-workflow-components-flow-components-node-tem-30"
       >
         <MyAvatar
           src={template.avatar}
@@ -167,13 +194,19 @@ const NodeTemplateListItem = ({
           objectFit={'contain'}
           borderRadius={'sm'}
           flexShrink={0}
+          data-testid="app-detail-workflow-components-flow-components-node-tem-31"
         />
-        <Box flex={'1 0 0'} ml={3}>
+        <Box
+          flex={'1 0 0'}
+          ml={3}
+          data-testid="app-detail-workflow-components-flow-components-node-tem-32"
+        >
           <Box
             color={'myGray.900'}
             fontWeight={'500'}
             fontSize={isPopover ? 'xs' : 'sm'}
             className="textEllipsis"
+            data-testid="app-detail-workflow-components-flow-components-node-tem-33"
           >
             {t(template.name as any)}
           </Box>
@@ -194,15 +227,34 @@ const NodeTemplateListItem = ({
               e.stopPropagation();
               onUpdateParentId(template.id);
             }}
+            data-testid="app-detail-workflow-components-flow-components-node-tem-34"
           >
-            <MyIcon name="common/arrowRight" w={isPopover ? '16px' : '20px'} />
+            <MyIcon
+              name="common/arrowRight"
+              w={isPopover ? '16px' : '20px'}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-35"
+            />
           </Box>
         )}
         {/* Author */}
         {!isPopover && template.authorAvatar && template.author && isSystemTool && (
-          <HStack spacing={1} maxW={'120px'} flexShrink={0}>
-            <MyAvatar src={template.authorAvatar} w={'1rem'} borderRadius={'50%'} />
-            <Box fontSize={'xs'} className="textEllipsis">
+          <HStack
+            spacing={1}
+            maxW={'120px'}
+            flexShrink={0}
+            data-testid="app-detail-workflow-components-flow-components-node-tem-36"
+          >
+            <MyAvatar
+              src={template.authorAvatar}
+              w={'1rem'}
+              borderRadius={'50%'}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-37"
+            />
+            <Box
+              fontSize={'xs'}
+              className="textEllipsis"
+              data-testid="app-detail-workflow-components-flow-components-node-tem-38"
+            >
               {template.author}
             </Box>
           </HStack>
@@ -441,6 +493,7 @@ const NodeTemplateList = ({
                   display: 'block'
                 }
               })}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-39"
             >
               {!!item.label && (
                 <Box
@@ -449,6 +502,7 @@ const NodeTemplateList = ({
                   fontWeight={'500'}
                   flex={1}
                   color={isPopover ? 'myGray.600' : 'myGray.900'}
+                  data-testid="app-detail-workflow-components-flow-components-node-tem-40"
                 >
                   {t(item.label as any)}
                 </Box>
@@ -462,6 +516,7 @@ const NodeTemplateList = ({
                     : ['1fr', '1fr 1fr']
                 }
                 rowGap={2}
+                data-testid="app-detail-workflow-components-flow-components-node-tem-41"
               >
                 {item.list.map((template) => (
                   <NodeTemplateListItem
@@ -471,6 +526,7 @@ const NodeTemplateList = ({
                     handleAddNode={handleAddNode}
                     isPopover={isPopover}
                     onUpdateParentId={onUpdateParentId}
+                    data-testid="app-detail-workflow-components-flow-components-node-tem-42"
                   />
                 ))}
               </Grid>
@@ -482,12 +538,26 @@ const NodeTemplateList = ({
   });
 
   return (
-    <Box flex={'1 0 0'} overflow={'overlay'} px={formatTemplatesArrayData.length > 1 ? 2 : 5}>
-      <Accordion defaultIndex={[0]} allowMultiple reduceMotion>
+    <Box
+      flex={'1 0 0'}
+      overflow={'overlay'}
+      px={formatTemplatesArrayData.length > 1 ? 2 : 5}
+      data-testid="app-detail-workflow-components-flow-components-node-tem-43"
+    >
+      <Accordion
+        defaultIndex={[0]}
+        allowMultiple
+        reduceMotion
+        data-testid="app-detail-workflow-components-flow-components-node-tem-44"
+      >
         {formatTemplatesArrayData.length > 1 ? (
           <>
             {formatTemplatesArrayData.map(({ list, label }, index) => (
-              <AccordionItem key={index} border={'none'}>
+              <AccordionItem
+                key={index}
+                border={'none'}
+                data-testid="app-detail-workflow-components-flow-components-node-tem-45"
+              >
                 <AccordionButton
                   fontSize={'sm'}
                   fontWeight={'500'}
@@ -496,18 +566,28 @@ const NodeTemplateList = ({
                   alignItems={'center'}
                   borderRadius={'md'}
                   px={3}
+                  data-testid="app-detail-workflow-components-flow-components-node-tem-46"
                 >
                   {t(label as any)}
-                  <AccordionIcon />
+                  <AccordionIcon data-testid="app-detail-workflow-components-flow-components-node-tem-47" />
                 </AccordionButton>
-                <AccordionPanel py={0}>
-                  <NodeListRender list={list} />
+                <AccordionPanel
+                  py={0}
+                  data-testid="app-detail-workflow-components-flow-components-node-tem-48"
+                >
+                  <NodeListRender
+                    list={list}
+                    data-testid="app-detail-workflow-components-flow-components-node-tem-49"
+                  />
                 </AccordionPanel>
               </AccordionItem>
             ))}
           </>
         ) : (
-          <NodeListRender list={formatTemplatesArrayData?.[0]?.list} />
+          <NodeListRender
+            list={formatTemplatesArrayData?.[0]?.list}
+            data-testid="app-detail-workflow-components-flow-components-node-tem-50"
+          />
         )}
       </Accordion>
     </Box>

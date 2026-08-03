@@ -9,17 +9,31 @@ import { useTranslation } from 'next-i18next';
 function MemberManager({ managePer }: { managePer: MemberManagerInputPropsType }) {
   const { t } = useTranslation();
   return (
-    <Box>
-      <CollaboratorContextProvider {...managePer}>
+    <Box data-testid="dataset-member-manager-box-1">
+      <CollaboratorContextProvider
+        {...managePer}
+        data-testid="dataset-member-manager-collaboratorcontextprovider-col-1"
+      >
         {({ MemberListCard, onOpenManageModal }) => {
           return (
             <>
-              <Flex alignItems="center" flexDirection="row" justifyContent="space-between" w="full">
-                <Box color={'myGray.900'} fontSize={'mini'} fontWeight={'bold'}>
+              <Flex
+                alignItems="center"
+                flexDirection="row"
+                justifyContent="space-between"
+                w="full"
+                data-testid="dataset-member-manager-flex-1"
+              >
+                <Box
+                  color={'myGray.900'}
+                  fontSize={'mini'}
+                  fontWeight={'bold'}
+                  data-testid="dataset-member-manager-box-2"
+                >
                   {t('common:permission.Collaborator')}
                 </Box>
-                <Flex gap={2}>
-                  <Box>
+                <Flex gap={2} data-testid="dataset-member-manager-flex-2">
+                  <Box data-testid="dataset-member-manager-box-3">
                     <MyIcon
                       onClick={onOpenManageModal}
                       name="common/setting"
@@ -28,11 +42,18 @@ function MemberManager({ managePer }: { managePer: MemberManagerInputPropsType }
                       color={'myGray.600'}
                       cursor={'pointer'}
                       _hover={{ color: 'primary.500' }}
+                      data-testid="dataset-member-manager-commonsetting-icon"
                     />
                   </Box>
                 </Flex>
               </Flex>
-              <MemberListCard mt={2} p={1.5} bg="myGray.100" borderRadius="md" />
+              <MemberListCard
+                mt={2}
+                p={1.5}
+                bg="myGray.100"
+                borderRadius="md"
+                data-testid="dataset-member-manager-memberlistcard-list-1"
+              />
             </>
           );
         }}

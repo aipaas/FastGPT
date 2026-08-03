@@ -33,31 +33,65 @@ const NodeSimple = ({
 
   const Render = useMemo(() => {
     return (
-      <NodeCard minW={minW} maxW={maxW} selected={selected} {...data}>
+      <NodeCard
+        minW={minW}
+        maxW={maxW}
+        selected={selected}
+        {...data}
+        data-testid="app-detail-workflow-components-flow-nodes-node-simple-node-c"
+      >
         {isTool && (
           <>
-            <Container>
-              <RenderToolInput nodeId={nodeId} inputs={inputs} />
+            <Container data-testid="app-detail-workflow-components-flow-nodes-node-simple-contai">
+              <RenderToolInput
+                nodeId={nodeId}
+                inputs={inputs}
+                data-testid="app-detail-workflow-components-flow-nodes-node-simple-render"
+              />
             </Container>
           </>
         )}
         {commonInputs.length > 0 && (
           <>
-            <Container>
-              <IOTitle text={t('common:Input')} nodeId={nodeId} inputs={inputs} />
-              <RenderInput nodeId={nodeId} flowInputList={commonInputs} />
+            <Container data-testid="app-detail-workflow-components-flow-nodes-node-simple-c-2">
+              <IOTitle
+                text={t('common:Input')}
+                nodeId={nodeId}
+                inputs={inputs}
+                data-testid="app-detail-workflow-components-flow-nodes-node-simple-io-tit"
+              />
+              <RenderInput
+                nodeId={nodeId}
+                flowInputList={commonInputs}
+                data-testid="app-detail-workflow-components-flow-nodes-node-simple-r-2"
+              />
             </Container>
           </>
         )}
         {successOutputs.length > 0 && (
           <>
-            <Container>
-              <IOTitle text={t('common:Output')} nodeId={nodeId} catchError={catchError} />
-              <RenderOutput nodeId={nodeId} flowOutputList={successOutputs} />
+            <Container data-testid="app-detail-workflow-components-flow-nodes-node-simple-c-3">
+              <IOTitle
+                text={t('common:Output')}
+                nodeId={nodeId}
+                catchError={catchError}
+                data-testid="app-detail-workflow-components-flow-nodes-node-simple-i-2"
+              />
+              <RenderOutput
+                nodeId={nodeId}
+                flowOutputList={successOutputs}
+                data-testid="app-detail-workflow-components-flow-nodes-node-simple-r-3"
+              />
             </Container>
           </>
         )}
-        {catchError && <CatchError nodeId={nodeId} errorOutputs={errorOutputs} />}
+        {catchError && (
+          <CatchError
+            nodeId={nodeId}
+            errorOutputs={errorOutputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-simple-catche"
+          />
+        )}
       </NodeCard>
     );
   }, [

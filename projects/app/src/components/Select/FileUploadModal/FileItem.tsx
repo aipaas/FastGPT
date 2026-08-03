@@ -18,11 +18,34 @@ const FileItemComponent: React.FC<FileItemProps> = ({ fileItem, onRemove, disabl
   const getStatusIcon = () => {
     switch (fileItem.status) {
       case FileStatus.UPLOADING:
-        return <Spinner size="md" color="blue.500" thickness="3px" />;
+        return (
+          <Spinner
+            size="md"
+            color="blue.500"
+            thickness="3px"
+            data-testid="select-file-upload-modal-file-item-spinner-1"
+          />
+        );
       case FileStatus.SUCCESS:
-        return <MyIcon name="common/check" w={6} h={6} color="green.500" />;
+        return (
+          <MyIcon
+            name="common/check"
+            w={6}
+            h={6}
+            color="green.500"
+            data-testid="select-file-upload-modal-file-item-commoncheck-icon"
+          />
+        );
       case FileStatus.FAILED:
-        return <MyIcon name="common/errorFill" w={6} h={6} color="red.500" />;
+        return (
+          <MyIcon
+            name="common/errorFill"
+            w={6}
+            h={6}
+            color="red.500"
+            data-testid="select-file-upload-modal-file-item-commonerror-fill-icon"
+          />
+        );
       default:
         return null;
     }
@@ -75,9 +98,15 @@ const FileItemComponent: React.FC<FileItemProps> = ({ fileItem, onRemove, disabl
         borderColor: 'primary.300',
         bg: fileItem.status === FileStatus.PENDING ? 'gray.50' : getCardBg()
       }}
+      data-testid="select-file-upload-modal-file-item-hstack-1"
     >
       {/* 文件图标或状态图标 */}
-      <MyIcon name={fileItem.icon as any} w={'1rem'} color={getFileIconColor()} />
+      <MyIcon
+        name={fileItem.icon as any}
+        w={'1rem'}
+        color={getFileIconColor()}
+        data-testid="select-file-upload-modal-file-item-icon-1"
+      />
 
       {/* 文件名 */}
       <Box
@@ -86,18 +115,24 @@ const FileItemComponent: React.FC<FileItemProps> = ({ fileItem, onRemove, disabl
         w={'50%'}
         fontSize="sm"
         fontWeight="medium"
+        data-testid="select-file-upload-modal-file-item-box-1"
       >
         {fileItem.file.name}
       </Box>
 
       {/* 文件大小 */}
-      <Box fontSize="xs" color="myGray.500">
+      <Box fontSize="xs" color="myGray.500" data-testid="select-file-upload-modal-file-item-box-2">
         {formatFileSize(fileItem.file.size)}
       </Box>
 
       {/* 删除按钮或加载图标 */}
       {fileItem.status === FileStatus.UPLOADING ? (
-        <Spinner size="sm" color="blue.500" thickness="2px" />
+        <Spinner
+          size="sm"
+          color="blue.500"
+          thickness="2px"
+          data-testid="select-file-upload-modal-file-item-spinner-2"
+        />
       ) : (fileItem.status === FileStatus.PENDING || fileItem.status === FileStatus.FAILED) &&
         !disabled &&
         onRemove ? (
@@ -107,6 +142,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({ fileItem, onRemove, disabl
           aria-label={t('common:Delete')}
           color="myGray.500"
           _hover={{ color: 'red.500', bg: 'red.50' }}
+          data-testid="select-file-upload-modal-file-item-delete-icon-btn"
         />
       ) : null}
     </HStack>

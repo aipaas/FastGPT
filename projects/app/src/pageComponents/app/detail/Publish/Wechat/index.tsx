@@ -60,14 +60,28 @@ const Wechat = ({ appId }: { appId: string }) => {
       error: { colorSchema: 'red', label: t('publish:wechat.status.error') }
     };
     const cfg = map[status || 'offline'] ?? map['offline'];
-    return <MyTag colorSchema={cfg.colorSchema}>{cfg.label}</MyTag>;
+    return (
+      <MyTag colorSchema={cfg.colorSchema} data-testid="app-detail-publish-wechat-index-tag-1">
+        {cfg.label}
+      </MyTag>
+    );
   };
 
   return (
-    <Box position={'relative'} pt={3} px={5} minH={'50vh'}>
-      <Flex justifyContent={'space-between'}>
-        <Flex alignItems={'center'}>
-          <Box fontWeight={'bold'} fontSize={['md', 'lg']}>
+    <Box
+      position={'relative'}
+      pt={3}
+      px={5}
+      minH={'50vh'}
+      data-testid="app-detail-publish-wechat-index-box-1"
+    >
+      <Flex justifyContent={'space-between'} data-testid="app-detail-publish-wechat-index-flex-1">
+        <Flex alignItems={'center'} data-testid="app-detail-publish-wechat-index-flex-2">
+          <Box
+            fontWeight={'bold'}
+            fontSize={['md', 'lg']}
+            data-testid="app-detail-publish-wechat-index-box-2"
+          >
             {t('publish:wechat.title')}
           </Box>
           {feConfigs?.docUrl && (
@@ -77,9 +91,16 @@ const Wechat = ({ appId }: { appId: string }) => {
               ml={2}
               color={'primary.500'}
               fontSize={'sm'}
+              data-testid="app-detail-publish-wechat-index-link-1"
             >
-              <Flex alignItems={'center'}>
-                <MyIcon name="book" w={'17px'} h={'17px'} mr="1" />
+              <Flex alignItems={'center'} data-testid="app-detail-publish-wechat-index-flex-3">
+                <MyIcon
+                  name="book"
+                  w={'17px'}
+                  h={'17px'}
+                  mr="1"
+                  data-testid="app-detail-publish-wechat-index-book-icon"
+                />
                 {t('common:read_doc')}
               </Flex>
             </Link>
@@ -88,7 +109,14 @@ const Wechat = ({ appId }: { appId: string }) => {
         <Button
           variant={'primary'}
           size={['sm', 'md']}
-          leftIcon={<MyIcon name={'common/addLight'} w="1.25rem" color="white" />}
+          leftIcon={
+            <MyIcon
+              name={'common/addLight'}
+              w="1.25rem"
+              color="white"
+              data-testid="app-detail-publish-wechat-index-icon-1"
+            />
+          }
           {...(shareChatList.length >= 10
             ? { isDisabled: true, title: t('common:core.app.share.Amount limit tip') }
             : {})}
@@ -96,34 +124,54 @@ const Wechat = ({ appId }: { appId: string }) => {
             setEditData(defaultOutLinkForm as any);
             setIsEdit(false);
           }}
+          data-testid="app-detail-publish-wechat-index-btn-1"
         >
           {t('common:add_new')}
         </Button>
       </Flex>
 
-      <TableContainer mt={3}>
-        <Table variant={'simple'} w={'100%'} fontSize={'sm'}>
-          <Thead>
-            <Tr>
-              <Th>{t('common:Name')}</Th>
-              <Th>{t('publish:wechat.status')}</Th>
-              <Th>{t('common:support.outlink.Usage points')}</Th>
-              <Th>{t('common:last_use_time')}</Th>
-              <Th />
+      <TableContainer mt={3} data-testid="app-detail-publish-wechat-index-table-container-1">
+        <Table
+          variant={'simple'}
+          w={'100%'}
+          fontSize={'sm'}
+          data-testid="app-detail-publish-wechat-index-table-1"
+        >
+          <Thead data-testid="app-detail-publish-wechat-index-thead-1">
+            <Tr data-testid="app-detail-publish-wechat-index-tr-1">
+              <Th data-testid="app-detail-publish-wechat-index-th-1">{t('common:Name')}</Th>
+              <Th data-testid="app-detail-publish-wechat-index-th-2">
+                {t('publish:wechat.status')}
+              </Th>
+              <Th data-testid="app-detail-publish-wechat-index-th-3">
+                {t('common:support.outlink.Usage points')}
+              </Th>
+              <Th data-testid="app-detail-publish-wechat-index-th-4">
+                {t('common:last_use_time')}
+              </Th>
+              <Th data-testid="app-detail-publish-wechat-index-th-5" />
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="app-detail-publish-wechat-index-tbody-1">
             {shareChatList.map((item) => (
-              <Tr key={item._id}>
-                <Td>{item.name}</Td>
-                <Td>{statusBadge(item.app?.status)}</Td>
-                <Td>{Math.round(item.usagePoints)}</Td>
-                <Td>
+              <Tr key={item._id} data-testid="app-detail-publish-wechat-index-tr-2">
+                <Td data-testid="app-detail-publish-wechat-index-td-1">{item.name}</Td>
+                <Td data-testid="app-detail-publish-wechat-index-td-2">
+                  {statusBadge(item.app?.status)}
+                </Td>
+                <Td data-testid="app-detail-publish-wechat-index-td-3">
+                  {Math.round(item.usagePoints)}
+                </Td>
+                <Td data-testid="app-detail-publish-wechat-index-td-4">
                   {item.lastTime
                     ? t(formatTimeToChatTime(item.lastTime) as any).replace('#', ':')
                     : t('common:un_used')}
                 </Td>
-                <Td display={'flex'} alignItems={'center'}>
+                <Td
+                  display={'flex'}
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-wechat-index-td-5"
+                >
                   {!item.app?.token ? (
                     <Button
                       size={'sm'}
@@ -132,6 +180,7 @@ const Wechat = ({ appId }: { appId: string }) => {
                       onClick={() => {
                         setLoginShareId(item.shareId);
                       }}
+                      data-testid="app-detail-publish-wechat-index-btn-2"
                     >
                       {t('publish:wechat.login')}
                     </Button>
@@ -151,6 +200,7 @@ const Wechat = ({ appId }: { appId: string }) => {
                           setIsLoading(false);
                         }
                       }}
+                      data-testid="app-detail-publish-wechat-index-async-btn"
                     >
                       {t('publish:wechat.logout')}
                     </Button>
@@ -162,14 +212,23 @@ const Wechat = ({ appId }: { appId: string }) => {
                       onClick={() => {
                         setLoginShareId(item.shareId);
                       }}
+                      data-testid="app-detail-publish-wechat-index-btn-3"
                     >
                       {t('publish:wechat.relogin')}
                     </Button>
                   )}
                   <MyMenu
                     Button={
-                      <Button size={'smSquare'} variant={'whiteBase'}>
-                        <MyIcon name={'more'} w={'14px'} />
+                      <Button
+                        size={'smSquare'}
+                        variant={'whiteBase'}
+                        data-testid="app-detail-publish-wechat-index-button-el-1"
+                      >
+                        <MyIcon
+                          name={'more'}
+                          w={'14px'}
+                          data-testid="app-detail-publish-wechat-index-icon-2"
+                        />
                       </Button>
                     }
                     menuList={[
@@ -215,7 +274,10 @@ const Wechat = ({ appId }: { appId: string }) => {
       </TableContainer>
 
       {shareChatList.length === 0 && !isFetching && (
-        <EmptyTip text={t('common:core.app.share.Not share link')} />
+        <EmptyTip
+          text={t('common:core.app.share.Not share link')}
+          data-testid="app-detail-publish-wechat-index-empty-tip-1"
+        />
       )}
 
       {editData && (
@@ -229,6 +291,7 @@ const Wechat = ({ appId }: { appId: string }) => {
           }}
           onEdit={() => refetch()}
           onClose={() => setEditData(undefined)}
+          data-testid="app-detail-publish-wechat-index-wechateditmodal-modal-1"
         />
       )}
 
@@ -240,10 +303,15 @@ const Wechat = ({ appId }: { appId: string }) => {
             setLoginShareId(undefined);
           }}
           onClose={() => setLoginShareId(undefined)}
+          data-testid="app-detail-publish-wechat-index-qrloginmodal-modal-1"
         />
       )}
 
-      <Loading loading={isFetching} fixed={false} />
+      <Loading
+        loading={isFetching}
+        fixed={false}
+        data-testid="app-detail-publish-wechat-index-loading-1"
+      />
     </Box>
   );
 };

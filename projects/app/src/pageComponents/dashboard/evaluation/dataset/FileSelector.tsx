@@ -160,26 +160,43 @@ const FileSelector = ({
             onClick: onOpen
           })}
       {...props}
+      data-testid="dashboard-evaluation-dataset-file-selector-box-1"
     >
-      <MyIcon name={'common/uploadFileFill'} w={'32px'} />
+      <MyIcon
+        name={'common/uploadFileFill'}
+        w={'32px'}
+        data-testid="dashboard-evaluation-dataset-file-selector-icon-1"
+      />
       {isMaxSelected ? (
         <>
-          <Box color={'myGray.500'} fontSize={'xs'}>
+          <Box
+            color={'myGray.500'}
+            fontSize={'xs'}
+            data-testid="dashboard-evaluation-dataset-file-selector-box-1-1"
+          >
             {t('file:reached_max_file_count')}
           </Box>
         </>
       ) : (
         <>
-          <Box fontWeight={'bold'}>
+          <Box fontWeight={'bold'} data-testid="dashboard-evaluation-dataset-file-selector-box-2">
             {isDragging
               ? t('file:release_the_mouse_to_upload_the_file')
               : t('file:select_and_drag_file_tip')}
           </Box>
           {/* file type */}
-          <Box color={'myGray.500'} fontSize={'xs'}>
+          <Box
+            color={'myGray.500'}
+            fontSize={'xs'}
+            data-testid="dashboard-evaluation-dataset-file-selector-box-3"
+          >
             {t('file:support_file_type', { fileType })}
           </Box>
-          <Box color={'myGray.500'} fontSize={'xs'}>
+          <Box
+            color={'myGray.500'}
+            fontSize={'xs'}
+            data-testid="dashboard-evaluation-dataset-file-selector-box-4"
+          >
             {/* max count */}
             {maxCount && t('file:support_max_count', { maxCount })}
             {/* max size */}
@@ -196,6 +213,7 @@ const FileSelector = ({
                 }))
               )
             }
+            data-testid="dashboard-evaluation-dataset-file-selector-file-el-1"
           />
         </>
       )}

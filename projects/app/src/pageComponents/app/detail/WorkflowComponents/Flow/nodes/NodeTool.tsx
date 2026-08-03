@@ -23,24 +23,47 @@ const NodeTool = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
 
   return (
-    <NodeCard minW={'350px'} selected={selected} {...data}>
+    <NodeCard
+      minW={'350px'}
+      selected={selected}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-tool-node-car"
+    >
       {isTool && (
         <>
-          <Container>
-            <RenderToolInput nodeId={nodeId} inputs={inputs} />
+          <Container data-testid="app-detail-workflow-components-flow-nodes-node-tool-containe">
+            <RenderToolInput
+              nodeId={nodeId}
+              inputs={inputs}
+              data-testid="app-detail-workflow-components-flow-nodes-node-tool-renderto"
+            />
           </Container>
         </>
       )}
       <>
-        <Container>
-          <IOTitle text={t('common:Input')} />
-          <RenderInput nodeId={nodeId} flowInputList={commonInputs} />
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-tool-con-2">
+          <IOTitle
+            text={t('common:Input')}
+            data-testid="app-detail-workflow-components-flow-nodes-node-tool-io-title"
+          />
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={commonInputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-tool-render-i"
+          />
         </Container>
       </>
       <>
-        <Container>
-          <IOTitle text={t('common:Output')} />
-          <RenderOutput flowOutputList={outputs} nodeId={nodeId} />
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-tool-con-3">
+          <IOTitle
+            text={t('common:Output')}
+            data-testid="app-detail-workflow-components-flow-nodes-node-tool-io--2"
+          />
+          <RenderOutput
+            flowOutputList={outputs}
+            nodeId={nodeId}
+            data-testid="app-detail-workflow-components-flow-nodes-node-tool-render-o"
+          />
         </Container>
       </>
     </NodeCard>

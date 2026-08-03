@@ -37,15 +37,33 @@ const SelectUsingWayModal = ({
 
   const VariableTypeList = [
     {
-      title: <MyImage src={'/imgs/outlink/link.svg'} alt={''} />,
+      title: (
+        <MyImage
+          src={'/imgs/outlink/link.svg'}
+          alt={''}
+          data-testid="app-detail-publish-link-select-using-way-modal-image-1"
+        />
+      ),
       value: UsingWayEnum.link
     },
     {
-      title: <MyImage src={'/imgs/outlink/iframe.svg'} alt={''} />,
+      title: (
+        <MyImage
+          src={'/imgs/outlink/iframe.svg'}
+          alt={''}
+          data-testid="app-detail-publish-link-select-using-way-modal-image-2"
+        />
+      ),
       value: UsingWayEnum.iframe
     },
     {
-      title: <MyImage src={'/imgs/outlink/script.svg'} alt={''} />,
+      title: (
+        <MyImage
+          src={'/imgs/outlink/script.svg'}
+          alt={''}
+          data-testid="app-detail-publish-link-select-using-way-modal-image-3"
+        />
+      ),
       value: UsingWayEnum.script
     }
   ];
@@ -131,8 +149,9 @@ const SelectUsingWayModal = ({
       title={t('common:core.app.outLink.Select Using Way')}
       onClose={onClose}
       maxW={['90vw', '700px']}
+      data-testid="app-detail-publish-link-select-using-way-modal-modal-1"
     >
-      <ModalBody py={4}>
+      <ModalBody py={4} data-testid="app-detail-publish-link-select-using-way-modal-modal-body-1">
         <MyRadio
           gridGap={2}
           gridTemplateColumns={['repeat(1,1fr)', 'repeat(3,1fr)']}
@@ -143,6 +162,7 @@ const SelectUsingWayModal = ({
           onChange={(e) => {
             setValue('usingWay', e);
           }}
+          data-testid="app-detail-publish-link-select-using-way-modal-myradio-el-1"
         />
 
         {/* config */}
@@ -151,23 +171,53 @@ const SelectUsingWayModal = ({
           gridGap={4}
           my={5}
           fontSize={'sm'}
+          data-testid="app-detail-publish-link-select-using-way-modal-grid-1"
         >
-          <Flex {...gridItemStyle}>
-            <Box flex={1}>{t('common:core.app.outLink.Show History')}</Box>
-            <Switch {...register('showHistory')} />
+          <Flex
+            {...gridItemStyle}
+            data-testid="app-detail-publish-link-select-using-way-modal-flex-1"
+          >
+            <Box flex={1} data-testid="app-detail-publish-link-select-using-way-modal-box-1">
+              {t('common:core.app.outLink.Show History')}
+            </Box>
+            <Switch
+              {...register('showHistory')}
+              data-testid="app-detail-publish-link-select-using-way-modal-switch-el-1"
+            />
           </Flex>
           {getValues('usingWay') === UsingWayEnum.script && (
             <>
-              <Flex {...gridItemStyle}>
-                <Box flex={1}>{t('common:core.app.outLink.Can Drag')}</Box>
-                <Switch {...register('scriptIconCanDrag')} />
+              <Flex
+                {...gridItemStyle}
+                data-testid="app-detail-publish-link-select-using-way-modal-flex-2"
+              >
+                <Box flex={1} data-testid="app-detail-publish-link-select-using-way-modal-box-2">
+                  {t('common:core.app.outLink.Can Drag')}
+                </Box>
+                <Switch
+                  {...register('scriptIconCanDrag')}
+                  data-testid="app-detail-publish-link-select-using-way-modal-switch-el-2"
+                />
               </Flex>
-              <Flex {...gridItemStyle}>
-                <Box flex={1}>{t('common:core.app.outLink.Default open')}</Box>
-                <Switch {...register('scriptDefaultOpen')} />
+              <Flex
+                {...gridItemStyle}
+                data-testid="app-detail-publish-link-select-using-way-modal-flex-3"
+              >
+                <Box flex={1} data-testid="app-detail-publish-link-select-using-way-modal-box-3">
+                  {t('common:core.app.outLink.Default open')}
+                </Box>
+                <Switch
+                  {...register('scriptDefaultOpen')}
+                  data-testid="app-detail-publish-link-select-using-way-modal-switch-el-3"
+                />
               </Flex>
-              <Flex {...gridItemStyle}>
-                <Box flex={1}>{t('common:core.app.outLink.Script Open Icon')}</Box>
+              <Flex
+                {...gridItemStyle}
+                data-testid="app-detail-publish-link-select-using-way-modal-flex-4"
+              >
+                <Box flex={1} data-testid="app-detail-publish-link-select-using-way-modal-box-4">
+                  {t('common:core.app.outLink.Script Open Icon')}
+                </Box>
                 <MyImage
                   src={getValues('scriptOpenIcon')}
                   alt={''}
@@ -175,10 +225,16 @@ const SelectUsingWayModal = ({
                   h={'20px'}
                   cursor={'pointer'}
                   onClick={() => onOpen('scriptOpenIcon')}
+                  data-testid="app-detail-publish-link-select-using-way-modal-image-4"
                 />
               </Flex>
-              <Flex {...gridItemStyle}>
-                <Box flex={1}>{t('common:core.app.outLink.Script Close Icon')}</Box>
+              <Flex
+                {...gridItemStyle}
+                data-testid="app-detail-publish-link-select-using-way-modal-flex-5"
+              >
+                <Box flex={1} data-testid="app-detail-publish-link-select-using-way-modal-box-5">
+                  {t('common:core.app.outLink.Script Close Icon')}
+                </Box>
                 <MyImage
                   src={getValues('scriptCloseIcon')}
                   alt={''}
@@ -186,6 +242,7 @@ const SelectUsingWayModal = ({
                   h={'20px'}
                   cursor={'pointer'}
                   onClick={() => onOpen('scriptCloseIcon')}
+                  data-testid="app-detail-publish-link-select-using-way-modal-image-5"
                 />
               </Flex>
             </>
@@ -193,15 +250,24 @@ const SelectUsingWayModal = ({
         </Grid>
 
         {/* code */}
-        <Box borderRadius={'md'} bg={'myGray.100'} overflow={'hidden'} fontSize={'sm'}>
+        <Box
+          borderRadius={'md'}
+          bg={'myGray.100'}
+          overflow={'hidden'}
+          fontSize={'sm'}
+          data-testid="app-detail-publish-link-select-using-way-modal-box-6"
+        >
           <Flex
             p={3}
             bg={'myWhite.500'}
             border={theme.borders.base}
             borderTopLeftRadius={'md'}
             borderTopRightRadius={'md'}
+            data-testid="app-detail-publish-link-select-using-way-modal-flex-6"
           >
-            <Box flex={1}>{wayMap[getValues('usingWay')].blockTitle}</Box>
+            <Box flex={1} data-testid="app-detail-publish-link-select-using-way-modal-box-7">
+              {wayMap[getValues('usingWay')].blockTitle}
+            </Box>
             <MyIcon
               name={'copy'}
               w={'16px'}
@@ -211,15 +277,24 @@ const SelectUsingWayModal = ({
               onClick={() => {
                 copyData(wayMap[getValues('usingWay')].code);
               }}
+              data-testid="app-detail-publish-link-select-using-way-modal-icon-1"
             />
           </Flex>
-          <Box whiteSpace={'pre'} p={3} overflowX={'auto'}>
+          <Box
+            whiteSpace={'pre'}
+            p={3}
+            overflowX={'auto'}
+            data-testid="app-detail-publish-link-select-using-way-modal-box-8"
+          >
             {wayMap[getValues('usingWay')].code}
           </Box>
         </Box>
       </ModalBody>
 
-      <File onSelect={selectFile} />
+      <File
+        onSelect={selectFile}
+        data-testid="app-detail-publish-link-select-using-way-modal-file-el-1"
+      />
     </MyModal>
   );
 };

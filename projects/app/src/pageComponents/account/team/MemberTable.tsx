@@ -184,16 +184,27 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
 
   return (
     <>
-      <Flex justify={'space-between'} align={'center'} pb={'1rem'}>
+      <Flex
+        justify={'space-between'}
+        align={'center'}
+        pb={'1rem'}
+        data-testid="account-team-member-table-flex-1"
+      >
         {Tabs}
-        <HStack alignItems={'center'}>
-          <Box>
-            <MySelect list={statusOptions} value={status} onChange={(v) => setStatus(v)} />
+        <HStack alignItems={'center'} data-testid="account-team-member-table-hstack-1">
+          <Box data-testid="account-team-member-table-box-1">
+            <MySelect
+              list={statusOptions}
+              value={status}
+              onChange={(v) => setStatus(v)}
+              data-testid="account-team-member-table-select-1"
+            />
           </Box>
-          <Box width={'200px'}>
+          <Box width={'200px'} data-testid="account-team-member-table-box-2">
             <SearchInput
               placeholder={t('account_team:search_member')}
               onChange={(e) => setSearchKey(e.target.value)}
+              data-testid="account-team-member-table-search-1"
             />
           </Box>
           {userInfo?.team.permission.hasManagePer && feConfigs?.show_team_chat && (
@@ -202,10 +213,17 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
               size="md"
               borderRadius={'md'}
               ml={3}
-              leftIcon={<MyIcon name="core/dataset/tag" w={'16px'} />}
+              leftIcon={
+                <MyIcon
+                  name="core/dataset/tag"
+                  w={'16px'}
+                  data-testid="account-team-member-table-coredatasettag-icon"
+                />
+              }
               onClick={() => {
                 onOpenTeamTagsAsync();
               }}
+              data-testid="account-team-member-table-btn-1"
             >
               {t('account_team:label_sync')}
             </Button>
@@ -216,10 +234,18 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
               size="md"
               borderRadius={'md'}
               ml={3}
-              leftIcon={<MyIcon name="common/retryLight" w={'16px'} color={'white'} />}
+              leftIcon={
+                <MyIcon
+                  name="common/retryLight"
+                  w={'16px'}
+                  color={'white'}
+                  data-testid="account-team-member-table-commonretry-light-icon"
+                />
+              }
               onClick={() => {
                 onSyncMember();
               }}
+              data-testid="account-team-member-table-btn-2"
             >
               {t('account_team:sync_immediately')}
             </Button>
@@ -230,8 +256,16 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
               size="md"
               borderRadius={'md'}
               ml={3}
-              leftIcon={<MyIcon name="common/inviteLight" w={'16px'} color={'white'} />}
+              leftIcon={
+                <MyIcon
+                  name="common/inviteLight"
+                  w={'16px'}
+                  color={'white'}
+                  data-testid="account-team-member-table-commoninvite-light-icon"
+                />
+              }
               onClick={onOpenInvite}
+              data-testid="account-team-member-table-open-invite-btn"
             >
               {t('account_team:user_team_invite_member')}
             </Button>
@@ -243,6 +277,7 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
               borderRadius={'md'}
               ml={3}
               onClick={onOpenTransferModal}
+              data-testid="account-team-member-table-open-transfer-modal-btn"
             >
               {t('account_team:transfer_team_ownership')}
             </Button>
@@ -253,13 +288,20 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
               size="md"
               borderRadius={'md'}
               ml={3}
-              leftIcon={<MyIcon name="export" w={'16px'} />}
+              leftIcon={
+                <MyIcon
+                  name="export"
+                  w={'16px'}
+                  data-testid="account-team-member-table-export-icon"
+                />
+              }
               onClick={() => {
                 downloadFetch({
                   url: '/api/proApi/support/user/team/member/export',
                   filename: `${userInfo.team.teamName}-${format(new Date(), 'yyyyMMddHHmmss')}.csv`
                 });
               }}
+              data-testid="account-team-member-table-btn-3"
             >
               {t('account_team:export_members')}
             </Button>
@@ -272,7 +314,13 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                   size="md"
                   borderRadius={'md'}
                   ml={3}
-                  leftIcon={<MyIcon name={'support/account/loginoutLight'} w={'14px'} />}
+                  leftIcon={
+                    <MyIcon
+                      name={'support/account/loginoutLight'}
+                      w={'14px'}
+                      data-testid="account-team-member-table-icon-1"
+                    />
+                  }
                 >
                   {t('account_team:user_team_leave_team')}
                 </Button>
@@ -285,35 +333,74 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
         </HStack>
       </Flex>
 
-      <MyBox isLoading={isLoading} flex={'1 0 0'} overflow={'auto'}>
-        <MemberScrollData>
-          <TableContainer overflow={'unset'} fontSize={'sm'}>
-            <Table overflow={'unset'}>
-              <Thead>
-                <Tr bgColor={'white !important'}>
-                  <Th borderLeftRadius="6px" bgColor="myGray.100">
+      <MyBox
+        isLoading={isLoading}
+        flex={'1 0 0'}
+        overflow={'auto'}
+        data-testid="account-team-member-table-box-1-1"
+      >
+        <MemberScrollData data-testid="account-team-member-table-memberscrolldata-el-1">
+          <TableContainer
+            overflow={'unset'}
+            fontSize={'sm'}
+            data-testid="account-team-member-table-table-container-1"
+          >
+            <Table overflow={'unset'} data-testid="account-team-member-table-table-1">
+              <Thead data-testid="account-team-member-table-thead-1">
+                <Tr bgColor={'white !important'} data-testid="account-team-member-table-tr-1">
+                  <Th
+                    borderLeftRadius="6px"
+                    bgColor="myGray.100"
+                    data-testid="account-team-member-table-th-1"
+                  >
                     {t('account_team:user_name')}
                   </Th>
-                  <Th bgColor="myGray.100">{t('common:contact_way')}</Th>
-                  <Th bgColor="myGray.100" pl={9}>
+                  <Th bgColor="myGray.100" data-testid="account-team-member-table-th-2">
+                    {t('common:contact_way')}
+                  </Th>
+                  <Th bgColor="myGray.100" pl={9} data-testid="account-team-member-table-th-3">
                     {t('account_team:org')}
                   </Th>
-                  <Th bgColor="myGray.100">{t('account_team:join_update_time')}</Th>
-                  <Th borderRightRadius="6px" bgColor="myGray.100">
+                  <Th bgColor="myGray.100" data-testid="account-team-member-table-th-4">
+                    {t('account_team:join_update_time')}
+                  </Th>
+                  <Th
+                    borderRightRadius="6px"
+                    bgColor="myGray.100"
+                    data-testid="account-team-member-table-th-5"
+                  >
                     {t('common:Action')}
                   </Th>
                 </Tr>
               </Thead>
-              <Tbody>
+              <Tbody data-testid="account-team-member-table-tbody-1">
                 {members.map((member) => (
-                  <Tr key={member.tmbId} overflow={'unset'}>
-                    <Td>
-                      <HStack>
-                        <Avatar src={member.avatar} w={['18px', '22px']} borderRadius={'50%'} />
-                        <Box className={'textEllipsis'}>
+                  <Tr
+                    key={member.tmbId}
+                    overflow={'unset'}
+                    data-testid="account-team-member-table-tr-2"
+                  >
+                    <Td data-testid="account-team-member-table-td-1">
+                      <HStack data-testid="account-team-member-table-hstack-2">
+                        <Avatar
+                          src={member.avatar}
+                          w={['18px', '22px']}
+                          borderRadius={'50%'}
+                          data-testid="account-team-member-table-avatar-1"
+                        />
+                        <Box
+                          className={'textEllipsis'}
+                          data-testid="account-team-member-table-box-3"
+                        >
                           {member.memberName}
                           {member.status !== 'active' && (
-                            <Tag ml="2" colorSchema="gray" bg={'myGray.100'} color={'myGray.700'}>
+                            <Tag
+                              ml="2"
+                              colorSchema="gray"
+                              bg={'myGray.100'}
+                              color={'myGray.700'}
+                              data-testid="account-team-member-table-tag-1"
+                            >
                               {member.status === 'forbidden'
                                 ? t('account_team:forbidden')
                                 : t('account_team:leave')}
@@ -322,42 +409,58 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                         </Box>
                       </HStack>
                     </Td>
-                    <Td maxW={'300px'}>{member.contact || '-'}</Td>
-                    <Td maxWidth="300px">
+                    <Td maxW={'300px'} data-testid="account-team-member-table-td-2">
+                      {member.contact || '-'}
+                    </Td>
+                    <Td maxWidth="300px" data-testid="account-team-member-table-td-3">
                       {(() => {
-                        return <OrgTags orgs={member.orgs || undefined} type="tag" />;
+                        return (
+                          <OrgTags
+                            orgs={member.orgs || undefined}
+                            type="tag"
+                            data-testid="account-team-member-table-orgtags-el-1"
+                          />
+                        );
                       })()}
                     </Td>
-                    <Td maxW={'300px'}>
-                      <VStack gap={0} align="start">
-                        <Box>{format(new Date(member.createTime), 'yyyy-MM-dd HH:mm:ss')}</Box>
-                        <Box>
+                    <Td maxW={'300px'} data-testid="account-team-member-table-td-4">
+                      <VStack
+                        gap={0}
+                        align="start"
+                        data-testid="account-team-member-table-vstack-1"
+                      >
+                        <Box data-testid="account-team-member-table-box-4">
+                          {format(new Date(member.createTime), 'yyyy-MM-dd HH:mm:ss')}
+                        </Box>
+                        <Box data-testid="account-team-member-table-box-5">
                           {member.updateTime
                             ? format(new Date(member.updateTime), 'yyyy-MM-dd HH:mm:ss')
                             : '-'}
                         </Box>
                       </VStack>
                     </Td>
-                    <Td>
+                    <Td data-testid="account-team-member-table-td-5">
                       {userInfo?.team.permission.hasManagePer &&
                         member.role !== TeamMemberRoleEnum.owner &&
                         member.tmbId !== userInfo?.team.tmbId &&
                         (member.status === TeamMemberStatusEnum.active ? (
-                          <HStack>
+                          <HStack data-testid="account-team-member-table-hstack-3">
                             <MyIconButton
                               icon={'edit'}
                               size="1rem"
                               hoverColor={'blue.500'}
                               onClick={() => handleEditMemberName(member.tmbId, member.memberName)}
+                              data-testid="account-team-member-table-icon-btn-1"
                             />
                             <PopoverConfirm
                               Trigger={
-                                <Box>
+                                <Box data-testid="account-team-member-table-box-6">
                                   <MyIconButton
                                     icon={'common/trash'}
                                     hoverColor={'red.500'}
                                     hoverBg="red.50"
                                     size={'1rem'}
+                                    data-testid="account-team-member-table-myiconbutton-el-1"
                                   />
                                 </Box>
                               }
@@ -377,11 +480,15 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                         ) : (
                           <PopoverConfirm
                             Trigger={
-                              <Box display={'inline-block'}>
+                              <Box
+                                display={'inline-block'}
+                                data-testid="account-team-member-table-box-7"
+                              >
                                 <MyIconButton
                                   icon={'common/confirm/restoreTip'}
                                   size={'1rem'}
                                   hoverColor={'primary.500'}
+                                  data-testid="account-team-member-table-myiconbutton-el-2"
                                 />
                               </Box>
                             }
@@ -397,13 +504,23 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                 ))}
               </Tbody>
             </Table>
-            <EditMemberNameModal />
+            <EditMemberNameModal data-testid="account-team-member-table-editmembernamemodal-modal-1" />
           </TableContainer>
         </MemberScrollData>
       </MyBox>
 
-      {isOpenInvite && userInfo?.team?.teamId && <InviteModal onClose={onCloseInvite} />}
-      {isOpenTeamTagsAsync && <TeamTagModal onClose={onCloseTeamTagsAsync} />}
+      {isOpenInvite && userInfo?.team?.teamId && (
+        <InviteModal
+          onClose={onCloseInvite}
+          data-testid="account-team-member-table-invitemodal-modal-1"
+        />
+      )}
+      {isOpenTeamTagsAsync && (
+        <TeamTagModal
+          onClose={onCloseTeamTagsAsync}
+          data-testid="account-team-member-table-teamtagmodal-modal-1"
+        />
+      )}
       {isOpenTransferModal && (
         <TransferOwnershipModal
           onClose={onCloseTransferModal}
@@ -412,6 +529,7 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
             initUserInfo();
             refetchMemberList();
           }}
+          data-testid="account-team-member-table-transferownershipmodal-modal-1"
         />
       )}
     </>

@@ -118,21 +118,33 @@ const CurlImportModal = ({ onClose, onImport }: CurlImportModalProps) => {
       iconSrc="modal/edit"
       title={t('common:core.module.http.curl import')}
       w={600}
+      data-testid="app-detail-edit-httptools-curl-import-modal-modal-1"
     >
-      <ModalBody>
+      <ModalBody data-testid="app-detail-edit-httptools-curl-import-modal-modal-body-1">
         <Textarea
           rows={20}
           mt={2}
           autoFocus
           {...register('curlContent')}
           placeholder={t('common:core.module.http.curl import placeholder')}
+          data-testid="app-detail-edit-httptools-curl-import-modal-textarea-el-1"
         />
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-edit-httptools-curl-import-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="app-detail-edit-httptools-curl-import-modal-close-btn"
+        >
           {t('common:Close')}
         </Button>
-        <Button onClick={handleSubmit(handleCurlImport)}>{t('common:Confirm')}</Button>
+        <Button
+          onClick={handleSubmit(handleCurlImport)}
+          data-testid="app-detail-edit-httptools-curl-import-modal-submit-btn"
+        >
+          {t('common:Confirm')}
+        </Button>
       </ModalFooter>
     </MyModal>
   );

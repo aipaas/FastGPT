@@ -42,24 +42,58 @@ const BackupImportModal = ({
   );
 
   return (
-    <MyModal iconSrc="backup" iconColor={'primary.600'} isOpen title={t('dataset:backup_dataset')}>
-      <ModalBody>
-        <LightTip mb={3} icon="common/info" text={t('dataset:backup_dataset_tip')} />
+    <MyModal
+      iconSrc="backup"
+      iconColor={'primary.600'}
+      isOpen
+      title={t('dataset:backup_dataset')}
+      data-testid="dataset-detail-collection-card-backup-import-modal-modal-1"
+    >
+      <ModalBody data-testid="dataset-detail-collection-card-backup-import-modal-modal-bod">
+        <LightTip
+          mb={3}
+          icon="common/info"
+          text={t('dataset:backup_dataset_tip')}
+          data-testid="dataset-detail-collection-card-backup-import-modal-lighttip-"
+        />
 
         <FileSelectorBox
           maxCount={1}
           fileType=".csv"
           selectFiles={selectFiles}
           setSelectFiles={(e) => setSelectFiles(e)}
+          data-testid="dataset-detail-collection-card-backup-import-modal-fileselec"
         />
         {/* File render */}
         {selectFiles.length > 0 && (
-          <VStack mt={4} gap={2}>
+          <VStack
+            mt={4}
+            gap={2}
+            data-testid="dataset-detail-collection-card-backup-import-modal-vstack-1"
+          >
             {selectFiles.map((item, index) => (
-              <HStack key={index} w={'100%'}>
-                <MyIcon name={item.icon as any} w={'1rem'} />
-                <Box color={'myGray.900'}>{item.name}</Box>
-                <Box fontSize={'xs'} color={'myGray.500'} flex={1}>
+              <HStack
+                key={index}
+                w={'100%'}
+                data-testid="dataset-detail-collection-card-backup-import-modal-hstack-1"
+              >
+                <MyIcon
+                  name={item.icon as any}
+                  w={'1rem'}
+                  data-testid="dataset-detail-collection-card-backup-import-modal-icon-1"
+                />
+                <Box
+                  color={'myGray.900'}
+                  data-testid="dataset-detail-collection-card-backup-import-modal-box-1"
+                >
+                  {item.name}
+                </Box>
+                <Box
+                  fontSize={'xs'}
+                  color={'myGray.500'}
+                  flex={1}
+                  data-testid="dataset-detail-collection-card-backup-import-modal-box-2"
+                >
                   {item.size}
                 </Box>
                 <MyIconButton
@@ -69,17 +103,28 @@ const BackupImportModal = ({
                   onClick={() => {
                     setSelectFiles(selectFiles.filter((_, i) => i !== index));
                   }}
+                  data-testid="dataset-detail-collection-card-backup-import-modal-delete-ic"
                 />
               </HStack>
             ))}
           </VStack>
         )}
       </ModalBody>
-      <ModalFooter>
-        <Button isLoading={isBackupLoading} variant="whiteBase" mr={2} onClick={onClose}>
+      <ModalFooter data-testid="dataset-detail-collection-card-backup-import-modal-modal-foo">
+        <Button
+          isLoading={isBackupLoading}
+          variant="whiteBase"
+          mr={2}
+          onClick={onClose}
+          data-testid="dataset-detail-collection-card-backup-import-modal-close-btn"
+        >
           {t('common:Close')}
         </Button>
-        <Button onClick={onBackupImport} isDisabled={selectFiles.length === 0 || isBackupLoading}>
+        <Button
+          onClick={onBackupImport}
+          isDisabled={selectFiles.length === 0 || isBackupLoading}
+          data-testid="dataset-detail-collection-card-backup-import-modal-backup-im"
+        >
           {isBackupLoading
             ? percent === 100
               ? t('dataset:data_parsing')

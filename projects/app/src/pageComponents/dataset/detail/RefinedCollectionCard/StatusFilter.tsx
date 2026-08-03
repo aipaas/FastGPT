@@ -42,14 +42,28 @@ const StatusFilter = ({ value, onChange, hideNotExist = false }: Props) => {
   ];
 
   return (
-    <Popover placement="bottom" isLazy isOpen={isOpen} onOpen={onOpen} onClose={onClose}>
-      <PopoverTrigger>
-        <Box as="span" cursor="pointer" display="inline-flex" alignItems="center">
+    <Popover
+      placement="bottom"
+      isLazy
+      isOpen={isOpen}
+      onOpen={onOpen}
+      onClose={onClose}
+      data-testid="dataset-detail-refined-collection-card-status-filter-popover"
+    >
+      <PopoverTrigger data-testid="dataset-detail-refined-collection-card-status-filter-po-2">
+        <Box
+          as="span"
+          cursor="pointer"
+          display="inline-flex"
+          alignItems="center"
+          data-testid="dataset-detail-refined-collection-card-status-filter-box-1"
+        >
           <MyIcon
             name={'common/table/filter'}
             w={'12px'}
             color={isOpen || value !== undefined ? '#1770E6' : undefined}
             _hover={{ color: '#1770E6' }}
+            data-testid="dataset-detail-refined-collection-card-status-filter-icon-1"
           />
         </Box>
       </PopoverTrigger>
@@ -59,9 +73,10 @@ const StatusFilter = ({ value, onChange, hideNotExist = false }: Props) => {
         p="6px"
         _focus={{ outline: 'none', boxShadow: 'none' }}
         boxShadow="lg"
+        data-testid="dataset-detail-refined-collection-card-status-filter-po-3"
       >
-        <PopoverArrow />
-        <PopoverBody p={0}>
+        <PopoverArrow data-testid="dataset-detail-refined-collection-card-status-filter-po-4" />
+        <PopoverBody p={0} data-testid="dataset-detail-refined-collection-card-status-filter-po-5">
           {options.map((option) => {
             const isSelected = value === option.key;
             return (
@@ -82,6 +97,7 @@ const StatusFilter = ({ value, onChange, hideNotExist = false }: Props) => {
                 fontSize="xs"
                 alignItems="center"
                 whiteSpace="nowrap"
+                data-testid="dataset-detail-refined-collection-card-status-filter-flex-1"
               >
                 {option.label}
               </Flex>

@@ -94,6 +94,7 @@ const HelperBot = () => {
           boxShadow={'0px 4px 20px rgba(0, 0, 0, 0.15)'}
           zIndex={99}
           overflow={'hidden'}
+          data-testid="layout-helper-bot-box-1"
         >
           {isLoading && (
             <Center
@@ -104,9 +105,21 @@ const HelperBot = () => {
               bottom={0}
               bg={'white'}
               zIndex={2}
+              data-testid="layout-helper-bot-center-1"
             >
-              <Flex direction={'column'} alignItems={'center'} gap={3}>
-                <Spinner size={'lg'} color={'primary.500'} thickness="3px" speed="0.8s" />
+              <Flex
+                direction={'column'}
+                alignItems={'center'}
+                gap={3}
+                data-testid="layout-helper-bot-flex-1"
+              >
+                <Spinner
+                  size={'lg'}
+                  color={'primary.500'}
+                  thickness="3px"
+                  speed="0.8s"
+                  data-testid="layout-helper-bot-spinner-1"
+                />
               </Flex>
             </Center>
           )}
@@ -122,8 +135,9 @@ const HelperBot = () => {
               bgColor: 'myGray.200'
             }}
             onClick={() => setShowChat.set(false)}
+            data-testid="layout-helper-bot-box-2"
           >
-            <MyIcon name="close" w={6} />
+            <MyIcon name="close" w={6} data-testid="layout-helper-bot-close-icon" />
           </Box>
           {/* iframe */}
           <Box
@@ -133,6 +147,7 @@ const HelperBot = () => {
             h={'100%'}
             border={'none'}
             onLoad={() => setIsLoading(false)}
+            data-testid="layout-helper-bot-box-3"
           />
         </Box>
       )}
@@ -144,6 +159,7 @@ const HelperBot = () => {
         zIndex={100}
         transform={open ? 'none' : 'translateX(32px)'}
         transition={'transform 0.2s ease-in-out'}
+        data-testid="layout-helper-bot-flex-2"
       >
         {open && (
           <>
@@ -164,8 +180,9 @@ const HelperBot = () => {
                 setOpen.set(false);
                 setShowChat.set(false);
               }}
+              data-testid="layout-helper-bot-box-4"
             >
-              <MyIcon name="close" />
+              <MyIcon name="close" data-testid="layout-helper-bot-close-icon-1" />
             </Box>
             {!showChat && (
               <Box
@@ -175,11 +192,22 @@ const HelperBot = () => {
                 w={'80px'}
                 h={'80px'}
                 zIndex={-10}
+                data-testid="layout-helper-bot-box-5"
               >
                 {i18n.language === 'zh-CN' ? (
-                  <Box bgImage={getWebReqUrl('/imgs/botTextCN.svg')} w={'100%'} h={'100%'} />
+                  <Box
+                    bgImage={getWebReqUrl('/imgs/botTextCN.svg')}
+                    w={'100%'}
+                    h={'100%'}
+                    data-testid="layout-helper-bot-box-6"
+                  />
                 ) : (
-                  <Box bgImage={getWebReqUrl('/imgs/botTextEn.svg')} w={'100%'} h={'100%'} />
+                  <Box
+                    bgImage={getWebReqUrl('/imgs/botTextEn.svg')}
+                    w={'100%'}
+                    h={'100%'}
+                    data-testid="layout-helper-bot-box-7"
+                  />
                 )}
               </Box>
             )}
@@ -202,6 +230,7 @@ const HelperBot = () => {
               setOpen.set(true);
             }
           }}
+          data-testid="layout-helper-bot-box-8"
         />
       </Flex>
     </>

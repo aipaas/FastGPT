@@ -49,10 +49,29 @@ const FilesBlock = ({ files }: { files: UserInputFileItemType[] }) => {
   }, [computedChatItemWidth]);
 
   return (
-    <Grid ref={chartRef} gridTemplateColumns={gridColumns} gap={4} alignItems={'flex-start'}>
+    <Grid
+      ref={chartRef}
+      gridTemplateColumns={gridColumns}
+      gap={4}
+      alignItems={'flex-start'}
+      data-testid="core-chat-chat-container-chat-box-components-files-box-grid-"
+    >
       {sortFiles.map(({ id, type, name, url, icon }, i) => (
-        <Box key={i} bg={'white'} borderRadius={'md'} overflow="hidden">
-          {type === 'image' && <MdImage src={url} minH={'100px'} my={0} />}
+        <Box
+          key={i}
+          bg={'white'}
+          borderRadius={'md'}
+          overflow="hidden"
+          data-testid="core-chat-chat-container-chat-box-components-files-box-box-1"
+        >
+          {type === 'image' && (
+            <MdImage
+              src={url}
+              minH={'100px'}
+              my={0}
+              data-testid="core-chat-chat-container-chat-box-components-files-box-mdima"
+            />
+          )}
           {type === 'file' && (
             <Flex
               p={2}
@@ -62,12 +81,14 @@ const FilesBlock = ({ files }: { files: UserInputFileItemType[] }) => {
               onClick={() => {
                 window.open(url);
               }}
+              data-testid="core-chat-chat-container-chat-box-components-files-box-flex-"
             >
               <MyIcon
                 name={icon as any}
                 flexShrink={0}
                 w={['1.5rem', '2rem']}
                 h={['1.5rem', '2rem']}
+                data-testid="core-chat-chat-container-chat-box-components-files-box-icon-"
               />
               <Text
                 ml={2}
@@ -75,6 +96,7 @@ const FilesBlock = ({ files }: { files: UserInputFileItemType[] }) => {
                 overflow="hidden"
                 textOverflow="ellipsis"
                 whiteSpace="nowrap"
+                data-testid="core-chat-chat-container-chat-box-components-files-box-text-"
               >
                 {name || url}
               </Text>

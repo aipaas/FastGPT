@@ -53,10 +53,14 @@ const EditForm = ({
 
   return (
     <>
-      <Box p={6}>
-        <Flex alignItems={'center'}>
-          <MyIcon name={'common/linkBlue'} w={'20px'} />
-          <FormLabel ml={2} flex={1}>
+      <Box p={6} data-testid="app-detail-edit-mcptools-edit-form-box-1">
+        <Flex alignItems={'center'} data-testid="app-detail-edit-mcptools-edit-form-flex-1">
+          <MyIcon
+            name={'common/linkBlue'}
+            w={'20px'}
+            data-testid="app-detail-edit-mcptools-edit-form-icon-1"
+          />
+          <FormLabel ml={2} flex={1} data-testid="app-detail-edit-mcptools-edit-form-form-label-1">
             {t('app:MCP_tools_url')}
           </FormLabel>
           <HeaderAuthConfig
@@ -66,14 +70,21 @@ const EditForm = ({
               size: 'sm',
               variant: 'grayGhost'
             }}
+            data-testid="app-detail-edit-mcptools-edit-form-headerauthconfig-header-1"
           />
         </Flex>
-        <Flex alignItems={'center'} gap={2} mt={3}>
+        <Flex
+          alignItems={'center'}
+          gap={2}
+          mt={3}
+          data-testid="app-detail-edit-mcptools-edit-form-flex-2"
+        >
           <Input
             h={8}
             placeholder={t('app:MCP_tools_url_placeholder')}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
+            data-testid="app-detail-edit-mcptools-edit-form-input-1"
           />
           <Button
             size={'sm'}
@@ -83,21 +94,27 @@ const EditForm = ({
             onClick={() => {
               runGetMCPTools({ url, headerSecret });
             }}
+            data-testid="app-detail-edit-mcptools-edit-form-btn-1"
           >
             {t('common:Parse')}
           </Button>
         </Flex>
 
-        <Flex alignItems={'center'} mt={6}>
-          <MyIcon name={'common/list'} w={'20px'} color={'primary.600'} />
-          <FormLabel ml={2} flex={1}>
+        <Flex alignItems={'center'} mt={6} data-testid="app-detail-edit-mcptools-edit-form-flex-3">
+          <MyIcon
+            name={'common/list'}
+            w={'20px'}
+            color={'primary.600'}
+            data-testid="app-detail-edit-mcptools-edit-form-icon-2"
+          />
+          <FormLabel ml={2} flex={1} data-testid="app-detail-edit-mcptools-edit-form-form-label-2">
             {t('app:MCP_tools_list_with_number', {
               total: toolList.length || 0
             })}
           </FormLabel>
         </Flex>
 
-        <Box mt={3}>
+        <Box mt={3} data-testid="app-detail-edit-mcptools-edit-form-box-2">
           {toolList.map((tool, index) => {
             return (
               <MyBox
@@ -128,18 +145,37 @@ const EditForm = ({
                 onClick={() => {
                   setCurrentTool(tool);
                 }}
+                data-testid="app-detail-edit-mcptools-edit-form-box-1-1"
               >
-                <Flex alignItems={'center'} py={2} px={3}>
-                  <Box w={'20px'} fontSize={'14px'} color={'myGray.500'} fontWeight={'medium'}>
+                <Flex
+                  alignItems={'center'}
+                  py={2}
+                  px={3}
+                  data-testid="app-detail-edit-mcptools-edit-form-flex-4"
+                >
+                  <Box
+                    w={'20px'}
+                    fontSize={'14px'}
+                    color={'myGray.500'}
+                    fontWeight={'medium'}
+                    data-testid="app-detail-edit-mcptools-edit-form-box-3"
+                  >
                     {index + 1 < 10 ? `0${index + 1}` : index + 1}
                   </Box>
-                  <Box maxW={'full'} pl={2} position="relative" width="calc(100% - 30px)">
+                  <Box
+                    maxW={'full'}
+                    pl={2}
+                    position="relative"
+                    width="calc(100% - 30px)"
+                    data-testid="app-detail-edit-mcptools-edit-form-box-4"
+                  >
                     <Box
                       fontSize={'14px'}
                       color={'myGray.900'}
                       whiteSpace="nowrap"
                       overflow="hidden"
                       textOverflow="ellipsis"
+                      data-testid="app-detail-edit-mcptools-edit-form-box-5"
                     >
                       {tool.name}
                     </Box>
@@ -149,11 +185,12 @@ const EditForm = ({
                       whiteSpace="nowrap"
                       overflow="hidden"
                       textOverflow="ellipsis"
+                      data-testid="app-detail-edit-mcptools-edit-form-box-6"
                     >
                       {tool.description || t('app:tools_no_description')}
                     </Box>
                   </Box>
-                  <Box flex={1} />
+                  <Box flex={1} data-testid="app-detail-edit-mcptools-edit-form-box-7" />
                 </Flex>
 
                 <Flex
@@ -166,6 +203,7 @@ const EditForm = ({
                   _groupHover={{ display: 'flex' }}
                   background="linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 15%, rgba(255,255,255,1) 100%)"
                   paddingLeft="20px"
+                  data-testid="app-detail-edit-mcptools-edit-form-flex-5"
                 >
                   <MyIconButton
                     size={'16px'}
@@ -180,6 +218,7 @@ const EditForm = ({
                       e.stopPropagation();
                       setToolDetail(tool);
                     }}
+                    data-testid="app-detail-edit-mcptools-edit-form-icon-btn-1"
                   />
                 </Flex>
               </MyBox>
@@ -188,7 +227,13 @@ const EditForm = ({
         </Box>
       </Box>
 
-      {toolDetail && <ToolDetailModal tool={toolDetail} onClose={() => setToolDetail(null)} />}
+      {toolDetail && (
+        <ToolDetailModal
+          tool={toolDetail}
+          onClose={() => setToolDetail(null)}
+          data-testid="app-detail-edit-mcptools-edit-form-tooldetailmodal-modal-1"
+        />
+      )}
     </>
   );
 };
@@ -207,40 +252,76 @@ const ToolDetailModal = ({ tool, onClose }: { tool: McpToolConfigType; onClose: 
       title={t('app:tool_detail')}
       onClose={onClose}
       w={'530px'}
+      data-testid="app-detail-edit-mcptools-edit-form-modal-1"
     >
-      <ModalBody>
+      <ModalBody data-testid="app-detail-edit-mcptools-edit-form-modal-body-1">
         <Flex
           pb={6}
           borderBottom={'1px solid'}
           borderColor={'myGray.200'}
           alignItems={'flex-start'}
+          data-testid="app-detail-edit-mcptools-edit-form-flex-6"
         >
-          <Avatar src={appDetail.avatar} borderRadius={'md'} w={'40px'} />
-          <Box ml={'14px'}>
-            <Box fontSize={'16px'} color={'myGray.900'}>
+          <Avatar
+            src={appDetail.avatar}
+            borderRadius={'md'}
+            w={'40px'}
+            data-testid="app-detail-edit-mcptools-edit-form-avatar-1"
+          />
+          <Box ml={'14px'} data-testid="app-detail-edit-mcptools-edit-form-box-8">
+            <Box
+              fontSize={'16px'}
+              color={'myGray.900'}
+              data-testid="app-detail-edit-mcptools-edit-form-box-9"
+            >
               {tool.name}
             </Box>
-            <Box fontSize={'12px'} color={'myGray.500'} maxH={'100px'} overflow={'auto'}>
+            <Box
+              fontSize={'12px'}
+              color={'myGray.500'}
+              maxH={'100px'}
+              overflow={'auto'}
+              data-testid="app-detail-edit-mcptools-edit-form-box-10"
+            >
               {tool.description}
             </Box>
           </Box>
         </Flex>
 
-        <Box mt={6} color={'myGray.900'} fontWeight={'medium'}>
+        <Box
+          mt={6}
+          color={'myGray.900'}
+          fontWeight={'medium'}
+          data-testid="app-detail-edit-mcptools-edit-form-box-11"
+        >
           {t('app:raw_params')}
         </Box>
 
-        <Box mt={3}>
+        <Box mt={3} data-testid="app-detail-edit-mcptools-edit-form-box-12">
           {Object.entries(tool.inputSchema?.properties || {}).map(
             ([paramName, paramInfo]: [string, JsonSchemaPropertiesItemType]) => (
-              <Box key={paramName} py={2} borderBottom={'1px solid'} borderColor={'myGray.150'}>
-                <Flex alignItems="center">
+              <Box
+                key={paramName}
+                py={2}
+                borderBottom={'1px solid'}
+                borderColor={'myGray.150'}
+                data-testid="app-detail-edit-mcptools-edit-form-box-13"
+              >
+                <Flex alignItems="center" data-testid="app-detail-edit-mcptools-edit-form-flex-7">
                   {tool.inputSchema?.required?.includes(paramName) && (
-                    <Box mr={1} color="red.500">
+                    <Box
+                      mr={1}
+                      color="red.500"
+                      data-testid="app-detail-edit-mcptools-edit-form-box-14"
+                    >
                       *
                     </Box>
                   )}
-                  <Box fontSize="14px" color="myGray.900">
+                  <Box
+                    fontSize="14px"
+                    color="myGray.900"
+                    data-testid="app-detail-edit-mcptools-edit-form-box-15"
+                  >
                     {paramName}
                   </Box>
 
@@ -253,6 +334,7 @@ const ToolDetailModal = ({ tool, onClose }: { tool: McpToolConfigType; onClose: 
                     borderRadius={'sm'}
                     border={'1px solid'}
                     borderColor={'myGray.200'}
+                    data-testid="app-detail-edit-mcptools-edit-form-box-16"
                   >
                     {paramInfo.type ||
                       paramInfo.anyOf?.map((item) => item.type).join(',') ||
@@ -262,7 +344,12 @@ const ToolDetailModal = ({ tool, onClose }: { tool: McpToolConfigType; onClose: 
                   </Box>
                 </Flex>
 
-                <Box mt={1} fontSize="13px" color="myGray.600">
+                <Box
+                  mt={1}
+                  fontSize="13px"
+                  color="myGray.600"
+                  data-testid="app-detail-edit-mcptools-edit-form-box-17"
+                >
                   {paramInfo.description}
                 </Box>
               </Box>
@@ -270,8 +357,12 @@ const ToolDetailModal = ({ tool, onClose }: { tool: McpToolConfigType; onClose: 
           )}
         </Box>
       </ModalBody>
-      <ModalFooter>
-        <Button size={'md'} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-edit-mcptools-edit-form-modal-footer-1">
+        <Button
+          size={'md'}
+          onClick={onClose}
+          data-testid="app-detail-edit-mcptools-edit-form-close-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

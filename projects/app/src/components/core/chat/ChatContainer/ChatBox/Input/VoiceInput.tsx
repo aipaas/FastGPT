@@ -57,6 +57,7 @@ const PCVoiceInput = ({
       alignItems="center"
       justifyContent="center"
       flexDirection="column"
+      data-testid="core-chat-chat-container-chat-box-input-voice-input-box-1"
     >
       {/* Center Waveform Area */}
       <Flex
@@ -70,8 +71,14 @@ const PCVoiceInput = ({
         direction="column"
         gap={1}
         w="100%"
+        data-testid="core-chat-chat-container-chat-box-input-voice-input-flex-1"
       >
-        <Box fontSize="sm" color="myGray.600" fontWeight="500">
+        <Box
+          fontSize="sm"
+          color="myGray.600"
+          fontWeight="500"
+          data-testid="core-chat-chat-container-chat-box-input-voice-input-box-2"
+        >
           {t('common:core.chat.Speaking')}
         </Box>
         <canvas
@@ -81,11 +88,20 @@ const PCVoiceInput = ({
             width: '90%',
             background: 'transparent'
           }}
+          data-testid="projects-app-src-components-core-chat-ChatContainer-ChatBox-Input-VoiceInput-canvas-1"
         />
       </Flex>
 
       {/* Action Buttons - Bottom */}
-      <Flex position="absolute" right={4} bottom={3.5} alignItems="center" gap={2} h={9}>
+      <Flex
+        position="absolute"
+        right={4}
+        bottom={3.5}
+        alignItems="center"
+        gap={2}
+        h={9}
+        data-testid="core-chat-chat-container-chat-box-input-voice-input-flex-2"
+      >
         {/* Time Display */}
         <Box
           fontSize="sm"
@@ -96,12 +112,16 @@ const PCVoiceInput = ({
           py={1}
           borderRadius="md"
           fontWeight="500"
+          data-testid="core-chat-chat-container-chat-box-input-voice-input-box-3"
         >
           {speakingTimeString}
         </Box>
 
         {/* Cancel Button */}
-        <MyTooltip label={t('common:core.chat.Cancel Speak')}>
+        <MyTooltip
+          label={t('common:core.chat.Cancel Speak')}
+          data-testid="core-chat-chat-container-chat-box-input-voice-input-tooltip-"
+        >
           <Flex
             w={9}
             h={9}
@@ -115,13 +135,23 @@ const PCVoiceInput = ({
             _hover={{ bg: 'white', transform: 'scale(1.05)' }}
             transition="all 0.2s"
             onClick={() => stopSpeak(true)}
+            data-testid="core-chat-chat-container-chat-box-input-voice-input-flex-3"
           >
-            <MyIcon name={'close'} w={5} h={5} color={'myGray.500'} />
+            <MyIcon
+              name={'close'}
+              w={5}
+              h={5}
+              color={'myGray.500'}
+              data-testid="core-chat-chat-container-chat-box-input-voice-input-icon-1"
+            />
           </Flex>
         </MyTooltip>
 
         {/* Confirm Button */}
-        <MyTooltip label={t('common:core.chat.Finish Speak')}>
+        <MyTooltip
+          label={t('common:core.chat.Finish Speak')}
+          data-testid="core-chat-chat-container-chat-box-input-voice-input-too-2"
+        >
           <Flex
             w={9}
             h={9}
@@ -135,8 +165,15 @@ const PCVoiceInput = ({
             _hover={{ bg: 'white', transform: 'scale(1.05)' }}
             transition="all 0.2s"
             onClick={() => stopSpeak(false)}
+            data-testid="core-chat-chat-container-chat-box-input-voice-input-flex-4"
           >
-            <MyIcon name={'check'} w={5} h={5} color={'myGray.500'} />
+            <MyIcon
+              name={'check'}
+              w={5}
+              h={5}
+              color={'myGray.500'}
+              data-testid="core-chat-chat-container-chat-box-input-voice-input-icon-2"
+            />
           </Flex>
         </MyTooltip>
       </Flex>
@@ -215,10 +252,17 @@ const MobileVoiceInput = ({
   );
 
   return (
-    <Flex position="relative" h="100%">
+    <Flex
+      position="relative"
+      h="100%"
+      data-testid="core-chat-chat-container-chat-box-input-voice-input-flex-5"
+    >
       {/* Back Icon */}
       {!isSpeaking && (
-        <MyTooltip label={t('chat:back_to_text')}>
+        <MyTooltip
+          label={t('chat:back_to_text')}
+          data-testid="core-chat-chat-container-chat-box-input-voice-input-too-3"
+        >
           <MyIconButton
             position="absolute"
             right={2}
@@ -229,6 +273,7 @@ const MobileVoiceInput = ({
             h={6}
             w={6}
             onClick={onCloseSpeak}
+            data-testid="core-chat-chat-container-chat-box-input-voice-input-close-sp"
           />
         </MyTooltip>
       )}
@@ -246,8 +291,14 @@ const MobileVoiceInput = ({
           stopSpeak(true);
         }}
         zIndex={4}
+        data-testid="core-chat-chat-container-chat-box-input-voice-input-flex-6"
       >
-        <Box visibility={isSpeaking ? 'hidden' : 'visible'}>{t('chat:press_to_speak')}</Box>
+        <Box
+          visibility={isSpeaking ? 'hidden' : 'visible'}
+          data-testid="core-chat-chat-container-chat-box-input-voice-input-box-4"
+        >
+          {t('chat:press_to_speak')}
+        </Box>
         <Box
           position="absolute"
           h={'100%'}
@@ -256,6 +307,7 @@ const MobileVoiceInput = ({
           ref={canvasRef}
           flex="0 0 80%"
           visibility={isSpeaking ? 'visible' : 'hidden'}
+          data-testid="core-chat-chat-container-chat-box-input-voice-input-box-5"
         />
       </Flex>
 
@@ -271,8 +323,15 @@ const MobileVoiceInput = ({
           bottom={maskBottom}
           h={'48px'}
           bg="linear-gradient(to top, white, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0))"
+          data-testid="core-chat-chat-container-chat-box-input-voice-input-flex-7"
         >
-          <Box fontSize="sm" color="myGray.500" position="absolute" bottom={2.5}>
+          <Box
+            fontSize="sm"
+            color="myGray.500"
+            position="absolute"
+            bottom={2.5}
+            data-testid="core-chat-chat-container-chat-box-input-voice-input-box-6"
+          >
             {isCancel ? t('chat:release_cancel') : t('chat:release_send')}
           </Box>
         </Flex>
@@ -393,6 +452,7 @@ const VoiceInput = forwardRef<VoiceInputComponentRef, VoiceInputProps>(
         zIndex={5}
         borderRadius={isPc ? 'md' : ''}
         onContextMenu={(e) => e.preventDefault()}
+        data-testid="core-chat-chat-container-chat-box-input-voice-input-box-7"
       >
         {isMobileDevice ? (
           <MobileVoiceInput
@@ -401,12 +461,14 @@ const VoiceInput = forwardRef<VoiceInputComponentRef, VoiceInputProps>(
             onCloseSpeak={() => setMobilePreSpeak(false)}
             stopSpeak={stopSpeak}
             canvasRef={canvasRef}
+            data-testid="core-chat-chat-container-chat-box-input-voice-input-mobilevo"
           />
         ) : (
           <PCVoiceInput
             speakingTimeString={speakingTimeString}
             stopSpeak={stopSpeak}
             canvasRef={canvasRef}
+            data-testid="core-chat-chat-container-chat-box-input-voice-input-pcvoicei"
           />
         )}
 
@@ -424,8 +486,13 @@ const VoiceInput = forwardRef<VoiceInputComponentRef, VoiceInputProps>(
             backdropFilter="blur(4px)"
             color={'primary.500'}
             zIndex={15}
+            data-testid="core-chat-chat-container-chat-box-input-voice-input-flex-8"
           >
-            <Spinner size={'sm'} mr={4} />
+            <Spinner
+              size={'sm'}
+              mr={4}
+              data-testid="core-chat-chat-container-chat-box-input-voice-input-spinner-"
+            />
             {t('common:core.chat.Converting to text')}
           </Flex>
         )}

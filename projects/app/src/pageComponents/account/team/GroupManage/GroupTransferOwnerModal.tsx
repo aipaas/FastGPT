@@ -92,17 +92,40 @@ export function ChangeOwnerModal({
       iconColor="primary.600"
       onClose={onClose}
       title={t('common:permission.change_owner')}
+      data-testid="account-team-group-manage-group-transfer-owner-modal-modal-1"
     >
-      <ModalBody>
-        <HStack>
-          <Avatar src={group?.avatar} w={'1.75rem'} borderRadius={'md'} />
-          <Box>{group?.name}</Box>
+      <ModalBody data-testid="account-team-group-manage-group-transfer-owner-modal-modal-b">
+        <HStack data-testid="account-team-group-manage-group-transfer-owner-modal-hstack-">
+          <Avatar
+            src={group?.avatar}
+            w={'1.75rem'}
+            borderRadius={'md'}
+            data-testid="account-team-group-manage-group-transfer-owner-modal-avatar-"
+          />
+          <Box data-testid="account-team-group-manage-group-transfer-owner-modal-box-1">
+            {group?.name}
+          </Box>
         </HStack>
-        <Flex mt={4} justify="start" flexDirection="column">
-          <Box fontSize="14px" fontWeight="500" color="myGray.900">
+        <Flex
+          mt={4}
+          justify="start"
+          flexDirection="column"
+          data-testid="account-team-group-manage-group-transfer-owner-modal-flex-1"
+        >
+          <Box
+            fontSize="14px"
+            fontWeight="500"
+            color="myGray.900"
+            data-testid="account-team-group-manage-group-transfer-owner-modal-box-2"
+          >
             {t('common:permission.change_owner_to')}
           </Box>
-          <Flex mt="4" alignItems="center" position={'relative'}>
+          <Flex
+            mt="4"
+            alignItems="center"
+            position={'relative'}
+            data-testid="account-team-group-manage-group-transfer-owner-modal-flex-2"
+          >
             {selectedMember && (
               <Avatar
                 src={selectedMember.avatar}
@@ -110,6 +133,7 @@ export function ChangeOwnerModal({
                 borderRadius={'md'}
                 position="absolute"
                 left={3}
+                data-testid="account-team-group-manage-group-transfer-owner-modal-av-2"
               />
             )}
             <Input
@@ -124,6 +148,7 @@ export function ChangeOwnerModal({
                 setSelectedMember(null);
               }}
               {...(selectedMember && { pl: '10' })}
+              data-testid="account-team-group-manage-group-transfer-owner-modal-input-1"
             />
           </Flex>
           {isOpenMemberListMenu && members.length > 0 && (
@@ -139,8 +164,9 @@ export function ChangeOwnerModal({
               zIndex={10}
               maxH={'300px'}
               overflow={'auto'}
+              data-testid="account-team-group-manage-group-transfer-owner-modal-flex-3"
             >
-              <MemberScrollData>
+              <MemberScrollData data-testid="account-team-group-manage-group-transfer-owner-modal-members">
                 {members.map((item) => (
                   <Box
                     key={item.tmbId}
@@ -154,10 +180,23 @@ export function ChangeOwnerModal({
                       setSelectedMember(item);
                       onCloseMemberListMenu();
                     }}
+                    data-testid="account-team-group-manage-group-transfer-owner-modal-box-3"
                   >
-                    <Flex align="center">
-                      <Avatar src={item.avatar} w="1.25rem" />
-                      <Box ml="2">{item.memberName}</Box>
+                    <Flex
+                      align="center"
+                      data-testid="account-team-group-manage-group-transfer-owner-modal-flex-4"
+                    >
+                      <Avatar
+                        src={item.avatar}
+                        w="1.25rem"
+                        data-testid="account-team-group-manage-group-transfer-owner-modal-av-3"
+                      />
+                      <Box
+                        ml="2"
+                        data-testid="account-team-group-manage-group-transfer-owner-modal-box-4"
+                      >
+                        {item.memberName}
+                      </Box>
                     </Flex>
                   </Box>
                 ))}
@@ -165,24 +204,34 @@ export function ChangeOwnerModal({
             </Flex>
           )}
 
-          <Box mt="4">
+          <Box mt="4" data-testid="account-team-group-manage-group-transfer-owner-modal-box-5">
             <Checkbox
               isChecked={keepAdmin}
               onChange={(e) => {
                 setKeepAdmin(e.target.checked);
               }}
+              data-testid="account-team-group-manage-group-transfer-owner-modal-checkbo"
             >
               {t('account_team:retain_admin_permissions')}
             </Checkbox>
           </Box>
         </Flex>
       </ModalBody>
-      <ModalFooter>
-        <HStack>
-          <Button onClick={onClose} variant={'whiteBase'}>
+      <ModalFooter data-testid="account-team-group-manage-group-transfer-owner-modal-modal-f">
+        <HStack data-testid="account-team-group-manage-group-transfer-owner-modal-hs-2">
+          <Button
+            onClick={onClose}
+            variant={'whiteBase'}
+            data-testid="account-team-group-manage-group-transfer-owner-modal-close-b"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button isLoading={loading} isDisabled={!selectedMember} onClick={onConfirm}>
+          <Button
+            isLoading={loading}
+            isDisabled={!selectedMember}
+            onClick={onConfirm}
+            data-testid="account-team-group-manage-group-transfer-owner-modal-confirm"
+          >
             {t('common:Confirm')}
           </Button>
         </HStack>

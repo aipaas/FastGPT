@@ -91,19 +91,21 @@ const Dataset = () => {
       h={'100%'}
       overflowY={'auto'}
       overflowX={'hidden'}
+      data-testid="dataset-list-index-box-1"
     >
-      <Flex pt={[4, 6]} px={4}>
-        <Flex flexGrow={1} flexDirection="column">
-          <Flex alignItems={'center'}>
+      <Flex pt={[4, 6]} px={4} data-testid="dataset-list-index-flex-1">
+        <Flex flexGrow={1} flexDirection="column" data-testid="dataset-list-index-flex-2">
+          <Flex alignItems={'center'} data-testid="dataset-list-index-flex-3">
             <FolderPath
               paths={paths}
               FirstPathDom={
-                <Flex flex={1} alignItems={'center'}>
+                <Flex flex={1} alignItems={'center'} data-testid="dataset-list-index-flex-4">
                   <Box
                     letterSpacing={1}
                     fontSize={'1.25rem'}
                     fontWeight={'medium'}
                     color={'myGray.900'}
+                    data-testid="dataset-list-index-box-1-1"
                   >
                     {t('common:core.dataset.My Dataset')}
                   </Box>
@@ -117,8 +119,8 @@ const Dataset = () => {
                 });
               }}
             />
-            <Flex flex={1} />
-            <Flex alignItems={'center'} gap={3}>
+            <Flex flex={1} data-testid="dataset-list-index-flex-5" />
+            <Flex alignItems={'center'} gap={3} data-testid="dataset-list-index-flex-6">
               {isPc && (
                 <SearchInput
                   maxW={['auto', '250px']}
@@ -127,11 +129,17 @@ const Dataset = () => {
                   onChange={(e) => setSearchKey(e.target.value)}
                   placeholder={t('dataset:name_or_description')}
                   maxLength={30}
+                  data-testid="dataset-list-index-search-1"
                 />
               )}
 
               {folderDetail && folderDetail.permission.hasManagePer && (
-                <Button variant={'whiteBase'} px={5} onClick={() => setFolderPerOpen(true)}>
+                <Button
+                  variant={'whiteBase'}
+                  px={5}
+                  onClick={() => setFolderPerOpen(true)}
+                  data-testid="dataset-list-index-btn-1"
+                >
                   {t('common:permission.Permission')}
                 </Button>
               )}
@@ -147,6 +155,7 @@ const Dataset = () => {
                       avatar: folderDetail.avatar
                     })
                   }
+                  data-testid="dataset-list-index-btn-2"
                 >
                   {t('common:Edit')}
                 </Button>
@@ -155,7 +164,12 @@ const Dataset = () => {
                 ? folderDetail.permission.hasWritePer
                 : userInfo?.team?.permission.hasDatasetCreatePer) && (
                 <>
-                  <Button variant={'whiteBase'} onClick={() => setEditFolderData({})} px={5}>
+                  <Button
+                    variant={'whiteBase'}
+                    onClick={() => setEditFolderData({})}
+                    px={5}
+                    data-testid="dataset-list-index-btn-3"
+                  >
                     {t('app:new_folder')}
                   </Button>
                   <MultipleMenu
@@ -163,7 +177,13 @@ const Dataset = () => {
                     Trigger={
                       <Button
                         variant={'primary'}
-                        leftIcon={<MyIcon name={'common/addLight'} w={'18px'} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'common/addLight'}
+                            w={'18px'}
+                            data-testid="dataset-list-index-icon-1"
+                          />
+                        }
                       >
                         {t('dataset:new_dataset')}
                       </Button>
@@ -267,19 +287,20 @@ const Dataset = () => {
           </Flex>
 
           {!isPc && (
-            <Box mt={2}>
+            <Box mt={2} data-testid="dataset-list-index-box-2">
               <SearchInput
                 maxW={['auto', '250px']}
                 value={searchKey}
                 onChange={(e) => setSearchKey(e.target.value)}
                 placeholder={t('dataset:name_or_description')}
                 maxLength={30}
+                data-testid="dataset-list-index-search-2"
               />
             </Box>
           )}
 
-          <Box flexGrow={1}>
-            <List />
+          <Box flexGrow={1} data-testid="dataset-list-index-box-3">
+            <List data-testid="dataset-list-index-list-list-1" />
           </Box>
         </Flex>
       </Flex>
@@ -315,6 +336,7 @@ const Dataset = () => {
               return Promise.reject(error);
             }
           }}
+          data-testid="dataset-list-index-editfoldermodal-modal-1"
         />
       )}
       {createDatasetType && (
@@ -322,6 +344,7 @@ const Dataset = () => {
           type={createDatasetType}
           onClose={() => setCreateDatasetType(undefined)}
           parentId={parentId || undefined}
+          data-testid="dataset-list-index-createmodal-modal-1"
         />
       )}
       {folderPerOpen && !!folderDetail && (
@@ -353,6 +376,7 @@ const Dataset = () => {
             refreshDeps: [folderDetail._id, folderDetail.inheritPermission]
           }}
           onClose={() => setFolderPerOpen(false)}
+          data-testid="dataset-list-index-configpermodal-modal-1"
         />
       )}
     </MyBox>
@@ -373,17 +397,24 @@ function DatasetContextWrapper() {
 
   return (
     <>
-      {isPc && <DashboardNavbar isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} />}
+      {isPc && (
+        <DashboardNavbar
+          isCollapsed={isCollapsed}
+          setIsCollapsed={setIsCollapsed}
+          data-testid="dataset-list-index-dashboardnavbar-el-1"
+        />
+      )}
       <Box
         h={'100%'}
         pl={isPc ? sidebarWidth : 0}
         position={'relative'}
         bgGradient="linear(180deg, #F2F8FF 0%, #F7F9FC 12%)"
         transition="padding-left 0.2s ease"
+        data-testid="dataset-list-index-box-4"
       >
-        <BgDecoration />
-        <DatasetContextProvider>
-          <Dataset />
+        <BgDecoration data-testid="dataset-list-index-bgdecoration-el-1" />
+        <DatasetContextProvider data-testid="dataset-list-index-datasetcontextprovider-provider-1">
+          <Dataset data-testid="dataset-list-index-dataset-el-1" />
         </DatasetContextProvider>
       </Box>
     </>

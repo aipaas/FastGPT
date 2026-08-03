@@ -90,7 +90,13 @@ const BuildingAnimation = ({ size = 16 }: { size?: number }) => {
   );
 
   return (
-    <Box w={`${size}px`} h={`${size}px`} position="relative" flexShrink={0}>
+    <Box
+      w={`${size}px`}
+      h={`${size}px`}
+      position="relative"
+      flexShrink={0}
+      data-testid="dataset-detail-components-building-animation-index-box-1"
+    >
       {blocks.map((block, i) => (
         <Box
           key={
@@ -115,6 +121,7 @@ const BuildingAnimation = ({ size = 16 }: { size?: number }) => {
                   animation: `${snapOut} ${EXIT_MS}ms ease-in both`
                 }
           }
+          data-testid="dataset-detail-components-building-animation-index-box-2"
         />
       ))}
     </Box>

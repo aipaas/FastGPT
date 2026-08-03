@@ -51,9 +51,15 @@ const UsageWay = ({ mcp, onClose }: { mcp: McpKeyType; onClose: () => void }) =>
   })();
 
   return (
-    <MyModal iconSrc="key" isOpen title={t('dashboard_mcp:usage_way')} onClose={onClose}>
-      <ModalBody>
-        <Flex>
+    <MyModal
+      iconSrc="key"
+      isOpen
+      title={t('dashboard_mcp:usage_way')}
+      onClose={onClose}
+      data-testid="dashboard-mcp-usage-way-modal-1"
+    >
+      <ModalBody data-testid="dashboard-mcp-usage-way-modal-body-1">
+        <Flex data-testid="dashboard-mcp-usage-way-flex-1">
           <LightRowTabs<LinkWay>
             m={'auto'}
             w={'100%'}
@@ -67,44 +73,81 @@ const UsageWay = ({ mcp, onClose }: { mcp: McpKeyType; onClose: () => void }) =>
         </Flex>
         {url ? (
           <>
-            <Box mt={4}>
-              <FormLabel>{t('dashboard_mcp:mcp_endpoints')}</FormLabel>
-              <HStack mt={0.5} bg={'myGray.50'} px={2} py={1} borderRadius={'md'} fontSize={'sm'}>
+            <Box mt={4} data-testid="dashboard-mcp-usage-way-box-1">
+              <FormLabel data-testid="dashboard-mcp-usage-way-form-label-1">
+                {t('dashboard_mcp:mcp_endpoints')}
+              </FormLabel>
+              <HStack
+                mt={0.5}
+                bg={'myGray.50'}
+                px={2}
+                py={1}
+                borderRadius={'md'}
+                fontSize={'sm'}
+                data-testid="dashboard-mcp-usage-way-hstack-1"
+              >
                 <Box
                   userSelect={'all'}
                   flex={'1 0 0'}
                   whiteSpace={'pre-wrap'}
                   wordBreak={'break-all'}
+                  data-testid="dashboard-mcp-usage-way-box-2"
                 >
                   {url}
                 </Box>
-                <CopyBox value={url}>
-                  <MyIconButton icon="copy" />
+                <CopyBox value={url} data-testid="dashboard-mcp-usage-way-copybox-box-1">
+                  <MyIconButton
+                    icon="copy"
+                    data-testid="dashboard-mcp-usage-way-myiconbutton-el-1"
+                  />
                 </CopyBox>
               </HStack>
             </Box>
-            <Box mt={4}>
-              <Box borderRadius={'md'} bg={'myGray.100'} overflow={'hidden'} fontSize={'sm'}>
+            <Box mt={4} data-testid="dashboard-mcp-usage-way-box-3">
+              <Box
+                borderRadius={'md'}
+                bg={'myGray.100'}
+                overflow={'hidden'}
+                fontSize={'sm'}
+                data-testid="dashboard-mcp-usage-way-box-4"
+              >
                 <Flex
                   p={3}
                   bg={'myWhite.500'}
                   border={'base'}
                   borderTopLeftRadius={'md'}
                   borderTopRightRadius={'md'}
+                  data-testid="dashboard-mcp-usage-way-flex-2"
                 >
-                  <Box flex={1}>{t('dashboard_mcp:mcp_json_config')}</Box>
-                  <CopyBox value={jsonConfig}>
-                    <MyIconButton icon="copy" />
+                  <Box flex={1} data-testid="dashboard-mcp-usage-way-box-5">
+                    {t('dashboard_mcp:mcp_json_config')}
+                  </Box>
+                  <CopyBox value={jsonConfig} data-testid="dashboard-mcp-usage-way-copybox-box-2">
+                    <MyIconButton
+                      icon="copy"
+                      data-testid="dashboard-mcp-usage-way-myiconbutton-el-2"
+                    />
                   </CopyBox>
                 </Flex>
-                <Box whiteSpace={'pre-wrap'} wordBreak={'break-all'} p={3} overflowX={'auto'}>
+                <Box
+                  whiteSpace={'pre-wrap'}
+                  wordBreak={'break-all'}
+                  p={3}
+                  overflowX={'auto'}
+                  data-testid="dashboard-mcp-usage-way-box-6"
+                >
                   {jsonConfig}
                 </Box>
               </Box>
             </Box>
           </>
         ) : (
-          <Flex h={'200px'} justifyContent={'center'} alignItems={'center'}>
+          <Flex
+            h={'200px'}
+            justifyContent={'center'}
+            alignItems={'center'}
+            data-testid="dashboard-mcp-usage-way-flex-3"
+          >
             {t('dashboard_mcp:not_sse_server')}
           </Flex>
         )}

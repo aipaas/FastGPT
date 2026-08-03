@@ -78,12 +78,13 @@ const TeamSelector = ({
   };
 
   return (
-    <Box w={'100%'}>
+    <Box w={'100%'} data-testid="account-team-selector-box-1">
       <MySelect
         {...props}
         value={userInfo?.team?.teamId}
         list={formatTeamList}
         onChange={handleChange}
+        data-testid="account-team-selector-select-1"
       />
     </Box>
   );

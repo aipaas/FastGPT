@@ -8,7 +8,11 @@ function OrgTags({ orgs, type = 'simple' }: { orgs?: string[]; type?: 'simple' |
   return orgs?.length ? (
     <MyTooltip
       label={
-        <VStack gap="1" alignItems={'start'}>
+        <VStack
+          gap="1"
+          alignItems={'start'}
+          data-testid="support-user-team-org-tags-index-vstack-1"
+        >
           {orgs.map((org, index) => (
             <Box
               key={index}
@@ -17,6 +21,7 @@ function OrgTags({ orgs, type = 'simple' }: { orgs?: string[]; type?: 'simple' |
               color="myGray.500"
               maxW={'300px'}
               className="textEllipsis"
+              data-testid="support-user-team-org-tags-index-box-1"
             >
               {org.slice(1)}
             </Box>
@@ -32,6 +37,7 @@ function OrgTags({ orgs, type = 'simple' }: { orgs?: string[]; type?: 'simple' |
           maxW={'200px'}
           color="myGray.400"
           whiteSpace={'nowrap'}
+          data-testid="support-user-team-org-tags-index-box-2"
         >
           {orgs
             .map((org) => org.split('/').pop())
@@ -39,15 +45,31 @@ function OrgTags({ orgs, type = 'simple' }: { orgs?: string[]; type?: 'simple' |
             .slice(0, 30)}
         </Box>
       ) : (
-        <Flex direction="row" gap="1" p="2" alignItems={'start'} wrap={'wrap'}>
+        <Flex
+          direction="row"
+          gap="1"
+          p="2"
+          alignItems={'start'}
+          wrap={'wrap'}
+          data-testid="support-user-team-org-tags-index-flex-1"
+        >
           {orgs.map((org, index) => (
-            <Tag key={index}>{org.split('/').pop()}</Tag>
+            <Tag key={index} data-testid="support-user-team-org-tags-index-tag-1">
+              {org.split('/').pop()}
+            </Tag>
           ))}
         </Flex>
       )}
     </MyTooltip>
   ) : (
-    <Box fontSize="xs" fontWeight={400} w="full" color="myGray.400" whiteSpace={'nowrap'}>
+    <Box
+      fontSize="xs"
+      fontWeight={400}
+      w="full"
+      color="myGray.400"
+      whiteSpace={'nowrap'}
+      data-testid="support-user-team-org-tags-index-box-3"
+    >
       -
     </Box>
   );

@@ -71,10 +71,24 @@ const FeiShu = ({ appId }: { appId: string }) => {
   const [showShareLink, setShowShareLink] = useState<string | null>(null);
 
   return (
-    <Box position={'relative'} pt={3} px={5} minH={'50vh'}>
-      <Flex justifyContent={'space-between'} flexDirection="row">
-        <HStack>
-          <Box fontWeight={'bold'} fontSize={['md', 'lg']}>
+    <Box
+      position={'relative'}
+      pt={3}
+      px={5}
+      minH={'50vh'}
+      data-testid="app-detail-publish-fei-shu-index-box-1"
+    >
+      <Flex
+        justifyContent={'space-between'}
+        flexDirection="row"
+        data-testid="app-detail-publish-fei-shu-index-flex-1"
+      >
+        <HStack data-testid="app-detail-publish-fei-shu-index-hstack-1">
+          <Box
+            fontWeight={'bold'}
+            fontSize={['md', 'lg']}
+            data-testid="app-detail-publish-fei-shu-index-box-2"
+          >
             {t('common:core.app.publish.Fei shu bot publish')}
           </Box>
           {feConfigs?.docUrl && (
@@ -83,9 +97,15 @@ const FeiShu = ({ appId }: { appId: string }) => {
               target={'_blank'}
               color={'primary.500'}
               fontSize={'sm'}
+              data-testid="app-detail-publish-fei-shu-index-link-1"
             >
-              <Flex alignItems={'center'}>
-                <MyIcon name="book" mr="1" w={'1rem'} />
+              <Flex alignItems={'center'} data-testid="app-detail-publish-fei-shu-index-flex-2">
+                <MyIcon
+                  name="book"
+                  mr="1"
+                  w={'1rem'}
+                  data-testid="app-detail-publish-fei-shu-index-book-icon"
+                />
                 {t('common:read_doc')}
               </Flex>
             </Link>
@@ -95,7 +115,14 @@ const FeiShu = ({ appId }: { appId: string }) => {
           variant={'primary'}
           colorScheme={'blue'}
           size={['sm', 'md']}
-          leftIcon={<MyIcon name={'common/addLight'} w="1.25rem" color="white" />}
+          leftIcon={
+            <MyIcon
+              name={'common/addLight'}
+              w="1.25rem"
+              color="white"
+              data-testid="app-detail-publish-fei-shu-index-icon-1"
+            />
+          }
           ml={3}
           {...(shareChatList.length >= 10
             ? {
@@ -107,31 +134,46 @@ const FeiShu = ({ appId }: { appId: string }) => {
             setEditFeiShuLinkData(defaultFeishuOutLinkForm);
             setIsEdit(false);
           }}
+          data-testid="app-detail-publish-fei-shu-index-btn-1"
         >
           {t('common:add_new')}
         </Button>
       </Flex>
-      <TableContainer mt={3}>
-        <Table variant={'simple'} w={'100%'} overflowX={'auto'} fontSize={'sm'}>
-          <Thead>
-            <Tr>
-              <Th>{t('common:Name')}</Th>
-              <Th>{t('common:support.outlink.Usage points')}</Th>
+      <TableContainer mt={3} data-testid="app-detail-publish-fei-shu-index-table-container-1">
+        <Table
+          variant={'simple'}
+          w={'100%'}
+          overflowX={'auto'}
+          fontSize={'sm'}
+          data-testid="app-detail-publish-fei-shu-index-table-1"
+        >
+          <Thead data-testid="app-detail-publish-fei-shu-index-thead-1">
+            <Tr data-testid="app-detail-publish-fei-shu-index-tr-1">
+              <Th data-testid="app-detail-publish-fei-shu-index-th-1">{t('common:Name')}</Th>
+              <Th data-testid="app-detail-publish-fei-shu-index-th-2">
+                {t('common:support.outlink.Usage points')}
+              </Th>
               {feConfigs?.isPlus && (
                 <>
-                  <Th>{t('common:core.app.share.Ip limit title')}</Th>
-                  <Th>{t('common:expired_time')}</Th>
+                  <Th data-testid="app-detail-publish-fei-shu-index-th-3">
+                    {t('common:core.app.share.Ip limit title')}
+                  </Th>
+                  <Th data-testid="app-detail-publish-fei-shu-index-th-4">
+                    {t('common:expired_time')}
+                  </Th>
                 </>
               )}
-              <Th>{t('common:last_use_time')}</Th>
-              <Th></Th>
+              <Th data-testid="app-detail-publish-fei-shu-index-th-5">
+                {t('common:last_use_time')}
+              </Th>
+              <Th data-testid="app-detail-publish-fei-shu-index-th-6"></Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="app-detail-publish-fei-shu-index-tbody-1">
             {shareChatList.map((item) => (
-              <Tr key={item._id}>
-                <Td>{item.name}</Td>
-                <Td>
+              <Tr key={item._id} data-testid="app-detail-publish-fei-shu-index-tr-2">
+                <Td data-testid="app-detail-publish-fei-shu-index-td-1">{item.name}</Td>
+                <Td data-testid="app-detail-publish-fei-shu-index-td-2">
                   {Math.round(item.usagePoints)}
                   {feConfigs?.isPlus
                     ? `${
@@ -143,20 +185,26 @@ const FeiShu = ({ appId }: { appId: string }) => {
                 </Td>
                 {feConfigs?.isPlus && (
                   <>
-                    <Td>{item?.limit?.QPM || '-'}</Td>
-                    <Td>
+                    <Td data-testid="app-detail-publish-fei-shu-index-td-3">
+                      {item?.limit?.QPM || '-'}
+                    </Td>
+                    <Td data-testid="app-detail-publish-fei-shu-index-td-4">
                       {item?.limit?.expiredTime
                         ? dayjs(item.limit?.expiredTime).format('YYYY/MM/DD\nHH:mm')
                         : '-'}
                     </Td>
                   </>
                 )}
-                <Td>
+                <Td data-testid="app-detail-publish-fei-shu-index-td-5">
                   {item.lastTime
                     ? t(formatTimeToChatTime(item.lastTime) as any).replace('#', ':')
                     : t('common:un_used')}
                 </Td>
-                <Td display={'flex'} alignItems={'center'}>
+                <Td
+                  display={'flex'}
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-fei-shu-index-td-6"
+                >
                   <Button
                     onClick={() => {
                       setShowShareLink(`${baseUrl}/support/outLink/feishu/${item.shareId}`);
@@ -165,6 +213,7 @@ const FeiShu = ({ appId }: { appId: string }) => {
                     size={'sm'}
                     mr={3}
                     variant={'whitePrimary'}
+                    data-testid="app-detail-publish-fei-shu-index-btn-2"
                   >
                     {t('publish:request_address')}
                   </Button>
@@ -177,6 +226,7 @@ const FeiShu = ({ appId }: { appId: string }) => {
                         borderRadius={'md'}
                         w={'14px'}
                         p={2}
+                        data-testid="app-detail-publish-fei-shu-index-icon-2"
                       />
                     }
                     menuList={[
@@ -230,17 +280,26 @@ const FeiShu = ({ appId }: { appId: string }) => {
           onEdit={() => Promise.all([refetchShareChatList(), setEditFeiShuLinkData(undefined)])}
           onClose={() => setEditFeiShuLinkData(undefined)}
           isEdit={isEdit}
+          data-testid="app-detail-publish-fei-shu-index-feishueditmodal-modal-1"
         />
       )}
       {shareChatList.length === 0 && !isFetching && (
-        <EmptyTip text={t('common:core.app.share.Not share link')}></EmptyTip>
+        <EmptyTip
+          text={t('common:core.app.share.Not share link')}
+          data-testid="app-detail-publish-fei-shu-index-empty-tip-1"
+        ></EmptyTip>
       )}
-      <Loading loading={isFetching} fixed={false} />
+      <Loading
+        loading={isFetching}
+        fixed={false}
+        data-testid="app-detail-publish-fei-shu-index-loading-1"
+      />
       {showShareLinkModalOpen && (
         <ShowShareLinkModal
           shareLink={showShareLink ?? ''}
           onClose={closeShowShareLinkModal}
           img={LangMap[i18n.language]}
+          data-testid="app-detail-publish-fei-shu-index-showsharelinkmodal-modal-1"
         />
       )}
     </Box>

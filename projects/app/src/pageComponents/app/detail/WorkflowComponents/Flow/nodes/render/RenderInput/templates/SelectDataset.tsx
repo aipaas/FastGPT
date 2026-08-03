@@ -61,13 +61,20 @@ export const SelectDatasetRender = React.memo(function SelectDatasetRender({
           gridGap={4}
           minW={'350px'}
           w={'100%'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-99"
         >
           <Button
             h={10}
             leftIcon={
-              <MyIcon name={'core/chat/sendLight'} w={'14px'} transform="rotate(-135deg)" />
+              <MyIcon
+                name={'core/chat/sendLight'}
+                w={'14px'}
+                transform="rotate(-135deg)"
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-100"
+              />
             }
             onClick={onOpenDatasetSelect}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-101"
           >
             {t('common:Choose')}
           </Button>
@@ -81,8 +88,14 @@ export const SelectDatasetRender = React.memo(function SelectDatasetRender({
               border={'base'}
               px={2}
               borderRadius={'md'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-102"
             >
-              <Avatar src={item.avatar} w={'18px'} borderRadius={'xs'} />
+              <Avatar
+                src={item.avatar}
+                w={'18px'}
+                borderRadius={'xs'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-103"
+              />
               <Box
                 ml={1.5}
                 flex={'1 0 0'}
@@ -90,6 +103,7 @@ export const SelectDatasetRender = React.memo(function SelectDatasetRender({
                 className="textEllipsis"
                 fontWeight={'bold'}
                 fontSize={['sm', 'sm']}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-104"
               >
                 {item.name}
               </Box>
@@ -154,6 +168,7 @@ export const SelectDatasetRender = React.memo(function SelectDatasetRender({
               });
             }}
             onClose={onCloseDatasetSelect}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-105"
           />
         )}
       </>
@@ -187,9 +202,20 @@ export const SwitchAuthTmb = React.memo(function SwitchAuthTmb({
   );
 
   return authTmbIdInput ? (
-    <Flex alignItems={'center'}>
-      <Box fontSize={'sm'}>{t('workflow:auth_tmb_id')}</Box>
-      <QuestionTip label={t('workflow:auth_tmb_id_tip')} />
+    <Flex
+      alignItems={'center'}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-106"
+    >
+      <Box
+        fontSize={'sm'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-107"
+      >
+        {t('workflow:auth_tmb_id')}
+      </Box>
+      <QuestionTip
+        label={t('workflow:auth_tmb_id_tip')}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-108"
+      />
       <Switch
         ml={1}
         size={'sm'}
@@ -205,6 +231,7 @@ export const SwitchAuthTmb = React.memo(function SwitchAuthTmb({
             }
           });
         }}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-109"
       />
     </Flex>
   ) : null;

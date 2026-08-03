@@ -59,9 +59,16 @@ const NodePluginConfig = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
           delete: true
         }}
         {...data}
+        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-io-nod"
       >
-        <Container w={'360px'}>
-          <Instruction {...componentsProps} />
+        <Container
+          w={'360px'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-124"
+        >
+          <Instruction
+            {...componentsProps}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-127"
+          />
         </Container>
       </NodeCard>
     );
@@ -76,12 +83,25 @@ function Instruction({ chatConfig: { instruction }, setAppDetail }: ComponentPro
 
   return (
     <>
-      <Flex>
-        <MyIcon name={'core/app/simpleMode/chat'} mr={2} w={'20px'} />
-        <FormLabel color={'myGray.600'} fontWeight={'medium'} fontSize={'14px'}>
+      <Flex data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-130">
+        <MyIcon
+          name={'core/app/simpleMode/chat'}
+          mr={2}
+          w={'20px'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-133"
+        />
+        <FormLabel
+          color={'myGray.600'}
+          fontWeight={'medium'}
+          fontSize={'14px'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-136"
+        >
           {t('workflow:plugin.Instructions')}
         </FormLabel>
-        <ChatFunctionTip type={'instruction'} />
+        <ChatFunctionTip
+          type={'instruction'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-139"
+        />
       </Flex>
       <MyTextarea
         iconSrc={'core/app/simpleMode/chat'}
@@ -105,6 +125,7 @@ function Instruction({ chatConfig: { instruction }, setAppDetail }: ComponentPro
             }
           }));
         }}
+        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-142"
       />
     </>
   );

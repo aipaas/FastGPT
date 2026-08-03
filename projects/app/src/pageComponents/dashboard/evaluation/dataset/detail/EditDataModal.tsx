@@ -308,10 +308,29 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
     switch (currentEvaluationStatus) {
       case EvalDatasetDataQualityStatusEnum.queuing:
         return (
-          <VStack spacing={4} justify="center" h="100%">
-            <HStack spacing={3} align="center">
-              <MyIcon name="history" w="20px" h="20px" color="gray.500" />
-              <Text color="gray.500" fontSize="14px">
+          <VStack
+            spacing={4}
+            justify="center"
+            h="100%"
+            data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-vstack-1"
+          >
+            <HStack
+              spacing={3}
+              align="center"
+              data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-hstack-1"
+            >
+              <MyIcon
+                name="history"
+                w="20px"
+                h="20px"
+                color="gray.500"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-history-"
+              />
+              <Text
+                color="gray.500"
+                fontSize="14px"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-1"
+              >
                 {t(evaluationStatusMap[EvaluationStatus.Queuing])}
               </Text>
             </HStack>
@@ -320,10 +339,28 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
 
       case EvalDatasetDataQualityStatusEnum.evaluating:
         return (
-          <VStack spacing={4} justify="center" h="100%">
-            <HStack spacing={3} align="center">
-              <Spinner size="sm" color="myGray.500" emptyColor="gray.200" />
-              <Text color="myGray.500" fontSize="14px">
+          <VStack
+            spacing={4}
+            justify="center"
+            h="100%"
+            data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-vstack-2"
+          >
+            <HStack
+              spacing={3}
+              align="center"
+              data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-hstack-2"
+            >
+              <Spinner
+                size="sm"
+                color="myGray.500"
+                emptyColor="gray.200"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-spinner-"
+              />
+              <Text
+                color="myGray.500"
+                fontSize="14px"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-2"
+              >
                 {t(evaluationStatusMap[EvaluationStatus.Evaluating])}
               </Text>
             </HStack>
@@ -334,26 +371,54 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
         // 已完成的情况下，根据 qualityResult 显示结果
         if (currentQualityResult === EvalDatasetDataQualityResultEnum.needsOptimization) {
           return (
-            <Box>
-              <HStack spacing={2} mb={4}>
-                <MyTag colorSchema="yellow" type={'fill'} fontWeight={500}>
+            <Box data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-box-1">
+              <HStack
+                spacing={2}
+                mb={4}
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-hstack-3"
+              >
+                <MyTag
+                  colorSchema="yellow"
+                  type={'fill'}
+                  fontWeight={500}
+                  data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-tag-1"
+                >
                   {t(evaluationStatusMap[EvaluationStatus.NeedsImprovement])}
                 </MyTag>
               </HStack>
-              <Text fontSize="14px" lineHeight="1.6" color="gray.700">
+              <Text
+                fontSize="14px"
+                lineHeight="1.6"
+                color="gray.700"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-3"
+              >
                 {currentQualityReason}
               </Text>
             </Box>
           );
         } else if (currentQualityResult === EvalDatasetDataQualityResultEnum.highQuality) {
           return (
-            <Box>
-              <HStack spacing={2} mb={4}>
-                <MyTag colorSchema="green" type={'fill'} fontWeight={500}>
+            <Box data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-box-2">
+              <HStack
+                spacing={2}
+                mb={4}
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-hstack-4"
+              >
+                <MyTag
+                  colorSchema="green"
+                  type={'fill'}
+                  fontWeight={500}
+                  data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-tag-2"
+                >
                   {t(evaluationStatusMap[EvaluationStatus.HighQuality])}
                 </MyTag>
               </HStack>
-              <Text fontSize="14px" lineHeight="1.6" color="gray.700">
+              <Text
+                fontSize="14px"
+                lineHeight="1.6"
+                color="gray.700"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-4"
+              >
                 {currentQualityReason}
               </Text>
             </Box>
@@ -361,8 +426,12 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
         } else {
           // 没有质量结果的已完成状态
           return (
-            <Box>
-              <Text fontSize="14px" color="gray.600">
+            <Box data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-box-3">
+              <Text
+                fontSize="14px"
+                color="gray.600"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-5"
+              >
                 {t('dashboard_evaluation:evaluation_completed_no_result') ||
                   'Evaluation completed without result'}
               </Text>
@@ -372,20 +441,55 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
 
       case EvalDatasetDataQualityStatusEnum.error:
         return (
-          <VStack spacing={4} justify="center" h="100%">
-            <Box borderRadius="md" maxW={'370px'}>
-              <Flex align="center" mb={4}>
-                <MyIcon name="closeSolid" w={4} h={4} color="red" mr={1} />
-                <Text fontSize="14px" fontWeight="medium" color="red.500">
+          <VStack
+            spacing={4}
+            justify="center"
+            h="100%"
+            data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-vstack-3"
+          >
+            <Box
+              borderRadius="md"
+              maxW={'370px'}
+              data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-box-4"
+            >
+              <Flex
+                align="center"
+                mb={4}
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-flex-1"
+              >
+                <MyIcon
+                  name="closeSolid"
+                  w={4}
+                  h={4}
+                  color="red"
+                  mr={1}
+                  data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-close-so"
+                />
+                <Text
+                  fontSize="14px"
+                  fontWeight="medium"
+                  color="red.500"
+                  data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-6"
+                >
                   {t('dashboard_evaluation:evaluation_abnormal')}
                 </Text>
               </Flex>
               {errorMsg && (
                 <>
-                  <Text fontSize="14px" color="myGray.600" mb={2}>
+                  <Text
+                    fontSize="14px"
+                    color="myGray.600"
+                    mb={2}
+                    data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-7"
+                  >
                     {t('dashboard_evaluation:error_message')}:
                   </Text>
-                  <Text fontSize="14px" color="myGray.900" lineHeight="1.5">
+                  <Text
+                    fontSize="14px"
+                    color="myGray.900"
+                    lineHeight="1.5"
+                    data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-8"
+                  >
                     {errorMsg}
                   </Text>
                 </>
@@ -397,12 +501,38 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
       case EvalDatasetDataQualityStatusEnum.unevaluated:
       default:
         return (
-          <VStack spacing={4} justify="center" h="100%">
-            <Box borderRadius="full" display="flex" alignItems="center" justifyContent="center">
-              <MyIcon name="empty" w={'48px'} h={'48px'} color={'transparent'} />
+          <VStack
+            spacing={4}
+            justify="center"
+            h="100%"
+            data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-vstack-4"
+          >
+            <Box
+              borderRadius="full"
+              display="flex"
+              alignItems="center"
+              justifyContent="center"
+              data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-box-5"
+            >
+              <MyIcon
+                name="empty"
+                w={'48px'}
+                h={'48px'}
+                color={'transparent'}
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-empty-ic"
+              />
             </Box>
-            <Flex fontSize={'14px'} whiteSpace={'break-spaces'}>
-              <Text color="gray.500">{t('dashboard_evaluation:no_evaluation_result_click')}</Text>
+            <Flex
+              fontSize={'14px'}
+              whiteSpace={'break-spaces'}
+              data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-flex-2"
+            >
+              <Text
+                color="gray.500"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-9"
+              >
+                {t('dashboard_evaluation:no_evaluation_result_click')}
+              </Text>
               {i18n.language === 'en' ? ' ' : ''}
               <Text
                 as="ins"
@@ -511,31 +641,60 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
         iconSrc="modal/edit"
         title={t('dashboard_evaluation:edit_data')}
       >
-        <ModalBody w={'1024px'}>
-          <Flex>
+        <ModalBody
+          w={'1024px'}
+          data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-modal-bo"
+        >
+          <Flex data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-flex-3">
             {/* 左侧表单区域 */}
-            <Box flex={1} mr={5}>
-              <VStack spacing={6} align="stretch">
-                <FormControl isRequired>
-                  <FormLabel required mt={1.5} mb={3.5}>
+            <Box
+              flex={1}
+              mr={5}
+              data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-box-6"
+            >
+              <VStack
+                spacing={6}
+                align="stretch"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-vstack-5"
+              >
+                <FormControl
+                  isRequired
+                  data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-form-con"
+                >
+                  <FormLabel
+                    required
+                    mt={1.5}
+                    mb={3.5}
+                    data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-form-lab"
+                  >
                     {t('dashboard_evaluation:question_input_label')}
                   </FormLabel>
                   <Textarea
                     placeholder={t('dashboard_evaluation:enter_question')}
                     minH="234px"
+                    data-testid="eval-edit-question-input"
                     {...register('question', {
                       required: t('dashboard_evaluation:question_required')
                     })}
                   />
                 </FormControl>
 
-                <FormControl isRequired>
-                  <FormLabel mt={1.5} mb={3.5} required>
+                <FormControl
+                  isRequired
+                  data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-for-2"
+                >
+                  <FormLabel
+                    mt={1.5}
+                    mb={3.5}
+                    required
+                    data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-for-3"
+                  >
                     {t('dashboard_evaluation:reference_answer')}
                   </FormLabel>
                   <Textarea
                     placeholder={t('dashboard_evaluation:enter_reference_answer')}
                     minH="234px"
+                    data-testid="eval-edit-answer-input"
                     {...register('referenceAnswer', {
                       required: t('dashboard_evaluation:reference_answer_required')
                     })}
@@ -545,15 +704,30 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
             </Box>
 
             {/* 右侧评测结果区域 */}
-            <VStack flex={1} alignItems={'flex-start'}>
-              <Flex width={'100%'} alignItems={'center'}>
-                <Text fontSize={'14px'} color="myGray.900">
+            <VStack
+              flex={1}
+              alignItems={'flex-start'}
+              data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-vstack-6"
+            >
+              <Flex
+                width={'100%'}
+                alignItems={'center'}
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-flex-4"
+              >
+                <Text
+                  fontSize={'14px'}
+                  color="myGray.900"
+                  data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-text-10"
+                >
                   {t('dashboard_evaluation:quality_evaluation')}
                 </Text>
                 {/* 只有当不是评估中或排队中状态时才显示操作按钮 */}
                 {currentEvaluationStatus !== EvalDatasetDataQualityStatusEnum.evaluating &&
                   currentEvaluationStatus !== EvalDatasetDataQualityStatusEnum.queuing && (
-                    <HStack ml={'auto'}>
+                    <HStack
+                      ml={'auto'}
+                      data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-hstack-5"
+                    >
                       {reviewBtns
                         .filter((btn) => btn.isShow)
                         .map((btn, index) => {
@@ -563,6 +737,7 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
                               <MyTooltip
                                 key={btn.key}
                                 label={t('dashboard_evaluation:data_updated_before_retest')}
+                                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-tooltip-"
                               >
                                 <Button
                                   fontSize={'12px'}
@@ -598,6 +773,7 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
                                 (btn.key === 'startReview' || btn.key === 'reStart')
                               }
                               disabled={retestLoading}
+                              data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-btn-1"
                             >
                               {btn.label}
                             </Button>
@@ -606,22 +782,38 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
                     </HStack>
                   )}
               </Flex>
-              <Box bg="gray.50" borderRadius="md" p={4} flex={1} overflow="auto" width="100%">
+              <Box
+                bg="gray.50"
+                borderRadius="md"
+                p={4}
+                flex={1}
+                overflow="auto"
+                width="100%"
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-box-7"
+              >
                 {renderEvaluationContent()}
               </Box>
             </VStack>
           </Flex>
         </ModalBody>
-        <ModalFooter>
+        <ModalFooter data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-modal-fo">
           {/* 底部操作按钮 */}
-          <Flex justify="flex-end" p={6}>
-            <HStack spacing={3}>
+          <Flex
+            justify="flex-end"
+            p={6}
+            data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-flex-5"
+          >
+            <HStack
+              spacing={3}
+              data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-hstack-6"
+            >
               <Button
                 variant="outline"
                 onClick={(e) => {
                   e.preventDefault(); // 阻止默认行为
                   onClose(hasStatusChange);
                 }}
+                data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-btn-2"
               >
                 {t('dashboard_evaluation:cancel')}
               </Button>
@@ -660,6 +852,7 @@ const EditDataModal: React.FC<EditDataModalProps> = ({
               : EvaluationStatus.HighQuality,
           evaluationResult: ''
         }}
+        data-testid="dashboard-evaluation-dataset-detail-edit-data-modal-modifyev"
       />
     </>
   );

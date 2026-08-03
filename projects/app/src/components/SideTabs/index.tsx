@@ -39,7 +39,7 @@ const SideTabs = <ValueType = string,>({
   }, [size]);
 
   return (
-    <Box fontSize={sizeMap.fontSize} {...props}>
+    <Box fontSize={sizeMap.fontSize} {...props} data-testid="side-tabs-index-box-1">
       {list.map((item) => (
         <Flex
           key={item.value as string}
@@ -67,8 +67,14 @@ const SideTabs = <ValueType = string,>({
             if (value === item.value) return;
             onChange(item.value);
           }}
+          data-testid="side-tabs-index-flex-1"
         >
-          <MyIcon mr={2} name={item.icon as IconNameType} w={'20px'} />
+          <MyIcon
+            mr={2}
+            name={item.icon as IconNameType}
+            w={'20px'}
+            data-testid="side-tabs-index-icon-1"
+          />
           {item.label}
         </Flex>
       ))}

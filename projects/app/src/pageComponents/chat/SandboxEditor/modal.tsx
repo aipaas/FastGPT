@@ -20,8 +20,9 @@ const SandboxEditorModal = ({ onClose, ...props }: Props) => {
       size="lg"
       h={'80vh'}
       closeOnOverlayClick={false}
+      data-testid="chat-sandbox-editor-modal-modal-1"
     >
-      <SandboxEditor {...props} />
+      <SandboxEditor {...props} data-testid="chat-sandbox-editor-modal-sandboxeditor-box-1" />
     </MyModal>
   );
 };

@@ -103,6 +103,8 @@ const RouteTab = () => {
       tabs={tabList}
       value={currentTab}
       onChange={(value) => setCurrentTab(value as TabEnum)}
+      testIdPrefix="app-tab"
+      data-testid="app-detail-route-tab-mytabs-tab-1"
     />
   );
 };

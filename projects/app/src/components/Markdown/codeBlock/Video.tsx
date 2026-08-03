@@ -22,7 +22,14 @@ const VideoBlock = ({ code: videoUrl }: { code: string }) => {
   }, [videoUrl]);
 
   return (
-    <Box w={width} ref={Ref} my={4} borderRadius={'md'} overflow={'hidden'}>
+    <Box
+      w={width}
+      ref={Ref}
+      my={4}
+      borderRadius={'md'}
+      overflow={'hidden'}
+      data-testid="markdown-code-block-video-box-1"
+    >
       <video ref={videoRef} controls />
     </Box>
   );

@@ -84,9 +84,17 @@ const ArrayValue = ({
       ];
       const current: BoolStr = (value?.[1] as unknown) === false ? 'false' : 'true';
       return (
-        <Flex gap={2} alignItems={'center'}>
+        <Flex
+          gap={2}
+          alignItems={'center'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-variable-29"
+        >
           {modeSelect}
-          <Box flex={1} w={0}>
+          <Box
+            flex={1}
+            w={0}
+            data-testid="app-detail-workflow-components-flow-nodes-node-variable-30"
+          >
             <MySelect<BoolStr>
               h={10}
               list={boolList}
@@ -99,15 +107,24 @@ const ArrayValue = ({
     }
     // arrayNumber
     return (
-      <Flex gap={2} alignItems={'center'}>
+      <Flex
+        gap={2}
+        alignItems={'center'}
+        data-testid="app-detail-workflow-components-flow-nodes-node-variable-31"
+      >
         {modeSelect}
-        <Box flex={1} w={0}>
+        <Box
+          flex={1}
+          w={0}
+          data-testid="app-detail-workflow-components-flow-nodes-node-variable-32"
+        >
           <InputRender
             inputType={InputTypeEnum.numberInput}
             variables={variables}
             variableLabels={variableLabels}
             value={value?.[1]}
             onChange={onInputChange}
+            data-testid="app-detail-workflow-components-flow-nodes-node-variable-33"
           />
         </Box>
       </Flex>
@@ -122,14 +139,17 @@ const ArrayValue = ({
   const inputType = mode === 'equal' ? InputTypeEnum.JSONEditor : elementInputTypeFor(valueType);
 
   return (
-    <Box>
-      <Box mb={2}>{modeSelect}</Box>
+    <Box data-testid="app-detail-workflow-components-flow-nodes-node-variable-34">
+      <Box mb={2} data-testid="app-detail-workflow-components-flow-nodes-node-variable-35">
+        {modeSelect}
+      </Box>
       <InputRender
         inputType={inputType}
         variables={variables}
         variableLabels={variableLabels}
         value={value?.[1]}
         onChange={onInputChange}
+        data-testid="app-detail-workflow-components-flow-nodes-node-variable-36"
       />
     </Box>
   );

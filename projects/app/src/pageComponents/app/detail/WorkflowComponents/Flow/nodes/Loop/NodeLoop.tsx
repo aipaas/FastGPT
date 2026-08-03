@@ -23,16 +23,44 @@ const NodeLoop = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   const { nodeWidth, nodeHeight, inputBoxRef } = useNestedNode({ nodeId, inputs });
 
   return (
-    <NodeCard selected={selected} maxW="full" menuForbid={{ copy: true }} {...data}>
-      <Container position={'relative'} flex={1}>
-        <IOTitle text={t('common:Input')} />
+    <NodeCard
+      selected={selected}
+      maxW="full"
+      menuForbid={{ copy: true }}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-loop-node-loop-nod"
+    >
+      <Container
+        position={'relative'}
+        flex={1}
+        data-testid="app-detail-workflow-components-flow-nodes-loop-node-loop-con"
+      >
+        <IOTitle
+          text={t('common:Input')}
+          data-testid="app-detail-workflow-components-flow-nodes-loop-node-loop-io-"
+        />
 
-        <Box mb={6} maxW={'500px'} ref={inputBoxRef}>
-          <RenderInput nodeId={nodeId} flowInputList={inputs} />
+        <Box
+          mb={6}
+          maxW={'500px'}
+          ref={inputBoxRef}
+          data-testid="app-detail-workflow-components-flow-nodes-loop-node-loop-box"
+        >
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={inputs}
+            data-testid="app-detail-workflow-components-flow-nodes-loop-node-loop-ren"
+          />
         </Box>
 
         <>
-          <FormLabel required fontWeight={'medium'} mb={3} color={'myGray.600'}>
+          <FormLabel
+            required
+            fontWeight={'medium'}
+            mb={3}
+            color={'myGray.600'}
+            data-testid="app-detail-workflow-components-flow-nodes-loop-node-loop-for"
+          >
             {t('workflow:loop_body')}
           </FormLabel>
           <Box
@@ -45,11 +73,16 @@ const NodeLoop = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               minW: nodeWidth,
               minH: nodeHeight
             })}
+            data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-2"
           />
         </>
       </Container>
-      <Container>
-        <RenderOutput nodeId={nodeId} flowOutputList={outputs} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-16">
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={outputs}
+          data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-3"
+        />
       </Container>
     </NodeCard>
   );

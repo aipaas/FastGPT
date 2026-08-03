@@ -10,7 +10,12 @@ import { useContextSelector } from 'use-context-selector';
 import { DatasetImportContext } from '../Context';
 
 const DataProcess = dynamic(() => import('../commonProgress/DataProcess'), {
-  loading: () => <Loading fixed={false} />
+  loading: () => (
+    <Loading
+      fixed={false}
+      data-testid="dataset-detail-import-diff-source-file-custom-text-loading-1"
+    />
+  )
 });
 const Upload = dynamic(() => import('../commonProgress/Upload'));
 const PreviewData = dynamic(() => import('../commonProgress/PreviewData'));
@@ -19,10 +24,18 @@ const CustomTet = () => {
   const activeStep = useContextSelector(DatasetImportContext, (v) => v.activeStep);
   return (
     <>
-      {activeStep === 0 && <CustomTextInput />}
-      {activeStep === 1 && <DataProcess />}
-      {activeStep === 2 && <PreviewData />}
-      {activeStep === 3 && <Upload />}
+      {activeStep === 0 && (
+        <CustomTextInput data-testid="dataset-detail-import-diff-source-file-custom-text-customtex" />
+      )}
+      {activeStep === 1 && (
+        <DataProcess data-testid="dataset-detail-import-diff-source-file-custom-text-dataproce" />
+      )}
+      {activeStep === 2 && (
+        <PreviewData data-testid="dataset-detail-import-diff-source-file-custom-text-previewda" />
+      )}
+      {activeStep === 3 && (
+        <Upload data-testid="dataset-detail-import-diff-source-file-custom-text-upload-el" />
+      )}
     </>
   );
 };
@@ -68,9 +81,20 @@ const CustomTextInput = () => {
   }, []);
 
   return (
-    <Box maxW={['100%', '800px']}>
-      <Box display={['block', 'flex']} alignItems={'center'}>
-        <Box flex={'0 0 120px'} fontSize={'sm'}>
+    <Box
+      maxW={['100%', '800px']}
+      data-testid="dataset-detail-import-diff-source-file-custom-text-box-1"
+    >
+      <Box
+        display={['block', 'flex']}
+        alignItems={'center'}
+        data-testid="dataset-detail-import-diff-source-file-custom-text-box-2"
+      >
+        <Box
+          flex={'0 0 120px'}
+          fontSize={'sm'}
+          data-testid="dataset-detail-import-diff-source-file-custom-text-box-3"
+        >
           {t('dataset:collection_name')}
         </Box>
         <Input
@@ -81,10 +105,20 @@ const CustomTextInput = () => {
           })}
           placeholder={t('dataset:collection_name')}
           bg={'myGray.50'}
+          data-testid="dataset-detail-import-diff-source-file-custom-text-input-el-"
         />
       </Box>
-      <Box display={['block', 'flex']} alignItems={'flex-start'} mt={5}>
-        <Box flex={'0 0 120px'} fontSize={'sm'}>
+      <Box
+        display={['block', 'flex']}
+        alignItems={'flex-start'}
+        mt={5}
+        data-testid="dataset-detail-import-diff-source-file-custom-text-box-4"
+      >
+        <Box
+          flex={'0 0 120px'}
+          fontSize={'sm'}
+          data-testid="dataset-detail-import-diff-source-file-custom-text-box-5"
+        >
           {t('common:core.dataset.collection.Collection raw text')}
         </Box>
         <Textarea
@@ -96,10 +130,20 @@ const CustomTextInput = () => {
             required: true
           })}
           bg={'myGray.50'}
+          data-testid="dataset-detail-import-diff-source-file-custom-text-textarea-"
         />
       </Box>
-      <Flex mt={5} justifyContent={'flex-end'}>
-        <Button onClick={handleSubmit((data) => onSubmit(data))}>{t('common:next_step')}</Button>
+      <Flex
+        mt={5}
+        justifyContent={'flex-end'}
+        data-testid="dataset-detail-import-diff-source-file-custom-text-flex-1"
+      >
+        <Button
+          onClick={handleSubmit((data) => onSubmit(data))}
+          data-testid="dataset-detail-import-diff-source-file-custom-text-submit-bt"
+        >
+          {t('common:next_step')}
+        </Button>
       </Flex>
     </Box>
   );

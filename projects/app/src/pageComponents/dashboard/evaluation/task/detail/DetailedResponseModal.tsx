@@ -44,11 +44,20 @@ const DetailedResponseModal = ({
       minW={['90vw', '880px']}
       iconSrc="/imgs/modal/wholeRecord.svg"
       title={t('common:core.chat.response.Complete Response')}
+      data-testid="dashboard-evaluation-task-detail-detailed-response-modal-mod"
     >
       {!!response?.length ? (
-        <ResponseBox response={response} dataId={dataId} chatTime={chatTime} />
+        <ResponseBox
+          response={response}
+          dataId={dataId}
+          chatTime={chatTime}
+          data-testid="dashboard-evaluation-task-detail-detailed-response-modal-res"
+        />
       ) : (
-        <EmptyTip text={t('chat:no_workflow_response')} />
+        <EmptyTip
+          text={t('chat:no_workflow_response')}
+          data-testid="dashboard-evaluation-task-detail-detailed-response-modal-emp"
+        />
       )}
     </MyModal>
   );

@@ -34,13 +34,28 @@ const Md5DuplicateModal: React.FC<Md5DuplicateModalProps> = ({
       isOpen={isOpen}
       w={'480px'}
       onClose={onClose}
+      data-testid="dataset-detail-refined-collection-card-md5-duplicate-modal-m"
     >
-      <ModalBody>
-        <VStack p={2} spacing={3} alignItems="stretch">
-          <Box fontSize={'14px'} lineHeight={'20px'} color={'myGray.900'}>
+      <ModalBody data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-2">
+        <VStack
+          p={2}
+          spacing={3}
+          alignItems="stretch"
+          data-testid="dataset-detail-refined-collection-card-md5-duplicate-modal-v"
+        >
+          <Box
+            fontSize={'14px'}
+            lineHeight={'20px'}
+            color={'myGray.900'}
+            data-testid="dataset-detail-refined-collection-card-md5-duplicate-modal-b"
+          >
             {t('dataset:md5_duplicate_files_exist')}
           </Box>
-          <VStack spacing={0} alignItems="stretch">
+          <VStack
+            spacing={0}
+            alignItems="stretch"
+            data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-6"
+          >
             {md5DuplicateFiles.map((item, index) => (
               <HStack
                 key={index}
@@ -48,6 +63,7 @@ const Md5DuplicateModal: React.FC<Md5DuplicateModalProps> = ({
                 alignItems="center"
                 h={'38px'}
                 borderBottom={'1px solid #EDF2F7'}
+                data-testid="dataset-detail-refined-collection-card-md5-duplicate-modal-h"
               >
                 <HStack
                   flex={1}
@@ -56,14 +72,19 @@ const Md5DuplicateModal: React.FC<Md5DuplicateModalProps> = ({
                   alignItems="center"
                   px={'8px'}
                   py={'4px'}
+                  data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-3"
                 >
-                  <MyTooltip label={item.existingFileName}>
+                  <MyTooltip
+                    label={item.existingFileName}
+                    data-testid="dataset-detail-refined-collection-card-md5-duplicate-modal-t"
+                  >
                     <Box
                       flex={1}
                       fontSize={'14px'}
                       color={'myGray.550'}
                       lineHeight={'1.6'}
                       noOfLines={1}
+                      data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-4"
                     >
                       {item.existingFileName}
                     </Box>
@@ -77,6 +98,7 @@ const Md5DuplicateModal: React.FC<Md5DuplicateModalProps> = ({
                     bg={item.type === 'dataset' ? '#F0F4FF' : '#FFFAEB'}
                     color={item.type === 'dataset' ? 'blue.600' : 'orange.600'}
                     flexShrink={0}
+                    data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-7"
                   >
                     {item.type === 'dataset' ? t('dataset:existing_file') : t('dataset:new_upload')}
                   </Box>
@@ -88,14 +110,19 @@ const Md5DuplicateModal: React.FC<Md5DuplicateModalProps> = ({
                   alignItems="center"
                   px={'8px'}
                   py={'4px'}
+                  data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-10"
                 >
-                  <MyTooltip label={item.newFileName}>
+                  <MyTooltip
+                    label={item.newFileName}
+                    data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-5"
+                  >
                     <Box
                       flex={1}
                       fontSize={'14px'}
                       color={'myGray.550'}
                       lineHeight={'1.6'}
                       noOfLines={1}
+                      data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-8"
                     >
                       {item.newFileName}
                     </Box>
@@ -109,6 +136,7 @@ const Md5DuplicateModal: React.FC<Md5DuplicateModalProps> = ({
                     bg={'#FFFAEB'}
                     color={'orange.600'}
                     flexShrink={0}
+                    data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-9"
                   >
                     {t('dataset:new_upload')}
                   </Box>
@@ -118,9 +146,18 @@ const Md5DuplicateModal: React.FC<Md5DuplicateModalProps> = ({
           </VStack>
         </VStack>
       </ModalBody>
-      <ModalFooter>
-        <HStack spacing={3} w={'100%'} justifyContent={'flex-end'}>
-          <Button variant="whitePrimary" onClick={onConfirm}>
+      <ModalFooter data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-11">
+        <HStack
+          spacing={3}
+          w={'100%'}
+          justifyContent={'flex-end'}
+          data-testid="dataset-detail-refined-collection-card-md5-duplicate-mo-12"
+        >
+          <Button
+            variant="whitePrimary"
+            onClick={onConfirm}
+            data-testid="dataset-detail-refined-collection-card-md5-duplicate-modal-c"
+          >
             {t('dataset:md5_duplicate_confirm')}
           </Button>
         </HStack>

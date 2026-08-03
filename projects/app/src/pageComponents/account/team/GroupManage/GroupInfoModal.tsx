@@ -78,24 +78,39 @@ function GroupInfoModal({
       onClose={onClose}
       title={editGroup ? t('user:team.group.edit') : t('user:team.group.create')}
       iconSrc={editGroup?.avatar ?? DEFAULT_TEAM_AVATAR}
+      data-testid="account-team-group-manage-group-info-modal-modal-1"
     >
-      <ModalBody flex={1} overflow={'auto'} display={'flex'} flexDirection={'column'} gap={4}>
-        <FormLabel>{t('user:team.avatar_and_name')}</FormLabel>
-        <HStack>
+      <ModalBody
+        flex={1}
+        overflow={'auto'}
+        display={'flex'}
+        flexDirection={'column'}
+        gap={4}
+        data-testid="account-team-group-manage-group-info-modal-modal-body-1"
+      >
+        <FormLabel data-testid="account-team-group-manage-group-info-modal-form-label-1">
+          {t('user:team.avatar_and_name')}
+        </FormLabel>
+        <HStack data-testid="account-team-group-manage-group-info-modal-hstack-1">
           <Avatar
             src={getValues('avatar')}
             onClick={handleAvatarSelectorOpen}
             cursor={'pointer'}
             borderRadius={'md'}
+            data-testid="account-team-group-manage-group-info-modal-avatar-1"
           />
           <Input
             bgColor="myGray.50"
             {...register('name', { required: true })}
             placeholder={t('user:team.group.name')}
+            data-testid="account-team-group-manage-group-info-modal-input-el-1"
           />
         </HStack>
       </ModalBody>
-      <ModalFooter alignItems="flex-end">
+      <ModalFooter
+        alignItems="flex-end"
+        data-testid="account-team-group-manage-group-info-modal-modal-footer-1"
+      >
         <Button
           isLoading={isLoading}
           onClick={handleSubmit((data) => {
@@ -105,12 +120,13 @@ function GroupInfoModal({
               onCreate(data);
             }
           })}
+          data-testid="account-team-group-manage-group-info-modal-submit-btn"
         >
           {editGroup ? t('common:Save') : t('common:new_create')}
         </Button>
       </ModalFooter>
-      {/* <AvatarSelect onSelect={onSelectAvatar} /> */}
-      <AvatarUploader />
+      {/* <AvatarSelect onSelect={onSelectAvatar}  data-testid="account-team-group-manage-group-info-modal-avatarselect-sele"/> */}
+      <AvatarUploader data-testid="account-team-group-manage-group-info-modal-avatar-uploader-1" />
     </MyModal>
   );
 }

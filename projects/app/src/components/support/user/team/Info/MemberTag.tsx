@@ -9,9 +9,21 @@ type Props = {
 
 function MemberTag({ name, avatar }: Props) {
   return (
-    <HStack>
-      {avatar && <Avatar src={avatar} w={['18px', '22px']} rounded="50%" />}
-      <Box maxW={'45vw'} className={'textEllipsis'} fontSize={'sm'}>
+    <HStack data-testid="support-user-team-info-member-tag-hstack-1">
+      {avatar && (
+        <Avatar
+          src={avatar}
+          w={['18px', '22px']}
+          rounded="50%"
+          data-testid="support-user-team-info-member-tag-avatar-1"
+        />
+      )}
+      <Box
+        maxW={'45vw'}
+        className={'textEllipsis'}
+        fontSize={'sm'}
+        data-testid="support-user-team-info-member-tag-box-1"
+      >
         {name || '-'}
       </Box>
     </HStack>

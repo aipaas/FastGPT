@@ -33,8 +33,15 @@ const DashboardHeader = () => {
   );
 
   return (
-    <Flex alignItems={'center'} gap={3} px={4} pb={3} flexShrink={0}>
-      <Flex w={'226px'}>
+    <Flex
+      alignItems={'center'}
+      gap={3}
+      px={4}
+      pb={3}
+      flexShrink={0}
+      data-testid="app-detail-dashboard-index-flex-1"
+    >
+      <Flex w={'226px'} data-testid="app-detail-dashboard-index-flex-2">
         <MultipleSelect<ChatSourceEnum>
           list={sourceList}
           value={chatSources}
@@ -61,6 +68,7 @@ const DashboardHeader = () => {
         borderColor={'myGray.200'}
         formLabel={t('app:logs_date')}
         _hover={{ borderColor: 'primary.300' }}
+        data-testid="app-detail-dashboard-index-daterangepicker-el-1"
       />
     </Flex>
   );
@@ -68,7 +76,7 @@ const DashboardHeader = () => {
 
 const Dashboard = () => {
   return (
-    <LogsContextProvider>
+    <LogsContextProvider data-testid="app-detail-dashboard-index-logscontextprovider-provider-">
       <Flex
         flexDirection={'column'}
         h={'full'}
@@ -76,10 +84,16 @@ const Dashboard = () => {
         pt={'16px'}
         bg="white"
         borderRadius={'8px'}
+        data-testid="app-detail-dashboard-index-flex-3"
       >
-        <DashboardHeader />
-        <Box borderBottom={'1px solid'} borderColor={'myGray.200'} mx={'16px'} />
-        <LogChart />
+        <DashboardHeader data-testid="app-detail-dashboard-index-dashboardheader-header-1" />
+        <Box
+          borderBottom={'1px solid'}
+          borderColor={'myGray.200'}
+          mx={'16px'}
+          data-testid="app-detail-dashboard-index-box-1"
+        />
+        <LogChart data-testid="app-detail-dashboard-index-logchart-chart-1" />
       </Flex>
     </LogsContextProvider>
   );

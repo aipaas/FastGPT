@@ -10,7 +10,13 @@ const QuickApps = () => {
   const onSwitchQuickApp = useContextSelector(ChatBoxContext, (v) => v.onSwitchQuickApp);
 
   return quickAppList && quickAppList.length > 0 ? (
-    <Flex mb="2" alignItems="center" gap={2} flexWrap="wrap">
+    <Flex
+      mb="2"
+      alignItems="center"
+      gap={2}
+      flexWrap="wrap"
+      data-testid="core-chat-chat-container-chat-box-components-home-quick-apps"
+    >
       {quickAppList.map((q) => (
         <Flex
           key={q._id}
@@ -34,9 +40,20 @@ const QuickApps = () => {
                 borderColor: 'myGray.200'
               })}
           onClick={() => onSwitchQuickApp?.(q._id)}
+          data-testid="core-chat-chat-container-chat-box-components-home-quick-2"
         >
-          <Avatar src={q.avatar} w={4} borderRadius="xs" />
-          <Box fontSize="xs" fontWeight="500" userSelect="none">
+          <Avatar
+            src={q.avatar}
+            w={4}
+            borderRadius="xs"
+            data-testid="core-chat-chat-container-chat-box-components-home-quick-3"
+          />
+          <Box
+            fontSize="xs"
+            fontWeight="500"
+            userSelect="none"
+            data-testid="core-chat-chat-container-chat-box-components-home-quick-4"
+          >
             {q.name}
           </Box>
         </Flex>

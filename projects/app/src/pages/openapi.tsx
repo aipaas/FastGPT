@@ -15,7 +15,7 @@ const ApiReferenceReact = dynamic(
 
 function OpenAPIPage() {
   return (
-    <Box w="100vw" h="100vh" overflow="auto">
+    <Box w="100vw" h="100vh" overflow="auto" data-testid="openapi-box-1">
       <ApiReferenceReact
         configuration={{
           hideDarkModeToggle: true,
@@ -23,6 +23,7 @@ function OpenAPIPage() {
           theme: 'default',
           url: '/api/openapi.json'
         }}
+        data-testid="openapi-apireferencereact-el-1"
       />
     </Box>
   );

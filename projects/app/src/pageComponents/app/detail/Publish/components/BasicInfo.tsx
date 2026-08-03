@@ -19,10 +19,20 @@ function BasicInfo({
 }) {
   const { t } = useTranslation();
   return (
-    <Flex flexDirection="column" gap={6}>
-      <Box color="myGray.600">{t('publish:basic_info')}</Box>
-      <Flex alignItems={'center'}>
-        <FormLabel required flex={'0 0 6.25rem'}>
+    <Flex
+      flexDirection="column"
+      gap={6}
+      data-testid="app-detail-publish-components-basic-info-flex-1"
+    >
+      <Box color="myGray.600" data-testid="app-detail-publish-components-basic-info-box-1">
+        {t('publish:basic_info')}
+      </Box>
+      <Flex alignItems={'center'} data-testid="app-detail-publish-components-basic-info-flex-2">
+        <FormLabel
+          required
+          flex={'0 0 6.25rem'}
+          data-testid="app-detail-publish-components-basic-info-form-label-1"
+        >
           {t('common:Name')}
         </FormLabel>
         <Input
@@ -31,12 +41,21 @@ function BasicInfo({
           {...register('name', {
             required: t('common:name_is_empty')
           })}
+          data-testid="app-detail-publish-components-basic-info-input-el-1"
         />
       </Flex>
-      <Flex alignItems={'center'}>
-        <FormLabel flex={'0 0 6.25rem'} alignItems={'center'}>
+      <Flex alignItems={'center'} data-testid="app-detail-publish-components-basic-info-flex-3">
+        <FormLabel
+          flex={'0 0 6.25rem'}
+          alignItems={'center'}
+          data-testid="app-detail-publish-components-basic-info-form-label-2"
+        >
           QPM
-          <QuestionTip ml={1} label={t('publish:qpm_tips')}></QuestionTip>
+          <QuestionTip
+            ml={1}
+            label={t('publish:qpm_tips')}
+            data-testid="app-detail-publish-components-basic-info-question-tip-1"
+          ></QuestionTip>
         </FormLabel>
         <Input
           max={1000}
@@ -46,14 +65,20 @@ function BasicInfo({
             valueAsNumber: true,
             required: t('publish:qpm_is_empty')
           })}
+          data-testid="app-detail-publish-components-basic-info-input-el-2"
         />
       </Flex>
-      <Flex alignItems={'center'}>
-        <FormLabel flex={'0 0 6.25rem'} alignItems={'center'}>
+      <Flex alignItems={'center'} data-testid="app-detail-publish-components-basic-info-flex-4">
+        <FormLabel
+          flex={'0 0 6.25rem'}
+          alignItems={'center'}
+          data-testid="app-detail-publish-components-basic-info-form-label-3"
+        >
           {t('common:support.outlink.Max usage points')}
           <QuestionTip
             ml={1}
             label={t('common:support.outlink.Max usage points tip')}
+            data-testid="app-detail-publish-components-basic-info-question-tip-2"
           ></QuestionTip>
         </FormLabel>
         <Input
@@ -63,10 +88,15 @@ function BasicInfo({
             valueAsNumber: true,
             required: true
           })}
+          data-testid="app-detail-publish-components-basic-info-input-el-3"
         />
       </Flex>
-      <Flex alignItems={'center'}>
-        <FormLabel flex={'0 0 6.25rem'} alignItems={'center'}>
+      <Flex alignItems={'center'} data-testid="app-detail-publish-components-basic-info-flex-5">
+        <FormLabel
+          flex={'0 0 6.25rem'}
+          alignItems={'center'}
+          data-testid="app-detail-publish-components-basic-info-form-label-4"
+        >
           {t('common:expired_time')}
         </FormLabel>
         <DateTimePicker
@@ -74,6 +104,7 @@ function BasicInfo({
           onChange={(date) => {
             setValue('limit.expiredTime', date || undefined);
           }}
+          data-testid="app-detail-publish-components-basic-info-datetimepicker-el-1"
         />
       </Flex>
     </Flex>

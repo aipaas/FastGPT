@@ -74,32 +74,38 @@ const LogActionsBar: React.FC<LogActionsBarProps> = ({
   );
 
   return (
-    <Flex alignItems={'center'} gap={2}>
+    <Flex alignItems={'center'} gap={2} data-testid="app-detail-logs-log-actions-bar-flex-1">
       {showSyncPopover && (
         <SyncLogKeysPopover
           appId={appId}
           logKeys={logKeys}
           setLogKeys={setLogKeys}
-          teamLogKeys={
-            teamLogKeys?.logKeys?.length ? teamLogKeys?.logKeys : DefaultAssistantLogKey
-          }
+          teamLogKeys={teamLogKeys?.logKeys?.length ? teamLogKeys?.logKeys : DefaultAssistantLogKey}
           fetchLogKeys={fetchLogKeys}
+          data-testid="app-detail-logs-log-actions-bar-synclogkeyspopover-popover-1"
         />
       )}
       <LogKeysConfigPopover
         logKeysList={logKeys}
         setLogKeysList={setLogKeys}
         isAssistant={isAssistant}
+        data-testid="app-detail-logs-log-actions-bar-logkeysconfigpopover-popover"
       />
       <PopoverConfirm
         Trigger={
-          <Button h="36px" rounded="4px" variant={'whiteBase'}>
+          <Button
+            h="36px"
+            rounded="4px"
+            variant={'whiteBase'}
+            data-testid="app-detail-logs-log-actions-bar-button-el-1"
+          >
             {t('common:Export')}
           </Button>
         }
         showCancel
         content={t('app:logs_export_confirm_tip', { total: exportTotal })}
         onConfirm={handleExportLogs}
+        data-testid="app-detail-logs-log-actions-bar-tcommon-export-popover"
       />
     </Flex>
   );

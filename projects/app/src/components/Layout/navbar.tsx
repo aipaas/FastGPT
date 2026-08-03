@@ -134,13 +134,19 @@ const Navbar = ({ unread }: { unread: number }) => {
       userSelect={'none'}
       pb={2}
       bg={isDashboardPage ? 'myGray.50' : isAppDetailPage ? 'myGray.25' : 'transparent'}
+      data-testid="layout-navbar-flex-1"
     >
       {/* logo */}
-      <Box flex={'0 0 auto'} mb={3}>
-        <MyImage w={9} h={9} src={feConfigs?.systemLogo ? feConfigs.systemLogo : LOGO_ICON} />
+      <Box flex={'0 0 auto'} mb={3} data-testid="layout-navbar-box-1">
+        <MyImage
+          w={9}
+          h={9}
+          src={feConfigs?.systemLogo ? feConfigs.systemLogo : LOGO_ICON}
+          data-testid="layout-navbar-image-1"
+        />
       </Box>
       {/* 导航列表 */}
-      <Box flex={1}>
+      <Box flex={1} data-testid="layout-navbar-box-2">
         {navbarList.map((item) => {
           const isActive = item.activeLink.includes(router.pathname);
 
@@ -171,6 +177,7 @@ const Navbar = ({ unread }: { unread: number }) => {
                     }
                   }
                 : {})}
+              data-testid="layout-navbar-box-3"
             >
               <MyIcon
                 {...(isActive
@@ -184,6 +191,7 @@ const Navbar = ({ unread }: { unread: number }) => {
                     })}
                 width={'24px'}
                 height={'24px'}
+                data-testid="layout-navbar-icon-1"
               />
               <Box
                 fontSize={'12px'}
@@ -191,6 +199,7 @@ const Navbar = ({ unread }: { unread: number }) => {
                 mt={'5px'}
                 lineHeight={1}
                 color={isActive ? 'primary.700' : 'myGray.500'}
+                data-testid="layout-navbar-box-4"
               >
                 {item.label}
               </Box>
@@ -200,7 +209,7 @@ const Navbar = ({ unread }: { unread: number }) => {
       </Box>
 
       {unread > 0 && (
-        <Box>
+        <Box data-testid="layout-navbar-box-5">
           <Link
             as={NextLink}
             {...itemStyles}
@@ -210,9 +219,15 @@ const Navbar = ({ unread }: { unread: number }) => {
             mb={0}
             color={'myGray.500'}
             height={'48px'}
+            data-testid="layout-navbar-link-1"
           >
-            <Badge count={unread}>
-              <MyIcon name={'support/user/informLight'} width={'22px'} height={'22px'} />
+            <Badge count={unread} data-testid="layout-navbar-badge-1">
+              <MyIcon
+                name={'support/user/informLight'}
+                width={'22px'}
+                height={'22px'}
+                data-testid="layout-navbar-icon-2"
+              />
             </Badge>
           </Link>
         </Box>
@@ -221,7 +236,12 @@ const Navbar = ({ unread }: { unread: number }) => {
       {feConfigs?.navbarItems
         ?.filter((item) => item.isActive)
         .map((item) => (
-          <MyTooltip key={item.id} label={item.name} placement={'right-end'}>
+          <MyTooltip
+            key={item.id}
+            label={item.name}
+            placement={'right-end'}
+            data-testid="layout-navbar-tooltip-1"
+          >
             <Link
               as={NextLink}
               href={item.url}
@@ -231,14 +251,32 @@ const Navbar = ({ unread }: { unread: number }) => {
               mt={0}
               color={'myGray.400'}
               height={'48px'}
+              data-testid="layout-navbar-link-2"
             >
-              <Avatar src={item.avatar} borderRadius={'md'} width={'26px'} height={'26px'} />
+              <Avatar
+                src={item.avatar}
+                borderRadius={'md'}
+                width={'26px'}
+                height={'26px'}
+                data-testid="layout-navbar-avatar-1"
+              />
             </Link>
           </MyTooltip>
         ))}
 
-      <Box flex={'0 0 auto'} mb={4} cursor={'pointer'} onClick={() => router.push('/account/info')}>
-        <Avatar w={9} src={userInfo?.avatar} borderRadius={'50%'} />
+      <Box
+        flex={'0 0 auto'}
+        mb={4}
+        cursor={'pointer'}
+        onClick={() => router.push('/account/info')}
+        data-testid="layout-navbar-box-6"
+      >
+        <Avatar
+          w={9}
+          src={userInfo?.avatar}
+          borderRadius={'50%'}
+          data-testid="layout-navbar-avatar-2"
+        />
       </Box>
     </Flex>
   );

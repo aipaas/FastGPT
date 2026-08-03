@@ -72,10 +72,21 @@ const NodeTemplateListHeader = ({
     setSelectedTagIds;
 
   return (
-    <Box px={'5'} mb={showToolTag ? 0.5 : 2} whiteSpace={'nowrap'} overflow={'hidden'}>
+    <Box
+      px={'5'}
+      mb={showToolTag ? 0.5 : 2}
+      whiteSpace={'nowrap'}
+      overflow={'hidden'}
+      data-testid="app-detail-workflow-components-flow-components-node-template"
+    >
       {/* Tabs */}
-      <Flex flex={'1 0 0'} alignItems={'center'} gap={2}>
-        <Box flex={'1 0 0'}>
+      <Flex
+        flex={'1 0 0'}
+        alignItems={'center'}
+        gap={2}
+        data-testid="app-detail-workflow-components-flow-components-node-tem-2"
+      >
+        <Box flex={'1 0 0'} data-testid="app-detail-workflow-components-flow-components-node-tem-3">
           <FillRowTabs<TemplateTypeEnum>
             list={[
               {
@@ -119,7 +130,14 @@ const NodeTemplateListHeader = ({
         {!isPopover && (
           <IconButton
             size={'sm'}
-            icon={<MyIcon name={'common/backFill'} w={'14px'} color={'myGray.600'} />}
+            icon={
+              <MyIcon
+                name={'common/backFill'}
+                w={'14px'}
+                color={'myGray.600'}
+                data-testid="app-detail-workflow-components-flow-components-node-tem-4"
+              />
+            }
             bg={'myGray.100'}
             _hover={{
               bg: 'myGray.200',
@@ -130,15 +148,35 @@ const NodeTemplateListHeader = ({
             variant={'grayBase'}
             aria-label={''}
             onClick={onClose}
+            data-testid="app-detail-workflow-components-flow-components-node-tem-5"
           />
         )}
       </Flex>
       {/* Search */}
       {templateType !== TemplateTypeEnum.basic && (
-        <Flex mt={2} alignItems={'center'} h={isPopover ? 8 : 10}>
-          <InputGroup h={'full'}>
-            <InputLeftElement h={'full'} alignItems={'center'} display={'flex'}>
-              <MyIcon name={'common/searchLight'} w={'16px'} color={'myGray.500'} ml={3} />
+        <Flex
+          mt={2}
+          alignItems={'center'}
+          h={isPopover ? 8 : 10}
+          data-testid="app-detail-workflow-components-flow-components-node-tem-6"
+        >
+          <InputGroup
+            h={'full'}
+            data-testid="app-detail-workflow-components-flow-components-node-tem-7"
+          >
+            <InputLeftElement
+              h={'full'}
+              alignItems={'center'}
+              display={'flex'}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-8"
+            >
+              <MyIcon
+                name={'common/searchLight'}
+                w={'16px'}
+                color={'myGray.500'}
+                ml={3}
+                data-testid="app-detail-workflow-components-flow-components-node-tem-9"
+              />
             </InputLeftElement>
             <Input
               h={'full'}
@@ -150,9 +188,10 @@ const NodeTemplateListHeader = ({
               }
               value={searchKey}
               onChange={(e) => setSearchKey(e.target.value)}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-10"
             />
           </InputGroup>
-          <Box flex={1} />
+          <Box flex={1} data-testid="app-detail-workflow-components-flow-components-node-tem-11" />
           {!isPopover &&
             (templateType === TemplateTypeEnum.myTools ||
               templateType === TemplateTypeEnum.agent) && (
@@ -172,9 +211,16 @@ const NodeTemplateListHeader = ({
                 }}
                 gap={1}
                 ml={4}
+                data-testid="app-detail-workflow-components-flow-components-node-tem-12"
               >
-                <Box>{t('common:create')}</Box>
-                <MyIcon name={'common/rightArrowLight'} w={'0.8rem'} />
+                <Box data-testid="app-detail-workflow-components-flow-components-node-tem-13">
+                  {t('common:create')}
+                </Box>
+                <MyIcon
+                  name={'common/rightArrowLight'}
+                  w={'0.8rem'}
+                  data-testid="app-detail-workflow-components-flow-components-node-tem-14"
+                />
               </Flex>
             )}
           {templateType === TemplateTypeEnum.systemTools && (
@@ -187,9 +233,19 @@ const NodeTemplateListHeader = ({
               onClick={() => router.push('/dashboard/systemTool')}
               gap={1}
               ml={4}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-15"
             >
-              <Box fontSize={'sm'}>{t('app:find_more_tools')}</Box>
-              <MyIcon name={'common/rightArrowLight'} w={'0.9rem'} />
+              <Box
+                fontSize={'sm'}
+                data-testid="app-detail-workflow-components-flow-components-node-tem-16"
+              >
+                {t('app:find_more_tools')}
+              </Box>
+              <MyIcon
+                name={'common/rightArrowLight'}
+                w={'0.9rem'}
+                data-testid="app-detail-workflow-components-flow-components-node-tem-17"
+              />
             </Flex>
           )}
         </Flex>
@@ -198,19 +254,29 @@ const NodeTemplateListHeader = ({
       {templateType === TemplateTypeEnum.systemTools &&
         selectedTagIds !== undefined &&
         setSelectedTagIds && (
-          <Box mt={2}>
+          <Box mt={2} data-testid="app-detail-workflow-components-flow-components-node-tem-18">
             <ToolTagFilterBox
               tags={toolTags}
               selectedTagIds={selectedTagIds}
               onTagSelect={setSelectedTagIds}
               size={isPopover ? 'sm' : 'base'}
+              data-testid="app-detail-workflow-components-flow-components-node-tem-19"
             />
           </Box>
         )}
       {/* paths */}
       {templateType !== TemplateTypeEnum.basic && !searchKey && parentId && (
-        <Flex alignItems={'center'} mt={2}>
-          <FolderPath paths={paths} FirstPathDom={null} onClick={onUpdateParentId} />
+        <Flex
+          alignItems={'center'}
+          mt={2}
+          data-testid="app-detail-workflow-components-flow-components-node-tem-20"
+        >
+          <FolderPath
+            paths={paths}
+            FirstPathDom={null}
+            onClick={onUpdateParentId}
+            data-testid="app-detail-workflow-components-flow-components-node-tem-21"
+          />
         </Flex>
       )}
     </Box>

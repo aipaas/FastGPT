@@ -173,21 +173,40 @@ const AccountContainer = ({
 
   return (
     <>
-      {isPc && <DashboardNavbar isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} />}
+      {isPc && (
+        <DashboardNavbar
+          isCollapsed={isCollapsed}
+          setIsCollapsed={setIsCollapsed}
+          data-testid="account-account-container-dashboardnavbar-el-1"
+        />
+      )}
       <Flex
         h={'100%'}
         pl={isPc ? sidebarWidth : 0}
         position={'relative'}
         transition="padding-left 0.2s ease"
         direction={'column'}
+        data-testid="account-account-container-flex-1"
       >
-        <BgDecoration />
+        <BgDecoration data-testid="account-account-container-bgdecoration-el-1" />
         {header && (
-          <Box px={4} h={'64px'} flexShrink={0} display={'flex'} alignItems={'center'}>
+          <Box
+            px={4}
+            h={'64px'}
+            flexShrink={0}
+            display={'flex'}
+            alignItems={'center'}
+            data-testid="account-account-container-box-1"
+          >
             {header}
           </Box>
         )}
-        <Box flex={'1 0 0'} overflow={'hidden'} position={'relative'}>
+        <Box
+          flex={'1 0 0'}
+          overflow={'hidden'}
+          position={'relative'}
+          data-testid="account-account-container-box-2"
+        >
           <PageContainer
             isLoading={isLoading}
             {...(wrapperContainerProps ? wrapperContainerProps : {})}
@@ -198,14 +217,21 @@ const AccountContainer = ({
               ml: 4,
               ...containerInsertProps
             }}
+            data-testid="account-account-container-pagecontainer-container-1"
           >
-            <Flex flexDirection={'column'} h={'100%'} pt={[4, 0]}>
+            <Flex
+              flexDirection={'column'}
+              h={'100%'}
+              pt={[4, 0]}
+              data-testid="account-account-container-flex-2"
+            >
               {!isPc && (
-                <Box mb={3}>
+                <Box mb={3} data-testid="account-account-container-box-3">
                   <LightRowTabs<TabEnum>
                     m={'auto'}
                     w={'100%'}
                     size={'sm'}
+                    testIdPrefix="account-tab"
                     list={tabList.map((item) => ({
                       value: item.value,
                       label: item.label
@@ -215,11 +241,17 @@ const AccountContainer = ({
                   />
                 </Box>
               )}
-              <Box flex={'1 0 0'} h={'100%'} pb={[4, 0]} overflow={'auto'}>
+              <Box
+                flex={'1 0 0'}
+                h={'100%'}
+                pb={[4, 0]}
+                overflow={'auto'}
+                data-testid="account-account-container-box-4"
+              >
                 {children}
               </Box>
             </Flex>
-            <ConfirmModal />
+            <ConfirmModal data-testid="account-account-container-confirm-modal-1" />
           </PageContainer>
         </Box>
       </Flex>

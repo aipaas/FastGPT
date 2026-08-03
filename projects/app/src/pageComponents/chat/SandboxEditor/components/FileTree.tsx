@@ -82,16 +82,30 @@ const FileTree = ({
           align="center"
           fontSize="12px"
           color={isActive ? 'myGray.600' : 'myGray.600'}
+          data-testid="chat-sandbox-editor-components-file-tree-flex-1"
         >
-          <Flex justify="center" align="center" w="16px" h="16px">
+          <Flex
+            justify="center"
+            align="center"
+            w="16px"
+            h="16px"
+            data-testid="chat-sandbox-editor-components-file-tree-flex-2"
+          >
             {shouldShowArrow ? (
               isLoading ? (
-                <Spinner size="xs" color="primary.400" w="12px" h="12px" />
+                <Spinner
+                  size="xs"
+                  color="primary.400"
+                  w="12px"
+                  h="12px"
+                  data-testid="chat-sandbox-editor-components-file-tree-spinner-1"
+                />
               ) : (
                 <MyIcon
                   name={isExpanded ? 'core/chat/chevronDown' : 'core/chat/chevronRight'}
                   w="16px"
                   color="myGray.500"
+                  data-testid="chat-sandbox-editor-components-file-tree-icon-1"
                 />
               )
             ) : null}
@@ -102,6 +116,7 @@ const FileTree = ({
             name={node.type === 'directory' ? 'common/folderFill' : getIconByFilename(node.name)}
             w="16px"
             color={node.type === 'directory' ? '#EF7623' : 'myGray.600'}
+            data-testid="chat-sandbox-editor-components-file-tree-icon-2"
           />
           <Text
             flex={1}
@@ -111,6 +126,7 @@ const FileTree = ({
             textOverflow="ellipsis"
             fontWeight={isActive ? '600' : '400'}
             letterSpacing="0.5px"
+            data-testid="chat-sandbox-editor-components-file-tree-text-1"
           >
             {node.name}
           </Text>
@@ -129,11 +145,20 @@ const FileTree = ({
       bg="myGray.25"
       display="flex"
       flexDirection="column"
+      data-testid="chat-sandbox-editor-components-file-tree-box-1"
     >
-      <Box p={3}>
-        <InputGroup size="sm">
-          <InputLeftElement h="32px">
-            <MyIcon name="common/searchLight" w="16px" color="myGray.500" />
+      <Box p={3} data-testid="chat-sandbox-editor-components-file-tree-box-2">
+        <InputGroup size="sm" data-testid="chat-sandbox-editor-components-file-tree-input-group-1">
+          <InputLeftElement
+            h="32px"
+            data-testid="chat-sandbox-editor-components-file-tree-inputleftelement-in"
+          >
+            <MyIcon
+              name="common/searchLight"
+              w="16px"
+              color="myGray.500"
+              data-testid="chat-sandbox-editor-components-file-tree-commonsearch-light-"
+            />
           </InputLeftElement>
           <Input
             placeholder={t('chat:sandbox_search_files')}
@@ -145,12 +170,24 @@ const FileTree = ({
             borderRadius="6px"
             borderColor="myGray.200"
             _placeholder={{ color: 'myGray.500' }}
+            data-testid="chat-sandbox-editor-components-file-tree-input-1"
           />
         </InputGroup>
       </Box>
 
-      <Box flex={1} overflowY="auto" overflowX="hidden" px={2}>
-        <VStack align="stretch" spacing="0" pb={2}>
+      <Box
+        flex={1}
+        overflowY="auto"
+        overflowX="hidden"
+        px={2}
+        data-testid="chat-sandbox-editor-components-file-tree-box-3"
+      >
+        <VStack
+          align="stretch"
+          spacing="0"
+          pb={2}
+          data-testid="chat-sandbox-editor-components-file-tree-vstack-1"
+        >
           {filteredTree.map(renderTreeNode)}
         </VStack>
       </Box>
@@ -162,7 +199,13 @@ const FileTree = ({
         color={'primary.700'}
         fontSize={'12px'}
         fontWeight={'500'}
-        leftIcon={<MyIcon name="common/downloadLine" w="16px" />}
+        leftIcon={
+          <MyIcon
+            name="common/downloadLine"
+            w="16px"
+            data-testid="chat-sandbox-editor-components-file-tree-commondownload-line"
+          />
+        }
         isLoading={downloadingWorkspace}
         onClick={downloadWorkspace}
         display={'flex'}
@@ -176,6 +219,7 @@ const FileTree = ({
             bg: 'myGray.150'
           }
         }}
+        data-testid="chat-sandbox-editor-components-file-tree-download-workspace-"
       >
         {t('chat:download_all_files')}
       </Button>

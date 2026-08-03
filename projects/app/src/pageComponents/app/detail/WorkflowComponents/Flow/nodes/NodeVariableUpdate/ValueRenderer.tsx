@@ -60,6 +60,7 @@ const ValueRenderer: React.FC<ValueRendererProps> = (props) => {
         variable={value}
         valueType={valueType}
         onSelect={(v) => onChange({ value: v })}
+        data-testid="app-detail-workflow-components-flow-nodes-node-variable-23"
       />
     );
   }
@@ -74,6 +75,7 @@ const ValueRenderer: React.FC<ValueRendererProps> = (props) => {
         variables={variables}
         variableLabels={variableLabels}
         onChange={onChange}
+        data-testid="app-detail-workflow-components-flow-nodes-node-variable-24"
       />
     );
   }
@@ -92,6 +94,7 @@ const ValueRenderer: React.FC<ValueRendererProps> = (props) => {
           if ('value' in patch) next.value = ['', patch.value] as ReferenceValueType;
           onChange(next);
         }}
+        data-testid="app-detail-workflow-components-flow-nodes-node-variable-25"
       />
     );
   }
@@ -103,6 +106,7 @@ const ValueRenderer: React.FC<ValueRendererProps> = (props) => {
         onChange={(m) =>
           onChange({ booleanMode: m, value: ['', m !== 'false'] as unknown as ReferenceValueType })
         }
+        data-testid="app-detail-workflow-components-flow-nodes-node-variable-26"
       />
     );
   }
@@ -131,6 +135,7 @@ const ValueRenderer: React.FC<ValueRendererProps> = (props) => {
       variableLabels={variableLabels}
       value={value?.[1]}
       onChange={(v: unknown) => onChange({ value: ['', v] as ReferenceValueType })}
+      data-testid="app-detail-workflow-components-flow-nodes-node-variable-27"
     />
   );
 };

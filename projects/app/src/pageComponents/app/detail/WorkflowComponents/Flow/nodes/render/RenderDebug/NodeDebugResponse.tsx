@@ -42,18 +42,31 @@ const RenderUserFormInteractive = function RenderFormInput({
   }, [interactive.params.inputForm]);
 
   return (
-    <Box className="nodrag" px={4} py={4} bg="white" borderRadius="md">
+    <Box
+      className="nodrag"
+      px={4}
+      py={4}
+      bg="white"
+      borderRadius="md"
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-debu"
+    >
       <FormInputComponent
         defaultValues={defaultValues}
         interactiveParams={interactive.params}
         SubmitButton={({ onSubmit }) => (
           <Button
-            leftIcon={<MyIcon name="core/workflow/debugNext" />}
+            leftIcon={
+              <MyIcon
+                name="core/workflow/debugNext"
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-2"
+              />
+            }
             onClick={() =>
               onSubmit((data) => {
                 onNext(JSON.stringify(data));
               })()
             }
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-3"
           >
             {t('common:next_step')}
           </Button>
@@ -138,9 +151,25 @@ const NodeDebugResponse = ({ nodeId, debugResult }: NodeDebugResponseProps) => {
   return !!debugResult && !!statusData ? (
     <>
       {/* Status header */}
-      <Flex px={3} bg={statusData.bg} borderTopRadius={'md'} py={3}>
-        <MyIcon name={statusData.icon as any} w={'16px'} mr={2} />
-        <Box color={'myGray.900'} fontWeight={'bold'} flex={'1 0 0'}>
+      <Flex
+        px={3}
+        bg={statusData.bg}
+        borderTopRadius={'md'}
+        py={3}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-4"
+      >
+        <MyIcon
+          name={statusData.icon as any}
+          w={'16px'}
+          mr={2}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-5"
+        />
+        <Box
+          color={'myGray.900'}
+          fontWeight={'bold'}
+          flex={'1 0 0'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-6"
+        >
           {statusData.text}
         </Box>
 
@@ -160,6 +189,7 @@ const NodeDebugResponse = ({ nodeId, debugResult }: NodeDebugResponseProps) => {
                 }
               })
             }
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-7"
           >
             {debugResult.showResult
               ? t('common:core.workflow.debug.Hide result')
@@ -178,11 +208,28 @@ const NodeDebugResponse = ({ nodeId, debugResult }: NodeDebugResponseProps) => {
           w={'420px'}
           maxH={'max(100%,500px)'}
           border={'base'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-8"
         >
           {/* Status header */}
-          <Flex h={'54x'} px={3} py={3} alignItems={'center'}>
-            <MyIcon mr={1} name={'core/workflow/debugResult'} w={'20px'} color={'primary.600'} />
-            <Box fontWeight={'bold'} flex={'1'}>
+          <Flex
+            h={'54x'}
+            px={3}
+            py={3}
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-9"
+          >
+            <MyIcon
+              mr={1}
+              name={'core/workflow/debugResult'}
+              w={'20px'}
+              color={'primary.600'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-10"
+            />
+            <Box
+              fontWeight={'bold'}
+              flex={'1'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-11"
+            >
               {t('common:core.workflow.debug.Run result')}
             </Box>
             {workflowDebugData?.entryNodeIds.length !== 0 && (
@@ -190,7 +237,13 @@ const NodeDebugResponse = ({ nodeId, debugResult }: NodeDebugResponseProps) => {
                 Trigger={
                   <Button
                     size={'sm'}
-                    leftIcon={<MyIcon name={'core/chat/stopSpeech'} w={'16px'} />}
+                    leftIcon={
+                      <MyIcon
+                        name={'core/chat/stopSpeech'}
+                        w={'16px'}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-render-12"
+                      />
+                    }
                     variant={'whiteDanger'}
                   >
                     {t('common:core.workflow.Stop debug')}
@@ -210,16 +263,29 @@ const NodeDebugResponse = ({ nodeId, debugResult }: NodeDebugResponseProps) => {
                     <Button
                       ml={2}
                       size={'sm'}
-                      leftIcon={<MyIcon name={'core/workflow/debugNext'} w={'16px'} />}
+                      leftIcon={
+                        <MyIcon
+                          name={'core/workflow/debugNext'}
+                          w={'16px'}
+                          data-testid="app-detail-workflow-components-flow-nodes-render-render-13"
+                        />
+                      }
                       variant={'primary'}
                       onClick={() => onNextNodeDebug(workflowDebugData)}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-14"
                     >
                       {t('common:next_step')}
                     </Button>
                   )}
                 {workflowDebugData?.entryNodeIds &&
                   workflowDebugData?.entryNodeIds.length === 0 && (
-                    <Button ml={2} size={'sm'} variant={'primary'} onClick={onStopNodeDebug}>
+                    <Button
+                      ml={2}
+                      size={'sm'}
+                      variant={'primary'}
+                      onClick={onStopNodeDebug}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-15"
+                    >
                       {t('common:core.workflow.debug.Done')}
                     </Button>
                   )}
@@ -228,24 +294,45 @@ const NodeDebugResponse = ({ nodeId, debugResult }: NodeDebugResponseProps) => {
           </Flex>
           {/* Response list */}
           {debugResult.status !== 'skipped' && (
-            <Box borderTop={'base'} mt={1} overflowY={'auto'} minH={'250px'}>
+            <Box
+              borderTop={'base'}
+              mt={1}
+              overflowY={'auto'}
+              minH={'250px'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-16"
+            >
               {!debugResult.message && !response && !interactive && (
-                <EmptyTip text={t('common:core.workflow.debug.Not result')} pt={2} pb={5} />
+                <EmptyTip
+                  text={t('common:core.workflow.debug.Not result')}
+                  pt={2}
+                  pb={5}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-17"
+                />
               )}
               {debugResult.message && (
-                <Box color={'red.600'} px={3} py={4}>
+                <Box
+                  color={'red.600'}
+                  px={3}
+                  py={4}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-18"
+                >
                   {debugResult.message}
                 </Box>
               )}
               {interactive && onNextInteractive && (
                 <>
                   {interactive.type === 'userSelect' && (
-                    <Box px={4} py={3}>
+                    <Box
+                      px={4}
+                      py={3}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-19"
+                    >
                       <SelectOptionsComponent
                         interactiveParams={interactive.params}
                         onSelect={(val) => {
                           onNextInteractive(val);
                         }}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-render-20"
                       />
                     </Box>
                   )}
@@ -253,11 +340,17 @@ const NodeDebugResponse = ({ nodeId, debugResult }: NodeDebugResponseProps) => {
                     <RenderUserFormInteractive
                       interactive={interactive}
                       onNext={onNextInteractive}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-21"
                     />
                   )}
                 </>
               )}
-              {response && <WholeResponseContent activeModule={response} />}
+              {response && (
+                <WholeResponseContent
+                  activeModule={response}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-22"
+                />
+              )}
             </Box>
           )}
         </Card>

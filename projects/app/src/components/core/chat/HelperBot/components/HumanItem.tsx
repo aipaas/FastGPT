@@ -41,8 +41,15 @@ const HumanItem = ({ chat }: { chat: UserChatItemType }) => {
           display: 'flex'
         }
       }}
+      data-testid="core-chat-helper-bot-components-human-item-flex-1"
     >
-      <Flex alignItems={'flex-start'} justifyContent={'flex-end'} gap={2} w={'100%'}>
+      <Flex
+        alignItems={'flex-start'}
+        justifyContent={'flex-end'}
+        gap={2}
+        w={'100%'}
+        data-testid="core-chat-helper-bot-components-human-item-flex-2"
+      >
         <Box
           px={4}
           py={3}
@@ -50,32 +57,46 @@ const HumanItem = ({ chat }: { chat: UserChatItemType }) => {
           maxW={['calc(80% - 25px)', 'calc(80% - 40px)']}
           order={0}
           {...styleMap}
+          data-testid="core-chat-helper-bot-components-human-item-box-1"
         >
-          <Flex flexDirection={'column'} gap={4}>
-            {files.length > 0 && <FileBlock files={files} />}
+          <Flex
+            flexDirection={'column'}
+            gap={4}
+            data-testid="core-chat-helper-bot-components-human-item-flex-3"
+          >
+            {files.length > 0 && (
+              <FileBlock
+                files={files}
+                data-testid="core-chat-helper-bot-components-human-item-fileblock-el-1"
+              />
+            )}
             {text && (
-              <Box whiteSpace={'pre-wrap'} wordBreak={'break-word'}>
+              <Box
+                whiteSpace={'pre-wrap'}
+                wordBreak={'break-word'}
+                data-testid="core-chat-helper-bot-components-human-item-box-2"
+              >
                 {text}
               </Box>
             )}
           </Flex>
         </Box>
-        {/* <ChatAvatar type={ChatRoleEnum.Human} src={humanAvatar} /> */}
+        {/* <ChatAvatar type={ChatRoleEnum.Human} src={humanAvatar}  data-testid="core-chat-helper-bot-components-human-item-chatavatar-el-1"/> */}
       </Flex>
       {/* Controller */}
-      <Flex h={'26px'} mt={1}>
-        {/* <Flex className="controler" display={['flex', 'none']} alignItems={'center'} gap={1}>
-          <MyTooltip label={t('common:Copy')}>
-            <MyIconButton icon="copy" color={'myGray.500'} onClick={() => copyData(text ?? '')} />
+      <Flex h={'26px'} mt={1} data-testid="core-chat-helper-bot-components-human-item-flex-4">
+        {/* <Flex className="controler" display={['flex', 'none']} alignItems={'center'} gap={1} data-testid="core-chat-helper-bot-components-human-item-flex-5">
+          <MyTooltip label={t('common:Copy')} data-testid="core-chat-helper-bot-components-human-item-tooltip-1">
+            <MyIconButton icon="copy" color={'myGray.500'} onClick={() => copyData(text ?? '')}  data-testid="core-chat-helper-bot-components-human-item-copy-icon-btn"/>
           </MyTooltip>
-          <MyTooltip label={t('common:Delete')}>
+          <MyTooltip label={t('common:Delete')} data-testid="core-chat-helper-bot-components-human-item-tooltip-2">
             <MyIconButton
               icon="delete"
               color={'myGray.500'}
               hoverColor={'red.600'}
               hoverBg={'red.50'}
               onClick={() => copyData(text ?? '')}
-            />
+             data-testid="core-chat-helper-bot-components-human-item-delete-icon-btn"/>
           </MyTooltip>
         </Flex> */}
       </Flex>

@@ -119,15 +119,33 @@ const DimensionEdit = () => {
   };
 
   if (isLoading || isFetching) {
-    return <DashboardContainer>{() => <Loading fixed={false} />}</DashboardContainer>;
+    return (
+      <DashboardContainer data-testid="dashboard-evaluation-dimension-edit-dashboardcontainer-">
+        {() => (
+          <Loading fixed={false} data-testid="dashboard-evaluation-dimension-edit-loading-1" />
+        )}
+      </DashboardContainer>
+    );
   }
 
   if (!dimensionData) {
     return (
-      <DashboardContainer>
+      <DashboardContainer data-testid="dashboard-evaluation-dimension-edit-dashboardcontainer--1">
         {() => (
-          <MyBox h={'100%'} px={6} py={4} bg={'white'} overflow={'auto'}>
-            <Flex justify="center" align="center" h="200px">
+          <MyBox
+            h={'100%'}
+            px={6}
+            py={4}
+            bg={'white'}
+            overflow={'auto'}
+            data-testid="dashboard-evaluation-dimension-edit-box-1"
+          >
+            <Flex
+              justify="center"
+              align="center"
+              h="200px"
+              data-testid="dashboard-evaluation-dimension-edit-flex-1"
+            >
               {t('dashboard_evaluation:dimension_data_not_exist')}
             </Flex>
           </MyBox>
@@ -137,31 +155,62 @@ const DimensionEdit = () => {
   }
 
   return (
-    <DashboardContainer>
+    <DashboardContainer data-testid="dashboard-evaluation-dimension-edit-dashboardcontainer--2">
       {() => (
-        <MyBox h={'100%'} px={6} py={4} bg={'white'} overflow={'auto'}>
+        <MyBox
+          h={'100%'}
+          px={6}
+          py={4}
+          bg={'white'}
+          overflow={'auto'}
+          data-testid="dashboard-evaluation-dimension-edit-box-2"
+        >
           <Button
             onClick={() => router.push('/dashboard/evaluation?evaluationTab=dimensions')}
             variant={'whitePrimary'}
-            leftIcon={<MyIcon name={'common/backFill'} w={4} />}
+            leftIcon={
+              <MyIcon
+                name={'common/backFill'}
+                w={4}
+                data-testid="dashboard-evaluation-dimension-edit-icon-1"
+              />
+            }
+            data-testid="dashboard-evaluation-dimension-edit-btn-1"
           >
             {t('dashboard_evaluation:dimension_back')}
           </Button>
-          <VStack gap={4} align="stretch" maxW={['90vw', '800px']} mx="auto">
+          <VStack
+            gap={4}
+            align="stretch"
+            maxW={['90vw', '800px']}
+            mx="auto"
+            data-testid="dashboard-evaluation-dimension-edit-vstack-1"
+          >
             <EditForm
               defaultValues={dimensionData}
               onSubmit={onSubmit}
               onValidationChange={handleValidationChange}
+              data-testid="dashboard-evaluation-dimension-edit-editform-form-1"
             />
           </VStack>
-          <Flex maxW={['90vw', '800px']} mx="auto">
-            <Flex w={'100%'} justifyContent={'flex-end'} pt={8}>
+          <Flex
+            maxW={['90vw', '800px']}
+            mx="auto"
+            data-testid="dashboard-evaluation-dimension-edit-flex-2"
+          >
+            <Flex
+              w={'100%'}
+              justifyContent={'flex-end'}
+              pt={8}
+              data-testid="dashboard-evaluation-dimension-edit-flex-3"
+            >
               <Button
                 h={9}
                 mr={3}
                 variant={'outline'}
                 isDisabled={!isFormValid}
                 onClick={handleTestRun}
+                data-testid="dashboard-evaluation-dimension-edit-test-run-btn"
               >
                 {t('dashboard_evaluation:dimension_test_run')}
               </Button>
@@ -171,13 +220,19 @@ const DimensionEdit = () => {
                 form="evaluation-dimension-form"
                 isDisabled={!isFormValid}
                 isLoading={isUpdating}
+                data-testid="dashboard-evaluation-dimension-edit-button-el-1"
               >
                 {t('dashboard_evaluation:dimension_save')}
               </Button>
             </Flex>
           </Flex>
 
-          <TestRun isOpen={isTestRunOpen} onClose={handleCloseTestRun} formData={currentFormData} />
+          <TestRun
+            isOpen={isTestRunOpen}
+            onClose={handleCloseTestRun}
+            formData={currentFormData}
+            data-testid="dashboard-evaluation-dimension-edit-testrun-el-1"
+          />
         </MyBox>
       )}
     </DashboardContainer>

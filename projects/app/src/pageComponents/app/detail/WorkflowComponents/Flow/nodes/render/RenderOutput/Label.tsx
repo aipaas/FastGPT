@@ -20,7 +20,10 @@ const OutputLabel = ({ nodeId, output }: { nodeId: string; output: FlowNodeOutpu
   const onChangeNode = useContextSelector(WorkflowActionsContext, (v) => v.onChangeNode);
 
   return (
-    <Box position={'relative'}>
+    <Box
+      position={'relative'}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-339"
+    >
       <Flex
         className="nodrag"
         cursor={'default'}
@@ -32,21 +35,39 @@ const OutputLabel = ({ nodeId, output }: { nodeId: string; output: FlowNodeOutpu
               flexDirection: 'row-reverse'
             }
           : {})}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-340"
       >
         <Box
           position={'relative'}
           mr={1}
           ml={output.type === FlowNodeOutputTypeEnum.source ? 1 : 0}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-341"
         >
           {t(label as any)}
         </Box>
-        {description && <QuestionTip ml={1} label={t(description as any)} />}
-        <ValueTypeLabel valueType={valueType} valueDesc={valueDesc} />
+        {description && (
+          <QuestionTip
+            ml={1}
+            label={t(description as any)}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-342"
+          />
+        )}
+        <ValueTypeLabel
+          valueType={valueType}
+          valueDesc={valueDesc}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-343"
+        />
 
         {output.deprecated && (
           <>
-            <Box flex={'1'} />
-            <MyTooltip label={t('app:Click_to_delete_this_field')}>
+            <Box
+              flex={'1'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-344"
+            />
+            <MyTooltip
+              label={t('app:Click_to_delete_this_field')}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-345"
+            >
               <Flex
                 px={1.5}
                 py={1}
@@ -65,9 +86,21 @@ const OutputLabel = ({ nodeId, output }: { nodeId: string; output: FlowNodeOutpu
                     key: output.key
                   });
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-346"
               >
-                <MyIcon name={'common/info'} color={'adora.600'} w={4} mr={1} />
-                <Box color={'adora.600'}>{t('app:Filed_is_deprecated')}</Box>
+                <MyIcon
+                  name={'common/info'}
+                  color={'adora.600'}
+                  w={4}
+                  mr={1}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-347"
+                />
+                <Box
+                  color={'adora.600'}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-348"
+                >
+                  {t('app:Filed_is_deprecated')}
+                </Box>
               </Flex>
             </MyTooltip>
           </>
@@ -79,6 +112,7 @@ const OutputLabel = ({ nodeId, output }: { nodeId: string; output: FlowNodeOutpu
           handleId={getHandleId(nodeId, 'source', output.key)}
           translate={[34, 0]}
           position={Position.Right}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-349"
         />
       )}
     </Box>

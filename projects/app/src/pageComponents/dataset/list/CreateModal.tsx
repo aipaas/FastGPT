@@ -306,8 +306,9 @@ const CreateModal = ({
             mr={2}
             flexShrink={0}
             onClick={() => window.open(getDocPath(DatasetTypeMap[type].courseUrl!), '_blank')}
+            data-testid="dataset-list-create-modal-flex-1"
           >
-            <MyIcon name={'book'} w={4} mr={0.5} />
+            <MyIcon name={'book'} w={4} mr={0.5} data-testid="dataset-list-create-modal-icon-1" />
             {t('common:Instructions')}
           </Flex>
         ) : undefined
@@ -317,15 +318,29 @@ const CreateModal = ({
       isCentered={!isPc}
       w={'600px'}
     >
-      <MyBox isLoading={loadingDataset} flex={1} display={'flex'} flexDirection={'column'}>
-        <ModalBody py={6} px={8}>
+      <MyBox
+        isLoading={loadingDataset}
+        flex={1}
+        display={'flex'}
+        flexDirection={'column'}
+        data-testid="dataset-list-create-modal-box-1"
+      >
+        <ModalBody py={6} px={8} data-testid="dataset-list-create-modal-modal-body-1">
           {/* 图标 & 名称 */}
-          <Flex alignItems={'center'}>
-            <FormLabel flex={`0 0 ${LABEL_WIDTH}`} required {...LABEL_STYLE}>
+          <Flex alignItems={'center'} data-testid="dataset-list-create-modal-flex-2">
+            <FormLabel
+              flex={`0 0 ${LABEL_WIDTH}`}
+              required
+              {...LABEL_STYLE}
+              data-testid="dataset-list-create-modal-form-label-1"
+            >
               {t('dataset:icon_and_name')}
             </FormLabel>
-            <Flex flex={1} alignItems={'center'}>
-              <MyTooltip label={t('common:click_select_avatar')}>
+            <Flex flex={1} alignItems={'center'} data-testid="dataset-list-create-modal-flex-3">
+              <MyTooltip
+                label={t('common:click_select_avatar')}
+                data-testid="dataset-list-create-modal-tooltip-1"
+              >
                 <Avatar
                   flexShrink={0}
                   src={avatar}
@@ -334,6 +349,7 @@ const CreateModal = ({
                   cursor={'pointer'}
                   borderRadius={'md'}
                   onClick={handleAvatarSelectorOpen}
+                  data-testid="dataset-list-create-modal-avatar-1"
                 />
               </MyTooltip>
               <Input
@@ -343,13 +359,19 @@ const CreateModal = ({
                 maxLength={30}
                 fontSize={'12px'}
                 {...register('name', { required: true })}
+                data-testid="dataset-list-create-modal-input-el-1"
               />
             </Flex>
           </Flex>
 
           {/* 描述 */}
-          <Flex mt={6} alignItems={'flex-start'}>
-            <FormLabel flex={`0 0 ${LABEL_WIDTH}`} pt={'6px'} {...LABEL_STYLE}>
+          <Flex mt={6} alignItems={'flex-start'} data-testid="dataset-list-create-modal-flex-4">
+            <FormLabel
+              flex={`0 0 ${LABEL_WIDTH}`}
+              pt={'6px'}
+              {...LABEL_STYLE}
+              data-testid="dataset-list-create-modal-form-label-2"
+            >
               {t('dataset:description')}
             </FormLabel>
             <Textarea
@@ -359,14 +381,20 @@ const CreateModal = ({
               h={'50px'}
               fontSize={'12px'}
               {...register('intro')}
+              data-testid="dataset-list-create-modal-textarea-el-1"
             />
           </Flex>
 
           {/* Web 站点特有字段 */}
           {isWebsite && (
             <>
-              <Flex mt={6} alignItems={'center'}>
-                <FormLabel flex={`0 0 ${LABEL_WIDTH}`} required {...LABEL_STYLE}>
+              <Flex mt={6} alignItems={'center'} data-testid="dataset-list-create-modal-flex-5">
+                <FormLabel
+                  flex={`0 0 ${LABEL_WIDTH}`}
+                  required
+                  {...LABEL_STYLE}
+                  data-testid="dataset-list-create-modal-form-label-3"
+                >
                   {t('dataset:website_url')}
                 </FormLabel>
                 <Input
@@ -374,10 +402,15 @@ const CreateModal = ({
                   fontSize={'12px'}
                   placeholder={t('dataset:website_url_placeholder')}
                   {...register('websiteConfig.url', { required: true })}
+                  data-testid="dataset-list-create-modal-input-el-2"
                 />
               </Flex>
-              <Flex mt={6} alignItems={'center'}>
-                <FormLabel flex={`0 0 ${LABEL_WIDTH}`} {...LABEL_STYLE}>
+              <Flex mt={6} alignItems={'center'} data-testid="dataset-list-create-modal-flex-6">
+                <FormLabel
+                  flex={`0 0 ${LABEL_WIDTH}`}
+                  {...LABEL_STYLE}
+                  data-testid="dataset-list-create-modal-form-label-4"
+                >
                   {t('dataset:website_selector_label')}
                 </FormLabel>
                 <Input
@@ -385,28 +418,42 @@ const CreateModal = ({
                   fontSize={'12px'}
                   placeholder={t('dataset:website_selector_placeholder')}
                   {...register('websiteConfig.selector')}
+                  data-testid="dataset-list-create-modal-input-el-3"
                 />
               </Flex>
             </>
           )}
 
           {/* apiDataset / feishu / yuque 特有字段（由 ApiDatasetForm 处理） */}
-          {/* @ts-ignore */}
-          <ApiDatasetForm type={type} form={form} />
+          <ApiDatasetForm
+            type={type}
+            form={form as any}
+            data-testid="dataset-list-create-modal-apidatasetform-form-1"
+          />
 
           {/* 自动同步（websiteDataset / apiDataset / feishu / yuque） */}
           {hasAutoSync && (
-            <Flex mt={6} alignItems={'center'}>
-              <FormLabel flex={`0 0 ${LABEL_WIDTH}`} {...LABEL_STYLE}>
-                <HStack spacing={1}>
-                  <Box>{t('dataset:sync_schedule')}</Box>
-                  <QuestionTip label={t('dataset:sync_schedule_tip')} />
+            <Flex mt={6} alignItems={'center'} data-testid="dataset-list-create-modal-flex-7">
+              <FormLabel
+                flex={`0 0 ${LABEL_WIDTH}`}
+                {...LABEL_STYLE}
+                data-testid="dataset-list-create-modal-form-label-5"
+              >
+                <HStack spacing={1} data-testid="dataset-list-create-modal-hstack-1">
+                  <Box data-testid="dataset-list-create-modal-box-1-1">
+                    {t('dataset:sync_schedule')}
+                  </Box>
+                  <QuestionTip
+                    label={t('dataset:sync_schedule_tip')}
+                    data-testid="dataset-list-create-modal-question-tip-1"
+                  />
                 </HStack>
               </FormLabel>
-              <HStack spacing={2} flex={1}>
+              <HStack spacing={2} flex={1} data-testid="dataset-list-create-modal-hstack-2">
                 <Switch
                   isChecked={autoSync}
                   onChange={(e) => setValue('autoSync', e.target.checked)}
+                  data-testid="dataset-list-create-modal-switch-1"
                 />
                 {isApiDataset && (
                   <Box
@@ -416,6 +463,7 @@ const CreateModal = ({
                     cursor={'pointer'}
                     ml="auto"
                     onClick={() => setSyncApiModalOpen(true)}
+                    data-testid="dataset-list-create-modal-box-2"
                   >
                     {t('dataset:sync_api_tip')}
                   </Box>
@@ -426,29 +474,42 @@ const CreateModal = ({
 
           {/* 权限同步（仅 apiDataset） */}
           {isApiDataset && (
-            <Flex mt={6} alignItems={'flex-start'}>
-              <FormLabel flex={`0 0 ${LABEL_WIDTH}`} {...LABEL_STYLE}>
-                <HStack spacing={1}>
-                  <Box>{t('dataset:permission_sync')}</Box>
+            <Flex mt={6} alignItems={'flex-start'} data-testid="dataset-list-create-modal-flex-8">
+              <FormLabel
+                flex={`0 0 ${LABEL_WIDTH}`}
+                {...LABEL_STYLE}
+                data-testid="dataset-list-create-modal-form-label-6"
+              >
+                <HStack spacing={1} data-testid="dataset-list-create-modal-hstack-3">
+                  <Box data-testid="dataset-list-create-modal-box-3">
+                    {t('dataset:permission_sync')}
+                  </Box>
                   <QuestionTip
                     label={
-                      <Box>
-                        <Box>{t('dataset:permission_sync_tip')}</Box>
-                        <Box>{t('dataset:permission_sync_tip_2')}</Box>
+                      <Box data-testid="dataset-list-create-modal-box-4">
+                        <Box data-testid="dataset-list-create-modal-box-5">
+                          {t('dataset:permission_sync_tip')}
+                        </Box>
+                        <Box data-testid="dataset-list-create-modal-box-6">
+                          {t(
+                            'dataset:p data-testid="dataset-list-create-modal-question-tip-2"ermission_sync_tip_2'
+                          )}
+                        </Box>
                       </Box>
                     }
                   />
                 </HStack>
               </FormLabel>
-              <Box flex={1}>
-                <HStack spacing={2}>
+              <Box flex={1} data-testid="dataset-list-create-modal-box-7">
+                <HStack spacing={2} data-testid="dataset-list-create-modal-hstack-4">
                   <Switch
                     isChecked={permissionSync}
                     onChange={(e) =>
                       setValue('apiDatasetServer.apiServer.permissionSync', e.target.checked)
                     }
+                    data-testid="dataset-list-create-modal-switch-2"
                   />
-                  {/* <Box fontSize={'12px'} color={'myWhite.900'}>
+                  {/* <Box fontSize={'12px'} color={'myWhite.900'} data-testid="dataset-list-create-modal-box-8">
                     {t('dataset:permission_sync_desc')}
                   </Box> */}
                 </HStack>
@@ -458,14 +519,25 @@ const CreateModal = ({
 
           {/* 向量模型 */}
           {!vectorModelShowConfig?.isHidden && (
-            <Flex mt={6} alignItems={'center'}>
-              <HStack spacing={1} flex={`0 0 ${LABEL_WIDTH}`}>
-                <FormLabel required {...LABEL_STYLE}>
+            <Flex mt={6} alignItems={'center'} data-testid="dataset-list-create-modal-flex-9">
+              <HStack
+                spacing={1}
+                flex={`0 0 ${LABEL_WIDTH}`}
+                data-testid="dataset-list-create-modal-hstack-5"
+              >
+                <FormLabel
+                  required
+                  {...LABEL_STYLE}
+                  data-testid="dataset-list-create-modal-form-label-7"
+                >
                   {t('common:core.ai.model.Vector Model')}
                 </FormLabel>
-                <QuestionTip label={t('dataset:vector_model_tip')} />
+                <QuestionTip
+                  label={t('dataset:vector_model_tip')}
+                  data-testid="dataset-list-create-modal-question-tip-3"
+                />
               </HStack>
-              <Box flex={1}>
+              <Box flex={1} data-testid="dataset-list-create-modal-box-9">
                 <AIModelSelector
                   w={'100%'}
                   value={vectorModelId}
@@ -479,6 +551,7 @@ const CreateModal = ({
                       : undefined
                   }
                   onChange={(e) => setValue('vectorModelId' as const, e)}
+                  data-testid="dataset-list-create-modal-model-selector-1"
                 />
               </Box>
             </Flex>
@@ -486,14 +559,25 @@ const CreateModal = ({
 
           {/* 知识增强模型 */}
           {!agentModelShowConfig?.isHidden && (
-            <Flex mt={6} alignItems={'center'}>
-              <HStack spacing={1} flex={`0 0 ${LABEL_WIDTH}`}>
-                <FormLabel required {...LABEL_STYLE}>
+            <Flex mt={6} alignItems={'center'} data-testid="dataset-list-create-modal-flex-10">
+              <HStack
+                spacing={1}
+                flex={`0 0 ${LABEL_WIDTH}`}
+                data-testid="dataset-list-create-modal-hstack-6"
+              >
+                <FormLabel
+                  required
+                  {...LABEL_STYLE}
+                  data-testid="dataset-list-create-modal-form-label-8"
+                >
                   {t('dataset:agent_model_label')}
                 </FormLabel>
-                <QuestionTip label={t('dataset:agent_model_tip')} />
+                <QuestionTip
+                  label={t('dataset:agent_model_tip')}
+                  data-testid="dataset-list-create-modal-question-tip-4"
+                />
               </HStack>
-              <Box flex={1}>
+              <Box flex={1} data-testid="dataset-list-create-modal-box-10">
                 <AIModelSelector
                   w={'100%'}
                   value={agentModelId}
@@ -502,6 +586,7 @@ const CreateModal = ({
                     value: item.id
                   }))}
                   onChange={(e) => setValue('agentModelId', e)}
+                  data-testid="dataset-list-create-modal-model-selector-2"
                 />
               </Box>
             </Flex>
@@ -509,12 +594,21 @@ const CreateModal = ({
 
           {/* 图片解析模型 */}
           {!vlmModelShowConfig?.isHidden && (
-            <Flex mt={6} alignItems={'center'}>
-              <HStack spacing={1} flex={`0 0 ${LABEL_WIDTH}`}>
-                <FormLabel {...LABEL_STYLE}>{t('dataset:vlm_model_label')}</FormLabel>
-                <QuestionTip label={t('dataset:vlm_model_tip')} />
+            <Flex mt={6} alignItems={'center'} data-testid="dataset-list-create-modal-flex-11">
+              <HStack
+                spacing={1}
+                flex={`0 0 ${LABEL_WIDTH}`}
+                data-testid="dataset-list-create-modal-hstack-7"
+              >
+                <FormLabel {...LABEL_STYLE} data-testid="dataset-list-create-modal-form-label-9">
+                  {t('dataset:vlm_model_label')}
+                </FormLabel>
+                <QuestionTip
+                  label={t('dataset:vlm_model_tip')}
+                  data-testid="dataset-list-create-modal-question-tip-5"
+                />
               </HStack>
-              <Box flex={1}>
+              <Box flex={1} data-testid="dataset-list-create-modal-box-11">
                 <AIModelSelector
                   w={'100%'}
                   clearable
@@ -524,6 +618,7 @@ const CreateModal = ({
                     value: item.id
                   }))}
                   onChange={(e) => setValue('vlmModelId', e)}
+                  data-testid="dataset-list-create-modal-model-selector-3"
                 />
               </Box>
             </Flex>
@@ -539,9 +634,21 @@ const CreateModal = ({
               borderRadius={'md'}
               spacing={2}
               align={'center'}
+              data-testid="dataset-list-create-modal-hstack-8"
             >
-              <MyIcon name={'common/info'} w={'16px'} flexShrink={0} color={'#1464CC'} mt={'1px'} />
-              <Box fontSize={'12px'} color={'#1464CC'}>
+              <MyIcon
+                name={'common/info'}
+                w={'16px'}
+                flexShrink={0}
+                color={'#1464CC'}
+                mt={'1px'}
+                data-testid="dataset-list-create-modal-icon-2"
+              />
+              <Box
+                fontSize={'12px'}
+                color={'#1464CC'}
+                data-testid="dataset-list-create-modal-box-12"
+              >
                 {t('dataset:edit_model_warning')}
               </Box>
             </HStack>
@@ -549,26 +656,62 @@ const CreateModal = ({
 
           {/* 知识处理配置（通用/apiDataset/飞书/语雀） */}
           {hasKnowledgeProcess && (
-            <Box mt={6}>
+            <Box mt={6} data-testid="dataset-list-create-modal-box-13">
               <Flex
                 h={'32px'}
                 alignItems={'center'}
                 cursor={'pointer'}
                 userSelect={'none'}
                 onClick={() => setKnowledgeProcessOpen((v) => !v)}
+                data-testid="dataset-list-create-modal-flex-12"
               >
-                <Box fontSize={'12px'} fontWeight={600} color={'#333'} flexShrink={0}>
+                <Box
+                  fontSize={'12px'}
+                  fontWeight={600}
+                  color={'#333'}
+                  flexShrink={0}
+                  data-testid="dataset-list-create-modal-box-14"
+                >
                   {t('dataset:knowledge_process')}
                 </Box>
                 {knowledgeProcessOpen ? (
-                  <ChevronUpIcon w={'16px'} h={'16px'} mx={'8px'} flexShrink={0} color={'#333'} />
+                  <ChevronUpIcon
+                    w={'16px'}
+                    h={'16px'}
+                    mx={'8px'}
+                    flexShrink={0}
+                    color={'#333'}
+                    data-testid="dataset-list-create-modal-chevron-up-icon-1"
+                  />
                 ) : (
-                  <ChevronDownIcon w={'16px'} h={'16px'} mx={'8px'} flexShrink={0} color={'#333'} />
+                  <ChevronDownIcon
+                    w={'16px'}
+                    h={'16px'}
+                    mx={'8px'}
+                    flexShrink={0}
+                    color={'#333'}
+                    data-testid="dataset-list-create-modal-chevron-down-icon-1"
+                  />
                 )}
-                <Box flex={1} h={'1px'} bg={'myGray.150'} />
+                <Box
+                  flex={1}
+                  h={'1px'}
+                  bg={'myGray.150'}
+                  data-testid="dataset-list-create-modal-box-15"
+                />
               </Flex>
-              <Collapse in={knowledgeProcessOpen} animateOpacity>
-                <Box mt={2} display={'flex'} flexDirection={'column'} gap={2}>
+              <Collapse
+                in={knowledgeProcessOpen}
+                animateOpacity
+                data-testid="dataset-list-create-modal-collapse-col-1"
+              >
+                <Box
+                  mt={2}
+                  display={'flex'}
+                  flexDirection={'column'}
+                  gap={2}
+                  data-testid="dataset-list-create-modal-box-16"
+                >
                   {(
                     [
                       {
@@ -597,15 +740,29 @@ const CreateModal = ({
                       }
                     ] as const
                   ).map((item) => (
-                    <HStack key={item.key} spacing={2} h={'32px'} alignItems={'center'}>
-                      <Box fontSize={'12px'} color={'#333'}>
+                    <HStack
+                      key={item.key}
+                      spacing={2}
+                      h={'32px'}
+                      alignItems={'center'}
+                      data-testid="dataset-list-create-modal-hstack-9"
+                    >
+                      <Box
+                        fontSize={'12px'}
+                        color={'#333'}
+                        data-testid="dataset-list-create-modal-box-17"
+                      >
                         {item.label}
                       </Box>
-                      <QuestionTip label={item.tip} />
+                      <QuestionTip
+                        label={item.tip}
+                        data-testid="dataset-list-create-modal-question-tip-6"
+                      />
                       <Switch
                         size={'sm'}
                         isChecked={!!item.value}
                         onChange={(e) => setValue(item.key, e.target.checked)}
+                        data-testid="dataset-list-create-modal-switch-3"
                       />
                     </HStack>
                   ))}
@@ -620,6 +777,7 @@ const CreateModal = ({
                       borderRadius={'md'}
                       spacing={2}
                       align={'center'}
+                      data-testid="dataset-list-create-modal-hstack-10"
                     >
                       <MyIcon
                         name={'common/info'}
@@ -627,8 +785,13 @@ const CreateModal = ({
                         flexShrink={0}
                         color={'#1464CC'}
                         mt={'1px'}
+                        data-testid="dataset-list-create-modal-icon-3"
                       />
-                      <Box fontSize={'12px'} color={'#1464CC'}>
+                      <Box
+                        fontSize={'12px'}
+                        color={'#1464CC'}
+                        data-testid="dataset-list-create-modal-box-18"
+                      >
                         {t('dataset:knowledge_process_edit_tip')}
                       </Box>
                     </HStack>
@@ -639,19 +802,34 @@ const CreateModal = ({
           )}
         </ModalBody>
 
-        <ModalFooter px={9}>
-          <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+        <ModalFooter px={9} data-testid="dataset-list-create-modal-modal-footer-1">
+          <Button
+            variant={'whiteBase'}
+            mr={3}
+            onClick={onClose}
+            data-testid="dataset-list-create-modal-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button isLoading={creating} onClick={handleSubmit((data) => onclickCreate(data))}>
+          <Button
+            isLoading={creating}
+            onClick={handleSubmit((data) => onclickCreate(data))}
+            data-testid="dataset-list-create-modal-submit-btn"
+          >
             {t('common:Confirm')}
           </Button>
         </ModalFooter>
 
-        <ComplianceTip pb={6} pt={0} px={9} type={'dataset'} />
+        <ComplianceTip
+          pb={6}
+          pt={0}
+          px={9}
+          type={'dataset'}
+          data-testid="dataset-list-create-modal-compliancetip-el-1"
+        />
       </MyBox>
 
-      <AvatarUploader />
+      <AvatarUploader data-testid="dataset-list-create-modal-avatar-uploader-1" />
 
       {/* 同步API调用弹窗 */}
       {syncApiModalOpen && (
@@ -663,9 +841,16 @@ const CreateModal = ({
             setSyncTab('request');
           }}
           w={'700px'}
+          data-testid="dataset-list-create-modal-modal-1"
         >
-          <ModalBody py={6} px={9}>
-            <Box fontSize={'12px'} fontWeight={'normal'} mb={'16px'} color={'myWhite.900'}>
+          <ModalBody py={6} px={9} data-testid="dataset-list-create-modal-modal-body-2">
+            <Box
+              fontSize={'12px'}
+              fontWeight={'normal'}
+              mb={'16px'}
+              color={'myWhite.900'}
+              data-testid="dataset-list-create-modal-box-19"
+            >
               {t('dataset:sync_api_real_time_tip')}
             </Box>
             <FillRowTabs
@@ -678,6 +863,7 @@ const CreateModal = ({
               height="36px"
               value={syncTab}
               onChange={(e) => setSyncTab(e as 'request' | 'params' | 'response')}
+              data-testid="dataset-list-create-modal-row-tabs-1"
             />
             {syncTab === 'params' ? (
               <Box
@@ -689,6 +875,7 @@ const CreateModal = ({
                 p={'16px'}
                 fontSize={'13px'}
                 lineHeight={'1.6'}
+                data-testid="dataset-list-create-modal-box-20"
               >
                 <Flex
                   borderBottom={'1px solid'}
@@ -696,26 +883,48 @@ const CreateModal = ({
                   pb={'8px'}
                   mb={'8px'}
                   fontWeight={'bold'}
+                  data-testid="dataset-list-create-modal-flex-13"
                 >
-                  <Box flex={'0 0 140px'}>{t('common:Params')}</Box>
-                  <Box flex={1}>{t('dataset:description')}</Box>
+                  <Box flex={'0 0 140px'} data-testid="dataset-list-create-modal-box-21">
+                    {t('common:Params')}
+                  </Box>
+                  <Box flex={1} data-testid="dataset-list-create-modal-box-22">
+                    {t('dataset:description')}
+                  </Box>
                 </Flex>
                 <Flex
                   py={'6px'}
                   borderBottom={'1px solid'}
                   borderColor={'myGray.50'}
                   color={'myGray.700'}
+                  data-testid="dataset-list-create-modal-flex-14"
                 >
-                  <Box flex={'0 0 140px'} fontFamily={'monospace'}>
+                  <Box
+                    flex={'0 0 140px'}
+                    fontFamily={'monospace'}
+                    data-testid="dataset-list-create-modal-box-23"
+                  >
                     datasetId
                   </Box>
-                  <Box flex={1}>{t('dataset:api_params_datasetId')}</Box>
+                  <Box flex={1} data-testid="dataset-list-create-modal-box-24">
+                    {t('dataset:api_params_datasetId')}
+                  </Box>
                 </Flex>
-                <Flex py={'6px'} color={'myGray.700'}>
-                  <Box flex={'0 0 140px'} fontFamily={'monospace'}>
+                <Flex
+                  py={'6px'}
+                  color={'myGray.700'}
+                  data-testid="dataset-list-create-modal-flex-15"
+                >
+                  <Box
+                    flex={'0 0 140px'}
+                    fontFamily={'monospace'}
+                    data-testid="dataset-list-create-modal-box-25"
+                  >
                     apiKey
                   </Box>
-                  <Box flex={1}>{t('dataset:api_params_apiKey')}</Box>
+                  <Box flex={1} data-testid="dataset-list-create-modal-box-26">
+                    {t('dataset:api_params_apiKey')}
+                  </Box>
                 </Flex>
               </Box>
             ) : (
@@ -729,6 +938,7 @@ const CreateModal = ({
                     overflow={'hidden'}
                     border={'1px solid'}
                     borderColor={'myGray.150'}
+                    data-testid="dataset-list-create-modal-box-27"
                   >
                     <Box
                       position={'absolute'}
@@ -739,8 +949,13 @@ const CreateModal = ({
                       color={'myGray.500'}
                       _hover={{ color: 'myGray.900' }}
                       zIndex={1}
+                      data-testid="dataset-list-create-modal-box-28"
                     >
-                      <MyIcon name={'copy'} w={'16px'} />
+                      <MyIcon
+                        name={'copy'}
+                        w={'16px'}
+                        data-testid="dataset-list-create-modal-icon-4"
+                      />
                     </Box>
                     <SyntaxHighlighter
                       style={oneLight as any}
@@ -754,6 +969,7 @@ const CreateModal = ({
                         fontSize: '13px',
                         lineHeight: '1.6'
                       }}
+                      data-testid="dataset-list-create-modal-syntaxhighlighter-el-1"
                     >
                       {codeContent}
                     </SyntaxHighlighter>
@@ -762,8 +978,12 @@ const CreateModal = ({
               })()
             )}
           </ModalBody>
-          <ModalFooter>
-            <Button variant={'whiteBase'} onClick={() => setSyncApiModalOpen(false)}>
+          <ModalFooter data-testid="dataset-list-create-modal-modal-footer-2">
+            <Button
+              variant={'whiteBase'}
+              onClick={() => setSyncApiModalOpen(false)}
+              data-testid="dataset-list-create-modal-btn-1"
+            >
               {t('common:Close')}
             </Button>
           </ModalFooter>

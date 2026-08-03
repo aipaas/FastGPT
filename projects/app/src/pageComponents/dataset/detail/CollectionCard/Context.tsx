@@ -321,9 +321,10 @@ const CollectionPageContextProvider = ({ children }: { children: ReactNode }) =>
         <WebSiteConfigModal
           onClose={onCloseWebsiteModal}
           onSuccess={onUpdateDatasetWebsiteConfig}
+          data-testid="dataset-detail-collection-card-context-websiteconfigmodal-m"
         />
       )}
-      <ConfirmDatasetSyncModal />
+      <ConfirmDatasetSyncModal data-testid="dataset-detail-collection-card-context-confirmdatasetsyncmo" />
     </CollectionPageContext.Provider>
   );
 };

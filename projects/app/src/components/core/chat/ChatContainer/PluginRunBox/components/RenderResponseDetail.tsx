@@ -17,12 +17,18 @@ const RenderResponseDetail = () => {
   return isChatting ? (
     <>{t('chat:in_progress')}</>
   ) : (
-    <Box flex={'1 0 0'} h={'100%'} overflow={'auto'}>
+    <Box
+      flex={'1 0 0'}
+      h={'100%'}
+      overflow={'auto'}
+      data-testid="core-chat-chat-container-plugin-run-box-components-render-re"
+    >
       <ResponseBox
         useMobile={true}
         response={responseData}
         dataId={chatRecords?.[1]?.dataId}
         chatTime={chatTime}
+        data-testid="core-chat-chat-container-plugin-run-box-components-rend-28"
       />
     </Box>
   );

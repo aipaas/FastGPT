@@ -79,7 +79,12 @@ const SelectOneResource = ({
       return (
         <>
           {list.map((item) => (
-            <Box key={item.id} _notLast={{ mb: 0.5 }} userSelect={'none'}>
+            <Box
+              key={item.id}
+              _notLast={{ mb: 0.5 }}
+              userSelect={'none'}
+              data-testid="common-folder-select-one-resource-box-1"
+            >
               <Flex
                 alignItems={'center'}
                 cursor={'pointer'}
@@ -115,6 +120,7 @@ const SelectOneResource = ({
                         }
                       }
                     })}
+                data-testid="common-folder-select-one-resource-flex-1"
               >
                 {(index !== 0 || !showRoot) && (
                   <Flex
@@ -128,6 +134,7 @@ const SelectOneResource = ({
                     _hover={{
                       bg: 'rgba(31, 35, 41, 0.08)'
                     }}
+                    data-testid="common-folder-select-one-resource-flex-2"
                   >
                     <MyIcon
                       name={
@@ -138,6 +145,7 @@ const SelectOneResource = ({
                       w={'14px'}
                       color={'myGray.500'}
                       transform={item.open ? 'rotate(90deg)' : 'none'}
+                      data-testid="common-folder-select-one-resource-icon-1"
                     />
                   </Flex>
                 )}
@@ -147,15 +155,25 @@ const SelectOneResource = ({
                     src={item.avatar}
                     w={'1.25rem'}
                     borderRadius={'sm'}
+                    data-testid="common-folder-select-one-resource-avatar-1"
                   />
                 )}
-                <Box fontSize={['md', 'sm']} ml={2} className="textEllipsis">
+                <Box
+                  fontSize={['md', 'sm']}
+                  ml={2}
+                  className="textEllipsis"
+                  data-testid="common-folder-select-one-resource-box-2"
+                >
                   {item.name}
                 </Box>
               </Flex>
               {item.children && item.open && (
-                <Box mt={0.5}>
-                  <Render list={item.children} index={index + 1} />
+                <Box mt={0.5} data-testid="common-folder-select-one-resource-box-3">
+                  <Render
+                    list={item.children}
+                    index={index + 1}
+                    data-testid="common-folder-select-one-resource-render-el-1"
+                  />
                 </Box>
               )}
             </Box>
@@ -166,10 +184,15 @@ const SelectOneResource = ({
   );
 
   return loading ? (
-    <Loading fixed={false} />
+    <Loading fixed={false} data-testid="common-folder-select-one-resource-loading-1" />
   ) : (
-    <Box maxH={maxH} h={'100%'} overflow={'auto'}>
-      <Render list={concatRoot} />
+    <Box
+      maxH={maxH}
+      h={'100%'}
+      overflow={'auto'}
+      data-testid="common-folder-select-one-resource-box-4"
+    >
+      <Render list={concatRoot} data-testid="common-folder-select-one-resource-render-el-2" />
     </Box>
   );
 };

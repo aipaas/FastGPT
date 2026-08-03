@@ -48,8 +48,14 @@ const InformTable = () => {
   });
 
   return (
-    <AccountContainer>
-      <Flex flexDirection="column" py={[0, 5]} h="100%" position="relative">
+    <AccountContainer data-testid="account-inform-accountcontainer-container-1">
+      <Flex
+        flexDirection="column"
+        py={[0, 5]}
+        h="100%"
+        position="relative"
+        data-testid="account-inform-flex-1"
+      >
         <Box
           px={[3, 8]}
           position="relative"
@@ -59,6 +65,7 @@ const InformTable = () => {
           display="flex"
           flexDirection="column"
           alignItems="center"
+          data-testid="account-inform-box-1"
         >
           {informs.map((item) => (
             <Box
@@ -83,17 +90,27 @@ const InformTable = () => {
                 }
                 setSelectedInform(item);
               }}
+              data-testid="account-inform-box-2"
             >
-              <Flex alignItems="center">
-                <Box {...textStyles.title}>
+              <Flex alignItems="center" data-testid="account-inform-flex-2">
+                <Box {...textStyles.title} data-testid="account-inform-box-3">
                   {item.teamId ? `【${item.teamName}】` : ''}
                   {item.title}
                 </Box>
-                <Flex ml={3} flex={1} alignItems="center">
-                  <Box {...textStyles.time}>
+                <Flex ml={3} flex={1} alignItems="center" data-testid="account-inform-flex-3">
+                  <Box {...textStyles.time} data-testid="account-inform-box-4">
                     {t(formatTimeToChatTime(item.time) as any).replace('#', ':')}
                   </Box>
-                  {!item.read && <Box w={2} h={2} borderRadius="full" bg="red.600" ml={3} />}
+                  {!item.read && (
+                    <Box
+                      w={2}
+                      h={2}
+                      borderRadius="full"
+                      bg="red.600"
+                      ml={3}
+                      data-testid="account-inform-box-5"
+                    />
+                  )}
                 </Flex>
 
                 <MyTag
@@ -103,6 +120,7 @@ const InformTable = () => {
                   fontWeight="medium"
                   showDot={false}
                   type="fill"
+                  data-testid="account-inform-tag-1"
                 >
                   {item.teamId ? t('account_inform:team') : t('account_inform:system')}
                 </MyTag>
@@ -131,14 +149,18 @@ const InformTable = () => {
                   }
                 }}
                 noOfLines={6}
+                data-testid="account-inform-box-6"
               >
-                <Markdown source={item.content} />
+                <Markdown source={item.content} data-testid="account-inform-markdown-1" />
               </Box>
             </Box>
           ))}
 
           {!isLoading && informs.length === 0 && (
-            <EmptyTip text={t('account_inform:no_notifications')} />
+            <EmptyTip
+              text={t('account_inform:no_notifications')}
+              data-testid="account-inform-empty-tip-1"
+            />
           )}
         </Box>
 
@@ -146,15 +168,20 @@ const InformTable = () => {
           <NotificationDetailsModal
             inform={selectedInform}
             onClose={() => setSelectedInform(null)}
+            data-testid="account-inform-notificationdetailsmodal-modal-1"
           />
         )}
 
         {total > pageSize && (
-          <Flex mt={4} justifyContent="center">
-            <Pagination />
+          <Flex mt={4} justifyContent="center" data-testid="account-inform-flex-4">
+            <Pagination data-testid="account-inform-pagination-el-1" />
           </Flex>
         )}
-        <Loading loading={isLoading && informs.length === 0} fixed={false} />
+        <Loading
+          loading={isLoading && informs.length === 0}
+          fixed={false}
+          data-testid="account-inform-loading-1"
+        />
       </Flex>
     </AccountContainer>
   );

@@ -10,7 +10,7 @@ const SandboxTipTag = () => {
   // const showSandboxTip = feConfigs.show_agent_sandbox;
   // if (!showSandboxTip) return null;
 
-  // return <MyTag>{t('app:sandbox_free_tip')}</MyTag>;
+  // return <MyTag data-testid="app-detail-components-sandbox-tip-tag-tag-1">{t('app:sandbox_free_tip')}</MyTag>;
 
   // 不显示限时免费tag
 

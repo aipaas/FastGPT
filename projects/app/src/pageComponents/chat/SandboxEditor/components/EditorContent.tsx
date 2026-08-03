@@ -100,15 +100,25 @@ const EditorContent = ({
 
       if (content.startsWith('blob:') && language === 'image') {
         return (
-          <Box h="full" overflow="auto">
-            <MyPhotoView src={content} alt={name} maxW="100%" objectFit="contain" />
+          <Box
+            h="full"
+            overflow="auto"
+            data-testid="chat-sandbox-editor-components-editor-content-box-1"
+          >
+            <MyPhotoView
+              src={content}
+              alt={name}
+              maxW="100%"
+              objectFit="contain"
+              data-testid="chat-sandbox-editor-components-editor-content-myphotoview-el"
+            />
           </Box>
         );
       }
 
       if (content.startsWith('blob:') && language === 'audio') {
         return (
-          <Center h="full">
+          <Center h="full" data-testid="chat-sandbox-editor-components-editor-content-center-1">
             <audio controls src={content}>
               Your browser does not support the audio element.
             </audio>
@@ -118,8 +128,13 @@ const EditorContent = ({
 
       if (content.startsWith('blob:') && language === 'video') {
         return (
-          <Center h="full">
-            <video controls src={content} style={{ maxWidth: '100%', maxHeight: '100%' }}>
+          <Center h="full" data-testid="chat-sandbox-editor-components-editor-content-center-2">
+            <video
+              controls
+              src={content}
+              style={{ maxWidth: '100%', maxHeight: '100%' }}
+              data-testid="projects-app-src-pageComponents-chat-SandboxEditor-components-EditorContent-audio-1"
+            >
               Your browser does not support the video element.
             </video>
           </Center>
@@ -135,16 +150,34 @@ const EditorContent = ({
       const { language, content } = activeFile;
       if (language === 'markdown') {
         return (
-          <Box h="full" overflowY="auto" bg="white">
-            <Markdown source={content} />
+          <Box
+            h="full"
+            overflowY="auto"
+            bg="white"
+            data-testid="chat-sandbox-editor-components-editor-content-box-2"
+          >
+            <Markdown
+              source={content}
+              data-testid="chat-sandbox-editor-components-editor-content-markdown-1"
+            />
           </Box>
         );
       }
       if (language === 'svg') {
         const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`;
         return (
-          <Box h="full" overflow="auto">
-            <MyPhotoView src={svgUri} alt={activeFile.name} maxW="100%" objectFit="contain" />
+          <Box
+            h="full"
+            overflow="auto"
+            data-testid="chat-sandbox-editor-components-editor-content-box-3"
+          >
+            <MyPhotoView
+              src={svgUri}
+              alt={activeFile.name}
+              maxW="100%"
+              objectFit="contain"
+              data-testid="chat-sandbox-editor-components-editor-content-myphotovi-2"
+            />
           </Box>
         );
       }
@@ -211,6 +244,7 @@ const EditorContent = ({
             );
           }
         }}
+        data-testid="chat-sandbox-editor-components-editor-content-editor-editor-"
       />
     );
   };
@@ -226,6 +260,7 @@ const EditorContent = ({
       bg={'white'}
       minH={0}
       h="100%"
+      data-testid="chat-sandbox-editor-components-editor-content-flex-1"
     >
       <Flex
         align="center"
@@ -234,20 +269,37 @@ const EditorContent = ({
         mt={'-3px'}
         pb={'9px'}
         mb={3}
+        data-testid="chat-sandbox-editor-components-editor-content-flex-2"
       >
-        <Box fontSize="20px" fontWeight="500" color="black">
+        <Box
+          fontSize="20px"
+          fontWeight="500"
+          color="black"
+          data-testid="chat-sandbox-editor-components-editor-content-box-4"
+        >
           {activeFile?.name || ''}
         </Box>
-        <Flex align="center" gap={2}>
+        <Flex
+          align="center"
+          gap={2}
+          data-testid="chat-sandbox-editor-components-editor-content-flex-3"
+        >
           {/* HTML Preview Icon */}
           {activeFile?.language === 'html' && (
             <IconButton
               size="sm"
-              icon={<MyIcon name="common/htmlPreview" w="16px" />}
+              icon={
+                <MyIcon
+                  name="common/htmlPreview"
+                  w="16px"
+                  data-testid="chat-sandbox-editor-components-editor-content-commonhtml-pre"
+                />
+              }
               aria-label={'Preview'}
               isLoading={generatingLink}
               onClick={handleHtmlPreview}
               variant="whiteBase"
+              data-testid="chat-sandbox-editor-components-editor-content-html-preview-i"
             />
           )}
           {/* Source/Preview Toggle Switch */}
@@ -262,32 +314,54 @@ const EditorContent = ({
               py="1"
               px="2"
               fontSize="xs"
+              data-testid="chat-sandbox-editor-components-editor-content-row-tabs-1"
             />
           )}
           {activeFilePath && (
             <IconButton
               size="sm"
-              icon={<MyIcon name="common/downloadLine" w="16px" />}
+              icon={
+                <MyIcon
+                  name="common/downloadLine"
+                  w="16px"
+                  data-testid="chat-sandbox-editor-components-editor-content-commondownload"
+                />
+              }
               aria-label="Download"
               onClick={downloadCurrentFile}
               isLoading={downloadingFile}
               variant="whiteBase"
+              data-testid="chat-sandbox-editor-components-editor-content-download-icon-"
             />
           )}
           {activeFile?.isDirty && (
             <IconButton
               size="sm"
-              icon={<MyIcon name="save" w="16px" />}
+              icon={
+                <MyIcon
+                  name="save"
+                  w="16px"
+                  data-testid="chat-sandbox-editor-components-editor-content-save-icon"
+                />
+              }
               aria-label="Save"
               onClick={() => saveFile()}
               isLoading={saving}
               variant="whiteBase"
+              data-testid="chat-sandbox-editor-components-editor-content-save-icon-btn"
             />
           )}
         </Flex>
       </Flex>
 
-      <Box flex={1} overflow="hidden" position="relative" zIndex={1} minH={0}>
+      <Box
+        flex={1}
+        overflow="hidden"
+        position="relative"
+        zIndex={1}
+        minH={0}
+        data-testid="chat-sandbox-editor-components-editor-content-box-5"
+      >
         {renderFileContent()}
       </Box>
     </Flex>

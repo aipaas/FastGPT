@@ -75,10 +75,19 @@ const Share = ({ appId }: { appId: string; type: PublishChannelEnum }) => {
   );
 
   return (
-    <MyBox h={'100%'} isLoading={isFetching} position={'relative'}>
-      <Flex justifyContent={'space-between'}>
-        <HStack>
-          <Box color={'myGray.900'} fontSize={'lg'}>
+    <MyBox
+      h={'100%'}
+      isLoading={isFetching}
+      position={'relative'}
+      data-testid="app-detail-publish-link-index-box-1"
+    >
+      <Flex justifyContent={'space-between'} data-testid="app-detail-publish-link-index-flex-1">
+        <HStack data-testid="app-detail-publish-link-index-hstack-1">
+          <Box
+            color={'myGray.900'}
+            fontSize={'lg'}
+            data-testid="app-detail-publish-link-index-box-1-1"
+          >
             {t('publish:web_version')}
           </Box>
         </HStack>
@@ -93,47 +102,66 @@ const Share = ({ appId }: { appId: string; type: PublishChannelEnum }) => {
               }
             : {})}
           onClick={() => setEditLinkData(defaultOutLinkForm)}
+          data-testid="app-detail-publish-link-index-btn-1"
         >
           {t('common:core.app.share.Create link')}
         </Button>
       </Flex>
-      <TableContainer mt={3}>
-        <Table variant={'simple'} w={'100%'} overflowX={'auto'} fontSize={'sm'}>
-          <Thead>
-            <Tr>
-              <Th>{t('common:Name')}</Th>
+      <TableContainer mt={3} data-testid="app-detail-publish-link-index-table-container-1">
+        <Table
+          variant={'simple'}
+          w={'100%'}
+          overflowX={'auto'}
+          fontSize={'sm'}
+          data-testid="app-detail-publish-link-index-table-1"
+        >
+          <Thead data-testid="app-detail-publish-link-index-thead-1">
+            <Tr data-testid="app-detail-publish-link-index-tr-1">
+              <Th data-testid="app-detail-publish-link-index-th-1">{t('common:Name')}</Th>
               {feConfigs?.isPlus && (
                 <>
-                  <Th>{t('common:expired_time')}</Th>
+                  <Th data-testid="app-detail-publish-link-index-th-2">
+                    {t('common:expired_time')}
+                  </Th>
                 </>
               )}
-              <Th>{t('common:support.outlink.Usage points')}</Th>
-              <Th>{t('common:core.app.share.Is response quote')}</Th>
-              <Th>{t('publish:anonymous_login')}</Th>
+              <Th data-testid="app-detail-publish-link-index-th-3">
+                {t('common:support.outlink.Usage points')}
+              </Th>
+              <Th data-testid="app-detail-publish-link-index-th-4">
+                {t('common:core.app.share.Is response quote')}
+              </Th>
+              <Th data-testid="app-detail-publish-link-index-th-5">
+                {t('publish:anonymous_login')}
+              </Th>
               {feConfigs?.isPlus && (
                 <>
-                  <Th>{t('common:core.app.share.Ip limit title')}</Th>
-                  <Th>{t('common:core.app.share.Role check')}</Th>
+                  <Th data-testid="app-detail-publish-link-index-th-6">
+                    {t('common:core.app.share.Ip limit title')}
+                  </Th>
+                  <Th data-testid="app-detail-publish-link-index-th-7">
+                    {t('common:core.app.share.Role check')}
+                  </Th>
                 </>
               )}
-              <Th>{t('common:last_use_time')}</Th>
-              <Th></Th>
+              <Th data-testid="app-detail-publish-link-index-th-8">{t('common:last_use_time')}</Th>
+              <Th data-testid="app-detail-publish-link-index-th-9"></Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="app-detail-publish-link-index-tbody-1">
             {shareChatList.map((item) => (
-              <Tr key={item._id}>
-                <Td>{item.name}</Td>
+              <Tr key={item._id} data-testid="app-detail-publish-link-index-tr-2">
+                <Td data-testid="app-detail-publish-link-index-td-1">{item.name}</Td>
                 {feConfigs?.isPlus && (
                   <>
-                    <Td>
+                    <Td data-testid="app-detail-publish-link-index-td-2">
                       {item.limit?.expiredTime
                         ? dayjs(item.limit.expiredTime).format('YYYY-MM-DD HH:mm')
                         : '-'}
                     </Td>
                   </>
                 )}
-                <Td>
+                <Td data-testid="app-detail-publish-link-index-td-3">
                   {Math.round(item.usagePoints)}
                   {feConfigs?.isPlus
                     ? `${
@@ -143,33 +171,52 @@ const Share = ({ appId }: { appId: string; type: PublishChannelEnum }) => {
                       }`
                     : ''}
                 </Td>
-                <Td>{item.showCite ? '✔' : '✖'}</Td>
-                <Td>{item.allowAnonymous ? '✔' : '✖'}</Td>
+                <Td data-testid="app-detail-publish-link-index-td-4">
+                  {item.showCite ? '✔' : '✖'}
+                </Td>
+                <Td data-testid="app-detail-publish-link-index-td-5">
+                  {item.allowAnonymous ? '✔' : '✖'}
+                </Td>
                 {feConfigs?.isPlus && (
                   <>
-                    <Td>{item?.limit?.QPM || '-'}</Td>
+                    <Td data-testid="app-detail-publish-link-index-td-6">
+                      {item?.limit?.QPM || '-'}
+                    </Td>
 
-                    <Th>{item?.limit?.hookUrl ? '✔' : '✖'}</Th>
+                    <Th data-testid="app-detail-publish-link-index-th-10">
+                      {item?.limit?.hookUrl ? '✔' : '✖'}
+                    </Th>
                   </>
                 )}
-                <Td>
+                <Td data-testid="app-detail-publish-link-index-td-7">
                   {item.lastTime
                     ? t(formatTimeToChatTime(item.lastTime) as any).replace('#', ':')
                     : t('common:un_used')}
                 </Td>
-                <Td display={'flex'} alignItems={'center'}>
+                <Td
+                  display={'flex'}
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-link-index-td-8"
+                >
                   <Button
                     onClick={() => setSelectedLinkData(item as OutLinkSchemaType)}
                     size={'sm'}
                     mr={3}
                     variant={'whitePrimary'}
+                    data-testid="app-detail-publish-link-index-btn-2"
                   >
                     {t('common:core.app.outLink.Select Mode')}
                   </Button>
                   <MyMenu
                     Button={
                       <IconButton
-                        icon={<MyIcon name={'more'} w={'14px'} />}
+                        icon={
+                          <MyIcon
+                            name={'more'}
+                            w={'14px'}
+                            data-testid="app-detail-publish-link-index-icon-1"
+                          />
+                        }
                         name={'more'}
                         variant={'whiteBase'}
                         size={'sm'}
@@ -225,7 +272,10 @@ const Share = ({ appId }: { appId: string; type: PublishChannelEnum }) => {
       </TableContainer>
 
       {shareChatList.length === 0 && !isFetching && (
-        <EmptyTip text={t('common:core.app.share.Not share link')} />
+        <EmptyTip
+          text={t('common:core.app.share.Not share link')}
+          data-testid="app-detail-publish-link-index-empty-tip-1"
+        />
       )}
       {!!editLinkData && (
         <EditLinkModal
@@ -247,15 +297,17 @@ const Share = ({ appId }: { appId: string; type: PublishChannelEnum }) => {
             setEditLinkData(undefined);
           }}
           onClose={() => setEditLinkData(undefined)}
+          data-testid="app-detail-publish-link-index-editlinkmodal-modal-1"
         />
       )}
       {!!selectedLinkData && (
         <SelectUsingWayModal
           share={selectedLinkData}
           onClose={() => setSelectedLinkData(undefined)}
+          data-testid="app-detail-publish-link-index-selectusingwaymodal-modal-1"
         />
       )}
-      <ConfirmModal />
+      <ConfirmModal data-testid="app-detail-publish-link-index-confirm-modal-1" />
     </MyBox>
   );
 };
@@ -320,6 +372,7 @@ function EditLinkModal({
       maxW={['90vw', '700px']}
       w={'100%'}
       h={['90vh', 'auto']}
+      data-testid="app-detail-publish-link-index-modal-1"
     >
       <ModalBody
         p={6}
@@ -327,25 +380,44 @@ function EditLinkModal({
         flex={['1 0 0', 'auto']}
         overflow={'auto'}
         gap={4}
+        data-testid="app-detail-publish-link-index-modal-body-1"
       >
-        <Box pr={[0, 4]} flex={1} borderRight={['0px', '1px']} borderColor={['', 'myGray.150']}>
-          <Box fontSize={'sm'} fontWeight={'500'} color={'myGray.600'}>
+        <Box
+          pr={[0, 4]}
+          flex={1}
+          borderRight={['0px', '1px']}
+          borderColor={['', 'myGray.150']}
+          data-testid="app-detail-publish-link-index-box-2"
+        >
+          <Box
+            fontSize={'sm'}
+            fontWeight={'500'}
+            color={'myGray.600'}
+            data-testid="app-detail-publish-link-index-box-3"
+          >
             {t('publish:basic_info')}
           </Box>
-          <Flex alignItems={'center'} mt={4}>
-            <FormLabel flex={'0 0 90px'}>{t('common:Name')}</FormLabel>
+          <Flex alignItems={'center'} mt={4} data-testid="app-detail-publish-link-index-flex-2">
+            <FormLabel flex={'0 0 90px'} data-testid="app-detail-publish-link-index-form-label-1">
+              {t('common:Name')}
+            </FormLabel>
             <Input
               placeholder={t('publish:link_name')}
               maxLength={100}
               {...register('name', {
                 required: t('common:name_is_empty')
               })}
+              data-testid="app-detail-publish-link-index-input-el-1"
             />
           </Flex>
           {feConfigs?.isPlus && (
             <>
-              <Flex alignItems={'center'} mt={4}>
-                <FormLabel flex={'0 0 90px'} alignItems={'center'}>
+              <Flex alignItems={'center'} mt={4} data-testid="app-detail-publish-link-index-flex-3">
+                <FormLabel
+                  flex={'0 0 90px'}
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-link-index-form-label-2"
+                >
                   {t('common:expired_time')}
                 </FormLabel>
                 <DateTimePicker
@@ -355,12 +427,23 @@ function EditLinkModal({
                   onChange={(date) => {
                     setValue('limit.expiredTime', date || undefined);
                   }}
+                  data-testid="app-detail-publish-link-index-datetimepicker-el-1"
                 />
               </Flex>
-              <Flex alignItems={'center'} mt={4}>
-                <Flex flex={'0 0 90px'} alignItems={'center'}>
-                  <FormLabel>QPM</FormLabel>
-                  <QuestionTip ml={1} label={t('publish:qpm_tips')}></QuestionTip>
+              <Flex alignItems={'center'} mt={4} data-testid="app-detail-publish-link-index-flex-4">
+                <Flex
+                  flex={'0 0 90px'}
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-link-index-flex-5"
+                >
+                  <FormLabel data-testid="app-detail-publish-link-index-form-label-3">
+                    QPM
+                  </FormLabel>
+                  <QuestionTip
+                    ml={1}
+                    label={t('publish:qpm_tips')}
+                    data-testid="app-detail-publish-link-index-question-tip-1"
+                  ></QuestionTip>
                 </Flex>
                 <Input
                   max={1000}
@@ -370,14 +453,22 @@ function EditLinkModal({
                     valueAsNumber: true,
                     required: t('publish:qpm_is_empty')
                   })}
+                  data-testid="app-detail-publish-link-index-input-el-2"
                 />
               </Flex>
-              <Flex alignItems={'center'} mt={4}>
-                <Flex flex={'0 0 90px'} alignItems={'center'}>
-                  <FormLabel>{t('common:support.outlink.Max usage points')}</FormLabel>
+              <Flex alignItems={'center'} mt={4} data-testid="app-detail-publish-link-index-flex-6">
+                <Flex
+                  flex={'0 0 90px'}
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-link-index-flex-7"
+                >
+                  <FormLabel data-testid="app-detail-publish-link-index-form-label-4">
+                    {t('common:support.outlink.Max usage points')}
+                  </FormLabel>
                   <QuestionTip
                     ml={1}
                     label={t('common:support.outlink.Max usage points tip')}
+                    data-testid="app-detail-publish-link-index-question-tip-2"
                   ></QuestionTip>
                 </Flex>
                 <Input
@@ -387,32 +478,64 @@ function EditLinkModal({
                     valueAsNumber: true,
                     required: true
                   })}
+                  data-testid="app-detail-publish-link-index-input-el-3"
                 />
               </Flex>
-              <Flex alignItems={'center'} mt={4} justify={'space-between'} height={'36px'}>
-                <Flex alignItems={'center'}>
-                  <FormLabel>{t('publish:anonymous_login')}</FormLabel>
+              <Flex
+                alignItems={'center'}
+                mt={4}
+                justify={'space-between'}
+                height={'36px'}
+                data-testid="app-detail-publish-link-index-flex-8"
+              >
+                <Flex alignItems={'center'} data-testid="app-detail-publish-link-index-flex-9">
+                  <FormLabel data-testid="app-detail-publish-link-index-form-label-5">
+                    {t('publish:anonymous_login')}
+                  </FormLabel>
                   <QuestionTip
                     ml={1}
                     label={
-                      <UnorderedList>
-                        <ListItem>{t('publish:anonymous_login_enabled_tip')}</ListItem>
-                        <ListItem>{t('publish:anonymous_login_disabled_tip')}</ListItem>
+                      <UnorderedList data-testid="app-detail-publish-link-index-unorderedlist-list-1">
+                        <ListItem data-testid="app-detail-publish-link-index-listitem-list-1">
+                          {t('publish:anonymous_login_enabled_tip')}
+                        </ListItem>
+                        <ListItem data-testid="app-detail-publish-link-index-listitem-list-2">
+                          {t('publish:anonymous_login_disabled_tip')}
+                        </ListItem>
                       </UnorderedList>
                     }
+                    data-testid="app-detail-publish-link-index-question-tip-3"
                   ></QuestionTip>
                 </Flex>
-                <Switch {...register('allowAnonymous')} />
+                <Switch
+                  {...register('allowAnonymous')}
+                  data-testid="app-detail-publish-link-index-switch-el-1"
+                />
               </Flex>
-              <Flex alignItems={'center'} mt={4}>
-                <Flex flex={'0 0 90px'} alignItems={'center'}>
-                  <FormLabel>{t('publish:token_auth')}</FormLabel>
-                  <QuestionTip ml={1} label={t('publish:token_auth_tips')}></QuestionTip>
+              <Flex
+                alignItems={'center'}
+                mt={4}
+                data-testid="app-detail-publish-link-index-flex-10"
+              >
+                <Flex
+                  flex={'0 0 90px'}
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-link-index-flex-11"
+                >
+                  <FormLabel data-testid="app-detail-publish-link-index-form-label-6">
+                    {t('publish:token_auth')}
+                  </FormLabel>
+                  <QuestionTip
+                    ml={1}
+                    label={t('publish:token_auth_tips')}
+                    data-testid="app-detail-publish-link-index-question-tip-4"
+                  ></QuestionTip>
                 </Flex>
                 <Input
                   placeholder={t('publish:token_auth_tips')}
                   fontSize={'sm'}
                   {...register('limit.hookUrl')}
+                  data-testid="app-detail-publish-link-index-input-el-4"
                 />
               </Flex>
               <Link
@@ -420,26 +543,52 @@ function EditLinkModal({
                 target={'_blank'}
                 fontSize={'xs'}
                 color={'myGray.500'}
+                data-testid="app-detail-publish-link-index-link-1"
               >
                 {t('publish:token_auth_use_cases')}
               </Link>
             </>
           )}
         </Box>
-        <Box flex={1} pt={[6, 0]}>
-          <Box fontSize={'sm'} fontWeight={'500'} color={'myGray.600'}>
+        <Box flex={1} pt={[6, 0]} data-testid="app-detail-publish-link-index-box-4">
+          <Box
+            fontSize={'sm'}
+            fontWeight={'500'}
+            color={'myGray.600'}
+            data-testid="app-detail-publish-link-index-box-5"
+          >
             {t('publish:private_config')}
           </Box>
-          <Flex alignItems={'center'} mt={4} justify={'space-between'} height={'36px'}>
-            <FormLabel>{t('publish:show_node')}</FormLabel>
-            <Switch {...register('showRunningStatus')} />
+          <Flex
+            alignItems={'center'}
+            mt={4}
+            justify={'space-between'}
+            height={'36px'}
+            data-testid="app-detail-publish-link-index-flex-12"
+          >
+            <FormLabel data-testid="app-detail-publish-link-index-form-label-7">
+              {t('publish:show_node')}
+            </FormLabel>
+            <Switch
+              {...register('showRunningStatus')}
+              data-testid="app-detail-publish-link-index-switch-el-2"
+            />
           </Flex>
-          <Flex alignItems={'center'} mt={4} justify={'space-between'} height={'36px'}>
-            <Flex alignItems={'center'}>
-              <FormLabel>{t('common:support.outlink.share.Response Quote')}</FormLabel>
+          <Flex
+            alignItems={'center'}
+            mt={4}
+            justify={'space-between'}
+            height={'36px'}
+            data-testid="app-detail-publish-link-index-flex-13"
+          >
+            <Flex alignItems={'center'} data-testid="app-detail-publish-link-index-flex-14">
+              <FormLabel data-testid="app-detail-publish-link-index-form-label-8">
+                {t('common:support.outlink.share.Response Quote')}
+              </FormLabel>
               <QuestionTip
                 ml={1}
                 label={t('common:support.outlink.share.Response Quote tips')}
+                data-testid="app-detail-publish-link-index-question-tip-5"
               ></QuestionTip>
             </Flex>
             <Switch
@@ -454,16 +603,17 @@ function EditLinkModal({
                 }
               })}
               isChecked={showCite}
+              data-testid="app-detail-publish-link-index-switch-1"
             />
           </Flex>
           {/*
-          <Flex alignItems={'center'} mt={4} justify={'space-between'} height={'36px'}>
-            <Flex alignItems={'center'}>
-              <FormLabel>{t('common:core.app.share.Show full text')}</FormLabel>
+          <Flex alignItems={'center'} mt={4} justify={'space-between'} height={'36px'} data-testid="app-detail-publish-link-index-flex-15">
+            <Flex alignItems={'center'} data-testid="app-detail-publish-link-index-flex-16">
+              <FormLabel data-testid="app-detail-publish-link-index-form-label-9">{t('common:core.app.share.Show full text')}</FormLabel>
               <QuestionTip
                 ml={1}
                 label={t('common:support.outlink.share.Show full text tips')}
-              ></QuestionTip>
+               data-testid="app-detail-publish-link-index-question-tip-6"></QuestionTip>
             </Flex>
             <Switch
               {...register('showFullText', {
@@ -476,15 +626,24 @@ function EditLinkModal({
                 }
               })}
               isChecked={showFullText}
-            />
+             data-testid="app-detail-publish-link-index-switch-2"/>
           </Flex>
           */}
-          <Flex alignItems={'center'} mt={4} justify={'space-between'} height={'36px'}>
-            <Flex alignItems={'center'}>
-              <FormLabel>{t('common:core.app.share.Download source')}</FormLabel>
+          <Flex
+            alignItems={'center'}
+            mt={4}
+            justify={'space-between'}
+            height={'36px'}
+            data-testid="app-detail-publish-link-index-flex-17"
+          >
+            <Flex alignItems={'center'} data-testid="app-detail-publish-link-index-flex-18">
+              <FormLabel data-testid="app-detail-publish-link-index-form-label-10">
+                {t('common:core.app.share.Download source')}
+              </FormLabel>
               <QuestionTip
                 ml={1}
                 label={t('common:support.outlink.share.Download source tips')}
+                data-testid="app-detail-publish-link-index-question-tip-7"
               ></QuestionTip>
             </Flex>
             <Switch
@@ -497,12 +656,25 @@ function EditLinkModal({
                 }
               })}
               isChecked={canDownloadSource}
+              data-testid="app-detail-publish-link-index-switch-3"
             />
           </Flex>
-          <Flex alignItems={'center'} mt={4} justify={'space-between'} height={'36px'}>
-            <Flex alignItems={'center'}>
-              <FormLabel>{t('publish:show_skill_reference')}</FormLabel>
-              <QuestionTip ml={1} label={t('publish:show_skill_reference_tips')}></QuestionTip>
+          <Flex
+            alignItems={'center'}
+            mt={4}
+            justify={'space-between'}
+            height={'36px'}
+            data-testid="app-detail-publish-link-index-flex-19"
+          >
+            <Flex alignItems={'center'} data-testid="app-detail-publish-link-index-flex-20">
+              <FormLabel data-testid="app-detail-publish-link-index-form-label-11">
+                {t('publish:show_skill_reference')}
+              </FormLabel>
+              <QuestionTip
+                ml={1}
+                label={t('publish:show_skill_reference_tips')}
+                data-testid="app-detail-publish-link-index-question-tip-8"
+              ></QuestionTip>
             </Flex>
             <Switch
               {...register('showSkillReferences', {
@@ -513,18 +685,25 @@ function EditLinkModal({
                 }
               })}
               isChecked={showSkillReferences}
+              data-testid="app-detail-publish-link-index-switch-4"
             />
           </Flex>
         </Box>
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-publish-link-index-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="app-detail-publish-link-index-close-btn"
+        >
           {t('common:Close')}
         </Button>
         <Button
           isLoading={creating || updating}
           onClick={submitShareChat((data) => (isEdit ? onclickUpdate(data) : onclickCreate(data)))}
+          data-testid="app-detail-publish-link-index-submit-share-chat-btn"
         >
           {t('common:Confirm')}
         </Button>

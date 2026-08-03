@@ -86,12 +86,26 @@ const ReTraining = () => {
   });
 
   return (
-    <MyBox isLoading={loading} h={'100%'}>
+    <MyBox
+      isLoading={loading}
+      h={'100%'}
+      data-testid="dataset-detail-import-diff-source-re-training-box-1"
+    >
       {!loading && (
-        <Box h={'100%'} overflow={'auto'}>
-          {activeStep === 0 && <DataProcess />}
-          {activeStep === 1 && <PreviewData />}
-          {activeStep === 2 && <Upload />}
+        <Box
+          h={'100%'}
+          overflow={'auto'}
+          data-testid="dataset-detail-import-diff-source-re-training-box-1-1"
+        >
+          {activeStep === 0 && (
+            <DataProcess data-testid="dataset-detail-import-diff-source-re-training-dataprocess-el" />
+          )}
+          {activeStep === 1 && (
+            <PreviewData data-testid="dataset-detail-import-diff-source-re-training-previewdata-pr" />
+          )}
+          {activeStep === 2 && (
+            <Upload data-testid="dataset-detail-import-diff-source-re-training-upload-el-1" />
+          )}
         </Box>
       )}
     </MyBox>

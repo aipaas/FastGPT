@@ -258,7 +258,12 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
     switch (connectionStatus) {
       case 'loading':
         return (
-          <VStack h={'100%'} justifyContent={'center'} alignItems={'center'}>
+          <VStack
+            h={'100%'}
+            justifyContent={'center'}
+            alignItems={'center'}
+            data-testid="dataset-detail-import-components-form-bottom-buttons-vstack-"
+          >
             <Spinner
               size="lg"
               emptyColor="gray.200"
@@ -266,8 +271,13 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
               thickness="4px"
               w={'48px'}
               h={'48px'}
+              data-testid="dataset-detail-import-components-form-bottom-buttons-spinner"
             />
-            <Text fontSize={'0.75rem'} color="myGray.500">
+            <Text
+              fontSize={'0.75rem'}
+              color="myGray.500"
+              data-testid="dataset-detail-import-components-form-bottom-buttons-text-1"
+            >
               {t('dataset:reconnecting')}
             </Text>
           </VStack>
@@ -311,15 +321,45 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
         };
 
         return (
-          <ModalBody display={'flex'} justifyContent={'center'} alignItems={'center'}>
-            <Flex direction="column" w="317px">
-              <Flex mb={1} w={'100%'} alignItems={'center'}>
-                <MyIcon name="core/workflow/runSuccess" w={4} h={4} mr={3} />
-                <Box fontSize={'1rem'} fontWeight="medium" color="myGray.900">
+          <ModalBody
+            display={'flex'}
+            justifyContent={'center'}
+            alignItems={'center'}
+            data-testid="dataset-detail-import-components-form-bottom-buttons-modal-b"
+          >
+            <Flex
+              direction="column"
+              w="317px"
+              data-testid="dataset-detail-import-components-form-bottom-buttons-flex-1"
+            >
+              <Flex
+                mb={1}
+                w={'100%'}
+                alignItems={'center'}
+                data-testid="dataset-detail-import-components-form-bottom-buttons-flex-2"
+              >
+                <MyIcon
+                  name="core/workflow/runSuccess"
+                  w={4}
+                  h={4}
+                  mr={3}
+                  data-testid="dataset-detail-import-components-form-bottom-buttons-corewor"
+                />
+                <Box
+                  fontSize={'1rem'}
+                  fontWeight="medium"
+                  color="myGray.900"
+                  data-testid="dataset-detail-import-components-form-bottom-buttons-box-1"
+                >
                   {t('dataset:reconnect_success')}
                 </Box>
               </Flex>
-              <Text fontSize={'0.875rem'} color="myGray.600" pl={7}>
+              <Text
+                fontSize={'0.875rem'}
+                color="myGray.600"
+                pl={7}
+                data-testid="dataset-detail-import-components-form-bottom-buttons-text-2"
+              >
                 {getSubTitle()}
                 {databaseChanges.hasChanges && (
                   <Text
@@ -330,6 +370,7 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
                     onClick={() => {
                       onSuccess?.();
                     }}
+                    data-testid="dataset-detail-import-components-form-bottom-buttons-text-3"
                   >
                     {t('dataset:data_config')}
                   </Text>
@@ -341,15 +382,45 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
 
       case 'error':
         return (
-          <ModalBody display={'flex'} justifyContent={'center'} alignItems={'center'}>
-            <Flex direction="column" w="317px">
-              <Flex mb={1} w={'100%'} alignItems={'center'}>
-                <MyIcon name="core/workflow/runError" w={4} h={4} mr={3} />
-                <Box fontSize={'1rem'} fontWeight="medium" color="myGray.900">
+          <ModalBody
+            display={'flex'}
+            justifyContent={'center'}
+            alignItems={'center'}
+            data-testid="dataset-detail-import-components-form-bottom-buttons-mo-2"
+          >
+            <Flex
+              direction="column"
+              w="317px"
+              data-testid="dataset-detail-import-components-form-bottom-buttons-flex-3"
+            >
+              <Flex
+                mb={1}
+                w={'100%'}
+                alignItems={'center'}
+                data-testid="dataset-detail-import-components-form-bottom-buttons-flex-4"
+              >
+                <MyIcon
+                  name="core/workflow/runError"
+                  w={4}
+                  h={4}
+                  mr={3}
+                  data-testid="dataset-detail-import-components-form-bottom-buttons-co-2"
+                />
+                <Box
+                  fontSize={'1rem'}
+                  fontWeight="medium"
+                  color="myGray.900"
+                  data-testid="dataset-detail-import-components-form-bottom-buttons-box-2"
+                >
                   {t('dataset:connection_failed')}
                 </Box>
               </Flex>
-              <Text fontSize={'0.875rem'} color="myGray.600" pl={7}>
+              <Text
+                fontSize={'0.875rem'}
+                color="myGray.600"
+                pl={7}
+                data-testid="dataset-detail-import-components-form-bottom-buttons-text-4"
+              >
                 {t(connectionMessage)}
               </Text>
             </Flex>
@@ -365,16 +436,34 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
     const { icon, color } = iconMap[connectionTest.success ? 'success' : 'fail'];
     return (
       <>
-        <HStack justifyContent={'flex-end'}>
+        <HStack
+          justifyContent={'flex-end'}
+          data-testid="dataset-detail-import-components-form-bottom-buttons-hstack-"
+        >
           {connectionTest.message && (
-            <Flex gap={0} alignItems={'center'}>
-              <MyIcon mr={1} w={4} h={4} name={icon as any} color={color} />
-              <Box color="black" fontSize={'0.75rem'}>
+            <Flex
+              gap={0}
+              alignItems={'center'}
+              data-testid="dataset-detail-import-components-form-bottom-buttons-flex-5"
+            >
+              <MyIcon
+                mr={1}
+                w={4}
+                h={4}
+                name={icon as any}
+                color={color}
+                data-testid="dataset-detail-import-components-form-bottom-buttons-icon-1"
+              />
+              <Box
+                color="black"
+                fontSize={'0.75rem'}
+                data-testid="dataset-detail-import-components-form-bottom-buttons-box-3"
+              >
                 {connectionTest.message}
               </Box>
             </Flex>
           )}
-          <Flex>
+          <Flex data-testid="dataset-detail-import-components-form-bottom-buttons-flex-6">
             <Button
               variant="outline"
               colorScheme="gray"
@@ -384,6 +473,7 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
               onClick={beforeSubmit(() => testConnection())}
               px={3}
               mr={4}
+              data-testid="dataset-detail-import-components-form-bottom-buttons-before-"
             >
               {t('dataset:test_connectivity')}
             </Button>
@@ -393,6 +483,7 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
               disabled={isSubmitting || isConnecting}
               onClick={beforeSubmit(handleConnectAndNext)}
               px={6}
+              data-testid="dataset-detail-import-components-form-bottom-buttons-be-2"
             >
               {t('dataset:confirm')}
             </Button>
@@ -405,11 +496,23 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
   const createModeBtns = useMemo(() => {
     return (
       <>
-        <HStack justifyContent={'flex-end'}>
+        <HStack
+          justifyContent={'flex-end'}
+          data-testid="dataset-detail-import-components-form-bottom-buttons-hs-2"
+        >
           {connectionMessage && (
             <>
-              <MyIcon w={4} h={4} name="common/circleAlert" />
-              <Box color="black" fontSize={'0.75rem'}>
+              <MyIcon
+                w={4}
+                h={4}
+                name="common/circleAlert"
+                data-testid="dataset-detail-import-components-form-bottom-buttons-commonc"
+              />
+              <Box
+                color="black"
+                fontSize={'0.75rem'}
+                data-testid="dataset-detail-import-components-form-bottom-buttons-box-4"
+              >
                 {t(connectionMessage)}
               </Box>
             </>
@@ -421,6 +524,7 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
             loadingText={t('dataset:connecting')}
             disabled={isSubmitting || isConnecting}
             size="md"
+            data-testid="dataset-detail-import-components-form-bottom-buttons-be-3"
           >
             {t('dataset:connect_and_next')}
           </Button>
@@ -446,6 +550,7 @@ const FormBottomButtons: React.FC<FormBottomButtonsProps> = ({
           h="300px"
           closeOnOverlayClick={connectionStatus !== 'loading'}
           showCloseButton={connectionStatus !== 'loading'}
+          data-testid="dataset-detail-import-components-form-bottom-buttons-modal-1"
         >
           {renderModalContent()}
         </MyModal>

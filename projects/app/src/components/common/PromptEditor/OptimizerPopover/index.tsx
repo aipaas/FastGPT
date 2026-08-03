@@ -57,14 +57,23 @@ const OptimizerPopover = ({
     return llmModelList.map((model) => {
       return {
         label: (
-          <Flex alignItems={'center'}>
+          <Flex
+            alignItems={'center'}
+            data-testid="common-prompt-editor-optimizer-popover-index-flex-1"
+          >
             <Avatar
               src={model.avatar || HUGGING_FACE_ICON}
               fallbackSrc={HUGGING_FACE_ICON}
               mr={1.5}
               w={5}
+              data-testid="common-prompt-editor-optimizer-popover-index-avatar-1"
             />
-            <Box fontWeight={'normal'} fontSize={'14px'} color={'myGray.900'}>
+            <Box
+              fontWeight={'normal'}
+              fontSize={'14px'}
+              color={'myGray.900'}
+              data-testid="common-prompt-editor-optimizer-popover-index-box-1"
+            >
               {model.name}
             </Box>
           </Flex>
@@ -121,9 +130,19 @@ const OptimizerPopover = ({
     <>
       <MyPopover
         Trigger={
-          <Flex {...iconButtonStyle}>
-            <MyTooltip label={t('app:Optimizer_Tooltip')}>
-              <MyIcon name={'optimizer'} w={'1.2rem'} />
+          <Flex
+            {...iconButtonStyle}
+            data-testid="common-prompt-editor-optimizer-popover-index-flex-2"
+          >
+            <MyTooltip
+              label={t('app:Optimizer_Tooltip')}
+              data-testid="common-prompt-editor-optimizer-popover-index-tooltip-1"
+            >
+              <MyIcon
+                name={'optimizer'}
+                w={'1.2rem'}
+                data-testid="common-prompt-editor-optimizer-popover-index-icon-1"
+              />
             </MyTooltip>
           </Flex>
         }
@@ -146,7 +165,10 @@ const OptimizerPopover = ({
         {({ onClose }) => {
           closePopoverRef.current = onClose;
           return (
-            <Box p={optimizedResult ? 8 : 4}>
+            <Box
+              p={optimizedResult ? 8 : 4}
+              data-testid="common-prompt-editor-optimizer-popover-index-box-2"
+            >
               {/* Result */}
               {optimizedResult && (
                 <Box
@@ -158,12 +180,18 @@ const OptimizerPopover = ({
                   whiteSpace={'pre-wrap'}
                   wordBreak={'break-word'}
                   mb={4}
+                  data-testid="common-prompt-editor-optimizer-popover-index-box-3"
                 >
                   {optimizedResult}
                 </Box>
               )}
               {/* Button */}
-              <Flex mb={3} alignItems={'center'} gap={3}>
+              <Flex
+                mb={3}
+                alignItems={'center'}
+                gap={3}
+                data-testid="common-prompt-editor-optimizer-popover-index-flex-3"
+              >
                 {!loading ? (
                   <>
                     {!optimizedResult && !!defaultPrompt && (
@@ -172,6 +200,7 @@ const OptimizerPopover = ({
                         size={'sm'}
                         color={'myGray.600'}
                         onClick={() => handleSendOptimization(true)}
+                        data-testid="common-prompt-editor-optimizer-popover-index-btn-1"
                       >
                         {t('app:AutoOptimize')}
                       </Button>
@@ -190,6 +219,7 @@ const OptimizerPopover = ({
                             setOptimizerInput('');
                             onClose();
                           }}
+                          data-testid="common-prompt-editor-optimizer-popover-index-btn-2"
                         >
                           {t('app:Optimizer_Replace')}
                         </Button>
@@ -201,13 +231,17 @@ const OptimizerPopover = ({
                             setOptimizedResult('');
                             handleSendOptimization();
                           }}
+                          data-testid="common-prompt-editor-optimizer-popover-index-btn-3"
                         >
                           {t('app:Optimizer_Reoptimize')}
                         </Button>
                       </>
                     )}
 
-                    <Box flex={1} />
+                    <Box
+                      flex={1}
+                      data-testid="common-prompt-editor-optimizer-popover-index-box-4"
+                    />
                     {modelOptions && modelOptions.length > 0 && (
                       <AIModelSelector
                         borderColor={'transparent'}
@@ -219,11 +253,18 @@ const OptimizerPopover = ({
                         value={selectedModel}
                         list={modelOptions}
                         onChange={setSelectedModel}
+                        data-testid="common-prompt-editor-optimizer-popover-index-model-selecto"
                       />
                     )}
                   </>
                 ) : (
-                  <MyIcon name={'common/ellipsis'} w={6} ml={3} color={'myGray.400'} />
+                  <MyIcon
+                    name={'common/ellipsis'}
+                    w={6}
+                    ml={3}
+                    color={'myGray.400'}
+                    data-testid="common-prompt-editor-optimizer-popover-index-icon-2"
+                  />
                 )}
               </Flex>
 
@@ -237,8 +278,15 @@ const OptimizerPopover = ({
                 p={2}
                 mb={3}
                 _focusWithin={{ borderColor: 'primary.600' }}
+                data-testid="common-prompt-editor-optimizer-popover-index-flex-4"
               >
-                <MyIcon name={'optimizer'} alignSelf={'flex-start'} mt={0.5} w={5} />
+                <MyIcon
+                  name={'optimizer'}
+                  alignSelf={'flex-start'}
+                  mt={0.5}
+                  w={5}
+                  data-testid="common-prompt-editor-optimizer-popover-index-icon-3"
+                />
                 <Textarea
                   ref={InputRef}
                   placeholder={
@@ -277,6 +325,7 @@ const OptimizerPopover = ({
                     }
                   }}
                   flex={1}
+                  data-testid="common-prompt-editor-optimizer-popover-index-textarea-1"
                 />
                 <MyIcon
                   name={loading ? 'stop' : 'core/chat/sendLight'}
@@ -292,6 +341,7 @@ const OptimizerPopover = ({
                       void handleSendOptimization();
                     }
                   }}
+                  data-testid="common-prompt-editor-optimizer-popover-index-icon-4"
                 />
               </Flex>
             </Box>
@@ -306,13 +356,27 @@ const OptimizerPopover = ({
         iconSrc={'common/confirm/deleteTip'}
         size="md"
         zIndex={2000}
+        data-testid="common-prompt-editor-optimizer-popover-index-modal-1"
       >
-        <Box p={4}>
-          <Box fontSize={'sm'} color={'myGray.700'} mb={4}>
+        <Box p={4} data-testid="common-prompt-editor-optimizer-popover-index-box-5">
+          <Box
+            fontSize={'sm'}
+            color={'myGray.700'}
+            mb={4}
+            data-testid="common-prompt-editor-optimizer-popover-index-box-6"
+          >
             {t('app:Optimizer_CloseConfirmText')}
           </Box>
-          <Flex justifyContent={'flex-end'} gap={3}>
-            <Button variant={'whiteBase'} onClick={onCloseConfirm}>
+          <Flex
+            justifyContent={'flex-end'}
+            gap={3}
+            data-testid="common-prompt-editor-optimizer-popover-index-flex-5"
+          >
+            <Button
+              variant={'whiteBase'}
+              onClick={onCloseConfirm}
+              data-testid="common-prompt-editor-optimizer-popover-index-close-confirm"
+            >
               {t('common:Cancel')}
             </Button>
             <Button
@@ -327,6 +391,7 @@ const OptimizerPopover = ({
                 onCloseConfirm();
                 closePopoverRef.current?.();
               }}
+              data-testid="common-prompt-editor-optimizer-popover-index-btn-4"
             >
               {t('app:Optimizer_CloseConfirm')}
             </Button>

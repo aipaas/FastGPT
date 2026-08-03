@@ -56,7 +56,11 @@ function Error() {
     }, 2000);
   });
 
-  return <Box whiteSpace={'pre-wrap'}>{errorText[lang as keyof typeof errorText]}</Box>;
+  return (
+    <Box whiteSpace={'pre-wrap'} data-testid="_error-box-1">
+      {errorText[lang as keyof typeof errorText]}
+    </Box>
+  );
 }
 
 export async function getServerSideProps(context: any) {

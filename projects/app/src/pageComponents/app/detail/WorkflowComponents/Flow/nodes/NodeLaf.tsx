@@ -108,9 +108,15 @@ const NodeLaf = (props: NodeProps<FlowNodeItemType>) => {
         return {
           alias: functionName,
           label: item.description ? (
-            <Box>
-              <Box>{functionName}</Box>
-              <Box fontSize={'xs'} color={'gray.500'}>
+            <Box data-testid="app-detail-workflow-components-flow-nodes-node-laf-box-1">
+              <Box data-testid="app-detail-workflow-components-flow-nodes-node-laf-box-2">
+                {functionName}
+              </Box>
+              <Box
+                fontSize={'xs'}
+                color={'gray.500'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-laf-box-3"
+              >
                 {item.description}
               </Box>
             </Box>
@@ -224,14 +230,24 @@ const NodeLaf = (props: NodeProps<FlowNodeItemType>) => {
     // not config laf
     if (!token || !appid) {
       return (
-        <NodeCard minW={'350px'} selected={selected} {...data}>
-          <ConfigLaf />
+        <NodeCard
+          minW={'350px'}
+          selected={selected}
+          {...data}
+          data-testid="app-detail-workflow-components-flow-nodes-node-laf-node-card"
+        >
+          <ConfigLaf data-testid="app-detail-workflow-components-flow-nodes-node-laf-configlaf" />
         </NodeCard>
       );
     } else {
       return (
-        <NodeCard minW={'350px'} selected={selected} {...data}>
-          <Container>
+        <NodeCard
+          minW={'350px'}
+          selected={selected}
+          {...data}
+          data-testid="app-detail-workflow-components-flow-nodes-node-laf-node-2"
+        >
+          <Container data-testid="app-detail-workflow-components-flow-nodes-node-laf-container">
             {/* select function */}
             <MySelect
               isLoading={isLoadingFunctions}
@@ -249,15 +265,22 @@ const NodeLaf = (props: NodeProps<FlowNodeItemType>) => {
                 });
               }}
               value={selectedFunction}
+              data-testid="app-detail-workflow-components-flow-nodes-node-laf-select-1"
             />
             {/* auto set params and go to edit */}
             {!!selectedFunction && (
-              <Flex justifyContent={'flex-end'} mt={2} gap={2}>
+              <Flex
+                justifyContent={'flex-end'}
+                mt={2}
+                gap={2}
+                data-testid="app-detail-workflow-components-flow-nodes-node-laf-flex-1"
+              >
                 <Button
                   isLoading={isSyncing}
                   variant={'grayBase'}
                   size={'sm'}
                   onClick={onSyncParams}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-laf-sync-para"
                 >
                   {t('common:core.module.Laf sync params')}
                 </Button>
@@ -273,13 +296,19 @@ const NodeLaf = (props: NodeProps<FlowNodeItemType>) => {
                     const url = `${feConfigs.lafEnv}/app/${lafData?.lafApp?.appid}/function${lafFunction?.path}?templateid=FastGPT_Laf`;
                     window.open(url, '_blank');
                   }}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-laf-btn-1"
                 >
                   {t('common:plugin.go to laf')}
                 </Button>
               </Flex>
             )}
           </Container>
-          {!!selectedFunction && <RenderIO {...props} />}
+          {!!selectedFunction && (
+            <RenderIO
+              {...props}
+              data-testid="app-detail-workflow-components-flow-nodes-node-laf-renderio-"
+            />
+          )}
         </NodeCard>
       );
     }
@@ -318,17 +347,28 @@ const ConfigLaf = () => {
   } = useDisclosure();
 
   return !!feConfigs?.lafEnv ? (
-    <Center minH={150}>
-      <Button onClick={onOpenLafConfig} variant={'whitePrimary'}>
-        {t('common:plugin.Please bind laf accout first')} <ChevronRightIcon />
+    <Center minH={150} data-testid="app-detail-workflow-components-flow-nodes-node-laf-center-1">
+      <Button
+        onClick={onOpenLafConfig}
+        variant={'whitePrimary'}
+        data-testid="app-detail-workflow-components-flow-nodes-node-laf-open-laf-"
+      >
+        {t('common:plugin.Please bind laf accout first')}{' '}
+        <ChevronRightIcon data-testid="app-detail-workflow-components-flow-nodes-node-laf-chevron-r" />
       </Button>
 
       {isOpenLafConfig && feConfigs?.lafEnv && (
-        <LafAccountModal defaultData={userInfo?.team?.lafAccount} onClose={onCloseLafConfig} />
+        <LafAccountModal
+          defaultData={userInfo?.team?.lafAccount}
+          onClose={onCloseLafConfig}
+          data-testid="app-detail-workflow-components-flow-nodes-node-laf-lafaccoun"
+        />
       )}
     </Center>
   ) : (
-    <Box>{t('common:no_laf_env')}</Box>
+    <Box data-testid="app-detail-workflow-components-flow-nodes-node-laf-box-4">
+      {t('common:no_laf_env')}
+    </Box>
   );
 };
 
@@ -345,21 +385,39 @@ const RenderIO = ({ data }: NodeProps<FlowNodeItemType>) => {
     <>
       {isTool && (
         <>
-          <Container>
-            <RenderToolInput nodeId={nodeId} inputs={inputs} />
+          <Container data-testid="app-detail-workflow-components-flow-nodes-node-laf-cont-2">
+            <RenderToolInput
+              nodeId={nodeId}
+              inputs={inputs}
+              data-testid="app-detail-workflow-components-flow-nodes-node-laf-rendertoo"
+            />
           </Container>
         </>
       )}
       <>
-        <Container>
-          <IOTitle text={t('common:Input')} />
-          <RenderInput nodeId={nodeId} flowInputList={commonInputs} />
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-laf-cont-3">
+          <IOTitle
+            text={t('common:Input')}
+            data-testid="app-detail-workflow-components-flow-nodes-node-laf-io-title-"
+          />
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={commonInputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-laf-render-in"
+          />
         </Container>
       </>
       <>
-        <Container>
-          <IOTitle text={t('common:Output')} />
-          <RenderOutput flowOutputList={outputs} nodeId={nodeId} />
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-laf-cont-4">
+          <IOTitle
+            text={t('common:Output')}
+            data-testid="app-detail-workflow-components-flow-nodes-node-laf-io-t-2"
+          />
+          <RenderOutput
+            flowOutputList={outputs}
+            nodeId={nodeId}
+            data-testid="app-detail-workflow-components-flow-nodes-node-laf-render-ou"
+          />
         </Container>
       </>
     </>

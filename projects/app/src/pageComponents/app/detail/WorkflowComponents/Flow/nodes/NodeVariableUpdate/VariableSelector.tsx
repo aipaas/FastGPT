@@ -26,6 +26,7 @@ const VariableSelector = ({ nodeId, variable, valueType, onSelect }: Props) => {
       value={variable}
       onSelect={onSelect}
       isArray={valueType?.startsWith('array')}
+      data-testid="app-detail-workflow-components-flow-nodes-node-variable-28"
     />
   );
 };

@@ -87,14 +87,31 @@ const ExportConfigPopover = ({ appName, appId }: { appName: string; appId: strin
       disablePortal
       w={'8.6rem'}
       Trigger={
-        <MyBox display={'flex'} cursor={'pointer'} onClick={(e) => e.stopPropagation()}>
-          <MyIcon name={'export'} w={'16px'} mr={2} />
-          <Box fontSize={'sm'}>{t('app:export_configs')}</Box>
+        <MyBox
+          display={'flex'}
+          cursor={'pointer'}
+          onClick={(e) => e.stopPropagation()}
+          data-testid="dashboard-agent-export-config-popover-box-1"
+        >
+          <MyIcon
+            name={'export'}
+            w={'16px'}
+            mr={2}
+            data-testid="dashboard-agent-export-config-popover-icon-1"
+          />
+          <Box fontSize={'sm'} data-testid="dashboard-agent-export-config-popover-box-1-1">
+            {t('app:export_configs')}
+          </Box>
         </MyBox>
       }
     >
       {({ onClose }) => (
-        <Box p={1} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+        <Box
+          p={1}
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          data-testid="dashboard-agent-export-config-popover-box-2"
+        >
           <Flex
             py={'0.38rem'}
             px={1}
@@ -107,9 +124,17 @@ const ExportConfigPopover = ({ appName, appId }: { appName: string; appId: strin
             borderRadius={'xs'}
             onClick={() => onExportWorkflow('copy')}
             opacity={loading ? 0.6 : 1}
+            data-testid="dashboard-agent-export-config-popover-flex-1"
           >
-            <MyIcon name={'copy'} w={'1rem'} mr={2} />
-            <Box fontSize={'mini'}>{t('common:copy_to_clipboard')}</Box>
+            <MyIcon
+              name={'copy'}
+              w={'1rem'}
+              mr={2}
+              data-testid="dashboard-agent-export-config-popover-icon-2"
+            />
+            <Box fontSize={'mini'} data-testid="dashboard-agent-export-config-popover-box-3">
+              {t('common:copy_to_clipboard')}
+            </Box>
           </Flex>
           <Flex
             py={'0.38rem'}
@@ -123,12 +148,20 @@ const ExportConfigPopover = ({ appName, appId }: { appName: string; appId: strin
             borderRadius={'xs'}
             onClick={() => onExportWorkflow('json')}
             opacity={loading ? 0.6 : 1}
+            data-testid="dashboard-agent-export-config-popover-flex-2"
           >
-            <MyIcon name={'configmap'} w={'1rem'} mr={2} />
-            <Box fontSize={'mini'}>{t('common:export_to_json')}</Box>
+            <MyIcon
+              name={'configmap'}
+              w={'1rem'}
+              mr={2}
+              data-testid="dashboard-agent-export-config-popover-icon-3"
+            />
+            <Box fontSize={'mini'} data-testid="dashboard-agent-export-config-popover-box-4">
+              {t('common:export_to_json')}
+            </Box>
           </Flex>
 
-          <Divider />
+          <Divider data-testid="dashboard-agent-export-config-popover-divider-1" />
 
           <Flex
             py={'0.38rem'}
@@ -141,14 +174,18 @@ const ExportConfigPopover = ({ appName, appId }: { appName: string; appId: strin
             }}
             borderRadius={'xs'}
             onClick={() => setFilterSensitiveInfo(!filterSensitiveInfo)}
+            data-testid="dashboard-agent-export-config-popover-flex-3"
           >
             <Checkbox
               size="sm"
               colorScheme="primary"
               isChecked={filterSensitiveInfo}
               pointerEvents={'none'}
+              data-testid="dashboard-agent-export-config-popover-checkbox-el-1"
             >
-              <Box fontSize={'mini'}>{t('common:filter_sensitive_info')}</Box>
+              <Box fontSize={'mini'} data-testid="dashboard-agent-export-config-popover-box-5">
+                {t('common:filter_sensitive_info')}
+              </Box>
             </Checkbox>
           </Flex>
         </Box>

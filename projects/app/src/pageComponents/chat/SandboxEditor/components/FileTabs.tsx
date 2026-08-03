@@ -46,8 +46,13 @@ const FileTabs = ({ openedFiles, activeFilePath, setActiveFilePath, closeFile }:
           background: 'transparent'
         }
       }}
+      data-testid="chat-sandbox-editor-components-file-tabs-box-1"
     >
-      <Flex gap={2} alignItems={'center'}>
+      <Flex
+        gap={2}
+        alignItems={'center'}
+        data-testid="chat-sandbox-editor-components-file-tabs-flex-1"
+      >
         {openedFiles.map((file) => {
           const active = activeFilePath === file.path;
           return (
@@ -71,17 +76,32 @@ const FileTabs = ({ openedFiles, activeFilePath, setActiveFilePath, closeFile }:
               _hover={{
                 bg: active ? 'white' : 'myGray.100'
               }}
+              data-testid="chat-sandbox-editor-components-file-tabs-flex-2"
             >
-              <MyIcon name={getIconByFilename(file.name)} w="16px" color="myGray.600" />
+              <MyIcon
+                name={getIconByFilename(file.name)}
+                w="16px"
+                color="myGray.600"
+                data-testid="chat-sandbox-editor-components-file-tabs-icon-1"
+              />
               <Text
                 flex={1}
                 noOfLines={1}
                 fontWeight={active ? '500' : '400'}
                 color={active ? 'primary.700' : 'myGray.500'}
+                data-testid="chat-sandbox-editor-components-file-tabs-text-1"
               >
                 {file.name}
               </Text>
-              {file.isDirty && <Box w="6px" h="6px" borderRadius="50%" bg="yellow.600" />}
+              {file.isDirty && (
+                <Box
+                  w="6px"
+                  h="6px"
+                  borderRadius="50%"
+                  bg="yellow.600"
+                  data-testid="chat-sandbox-editor-components-file-tabs-box-2"
+                />
+              )}
               <MyIcon
                 name="common/closeLight"
                 w="14px"
@@ -92,6 +112,7 @@ const FileTabs = ({ openedFiles, activeFilePath, setActiveFilePath, closeFile }:
                   color: 'primary.600'
                 }}
                 onClick={(e) => closeFile(file.path, e)}
+                data-testid="chat-sandbox-editor-components-file-tabs-commonclose-light-i"
               />
             </Flex>
           );

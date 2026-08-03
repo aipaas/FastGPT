@@ -119,10 +119,21 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
   const isSystemTool = router.pathname === '/dashboard/systemTool';
 
   return (
-    <MyBox h="100%" isLoading={myApps.length === 0 && isFetchingApps}>
-      <Flex flexDirection="column" h="100%" py={6}>
+    <MyBox
+      h="100%"
+      isLoading={myApps.length === 0 && isFetchingApps}
+      data-testid="dashboard-tool-index-box-1"
+    >
+      <Flex flexDirection="column" h="100%" py={6} data-testid="dashboard-tool-index-flex-1">
         {/* 第一行：标题 + MyTabs（我的工具/系统工具，居中） */}
-        <Flex alignItems="center" px={4} mb={4} position="relative" minH="36px">
+        <Flex
+          alignItems="center"
+          px={4}
+          mb={4}
+          position="relative"
+          minH="36px"
+          data-testid="dashboard-tool-index-flex-2"
+        >
           {!isPc ? (
             MenuIcon
           ) : paths.length > 0 ? (
@@ -138,33 +149,47 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                   }
                 });
               }}
+              data-testid="dashboard-tool-index-folder-path-1"
             />
           ) : (
-            <Box color="myGray.900" fontSize="20px" fontWeight="medium">
+            <Box
+              color="myGray.900"
+              fontSize="20px"
+              fontWeight="medium"
+              data-testid="dashboard-tool-index-box-1-1"
+            >
               {t('common:navbar.Tools')}
             </Box>
           )}
           {isPc && paths.length === 0 && (
-            <Box position="absolute" left="50%" transform="translateX(-50%)">
+            <Box
+              position="absolute"
+              left="50%"
+              transform="translateX(-50%)"
+              data-testid="dashboard-tool-index-box-2"
+            >
               <MyTabs
                 tabs={toolTabList}
                 value={isSystemTool ? 'system' : 'my'}
+                testIdPrefix="tool-tab"
                 onChange={(value) => {
                   const tab = toolTabList.find((tab) => tab.value === value);
                   if (tab) router.push(tab.path);
                 }}
+                data-testid="dashboard-tool-index-mytabs-tab-1"
               />
             </Box>
           )}
         </Flex>
 
         {/* 第二行：MyTabBar 类型筛选（左）+ 搜索框 + 操作按钮（右） */}
-        <Flex px={4} alignItems="center" gap={3}>
+        <Flex px={4} alignItems="center" gap={3} data-testid="dashboard-tool-index-flex-3">
           {isPc && (
-            <Box flex={1} minW={0}>
+            <Box flex={1} minW={0} data-testid="dashboard-tool-index-box-3">
               <MyTabBar
                 tabs={toolTypeTabList}
                 activeKey={(router.query.type as string) || 'all'}
+                testIdPrefix="tool-type-tab"
                 onChange={(val) => {
                   router.push({
                     query: {
@@ -173,10 +198,16 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                     }
                   });
                 }}
+                data-testid="dashboard-tool-index-mytabbar-tab-1"
               />
             </Box>
           )}
-          <Flex alignItems="center" gap={3} flexShrink={0}>
+          <Flex
+            alignItems="center"
+            gap={3}
+            flexShrink={0}
+            data-testid="dashboard-tool-index-flex-4"
+          >
             {isPc && (
               <SearchInput
                 w={['180px']}
@@ -185,6 +216,7 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                 onChange={(e) => setSearchKey(e.target.value)}
                 placeholder={t('app:search_name_intro')}
                 maxLength={30}
+                data-testid="dashboard-tool-index-search-1"
               />
             )}
 
@@ -192,7 +224,12 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
               ? folderDetail.permission.hasWritePer && folderDetail?.type !== AppTypeEnum.httpPlugin
               : userInfo?.team.permission.hasAppCreatePer) && (
               <>
-                <Button variant={'whiteBase'} onClick={() => setEditFolder({})} px={5}>
+                <Button
+                  variant={'whiteBase'}
+                  onClick={() => setEditFolder({})}
+                  px={5}
+                  data-testid="dashboard-tool-index-btn-1"
+                >
                   {t('app:new_folder')}
                 </Button>
                 <MyMenu
@@ -200,7 +237,13 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                   Button={
                     <Button
                       variant={'primary'}
-                      leftIcon={<MyIcon name={'common/addLight'} w={'18px'} />}
+                      leftIcon={
+                        <MyIcon
+                          name={'common/addLight'}
+                          w={'18px'}
+                          data-testid="dashboard-tool-index-icon-1"
+                        />
+                      }
                     >
                       {t('app:new_tool')}
                     </Button>
@@ -232,8 +275,17 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                       children: [
                         {
                           label: (
-                            <Flex alignItems="center" fontSize="14px">
-                              <MyIcon name="common/importLight" w="24px" mr={2} />
+                            <Flex
+                              alignItems="center"
+                              fontSize="14px"
+                              data-testid="dashboard-tool-index-flex-5"
+                            >
+                              <MyIcon
+                                name="common/importLight"
+                                w="24px"
+                                mr={2}
+                                data-testid="dashboard-tool-index-commonimport-light-icon"
+                              />
                               {t('app:import_json_config')}
                             </Flex>
                           ),
@@ -241,8 +293,8 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                         }
                         // {
                         //   label: (
-                        //     <Flex alignItems="center" fontSize="14px">
-                        //       <MyIcon name="core/app/importTemplateIcon" w="24px" mr={2} />
+                        //     <Flex alignItems="center" fontSize="14px" data-testid="dashboard-tool-index-flex-6">
+                        //       <MyIcon name="core/app/importTemplateIcon" w="24px" mr={2}  data-testid="dashboard-tool-index-coreappimport-templ-icon"/>
                         //       {t('app:create_from_template')}
                         //     </Flex>
                         //   ),
@@ -259,26 +311,42 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
 
         {/* 移动端搜索框 */}
         {!isPc && (
-          <Box px={4} mb={2}>
+          <Box px={4} mb={2} data-testid="dashboard-tool-index-box-4">
             <SearchInput
               maxW={['auto', '250px']}
               value={searchKey}
               onChange={(e) => setSearchKey(e.target.value)}
               placeholder={t('app:search_tool')}
               maxLength={30}
+              data-testid="dashboard-tool-index-search-2"
             />
           </Box>
         )}
 
         {/* 内容区域 */}
-        <Flex gap={5} flex="1 0 0" h={0}>
-          <Box flex="1 0 0" px={4} overflowY="auto" overflowX="hidden" mt={4} pt={'2px'}>
-            <List showCreateCard={false} />
+        <Flex gap={5} flex="1 0 0" h={0} data-testid="dashboard-tool-index-flex-7">
+          <Box
+            flex="1 0 0"
+            px={4}
+            overflowY="auto"
+            overflowX="hidden"
+            mt={4}
+            pt={'2px'}
+            data-testid="dashboard-tool-index-box-5"
+          >
+            <List showCreateCard={false} data-testid="dashboard-tool-index-list-list-1" />
           </Box>
 
           {/* Folder slider */}
           {!!folderDetail && isPc && (
-            <Box pt={[4, 6]} pr={[4, 6]} h={'100%'} pb={4} overflow={'auto'}>
+            <Box
+              pt={[4, 6]}
+              pr={[4, 6]}
+              h={'100%'}
+              pb={4}
+              overflow={'auto'}
+              data-testid="dashboard-tool-index-box-6"
+            >
               <FolderSlideCard
                 refetchResource={() => Promise.all([refetchFolderDetail(), loadMyApps()])}
                 resumeInheritPermission={() => resumeInheritPer(folderDetail._id)}
@@ -314,6 +382,7 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                       appId: folderDetail._id
                     })
                 }}
+                data-testid="dashboard-tool-index-folderslidecard-card-1"
               />
             </Box>
           )}
@@ -327,15 +396,22 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
           getPresignedUrl={getUploadAvatarPresignedUrl}
           onCreate={(data) => onCreateFolder({ ...data, parentId, type: AppTypeEnum.toolFolder })}
           onEdit={({ id, ...data }) => onUpdateApp(id, data)}
+          data-testid="dashboard-tool-index-editfoldermodal-modal-1"
         />
       )}
-      {isOpenJsonImportModal && <JsonImportModal onClose={onCloseJsonImportModal} />}
+      {isOpenJsonImportModal && (
+        <JsonImportModal
+          onClose={onCloseJsonImportModal}
+          data-testid="dashboard-tool-index-jsonimportmodal-modal-1"
+        />
+      )}
       {!!createAppType && (
         <ToolModal
           type={createAppType}
           parentId={parentId}
           onClose={() => setCreateAppType(undefined)}
           onSuccess={loadMyApps}
+          data-testid="dashboard-tool-index-toolmodal-modal-1"
         />
       )}
     </MyBox>
@@ -344,10 +420,10 @@ const MyTools = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
 
 function ContextRender() {
   return (
-    <DashboardContainer>
+    <DashboardContainer data-testid="dashboard-tool-index-dashboardcontainer-container-1">
       {({ MenuIcon }) => (
-        <AppListContextProvider>
-          <MyTools MenuIcon={MenuIcon} />
+        <AppListContextProvider data-testid="dashboard-tool-index-applistcontextprovider-list-1">
+          <MyTools MenuIcon={MenuIcon} data-testid="dashboard-tool-index-mytools-el-1" />
         </AppListContextProvider>
       )}
     </DashboardContainer>

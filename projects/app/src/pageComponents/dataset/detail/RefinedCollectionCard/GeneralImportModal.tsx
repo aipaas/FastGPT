@@ -613,15 +613,37 @@ const GeneralImportModal: React.FC<GeneralImportModalProps> = ({
         w="600px"
         h="auto"
         closeOnOverlayClick={false}
+        data-testid="dataset-detail-refined-collection-card-general-import-modal-"
       >
-        <ModalBody py={6} px={8}>
-          <Flex direction="column" gap={3}>
+        <ModalBody
+          py={6}
+          px={8}
+          data-testid="dataset-detail-refined-collection-card-general-import-m-2"
+        >
+          <Flex
+            direction="column"
+            gap={3}
+            data-testid="dataset-detail-refined-collection-card-general-import-m-3"
+          >
             {/* 读取网页 */}
-            <HStack alignItems="flex-start" spacing={6}>
-              <Box fontSize="sm" color="myGray.900">
+            <HStack
+              alignItems="flex-start"
+              spacing={6}
+              data-testid="dataset-detail-refined-collection-card-general-import-m-4"
+            >
+              <Box
+                fontSize="sm"
+                color="myGray.900"
+                data-testid="dataset-detail-refined-collection-card-general-import-m-5"
+              >
                 {t('dataset:read_webpage')}
               </Box>
-              <Flex direction="column" flex={1} gap={2}>
+              <Flex
+                direction="column"
+                flex={1}
+                gap={2}
+                data-testid="dataset-detail-refined-collection-card-general-import-m-6"
+              >
                 <Textarea
                   placeholder={t('dataset:link_placeholder')}
                   value={linkText}
@@ -629,16 +651,30 @@ const GeneralImportModal: React.FC<GeneralImportModalProps> = ({
                   rows={6}
                   bg="white"
                   fontSize="sm"
+                  data-testid="dataset-detail-refined-collection-card-general-import-m-7"
                 />
                 {/* 链接验证提示 */}
                 {parsedLinks.length > 0 && (
-                  <VStack gap={1} alignItems="flex-start" px={1}>
+                  <VStack
+                    gap={1}
+                    alignItems="flex-start"
+                    px={1}
+                    data-testid="dataset-detail-refined-collection-card-general-import-m-8"
+                  >
                     {linkValidation.totalCount > MAX_LINKS_COUNT ? (
-                      <Text fontSize="xs" color="red.500">
+                      <Text
+                        fontSize="xs"
+                        color="red.500"
+                        data-testid="dataset-detail-refined-collection-card-general-import-m-9"
+                      >
                         {t('dataset:max_links_exceeded', { num: MAX_LINKS_COUNT })}
                       </Text>
                     ) : linkValidation.invalidLinks.length > 0 ? (
-                      <Text fontSize="xs" color="red.500">
+                      <Text
+                        fontSize="xs"
+                        color="red.500"
+                        data-testid="dataset-detail-refined-collection-card-general-import-m-10"
+                      >
                         {t('dataset:invalid_link_format', {
                           num: linkValidation.invalidLinks.length
                         })}
@@ -650,25 +686,63 @@ const GeneralImportModal: React.FC<GeneralImportModalProps> = ({
             </HStack>
 
             {/* 上传文件 */}
-            <HStack alignItems="flex-start" spacing={6}>
-              <Box fontSize="sm" color="myGray.900">
+            <HStack
+              alignItems="flex-start"
+              spacing={6}
+              data-testid="dataset-detail-refined-collection-card-general-import-m-11"
+            >
+              <Box
+                fontSize="sm"
+                color="myGray.900"
+                data-testid="dataset-detail-refined-collection-card-general-import-m-12"
+              >
                 {t('dataset:upload_files')}
               </Box>
-              <Flex direction="column" flex={1} gap={3}>
+              <Flex
+                direction="column"
+                flex={1}
+                gap={3}
+                data-testid="dataset-detail-refined-collection-card-general-import-m-13"
+              >
                 <FileSelector
                   fileType={fileType}
                   selectFiles={selectFiles}
                   onSelectFiles={onSelectFiles}
+                  data-testid="dataset-detail-refined-collection-card-general-import-m-14"
                 />
 
                 {/* 渲染已选文件 */}
                 {selectFiles.length > 0 && (
-                  <VStack gap={2} alignItems="stretch">
+                  <VStack
+                    gap={2}
+                    alignItems="stretch"
+                    data-testid="dataset-detail-refined-collection-card-general-import-m-15"
+                  >
                     {selectFiles.map((item, index) => (
-                      <HStack key={item.id} w="100%" spacing={2} justifyContent="space-between">
-                        <HStack spacing={2} flex={1} overflow="hidden">
-                          <MyIcon name={item.icon as any} w="1rem" flexShrink={0} />
-                          <MyTooltip label={item.sourceName} maxW="500px">
+                      <HStack
+                        key={item.id}
+                        w="100%"
+                        spacing={2}
+                        justifyContent="space-between"
+                        data-testid="dataset-detail-refined-collection-card-general-import-m-16"
+                      >
+                        <HStack
+                          spacing={2}
+                          flex={1}
+                          overflow="hidden"
+                          data-testid="dataset-detail-refined-collection-card-general-import-m-17"
+                        >
+                          <MyIcon
+                            name={item.icon as any}
+                            w="1rem"
+                            flexShrink={0}
+                            data-testid="dataset-detail-refined-collection-card-general-import-m-18"
+                          />
+                          <MyTooltip
+                            label={item.sourceName}
+                            maxW="500px"
+                            data-testid="dataset-detail-refined-collection-card-general-import-m-19"
+                          >
                             <Box
                               fontSize="sm"
                               color="myGray.900"
@@ -677,19 +751,35 @@ const GeneralImportModal: React.FC<GeneralImportModalProps> = ({
                               textOverflow="ellipsis"
                               whiteSpace="nowrap"
                               maxW="330px"
+                              data-testid="dataset-detail-refined-collection-card-general-import-m-20"
                             >
                               {item.sourceName}
                             </Box>
                           </MyTooltip>
-                          <Box fontSize="xs" color="myGray.500" flexShrink={0}>
+                          <Box
+                            fontSize="xs"
+                            color="myGray.500"
+                            flexShrink={0}
+                            data-testid="dataset-detail-refined-collection-card-general-import-m-21"
+                          >
                             {item.sourceSize}
                           </Box>
                           {item.errorMsg ? (
-                            <Box fontSize="xs" color="red.500" flexShrink={0}>
+                            <Box
+                              fontSize="xs"
+                              color="red.500"
+                              flexShrink={0}
+                              data-testid="dataset-detail-refined-collection-card-general-import-m-22"
+                            >
                               {item.errorMsg}
                             </Box>
                           ) : item.isUploading ? (
-                            <Box fontSize="xs" color="myGray.500" flexShrink={0}>
+                            <Box
+                              fontSize="xs"
+                              color="myGray.500"
+                              flexShrink={0}
+                              data-testid="dataset-detail-refined-collection-card-general-import-m-23"
+                            >
                               {item.uploadedFileRate}%
                             </Box>
                           ) : null}
@@ -702,6 +792,7 @@ const GeneralImportModal: React.FC<GeneralImportModalProps> = ({
                             onClick={() => {
                               setSelectFiles(selectFiles.filter((_, i) => i !== index));
                             }}
+                            data-testid="dataset-detail-refined-collection-card-general-import-m-24"
                           />
                         )}
                       </HStack>
@@ -714,29 +805,51 @@ const GeneralImportModal: React.FC<GeneralImportModalProps> = ({
         </ModalBody>
 
         {/* 增强索引开关 */}
-        <HStack justify="space-between" px={8} pb={4}>
-          <HStack spacing={2}>
-            <Text fontSize="sm" color="myGray.900">
+        <HStack
+          justify="space-between"
+          px={8}
+          pb={4}
+          data-testid="dataset-detail-refined-collection-card-general-import-m-25"
+        >
+          <HStack
+            spacing={2}
+            data-testid="dataset-detail-refined-collection-card-general-import-m-26"
+          >
+            <Text
+              fontSize="sm"
+              color="myGray.900"
+              data-testid="dataset-detail-refined-collection-card-general-import-m-27"
+            >
               {t('dataset:enable_enhance_index')}
             </Text>
-            <QuestionTip label={t('dataset:enable_enhance_index_tip')} />
+            <QuestionTip
+              label={t('dataset:enable_enhance_index_tip')}
+              data-testid="dataset-detail-refined-collection-card-general-import-m-28"
+            />
           </HStack>
           <Switch
             isChecked={enableEnhance}
             onChange={(e) => setEnableEnhance(e.target.checked)}
             colorScheme="blue"
             size="md"
+            data-testid="dataset-detail-refined-collection-card-general-import-m-29"
           />
         </HStack>
 
-        <ModalFooter>
-          <Button variant="whiteBase" mr={2} onClick={handleCancel}>
+        <ModalFooter data-testid="dataset-detail-refined-collection-card-general-import-m-30">
+          <Button
+            variant="whiteBase"
+            mr={2}
+            onClick={handleCancel}
+            data-testid="dataset-detail-refined-collection-card-general-import-m-31"
+          >
             {t('dataset:cancel')}
           </Button>
           <Button
             onClick={handleConfirm}
             isDisabled={isConfirmDisabled || isLoading}
             isLoading={isLoading}
+            data-testid="dataset-detail-refined-collection-card-general-import-m-32"
           >
             {t('dataset:confirm')}
           </Button>
@@ -751,6 +864,7 @@ const GeneralImportModal: React.FC<GeneralImportModalProps> = ({
         onSkipDuplicates={handleSkipDuplicates}
         onContinueUpload={handleContinueUpload}
         onReplaceFiles={handleReplaceFiles}
+        data-testid="dataset-detail-refined-collection-card-general-import-m-33"
       />
       {/* MD5 内容重复确认弹窗 */}
       <Md5DuplicateModal
@@ -758,6 +872,7 @@ const GeneralImportModal: React.FC<GeneralImportModalProps> = ({
         onClose={() => setShowMd5DuplicateModal(false)}
         md5DuplicateFiles={md5DuplicateFiles}
         onConfirm={handleMd5Confirm}
+        data-testid="dataset-detail-refined-collection-card-general-import-m-34"
       />
     </>
   );

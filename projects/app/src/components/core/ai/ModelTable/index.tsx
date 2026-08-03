@@ -126,13 +126,18 @@ const ModelTable = ({ permissionConfig = false }: { permissionConfig?: boolean }
   );
 
   const actionSlot = isRoot ? (
-    <Button variant={'whiteBase'} h={'36px'} onClick={onOpenDefaultModel}>
+    <Button
+      variant={'whiteBase'}
+      h={'36px'}
+      onClick={onOpenDefaultModel}
+      data-testid="core-ai-model-table-index-open-default-model-btn"
+    >
       {t('account:model.default_model')}
     </Button>
   ) : undefined;
 
   return (
-    <Flex flexDirection={'column'} h={'100%'}>
+    <Flex flexDirection={'column'} h={'100%'} data-testid="core-ai-model-table-index-flex-1">
       {activeTab === modelTableTabValues.base ? (
         <ModelTabContent
           filterProps={{
@@ -153,6 +158,7 @@ const ModelTable = ({ permissionConfig = false }: { permissionConfig?: boolean }
             modelTypeList: selectModelTypeList
           }}
           FloatingActionBar={BaseFloatingActionBar}
+          data-testid="core-ai-model-table-index-modeltabcontent-tab-1"
         />
       ) : (
         <ModelTabContent
@@ -174,11 +180,16 @@ const ModelTable = ({ permissionConfig = false }: { permissionConfig?: boolean }
             modelTypeList: selectModelTypeList
           }}
           FloatingActionBar={CustomFloatingActionBar}
+          data-testid="core-ai-model-table-index-modeltabcontent-tab-2"
         />
       )}
 
       {isOpenDefaultModel && (
-        <DefaultModelModal onClose={onCloseDefaultModel} onSuccess={() => clientInitData()} />
+        <DefaultModelModal
+          onClose={onCloseDefaultModel}
+          onSuccess={() => clientInitData()}
+          data-testid="core-ai-model-table-index-defaultmodelmodal-modal-1"
+        />
       )}
       {isOpenTrainModel && (
         <BaseModelTrainModal
@@ -188,6 +199,7 @@ const ModelTable = ({ permissionConfig = false }: { permissionConfig?: boolean }
           }}
           onSuccess={() => clientInitData(undefined, { forceRefresh: true })}
           defaultBaseModel={trainModelData}
+          data-testid="core-ai-model-table-index-basemodeltrainmodal-modal-1"
         />
       )}
       {trainDetailDrawer && (
@@ -198,6 +210,7 @@ const ModelTable = ({ permissionConfig = false }: { permissionConfig?: boolean }
           modelId={trainDetailDrawer.id}
           baseModelType={trainDetailDrawer.baseModelType}
           tabType={activeTab}
+          data-testid="core-ai-model-table-index-traindetaildrawer-drawer-1"
         />
       )}
     </Flex>
@@ -217,13 +230,20 @@ const ModelTabContent = ({
 }) => {
   return (
     <>
-      <ModelFilterBar {...filterProps} />
-      <ModelListTable {...tableProps} />
+      <ModelFilterBar
+        {...filterProps}
+        data-testid="core-ai-model-table-index-modelfilterbar-el-1"
+      />
+      <ModelListTable
+        {...tableProps}
+        data-testid="core-ai-model-table-index-modellisttable-tab-1"
+      />
       <BatchPermissionActionBar
         FloatingActionBar={FloatingActionBar}
         selectedItems={tableProps.selectedItems}
         permission={tableProps.userPermission}
         t={tableProps.t}
+        data-testid="core-ai-model-table-index-batchpermissionactionbar-el-1"
       />
     </>
   );
@@ -251,11 +271,12 @@ export const ModelPriceModal = ({
           h={'100%'}
           maxW={'90vw'}
           maxH={'90vh'}
+          data-testid="core-ai-model-table-index-modal-1"
         >
-          <ModalBody flex={'1 0 0'}>
-            <ModelTable />
+          <ModalBody flex={'1 0 0'} data-testid="core-ai-model-table-index-modal-body-1">
+            <ModelTable data-testid="core-ai-model-table-index-modeltable-tab-1" />
           </ModalBody>
-          <ModalFooter />
+          <ModalFooter data-testid="core-ai-model-table-index-modal-footer-1" />
         </MyModal>
       )}
     </>

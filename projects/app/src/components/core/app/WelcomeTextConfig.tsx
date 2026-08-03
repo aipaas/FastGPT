@@ -11,10 +11,19 @@ const WelcomeTextConfig = (props: TextareaProps) => {
 
   return (
     <>
-      <Flex alignItems={'center'}>
-        <MyIcon name={'core/app/simpleMode/chat'} w={'20px'} />
-        <FormLabel ml={2}>{t('common:core.app.Welcome Text')}</FormLabel>
-        <ChatFunctionTip type={'welcome'} />
+      <Flex alignItems={'center'} data-testid="core-app-welcome-text-config-flex-1">
+        <MyIcon
+          name={'core/app/simpleMode/chat'}
+          w={'20px'}
+          data-testid="core-app-welcome-text-config-icon-1"
+        />
+        <FormLabel ml={2} data-testid="core-app-welcome-text-config-form-label-1">
+          {t('common:core.app.Welcome Text')}
+        </FormLabel>
+        <ChatFunctionTip
+          type={'welcome'}
+          data-testid="core-app-welcome-text-config-chatfunctiontip-el-1"
+        />
       </Flex>
       <MyTextarea
         className="nowheel"
@@ -30,6 +39,7 @@ const WelcomeTextConfig = (props: TextareaProps) => {
         minH={100}
         maxH={200}
         {...props}
+        data-testid="core-app-welcome-text-config-mytextarea-el-1"
       />
     </>
   );

@@ -87,6 +87,7 @@ const NodeComment = ({ data }: NodeProps<FlowNodeItemType>) => {
           boxShadow:
             '0px 4px 10px 0px rgba(19, 51, 107, 0.10), 0px 0px 1px 0px rgba(19, 51, 107, 0.10)'
         }}
+        data-testid="app-detail-workflow-components-flow-nodes-node-comment-node-"
       >
         <Box
           w={'full'}
@@ -95,6 +96,7 @@ const NodeComment = ({ data }: NodeProps<FlowNodeItemType>) => {
           position={'relative'}
           bg={'#D8E9FF'}
           overflow={'hidden'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-comment-box-1"
         >
           <Box
             position={'absolute'}
@@ -105,8 +107,14 @@ const NodeComment = ({ data }: NodeProps<FlowNodeItemType>) => {
             px={'2px'}
             className="nodrag"
             onMouseDown={handleMouseDown}
+            data-testid="app-detail-workflow-components-flow-nodes-node-comment-box-2"
           >
-            <MyIcon name={'common/editor/resizer'} width={'14px'} height={'14px'} />
+            <MyIcon
+              name={'common/editor/resizer'}
+              width={'14px'}
+              height={'14px'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-comment-icon-"
+            />
           </Box>
           <Textarea
             value={commentText?.value}
@@ -128,6 +136,7 @@ const NodeComment = ({ data }: NodeProps<FlowNodeItemType>) => {
                   }
                 });
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-comment-texta"
           />
         </Box>
       </NodeCard>

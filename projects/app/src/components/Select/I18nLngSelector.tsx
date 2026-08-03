@@ -29,9 +29,15 @@ const I18nLngSelector = () => {
   const list = useMemo(() => {
     return Object.entries(langMap).map(([key, lang]) => ({
       label: (
-        <Flex alignItems={'center'}>
-          <MyIcon borderRadius={'0'} mr={2} name={lang.avatar as any} w={'1rem'} />
-          <Box>{lang.label}</Box>
+        <Flex alignItems={'center'} data-testid="select-i18n-lng-selector-flex-1">
+          <MyIcon
+            borderRadius={'0'}
+            mr={2}
+            name={lang.avatar as any}
+            w={'1rem'}
+            data-testid="select-i18n-lng-selector-icon-1"
+          />
+          <Box data-testid="select-i18n-lng-selector-box-1">{lang.label}</Box>
         </Flex>
       ),
       value: key
@@ -46,6 +52,7 @@ const I18nLngSelector = () => {
         const lang = val;
         onChangeLng(lang);
       }}
+      data-testid="select-i18n-lng-selector-select-1"
     />
   );
 };

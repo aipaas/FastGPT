@@ -78,31 +78,36 @@ const Info = () => {
   });
 
   return (
-    <AccountContainer>
-      <Box py={[3, '28px']} px={[5, 10]} mx={'auto'}>
+    <AccountContainer data-testid="account-info-index-accountcontainer-container-1">
+      <Box py={[3, '28px']} px={[5, 10]} mx={'auto'} data-testid="account-info-index-box-1">
         {isPc ? (
-          <Flex justifyContent={'center'} maxW={'1080px'}>
-            <Box flex={'0 0 330px'}>
-              <MyInfo onOpenContact={onOpenContact} />
-              <Box mt={6}>
-                <Other onOpenContact={onOpenContact} />
+          <Flex justifyContent={'center'} maxW={'1080px'} data-testid="account-info-index-flex-1">
+            <Box flex={'0 0 330px'} data-testid="account-info-index-box-2">
+              <MyInfo onOpenContact={onOpenContact} data-testid="account-info-index-myinfo-el-1" />
+              <Box mt={6} data-testid="account-info-index-box-3">
+                <Other onOpenContact={onOpenContact} data-testid="account-info-index-other-el-1" />
               </Box>
             </Box>
             {!!standardPlan && (
-              <Box ml={'45px'} flex={'1'} maxW={'600px'}>
-                <PlanUsage />
+              <Box ml={'45px'} flex={'1'} maxW={'600px'} data-testid="account-info-index-box-4">
+                <PlanUsage data-testid="account-info-index-planusage-el-1" />
               </Box>
             )}
           </Flex>
         ) : (
           <>
-            <MyInfo onOpenContact={onOpenContact} />
-            {standardPlan && <PlanUsage />}
-            <Other onOpenContact={onOpenContact} />
+            <MyInfo onOpenContact={onOpenContact} data-testid="account-info-index-myinfo-el-2" />
+            {standardPlan && <PlanUsage data-testid="account-info-index-planusage-el-2" />}
+            <Other onOpenContact={onOpenContact} data-testid="account-info-index-other-el-2" />
           </>
         )}
       </Box>
-      {isOpenContact && <CommunityModal onClose={onCloseContact} />}
+      {isOpenContact && (
+        <CommunityModal
+          onClose={onCloseContact}
+          data-testid="account-info-index-communitymodal-modal-1"
+        />
+      )}
     </AccountContainer>
   );
 };
@@ -203,66 +208,128 @@ const MyInfo = ({ onOpenContact }: { onOpenContact: () => void }) => {
 
   const isSyncMember = feConfigs.register_method?.includes('sync');
   return (
-    <Box>
+    <Box data-testid="account-info-index-box-5">
       {/* user info */}
       {isPc && (
-        <Flex alignItems={'center'} h={'30px'} {...titleStyles}>
-          <MyIcon mr={2} name={'core/dataset/fileCollection'} w={'1.25rem'} />
+        <Flex
+          alignItems={'center'}
+          h={'30px'}
+          {...titleStyles}
+          data-testid="account-info-index-flex-2"
+        >
+          <MyIcon
+            mr={2}
+            name={'core/dataset/fileCollection'}
+            w={'1.25rem'}
+            data-testid="account-info-index-icon-1"
+          />
           {t('account_info:general_info')}
         </Flex>
       )}
 
-      <Box mt={[0, 6]} fontSize={'sm'}>
-        <Flex alignItems={'center'}>
-          <Box {...labelStyles}>{t('account_info:user_account')}&nbsp;</Box>
-          <Box flex={1}>{userInfo?.username}</Box>
+      <Box mt={[0, 6]} fontSize={'sm'} data-testid="account-info-index-box-6">
+        <Flex alignItems={'center'} data-testid="account-info-index-flex-3">
+          <Box {...labelStyles} data-testid="account-info-index-box-7">
+            {t('account_info:user_account')}&nbsp;
+          </Box>
+          <Box flex={1} data-testid="account-info-index-box-8">
+            {userInfo?.username}
+          </Box>
         </Flex>
         {feConfigs?.isPlus && (
-          <Flex mt={4} alignItems={'center'}>
-            <Box {...labelStyles}>{t('account_info:password')}&nbsp;</Box>
-            <Box flex={1}>*****</Box>
-            <Button size={'sm'} variant={'whitePrimary'} onClick={onOpenUpdatePsw}>
+          <Flex mt={4} alignItems={'center'} data-testid="account-info-index-flex-4">
+            <Box {...labelStyles} data-testid="account-info-index-box-9">
+              {t('account_info:password')}&nbsp;
+            </Box>
+            <Box flex={1} data-testid="account-info-index-box-10">
+              *****
+            </Box>
+            <Button
+              size={'sm'}
+              variant={'whitePrimary'}
+              onClick={onOpenUpdatePsw}
+              data-testid="account-info-index-open-update-psw-btn"
+            >
               {t('account_info:change')}
             </Button>
           </Flex>
         )}
         {feConfigs?.isPlus && (
-          <Flex mt={4} alignItems={'center'}>
-            <Box {...labelStyles}>{t('common:contact_way')}&nbsp;</Box>
-            <Box flex={1} {...(!userInfo?.contact ? { color: 'red.600' } : {})}>
+          <Flex mt={4} alignItems={'center'} data-testid="account-info-index-flex-5">
+            <Box {...labelStyles} data-testid="account-info-index-box-11">
+              {t('common:contact_way')}&nbsp;
+            </Box>
+            <Box
+              flex={1}
+              {...(!userInfo?.contact ? { color: 'red.600' } : {})}
+              data-testid="account-info-index-box-12"
+            >
               {userInfo?.contact ? userInfo?.contact : t('account_info:please_bind_contact')}
             </Box>
 
-            <Button size={'sm'} variant={'whitePrimary'} onClick={onOpenUpdateContact}>
+            <Button
+              size={'sm'}
+              variant={'whitePrimary'}
+              onClick={onOpenUpdateContact}
+              data-testid="account-info-index-open-update-contact-btn"
+            >
               {t('account_info:change')}
             </Button>
           </Flex>
         )}
 
-        <MyDivider my={6} />
+        <MyDivider my={6} data-testid="account-info-index-divider-1" />
 
         {isPc && (
-          <Flex alignItems={'center'} h={'30px'} {...titleStyles} mt={6}>
-            <MyIcon mr={2} name={'support/team/group'} w={'1.25rem'} />
+          <Flex
+            alignItems={'center'}
+            h={'30px'}
+            {...titleStyles}
+            mt={6}
+            data-testid="account-info-index-flex-6"
+          >
+            <MyIcon
+              mr={2}
+              name={'support/team/group'}
+              w={'1.25rem'}
+              data-testid="account-info-index-icon-2"
+            />
             {t('account_info:team_info')}
           </Flex>
         )}
 
         {feConfigs.isPlus && (
-          <Flex mt={6} alignItems={'center'}>
-            <Box {...labelStyles}>{t('account_info:user_team_team_name')}&nbsp;</Box>
-            <Flex flex={'1 0 0'} w={0} align={'center'}>
-              <TeamSelector height={'28px'} w={'100%'} showManage />
+          <Flex mt={6} alignItems={'center'} data-testid="account-info-index-flex-7">
+            <Box {...labelStyles} data-testid="account-info-index-box-13">
+              {t('account_info:user_team_team_name')}&nbsp;
+            </Box>
+            <Flex flex={'1 0 0'} w={0} align={'center'} data-testid="account-info-index-flex-8">
+              <TeamSelector
+                height={'28px'}
+                w={'100%'}
+                showManage
+                data-testid="account-info-index-teamselector-select-1"
+              />
             </Flex>
           </Flex>
         )}
 
-        <AvatarUploader />
+        <AvatarUploader data-testid="account-info-index-avatar-uploader-1" />
         {isPc ? (
-          <Flex mt={4} alignItems={'center'} cursor={'pointer'}>
-            <Box {...labelStyles}>{t('account_info:avatar')}&nbsp;</Box>
+          <Flex
+            mt={4}
+            alignItems={'center'}
+            cursor={'pointer'}
+            data-testid="account-info-index-flex-9"
+          >
+            <Box {...labelStyles} data-testid="account-info-index-box-14">
+              {t('account_info:avatar')}&nbsp;
+            </Box>
 
-            <MyTooltip label={t('account_info:select_avatar')}>
+            <MyTooltip
+              label={t('account_info:select_avatar')}
+              data-testid="account-info-index-tooltip-1"
+            >
               <Box
                 w={['22px', '32px']}
                 h={['22px', '32px']}
@@ -271,14 +338,23 @@ const MyInfo = ({ onOpenContact }: { onOpenContact: () => void }) => {
                 overflow={'hidden'}
                 boxShadow={'0 0 5px rgba(0,0,0,0.1)'}
                 onClick={handleFileSelectorOpen}
+                data-testid="account-info-index-box-15"
               >
-                <Avatar src={userInfo?.avatar} borderRadius={'50%'} w={'100%'} h={'100%'} />
+                <Avatar
+                  src={userInfo?.avatar}
+                  borderRadius={'50%'}
+                  w={'100%'}
+                  h={'100%'}
+                  data-testid="account-info-index-avatar-1"
+                />
               </Box>
             </MyTooltip>
           </Flex>
         ) : (
-          <Flex mt={4} alignItems={'center'}>
-            <Box {...labelStyles}>{t('account_info:avatar')}&nbsp;</Box>
+          <Flex mt={4} alignItems={'center'} data-testid="account-info-index-flex-10">
+            <Box {...labelStyles} data-testid="account-info-index-box-16">
+              {t('account_info:avatar')}&nbsp;
+            </Box>
             <Flex
               flex={'1 0 0'}
               w={0}
@@ -286,8 +362,12 @@ const MyInfo = ({ onOpenContact }: { onOpenContact: () => void }) => {
               gap={2}
               cursor={'pointer'}
               onClick={handleFileSelectorOpen}
+              data-testid="account-info-index-flex-11"
             >
-              <MyTooltip label={t('account_info:choose_avatar')}>
+              <MyTooltip
+                label={t('account_info:choose_avatar')}
+                data-testid="account-info-index-tooltip-2"
+              >
                 <Box
                   w={'40px'}
                   h={'40px'}
@@ -297,13 +377,25 @@ const MyInfo = ({ onOpenContact }: { onOpenContact: () => void }) => {
                   overflow={'hidden'}
                   p={'2px'}
                   bg={'white'}
+                  data-testid="account-info-index-box-17"
                 >
-                  <Avatar src={userInfo?.avatar} borderRadius={'50%'} w={'100%'} h={'100%'} />
+                  <Avatar
+                    src={userInfo?.avatar}
+                    borderRadius={'50%'}
+                    w={'100%'}
+                    h={'100%'}
+                    data-testid="account-info-index-avatar-2"
+                  />
                 </Box>
               </MyTooltip>
 
-              <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
-                <MyIcon mr={1} name={'edit'} w={'14px'} />
+              <Flex
+                alignItems={'center'}
+                fontSize={'sm'}
+                color={'myGray.600'}
+                data-testid="account-info-index-flex-12"
+              >
+                <MyIcon mr={1} name={'edit'} w={'14px'} data-testid="account-info-index-icon-3" />
                 {t('account_info:change')}
               </Flex>
             </Flex>
@@ -311,8 +403,10 @@ const MyInfo = ({ onOpenContact }: { onOpenContact: () => void }) => {
         )}
 
         {feConfigs?.isPlus && (
-          <Flex mt={[4, 4]} alignItems={'center'}>
-            <Box {...labelStyles}>{t('account_info:member_name')}&nbsp;</Box>
+          <Flex mt={[4, 4]} alignItems={'center'} data-testid="account-info-index-flex-13">
+            <Box {...labelStyles} data-testid="account-info-index-box-18">
+              {t('account_info:member_name')}&nbsp;
+            </Box>
             <Input
               flex={'1 0 0'}
               disabled={isSyncMember}
@@ -329,20 +423,29 @@ const MyInfo = ({ onOpenContact }: { onOpenContact: () => void }) => {
                   initUserInfo();
                 } catch (error) {}
               }}
+              data-testid="account-info-index-input-1"
             />
           </Flex>
         )}
         {feConfigs?.isPlus && (userInfo?.team?.balance ?? 0) > 0 && (
-          <Box mt={4} whiteSpace={'nowrap'}>
-            <Flex alignItems={'center'}>
-              <Box {...labelStyles}>{t('account_info:team_balance')}&nbsp;</Box>
-              <Box flex={1}>
+          <Box mt={4} whiteSpace={'nowrap'} data-testid="account-info-index-box-19">
+            <Flex alignItems={'center'} data-testid="account-info-index-flex-14">
+              <Box {...labelStyles} data-testid="account-info-index-box-20">
+                {t('account_info:team_balance')}&nbsp;
+              </Box>
+              <Box flex={1} data-testid="account-info-index-box-21">
                 <strong>{formatStorePrice2Read(userInfo?.team?.balance).toFixed(3)}</strong>{' '}
                 {t('account_info:yuan')}
               </Box>
 
               {userInfo?.permission.hasManagePer && !!standardPlan && (
-                <Button variant={'primary'} size={'sm'} ml={5} onClick={onOpenConversionModal}>
+                <Button
+                  variant={'primary'}
+                  size={'sm'}
+                  ml={5}
+                  onClick={onOpenConversionModal}
+                  data-testid="account-info-index-open-conversion-modal-btn"
+                >
                   {t('account_info:exchange')}
                 </Button>
               )}
@@ -350,13 +453,28 @@ const MyInfo = ({ onOpenContact }: { onOpenContact: () => void }) => {
           </Box>
         )}
 
-        <MyDivider my={6} />
+        <MyDivider my={6} data-testid="account-info-index-divider-2" />
       </Box>
       {isOpenConversionModal && (
-        <ConversionModal onClose={onCloseConversionModal} onOpenContact={onOpenContact} />
+        <ConversionModal
+          onClose={onCloseConversionModal}
+          onOpenContact={onOpenContact}
+          data-testid="account-info-index-conversionmodal-modal-1"
+        />
       )}
-      {isOpenUpdatePsw && <UpdatePswModal onClose={onCloseUpdatePsw} />}
-      {isOpenUpdateContact && <UpdateContact onClose={onCloseUpdateContact} mode="contact" />}
+      {isOpenUpdatePsw && (
+        <UpdatePswModal
+          onClose={onCloseUpdatePsw}
+          data-testid="account-info-index-updatepswmodal-modal-1"
+        />
+      )}
+      {isOpenUpdateContact && (
+        <UpdateContact
+          onClose={onCloseUpdateContact}
+          mode="contact"
+          data-testid="account-info-index-updatecontact-el-1"
+        />
+      )}
     </Box>
   );
 };
@@ -493,8 +611,8 @@ const PlanUsage = () => {
   }, [t, teamPlanStatus]);
 
   return standardPlan ? (
-    <Box mt={[6, 0]}>
-      <Flex fontSize={['md', 'lg']} h={'30px'}>
+    <Box mt={[6, 0]} data-testid="account-info-index-box-22">
+      <Flex fontSize={['md', 'lg']} h={'30px'} data-testid="account-info-index-flex-15">
         <Flex
           alignItems={'center'}
           color="var(--light-general-on-surface, var(--Gray-Modern-900, #111824))"
@@ -504,27 +622,45 @@ const PlanUsage = () => {
           fontWeight={500}
           lineHeight="24px"
           letterSpacing="0.15px"
+          data-testid="account-info-index-flex-16"
         >
-          <MyIcon mr={2} name={'support/account/plans'} w={'20px'} />
+          <MyIcon
+            mr={2}
+            name={'support/account/plans'}
+            w={'20px'}
+            data-testid="account-info-index-icon-4"
+          />
           {t('account_info:package_and_usage')}
         </Flex>
-        <ModelPriceModal>
+        <ModelPriceModal data-testid="account-info-index-modelpricemodal-modal-1">
           {({ onOpen }) => (
-            <Button ml={3} size={'sm'} onClick={onOpen}>
+            <Button ml={3} size={'sm'} onClick={onOpen} data-testid="account-info-index-open-btn">
               {t('account_info:billing_standard')}
             </Button>
           )}
         </ModelPriceModal>
-        {/* <Button ml={3} variant={'whitePrimary'} size={'sm'} onClick={onOpenStandardModal}>
+        {/* <Button ml={3} variant={'whitePrimary'} size={'sm'} onClick={onOpenStandardModal} data-testid="account-info-index-open-standard-modal-btn">
           {t('account_info:package_details')}
         </Button> */}
         {userInfo?.permission.isOwner && feConfigs?.show_coupon && (
-          <Button ml={3} variant={'whitePrimary'} size={'sm'} onClick={onOpenRedeemCouponModal}>
+          <Button
+            ml={3}
+            variant={'whitePrimary'}
+            size={'sm'}
+            onClick={onOpenRedeemCouponModal}
+            data-testid="account-info-index-open-redeem-coupon-moda-btn"
+          >
             {t('account_info:redeem_coupon')}
           </Button>
         )}
         {userInfo?.permission.isOwner && feConfigs?.show_discount_coupon && (
-          <Button ml={3} variant={'whitePrimary'} size={'sm'} onClick={onOpenDiscountCouponsModal}>
+          <Button
+            ml={3}
+            variant={'whitePrimary'}
+            size={'sm'}
+            onClick={onOpenDiscountCouponsModal}
+            data-testid="account-info-index-open-discount-coupons-m-btn"
+          >
             {t('account_info:discount_coupon')}
           </Button>
         )}
@@ -535,13 +671,14 @@ const PlanUsage = () => {
         borderWidth={'1px'}
         borderColor={'borderColor.low'}
         borderRadius={'md'}
+        data-testid="account-info-index-box-23"
       >
-        <Flex px={[5, 7]} pt={[3, 6]}>
-          <Box flex={'1 0 0'}>
-            <Box color={'myGray.600'} fontSize="sm">
+        <Flex px={[5, 7]} pt={[3, 6]} data-testid="account-info-index-flex-17">
+          <Box flex={'1 0 0'} data-testid="account-info-index-box-24">
+            <Box color={'myGray.600'} fontSize="sm" data-testid="account-info-index-box-25">
               {t('account_info:current_package')}
             </Box>
-            <Box fontWeight={'bold'} fontSize="lg">
+            <Box fontWeight={'bold'} fontSize="lg" data-testid="account-info-index-box-26">
               {t(planName as any)}
             </Box>
           </Box>
@@ -552,31 +689,40 @@ const PlanUsage = () => {
               );
             }}
             w={'8rem'}
-            size="sm"
-          >
+            size="sm" data-testid="account-info-index-btn-1">
             {t('account_info:upgrade_package')}
           </Button> */}
         </Flex>
-        <Box px={[5, 7]} pb={[3, 6]}>
+        <Box px={[5, 7]} pb={[3, 6]} data-testid="account-info-index-box-27">
           {isFreeTeam && (
-            <Box mt="2" color={'#485264'} fontSize="sm">
+            <Box mt="2" color={'#485264'} fontSize="sm" data-testid="account-info-index-box-28">
               {t('account_info:account_knowledge_base_cleanup_warning')}
             </Box>
           )}
           {(standardPlan.currentSubLevel !== StandardSubLevelEnum.free || isWecomTeam) && (
-            <Flex mt="2" color={'#485264'} fontSize="xs">
-              <Box>{t('account_info:package_expiry_time')}:</Box>
-              <Box ml={2}>{formatTime2YMD(standardPlan?.expiredTime)}</Box>
+            <Flex mt="2" color={'#485264'} fontSize="xs" data-testid="account-info-index-flex-18">
+              <Box data-testid="account-info-index-box-29">
+                {t('account_info:package_expiry_time')}:
+              </Box>
+              <Box ml={2} data-testid="account-info-index-box-30">
+                {formatTime2YMD(standardPlan?.expiredTime)}
+              </Box>
             </Flex>
           )}
         </Box>
 
-        <Box py={3} borderTopWidth={'1px'} borderTopColor={'borderColor.base'}>
-          <Box py={[0, 3]} px={[5, 7]} overflow={'auto'}>
+        <Box
+          py={3}
+          borderTopWidth={'1px'}
+          borderTopColor={'borderColor.base'}
+          data-testid="account-info-index-box-31"
+        >
+          <Box py={[0, 3]} px={[5, 7]} overflow={'auto'} data-testid="account-info-index-box-32">
             <StandardPlanContentList
               level={standardPlan?.currentSubLevel}
               mode={'month'}
               standplan={standardPlan}
+              data-testid="account-info-index-standardplancontentlist-list-1"
             />
           </Box>
         </Box>
@@ -590,13 +736,25 @@ const PlanUsage = () => {
         px={[5, 10]}
         pt={4}
         pb={[4, 7]}
+        data-testid="account-info-index-box-33"
       >
-        <Flex>
-          <Flex flex={'1 0 0'} alignItems={'flex-end'}>
-            <Box fontSize={'md'} fontWeight={'bold'} color={'myGray.900'}>
+        <Flex data-testid="account-info-index-flex-19">
+          <Flex flex={'1 0 0'} alignItems={'flex-end'} data-testid="account-info-index-flex-20">
+            <Box
+              fontSize={'md'}
+              fontWeight={'bold'}
+              color={'myGray.900'}
+              data-testid="account-info-index-box-34"
+            >
               {t('account_info:resource_usage')}
             </Box>
-            <Box ml={1} display={['none', 'block']} fontSize={'xs'} color={'myGray.500'}>
+            <Box
+              ml={1}
+              display={['none', 'block']}
+              fontSize={'xs'}
+              color={'myGray.500'}
+              data-testid="account-info-index-box-35"
+            >
               {t('account_info:standard_package_and_extra_resource_package')}
             </Box>
           </Flex>
@@ -608,51 +766,92 @@ const PlanUsage = () => {
             color={'primary.600'}
             cursor={'pointer'}
             fontSize={'sm'}
-          >
+           data-testid="account-info-index-link-1">
             {t('account_info:purchase_extra_package')}
-            <MyIcon ml={1} name={'common/rightArrowLight'} w={'12px'} />
+            <MyIcon ml={1} name={'common/rightArrowLight'} w={'12px'}  data-testid="account-info-index-icon-5"/>
           </Link> */}
         </Flex>
-        <Box width={'100%'} mt={5} fontSize={'sm'}>
-          <Flex alignItems={'center'} mb={2}>
-            <Box fontSize={'16px'} fontWeight={'medium'} color={'myGray.900'} mr={1}>
+        <Box width={'100%'} mt={5} fontSize={'sm'} data-testid="account-info-index-box-36">
+          <Flex alignItems={'center'} mb={2} data-testid="account-info-index-flex-21">
+            <Box
+              fontSize={'16px'}
+              fontWeight={'medium'}
+              color={'myGray.900'}
+              mr={1}
+              data-testid="account-info-index-box-37"
+            >
               {t('common:support.wallet.subscription.AI points usage')}
             </Box>
-            <QuestionTip label={t('account_info:ai_points_usage_tip')} />
-            <Box ml={4} fontSize={'14px'} fontWeight={'medium'} color={'myGray.600'}>
+            <QuestionTip
+              label={t('account_info:ai_points_usage_tip')}
+              data-testid="account-info-index-question-tip-1"
+            />
+            <Box
+              ml={4}
+              fontSize={'14px'}
+              fontWeight={'medium'}
+              color={'myGray.600'}
+              data-testid="account-info-index-box-38"
+            >
               {Math.round(teamPlanStatus?.usedPoints || 0)} / {aiPointsUsageMap.total}
             </Box>
           </Flex>
-          <Flex h={2} w={'full'} p={0.5} bg={'primary.50'} borderRadius={'md'}>
+          <Flex
+            h={2}
+            w={'full'}
+            p={0.5}
+            bg={'primary.50'}
+            borderRadius={'md'}
+            data-testid="account-info-index-flex-22"
+          >
             <Box
               borderRadius={'sm'}
               transition="width 0.3s"
               w={`${aiPointsUsageMap.rate}%`}
               bg={`${aiPointsUsageMap.rate < 50 ? 'primary' : aiPointsUsageMap.rate < 80 ? 'yellow' : 'red'}.500`}
+              data-testid="account-info-index-box-39"
             />
           </Flex>
         </Box>
 
-        <Box mt="6" width={'100%'} fontSize={'sm'}>
-          <Flex gap={4} alignItems={'center'} mb={2}>
-            <Box fontSize={'16px'} fontWeight={'medium'} color={'myGray.900'}>
+        <Box mt="6" width={'100%'} fontSize={'sm'} data-testid="account-info-index-box-40">
+          <Flex gap={4} alignItems={'center'} mb={2} data-testid="account-info-index-flex-23">
+            <Box
+              fontSize={'16px'}
+              fontWeight={'medium'}
+              color={'myGray.900'}
+              data-testid="account-info-index-box-41"
+            >
               {t('common:support.user.team.Dataset usage')}
             </Box>
-            <Box fontSize={'14px'} fontWeight={'medium'} color={'myGray.600'}>
+            <Box
+              fontSize={'14px'}
+              fontWeight={'medium'}
+              color={'myGray.600'}
+              data-testid="account-info-index-box-42"
+            >
               {Math.round(teamPlanStatus?.usedDatasetIndexSize || 0)} / {datasetIndexUsageMap.total}
             </Box>
           </Flex>
-          <Flex h={2} w={'full'} p={0.5} bg={'primary.50'} borderRadius={'md'}>
+          <Flex
+            h={2}
+            w={'full'}
+            p={0.5}
+            bg={'primary.50'}
+            borderRadius={'md'}
+            data-testid="account-info-index-flex-24"
+          >
             <Box
               borderRadius={'sm'}
               transition="width 0.3s"
               w={`${datasetIndexUsageMap.rate}%`}
               bg={`${datasetIndexUsageMap.rate < 50 ? 'primary' : datasetIndexUsageMap.rate < 80 ? 'yellow' : 'red'}.500`}
+              data-testid="account-info-index-box-43"
             />
           </Flex>
         </Box>
 
-        <MyDivider />
+        <MyDivider data-testid="account-info-index-divider-3" />
 
         {limitData.map((item) => {
           const isAppRegistration = item.label === t('account_info:app_registration_count');
@@ -665,12 +864,23 @@ const PlanUsage = () => {
               }}
               width={'100%'}
               fontSize={'sm'}
+              data-testid="account-info-index-box-44"
             >
-              <Flex gap={4} alignItems={'center'} mb={2}>
-                <Box fontSize={'16px'} fontWeight={'medium'} color={'myGray.900'}>
+              <Flex gap={4} alignItems={'center'} mb={2} data-testid="account-info-index-flex-25">
+                <Box
+                  fontSize={'16px'}
+                  fontWeight={'medium'}
+                  color={'myGray.900'}
+                  data-testid="account-info-index-box-45"
+                >
                   {item.label}
                 </Box>
-                <Box fontSize={'14px'} fontWeight={'medium'} color={'myGray.600'}>
+                <Box
+                  fontSize={'14px'}
+                  fontWeight={'medium'}
+                  color={'myGray.600'}
+                  data-testid="account-info-index-box-46"
+                >
                   {item.value}/{item.max}
                 </Box>
                 {isAppRegistration && subPlans?.appRegistrationUrl && (
@@ -683,32 +893,57 @@ const PlanUsage = () => {
                     color={'primary.600'}
                     cursor={'pointer'}
                     fontSize={'sm'}
+                    data-testid="account-info-index-link-2"
                   >
                     {t('account_info:apply_app_registration')}
-                    <MyIcon ml={1} name={'common/rightArrowLight'} w={'12px'} />
+                    <MyIcon
+                      ml={1}
+                      name={'common/rightArrowLight'}
+                      w={'12px'}
+                      data-testid="account-info-index-icon-6"
+                    />
                   </Link>
                 )}
               </Flex>
-              <Flex h={2} w={'full'} p={0.5} bg={'primary.50'} borderRadius={'md'}>
+              <Flex
+                h={2}
+                w={'full'}
+                p={0.5}
+                bg={'primary.50'}
+                borderRadius={'md'}
+                data-testid="account-info-index-flex-26"
+              >
                 <Box
                   borderRadius={'sm'}
                   transition="width 0.3s"
                   w={`${item.rate}%`}
                   bg={`${item.rate < 50 ? 'green' : item.rate < 80 ? 'yellow' : 'red'}.500`}
+                  data-testid="account-info-index-box-47"
                 />
               </Flex>
             </Box>
           );
         })}
       </Box>
-      {isOpenStandardModal && <StandDetailModal onClose={onCloseStandardModal} />}
+      {isOpenStandardModal && (
+        <StandDetailModal
+          onClose={onCloseStandardModal}
+          data-testid="account-info-index-standdetailmodal-modal-1"
+        />
+      )}
       {isOpenRedeemCouponModal && (
         <RedeemCouponModal
           onClose={onCloseRedeemCouponModal}
           onSuccess={() => initTeamPlanStatus()}
+          data-testid="account-info-index-redeemcouponmodal-modal-1"
         />
       )}
-      {isOpenDiscountCouponsModal && <DiscountCouponsModal onClose={onCloseDiscountCouponsModal} />}
+      {isOpenDiscountCouponsModal && (
+        <DiscountCouponsModal
+          onClose={onCloseDiscountCouponsModal}
+          data-testid="account-info-index-discountcouponsmodal-modal-1"
+        />
+      )}
     </Box>
   ) : null;
 };
@@ -757,17 +992,23 @@ const Other = ({ onOpenContact }: { onOpenContact: () => void }) => {
   );
 
   return (
-    <Box>
-      <Grid gridGap={4}>
+    <Box data-testid="account-info-index-box-48">
+      <Grid gridGap={4} data-testid="account-info-index-grid-1">
         {feConfigs?.docUrl && (
           <Link
             href={getDocPath('/docs/introduction')}
             target="_blank"
             textDecoration={'none !important'}
             {...ButtonStyles}
+            data-testid="account-info-index-link-3"
           >
-            <MyIcon name={'common/courseLight'} w={'18px'} color={'myGray.600'} />
-            <Box ml={2} flex={1}>
+            <MyIcon
+              name={'common/courseLight'}
+              w={'18px'}
+              color={'myGray.600'}
+              data-testid="account-info-index-icon-7"
+            />
+            <Box ml={2} flex={1} data-testid="account-info-index-box-49">
               {t('account_info:help_document')}
             </Box>
           </Link>
@@ -777,25 +1018,40 @@ const Other = ({ onOpenContact }: { onOpenContact: () => void }) => {
           feConfigs?.navbarItems
             ?.filter((item) => item.isActive)
             .map((item) => (
-              <Flex key={item.id} {...ButtonStyles} onClick={() => window.open(item.url, '_blank')}>
-                <Avatar src={item.avatar} w={'18px'} />
-                <Box ml={2} flex={1}>
+              <Flex
+                key={item.id}
+                {...ButtonStyles}
+                onClick={() => window.open(item.url, '_blank')}
+                data-testid="account-info-index-flex-27"
+              >
+                <Avatar src={item.avatar} w={'18px'} data-testid="account-info-index-avatar-3" />
+                <Box ml={2} flex={1} data-testid="account-info-index-box-50">
                   {item.name}
                 </Box>
               </Flex>
             ))}
         {feConfigs?.concatMd && (
-          <Flex onClick={onOpenContact} {...ButtonStyles}>
-            <MyIcon name={'modal/concat'} w={'18px'} color={'myGray.600'} />
-            <Box ml={2} flex={1}>
+          <Flex onClick={onOpenContact} {...ButtonStyles} data-testid="account-info-index-flex-28">
+            <MyIcon
+              name={'modal/concat'}
+              w={'18px'}
+              color={'myGray.600'}
+              data-testid="account-info-index-icon-8"
+            />
+            <Box ml={2} flex={1} data-testid="account-info-index-box-51">
               {t('account_info:contact_us')}
             </Box>
           </Flex>
         )}
         {feConfigs?.show_workorder && (
-          <Flex onClick={onFeedback} {...ButtonStyles}>
-            <MyIcon name={'feedback'} w={'18px'} color={'myGray.600'} />
-            <Box ml={2} flex={1}>
+          <Flex onClick={onFeedback} {...ButtonStyles} data-testid="account-info-index-flex-29">
+            <MyIcon
+              name={'feedback'}
+              w={'18px'}
+              color={'myGray.600'}
+              data-testid="account-info-index-icon-9"
+            />
+            <Box ml={2} flex={1} data-testid="account-info-index-box-52">
               {t('common:question_feedback')}
             </Box>
           </Flex>

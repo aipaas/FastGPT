@@ -39,14 +39,21 @@ const LogKeysConfigPopover = ({
           boxShadow={'none'}
           color="myWhite.1000"
           rounded={'4px'}
+          data-testid="app-detail-logs-log-keys-config-popover-button-el-1"
         >
           {t('app:logs_key_config')}
         </Button>
       }
+      data-testid="app-detail-logs-log-keys-config-popover-tapplogs_key_config-"
     >
       {({ onClose }) => {
         return (
-          <Box p={4} overflowY={'auto'} maxH={['300px', '500px']}>
+          <Box
+            p={4}
+            overflowY={'auto'}
+            maxH={['300px', '500px']}
+            data-testid="app-detail-logs-log-keys-config-popover-box-1"
+          >
             <DndDrag<AppLogKeysType>
               onDragEndCb={setLogKeysList}
               dataList={logKeysList}
@@ -58,13 +65,23 @@ const LogKeysConfigPopover = ({
                   logKeys={logKeysList}
                   setLogKeys={setLogKeysList}
                   isAssistant={isAssistant}
+                  data-testid="app-detail-logs-log-keys-config-popover-dragitem-item-1"
                 />
               )}
             >
               {({ provided }) => (
-                <Box {...provided.droppableProps} ref={provided.innerRef}>
+                <Box
+                  {...provided.droppableProps}
+                  ref={provided.innerRef}
+                  data-testid="app-detail-logs-log-keys-config-popover-box-2"
+                >
                   {logKeysList.map((item, index) => (
-                    <Draggable key={item.key} draggableId={item.key} index={index}>
+                    <Draggable
+                      key={item.key}
+                      draggableId={item.key}
+                      index={index}
+                      data-testid="app-detail-logs-log-keys-config-popover-draggable-el-1"
+                    >
                       {(provided, snapshot) => (
                         <>
                           <DragItem
@@ -74,8 +91,15 @@ const LogKeysConfigPopover = ({
                             logKeys={logKeysList}
                             setLogKeys={setLogKeysList}
                             isAssistant={isAssistant}
+                            data-testid="app-detail-logs-log-keys-config-popover-dragitem-item-2"
                           />
-                          {index !== logKeysList.length - 1 && <Box h={'1px'} bg={'myGray.200'} />}
+                          {index !== logKeysList.length - 1 && (
+                            <Box
+                              h={'1px'}
+                              bg={'myGray.200'}
+                              data-testid="app-detail-logs-log-keys-config-popover-box-3"
+                            />
+                          )}
                         </>
                       )}
                     </Draggable>
@@ -119,8 +143,12 @@ const DragItem = ({
       }}
       alignItems={'center'}
       py={1}
+      data-testid="app-detail-logs-log-keys-config-popover-flex-1"
     >
-      <Box {...provided.dragHandleProps}>
+      <Box
+        {...provided.dragHandleProps}
+        data-testid="app-detail-logs-log-keys-config-popover-box-4"
+      >
         <MyIcon
           name={'drag'}
           p={2}
@@ -128,9 +156,14 @@ const DragItem = ({
           _hover={{ color: 'primary.600' }}
           w={'12px'}
           color={'myGray.600'}
+          data-testid="app-detail-logs-log-keys-config-popover-icon-1"
         />
       </Box>
-      <Box fontSize={'14px'} color={'myGray.900'}>
+      <Box
+        fontSize={'14px'}
+        color={'myGray.900'}
+        data-testid="app-detail-logs-log-keys-config-popover-box-5"
+      >
         {t(
           (
             (isAssistant ? AssistantAppLogKeysEnumMap : AppLogKeysEnumMap) as Record<
@@ -140,7 +173,7 @@ const DragItem = ({
           )[item.key]
         )}
       </Box>
-      <Box flex={1} />
+      <Box flex={1} data-testid="app-detail-logs-log-keys-config-popover-box-6" />
       {item.enable ? (
         <MyIcon
           name={'visible'}
@@ -155,6 +188,7 @@ const DragItem = ({
               logKeys.map((key) => (key.key === item.key ? { ...key, enable: false } : key))
             );
           }}
+          data-testid="app-detail-logs-log-keys-config-popover-icon-2"
         />
       ) : (
         <MyIcon
@@ -169,6 +203,7 @@ const DragItem = ({
               logKeys.map((key) => (key.key === item.key ? { ...key, enable: true } : key))
             );
           }}
+          data-testid="app-detail-logs-log-keys-config-popover-icon-3"
         />
       )}
     </Flex>

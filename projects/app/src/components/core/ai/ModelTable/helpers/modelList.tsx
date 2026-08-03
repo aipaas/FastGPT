@@ -57,9 +57,13 @@ export const getProviderOptions = ({
   { label: t('common:model.all_provider'), value: '' },
   ...getModelProviders(language).map((item) => ({
     label: (
-      <HStack>
-        <Avatar src={item.avatar} w={'1rem'} />
-        <Box>{item.name}</Box>
+      <HStack data-testid="core-ai-model-table-helpers-model-list-hstack-1">
+        <Avatar
+          src={item.avatar}
+          w={'1rem'}
+          data-testid="core-ai-model-table-helpers-model-list-avatar-1"
+        />
+        <Box data-testid="core-ai-model-table-helpers-model-list-box-1">{item.name}</Box>
       </HStack>
     ),
     value: item.id
@@ -122,6 +126,7 @@ export const getFilteredModelList = ({
       <PriceTiersLabel
         config={item}
         unitLabel={`${t('common:support.wallet.subscription.point')} / 1K Tokens`}
+        data-testid="core-ai-model-table-helpers-model-list-pricetierslabel-label"
       />
     ),
     tagColor: 'blue'
@@ -132,9 +137,14 @@ export const getFilteredModelList = ({
     typeLabel: t('common:model.type.embedding'),
     priceLabel:
       typeof item.charsPointsPrice === 'number' ? (
-        <Flex color={'myGray.700'}>
+        <Flex color={'myGray.700'} data-testid="core-ai-model-table-helpers-model-list-flex-1">
           {`${t('common:Input')}: `}
-          <Box fontWeight={'bold'} color={'myGray.900'} mx={0.5}>
+          <Box
+            fontWeight={'bold'}
+            color={'myGray.900'}
+            mx={0.5}
+            data-testid="core-ai-model-table-helpers-model-list-box-2"
+          >
             {item.charsPointsPrice}
           </Box>
           {` ${t('common:support.wallet.subscription.point')}/1K tokens`}
@@ -151,8 +161,13 @@ export const getFilteredModelList = ({
     typeLabel: t('common:model.type.tts'),
     priceLabel:
       typeof item.charsPointsPrice === 'number' ? (
-        <Flex color={'myGray.700'}>
-          <Box fontWeight={'bold'} color={'myGray.900'} mr={0.5}>
+        <Flex color={'myGray.700'} data-testid="core-ai-model-table-helpers-model-list-flex-2">
+          <Box
+            fontWeight={'bold'}
+            color={'myGray.900'}
+            mr={0.5}
+            data-testid="core-ai-model-table-helpers-model-list-box-3"
+          >
             {item.charsPointsPrice}
           </Box>
           {` ${t('common:support.wallet.subscription.point')}/1K ${t('common:unit.character')}`}
@@ -168,8 +183,13 @@ export const getFilteredModelList = ({
     typeLabel: t('common:model.type.stt'),
     priceLabel:
       typeof item.charsPointsPrice === 'number' ? (
-        <Flex color={'myGray.700'}>
-          <Box fontWeight={'bold'} color={'myGray.900'} mr={0.5}>
+        <Flex color={'myGray.700'} data-testid="core-ai-model-table-helpers-model-list-flex-3">
+          <Box
+            fontWeight={'bold'}
+            color={'myGray.900'}
+            mr={0.5}
+            data-testid="core-ai-model-table-helpers-model-list-box-4"
+          >
             {item.charsPointsPrice}
           </Box>
           {` ${t('common:support.wallet.subscription.point')}/60${t('common:unit.seconds')}`}
@@ -185,9 +205,14 @@ export const getFilteredModelList = ({
     typeLabel: t('common:model.type.reRank'),
     priceLabel:
       typeof item.charsPointsPrice === 'number' ? (
-        <Flex color={'myGray.700'}>
+        <Flex color={'myGray.700'} data-testid="core-ai-model-table-helpers-model-list-flex-4">
           {`${t('common:Input')}: `}
-          <Box fontWeight={'bold'} color={'myGray.900'} mx={0.5}>
+          <Box
+            fontWeight={'bold'}
+            color={'myGray.900'}
+            mx={0.5}
+            data-testid="core-ai-model-table-helpers-model-list-box-5"
+          >
             {item.charsPointsPrice}
           </Box>
           {` ${t('common:support.wallet.subscription.point')}/1K tokens`}

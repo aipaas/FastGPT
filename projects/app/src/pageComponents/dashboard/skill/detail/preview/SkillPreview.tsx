@@ -34,25 +34,54 @@ const SkillPreview = ({ chatId, restartChat }: { chatId: string; restartChat: ()
   });
 
   return (
-    <Flex h={'100%'} direction={'column'} py={'16px'} px={'24px'}>
+    <Flex
+      h={'100%'}
+      direction={'column'}
+      py={'16px'}
+      px={'24px'}
+      data-testid="dashboard-skill-detail-preview-skill-preview-flex-1"
+    >
       {/* Header */}
-      <Flex alignItems={'center'} justifyContent={'space-between'} mb={4} flexShrink={0}>
-        <Box fontSize={'18px'} fontWeight={500} color={'#111824'} lineHeight={'28px'}>
+      <Flex
+        alignItems={'center'}
+        justifyContent={'space-between'}
+        mb={4}
+        flexShrink={0}
+        data-testid="dashboard-skill-detail-preview-skill-preview-flex-2"
+      >
+        <Box
+          fontSize={'18px'}
+          fontWeight={500}
+          color={'#111824'}
+          lineHeight={'28px'}
+          data-testid="dashboard-skill-detail-preview-skill-preview-box-1"
+        >
           {t('skill:detail_tab_preview')}
         </Box>
-        <Flex alignItems={'center'} gap={'8px'}>
+        <Flex
+          alignItems={'center'}
+          gap={'8px'}
+          data-testid="dashboard-skill-detail-preview-skill-preview-flex-3"
+        >
           <AIModelSelector
             w={'200px'}
             size={'sm'}
             value={selectedModel}
             list={modelSelectList}
             onChange={(val) => setSelectedModel(val)}
+            data-testid="dashboard-skill-detail-preview-skill-preview-model-selector-"
           />
           <IconButton
             w={'32px'}
             h={'32px'}
             minW={'32px'}
-            icon={<MyIcon name={'common/clearLight'} w={'14px'} />}
+            icon={
+              <MyIcon
+                name={'common/clearLight'}
+                w={'14px'}
+                data-testid="dashboard-skill-detail-preview-skill-preview-icon-1"
+              />
+            }
             variant={'whiteDanger'}
             borderRadius={'md'}
             aria-label={'clear'}
@@ -60,13 +89,18 @@ const SkillPreview = ({ chatId, restartChat }: { chatId: string; restartChat: ()
               e.stopPropagation();
               restartChat();
             }}
+            data-testid="dashboard-skill-detail-preview-skill-preview-icon-btn-1"
           />
         </Flex>
       </Flex>
 
       {/* Chat area */}
-      <Box flex={1} overflow={'hidden'}>
-        <ChatContainer />
+      <Box
+        flex={1}
+        overflow={'hidden'}
+        data-testid="dashboard-skill-detail-preview-skill-preview-box-2"
+      >
+        <ChatContainer data-testid="dashboard-skill-detail-preview-skill-preview-chatcontainer-c" />
       </Box>
     </Flex>
   );
@@ -121,9 +155,18 @@ const Render = () => {
       showSkillReferences={true}
       showWholeResponse={false}
       showAvatar={false}
+      data-testid="dashboard-skill-detail-preview-skill-preview-chatitemcontext"
     >
-      <ChatRecordContextProvider params={chatRecordProviderParams} fetchFn={skillFetchFn}>
-        <SkillPreview chatId={chatId} restartChat={restartChat} />
+      <ChatRecordContextProvider
+        params={chatRecordProviderParams}
+        fetchFn={skillFetchFn}
+        data-testid="dashboard-skill-detail-preview-skill-preview-chatrecordconte"
+      >
+        <SkillPreview
+          chatId={chatId}
+          restartChat={restartChat}
+          data-testid="dashboard-skill-detail-preview-skill-preview-skillpreview-pr"
+        />
       </ChatRecordContextProvider>
     </ChatItemContextProvider>
   );

@@ -43,9 +43,18 @@ const AppDetail = () => {
 
   return (
     <>
-      <NextHead title={appDetail.name} icon={appDetail.avatar}></NextHead>
+      <NextHead
+        title={appDetail.name}
+        icon={appDetail.avatar}
+        data-testid="app-detail-index-next-head-1"
+      ></NextHead>
       {isPc && !hideSidebar && (
-        <DashboardNavbar isCollapsed={true} setIsCollapsed={() => {}} hideCollapseButton />
+        <DashboardNavbar
+          isCollapsed={true}
+          setIsCollapsed={() => {}}
+          hideCollapseButton
+          data-testid="app-detail-index-dashboardnavbar-el-1"
+        />
       )}
       <Box
         h={'100%'}
@@ -53,18 +62,33 @@ const AppDetail = () => {
         position={'relative'}
         bgGradient="linear(180deg, #F2F8FF 0%, #F7F9FC 12%)"
         transition="padding-left 0.2s ease"
+        data-testid="app-detail-index-box-1"
       >
         {!appDetail._id ? (
-          <Loading fixed={false} />
+          <Loading fixed={false} data-testid="app-detail-index-loading-1" />
         ) : (
           <>
-            {appDetail.type === AppTypeEnum.simple && <SimpleEdit />}
-            {appDetail.type === AppTypeEnum.chatAgent && <AgentEdit />}
-            {appDetail.type === AppTypeEnum.workflow && <Workflow />}
-            {appDetail.type === AppTypeEnum.workflowTool && <Plugin />}
-            {appDetail.type === AppTypeEnum.mcpToolSet && <MCPTools />}
-            {appDetail.type === AppTypeEnum.httpToolSet && <HTTPTools />}
-            {appDetail.type === AppTypeEnum.assistant && <SmartCustomerService />}
+            {appDetail.type === AppTypeEnum.simple && (
+              <SimpleEdit data-testid="app-detail-index-simpleedit-el-1" />
+            )}
+            {appDetail.type === AppTypeEnum.chatAgent && (
+              <AgentEdit data-testid="app-detail-index-agentedit-el-1" />
+            )}
+            {appDetail.type === AppTypeEnum.workflow && (
+              <Workflow data-testid="app-detail-index-workflow-el-1" />
+            )}
+            {appDetail.type === AppTypeEnum.workflowTool && (
+              <Plugin data-testid="app-detail-index-plugin-plugin-1" />
+            )}
+            {appDetail.type === AppTypeEnum.mcpToolSet && (
+              <MCPTools data-testid="app-detail-index-mcptools-el-1" />
+            )}
+            {appDetail.type === AppTypeEnum.httpToolSet && (
+              <HTTPTools data-testid="app-detail-index-httptools-el-1" />
+            )}
+            {appDetail.type === AppTypeEnum.assistant && (
+              <SmartCustomerService data-testid="app-detail-index-smartcustomerservice-el-1" />
+            )}
           </>
         )}
       </Box>
@@ -74,8 +98,8 @@ const AppDetail = () => {
 
 const Provider = () => {
   return (
-    <AppContextProvider>
-      <AppDetail />
+    <AppContextProvider data-testid="app-detail-index-appcontextprovider-provider-1">
+      <AppDetail data-testid="app-detail-index-appdetail-el-1" />
     </AppContextProvider>
   );
 };

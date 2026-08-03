@@ -13,8 +13,12 @@ const ConnectDatabaseConfig = () => {
 
   return (
     <>
-      {activeStep === 0 && <ConnectDatabaseForm />}
-      {activeStep === 1 && <DataBaseConfig />}
+      {activeStep === 0 && (
+        <ConnectDatabaseForm data-testid="dataset-detail-import-diff-source-connect-database-config-co" />
+      )}
+      {activeStep === 1 && (
+        <DataBaseConfig data-testid="dataset-detail-import-diff-source-connect-database-config-da" />
+      )}
     </>
   );
 };

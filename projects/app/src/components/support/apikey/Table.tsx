@@ -101,12 +101,17 @@ const ApiKeyTable = ({ tips, appId }: { tips: string; appId?: string }) => {
       flexDirection={'column'}
       h={'100%'}
       position={'relative'}
+      data-testid="support-apikey-table-box-1"
     >
-      <Box display={['block', 'flex']} alignItems={'center'}>
-        <Box flex={1}>
-          <Flex alignItems={'center'}>
-            <MyIcon mr={2} name={'key'} w={'20px'} />
-            <Box color={'myGray.900'} fontSize={'16px'}>
+      <Box
+        display={['block', 'flex']}
+        alignItems={'center'}
+        data-testid="support-apikey-table-box-1-1"
+      >
+        <Box flex={1} data-testid="support-apikey-table-box-2">
+          <Flex alignItems={'center'} data-testid="support-apikey-table-flex-1">
+            <MyIcon mr={2} name={'key'} w={'20px'} data-testid="support-apikey-table-icon-1" />
+            <Box color={'myGray.900'} fontSize={'16px'} data-testid="support-apikey-table-box-3">
               {t('common:support.openapi.Api manager')}
             </Box>
             {feConfigs?.docUrl && (
@@ -120,6 +125,7 @@ const ApiKeyTable = ({ tips, appId }: { tips: string; appId?: string }) => {
                   ml={4}
                   color={'primary.500'}
                   fontSize={'sm'}
+                  data-testid="support-apikey-table-link-1"
                 >
                   {t('common:read_doc')}
                 </Link>
@@ -130,13 +136,14 @@ const ApiKeyTable = ({ tips, appId }: { tips: string; appId?: string }) => {
                   cursor={'pointer'}
                   onClick={() => setShowCallExampleModal(true)}
                   _hover={{ textDecoration: 'underline' }}
+                  data-testid="support-apikey-table-box-4"
                 >
                   {t('common:support.openapi.Call example')}
                 </Box>
               </>
             )}
           </Flex>
-          <Box fontSize={'mini'} color={'myGray.600'}>
+          <Box fontSize={'mini'} color={'myGray.600'} data-testid="support-apikey-table-box-5">
             {tips}
           </Box>
         </Box>
@@ -149,18 +156,25 @@ const ApiKeyTable = ({ tips, appId }: { tips: string; appId?: string }) => {
           cursor={'pointer'}
           userSelect={'none'}
           onClick={() => copyData(baseUrl, t('common:support.openapi.Copy success'))}
+          data-testid="support-apikey-table-flex-2"
         >
-          <Box border={theme.borders.md} px={2} borderRadius={'md'} fontSize={'xs'}>
+          <Box
+            border={theme.borders.md}
+            px={2}
+            borderRadius={'md'}
+            fontSize={'xs'}
+            data-testid="support-apikey-table-box-6"
+          >
             {t('common:support.openapi.Api baseurl')}
           </Box>
-          <Box ml={2} fontSize={'sm'}>
+          <Box ml={2} fontSize={'sm'} data-testid="support-apikey-table-box-7">
             {baseUrl}
           </Box>
         </Flex>
-        <Box mt={[2, 0]} textAlign={'right'}>
+        <Box mt={[2, 0]} textAlign={'right'} data-testid="support-apikey-table-box-8">
           <Button
             ml={3}
-            leftIcon={<AddIcon fontSize={'md'} />}
+            leftIcon={<AddIcon fontSize={'md'} data-testid="support-apikey-table-add-icon-1" />}
             variant={'whitePrimary'}
             onClick={() =>
               setEditData({
@@ -168,35 +182,43 @@ const ApiKeyTable = ({ tips, appId }: { tips: string; appId?: string }) => {
                 appId
               })
             }
+            data-testid="support-apikey-table-btn-1"
           >
             {t('common:new_create')}
           </Button>
         </Box>
       </Box>
-      <TableContainer mt={3} position={'relative'} minH={'300px'}>
-        <Table>
-          <Thead>
-            <Tr>
-              <Th>{t('common:Name')}</Th>
-              <Th>API key</Th>
-              <Th>{t('common:support.outlink.Usage points')}</Th>
+      <TableContainer
+        mt={3}
+        position={'relative'}
+        minH={'300px'}
+        data-testid="support-apikey-table-table-container-1"
+      >
+        <Table data-testid="support-apikey-table-table-1">
+          <Thead data-testid="support-apikey-table-thead-1">
+            <Tr data-testid="support-apikey-table-tr-1">
+              <Th data-testid="support-apikey-table-th-1">{t('common:Name')}</Th>
+              <Th data-testid="support-apikey-table-th-2">API key</Th>
+              <Th data-testid="support-apikey-table-th-3">
+                {t('common:support.outlink.Usage points')}
+              </Th>
               {feConfigs?.isPlus && (
                 <>
-                  <Th>{t('common:expired_time')}</Th>
+                  <Th data-testid="support-apikey-table-th-4">{t('common:expired_time')}</Th>
                 </>
               )}
 
-              <Th>{t('common:create_time')}</Th>
-              <Th>{t('common:last_use_time')}</Th>
-              <Th />
+              <Th data-testid="support-apikey-table-th-5">{t('common:create_time')}</Th>
+              <Th data-testid="support-apikey-table-th-6">{t('common:last_use_time')}</Th>
+              <Th data-testid="support-apikey-table-th-7" />
             </Tr>
           </Thead>
-          <Tbody fontSize={'sm'}>
+          <Tbody fontSize={'sm'} data-testid="support-apikey-table-tbody-1">
             {apiKeys.map(({ _id, name, usagePoints, limit, apiKey, createTime, lastUsedTime }) => (
-              <Tr key={_id}>
-                <Td>{name}</Td>
-                <Td>{apiKey}</Td>
-                <Td>
+              <Tr key={_id} data-testid="support-apikey-table-tr-2">
+                <Td data-testid="support-apikey-table-td-1">{name}</Td>
+                <Td data-testid="support-apikey-table-td-2">{apiKey}</Td>
+                <Td data-testid="support-apikey-table-td-3">
                   {Math.round(usagePoints)}/
                   {feConfigs?.isPlus && limit?.maxUsagePoints && limit?.maxUsagePoints > -1
                     ? `${limit?.maxUsagePoints}`
@@ -204,25 +226,33 @@ const ApiKeyTable = ({ tips, appId }: { tips: string; appId?: string }) => {
                 </Td>
                 {feConfigs?.isPlus && (
                   <>
-                    <Td whiteSpace={'pre-wrap'}>
+                    <Td whiteSpace={'pre-wrap'} data-testid="support-apikey-table-td-4">
                       {limit?.expiredTime
                         ? dayjs(limit?.expiredTime).format('YYYY/MM/DD\nHH:mm')
                         : '-'}
                     </Td>
                   </>
                 )}
-                <Td whiteSpace={'pre-wrap'}>{dayjs(createTime).format('YYYY/MM/DD\nHH:mm:ss')}</Td>
-                <Td whiteSpace={'pre-wrap'}>
+                <Td whiteSpace={'pre-wrap'} data-testid="support-apikey-table-td-5">
+                  {dayjs(createTime).format('YYYY/MM/DD\nHH:mm:ss')}
+                </Td>
+                <Td whiteSpace={'pre-wrap'} data-testid="support-apikey-table-td-6">
                   {lastUsedTime
                     ? dayjs(lastUsedTime).format('YYYY/MM/DD\nHH:mm:ss')
                     : t('common:un_used')}
                 </Td>
-                <Td>
+                <Td data-testid="support-apikey-table-td-7">
                   <MyMenu
                     offset={[-50, 5]}
                     Button={
                       <IconButton
-                        icon={<MyIcon name={'more'} w={'14px'} />}
+                        icon={
+                          <MyIcon
+                            name={'more'}
+                            w={'14px'}
+                            data-testid="support-apikey-table-icon-2"
+                          />
+                        }
                         name={'more'}
                         variant={'whitePrimary'}
                         size={'sm'}
@@ -273,14 +303,16 @@ const ApiKeyTable = ({ tips, appId }: { tips: string; appId?: string }) => {
             refetch();
             setEditData(undefined);
           }}
+          data-testid="support-apikey-table-editkeymodal-modal-1"
         />
       )}
-      <ConfirmModal />
+      <ConfirmModal data-testid="support-apikey-table-confirm-modal-1" />
       {!!showCallExampleModal && (
         <CallExampleModal
           app={appDetail}
           baseUrl={baseUrl}
           onClose={() => setShowCallExampleModal(false)}
+          data-testid="support-apikey-table-callexamplemodal-modal-1"
         />
       )}
       <MyModal
@@ -288,16 +320,19 @@ const ApiKeyTable = ({ tips, appId }: { tips: string; appId?: string }) => {
         w={['400px', '600px']}
         iconSrc="keyPrimary"
         title={
-          <Box>
-            <Box fontWeight={'bold'}>{t('common:support.openapi.New api key')}</Box>
-            <Box fontSize={'xs'} color={'myGray.600'}>
+          <Box data-testid="support-apikey-table-box-9">
+            <Box fontWeight={'bold'} data-testid="support-apikey-table-box-10">
+              {t('common:support.openapi.New api key')}
+            </Box>
+            <Box fontSize={'xs'} color={'myGray.600'} data-testid="support-apikey-table-box-11">
               {t('common:support.openapi.New api key tip')}
             </Box>
           </Box>
         }
         onClose={() => setApiKey('')}
+        data-testid="support-apikey-table-modal-1"
       >
-        <ModalBody pt={5}>
+        <ModalBody pt={5} data-testid="support-apikey-table-modal-body-1">
           <Flex
             bg={'myGray.100'}
             px={3}
@@ -308,13 +343,25 @@ const ApiKeyTable = ({ tips, appId }: { tips: string; appId?: string }) => {
             borderRadius={'md'}
             userSelect={'all'}
             onClick={() => copyData(apiKey)}
+            data-testid="support-apikey-table-flex-3"
           >
-            <Box flex={1}>{apiKey}</Box>
-            <MyIcon ml={1} name={'copy'} w={'16px'}></MyIcon>
+            <Box flex={1} data-testid="support-apikey-table-box-12">
+              {apiKey}
+            </Box>
+            <MyIcon
+              ml={1}
+              name={'copy'}
+              w={'16px'}
+              data-testid="support-apikey-table-icon-3"
+            ></MyIcon>
           </Flex>
         </ModalBody>
-        <ModalFooter>
-          <Button variant="whiteBase" onClick={() => setApiKey('')}>
+        <ModalFooter data-testid="support-apikey-table-modal-footer-1">
+          <Button
+            variant="whiteBase"
+            onClick={() => setApiKey('')}
+            data-testid="support-apikey-table-btn-2"
+          >
             {t('common:OK')}
           </Button>
         </ModalFooter>
@@ -373,26 +420,36 @@ function EditKeyModal({
       isOpen={true}
       iconSrc="keyPrimary"
       title={isEdit ? t('publish:edit_api_key') : t('publish:create_api_key')}
+      data-testid="support-apikey-table-modal-2"
     >
-      <ModalBody>
-        <Flex alignItems={'center'}>
-          <FormLabel flex={'0 0 90px'}>{t('common:Name')}</FormLabel>
+      <ModalBody data-testid="support-apikey-table-modal-body-2">
+        <Flex alignItems={'center'} data-testid="support-apikey-table-flex-4">
+          <FormLabel flex={'0 0 90px'} data-testid="support-apikey-table-form-label-1">
+            {t('common:Name')}
+          </FormLabel>
           <Input
             placeholder={t('publish:key_alias') || 'key_alias'}
             maxLength={100}
             {...register('name', {
               required: t('common:name_is_empty') || 'name_is_empty'
             })}
+            data-testid="support-apikey-table-input-el-1"
           />
         </Flex>
         {feConfigs?.isPlus && (
           <>
-            <Flex alignItems={'center'} mt={4}>
-              <FormLabel display={'flex'} flex={'0 0 90px'} alignItems={'center'}>
+            <Flex alignItems={'center'} mt={4} data-testid="support-apikey-table-flex-5">
+              <FormLabel
+                display={'flex'}
+                flex={'0 0 90px'}
+                alignItems={'center'}
+                data-testid="support-apikey-table-form-label-2"
+              >
                 {t('common:support.outlink.Max usage points')}
                 <QuestionTip
                   ml={1}
                   label={t('common:support.outlink.Max usage points tip')}
+                  data-testid="support-apikey-table-question-tip-1"
                 ></QuestionTip>
               </FormLabel>
               <Input
@@ -402,10 +459,13 @@ function EditKeyModal({
                   valueAsNumber: true,
                   required: true
                 })}
+                data-testid="support-apikey-table-input-el-2"
               />
             </Flex>
-            <Flex alignItems={'center'} mt={4}>
-              <FormLabel flex={'0 0 90px'}>{t('common:expired_time')}</FormLabel>
+            <Flex alignItems={'center'} mt={4} data-testid="support-apikey-table-flex-6">
+              <FormLabel flex={'0 0 90px'} data-testid="support-apikey-table-form-label-3">
+                {t('common:expired_time')}
+              </FormLabel>
               <DateTimePicker
                 value={
                   defaultData.limit?.expiredTime ? new Date(defaultData.limit.expiredTime) : null
@@ -413,20 +473,27 @@ function EditKeyModal({
                 onChange={(date) => {
                   setValue('limit.expiredTime', date || undefined);
                 }}
+                data-testid="support-apikey-table-datetimepicker-el-1"
               />
             </Flex>
           </>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="support-apikey-table-modal-footer-2">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="support-apikey-table-close-btn"
+        >
           {t('common:Close')}
         </Button>
 
         <Button
           isLoading={creating || updating}
           onClick={submitShareChat((data) => (isEdit ? onclickUpdate(data) : onclickCreate(data)))}
+          data-testid="support-apikey-table-submit-share-chat-btn"
         >
           {t('common:Confirm')}
         </Button>
@@ -726,16 +793,24 @@ function CallExampleModal({
       iconSrc="code"
       title={t('common:support.openapi.Call example')}
       maxW={['90vw', '900px']}
+      data-testid="support-apikey-table-modal-3"
     >
-      <ModalBody>
-        <Box fontSize={'sm'} color={'myGray.600'} mb={3}>
+      <ModalBody data-testid="support-apikey-table-modal-body-3">
+        <Box fontSize={'sm'} color={'myGray.600'} mb={3} data-testid="support-apikey-table-box-13">
           {t('common:support.openapi.Call example desc')}
         </Box>
 
         {/* 文件上传流程 */}
         {canUploadFile && (
           <>
-            <Box fontSize={'sm'} color={'myGray.900'} fontWeight="bold" mt={4} mb={2}>
+            <Box
+              fontSize={'sm'}
+              color={'myGray.900'}
+              fontWeight="bold"
+              mt={4}
+              mb={2}
+              data-testid="support-apikey-table-box-14"
+            >
               {paramDescription.fileUploadTitle}
             </Box>
 
@@ -745,22 +820,25 @@ function CallExampleModal({
               borderRadius={'md'}
               border={'1px solid'}
               borderColor={'myGray.200'}
+              data-testid="support-apikey-table-table-container-2"
             >
-              <Table size="sm" variant="simple">
-                <Thead bg={'myGray.50'}>
-                  <Tr>
+              <Table size="sm" variant="simple" data-testid="support-apikey-table-simple-table">
+                <Thead bg={'myGray.50'} data-testid="support-apikey-table-thead-2">
+                  <Tr data-testid="support-apikey-table-tr-3">
                     {paramDescription.fileUploadHeaders.map((header, index) => (
-                      <Th key={index} fontSize={'xs'}>
+                      <Th key={index} fontSize={'xs'} data-testid="support-apikey-table-th-8">
                         {header}
                       </Th>
                     ))}
                   </Tr>
                 </Thead>
-                <Tbody fontSize={'xs'}>
+                <Tbody fontSize={'xs'} data-testid="support-apikey-table-tbody-2">
                   {paramDescription.fileUploadParams.map((row, rowIndex) => (
-                    <Tr key={rowIndex}>
+                    <Tr key={rowIndex} data-testid="support-apikey-table-tr-4">
                       {row.map((cell, cellIndex) => (
-                        <Td key={cellIndex}>{cell}</Td>
+                        <Td key={cellIndex} data-testid="support-apikey-table-td-8">
+                          {cell}
+                        </Td>
                       ))}
                     </Tr>
                   ))}
@@ -777,8 +855,9 @@ function CallExampleModal({
               border={'1px solid'}
               borderColor={'yellow.200'}
               fontSize={'xs'}
+              data-testid="support-apikey-table-box-15"
             >
-              <Flex alignItems={'flex-start'}>
+              <Flex alignItems={'flex-start'} data-testid="support-apikey-table-flex-7">
                 <MyIcon
                   name={'common/error'}
                   w={'14px'}
@@ -786,8 +865,11 @@ function CallExampleModal({
                   color={'yellow.600'}
                   mt={'2px'}
                   mr={2}
+                  data-testid="support-apikey-table-icon-4"
                 />
-                <Box color={'yellow.900'}>{t('common:support.openapi.ssl_note')}</Box>
+                <Box color={'yellow.900'} data-testid="support-apikey-table-box-16">
+                  {t('common:support.openapi.ssl_note')}
+                </Box>
               </Flex>
             </Box>
 
@@ -799,6 +881,7 @@ function CallExampleModal({
               boxShadow={
                 '0px 0px 1px 0px rgba(19, 51, 107, 0.08), 0px 1px 2px 0px rgba(19, 51, 107, 0.05)'
               }
+              data-testid="support-apikey-table-box-17"
             >
               <Flex
                 className="code-header"
@@ -810,15 +893,24 @@ function CallExampleModal({
                 userSelect={'none'}
                 justifyContent={'space-between'}
                 alignItems={'center'}
+                data-testid="support-apikey-table-flex-8"
               >
-                <Box>bash</Box>
+                <Box data-testid="support-apikey-table-box-18">bash</Box>
                 <Flex
                   cursor={'pointer'}
                   onClick={() => copyData(fileUploadCommand, t('common:copy_successful'))}
                   alignItems={'center'}
+                  data-testid="support-apikey-table-flex-9"
                 >
-                  <MyIcon name={'copy'} w={'15px'} h={'15px'}></MyIcon>
-                  <Box ml={1}>{t('common:Copy')}</Box>
+                  <MyIcon
+                    name={'copy'}
+                    w={'15px'}
+                    h={'15px'}
+                    data-testid="support-apikey-table-icon-5"
+                  ></MyIcon>
+                  <Box ml={1} data-testid="support-apikey-table-box-19">
+                    {t('common:Copy')}
+                  </Box>
                 </Flex>
               </Flex>
               {/* 展示和复制内容保持一致，都使用无注释版本 */}
@@ -831,6 +923,7 @@ function CallExampleModal({
                 color={'#d4d4d4'}
                 whiteSpace={'pre-wrap'}
                 wordBreak={'break-word'}
+                data-testid="support-apikey-table-box-20"
               >
                 {fileUploadCommand}
               </Box>
@@ -839,36 +932,57 @@ function CallExampleModal({
         )}
 
         {/* 对话调用 */}
-        <Box fontSize={'sm'} color={'myGray.900'} fontWeight="bold" mt={4} mb={2}>
+        <Box
+          fontSize={'sm'}
+          color={'myGray.900'}
+          fontWeight="bold"
+          mt={4}
+          mb={2}
+          data-testid="support-apikey-table-box-21"
+        >
           {canUploadFile
             ? t('common:support.openapi.file_based_conversation')
             : t('common:support.openapi.conversation')}
         </Box>
 
         {/* 参数说明表格 */}
-        <Box fontSize={'xs'} color={'myGray.900'} fontWeight="bold" mb={2}>
+        <Box
+          fontSize={'xs'}
+          color={'myGray.900'}
+          fontWeight="bold"
+          mb={2}
+          data-testid="support-apikey-table-box-22"
+        >
           {paramDescription.title}
         </Box>
-        <TableContainer mb={3} borderRadius={'md'} border={'1px solid'} borderColor={'myGray.200'}>
-          <Table size="sm" variant="simple">
-            <Thead bg={'myGray.50'}>
-              <Tr>
+        <TableContainer
+          mb={3}
+          borderRadius={'md'}
+          border={'1px solid'}
+          borderColor={'myGray.200'}
+          data-testid="support-apikey-table-table-container-3"
+        >
+          <Table size="sm" variant="simple" data-testid="support-apikey-table-simple-table-1">
+            <Thead bg={'myGray.50'} data-testid="support-apikey-table-thead-3">
+              <Tr data-testid="support-apikey-table-tr-5">
                 {paramDescription.headers.map((header, index) => (
-                  <Th key={index} fontSize={'xs'}>
+                  <Th key={index} fontSize={'xs'} data-testid="support-apikey-table-th-9">
                     {header}
                   </Th>
                 ))}
               </Tr>
             </Thead>
-            <Tbody fontSize={'xs'}>
+            <Tbody fontSize={'xs'} data-testid="support-apikey-table-tbody-3">
               {[
                 ...paramDescription.appIdParam,
                 ...paramDescription.baseParams,
                 ...paramDescription.variables
               ].map((row, rowIndex) => (
-                <Tr key={rowIndex}>
+                <Tr key={rowIndex} data-testid="support-apikey-table-tr-6">
                   {row.map((cell, cellIndex) => (
-                    <Td key={cellIndex}>{cell}</Td>
+                    <Td key={cellIndex} data-testid="support-apikey-table-td-9">
+                      {cell}
+                    </Td>
                   ))}
                 </Tr>
               ))}
@@ -885,8 +999,9 @@ function CallExampleModal({
           border={'1px solid'}
           borderColor={'yellow.200'}
           fontSize={'xs'}
+          data-testid="support-apikey-table-box-23"
         >
-          <Flex alignItems={'flex-start'}>
+          <Flex alignItems={'flex-start'} data-testid="support-apikey-table-flex-10">
             <MyIcon
               name={'common/error'}
               w={'14px'}
@@ -894,8 +1009,11 @@ function CallExampleModal({
               color={'yellow.600'}
               mt={'2px'}
               mr={2}
+              data-testid="support-apikey-table-icon-6"
             />
-            <Box color={'yellow.900'}>{t('common:support.openapi.ssl_note')}</Box>
+            <Box color={'yellow.900'} data-testid="support-apikey-table-box-24">
+              {t('common:support.openapi.ssl_note')}
+            </Box>
           </Flex>
         </Box>
 
@@ -907,6 +1025,7 @@ function CallExampleModal({
           boxShadow={
             '0px 0px 1px 0px rgba(19, 51, 107, 0.08), 0px 1px 2px 0px rgba(19, 51, 107, 0.05)'
           }
+          data-testid="support-apikey-table-box-25"
         >
           <Flex
             className="code-header"
@@ -918,15 +1037,24 @@ function CallExampleModal({
             userSelect={'none'}
             justifyContent={'space-between'}
             alignItems={'center'}
+            data-testid="support-apikey-table-flex-11"
           >
-            <Box>bash</Box>
+            <Box data-testid="support-apikey-table-box-26">bash</Box>
             <Flex
               cursor={'pointer'}
               onClick={() => copyData(curlCommand, t('common:copy_successful'))}
               alignItems={'center'}
+              data-testid="support-apikey-table-flex-12"
             >
-              <MyIcon name={'copy'} w={'15px'} h={'15px'}></MyIcon>
-              <Box ml={1}>{t('common:Copy')}</Box>
+              <MyIcon
+                name={'copy'}
+                w={'15px'}
+                h={'15px'}
+                data-testid="support-apikey-table-icon-7"
+              ></MyIcon>
+              <Box ml={1} data-testid="support-apikey-table-box-27">
+                {t('common:Copy')}
+              </Box>
             </Flex>
           </Flex>
           {/* 展示和复制内容保持一致，都使用无注释版本 */}
@@ -939,6 +1067,7 @@ function CallExampleModal({
             color={'#d4d4d4'}
             whiteSpace={'pre-wrap'}
             wordBreak={'break-word'}
+            data-testid="support-apikey-table-box-28"
           >
             {curlCommand}
           </Box>

@@ -150,6 +150,7 @@ const FavouriteAppSetting = ({ Header }: Props) => {
         whiteSpace="nowrap"
         textOverflow="ellipsis"
         onClick={(e) => e.stopPropagation()}
+        data-testid="chat-chat-setting-favourite-app-setting-index-box-1"
       >
         {tag.name}
       </Box>
@@ -163,17 +164,35 @@ const FavouriteAppSetting = ({ Header }: Props) => {
         flexDir="column"
         isLoading={isSearching}
         h={['calc(100vh - 69px)', 'full']}
+        data-testid="chat-chat-setting-favourite-app-setting-index-box-1-1"
       >
-        <Header>
-          <HStack spacing="3" flexWrap="wrap">
-            <InputGroup w={['auto', '200px']}>
-              <InputLeftElement w="36px" h="36px">
-                <MyIcon name="common/searchLight" w="4" color="myGray.500" />
+        <Header data-testid="chat-chat-setting-favourite-app-setting-index-header-1">
+          <HStack
+            spacing="3"
+            flexWrap="wrap"
+            data-testid="chat-chat-setting-favourite-app-setting-index-hstack-1"
+          >
+            <InputGroup
+              w={['auto', '200px']}
+              data-testid="chat-chat-setting-favourite-app-setting-index-input-group-1"
+            >
+              <InputLeftElement
+                w="36px"
+                h="36px"
+                data-testid="chat-chat-setting-favourite-app-setting-index-inputleftelem"
+              >
+                <MyIcon
+                  name="common/searchLight"
+                  w="4"
+                  color="myGray.500"
+                  data-testid="chat-chat-setting-favourite-app-setting-index-commonsearch-"
+                />
               </InputLeftElement>
               <Input
                 pl="8"
                 placeholder={t('chat:setting.favourite.search_placeholder')}
                 {...register('search')}
+                data-testid="chat-chat-setting-favourite-app-setting-index-input-el-1"
               />
             </InputGroup>
 
@@ -184,6 +203,7 @@ const FavouriteAppSetting = ({ Header }: Props) => {
               placeholder={t('chat:setting.favourite.category_placeholder')}
               value={searchAppTagValue}
               onChange={(tag) => setSearchValue('tag', tag)}
+              data-testid="chat-chat-setting-favourite-app-setting-index-select-1"
             />
 
             <Button
@@ -191,16 +211,23 @@ const FavouriteAppSetting = ({ Header }: Props) => {
               w={'auto'}
               fontWeight="400"
               onClick={onOpenTagManageModal}
+              data-testid="chat-chat-setting-favourite-app-setting-index-open-tag-mana"
             >
               {t('chat:setting.favourite.manage_categories_button')}
             </Button>
 
             <Button
-              leftIcon={<AddIcon fontSize={'xs'} />}
+              leftIcon={
+                <AddIcon
+                  fontSize={'xs'}
+                  data-testid="chat-chat-setting-favourite-app-setting-index-add-icon-1"
+                />
+              }
               variant="primary"
               fontWeight="400"
               w={'auto'}
               onClick={onOpenAddAppModal}
+              data-testid="chat-chat-setting-favourite-app-setting-index-open-add-app-"
             >
               {t('chat:setting.favourite.add_new_app')}
             </Button>
@@ -222,22 +249,48 @@ const FavouriteAppSetting = ({ Header }: Props) => {
           position="sticky"
           top="0"
           zIndex="1"
+          data-testid="chat-chat-setting-favourite-app-setting-index-flex-1"
         >
-          <Box w="40px"></Box>
-          <Box w={[3 / 10, 2.5 / 10]}>{t('chat:setting.favourite.table_column_name')}</Box>
-          <Box w={3.5 / 10} display={['none', 'block']}>
+          <Box w="40px" data-testid="chat-chat-setting-favourite-app-setting-index-box-2"></Box>
+          <Box
+            w={[3 / 10, 2.5 / 10]}
+            data-testid="chat-chat-setting-favourite-app-setting-index-box-3"
+          >
+            {t('chat:setting.favourite.table_column_name')}
+          </Box>
+          <Box
+            w={3.5 / 10}
+            display={['none', 'block']}
+            data-testid="chat-chat-setting-favourite-app-setting-index-box-4"
+          >
             {t('chat:setting.favourite.table_column_intro')}
           </Box>
-          <Box w={[2.5 / 10, 2 / 10]} flexShrink={0} pl={[2, 4]}>
+          <Box
+            w={[2.5 / 10, 2 / 10]}
+            flexShrink={0}
+            pl={[2, 4]}
+            data-testid="chat-chat-setting-favourite-app-setting-index-box-5"
+          >
             {t('chat:setting.favourite.table_column_category')}
           </Box>
-          <Box w={[1.5 / 10, 2 / 10]} textAlign="center" ml="auto">
+          <Box
+            w={[1.5 / 10, 2 / 10]}
+            textAlign="center"
+            ml="auto"
+            data-testid="chat-chat-setting-favourite-app-setting-index-box-6"
+          >
             {t('chat:setting.favourite.table_column_action')}
           </Box>
         </Flex>
 
         {/* 表格内容 */}
-        <Box overflow={'auto'} flex="1 0 0" h={0} px={[2, 0]}>
+        <Box
+          overflow={'auto'}
+          flex="1 0 0"
+          h={0}
+          px={[2, 0]}
+          data-testid="chat-chat-setting-favourite-app-setting-index-box-7"
+        >
           {localFavourites.length > 0 ? (
             <DndDrag<ChatFavouriteAppType>
               dataList={localFavourites}
@@ -254,9 +307,15 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                   flexDirection={'column'}
                   ref={provided.innerRef}
                   {...provided.droppableProps}
+                  data-testid="chat-chat-setting-favourite-app-setting-index-flex-2"
                 >
                   {localFavourites.map((row, index) => (
-                    <Draggable key={row._id} draggableId={row._id} index={index}>
+                    <Draggable
+                      key={row._id}
+                      draggableId={row._id}
+                      index={index}
+                      data-testid="chat-chat-setting-favourite-app-setting-index-draggable-el-"
+                    >
                       {(provided, snapshot) => (
                         <MyBox
                           py="1"
@@ -279,9 +338,16 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                           }}
                           fontSize={'sm'}
                           alignItems={'center'}
+                          data-testid="chat-chat-setting-favourite-app-setting-index-box-2-1"
                         >
                           {/* 拖拽手柄 */}
-                          <Box w="40px" display="flex" alignItems="center" justifyContent="center">
+                          <Box
+                            w="40px"
+                            display="flex"
+                            alignItems="center"
+                            justifyContent="center"
+                            data-testid="chat-chat-setting-favourite-app-setting-index-box-8"
+                          >
                             <Flex
                               {...provided.dragHandleProps}
                               align="center"
@@ -290,14 +356,33 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                               rounded="xs"
                               _hover={{ bg: 'myGray.05' }}
                               onClick={(e) => e.stopPropagation()}
+                              data-testid="chat-chat-setting-favourite-app-setting-index-flex-3"
                             >
-                              <MyIcon name={'drag'} cursor={'grab'} color={'myGray.500'} w="14px" />
+                              <MyIcon
+                                name={'drag'}
+                                cursor={'grab'}
+                                color={'myGray.500'}
+                                w="14px"
+                                data-testid="chat-chat-setting-favourite-app-setting-index-icon-1"
+                              />
                             </Flex>
                           </Box>
 
                           {/* 名称列 */}
-                          <Box w={[3 / 10, 2.5 / 10]} display="flex" alignItems="center" pr={4}>
-                            <Avatar src={row.avatar} borderRadius={'xs'} w={'20px'} mr={2} />
+                          <Box
+                            w={[3 / 10, 2.5 / 10]}
+                            display="flex"
+                            alignItems="center"
+                            pr={4}
+                            data-testid="chat-chat-setting-favourite-app-setting-index-box-9"
+                          >
+                            <Avatar
+                              src={row.avatar}
+                              borderRadius={'xs'}
+                              w={'20px'}
+                              mr={2}
+                              data-testid="chat-chat-setting-favourite-app-setting-index-avatar-1"
+                            />
                             <Box
                               fontWeight={'medium'}
                               whiteSpace={'nowrap'}
@@ -305,14 +390,25 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                               textOverflow={'ellipsis'}
                               cursor="default"
                               flex="1"
+                              data-testid="chat-chat-setting-favourite-app-setting-index-box-10"
                             >
                               {row.name || ''}
                             </Box>
                           </Box>
 
                           {/* 介绍列 */}
-                          <Box w={3.5 / 10} display={['none', 'block']} pr={4} flexShrink={0}>
-                            <Box color={'myGray.600'} cursor="default">
+                          <Box
+                            w={3.5 / 10}
+                            display={['none', 'block']}
+                            pr={4}
+                            flexShrink={0}
+                            data-testid="chat-chat-setting-favourite-app-setting-index-box-11"
+                          >
+                            <Box
+                              color={'myGray.600'}
+                              cursor="default"
+                              data-testid="chat-chat-setting-favourite-app-setting-index-box-12"
+                            >
                               <MyPopover
                                 placement="top"
                                 trigger="hover"
@@ -327,6 +423,7 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                                     verticalAlign="middle"
                                     display="inline-block"
                                     textOverflow="ellipsis"
+                                    data-testid="chat-chat-setting-favourite-app-setting-index-box-13"
                                   >
                                     {row.intro || t('common:no_intro')}
                                   </Box>
@@ -339,6 +436,7 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                                     wordBreak="break-word"
                                     lineHeight="1.5"
                                     fontSize="sm"
+                                    data-testid="chat-chat-setting-favourite-app-setting-index-box-14"
                                   >
                                     {row.intro || t('common:no_intro')}
                                   </Box>
@@ -348,10 +446,23 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                           </Box>
 
                           {/* 标签列 */}
-                          <Box w={[2.5 / 10, 2 / 10]} pr={3} flexShrink={0}>
-                            <Wrap spacing={1} overflow="hidden">
+                          <Box
+                            w={[2.5 / 10, 2 / 10]}
+                            pr={3}
+                            flexShrink={0}
+                            data-testid="chat-chat-setting-favourite-app-setting-index-box-15"
+                          >
+                            <Wrap
+                              spacing={1}
+                              overflow="hidden"
+                              data-testid="chat-chat-setting-favourite-app-setting-index-wrap-1"
+                            >
                               {row.favouriteTags.slice(0, 2).map((id) => (
-                                <TagBox key={id} id={id} />
+                                <TagBox
+                                  key={id}
+                                  id={id}
+                                  data-testid="chat-chat-setting-favourite-app-setting-index-tagbox-box-1"
+                                />
                               ))}
 
                               {row.favouriteTags.length > 2 && (
@@ -370,6 +481,7 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                                       minW="30px"
                                       textAlign="center"
                                       onClick={(e) => e.stopPropagation()}
+                                      data-testid="chat-chat-setting-favourite-app-setting-index-box-16"
                                     >
                                       +{row.favouriteTags.length - 2}
                                     </Box>
@@ -382,9 +494,14 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                                       flexWrap="wrap"
                                       maxW="300px"
                                       onClick={(e) => e.stopPropagation()}
+                                      data-testid="chat-chat-setting-favourite-app-setting-index-flex-4"
                                     >
                                       {row.favouriteTags.slice(2).map((id) => (
-                                        <TagBox key={id} id={id} />
+                                        <TagBox
+                                          key={id}
+                                          id={id}
+                                          data-testid="chat-chat-setting-favourite-app-setting-index-tagbox-box-2"
+                                        />
                                       ))}
                                     </Flex>
                                   )}
@@ -399,6 +516,7 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                             alignItems="center"
                             justifyContent="center"
                             ml="auto"
+                            data-testid="chat-chat-setting-favourite-app-setting-index-flex-5"
                           >
                             <PopoverConfirm
                               type="delete"
@@ -422,7 +540,15 @@ const FavouriteAppSetting = ({ Header }: Props) => {
                                   variant="grayGhost"
                                   color="myGray.500"
                                   onClick={(e) => e.stopPropagation()}
-                                  icon={<MyIcon name="common/trash" w="16px" color="myGray.400" />}
+                                  icon={
+                                    <MyIcon
+                                      name="common/trash"
+                                      w="16px"
+                                      color="myGray.400"
+                                      data-testid="chat-chat-setting-favourite-app-setting-index-commontrash-i"
+                                    />
+                                  }
+                                  data-testid="chat-chat-setting-favourite-app-setting-index-delete-icon-b"
                                 />
                               }
                             />
@@ -436,17 +562,25 @@ const FavouriteAppSetting = ({ Header }: Props) => {
               )}
             </DndDrag>
           ) : (
-            <EmptyTip />
+            <EmptyTip data-testid="chat-chat-setting-favourite-app-setting-index-empty-tip-1" />
           )}
         </Box>
       </MyBox>
 
       {isOpenTagManageModal && (
-        <TagManageModal onClose={onCloseTagManageModal} onRefresh={getApps} />
+        <TagManageModal
+          onClose={onCloseTagManageModal}
+          onRefresh={getApps}
+          data-testid="chat-chat-setting-favourite-app-setting-index-tagmanagemoda"
+        />
       )}
 
       {isOpenAddAppModal && (
-        <AddFavouriteAppModal onClose={onCloseAddAppModal} onRefresh={getApps} />
+        <AddFavouriteAppModal
+          onClose={onCloseAddAppModal}
+          onRefresh={getApps}
+          data-testid="chat-chat-setting-favourite-app-setting-index-addfavouritea"
+        />
       )}
     </>
   );

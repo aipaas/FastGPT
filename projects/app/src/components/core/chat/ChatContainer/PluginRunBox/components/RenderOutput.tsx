@@ -26,13 +26,26 @@ const RenderOutput = () => {
 
   return (
     <>
-      <Box border={'base'} rounded={'md'} bg={'myGray.25'}>
-        <Box p={4} color={'myGray.900'}>
-          <Box color={'myGray.900'} fontWeight={'bold'}>
+      <Box
+        border={'base'}
+        rounded={'md'}
+        bg={'myGray.25'}
+        data-testid="core-chat-chat-container-plugin-run-box-components-render-ou"
+      >
+        <Box
+          p={4}
+          color={'myGray.900'}
+          data-testid="core-chat-chat-container-plugin-run-box-components-rend-27"
+        >
+          <Box
+            color={'myGray.900'}
+            fontWeight={'bold'}
+            data-testid="core-chat-chat-container-plugin-run-box-components-rend-29"
+          >
             {t('chat:stream_output')}
           </Box>
           {histories.length > 0 && histories[1]?.value.length > 0 ? (
-            <Box mt={2}>
+            <Box mt={2} data-testid="core-chat-chat-container-plugin-run-box-components-rend-30">
               {histories[1].value.map((value, i) => {
                 const key = `${histories[1].dataId}-ai-${i}`;
                 return (
@@ -43,6 +56,7 @@ const RenderOutput = () => {
                     isLastResponseValue={true}
                     isLastChild={true}
                     isChatting={isChatting}
+                    data-testid="core-chat-chat-container-plugin-run-box-components-rend-31"
                   />
                 );
               })}
@@ -50,15 +64,34 @@ const RenderOutput = () => {
           ) : null}
         </Box>
       </Box>
-      <Box border={'base'} mt={4} rounded={'md'} bg={'myGray.25'}>
-        <Box p={4} color={'myGray.900'} fontWeight={'bold'}>
-          <Box>{t('chat:plugins_output')}</Box>
+      <Box
+        border={'base'}
+        mt={4}
+        rounded={'md'}
+        bg={'myGray.25'}
+        data-testid="core-chat-chat-container-plugin-run-box-components-rend-32"
+      >
+        <Box
+          p={4}
+          color={'myGray.900'}
+          fontWeight={'bold'}
+          data-testid="core-chat-chat-container-plugin-run-box-components-rend-33"
+        >
+          <Box data-testid="core-chat-chat-container-plugin-run-box-components-rend-34">
+            {t('chat:plugins_output')}
+          </Box>
           {histories.length > 0 && histories[1].responseData ? (
-            <Markdown source={`~~~json\n${pluginOutputs}`} />
+            <Markdown
+              source={`~~~json\n${pluginOutputs}`}
+              data-testid="core-chat-chat-container-plugin-run-box-components-rend-35"
+            />
           ) : null}
         </Box>
       </Box>
-      <ComplianceTip type={'chat'} />
+      <ComplianceTip
+        type={'chat'}
+        data-testid="core-chat-chat-container-plugin-run-box-components-rend-36"
+      />
     </>
   );
 };

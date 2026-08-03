@@ -119,14 +119,19 @@ function OrgMemberManageModal({
       minW="800px"
       h={'100%'}
       isCentered
+      data-testid="account-team-org-manage-org-member-manage-modal-modal-1"
     >
-      <ModalBody flex={1}>
+      <ModalBody
+        flex={1}
+        data-testid="account-team-org-manage-org-member-manage-modal-modal-body-1"
+      >
         <Grid
           border="1px solid"
           borderColor="myGray.200"
           borderRadius="0.5rem"
           gridTemplateColumns="1fr 1fr"
           h={'100%'}
+          data-testid="account-team-org-manage-org-member-manage-modal-grid-1"
         >
           <Flex
             flexDirection="column"
@@ -135,6 +140,7 @@ function OrgMemberManageModal({
             overflowX="hidden"
             borderRight={'1px solid'}
             borderColor={'myGray.200'}
+            data-testid="account-team-org-manage-org-member-manage-modal-flex-1"
           >
             <SearchInput
               placeholder={t('user:search_user')}
@@ -143,8 +149,14 @@ function OrgMemberManageModal({
               onChange={(e) => {
                 setSearchKey(e.target.value);
               }}
+              data-testid="account-team-org-manage-org-member-manage-modal-search-1"
             />
-            <MemberScrollData mt={3} flexGrow="1" overflow={'auto'}>
+            <MemberScrollData
+              mt={3}
+              flexGrow="1"
+              overflow={'auto'}
+              data-testid="account-team-org-manage-org-member-manage-modal-memberscroll"
+            >
               {allMembers.map((member) => {
                 return (
                   <MemberItemCard
@@ -154,14 +166,29 @@ function OrgMemberManageModal({
                     onChange={() => handleToggleSelect(member.tmbId)}
                     isChecked={!!isSelected(member.tmbId)}
                     orgs={member.orgs}
+                    data-testid="account-team-org-manage-org-member-manage-modal-memberitemca"
                   />
                 );
               })}
             </MemberScrollData>
           </Flex>
-          <Flex flexDirection="column" p="4" overflowY="auto" overflowX="hidden">
-            <OrgMemberScrollData flexGrow="1" overflow={'auto'}>
-              <Box mt={2} mb={3}>{`${t('common:chosen')}:${selected.length}`}</Box>
+          <Flex
+            flexDirection="column"
+            p="4"
+            overflowY="auto"
+            overflowX="hidden"
+            data-testid="account-team-org-manage-org-member-manage-modal-flex-2"
+          >
+            <OrgMemberScrollData
+              flexGrow="1"
+              overflow={'auto'}
+              data-testid="account-team-org-manage-org-member-manage-modal-orgmemberscr"
+            >
+              <Box
+                mt={2}
+                mb={3}
+                data-testid="account-team-org-manage-org-member-manage-modal-box-1"
+              >{`${t('common:chosen')}:${selected.length}`}</Box>
               {selected.map((member) => {
                 return (
                   <HStack
@@ -172,10 +199,18 @@ function OrgMemberManageModal({
                     key={member.tmbId}
                     _hover={{ bg: 'myGray.50' }}
                     _notLast={{ mb: 2 }}
+                    data-testid="account-team-org-manage-org-member-manage-modal-hstack-1"
                   >
-                    <HStack>
-                      <Avatar src={member?.avatar} w="1.5rem" borderRadius={'md'} />
-                      <Box>{member?.name}</Box>
+                    <HStack data-testid="account-team-org-manage-org-member-manage-modal-hstack-2">
+                      <Avatar
+                        src={member?.avatar}
+                        w="1.5rem"
+                        borderRadius={'md'}
+                        data-testid="account-team-org-manage-org-member-manage-modal-avatar-1"
+                      />
+                      <Box data-testid="account-team-org-manage-org-member-manage-modal-box-2">
+                        {member?.name}
+                      </Box>
                     </HStack>
                     <MyIcon
                       name={'common/closeLight'}
@@ -183,6 +218,7 @@ function OrgMemberManageModal({
                       cursor={'pointer'}
                       _hover={{ color: 'red.600' }}
                       onClick={() => handleToggleSelect(member.tmbId)}
+                      data-testid="account-team-org-manage-org-member-manage-modal-icon-1"
                     />
                   </HStack>
                 );
@@ -191,11 +227,20 @@ function OrgMemberManageModal({
           </Flex>
         </Grid>
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="account-team-org-manage-org-member-manage-modal-modal-footer">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="account-team-org-manage-org-member-manage-modal-close-btn"
+        >
           {t('common:Close')}
         </Button>
-        <Button isLoading={isLoading} onClick={onUpdate}>
+        <Button
+          isLoading={isLoading}
+          onClick={onUpdate}
+          data-testid="account-team-org-manage-org-member-manage-modal-update-btn"
+        >
           {t('common:Save')}
         </Button>
       </ModalFooter>

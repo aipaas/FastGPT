@@ -410,9 +410,19 @@ const ContextMenu = () => {
             setMenu(null);
           }}
           {...props}
+          data-testid="app-detail-workflow-components-flow-components-context-menu-"
         >
-          <MyIcon name={icon as any} w={'1rem'} ml={1} />
-          <Box fontSize={'sm'} fontWeight={'500'}>
+          <MyIcon
+            name={icon as any}
+            w={'1rem'}
+            ml={1}
+            data-testid="app-detail-workflow-components-flow-components-context--2"
+          />
+          <Box
+            fontSize={'sm'}
+            fontWeight={'500'}
+            data-testid="app-detail-workflow-components-flow-components-context--3"
+          >
             {label}
           </Box>
         </HStack>
@@ -422,7 +432,7 @@ const ContextMenu = () => {
   );
 
   return (
-    <Box>
+    <Box data-testid="app-detail-workflow-components-flow-components-context--4">
       <Box
         position={'fixed'}
         top={`${menu.top - 6}px`}
@@ -434,6 +444,7 @@ const ContextMenu = () => {
         borderBottom="6px solid white"
         zIndex={10}
         filter="drop-shadow(0px -1px 2px rgba(0, 0, 0, 0.1))"
+        data-testid="app-detail-workflow-components-flow-components-context--5"
       />
       <Box
         position={'fixed'}
@@ -446,23 +457,27 @@ const ContextMenu = () => {
         color={'myGray.600'}
         p={1}
         zIndex={10}
+        data-testid="app-detail-workflow-components-flow-components-context--6"
       >
         <ContextMenuItem
           mb={1}
           icon="alignLeft"
           label={t('workflow:auto_align')}
           onClick={onLayout}
+          data-testid="app-detail-workflow-components-flow-components-context--7"
         />
         <ContextMenuItem
           mb={1}
           icon="comment"
           label={t('workflow:context_menu.add_comment')}
           onClick={onAddComment}
+          data-testid="app-detail-workflow-components-flow-components-context--8"
         />
         <ContextMenuItem
           icon="common/select"
           label={allNodeFolded ? t('workflow:unFoldAll') : t('workflow:foldAll')}
           onClick={onFold}
+          data-testid="app-detail-workflow-components-flow-components-context--9"
         />
       </Box>
     </Box>

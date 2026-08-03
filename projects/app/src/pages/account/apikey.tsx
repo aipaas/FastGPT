@@ -9,9 +9,12 @@ import { serviceSideProps } from '@/web/common/i18n/utils';
 const ApiKey = () => {
   const { t } = useTranslation();
   return (
-    <AccountContainer>
-      <Box px={[4, 8]} py={[4, 6]}>
-        <ApiKeyTable tips={t('account_apikey:key_tips')}></ApiKeyTable>
+    <AccountContainer data-testid="account-apikey-accountcontainer-container-1">
+      <Box px={[4, 8]} py={[4, 6]} data-testid="account-apikey-box-1">
+        <ApiKeyTable
+          tips={t('account_apikey:key_tips')}
+          data-testid="account-apikey-apikeytable-tab-1"
+        ></ApiKeyTable>
       </Box>
     </AccountContainer>
   );

@@ -64,14 +64,40 @@ const RelatedAppsContent = ({ skillId }: { skillId: string }) => {
   }, [skillId]);
 
   return (
-    <MyBox isLoading={isLoading} minH={isLoading ? '80px' : 'auto'} px={'14px'} py={'8px'}>
-      <Box maxH={RELATED_APPS_MAX_H} overflowY={'auto'}>
+    <MyBox
+      isLoading={isLoading}
+      minH={isLoading ? '80px' : 'auto'}
+      px={'14px'}
+      py={'8px'}
+      data-testid="dashboard-skill-list-box-1"
+    >
+      <Box maxH={RELATED_APPS_MAX_H} overflowY={'auto'} data-testid="dashboard-skill-list-box-1-1">
         {apps.map((app, index) => (
-          <Box key={app._id}>
-            {index > 0 && <Box h={'1px'} bg={'#E8EBF0'} my={'8px'} />}
-            <Flex h={'36px'} px={'8px'} align={'center'} justify={'space-between'}>
-              <Flex align={'center'} gap={'8px'} overflow={'hidden'}>
-                <Avatar src={app.avatar} w={'20px'} h={'20px'} borderRadius={'sm'} flexShrink={0} />
+          <Box key={app._id} data-testid="dashboard-skill-list-box-2">
+            {index > 0 && (
+              <Box h={'1px'} bg={'#E8EBF0'} my={'8px'} data-testid="dashboard-skill-list-box-3" />
+            )}
+            <Flex
+              h={'36px'}
+              px={'8px'}
+              align={'center'}
+              justify={'space-between'}
+              data-testid="dashboard-skill-list-flex-1"
+            >
+              <Flex
+                align={'center'}
+                gap={'8px'}
+                overflow={'hidden'}
+                data-testid="dashboard-skill-list-flex-2"
+              >
+                <Avatar
+                  src={app.avatar}
+                  w={'20px'}
+                  h={'20px'}
+                  borderRadius={'sm'}
+                  flexShrink={0}
+                  data-testid="dashboard-skill-list-avatar-1"
+                />
                 <Box
                   fontSize={'14px'}
                   fontWeight={'600'}
@@ -80,13 +106,24 @@ const RelatedAppsContent = ({ skillId }: { skillId: string }) => {
                   overflow={'hidden'}
                   textOverflow={'ellipsis'}
                   whiteSpace={'nowrap'}
+                  data-testid="dashboard-skill-list-box-4"
                 >
                   {app.name}
                 </Box>
               </Flex>
               {app.sourceMember && (
-                <HStack spacing={'4px'} flexShrink={0} ml={'8px'}>
-                  <MyIcon name={'common/user'} w={'16px'} color={'#B4B9BF'} />
+                <HStack
+                  spacing={'4px'}
+                  flexShrink={0}
+                  ml={'8px'}
+                  data-testid="dashboard-skill-list-hstack-1"
+                >
+                  <MyIcon
+                    name={'common/user'}
+                    w={'16px'}
+                    color={'#B4B9BF'}
+                    data-testid="dashboard-skill-list-icon-1"
+                  />
                   <Box
                     color={'#999'}
                     maxW={'80px'}
@@ -94,6 +131,7 @@ const RelatedAppsContent = ({ skillId }: { skillId: string }) => {
                     textOverflow={'ellipsis'}
                     whiteSpace={'nowrap'}
                     fontSize={'xs'}
+                    data-testid="dashboard-skill-list-box-5"
                   >
                     {app.sourceMember.name}
                   </Box>
@@ -119,15 +157,27 @@ const RelatedAppsPopover = ({ skillId, count }: { skillId: string; count: number
       border={'none'}
       boxShadow={'0 4px 16px 0 #E8EBF0'}
       Trigger={
-        <HStack spacing={'4px'} cursor={'pointer'}>
-          <Box color={'#666'}>{t('skill:related_count')}</Box>
-          <Box color={'#333'} fontWeight={'bold'} fontSize={'sm'}>
+        <HStack spacing={'4px'} cursor={'pointer'} data-testid="dashboard-skill-list-hstack-2">
+          <Box color={'#666'} data-testid="dashboard-skill-list-box-6">
+            {t('skill:related_count')}
+          </Box>
+          <Box
+            color={'#333'}
+            fontWeight={'bold'}
+            fontSize={'sm'}
+            data-testid="dashboard-skill-list-box-7"
+          >
             {count}
           </Box>
         </HStack>
       }
     >
-      {() => <RelatedAppsContent skillId={skillId} />}
+      {() => (
+        <RelatedAppsContent
+          skillId={skillId}
+          data-testid="dashboard-skill-list-relatedappscontent-el-1"
+        />
+      )}
     </MyPopover>
   );
 };
@@ -236,8 +286,17 @@ const List = () => {
 
   if (skills.length === 0) {
     return (
-      <Flex h={'100%'} minH={'300px'} alignItems={'center'} justifyContent={'center'}>
-        <EmptyTip text={searchKey ? undefined : t('skill:no_skills')} />
+      <Flex
+        h={'100%'}
+        minH={'300px'}
+        alignItems={'center'}
+        justifyContent={'center'}
+        data-testid="dashboard-skill-list-flex-3"
+      >
+        <EmptyTip
+          text={searchKey ? undefined : t('skill:no_skills')}
+          data-testid="dashboard-skill-list-empty-tip-1"
+        />
       </Flex>
     );
   }
@@ -254,6 +313,7 @@ const List = () => {
         ]}
         gridGap={3}
         alignItems={'stretch'}
+        data-testid="dashboard-skill-list-grid-1"
       >
         {skills.map((skill) => {
           const isFolder = skill.type === AgentSkillTypeEnum.folder;
@@ -287,15 +347,17 @@ const List = () => {
                   router.push(`/skill/detail?skillId=${skill._id}`);
                 }
               }}
+              data-testid="dashboard-skill-list-box-2-1"
             >
               {/* Top row: avatar + name + menu */}
-              <Flex alignItems={'center'} gap={2}>
+              <Flex alignItems={'center'} gap={2} data-testid="dashboard-skill-list-flex-4">
                 {isFolder ? (
                   <MyIcon
                     name={'common/folderFill'}
                     w={'28px'}
                     flexShrink={0}
                     color={'myGray.500'}
+                    data-testid="dashboard-skill-list-icon-2"
                   />
                 ) : (
                   <Avatar
@@ -303,6 +365,7 @@ const List = () => {
                     borderRadius={'sm'}
                     w={'28px'}
                     flexShrink={0}
+                    data-testid="dashboard-skill-list-avatar-2"
                   />
                 )}
                 <Box
@@ -311,6 +374,7 @@ const List = () => {
                   className="textEllipsis"
                   color={'myGray.900'}
                   fontWeight={'medium'}
+                  data-testid="dashboard-skill-list-box-8"
                 >
                   {skill.name}
                 </Box>
@@ -320,13 +384,21 @@ const List = () => {
                     visibility={'hidden'}
                     opacity={0}
                     onClick={(e) => e.stopPropagation()}
+                    data-testid="dashboard-skill-list-box-9"
                   >
                     <MyMenu
                       Button={
                         <IconButton
                           size={'xsSquare'}
                           variant={'whitePrimary'}
-                          icon={<MyIcon name={'more'} w={'12px'} color={'myGray.500'} />}
+                          icon={
+                            <MyIcon
+                              name={'more'}
+                              w={'12px'}
+                              color={'myGray.500'}
+                              data-testid="dashboard-skill-list-icon-3"
+                            />
+                          }
                           aria-label={''}
                         />
                       }
@@ -420,37 +492,67 @@ const List = () => {
                 wordBreak={'break-all'}
                 fontSize={'xs'}
                 color={'#666'}
+                data-testid="dashboard-skill-list-box-10"
               >
-                <Box className={'textEllipsis2'} whiteSpace={'pre-wrap'} lineHeight={'20px'}>
+                <Box
+                  className={'textEllipsis2'}
+                  whiteSpace={'pre-wrap'}
+                  lineHeight={'20px'}
+                  data-testid="dashboard-skill-list-box-11"
+                >
                   {skill.description}
                 </Box>
               </Box>
 
               {/* Bottom row */}
-              <HStack h={'24px'} fontSize={'mini'} color={'myGray.500'} w="full" mt={2}>
+              <HStack
+                h={'24px'}
+                fontSize={'mini'}
+                color={'myGray.500'}
+                w="full"
+                mt={2}
+                data-testid="dashboard-skill-list-hstack-3"
+              >
                 {/* 关联应用数量（文件夹不显示）*/}
                 {!isFolder &&
                   (relatedAppsCount > 0 ? (
-                    <RelatedAppsPopover skillId={skill._id} count={relatedAppsCount} />
+                    <RelatedAppsPopover
+                      skillId={skill._id}
+                      count={relatedAppsCount}
+                      data-testid="dashboard-skill-list-relatedappspopover-popover-1"
+                    />
                   ) : (
-                    <HStack spacing={'4px'}>
-                      <Box color={'#666'}>{t('skill:related_count')}</Box>
-                      <Box color={'#333'} fontWeight={'bold'} fontSize={'sm'}>
+                    <HStack spacing={'4px'} data-testid="dashboard-skill-list-hstack-4">
+                      <Box color={'#666'} data-testid="dashboard-skill-list-box-12">
+                        {t('skill:related_count')}
+                      </Box>
+                      <Box
+                        color={'#333'}
+                        fontWeight={'bold'}
+                        fontSize={'sm'}
+                        data-testid="dashboard-skill-list-box-13"
+                      >
                         0
                       </Box>
                     </HStack>
                   ))}
 
-                <Spacer />
+                <Spacer data-testid="dashboard-skill-list-spacer-el-1" />
 
                 {/* 创建人 + 更新时间 */}
-                <HStack spacing={'12px'}>
+                <HStack spacing={'12px'} data-testid="dashboard-skill-list-hstack-5">
                   {skill.sourceMember?.name && (
                     <MyTooltip
                       label={t('skill:creator_tooltip', { creator: skill.sourceMember.name })}
+                      data-testid="dashboard-skill-list-tooltip-1"
                     >
-                      <HStack spacing={'4px'}>
-                        <MyIcon name={'common/user'} w={'16px'} color={'#B4B9BF'} />
+                      <HStack spacing={'4px'} data-testid="dashboard-skill-list-hstack-6">
+                        <MyIcon
+                          name={'common/user'}
+                          w={'16px'}
+                          color={'#B4B9BF'}
+                          data-testid="dashboard-skill-list-icon-4"
+                        />
                         <Box
                           color={'#999'}
                           maxW={'60px'}
@@ -458,6 +560,7 @@ const List = () => {
                           overflow={'hidden'}
                           textOverflow={'ellipsis'}
                           whiteSpace={'nowrap'}
+                          data-testid="dashboard-skill-list-box-14"
                         >
                           {skill.sourceMember.name}
                         </Box>
@@ -468,10 +571,16 @@ const List = () => {
                     label={t('skill:update_time_tooltip', {
                       updateTime: `${skill.updateTime.getFullYear()}-${String(skill.updateTime.getMonth() + 1).padStart(2, '0')}-${String(skill.updateTime.getDate()).padStart(2, '0')}`
                     })}
+                    data-testid="dashboard-skill-list-tooltip-2"
                   >
-                    <HStack spacing={'4px'}>
-                      <MyIcon name={'history'} w={'14px'} color={'#B4B9BF'} />
-                      <Box color={'#999'}>
+                    <HStack spacing={'4px'} data-testid="dashboard-skill-list-hstack-7">
+                      <MyIcon
+                        name={'history'}
+                        w={'14px'}
+                        color={'#B4B9BF'}
+                        data-testid="dashboard-skill-list-icon-5"
+                      />
+                      <Box color={'#999'} data-testid="dashboard-skill-list-box-15">
                         {t(formatTimeToChatTime(skill.updateTime) as any).replace('#', ':')}
                       </Box>
                     </HStack>
@@ -482,8 +591,8 @@ const List = () => {
           );
         })}
       </Grid>
-      <DelConfirmModal />
-      <ConfirmCopyModal />
+      <DelConfirmModal data-testid="dashboard-skill-list-delconfirmmodal-modal-1" />
+      <ConfirmCopyModal data-testid="dashboard-skill-list-confirmcopymodal-modal-1" />
       {!!editedSkill && (
         <EditResourceModal
           {...editedSkill}
@@ -492,6 +601,7 @@ const List = () => {
             setEditedSkill(undefined);
           }}
           onEdit={({ id, ...data }) => onUpdateSkill(id, data)}
+          data-testid="dashboard-skill-list-editresourcemodal-modal-1"
         />
       )}
       {!!moveSkillId && (
@@ -502,6 +612,7 @@ const List = () => {
           onClose={() => setMoveSkillId(undefined)}
           onConfirm={onMoveSkill}
           moveHint={t('skill:move_skill_hint')}
+          data-testid="dashboard-skill-list-movemodal-modal-1"
         />
       )}
       {!!selectedSkill && (
@@ -538,6 +649,7 @@ const List = () => {
             refreshDeps: [selectedSkill._id, selectedSkill.inheritPermission]
           }}
           onClose={() => setEditPerSkillId(undefined)}
+          data-testid="dashboard-skill-list-configpermodal-modal-1"
         />
       )}
     </>

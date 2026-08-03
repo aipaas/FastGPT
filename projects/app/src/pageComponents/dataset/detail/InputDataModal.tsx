@@ -216,11 +216,12 @@ const InputDataModal = ({
   const modalTitle = useMemo(
     () => (
       <>
-        <Flex ml={-3}>
+        <Flex ml={-3} data-testid="dataset-detail-input-data-modal-flex-1">
           <MyIcon
             name={(evaluationDatasetId ? 'modal/edit' : icon) as any}
             w={['16px', '20px']}
             mr={2}
+            data-testid="dataset-detail-input-data-modal-icon-1"
           />
           <Box
             className={'textEllipsis'}
@@ -232,6 +233,7 @@ const InputDataModal = ({
             whiteSpace={'nowrap'}
             overflow={'hidden'}
             textOverflow={'ellipsis'}
+            data-testid="dataset-detail-input-data-modal-box-1"
           >
             {evaluationDatasetId
               ? t('common:annotation_answer')
@@ -253,6 +255,7 @@ const InputDataModal = ({
       maxW={'1440px'}
       h={'46.25rem'}
       title={modalTitle}
+      data-testid="dataset-detail-input-data-modal-modal-1"
     >
       <MyBox
         display={'flex'}
@@ -260,9 +263,10 @@ const InputDataModal = ({
         isLoading={initLoading}
         h={'100%'}
         py={[6, '1.5rem']}
+        data-testid="dataset-detail-input-data-modal-box-1-1"
       >
         {/* Tab */}
-        <Box px={[5, '3.25rem']}>
+        <Box px={[5, '3.25rem']} data-testid="dataset-detail-input-data-modal-box-2">
           {(currentTab === TabEnum.chunk || currentTab === TabEnum.qa) && !evaluationDatasetId && (
             <FillRowTabs
               list={[
@@ -274,11 +278,19 @@ const InputDataModal = ({
               onChange={(e) => {
                 setCurrentTab(e);
               }}
+              data-testid="dataset-detail-input-data-modal-row-tabs-1"
             />
           )}
         </Box>
 
-        <Flex flex={'1 0 0'} h={['auto', '0']} gap={6} flexDir={['column', 'row']} px={[5, '0']}>
+        <Flex
+          flex={'1 0 0'}
+          h={['auto', '0']}
+          gap={6}
+          flexDir={['column', 'row']}
+          px={[5, '0']}
+          data-testid="dataset-detail-input-data-modal-flex-2"
+        >
           {/* Data */}
           <Flex
             pt={4}
@@ -289,21 +301,45 @@ const InputDataModal = ({
             flex={'1 0 0'}
             w={['100%', 0]}
             overflow={['unset', 'auto']}
+            data-testid="dataset-detail-input-data-modal-flex-3"
           >
-            <Flex flexDir={'column'} flex={'1 0 0'} h={0}>
+            <Flex
+              flexDir={'column'}
+              flex={'1 0 0'}
+              h={0}
+              data-testid="dataset-detail-input-data-modal-flex-4"
+            >
               {currentTab === TabEnum.image && (
                 <>
-                  <FormLabel required mb={1} h={'30px'}>
+                  <FormLabel
+                    required
+                    mb={1}
+                    h={'30px'}
+                    data-testid="dataset-detail-input-data-modal-form-label-1"
+                  >
                     {t('file:image')}
                   </FormLabel>
-                  <Box flex={'1 0 0'} h={0} w="100%">
-                    <Box height="100%" position="relative" border="base" borderRadius={'md'} p={1}>
+                  <Box
+                    flex={'1 0 0'}
+                    h={0}
+                    w="100%"
+                    data-testid="dataset-detail-input-data-modal-box-3"
+                  >
+                    <Box
+                      height="100%"
+                      position="relative"
+                      border="base"
+                      borderRadius={'md'}
+                      p={1}
+                      data-testid="dataset-detail-input-data-modal-box-4"
+                    >
                       <MyImage
                         src={imagePreivewUrl}
                         h="100%"
                         w="100%"
                         objectFit="contain"
                         alt={t('file:Image_Preview')}
+                        data-testid="dataset-detail-input-data-modal-image-1"
                       />
                     </Box>
                   </Box>
@@ -311,7 +347,12 @@ const InputDataModal = ({
               )}
               {(currentTab === TabEnum.chunk || currentTab === TabEnum.qa) && (
                 <>
-                  <FormLabel required mb={1} h={'30px'}>
+                  <FormLabel
+                    required
+                    mb={1}
+                    h={'30px'}
+                    data-testid="dataset-detail-input-data-modal-form-label-2"
+                  >
                     {currentTab === TabEnum.chunk
                       ? t('common:dataset_data_input_chunk_content')
                       : t('common:dataset_data_input_q')}
@@ -333,13 +374,22 @@ const InputDataModal = ({
                     {...register(`q`, {
                       required: true
                     })}
+                    data-testid="dataset-detail-input-data-modal-textarea-el-1"
                   />
                 </>
               )}
             </Flex>
             {currentTab === TabEnum.qa && (
-              <Flex flexDir={'column'} flex={'1 0 0'}>
-                <FormLabel required mb={1}>
+              <Flex
+                flexDir={'column'}
+                flex={'1 0 0'}
+                data-testid="dataset-detail-input-data-modal-flex-5"
+              >
+                <FormLabel
+                  required
+                  mb={1}
+                  data-testid="dataset-detail-input-data-modal-form-label-3"
+                >
                   {t('common:dataset_data_input_a')}
                 </FormLabel>
                 <Textarea
@@ -352,12 +402,21 @@ const InputDataModal = ({
                   border={'1.5px solid '}
                   borderColor={'myGray.200'}
                   {...register('a', { required: true })}
+                  data-testid="dataset-detail-input-data-modal-textarea-el-2"
                 />
               </Flex>
             )}
             {currentTab === TabEnum.image && (
-              <Flex flexDir={'column'} flex={'1 0 0'}>
-                <FormLabel required mb={1}>
+              <Flex
+                flexDir={'column'}
+                flex={'1 0 0'}
+                data-testid="dataset-detail-input-data-modal-flex-6"
+              >
+                <FormLabel
+                  required
+                  mb={1}
+                  data-testid="dataset-detail-input-data-modal-form-label-4"
+                >
                   {t('file:image_description')}
                 </FormLabel>
                 <Textarea
@@ -373,6 +432,7 @@ const InputDataModal = ({
                   {...register('q', {
                     required: true
                   })}
+                  data-testid="dataset-detail-input-data-modal-textarea-el-3"
                 />
               </Flex>
             )}
@@ -384,9 +444,15 @@ const InputDataModal = ({
             flex={'1 0 0'}
             w={['100%', 0]}
             overflow={['unset', 'auto']}
+            data-testid="dataset-detail-input-data-modal-box-5"
           >
-            <Flex alignItems={'flex-start'} justifyContent={'space-between'} h={'30px'}>
-              <FormLabel>
+            <Flex
+              alignItems={'flex-start'}
+              justifyContent={'space-between'}
+              h={'30px'}
+              data-testid="dataset-detail-input-data-modal-flex-7"
+            >
+              <FormLabel data-testid="dataset-detail-input-data-modal-form-label-5">
                 {t('common:dataset.data.edit.Index', {
                   amount: indexes.length
                 })}
@@ -403,15 +469,21 @@ const InputDataModal = ({
                     fold: false
                   })
                 }
+                data-testid="dataset-detail-input-data-modal-btn-1"
               >
-                <Flex px={'0.62rem'} py={2}>
-                  <MyIcon name={'common/addLight'} w={'1rem'} mr={'0.38rem'} />
+                <Flex px={'0.62rem'} py={2} data-testid="dataset-detail-input-data-modal-flex-8">
+                  <MyIcon
+                    name={'common/addLight'}
+                    w={'1rem'}
+                    mr={'0.38rem'}
+                    data-testid="dataset-detail-input-data-modal-icon-2"
+                  />
                   {t('common:add_new')}
                 </Flex>
               </Button>
             </Flex>
 
-            <VStack>
+            <VStack data-testid="dataset-detail-input-data-modal-vstack-1">
               {indexes?.map((index, i) => {
                 const data = getDatasetIndexMapData(index.type);
                 return (
@@ -427,17 +499,34 @@ const InputDataModal = ({
                         display: 'block'
                       }
                     }}
+                    data-testid="dataset-detail-input-data-modal-box-6"
                   >
                     {/* Header */}
-                    <Flex mb={2} alignItems={'center'}>
-                      <FormLabel flex={'1 0 0'}>{t(data.label)}</FormLabel>
+                    <Flex
+                      mb={2}
+                      alignItems={'center'}
+                      data-testid="dataset-detail-input-data-modal-flex-9"
+                    >
+                      <FormLabel
+                        flex={'1 0 0'}
+                        data-testid="dataset-detail-input-data-modal-form-label-6"
+                      >
+                        {t(data.label)}
+                      </FormLabel>
                       {/* Delete */}
                       {index.type !== 'default' && (
-                        <HStack className={'delete'} borderRight={'base'} pr={3} mr={2}>
+                        <HStack
+                          className={'delete'}
+                          borderRight={'base'}
+                          pr={3}
+                          mr={2}
+                          data-testid="dataset-detail-input-data-modal-hstack-1"
+                        >
                           <DeleteIcon
                             onClick={() => {
                               removeIndexes(i);
                             }}
+                            data-testid="dataset-detail-input-data-modal-deleteicon-icon-1"
                           />
                         </HStack>
                       )}
@@ -447,6 +536,7 @@ const InputDataModal = ({
                           onClick={() => {
                             updateIndexes(i, { ...index, fold: !index.fold });
                           }}
+                          data-testid="dataset-detail-input-data-modal-icon-btn-1"
                         />
                       )}
                     </Flex>
@@ -461,6 +551,7 @@ const InputDataModal = ({
                       onFocus={() => {
                         updateIndexes(i, { ...index, fold: false });
                       }}
+                      data-testid="dataset-detail-input-data-modal-dataindextextarea-el-1"
                     />
                   </Box>
                 );
@@ -469,19 +560,26 @@ const InputDataModal = ({
           </Box>
         </Flex>
 
-        <ModalFooter px={[5, '3.25rem']} py={0} pt={4}>
+        <ModalFooter
+          px={[5, '3.25rem']}
+          py={0}
+          pt={4}
+          data-testid="dataset-detail-input-data-modal-modal-footer-1"
+        >
           <MyTooltip
             label={
               !collectionId || collection.permission.hasWritePer
                 ? ''
                 : t('common:dataset.data.Can not edit')
             }
+            data-testid="dataset-detail-input-data-modal-tooltip-1"
           >
             <Button
               isDisabled={Boolean(collectionId) && !Boolean(collection.permission.hasWritePer)}
               isLoading={isImporting || isUpdating}
               // @ts-ignore
               onClick={handleSubmit(dataId ? onUpdateData : sureImportData)}
+              data-testid="dataset-detail-input-data-modal-submit-btn"
             >
               {dataId ? t('common:confirm_update') : t('common:comfirm_import')}
             </Button>
@@ -551,9 +649,15 @@ const DataIndexTextArea = ({
         : {
             maxH: 'auto'
           })}
+      data-testid="dataset-detail-input-data-modal-box-7"
     >
       {disabled ? (
-        <Box fontSize={'sm'} color={'myGray.500'} whiteSpace={'pre-wrap'}>
+        <Box
+          fontSize={'sm'}
+          color={'myGray.500'}
+          whiteSpace={'pre-wrap'}
+          data-testid="dataset-detail-input-data-modal-box-8"
+        >
           {value}
         </Box>
       ) : (
@@ -587,6 +691,7 @@ const DataIndexTextArea = ({
           }}
           onFocus={autoHeight}
           onBlur={onBlur}
+          data-testid="dataset-detail-input-data-modal-textarea-1"
         />
       )}
       {isFolder && (
@@ -603,6 +708,7 @@ const DataIndexTextArea = ({
                 cursor: 'pointer',
                 onClick: onclickMark
               })}
+          data-testid="dataset-detail-input-data-modal-box-9"
         />
       )}
     </Box>

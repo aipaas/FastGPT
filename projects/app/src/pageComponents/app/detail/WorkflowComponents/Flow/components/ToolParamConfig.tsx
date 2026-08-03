@@ -53,8 +53,17 @@ const ToolConfig = ({ nodeId, inputs }: { nodeId?: string; inputs?: FlowNodeInpu
         variant={'whiteBase'}
         border={'base'}
         borderRadius={'md'}
-        leftIcon={<Box w={'6px'} h={'6px'} bg={'primary.600'} borderRadius={'md'} />}
+        leftIcon={
+          <Box
+            w={'6px'}
+            h={'6px'}
+            bg={'primary.600'}
+            borderRadius={'md'}
+            data-testid="app-detail-workflow-components-flow-components-tool-param-co"
+          />
+        }
         onClick={setTrue}
+        data-testid="app-detail-workflow-components-flow-components-tool-par-2"
       >
         {activeButtonText}
       </Button>
@@ -68,6 +77,7 @@ const ToolConfig = ({ nodeId, inputs }: { nodeId?: string; inputs?: FlowNodeInpu
           parentId={node?.pluginId}
           onClose={setFalse}
           onSubmit={onSubmit}
+          data-testid="app-detail-workflow-components-flow-components-tool-par-3"
         />
       )}
     </>

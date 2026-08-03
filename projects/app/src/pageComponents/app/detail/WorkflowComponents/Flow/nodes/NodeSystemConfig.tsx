@@ -64,36 +64,119 @@ const NodeUserGuide = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
           delete: true
         }}
         {...data}
+        data-testid="app-detail-workflow-components-flow-nodes-node-system-config"
       >
-        <Container>
-          <WelcomeText {...componentsProps} />
-          <Box mt={2} pt={2}>
-            <ChatStartVariable {...componentsProps} />
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-system-c-2">
+          <WelcomeText
+            {...componentsProps}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-3"
+          />
+          <Box
+            mt={2}
+            pt={2}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-4"
+          >
+            <ChatStartVariable
+              {...componentsProps}
+              data-testid="app-detail-workflow-components-flow-nodes-node-system-c-5"
+            />
           </Box>
           {/* 系统配置区块：功能入口与全局变量分隔 */}
-          <Box mt={2} pt={2} borderTop={'base'} borderColor={'myGray.200'}>
-            <EntryPointConfig {...componentsProps} />
+          <Box
+            mt={2}
+            pt={2}
+            borderTop={'base'}
+            borderColor={'myGray.200'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-6"
+          >
+            <EntryPointConfig
+              {...componentsProps}
+              data-testid="app-detail-workflow-components-flow-nodes-node-system-c-7"
+            />
           </Box>
-          <Box mt={3} pt={3} borderTop={'base'} borderColor={'myGray.200'}>
-            <FileSelectConfig {...componentsProps} />
+          <Box
+            mt={3}
+            pt={3}
+            borderTop={'base'}
+            borderColor={'myGray.200'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-8"
+          >
+            <FileSelectConfig
+              {...componentsProps}
+              data-testid="app-detail-workflow-components-flow-nodes-node-system-c-9"
+            />
           </Box>
-          <Box mt={3} pt={3} borderTop={'base'} borderColor={'myGray.200'}>
-            <TTSGuide {...componentsProps} />
+          <Box
+            mt={3}
+            pt={3}
+            borderTop={'base'}
+            borderColor={'myGray.200'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-10"
+          >
+            <TTSGuide
+              {...componentsProps}
+              data-testid="app-detail-workflow-components-flow-nodes-node-system-c-11"
+            />
           </Box>
-          <Box mt={3} pt={3} borderTop={'base'} borderColor={'myGray.200'}>
-            <WhisperGuide {...componentsProps} />
+          <Box
+            mt={3}
+            pt={3}
+            borderTop={'base'}
+            borderColor={'myGray.200'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-12"
+          >
+            <WhisperGuide
+              {...componentsProps}
+              data-testid="app-detail-workflow-components-flow-nodes-node-system-c-13"
+            />
           </Box>
-          <Box mt={3} pt={4} borderTop={'base'} borderColor={'myGray.200'}>
-            <QuestionGuide {...componentsProps} />
+          <Box
+            mt={3}
+            pt={4}
+            borderTop={'base'}
+            borderColor={'myGray.200'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-14"
+          >
+            <QuestionGuide
+              {...componentsProps}
+              data-testid="app-detail-workflow-components-flow-nodes-node-system-c-15"
+            />
           </Box>
-          <Box mt={4} pt={3} borderTop={'base'} borderColor={'myGray.200'}>
-            <ScheduledTrigger {...componentsProps} />
+          <Box
+            mt={4}
+            pt={3}
+            borderTop={'base'}
+            borderColor={'myGray.200'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-16"
+          >
+            <ScheduledTrigger
+              {...componentsProps}
+              data-testid="app-detail-workflow-components-flow-nodes-node-system-c-17"
+            />
           </Box>
-          <Box mt={3} pt={3} borderTop={'base'} borderColor={'myGray.200'}>
-            <AutoExecute {...componentsProps} />
+          <Box
+            mt={3}
+            pt={3}
+            borderTop={'base'}
+            borderColor={'myGray.200'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-18"
+          >
+            <AutoExecute
+              {...componentsProps}
+              data-testid="app-detail-workflow-components-flow-nodes-node-system-c-19"
+            />
           </Box>
-          <Box mt={3} pt={3} borderTop={'base'} borderColor={'myGray.200'}>
-            <QuestionInputGuide {...componentsProps} />
+          <Box
+            mt={3}
+            pt={3}
+            borderTop={'base'}
+            borderColor={'myGray.200'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-system-c-20"
+          >
+            <QuestionInputGuide
+              {...componentsProps}
+              data-testid="app-detail-workflow-components-flow-nodes-node-system-c-21"
+            />
           </Box>
         </Container>
       </NodeCard>
@@ -118,8 +201,16 @@ function WelcomeText({ chatConfig: { welcomeText }, setAppDetail }: ComponentPro
   );
 
   return (
-    <Box className="nodrag">
-      <WelcomeTextConfig resize={'both'} value={welcomeText} onChange={handleChange} />
+    <Box
+      className="nodrag"
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-22"
+    >
+      <WelcomeTextConfig
+        resize={'both'}
+        value={welcomeText}
+        onChange={handleChange}
+        data-testid="app-detail-workflow-components-flow-nodes-node-system-c-23"
+      />
     </Box>
   );
 }
@@ -139,7 +230,14 @@ function ChatStartVariable({ chatConfig: { variables = [] }, setAppDetail }: Com
   );
   const { zoom } = useViewport();
 
-  return <VariableEdit variables={variables} onChange={(e) => updateVariables(e)} zoom={zoom} />;
+  return (
+    <VariableEdit
+      variables={variables}
+      onChange={(e) => updateVariables(e)}
+      zoom={zoom}
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-24"
+    />
+  );
 }
 
 function EntryPointConfig({ chatConfig, setAppDetail }: ComponentProps) {
@@ -159,7 +257,14 @@ function EntryPointConfig({ chatConfig, setAppDetail }: ComponentProps) {
     [setAppDetail]
   );
 
-  return <EntryPointEdit entryPoints={entryPoints} onChange={updateEntryPoints} zoom={zoom} />;
+  return (
+    <EntryPointEdit
+      entryPoints={entryPoints}
+      onChange={updateEntryPoints}
+      zoom={zoom}
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-25"
+    />
+  );
 }
 
 function AutoExecute({ chatConfig: { autoExecute }, setAppDetail }: ComponentProps) {
@@ -175,6 +280,7 @@ function AutoExecute({ chatConfig: { autoExecute }, setAppDetail }: ComponentPro
           }
         }))
       }
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-26"
     />
   );
 }
@@ -192,6 +298,7 @@ function QuestionGuide({ chatConfig: { questionGuide }, setAppDetail }: Componen
           }
         }));
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-27"
     />
   );
 }
@@ -209,6 +316,7 @@ function TTSGuide({ chatConfig: { ttsConfig }, setAppDetail }: ComponentProps) {
           }
         }));
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-28"
     />
   );
 }
@@ -227,6 +335,7 @@ function WhisperGuide({ chatConfig: { whisperConfig, ttsConfig }, setAppDetail }
           }
         }));
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-29"
     />
   );
 }
@@ -247,6 +356,7 @@ function ScheduledTrigger({
           }
         }));
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-30"
     />
   );
 }
@@ -266,6 +376,7 @@ function QuestionInputGuide({ chatConfig: { chatInputGuide }, setAppDetail }: Co
           }
         }));
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-31"
     />
   ) : null;
 }
@@ -315,6 +426,7 @@ function FileSelectConfig({ chatConfig: { fileSelectConfig }, setAppDetail }: Co
             });
         }
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-system-c-32"
     />
   );
 }

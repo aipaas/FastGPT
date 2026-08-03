@@ -39,8 +39,19 @@ const ValueInput = ({
   const { t } = useTranslation();
   if (tagType === 'number') {
     return (
-      <NumberInput flex={1} value={value} onChange={(v) => onChange(v)} min={undefined}>
-        <NumberInputField h="34px" bg="white" placeholder={t('dataset:tag.tag_value_number')} />
+      <NumberInput
+        flex={1}
+        value={value}
+        onChange={(v) => onChange(v)}
+        min={undefined}
+        data-testid="dataset-detail-refined-collection-card-tag-rows-editor-num-i"
+      >
+        <NumberInputField
+          h="34px"
+          bg="white"
+          placeholder={t('dataset:tag.tag_value_number')}
+          data-testid="dataset-detail-refined-collection-card-tag-rows-editor-numbe"
+        />
       </NumberInput>
     );
   }
@@ -54,6 +65,7 @@ const ValueInput = ({
         step={1}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        data-testid="dataset-detail-refined-collection-card-tag-rows-editor-input"
       />
     );
   }
@@ -63,6 +75,7 @@ const ValueInput = ({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={t('dataset:tag.tag_value')}
+      data-testid="dataset-detail-refined-collection-card-tag-rows-editor--2"
     />
   );
 };
@@ -78,9 +91,14 @@ const TagRowsEditor = ({
   const { t } = useTranslation();
 
   return (
-    <Box>
+    <Box data-testid="dataset-detail-refined-collection-card-tag-rows-editor-box-1">
       {rows.length > 0 && (
-        <VStack spacing={1} mb={1} alignItems="stretch">
+        <VStack
+          spacing={1}
+          mb={1}
+          alignItems="stretch"
+          data-testid="dataset-detail-refined-collection-card-tag-rows-editor-vstac"
+        >
           {rows.map((row, index) => {
             const selectedTagIds = new Set(
               rows
@@ -95,7 +113,12 @@ const TagRowsEditor = ({
             const selectedOption = allTagOptions.find((opt) => opt.value === row.tagId);
             const tagType = selectedOption?.tagType || 'string';
             return (
-              <HStack key={index} spacing={1} h="34px">
+              <HStack
+                key={index}
+                spacing={1}
+                h="34px"
+                data-testid="dataset-detail-refined-collection-card-tag-rows-editor-hstac"
+              >
                 <MySelect
                   flex={1}
                   minW="140px"
@@ -107,17 +130,20 @@ const TagRowsEditor = ({
                     onUpdateRow(index, 'value', '');
                   }}
                   footer={selectFooter}
+                  data-testid="dataset-detail-refined-collection-card-tag-rows-editor-selec"
                 />
                 <ValueInput
                   tagType={tagType}
                   value={row.value}
                   onChange={(v) => onUpdateRow(index, 'value', v)}
+                  data-testid="dataset-detail-refined-collection-card-tag-rows-editor-value"
                 />
                 <MyIconButton
                   icon="delete"
                   hoverColor="red.500"
                   hoverBg="red.50"
                   onClick={() => onRemoveRow(index)}
+                  data-testid="dataset-detail-refined-collection-card-tag-rows-editor-delet"
                 />
               </HStack>
             );
@@ -128,12 +154,21 @@ const TagRowsEditor = ({
         variant="link"
         py={2}
         onClick={onAddRow}
-        leftIcon={<MyIcon name="common/addLight" w="16px" color="#1770E6" mt="2px" />}
+        leftIcon={
+          <MyIcon
+            name="common/addLight"
+            w="16px"
+            color="#1770E6"
+            mt="2px"
+            data-testid="dataset-detail-refined-collection-card-tag-rows-editor-commo"
+          />
+        }
         iconSpacing="4px"
         fontSize="12px"
         color="#156AD9"
         fontWeight="normal"
         alignSelf="flex-start"
+        data-testid="dataset-detail-refined-collection-card-tag-rows-editor-add-r"
       >
         {t('dataset:tag.add_tag')}
       </Button>

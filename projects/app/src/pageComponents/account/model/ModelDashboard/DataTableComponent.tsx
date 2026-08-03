@@ -269,17 +269,30 @@ const DataTableComponent = ({
   };
 
   return (
-    <MyBox h={'100%'}>
-      <TableContainer fontSize={'sm'}>
-        <Table>
-          <Thead>
-            <Tr userSelect={'none'}>
-              <Th>{t('account_model:dashboard_model')}</Th>
-              {showChannelColumn && <Th>{t('account_model:dashboard_channel')}</Th>}
+    <MyBox h={'100%'} data-testid="account-model-model-dashboard-data-table-component-box-1">
+      <TableContainer
+        fontSize={'sm'}
+        data-testid="account-model-model-dashboard-data-table-component-table-con"
+      >
+        <Table data-testid="account-model-model-dashboard-data-table-component-table-1">
+          <Thead data-testid="account-model-model-dashboard-data-table-component-thead-1">
+            <Tr
+              userSelect={'none'}
+              data-testid="account-model-model-dashboard-data-table-component-tr-1"
+            >
+              <Th data-testid="account-model-model-dashboard-data-table-component-th-1">
+                {t('account_model:dashboard_model')}
+              </Th>
+              {showChannelColumn && (
+                <Th data-testid="account-model-model-dashboard-data-table-component-th-2">
+                  {t('account_model:dashboard_channel')}
+                </Th>
+              )}
               <Th
                 cursor="pointer"
                 onClick={() => handleSort('totalCalls')}
                 _hover={{ color: 'primary.600' }}
+                data-testid="account-model-model-dashboard-data-table-component-th-3"
               >
                 {t('account_model:total_call_volume')} {getSortIcon('totalCalls')}
               </Th>
@@ -287,6 +300,7 @@ const DataTableComponent = ({
                 cursor="pointer"
                 onClick={() => handleSort('errorCalls')}
                 _hover={{ color: 'primary.600' }}
+                data-testid="account-model-model-dashboard-data-table-component-th-4"
               >
                 {t('account_model:volunme_of_failed_calls')} {getSortIcon('errorCalls')}
               </Th>
@@ -295,45 +309,83 @@ const DataTableComponent = ({
                   cursor="pointer"
                   onClick={() => handleSort('totalCost')}
                   _hover={{ color: 'primary.600' }}
+                  data-testid="account-model-model-dashboard-data-table-component-th-5"
                 >
                   {t('account_model:aipoint_usage')} {getSortIcon('totalCost')}
                 </Th>
               )}
-              <Th>{t('account_model:avg_response_time')}</Th>
-              <Th>{t('account_model:avg_ttfb')}</Th>
+              <Th data-testid="account-model-model-dashboard-data-table-component-th-6">
+                {t('account_model:avg_response_time')}
+              </Th>
+              <Th data-testid="account-model-model-dashboard-data-table-component-th-7">
+                {t('account_model:avg_ttfb')}
+              </Th>
               <Th
                 cursor="pointer"
                 onClick={() => handleSort('cacheHitRate')}
                 _hover={{ color: 'primary.600' }}
+                data-testid="account-model-model-dashboard-data-table-component-th-8"
               >
                 {t('account_model:cache_hit_rate')} {getSortIcon('cacheHitRate')}
               </Th>
-              <Th></Th>
+              <Th data-testid="account-model-model-dashboard-data-table-component-th-9"></Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="account-model-model-dashboard-data-table-component-tbody-1">
             {tableData.map((item, index) => (
-              <Tr key={index}>
-                <Td>{item.model}</Td>
-                {showChannelColumn && <Td>{item.channelName}</Td>}
-                <Td color={'primary.700'}>{formatNumber(item.totalCalls).toLocaleString()}</Td>
-                <Td color={'red.700'}>{formatNumber(item.errorCalls)}</Td>
-                {feConfigs?.isPlus && <Td>{formatNumber(item.totalCost).toLocaleString()}</Td>}
-                <Td color={item.avgResponseTime > 10 ? 'yellow.700' : ''}>
+              <Tr key={index} data-testid="account-model-model-dashboard-data-table-component-tr-2">
+                <Td data-testid="account-model-model-dashboard-data-table-component-td-1">
+                  {item.model}
+                </Td>
+                {showChannelColumn && (
+                  <Td data-testid="account-model-model-dashboard-data-table-component-td-2">
+                    {item.channelName}
+                  </Td>
+                )}
+                <Td
+                  color={'primary.700'}
+                  data-testid="account-model-model-dashboard-data-table-component-td-3"
+                >
+                  {formatNumber(item.totalCalls).toLocaleString()}
+                </Td>
+                <Td
+                  color={'red.700'}
+                  data-testid="account-model-model-dashboard-data-table-component-td-4"
+                >
+                  {formatNumber(item.errorCalls)}
+                </Td>
+                {feConfigs?.isPlus && (
+                  <Td data-testid="account-model-model-dashboard-data-table-component-td-5">
+                    {formatNumber(item.totalCost).toLocaleString()}
+                  </Td>
+                )}
+                <Td
+                  color={item.avgResponseTime > 10 ? 'yellow.700' : ''}
+                  data-testid="account-model-model-dashboard-data-table-component-td-6"
+                >
                   {item.avgResponseTime > 0 ? `${item.avgResponseTime.toFixed(2)}` : '-'}
                 </Td>
-                <Td>{item.avgTtfb > 0 ? `${item.avgTtfb.toFixed(2)}` : '-'}</Td>
-                <Td>
+                <Td data-testid="account-model-model-dashboard-data-table-component-td-7">
+                  {item.avgTtfb > 0 ? `${item.avgTtfb.toFixed(2)}` : '-'}
+                </Td>
+                <Td data-testid="account-model-model-dashboard-data-table-component-td-8">
                   {isLLMModel(item.model)
                     ? `${formatNumber(item.cacheHitRate).toLocaleString()}`
                     : '-'}
                 </Td>
-                <Td>
+                <Td data-testid="account-model-model-dashboard-data-table-component-td-9">
                   <Button
-                    leftIcon={<MyIcon name={'menu'} w={'1rem'} />}
+                    leftIcon={
+                      <MyIcon
+                        name={'menu'}
+                        w={'1rem'}
+                        data-testid="account-model-model-dashboard-data-table-component-icon-1"
+                      />
+                    }
                     size={'sm'}
                     variant={'whiteBase'}
                     onClick={() => onViewDetail(item.model)}
+                    data-testid="account-model-model-dashboard-data-table-component-btn-1"
                   >
                     {t('account_model:detail')}
                   </Button>
@@ -343,7 +395,12 @@ const DataTableComponent = ({
           </Tbody>
         </Table>
       </TableContainer>
-      {tableData.length === 0 && <EmptyTip text={t('account_model:dashboard_no_data')} />}
+      {tableData.length === 0 && (
+        <EmptyTip
+          text={t('account_model:dashboard_no_data')}
+          data-testid="account-model-model-dashboard-data-table-component-empty-tip"
+        />
+      )}
     </MyBox>
   );
 };

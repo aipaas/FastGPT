@@ -72,6 +72,7 @@ const DatabaseListTable: React.FC<DatabaseListTableProps> = ({
             w={'12px'}
             cursor={'pointer'}
             _hover={{ color: 'primary.600' }}
+            data-testid="dataset-detail-collection-card-database-list-table-icon-1"
           />
         );
       }
@@ -80,6 +81,7 @@ const DatabaseListTable: React.FC<DatabaseListTableProps> = ({
           name={sortOrder === 'asc' ? 'common/table/asc' : 'common/table/desc'}
           w={'12px'}
           cursor={'pointer'}
+          data-testid="dataset-detail-collection-card-database-list-table-icon-2"
         />
       );
     },
@@ -94,68 +96,173 @@ const DatabaseListTable: React.FC<DatabaseListTableProps> = ({
       fontSize={'sm'}
       flex={'1 0 0'}
       h={0}
+      data-testid="dataset-detail-collection-card-database-list-table-table-con"
     >
       <Table
         variant={'simple'}
         draggable={false}
         sx={{ tableLayout: 'fixed', width: '100%', minW: '900px' }}
+        data-testid="dataset-detail-collection-card-database-list-table-table-1"
       >
-        <Thead draggable={false}>
-          <Tr>
-            <Th py={4} w="22%" maxW="250px">
-              <HStack spacing={1} cursor={'pointer'} onClick={() => handleSort('name')}>
-                <Box>{t('common:Name')}</Box>
+        <Thead
+          draggable={false}
+          data-testid="dataset-detail-collection-card-database-list-table-thead-1"
+        >
+          <Tr data-testid="dataset-detail-collection-card-database-list-table-tr-1">
+            <Th
+              py={4}
+              w="22%"
+              maxW="250px"
+              data-testid="dataset-detail-collection-card-database-list-table-th-1"
+            >
+              <HStack
+                spacing={1}
+                cursor={'pointer'}
+                onClick={() => handleSort('name')}
+                data-testid="dataset-detail-collection-card-database-list-table-hstack-1"
+              >
+                <Box data-testid="dataset-detail-collection-card-database-list-table-box-1">
+                  {t('common:Name')}
+                </Box>
                 {renderSortIcon('name')}
               </HStack>
             </Th>
-            <Th py={4} w="24%" maxW="400px">
+            <Th
+              py={4}
+              w="24%"
+              maxW="400px"
+              data-testid="dataset-detail-collection-card-database-list-table-th-2"
+            >
               {t('dataset:description')}
             </Th>
-            <Th py={4} w="100px">
-              <HStack spacing={1}>
-                <Box>{t('common:Status')}</Box>
-                <StatusFilter value={statusFilter} onChange={setStatusFilter} />
+            <Th
+              py={4}
+              w="100px"
+              data-testid="dataset-detail-collection-card-database-list-table-th-3"
+            >
+              <HStack
+                spacing={1}
+                data-testid="dataset-detail-collection-card-database-list-table-hstack-2"
+              >
+                <Box data-testid="dataset-detail-collection-card-database-list-table-box-2">
+                  {t('common:Status')}
+                </Box>
+                <StatusFilter
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  data-testid="dataset-detail-collection-card-database-list-table-statusfil"
+                />
               </HStack>
             </Th>
-            <Th py={4} w="150px">
-              <HStack spacing={1} cursor={'pointer'} onClick={() => handleSort('createTime')}>
-                <Box>{t('common:create_time')}</Box>
+            <Th
+              py={4}
+              w="150px"
+              data-testid="dataset-detail-collection-card-database-list-table-th-4"
+            >
+              <HStack
+                spacing={1}
+                cursor={'pointer'}
+                onClick={() => handleSort('createTime')}
+                data-testid="dataset-detail-collection-card-database-list-table-hstack-3"
+              >
+                <Box data-testid="dataset-detail-collection-card-database-list-table-box-3">
+                  {t('common:create_time')}
+                </Box>
                 {renderSortIcon('createTime')}
               </HStack>
             </Th>
-            <Th py={4} w="150px">
-              <HStack spacing={1} cursor={'pointer'} onClick={() => handleSort('updateTime')}>
-                <Box>{t('common:update_time')}</Box>
+            <Th
+              py={4}
+              w="150px"
+              data-testid="dataset-detail-collection-card-database-list-table-th-5"
+            >
+              <HStack
+                spacing={1}
+                cursor={'pointer'}
+                onClick={() => handleSort('updateTime')}
+                data-testid="dataset-detail-collection-card-database-list-table-hstack-4"
+              >
+                <Box data-testid="dataset-detail-collection-card-database-list-table-box-4">
+                  {t('common:update_time')}
+                </Box>
                 {renderSortIcon('updateTime')}
               </HStack>
             </Th>
-            <Th py={4} w="100px">
+            <Th
+              py={4}
+              w="100px"
+              data-testid="dataset-detail-collection-card-database-list-table-th-6"
+            >
               {t('dataset:Enable')}
             </Th>
-            <Th py={4} w="100px" />
+            <Th
+              py={4}
+              w="100px"
+              data-testid="dataset-detail-collection-card-database-list-table-th-7"
+            />
           </Tr>
         </Thead>
-        <Tbody>
-          <Tr h={'5px'} />
+        <Tbody data-testid="dataset-detail-collection-card-database-list-table-tbody-1">
+          <Tr h={'5px'} data-testid="dataset-detail-collection-card-database-list-table-tr-2" />
           {formatCollections.map((collection) => (
-            <Tr key={collection._id} _hover={{ bg: 'myGray.50' }} cursor={'pointer'}>
-              <Td py={2} w="22%" maxW="250px">
-                <MyTooltip label={collection.name} shouldWrapChildren={false}>
-                  <Box fontSize={'xs'} color={'myWhite.1000'} className="textEllipsis">
+            <Tr
+              key={collection._id}
+              _hover={{ bg: 'myGray.50' }}
+              cursor={'pointer'}
+              data-testid="dataset-detail-collection-card-database-list-table-tr-3"
+            >
+              <Td
+                py={2}
+                w="22%"
+                maxW="250px"
+                data-testid="dataset-detail-collection-card-database-list-table-td-1"
+              >
+                <MyTooltip
+                  label={collection.name}
+                  shouldWrapChildren={false}
+                  data-testid="dataset-detail-collection-card-database-list-table-tooltip-1"
+                >
+                  <Box
+                    fontSize={'xs'}
+                    color={'myWhite.1000'}
+                    className="textEllipsis"
+                    data-testid="dataset-detail-collection-card-database-list-table-box-5"
+                  >
                     {collection.name}
                   </Box>
                 </MyTooltip>
               </Td>
-              <Td py={2} w="24%" maxW="400px">
-                <MyTooltip label={collection.tableSchema?.description} shouldWrapChildren={false}>
-                  <Text fontSize={'xs'} color={'myWhite.1000'} className={'textEllipsis'}>
+              <Td
+                py={2}
+                w="24%"
+                maxW="400px"
+                data-testid="dataset-detail-collection-card-database-list-table-td-2"
+              >
+                <MyTooltip
+                  label={collection.tableSchema?.description}
+                  shouldWrapChildren={false}
+                  data-testid="dataset-detail-collection-card-database-list-table-tooltip-2"
+                >
+                  <Text
+                    fontSize={'xs'}
+                    color={'myWhite.1000'}
+                    className={'textEllipsis'}
+                    data-testid="dataset-detail-collection-card-database-list-table-text-1"
+                  >
                     {collection.tableSchema?.description}
                   </Text>
                 </MyTooltip>
               </Td>
-              <Td py={2} w="100px">
+              <Td
+                py={2}
+                w="100px"
+                data-testid="dataset-detail-collection-card-database-list-table-td-3"
+              >
                 {collection.statusKey === 'error' ? (
-                  <MyTooltip label={t('common:Click_to_expand')}>
+                  <MyTooltip
+                    label={t('common:Click_to_expand')}
+                    data-testid="dataset-detail-collection-card-database-list-table-tooltip-3"
+                  >
                     <MyTag
                       colorSchema={collection.colorSchema as any}
                       type={'fill'}
@@ -164,28 +271,65 @@ const DatabaseListTable: React.FC<DatabaseListTableProps> = ({
                         e.stopPropagation();
                         onTrainingStatesClick(collection._id);
                       }}
+                      data-testid="dataset-detail-collection-card-database-list-table-tag-1"
                     >
-                      <Flex fontWeight={'medium'} alignItems={'center'} gap={1}>
+                      <Flex
+                        fontWeight={'medium'}
+                        alignItems={'center'}
+                        gap={1}
+                        data-testid="dataset-detail-collection-card-database-list-table-flex-1"
+                      >
                         {t(collection.statusText as any)}
-                        <MyIcon name={'common/maximize'} w={'11px'} />
+                        <MyIcon
+                          name={'common/maximize'}
+                          w={'11px'}
+                          data-testid="dataset-detail-collection-card-database-list-table-icon-3"
+                        />
                       </Flex>
                     </MyTag>
                   </MyTooltip>
                 ) : (
-                  <MyTag colorSchema={collection.colorSchema as any} type={'fill'} h={'28px'}>
-                    <Flex fontWeight={'medium'} alignItems={'center'} gap={1}>
+                  <MyTag
+                    colorSchema={collection.colorSchema as any}
+                    type={'fill'}
+                    h={'28px'}
+                    data-testid="dataset-detail-collection-card-database-list-table-tag-2"
+                  >
+                    <Flex
+                      fontWeight={'medium'}
+                      alignItems={'center'}
+                      gap={1}
+                      data-testid="dataset-detail-collection-card-database-list-table-flex-2"
+                    >
                       {t(collection.statusText as any)}
                     </Flex>
                   </MyTag>
                 )}
               </Td>
-              <Td fontSize={'xs'} py={2} color={'myWhite.1000'} w="150px">
+              <Td
+                fontSize={'xs'}
+                py={2}
+                color={'myWhite.1000'}
+                w="150px"
+                data-testid="dataset-detail-collection-card-database-list-table-td-4"
+              >
                 {formatTime2YMDHM(collection.createTime)}
               </Td>
-              <Td fontSize={'xs'} py={2} color={'myWhite.1000'} w="150px">
+              <Td
+                fontSize={'xs'}
+                py={2}
+                color={'myWhite.1000'}
+                w="150px"
+                data-testid="dataset-detail-collection-card-database-list-table-td-5"
+              >
                 {formatTime2YMDHM(collection.updateTime)}
               </Td>
-              <Td py={2} onClick={(e) => e.stopPropagation()} w="100px">
+              <Td
+                py={2}
+                onClick={(e) => e.stopPropagation()}
+                w="100px"
+                data-testid="dataset-detail-collection-card-database-list-table-td-6"
+              >
                 <Switch
                   isChecked={!collection.forbid}
                   size={'sm'}
@@ -196,9 +340,15 @@ const DatabaseListTable: React.FC<DatabaseListTableProps> = ({
                       forbid: !e.target.checked
                     })
                   }
+                  data-testid="dataset-detail-collection-card-database-list-table-switch-1"
                 />
               </Td>
-              <Td py={2} onClick={(e) => e.stopPropagation()} w="100px">
+              <Td
+                py={2}
+                onClick={(e) => e.stopPropagation()}
+                w="100px"
+                data-testid="dataset-detail-collection-card-database-list-table-td-7"
+              >
                 {collection.permission.hasWritePer && (
                   <MyMenu
                     width={100}
@@ -214,6 +364,7 @@ const DatabaseListTable: React.FC<DatabaseListTableProps> = ({
                             bg: 'myGray.200'
                           }
                         }}
+                        data-testid="dataset-detail-collection-card-database-list-table-menu-btn-"
                       >
                         <MyIcon
                           className="icon"
@@ -224,6 +375,7 @@ const DatabaseListTable: React.FC<DatabaseListTableProps> = ({
                           py={1}
                           borderRadius={'md'}
                           cursor={'pointer'}
+                          data-testid="dataset-detail-collection-card-database-list-table-icon-4"
                         />
                       </MenuButton>
                     }
@@ -264,7 +416,9 @@ const DatabaseListTable: React.FC<DatabaseListTableProps> = ({
         </Tbody>
       </Table>
 
-      {total === 0 && <EmptyCollectionTip />}
+      {total === 0 && (
+        <EmptyCollectionTip data-testid="dataset-detail-collection-card-database-list-table-emptycoll" />
+      )}
     </TableContainer>
   );
 };

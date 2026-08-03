@@ -55,7 +55,11 @@ const Chat = () => {
   const handleCloseCiteModal = useCallback(() => setCiteModalData(undefined), [setCiteModalData]);
 
   return (
-    <Flex h={'100%'} background={'linear-gradient(180deg, #F2F8FF 0%, #F5F8FC 10%)'}>
+    <Flex
+      h={'100%'}
+      background={'linear-gradient(180deg, #F2F8FF 0%, #F5F8FC 10%)'}
+      data-testid="chat-index-flex-1"
+    >
       {/* Side bar */}
       {isPc && (
         <>
@@ -66,8 +70,9 @@ const Chat = () => {
             overflow={'hidden'}
             py={[6, 0]}
             transition={'width 0.1s ease-in-out'}
+            data-testid="chat-index-box-1"
           >
-            <ChatSlider activeAppId={appId} />
+            <ChatSlider activeAppId={appId} data-testid="chat-index-chatslider-el-1" />
           </Box>
           {!collapse && (
             <ResizableDivider
@@ -76,6 +81,7 @@ const Chat = () => {
               defaultWidth={226}
               direction="left"
               onResize={setSidebarWidth}
+              data-testid="chat-index-resizabledivider-el-1"
             />
           )}
         </>
@@ -90,21 +96,32 @@ const Chat = () => {
           insertProps={
             showReferencePanel ? { borderRadius: '0', borderWidth: '0' } : { borderRadius: '8px' }
           }
+          data-testid="chat-index-pagecontainer-container-1"
         >
           {/* home chat window */}
-          {pane === ChatSidebarPaneEnum.HOME && <HomeChatWindow />}
+          {pane === ChatSidebarPaneEnum.HOME && (
+            <HomeChatWindow data-testid="chat-index-homechatwindow-el-1" />
+          )}
 
           {/* favourite apps */}
-          {pane === ChatSidebarPaneEnum.FAVORITE_APPS && <ChatFavouriteApp />}
+          {pane === ChatSidebarPaneEnum.FAVORITE_APPS && (
+            <ChatFavouriteApp data-testid="chat-index-chatfavouriteapp-el-1" />
+          )}
 
           {/* team apps */}
-          {pane === ChatSidebarPaneEnum.TEAM_APPS && <ChatTeamApp />}
+          {pane === ChatSidebarPaneEnum.TEAM_APPS && (
+            <ChatTeamApp data-testid="chat-index-chatteamapp-el-1" />
+          )}
 
           {/* recently used apps chat window */}
-          {pane === ChatSidebarPaneEnum.RECENTLY_USED_APPS && <AppChatWindow />}
+          {pane === ChatSidebarPaneEnum.RECENTLY_USED_APPS && (
+            <AppChatWindow data-testid="chat-index-appchatwindow-el-1" />
+          )}
 
           {/* setting */}
-          {pane === ChatSidebarPaneEnum.SETTING && <ChatSetting />}
+          {pane === ChatSidebarPaneEnum.SETTING && (
+            <ChatSetting data-testid="chat-index-chatsetting-el-1" />
+          )}
         </PageContainer>
       )}
 
@@ -115,47 +132,69 @@ const Chat = () => {
             maxWidth={900}
             defaultWidth={580}
             onResize={setReferencePanelWidth}
+            data-testid="chat-index-resizabledivider-el-2"
           />
-          <Box w={`${referencePanelWidth}px`} flexShrink={0} h={'full'} overflow={'hidden'}>
+          <Box
+            w={`${referencePanelWidth}px`}
+            flexShrink={0}
+            h={'full'}
+            overflow={'hidden'}
+            data-testid="chat-index-box-2"
+          >
             {'collectionId' in datasetCiteData.metadata ? (
               <ReferencePanel
                 rawSearch={datasetCiteData.rawSearch}
                 metadata={datasetCiteData.metadata}
                 onClose={handleCloseCiteModal}
+                data-testid="chat-index-referencepanel-el-1"
               />
             ) : (
               <QuoteReader
                 rawSearch={datasetCiteData.rawSearch}
                 metadata={datasetCiteData.metadata}
                 onClose={handleCloseCiteModal}
+                data-testid="chat-index-quotereader-el-1"
               />
             )}
           </Box>
         </>
       )}
       {datasetCiteData && isFromPublish && !isPc && (
-        <PageContainer flex="1 0 0" w={0} maxW="560px">
+        <PageContainer
+          flex="1 0 0"
+          w={0}
+          maxW="560px"
+          data-testid="chat-index-pagecontainer-container-2"
+        >
           {'collectionId' in datasetCiteData.metadata ? (
             <ReferencePanel
               rawSearch={datasetCiteData.rawSearch}
               metadata={datasetCiteData.metadata}
               onClose={handleCloseCiteModal}
+              data-testid="chat-index-referencepanel-el-2"
             />
           ) : (
             <QuoteReader
               rawSearch={datasetCiteData.rawSearch}
               metadata={datasetCiteData.metadata}
               onClose={handleCloseCiteModal}
+              data-testid="chat-index-quotereader-el-2"
             />
           )}
         </PageContainer>
       )}
       {datasetCiteData && !isFromPublish && (
-        <PageContainer flex="1 0 0" w={0} maxW="560px">
+        <PageContainer
+          flex="1 0 0"
+          w={0}
+          maxW="560px"
+          data-testid="chat-index-pagecontainer-container-3"
+        >
           <ChatQuoteList
             metadata={datasetCiteData.metadata}
             rawSearch={datasetCiteData.rawSearch}
             onClose={() => setCiteModalData(undefined)}
+            data-testid="chat-index-chatquotelist-list-1"
           />
         </PageContainer>
       )}
@@ -208,8 +247,8 @@ const ChatContent = (props: ChatPageProps) => {
   // Waiting for user info to be initialized
   if (!isInitedUser) {
     return (
-      <PageContainer isLoading flex={'1'} p={4}>
-        <NextHead title={feConfigs?.systemTitle} />
+      <PageContainer isLoading flex={'1'} p={4} data-testid="chat-index-pagecontainer-container-4">
+        <NextHead title={feConfigs?.systemTitle} data-testid="chat-index-next-head-1" />
       </PageContainer>
     );
   }
@@ -218,16 +257,23 @@ const ChatContent = (props: ChatPageProps) => {
   if (!userInfo) {
     return (
       <>
-        <NextHead title={feConfigs?.systemTitle}></NextHead>
+        <NextHead title={feConfigs?.systemTitle} data-testid="chat-index-next-head-2"></NextHead>
 
-        <LoginModal onSuccess={loginSuccess} teamId={teamId} />
+        <LoginModal
+          onSuccess={loginSuccess}
+          teamId={teamId}
+          data-testid="chat-index-loginmodal-modal-1"
+        />
       </>
     );
   }
 
   // show main chat interface
   return (
-    <ChatContextProvider params={chatHistoryProviderParams}>
+    <ChatContextProvider
+      params={chatHistoryProviderParams}
+      data-testid="chat-index-chatcontextprovider-provider-1"
+    >
       <ChatItemContextProvider
         showRouteToDatasetDetail={isStandalone !== '1'}
         showRunningStatus={props.showRunningStatus}
@@ -237,9 +283,13 @@ const ChatContent = (props: ChatPageProps) => {
         isShowFullText={props.showFullText}
         showWholeResponse={props.showWholeResponse}
         chatType={fromPublish ? ChatTypeEnum.share : undefined}
+        data-testid="chat-index-chatitemcontextprovider-item-1"
       >
-        <ChatRecordContextProvider params={chatRecordProviderParams}>
-          <Chat />
+        <ChatRecordContextProvider
+          params={chatRecordProviderParams}
+          data-testid="chat-index-chatrecordcontextprovider-provider-1"
+        >
+          <Chat data-testid="chat-index-chat-el-1" />
         </ChatRecordContextProvider>
       </ChatItemContextProvider>
     </ChatContextProvider>
@@ -248,8 +298,11 @@ const ChatContent = (props: ChatPageProps) => {
 
 const Render = (props: ChatPageProps) => {
   return (
-    <ChatPageContextProvider appId={props.appId}>
-      <ChatContent {...props} />
+    <ChatPageContextProvider
+      appId={props.appId}
+      data-testid="chat-index-chatpagecontextprovider-provider-1"
+    >
+      <ChatContent {...props} data-testid="chat-index-chatcontent-el-1" />
     </ChatPageContextProvider>
   );
 };

@@ -294,33 +294,65 @@ const FileSelector = ({
             onClick: onOpen
           })}
       {...props}
+      data-testid="dataset-detail-import-components-file-selector-box-1"
     >
-      <MyIcon name={'common/uploadFileFill'} w={'32px'} />
+      <MyIcon
+        name={'common/uploadFileFill'}
+        w={'32px'}
+        data-testid="dataset-detail-import-components-file-selector-icon-1"
+      />
       {isMaxSelected ? (
         <>
-          <Box fontWeight={'500'} fontSize={'sm'} color={'#111824'}>
+          <Box
+            fontWeight={'500'}
+            fontSize={'sm'}
+            color={'#111824'}
+            data-testid="dataset-detail-import-components-file-selector-box-1-1"
+          >
             {t('file:reached_max_file_count')}
           </Box>
         </>
       ) : maxSize == null ? (
         <>
-          <Box fontWeight={'bold'}>{t('common:Loading')}</Box>
-          <Box color={'myGray.500'} fontSize={'xs'}>
+          <Box
+            fontWeight={'bold'}
+            data-testid="dataset-detail-import-components-file-selector-box-2"
+          >
+            {t('common:Loading')}
+          </Box>
+          <Box
+            color={'myGray.500'}
+            fontSize={'xs'}
+            data-testid="dataset-detail-import-components-file-selector-box-3"
+          >
             {t('file:support_file_type', { fileType: effectiveFileType })}
           </Box>
         </>
       ) : (
         <>
-          <Box fontWeight={'500'} fontSize={'sm'} color={'#111824'}>
+          <Box
+            fontWeight={'500'}
+            fontSize={'sm'}
+            color={'#111824'}
+            data-testid="dataset-detail-import-components-file-selector-box-4"
+          >
             {isDragging
               ? t('file:release_the_mouse_to_upload_the_file')
               : t('file:select_and_drag_file_tip')}
           </Box>
           {/* file type */}
-          <Box color={'myGray.500'} fontSize={'xs'}>
+          <Box
+            color={'myGray.500'}
+            fontSize={'xs'}
+            data-testid="dataset-detail-import-components-file-selector-box-5"
+          >
             {t('file:support_file_type', { fileType: effectiveFileType })}
           </Box>
-          <Box color={'myGray.500'} fontSize={'xs'}>
+          <Box
+            color={'myGray.500'}
+            fontSize={'xs'}
+            data-testid="dataset-detail-import-components-file-selector-box-6"
+          >
             {t('common:n_max_upload_file_limit', {
               count: maxCount,
               size: formatFileSize(maxSize)
@@ -339,6 +371,7 @@ const FileSelector = ({
                 }))
               );
             }}
+            data-testid="dataset-detail-import-components-file-selector-file-el-1"
           />
         </>
       )}

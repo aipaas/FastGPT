@@ -60,20 +60,49 @@ const ToolProvider = () => {
   );
 
   return (
-    <AccountContainer>
-      <Flex h={'100%'} flexDirection={'column'} py={4} px={6}>
-        <Flex alignItems={'center'} flexShrink={0} fontSize={'16px'}>
-          <MyIcon mr={2} name={'common/settingLight'} w={'20px'} />
-          <Box flex={'1'} color={'myGray.900'}>
+    <AccountContainer data-testid="config-tool-index-accountcontainer-container-1">
+      <Flex
+        h={'100%'}
+        flexDirection={'column'}
+        py={4}
+        px={6}
+        data-testid="config-tool-index-flex-1"
+      >
+        <Flex
+          alignItems={'center'}
+          flexShrink={0}
+          fontSize={'16px'}
+          data-testid="config-tool-index-flex-2"
+        >
+          <MyIcon
+            mr={2}
+            name={'common/settingLight'}
+            w={'20px'}
+            data-testid="config-tool-index-icon-1"
+          />
+          <Box flex={'1'} color={'myGray.900'} data-testid="config-tool-index-box-1">
             {t('common:system_tool_manage')}
           </Box>
-          <Button onClick={onOpenTagModal} variant={'whiteBase'} mr={2}>
+          <Button
+            onClick={onOpenTagModal}
+            variant={'whiteBase'}
+            mr={2}
+            data-testid="config-tool-index-open-tag-modal-btn"
+          >
             {t('app:toolkit_tags_manage')}
           </Button>
           <MyMenu
             trigger="hover"
             Button={
-              <Button leftIcon={<MyIcon name="common/addLight" w={'18px'} />}>
+              <Button
+                leftIcon={
+                  <MyIcon
+                    name="common/addLight"
+                    w={'18px'}
+                    data-testid="config-tool-index-commonadd-light-icon"
+                  />
+                }
+              >
                 {t('app:toolkit_add_resource')}
               </Button>
             }
@@ -114,17 +143,29 @@ const ToolProvider = () => {
           fontSize={'mini'}
           fontWeight={'medium'}
           color={'myGray.600'}
+          data-testid="config-tool-index-flex-3"
         >
-          <Box w={2 / 10} pl={8}>
+          <Box w={2 / 10} pl={8} data-testid="config-tool-index-box-2">
             {t('app:toolkit_name')}
           </Box>
-          <Box w={1.5 / 10}>{t('app:toolkit_tags')}</Box>
-          <Box w={2.5 / 10}>{t('common:Intro')}</Box>
-          <Box w={1 / 10} pl={6}>
+          <Box w={1.5 / 10} data-testid="config-tool-index-box-3">
+            {t('app:toolkit_tags')}
+          </Box>
+          <Box w={2.5 / 10} data-testid="config-tool-index-box-4">
+            {t('common:Intro')}
+          </Box>
+          <Box w={1 / 10} pl={6} data-testid="config-tool-index-box-5">
             {t('app:toolkit_status')}
           </Box>
-          <Box w={1 / 10}>{t('app:toolkit_default_install')}</Box>
-          <Box w={1 / 10} display={'flex'} alignItems={'center'}>
+          <Box w={1 / 10} data-testid="config-tool-index-box-6">
+            {t('app:toolkit_default_install')}
+          </Box>
+          <Box
+            w={1 / 10}
+            display={'flex'}
+            alignItems={'center'}
+            data-testid="config-tool-index-box-7"
+          >
             {t('app:toolkit_token_fee')}
             <QuestionTip
               display={'flex'}
@@ -132,9 +173,15 @@ const ToolProvider = () => {
               ml={1}
               label={t('app:toolkit_token_fee_tip')}
               color={'myGray.300'}
+              data-testid="config-tool-index-question-tip-1"
             />
           </Box>
-          <Box w={1 / 10} display={'flex'} alignItems={'center'}>
+          <Box
+            w={1 / 10}
+            display={'flex'}
+            alignItems={'center'}
+            data-testid="config-tool-index-box-8"
+          >
             {t('app:toolkit_system_key')}
             <QuestionTip
               display={'flex'}
@@ -142,11 +189,12 @@ const ToolProvider = () => {
               ml={1}
               label={t('app:toolkit_system_key_tip')}
               color={'myGray.300'}
+              data-testid="config-tool-index-question-tip-2"
             />
           </Box>
         </Flex>
 
-        <Box flex={'1 0 0'} overflow={'auto'} mt={2}>
+        <Box flex={'1 0 0'} overflow={'auto'} mt={2} data-testid="config-tool-index-box-9">
           {loadingTools ? null : localTools.length > 0 ? (
             <DndDrag<AdminSystemToolListItemType>
               onDragEndCb={async (list: Array<AdminSystemToolListItemType>) => {
@@ -166,9 +214,15 @@ const ToolProvider = () => {
                   flexDirection={'column'}
                   {...provided.droppableProps}
                   ref={provided.innerRef}
+                  data-testid="config-tool-index-flex-4"
                 >
                   {localTools.map((item, index) => (
-                    <Draggable key={item.id} draggableId={item.id} index={index}>
+                    <Draggable
+                      key={item.id}
+                      draggableId={item.id}
+                      index={index}
+                      data-testid="config-tool-index-draggable-el-1"
+                    >
                       {(provided, snapshot) => (
                         <ToolRow
                           key={item.id}
@@ -177,6 +231,7 @@ const ToolProvider = () => {
                           setLocalTools={setLocalTools}
                           provided={provided}
                           snapshot={snapshot}
+                          data-testid="config-tool-index-toolrow-row-1"
                         />
                       )}
                     </Draggable>
@@ -185,18 +240,28 @@ const ToolProvider = () => {
               )}
             </DndDrag>
           ) : (
-            <Center h={'full'}>
-              <EmptyTip text={t('app:toolkit_no_plugins')} py={2} />
+            <Center h={'full'} data-testid="config-tool-index-center-1">
+              <EmptyTip
+                text={t('app:toolkit_no_plugins')}
+                py={2}
+                data-testid="config-tool-index-empty-tip-1"
+              />
             </Center>
           )}
         </Box>
 
-        {isOpenTagModal && <TagManageModal onClose={onCloseTagModal} />}
+        {isOpenTagModal && (
+          <TagManageModal
+            onClose={onCloseTagModal}
+            data-testid="config-tool-index-tagmanagemodal-modal-1"
+          />
+        )}
         {isOpenImportModal && (
           <ImportPluginModal
             onClose={onCloseImportModal}
             onSuccess={refreshTools}
             tools={localTools}
+            data-testid="config-tool-index-importpluginmodal-modal-1"
           />
         )}
         {editingToolId !== undefined &&
@@ -205,6 +270,7 @@ const ToolProvider = () => {
               toolId={editingToolId}
               onSuccess={refreshTools}
               onClose={() => setEditingToolId(undefined)}
+              data-testid="config-tool-index-systemtoolconfigmodal-modal-1"
             />
           )}
         {editingToolId !== undefined &&
@@ -213,6 +279,7 @@ const ToolProvider = () => {
               toolId={editingToolId}
               onSuccess={refreshTools}
               onClose={() => setEditingToolId(undefined)}
+              data-testid="config-tool-index-workflowtoolconfig-el-1"
             />
           )}
       </Flex>

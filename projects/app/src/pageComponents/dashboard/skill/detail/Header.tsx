@@ -39,7 +39,14 @@ const RouteTab = () => {
     { label: t('skill:detail_tab_preview'), value: TabEnum.preview }
   ];
 
-  return <MyTabs tabs={tabList} value={currentTab} onChange={(v) => setCurrentTab(v as TabEnum)} />;
+  return (
+    <MyTabs
+      tabs={tabList}
+      value={currentTab}
+      onChange={(v) => setCurrentTab(v as TabEnum)}
+      data-testid="dashboard-skill-detail-header-mytabs-tab-1"
+    />
+  );
 };
 
 const Header = () => {
@@ -150,22 +157,47 @@ const Header = () => {
   if (!skillDetail) return null;
 
   return (
-    <Flex flexShrink={0} h={'64px'} alignItems={'center'} position={'relative'} userSelect={'none'}>
+    <Flex
+      flexShrink={0}
+      h={'64px'}
+      alignItems={'center'}
+      position={'relative'}
+      userSelect={'none'}
+      data-testid="dashboard-skill-detail-header-flex-1"
+    >
       {/* 返回按钮 */}
-      <Box _hover={{ bg: 'rgba(18, 22, 26, 0.05)' }} p={0.5} borderRadius={'sm'}>
+      <Box
+        _hover={{ bg: 'rgba(18, 22, 26, 0.05)' }}
+        p={0.5}
+        borderRadius={'sm'}
+        data-testid="dashboard-skill-detail-header-box-1"
+      >
         <IconButton
-          icon={<MyIcon name={'common/leftArrowLight'} color={'myGray.600'} w={'0.8rem'} />}
+          icon={
+            <MyIcon
+              name={'common/leftArrowLight'}
+              color={'myGray.600'}
+              w={'0.8rem'}
+              data-testid="dashboard-skill-detail-header-icon-1"
+            />
+          }
           aria-label={'back'}
           size={'xs'}
           w={'24px'}
           variant={'ghost'}
           onClick={() => router.push('/dashboard/skill')}
+          data-testid="dashboard-skill-detail-header-icon-btn-1"
         />
       </Box>
 
       {/* Skill 信息 */}
-      <HStack ml={1.5} spacing={2}>
-        <Avatar src={skillDetail.avatar || 'core/skill/default'} w={'30px'} borderRadius={'md'} />
+      <HStack ml={1.5} spacing={2} data-testid="dashboard-skill-detail-header-hstack-1">
+        <Avatar
+          src={skillDetail.avatar || 'core/skill/default'}
+          w={'30px'}
+          borderRadius={'md'}
+          data-testid="dashboard-skill-detail-header-avatar-1"
+        />
         <MyMenu
           Button={
             <Flex
@@ -174,11 +206,23 @@ const Header = () => {
               borderRadius={'4px'}
               cursor={'pointer'}
               _hover={{ bg: 'rgba(18, 22, 26, 0.05)' }}
+              data-testid="dashboard-skill-detail-header-flex-2"
             >
-              <Box color={'myGray.600'} fontWeight={'bold'} fontSize={'md'}>
+              <Box
+                color={'myGray.600'}
+                fontWeight={'bold'}
+                fontSize={'md'}
+                data-testid="dashboard-skill-detail-header-box-2"
+              >
                 {skillDetail.name}
               </Box>
-              <MyIcon name={'core/skill/help'} w={'20px'} color={'#CCD2D9'} ml={'4px'} />
+              <MyIcon
+                name={'core/skill/help'}
+                w={'20px'}
+                color={'#CCD2D9'}
+                ml={'4px'}
+                data-testid="dashboard-skill-detail-header-icon-2"
+              />
             </Flex>
           }
           menuList={menuList}
@@ -186,14 +230,19 @@ const Header = () => {
       </HStack>
 
       {/* 居中 Tab */}
-      <Box position={'absolute'} left={'50%'} transform={'translateX(-50%)'}>
-        <RouteTab />
+      <Box
+        position={'absolute'}
+        left={'50%'}
+        transform={'translateX(-50%)'}
+        data-testid="dashboard-skill-detail-header-box-3"
+      >
+        <RouteTab data-testid="dashboard-skill-detail-header-routetab-tab-1" />
       </Box>
 
-      <Box flex={1} />
+      <Box flex={1} data-testid="dashboard-skill-detail-header-box-4" />
 
       {/* 删除确认弹窗 */}
-      <DelConfirmModal />
+      <DelConfirmModal data-testid="dashboard-skill-detail-header-delconfirmmodal-modal-1" />
 
       {/* 编辑信息弹窗 */}
       {!!editedSkill && (
@@ -202,6 +251,7 @@ const Header = () => {
           title={t('skill:skill_info_edit')}
           onClose={() => setEditedSkill(undefined)}
           onEdit={({ id, ...data }) => onUpdateSkill(id, data)}
+          data-testid="dashboard-skill-detail-header-editresourcemodal-modal-1"
         />
       )}
 
@@ -240,6 +290,7 @@ const Header = () => {
             refreshDeps: [skillDetail._id, skillDetail.inheritPermission]
           }}
           onClose={() => setShowPermModal(false)}
+          data-testid="dashboard-skill-detail-header-configpermodal-modal-1"
         />
       )}
     </Flex>

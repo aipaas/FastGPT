@@ -24,16 +24,17 @@ type Props = {
   options: TableHeaderFilterOption[];
   label: string;
   allLabel?: string;
+  testId?: string;
 };
 
-const TableHeaderFilter = ({ value, onChange, options, label, allLabel }: Props) => {
+const TableHeaderFilter = ({ value, onChange, options, label, allLabel, testId }: Props) => {
   const { t } = useTranslation();
   const { isOpen, onOpen, onClose } = useDisclosure();
 
   return (
     <Popover placement="bottom" isLazy isOpen={isOpen} onOpen={onOpen} onClose={onClose}>
       <PopoverTrigger>
-        <HStack spacing={1} cursor={'pointer'} userSelect={'none'}>
+        <HStack spacing={1} cursor={'pointer'} userSelect={'none'} data-testid={testId}>
           <Text>{label}</Text>
           <MyIcon
             name={'common/table/filter'}

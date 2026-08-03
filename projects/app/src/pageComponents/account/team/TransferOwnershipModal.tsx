@@ -89,23 +89,51 @@ export function TransferOwnershipModal({
       iconColor="primary.600"
       onClose={onClose}
       title={t('account_team:transfer_team_ownership')}
+      data-testid="account-team-transfer-ownership-modal-modal-1"
     >
-      <ModalBody>
-        <HStack mb={4}>
-          <Avatar src={userInfo?.team.teamAvatar} w={'1.75rem'} borderRadius={'md'} />
-          <Box>{userInfo?.team.teamName}</Box>
+      <ModalBody data-testid="account-team-transfer-ownership-modal-modal-body-1">
+        <HStack mb={4} data-testid="account-team-transfer-ownership-modal-hstack-1">
+          <Avatar
+            src={userInfo?.team.teamAvatar}
+            w={'1.75rem'}
+            borderRadius={'md'}
+            data-testid="account-team-transfer-ownership-modal-avatar-1"
+          />
+          <Box data-testid="account-team-transfer-ownership-modal-box-1">
+            {userInfo?.team.teamName}
+          </Box>
         </HStack>
 
-        <Alert status="warning" mb={4} borderRadius="md">
-          <AlertIcon />
-          <AlertDescription fontSize="sm">{t('account_team:transfer_warning')}</AlertDescription>
+        <Alert
+          status="warning"
+          mb={4}
+          borderRadius="md"
+          data-testid="account-team-transfer-ownership-modal-alert-el-1"
+        >
+          <AlertIcon data-testid="account-team-transfer-ownership-modal-alerticon-icon-1" />
+          <AlertDescription
+            fontSize="sm"
+            data-testid="account-team-transfer-ownership-modal-alertdescription-el-1"
+          >
+            {t('account_team:transfer_warning')}
+          </AlertDescription>
         </Alert>
 
-        <Flex flexDirection="column">
-          <Box fontSize="14px" fontWeight="500" color="myGray.900" mb={2}>
+        <Flex flexDirection="column" data-testid="account-team-transfer-ownership-modal-flex-1">
+          <Box
+            fontSize="14px"
+            fontWeight="500"
+            color="myGray.900"
+            mb={2}
+            data-testid="account-team-transfer-ownership-modal-box-2"
+          >
             {t('account_team:select_new_owner')}
           </Box>
-          <Flex alignItems="center" position="relative">
+          <Flex
+            alignItems="center"
+            position="relative"
+            data-testid="account-team-transfer-ownership-modal-flex-2"
+          >
             {selectedMember && (
               <Avatar
                 src={selectedMember.avatar}
@@ -113,6 +141,7 @@ export function TransferOwnershipModal({
                 borderRadius="md"
                 position="absolute"
                 left={3}
+                data-testid="account-team-transfer-ownership-modal-avatar-2"
               />
             )}
             <Input
@@ -127,6 +156,7 @@ export function TransferOwnershipModal({
                 setSelectedMember(null);
               }}
               {...(selectedMember && { pl: '10' })}
+              data-testid="account-team-transfer-ownership-modal-input-1"
             />
           </Flex>
 
@@ -143,8 +173,9 @@ export function TransferOwnershipModal({
               zIndex={10}
               maxH="300px"
               overflow="auto"
+              data-testid="account-team-transfer-ownership-modal-flex-3"
             >
-              <MemberScrollData>
+              <MemberScrollData data-testid="account-team-transfer-ownership-modal-memberscrolldata-el-1">
                 {filteredMembers.map((item) => (
                   <Box
                     key={item.tmbId}
@@ -158,10 +189,17 @@ export function TransferOwnershipModal({
                       setSelectedMember(item);
                       onCloseMemberListMenu();
                     }}
+                    data-testid="account-team-transfer-ownership-modal-box-3"
                   >
-                    <Flex align="center">
-                      <Avatar src={item.avatar} w="1.25rem" />
-                      <Box ml="2">{item.memberName}</Box>
+                    <Flex align="center" data-testid="account-team-transfer-ownership-modal-flex-4">
+                      <Avatar
+                        src={item.avatar}
+                        w="1.25rem"
+                        data-testid="account-team-transfer-ownership-modal-avatar-3"
+                      />
+                      <Box ml="2" data-testid="account-team-transfer-ownership-modal-box-4">
+                        {item.memberName}
+                      </Box>
                     </Flex>
                   </Box>
                 ))}
@@ -170,9 +208,13 @@ export function TransferOwnershipModal({
           )}
         </Flex>
       </ModalBody>
-      <ModalFooter>
-        <HStack>
-          <Button onClick={onClose} variant="whiteBase">
+      <ModalFooter data-testid="account-team-transfer-ownership-modal-modal-footer-1">
+        <HStack data-testid="account-team-transfer-ownership-modal-hstack-2">
+          <Button
+            onClick={onClose}
+            variant="whiteBase"
+            data-testid="account-team-transfer-ownership-modal-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
           <Button
@@ -180,6 +222,7 @@ export function TransferOwnershipModal({
             isDisabled={!selectedMember}
             onClick={onTransfer}
             colorScheme="red"
+            data-testid="account-team-transfer-ownership-modal-transfer-btn"
           >
             {t('account_team:confirm_transfer')}
           </Button>

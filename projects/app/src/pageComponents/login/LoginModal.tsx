@@ -17,10 +17,16 @@ const LoginModal = ({ onSuccess, teamId }: LoginModalProps) => {
   const { feConfigs } = useSystemStore();
 
   return (
-    <Flex h={'100%'} userSelect={'none'}>
+    <Flex h={'100%'} userSelect={'none'} data-testid="login-login-modal-flex-1">
       {/* Language selector */}
-      <Box position="absolute" top="24px" right="24px" zIndex={10}>
-        <I18nLngSelector />
+      <Box
+        position="absolute"
+        top="24px"
+        right="24px"
+        zIndex={10}
+        data-testid="login-login-modal-box-1"
+      >
+        <I18nLngSelector data-testid="login-login-modal-i18nlngselector-select-1" />
       </Box>
 
       {/* 左侧图片区域 - 仅 PC 端显示 */}
@@ -32,6 +38,7 @@ const LoginModal = ({ onSuccess, teamId }: LoginModalProps) => {
           bg={`url(${feConfigs?.systemBackground ? feConfigs.systemBackground : getWebReqUrl('/icon/sangfor-login-bg2.svg')}) center / cover no-repeat`}
           position={'relative'}
           padding={'6% 5% 0'}
+          data-testid="login-login-modal-flex-2"
         />
       )}
 
@@ -44,9 +51,19 @@ const LoginModal = ({ onSuccess, teamId }: LoginModalProps) => {
         bg={[`url(${getWebReqUrl('/icon/login-bg-phone2.svg')}) no-repeat, white`, 'white']}
         backgroundSize={'cover'}
         minH={'100%'}
+        data-testid="login-login-modal-flex-3"
       >
-        <Flex flexDirection={'column'} w={'60%'} minWidth={'320px'}>
-          <LoginContainer onSuccess={onSuccess} teamId={teamId} />
+        <Flex
+          flexDirection={'column'}
+          w={'60%'}
+          minWidth={'320px'}
+          data-testid="login-login-modal-flex-4"
+        >
+          <LoginContainer
+            onSuccess={onSuccess}
+            teamId={teamId}
+            data-testid="login-login-modal-logincontainer-container-1"
+          />
         </Flex>
       </Flex>
     </Flex>

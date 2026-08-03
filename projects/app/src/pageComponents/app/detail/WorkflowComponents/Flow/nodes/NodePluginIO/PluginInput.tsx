@@ -99,17 +99,33 @@ const NodePluginInput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
           delete: true
         }}
         {...data}
+        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-io-plu"
       >
-        <Container mt={1}>
-          <HStack className="nodrag" cursor={'default'} mb={3}>
-            <IOTitle text={t('common:core.workflow.Custom inputs')} mb={0} />
-            <Box flex={'1 0 0'} />
+        <Container mt={1} data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-125">
+          <HStack
+            className="nodrag"
+            cursor={'default'}
+            mb={3}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-128"
+          >
+            <IOTitle
+              text={t('common:core.workflow.Custom inputs')}
+              mb={0}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-131"
+            />
+            <Box
+              flex={'1 0 0'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-134"
+            />
             <Button
               variant={'whitePrimary'}
-              leftIcon={<SmallAddIcon />}
+              leftIcon={
+                <SmallAddIcon data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-137" />
+              }
               iconSpacing={1}
               size={'sm'}
               onClick={() => setEditField(defaultInput)}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-140"
             >
               {t('common:add_new')}
             </Button>
@@ -142,12 +158,20 @@ const NodePluginInput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                 key
               });
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-143"
           />
         </Container>
         {outputs.length != inputs.length && (
-          <Container>
-            <IOTitle text={t('common:Output')} />
-            <RenderOutput nodeId={nodeId} flowOutputList={outputs} />
+          <Container data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-145">
+            <IOTitle
+              text={t('common:Output')}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-147"
+            />
+            <RenderOutput
+              nodeId={nodeId}
+              flowOutputList={outputs}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-149"
+            />
           </Container>
         )}
       </NodeCard>
@@ -170,6 +194,7 @@ const NodePluginInput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
           }
           onClose={() => setEditField(undefined)}
           onSubmit={onSubmit}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-151"
         />
       )}
     </>

@@ -19,16 +19,20 @@ const PolicyTip = ({ isCenter }: { isCenter: boolean }) => {
           fontSize={'mini'}
           color={'myGray.400'}
           whiteSpace={'pre-wrap'}
+          data-testid="login-login-form-policy-tip-box-1"
         >
           <Trans
             i18nKey="login:policy_tip"
             components={{
-              div: <Flex justifyContent={'center'} />,
+              div: (
+                <Flex justifyContent={'center'} data-testid="login-login-form-policy-tip-flex-1" />
+              ),
               termsLink: (
                 <Link
                   href={feConfigs?.serviceProtocol || getDocPath('/docs/introduction/cloud/terms/')}
                   target={'_blank'}
                   color={'primary.700'}
+                  data-testid="login-login-form-policy-tip-link-1"
                 />
               ),
               privacyLink: (
@@ -38,6 +42,7 @@ const PolicyTip = ({ isCenter }: { isCenter: boolean }) => {
                   }
                   target={'_blank'}
                   color={'primary.700'}
+                  data-testid="login-login-form-policy-tip-link-2"
                 />
               )
             }}

@@ -145,9 +145,13 @@ const ChatInput = ({
 
   const RenderTextarea = useMemo(
     () => (
-      <Flex direction={'column'} mt={fileList.length > 0 ? 1 : 0}>
+      <Flex
+        direction={'column'}
+        mt={fileList.length > 0 ? 1 : 0}
+        data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-1"
+      >
         {/* Textarea */}
-        <Flex w={'100%'}>
+        <Flex w={'100%'} data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-2">
           {/* Prompt Container */}
           <Textarea
             ref={TextareaDom}
@@ -243,6 +247,7 @@ const ChatInput = ({
             }}
             onFocus={onFocus}
             onBlur={offFocus}
+            data-testid="core-chat-chat-container-chat-box-input-chat-input-textarea-"
           />
         </Flex>
       </Flex>
@@ -278,16 +283,31 @@ const ChatInput = ({
         pl={[3, 4]}
         h={[8, 9]}
         gap={[0, 1]}
+        data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-3"
       >
         {/* 左侧自定义按钮组 */}
-        <Flex alignItems={'center'} gap={2} flex={'1 0 0'} w={0}>
+        <Flex
+          alignItems={'center'}
+          gap={2}
+          flex={'1 0 0'}
+          w={0}
+          data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-4"
+        >
           {InputLeftComponent}
         </Flex>
 
         {/* 右侧原有按钮组 */}
-        <Flex alignItems={'center'} gap={[0, 1]}>
+        <Flex
+          alignItems={'center'}
+          gap={[0, 1]}
+          data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-5"
+        >
           {/* Attachment and Voice Group */}
-          <Flex alignItems={'center'} h={[8, 9]}>
+          <Flex
+            alignItems={'center'}
+            h={[8, 9]}
+            data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-6"
+          >
             {/* file selector button */}
             {canUploadFile && (
               <Flex
@@ -303,11 +323,24 @@ const ChatInput = ({
                   e.stopPropagation();
                   onOpenSelectFile();
                 }}
+                data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-7"
               >
-                <MyTooltip label={selectFileLabel}>
-                  <MyIcon name={selectFileIcon as any} w="18px" h="18px" color={'myWhite.850'} />
+                <MyTooltip
+                  label={selectFileLabel}
+                  data-testid="core-chat-chat-container-chat-box-input-chat-input-tooltip-1"
+                >
+                  <MyIcon
+                    name={selectFileIcon as any}
+                    w="18px"
+                    h="18px"
+                    color={'myWhite.850'}
+                    data-testid="core-chat-chat-container-chat-box-input-chat-input-icon-1"
+                  />
                 </MyTooltip>
-                <File onSelect={(files) => onSelectFile({ files })} />
+                <File
+                  onSelect={(files) => onSelectFile({ files })}
+                  data-testid="core-chat-chat-container-chat-box-input-chat-input-file-el-1"
+                />
               </Flex>
             )}
 
@@ -326,9 +359,19 @@ const ChatInput = ({
                   e.stopPropagation();
                   VoiceInputRef.current?.onSpeak?.();
                 }}
+                data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-8"
               >
-                <MyTooltip label={t('common:core.chat.Record')}>
-                  <MyIcon name={'core/chat/recordFill'} w="18px" h="18px" color={'myWhite.850'} />
+                <MyTooltip
+                  label={t('common:core.chat.Record')}
+                  data-testid="core-chat-chat-container-chat-box-input-chat-input-tooltip-2"
+                >
+                  <MyIcon
+                    name={'core/chat/recordFill'}
+                    w="18px"
+                    h="18px"
+                    color={'myWhite.850'}
+                    data-testid="core-chat-chat-container-chat-box-input-chat-input-icon-2"
+                  />
                 </MyTooltip>
               </Flex>
             )}
@@ -336,13 +379,31 @@ const ChatInput = ({
 
           {/* Divider Container */}
           {((whisperConfig?.open && !inputValue) || canUploadFile) && (
-            <Flex alignItems={'center'} justifyContent={'center'} w={2} h={4} mr={2}>
-              <Box w={'2px'} h={5} bg={'myGray.200'} />
+            <Flex
+              alignItems={'center'}
+              justifyContent={'center'}
+              w={2}
+              h={4}
+              mr={2}
+              data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-9"
+            >
+              <Box
+                w={'2px'}
+                h={5}
+                bg={'myGray.200'}
+                data-testid="core-chat-chat-container-chat-box-input-chat-input-box-1"
+              />
             </Flex>
           )}
 
           {/* Send Button Container */}
-          <Flex alignItems={'center'} w={[8, 9]} h={[8, 9]} borderRadius={'lg'}>
+          <Flex
+            alignItems={'center'}
+            w={[8, 9]}
+            h={[8, 9]}
+            borderRadius={'lg'}
+            data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-10"
+          >
             <MyBox
               display={'flex'}
               alignItems={'center'}
@@ -351,6 +412,7 @@ const ChatInput = ({
               h={[7, 9]}
               p={0}
               bg={'transparent'}
+              data-testid={isChatting ? 'chat-stop-btn' : 'chat-send-btn'}
               opacity={!isChatting && !canSendMessage ? 0.4 : 1}
               borderRadius={['md', 'lg']}
               cursor={isChatting ? 'pointer' : canSendMessage ? 'pointer' : 'not-allowed'}
@@ -363,10 +425,25 @@ const ChatInput = ({
               }}
             >
               {isChatting ? (
-                <Image src="/imgs/stop.svg" w={iconSize.w} h={iconSize.h} alt="stop" />
+                <Image
+                  src="/imgs/stop.svg"
+                  w={iconSize.w}
+                  h={iconSize.h}
+                  alt="stop"
+                  data-testid="core-chat-chat-container-chat-box-input-chat-input-image-el-"
+                />
               ) : (
-                <MyTooltip label={t('common:core.chat.Send Message')}>
-                  <Image src="/imgs/sendIcon.svg" w={iconSize.w} h={iconSize.h} alt="send" />
+                <MyTooltip
+                  label={t('common:core.chat.Send Message')}
+                  data-testid="core-chat-chat-container-chat-box-input-chat-input-tooltip-3"
+                >
+                  <Image
+                    src="/imgs/sendIcon.svg"
+                    w={iconSize.w}
+                    h={iconSize.h}
+                    alt="send"
+                    data-testid="core-chat-chat-container-chat-box-input-chat-input-imag-2"
+                  />
                 </MyTooltip>
               )}
             </MyBox>
@@ -425,6 +502,7 @@ const ChatInput = ({
           });
         }
       }}
+      data-testid="core-chat-chat-container-chat-box-input-chat-input-box-2"
     >
       {/* Real Chat Input */}
       <Flex
@@ -453,8 +531,9 @@ const ChatInput = ({
               boxShadow: '0px 2px 6px 0px rgba(0, 65, 178, 0.06)'
             })}
         onClick={() => TextareaDom?.current?.focus()}
+        data-testid="core-chat-chat-container-chat-box-input-chat-input-flex-11"
       >
-        <Box flex={1}>
+        <Box flex={1} data-testid="core-chat-chat-container-chat-box-input-chat-input-box-3">
           {/* Chat input guide box */}
           {chatInputGuide.open && (
             <InputGuideBox
@@ -466,12 +545,17 @@ const ChatInput = ({
               onSend={(e) => {
                 handleSend(e);
               }}
+              data-testid="core-chat-chat-container-chat-box-input-chat-input-inputguid"
             />
           )}
           {/* file preview */}
           {(!mobilePreSpeak || isPc || inputValue) && (
-            <Box px={[2, 3]}>
-              <FilePreview fileList={fileList} removeFiles={removeFiles} />
+            <Box px={[2, 3]} data-testid="core-chat-chat-container-chat-box-input-chat-input-box-4">
+              <FilePreview
+                fileList={fileList}
+                removeFiles={removeFiles}
+                data-testid="core-chat-chat-container-chat-box-input-chat-input-fileprevi"
+              />
             </Box>
           )}
 
@@ -496,15 +580,23 @@ const ChatInput = ({
               }}
               mobilePreSpeak={mobilePreSpeak}
               setMobilePreSpeak={setMobilePreSpeak}
+              data-testid="core-chat-chat-container-chat-box-input-chat-input-voiceinpu"
             />
           )}
 
           {RenderTextarea}
         </Box>
 
-        {!mobilePreSpeak && <Box>{RenderButtonGroup}</Box>}
+        {!mobilePreSpeak && (
+          <Box data-testid="core-chat-chat-container-chat-box-input-chat-input-box-5">
+            {RenderButtonGroup}
+          </Box>
+        )}
       </Flex>
-      <ComplianceTip type={'chat'} />
+      <ComplianceTip
+        type={'chat'}
+        data-testid="core-chat-chat-container-chat-box-input-chat-input-complianc"
+      />
     </Box>
   );
 };

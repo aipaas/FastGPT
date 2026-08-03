@@ -24,6 +24,7 @@ export const MyImage = (props: ImageProps) => {
         window.open(props.src, '_blank');
       }}
       {...props}
+      data-testid="my-image-index-customimage-el-1"
     />
   );
 };

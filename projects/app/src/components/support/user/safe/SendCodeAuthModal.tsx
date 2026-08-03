@@ -48,8 +48,8 @@ const SendCodeAuthModal = ({
   };
 
   return (
-    <MyModal isOpen={true}>
-      <ModalBody pt={8}>
+    <MyModal isOpen={true} data-testid="support-user-safe-send-code-auth-modal-modal-1">
+      <ModalBody pt={8} data-testid="support-user-safe-send-code-auth-modal-modal-body-1">
         <Skeleton
           minH="200px"
           isLoaded={!loading}
@@ -57,6 +57,7 @@ const SendCodeAuthModal = ({
           display={'flex'}
           justifyContent={'center'}
           my={1}
+          data-testid="support-user-safe-send-code-auth-modal-skeleton-el-1"
         >
           <MyImage
             borderRadius={'md'}
@@ -67,6 +68,7 @@ const SendCodeAuthModal = ({
             onClick={getCaptcha}
             src={data?.captchaImage}
             alt=""
+            data-testid="support-user-safe-send-code-auth-modal-image-1"
           />
         </Skeleton>
 
@@ -74,13 +76,23 @@ const SendCodeAuthModal = ({
           placeholder={t('common:support.user.captcha_placeholder')}
           {...register('code')}
           onKeyDown={handleEnterKeyDown}
+          data-testid="support-user-safe-send-code-auth-modal-input-1"
         />
       </ModalBody>
-      <ModalFooter gap={2}>
-        <Button isLoading={onSending} variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter gap={2} data-testid="support-user-safe-send-code-auth-modal-modal-footer-1">
+        <Button
+          isLoading={onSending}
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="support-user-safe-send-code-auth-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
-        <Button isLoading={onSending} onClick={handleSubmit(onSubmit, onError)}>
+        <Button
+          isLoading={onSending}
+          onClick={handleSubmit(onSubmit, onError)}
+          data-testid="support-user-safe-send-code-auth-modal-submit-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

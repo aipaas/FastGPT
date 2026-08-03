@@ -121,7 +121,7 @@ const SelectCollections = ({
       isCentered
       iconSrc="/imgs/modal/move.svg"
       title={
-        <Box>
+        <Box data-testid="projects-app-src-web-core-dataset-components-SelectCollections-box-4">
           <FolderPath
             paths={paths.map((path) => ({
               parentId: path.parentId,
@@ -129,7 +129,11 @@ const SelectCollections = ({
             }))}
             FirstPathDom={
               <>
-                <Box fontWeight={'bold'} fontSize={['sm', 'md']}>
+                <Box
+                  fontWeight={'bold'}
+                  fontSize={['sm', 'md']}
+                  data-testid="projects-app-src-web-core-dataset-components-SelectCollections-box-3"
+                >
                   {title
                     ? title
                     : type === 'folder'
@@ -137,7 +141,11 @@ const SelectCollections = ({
                       : t('common:dataset.collections.Select Collection')}
                 </Box>
                 {!!tip && (
-                  <Box fontSize={'sm'} color={'myGray.500'}>
+                  <Box
+                    fontSize={'sm'}
+                    color={'myGray.500'}
+                    data-testid="projects-app-src-web-core-dataset-components-SelectCollections-box-2"
+                  >
                     {tip}
                   </Box>
                 )}
@@ -150,7 +158,11 @@ const SelectCollections = ({
         </Box>
       }
     >
-      <ModalBody flex={'1 0 0'} overflow={'auto'}>
+      <ModalBody
+        flex={'1 0 0'}
+        overflow={'auto'}
+        data-testid="projects-app-src-web-core-dataset-components-SelectCollections-modalbody-1"
+      >
         <Grid
           gridTemplateColumns={['repeat(1,1fr)', 'repeat(2,1fr)']}
           gridGap={3}
@@ -193,9 +205,22 @@ const SelectCollections = ({
                     }
                   }}
                 >
-                  <Flex alignItems={'center'} h={'38px'}>
-                    <MyIcon name={item.icon as any} w={'18px'} />
-                    <Box ml={3} fontSize={'sm'} className="textEllipsis">
+                  <Flex
+                    alignItems={'center'}
+                    h={'38px'}
+                    data-testid="projects-app-src-web-core-dataset-components-SelectCollections-flex-1"
+                  >
+                    <MyIcon
+                      name={item.icon as any}
+                      w={'18px'}
+                      data-testid="projects-app-src-web-core-dataset-components-SelectCollections-myicon-1"
+                    />
+                    <Box
+                      ml={3}
+                      fontSize={'sm'}
+                      className="textEllipsis"
+                      data-testid="projects-app-src-web-core-dataset-components-SelectCollections-box-1"
+                    >
                       {item.name}
                     </Box>
                   </Flex>
@@ -212,7 +237,7 @@ const SelectCollections = ({
       {CustomFooter ? (
         <>{CustomFooter}</>
       ) : (
-        <ModalFooter>
+        <ModalFooter data-testid="projects-app-src-web-core-dataset-components-SelectCollections-modalfooter-1">
           <Button
             isLoading={isResponding || confirmLoading}
             isDisabled={type === 'collection' && selectedDatasetCollectionIds.length === 0}

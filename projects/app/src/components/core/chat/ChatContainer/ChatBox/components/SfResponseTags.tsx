@@ -162,6 +162,7 @@ const ResponseTags = ({
         onOpenCiteModal={onOpenCiteModal}
         isShowCite={isShowCite}
         chatType={chatType}
+        data-testid="core-chat-chat-container-chat-box-components-sf-response-tag"
       />
 
       {isOpenWholeModal && isAssistantType && (
@@ -172,10 +173,16 @@ const ResponseTags = ({
           appId={chatBoxData.appId}
           chatId={chatBoxData.chatId}
           outLinkAuthData={chatBoxData.outLinkAuthData}
+          data-testid="core-chat-chat-container-chat-box-components-sf-respons-2"
         />
       )}
       {isOpenWholeModal && !isAssistantType && (
-        <WholeResponseModal dataId={dataId} chatTime={chatTime} onClose={onCloseWholeModal} />
+        <WholeResponseModal
+          dataId={dataId}
+          chatTime={chatTime}
+          onClose={onCloseWholeModal}
+          data-testid="core-chat-chat-container-chat-box-components-sf-respons-3"
+        />
       )}
     </>
   );

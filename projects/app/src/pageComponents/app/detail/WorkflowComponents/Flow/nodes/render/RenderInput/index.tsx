@@ -56,7 +56,12 @@ const RenderList: Record<
   [FlowNodeInputTypeEnum.textarea]: {
     Component: CommonInputForm,
     LableRightComponent: dynamic(() =>
-      Promise.resolve(() => <VariableTip transform={'translateY(2px)'} />)
+      Promise.resolve(() => (
+        <VariableTip
+          transform={'translateY(2px)'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-280"
+        />
+      ))
     )
   },
   [FlowNodeInputTypeEnum.numberInput]: {
@@ -184,13 +189,20 @@ const RenderInput = ({ flowInputList, nodeId, CustomComponent, mb = 5 }: Props) 
 
         return (
           <React.Fragment key={input.key}>
-            {input.dividerBefore && <Box borderTop="1px solid #EBEDF0" mb="20px" />}
+            {input.dividerBefore && (
+              <Box
+                borderTop="1px solid #EBEDF0"
+                mb="20px"
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-283"
+              />
+            )}
             <Box
               _notLast={{ mb }}
               position={'relative'}
               display={isRowUI ? 'flex' : 'block'}
               alignItems={'center'}
               justifyContent={input.followLabel ? undefined : 'space-between'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-286"
             >
               {!!input.label && !hideLabelTypeList.includes(renderType) && (
                 <InputLabel
@@ -198,6 +210,7 @@ const RenderInput = ({ flowInputList, nodeId, CustomComponent, mb = 5 }: Props) 
                   input={input}
                   RightComponent={RenderComponent?.LableRightComponent}
                   AfterSwitchComponent={RenderComponent?.LableAfterSwitchComponent}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-289"
                 />
               )}
 
@@ -205,20 +218,35 @@ const RenderInput = ({ flowInputList, nodeId, CustomComponent, mb = 5 }: Props) 
               {input.key === NodeInputKeyEnum.useAgentSandbox ? (
                 showSandbox ? (
                   enableSandbox ? (
-                    <Flex alignItems={'center'} gap={1}>
-                      <SandboxTipTag />
+                    <Flex
+                      alignItems={'center'}
+                      gap={1}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-292"
+                    >
+                      <SandboxTipTag data-testid="app-detail-workflow-components-flow-nodes-render-render-295" />
                       {RenderComponent!.Component}
                     </Flex>
                   ) : (
-                    <SandboxNotSupportTip type="freeDisable" />
+                    <SandboxNotSupportTip
+                      type="freeDisable"
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-298"
+                    />
                   )
                 ) : (
-                  <SandboxNotSupportTip type="systemDisable" />
+                  <SandboxNotSupportTip
+                    type="systemDisable"
+                    data-testid="app-detail-workflow-components-flow-nodes-render-render-23"
+                  />
                 )
               ) : (
                 <>
                   {!!RenderComponent && (
-                    <Box mt={isRowUI ? 0 : 2} ml={input.followLabel ? 2 : 0} className={'nodrag'}>
+                    <Box
+                      mt={isRowUI ? 0 : 2}
+                      ml={input.followLabel ? 2 : 0}
+                      className={'nodrag'}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-24"
+                    >
                       {RenderComponent.Component}
                     </Box>
                   )}

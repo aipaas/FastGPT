@@ -224,7 +224,13 @@ const ReferencePanel = ({ rawSearch, metadata, onClose }: Props) => {
   const canNext = currentCollectionIndex < totalCollectionCount - 1;
 
   return (
-    <MyBox display={'flex'} flexDirection={'column'} h={'full'} bg={'white'}>
+    <MyBox
+      display={'flex'}
+      flexDirection={'column'}
+      h={'full'}
+      bg={'white'}
+      data-testid="chat-chat-quote-list-reference-panel-index-box-1"
+    >
       {/* Header */}
       <Flex
         px={4}
@@ -232,9 +238,15 @@ const ReferencePanel = ({ rawSearch, metadata, onClose }: Props) => {
         alignItems={'center'}
         borderBottom={'1px solid'}
         borderBottomColor={'myGray.150'}
+        data-testid="chat-chat-quote-list-reference-panel-index-flex-1"
       >
         {/* 左侧：文档间导航 */}
-        <Flex alignItems={'center'} gap={1} flexShrink={0}>
+        <Flex
+          alignItems={'center'}
+          gap={1}
+          flexShrink={0}
+          data-testid="chat-chat-quote-list-reference-panel-index-flex-2"
+        >
           <Flex
             w={6}
             h={6}
@@ -245,11 +257,23 @@ const ReferencePanel = ({ rawSearch, metadata, onClose }: Props) => {
             opacity={canPrev ? 1 : 0.4}
             _hover={canPrev ? { bg: 'myGray.100' } : undefined}
             onClick={handlePrev}
+            data-testid="chat-chat-quote-list-reference-panel-index-flex-3"
           >
-            <MyIcon name={'common/leftArrow2'} w={'16px'} display={'block'} />
+            <MyIcon
+              name={'common/leftArrow2'}
+              w={'16px'}
+              display={'block'}
+              data-testid="chat-chat-quote-list-reference-panel-index-icon-1"
+            />
           </Flex>
 
-          <Text fontSize={'xs'} color={'myGray.700'} whiteSpace={'nowrap'} mx={1}>
+          <Text
+            fontSize={'xs'}
+            color={'myGray.700'}
+            whiteSpace={'nowrap'}
+            mx={1}
+            data-testid="chat-chat-quote-list-reference-panel-index-text-1"
+          >
             {currentCollectionIndex + 1}/{totalCollectionCount}
           </Text>
 
@@ -263,13 +287,26 @@ const ReferencePanel = ({ rawSearch, metadata, onClose }: Props) => {
             opacity={canNext ? 1 : 0.4}
             _hover={canNext ? { bg: 'myGray.100' } : undefined}
             onClick={handleNext}
+            data-testid="chat-chat-quote-list-reference-panel-index-flex-4"
           >
-            <MyIcon name={'common/rightArrow2'} w={'16px'} display={'block'} />
+            <MyIcon
+              name={'common/rightArrow2'}
+              w={'16px'}
+              display={'block'}
+              data-testid="chat-chat-quote-list-reference-panel-index-icon-2"
+            />
           </Flex>
         </Flex>
 
         {/* 竖线分隔 */}
-        <Box w={'1px'} h={'16px'} bg={'myGray.200'} mx={3} flexShrink={0} />
+        <Box
+          w={'1px'}
+          h={'16px'}
+          bg={'myGray.200'}
+          mx={3}
+          flexShrink={0}
+          data-testid="chat-chat-quote-list-reference-panel-index-box-1-1"
+        />
 
         {/* 原文标题 */}
         <Text
@@ -280,17 +317,25 @@ const ReferencePanel = ({ rawSearch, metadata, onClose }: Props) => {
           className={'textEllipsis'}
           wordBreak={'break-all'}
           minW={0}
+          data-testid="chat-chat-quote-list-reference-panel-index-text-2"
         >
           {currentSourceName || t('common:unknow_source')}
         </Text>
 
         {/* 右侧：更多菜单 + 关闭 */}
-        <Flex alignItems={'center'} gap={1} flexShrink={0} ml={2}>
+        <Flex
+          alignItems={'center'}
+          gap={1}
+          flexShrink={0}
+          ml={2}
+          data-testid="chat-chat-quote-list-reference-panel-index-flex-5"
+        >
           {canDownloadSource && sourceLabel && (
             <ReferencePanelDownloadButton
               label={sourceLabel}
               iconName={sourceIcon}
               onClick={handleReadSource}
+              data-testid="chat-chat-quote-list-reference-panel-index-referencepaneldo"
             />
           )}
           <Flex
@@ -301,8 +346,15 @@ const ReferencePanel = ({ rawSearch, metadata, onClose }: Props) => {
             cursor={'pointer'}
             {...btnHoverStyle}
             onClick={onClose}
+            data-testid="chat-chat-quote-list-reference-panel-index-flex-6"
           >
-            <MyIcon name={'common/closeLight'} w={'16px'} color={'myGray.900'} display={'block'} />
+            <MyIcon
+              name={'common/closeLight'}
+              w={'16px'}
+              color={'myGray.900'}
+              display={'block'}
+              data-testid="chat-chat-quote-list-reference-panel-index-icon-3"
+            />
           </Flex>
         </Flex>
       </Flex>
@@ -322,6 +374,7 @@ const ReferencePanel = ({ rawSearch, metadata, onClose }: Props) => {
             outLinkAuthData: metadata.outLinkAuthData
           }}
           onMetaChange={handleMetaChange}
+          data-testid="chat-chat-quote-list-reference-panel-index-documentviewer-v"
         />
       )}
     </MyBox>

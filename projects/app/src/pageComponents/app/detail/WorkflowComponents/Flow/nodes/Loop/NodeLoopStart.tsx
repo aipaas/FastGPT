@@ -95,32 +95,63 @@ const NodeLoopStart = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
           delete: true,
           debug: true
         }}
+        data-testid="app-detail-workflow-components-flow-nodes-loop-node-loop-sta"
       >
-        <Box px={4} pt={2} w={'420px'}>
-          <Box bg={'white'} borderRadius={'md'} overflow={'hidden'} border={'base'}>
-            <TableContainer>
-              <Table bg={'white'} variant={'workflow'}>
-                <Thead>
-                  <Tr>
-                    <Th>{t('workflow:Variable_name')}</Th>
-                    <Th>{t('common:core.workflow.Value type')}</Th>
+        <Box
+          px={4}
+          pt={2}
+          w={'420px'}
+          data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-5"
+        >
+          <Box
+            bg={'white'}
+            borderRadius={'md'}
+            overflow={'hidden'}
+            border={'base'}
+            data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-20"
+          >
+            <TableContainer data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-18">
+              <Table
+                bg={'white'}
+                variant={'workflow'}
+                data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-19"
+              >
+                <Thead data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-6">
+                  <Tr data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-7">
+                    <Th data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-8">
+                      {t('workflow:Variable_name')}
+                    </Th>
+                    <Th data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-9">
+                      {t('common:core.workflow.Value type')}
+                    </Th>
                   </Tr>
                 </Thead>
-                <Tbody>
+                <Tbody data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-10">
                   {outputs.map((output) => (
-                    <Tr key={output.id}>
-                      <Td>
-                        <Flex alignItems={'center'}>
+                    <Tr
+                      key={output.id}
+                      data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-11"
+                    >
+                      <Td data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-12">
+                        <Flex
+                          alignItems={'center'}
+                          data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-13"
+                        >
                           <MyIcon
                             name={'core/workflow/inputType/array'}
                             w={'14px'}
                             mr={1}
                             color={'primary.600'}
+                            data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-14"
                           />
                           {t(output.label as any)}
                         </Flex>
                       </Td>
-                      {output.valueType && <Td>{FlowValueTypeMap[output.valueType]?.label}</Td>}
+                      {output.valueType && (
+                        <Td data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-15">
+                          {FlowValueTypeMap[output.valueType]?.label}
+                        </Td>
+                      )}
                     </Tr>
                   ))}
                 </Tbody>

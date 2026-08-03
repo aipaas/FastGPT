@@ -5,7 +5,7 @@ import { useMarkdownWidth } from '../hooks';
 const IframeBlock = ({ code }: { code: string }) => {
   const { width, Ref } = useMarkdownWidth();
   return (
-    <Box w={width} ref={Ref}>
+    <Box w={width} ref={Ref} data-testid="markdown-code-block-iframe-box-1">
       <iframe
         src={code}
         sandbox="allow-scripts allow-forms allow-popups allow-downloads allow-presentation allow-storage-access-by-user-activation"

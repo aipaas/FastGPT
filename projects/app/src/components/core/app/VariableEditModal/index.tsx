@@ -151,10 +151,15 @@ const VariableEditModal = ({
       maxW={['90vw', '1078px']}
       w={'100%'}
       isCentered
+      data-testid="core-app-variable-edit-modal-index-modal-1"
     >
-      <Flex h={'560px'}>
-        <Stack p={8}>
-          <FormLabel color={'myGray.600'} fontWeight={'medium'}>
+      <Flex h={'560px'} data-testid="core-app-variable-edit-modal-index-flex-1">
+        <Stack p={8} data-testid="core-app-variable-edit-modal-index-stack-1">
+          <FormLabel
+            color={'myGray.600'}
+            fontWeight={'medium'}
+            data-testid="core-app-variable-edit-modal-index-form-label-1"
+          >
             {t('workflow:Variable.Variable type')}
           </FormLabel>
           <InputTypeSelector
@@ -162,6 +167,7 @@ const VariableEditModal = ({
             selectedType={type}
             columns={inputTypeColumns}
             onTypeChange={handleTypeChange}
+            data-testid="core-app-variable-edit-modal-index-inputtypeselector-input"
           />
         </Stack>
         <InputTypeConfig
@@ -173,6 +179,7 @@ const VariableEditModal = ({
           onClose={onClose}
           onSubmitSuccess={onSubmitSuccess}
           onSubmitError={onSubmitError}
+          data-testid="core-app-variable-edit-modal-index-inputtypeconfig-input-1"
         />
       </Flex>
     </MyModal>

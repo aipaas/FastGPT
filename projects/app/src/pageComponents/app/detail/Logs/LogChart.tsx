@@ -345,11 +345,29 @@ const LogChart = (props: { appId?: string }) => {
   ]);
 
   return (
-    <MyBox isLoading={loading} display={'flex'} flexDir={'column'} h={'full'}>
-      <Flex flexDir={'column'} flex={'1 0 0'} h={0} overflowY={'auto'} px={'16px'}>
-        <TotalData appId={appId} />
-        <Accordion defaultIndex={[0, 1, 2]} allowMultiple reduceMotion>
-          <AccordionItem border={'none'}>
+    <MyBox
+      isLoading={loading}
+      display={'flex'}
+      flexDir={'column'}
+      h={'full'}
+      data-testid="app-detail-logs-log-chart-box-1"
+    >
+      <Flex
+        flexDir={'column'}
+        flex={'1 0 0'}
+        h={0}
+        overflowY={'auto'}
+        px={'16px'}
+        data-testid="app-detail-logs-log-chart-flex-1"
+      >
+        <TotalData appId={appId} data-testid="app-detail-logs-log-chart-totaldata-el-1" />
+        <Accordion
+          defaultIndex={[0, 1, 2]}
+          allowMultiple
+          reduceMotion
+          data-testid="app-detail-logs-log-chart-accordion-1"
+        >
+          <AccordionItem border={'none'} data-testid="app-detail-logs-log-chart-accordion-item-1">
             <AccordionButton
               fontSize={'24px'}
               fontWeight={'medium'}
@@ -359,10 +377,16 @@ const LogChart = (props: { appId?: string }) => {
               pl={0}
               pr={0}
               _hover={{ bg: 'transparent' }}
+              data-testid="app-detail-logs-log-chart-accordion-btn-1"
             >
-              <AccordionIcon w={5} color={'myGray.600'} mr={1} />
+              <AccordionIcon
+                w={5}
+                color={'myGray.600'}
+                mr={1}
+                data-testid="app-detail-logs-log-chart-accordion-icon-1"
+              />
               {t('app:logs_user_data')}
-              <Flex flex={1} />
+              <Flex flex={1} data-testid="app-detail-logs-log-chart-flex-2" />
               <MySelect
                 list={Object.values(AppLogTimespanEnum).map((option) => ({
                   label: t(`app:logs_timespan_${option}`),
@@ -376,11 +400,17 @@ const LogChart = (props: { appId?: string }) => {
                 onClick={(e) => {
                   e.stopPropagation();
                 }}
+                data-testid="app-detail-logs-log-chart-select-1"
               />
             </AccordionButton>
-            <AccordionPanel py={0} px={0}>
-              <Grid mt={5} gridTemplateColumns={['1fr', '1fr 1fr']} gap={5}>
-                <Box {...chartBoxStyles}>
+            <AccordionPanel py={0} px={0} data-testid="app-detail-logs-log-chart-accordion-panel-1">
+              <Grid
+                mt={5}
+                gridTemplateColumns={['1fr', '1fr 1fr']}
+                gap={5}
+                data-testid="app-detail-logs-log-chart-grid-1"
+              >
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-1-1">
                   <LineChartComponent
                     data={formatChartData.user}
                     title={t('app:logs_user_count')}
@@ -402,7 +432,12 @@ const LogChart = (props: { appId?: string }) => {
                     showAverage={true}
                     averageKey="userCount"
                     HeaderRightChildren={
-                      <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'sm'}
+                        color={'myGray.600'}
+                        data-testid="app-detail-logs-log-chart-flex-3"
+                      >
                         {t('app:logs_total')}: {formatChartData.cumulative.userCount}
                       </Flex>
                     }
@@ -410,7 +445,7 @@ const LogChart = (props: { appId?: string }) => {
                     allowDecimals={false}
                   />
                 </Box>
-                <Box {...chartBoxStyles}>
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-2">
                   <BarChartComponent
                     data={formatChartData.user}
                     title={t('app:logs_user_retention')}
@@ -450,13 +485,14 @@ const LogChart = (props: { appId?: string }) => {
                         onChange={(value) => {
                           setOffset(value);
                         }}
+                        data-testid="app-detail-logs-log-chart-select-2"
                       />
                     }
                     blur={!feConfigs?.isPlus}
                     allowDecimals={false}
                   />
                 </Box>
-                <Box {...chartBoxStyles}>
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-3">
                   <LineChartComponent
                     data={formatChartData.user}
                     title={t('app:logs_source_count')}
@@ -474,9 +510,10 @@ const LogChart = (props: { appId?: string }) => {
                     }))}
                     blur={!feConfigs?.isPlus}
                     allowDecimals={false}
+                    data-testid="app-detail-logs-log-chart-linechartcomponent-chart-1"
                   />
                 </Box>
-                <Box {...chartBoxStyles}>
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-4">
                   <LineChartComponent
                     data={formatChartData.user}
                     title={t('app:logs_points')}
@@ -498,7 +535,12 @@ const LogChart = (props: { appId?: string }) => {
                     showAverage={true}
                     averageKey="points"
                     HeaderRightChildren={
-                      <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'sm'}
+                        color={'myGray.600'}
+                        data-testid="app-detail-logs-log-chart-flex-4"
+                      >
                         {t('app:logs_total')}: {formatChartData.cumulative.points.toFixed(2)}
                       </Flex>
                     }
@@ -506,7 +548,7 @@ const LogChart = (props: { appId?: string }) => {
                   />
                 </Box>
               </Grid>
-              <Box {...chartBoxStyles} mt={5}>
+              <Box {...chartBoxStyles} mt={5} data-testid="app-detail-logs-log-chart-box-5">
                 <LineChartComponent
                   data={formatChartData.user}
                   title={t('app:logs_token_trend')}
@@ -545,7 +587,12 @@ const LogChart = (props: { appId?: string }) => {
                     }
                   ]}
                   HeaderRightChildren={
-                    <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
+                    <Flex
+                      alignItems={'center'}
+                      fontSize={'sm'}
+                      color={'myGray.600'}
+                      data-testid="app-detail-logs-log-chart-flex-5"
+                    >
                       {t('app:logs_total')}:{' '}
                       {Math.round(
                         formatChartData.cumulative.inputTokens +
@@ -559,7 +606,11 @@ const LogChart = (props: { appId?: string }) => {
               </Box>
             </AccordionPanel>
           </AccordionItem>
-          <AccordionItem border={'none'} mt={4}>
+          <AccordionItem
+            border={'none'}
+            mt={4}
+            data-testid="app-detail-logs-log-chart-accordion-item-2"
+          >
             <AccordionButton
               fontSize={'24px'}
               fontWeight={'medium'}
@@ -569,10 +620,16 @@ const LogChart = (props: { appId?: string }) => {
               pl={0}
               pr={0}
               _hover={{ bg: 'transparent' }}
+              data-testid="app-detail-logs-log-chart-accordion-btn-2"
             >
-              <AccordionIcon w={5} color={'myGray.600'} mr={1} />
+              <AccordionIcon
+                w={5}
+                color={'myGray.600'}
+                mr={1}
+                data-testid="app-detail-logs-log-chart-accordion-icon-2"
+              />
               {t('app:logs_chat_data')}
-              <Flex flex={1} />
+              <Flex flex={1} data-testid="app-detail-logs-log-chart-flex-6" />
               <MySelect
                 list={Object.values(AppLogTimespanEnum).map((option) => ({
                   label: t(`app:logs_timespan_${option}`),
@@ -585,11 +642,17 @@ const LogChart = (props: { appId?: string }) => {
                 onClick={(e) => {
                   e.stopPropagation();
                 }}
+                data-testid="app-detail-logs-log-chart-select-3"
               />
             </AccordionButton>
-            <AccordionPanel py={0} px={0}>
-              <Grid mt={5} gridTemplateColumns={['1fr', '1fr 1fr']} gap={5}>
-                <Box {...chartBoxStyles}>
+            <AccordionPanel py={0} px={0} data-testid="app-detail-logs-log-chart-accordion-panel-2">
+              <Grid
+                mt={5}
+                gridTemplateColumns={['1fr', '1fr 1fr']}
+                gap={5}
+                data-testid="app-detail-logs-log-chart-grid-2"
+              >
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-6">
                   <LineChartComponent
                     data={formatChartData.chat}
                     title={t('app:logs_chat_item_count')}
@@ -611,7 +674,12 @@ const LogChart = (props: { appId?: string }) => {
                     showAverage={true}
                     averageKey="chatItemCount"
                     HeaderRightChildren={
-                      <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'sm'}
+                        color={'myGray.600'}
+                        data-testid="app-detail-logs-log-chart-flex-7"
+                      >
                         {t('app:logs_total')}: {formatChartData.cumulative.chatItemCount}
                       </Flex>
                     }
@@ -619,7 +687,7 @@ const LogChart = (props: { appId?: string }) => {
                     allowDecimals={false}
                   />
                 </Box>
-                <Box {...chartBoxStyles}>
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-7">
                   <LineChartComponent
                     data={formatChartData.chat}
                     title={t('app:logs_chat_count')}
@@ -641,7 +709,12 @@ const LogChart = (props: { appId?: string }) => {
                     showAverage={true}
                     averageKey="chatCount"
                     HeaderRightChildren={
-                      <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'sm'}
+                        color={'myGray.600'}
+                        data-testid="app-detail-logs-log-chart-flex-8"
+                      >
                         {t('app:logs_total')}: {formatChartData.cumulative.chatCount}
                       </Flex>
                     }
@@ -649,7 +722,7 @@ const LogChart = (props: { appId?: string }) => {
                     allowDecimals={false}
                   />
                 </Box>
-                <Box {...chartBoxStyles}>
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-8">
                   <LineChartComponent
                     data={formatChartData.chat}
                     title={t('app:logs_error_rate')}
@@ -670,7 +743,12 @@ const LogChart = (props: { appId?: string }) => {
                       }
                     ]}
                     HeaderRightChildren={
-                      <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'sm'}
+                        color={'myGray.600'}
+                        data-testid="app-detail-logs-log-chart-flex-9"
+                      >
                         {t('app:logs_total_error', {
                           count: formatChartData.cumulative.errorCount,
                           rate: formatChartData.cumulative.errorRate.toFixed(2)
@@ -680,7 +758,7 @@ const LogChart = (props: { appId?: string }) => {
                     blur={!feConfigs?.isPlus}
                   />
                 </Box>
-                <Box {...chartBoxStyles}>
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-9">
                   <LineChartComponent
                     data={formatChartData.chat}
                     title={t('app:logs_points_per_chat')}
@@ -700,7 +778,12 @@ const LogChart = (props: { appId?: string }) => {
                       }
                     ]}
                     HeaderRightChildren={
-                      <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'sm'}
+                        color={'myGray.600'}
+                        data-testid="app-detail-logs-log-chart-flex-10"
+                      >
                         {`${t('app:logs_total_avg_points')}: ${formatChartData.cumulative.pointsPerChat.toFixed(2)}`}
                       </Flex>
                     }
@@ -710,7 +793,11 @@ const LogChart = (props: { appId?: string }) => {
               </Grid>
             </AccordionPanel>
           </AccordionItem>
-          <AccordionItem border={'none'} mt={4}>
+          <AccordionItem
+            border={'none'}
+            mt={4}
+            data-testid="app-detail-logs-log-chart-accordion-item-3"
+          >
             <AccordionButton
               fontSize={'24px'}
               fontWeight={'medium'}
@@ -720,10 +807,16 @@ const LogChart = (props: { appId?: string }) => {
               pl={0}
               pr={0}
               _hover={{ bg: 'transparent' }}
+              data-testid="app-detail-logs-log-chart-accordion-btn-3"
             >
-              <AccordionIcon w={5} color={'myGray.600'} mr={1} />
+              <AccordionIcon
+                w={5}
+                color={'myGray.600'}
+                mr={1}
+                data-testid="app-detail-logs-log-chart-accordion-icon-3"
+              />
               {t('app:logs_app_result')}
-              <Flex flex={1} />
+              <Flex flex={1} data-testid="app-detail-logs-log-chart-flex-11" />
               <MySelect
                 list={Object.values(AppLogTimespanEnum).map((option) => ({
                   label: t(`app:logs_timespan_${option}`),
@@ -736,11 +829,17 @@ const LogChart = (props: { appId?: string }) => {
                 onClick={(e) => {
                   e.stopPropagation();
                 }}
+                data-testid="app-detail-logs-log-chart-select-4"
               />
             </AccordionButton>
-            <AccordionPanel py={0} px={0}>
-              <Grid mt={5} gridTemplateColumns={['1fr', '1fr 1fr']} gap={5}>
-                <Box {...chartBoxStyles}>
+            <AccordionPanel py={0} px={0} data-testid="app-detail-logs-log-chart-accordion-panel-3">
+              <Grid
+                mt={5}
+                gridTemplateColumns={['1fr', '1fr 1fr']}
+                gap={5}
+                data-testid="app-detail-logs-log-chart-grid-3"
+              >
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-10">
                   <LineChartComponent
                     data={formatChartData.app}
                     title={t('app:logs_user_feedback')}
@@ -770,7 +869,12 @@ const LogChart = (props: { appId?: string }) => {
                       }
                     ]}
                     HeaderRightChildren={
-                      <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'sm'}
+                        color={'myGray.600'}
+                        data-testid="app-detail-logs-log-chart-flex-12"
+                      >
                         {t('app:logs_total_feedback', {
                           goodFeedBack:
                             formatChartData.cumulative.goodFeedBackCount?.toLocaleString() || 0,
@@ -783,7 +887,7 @@ const LogChart = (props: { appId?: string }) => {
                     allowDecimals={false}
                   />
                 </Box>
-                <Box {...chartBoxStyles}>
+                <Box {...chartBoxStyles} data-testid="app-detail-logs-log-chart-box-11">
                   <LineChartComponent
                     data={formatChartData.app}
                     title={t('app:logs_average_response_time')}
@@ -803,7 +907,12 @@ const LogChart = (props: { appId?: string }) => {
                       }
                     ]}
                     HeaderRightChildren={
-                      <Flex alignItems={'center'} fontSize={'sm'} color={'myGray.600'}>
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'sm'}
+                        color={'myGray.600'}
+                        data-testid="app-detail-logs-log-chart-flex-13"
+                      >
                         {`${t('app:logs_total_avg_duration')}: ${formatChartData.cumulative.avgDuration.toFixed(2)}s`}
                       </Flex>
                     }
@@ -843,9 +952,15 @@ export const HeaderControl = ({
   );
 
   return (
-    <Flex flexDir={['column', 'row']} alignItems={['flex-start', 'center']} gap={3} px={px}>
+    <Flex
+      flexDir={['column', 'row']}
+      alignItems={['flex-start', 'center']}
+      gap={3}
+      px={px}
+      data-testid="app-detail-logs-log-chart-flex-14"
+    >
       {showSourceSelector && (
-        <Flex>
+        <Flex data-testid="app-detail-logs-log-chart-flex-15">
           <MultipleSelect<ChatSourceEnum>
             list={sourceList}
             value={chatSources}
@@ -869,7 +984,7 @@ export const HeaderControl = ({
           />
         </Flex>
       )}
-      <Flex>
+      <Flex data-testid="app-detail-logs-log-chart-flex-16">
         <DateRangePicker
           defaultDate={dateRange}
           onSuccess={(date) => {
@@ -884,6 +999,7 @@ export const HeaderControl = ({
           _hover={{
             borderColor: 'primary.300'
           }}
+          data-testid="app-detail-logs-log-chart-daterangepicker-el-1"
         />
       </Flex>
     </Flex>
@@ -972,7 +1088,7 @@ const TotalData = ({ appId }: { appId?: string }) => {
 
   return (
     <>
-      <Flex gap={4} mt={'16px'} flexWrap={'wrap'}>
+      <Flex gap={4} mt={'16px'} flexWrap={'wrap'} data-testid="app-detail-logs-log-chart-flex-17">
         {totalDataArray.map((item, index) => (
           <Flex
             key={index}
@@ -984,9 +1100,15 @@ const TotalData = ({ appId }: { appId?: string }) => {
             border={'1px solid'}
             borderColor={'myGray.200'}
             alignItems={'center'}
+            data-testid="app-detail-logs-log-chart-flex-18"
           >
-            <Flex flexDir={'column'} flex={1}>
-              <Box fontSize={'sm'} color={'myGray.500'} mb={1}>
+            <Flex flexDir={'column'} flex={1} data-testid="app-detail-logs-log-chart-flex-19">
+              <Box
+                fontSize={'sm'}
+                color={'myGray.500'}
+                mb={1}
+                data-testid="app-detail-logs-log-chart-box-12"
+              >
                 {item.label}
               </Box>
               <Box
@@ -994,11 +1116,17 @@ const TotalData = ({ appId }: { appId?: string }) => {
                 fontWeight={'medium'}
                 color={'myGray.900'}
                 filter={feConfigs?.isPlus ? 'none' : 'blur(7.5px)'}
+                data-testid="app-detail-logs-log-chart-box-13"
               >
                 {item.value.toLocaleString()}
               </Box>
               {item.subText && (
-                <Box fontSize={'xs'} color={'myGray.400'} mt={1}>
+                <Box
+                  fontSize={'xs'}
+                  color={'myGray.400'}
+                  mt={1}
+                  data-testid="app-detail-logs-log-chart-box-14"
+                >
                   {item.subText}
                 </Box>
               )}
@@ -1012,15 +1140,33 @@ const TotalData = ({ appId }: { appId?: string }) => {
               bg={item.colorSchema.bg}
               border={'1px solid'}
               borderColor={item.colorSchema.border}
+              data-testid="app-detail-logs-log-chart-flex-20"
             >
-              <MyIcon name={item.icon as any} w={6} h={6} color={item.colorSchema.icon} />
+              <MyIcon
+                name={item.icon as any}
+                w={6}
+                h={6}
+                color={item.colorSchema.icon}
+                data-testid="app-detail-logs-log-chart-icon-1"
+              />
             </Flex>
           </Flex>
         ))}
       </Flex>
-      <Flex alignItems={'center'} gap={2} mt={3} mb={10}>
-        <MyIcon name="common/info" w={4} color={'primary.600'} />
-        <Box fontSize={'sm'} color={'myGray.600'}>
+      <Flex
+        alignItems={'center'}
+        gap={2}
+        mt={3}
+        mb={10}
+        data-testid="app-detail-logs-log-chart-flex-21"
+      >
+        <MyIcon
+          name="common/info"
+          w={4}
+          color={'primary.600'}
+          data-testid="app-detail-logs-log-chart-commoninfo-icon"
+        />
+        <Box fontSize={'sm'} color={'myGray.600'} data-testid="app-detail-logs-log-chart-box-15">
           {t('app:logs_total_tips')}
         </Box>
       </Flex>

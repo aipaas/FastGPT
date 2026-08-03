@@ -11,6 +11,7 @@ type Props<ValueType = string> = Omit<GridProps, 'onChange'> & {
   inlineStyles?: FlexProps;
   activeColor?: string;
   defaultColor?: string;
+  testIdPrefix?: string;
   onChange: (value: ValueType) => void;
 };
 
@@ -22,6 +23,7 @@ const LightRowTabs = <ValueType = string,>({
   defaultColor = 'transparent',
   onChange,
   inlineStyles,
+  testIdPrefix,
   ...props
 }: Props<ValueType>) => {
   const { t } = useTranslation();
@@ -62,6 +64,7 @@ const LightRowTabs = <ValueType = string,>({
         {list.map((item) => (
           <Flex
             key={item.value as string}
+            data-testid={testIdPrefix ? `${testIdPrefix}-${item.value}` : undefined}
             py={sizeMap.inlineP}
             alignItems={'center'}
             justifyContent={'center'}

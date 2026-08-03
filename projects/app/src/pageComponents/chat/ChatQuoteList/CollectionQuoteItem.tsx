@@ -73,9 +73,10 @@ const CollectionQuoteItem = ({
             setQuoteIndex(quoteIndex);
           }
         }}
+        data-testid="chat-chat-quote-list-collection-quote-item-box-1"
       >
         {updated && (
-          <Flex mt={2}>
+          <Flex mt={2} data-testid="chat-chat-quote-list-collection-quote-item-flex-1">
             <Box
               bg={'green.50'}
               border={'1px solid'}
@@ -83,16 +84,25 @@ const CollectionQuoteItem = ({
               borderColor={'green.100'}
               px={1}
               color={'green.600'}
+              data-testid="chat-chat-quote-list-collection-quote-item-box-2"
             >
               {t('common:core.dataset.data.Updated')}
             </Box>
-            <Box flex={1} borderBottom={'1px dashed'} borderColor={'green.200'} />
+            <Box
+              flex={1}
+              borderBottom={'1px dashed'}
+              borderColor={'green.200'}
+              data-testid="chat-chat-quote-list-collection-quote-item-box-3"
+            />
           </Flex>
         )}
-        <Markdown source={q} />
+        <Markdown source={q} data-testid="chat-chat-quote-list-collection-quote-item-markdown-1" />
         {!!a && (
-          <Box>
-            <Markdown source={a} />
+          <Box data-testid="chat-chat-quote-list-collection-quote-item-box-4">
+            <Markdown
+              source={a}
+              data-testid="chat-chat-quote-list-collection-quote-item-markdown-2"
+            />
           </Box>
         )}
         <Flex
@@ -102,8 +112,12 @@ const CollectionQuoteItem = ({
           right={5}
           gap={1.5}
           visibility={'hidden'}
+          data-testid="chat-chat-quote-list-collection-quote-item-flex-2"
         >
-          <MyTooltip label={t('common:core.dataset.Quote Length')}>
+          <MyTooltip
+            label={t('common:core.dataset.Quote Length')}
+            data-testid="chat-chat-quote-list-collection-quote-item-tooltip-1"
+          >
             <Flex
               alignItems={'center'}
               fontSize={'10px'}
@@ -116,13 +130,23 @@ const CollectionQuoteItem = ({
               boxShadow={
                 '0px 1px 2px 0px rgba(19, 51, 107, 0.05), 0px 0px 1px 0px rgba(19, 51, 107, 0.08)'
               }
+              data-testid="chat-chat-quote-list-collection-quote-item-flex-3"
             >
-              <MyIcon name="common/text/t" w={'14px'} mr={1} color={'myGray.500'} />
+              <MyIcon
+                name="common/text/t"
+                w={'14px'}
+                mr={1}
+                color={'myGray.500'}
+                data-testid="chat-chat-quote-list-collection-quote-item-commontextt-icon"
+              />
               {q.length + (a?.length || 0)}
             </Flex>
           </MyTooltip>
           {canEdit && (
-            <MyTooltip label={t('common:core.dataset.data.Edit')}>
+            <MyTooltip
+              label={t('common:core.dataset.data.Edit')}
+              data-testid="chat-chat-quote-list-collection-quote-item-tooltip-2"
+            >
               <Flex
                 alignItems={'center'}
                 fontSize={'10px'}
@@ -142,12 +166,21 @@ const CollectionQuoteItem = ({
                     collectionId
                   })
                 }
+                data-testid="chat-chat-quote-list-collection-quote-item-flex-4"
               >
-                <MyIcon name="common/edit" w={'14px'} color={'myGray.500'} />
+                <MyIcon
+                  name="common/edit"
+                  w={'14px'}
+                  color={'myGray.500'}
+                  data-testid="chat-chat-quote-list-collection-quote-item-commonedit-icon"
+                />
               </Flex>
             </MyTooltip>
           )}
-          <MyTooltip label={t('common:Copy')}>
+          <MyTooltip
+            label={t('common:Copy')}
+            data-testid="chat-chat-quote-list-collection-quote-item-tooltip-3"
+          >
             <Flex
               alignItems={'center'}
               fontSize={'10px'}
@@ -162,8 +195,14 @@ const CollectionQuoteItem = ({
               }
               cursor={'pointer'}
               onClick={() => copyData(`${q}${a ? '\n' + a : ''}`)}
+              data-testid="chat-chat-quote-list-collection-quote-item-flex-5"
             >
-              <MyIcon name="copy" w={'14px'} color={'myGray.500'} />
+              <MyIcon
+                name="copy"
+                w={'14px'}
+                color={'myGray.500'}
+                data-testid="chat-chat-quote-list-collection-quote-item-copy-icon"
+              />
             </Flex>
           </MyTooltip>
         </Flex>
@@ -174,6 +213,7 @@ const CollectionQuoteItem = ({
           onSuccess={refreshList}
           dataId={editInputData.dataId}
           collectionId={editInputData.collectionId}
+          data-testid="chat-chat-quote-list-collection-quote-item-inputdatamodal-mo"
         />
       )}
     </>

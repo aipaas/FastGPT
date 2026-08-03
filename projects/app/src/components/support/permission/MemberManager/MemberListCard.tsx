@@ -21,13 +21,28 @@ const MemberListCard = ({ tagStyle, ...props }: MemberListCardProps) => {
   );
 
   return (
-    <MyBox isLoading={isFetchingCollaborator} userSelect={'none'} {...props}>
+    <MyBox
+      isLoading={isFetchingCollaborator}
+      userSelect={'none'}
+      {...props}
+      data-testid="support-permission-member-manager-member-list-card-box-1"
+    >
       {collaboratorList?.length === 0 ? (
-        <Box p={3} color="myGray.600" fontSize={'xs'} textAlign={'center'}>
+        <Box
+          p={3}
+          color="myGray.600"
+          fontSize={'xs'}
+          textAlign={'center'}
+          data-testid="support-permission-member-manager-member-list-card-box-1-1"
+        >
           {t('common:permission.Not collaborator')}
         </Box>
       ) : (
-        <Flex gap="2" flexWrap={'wrap'}>
+        <Flex
+          gap="2"
+          flexWrap={'wrap'}
+          data-testid="support-permission-member-manager-member-list-card-flex-1"
+        >
           {collaboratorList?.map((member) => {
             return (
               <Tag
@@ -35,9 +50,19 @@ const MemberListCard = ({ tagStyle, ...props }: MemberListCardProps) => {
                 type={'fill'}
                 colorSchema="white"
                 {...tagStyle}
+                data-testid="support-permission-member-manager-member-list-card-tag-1"
               >
-                <Avatar src={member.avatar} w="1.25rem" rounded={'50%'} />
-                <Box fontSize={'sm'} ml={1}>
+                <Avatar
+                  src={member.avatar}
+                  w="1.25rem"
+                  rounded={'50%'}
+                  data-testid="support-permission-member-manager-member-list-card-avatar-1"
+                />
+                <Box
+                  fontSize={'sm'}
+                  ml={1}
+                  data-testid="support-permission-member-manager-member-list-card-box-2"
+                >
                   {member.name === DefaultGroupName ? userInfo?.team.teamName : member.name}
                 </Box>
               </Tag>

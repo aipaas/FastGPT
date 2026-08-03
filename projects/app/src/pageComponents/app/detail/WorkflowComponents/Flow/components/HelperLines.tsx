@@ -91,7 +91,13 @@ function HelperLinesRenderer({ horizontal, vertical }: HelperLinesProps) {
     }
   }, [width, height, transform, horizontal, vertical, zoom]);
 
-  return <canvas ref={canvasRef} style={canvasStyle} />;
+  return (
+    <canvas
+      ref={canvasRef}
+      style={canvasStyle}
+      data-testid="projects-app-src-pageComponents-app-detail-WorkflowComponents-Flow-components-HelperLines-canvas-1"
+    />
+  );
 }
 
 export default HelperLinesRenderer;

@@ -36,15 +36,31 @@ const ConfigPromptModal = ({
       iconColor="primary.600"
       title={t('dataset:config_prompt')}
       w={'700px'}
+      data-testid="dataset-detail-config-prompt-modal-modal-1"
     >
-      <ModalBody>
-        <MyTextarea ref={textareaRef} defaultValue={defaultValue} h={'400px'} />
+      <ModalBody data-testid="dataset-detail-config-prompt-modal-modal-body-1">
+        <MyTextarea
+          ref={textareaRef}
+          defaultValue={defaultValue}
+          h={'400px'}
+          data-testid="dataset-detail-config-prompt-modal-mytextarea-el-1"
+        />
       </ModalBody>
-      <ModalFooter>
-        <Button mr={3} variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter data-testid="dataset-detail-config-prompt-modal-modal-footer-1">
+        <Button
+          mr={3}
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="dataset-detail-config-prompt-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
-        <Button onClick={onClickConfirm}>{t('common:Confirm')}</Button>
+        <Button
+          onClick={onClickConfirm}
+          data-testid="dataset-detail-config-prompt-modal-click-confirm-btn"
+        >
+          {t('common:Confirm')}
+        </Button>
       </ModalFooter>
     </MyModal>
   );

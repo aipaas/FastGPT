@@ -90,31 +90,58 @@ const NodeStart = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
         delete: true
       }}
       {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-workflow-star"
     >
-      <Container>
-        <IOTitle text={t('common:Output')} />
-        <RenderOutput nodeId={nodeId} flowOutputList={outputs} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-workflow-2">
+        <IOTitle
+          text={t('common:Output')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-workflow-3"
+        />
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={outputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-workflow-4"
+        />
       </Container>
-      <Container>
-        <IOTitle text={t('workflow:template.system_config')} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-workflow-5">
+        <IOTitle
+          text={t('workflow:template.system_config')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-workflow-6"
+        />
         {/* 系统配置区块：显示全局变量和功能入口变量 */}
         {/* 全局变量列表 */}
         {globalVariables.length > 0 && (
-          <RenderOutput nodeId={nodeId} flowOutputList={globalVariables} />
+          <RenderOutput
+            nodeId={nodeId}
+            flowOutputList={globalVariables}
+            data-testid="app-detail-workflow-components-flow-nodes-node-workflow-7"
+          />
         )}
 
         {/* 分隔线：若同时存在全局变量和功能入口，需加分隔线 */}
-        {globalVariables.length > 0 && entryPointVariables.length > 0 && <MyDivider />}
+        {globalVariables.length > 0 && entryPointVariables.length > 0 && (
+          <MyDivider data-testid="app-detail-workflow-components-flow-nodes-node-workflow-8" />
+        )}
 
         {/* 功能入口变量 */}
         {entryPointVariables.length > 0 && (
-          <RenderOutput nodeId={nodeId} flowOutputList={entryPointVariables} />
+          <RenderOutput
+            nodeId={nodeId}
+            flowOutputList={entryPointVariables}
+            data-testid="app-detail-workflow-components-flow-nodes-node-workflow-9"
+          />
         )}
 
         {/* 分隔线：若存在功能入口，将其与系统变量隔开 */}
-        {entryPointVariables.length > 0 && <MyDivider />}
+        {entryPointVariables.length > 0 && (
+          <MyDivider data-testid="app-detail-workflow-components-flow-nodes-node-workflow-10" />
+        )}
 
-        <RenderOutput nodeId={nodeId} flowOutputList={systemVariables} />
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={systemVariables}
+          data-testid="app-detail-workflow-components-flow-nodes-node-workflow-11"
+        />
       </Container>
     </NodeCard>
   );

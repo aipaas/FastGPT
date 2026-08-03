@@ -30,8 +30,8 @@ const ImportDataset = () => {
   }, [importSource]);
 
   return ImportComponent ? (
-    <Box flex={'1 0 0'} overflow={'auto'}>
-      <ImportComponent />
+    <Box flex={'1 0 0'} overflow={'auto'} data-testid="dataset-detail-import-index-box-1">
+      <ImportComponent data-testid="dataset-detail-import-index-importcomponent-el-1" />
     </Box>
   ) : null;
 };
@@ -45,9 +45,10 @@ const Render = () => {
       px={[2, 9]}
       py={[2, 5]}
       borderRadius={'md'}
+      data-testid="dataset-detail-import-index-flex-1"
     >
-      <DatasetImportContextProvider>
-        <ImportDataset />
+      <DatasetImportContextProvider data-testid="dataset-detail-import-index-datasetimportcontextprovider">
+        <ImportDataset data-testid="dataset-detail-import-index-importdataset-el-1" />
       </DatasetImportContextProvider>
     </Flex>
   );

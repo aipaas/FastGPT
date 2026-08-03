@@ -124,6 +124,7 @@ function List() {
           }
           gridGap={3}
           alignItems={'stretch'}
+          data-testid="dataset-list-list-grid-1"
         >
           {myDatasets.map((dataset) => (
             <DatasetCard
@@ -136,23 +137,25 @@ function List() {
               exportDataset={exportDataset}
               openConfirmDel={openConfirm}
               onDelDataset={onDelDataset}
+              data-testid="dataset-list-list-dataset-card-1"
             />
           ))}
         </Grid>
       )}
 
       {myDatasets.length > 0 && (hasMore || isFetchingDatasets) && (
-        <Flex justifyContent="center" py={4}>
-          <Spinner size="md" color="primary.500" />
+        <Flex justifyContent="center" py={4} data-testid="dataset-list-list-flex-1">
+          <Spinner size="md" color="primary.500" data-testid="dataset-list-list-spinner-1" />
         </Flex>
       )}
-      <Box ref={sentinelCallbackRef} h="1px" aria-hidden />
+      <Box ref={sentinelCallbackRef} h="1px" aria-hidden data-testid="dataset-list-list-box-1" />
 
       {myDatasets.length === 0 && (
         <EmptyTip
           pt={'35vh'}
           text={t('common:core.dataset.Empty Dataset Tips')}
           flexGrow="1"
+          data-testid="dataset-list-list-empty-tip-1"
         ></EmptyTip>
       )}
 
@@ -169,6 +172,7 @@ function List() {
               avatar: data.avatar
             });
           }}
+          data-testid="dataset-list-list-editresourcemodal-modal-1"
         />
       )}
 
@@ -206,10 +210,11 @@ function List() {
             refreshDeps: [editPerDataset._id, editPerDataset.inheritPermission]
           }}
           onClose={() => setEditPerDatasetId(undefined)}
+          data-testid="dataset-list-list-configpermodal-modal-1"
         />
       )}
-      <ConfirmModal />
-      <MoveConfirmModal />
+      <ConfirmModal data-testid="dataset-list-list-confirm-modal-1" />
+      <MoveConfirmModal data-testid="dataset-list-list-moveconfirmmodal-modal-1" />
     </>
   );
 }

@@ -43,11 +43,26 @@ const ToolMenu = ({
 
   return (
     <>
-      {isPc && <SandboxEntryIcon onOpen={onOpenSandboxModal} />}
+      {isPc && (
+        <SandboxEntryIcon
+          onOpen={onOpenSandboxModal}
+          data-testid="chat-tool-menu-sandboxentryicon-icon-1"
+        />
+      )}
       <MyMenu
         Button={
-          <Box transform={reserveSpace ? 'translateX(-32px)' : 'none'} cursor={'pointer'}>
-            <MyIcon color={'myGray.600'} name={'more'} w={'16px'} p={2} />
+          <Box
+            transform={reserveSpace ? 'translateX(-32px)' : 'none'}
+            cursor={'pointer'}
+            data-testid="chat-tool-menu-box-1"
+          >
+            <MyIcon
+              color={'myGray.600'}
+              name={'more'}
+              w={'16px'}
+              p={2}
+              data-testid="chat-tool-menu-icon-1"
+            />
           </Box>
         }
         menuList={[
@@ -83,7 +98,7 @@ const ToolMenu = ({
           }
         ]}
       />
-      <SandboxEditorModal />
+      <SandboxEditorModal data-testid="chat-tool-menu-sandboxeditormodal-modal-1" />
     </>
   );
 };

@@ -83,7 +83,7 @@ const PriceBox = () => {
   return (
     <>
       {isLoading ? (
-        <MyLoading />
+        <MyLoading data-testid="price-index-myloading-el-1" />
       ) : (
         <Flex
           h={'100%'}
@@ -95,16 +95,20 @@ const PriceBox = () => {
           bg={`linear-gradient(to right, #F8F8FD00, #F7F7FF),url(/imgs/priceBg.svg)`}
           backgroundSize={'cover'}
           backgroundRepeat={'no-repeat'}
+          data-testid="price-index-flex-1"
         >
           {teamSubPlan?.standard?.teamId && (
             <Button
               ref={backButtonRef}
               variant={'transparentBase'}
               color={'primary.700'}
-              leftIcon={<MyIcon name={'core/workflow/undo'} w={4} />}
+              leftIcon={
+                <MyIcon name={'core/workflow/undo'} w={4} data-testid="price-index-icon-1" />
+              }
               onClick={handleBack}
               alignSelf={'flex-start'}
               mt={-8}
+              data-testid="price-index-back-btn"
             >
               {t('common:back')}
             </Button>
@@ -118,53 +122,69 @@ const PriceBox = () => {
               left={'1.5vw'}
               w={9}
               h={9}
-              icon={<MyIcon name={'core/workflow/undo'} w={4} />}
+              icon={<MyIcon name={'core/workflow/undo'} w={4} data-testid="price-index-icon-2" />}
               onClick={handleBack}
+              data-testid="price-index-back-icon-btn"
             />
           )}
 
           {/* standard sub */}
-          <VStack>
-            <Box fontWeight={'600'} color={'myGray.900'} fontSize={['24px', '36px']}>
+          <VStack data-testid="price-index-vstack-1">
+            <Box
+              fontWeight={'600'}
+              color={'myGray.900'}
+              fontSize={['24px', '36px']}
+              data-testid="price-index-box-1"
+            >
               {t('common:support.wallet.subscription.Sub plan')}
             </Box>
-            <Box fontWeight={'500'} color={'myGray.600'} fontSize={'md'}>
+            <Box
+              fontWeight={'500'}
+              color={'myGray.600'}
+              fontSize={'md'}
+              data-testid="price-index-box-2"
+            >
               {isWecomTeam
                 ? t('common:support.wallet.subscription.Sub plan tip wecom')
                 : t('common:support.wallet.subscription.Sub plan tip', {
                     title: feConfigs?.systemTitle
                   })}
             </Box>
-            <StandardPlan standardPlan={teamSubPlan?.standard} onPaySuccess={onPaySuccess} />
-            <HStack mt={8} color={'blue.700'} ml={8}>
-              <MyIcon name={'infoRounded'} w={'1rem'} />
-              <Box fontSize={'sm'} fontWeight={'500'}>
+            <StandardPlan
+              standardPlan={teamSubPlan?.standard}
+              onPaySuccess={onPaySuccess}
+              data-testid="price-index-standardplan-el-1"
+            />
+            <HStack mt={8} color={'blue.700'} ml={8} data-testid="price-index-hstack-1">
+              <MyIcon name={'infoRounded'} w={'1rem'} data-testid="price-index-icon-3" />
+              <Box fontSize={'sm'} fontWeight={'500'} data-testid="price-index-box-3">
                 {t('user:bill.standard_valid_tip')}
               </Box>
             </HStack>
           </VStack>
 
           {/* extra plan */}
-          <VStack mt={['40px', '100px']} mb={8}>
+          <VStack mt={['40px', '100px']} mb={8} data-testid="price-index-vstack-2">
             <Box
               id={'extra-plan'}
               fontWeight={'bold'}
               fontSize={['24px', '36px']}
               color={'myGray.900'}
+              data-testid="price-index-box-4"
             >
               {t('common:support.wallet.subscription.Extra plan')}
             </Box>
-            <Box mt={2} mb={8} color={'myGray.600'} fontSize={'md'}>
+            <Box mt={2} mb={8} color={'myGray.600'} fontSize={'md'} data-testid="price-index-box-5">
               {t('common:support.wallet.subscription.Extra plan tip')}
             </Box>
-            <ExtraPlan onPaySuccess={onPaySuccess} />
+            <ExtraPlan onPaySuccess={onPaySuccess} data-testid="price-index-extraplan-el-1" />
           </VStack>
 
           {/* points */}
-          <PointsCard />
+          <PointsCard data-testid="price-index-pointscard-card-1" />
 
           {/* question */}
-          <FAQ />
+          <FAQ data-testid="price-index-faq-el-1" />
         </Flex>
       )}
     </>

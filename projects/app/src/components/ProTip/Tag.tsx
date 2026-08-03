@@ -13,7 +13,9 @@ const ProTag = () => {
   const { i18n } = useTranslation();
   const { feConfigs } = useSystemStore();
 
-  return feConfigs?.isPlus ? null : <MyImage src={LangMap[i18n.language]} />;
+  return feConfigs?.isPlus ? null : (
+    <MyImage src={LangMap[i18n.language]} data-testid="pro-tip-tag-image-1" />
+  );
 };
 
 export default ProTag;

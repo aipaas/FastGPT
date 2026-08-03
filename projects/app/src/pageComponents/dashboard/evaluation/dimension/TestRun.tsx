@@ -178,15 +178,43 @@ const TestRun = ({
       maxW={['95vw', '1080px']}
       h={['90vh', '80vh']}
       isCentered
+      data-testid="dashboard-evaluation-dimension-test-run-modal-1"
     >
-      <Grid templateColumns="3fr 2fr" h="100%" gap={0} overflow="hidden">
+      <Grid
+        templateColumns="3fr 2fr"
+        h="100%"
+        gap={0}
+        overflow="hidden"
+        data-testid="dashboard-evaluation-dimension-test-run-grid-1"
+      >
         {/* 左侧 - 输入区域 */}
-        <Box display="flex" flexDirection="column" h="100%" overflow="hidden">
-          <Box flex="1" overflowY="auto" p={6} className={styles.scrollbar}>
-            <VStack spacing={4} align="stretch">
+        <Box
+          display="flex"
+          flexDirection="column"
+          h="100%"
+          overflow="hidden"
+          data-testid="dashboard-evaluation-dimension-test-run-box-1"
+        >
+          <Box
+            flex="1"
+            overflowY="auto"
+            p={6}
+            className={styles.scrollbar}
+            data-testid="dashboard-evaluation-dimension-test-run-box-2"
+          >
+            <VStack
+              spacing={4}
+              align="stretch"
+              data-testid="dashboard-evaluation-dimension-test-run-vstack-1"
+            >
               {/* 问题 */}
-              <Box>
-                <Text fontSize="md" fontWeight="medium" mb={3}>
+              <Box data-testid="dashboard-evaluation-dimension-test-run-box-3">
+                <Text
+                  fontSize="md"
+                  fontWeight="medium"
+                  mb={3}
+                  data-testid="dashboard-evaluation-dimension-test-run-text-1"
+                >
                   {t('dashboard_evaluation:question_label')}
                 </Text>
                 <Textarea
@@ -204,11 +232,16 @@ const TestRun = ({
                   onChange={(e) => setQuestion(e.target.value)}
                   placeholder={t('dashboard_evaluation:question_placeholder')}
                   minH="100px"
+                  data-testid="dashboard-evaluation-dimension-test-run-textarea-1"
                 />
               </Box>
 
               {/* 答案 */}
-              <Text fontSize="md" fontWeight="medium">
+              <Text
+                fontSize="md"
+                fontWeight="medium"
+                data-testid="dashboard-evaluation-dimension-test-run-text-2"
+              >
                 {t('dashboard_evaluation:answer_label')}
               </Text>
 
@@ -218,6 +251,7 @@ const TestRun = ({
                 value={referenceAnswer}
                 onChange={setReferenceAnswer}
                 placeholder={t('dashboard_evaluation:reference_answer_placeholder')}
+                data-testid="dashboard-evaluation-dimension-test-run-answertextarea-el-1"
               />
 
               {/* 实际回答 */}
@@ -226,19 +260,39 @@ const TestRun = ({
                 value={actualAnswer}
                 onChange={setActualAnswer}
                 placeholder={t('dashboard_evaluation:actual_answer_placeholder')}
+                data-testid="dashboard-evaluation-dimension-test-run-answertextarea-el-2"
               />
             </VStack>
           </Box>
         </Box>
 
         {/* 右侧 - 运行结果区域 */}
-        <Box display="flex" flexDirection="column" h="100%" overflow="hidden">
+        <Box
+          display="flex"
+          flexDirection="column"
+          h="100%"
+          overflow="hidden"
+          data-testid="dashboard-evaluation-dimension-test-run-box-4"
+        >
           {/* 运行结果标题和按钮 */}
-          <Flex justify="space-between" align="center" p={'18px 24px 8px 0'}>
-            <Text fontSize="md" fontWeight="medium">
+          <Flex
+            justify="space-between"
+            align="center"
+            p={'18px 24px 8px 0'}
+            data-testid="dashboard-evaluation-dimension-test-run-flex-1"
+          >
+            <Text
+              fontSize="md"
+              fontWeight="medium"
+              data-testid="dashboard-evaluation-dimension-test-run-text-3"
+            >
               {t('dashboard_evaluation:run_result_label')}
             </Text>
-            <Flex align="center" gap={2}>
+            <Flex
+              align="center"
+              gap={2}
+              data-testid="dashboard-evaluation-dimension-test-run-flex-2"
+            >
               <AIModelSelector
                 w={'180px'}
                 h={'32px'}
@@ -251,6 +305,7 @@ const TestRun = ({
                 onChange={(model) => {
                   setSelectedModel(model);
                 }}
+                data-testid="dashboard-evaluation-dimension-test-run-model-selector-1"
               />
               <Button
                 size="sm"
@@ -264,6 +319,7 @@ const TestRun = ({
                   !actualAnswer.trim() ||
                   !selectedModel
                 }
+                data-testid="dashboard-evaluation-dimension-test-run-start-run-btn"
               >
                 {t('dashboard_evaluation:start_run_button')}
               </Button>
@@ -271,7 +327,7 @@ const TestRun = ({
           </Flex>
 
           {/* 运行结果内容 */}
-          <Box flex="1" pr={6} pb={6}>
+          <Box flex="1" pr={6} pb={6} data-testid="dashboard-evaluation-dimension-test-run-box-5">
             {testResult && testResult.status !== 'running' && (
               <Box
                 h="100%"
@@ -282,17 +338,28 @@ const TestRun = ({
                 borderColor="myGray.200"
                 display="flex"
                 flexDirection="column"
+                data-testid="dashboard-evaluation-dimension-test-run-box-6"
               >
                 {/* 状态标识 */}
-                <Flex align="center" gap={2} mb={5}>
+                <Flex
+                  align="center"
+                  gap={2}
+                  mb={5}
+                  data-testid="dashboard-evaluation-dimension-test-run-flex-3"
+                >
                   <MyTag
                     showDot
                     colorSchema={statusInfo?.colorSchema as any}
                     type={'borderFill'}
                     h={'26px'}
                     p={'4px 12px'}
+                    data-testid="dashboard-evaluation-dimension-test-run-tag-1"
                   >
-                    <Flex fontWeight={'medium'} alignItems={'center'}>
+                    <Flex
+                      fontWeight={'medium'}
+                      alignItems={'center'}
+                      data-testid="dashboard-evaluation-dimension-test-run-flex-4"
+                    >
                       {statusInfo?.text}
                     </Flex>
                   </MyTag>
@@ -300,8 +367,12 @@ const TestRun = ({
 
                 {/* 分数显示 */}
                 {testResult.status === 'success' && (
-                  <Box mb={1}>
-                    <Text fontSize="sm" color="myGray.500">
+                  <Box mb={1} data-testid="dashboard-evaluation-dimension-test-run-box-7">
+                    <Text
+                      fontSize="sm"
+                      color="myGray.500"
+                      data-testid="dashboard-evaluation-dimension-test-run-text-4"
+                    >
                       {Number(testResult.score) * 100} {t('dashboard_evaluation:score_unit')}
                     </Text>
                   </Box>
@@ -309,8 +380,12 @@ const TestRun = ({
 
                 {/* 报错信息标题 */}
                 {testResult.status === 'error' && (
-                  <Box mb={1}>
-                    <Text fontSize="sm" color="red.500">
+                  <Box mb={1} data-testid="dashboard-evaluation-dimension-test-run-box-8">
+                    <Text
+                      fontSize="sm"
+                      color="red.500"
+                      data-testid="dashboard-evaluation-dimension-test-run-text-5"
+                    >
                       {t('dashboard_evaluation:error_info_label')}
                     </Text>
                   </Box>
@@ -324,6 +399,7 @@ const TestRun = ({
                   whiteSpace="pre-wrap"
                   overflowY="auto"
                   className={styles.scrollbar}
+                  data-testid="dashboard-evaluation-dimension-test-run-box-9"
                 >
                   {testResult.feedback || t('dashboard_evaluation:no_feedback_text')}
                 </Box>
@@ -337,6 +413,7 @@ const TestRun = ({
                 borderRadius="md"
                 border="1px solid"
                 borderColor="myGray.200"
+                data-testid="dashboard-evaluation-dimension-test-run-box-10"
               />
             )}
           </Box>

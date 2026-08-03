@@ -107,12 +107,13 @@ const SecretInputModal = ({
       title={t('workflow:tool_active_config')}
       onClose={onClose}
       w={'500px'}
+      data-testid="app-tool-secret-input-modal-modal-1"
     >
-      <ModalBody pt={6}>
-        <FormLabel mb={1} fontSize={'md'}>
+      <ModalBody pt={6} data-testid="app-tool-secret-input-modal-modal-body-1">
+        <FormLabel mb={1} fontSize={'md'} data-testid="app-tool-secret-input-modal-form-label-1">
           {t('common:secret_key')}
         </FormLabel>
-        <Box>
+        <Box data-testid="app-tool-secret-input-modal-box-1">
           <LeftRadio
             gap={2}
             defaultBg="white"
@@ -126,7 +127,7 @@ const SecretInputModal = ({
                       value: SystemToolSecretInputTypeEnum.system,
                       children:
                         configType === SystemToolSecretInputTypeEnum.system && hasCost ? (
-                          <Box>
+                          <Box data-testid="app-tool-secret-input-modal-box-2">
                             {isFolder ? (
                               <>
                                 <Flex
@@ -134,9 +135,19 @@ const SecretInputModal = ({
                                   cursor={'pointer'}
                                   onClick={onToggleSystemCost}
                                   _hover={{ color: 'primary.600' }}
+                                  data-testid="app-tool-secret-input-modal-flex-1"
                                 >
-                                  <MyIcon name={'common/info'} w={'1.1rem'} color={'primary.600'} />
-                                  <Box fontSize={'sm'} ml={2}>
+                                  <MyIcon
+                                    name={'common/info'}
+                                    w={'1.1rem'}
+                                    color={'primary.600'}
+                                    data-testid="app-tool-secret-input-modal-icon-1"
+                                  />
+                                  <Box
+                                    fontSize={'sm'}
+                                    ml={2}
+                                    data-testid="app-tool-secret-input-modal-box-3"
+                                  >
                                     {t('app:tool_active_system_config_price_desc_folder')}
                                   </Box>
                                   <MyIcon
@@ -148,12 +159,23 @@ const SecretInputModal = ({
                                     w={'1rem'}
                                     ml={'auto'}
                                     color={'myGray.500'}
+                                    data-testid="app-tool-secret-input-modal-icon-2"
                                   />
                                 </Flex>
                                 {isSystemCostOpen && (
-                                  <Box fontSize={'sm'} pl={6} mt={2}>
+                                  <Box
+                                    fontSize={'sm'}
+                                    pl={6}
+                                    mt={2}
+                                    data-testid="app-tool-secret-input-modal-box-4"
+                                  >
                                     {childTools.map((tool) => (
-                                      <Box key={tool.id} fontSize={'sm'} mb={1}>
+                                      <Box
+                                        key={tool.id}
+                                        fontSize={'sm'}
+                                        mb={1}
+                                        data-testid="app-tool-secret-input-modal-box-5"
+                                      >
                                         {t(tool.name as any)}:{' '}
                                         {t('app:plugin_cost_per_times', {
                                           cost: tool.systemKeyCost || 0
@@ -164,9 +186,17 @@ const SecretInputModal = ({
                                 )}
                               </>
                             ) : (
-                              <HStack>
-                                <MyIcon name={'common/info'} w={'1.1rem'} color={'primary.600'} />
-                                <Box fontSize={'sm'}>
+                              <HStack data-testid="app-tool-secret-input-modal-hstack-1">
+                                <MyIcon
+                                  name={'common/info'}
+                                  w={'1.1rem'}
+                                  color={'primary.600'}
+                                  data-testid="app-tool-secret-input-modal-icon-3"
+                                />
+                                <Box
+                                  fontSize={'sm'}
+                                  data-testid="app-tool-secret-input-modal-box-6"
+                                >
                                   {t('app:tool_active_system_config_price_desc', {
                                     price: secretCost
                                   })}
@@ -187,8 +217,11 @@ const SecretInputModal = ({
                     whiteSpace={'nowrap'}
                     fontSize={'sm'}
                     lineHeight={1}
+                    data-testid="app-tool-secret-input-modal-hstack-2"
                   >
-                    <Box>{t('app:manual_secret')}</Box>
+                    <Box data-testid="app-tool-secret-input-modal-box-7">
+                      {t('app:manual_secret')}
+                    </Box>
                     <HStack
                       spacing={1}
                       color={'primary.600'}
@@ -201,9 +234,16 @@ const SecretInputModal = ({
                         e.stopPropagation();
                         window.open(courseUrl, '_blank');
                       }}
+                      data-testid="app-tool-secret-input-modal-hstack-3"
                     >
-                      <MyIcon name={'book'} w={'14px'} />
-                      <Box fontSize={'sm'}>{t('app:secret_get_course')}</Box>
+                      <MyIcon
+                        name={'book'}
+                        w={'14px'}
+                        data-testid="app-tool-secret-input-modal-icon-4"
+                      />
+                      <Box fontSize={'sm'} data-testid="app-tool-secret-input-modal-box-8">
+                        {t('app:secret_get_course')}
+                      </Box>
                     </HStack>
                   </HStack>
                 ) : (
@@ -220,16 +260,39 @@ const SecretInputModal = ({
                         const showInput = !!value?.value || !value?.secret || editIndex === i;
 
                         return (
-                          <Box key={item.key} mb={inputList.length - 1 === i ? 2 : 5}>
-                            <Flex alignItems={'center'} mb={0.5}>
-                              <FormLabel required={item.required} color={'myGray.600'}>
+                          <Box
+                            key={item.key}
+                            mb={inputList.length - 1 === i ? 2 : 5}
+                            data-testid="app-tool-secret-input-modal-box-9"
+                          >
+                            <Flex
+                              alignItems={'center'}
+                              mb={0.5}
+                              data-testid="app-tool-secret-input-modal-flex-2"
+                            >
+                              <FormLabel
+                                required={item.required}
+                                color={'myGray.600'}
+                                data-testid="app-tool-secret-input-modal-form-label-2"
+                              >
                                 {t(item.label as any)}
                               </FormLabel>
-                              {item.description && <QuestionTip label={item.description} />}
-                              <Box flex={'1 0 0'} />
+                              {item.description && (
+                                <QuestionTip
+                                  label={item.description}
+                                  data-testid="app-tool-secret-input-modal-question-tip-1"
+                                />
+                              )}
+                              <Box
+                                flex={'1 0 0'}
+                                data-testid="app-tool-secret-input-modal-box-10"
+                              />
                             </Flex>
                             {item.inputType === 'secret' ? (
-                              <Flex alignItems={'center'}>
+                              <Flex
+                                alignItems={'center'}
+                                data-testid="app-tool-secret-input-modal-flex-3"
+                              >
                                 {showInput ? (
                                   <Input
                                     bg={'myGray.50'}
@@ -237,6 +300,7 @@ const SecretInputModal = ({
                                     {...register(inputKey, {
                                       required: item.required
                                     })}
+                                    data-testid="app-tool-secret-input-modal-input-el-1"
                                   />
                                 ) : (
                                   <>
@@ -251,17 +315,28 @@ const SecretInputModal = ({
                                       alignItems={'center'}
                                       gap={1}
                                       mr={1}
+                                      data-testid="app-tool-secret-input-modal-flex-4"
                                     >
-                                      <MyIcon name="checkCircle" w={'16px'} color={'primary.600'} />
+                                      <MyIcon
+                                        name="checkCircle"
+                                        w={'16px'}
+                                        color={'primary.600'}
+                                        data-testid="app-tool-secret-input-modal-check-circle-icon"
+                                      />
                                       <Box
                                         fontSize={'sm'}
                                         fontWeight={'medium'}
                                         color={'primary.600'}
+                                        data-testid="app-tool-secret-input-modal-box-11"
                                       >
                                         {t('common:had_auth_value')}
                                       </Box>
                                     </Flex>
-                                    <IconButton name="edit" onClick={() => setEditIndex(i)} />
+                                    <IconButton
+                                      name="edit"
+                                      onClick={() => setEditIndex(i)}
+                                      data-testid="app-tool-secret-input-modal-icon-btn-1"
+                                    />
                                   </>
                                 )}
                               </Flex>
@@ -293,6 +368,7 @@ const SecretInputModal = ({
                                       bg={'myGray.50'}
                                       list={item.list}
                                       isInvalid={!!error}
+                                      data-testid="app-tool-secret-input-modal-inputrender-input-1"
                                     />
                                   );
                                 }}
@@ -310,11 +386,20 @@ const SecretInputModal = ({
           />
         </Box>
       </ModalBody>
-      <ModalFooter>
-        <Button mr={4} variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter data-testid="app-tool-secret-input-modal-modal-footer-1">
+        <Button
+          mr={4}
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="app-tool-secret-input-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
-        <Button variant={'primary'} onClick={handleSubmit(onSubmit)}>
+        <Button
+          variant={'primary'}
+          onClick={handleSubmit(onSubmit)}
+          data-testid="app-tool-secret-input-modal-submit-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

@@ -25,7 +25,12 @@ const SandboxFilesPreview = ({ files }: { files: SandboxFileItem[] }) => {
     [files]
   );
 
-  return <FilesBlock files={items} />;
+  return (
+    <FilesBlock
+      files={items}
+      data-testid="core-chat-components-sandbox-files-preview-filesblock-el-1"
+    />
+  );
 };
 
 export default React.memo(SandboxFilesPreview);

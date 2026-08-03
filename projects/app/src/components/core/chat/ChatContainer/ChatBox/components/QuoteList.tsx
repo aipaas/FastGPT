@@ -106,6 +106,7 @@ const QuoteList = React.memo(function QuoteList({
           _notLast={{ mb: 2 }}
           _hover={{ '& .hover-data': { display: 'flex' } }}
           bg={i % 2 === 0 ? 'white' : 'myWhite.500'}
+          data-testid="core-chat-chat-container-chat-box-components-quote-list-box-"
         >
           <QuoteItem
             quoteItem={item}
@@ -113,6 +114,7 @@ const QuoteList = React.memo(function QuoteList({
             canEditData={showRouteToDatasetDetail}
             canEditDataset={showRouteToDatasetDetail}
             {...RawSourceBoxProps}
+            data-testid="core-chat-chat-container-chat-box-components-quote-list-quot"
           />
         </Box>
       ))}

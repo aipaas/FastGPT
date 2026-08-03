@@ -67,7 +67,14 @@ const AppSelect = ({
           fontSize={'sm'}
           px={3}
           outline={'none'}
-          rightIcon={<MyIcon name={'core/chat/chevronDown'} w="1rem" color={'myGray.500'} />}
+          rightIcon={
+            <MyIcon
+              name={'core/chat/chevronDown'}
+              w="1rem"
+              color={'myGray.500'}
+              data-testid="select-app-select-icon-1"
+            />
+          }
           iconSpacing={2}
           h={h || 'auto'}
           _active={{
@@ -78,15 +85,22 @@ const AppSelect = ({
           }}
           borderColor={'myGray.200'}
         >
-          <Flex w={'100%'} alignItems={'center'} gap={2}>
-            {currentApp && <Avatar src={currentApp.avatar} w={5} borderRadius={'sm'} />}
+          <Flex w={'100%'} alignItems={'center'} gap={2} data-testid="select-app-select-flex-1">
+            {currentApp && (
+              <Avatar
+                src={currentApp.avatar}
+                w={5}
+                borderRadius={'sm'}
+                data-testid="select-app-select-avatar-1"
+              />
+            )}
             {currentApp?.name || placeholder || t('common:Select_App')}
           </Flex>
         </Button>
       }
     >
       {({ onClose }) => (
-        <Box minH={'200px'}>
+        <Box minH={'200px'} data-testid="select-app-select-box-1">
           <SelectOneResource
             maxH={'60vh'}
             value={value}
@@ -97,6 +111,7 @@ const AppSelect = ({
               onClose();
             }}
             server={getAppList}
+            data-testid="select-app-select-selectoneresource-select-1"
           />
         </Box>
       )}

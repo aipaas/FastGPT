@@ -50,15 +50,30 @@ const FeedbackModal = ({
       onClose={onClose}
       iconSrc="/imgs/modal/badAnswer.svg"
       title={t('common:core.chat.Feedback Modal')}
+      data-testid="core-chat-chat-container-chat-box-components-feedback-modal-"
     >
-      <ModalBody>
-        <Textarea ref={ref} rows={10} placeholder={t('common:core.chat.Feedback Modal Tip')} />
+      <ModalBody data-testid="core-chat-chat-container-chat-box-components-feedback-m-2">
+        <Textarea
+          ref={ref}
+          rows={10}
+          placeholder={t('common:core.chat.Feedback Modal Tip')}
+          data-testid="core-chat-chat-container-chat-box-components-feedback-m-3"
+        />
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={2} onClick={onClose}>
+      <ModalFooter data-testid="core-chat-chat-container-chat-box-components-feedback-m-4">
+        <Button
+          variant={'whiteBase'}
+          mr={2}
+          onClick={onClose}
+          data-testid="core-chat-chat-container-chat-box-components-feedback-m-5"
+        >
           {t('common:Close')}
         </Button>
-        <Button isLoading={isLoading} onClick={runAsync}>
+        <Button
+          isLoading={isLoading}
+          onClick={runAsync}
+          data-testid="core-chat-chat-container-chat-box-components-feedback-m-6"
+        >
           {t('common:core.chat.Feedback Submit')}
         </Button>
       </ModalFooter>

@@ -63,13 +63,19 @@ const TagsEditModal = ({ onClose }: { onClose: () => void }) => {
       onClose={onClose}
       iconSrc="/imgs/workflow/ai.svg"
       title={t('common:core.app.Team tags')}
+      data-testid="app-detail-tags-edit-modal-modal-1"
     >
-      <ModalBody>
-        <Box mb={3} fontWeight="semibold">
+      <ModalBody data-testid="app-detail-tags-edit-modal-modal-body-1">
+        <Box mb={3} fontWeight="semibold" data-testid="app-detail-tags-edit-modal-box-1">
           {t('common:team_tag')}
         </Box>
-        <Menu closeOnSelect={false}>
-          <MenuButton className="menu-btn" maxHeight={'250'} w={'100%'}>
+        <Menu closeOnSelect={false} data-testid="app-detail-tags-edit-modal-menu-1">
+          <MenuButton
+            className="menu-btn"
+            maxHeight={'250'}
+            w={'100%'}
+            data-testid="app-detail-tags-edit-modal-menu-btn-1"
+          >
             <Flex
               alignItems={'center'}
               borderWidth={'1px'}
@@ -80,22 +86,31 @@ const TagsEditModal = ({ onClose }: { onClose: () => void }) => {
               flexWrap={'wrap'}
               minH={'50px'}
               gap={3}
+              data-testid="app-detail-tags-edit-modal-flex-1"
             >
               {teamTags.map((item, index) => {
                 const key: string = item?.key;
                 if (selectedTags.indexOf(key as never) > -1) {
                   return (
-                    <Tag key={index} size={'md'} colorScheme="blue" borderRadius="full">
-                      <TagLabel>{item.label}</TagLabel>
-                      <TagCloseButton />
+                    <Tag
+                      key={index}
+                      size={'md'}
+                      colorScheme="blue"
+                      borderRadius="full"
+                      data-testid="app-detail-tags-edit-modal-tag-1"
+                    >
+                      <TagLabel data-testid="app-detail-tags-edit-modal-taglabel-label-1">
+                        {item.label}
+                      </TagLabel>
+                      <TagCloseButton data-testid="app-detail-tags-edit-modal-tagclosebutton-btn-1" />
                     </Tag>
                   );
                 }
               })}
             </Flex>
           </MenuButton>
-          <MenuList>
-            <Box px={2}>
+          <MenuList data-testid="app-detail-tags-edit-modal-menu-list-1">
+            <Box px={2} data-testid="app-detail-tags-edit-modal-box-2">
               <Input
                 m={'auto'}
                 placeholder={t('common:core.app.Search team tags')}
@@ -103,9 +118,15 @@ const TagsEditModal = ({ onClose }: { onClose: () => void }) => {
                 onChange={(e) => {
                   setSearchKey(e.target.value);
                 }}
+                data-testid="app-detail-tags-edit-modal-input-1"
               />
             </Box>
-            <Box maxH={'300px'} overflow={'auto'} mt={1}>
+            <Box
+              maxH={'300px'}
+              overflow={'auto'}
+              mt={1}
+              data-testid="app-detail-tags-edit-modal-box-3"
+            >
               <MenuOptionGroup
                 defaultValue={selectedTags}
                 type="checkbox"
@@ -113,6 +134,7 @@ const TagsEditModal = ({ onClose }: { onClose: () => void }) => {
                   //@ts-ignore
                   setSelectedTags(e);
                 }}
+                data-testid="app-detail-tags-edit-modal-menuoptiongroup-menu-1"
               >
                 {filterTeamTags.map((item) => {
                   return (
@@ -121,6 +143,7 @@ const TagsEditModal = ({ onClose }: { onClose: () => void }) => {
                       value={item.key}
                       borderRadius={'md'}
                       _hover={{ bg: 'myGray.100' }}
+                      data-testid="app-detail-tags-edit-modal-menuitemoption-menu-1"
                     >
                       {item?.label}
                     </MenuItemOption>
@@ -131,11 +154,20 @@ const TagsEditModal = ({ onClose }: { onClose: () => void }) => {
           </MenuList>
         </Menu>
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-tags-edit-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="app-detail-tags-edit-modal-close-btn"
+        >
           {t('common:Close')}
         </Button>
-        <Button isLoading={btnLoading} onClick={(e) => saveSubmitSuccess()}>
+        <Button
+          isLoading={btnLoading}
+          onClick={(e) => saveSubmitSuccess()}
+          data-testid="app-detail-tags-edit-modal-btn-1"
+        >
           {t('common:Save')}
         </Button>
       </ModalFooter>

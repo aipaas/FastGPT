@@ -13,6 +13,7 @@ type Props<T = string> = Omit<BoxProps, 'onChange'> & {
   iconSize?: string;
   labelSize?: string;
   iconGap?: number;
+  testIdPrefix?: string;
 };
 
 const FillRowTabs = (
@@ -25,6 +26,7 @@ const FillRowTabs = (
     iconSize = '18px',
     labelSize = 'sm',
     iconGap = 2,
+    testIdPrefix,
     ...props
   }: Props,
   ref: React.Ref<HTMLDivElement>
@@ -47,6 +49,7 @@ const FillRowTabs = (
       {list.map((item) => (
         <HStack
           key={item.value}
+          data-testid={testIdPrefix ? `${testIdPrefix}-${item.value}` : undefined}
           flex={'1 0 0'}
           alignItems={'center'}
           justifyContent={'center'}

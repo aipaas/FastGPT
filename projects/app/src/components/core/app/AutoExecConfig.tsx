@@ -25,12 +25,25 @@ const AutoExecConfig = ({
     : t('common:core.app.whisper.Close');
 
   return (
-    <Flex alignItems={'center'}>
-      <MyIcon name={'core/app/simpleMode/autoExec'} mr={2} w={'20px'} />
-      <FormLabel color={'myGray.600'}>{t('app:auto_execute')}</FormLabel>
-      <ChatFunctionTip type={'autoExec'} />
-      <Box flex={1} />
-      <MyTooltip label={t('common:core.app.Config_auto_execute')}>
+    <Flex alignItems={'center'} data-testid="core-app-auto-exec-config-flex-1">
+      <MyIcon
+        name={'core/app/simpleMode/autoExec'}
+        mr={2}
+        w={'20px'}
+        data-testid="core-app-auto-exec-config-icon-1"
+      />
+      <FormLabel color={'myGray.600'} data-testid="core-app-auto-exec-config-form-label-1">
+        {t('app:auto_execute')}
+      </FormLabel>
+      <ChatFunctionTip
+        type={'autoExec'}
+        data-testid="core-app-auto-exec-config-chatfunctiontip-el-1"
+      />
+      <Box flex={1} data-testid="core-app-auto-exec-config-box-1" />
+      <MyTooltip
+        label={t('common:core.app.Config_auto_execute')}
+        data-testid="core-app-auto-exec-config-tooltip-1"
+      >
         <Button
           variant={'transparentBase'}
           iconSpacing={1}
@@ -38,6 +51,7 @@ const AutoExecConfig = ({
           mr={'-5px'}
           onClick={onOpen}
           color={'myGray.600'}
+          data-testid="core-app-auto-exec-config-open-btn"
         >
           {formLabel}
         </Button>
@@ -47,10 +61,17 @@ const AutoExecConfig = ({
         iconSrc="core/app/simpleMode/autoExec"
         isOpen={isOpen}
         onClose={onClose}
+        data-testid="core-app-auto-exec-config-modal-1"
       >
-        <ModalBody>
-          <Flex justifyContent={'space-between'} alignItems={'center'}>
-            <FormLabel flex={'0 0 100px'}>{t('app:open_auto_execute')}</FormLabel>
+        <ModalBody data-testid="core-app-auto-exec-config-modal-body-1">
+          <Flex
+            justifyContent={'space-between'}
+            alignItems={'center'}
+            data-testid="core-app-auto-exec-config-flex-2"
+          >
+            <FormLabel flex={'0 0 100px'} data-testid="core-app-auto-exec-config-form-label-2">
+              {t('app:open_auto_execute')}
+            </FormLabel>
             <Switch
               isChecked={isOpenAutoExec}
               onChange={(e) => {
@@ -59,11 +80,14 @@ const AutoExecConfig = ({
                   open: e.target.checked
                 });
               }}
+              data-testid="core-app-auto-exec-config-switch-1"
             />
           </Flex>
           {isOpenAutoExec && (
-            <Box mt={4}>
-              <FormLabel mb={1}>{t('common:core.app.schedule.Default prompt')}</FormLabel>
+            <Box mt={4} data-testid="core-app-auto-exec-config-box-2">
+              <FormLabel mb={1} data-testid="core-app-auto-exec-config-form-label-3">
+                {t('common:core.app.schedule.Default prompt')}
+              </FormLabel>
               <Textarea
                 value={defaultPrompt}
                 rows={8}
@@ -75,6 +99,7 @@ const AutoExecConfig = ({
                     defaultPrompt: e.target.value
                   });
                 }}
+                data-testid="core-app-auto-exec-config-textarea-1"
               />
             </Box>
           )}

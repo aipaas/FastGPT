@@ -52,14 +52,24 @@ const EditorContent = ({
 
       if (content.startsWith('blob:') && language === 'image') {
         return (
-          <Box h="full" overflow="auto">
-            <MyPhotoView src={content} alt={name} maxW="100%" objectFit="contain" />
+          <Box
+            h="full"
+            overflow="auto"
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-components-"
+          >
+            <MyPhotoView
+              src={content}
+              alt={name}
+              maxW="100%"
+              objectFit="contain"
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-2"
+            />
           </Box>
         );
       }
       if (content.startsWith('blob:') && language === 'audio') {
         return (
-          <Center h="full">
+          <Center h="full" data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-3">
             <audio controls src={content}>
               Your browser does not support the audio element.
             </audio>
@@ -68,7 +78,7 @@ const EditorContent = ({
       }
       if (content.startsWith('blob:') && language === 'video') {
         return (
-          <Center h="full">
+          <Center h="full" data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-4">
             <video controls src={content} style={{ maxWidth: '100%', maxHeight: '100%' }}>
               Your browser does not support the video element.
             </video>
@@ -82,16 +92,34 @@ const EditorContent = ({
       const { language, content } = activeFile;
       if (language === 'markdown') {
         return (
-          <Box h="full" overflowY="auto" bg="white">
-            <Markdown source={content} />
+          <Box
+            h="full"
+            overflowY="auto"
+            bg="white"
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-5"
+          >
+            <Markdown
+              source={content}
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-6"
+            />
           </Box>
         );
       }
       if (language === 'svg') {
         const svgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`;
         return (
-          <Box h="full" overflow="auto">
-            <MyPhotoView src={svgUri} alt={activeFile.name} maxW="100%" objectFit="contain" />
+          <Box
+            h="full"
+            overflow="auto"
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-7"
+          >
+            <MyPhotoView
+              src={svgUri}
+              alt={activeFile.name}
+              maxW="100%"
+              objectFit="contain"
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-8"
+            />
           </Box>
         );
       }
@@ -138,6 +166,7 @@ const EditorContent = ({
             scheduleAutoSave(activeFilePath, value);
           }
         }}
+        data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-9"
       />
     );
   };
@@ -153,6 +182,7 @@ const EditorContent = ({
       bg={'white'}
       minH={0}
       h="100%"
+      data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-10"
     >
       <Flex
         align="center"
@@ -161,11 +191,21 @@ const EditorContent = ({
         mt={'-3px'}
         pb={'9px'}
         mb={3}
+        data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-11"
       >
-        <Box fontSize="20px" fontWeight="500" color="black">
+        <Box
+          fontSize="20px"
+          fontWeight="500"
+          color="black"
+          data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-12"
+        >
           {activeFile?.name || ''}
         </Box>
-        <Flex align="center" gap={2}>
+        <Flex
+          align="center"
+          gap={2}
+          data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-13"
+        >
           {getSupportsPreviewToggle(activeFile?.language) && (
             <FillRowTabs
               list={[
@@ -177,12 +217,20 @@ const EditorContent = ({
               py="1"
               px="2"
               fontSize="xs"
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-14"
             />
           )}
         </Flex>
       </Flex>
 
-      <Box flex={1} overflow="hidden" position="relative" zIndex={1} minH={0}>
+      <Box
+        flex={1}
+        overflow="hidden"
+        position="relative"
+        zIndex={1}
+        minH={0}
+        data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-15"
+      >
         {renderFileContent()}
       </Box>
     </Flex>

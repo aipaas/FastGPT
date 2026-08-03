@@ -122,13 +122,37 @@ const ConnectDatabaseConfig = () => {
   };
 
   return (
-    <Box w="full" maxW="800px" mx="auto" p={2}>
+    <Box
+      w="full"
+      maxW="800px"
+      mx="auto"
+      p={2}
+      data-testid="dataset-detail-import-components-connect-database-form-box-1"
+    >
       {/* Edit Mode Warning Banner */}
       {isEditMode && (
-        <Alert status="warning" borderRadius="md" mb={4} py={3} px={4} bgColor={'yellow.50'}>
-          <HStack>
-            <MyIcon name="common/info" w={4} h={4} color="yellow.500"></MyIcon>
-            <Text color="myGray.600" fontSize="sm">
+        <Alert
+          status="warning"
+          borderRadius="md"
+          mb={4}
+          py={3}
+          px={4}
+          bgColor={'yellow.50'}
+          data-testid="dataset-detail-import-components-connect-database-form-alert"
+        >
+          <HStack data-testid="dataset-detail-import-components-connect-database-form-hstac">
+            <MyIcon
+              name="common/info"
+              w={4}
+              h={4}
+              color="yellow.500"
+              data-testid="dataset-detail-import-components-connect-database-form-commo"
+            ></MyIcon>
+            <Text
+              color="myGray.600"
+              fontSize="sm"
+              data-testid="dataset-detail-import-components-connect-database-form-text-"
+            >
               {t('dataset:edit_database_warning')}
             </Text>
           </HStack>
@@ -136,23 +160,43 @@ const ConnectDatabaseConfig = () => {
       )}
 
       {/* Form */}
-      <VStack spacing={6} align="stretch">
+      <VStack
+        spacing={6}
+        align="stretch"
+        data-testid="dataset-detail-import-components-connect-database-form-vstac"
+      >
         {/* Database Type */}
-        <Box>
-          <FormLabel required fontSize="14px" fontWeight="medium" color="myGray.900" mb={4}>
+        <Box data-testid="dataset-detail-import-components-connect-database-form-box-2">
+          <FormLabel
+            required
+            fontSize="14px"
+            fontWeight="medium"
+            color="myGray.900"
+            mb={4}
+            data-testid="dataset-detail-import-components-connect-database-form-form-"
+          >
             {t('dataset:database_type')}
           </FormLabel>
           {isEditMode ? (
-            <Box>
-              <Flex alignItems="center">
+            <Box data-testid="dataset-detail-import-components-connect-database-form-box-3">
+              <Flex
+                alignItems="center"
+                data-testid="dataset-detail-import-components-connect-database-form-flex-"
+              >
                 <MyIcon
                   name={currentTypeConfig?.icon as any}
                   w="16px"
                   h="16px"
                   mr={1}
                   flexShrink={0}
+                  data-testid="dataset-detail-import-components-connect-database-form-icon-"
                 />
-                <Text fontSize="sm" color="#24282C" lineHeight="20px">
+                <Text
+                  fontSize="sm"
+                  color="#24282C"
+                  lineHeight="20px"
+                  data-testid="dataset-detail-import-components-connect-database-form--2"
+                >
                   {currentTypeConfig?.name}
                 </Text>
               </Flex>
@@ -166,6 +210,7 @@ const ConnectDatabaseConfig = () => {
                   value={field.value as DatabaseTypeEnum}
                   onChange={handleDatabaseTypeChange}
                   isDisabled={isEditMode}
+                  data-testid="dataset-detail-import-connect-database-form-tab-1"
                 />
               )}
             />
@@ -173,8 +218,12 @@ const ConnectDatabaseConfig = () => {
         </Box>
 
         {/* Database Host */}
-        <Box>
-          <FormLabel required mb={1}>
+        <Box data-testid="dataset-detail-import-components-connect-database-form-box-4">
+          <FormLabel
+            required
+            mb={1}
+            data-testid="dataset-detail-import-components-connect-database-form--9"
+          >
             {t('dataset:database_host')}
           </FormLabel>
           <Box
@@ -183,8 +232,12 @@ const ConnectDatabaseConfig = () => {
                 display: 'block'
               }
             }}
+            data-testid="dataset-detail-import-components-connect-database-form-box-5"
           >
-            <MyTooltip label={t('dataset:database_host_tooltip')}>
+            <MyTooltip
+              label={t('dataset:database_host_tooltip')}
+              data-testid="dataset-detail-import-components-connect-database-form-toolt"
+            >
               <Input
                 placeholder={t('dataset:host_placeholder')}
                 isInvalid={Boolean(errors.host)}
@@ -195,14 +248,19 @@ const ConnectDatabaseConfig = () => {
                     return res === true ? true : false;
                   }
                 })}
+                data-testid="dataset-detail-import-components-connect-database-form-input"
               />
             </MyTooltip>
           </Box>
         </Box>
 
         {/* Port */}
-        <Box>
-          <FormLabel required mb={1}>
+        <Box data-testid="dataset-detail-import-components-connect-database-form-box-6">
+          <FormLabel
+            required
+            mb={1}
+            data-testid="dataset-detail-import-components-connect-database-form--3"
+          >
             {t('dataset:port')}
           </FormLabel>
           <Box
@@ -211,12 +269,14 @@ const ConnectDatabaseConfig = () => {
                 display: 'block'
               }
             }}
+            data-testid="dataset-detail-import-components-connect-database-form-box-7"
           >
             <MyTooltip
               label={t('dataset:database_host_port_tip', {
                 min: PORT_RANGE[0],
                 max: PORT_RANGE[1]
               })}
+              data-testid="dataset-detail-import-components-connect-database-form--10"
             >
               <Input
                 type="number"
@@ -228,6 +288,7 @@ const ConnectDatabaseConfig = () => {
                   max: PORT_RANGE[1],
                   valueAsNumber: true
                 })}
+                data-testid="dataset-detail-import-components-connect-database-form--4"
               />
             </MyTooltip>
             {errors.port?.message}
@@ -235,11 +296,18 @@ const ConnectDatabaseConfig = () => {
         </Box>
 
         {/* Database Name / Oracle ServiceName */}
-        <Box>
-          <FormLabel required mb={1}>
+        <Box data-testid="dataset-detail-import-components-connect-database-form-box-8">
+          <FormLabel
+            required
+            mb={1}
+            data-testid="dataset-detail-import-components-connect-database-form--11"
+          >
             {t('dataset:database_name')}
             {currentTypeConfig?.databaseTooltipKey && (
-              <QuestionTip label={t(currentTypeConfig.databaseTooltipKey)} />
+              <QuestionTip
+                label={t(currentTypeConfig.databaseTooltipKey)}
+                data-testid="dataset-detail-import-components-connect-database-form-quest"
+              />
             )}
           </FormLabel>
           <Input
@@ -252,12 +320,17 @@ const ConnectDatabaseConfig = () => {
             {...register('database', {
               required: true
             })}
+            data-testid="dataset-detail-import-components-connect-database-form--15"
           />
         </Box>
 
         {/* Username */}
-        <Box>
-          <FormLabel required mb={1}>
+        <Box data-testid="dataset-detail-import-components-connect-database-form-box-9">
+          <FormLabel
+            required
+            mb={1}
+            data-testid="dataset-detail-import-components-connect-database-form--5"
+          >
             {t('dataset:database_username')}
           </FormLabel>
           <Input
@@ -265,12 +338,17 @@ const ConnectDatabaseConfig = () => {
             {...register('user', {
               required: true
             })}
+            data-testid="dataset-detail-import-components-connect-database-form--19"
           />
         </Box>
 
         {/* Password */}
-        <Box>
-          <FormLabel required mb={1}>
+        <Box data-testid="dataset-detail-import-components-connect-database-form--12">
+          <FormLabel
+            required
+            mb={1}
+            data-testid="dataset-detail-import-components-connect-database-form--6"
+          >
             {t('dataset:database_password')}
           </FormLabel>
           <MyInput
@@ -283,6 +361,7 @@ const ConnectDatabaseConfig = () => {
                     name={showPassword ? 'visible' : 'invisible'}
                     w={4}
                     h={4}
+                    data-testid="dataset-detail-import-components-connect-database-form--13"
                   ></MyIcon>
                 </>
               )
@@ -298,11 +377,15 @@ const ConnectDatabaseConfig = () => {
 
         {/* Schema - for PostgreSQL, MSSQL, Oracle */}
         {currentTypeConfig?.hasSchema && (
-          <Box>
-            <FormLabel mb={1}>
+          <Box data-testid="dataset-detail-import-components-connect-database-form--16">
+            <FormLabel
+              mb={1}
+              data-testid="dataset-detail-import-components-connect-database-form--7"
+            >
               {t('dataset:database_schema')}
               <QuestionTip
                 label={t(currentTypeConfig?.schemaTooltipKey || 'dataset:database_schema_tooltip')}
+                data-testid="dataset-detail-import-components-connect-database-form--14"
               />
             </FormLabel>
             <Input
@@ -312,15 +395,23 @@ const ConnectDatabaseConfig = () => {
                 ) || ''
               }
               {...register('schema')}
+              data-testid="dataset-detail-import-components-connect-database-form--21"
             />
           </Box>
         )}
 
         {/* Connection Pool Size */}
-        <Box>
-          <FormLabel required mb={1}>
+        <Box data-testid="dataset-detail-import-components-connect-database-form--20">
+          <FormLabel
+            required
+            mb={1}
+            data-testid="dataset-detail-import-components-connect-database-form--8"
+          >
             {t('dataset:connection_pool_size')}
-            <QuestionTip label={t('dataset:connection_pool_size_tooltip')} />
+            <QuestionTip
+              label={t('dataset:connection_pool_size_tooltip')}
+              data-testid="dataset-detail-import-components-connect-database-form--17"
+            />
           </FormLabel>
           <Box
             css={{
@@ -328,8 +419,12 @@ const ConnectDatabaseConfig = () => {
                 display: 'block'
               }
             }}
+            data-testid="dataset-detail-import-components-connect-database-form--22"
           >
-            <MyTooltip label={t('dataset:connection_pool_range_tip')}>
+            <MyTooltip
+              label={t('dataset:connection_pool_range_tip')}
+              data-testid="dataset-detail-import-components-connect-database-form--18"
+            >
               <Input
                 type="number"
                 placeholder="20"
@@ -341,6 +436,7 @@ const ConnectDatabaseConfig = () => {
                   valueAsNumber: true,
                   validate: (value) => Number.isInteger(value)
                 })}
+                data-testid="dataset-detail-import-components-connect-database-form--23"
               />
             </MyTooltip>
           </Box>
@@ -352,6 +448,7 @@ const ConnectDatabaseConfig = () => {
           beforeSubmit={handleSubmit}
           onSuccess={handleSuccess}
           originalConfig={defaultValues}
+          data-testid="dataset-detail-import-components-connect-database-form-formb"
         />
       </VStack>
     </Box>

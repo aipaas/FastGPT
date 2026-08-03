@@ -196,16 +196,33 @@ const DatasetParamsModal = ({
     () => (
       <>
         {showModelTitle && (
-          <HStack fontSize={'md'} alignItems={'center'} fontWeight={'medium'} mb={4}>
-            <Box w={'3px'} h={'14px'} borderRadius={'13px'} bg={'primary.600'} />
-            <Box color="myGray.900" fontSize="16px" fontWeight="500">
+          <HStack
+            fontSize={'md'}
+            alignItems={'center'}
+            fontWeight={'medium'}
+            mb={4}
+            data-testid="core-app-dataset-params-modal-hstack-1"
+          >
+            <Box
+              w={'3px'}
+              h={'14px'}
+              borderRadius={'13px'}
+              bg={'primary.600'}
+              data-testid="core-app-dataset-params-modal-box-1"
+            />
+            <Box
+              color="myGray.900"
+              fontSize="16px"
+              fontWeight="500"
+              data-testid="core-app-dataset-params-modal-box-2"
+            >
               {t('common:core.app.workflow.search_knowledge.database')}
             </Box>
           </HStack>
         )}
         {hasDatabaseKnowledge && (
-          <Flex mb={2} alignItems={'center'}>
-            <FormLabel>
+          <Flex mb={2} alignItems={'center'} data-testid="core-app-dataset-params-modal-flex-1">
+            <FormLabel data-testid="core-app-dataset-params-modal-form-label-1">
               {t('common:search_model')}
               <QuestionTip
                 ml={0.5}
@@ -216,9 +233,10 @@ const DatasetParamsModal = ({
                     {t('common:search_model_tip')}
                   </>
                 }
+                data-testid="core-app-dataset-params-modal-question-tip-1"
               />
             </FormLabel>
-            <Box flex={['1 0 0', '0 0 380px']}>
+            <Box flex={['1 0 0', '0 0 380px']} data-testid="core-app-dataset-params-modal-box-3">
               <SelectAiModel
                 value={generateSqlModelWatch}
                 flex={1}
@@ -228,16 +246,34 @@ const DatasetParamsModal = ({
                 onChange={(e) => {
                   setValue(NodeInputKeyEnum.generateSqlModelId, e);
                 }}
+                data-testid="core-app-dataset-params-modal-selectaimodel-select-1"
               />
             </Box>
           </Flex>
         )}
         {showModelTitle && (
           <>
-            <Divider mt={6} mb={6} />
-            <HStack fontSize={'md'} alignItems={'center'} fontWeight={'medium'} mb={4}>
-              <Box w={'3px'} h={'14px'} borderRadius={'13px'} bg={'primary.600'} />
-              <Box color="myGray.900" fontSize="16px" fontWeight="500">
+            <Divider mt={6} mb={6} data-testid="core-app-dataset-params-modal-divider-1" />
+            <HStack
+              fontSize={'md'}
+              alignItems={'center'}
+              fontWeight={'medium'}
+              mb={4}
+              data-testid="core-app-dataset-params-modal-hstack-2"
+            >
+              <Box
+                w={'3px'}
+                h={'14px'}
+                borderRadius={'13px'}
+                bg={'primary.600'}
+                data-testid="core-app-dataset-params-modal-box-4"
+              />
+              <Box
+                color="myGray.900"
+                fontSize="16px"
+                fontWeight="500"
+                data-testid="core-app-dataset-params-modal-box-5"
+              >
                 {t('common:other_knowledge_base')}
               </Box>
             </HStack>
@@ -257,12 +293,22 @@ const DatasetParamsModal = ({
 
   const embeddingModelFormItem = useMemo(
     () => (
-      <HStack mb={3}>
-        <HStack spacing={1} flex={'0 0 100px'} color={'myGray.700'}>
-          <Box fontSize={'sm'}>{t('common:core.ai.model.Vector Model')}</Box>
-          <QuestionTip label={t('app:smart_customer_service_embedding_model_tip')} />
+      <HStack mb={3} data-testid="core-app-dataset-params-modal-hstack-3">
+        <HStack
+          spacing={1}
+          flex={'0 0 100px'}
+          color={'myGray.700'}
+          data-testid="core-app-dataset-params-modal-hstack-4"
+        >
+          <Box fontSize={'sm'} data-testid="core-app-dataset-params-modal-box-6">
+            {t('common:core.ai.model.Vector Model')}
+          </Box>
+          <QuestionTip
+            label={t('app:smart_customer_service_embedding_model_tip')}
+            data-testid="core-app-dataset-params-modal-question-tip-2"
+          />
         </HStack>
-        <Box flex={'1 0 0'}>
+        <Box flex={'1 0 0'} data-testid="core-app-dataset-params-modal-box-7">
           <SelectAiModel
             bg={'myGray.50'}
             h={'36px'}
@@ -276,6 +322,7 @@ const DatasetParamsModal = ({
             onChange={(val) => {
               setValue(NodeInputKeyEnum.datasetSearchEmbeddingModelId, val);
             }}
+            data-testid="core-app-dataset-params-modal-selectaimodel-select-2"
           />
         </Box>
       </HStack>
@@ -289,8 +336,14 @@ const DatasetParamsModal = ({
       onClose={onClose}
       title={t('common:core.dataset.search.Dataset Search Params')}
       w={['90vw', '550px']}
+      data-testid="core-app-dataset-params-modal-modal-1"
     >
-      <ModalBody flex={'auto'} overflow={'auto'} px={[4, 10]}>
+      <ModalBody
+        flex={'auto'}
+        overflow={'auto'}
+        px={[4, 10]}
+        data-testid="core-app-dataset-params-modal-modal-body-1"
+      >
         {renderHeader}
         {hasOtherKnowledge && (
           <>
@@ -322,7 +375,7 @@ const DatasetParamsModal = ({
               onChange={setCurrentTabType}
             />
             {currentTabType === SearchSettingTabEnum.searchMode && (
-              <Box mt={3}>
+              <Box mt={3} data-testid="core-app-dataset-params-modal-box-8">
                 <LeftRadio<`${DatasetSearchModeEnum}`>
                   py={2.5}
                   gridGap={4}
@@ -345,22 +398,49 @@ const DatasetParamsModal = ({
                       desc: t('common:core.dataset.search.mode.mixedRecall desc'),
                       value: DatasetSearchModeEnum.mixedRecall,
                       children: searchModeWatch === DatasetSearchModeEnum.mixedRecall && (
-                        <Box mt={3}>
+                        <Box mt={3} data-testid="core-app-dataset-params-modal-box-9">
                           {embeddingModelFormItem}
-                          <HStack justifyContent={'space-between'}>
-                            <Flex alignItems={'center'}>
-                              <Box fontSize={'sm'} color={'myGray.900'}>
+                          <HStack
+                            justifyContent={'space-between'}
+                            data-testid="core-app-dataset-params-modal-hstack-5"
+                          >
+                            <Flex
+                              alignItems={'center'}
+                              data-testid="core-app-dataset-params-modal-flex-2"
+                            >
+                              <Box
+                                fontSize={'sm'}
+                                color={'myGray.900'}
+                                data-testid="core-app-dataset-params-modal-box-10"
+                              >
                                 {t('common:core.dataset.search.mode.embedding')}
                               </Box>
-                              <Box ml={1} fontSize={'xs'} color={'myGray.500'}>
+                              <Box
+                                ml={1}
+                                fontSize={'xs'}
+                                color={'myGray.500'}
+                                data-testid="core-app-dataset-params-modal-box-11"
+                              >
                                 {embeddingWeightWatch}
                               </Box>
                             </Flex>
-                            <Flex alignItems={'center'}>
-                              <Box fontSize={'sm'} color={'myGray.900'}>
+                            <Flex
+                              alignItems={'center'}
+                              data-testid="core-app-dataset-params-modal-flex-3"
+                            >
+                              <Box
+                                fontSize={'sm'}
+                                color={'myGray.900'}
+                                data-testid="core-app-dataset-params-modal-box-12"
+                              >
                                 {t('common:core.dataset.search.score.fullText')}
                               </Box>
-                              <Box ml={1} fontSize={'xs'} color={'myGray.500'}>
+                              <Box
+                                ml={1}
+                                fontSize={'xs'}
+                                color={'myGray.500'}
+                                data-testid="core-app-dataset-params-modal-box-13"
+                              >
                                 {fullTextWeightWatch}
                               </Box>
                             </Flex>
@@ -373,15 +453,27 @@ const DatasetParamsModal = ({
                             onChange={(e) => {
                               setValue('embeddingWeight', Number(e.toFixed(2)));
                             }}
+                            data-testid="core-app-dataset-params-modal-slider-1"
                           >
-                            <SliderTrack bg={'#F9518E'}>
-                              <SliderFilledTrack bg={'#3370FF'} />
+                            <SliderTrack
+                              bg={'#F9518E'}
+                              data-testid="core-app-dataset-params-modal-slidertrack-el-1"
+                            >
+                              <SliderFilledTrack
+                                bg={'#3370FF'}
+                                data-testid="core-app-dataset-params-modal-sliderfilledtrack-el-1"
+                              />
                             </SliderTrack>
-                            <SliderThumb boxShadow={'none'} bg={'none'}>
+                            <SliderThumb
+                              boxShadow={'none'}
+                              bg={'none'}
+                              data-testid="core-app-dataset-params-modal-sliderthumb-el-1"
+                            >
                               <MyIcon
                                 transform={'translateY(10px)'}
                                 name={'sliderTag'}
                                 w={'1rem'}
+                                data-testid="core-app-dataset-params-modal-icon-1"
                               />
                             </SliderThumb>
                           </Slider>
@@ -396,27 +488,51 @@ const DatasetParamsModal = ({
                 />
                 {/* Rerank */}
                 <>
-                  <HStack mt={6} justifyContent={'space-between'}>
-                    <FormLabel>
+                  <HStack
+                    mt={6}
+                    justifyContent={'space-between'}
+                    data-testid="core-app-dataset-params-modal-hstack-6"
+                  >
+                    <FormLabel data-testid="core-app-dataset-params-modal-form-label-2">
                       {t('common:core.dataset.search.ReRank')}
-                      <QuestionTip ml={0.5} label={t('common:core.dataset.search.ReRank desc')} />
+                      <QuestionTip
+                        ml={0.5}
+                        label={t('common:core.dataset.search.ReRank desc')}
+                        data-testid="core-app-dataset-params-modal-question-tip-3"
+                      />
                     </FormLabel>
                     {!showReRank ? (
-                      <Box color={'myGray.500'} fontSize={'sm'}>
+                      <Box
+                        color={'myGray.500'}
+                        fontSize={'sm'}
+                        data-testid="core-app-dataset-params-modal-box-14"
+                      >
                         {t('common:core.ai.Not deploy rerank model')}
                       </Box>
                     ) : (
-                      <Switch {...register('usingReRank')} />
+                      <Switch
+                        {...register('usingReRank')}
+                        data-testid="core-app-dataset-params-modal-switch-el-1"
+                      />
                     )}
                   </HStack>
                   {usingReRankWatch && (
                     <>
                       {/* 新增的重排方式选择 */}
-                      <HStack mt={3} justifyContent={'space-between'}>
-                        <Box fontSize={'sm'} flex={'0 0 100px'} color={'myGray.700'}>
+                      <HStack
+                        mt={3}
+                        justifyContent={'space-between'}
+                        data-testid="core-app-dataset-params-modal-hstack-7"
+                      >
+                        <Box
+                          fontSize={'sm'}
+                          flex={'0 0 100px'}
+                          color={'myGray.700'}
+                          data-testid="core-app-dataset-params-modal-box-15"
+                        >
                           {t('common:rerank_method')}
                         </Box>
-                        <Box flex={'1 0 0'}>
+                        <Box flex={'1 0 0'} data-testid="core-app-dataset-params-modal-box-16">
                           <MySelect
                             bg={'myGray.50'}
                             h={'36px'}
@@ -436,14 +552,24 @@ const DatasetParamsModal = ({
                             onChange={(val) => {
                               setValue('rerankMethod', val);
                             }}
+                            data-testid="core-app-dataset-params-modal-select-1"
                           />
                         </Box>
                       </HStack>
-                      <HStack mt={3} justifyContent={'space-between'}>
-                        <Box fontSize={'sm'} flex={'0 0 100px'} color={'myGray.700'}>
+                      <HStack
+                        mt={3}
+                        justifyContent={'space-between'}
+                        data-testid="core-app-dataset-params-modal-hstack-8"
+                      >
+                        <Box
+                          fontSize={'sm'}
+                          flex={'0 0 100px'}
+                          color={'myGray.700'}
+                          data-testid="core-app-dataset-params-modal-box-17"
+                        >
                           {t('common:rerank_weight')}
                         </Box>
-                        <Box flex={'1 0 0'}>
+                        <Box flex={'1 0 0'} data-testid="core-app-dataset-params-modal-box-18">
                           <InputSlider
                             min={0.1}
                             max={1}
@@ -455,14 +581,20 @@ const DatasetParamsModal = ({
                                 Number(val.toFixed(2))
                               );
                             }}
+                            data-testid="core-app-dataset-params-modal-inputslider-input-1"
                           />
                         </Box>
                       </HStack>
-                      <HStack mt={3}>
-                        <Box fontSize={'sm'} flex={'0 0 100px'} color={'myGray.700'}>
+                      <HStack mt={3} data-testid="core-app-dataset-params-modal-hstack-9">
+                        <Box
+                          fontSize={'sm'}
+                          flex={'0 0 100px'}
+                          color={'myGray.700'}
+                          data-testid="core-app-dataset-params-modal-box-19"
+                        >
                           {t('common:model.type.reRank')}
                         </Box>
-                        <Box flex={'1 0 0'}>
+                        <Box flex={'1 0 0'} data-testid="core-app-dataset-params-modal-box-20">
                           <SelectAiModel
                             bg={'myGray.50'}
                             h={'36px'}
@@ -471,6 +603,7 @@ const DatasetParamsModal = ({
                             onChange={(val) => {
                               setValue(NodeInputKeyEnum.datasetSearchRerankModelId, val);
                             }}
+                            data-testid="core-app-dataset-params-modal-selectaimodel-select-3"
                           />
                         </Box>
                       </HStack>
@@ -480,14 +613,27 @@ const DatasetParamsModal = ({
               </Box>
             )}
             {currentTabType === SearchSettingTabEnum.limit && (
-              <Box pt={5}>
+              <Box pt={5} data-testid="core-app-dataset-params-modal-box-21">
                 {limit !== undefined && (
-                  <Box display={['block', 'flex']}>
-                    <Flex flex={'0 0 120px'} alignItems={'center'} mb={[5, 0]}>
-                      <FormLabel>{t('common:max_quote_tokens')}</FormLabel>
-                      <QuestionTip label={t('common:max_quote_tokens_tips')} />
+                  <Box
+                    display={['block', 'flex']}
+                    data-testid="core-app-dataset-params-modal-box-22"
+                  >
+                    <Flex
+                      flex={'0 0 120px'}
+                      alignItems={'center'}
+                      mb={[5, 0]}
+                      data-testid="core-app-dataset-params-modal-flex-4"
+                    >
+                      <FormLabel data-testid="core-app-dataset-params-modal-form-label-3">
+                        {t('common:max_quote_tokens')}
+                      </FormLabel>
+                      <QuestionTip
+                        label={t('common:max_quote_tokens_tips')}
+                        data-testid="core-app-dataset-params-modal-question-tip-4"
+                      />
                     </Flex>
-                    <Box flex={'1 0 0'}>
+                    <Box flex={'1 0 0'} data-testid="core-app-dataset-params-modal-box-23">
                       {maxTokens ? (
                         <InputSlider
                           min={100}
@@ -498,6 +644,7 @@ const DatasetParamsModal = ({
                             setValue(NodeInputKeyEnum.datasetMaxTokens, val);
                             setRefresh(!refresh);
                           }}
+                          data-testid="core-app-dataset-params-modal-inputslider-input-2"
                         />
                       ) : (
                         <MyNumberInput
@@ -507,17 +654,33 @@ const DatasetParamsModal = ({
                           step={100}
                           register={register}
                           name={NodeInputKeyEnum.datasetMaxTokens}
+                          data-testid="core-app-dataset-params-modal-num-input-1"
                         />
                       )}
                     </Box>
                   </Box>
                 )}
-                <Box display={['block', 'flex']} mt={[6, 10]} mb={4}>
-                  <Flex flex={'0 0 120px'} alignItems={'center'} mb={[5, 0]}>
-                    <FormLabel>{t('common:min_similarity')}</FormLabel>
-                    <QuestionTip label={t('common:min_similarity_tip')} />
+                <Box
+                  display={['block', 'flex']}
+                  mt={[6, 10]}
+                  mb={4}
+                  data-testid="core-app-dataset-params-modal-box-24"
+                >
+                  <Flex
+                    flex={'0 0 120px'}
+                    alignItems={'center'}
+                    mb={[5, 0]}
+                    data-testid="core-app-dataset-params-modal-flex-5"
+                  >
+                    <FormLabel data-testid="core-app-dataset-params-modal-form-label-4">
+                      {t('common:min_similarity')}
+                    </FormLabel>
+                    <QuestionTip
+                      label={t('common:min_similarity_tip')}
+                      data-testid="core-app-dataset-params-modal-question-tip-5"
+                    />
                   </Flex>
-                  <Box flex={'1 0 0'}>
+                  <Box flex={'1 0 0'} data-testid="core-app-dataset-params-modal-box-25">
                     {showSimilarity ? (
                       <InputSlider
                         min={0}
@@ -528,9 +691,14 @@ const DatasetParamsModal = ({
                           setValue(NodeInputKeyEnum.datasetSimilarity, val);
                           setRefresh(!refresh);
                         }}
+                        data-testid="core-app-dataset-params-modal-inputslider-input-3"
                       />
                     ) : (
-                      <Box color={'myGray.500'} fontSize={'sm'}>
+                      <Box
+                        color={'myGray.500'}
+                        fontSize={'sm'}
+                        data-testid="core-app-dataset-params-modal-box-26"
+                      >
                         {t('common:core.dataset.search.No support similarity')}
                       </Box>
                     )}
@@ -539,23 +707,48 @@ const DatasetParamsModal = ({
               </Box>
             )}
             {currentTabType === SearchSettingTabEnum.queryExtension && (
-              <Box>
-                <Box transform={'translateY(-5px)'} fontSize={'xs'} color={'myGray.500'}>
+              <Box data-testid="core-app-dataset-params-modal-box-27">
+                <Box
+                  transform={'translateY(-5px)'}
+                  fontSize={'xs'}
+                  color={'myGray.500'}
+                  data-testid="core-app-dataset-params-modal-box-28"
+                >
                   {t('common:core.dataset.Query extension intro')}
                 </Box>
-                <Flex mt={3} alignItems={'center'}>
-                  <FormLabel flex={'1 0 0'}>
+                <Flex
+                  mt={3}
+                  alignItems={'center'}
+                  data-testid="core-app-dataset-params-modal-flex-6"
+                >
+                  <FormLabel
+                    flex={'1 0 0'}
+                    data-testid="core-app-dataset-params-modal-form-label-5"
+                  >
                     {t('common:core.dataset.search.Using query extension')}
                   </FormLabel>
-                  <Switch {...register('datasetSearchUsingExtensionQuery')} />
+                  <Switch
+                    {...register('datasetSearchUsingExtensionQuery')}
+                    data-testid="core-app-dataset-params-modal-switch-el-2"
+                  />
                 </Flex>
                 {datasetSearchUsingCfrForm === true && (
                   <>
-                    <Flex mt={4} alignItems={'center'}>
-                      <FormLabel flex={['0 0 80px', '1 0 0']}>
+                    <Flex
+                      mt={4}
+                      alignItems={'center'}
+                      data-testid="core-app-dataset-params-modal-flex-7"
+                    >
+                      <FormLabel
+                        flex={['0 0 80px', '1 0 0']}
+                        data-testid="core-app-dataset-params-modal-form-label-6"
+                      >
                         {t('common:core.ai.Model')}
                       </FormLabel>
-                      <Box flex={['1 0 0', '0 0 300px']}>
+                      <Box
+                        flex={['1 0 0', '0 0 300px']}
+                        data-testid="core-app-dataset-params-modal-box-29"
+                      >
                         <SelectAiModel
                           width={'100%'}
                           value={queryExtensionModel}
@@ -563,26 +756,32 @@ const DatasetParamsModal = ({
                           onChange={(val: any) => {
                             setValue(NodeInputKeyEnum.datasetSearchExtensionModelId, val);
                           }}
+                          data-testid="core-app-dataset-params-modal-selectaimodel-select-4"
                         />
                       </Box>
                     </Flex>
-                    <Box mt={3}>
-                      <Flex alignItems={'center'}>
-                        <FormLabel>
+                    <Box mt={3} data-testid="core-app-dataset-params-modal-box-30">
+                      <Flex
+                        alignItems={'center'}
+                        data-testid="core-app-dataset-params-modal-flex-8"
+                      >
+                        <FormLabel data-testid="core-app-dataset-params-modal-form-label-7">
                           {t('common:core.app.edit.Query extension background prompt')}
                         </FormLabel>
                         <QuestionTip
                           ml={1}
                           label={t('common:core.app.edit.Query extension background tip')}
+                          data-testid="core-app-dataset-params-modal-question-tip-6"
                         ></QuestionTip>
                       </Flex>
-                      <Box mt={1}>
+                      <Box mt={1} data-testid="core-app-dataset-params-modal-box-31">
                         <MyTextarea
                           autoHeight
                           minH={150}
                           maxH={300}
                           placeholder={t('common:core.module.QueryExtension.placeholder')}
                           {...register('datasetSearchExtensionBg')}
+                          data-testid="core-app-dataset-params-modal-mytextarea-el-1"
                         />
                       </Box>
                     </Box>
@@ -593,8 +792,13 @@ const DatasetParamsModal = ({
           </>
         )}
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="core-app-dataset-params-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="core-app-dataset-params-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
@@ -602,6 +806,7 @@ const DatasetParamsModal = ({
             onClose();
             handleSubmit(onSuccess)();
           }}
+          data-testid="core-app-dataset-params-modal-btn-1"
         >
           {t('common:Confirm')}
         </Button>

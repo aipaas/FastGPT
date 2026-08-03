@@ -89,7 +89,12 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
 
   return (
     <>
-      <Flex justify={'space-between'} align={'center'} pb={'1rem'}>
+      <Flex
+        justify={'space-between'}
+        align={'center'}
+        pb={'1rem'}
+        data-testid="account-team-group-manage-index-flex-1"
+      >
         {Tabs}
         {userInfo?.team.permission.hasManagePer && (
           <Button
@@ -97,46 +102,84 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
             size="md"
             borderRadius={'md'}
             ml={3}
-            leftIcon={<MyIcon name="support/permission/collaborator" w={'14px'} />}
+            leftIcon={
+              <MyIcon
+                name="support/permission/collaborator"
+                w={'14px'}
+                data-testid="account-team-group-manage-index-supportpermissionc-icon"
+              />
+            }
             onClick={onOpenGroupInfo}
+            data-testid="account-team-group-manage-index-open-group-info-btn"
           >
             {t('user:team.group.create')}
           </Button>
         )}
       </Flex>
 
-      <MyBox flex={'1 0 0'} overflow={'auto'} isLoading={isLoadingGroups}>
-        <TableContainer overflow={'unset'} fontSize={'sm'}>
-          <Table overflow={'unset'}>
-            <Thead>
-              <Tr bg={'white !important'}>
-                <Th bg="myGray.100" borderLeftRadius="6px">
+      <MyBox
+        flex={'1 0 0'}
+        overflow={'auto'}
+        isLoading={isLoadingGroups}
+        data-testid="account-team-group-manage-index-box-1"
+      >
+        <TableContainer
+          overflow={'unset'}
+          fontSize={'sm'}
+          data-testid="account-team-group-manage-index-table-container-1"
+        >
+          <Table overflow={'unset'} data-testid="account-team-group-manage-index-table-1">
+            <Thead data-testid="account-team-group-manage-index-thead-1">
+              <Tr bg={'white !important'} data-testid="account-team-group-manage-index-tr-1">
+                <Th
+                  bg="myGray.100"
+                  borderLeftRadius="6px"
+                  data-testid="account-team-group-manage-index-th-1"
+                >
                   {t('account_team:group_name')}
                 </Th>
-                <Th bg="myGray.100">{t('account_team:owner')}</Th>
-                <Th bg="myGray.100">{t('account_team:member')}</Th>
-                <Th bg="myGray.100" borderRightRadius="6px">
+                <Th bg="myGray.100" data-testid="account-team-group-manage-index-th-2">
+                  {t('account_team:owner')}
+                </Th>
+                <Th bg="myGray.100" data-testid="account-team-group-manage-index-th-3">
+                  {t('account_team:member')}
+                </Th>
+                <Th
+                  bg="myGray.100"
+                  borderRightRadius="6px"
+                  data-testid="account-team-group-manage-index-th-4"
+                >
                   {t('common:Action')}
                 </Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="account-team-group-manage-index-tbody-1">
               {groups?.map((group) => (
-                <Tr key={group._id} overflow={'unset'}>
-                  <Td>
+                <Tr
+                  key={group._id}
+                  overflow={'unset'}
+                  data-testid="account-team-group-manage-index-tr-2"
+                >
+                  <Td data-testid="account-team-group-manage-index-td-1">
                     <MemberTag
                       name={
                         group.name === DefaultGroupName ? userInfo?.team.teamName ?? '' : group.name
                       }
                       avatar={group.avatar}
+                      data-testid="account-team-group-manage-index-membertag-el-1"
                     />
                   </Td>
-                  <Td>
-                    <MemberTag name={group.owner?.name} avatar={group.owner?.avatar} />
+                  <Td data-testid="account-team-group-manage-index-td-2">
+                    <MemberTag
+                      name={group.owner?.name}
+                      avatar={group.owner?.avatar}
+                      data-testid="account-team-group-manage-index-membertag-el-2"
+                    />
                   </Td>
-                  <Td>
+                  <Td data-testid="account-team-group-manage-index-td-3">
                     <MyTooltip
                       label={group.permission?.hasManagePer ? t('account_team:manage_member') : ''}
+                      data-testid="account-team-group-manage-index-tooltip-1"
                     >
                       <Box
                         {...(group.permission?.hasManagePer
@@ -145,18 +188,25 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                               onClick: () => onManageMember(group)
                             }
                           : {})}
+                        data-testid="account-team-group-manage-index-box-1-1"
                       >
                         <AvatarGroup
                           avatars={group?.members.map((v) => v.avatar)}
                           total={group.count}
+                          data-testid="account-team-group-manage-index-avatar-group-1"
                         />
                       </Box>
                     </MyTooltip>
                   </Td>
-                  <Td>
+                  <Td data-testid="account-team-group-manage-index-td-4">
                     {group.permission?.hasManagePer && (
                       <MyMenu
-                        Button={<IconButton name={'more'} />}
+                        Button={
+                          <IconButton
+                            name={'more'}
+                            data-testid="account-team-group-manage-index-iconbutton-el-1"
+                          />
+                        }
                         menuList={[
                           {
                             children: [
@@ -199,6 +249,7 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                             ]
                           }
                         ]}
+                        data-testid="account-team-group-manage-index-mymenu-menu-1"
                       />
                     )}
                   </Td>
@@ -209,7 +260,7 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
         </TableContainer>
       </MyBox>
 
-      <ConfirmDeleteGroupModal />
+      <ConfirmDeleteGroupModal data-testid="account-team-group-manage-index-confirmdeletegroupmodal-m" />
 
       {isOpenGroupInfo && (
         <GroupInfoModal
@@ -219,6 +270,7 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
             onCloseGroupInfo();
             setEditGroup(undefined);
           }}
+          data-testid="account-team-group-manage-index-groupinfomodal-modal-1"
         />
       )}
       {isOpenChangeOwner && editGroup && (
@@ -226,6 +278,7 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
           group={editGroup}
           onClose={onCloseChangeOwner}
           onSuccess={refetchGroups}
+          data-testid="account-team-group-manage-index-changeownermodal-modal-1"
         />
       )}
 
@@ -237,6 +290,7 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
             setEditGroup(undefined);
           }}
           onSuccess={refetchGroups}
+          data-testid="account-team-group-manage-index-groupmanagemember-group-1"
         />
       )}
     </>

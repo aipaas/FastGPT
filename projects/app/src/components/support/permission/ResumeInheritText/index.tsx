@@ -28,9 +28,21 @@ const ResumeInherit = ({
         spacing={2}
         align={'center'}
         {...props}
+        data-testid="support-permission-resume-inherit-text-index-hstack-1"
       >
-        <MyIcon name={'common/info'} w={'16px'} flexShrink={0} color={'#1464CC'} mt={'1px'} />
-        <Box fontSize={'12px'} color={'#1464CC'}>
+        <MyIcon
+          name={'common/info'}
+          w={'16px'}
+          flexShrink={0}
+          color={'#1464CC'}
+          mt={'1px'}
+          data-testid="support-permission-resume-inherit-text-index-icon-1"
+        />
+        <Box
+          fontSize={'12px'}
+          color={'#1464CC'}
+          data-testid="support-permission-resume-inherit-text-index-box-1"
+        >
           {t('common:permission.No InheritPermission')}
           <Box
             as={'span'}
@@ -51,12 +63,13 @@ const ResumeInherit = ({
                 customContent: t('common:permission.Resume InheritPermission Confirm')
               })();
             }}
+            data-testid="support-permission-resume-inherit-text-index-box-2"
           >
             {t('common:click_to_resume')}
           </Box>
         </Box>
       </HStack>
-      <CommonConfirmModal />
+      <CommonConfirmModal data-testid="support-permission-resume-inherit-text-index-commonconfirm" />
     </>
   ) : null;
 };

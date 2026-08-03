@@ -26,7 +26,14 @@ const ImportantInform = ({
   );
 
   return (
-    <Box position={'fixed'} top={'3%'} left={'50%'} transform={'translateX(-50%)'} zIndex={99999}>
+    <Box
+      position={'fixed'}
+      top={'3%'}
+      left={'50%'}
+      transform={'translateX(-50%)'}
+      zIndex={99999}
+      data-testid="support-user-inform-important-inform-box-1"
+    >
       {informs.map((inform) => (
         <Flex
           key={inform._id}
@@ -41,6 +48,7 @@ const ImportantInform = ({
           minW={['200px', '400px']}
           alignItems={'flex-start'}
           mb={3}
+          data-testid="support-user-inform-important-inform-flex-1"
         >
           <MyIcon
             name={'support/user/informLight'}
@@ -49,8 +57,9 @@ const ImportantInform = ({
             mr={2}
             mt={'2px'}
             color="blue.600"
+            data-testid="support-user-inform-important-inform-icon-1"
           />
-          <Box flex={'1 0 0'}>
+          <Box flex={'1 0 0'} data-testid="support-user-inform-important-inform-box-2">
             <Box
               fontWeight="bold"
               fontSize="16px"
@@ -58,6 +67,7 @@ const ImportantInform = ({
               letterSpacing="0.15px"
               fontFamily="'PingFang SC', sans-serif"
               color=" #24282C"
+              data-testid="support-user-inform-important-inform-box-3"
             >
               {inform.title}
             </Box>
@@ -69,8 +79,12 @@ const ImportantInform = ({
               fontFamily="'PingFang SC', sans-serif"
               fontWeight="400"
               color="#24282C"
+              data-testid="support-user-inform-important-inform-box-4"
             >
-              <Markdown source={inform?.content} />
+              <Markdown
+                source={inform?.content}
+                data-testid="support-user-inform-important-inform-markdown-1"
+              />
             </Box>
           </Box>
           <Box
@@ -82,8 +96,9 @@ const ImportantInform = ({
               backgroundColor: 'rgba(17, 24, 36, 0.05)'
             }}
             onClick={() => onClickClose(inform._id)}
+            data-testid="support-user-inform-important-inform-box-5"
           >
-            <CloseIcon w={'12px'} />
+            <CloseIcon w={'12px'} data-testid="support-user-inform-important-inform-close-icon-1" />
           </Box>
         </Flex>
       ))}

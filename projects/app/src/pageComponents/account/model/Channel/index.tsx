@@ -97,35 +97,55 @@ const ChannelTable = () => {
   return (
     <>
       {isRoot && (
-        <Flex alignItems={'center'} mb={4}>
-          <Box flex={1} />
+        <Flex alignItems={'center'} mb={4} data-testid="account-model-channel-index-flex-1">
+          <Box flex={1} data-testid="account-model-channel-index-box-1" />
           <Button
             h={'36px'}
             variant={'whiteBase'}
             mr={2}
             onClick={() => setEditChannel(defaultChannel)}
+            data-testid="account-model-channel-index-btn-1"
           >
             {t('account_model:create_channel')}
           </Button>
         </Flex>
       )}
-      <MyBox flex={'1 0 0'} h={0} isLoading={isLoading}>
-        <TableContainer h={'100%'} overflowY={'auto'} fontSize={'sm'}>
-          <Table>
-            <Thead>
-              <Tr>
-                <Th>ID</Th>
-                <Th>{t('account_model:channel_name')}</Th>
-                <Th>{t('account_model:channel_type')}</Th>
-                <Th>{t('account_model:channel_status')}</Th>
-                <Th>
-                  {t('account_model:channel_priority')}
-                  <QuestionTip label={t('account_model:channel_priority_tip')} />
+      <MyBox
+        flex={'1 0 0'}
+        h={0}
+        isLoading={isLoading}
+        data-testid="account-model-channel-index-box-1-1"
+      >
+        <TableContainer
+          h={'100%'}
+          overflowY={'auto'}
+          fontSize={'sm'}
+          data-testid="account-model-channel-index-table-container-1"
+        >
+          <Table data-testid="account-model-channel-index-table-1">
+            <Thead data-testid="account-model-channel-index-thead-1">
+              <Tr data-testid="account-model-channel-index-tr-1">
+                <Th data-testid="account-model-channel-index-th-1">ID</Th>
+                <Th data-testid="account-model-channel-index-th-2">
+                  {t('account_model:channel_name')}
                 </Th>
-                <Th></Th>
+                <Th data-testid="account-model-channel-index-th-3">
+                  {t('account_model:channel_type')}
+                </Th>
+                <Th data-testid="account-model-channel-index-th-4">
+                  {t('account_model:channel_status')}
+                </Th>
+                <Th data-testid="account-model-channel-index-th-5">
+                  {t('account_model:channel_priority')}
+                  <QuestionTip
+                    label={t('account_model:channel_priority_tip')}
+                    data-testid="account-model-channel-index-question-tip-1"
+                  />
+                </Th>
+                <Th data-testid="account-model-channel-index-th-6"></Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="account-model-channel-index-tbody-1">
               {channelList.map((item) => {
                 const channelProvider = channelProviders[item.type];
                 const providerData = aiproxyChannels.find(
@@ -135,25 +155,36 @@ const ChannelTable = () => {
                   avatar: 'model/huggingface'
                 };
                 return (
-                  <Tr key={item.id} _hover={{ bg: 'myGray.100' }}>
-                    <Td>{item.id}</Td>
-                    <Td>{item.name}</Td>
-                    <Td>
-                      <HStack>
-                        <Avatar src={providerData.avatar} w={'1rem'} />
-                        <Box>{parseI18nString(providerData.name, i18n.language)}</Box>
+                  <Tr
+                    key={item.id}
+                    _hover={{ bg: 'myGray.100' }}
+                    data-testid="account-model-channel-index-tr-2"
+                  >
+                    <Td data-testid="account-model-channel-index-td-1">{item.id}</Td>
+                    <Td data-testid="account-model-channel-index-td-2">{item.name}</Td>
+                    <Td data-testid="account-model-channel-index-td-3">
+                      <HStack data-testid="account-model-channel-index-hstack-1">
+                        <Avatar
+                          src={providerData.avatar}
+                          w={'1rem'}
+                          data-testid="account-model-channel-index-avatar-1"
+                        />
+                        <Box data-testid="account-model-channel-index-box-2">
+                          {parseI18nString(providerData.name, i18n.language)}
+                        </Box>
                       </HStack>
                     </Td>
-                    <Td>
+                    <Td data-testid="account-model-channel-index-td-4">
                       <MyTag
                         colorSchema={ChannelStautsMap[item.status]?.colorSchema as any}
                         type="borderFill"
+                        data-testid="account-model-channel-index-tag-1"
                       >
                         {t(ChannelStautsMap[item.status]?.label as any) ||
                           t('account_model:channel_status_unknown')}
                       </MyTag>
                     </Td>
-                    <Td>
+                    <Td data-testid="account-model-channel-index-td-5">
                       <MyNumberInput
                         defaultValue={item.priority || 1}
                         min={1}
@@ -170,9 +201,10 @@ const ChannelTable = () => {
                             priority: val
                           });
                         }}
+                        data-testid="account-model-channel-index-num-input-1"
                       />
                     </Td>
-                    <Td>
+                    <Td data-testid="account-model-channel-index-td-6">
                       <MyMenu
                         menuList={[
                           {
@@ -230,7 +262,13 @@ const ChannelTable = () => {
                             ]
                           }
                         ]}
-                        Button={<MyIconButton icon={'more'} />}
+                        Button={
+                          <MyIconButton
+                            icon={'more'}
+                            data-testid="account-model-channel-index-myiconbutton-el-1"
+                          />
+                        }
+                        data-testid="account-model-channel-index-mymenu-menu-1"
                       />
                     </Td>
                   </Tr>
@@ -246,12 +284,17 @@ const ChannelTable = () => {
           defaultConfig={editChannel}
           onClose={() => setEditChannel(undefined)}
           onSuccess={refreshChannelList}
+          data-testid="account-model-channel-index-editchannelmodal-modal-1"
         />
       )}
       {!!modelTestData && (
-        <ModelTest {...modelTestData} onClose={() => setTestModelData(undefined)} />
+        <ModelTest
+          {...modelTestData}
+          onClose={() => setTestModelData(undefined)}
+          data-testid="account-model-channel-index-modeltest-el-1"
+        />
       )}
-      <ConfirmModal />
+      <ConfirmModal data-testid="account-model-channel-index-confirm-modal-1" />
     </>
   );
 };

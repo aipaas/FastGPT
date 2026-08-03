@@ -98,17 +98,26 @@ const ChatFunctionTip = ({ type }: { type: `${FnTypeEnum}` }) => {
       maxW={'420px'}
       ml={1}
       label={
-        <Box pt={2}>
-          <Flex alignItems={'flex-start'}>
-            <MyImage src={data.icon} w={'36px'} alt={''} />
-            <Box ml={3}>
-              <Box fontWeight="bold">{data.title}</Box>
-              <Box fontSize={'xs'} color={'myGray.500'}>
+        <Box pt={2} data-testid="core-app-tip-box-1">
+          <Flex alignItems={'flex-start'} data-testid="core-app-tip-flex-1">
+            <MyImage src={data.icon} w={'36px'} alt={''} data-testid="core-app-tip-image-1" />
+            <Box ml={3} data-testid="core-app-tip-box-2">
+              <Box fontWeight="bold" data-testid="core-app-tip-box-3">
+                {data.title}
+              </Box>
+              <Box fontSize={'xs'} color={'myGray.500'} data-testid="core-app-tip-box-4">
                 {data.desc}
               </Box>
             </Box>
           </Flex>
-          <MyImage src={data.imgUrl} w={'100%'} minH={['auto', '250px']} mt={2} alt={''} />
+          <MyImage
+            src={data.imgUrl}
+            w={'100%'}
+            minH={['auto', '250px']}
+            mt={2}
+            alt={''}
+            data-testid="core-app-tip-image-2"
+          />
         </Box>
       }
     />

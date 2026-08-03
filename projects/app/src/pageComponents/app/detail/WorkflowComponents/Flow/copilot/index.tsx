@@ -841,8 +841,17 @@ const thinkingBounce = keyframes`
 const ThinkingDots = () => {
   const { t } = useTranslation();
   return (
-    <Flex alignItems="center" gap={1}>
-      <Box fontSize="xs" color="myGray.500" mr={1}>
+    <Flex
+      alignItems="center"
+      gap={1}
+      data-testid="app-detail-workflow-components-flow-copilot-index-flex-1"
+    >
+      <Box
+        fontSize="xs"
+        color="myGray.500"
+        mr={1}
+        data-testid="app-detail-workflow-components-flow-copilot-index-box-1"
+      >
         {t('workflow:copilot_thinking')}
       </Box>
       {[0, 0.15, 0.3].map((delay, i) => (
@@ -853,6 +862,7 @@ const ThinkingDots = () => {
           borderRadius="full"
           bg="myGray.400"
           animation={`${thinkingBounce} 1.2s ${delay}s ease-in-out infinite`}
+          data-testid="app-detail-workflow-components-flow-copilot-index-box-2"
         />
       ))}
     </Flex>
@@ -1967,35 +1977,79 @@ const ToolCallRow = React.memo(
       : msg.functionName;
 
     return (
-      <Box py={0.5}>
-        <Flex alignItems="center" gap="8px">
+      <Box py={0.5} data-testid="app-detail-workflow-components-flow-copilot-index-box-3">
+        <Flex
+          alignItems="center"
+          gap="8px"
+          data-testid="app-detail-workflow-components-flow-copilot-index-flex-2"
+        >
           {/* Left icon: keep existing status logic */}
           {msg.status === 'calling' ? (
-            <Spinner size="xs" color="primary.500" flexShrink={0} />
+            <Spinner
+              size="xs"
+              color="primary.500"
+              flexShrink={0}
+              data-testid="app-detail-workflow-components-flow-copilot-index-spinner-1"
+            />
           ) : msg.status === 'error' ? (
-            <MyIcon name="common/closeLight" w="12px" color="red.500" flexShrink={0} />
+            <MyIcon
+              name="common/closeLight"
+              w="12px"
+              color="red.500"
+              flexShrink={0}
+              data-testid="app-detail-workflow-components-flow-copilot-index-commonclos"
+            />
           ) : (
-            <MyIcon name="common/check" w="12px" color="green.500" flexShrink={0} />
+            <MyIcon
+              name="common/check"
+              w="12px"
+              color="green.500"
+              flexShrink={0}
+              data-testid="app-detail-workflow-components-flow-copilot-index-commonchec"
+            />
           )}
 
-          <Box fontSize="12px" lineHeight="20px" color="#999999" noOfLines={1} flex={1}>
+          <Box
+            fontSize="12px"
+            lineHeight="20px"
+            color="#999999"
+            noOfLines={1}
+            flex={1}
+            data-testid="app-detail-workflow-components-flow-copilot-index-box-4"
+          >
             {label}
             {msg.displaySuffix && (
-              <Box as="span" color="#BBBBBB">
+              <Box
+                as="span"
+                color="#BBBBBB"
+                data-testid="app-detail-workflow-components-flow-copilot-index-box-5"
+              >
                 {' '}
                 ({msg.displaySuffix})
               </Box>
             )}
             {/* 工具执行结果摘要（单行） */}
             {backendResult && (
-              <Box as="span" ml="4px">
+              <Box
+                as="span"
+                ml="4px"
+                data-testid="app-detail-workflow-components-flow-copilot-index-box-6"
+              >
                 {backendResult.valid === true && (
-                  <Box as="span" color="green.600">
+                  <Box
+                    as="span"
+                    color="green.600"
+                    data-testid="app-detail-workflow-components-flow-copilot-index-box-7"
+                  >
                     ✓
                   </Box>
                 )}
                 {backendResult.valid === false && (
-                  <Box as="span" color="red.500">
+                  <Box
+                    as="span"
+                    color="red.500"
+                    data-testid="app-detail-workflow-components-flow-copilot-index-box-8"
+                  >
                     ✗{' '}
                     {t('workflow:copilot_issues_count', {
                       count: ((backendResult.issues as string[]) ?? []).length
@@ -2009,6 +2063,7 @@ const ToolCallRow = React.memo(
                         e.stopPropagation();
                         setIssuesExpanded((v) => !v);
                       }}
+                      data-testid="app-detail-workflow-components-flow-copilot-index-box-9"
                     >
                       <MyIcon
                         name={issuesExpanded ? 'core/chat/chevronUp' : 'core/chat/chevronDown'}
@@ -2016,12 +2071,17 @@ const ToolCallRow = React.memo(
                         display="inline"
                         verticalAlign="middle"
                         mb="4px"
+                        data-testid="app-detail-workflow-components-flow-copilot-index-icon-1"
                       />
                     </Box>
                   </Box>
                 )}
                 {backendResult._note && (
-                  <Box as="span" color="#BBBBBB">
+                  <Box
+                    as="span"
+                    color="#BBBBBB"
+                    data-testid="app-detail-workflow-components-flow-copilot-index-box-10"
+                  >
                     {t('workflow:copilot_node_already_exists')}
                   </Box>
                 )}
@@ -2032,10 +2092,25 @@ const ToolCallRow = React.memo(
 
         {/* valid === false 时在文本下方展开 issues 列表 */}
         {backendResult?.valid === false && issuesExpanded && (
-          <Box pl="20px" mt="2px">
-            <Box bg="myGray.50" p="8px" borderRadius="md">
+          <Box
+            pl="20px"
+            mt="2px"
+            data-testid="app-detail-workflow-components-flow-copilot-index-box-11"
+          >
+            <Box
+              bg="myGray.50"
+              p="8px"
+              borderRadius="md"
+              data-testid="app-detail-workflow-components-flow-copilot-index-box-12"
+            >
               {((backendResult.issues as string[]) ?? []).map((issue: string, i: number) => (
-                <Box key={i} fontSize="12px" lineHeight="20px" color="red.500">
+                <Box
+                  key={i}
+                  fontSize="12px"
+                  lineHeight="20px"
+                  color="red.500"
+                  data-testid="app-detail-workflow-components-flow-copilot-index-box-13"
+                >
                   {i + 1}. {issue}
                 </Box>
               ))}
@@ -2071,7 +2146,7 @@ const ToolCallGroup = React.memo(
         : tools[0].functionName;
 
     return (
-      <Box mb={2}>
+      <Box mb={2} data-testid="app-detail-workflow-components-flow-copilot-index-box-14">
         {/* Header row: min-height 24px, no bg, no border */}
         <Flex
           alignItems="flex-start"
@@ -2079,10 +2154,18 @@ const ToolCallGroup = React.memo(
           gap="8px"
           cursor={hasChildren ? 'pointer' : 'default'}
           onClick={() => hasChildren && setExpanded((v) => !v)}
+          data-testid="app-detail-workflow-components-flow-copilot-index-flex-3"
         >
-          <MyIcon name="core/chat/toolCall" w="14px" flexShrink={0} color="#3E4A59" mt="5px" />
+          <MyIcon
+            name="core/chat/toolCall"
+            w="14px"
+            flexShrink={0}
+            color="#3E4A59"
+            mt="5px"
+            data-testid="app-detail-workflow-components-flow-copilot-index-corechatto"
+          />
 
-          <Box minW={0}>
+          <Box minW={0} data-testid="app-detail-workflow-components-flow-copilot-index-box-15">
             <Flex
               fontSize="12px"
               lineHeight="24px"
@@ -2090,6 +2173,7 @@ const ToolCallGroup = React.memo(
               alignItems="center"
               minW={0}
               gap="4px"
+              data-testid="app-detail-workflow-components-flow-copilot-index-flex-4"
             >
               <Box
                 as="span"
@@ -2098,21 +2182,41 @@ const ToolCallGroup = React.memo(
                 whiteSpace="nowrap"
                 minW={0}
                 flex="1"
+                data-testid="app-detail-workflow-components-flow-copilot-index-box-16"
               >
                 {label}
                 {!hasChildren && tools[0].displaySuffix && ` (${tools[0].displaySuffix})`}
               </Box>
               {/* validate_workflow 单工具：inline 显示验证结果，固定不收缩 */}
               {singleValidation && allDone && (
-                <Flex as="span" alignItems="center" flexShrink={0} gap="4px">
+                <Flex
+                  as="span"
+                  alignItems="center"
+                  flexShrink={0}
+                  gap="4px"
+                  data-testid="app-detail-workflow-components-flow-copilot-index-flex-5"
+                >
                   {singleValidation.valid === true && (
-                    <Box as="span" color="green.600">
+                    <Box
+                      as="span"
+                      color="green.600"
+                      data-testid="app-detail-workflow-components-flow-copilot-index-box-17"
+                    >
                       ✓ {t('workflow:copilot_validate_passed')}
                     </Box>
                   )}
                   {singleValidation.valid === false && (
-                    <Flex as="span" alignItems="center" color="red.500" gap="4px">
-                      <Box as="span">
+                    <Flex
+                      as="span"
+                      alignItems="center"
+                      color="red.500"
+                      gap="4px"
+                      data-testid="app-detail-workflow-components-flow-copilot-index-flex-6"
+                    >
+                      <Box
+                        as="span"
+                        data-testid="app-detail-workflow-components-flow-copilot-index-box-18"
+                      >
                         ✗{' '}
                         {t('workflow:copilot_validate_problems', {
                           count: ((singleValidation.issues as string[]) ?? []).length
@@ -2128,10 +2232,12 @@ const ToolCallGroup = React.memo(
                           e.stopPropagation();
                           setIssuesExpanded((v) => !v);
                         }}
+                        data-testid="app-detail-workflow-components-flow-copilot-index-box-19"
                       >
                         <MyIcon
                           name={issuesExpanded ? 'core/chat/chevronUp' : 'core/chat/chevronDown'}
                           w="12px"
+                          data-testid="app-detail-workflow-components-flow-copilot-index-icon-2"
                         />
                       </Box>
                     </Flex>
@@ -2139,26 +2245,59 @@ const ToolCallGroup = React.memo(
                 </Flex>
               )}
               {calling && (
-                <Box as="span" display="inline-flex" alignItems="center" flexShrink={0}>
-                  <MyIcon name="common/loading" w="14px" flexShrink={0} />
+                <Box
+                  as="span"
+                  display="inline-flex"
+                  alignItems="center"
+                  flexShrink={0}
+                  data-testid="app-detail-workflow-components-flow-copilot-index-box-20"
+                >
+                  <MyIcon
+                    name="common/loading"
+                    w="14px"
+                    flexShrink={0}
+                    data-testid="app-detail-workflow-components-flow-copilot-index-commonload"
+                  />
                 </Box>
               )}
               {hasChildren && (
-                <Box as="span" display="inline-flex" alignItems="center" flexShrink={0}>
+                <Box
+                  as="span"
+                  display="inline-flex"
+                  alignItems="center"
+                  flexShrink={0}
+                  data-testid="app-detail-workflow-components-flow-copilot-index-box-21"
+                >
                   <MyIcon
                     name={expanded ? 'core/chat/chevronUp' : 'core/chat/chevronDown'}
                     w="12px"
                     color="myGray.400"
+                    data-testid="app-detail-workflow-components-flow-copilot-index-icon-3"
                   />
                 </Box>
               )}
             </Flex>
             {/* validate_workflow 失败时展示 issues 列表 */}
             {singleValidation?.valid === false && allDone && issuesExpanded && (
-              <Box mt={1} pl={0}>
-                <Box bg="myGray.50" p="8px" borderRadius="md">
+              <Box
+                mt={1}
+                pl={0}
+                data-testid="app-detail-workflow-components-flow-copilot-index-box-22"
+              >
+                <Box
+                  bg="myGray.50"
+                  p="8px"
+                  borderRadius="md"
+                  data-testid="app-detail-workflow-components-flow-copilot-index-box-23"
+                >
                   {((singleValidation.issues as string[]) ?? []).map((issue: string, i: number) => (
-                    <Box key={i} fontSize="12px" lineHeight="20px" color="red.500">
+                    <Box
+                      key={i}
+                      fontSize="12px"
+                      lineHeight="20px"
+                      color="red.500"
+                      data-testid="app-detail-workflow-components-flow-copilot-index-box-24"
+                    >
                       {i + 1}. {issue}
                     </Box>
                   ))}
@@ -2170,14 +2309,34 @@ const ToolCallGroup = React.memo(
 
         {/* Expanded child rows */}
         {hasChildren && expanded && (
-          <Flex mt={1}>
+          <Flex mt={1} data-testid="app-detail-workflow-components-flow-copilot-index-flex-7">
             {/* 竖线：宽度与左侧 icon 对齐（14px），居中放 2px 竖线 */}
-            <Flex w="14px" flexShrink={0} justifyContent="center" mr="8px">
-              <Box w="1px" bg="#EBEDF0" borderRadius="1px" />
+            <Flex
+              w="14px"
+              flexShrink={0}
+              justifyContent="center"
+              mr="8px"
+              data-testid="app-detail-workflow-components-flow-copilot-index-flex-8"
+            >
+              <Box
+                w="1px"
+                bg="#EBEDF0"
+                borderRadius="1px"
+                data-testid="app-detail-workflow-components-flow-copilot-index-box-25"
+              />
             </Flex>
-            <Box flex={1} minW={0}>
+            <Box
+              flex={1}
+              minW={0}
+              data-testid="app-detail-workflow-components-flow-copilot-index-box-26"
+            >
               {tools.map((tool) => (
-                <ToolCallRow key={tool.id} msg={tool} getNodes={getNodes} />
+                <ToolCallRow
+                  key={tool.id}
+                  msg={tool}
+                  getNodes={getNodes}
+                  data-testid="app-detail-workflow-components-flow-copilot-index-toolcallro"
+                />
               ))}
             </Box>
           </Flex>
@@ -2893,7 +3052,12 @@ const CopilotPanel = ({
   const renderTextMessage = (msg: TextMessage) => {
     if (msg.role === 'user') {
       return (
-        <Flex key={msg.id} justifyContent="flex-end" mb={3}>
+        <Flex
+          key={msg.id}
+          justifyContent="flex-end"
+          mb={3}
+          data-testid="app-detail-workflow-components-flow-copilot-index-flex-9"
+        >
           <Box
             bg="blue.100"
             p="12px"
@@ -2902,6 +3066,7 @@ const CopilotPanel = ({
             fontSize="sm"
             whiteSpace="pre-wrap"
             wordBreak="break-word"
+            data-testid="app-detail-workflow-components-flow-copilot-index-box-27"
           >
             {msg.content}
           </Box>
@@ -2910,16 +3075,35 @@ const CopilotPanel = ({
     }
 
     return (
-      <Flex key={msg.id} mb={3}>
-        <Box flex={1} minW={0} fontSize="sm" color={msg.status === 'error' ? 'red.500' : undefined}>
-          <Markdown source={msg.content} />
+      <Flex
+        key={msg.id}
+        mb={3}
+        data-testid="app-detail-workflow-components-flow-copilot-index-flex-10"
+      >
+        <Box
+          flex={1}
+          minW={0}
+          fontSize="sm"
+          color={msg.status === 'error' ? 'red.500' : undefined}
+          data-testid="app-detail-workflow-components-flow-copilot-index-box-28"
+        >
+          <Markdown
+            source={msg.content}
+            data-testid="app-detail-workflow-components-flow-copilot-index-markdown-1"
+          />
         </Box>
       </Flex>
     );
   };
 
   return (
-    <Flex direction="column" h="full" bg="white" overflow="hidden">
+    <Flex
+      direction="column"
+      h="full"
+      bg="white"
+      overflow="hidden"
+      data-testid="app-detail-workflow-components-flow-copilot-index-flex-11"
+    >
       {/* Header */}
       <Flex
         alignItems="center"
@@ -2929,33 +3113,75 @@ const CopilotPanel = ({
         flexShrink={0}
         borderBottom="1px solid"
         borderColor="#EBEDF0"
+        data-testid="app-detail-workflow-components-flow-copilot-index-flex-12"
       >
-        <Box fontWeight="bold" fontSize="16px" color="myGray.900" flex={1}>
+        <Box
+          fontWeight="bold"
+          fontSize="16px"
+          color="myGray.900"
+          flex={1}
+          data-testid="app-detail-workflow-components-flow-copilot-index-box-29"
+        >
           {t('workflow:copilot_title')}
         </Box>
       </Flex>
 
       {/* Messages */}
-      <Box flex={1} overflowY="auto" px="20px" py={3} minH={0}>
+      <Box
+        flex={1}
+        overflowY="auto"
+        px="20px"
+        py={3}
+        minH={0}
+        data-testid="app-detail-workflow-components-flow-copilot-index-box-30"
+      >
         {messages.length === 0 && !loading && (
-          <Box textAlign="center" color="myGray.400" mt={8} fontSize="sm">
-            <MyIcon name="optimizer" w={10} color="myGray.200" mb={3} />
-            <Box fontWeight="medium" mb={1} color="myGray.600">
+          <Box
+            textAlign="center"
+            color="myGray.400"
+            mt={8}
+            fontSize="sm"
+            data-testid="app-detail-workflow-components-flow-copilot-index-box-31"
+          >
+            <MyIcon
+              name="optimizer"
+              w={10}
+              color="myGray.200"
+              mb={3}
+              data-testid="app-detail-workflow-components-flow-copilot-index-optimizer-"
+            />
+            <Box
+              fontWeight="medium"
+              mb={1}
+              color="myGray.600"
+              data-testid="app-detail-workflow-components-flow-copilot-index-box-32"
+            >
               {t('workflow:copilot_empty_title')}
             </Box>
-            <Box>{t('workflow:copilot_empty_hint')}</Box>
+            <Box data-testid="app-detail-workflow-components-flow-copilot-index-box-33">
+              {t('workflow:copilot_empty_hint')}
+            </Box>
           </Box>
         )}
         {groupedMessages.map((group, i) =>
           group.kind === 'text' ? (
             renderTextMessage(group.msg)
           ) : (
-            <ToolCallGroup key={`tg-${i}`} tools={group.msgs} getNodes={getNodes} />
+            <ToolCallGroup
+              key={`tg-${i}`}
+              tools={group.msgs}
+              getNodes={getNodes}
+              data-testid="app-detail-workflow-components-flow-copilot-index-toolcallgr"
+            />
           )
         )}
         {loading && isThinking && (
-          <Flex mb={3} alignItems="center">
-            <ThinkingDots />
+          <Flex
+            mb={3}
+            alignItems="center"
+            data-testid="app-detail-workflow-components-flow-copilot-index-flex-13"
+          >
+            <ThinkingDots data-testid="app-detail-workflow-components-flow-copilot-index-thinkingdo" />
           </Flex>
         )}
         <div ref={messagesEndRef} />
@@ -2963,25 +3189,60 @@ const CopilotPanel = ({
 
       {/* Footer */}
       {loading ? (
-        <Box px="20px" pt="10px" pb="20px" h="70px" flexShrink={0}>
-          <Button variant="outline" w="full" h="40px" onClick={handleStop}>
+        <Box
+          px="20px"
+          pt="10px"
+          pb="20px"
+          h="70px"
+          flexShrink={0}
+          data-testid="app-detail-workflow-components-flow-copilot-index-box-34"
+        >
+          <Button
+            variant="outline"
+            w="full"
+            h="40px"
+            onClick={handleStop}
+            data-testid="app-detail-workflow-components-flow-copilot-index-stop-btn"
+          >
             {t('workflow:copilot_stop')}
           </Button>
         </Box>
       ) : (
-        <Flex px="20px" pt="10px" pb="20px" h="70px" flexShrink={0} gap={3}>
+        <Flex
+          px="20px"
+          pt="10px"
+          pb="20px"
+          h="70px"
+          flexShrink={0}
+          gap={3}
+          data-testid="app-detail-workflow-components-flow-copilot-index-flex-14"
+        >
           {lastGenerationTask && (
             <Button
               variant="outline"
               flex={1}
               h="40px"
-              leftIcon={<MyIcon name="common/refresh" w={4} />}
+              leftIcon={
+                <MyIcon
+                  name="common/refresh"
+                  w={4}
+                  data-testid="app-detail-workflow-components-flow-copilot-index-commonrefr"
+                />
+              }
               onClick={handleRegenerate}
+              data-testid="app-detail-workflow-components-flow-copilot-index-regenerate"
             >
               {t('workflow:copilot_regenerate')}
             </Button>
           )}
-          <Button colorScheme="primary" variant="solid" flex={1} h="40px" onClick={onClose}>
+          <Button
+            colorScheme="primary"
+            variant="solid"
+            flex={1}
+            h="40px"
+            onClick={onClose}
+            data-testid="app-detail-workflow-components-flow-copilot-index-close-btn"
+          >
             {t('workflow:copilot_done')}
           </Button>
         </Flex>

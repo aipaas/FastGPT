@@ -173,6 +173,7 @@ const NodeCard = (props: Props) => {
         bg={'rgba(255, 255, 255, 0.80)'}
         backdropFilter={'blur(10px)'}
         borderRadius={26}
+        data-testid="app-detail-workflow-components-flow-nodes-render-node-card-f"
       >
         <Avatar
           src={avatarLinear || avatar}
@@ -180,6 +181,7 @@ const NodeCard = (props: Props) => {
           borderRadius={16}
           w={'100px'}
           h={'100px'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-a"
         />
         <Box
           mt={3}
@@ -191,6 +193,7 @@ const NodeCard = (props: Props) => {
           textOverflow={'ellipsis'}
           whiteSpace={'nowrap'}
           maxW={'80%'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-b"
         >
           {t(name as any)}
         </Box>
@@ -300,7 +303,10 @@ const NodeCard = (props: Props) => {
   const RenderToolHandle = useMemo(
     () =>
       node?.flowNodeType === FlowNodeTypeEnum.toolCall ? (
-        <ToolSourceHandle nodeId={nodeId} />
+        <ToolSourceHandle
+          nodeId={nodeId}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-t"
+        />
       ) : null,
     [node?.flowNodeType, nodeId]
   );
@@ -312,6 +318,7 @@ const NodeCard = (props: Props) => {
       borderRadius={isFolded ? 26 : 'lg'}
       boxShadow={'0 24px 40px 0 rgba(0, 0, 0, 0.05)'}
       {...customStyle}
+      data-testid="app-detail-workflow-components-flow-nodes-render-node-c-2"
     >
       <Flex
         hidden={hidden}
@@ -346,15 +353,29 @@ const NodeCard = (props: Props) => {
         onMouseEnter={() => setHoverNodeId(nodeId)}
         onMouseLeave={() => setHoverNodeId(undefined)}
         {...(isError ? { onMouseDownCapture: () => onUpdateNodeError(nodeId, false) } : {})}
+        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-3"
       >
-        {debugResult && <NodeDebugResponse nodeId={nodeId} debugResult={debugResult} />}
+        {debugResult && (
+          <NodeDebugResponse
+            nodeId={nodeId}
+            debugResult={debugResult}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-card-n"
+          />
+        )}
 
         {foldedOverlay}
 
         {!isFolded && (
-          <Box bg={'white'} borderRadius={'lg'}>
+          <Box
+            bg={'white'}
+            borderRadius={'lg'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-20"
+          >
             {/* Header */}
-            <Box position={'relative'}>
+            <Box
+              position={'relative'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-node-c-29"
+            >
               {gradient && (
                 <Box
                   position={'absolute'}
@@ -366,43 +387,79 @@ const NodeCard = (props: Props) => {
                   borderRadius={'lg'}
                   zIndex={20}
                   pointerEvents={'none'}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-node-c-4"
                 />
               )}
               {showHeader && (
-                <Box px={4} pt={4} position={'relative'}>
-                  <Flex alignItems={'center'} mb={1}>
+                <Box
+                  px={4}
+                  pt={4}
+                  position={'relative'}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-node-c-5"
+                >
+                  <Flex
+                    alignItems={'center'}
+                    mb={1}
+                    data-testid="app-detail-workflow-components-flow-nodes-render-node-c-35"
+                  >
                     <NodeTitleSection
                       nodeId={nodeId}
                       avatar={avatar}
                       name={name}
                       searchedText={searchedText}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-node-c-21"
                     />
 
-                    <Box flex={1} mr={1} />
+                    <Box
+                      flex={1}
+                      mr={1}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-node-c-6"
+                    />
 
                     {childAppId && (
                       <Button
                         mr={2}
                         variant={'whiteBase'}
                         size={'sm'}
-                        leftIcon={<MyIcon name={'common/routePushLight' as any} w={'14px'} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'common/routePushLight' as any}
+                            w={'14px'}
+                            data-testid="app-detail-workflow-components-flow-nodes-render-node-card-i"
+                          />
+                        }
                         onClick={() => onGetPermission(childAppId)}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-7"
                       >
                         {t('workflow:to_app_detail')}
                       </Button>
                     )}
-                    {showVersion && <NodeVersion node={node!} />}
+                    {showVersion && (
+                      <NodeVersion
+                        node={node!}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-30"
+                      />
+                    )}
 
                     <NodeActionButtons
                       nodeTemplate={nodeTemplate}
                       courseUrl={node?.courseUrl}
                       rtDoms={rtDoms}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-node-c-36"
                     />
 
-                    <NodeStatusBadge status={nodeTemplate?.status} error={error} />
+                    <NodeStatusBadge
+                      status={nodeTemplate?.status}
+                      error={error}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-node-c-39"
+                    />
                   </Flex>
 
-                  <NodeIntro nodeId={nodeId} intro={intro} />
+                  <NodeIntro
+                    nodeId={nodeId}
+                    intro={intro}
+                    data-testid="app-detail-workflow-components-flow-nodes-render-node-c-43"
+                  />
                 </Box>
               )}
             </Box>
@@ -413,6 +470,7 @@ const NodeCard = (props: Props) => {
               pb={showHeader ? 4 : 0}
               gap={2}
               position={'relative'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-node-c-40"
             >
               {!isFolded ? (
                 <>
@@ -425,25 +483,43 @@ const NodeCard = (props: Props) => {
                       pluginId={node?.pluginId}
                       systemKeyCost={node?.systemKeyCost}
                       inputConfig={inputConfig}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-node-c-46"
                     />
                   ) : (
                     children
                   )}
                 </>
               ) : (
-                <Box h={4} />
+                <Box
+                  h={4}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-node-c-8"
+                />
               )}
             </Flex>
           </Box>
         )}
 
         {/* Menu - Always render outside the fold/unfold condition */}
-        <MenuRender nodeId={nodeId} menuForbid={menuForbid} />
+        <MenuRender
+          nodeId={nodeId}
+          menuForbid={menuForbid}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-m"
+        />
 
         {/* Handle - Always render handles outside the fold/unfold condition */}
-        <ToolTargetHandle show={showToolHandle} nodeId={nodeId} />
-        <ConnectionSourceHandle nodeId={nodeId} />
-        <ConnectionTargetHandle nodeId={nodeId} />
+        <ToolTargetHandle
+          show={showToolHandle}
+          nodeId={nodeId}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-c-22"
+        />
+        <ConnectionSourceHandle
+          nodeId={nodeId}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-c"
+        />
+        <ConnectionTargetHandle
+          nodeId={nodeId}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-c-23"
+        />
         {RenderToolHandle}
 
         {/* Presentation Mode Overlay */}
@@ -454,6 +530,7 @@ const NodeCard = (props: Props) => {
             intro={intro}
             isLoopNode={isLoopNode}
             onDoubleClick={handleDoubleClick}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-card-p"
           />
         )}
       </Flex>
@@ -501,21 +578,50 @@ const NodeTitleSection = React.memo<{
   }, [onOpenCustomTitleModal, name, onChangeNode, nodeId, toast, t]);
 
   return (
-    <Flex alignItems={'center'}>
-      <Avatar src={avatar} borderRadius={'sm'} objectFit={'contain'} w={'24px'} h={'24px'} />
-      <Box ml={2} fontSize={'18px'} fontWeight={'medium'} color={'myGray.900'}>
+    <Flex
+      alignItems={'center'}
+      data-testid="app-detail-workflow-components-flow-nodes-render-node-c-44"
+    >
+      <Avatar
+        src={avatar}
+        borderRadius={'sm'}
+        objectFit={'contain'}
+        w={'24px'}
+        h={'24px'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-24"
+      />
+      <Box
+        ml={2}
+        fontSize={'18px'}
+        fontWeight={'medium'}
+        color={'myGray.900'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-9"
+      >
         <HighlightText
           rawText={t(name as any)}
           matchText={searchedText ?? ''}
           mode={'bg'}
           color={'#ffe82d'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-h"
         />
       </Box>
-      <Box ml={1} visibility={'hidden'}>
-        <MyIconButton className="node-hover-controller" icon="edit" onClick={handleRenameClick} />
+      <Box
+        ml={1}
+        visibility={'hidden'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-10"
+      >
+        <MyIconButton
+          className="node-hover-controller"
+          icon="edit"
+          onClick={handleRenameClick}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-e"
+        />
       </Box>
 
-      <EditTitleModal maxLength={100} />
+      <EditTitleModal
+        maxLength={100}
+        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-25"
+      />
     </Flex>
   );
 });
@@ -546,8 +652,16 @@ const NodeIntro = React.memo(function NodeIntro({
   const Render = useMemo(() => {
     return (
       <>
-        <Flex alignItems={'center'}>
-          <Box fontSize={'sm'} color={'myGray.500'} flex={'1 0 0'}>
+        <Flex
+          alignItems={'center'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-c-47"
+        >
+          <Box
+            fontSize={'sm'}
+            color={'myGray.500'}
+            flex={'1 0 0'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-11"
+          >
             {t(intro as any) || t('app:node_not_intro')}
           </Box>
           <Flex
@@ -573,11 +687,19 @@ const NodeIntro = React.memo(function NodeIntro({
                 }
               });
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-48"
           >
-            <MyIcon name={'edit'} w={'18px'} />
+            <MyIcon
+              name={'edit'}
+              w={'18px'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-node-c-26"
+            />
           </Flex>
         </Flex>
-        <EditIntroModal maxLength={500} />
+        <EditIntroModal
+          maxLength={500}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-c-31"
+        />
       </>
     );
   }, [EditIntroModal, intro, nodeIsTool, nodeId, onChangeNode, onOpenIntroModal, t]);
@@ -645,10 +767,20 @@ const NodeVersion = React.memo(function NodeVersion({ node }: { node: FlowNodeIt
   );
   const valueLabel = useMemo(() => {
     return (
-      <Flex alignItems={'center'} gap={0.5}>
+      <Flex
+        alignItems={'center'}
+        gap={0.5}
+        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-49"
+      >
         {node?.version === '' ? t('app:keep_the_latest') : node?.versionLabel}
         {!node.isLatestVersion && (
-          <MyTag type="fill" colorSchema={'adora'} fontSize={'mini'} borderRadius={'lg'}>
+          <MyTag
+            type="fill"
+            colorSchema={'adora'}
+            fontSize={'mini'}
+            borderRadius={'lg'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-32"
+          >
             {t('app:not_the_newest')}
           </MyTag>
         )}
@@ -669,7 +801,11 @@ const NodeVersion = React.memo(function NodeVersion({ node }: { node: FlowNodeIt
       size={'sm'}
       list={renderVersionList}
       ScrollData={(props) => (
-        <ScrollData minH={'100px'} maxH={'40vh'}>
+        <ScrollData
+          minH={'100px'}
+          maxH={'40vh'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-s"
+        >
           {props.children}
         </ScrollData>
       )}
@@ -863,6 +999,7 @@ const MenuRender = React.memo(function MenuRender({
           pr={'10px'}
           pb={'20px'}
           pt={'20px'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-c-12"
         >
           {menuList.map((item) => (
             <Button
@@ -872,14 +1009,22 @@ const MenuRender = React.memo(function MenuRender({
               pl={2}
               pr={6}
               variant={item.variant}
-              leftIcon={<MyIcon name={item.icon as any} w={'16px'} mr={-1} />}
+              leftIcon={
+                <MyIcon
+                  name={item.icon as any}
+                  w={'16px'}
+                  mr={-1}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-node-c-33"
+                />
+              }
               onClick={item.onClick}
+              data-testid="app-detail-workflow-components-flow-nodes-render-node-c-37"
             >
               {t(item.label as any)}
             </Button>
           ))}
         </Box>
-        <DebugInputModal />
+        <DebugInputModal data-testid="app-detail-workflow-components-flow-nodes-render-node-card-d" />
       </>
     );
   }, [
@@ -922,10 +1067,22 @@ const NodeActionButtons = React.memo<{
         <MyTooltip
           key="diagram"
           label={
-            <MyImage src={nodeTemplate.diagram} w={'100%'} minH={['auto', '200px']} alt={''} />
+            <MyImage
+              src={nodeTemplate.diagram}
+              w={'100%'}
+              minH={['auto', '200px']}
+              alt={''}
+              data-testid="app-detail-workflow-nodes-nodecard-image-1"
+            />
           }
         >
-          <Button variant={'grayGhost'} size={'xs'} color={'primary.600'} px={1}>
+          <Button
+            variant={'grayGhost'}
+            size={'xs'}
+            color={'primary.600'}
+            px={1}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-13"
+          >
             {t('common:core.module.Diagram')}
           </Button>
         </MyTooltip>
@@ -940,10 +1097,20 @@ const NodeActionButtons = React.memo<{
           iconSrc={nodeTemplate?.avatar}
           text={nodeTemplate?.userGuide}
           link={nodeTemplate?.courseUrl || courseUrl}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-u"
         >
           {({ onClick }) => (
-            <MyTooltip label={t('workflow:Node.Open_Node_Course')}>
-              <MyIconButton ml={1} icon="book" color={'primary.600'} onClick={onClick} />
+            <MyTooltip
+              label={t('workflow:Node.Open_Node_Course')}
+              data-testid="app-detail-workflow-components-flow-nodes-render-node-c-38"
+            >
+              <MyIconButton
+                ml={1}
+                icon="book"
+                color={'primary.600'}
+                onClick={onClick}
+                data-testid="app-detail-workflow-components-flow-nodes-render-node-c-14"
+              />
             </MyTooltip>
           )}
         </UseGuideModal>
@@ -965,7 +1132,15 @@ const NodeActionButtons = React.memo<{
     <>
       {buttons.map((button, index) => (
         <React.Fragment key={index}>
-          {index > 0 && <Box bg={'myGray.300'} w={'1px'} h={'12px'} mx={1} />}
+          {index > 0 && (
+            <Box
+              bg={'myGray.300'}
+              w={'1px'}
+              h={'12px'}
+              mx={1}
+              data-testid="app-detail-workflow-components-flow-nodes-render-node-c-15"
+            />
+          )}
           {button}
         </React.Fragment>
       ))}
@@ -989,9 +1164,20 @@ const NodeStatusBadge = React.memo<{ status?: PluginStatusType; error?: string |
           rounded={'6px'}
           fontSize={'xs'}
           fontWeight={'medium'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-c-50"
         >
-          <MyIcon name={'common/errorFill'} w={'14px'} mr={1} />
-          <Box color={'red.600'}>{t(error as any)}</Box>
+          <MyIcon
+            name={'common/errorFill'}
+            w={'14px'}
+            mr={1}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-41"
+          />
+          <Box
+            color={'red.600'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-16"
+          >
+            {t(error as any)}
+          </Box>
         </Flex>
       );
     }
@@ -1003,11 +1189,13 @@ const NodeStatusBadge = React.memo<{ status?: PluginStatusType; error?: string |
               ? t('app:tool_offset_tips')
               : t('app:tool_soon_offset_tips')
           }
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-c-42"
         >
           <MyTag
             mr={2}
             colorSchema={status === PluginStatusEnum.Offline ? 'red' : 'yellow'}
             type="borderFill"
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-45"
           >
             {t(PluginStatusMap[status].label)}
           </MyTag>
@@ -1056,9 +1244,18 @@ const NodeSecret = React.memo(function NodeSecret({
         bg={'myGray.25'}
         border={'base'}
         mx={4}
+        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-51"
       >
-        <Box>{t('app:tool_not_active')}</Box>
-        <Button w={'83px'} mt={2} size={'lg'} onClick={onOpenToolParamConfigModal}>
+        <Box data-testid="app-detail-workflow-components-flow-nodes-render-node-c-17">
+          {t('app:tool_not_active')}
+        </Box>
+        <Button
+          w={'83px'}
+          mt={2}
+          size={'lg'}
+          onClick={onOpenToolParamConfigModal}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-card-o"
+        >
           {t('app:too_to_active')}
         </Button>
       </Flex>
@@ -1084,6 +1281,7 @@ const NodeSecret = React.memo(function NodeSecret({
           hasSystemSecret={hasSystemSecret}
           parentId={pluginId}
           secretCost={systemKeyCost}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-c-28"
         />
       )}
     </>
@@ -1141,6 +1339,7 @@ const PresentationModeOverlay = React.memo(function PresentationModeOverlay({
           })}
       cursor={'pointer'}
       onDoubleClick={onDoubleClick}
+      data-testid="app-detail-workflow-components-flow-nodes-render-node-c-52"
     >
       <Flex
         flexDirection={'column'}
@@ -1157,8 +1356,16 @@ const PresentationModeOverlay = React.memo(function PresentationModeOverlay({
             })}
         w={'full'}
         color={'black'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-node-c-53"
       >
-        <Avatar src={avatar} fill={'none'} borderRadius={24} w={'160px'} h={'160px'} />
+        <Avatar
+          src={avatar}
+          fill={'none'}
+          borderRadius={24}
+          w={'160px'}
+          h={'160px'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-node-c-34"
+        />
         {name && presentationHeight > 280 && (
           <Box
             mt={2}
@@ -1169,6 +1376,7 @@ const PresentationModeOverlay = React.memo(function PresentationModeOverlay({
             textOverflow={'ellipsis'}
             whiteSpace={'nowrap'}
             maxW={'80%'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-18"
           >
             {t(name as any)}
           </Box>
@@ -1182,6 +1390,7 @@ const PresentationModeOverlay = React.memo(function PresentationModeOverlay({
             textOverflow={'ellipsis'}
             whiteSpace={'nowrap'}
             maxW={'80%'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-node-c-19"
           >
             {t(intro as any)}
           </Box>

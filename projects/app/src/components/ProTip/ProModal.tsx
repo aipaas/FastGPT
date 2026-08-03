@@ -22,6 +22,7 @@ const ProModal = (props: { isOpen?: boolean; onClose?: () => void }) => {
       showCloseButton={false}
       w={'400px'}
       minH={'392px'}
+      data-testid="pro-tip-pro-modal-modal-1"
     >
       <ModalBody
         userSelect={'none'}
@@ -42,15 +43,17 @@ const ProModal = (props: { isOpen?: boolean; onClose?: () => void }) => {
         }}
         display={'flex'}
         justifyContent={'center'}
+        data-testid="pro-tip-pro-modal-modal-body-1"
       >
-        <VStack gap={4} w={'300px'} px={1}>
-          <MyIcon name={'star'} w={8} />
+        <VStack gap={4} w={'300px'} px={1} data-testid="pro-tip-pro-modal-vstack-1">
+          <MyIcon name={'star'} w={8} data-testid="pro-tip-pro-modal-icon-1" />
           <Box
             color={'myGray.900'}
             fontSize="20px"
             fontWeight={'medium'}
             lineHeight="26px"
             letterSpacing="0.15px"
+            data-testid="pro-tip-pro-modal-box-1"
           >
             {t('app:pro_modal_title')}
           </Box>
@@ -60,6 +63,7 @@ const ProModal = (props: { isOpen?: boolean; onClose?: () => void }) => {
             fontWeight={'medium'}
             lineHeight="26px"
             letterSpacing="0.15px"
+            data-testid="pro-tip-pro-modal-box-2"
           >
             {t('app:pro_modal_subtitle')}
           </Box>
@@ -69,21 +73,28 @@ const ProModal = (props: { isOpen?: boolean; onClose?: () => void }) => {
             w={'full'}
             color={'myGray.900'}
             fontSize={'14px'}
+            data-testid="pro-tip-pro-modal-flex-1"
           >
-            <Box>{t('app:pro_modal_feature_1')}</Box>
-            <Box>{t('app:pro_modal_feature_2')}</Box>
-            <Box>{t('app:pro_modal_feature_3')}</Box>
-            <Box>
-              <MyIcon name={'common/ellipsis'} w={'18px'} />
+            <Box data-testid="pro-tip-pro-modal-box-3">{t('app:pro_modal_feature_1')}</Box>
+            <Box data-testid="pro-tip-pro-modal-box-4">{t('app:pro_modal_feature_2')}</Box>
+            <Box data-testid="pro-tip-pro-modal-box-5">{t('app:pro_modal_feature_3')}</Box>
+            <Box data-testid="pro-tip-pro-modal-box-6">
+              <MyIcon name={'common/ellipsis'} w={'18px'} data-testid="pro-tip-pro-modal-icon-2" />
             </Box>
           </Flex>
-          <Flex gap={'3'} flexDirection={'column'} w={'full'}>
+          <Flex
+            gap={'3'}
+            flexDirection={'column'}
+            w={'full'}
+            data-testid="pro-tip-pro-modal-flex-2"
+          >
             <Button
               w={'full'}
               onClick={() => {
                 window.open(getDocPath('/docs/introduction/commercial'), '_blank');
               }}
               fontSize={'14px'}
+              data-testid="pro-tip-pro-modal-btn-1"
             >
               {t('app:pro_modal_unlock_button')}
             </Button>
@@ -94,6 +105,7 @@ const ProModal = (props: { isOpen?: boolean; onClose?: () => void }) => {
             color={'myGray.600'}
             cursor={'pointer'}
             onClick={onClose}
+            data-testid="pro-tip-pro-modal-flex-3"
           >
             {t('app:pro_modal_later_button')}
           </Flex>

@@ -32,16 +32,21 @@ export const ReactFlowCustomProvider = ({
   children: React.ReactNode;
 }) => {
   return (
-    <ReactFlowProvider>
-      <WorkflowInitContextProvider basicNodeTemplates={templates}>
-        <WorkflowSnapshotProvider>
-          <WorkflowActionsProvider>
-            <WorkflowUtilsProvider>
-              <WorkflowDebugProvider>
-                <WorkflowUIProvider>
-                  <WorkflowModalProvider>
-                    <WorkflowPersistenceProvider>
-                      <WorkflowComputeProvider>{children}</WorkflowComputeProvider>
+    <ReactFlowProvider data-testid="app-detail-workflow-components-context-index-reactflowprovid">
+      <WorkflowInitContextProvider
+        basicNodeTemplates={templates}
+        data-testid="app-detail-workflow-components-context-index-workflowinitcon"
+      >
+        <WorkflowSnapshotProvider data-testid="app-detail-workflow-components-context-index-workflowsnapsho">
+          <WorkflowActionsProvider data-testid="app-detail-workflow-components-context-index-workflowactions">
+            <WorkflowUtilsProvider data-testid="app-detail-workflow-components-context-index-workflowutilspr">
+              <WorkflowDebugProvider data-testid="app-detail-workflow-components-context-index-workflowdebugpr">
+                <WorkflowUIProvider data-testid="app-detail-workflow-components-context-index-workflowuiprovi">
+                  <WorkflowModalProvider data-testid="app-detail-workflow-components-context-index-workflowmodalpr">
+                    <WorkflowPersistenceProvider data-testid="app-detail-workflow-components-context-index-workflowpersist">
+                      <WorkflowComputeProvider data-testid="app-detail-workflow-components-context-index-workflowcompute">
+                        {children}
+                      </WorkflowComputeProvider>
                     </WorkflowPersistenceProvider>
                   </WorkflowModalProvider>
                 </WorkflowUIProvider>

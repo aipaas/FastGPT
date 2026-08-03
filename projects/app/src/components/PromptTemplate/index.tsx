@@ -19,9 +19,25 @@ const PromptTemplate = ({
   const [selectTemplateTitle, setSelectTemplateTitle] = useState<PromptTemplateItem>();
   const { t } = useTranslation();
   return (
-    <MyModal isOpen title={title} onClose={onClose} iconSrc="/imgs/modal/prompt.svg">
-      <ModalBody h="100%" w={'600px'} maxW={'90vw'} overflowY={'auto'}>
-        <Grid gridTemplateColumns={['1fr', '1fr 1fr']} gridGap={4}>
+    <MyModal
+      isOpen
+      title={title}
+      onClose={onClose}
+      iconSrc="/imgs/modal/prompt.svg"
+      data-testid="prompt-template-index-modal-1"
+    >
+      <ModalBody
+        h="100%"
+        w={'600px'}
+        maxW={'90vw'}
+        overflowY={'auto'}
+        data-testid="prompt-template-index-modal-body-1"
+      >
+        <Grid
+          gridTemplateColumns={['1fr', '1fr 1fr']}
+          gridGap={4}
+          data-testid="prompt-template-index-grid-1"
+        >
           {templates.map((item) => (
             <Box
               key={item.title}
@@ -36,17 +52,25 @@ const PromptTemplate = ({
                   }
                 : {})}
               onClick={() => setSelectTemplateTitle(item)}
+              data-testid="prompt-template-index-box-1"
             >
-              <Box color={'myGray.900'}>{t(item.title as any)}</Box>
+              <Box color={'myGray.900'} data-testid="prompt-template-index-box-2">
+                {t(item.title as any)}
+              </Box>
 
-              <Box color={'myGray.500'} fontSize={'xs'} whiteSpace={'pre-wrap'}>
+              <Box
+                color={'myGray.500'}
+                fontSize={'xs'}
+                whiteSpace={'pre-wrap'}
+                data-testid="prompt-template-index-box-3"
+              >
                 {t(item.desc as any)}
               </Box>
             </Box>
           ))}
         </Grid>
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter data-testid="prompt-template-index-modal-footer-1">
         <Button
           disabled={!selectTemplateTitle}
           onClick={() => {
@@ -54,6 +78,7 @@ const PromptTemplate = ({
             onSuccess(selectTemplateTitle);
             onClose();
           }}
+          data-testid="prompt-template-index-btn-1"
         >
           {t('common:confirm_choice')}
         </Button>

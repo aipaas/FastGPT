@@ -24,6 +24,7 @@ const ChatTip = ({ type, ...props }: { type: 'chat' | 'dataset' } & BoxProps) =>
       pb={[3, 0]}
       color={'myGray.400'}
       {...props}
+      data-testid="common-compliance-tip-index-box-1"
     >
       {textMap[type]}
     </Box>

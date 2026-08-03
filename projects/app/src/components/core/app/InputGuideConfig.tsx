@@ -82,14 +82,27 @@ const InputGuideConfig = ({
   }, [t, isOpenQuestionGuide]);
 
   return (
-    <Flex alignItems={'center'}>
-      <MyIcon name={'core/app/inputGuides'} mr={2} w={'20px'} />
-      <Flex alignItems={'center'}>
-        <FormLabel>{t('chat:input_guide')}</FormLabel>
-        <ChatFunctionTip type={'inputGuide'} />
+    <Flex alignItems={'center'} data-testid="core-app-input-guide-config-flex-1">
+      <MyIcon
+        name={'core/app/inputGuides'}
+        mr={2}
+        w={'20px'}
+        data-testid="core-app-input-guide-config-icon-1"
+      />
+      <Flex alignItems={'center'} data-testid="core-app-input-guide-config-flex-2">
+        <FormLabel data-testid="core-app-input-guide-config-form-label-1">
+          {t('chat:input_guide')}
+        </FormLabel>
+        <ChatFunctionTip
+          type={'inputGuide'}
+          data-testid="core-app-input-guide-config-chatfunctiontip-el-1"
+        />
       </Flex>
-      <Box flex={1} />
-      <MyTooltip label={t('chat:config_input_guide')}>
+      <Box flex={1} data-testid="core-app-input-guide-config-box-1" />
+      <MyTooltip
+        label={t('chat:config_input_guide')}
+        data-testid="core-app-input-guide-config-tooltip-1"
+      >
         <Button
           variant={'transparentBase'}
           iconSpacing={1}
@@ -97,6 +110,7 @@ const InputGuideConfig = ({
           mr={'-5px'}
           color={'myGray.600'}
           onClick={onOpen}
+          data-testid="core-app-input-guide-config-open-btn"
         >
           {formLabel}
         </Button>
@@ -107,10 +121,17 @@ const InputGuideConfig = ({
         isOpen={isOpen}
         onClose={onClose}
         w={'500px'}
+        data-testid="core-app-input-guide-config-modal-1"
       >
-        <ModalBody px={[5, 16]} py={[4, 8]}>
-          <Flex justifyContent={'space-between'} alignItems={'center'}>
-            <FormLabel>{t('common:is_open')}</FormLabel>
+        <ModalBody px={[5, 16]} py={[4, 8]} data-testid="core-app-input-guide-config-modal-body-1">
+          <Flex
+            justifyContent={'space-between'}
+            alignItems={'center'}
+            data-testid="core-app-input-guide-config-flex-3"
+          >
+            <FormLabel data-testid="core-app-input-guide-config-form-label-2">
+              {t('common:is_open')}
+            </FormLabel>
             <Switch
               isChecked={isOpenQuestionGuide}
               onChange={(e) => {
@@ -119,30 +140,49 @@ const InputGuideConfig = ({
                   open: e.target.checked
                 });
               }}
+              data-testid="core-app-input-guide-config-switch-1"
             />
           </Flex>
           {isOpenQuestionGuide && (
             <>
-              <Flex mt={8} alignItems={'center'}>
-                <FormLabel>{t('chat:input_guide_lexicon')}</FormLabel>
-                <Box fontSize={'xs'} px={2} bg={'myGray.100'} ml={1} rounded={'full'}>
+              <Flex mt={8} alignItems={'center'} data-testid="core-app-input-guide-config-flex-4">
+                <FormLabel data-testid="core-app-input-guide-config-form-label-3">
+                  {t('chat:input_guide_lexicon')}
+                </FormLabel>
+                <Box
+                  fontSize={'xs'}
+                  px={2}
+                  bg={'myGray.100'}
+                  ml={1}
+                  rounded={'full'}
+                  data-testid="core-app-input-guide-config-box-2"
+                >
                   {total}
                 </Box>
-                <Box flex={'1 0 0'} />
+                <Box flex={'1 0 0'} data-testid="core-app-input-guide-config-box-3" />
                 <Button
                   variant={'whiteBase'}
                   size={'sm'}
-                  leftIcon={<MyIcon boxSize={'4'} name={'common/settingLight'} />}
+                  leftIcon={
+                    <MyIcon
+                      boxSize={'4'}
+                      name={'common/settingLight'}
+                      data-testid="core-app-input-guide-config-icon-2"
+                    />
+                  }
                   onClick={() => {
                     onOpenLexiconConfig();
                   }}
+                  data-testid="core-app-input-guide-config-btn-1"
                 >
                   {t('chat:config_input_guide_lexicon')}
                 </Button>
               </Flex>
               <>
-                <Flex mt={8} alignItems={'center'}>
-                  <FormLabel>{t('chat:custom_input_guide_url')}</FormLabel>
+                <Flex mt={8} alignItems={'center'} data-testid="core-app-input-guide-config-flex-5">
+                  <FormLabel data-testid="core-app-input-guide-config-form-label-4">
+                    {t('chat:custom_input_guide_url')}
+                  </FormLabel>
                   <Flex
                     onClick={() =>
                       window.open(getDocPath('/docs/introduction/guide/course/chat_input_guide/'))
@@ -150,11 +190,19 @@ const InputGuideConfig = ({
                     color={'primary.700'}
                     alignItems={'center'}
                     cursor={'pointer'}
+                    data-testid="core-app-input-guide-config-flex-6"
                   >
-                    <MyIcon name={'book'} w={'17px'} ml={4} mr={1} color={'myGray.600'} />
+                    <MyIcon
+                      name={'book'}
+                      w={'17px'}
+                      ml={4}
+                      mr={1}
+                      color={'myGray.600'}
+                      data-testid="core-app-input-guide-config-icon-3"
+                    />
                     {t('common:Documents')}
                   </Flex>
-                  <Box flex={'1 0 0'} />
+                  <Box flex={'1 0 0'} data-testid="core-app-input-guide-config-box-4" />
                 </Flex>
                 <Textarea
                   mt={2}
@@ -166,6 +214,7 @@ const InputGuideConfig = ({
                       customUrl: e.target.value
                     })
                   }
+                  data-testid="core-app-input-guide-config-textarea-1"
                 />
               </>
             </>
@@ -173,7 +222,13 @@ const InputGuideConfig = ({
         </ModalBody>
       </MyModal>
 
-      {isOpenLexiconConfig && <LexiconConfigModal appId={appId} onClose={onCloseLexiconConfig} />}
+      {isOpenLexiconConfig && (
+        <LexiconConfigModal
+          appId={appId}
+          onClose={onCloseLexiconConfig}
+          data-testid="core-app-input-guide-config-lexiconconfigmodal-modal-1"
+        />
+      )}
     </Flex>
   );
 };
@@ -303,11 +358,27 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
       isLoading={isLoading}
       h={'600px'}
       w={'500px'}
+      data-testid="core-app-input-guide-config-modal-2"
     >
-      <Flex gap={4} px={8} py={4} mb={4} alignItems={'center'} borderBottom={'base'}>
-        <Box flex={1}>
+      <Flex
+        gap={4}
+        px={8}
+        py={4}
+        mb={4}
+        alignItems={'center'}
+        borderBottom={'base'}
+        data-testid="core-app-input-guide-config-flex-7"
+      >
+        <Box flex={1} data-testid="core-app-input-guide-config-box-5">
           <MyInput
-            leftIcon={<MyIcon name={'common/searchLight'} boxSize={4} color={'myGray.500'} />}
+            leftIcon={
+              <MyIcon
+                name={'common/searchLight'}
+                boxSize={4}
+                color={'myGray.500'}
+                data-testid="core-app-input-guide-config-icon-4"
+              />
+            }
             bg={'myGray.50'}
             w={'full'}
             h={9}
@@ -319,7 +390,14 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
           onClick={onOpenSelectFile}
           variant={'whiteBase'}
           size={'sm'}
-          leftIcon={<MyIcon name={'common/importLight'} boxSize={4} />}
+          leftIcon={
+            <MyIcon
+              name={'common/importLight'}
+              boxSize={4}
+              data-testid="core-app-input-guide-config-icon-5"
+            />
+          }
+          data-testid="core-app-input-guide-config-open-select-file-btn"
         >
           {t('common:Import')}
         </Button>
@@ -332,24 +410,40 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
               filename: 'questionGuide_template.csv'
             });
           }}
+          data-testid="core-app-input-guide-config-box-6"
         >
-          <QuestionTip ml={-2} label={t('chat:csv_input_lexicon_tip')} />
+          <QuestionTip
+            ml={-2}
+            label={t('chat:csv_input_lexicon_tip')}
+            data-testid="core-app-input-guide-config-question-tip-1"
+          />
         </Box>
       </Flex>
-      <Box px={8}>
+      <Box px={8} data-testid="core-app-input-guide-config-box-7">
         {/* button */}
-        <Flex mb={1} justifyContent={'space-between'}>
-          <Box flex={1} />
-          <Flex gap={4}>
+        <Flex
+          mb={1}
+          justifyContent={'space-between'}
+          data-testid="core-app-input-guide-config-flex-8"
+        >
+          <Box flex={1} data-testid="core-app-input-guide-config-box-8" />
+          <Flex gap={4} data-testid="core-app-input-guide-config-flex-9">
             <Button
               variant={'whiteBase'}
               display={selectedRows.length === 0 ? 'none' : 'flex'}
               size={'sm'}
-              leftIcon={<MyIcon name={'delete'} boxSize={4} />}
+              leftIcon={
+                <MyIcon
+                  name={'delete'}
+                  boxSize={4}
+                  data-testid="core-app-input-guide-config-icon-6"
+                />
+              }
               onClick={() => {
                 onDeleteData(selectedRows);
                 setSelectedRows([]);
               }}
+              data-testid="core-app-input-guide-config-btn-2"
             >
               {t('common:Delete')}
             </Button>
@@ -360,7 +454,13 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
                   variant={'whiteBase'}
                   display={selectedRows.length !== 0 ? 'none' : 'flex'}
                   size={'sm'}
-                  leftIcon={<MyIcon name={'delete'} boxSize={4} />}
+                  leftIcon={
+                    <MyIcon
+                      name={'delete'}
+                      boxSize={4}
+                      data-testid="core-app-input-guide-config-icon-7"
+                    />
+                  }
                 >
                   {t('chat:Delete_all')}
                 </Button>
@@ -379,7 +479,14 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
                 setNewData('');
               }}
               size={'sm'}
-              leftIcon={<MyIcon name={'common/addLight'} boxSize={4} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/addLight'}
+                  boxSize={4}
+                  data-testid="core-app-input-guide-config-icon-8"
+                />
+              }
+              data-testid="core-app-input-guide-config-btn-3"
             >
               {t('common:Add')}
             </Button>
@@ -387,10 +494,21 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
         </Flex>
         {/* new data input */}
         {newData !== undefined && (
-          <Box mt={5} ml={scrollDataList.length > 0 ? 7 : 0}>
+          <Box
+            mt={5}
+            ml={scrollDataList.length > 0 ? 7 : 0}
+            data-testid="core-app-input-guide-config-box-9"
+          >
             <MyInput
               autoFocus
-              rightIcon={<MyIcon name={'save'} w={'14px'} cursor={'pointer'} />}
+              rightIcon={
+                <MyIcon
+                  name={'save'}
+                  w={'14px'}
+                  cursor={'pointer'}
+                  data-testid="core-app-input-guide-config-icon-9"
+                />
+              }
               placeholder={t('chat:new_input_guide_lexicon')}
               onBlur={(e) => {
                 createNewData([e.target.value.trim()]);
@@ -408,7 +526,14 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
         px={8}
         flex={'1 0 0'}
         fontSize={'sm'}
-        EmptyChildren={<EmptyTip text={t('chat:chat_input_guide_lexicon_is_empty')} />}
+        EmptyChildren={
+          <EmptyTip
+            text={t('chat:chat_input_guide_lexicon_is_empty')}
+            data-test
+            data-testid="core-app-input-guide-config-scroll-list-1"
+            id="core-app-empty-tip-1"
+          />
+        }
       >
         {scrollDataList.map((data, index) => {
           const item = data.data;
@@ -427,11 +552,18 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
                   display: 'flex'
                 }
               }}
+              data-testid="core-app-input-guide-config-flex-10"
             >
               <Checkbox
                 mr={2}
                 isChecked={selected}
-                icon={<MyIcon name={'common/check'} w={'12px'} />}
+                icon={
+                  <MyIcon
+                    name={'common/check'}
+                    w={'12px'}
+                    data-testid="core-app-input-guide-config-icon-10"
+                  />
+                }
                 onChange={(e) => {
                   if (e.target.checked) {
                     setSelectedRows([...selectedRows, item._id]);
@@ -439,13 +571,21 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
                     setSelectedRows(selectedRows.filter((id) => id !== item._id));
                   }
                 }}
+                data-testid="core-app-input-guide-config-checkbox-1"
               />
               {edited ? (
-                <Box h={'full'} flex={'1 0 0'}>
+                <Box h={'full'} flex={'1 0 0'} data-testid="core-app-input-guide-config-box-10">
                   <MyInput
                     autoFocus
                     defaultValue={item.text}
-                    rightIcon={<MyIcon name={'save'} boxSize={4} cursor={'pointer'} />}
+                    rightIcon={
+                      <MyIcon
+                        name={'save'}
+                        boxSize={4}
+                        cursor={'pointer'}
+                        data-testid="core-app-input-guide-config-icon-11"
+                      />
+                    }
                     onBlur={(e) => {
                       onUpdateData({
                         text: e.target.value.trim(),
@@ -473,12 +613,26 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
                   alignItems={'center'}
                   border={'base'}
                   _hover={{ borderColor: 'primary.300' }}
+                  data-testid="core-app-input-guide-config-flex-11"
                 >
-                  <Box className="textEllipsis" w={0} flex={'1 0 0'}>
-                    <HighlightText rawText={item.text} matchText={searchKey} />
+                  <Box
+                    className="textEllipsis"
+                    w={0}
+                    flex={'1 0 0'}
+                    data-testid="core-app-input-guide-config-box-11"
+                  >
+                    <HighlightText
+                      rawText={item.text}
+                      matchText={searchKey}
+                      data-testid="core-app-input-guide-config-highlighttext-el-1"
+                    />
                   </Box>
                   {selectedRows.length === 0 && (
-                    <Box className="icon-list" display={'none'}>
+                    <Box
+                      className="icon-list"
+                      display={'none'}
+                      data-testid="core-app-input-guide-config-box-12"
+                    >
                       <MyIcon
                         name={'edit'}
                         boxSize={4}
@@ -486,6 +640,7 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
                         color={'myGray.600'}
                         cursor={'pointer'}
                         onClick={() => setEditDataId(item._id)}
+                        data-testid="core-app-input-guide-config-icon-12"
                       />
                       <MyIcon
                         name={'delete'}
@@ -494,6 +649,7 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
                         cursor={'pointer'}
                         _hover={{ color: 'red.600' }}
                         onClick={() => onDeleteData([item._id])}
+                        data-testid="core-app-input-guide-config-icon-13"
                       />
                     </Box>
                   )}
@@ -504,7 +660,7 @@ const LexiconConfigModal = ({ appId, onClose }: { appId: string; onClose: () => 
         })}
       </ScrollList>
 
-      <File onSelect={onSelectFile} />
+      <File onSelect={onSelectFile} data-testid="core-app-input-guide-config-file-el-1" />
     </MyModal>
   );
 };

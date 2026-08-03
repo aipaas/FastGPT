@@ -126,10 +126,13 @@ const InfoModal = ({
       onClose={onClose}
       iconSrc="/imgs/workflow/ai.svg"
       title={t('common:core.app.setting')}
+      data-testid="app-detail-info-modal-modal-1"
     >
-      <ModalBody>
-        <Box fontSize={'sm'}>{t('common:core.app.Name and avatar')}</Box>
-        <Flex mt={2} alignItems={'center'}>
+      <ModalBody data-testid="app-detail-info-modal-modal-body-1">
+        <Box fontSize={'sm'} data-testid="app-detail-info-modal-box-1">
+          {t('common:core.app.Name and avatar')}
+        </Box>
+        <Flex mt={2} alignItems={'center'} data-testid="app-detail-info-modal-flex-1">
           <Avatar
             src={avatar}
             w={['26px', '34px']}
@@ -139,18 +142,20 @@ const InfoModal = ({
             mr={4}
             title={t('common:set_avatar')}
             onClick={handleAvatarSelectorOpen}
+            data-testid="app-detail-info-modal-avatar-1"
           />
-          <FormControl>
+          <FormControl data-testid="app-detail-info-modal-form-control-1">
             <Input
               bg={'myWhite.600'}
               placeholder={t('common:core.app.Set a name for your app')}
               {...register('name', {
                 required: true
               })}
+              data-testid="app-detail-info-modal-input-el-1"
             ></Input>
           </FormControl>
         </Flex>
-        <Box mt={4} mb={1} fontSize={'sm'}>
+        <Box mt={4} mb={1} fontSize={'sm'} data-testid="app-detail-info-modal-box-2">
           {t('common:core.app.App intro')}
         </Box>
         <Textarea
@@ -159,17 +164,21 @@ const InfoModal = ({
           placeholder={t('common:core.app.Make a brief introduction of your app')}
           bg={'myWhite.600'}
           {...register('intro')}
+          data-testid="app-detail-info-modal-textarea-el-1"
         />
 
         {/* role */}
         {appDetail.permission.hasManagePer && !hideAuthConfig && (
           <>
             {!appDetail.inheritPermission && appDetail.parentId && (
-              <Box mt={3}>
-                <ResumeInherit onResume={resumeInheritPermission} />
+              <Box mt={3} data-testid="app-detail-info-modal-box-3">
+                <ResumeInherit
+                  onResume={resumeInheritPermission}
+                  data-testid="app-detail-info-modal-resumeinherit-el-1"
+                />
               </Box>
             )}
-            <Box mt={6}>
+            <Box mt={6} data-testid="app-detail-info-modal-box-4">
               <CollaboratorContextProvider
                 defaultRole={ReadRoleVal}
                 permission={appDetail.permission}
@@ -185,6 +194,7 @@ const InfoModal = ({
                 refreshDeps={[appDetail.inheritPermission]}
                 isInheritPermission={appDetail.inheritPermission}
                 hasParent={!!appDetail.parentId}
+                data-testid="app-detail-info-modal-collaboratorcontextprovider-col-1"
               >
                 {({ MemberListCard, onOpenManageModal }) => {
                   return (
@@ -194,18 +204,34 @@ const InfoModal = ({
                         flexDirection="row"
                         justifyContent="space-between"
                         w="full"
+                        data-testid="app-detail-info-modal-flex-2"
                       >
-                        <Box fontSize={'sm'}>{t('common:permission.Collaborator')}</Box>
+                        <Box fontSize={'sm'} data-testid="app-detail-info-modal-box-5">
+                          {t('common:permission.Collaborator')}
+                        </Box>
                         <Button
                           size="sm"
                           variant="whitePrimary"
-                          leftIcon={<MyIcon w="4" name="common/settingLight" />}
+                          leftIcon={
+                            <MyIcon
+                              w="4"
+                              name="common/settingLight"
+                              data-testid="app-detail-info-modal-commonsetting-light-icon"
+                            />
+                          }
                           onClick={onOpenManageModal}
+                          data-testid="app-detail-info-modal-open-manage-modal-btn"
                         >
                           {t('common:permission.Manage')}
                         </Button>
                       </Flex>
-                      <MemberListCard mt={2} p={1.5} bg="myGray.100" borderRadius="md" />
+                      <MemberListCard
+                        mt={2}
+                        p={1.5}
+                        bg="myGray.100"
+                        borderRadius="md"
+                        data-testid="app-detail-info-modal-memberlistcard-list-1"
+                      />
                     </>
                   );
                 }}
@@ -215,16 +241,25 @@ const InfoModal = ({
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-info-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="app-detail-info-modal-close-btn"
+        >
           {t('common:Close')}
         </Button>
-        <Button isLoading={btnLoading} onClick={saveUpdateModel}>
+        <Button
+          isLoading={btnLoading}
+          onClick={saveUpdateModel}
+          data-testid="app-detail-info-modal-save-update-model-btn"
+        >
           {t('common:Save')}
         </Button>
       </ModalFooter>
 
-      <AvatarUploader />
+      <AvatarUploader data-testid="app-detail-info-modal-avatar-uploader-1" />
     </MyModal>
   );
 };

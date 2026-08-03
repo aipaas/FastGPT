@@ -267,32 +267,50 @@ const DatasetImportContextProvider = ({ children }: { children: React.ReactNode 
   const renderCreateStatusStep = () => {
     return (
       <>
-        <Flex>
+        <Flex data-testid="dataset-detail-import-context-flex-1">
           {activeStep === 0 ? (
-            <Flex alignItems={'center'}>
+            <Flex alignItems={'center'} data-testid="dataset-detail-import-context-flex-2">
               <IconButton
-                icon={<MyIcon name={'common/backFill'} w={'14px'} />}
+                icon={
+                  <MyIcon
+                    name={'common/backFill'}
+                    w={'14px'}
+                    data-testid="dataset-detail-import-context-icon-1"
+                  />
+                }
                 aria-label={''}
                 size={'smSquare'}
                 borderRadius={'50%'}
                 variant={'whiteBase'}
                 mr={2}
                 onClick={handleReturn}
+                data-testid="dataset-detail-import-context-return-icon-btn"
               />
-              <Text onClick={handleReturn} cursor={'pointer'}>
+              <Text
+                onClick={handleReturn}
+                cursor={'pointer'}
+                data-testid="dataset-detail-import-context-text-1"
+              >
                 {t('common:Exit')}
               </Text>
             </Flex>
           ) : (
             <Button
               variant={'whiteBase'}
-              leftIcon={<MyIcon name={'common/backFill'} w={'14px'} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/backFill'}
+                  w={'14px'}
+                  data-testid="dataset-detail-import-context-icon-2"
+                />
+              }
               onClick={goToPrevious}
+              data-testid="dataset-detail-import-context-go-to-previous-btn"
             >
               {t('common:last_step')}
             </Button>
           )}
-          <Box flex={1} />
+          <Box flex={1} data-testid="dataset-detail-import-context-box-1" />
         </Flex>
         {/* step */}
         {source !== ImportDataSourceEnum.imageDataset &&
@@ -306,9 +324,14 @@ const DatasetImportContextProvider = ({ children }: { children: React.ReactNode 
               borderWidth={'1px'}
               borderColor={'borderColor.low'}
               borderRadius={'md'}
+              data-testid="dataset-detail-import-context-box-2"
             >
-              <Box maxW={['100%', '900px']} mx={'auto'}>
-                <MyStep />
+              <Box
+                maxW={['100%', '900px']}
+                mx={'auto'}
+                data-testid="dataset-detail-import-context-box-3"
+              >
+                <MyStep data-testid="dataset-detail-import-context-mystep-el-1" />
               </Box>
             </Box>
           )}
@@ -319,7 +342,7 @@ const DatasetImportContextProvider = ({ children }: { children: React.ReactNode 
   const renderUpdateStatusStep = () => {
     return (
       <>
-        <Box position="relative">
+        <Box position="relative" data-testid="dataset-detail-import-context-box-4">
           <Box
             position="absolute"
             alignItems={'center'}
@@ -327,22 +350,42 @@ const DatasetImportContextProvider = ({ children }: { children: React.ReactNode 
             left="16px"
             display={'flex'}
             transform="translateY(-50%)"
+            data-testid="dataset-detail-import-context-box-5"
           >
             <IconButton
-              icon={<MyIcon name={'common/backFill'} w={'14px'} />}
+              icon={
+                <MyIcon
+                  name={'common/backFill'}
+                  w={'14px'}
+                  data-testid="dataset-detail-import-context-icon-3"
+                />
+              }
               aria-label={''}
               size={'smSquare'}
               borderRadius={'50%'}
               variant={'whiteBase'}
               mr={2}
               onClick={handleReturn}
+              data-testid="dataset-detail-import-context-return-icon-btn-1"
             />
-            <Text onClick={handleReturn} cursor={'pointer'}>
+            <Text
+              onClick={handleReturn}
+              cursor={'pointer'}
+              data-testid="dataset-detail-import-context-text-2"
+            >
               {t('common:Exit')}
             </Text>
           </Box>
-          <Flex flex="1" justifyContent="center" mr="70px">
-            <Box w={i18n.language === 'en' ? '350px' : '232px'}>
+          <Flex
+            flex="1"
+            justifyContent="center"
+            mr="70px"
+            data-testid="dataset-detail-import-context-flex-3"
+          >
+            <Box
+              w={i18n.language === 'en' ? '350px' : '232px'}
+              data-testid="dataset-detail-import-context-box-6"
+            >
               <LightRowTabs
                 px={4}
                 py={1}
@@ -363,12 +406,13 @@ const DatasetImportContextProvider = ({ children }: { children: React.ReactNode 
                   },
                   borderRadius: '6px'
                 }}
+                data-testid="dataset-detail-import-context-light-row-tabs-1"
               />
             </Box>
           </Flex>
         </Box>
 
-        <Divider mb={3} mt={3} />
+        <Divider mb={3} mt={3} data-testid="dataset-detail-import-context-divider-1" />
       </>
     );
   };

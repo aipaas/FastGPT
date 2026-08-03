@@ -126,44 +126,73 @@ const ManuallyAddModal = ({
       w={'100%'}
       maxW={['90vw', '600px']}
       isCentered
+      data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-modal"
     >
-      <ModalBody>
-        <VStack as="form" spacing={6} align="stretch" px={2}>
+      <ModalBody data-testid="dashboard-evaluation-dataset-detail-manually-add-modal--2">
+        <VStack
+          as="form"
+          spacing={6}
+          align="stretch"
+          px={2}
+          data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-vstac"
+        >
           {/* 问题 */}
-          <Box>
-            <FormLabel required mb={1}>
+          <Box data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-box-1">
+            <FormLabel
+              required
+              mb={1}
+              data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-form-"
+            >
               {t('dashboard_evaluation:question_input_label')}
             </FormLabel>
             <MyTextarea
               bg="myGray.50"
               minH={120}
               maxH={200}
+              data-testid="eval-manual-question-input"
               {...register('question', { required: true })}
               isInvalid={!!errors.question}
             />
           </Box>
 
           {/* 参考答案 */}
-          <Box>
-            <FormLabel required mb={1}>
+          <Box data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-box-2">
+            <FormLabel
+              required
+              mb={1}
+              data-testid="dashboard-evaluation-dataset-detail-manually-add-modal--5"
+            >
               {t('dashboard_evaluation:reference_answer_input_label')}
             </FormLabel>
             <MyTextarea
               bg="myGray.50"
               minH={120}
               maxH={200}
+              data-testid="eval-manual-answer-input"
               {...register('answer', { required: true })}
               isInvalid={!!errors.answer}
             />
           </Box>
 
           {/* 新增后自动进行数据质量评测 */}
-          <HStack>
-            <Flex align="center" mb={1}>
-              <FormLabel required mb={0}>
+          <HStack data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-hstac">
+            <Flex
+              align="center"
+              mb={1}
+              data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-flex-"
+            >
+              <FormLabel
+                required
+                mb={0}
+                data-testid="dashboard-evaluation-dataset-detail-manually-add-modal--3"
+              >
                 {t('dashboard_evaluation:auto_quality_eval_after_add')}
               </FormLabel>
-              <QuestionTip label={t('dashboard_evaluation:auto_quality_eval_add_tip')} ml={1} />
+              <QuestionTip
+                label={t('dashboard_evaluation:auto_quality_eval_add_tip')}
+                ml={1}
+                data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-quest"
+              />
             </Flex>
             <Switch
               isChecked={autoEvaluationValue}
@@ -174,8 +203,12 @@ const ManuallyAddModal = ({
 
           {/* 质量评测模型 - 仅在开启自动评测时显示 */}
           {autoEvaluationValue && (
-            <Box>
-              <FormLabel required mb={1}>
+            <Box data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-box-3">
+              <FormLabel
+                required
+                mb={1}
+                data-testid="dashboard-evaluation-dataset-detail-manually-add-modal--4"
+              >
                 {t('dashboard_evaluation:quality_eval_model_label')}
               </FormLabel>
               <AIModelSelector
@@ -187,14 +220,20 @@ const ManuallyAddModal = ({
                 }))}
                 onChange={(value) => setValue('evaluationModelId', value)}
                 placeholder={t('dashboard_evaluation:select_quality_eval_model_placeholder')}
+                data-testid="dashboard-evaluation-dataset-detail-manually-add-modal-model"
               />
             </Box>
           )}
         </VStack>
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="whiteBase" mr={4} onClick={onClose}>
+      <ModalFooter data-testid="dashboard-evaluation-dataset-detail-manually-add-modal--6">
+        <Button
+          variant="whiteBase"
+          mr={4}
+          onClick={onClose}
+          data-testid="projects-app-src-pageComponents-dashboard-evaluation-dataset-detail-ManuallyAddModal-switch-1"
+        >
           {t('common:Cancel')}
         </Button>
         <Button

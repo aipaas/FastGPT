@@ -120,7 +120,12 @@ const SmartCustomerServiceEdit = () => {
   );
 
   return (
-    <Flex h={'100%'} flexDirection={'column'} px={5}>
+    <Flex
+      h={'100%'}
+      flexDirection={'column'}
+      px={5}
+      data-testid="app-detail-smart-customer-service-index-flex-1"
+    >
       <Header
         appForm={appForm}
         forbiddenSaveSnapshot={forbiddenSaveSnapshot}
@@ -130,14 +135,32 @@ const SmartCustomerServiceEdit = () => {
         saveSnapshot={saveSnapshot}
         form2WorkflowFn={assistantForm2Workflow}
         form2AppWorkflowFn={simpleAppWorkflow2Form}
+        data-testid="app-detail-smart-customer-service-index-header-1"
       />
       {currentTab === TabEnum.appEdit ? (
-        <Edit appForm={appForm} setAppForm={setAppForm} setPast={setPast} />
+        <Edit
+          appForm={appForm}
+          setAppForm={setAppForm}
+          setPast={setPast}
+          data-testid="app-detail-smart-customer-service-index-edit-el-1"
+        />
       ) : (
-        <Box flex={'1 0 0'} h={0} mt={[4, 0]} mb={[2, 4]}>
-          {currentTab === TabEnum.dashboard && <Dashboard />}
-          {currentTab === TabEnum.logs && <ConversationLogs />}
-          {currentTab === TabEnum.publish && <PublishChannel />}
+        <Box
+          flex={'1 0 0'}
+          h={0}
+          mt={[4, 0]}
+          mb={[2, 4]}
+          data-testid="app-detail-smart-customer-service-index-box-1"
+        >
+          {currentTab === TabEnum.dashboard && (
+            <Dashboard data-testid="app-detail-smart-customer-service-index-dashboard-el-1" />
+          )}
+          {currentTab === TabEnum.logs && (
+            <ConversationLogs data-testid="app-detail-smart-customer-service-index-conversationlogs-e" />
+          )}
+          {currentTab === TabEnum.publish && (
+            <PublishChannel data-testid="app-detail-smart-customer-service-index-publishchannel-el-" />
+          )}
         </Box>
       )}
     </Flex>

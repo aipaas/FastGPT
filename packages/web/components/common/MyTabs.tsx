@@ -13,9 +13,10 @@ type MyTabsProps = {
   tabs: TabItem[];
   value: string;
   onChange: (value: string) => void;
+  testIdPrefix?: string;
 };
 
-export const MyTabs: React.FC<MyTabsProps> = ({ tabs, value, onChange }) => {
+export const MyTabs: React.FC<MyTabsProps> = ({ tabs, value, onChange, testIdPrefix }) => {
   return (
     <Flex bg="rgba(50, 136, 250, 0.06)" borderRadius="6px" p="4px" gap="8px" alignItems="center">
       {tabs.map((tab) => {
@@ -23,6 +24,7 @@ export const MyTabs: React.FC<MyTabsProps> = ({ tabs, value, onChange }) => {
         return (
           <Box
             key={tab.value}
+            data-testid={testIdPrefix ? `${testIdPrefix}-${tab.value}` : undefined}
             px="8px"
             py="2px"
             borderRadius="4px"

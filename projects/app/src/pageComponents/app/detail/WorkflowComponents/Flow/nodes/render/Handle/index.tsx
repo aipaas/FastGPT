@@ -119,14 +119,25 @@ export const MySourceHandle = React.memo(function MySourceHandle({
   return (
     <MyTooltip
       label={
-        <Box>
-          <Flex>
-            <Box color={'myGray.900'}>{t('workflow:Click')}</Box>
-            <Box color={'myGray.600'}>{t('workflow:to_add_node')}</Box>
+        <Box data-testid="app-detail-workflow-components-flow-nodes-render-handle-inde">
+          <Flex data-testid="app-detail-workflow-components-flow-nodes-render-handle-12">
+            <Box
+              color={'myGray.900'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-handle-14"
+            >
+              {t('workflow:Click')}
+            </Box>
+            <Box
+              color={'myGray.600'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-handle-4"
+            >
+              {t('workflow:to_add_node')}
+            </Box>
           </Flex>
-          <Flex>
-            <Box color={'myGray.900'}>{t('workflow:Drag')}</Box>
-            <Box color={'myGray.600'}>{t('workflow:to_connect_node')}</Box>
+          <Flex data-testid="app-detail-workflow-components-flow-nodes-render-handle-5">
+            <Box data-testid="app-detail-workflow-components-flow-nodes-render-handle-8">
+              {t('workflow:to_connect_node')}
+            </Box>
           </Flex>
         </Box>
       }
@@ -138,6 +149,7 @@ export const MySourceHandle = React.memo(function MySourceHandle({
         id={handleId}
         position={position}
         isConnectableEnd={false}
+        data-testid="app-detail-workflow-components-flow-nodes-render-handle-9"
       >
         {showAddIcon && (
           <MyIcon
@@ -146,6 +158,7 @@ export const MySourceHandle = React.memo(function MySourceHandle({
             pointerEvents={'none'}
             w={`${handleAddIconSize}px`}
             h={`${handleAddIconSize}px`}
+            data-testid="app-detail-workflow-components-flow-nodes-render-handle-10"
           />
         )}
       </Handle>
@@ -210,6 +223,7 @@ export const MyTargetHandle = React.memo(function MyTargetHandle({
       type="target"
       id={handleId}
       position={position}
+      data-testid="app-detail-workflow-components-flow-nodes-render-handle-11"
     />
   );
 });

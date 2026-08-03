@@ -114,8 +114,14 @@ const EditableTagItem = React.memo(function EditableTagItem({
       alignItems="center"
       justifyContent="space-between"
       bg={isSelfEditing ? 'myGray.50' : 'transparent'}
+      data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-fle"
     >
-      <Flex alignItems="center" gap="1" fontSize="sm">
+      <Flex
+        alignItems="center"
+        gap="1"
+        fontSize="sm"
+        data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-2"
+      >
         {isSelfEditing ? (
           <Input
             ref={inputRef}
@@ -129,47 +135,91 @@ const EditableTagItem = React.memo(function EditableTagItem({
               if (e.key.toLowerCase() !== 'enter') return;
               handleFinishEdit();
             }}
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-inp"
           />
         ) : (
-          <Flex px="1.5" py="0.5" bg="myGray.200" rounded="xs" minW="40px" justifyContent="center">
+          <Flex
+            px="1.5"
+            py="0.5"
+            bg="myGray.200"
+            rounded="xs"
+            minW="40px"
+            justifyContent="center"
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-3"
+          >
             {tag.name}
           </Flex>
         )}
-        <Box userSelect="none">({appCount ?? 0})</Box>
+        <Box
+          userSelect="none"
+          data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-box"
+        >
+          ({appCount ?? 0})
+        </Box>
       </Flex>
 
       {!isSelfEditing && (
-        <Flex id="_ca" flexShrink={0} alignItems="center" opacity={isSelfEditing ? 1 : 0}>
+        <Flex
+          id="_ca"
+          flexShrink={0}
+          alignItems="center"
+          opacity={isSelfEditing ? 1 : 0}
+          data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-4"
+        >
           <IconButton
             size="sm"
             variant="ghost"
             aria-label="save tag for app"
-            icon={<MyIcon name="common/add2" color="myGray.500" w="14px" />}
+            icon={
+              <MyIcon
+                name="common/add2"
+                color="myGray.500"
+                w="14px"
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-com"
+              />
+            }
             onClick={() => onSaveTagForApp(tag)}
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-sav"
           />
 
           <IconButton
             size="sm"
             variant="ghost"
             aria-label="edit"
-            icon={<MyIcon name="edit" color="myGray.500" w="14px" />}
+            icon={
+              <MyIcon
+                name="edit"
+                color="myGray.500"
+                w="14px"
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-edi"
+              />
+            }
             onClick={() => {
               onStartEdit();
               setIsSelfEditing(true);
             }}
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-18"
           />
 
           <IconButton
             size="sm"
             variant="ghost"
             aria-label="delete"
-            icon={<MyIcon name="common/trash" color="myGray.500" w="14px" />}
+            icon={
+              <MyIcon
+                name="common/trash"
+                color="myGray.500"
+                w="14px"
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-19"
+              />
+            }
             onClick={() => handleConfirmDelete()}
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-del"
           />
         </Flex>
       )}
 
-      <ConfirmModal />
+      <ConfirmModal data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-con" />
     </Flex>
   );
 });
@@ -269,40 +319,85 @@ const SaveTagForAppSubPanel = ({
   );
 
   return (
-    <Flex py={4} w={['auto', '500px']} flexDir="column" gap="2">
-      <Box px="4">
+    <Flex
+      py={4}
+      w={['auto', '500px']}
+      flexDir="column"
+      gap="2"
+      data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-5"
+    >
+      <Box px="4" data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-20">
         <Flex
           justifyContent="space-between"
           fontSize="sm"
           borderBottom="sm"
           borderColor="myGray.200"
           pb="2"
+          data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-6"
         >
-          <Flex alignItems="center" gap="3">
+          <Flex
+            alignItems="center"
+            gap="3"
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-7"
+          >
             <IconButton
               size="sm"
               variant="ghost"
               aria-label="close"
-              icon={<MyIcon name="common/arrowLeft" w="20px" color="myGray.500" />}
+              icon={
+                <MyIcon
+                  name="common/arrowLeft"
+                  w="20px"
+                  color="myGray.500"
+                  data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-25"
+                />
+              }
               onClick={onClose}
+              data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-clo"
             />
 
-            <Flex alignItems="center" gap="1">
-              <Flex bg="myGray.100" rounded="sm" p="0.5" minW="40px" justifyContent="center">
+            <Flex
+              alignItems="center"
+              gap="1"
+              data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-8"
+            >
+              <Flex
+                bg="myGray.100"
+                rounded="sm"
+                p="0.5"
+                minW="40px"
+                justifyContent="center"
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-9"
+              >
                 {tag.name}
               </Flex>
-              <Box>({checkedAppIds.length})</Box>
+              <Box data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-26">
+                ({checkedAppIds.length})
+              </Box>
             </Flex>
           </Flex>
 
-          <Flex alignItems="center" gap="2">
-            <InputGroup>
-              <InputLeftElement h="36px">
-                <MyIcon name="common/searchLight" w="16px" color="myGray.500" />
+          <Flex
+            alignItems="center"
+            gap="2"
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-10"
+          >
+            <InputGroup data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-21">
+              <InputLeftElement
+                h="36px"
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-27"
+              >
+                <MyIcon
+                  name="common/searchLight"
+                  w="16px"
+                  color="myGray.500"
+                  data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-29"
+                />
               </InputLeftElement>
               <Input
                 placeholder={t('chat:setting.favourite.search_placeholder')}
                 {...register('name')}
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-30"
               />
             </InputGroup>
 
@@ -311,6 +406,7 @@ const SaveTagForAppSubPanel = ({
               isLoading={isSaving}
               isDisabled={isSearching}
               onClick={() => saveApps()}
+              data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-btn"
             >
               {t('chat:setting.favourite.save_category_for_app_button')}
             </Button>
@@ -327,6 +423,7 @@ const SaveTagForAppSubPanel = ({
           spacing={1}
           alignItems="flex-start"
           px="3"
+          data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-vst"
         >
           {visibleFavourites.map((fav: any) => (
             <Flex
@@ -342,6 +439,7 @@ const SaveTagForAppSubPanel = ({
               _hover={{ bg: 'myGray.50' }}
               cursor="pointer"
               onClick={() => toggleAppChecked(fav.appId)}
+              data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-11"
             >
               <Checkbox
                 isChecked={isAppChecked(fav.appId)}
@@ -350,10 +448,28 @@ const SaveTagForAppSubPanel = ({
                   toggleAppChecked(fav.appId);
                 }}
                 size="sm"
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-che"
               />
-              <Flex alignItems="center" gap={2} flex="1" userSelect="none">
-                <Avatar src={fav.avatar} borderRadius="sm" w="6" />
-                <Box className="textEllipsis" flex="1" pr="1" fontSize="sm">
+              <Flex
+                alignItems="center"
+                gap={2}
+                flex="1"
+                userSelect="none"
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-12"
+              >
+                <Avatar
+                  src={fav.avatar}
+                  borderRadius="sm"
+                  w="6"
+                  data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-ava"
+                />
+                <Box
+                  className="textEllipsis"
+                  flex="1"
+                  pr="1"
+                  fontSize="sm"
+                  data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-31"
+                >
                   {fav.name || fav.appId}
                 </Box>
               </Flex>
@@ -361,8 +477,11 @@ const SaveTagForAppSubPanel = ({
           ))}
         </VStack>
       ) : (
-        <Box>
-          <EmptyTip text={t('chat:setting.favourite.category.no_data')} />
+        <Box data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-32">
+          <EmptyTip
+            text={t('chat:setting.favourite.category.no_data')}
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-emp"
+          />
         </Box>
       )}
     </Flex>
@@ -489,16 +608,23 @@ const TagManageModal = ({ onClose, onRefresh }: Props) => {
         title={t('chat:setting.favourite.manage_categories_button')}
         isOpen={true}
         onClose={onClose}
+        data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-mod"
       >
         {isSaveTagForAppSubPanelOpen ? (
           <SaveTagForAppSubPanel
             tag={currentSaveTagForApp as ChatFavouriteTagType}
             onClose={onCloseSaveTagForAppSubPanel}
             onRefresh={onRefresh}
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-22"
           />
         ) : (
-          <Flex py={4} w={['auto', '500px']} flexDir="column">
-            <Box px="4">
+          <Flex
+            py={4}
+            w={['auto', '500px']}
+            flexDir="column"
+            data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-13"
+          >
+            <Box px="4" data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-33">
               <Flex
                 pb="2"
                 w="full"
@@ -506,10 +632,22 @@ const TagManageModal = ({ onClose, onRefresh }: Props) => {
                 alignItems="center"
                 borderColor="myGray.200"
                 justifyContent="space-between"
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-14"
               >
-                <Flex fontSize="sm" fontWeight="500" alignItems="center" gap={2}>
-                  <MyIcon name="menu" color="myGray.700" w="20px" />
-                  <Box>
+                <Flex
+                  fontSize="sm"
+                  fontWeight="500"
+                  alignItems="center"
+                  gap={2}
+                  data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-15"
+                >
+                  <MyIcon
+                    name="menu"
+                    color="myGray.700"
+                    w="20px"
+                    data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-men"
+                  />
+                  <Box data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-34">
                     {t('chat:setting.favourite.categories_modal.title', {
                       num: localTags.length
                     })}
@@ -520,8 +658,14 @@ const TagManageModal = ({ onClose, onRefresh }: Props) => {
                   fontWeight="400"
                   variant="whitePrimary"
                   isDisabled={isLoading}
-                  leftIcon={<AddIcon fontSize="xs" />}
+                  leftIcon={
+                    <AddIcon
+                      fontSize="xs"
+                      data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-add"
+                    />
+                  }
                   onClick={handleClickNewTag}
+                  data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-cli"
                 >
                   {t('common:new_create')}
                 </Button>
@@ -537,6 +681,7 @@ const TagManageModal = ({ onClose, onRefresh }: Props) => {
                 mt="4"
                 flexDir="column"
                 gap="2"
+                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-16"
               >
                 <DndDrag<ChatFavouriteTagType>
                   dataList={localTags}
@@ -552,9 +697,15 @@ const TagManageModal = ({ onClose, onRefresh }: Props) => {
                       {...provided.droppableProps}
                       spacing={0}
                       alignItems="stretch"
+                      data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-23"
                     >
                       {localTags.map((tag, index) => (
-                        <Draggable key={tag.id} draggableId={tag.id} index={index}>
+                        <Draggable
+                          key={tag.id}
+                          draggableId={tag.id}
+                          index={index}
+                          data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-dra"
+                        >
                           {(provided, snapshot) => (
                             <Box
                               ref={provided.innerRef}
@@ -562,9 +713,16 @@ const TagManageModal = ({ onClose, onRefresh }: Props) => {
                               mb="2"
                               borderRadius="sm"
                               _hover={{ bg: 'myGray.50', '#_ca': { opacity: 1 } }}
+                              data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-35"
                             >
-                              <Flex alignItems="center">
-                                <Box {...provided.dragHandleProps}>
+                              <Flex
+                                alignItems="center"
+                                data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-17"
+                              >
+                                <Box
+                                  {...provided.dragHandleProps}
+                                  data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-36"
+                                >
                                   <MyIcon
                                     name={'drag'}
                                     cursor={'pointer'}
@@ -573,9 +731,13 @@ const TagManageModal = ({ onClose, onRefresh }: Props) => {
                                     color={'myGray.500'}
                                     _hover={{ bg: 'myGray.50' }}
                                     w={'16px'}
+                                    data-testid="chat-chat-setting-favourite-app-setting-tag-manage-modal-ico"
                                   />
                                 </Box>
-                                <Box flex={1}>
+                                <Box
+                                  flex={1}
+                                  data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-37"
+                                >
                                   <EditableTagItem
                                     tag={tag}
                                     appCount={tagIdToCount.get(tag.id) || 0}
@@ -586,6 +748,7 @@ const TagManageModal = ({ onClose, onRefresh }: Props) => {
                                     onStartEdit={() => setIsEditing((prev) => [...prev, tag.id])}
                                     onConfirmDelete={(c) => deleteTag(c)}
                                     onSaveTagForApp={handleOpenSaveTagForAppSubPanel}
+                                    data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-28"
                                   />
                                 </Box>
                               </Flex>
@@ -599,8 +762,11 @@ const TagManageModal = ({ onClose, onRefresh }: Props) => {
                 </DndDrag>
               </Flex>
             ) : (
-              <Box>
-                <EmptyTip text={t('chat:setting.favourite.tag.no_data')} />
+              <Box data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-38">
+                <EmptyTip
+                  text={t('chat:setting.favourite.tag.no_data')}
+                  data-testid="chat-chat-setting-favourite-app-setting-tag-manage-moda-24"
+                />
               </Box>
             )}
           </Flex>

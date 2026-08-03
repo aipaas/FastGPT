@@ -149,14 +149,37 @@ const EditContentModal = ({
       maxW={isImageParse ? '1000px' : '800px'}
       h={'650px'}
       title={modalTitle}
+      data-testid="dataset-detail-refined-data-card-edit-content-modal-modal-1"
     >
-      <MyBox display={'flex'} flexDir={'column'} h={'100%'} py={4}>
+      <MyBox
+        display={'flex'}
+        flexDir={'column'}
+        h={'100%'}
+        py={4}
+        data-testid="dataset-detail-refined-data-card-edit-content-modal-box-1"
+      >
         {isImageParse ? (
           /* imageParse: left image preview, right description textarea */
-          <Flex flex={'1 0 0'} h={0} px={7} gap={4}>
+          <Flex
+            flex={'1 0 0'}
+            h={0}
+            px={7}
+            gap={4}
+            data-testid="dataset-detail-refined-data-card-edit-content-modal-flex-1"
+          >
             {/* Left: image preview */}
-            <Flex flexDir={'column'} flex={'0 0 auto'} w={'45%'}>
-              <FormLabel mb={1}>{t('file:image')}</FormLabel>
+            <Flex
+              flexDir={'column'}
+              flex={'0 0 auto'}
+              w={'45%'}
+              data-testid="dataset-detail-refined-data-card-edit-content-modal-flex-2"
+            >
+              <FormLabel
+                mb={1}
+                data-testid="dataset-detail-refined-data-card-edit-content-modal-form-lab"
+              >
+                {t('file:image')}
+              </FormLabel>
               <Box
                 flex={'1 0 0'}
                 h={0}
@@ -164,6 +187,7 @@ const EditContentModal = ({
                 borderColor={'myGray.200'}
                 borderRadius={'md'}
                 overflow={'hidden'}
+                data-testid="dataset-detail-refined-data-card-edit-content-modal-box-1-1"
               >
                 {imagePreviewUrl ? (
                   <MyPhotoView
@@ -172,6 +196,7 @@ const EditContentModal = ({
                     w={'100%'}
                     h={'100%'}
                     objectFit={'contain'}
+                    data-testid="dataset-detail-refined-data-card-edit-content-modal-myphotov"
                   />
                 ) : (
                   <Flex
@@ -180,6 +205,7 @@ const EditContentModal = ({
                     h={'100%'}
                     color={'myGray.400'}
                     fontSize={'sm'}
+                    data-testid="dataset-detail-refined-data-card-edit-content-modal-flex-3"
                   >
                     {t('file:Loading_image failed')}
                   </Flex>
@@ -188,8 +214,15 @@ const EditContentModal = ({
             </Flex>
 
             {/* Right: description textarea */}
-            <Flex flexDir={'column'} flex={'1 0 0'}>
-              <FormLabel mb={1}>
+            <Flex
+              flexDir={'column'}
+              flex={'1 0 0'}
+              data-testid="dataset-detail-refined-data-card-edit-content-modal-flex-4"
+            >
+              <FormLabel
+                mb={1}
+                data-testid="dataset-detail-refined-data-card-edit-content-modal-for-2"
+              >
                 {t('file:image_description')}
                 <Text
                   as="span"
@@ -198,6 +231,7 @@ const EditContentModal = ({
                   fontSize={'12px'}
                   fontWeight={400}
                   ml={2}
+                  data-testid="dataset-detail-refined-data-card-edit-content-modal-text-1"
                 >
                   {t('dataset:markdown_tip')}
                 </Text>
@@ -215,18 +249,40 @@ const EditContentModal = ({
                 borderRadius={'md'}
                 borderColor={'myGray.200'}
                 {...register('q', { required: true })}
+                data-testid="dataset-detail-refined-data-card-edit-content-modal-textarea"
               />
             </Flex>
           </Flex>
         ) : (
-          <Flex flex={'1 0 0'} h={['auto', '0']} flexDir={'column'} px={7}>
+          <Flex
+            flex={'1 0 0'}
+            h={['auto', '0']}
+            flexDir={'column'}
+            px={7}
+            data-testid="dataset-detail-refined-data-card-edit-content-modal-flex-5"
+          >
             {/* Question/Content Input */}
-            <Flex flexDir={'column'} flex={'1 0 0'} h={0}>
-              <FormLabel required={isFAQ || undefined} mb={1}>
+            <Flex
+              flexDir={'column'}
+              flex={'1 0 0'}
+              h={0}
+              data-testid="dataset-detail-refined-data-card-edit-content-modal-flex-6"
+            >
+              <FormLabel
+                required={isFAQ || undefined}
+                mb={1}
+                data-testid="dataset-detail-refined-data-card-edit-content-modal-for-3"
+              >
                 {isFAQ ? (
                   t('dataset:question')
                 ) : (
-                  <Text as="span" color={'myGray.500'} fontSize={'12px'} fontWeight={400}>
+                  <Text
+                    as="span"
+                    color={'myGray.500'}
+                    fontSize={'12px'}
+                    fontWeight={400}
+                    data-testid="dataset-detail-refined-data-card-edit-content-modal-text-2"
+                  >
                     {t('dataset:markdown_tip')}
                   </Text>
                 )}
@@ -246,15 +302,32 @@ const EditContentModal = ({
                 {...register('q', {
                   required: true
                 })}
+                data-testid="dataset-detail-refined-data-card-edit-content-modal-tex-2"
               />
             </Flex>
 
             {/* Answer Input - Only for FAQ */}
             {isFAQ && (
-              <Flex flexDir={'column'} flex={'4 0 0'} mt={5}>
-                <FormLabel required mb={1}>
+              <Flex
+                flexDir={'column'}
+                flex={'4 0 0'}
+                mt={5}
+                data-testid="dataset-detail-refined-data-card-edit-content-modal-flex-7"
+              >
+                <FormLabel
+                  required
+                  mb={1}
+                  data-testid="dataset-detail-refined-data-card-edit-content-modal-for-4"
+                >
                   {t('dataset:answer')}
-                  <Text as="span" color={'myGray.500'} fontSize={'12px'} fontWeight={400} ml={2}>
+                  <Text
+                    as="span"
+                    color={'myGray.500'}
+                    fontSize={'12px'}
+                    fontWeight={400}
+                    ml={2}
+                    data-testid="dataset-detail-refined-data-card-edit-content-modal-text-3"
+                  >
                     {t('dataset:markdown_tip')}
                   </Text>
                 </FormLabel>
@@ -272,17 +345,31 @@ const EditContentModal = ({
                     bg: 'white'
                   }}
                   {...register('a', { required: isFAQ })}
+                  data-testid="dataset-detail-refined-data-card-edit-content-modal-tex-3"
                 />
               </Flex>
             )}
           </Flex>
         )}
 
-        <ModalFooter py={0} pt={4}>
-          <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+        <ModalFooter
+          py={0}
+          pt={4}
+          data-testid="dataset-detail-refined-data-card-edit-content-modal-modal-fo"
+        >
+          <Button
+            variant={'whiteBase'}
+            mr={3}
+            onClick={onClose}
+            data-testid="dataset-detail-refined-data-card-edit-content-modal-close-bt"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button isLoading={isLoading} onClick={handleSubmit(onSubmit)}>
+          <Button
+            isLoading={isLoading}
+            onClick={handleSubmit(onSubmit)}
+            data-testid="dataset-detail-refined-data-card-edit-content-modal-submit-b"
+          >
             {t('common:Confirm')}
           </Button>
         </ModalFooter>

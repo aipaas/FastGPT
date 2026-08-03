@@ -24,7 +24,12 @@ import { getFileIcon } from '@fastgpt/global/common/file/icon';
 import { SmallAddIcon } from '@chakra-ui/icons';
 
 const DataProcess = dynamic(() => import('../commonProgress/DataProcess'), {
-  loading: () => <Loading fixed={false} />
+  loading: () => (
+    <Loading
+      fixed={false}
+      data-testid="dataset-detail-import-diff-source-external-file-loading-1"
+    />
+  )
 });
 const Upload = dynamic(() => import('../commonProgress/Upload'));
 const PreviewData = dynamic(() => import('../commonProgress/PreviewData'));
@@ -34,10 +39,18 @@ const ExternalFileCollection = () => {
 
   return (
     <>
-      {activeStep === 0 && <CustomLinkInput />}
-      {activeStep === 1 && <DataProcess />}
-      {activeStep === 2 && <PreviewData />}
-      {activeStep === 3 && <Upload />}
+      {activeStep === 0 && (
+        <CustomLinkInput data-testid="dataset-detail-import-diff-source-external-file-customlinkin" />
+      )}
+      {activeStep === 1 && (
+        <DataProcess data-testid="dataset-detail-import-diff-source-external-file-dataprocess-" />
+      )}
+      {activeStep === 2 && (
+        <PreviewData data-testid="dataset-detail-import-diff-source-external-file-previewdata-" />
+      )}
+      {activeStep === 3 && (
+        <Upload data-testid="dataset-detail-import-diff-source-external-file-upload-el-1" />
+      )}
     </>
   );
 };
@@ -88,21 +101,27 @@ const CustomLinkInput = () => {
   }, []);
 
   return (
-    <Box>
-      <TableContainer>
-        <Table bg={'white'}>
-          <Thead>
-            <Tr bg={'myGray.50'}>
-              <Th>{t('dataset:external_url')}</Th>
-              <Th>{t('dataset:external_id')}</Th>
-              <Th>{t('dataset:filename')}</Th>
-              <Th></Th>
+    <Box data-testid="dataset-detail-import-diff-source-external-file-box-1">
+      <TableContainer data-testid="dataset-detail-import-diff-source-external-file-table-contai">
+        <Table bg={'white'} data-testid="dataset-detail-import-diff-source-external-file-table-1">
+          <Thead data-testid="dataset-detail-import-diff-source-external-file-thead-1">
+            <Tr bg={'myGray.50'} data-testid="dataset-detail-import-diff-source-external-file-tr-1">
+              <Th data-testid="dataset-detail-import-diff-source-external-file-th-1">
+                {t('dataset:external_url')}
+              </Th>
+              <Th data-testid="dataset-detail-import-diff-source-external-file-th-2">
+                {t('dataset:external_id')}
+              </Th>
+              <Th data-testid="dataset-detail-import-diff-source-external-file-th-3">
+                {t('dataset:filename')}
+              </Th>
+              <Th data-testid="dataset-detail-import-diff-source-external-file-th-4"></Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="dataset-detail-import-diff-source-external-file-tbody-1">
             {list.map((item, index) => (
-              <Tr key={item.id}>
-                <Td>
+              <Tr key={item.id} data-testid="dataset-detail-import-diff-source-external-file-tr-2">
+                <Td data-testid="dataset-detail-import-diff-source-external-file-td-1">
                   <Input
                     {...register(`list.${index}.externalFileUrl`, {
                       required: index !== list.length - 1,
@@ -125,21 +144,29 @@ const CustomLinkInput = () => {
                         }
                       }
                     })}
+                    data-testid="dataset-detail-import-diff-source-external-file-input-1"
                   />
                 </Td>
-                <Td>
-                  <Input {...register(`list.${index}.externalFileId`)} />
+                <Td data-testid="dataset-detail-import-diff-source-external-file-td-2">
+                  <Input
+                    {...register(`list.${index}.externalFileId`)}
+                    data-testid="dataset-detail-import-diff-source-external-file-input-el-1"
+                  />
                 </Td>
-                <Td>
-                  <Input {...register(`list.${index}.sourceName`)} />
+                <Td data-testid="dataset-detail-import-diff-source-external-file-td-3">
+                  <Input
+                    {...register(`list.${index}.sourceName`)}
+                    data-testid="dataset-detail-import-diff-source-external-file-input-el-2"
+                  />
                 </Td>
-                <Td>
+                <Td data-testid="dataset-detail-import-diff-source-external-file-td-4">
                   <MyIcon
                     name={'delete'}
                     w={'16px'}
                     cursor={'pointer'}
                     _hover={{ color: 'red.600' }}
                     onClick={() => remove(index)}
+                    data-testid="dataset-detail-import-diff-source-external-file-icon-1"
                   />
                 </Td>
               </Tr>
@@ -147,10 +174,16 @@ const CustomLinkInput = () => {
           </Tbody>
         </Table>
       </TableContainer>
-      <Flex mt={5} justifyContent={'space-between'}>
+      <Flex
+        mt={5}
+        justifyContent={'space-between'}
+        data-testid="dataset-detail-import-diff-source-external-file-flex-1"
+      >
         <Button
           variant={'whitePrimary'}
-          leftIcon={<SmallAddIcon />}
+          leftIcon={
+            <SmallAddIcon data-testid="dataset-detail-import-diff-source-external-file-smalladdicon" />
+          }
           onClick={() => {
             append({
               sourceName: '',
@@ -158,6 +191,7 @@ const CustomLinkInput = () => {
               externalFileId: ''
             });
           }}
+          data-testid="dataset-detail-import-diff-source-external-file-btn-1"
         >
           {t('common:add_new')}
         </Button>
@@ -179,6 +213,7 @@ const CustomLinkInput = () => {
 
             goToNext();
           })}
+          data-testid="dataset-detail-import-diff-source-external-file-submit-btn"
         >
           {t('common:next_step')}
         </Button>

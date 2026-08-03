@@ -138,13 +138,27 @@ const QRLoginModal = ({
     switch (status) {
       case 'loading':
         return (
-          <Flex direction="column" align="center" justify="center" minH="350px">
-            <MyLoading fixed={false} text={t('publish:wechat.generating_qr')} />
+          <Flex
+            direction="column"
+            align="center"
+            justify="center"
+            minH="350px"
+            data-testid="app-detail-publish-wechat-qrlogin-modal-flex-1"
+          >
+            <MyLoading
+              fixed={false}
+              text={t('publish:wechat.generating_qr')}
+              data-testid="app-detail-publish-wechat-qrlogin-modal-myloading-el-1"
+            />
           </Flex>
         );
       case 'wait':
         return (
-          <Flex direction="column" align="center">
+          <Flex
+            direction="column"
+            align="center"
+            data-testid="app-detail-publish-wechat-qrlogin-modal-flex-2"
+          >
             <Box
               p={4}
               bg="white"
@@ -152,58 +166,144 @@ const QRLoginModal = ({
               boxShadow="md"
               border="1px solid"
               borderColor="gray.200"
+              data-testid="app-detail-publish-wechat-qrlogin-modal-box-1"
             >
-              <Box ref={canvasRef} w="220px" h="220px" display="inline-block" />
+              <Box
+                ref={canvasRef}
+                w="220px"
+                h="220px"
+                display="inline-block"
+                data-testid="app-detail-publish-wechat-qrlogin-modal-box-2"
+              />
             </Box>
-            <Text mt={4} fontSize="lg" fontWeight="medium">
+            <Text
+              mt={4}
+              fontSize="lg"
+              fontWeight="medium"
+              data-testid="app-detail-publish-wechat-qrlogin-modal-text-1"
+            >
               {t('publish:wechat.scan_qr_tip')}
             </Text>
-            <Text mt={1} fontSize="sm" color="gray.500">
+            <Text
+              mt={1}
+              fontSize="sm"
+              color="gray.500"
+              data-testid="app-detail-publish-wechat-qrlogin-modal-text-2"
+            >
               {t('publish:wechat.scan_qr_desc')}
             </Text>
           </Flex>
         );
       case 'scanned':
         return (
-          <Flex direction="column" align="center" justify="center" minH="350px">
-            <Text fontSize="60px">👀</Text>
-            <Text mt={4} fontSize="lg" fontWeight="medium" color="blue.600">
+          <Flex
+            direction="column"
+            align="center"
+            justify="center"
+            minH="350px"
+            data-testid="app-detail-publish-wechat-qrlogin-modal-flex-3"
+          >
+            <Text fontSize="60px" data-testid="app-detail-publish-wechat-qrlogin-modal-text-3">
+              👀
+            </Text>
+            <Text
+              mt={4}
+              fontSize="lg"
+              fontWeight="medium"
+              color="blue.600"
+              data-testid="app-detail-publish-wechat-qrlogin-modal-text-4"
+            >
               {t('publish:wechat.scanned_tip')}
             </Text>
-            <Text mt={1} fontSize="sm" color="gray.500">
+            <Text
+              mt={1}
+              fontSize="sm"
+              color="gray.500"
+              data-testid="app-detail-publish-wechat-qrlogin-modal-text-5"
+            >
               {t('publish:wechat.scanned_desc')}
             </Text>
           </Flex>
         );
       case 'confirmed':
         return (
-          <Flex direction="column" align="center" justify="center" minH="350px">
-            <Text fontSize="60px">✅</Text>
-            <Text mt={4} fontSize="lg" fontWeight="medium" color="green.600">
+          <Flex
+            direction="column"
+            align="center"
+            justify="center"
+            minH="350px"
+            data-testid="app-detail-publish-wechat-qrlogin-modal-flex-4"
+          >
+            <Text fontSize="60px" data-testid="app-detail-publish-wechat-qrlogin-modal-text-6">
+              ✅
+            </Text>
+            <Text
+              mt={4}
+              fontSize="lg"
+              fontWeight="medium"
+              color="green.600"
+              data-testid="app-detail-publish-wechat-qrlogin-modal-text-7"
+            >
               {t('publish:wechat.confirmed_tip')}
             </Text>
           </Flex>
         );
       case 'expired':
         return (
-          <Flex direction="column" align="center" justify="center" minH="350px">
-            <Text fontSize="60px">⏰</Text>
-            <Text mt={4} fontSize="lg" fontWeight="medium" color="orange.600">
+          <Flex
+            direction="column"
+            align="center"
+            justify="center"
+            minH="350px"
+            data-testid="app-detail-publish-wechat-qrlogin-modal-flex-5"
+          >
+            <Text fontSize="60px" data-testid="app-detail-publish-wechat-qrlogin-modal-text-8">
+              ⏰
+            </Text>
+            <Text
+              mt={4}
+              fontSize="lg"
+              fontWeight="medium"
+              color="orange.600"
+              data-testid="app-detail-publish-wechat-qrlogin-modal-text-9"
+            >
               {t('publish:wechat.expired_tip')}
             </Text>
-            <Button mt={4} colorScheme="blue" onClick={generateQR}>
+            <Button
+              mt={4}
+              colorScheme="blue"
+              onClick={generateQR}
+              data-testid="app-detail-publish-wechat-qrlogin-modal-generate-qr-btn"
+            >
               {t('publish:wechat.retry')}
             </Button>
           </Flex>
         );
       case 'error':
         return (
-          <Flex direction="column" align="center" justify="center" minH="350px">
-            <Text fontSize="60px">❌</Text>
-            <Text mt={4} color="red.500">
+          <Flex
+            direction="column"
+            align="center"
+            justify="center"
+            minH="350px"
+            data-testid="app-detail-publish-wechat-qrlogin-modal-flex-6"
+          >
+            <Text fontSize="60px" data-testid="app-detail-publish-wechat-qrlogin-modal-text-10">
+              ❌
+            </Text>
+            <Text
+              mt={4}
+              color="red.500"
+              data-testid="app-detail-publish-wechat-qrlogin-modal-text-11"
+            >
               {errMsg}
             </Text>
-            <Button mt={4} colorScheme="blue" onClick={generateQR}>
+            <Button
+              mt={4}
+              colorScheme="blue"
+              onClick={generateQR}
+              data-testid="app-detail-publish-wechat-qrlogin-modal-generate-qr-btn-1"
+            >
               {t('publish:wechat.retry')}
             </Button>
           </Flex>
@@ -212,10 +312,22 @@ const QRLoginModal = ({
   };
 
   return (
-    <MyModal isOpen onClose={onClose} title={t('publish:wechat.login_title')} size="md">
-      <ModalBody py={6}>{renderContent()}</ModalBody>
-      <ModalFooter>
-        <Button variant="whiteBase" onClick={onClose}>
+    <MyModal
+      isOpen
+      onClose={onClose}
+      title={t('publish:wechat.login_title')}
+      size="md"
+      data-testid="app-detail-publish-wechat-qrlogin-modal-modal-1"
+    >
+      <ModalBody py={6} data-testid="app-detail-publish-wechat-qrlogin-modal-modal-body-1">
+        {renderContent()}
+      </ModalBody>
+      <ModalFooter data-testid="app-detail-publish-wechat-qrlogin-modal-modal-footer-1">
+        <Button
+          variant="whiteBase"
+          onClick={onClose}
+          data-testid="app-detail-publish-wechat-qrlogin-modal-close-btn"
+        >
           {t('common:Close')}
         </Button>
       </ModalFooter>

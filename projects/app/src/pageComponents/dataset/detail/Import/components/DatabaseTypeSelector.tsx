@@ -35,7 +35,7 @@ const DatabaseTypeSelector: React.FC<DatabaseTypeSelectorProps> = ({
   const selectedConfig = getDatabaseTypeConfig(value);
 
   return (
-    <Menu matchWidth>
+    <Menu matchWidth data-testid="dataset-detail-import-components-database-type-selector-menu">
       <MenuButton
         as={Button}
         w="full"
@@ -51,19 +51,46 @@ const DatabaseTypeSelector: React.FC<DatabaseTypeSelectorProps> = ({
         isDisabled={isDisabled}
         textAlign="left"
         fontWeight="normal"
+        data-testid="dataset-detail-import-components-database-type-selector-2"
       >
-        <Flex alignItems="center" justifyContent="space-between">
-          <Box flex={1}>
+        <Flex
+          alignItems="center"
+          justifyContent="space-between"
+          data-testid="dataset-detail-import-components-database-type-selector-flex"
+        >
+          <Box flex={1} data-testid="dataset-detail-import-components-database-type-selector-box-">
             {selectedConfig && (
-              <Flex alignItems="center">
-                <MyIcon name={selectedConfig.icon as any} w="16px" h="16px" mr={1} flexShrink={0} />
-                <Text fontSize="sm" color="#24282C" lineHeight="20px">
+              <Flex
+                alignItems="center"
+                data-testid="dataset-detail-import-components-database-type-selector-6"
+              >
+                <MyIcon
+                  name={selectedConfig.icon as any}
+                  w="16px"
+                  h="16px"
+                  mr={1}
+                  flexShrink={0}
+                  data-testid="dataset-detail-import-components-database-type-selector-icon"
+                />
+                <Text
+                  fontSize="sm"
+                  color="#24282C"
+                  lineHeight="20px"
+                  data-testid="dataset-detail-import-components-database-type-selector-text"
+                >
                   {selectedConfig.name}
                 </Text>
               </Flex>
             )}
           </Box>
-          <MyIcon name="core/chat/chevronDown" w="16px" h="16px" color="myGray.500" ml={2} />
+          <MyIcon
+            name="core/chat/chevronDown"
+            w="16px"
+            h="16px"
+            color="myGray.500"
+            ml={2}
+            data-testid="dataset-detail-import-components-database-type-selector-core"
+          />
         </Flex>
       </MenuButton>
 
@@ -74,6 +101,7 @@ const DatabaseTypeSelector: React.FC<DatabaseTypeSelectorProps> = ({
         bg="white"
         boxShadow="0px 32px 64px -12px rgba(19, 51, 107, 0.2), 0px 0px 1px 0px rgba(19, 51, 107, 0.2)"
         border="none"
+        data-testid="dataset-detail-import-components-database-type-selector-3"
       >
         {databaseTypeConfigs.map((config, index) => (
           <MenuItem
@@ -85,19 +113,37 @@ const DatabaseTypeSelector: React.FC<DatabaseTypeSelectorProps> = ({
             borderRadius="md"
             bg={value === config.type ? 'myGray.100' : 'transparent'}
             _hover={{ bg: value === config.type ? 'myGray.100' : 'myGray.50' }}
+            data-testid="dataset-detail-import-components-database-type-selector-4"
           >
-            <Box w="full">
-              <Flex alignItems="center" mb={1}>
-                <MyIcon name={config.icon as any} w="16px" h="16px" mr={1} flexShrink={0} />
+            <Box w="full" data-testid="dataset-detail-import-components-database-type-selector-7">
+              <Flex
+                alignItems="center"
+                mb={1}
+                data-testid="dataset-detail-import-components-database-type-selector-9"
+              >
+                <MyIcon
+                  name={config.icon as any}
+                  w="16px"
+                  h="16px"
+                  mr={1}
+                  flexShrink={0}
+                  data-testid="dataset-detail-import-components-database-type-selector-8"
+                />
                 <Text
                   fontSize="sm"
                   color={value === config.type ? 'primary.700' : '#24282C'}
                   lineHeight="20px"
+                  data-testid="dataset-detail-import-components-database-type-selector-5"
                 >
                   {config.name}
                 </Text>
               </Flex>
-              <Text fontSize="xs" color="myGray.500" lineHeight="16px">
+              <Text
+                fontSize="xs"
+                color="myGray.500"
+                lineHeight="16px"
+                data-testid="dataset-detail-import-components-database-type-selector-10"
+              >
                 {t(config.descriptionKey)}
               </Text>
             </Box>

@@ -40,7 +40,7 @@ function OrgTreeNode({
     return <></>;
   }
   return (
-    <Box userSelect={'none'}>
+    <Box userSelect={'none'} data-testid="account-team-org-manage-org-tree-box-1">
       <HStack
         borderRadius="sm"
         _hover={{ bg: 'myGray.100' }}
@@ -56,6 +56,7 @@ function OrgTreeNode({
           : {
               onClick: () => setSelectedOrg(org)
             })}
+        data-testid="account-team-org-manage-org-tree-hstack-1"
       >
         <IconButton
           name={isExpanded ? 'common/downArrowFill' : 'common/rightArrowFill'}
@@ -67,27 +68,35 @@ function OrgTreeNode({
             onClickExpand();
             e.stopPropagation();
           }}
+          data-testid="account-team-org-manage-org-tree-icon-btn-1"
         />
         <HStack
           flex={'1 0 0'}
           onClick={() => setSelectedOrg(org)}
           cursor={'pointer'}
           borderRadius={'xs'}
+          data-testid="account-team-org-manage-org-tree-hstack-2"
         >
-          <Avatar src={org.avatar} w={'1.25rem'} borderRadius={'xs'} />
-          <Box>{org.name}</Box>
+          <Avatar
+            src={org.avatar}
+            w={'1.25rem'}
+            borderRadius={'xs'}
+            data-testid="account-team-org-manage-org-tree-avatar-1"
+          />
+          <Box data-testid="account-team-org-manage-org-tree-box-2">{org.name}</Box>
         </HStack>
       </HStack>
       {isExpanded &&
         orgs.length > 0 &&
         orgs.map((child) => (
-          <Box key={child._id} mt={0.5}>
+          <Box key={child._id} mt={0.5} data-testid="account-team-org-manage-org-tree-box-3">
             <OrgTreeNode
               movingOrg={movingOrg}
               org={child}
               index={index + 1}
               selectedOrg={selectedOrg}
               setSelectedOrg={setSelectedOrg}
+              data-testid="account-team-org-manage-org-tree-orgtreenode-el-1"
             />
           </Box>
         ))}
@@ -121,6 +130,7 @@ function OrgTree({
       selectedOrg={selectedOrg}
       setSelectedOrg={setSelectedOrg}
       index={1}
+      data-testid="account-team-org-manage-org-tree-orgtreenode-el-2"
     />
   );
 }

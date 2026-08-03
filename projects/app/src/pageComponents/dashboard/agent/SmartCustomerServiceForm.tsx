@@ -44,12 +44,22 @@ const SmartCustomerServiceForm = ({ value, onChange }: SmartCustomerServiceFormP
   return (
     <>
       {/* 知识库选择 */}
-      <Box mt={6}>
-        <Flex alignItems={'center'} mb={3}>
-          <FormLabel>{t('app:select_knowledge_base')}</FormLabel>
+      <Box mt={6} data-testid="dashboard-agent-smart-customer-service-form-box-1">
+        <Flex
+          alignItems={'center'}
+          mb={3}
+          data-testid="dashboard-agent-smart-customer-service-form-flex-1"
+        >
+          <FormLabel data-testid="dashboard-agent-smart-customer-service-form-form-label-1">
+            {t('app:select_knowledge_base')}
+          </FormLabel>
         </Flex>
 
-        <MyBox isLoading={isFetching} h="353px">
+        <MyBox
+          isLoading={isFetching}
+          h="353px"
+          data-testid="dashboard-agent-smart-customer-service-form-box-1-1"
+        >
           <DatasetSelect
             paths={paths}
             setParentId={setParentId}
@@ -59,6 +69,7 @@ const SmartCustomerServiceForm = ({ value, onChange }: SmartCustomerServiceFormP
             isFetching={isFetching}
             selectedDatasets={datasets}
             setSelectedDatasets={handleDatasetsChange}
+            data-testid="dashboard-agent-smart-customer-service-form-datasetselect-se"
           />
         </MyBox>
       </Box>

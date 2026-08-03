@@ -25,7 +25,12 @@ import { useTranslation } from 'next-i18next';
 
 const NodeSimple = dynamic(() => import('./nodes/NodeSimple'));
 const NodeStopTool = React.memo((props: NodeProps<FlowNodeItemType>) => (
-  <NodeSimple {...props} minW={'100px'} maxW={'300px'} />
+  <NodeSimple
+    {...props}
+    minW={'100px'}
+    maxW={'300px'}
+    data-testid="app-detail-workflow-components-flow-index-nodesimple-el-1"
+  />
 ));
 NodeStopTool.displayName = 'NodeStopTool';
 
@@ -153,12 +158,25 @@ const Workflow = ({
           e.preventDefault();
           return false;
         }}
+        data-testid="app-detail-workflow-components-flow-index-box-1"
       >
         {/* open module template */}
         <>
-          <Box position={'absolute'} top={20} left={6} zIndex={1}>
+          <Box
+            position={'absolute'}
+            top={20}
+            left={6}
+            zIndex={1}
+            data-testid="app-detail-workflow-components-flow-index-box-2"
+          >
             <IconButton
-              icon={<MyIcon name="common/addLight" w={6} />}
+              icon={
+                <MyIcon
+                  name="common/addLight"
+                  w={6}
+                  data-testid="app-detail-workflow-components-flow-index-commonadd-light-ic"
+                />
+              }
               w={9}
               h={9}
               borderRadius={'50%'}
@@ -170,17 +188,18 @@ const Workflow = ({
               onClick={() => {
                 isOpenTemplate ? onCloseTemplate() : onOpenTemplate();
               }}
+              data-testid="app-detail-workflow-components-flow-index-icon-btn-1"
             />
           </Box>
-          <SearchButton />
-          {/* <Box position={'absolute'} top={44} left={6} zIndex={1}>
+          <SearchButton data-testid="app-detail-workflow-components-flow-index-searchbutton-btn-1" />
+          {/* <Box position={'absolute'} top={44} left={6} zIndex={1} data-testid="app-detail-workflow-components-flow-index-box-3">
             <MyTooltip
               shouldWrapChildren={false}
               label={t('workflow:vibe_workflow_tip')}
               placement="right"
-            >
+             data-testid="app-detail-workflow-components-flow-index-tooltip-1">
               <IconButton
-                icon={<MyIcon name="optimizer" w={5} />}
+                icon={<MyIcon name="optimizer" w={5}  data-testid="app-detail-workflow-components-flow-index-optimizer-icon"/>}
                 w={9}
                 h={9}
                 borderRadius={'50%'}
@@ -192,11 +211,15 @@ const Workflow = ({
                   '0 4px 10px 0 rgba(19, 51, 107, 0.20), 0 0 1px 0 rgba(19, 51, 107, 0.50)'
                 }
                 onClick={onToggleCopilot}
-              />
+               data-testid="app-detail-workflow-components-flow-index-toggle-copilot-ico"/>
             </MyTooltip>
           </Box> */}
-          <NodeTemplatesModal isOpen={isOpenTemplate} onClose={onCloseTemplate} />
-          <NodeTemplatesPopover />
+          <NodeTemplatesModal
+            isOpen={isOpenTemplate}
+            onClose={onCloseTemplate}
+            data-testid="app-detail-workflow-components-flow-index-nodetemplatesmodal"
+          />
+          <NodeTemplatesPopover data-testid="app-detail-workflow-components-flow-index-nodetemplatespopov" />
         </>
 
         <ReactFlow
@@ -247,10 +270,17 @@ const Workflow = ({
           onMoveEnd={() => {
             setMovingCanvas(false);
           }}
+          data-testid="app-detail-workflow-components-flow-index-reactflow-el-1"
         >
-          {!!menu && nodesInteractive && <ContextMenu />}
-          <FlowController />
-          <HelperLines horizontal={helperLineHorizontal} vertical={helperLineVertical} />
+          {!!menu && nodesInteractive && (
+            <ContextMenu data-testid="app-detail-workflow-components-flow-index-contextmenu-menu-1" />
+          )}
+          <FlowController data-testid="app-detail-workflow-components-flow-index-flowcontroller-el-" />
+          <HelperLines
+            horizontal={helperLineHorizontal}
+            vertical={helperLineVertical}
+            data-testid="app-detail-workflow-components-flow-index-helperlines-el-1"
+          />
         </ReactFlow>
       </Box>
     </>

@@ -73,12 +73,19 @@ const FileSelect = ({
   });
 
   return (
-    <Flex alignItems={'center'}>
-      <MyIcon name={'core/app/simpleMode/file'} mr={2} w={'20px'} />
-      <FormLabel {...labelStyle}>{t('app:file_upload')}</FormLabel>
-      <ChatFunctionTip type={'file'} />
-      <Box flex={1} />
-      <MyTooltip label={t('app:config_file_upload')}>
+    <Flex alignItems={'center'} data-testid="core-app-file-select-flex-1">
+      <MyIcon
+        name={'core/app/simpleMode/file'}
+        mr={2}
+        w={'20px'}
+        data-testid="core-app-file-select-icon-1"
+      />
+      <FormLabel {...labelStyle} data-testid="core-app-file-select-form-label-1">
+        {t('app:file_upload')}
+      </FormLabel>
+      <ChatFunctionTip type={'file'} data-testid="core-app-file-select-chatfunctiontip-el-1" />
+      <Box flex={1} data-testid="core-app-file-select-box-1" />
+      <MyTooltip label={t('app:config_file_upload')} data-testid="core-app-file-select-tooltip-1">
         <Button
           variant={'transparentBase'}
           iconSpacing={1}
@@ -89,6 +96,7 @@ const FileSelect = ({
             setLocalValue(value);
             onOpen();
           }}
+          data-testid="core-app-file-select-btn-1"
         >
           {formLabel}
         </Button>
@@ -99,16 +107,22 @@ const FileSelect = ({
         isOpen={isOpen}
         onClose={onClose}
         w={'500px'}
+        data-testid="core-app-file-select-modal-1"
       >
-        <ModalBody>
+        <ModalBody data-testid="core-app-file-select-modal-body-1">
           {!hideMaxFiles && (
-            <Box>
-              <HStack spacing={1}>
-                <FormLabel>{t('app:upload_file_max_amount')}</FormLabel>
-                <QuestionTip label={t('app:upload_file_max_amount_tip')} />
+            <Box data-testid="core-app-file-select-box-2">
+              <HStack spacing={1} data-testid="core-app-file-select-hstack-1">
+                <FormLabel data-testid="core-app-file-select-form-label-2">
+                  {t('app:upload_file_max_amount')}
+                </FormLabel>
+                <QuestionTip
+                  label={t('app:upload_file_max_amount_tip')}
+                  data-testid="core-app-file-select-question-tip-1"
+                />
               </HStack>
 
-              <Box mt={2} alignItems={'center'} gap={5}>
+              <Box mt={2} alignItems={'center'} gap={5} data-testid="core-app-file-select-box-3">
                 <InputSlider
                   min={1}
                   max={maxSelectFiles}
@@ -120,13 +134,21 @@ const FileSelect = ({
                       maxFiles: e
                     }));
                   }}
+                  data-testid="core-app-file-select-inputslider-input-1"
                 />
               </Box>
             </Box>
           )}
 
-          <VStack spacing={2} alignItems={'flex-start'} mt={hideMaxFiles ? 0 : 6}>
-            <FormLabel>{t('app:upload_file_extension_types')}</FormLabel>
+          <VStack
+            spacing={2}
+            alignItems={'flex-start'}
+            mt={hideMaxFiles ? 0 : 6}
+            data-testid="core-app-file-select-vstack-1"
+          >
+            <FormLabel data-testid="core-app-file-select-form-label-3">
+              {t('app:upload_file_extension_types')}
+            </FormLabel>
 
             <VStack
               w="full"
@@ -136,6 +158,7 @@ const FileSelect = ({
               borderColor="myGray.200"
               borderRadius="md"
               p={4}
+              data-testid="core-app-file-select-vstack-2"
             >
               <FileTypeSelectorPanel
                 value={localValue}
@@ -145,12 +168,13 @@ const FileSelect = ({
                     customPdfParse: newValue.canSelectFile
                   });
                 }}
+                data-testid="core-app-file-select-filetypeselectorpanel-select-1"
               />
             </VStack>
           </VStack>
 
           {/* localValue.canSelectFile && feConfigs?.showCustomPdfParse && (
-            <HStack justifyContent={'flex-start'} spacing={1} mt={2}>
+            <HStack justifyContent={'flex-start'} spacing={1} mt={2} data-testid="core-app-file-select-hstack-2">
               <Checkbox
                 isChecked={localValue.customPdfParse}
                 onChange={(e) => {
@@ -158,11 +182,10 @@ const FileSelect = ({
                     ...state,
                     customPdfParse: e.target.checked
                   }));
-                }}
-              >
-                <FormLabel>{t('app:pdf_enhance_parse')}</FormLabel>
+                }} data-testid="core-app-file-select-checkbox-1">
+                <FormLabel data-testid="core-app-file-select-form-label-4">{t('app:pdf_enhance_parse')}</FormLabel>
               </Checkbox>
-              <QuestionTip label={t('app:pdf_enhance_parse_tips')} />
+              <QuestionTip label={t('app:pdf_enhance_parse_tips')}  data-testid="core-app-file-select-question-tip-2"/>
               {feConfigs?.show_pay && (
                 <MyTag
                   type={'borderSolid'}
@@ -174,7 +197,7 @@ const FileSelect = ({
                   px={3}
                   whiteSpace={'wrap'}
                   ml={1}
-                >
+                 data-testid="core-app-file-select-tag-1">
                   {t('app:pdf_enhance_parse_price', {
                     price: feConfigs.customPdfParsePrice || 0
                   })}
@@ -183,13 +206,14 @@ const FileSelect = ({
             </HStack>
           ) */}
         </ModalBody>
-        <ModalFooter>
+        <ModalFooter data-testid="core-app-file-select-modal-footer-1">
           <Button
             onClick={() => {
               onChange(localValue);
               onClose();
             }}
             px={8}
+            data-testid="core-app-file-select-btn-2"
           >
             {t('common:Confirm')}
           </Button>

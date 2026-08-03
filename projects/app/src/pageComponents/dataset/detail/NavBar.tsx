@@ -200,9 +200,18 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
           alignItems={'center'}
           flexShrink={0}
           templateColumns={'330px 1fr auto'}
+          data-testid="dataset-detail-nav-bar-grid-1"
         >
           {/* 左列：面包屑路径 */}
-          <Flex alignItems={'center'} py={'0.38rem'} pr={4} h={10} minW={0} overflow={'hidden'}>
+          <Flex
+            alignItems={'center'}
+            py={'0.38rem'}
+            pr={4}
+            h={10}
+            minW={0}
+            overflow={'hidden'}
+            data-testid="dataset-detail-nav-bar-flex-1"
+          >
             {isDataCardTab ? (
               <FolderPath
                 paths={dataCardPaths}
@@ -229,6 +238,7 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
                     });
                   }
                 }}
+                data-testid="dataset-detail-nav-bar-folder-path-1"
               />
             ) : currentTab === TabEnum.collectionCard ? (
               <FolderPath
@@ -249,6 +259,7 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
                     router.replace({ query: { ...router.query, parentId: id } });
                   }
                 }}
+                data-testid="dataset-detail-nav-bar-folder-path-2"
               />
             ) : (
               <FolderPath
@@ -259,17 +270,20 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
                 onClick={(e) => {
                   router.push(`/dataset/list?parentId=${e}`);
                 }}
+                data-testid="dataset-detail-nav-bar-folder-path-3"
               />
             )}
           </Flex>
 
           {/* 中列：TabList，内容宽度 auto */}
-          <Flex alignItems={'center'}>
+          <Flex alignItems={'center'} data-testid="dataset-detail-nav-bar-flex-2">
             {showNavTab && (
               <MyTabs
                 tabs={tabList}
                 value={currentTab}
                 onChange={(val) => setCurrentTab(val as TabEnum)}
+                testIdPrefix="dataset-tab"
+                data-testid="dataset-detail-nav-bar-mytabs-tab-1"
               />
             )}
           </Flex>
@@ -283,18 +297,24 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
                 ? 'visible'
                 : 'hidden'
             }
+            data-testid="dataset-detail-nav-bar-flex-3"
           >
             {currentTab === TabEnum.collectionCard ? (
-              <CollectionNavActions />
+              <CollectionNavActions data-testid="dataset-detail-nav-bar-collectionnavactions-col-1" />
             ) : isDataCardTab && collection && sourceLabel ? (
               <Button
                 variant={'whiteBase'}
                 size={'sm'}
                 flexShrink={0}
                 leftIcon={
-                  <MyIcon name={isLink ? 'common/routePushLight' : 'common/download'} w={'14px'} />
+                  <MyIcon
+                    name={isLink ? 'common/routePushLight' : 'common/download'}
+                    w={'14px'}
+                    data-testid="dataset-detail-nav-bar-icon-1"
+                  />
                 }
                 onClick={handleReadSource}
+                data-testid="dataset-detail-nav-bar-read-source-btn"
               >
                 {sourceLabel}
               </Button>
@@ -302,7 +322,7 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
           </Flex>
         </Grid>
       ) : (
-        <Box mb={2}>
+        <Box mb={2} data-testid="dataset-detail-nav-bar-box-1">
           <LightRowTabs<TabEnum>
             m={'auto'}
             w={'full'}
