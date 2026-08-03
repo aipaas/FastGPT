@@ -182,7 +182,12 @@ const LogList: React.FC<LogListProps> = ({ filters, onTotalChange, refreshKey })
           {item.source === 'share' ? (
             /* share 渠道：sourceMember（登录用户）优先于 outLinkUid（匿名回退） */
             item.sourceMember ? (
-              <Box maxW={'150px'} whiteSpace={'nowrap'} overflow={'hidden'} data-testid="app-detail-conversation-logs-log-list-userbox-box-1">
+              <Box
+                maxW={'150px'}
+                whiteSpace={'nowrap'}
+                overflow={'hidden'}
+                data-testid="app-detail-conversation-logs-log-list-userbox-box-1"
+              >
                 {item.sourceMember.name || '-'}
               </Box>
             ) : !!item.outLinkUid ? (
