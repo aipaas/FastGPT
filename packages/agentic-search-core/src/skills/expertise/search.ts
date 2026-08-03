@@ -209,8 +209,13 @@ export class SearchSkill extends BaseSkill {
         enableRerank &&
         this.rerankSkill &&
         capped.length > 1 &&
-        !skipInternalRerank &&
-        !alreadyReranked
+        // 路径 A 可达条件：skipInternalRerank=true（默认）时服务端不 rerank（alreadyReranked=false），
+        // 必须走客户端 RerankSkill 才能有 rerank 分数；否则（skipInternalRerank=false）服务端已
+        // rerank（alreadyReranked=true），直接走路径 B 用服务端分数。
+        // 修复前条件 `!skipInternalRerank && !alreadyReranked` 在默认配置下两条路径都不可达，
+        // 导致 G5 的 stdChunksForRerank（chunk 双向标准化）成为死代码、生产 rerank=0
+        // （详见 .claude/design/agentic_search_production_vs_verify_diff_20260803.md）。
+        (skipInternalRerank || !alreadyReranked)
       ) {
         // ── 路径 A：mixedSearch 内部未 rerank（生产路径默认）──
         // 去重合并：originalQuery + 所有搜索 queries，避免重复调用
