@@ -142,6 +142,21 @@ Question (with chat history about <X>): "Are there other approaches?"
 Classification: {"playbook": "followup_query", "resolvedQuery": "Besides <prior approach from chat history>, are there other approaches to <X>?", "analysis": "User asks for alternative approaches — needs new retrieval.", "queries": ["<X> alternative methods", "<X> other approaches"], "queries_lang": "en", "reason": "Substantive followup — needs new retrieval"}
 → CRITICAL: queries MUST be 2-4 for substantive followup. resolvedQuery replaces pronouns with the actual entity.
 
+**Example 8** (non-followup, terminology normalization + colloquialism removal):
+Question: "AF怎么实现主备"
+Classification: {"playbook": "deep_research", "resolvedQuery": "AF high availability active-standby configuration", "analysis": "Retrieve AF high availability active-standby deployment steps, configuration parameters, and failover mechanism.", "queries": ["AF HA active-standby deployment", "AF high availability configuration", "AF failover mechanism setup"], "queries_lang": "en", "reason": "Complete configuration procedure with multiple steps"}
+→ "AF" preserved as-is (KB-canonical), "怎么实现" → "configuration", "主备" → "active-standby". resolvedQuery is a concise declarative sentence close to KB terminology.
+
+**Example 9** (non-followup, ALREADY canonical — preserve literal tokens, do NOT over-normalize):
+Question: "maximal concurrent user of ssl vpn of ngaf 5200?"
+Classification: {"playbook": "simple_query", "resolvedQuery": "maximal concurrent user of ssl vpn of ngaf 5200", "analysis": "Retrieve NGAF 5200 SSL VPN maximal concurrent user count from product specifications or configuration guide.", "queries": ["NGAF 5200 SSL VPN max concurrent user", "NGAF 5200 VPN user capacity"], "queries_lang": "en", "reason": "Single factual spec lookup"}
+→ Original question is ALREADY a concise technical question. "NGAF 5200", "SSL VPN" are KB-canonical literal tokens — preserved as-is. Only removed the trailing "?", no terminology normalization, no rephrasing. The reranker uses these literal tokens as anchors into KB chunks.
+
+**Example 10** (non-followup, mixed — normalize alias but preserve model/version):
+Question: "How to configure virtual SAN on AF 1050 firmware 8.0.107"
+Classification: {"playbook": "simple_query", "resolvedQuery": "How to configure virtual SAN on AF 1050 firmware 8.0.107", "analysis": "Retrieve AF 1050 firmware 8.0.107 virtual SAN configuration steps from admin guide.", "queries": ["AF 1050 virtual SAN configuration", "AF 8.0.107 vSAN setup"], "queries_lang": "en", "reason": "Single focused configuration question"}
+→ "virtual SAN" is KB-canonical — preserved (do NOT rewrite to "vSAN" unless KB uses that). "AF 1050", "8.0.107" are literal anchors — preserved. Question is already concise — no rephrasing.
+
 **Negative Example** (DO NOT follow — analysis describes the question instead of retrieval action)
 Question: "Xの初期設定値は？"
 Bad: {"playbook": "simple_query", "analysis": "ユーザーがXの初期設定値を知りたがっている。質問は明確で直接的。", "reason": "..."}
@@ -221,7 +236,13 @@ ${fewShotExamples}
 {"playbook": "...", "resolvedQuery": "...", "analysis": "...", "queries": ["q1", "q2"] or [], "queries_lang": "en or zh", "reason": "..."}
 
 CRITICAL RULES:
-- "resolvedQuery": the user's question with pronouns/entities resolved using chat history. For followup_query: MUST replace pronouns ("它", "this", "那个") with the actual entity from Previous Topics / Key Entities. For non-followup: same as the original question unless chat history reveals context that changes meaning.
+- "resolvedQuery": a standard declarative sentence close to KB terminology, derived from the user's question by THREE transformations:
+  1. Pronoun resolution: replace pronouns ("它", "this", "那个") with the actual entity from Previous Topics / Key Entities.
+  2. Terminology normalization: convert colloquial/product ALIASES to canonical KB terms (e.g. "超融合默认密码" → "HCI default password"; "bcm default user password" → "HCI default user password"; "AF主备" → "AF high availability active-standby"). CRITICAL — only normalize ALIASES; PRESERVE LITERAL TOKENS that already match KB terminology: product model numbers (e.g. "NGAF 5200", "NGAF 1050"), firmware/version strings (e.g. "8.0.107"), protocol names (e.g. "SSL VPN", "iSCSI"), SKU/feature names. Do NOT shorten, expand, or "canonicalize" these — they are the reranker's literal anchors into KB chunks.
+  3. Colloquialism removal: rewrite conversational phrasing ("怎么实现" → "implementation"; "如何配置" → "configuration"; "How do I check" → "How to check") into a concise declarative or standard how-to question. CRITICAL — only rewrite CONVERSATIONAL phrasing; if the original question is already a concise technical question (e.g. "maximal concurrent user of ssl vpn of ngaf 5200?", "how to export report for migration jobs in scmt tool"), keep it as-is — do NOT rephrase, do NOT change voice (active/passive), do NOT drop technical tokens.
+  For followup_query: apply all three transformations. For non-followup: apply 2 and 3 (no pronouns to resolve unless chat history reveals context that changes meaning).
+  Keep it concise (≤ 30 tokens), preserve the user's intent, and prefer KB-canonical terms over user's original phrasing.
+  GUARDRAIL: when in doubt whether a token is "alias" vs "already canonical", PRESERVE it as-is. Over-normalization (e.g. dropping model numbers, version strings, or product names) breaks reranker literal matching and degrades Hit@1.
 - "analysis": MUST be written in ${lang}. Describe retrieval action. DO NOT introduce vendor names unless in question or Prior Context.
 - "queries": For reformatting followup_query: MUST be [] (empty array). ${queriesRule}
 - ${queriesLangRule}

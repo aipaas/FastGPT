@@ -2,9 +2,57 @@
 // SearchSkill.deduplicateChunks max-wins 行为单测
 // 验证多 query 改写并发召回合并后，同一 chunk.id 保留最高 rerankScore（而非 first-wins 的低分）
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { SearchSkill } from '../../../src/skills/expertise/search';
 import type { ChunkItem } from '../../../src/types/chunk';
+import type { RetrieveSkill } from '../../../src/skills/atomic/retrieve';
+import type { RerankSkill } from '../../../src/skills/atomic/rerank';
+import type { SkillInput } from '../../../src/skills/base';
+
+// v30 三方向优化新增断言：perDatasetCap 公式 + resolvedQuery 优先级 + fallback
+// 复用 retrieveSkill/rerankSkill mock 测 execute 路径
+
+const mkChunk = (id: string, datasetId: string, rerankScore?: number, content = ''): ChunkItem =>
+  ({
+    id,
+    content: content || `content-${id}`,
+    score: 0,
+    datasetId,
+    sourceName: 'src',
+    ...(rerankScore !== undefined ? { rerankScore } : {})
+  }) as ChunkItem;
+
+// 用 mocked retrieveSkill 让每个 query 返回该 query 的 chunks，触发 deduplicateChunks + perDatasetCap 路径
+// 关键：mock 返回的 chunks 不带 rerankScore，让 alreadyReranked=false，才能进入 RerankSkill 分支
+// （否则 chunks 带 rerankScore 触发 alreadyReranked=true，走 else if 分支跳过 RerankSkill 调用）
+function makeMockRetrieveSkill(chunksPerQuery: Map<string, ChunkItem[]>): RetrieveSkill {
+  return {
+    execute: async (input: SkillInput) => {
+      const q = (input as any).queries?.[0] as string;
+      // 强制抹掉 rerankScore，保证 alreadyReranked=false
+      const chunks = (chunksPerQuery.get(q) || []).map((c) => ({
+        ...c,
+        rerankScore: undefined
+      }));
+      return {
+        success: true,
+        data: { chunks, queries: [q], embeddingTokens: 0 }
+      } as any;
+    }
+  } as unknown as RetrieveSkill;
+}
+
+function makeMockRerankSkill(seen: { query: string; chunks: ChunkItem[] }[]): RerankSkill {
+  return {
+    execute: async (input: SkillInput) => {
+      const q = (input as any).query as string;
+      const chunks = (input as any).chunks as ChunkItem[];
+      seen.push({ query: q, chunks });
+      // 透传 chunks 不带 rerankScore，让 maxScoreMap 写回路径生效
+      return { success: true, data: { chunks, rerankInputTokens: 0 } } as any;
+    }
+  } as unknown as RerankSkill;
+}
 
 describe('SearchSkill.deduplicateChunks', () => {
   const skill = new SearchSkill();
@@ -94,5 +142,151 @@ describe('SearchSkill.deduplicateChunks', () => {
 
     // 对比 first-wins 行为：expected 应排第 5（rerankScore=0.45）
     // 这条断言只是文档说明，不实际执行 first-wins
+  });
+});
+
+// ============================================================
+// v30 三方向优化新增断言
+// ============================================================
+describe('SearchSkill.execute — perDatasetCap + resolvedQuery 优先级', () => {
+  beforeEach(() => {
+    // 默认 singleQueryRerank=true，保持生产默认
+    delete process.env.AGENTIC_SEARCH_SINGLE_QUERY_RERANK;
+    delete process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK;
+  });
+
+  it('perDatasetCap 基于 topK*1.5 而非 retrieveLimit（单 dataset）', async () => {
+    // topK=50, activeDsCount=1 → perDatasetCap=ceil(75/1)=75
+    // retrieveLimit=200 时若用旧公式 cap=200，新公式 cap=75
+    // 通过 chunksPerQuery 让 200 个 chunks 全部进 ds1，验证 capped 长度 ≤ 75
+    const chunks: ChunkItem[] = Array.from({ length: 200 }, (_, i) =>
+      mkChunk(`c${i}`, 'ds1', 1 - i / 300)
+    );
+    const chunksPerQuery = new Map<string, ChunkItem[]>([['q1', chunks]]);
+    const retrieveSkill = makeMockRetrieveSkill(chunksPerQuery);
+    const seen: { query: string; chunks: ChunkItem[] }[] = [];
+    const rerankSkill = makeMockRerankSkill(seen);
+
+    const skill = new SearchSkill();
+    skill.initializeSkills(retrieveSkill, rerankSkill);
+
+    const result = await skill.execute({
+      context: null as never,
+      queries: ['q1'],
+      datasetIds: ['ds1'],
+      tokenBudget: 50000,
+      topK: 50,
+      retrieveLimit: 200,
+      enableRerank: false // 关闭 rerank，让 alreadyReranked=false 分支跳过，验证 capped 截断
+    } as unknown as SkillInput);
+
+    expect(result.success).toBe(true);
+    const data = result.data as { chunks: ChunkItem[] };
+    // perDatasetCap=75（新公式 ceil(50*1.5/1)=75），capped 后最多 75 个 chunk
+    // fitToTokenBudget 在 budget*3=150000 下基本不截断
+    expect(data.chunks.length).toBeLessThanOrEqual(75);
+    expect(data.chunks.length).toBeGreaterThan(50); // 不应被压到 topK 以下（fitToTokenBudget 不剪）
+  });
+
+  it('perDatasetCap 多 dataset 时按 topK*1.5/activeDsCount 分配', async () => {
+    // topK=50, activeDsCount=10 → cap=ceil(75/10)=8
+    // 10 个 dataset 各 20 chunks，总 200 chunks，capped 后每 dataset 最多 8，总 80
+    const chunksPerQuery = new Map<string, ChunkItem[]>();
+    const allChunks: ChunkItem[] = [];
+    for (let d = 0; d < 10; d++) {
+      const dsChunks = Array.from({ length: 20 }, (_, i) =>
+        mkChunk(`ds${d}-c${i}`, `ds${d}`, 0.9 - i * 0.01)
+      );
+      allChunks.push(...dsChunks);
+    }
+    chunksPerQuery.set('q1', allChunks);
+    const retrieveSkill = makeMockRetrieveSkill(chunksPerQuery);
+    const rerankSkill = makeMockRerankSkill([]);
+
+    const skill = new SearchSkill();
+    skill.initializeSkills(retrieveSkill, rerankSkill);
+
+    const result = await skill.execute({
+      context: null as never,
+      queries: ['q1'],
+      datasetIds: Array.from({ length: 10 }, (_, i) => `ds${i}`),
+      tokenBudget: 50000,
+      topK: 50,
+      retrieveLimit: 200,
+      enableRerank: false
+    } as unknown as SkillInput);
+
+    expect(result.success).toBe(true);
+    const data = result.data as { chunks: ChunkItem[] };
+    // 每 dataset 最多 8，总 80；fitToTokenBudget 不剪
+    expect(data.chunks.length).toBeLessThanOrEqual(80);
+    // 验证每 dataset 不超过 8
+    const perDs = new Map<string, number>();
+    for (const c of data.chunks) {
+      perDs.set(c.datasetId, (perDs.get(c.datasetId) || 0) + 1);
+    }
+    for (const count of perDs.values()) {
+      expect(count).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it('rerank query 优先用 resolvedQuery（单 query rerank 模式）', async () => {
+    // resolvedQuery="HCI default user password"，originalQuery="bcm default user password"
+    // 期望 rerankSkill 接收的 query 是 resolvedQuery
+    // SKIP_INTERNAL_RERANK 默认 true（G5 路径）会让 Path A 跳过 RerankSkill，
+    // 此测试验证 Path A 内部 rerank query 优先级，需强制设 false 走 Path A 走 RerankSkill 路径
+    process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK = 'false';
+    const chunks: ChunkItem[] = [mkChunk('c1', 'ds1', 0.5), mkChunk('c2', 'ds1', 0.4)];
+    const chunksPerQuery = new Map<string, ChunkItem[]>([['q1', chunks]]);
+    const retrieveSkill = makeMockRetrieveSkill(chunksPerQuery);
+    const seen: { query: string; chunks: ChunkItem[] }[] = [];
+    const rerankSkill = makeMockRerankSkill(seen);
+
+    const skill = new SearchSkill();
+    skill.initializeSkills(retrieveSkill, rerankSkill);
+
+    await skill.execute({
+      context: null as never,
+      queries: ['q1'],
+      datasetIds: ['ds1'],
+      tokenBudget: 50000,
+      topK: 50,
+      retrieveLimit: 100,
+      enableRerank: true,
+      originalQuery: 'bcm default user password',
+      resolvedQuery: 'HCI default user password'
+    } as unknown as SkillInput);
+
+    // singleQueryRerank=true → rerankQueries 只有一个，应是 resolvedQuery
+    expect(seen.length).toBe(1);
+    expect(seen[0].query).toBe('HCI default user password');
+  });
+
+  it('resolvedQuery 缺失时 fallback 到 originalQuery', async () => {
+    // 同上，需关闭 SKIP_INTERNAL_RERANK 走 Path A RerankSkill 路径
+    process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK = 'false';
+    const chunks: ChunkItem[] = [mkChunk('c1', 'ds1', 0.5), mkChunk('c2', 'ds1', 0.4)];
+    const chunksPerQuery = new Map<string, ChunkItem[]>([['q1', chunks]]);
+    const retrieveSkill = makeMockRetrieveSkill(chunksPerQuery);
+    const seen: { query: string; chunks: ChunkItem[] }[] = [];
+    const rerankSkill = makeMockRerankSkill(seen);
+
+    const skill = new SearchSkill();
+    skill.initializeSkills(retrieveSkill, rerankSkill);
+
+    await skill.execute({
+      context: null as never,
+      queries: ['q1'],
+      datasetIds: ['ds1'],
+      tokenBudget: 50000,
+      topK: 50,
+      retrieveLimit: 100,
+      enableRerank: true,
+      originalQuery: 'how to enable snmp'
+      // 不传 resolvedQuery
+    } as unknown as SkillInput);
+
+    expect(seen.length).toBe(1);
+    expect(seen[0].query).toBe('how to enable snmp');
   });
 });

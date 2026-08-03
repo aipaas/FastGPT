@@ -117,8 +117,9 @@ export function getDefaultAgent() {
     SIMILARITY: parseFloat(process.env.AGENTIC_SIMILARITY || '') || 0.0,
     // v27-A 验证有效值 50（默认 12 → 50）
     RERANK_TOP_K: parseInt(process.env.AGENTIC_RERANK_TOP_K || '', 10) || 50,
-    // v27-A 验证有效值 100（默认 30 → 100）；v29k 实验扩大到 200，配合 ef_search=300 救回 hit@50
-    RETRIEVE_LIMIT: parseInt(process.env.AGENTIC_RETRIEVE_LIMIT || '', 10) || 200,
+    // v27-A 默认 100；v29k 实验扩大到 200 救 hit@50，但加重 reranker 长 list 注意力分散，
+    // 穿刺报告 7/10 case raw_pos>10 → 回到 100（v30 决策，穿刺 2026-08-02）
+    RETRIEVE_LIMIT: parseInt(process.env.AGENTIC_RETRIEVE_LIMIT || '', 10) || 100,
     // v27-A 路径 C：LLM 主导检索决策开关（v27-A 验证全部开启，默认 false → true）
     LLM_DRIVEN_REWRITE: process.env.AGENTIC_LLM_DRIVEN_REWRITE !== 'false',
     LLM_DRIVEN_STOP: process.env.AGENTIC_LLM_DRIVEN_STOP !== 'false',
@@ -184,5 +185,10 @@ export const EMBEDDING_WEIGHT = () =>
 export const SIMILARITY = () => parseFloat(process.env.AGENTIC_SIMILARITY || '') || 0.0;
 /** v27-A 默认 50（原 12）—— 检索后保留数量 */
 export const RERANK_TOP_K = () => parseInt(process.env.AGENTIC_RERANK_TOP_K || '', 10) || 50;
-/** v27-A 默认 100（原 30）—— 检索召回数量；v29k 实验扩大到 200，配合 ef_search=300 救回 hit@50 */
-export const RETRIEVE_LIMIT = () => parseInt(process.env.AGENTIC_RETRIEVE_LIMIT || '', 10) || 200;
+/** v27-A 默认 100；v29k 扩到 200 救 hit@50，但 reranker 长 list 注意力分散 → 回到 100（v30，穿刺 2026-08-02） */
+export const RETRIEVE_LIMIT = () => parseInt(process.env.AGENTIC_RETRIEVE_LIMIT || '', 10) || 100;
+
+/** G5 路径：跳过 mixedSearch 内部 rerank，强制走 Path A（客户端 RerankSkill 在标准化 chunk 上独占排序）。
+ *  默认 true（G5 路径，hit@1=51）。设 false 回退到默认 Path B（服务端 rerank 主导）。 */
+export const SKIP_INTERNAL_RERANK = () =>
+  process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK !== 'false';

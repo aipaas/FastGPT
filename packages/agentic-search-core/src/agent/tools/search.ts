@@ -137,6 +137,8 @@ export function createSearchTool(
         topK: session.config.rerankTopK,
         retrieveLimit: session.config.retrieveLimit,
         originalQuery: session.question,
+        resolvedQuery: session.resolvedQuery || undefined,
+        synonymDict: session.synonymDict || undefined,
         searchCount: session.searchCount,
         ...(boostKeywords ? { boostKeywords } : {})
       });

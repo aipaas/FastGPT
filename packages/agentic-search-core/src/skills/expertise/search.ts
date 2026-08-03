@@ -7,6 +7,8 @@ import type { RetrieveSkill } from '../atomic/retrieve';
 import type { RerankSkill } from '../atomic/rerank';
 import type { ChunkItem } from '../../types/chunk';
 import { DEFAULT_SEARCH_CONFIG } from '../../utils/constants';
+import { standardizeDocText } from '../../utils/synonym_standardize';
+import { SKIP_INTERNAL_RERANK as AGENTIC_SEARCH_SKIP_INTERNAL_RERANK } from '../../config/settings';
 
 /**
  * Search 选项
@@ -19,6 +21,16 @@ export interface SearchOptions {
   topK?: number;
   retrieveLimit?: number;
   originalQuery?: string; // 用户原始问题，rerank 时优先使用（比改写后的子查询更准确）
+  /** 贴近 KB 术语的标准陈述句（指代消解 + 术语归一 + 去口语化）。
+   *  classifier LLM 产出，比 originalQuery 更贴 KB 术语，rerank 时优先于 originalQuery。
+   *  生产路径由 classifier.ts 产出，verify_badcase 路径不传则 fallback 到 originalQuery。 */
+  resolvedQuery?: string;
+  /** KB 同义词表（standardTerm → [alias1, alias2, ...]）。
+   *  在 reranker 阶段对 chunk 内容做标准化（替换 alias → standardTerm），
+   *  让 query 和 chunk 在同一标准化空间对齐（双向标准化）。
+   *  生产路径由 session.synonymDict 透传，verify_badcase 路径通过
+   *  AGENTIC_VERIFY_USE_SYNONYM_DICT=true 启用。 */
+  synonymDict?: Record<string, string[]>;
   /** Keywords to boost in post-retrieval scoring (NOT a hard filter).
    *  Chunks whose content/q/a contains these keywords get a score multiplier.
    *  e.g. "NGFW" boosts chunks mentioning NGFW without excluding others. */
@@ -65,6 +77,8 @@ export class SearchSkill extends BaseSkill {
       topK = DEFAULT_SEARCH_CONFIG.RERANK_TOP_K,
       retrieveLimit = DEFAULT_SEARCH_CONFIG.RETRIEVE_LIMIT,
       originalQuery,
+      resolvedQuery,
+      synonymDict,
       boostKeywords,
       searchCount = 0
     } = input as unknown as SearchOptions;
@@ -83,7 +97,17 @@ export class SearchSkill extends BaseSkill {
       // 并发检索所有查询（对齐 Python asyncio.gather()）
       // 把 rerank 下放到 MixedSearchProvider 内部（mixedRecall.usingReRank=true），
       // 避免后续 RerankSkill 重复调一次 reranker（消除重复 rerank + 超长 400 风险）
-      const enableRerankInMixedSearch = enableRerank && !!this.rerankSkill;
+      //
+      // AGENTIC_SEARCH_SKIP_INTERNAL_RERANK=true：禁用 mixedSearch 内部 rerank，让 chunks 不带 rerankScore，
+      // 强制走下方 RerankSkill 路径（用于 G5 双向标准化穿刺：reranker 输入侧对 chunk 做标准化）。
+      //
+      // 双 rerank 融合（G5 优化路径，AGENTIC_SEARCH_DUAL_RERANK=true 默认开启）：
+      //   - 服务端 rerank 保留（mixedSearch 内部跑一次，保召回广度）
+      //   - 客户端 RerankSkill 用 stdChunksForRerank（synonymDict 标准化）再跑一次，做 top-1 精度
+      //   - 融合策略：max(serverRerankScore, clientRerankScore)
+      //   - 收益：Hit@10/20/50 由服务端 rerank 兜底（不退化），Hit@1 由客户端归一化提升
+      const skipInternalRerank = AGENTIC_SEARCH_SKIP_INTERNAL_RERANK();
+      const enableRerankInMixedSearch = enableRerank && !!this.rerankSkill && !skipInternalRerank;
       const _t0 = Date.now();
       const retrieveResults = await Promise.all(
         queries.map((query) =>
@@ -123,9 +147,21 @@ export class SearchSkill extends BaseSkill {
       // 去重
       const deduped = this.deduplicateChunks(allChunks);
 
-      // Layer 1: Per-dataset cap — 基于检索召回量（RETRIEVE_LIMIT）而非最终保留量（topK）
+      // Layer 1: Per-dataset cap — 基于 reranker 输出上限 topK 而非检索召回量 retrieveLimit
+      // 原因：retrieveLimit=200 时 perDatasetCap 可达 200，capped 远超 topK=50，
+      //       让 reranker 在长 list 上注意力分散（穿刺报告 7/10 case raw_pos>10 根因）。
+      //       改用 topK*1.5 基准，capped 总大小压到 topK*1.5 量级（如 topK=50 → 75），贴近 reranker 输出。
+      //       多 dataset 时 max(3, ...) 保下限；activeDsCount=10/topK=50 → cap=8（总 80 ≥ topK=50 安全）。
+      //
+      // 穿刺开关 AGENTIC_SEARCH_PER_DATASET_CAP_BASIS：
+      //   - "topK"（默认，v30）：基于 topK*1.5 基准
+      //   - "retrieveLimit"（v29i 回退）：基于 retrieveLimit 基准（长 list，reranker 注意力分散）
       const activeDsCount = new Set(deduped.map((c) => c.datasetId)).size;
-      const perDatasetCap = Math.max(3, Math.ceil(retrieveLimit / Math.max(activeDsCount, 1)));
+      const capBasis = process.env.AGENTIC_SEARCH_PER_DATASET_CAP_BASIS || 'topK';
+      const perDatasetCap =
+        capBasis === 'retrieveLimit'
+          ? Math.max(3, Math.ceil(retrieveLimit / Math.max(activeDsCount, 1)))
+          : Math.max(3, Math.ceil((topK * 1.5) / Math.max(activeDsCount, 1)));
 
       // 启用 mixedSearch 内部 rerank 时，deduped 已带 rerankScore。
       // 按 rerankScore 降序排序后再 per-dataset cap，让高分 chunk 优先保留，
@@ -157,12 +193,10 @@ export class SearchSkill extends BaseSkill {
       // 设 AGENTIC_SEARCH_SINGLE_QUERY_RERANK=true 时只用 originalQuery rerank 一次，对齐 baseline 工作流。
       let finalChunks = capped;
       let totalRerankInputTokens = 0;
-      // 跳过 search.ts 内部 rerank：直接用 FastGPT API 返回的顺序（已经在 API 内部 rerank 过）
-      // 适用于 FastGPTSearchTestMixedProvider 这类已经在 API 端 rerank 的场景
-      const skipInternalRerank = process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK === 'true';
       // 检测 mixedSearch provider 是否已在内部完成 rerank（chunks 已带 rerankScore > 0）
       // 启用 enableRerankInMixedSearch 后，createFastGPTMixedSearchProvider 在 mixedRecall 内部 rerank，
       // 此时 chunks 已有 rerankScore，无需再调 RerankSkill 重复 reranker 调用（消除重复 rerank + 超长 400 风险）
+      // skipInternalRerank=true 时上面已设 enableRerankInMixedSearch=false，chunks 不会带 rerankScore。
       const alreadyReranked = capped.some(
         (c) => typeof c.rerankScore === 'number' && c.rerankScore > 0
       );
@@ -178,28 +212,45 @@ export class SearchSkill extends BaseSkill {
         !skipInternalRerank &&
         !alreadyReranked
       ) {
+        // ── 路径 A：mixedSearch 内部未 rerank（生产路径默认）──
         // 去重合并：originalQuery + 所有搜索 queries，避免重复调用
         const allRerankQueries = [...(originalQuery ? [originalQuery] : []), ...queries].filter(
           (q, i, arr) => arr.indexOf(q) === i
         );
 
-        // 单 query rerank 模式（生产默认开启）：只用 originalQuery（或第一个 query 作为 fallback）
-        // 跳过 maxScoreMap 多 query rerank 抹平，对齐 baseline 工作流的单 query rerank 行为
-        // 根因：§6 maxScoreMap 抹平让泛化 query 上的 GEN-Q/SPTEN 高分挤掉 expected chunk（79 回归 case）
+        // 单 query rerank 模式（生产默认开启）：用 resolvedQuery（贴近 KB 术语的标准陈述句）作为 rerank anchor
+        // 优先级：resolvedQuery（指代消解+术语归一+去口语化）> originalQuery（口语化、长）> 第一个 query
+        // 根因：穿刺报告 7/10 case 在 reranker 阶段 raw_pos>10，reranker 在 originalQuery 上拿不到高分；
+        //       resolvedQuery 由 classifier LLM 产出，已做术语归一+去口语化，更贴 KB 术语，reranker 拿高分概率提升。
         // 设 AGENTIC_SEARCH_SINGLE_QUERY_RERANK=false 可回退到多 query rerank 路径
+        //
+        // 穿刺开关 AGENTIC_SEARCH_RERANK_QUERY_ANCHOR：
+        //   - "resolved"（默认，v30）：resolvedQuery || originalQuery || allRerankQueries[0]
+        //   - "original"（v29i 回退）：originalQuery || allRerankQueries[0]（跳过 resolvedQuery）
         const singleQueryRerank = process.env.AGENTIC_SEARCH_SINGLE_QUERY_RERANK !== 'false';
-        const rerankQueries = singleQueryRerank
-          ? [originalQuery || allRerankQueries[0]].filter(Boolean)
-          : allRerankQueries;
+        const rerankAnchorMode = process.env.AGENTIC_SEARCH_RERANK_QUERY_ANCHOR || 'resolved';
+        const rerankAnchor =
+          rerankAnchorMode === 'original'
+            ? originalQuery || allRerankQueries[0]
+            : resolvedQuery || originalQuery || allRerankQueries[0];
+        const rerankQueries = singleQueryRerank ? [rerankAnchor].filter(Boolean) : allRerankQueries;
 
         // 并发 rerank：所有 queries 并发调用 reranker，取每个 chunk 的最高得分
+        // 双向标准化：reranker 拿到的 chunk content 已用 synonymDict 替换 alias → standardTerm，
+        // 与 query 侧（standardizeQueries + resolvedQuery）在同一标准化空间对齐。
+        // 例：query "NGFW 5200" + chunk "ngaf 5200" → reranker 看到 query "NGFW 5200" + chunk "NGFW 5200"。
+        // 仅用于 reranker 输入，maxScoreMap 按 ID 写回原 capped chunks，下游 LLM 看到原 content。
+        const hasSynonymDict = synonymDict && Object.keys(synonymDict).length > 0;
+        const stdChunksForRerank = hasSynonymDict
+          ? capped.map((c) => ({ ...c, content: standardizeDocText(c.content, synonymDict!) }))
+          : capped;
         const maxScoreMap = new Map<string, number>();
         const rerankResults = await Promise.all(
           rerankQueries.map((rq) =>
             this.rerankSkill!.execute({
               context: input.context,
               query: rq,
-              chunks: capped,
+              chunks: stdChunksForRerank,
               topK: capped.length
             })
           )
@@ -227,8 +278,10 @@ export class SearchSkill extends BaseSkill {
           .sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0))
           .slice(0, topK);
       } else if (alreadyReranked) {
-        // mixedSearch provider 已在内部完成 rerank（chunks 已带 rerankScore > 0）
-        // 直接按 rerankScore 降序排序 + topK 截断，跳过 RerankSkill 调用
+        // ── 路径 B：mixedSearch 内部已 rerank（verify_badcase / 真实 FastGPT 路径默认）──
+        // 服务端 rerank 已保留召回广度（chunks 带 rerankScore），直接按服务端 rerankScore 排序 + topK 截断。
+        // 双向标准化在下游 listwise LLM 阶段生效（batch_llm_selector 喂标准化 content 给 LLM），
+        // 让 LLM 在 query 与 chunk 同术语空间下打分，避免 max 融合导致服务端分数主导淹没客户端精度。
         finalChunks = capped
           .slice()
           .sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0))

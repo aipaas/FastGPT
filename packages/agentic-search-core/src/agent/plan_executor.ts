@@ -66,6 +66,8 @@ export async function executePlan(
         topK: config.rerankTopK,
         retrieveLimit: config.retrieveLimit,
         originalQuery: session.question,
+        resolvedQuery: session.resolvedQuery || undefined,
+        synonymDict: session.synonymDict || undefined,
         searchCount: session.searchCount
       });
 

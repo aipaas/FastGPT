@@ -19,6 +19,7 @@ import {
   L2_SCORING_MODE
 } from '../../config/settings';
 import { BatchLlmSelector } from './batch_llm_selector';
+import { standardizeDocText } from '../../utils/synonym_standardize';
 
 /**
  * Chunk Selector 选项
@@ -536,7 +537,8 @@ export class ChunkSelectorSkill extends BaseSkill {
         playbook,
         maxCandidates,
         resolvedQuery,
-        analysis
+        analysis,
+        this._synonymDict
       );
       // 路径 C 改造后：listwise 成功时不再直接 return batchResult.rankedChunks，
       // 改为写入 llm_sub_query_score + 混合评分重排，让外层 execute() 继续走 dynamicExpand/infoGain。
@@ -568,6 +570,19 @@ export class ChunkSelectorSkill extends BaseSkill {
         this.logger?.debug(
           `[chunk_selector] event=listwise_path_c_done chunks=${pathCCandidates.length} action=hybrid_rerank formula="listwise*0.6 + rerank*0.4"`
         );
+
+        // DEBUG-COMBO-PROBE: hybrid 重排后的 top-10 明细，供 combo 退化 case 验证
+        if (process.env.AGENTIC_DEBUG_COMBO_PROBE === 'true') {
+          const topDump = pathCCandidates.slice(0, 10).map((c, i) => {
+            const ls = (c as any).listwise_score ?? 0;
+            const rr = c.rerankScore ?? c.score ?? 0;
+            const hybrid = ls * 0.6 + rr * 0.4;
+            return `${i + 1}:${c.id.slice(-8)}(ls=${ls.toFixed(3)},rr=${rr.toFixed(3)},hyb=${hybrid.toFixed(3)})`;
+          });
+          this.logger?.info(
+            `[combo-probe] event=hybrid_top10 q="${query.slice(0, 40)}" top10=${topDump.join(' | ')}`
+          );
+        }
       } else {
         this.logger?.warn(
           `[chunk_selector] event=listwise_path_c_failed reason=${batchResult.error} action=sort_rerankScore`
@@ -611,7 +626,8 @@ export class ChunkSelectorSkill extends BaseSkill {
         playbook,
         undefined,
         resolvedQuery,
-        analysis
+        analysis,
+        this._synonymDict
       );
       if (batchResult.success) {
         return batchResult.rankedChunks;
@@ -1369,27 +1385,4 @@ ${args.docContent}
 Does this chunk cover the dimension "${args.dimension}" for the user question?
 Output ONLY one of: 0 (no), 0.5 (partial), 1 (yes).
 No words, no explanation, no formatting.`;
-}
-
-/**
- * Replace alias terms in doc text with standard terms, using same logic as
- * search.ts standardizeQueries. Used by subQueryFilter so the LLM sees KB-
- * standard terminology in both the query AND the document side.
- */
-function standardizeDocText(text: string, dict: Record<string, string[]>): string {
-  if (!dict || Object.keys(dict).length === 0) return text;
-  const replacements: Array<{ alias: string; standard: string }> = [];
-  for (const [standard, aliases] of Object.entries(dict)) {
-    for (const alias of aliases) {
-      const trimmed = alias.trim();
-      if (trimmed.length > 0) replacements.push({ alias: trimmed, standard });
-    }
-  }
-  replacements.sort((a, b) => b.alias.length - a.alias.length);
-  let result = text;
-  for (const { alias, standard } of replacements) {
-    const regex = new RegExp(alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    result = result.replace(regex, standard);
-  }
-  return result;
 }

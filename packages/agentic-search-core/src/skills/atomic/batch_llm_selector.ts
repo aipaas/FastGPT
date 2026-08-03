@@ -8,6 +8,7 @@ import type { LLMProvider } from '../../ports/llm';
 import type { ChunkItem } from '../../types/chunk';
 import { buildBatchListwisePrompt } from '../../prompts/atomic/batch_llm_selector_prompts';
 import { BATCH_LLM_MAX_CHUNKS, BATCH_LLM_TIMEOUT_MS } from '../../config/settings';
+import { standardizeDocText } from '../../utils/synonym_standardize';
 import { getLogger } from '../../utils/logger';
 
 export interface BatchScoreResult {
@@ -60,7 +61,8 @@ export class BatchLlmSelector {
     playbook: string,
     maxChunksOverride?: number,
     resolvedQuery?: string,
-    analysis?: string
+    analysis?: string,
+    synonymDict?: Record<string, string[]>
   ): Promise<BatchScoreResult> {
     if (!this.llm) {
       return { rankedChunks: chunks, success: false, error: 'no LLM provider' };
@@ -84,9 +86,17 @@ export class BatchLlmSelector {
       `[batch_llm] event=listwise_start chunks=${candidates.length} maxChunks=${effectiveMaxChunks} timeoutMs=${effectiveTimeout}`
     );
 
+    // 双向标准化：listwise LLM 拿到的 chunk content 已用 synonymDict 替换 alias → standardTerm，
+    // 与 query 侧（standardizeQueries + resolvedQuery）在同一标准化空间对齐。
+    // 例：query "NGFW 5200" + chunk "ngaf 5200" → LLM 看到 query "NGFW 5200" + chunk "NGFW 5200"。
+    // 仅用于 LLM 输入，不影响原 chunk.content（下游使用方仍看到原文本）。
+    const hasSynonymDict = synonymDict && Object.keys(synonymDict).length > 0;
     const prompt = buildBatchListwisePrompt({
       query,
-      chunks: candidates.map((c) => ({ id: c.id, content: c.content })),
+      chunks: candidates.map((c) => ({
+        id: c.id,
+        content: hasSynonymDict ? standardizeDocText(c.content, synonymDict!) : c.content
+      })),
       playbook,
       resolvedQuery,
       analysis
@@ -157,6 +167,19 @@ export class BatchLlmSelector {
       getLogger()?.debug(
         `[batch_llm] event=listwise_done ranked=${rankedIds.length}/${candidates.length} elapsed=${_llmElapsed}ms`
       );
+
+      // DEBUG-COMBO-PROBE: listwise_score 明细，供 combo 退化 case 验证用
+      // 打印前 10 chunk 的 id / listwise_pos / listwise_score / rerankScore（原 chunk 上的）
+      if (process.env.AGENTIC_DEBUG_COMBO_PROBE === 'true') {
+        const topDump = ranked.slice(0, 10).map((c, i) => {
+          const ls = (c as ChunkItem & { listwise_score?: number }).listwise_score ?? 0;
+          const rr = c.rerankScore ?? c.score ?? 0;
+          return `${i + 1}:${c.id.slice(-8)}(ls=${ls.toFixed(3)},rr=${rr.toFixed(3)})`;
+        });
+        getLogger()?.info(
+          `[combo-probe] event=listwise_score_detail q="${query.slice(0, 40)}" top10=${topDump.join(' | ')}`
+        );
+      }
 
       return { rankedChunks: ranked, success: true };
     } catch (e) {
