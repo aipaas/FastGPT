@@ -380,4 +380,60 @@ describe('getUsers API', () => {
     const shareUser2 = res2.data.list.find((u) => u.outLinkUid === 'share-user');
     expect(shareUser2).toBeUndefined();
   });
+
+  it('should resolve share outLinkUid as member name when it is a valid tmbId', async () => {
+    const now = new Date();
+
+    // 免密登录关闭场景：分享用户属于另一个团队，outLinkUid 为其 tmbId
+    const shareUser = await MongoUser.create({
+      username: 'share-login-user',
+      password: 'test-password'
+    });
+    const shareTeam = await MongoTeam.create({
+      name: 'Share User Team',
+      ownerId: shareUser._id,
+      avatar: 'test-avatar',
+      createTime: new Date(),
+      balance: 0,
+      teamDomain: 'share-user-team-logs'
+    });
+    const shareMember = await MongoTeamMember.create({
+      teamId: shareTeam._id,
+      userId: shareUser._id,
+      name: 'Share Logged User',
+      role: TeamMemberRoleEnum.owner,
+      status: 'active',
+      createTime: new Date(),
+      defaultTeam: true
+    });
+
+    await MongoChat.create({
+      chatId: 'chat-share-login-1',
+      appId: testAppId,
+      teamId: testTeamId,
+      tmbId: testTmbId, // 发布者
+      outLinkUid: String(shareMember._id), // 登录用户 tmbId
+      source: 'share',
+      updateTime: now,
+      title: 'Share Login Chat'
+    });
+
+    const dateStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const dateEnd = new Date(now.getTime() + 1000).toISOString();
+
+    const res = await Call<GetLogUsersBody, {}, GetLogUsersResponse>(getUsers.default, {
+      auth: authUser,
+      body: {
+        appId: testAppId,
+        dateStart,
+        dateEnd
+      }
+    });
+
+    expect(res.code).toBe(200);
+    // outLinkUid 为 shareMember 的 tmbId，应解析为成员名（而非原始 ID）
+    const shareLoginUser = res.data.list.find((u) => u.outLinkUid === String(shareMember._id));
+    expect(shareLoginUser).toBeDefined();
+    expect(shareLoginUser?.name).toBe('Share Logged User');
+  });
 });

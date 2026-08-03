@@ -34,6 +34,7 @@ import ChatRecordContextProvider, {
 } from '@/web/core/chat/context/chatRecordContext';
 import { useChatStore } from '@/web/core/chat/context/useChatStore';
 import { ChatSourceEnum } from '@fastgpt/global/core/chat/constants';
+import type { LoginSuccessResponseType } from '@fastgpt/global/openapi/support/user/account/login/api';
 import { AppErrEnum } from '@fastgpt/global/common/error/code/app';
 import { useI18nLng } from '@fastgpt/web/hooks/useI18n';
 import { type AppSchemaType } from '@fastgpt/global/core/app/type';
@@ -484,6 +485,8 @@ const Render = (props: Props) => {
     // 如果允许匿名访问，默认为已确认
     return allowAnonymous !== false;
   });
+  // localUId 就绪标记：清洗完持久化残留的 tmbId 后才挂载 chat，避免首次渲染短暂使用残留值
+  const [localUIdReady, setLocalUIdReady] = useState(false);
 
   const chatHistoryProviderParams = useMemoEnhance(() => {
     return { shareId, outLinkUid: authToken || customUid || localUId || '' };
@@ -508,13 +511,20 @@ const Render = (props: Props) => {
     if (loaded) {
       if (!localUId) {
         setLocalUId(`shareChat-${Date.now()}-${getNanoid(24)}`);
+      } else if (allowAnonymous && !localUId.startsWith('shareChat-')) {
+        // 匿名分享页：清理之前"免密登录关闭"会话持久化的登录用户 tmbId，
+        // 避免配置变更（allowAnonymous false→true）或会话残留后，
+        // 匿名访客的对话被错误归因到已持久化的登录用户
+        setLocalUId(`shareChat-${Date.now()}-${getNanoid(24)}`);
       }
+      // 清洗完成后再挂载 chat，确保 outLinkUid 不会短暂使用残留的 tmbId
+      setLocalUIdReady(true);
     }
-  }, [loaded, localUId, setLocalUId]);
+  }, [loaded, localUId, setLocalUId, allowAnonymous]);
 
   // Init outLinkAuthData
   useEffect(() => {
-    if (chatHistoryProviderParams.outLinkUid) {
+    if (localUIdReady && chatHistoryProviderParams.outLinkUid) {
       setOutLinkAuthData({
         shareId,
         outLinkUid: chatHistoryProviderParams.outLinkUid
@@ -523,7 +533,7 @@ const Render = (props: Props) => {
     return () => {
       setOutLinkAuthData({});
     };
-  }, [chatHistoryProviderParams.outLinkUid, setOutLinkAuthData, shareId]);
+  }, [localUIdReady, chatHistoryProviderParams.outLinkUid, setOutLinkAuthData, shareId]);
 
   // Watch appId
   useEffect(() => {
@@ -573,21 +583,16 @@ const Render = (props: Props) => {
       checkAutoLogin();
     }, []);
 
-    const handleLoginSuccess = async () => {
+    const handleLoginSuccess = async (e: LoginSuccessResponseType) => {
       try {
+        // 免密登录关闭场景：登录成功回调已携带完整用户信息，直接用 tmbId 设置 outLinkUid，
+        // 避免依赖 cookie 时序再次调用 getTokenLogin
+        if (e?.user?.team?.tmbId) {
+          setLocalUId(e.user.team.tmbId);
+        }
+
         // 验证应用权限
         await getInitChatInfo({ appId, chatId: getNanoid() });
-
-        // 免密登录关闭场景：尝试获取登录用户 tmbId，将 outLinkUid 从 shareChat-xxx 替换为真实用户 ID
-        // 使用 try-catch 包裹，获取失败不影响登录流程
-        try {
-          const user = await getTokenLogin();
-          if (user?.team?.tmbId) {
-            setLocalUId(user.team.tmbId);
-          }
-        } catch {
-          // getTokenLogin 失败时（如 cookie 尚未设置），保留 shareChat-xxx
-        }
 
         setIsConfirmed(true);
         return true;
@@ -638,7 +643,9 @@ const Render = (props: Props) => {
     return <AutoLoginChecker data-testid="chat-share-autologinchecker-el-1" />;
   }
 
-  return source === ChatSourceEnum.share && chatHistoryProviderParams.outLinkUid ? (
+  return source === ChatSourceEnum.share &&
+    chatHistoryProviderParams.outLinkUid &&
+    localUIdReady ? (
     <ChatContextProvider
       params={chatHistoryProviderParams}
       data-testid="chat-share-chatcontextprovider-provider-1"

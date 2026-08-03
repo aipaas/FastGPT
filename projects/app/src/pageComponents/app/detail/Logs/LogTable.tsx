@@ -25,7 +25,6 @@ import { getAppChatLogs } from '@/web/core/app/api/log';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
 import type { AppLogsListItemType } from '@fastgpt/global/openapi/core/app/log/api';
 import dayjs from 'dayjs';
-import UserBox from '@fastgpt/web/components/common/UserBox';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import EmptyTip from '@fastgpt/web/components/common/EmptyTip';
 import dynamic from 'next/dynamic';
@@ -344,13 +343,22 @@ const LogTable = (props: { appId?: string }) => {
       [AppLogKeysEnum.USER]: (
         <Td key={AppLogKeysEnum.USER} data-testid="app-detail-logs-log-table-td-4">
           <Box data-testid="app-detail-logs-log-table-box-1">
-            {item.sourceMember ? (
-              <UserBox
-                sourceMember={item.sourceMember}
-                data-testid="app-detail-logs-log-table-userbox-box-1"
-              />
-            ) : !!item.outLinkUid ? (
+            {item.source === 'share' ? (
+              /* share 渠道：sourceMember（登录用户）优先于 outLinkUid（匿名回退） */
+              item.sourceMember ? (
+                <Box maxW={'150px'} whiteSpace={'nowrap'} overflow={'hidden'} data-testid="app-detail-logs-log-table-userbox-box-1">
+                  {item.sourceMember.name || '-'}
+                </Box>
+              ) : !!item.outLinkUid ? (
+                item.outLinkUid
+              ) : (
+                '-'
+              )
+            ) : /* 其他渠道：保持原渲染逻辑 */
+            !!item.outLinkUid ? (
               item.outLinkUid
+            ) : item.sourceMember ? (
+              item.sourceMember.name
             ) : (
               '-'
             )}
