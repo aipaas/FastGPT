@@ -233,8 +233,9 @@ describe('SearchSkill.execute — perDatasetCap + resolvedQuery 优先级', () =
   it('rerank query 优先用 resolvedQuery（单 query rerank 模式）', async () => {
     // resolvedQuery="HCI default user password"，originalQuery="bcm default user password"
     // 期望 rerankSkill 接收的 query 是 resolvedQuery
-    // SKIP_INTERNAL_RERANK 默认 true（G5 路径）会让 Path A 跳过 RerankSkill，
-    // 此测试验证 Path A 内部 rerank query 优先级，需强制设 false 走 Path A 走 RerankSkill 路径
+    // 注：search.ts:218 修复后条件 (skipInternalRerank || !alreadyReranked) 在
+    //   skipInternalRerank=true（默认）或 false 下都可达 Path A。
+    // 这里强制设 false 让 alreadyReranked=true 走 Path B 不会触发，仍能验证 Path A 的 query 优先级。
     process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK = 'false';
     const chunks: ChunkItem[] = [mkChunk('c1', 'ds1', 0.5), mkChunk('c2', 'ds1', 0.4)];
     const chunksPerQuery = new Map<string, ChunkItem[]>([['q1', chunks]]);
@@ -263,7 +264,7 @@ describe('SearchSkill.execute — perDatasetCap + resolvedQuery 优先级', () =
   });
 
   it('resolvedQuery 缺失时 fallback 到 originalQuery', async () => {
-    // 同上，需关闭 SKIP_INTERNAL_RERANK 走 Path A RerankSkill 路径
+    // 同上，修复后两条路径都可达 Path A；这里设 false 走标准 Path A 路径
     process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK = 'false';
     const chunks: ChunkItem[] = [mkChunk('c1', 'ds1', 0.5), mkChunk('c2', 'ds1', 0.4)];
     const chunksPerQuery = new Map<string, ChunkItem[]>([['q1', chunks]]);
@@ -288,5 +289,34 @@ describe('SearchSkill.execute — perDatasetCap + resolvedQuery 优先级', () =
 
     expect(seen.length).toBe(1);
     expect(seen[0].query).toBe('how to enable snmp');
+  });
+
+  it('修复后 SKIP_INTERNAL_RERANK=true 默认下 Path A 可达（rerank>0）', async () => {
+    // 修复前条件 `!skipInternalRerank && !alreadyReranked` 在默认 true 下取 false，Path A 不可达
+    // 修复后条件 `(skipInternalRerank || !alreadyReranked)` 在默认 true 下取 true，Path A 可达
+    // 此测试验证修复后生产默认配置（无 env 覆盖）下 RerankSkill 被调用
+    delete process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK; // 默认 true
+    const chunks: ChunkItem[] = [mkChunk('c1', 'ds1', 0.5), mkChunk('c2', 'ds1', 0.4)];
+    const chunksPerQuery = new Map<string, ChunkItem[]>([['q1', chunks]]);
+    const retrieveSkill = makeMockRetrieveSkill(chunksPerQuery);
+    const seen: { query: string; chunks: ChunkItem[] }[] = [];
+    const rerankSkill = makeMockRerankSkill(seen);
+
+    const skill = new SearchSkill();
+    skill.initializeSkills(retrieveSkill, rerankSkill);
+
+    await skill.execute({
+      context: null as never,
+      queries: ['q1'],
+      datasetIds: ['ds1'],
+      tokenBudget: 50000,
+      topK: 50,
+      retrieveLimit: 100,
+      enableRerank: true,
+      originalQuery: 'how to enable snmp'
+    } as unknown as SkillInput);
+
+    // Path A 可达 → RerankSkill.execute 被调用 → seen 长度 ≥ 1
+    expect(seen.length).toBeGreaterThanOrEqual(1);
   });
 });

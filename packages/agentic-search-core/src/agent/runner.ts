@@ -398,6 +398,7 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
           tokenBudget: evalBudget,
           playbook: session.playbook,
           pinnedChunkIds,
+          synonymDict: session.synonymDict,
           resolvedQuery: session.resolvedQuery,
           analysis: session.analysis,
           ...(skipStage2 ? { enableLLMRerank: false } : {})
@@ -451,6 +452,7 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
           tokenBudget: evalBudget,
           playbook: session.playbook,
           pinnedChunkIds,
+          synonymDict: session.synonymDict,
           resolvedQuery: session.resolvedQuery,
           analysis: session.analysis,
           ...(skipStage2 ? { enableLLMRerank: false } : {})
