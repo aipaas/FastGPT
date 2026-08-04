@@ -222,6 +222,32 @@ export async function deleteResourceClbs({
 }
 
 /**
+ * Batch delete direct clbs of resources.
+ */
+export async function deleteResourceClbsBatch({
+  resourceType,
+  teamId,
+  resourceIds,
+  session
+}: {
+  resourceType: PerResourceTypeEnum;
+  teamId: string;
+  resourceIds: string[];
+  session?: ClientSession;
+}) {
+  if (resourceIds.length === 0) return;
+
+  await MongoResourcePermission.deleteMany(
+    {
+      resourceId: { $in: resourceIds },
+      resourceType,
+      teamId
+    },
+    { ...(session ? { session } : {}) }
+  );
+}
+
+/**
  * Get effective collaborators for a dataset, including inherited permissions.
  * If the dataset is in inherited state (inheritPermission=true and has parentId),
  * merges the parent's clbs with the dataset's own clbs.
