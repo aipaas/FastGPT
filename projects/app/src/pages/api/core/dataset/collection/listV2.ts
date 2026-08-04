@@ -122,8 +122,8 @@ export async function getErrorCountMap(
 
 /**
  * 为列表中每个 collection 计算其真实权限（内存计算，参考 dataset/list.ts）：
- * - inheritPermission === false 或 folder 类型：从 myRoles 中获取自身权限
- * - inheritPermission !== false 且非 folder 类型：从 myRoles 中获取 parentId 的权限，并叠加自身权限
+ * - inheritPermission === false 或 folder 类型：从 rolesByResourceId 中获取自身权限
+ * - inheritPermission !== false 且非 folder 类型：从 rolesByResourceId 中获取 parentId 的权限，并叠加自身权限
  *   （自身权限理论上应为空，但为兼容旧数据仍做叠加）
  */
 function computeCollectionPermissions(
@@ -131,19 +131,16 @@ function computeCollectionPermissions(
     DatasetCollectionSchemaType,
     '_id' | 'tmbId' | 'parentId' | 'inheritPermission' | 'type'
   >[],
-  myRoles: any[],
+  rolesByResourceId: Map<string, any[]>,
   parentFolderPermission: DatasetPermission,
   tmbId: string
 ): Map<string, DatasetPermission> {
   const getPer = (resourceId: string, itemTmbId?: string) => {
-    const tmbRole = myRoles.find(
-      (item) => String(item.resourceId) === resourceId && !!item.tmbId
-    )?.permission;
+    const roles = rolesByResourceId.get(resourceId) ?? [];
+    const tmbRole = roles.find((item) => !!item.tmbId)?.permission;
     const groupAndOrgRole = sumPer(
-      ...myRoles
-        .filter(
-          (item) => String(item.resourceId) === resourceId && (!!item.groupId || !!item.orgId)
-        )
+      ...roles
+        .filter((item) => !!item.groupId || !!item.orgId)
         .map((item) => item.permission)
     );
     return new DatasetPermission({
@@ -205,7 +202,8 @@ async function handler(
   let teamId: string;
   let tmbId: string;
   let permission: DatasetPermission;
-  if (parentId) {
+  // 搜索时忽略 parentId，按 dataset 维度鉴权；只有目录下列表才需要校验 folder 权限
+  if (parentId && !searchText) {
     const result = await authDatasetCollection({
       req,
       authToken: true,
@@ -238,36 +236,6 @@ async function handler(
   const { permission: tmbPermission } = await getTmbInfoByTmbId({ tmbId });
   const isTeamOwner = tmbPermission.isOwner;
 
-  // 计算当前目录层级的父级权限：
-  // - 根目录（parentId=null）：使用 dataset 权限
-  // - 在某个 folder 内：获取该 folder 的真实权限
-  let parentFolderPermission = permission;
-  let myRoles: any[] = [];
-
-  if (!isTeamOwner) {
-    // 参考 dataset/list：获取所有 collection 权限数据
-    const [roleList, myGroupMap, myOrgSet] = await Promise.all([
-      MongoResourcePermission.find({
-        resourceType: PerResourceTypeEnum.collection,
-        teamId,
-        resourceId: { $exists: true }
-      }).lean(),
-      getGroupsByTmbId({ tmbId, teamId }).then((items) => {
-        const map = new Map<string, 1>();
-        items.forEach((item) => map.set(String(item._id), 1));
-        return map;
-      }),
-      getOrgIdSetWithParentByTmbId({ teamId, tmbId })
-    ]);
-
-    myRoles = roleList.filter(
-      (item) =>
-        String(item.tmbId) === String(tmbId) ||
-        myGroupMap.has(String(item.groupId)) ||
-        myOrgSet.has(String(item.orgId))
-    );
-  }
-
   const match = {
     teamId: new Types.ObjectId(teamId),
     datasetId: new Types.ObjectId(datasetId),
@@ -289,6 +257,74 @@ async function handler(
         }
       : {})
   };
+
+  // 计算当前目录层级的父级权限：
+  // - 根目录（parentId=null）：使用 dataset 权限
+  // - 在某个 folder 内：获取该 folder 的真实权限
+  let parentFolderPermission = permission;
+  let permissionsMap = new Map<string, DatasetPermission>();
+  let readableIds = new Set<string>();
+
+  if (!isTeamOwner) {
+    // 先拿到当前筛选条件命中的 collection 候选集（含父 folder），再用 $in 查权限
+    const candidateCollections = await MongoDatasetCollection.find(
+      match,
+      { _id: 1, parentId: 1, type: 1, inheritPermission: 1, tmbId: 1 },
+      { ...readFromSecondary }
+    ).lean();
+
+    const candidateResourceIds = new Set<string>();
+    candidateCollections.forEach((item) => {
+      candidateResourceIds.add(String(item._id));
+      // 搜索时命中文件可能散落在不同子 folder 下，需要查这些 folder 的权限
+      if (searchText && item.parentId) {
+        candidateResourceIds.add(String(item.parentId));
+      }
+    });
+
+    const [roleList, myGroupMap, myOrgSet] = await Promise.all([
+      MongoResourcePermission.find({
+        resourceType: PerResourceTypeEnum.collection,
+        teamId,
+        resourceId: { $in: Array.from(candidateResourceIds) }
+      }).lean(),
+      getGroupsByTmbId({ tmbId, teamId }).then((items) => {
+        const map = new Map<string, 1>();
+        items.forEach((item) => map.set(String(item._id), 1));
+        return map;
+      }),
+      getOrgIdSetWithParentByTmbId({ teamId, tmbId })
+    ]);
+
+    const myRoles = roleList.filter(
+      (item) =>
+        String(item.tmbId) === String(tmbId) ||
+        myGroupMap.has(String(item.groupId)) ||
+        myOrgSet.has(String(item.orgId))
+    );
+
+    const rolesByResourceId = new Map<string, any[]>();
+    for (const role of myRoles) {
+      const key = String(role.resourceId);
+      const list = rolesByResourceId.get(key) ?? [];
+      list.push(role);
+      rolesByResourceId.set(key, list);
+    }
+
+    // 基于候选集直接算出当前用户可见的 collection id 集合，后续查询用 _id $in 下推
+    permissionsMap = computeCollectionPermissions(
+      candidateCollections,
+      rolesByResourceId,
+      parentFolderPermission,
+      tmbId
+    );
+    for (const item of candidateCollections) {
+      const itemId = String(item._id);
+      if ((permissionsMap.get(itemId) ?? parentFolderPermission).hasReadPer) {
+        readableIds.add(itemId);
+      }
+    }
+  }
 
   const selectField = {
     _id: 1,
@@ -324,75 +360,33 @@ async function handler(
     const sortDirection = sortOrder === 'asc' ? 1 : -1;
     const sortOption: Record<string, 1 | -1> = { [sortBy]: sortDirection };
 
-    let query = MongoDatasetCollection.find(match, undefined, {
-      ...readFromSecondary
-    })
+    const queryMatch = isTeamOwner
+      ? match
+      : readableIds.size === 0
+        ? null
+        : { ...match, _id: { $in: Array.from(readableIds) } };
+
+    if (!queryMatch) {
+      return { list: [], total: 0 };
+    }
+
+    let query = MongoDatasetCollection.find(queryMatch, undefined, { ...readFromSecondary })
       .select(selectField)
-      .sort(sortOption);
+      .sort(sortOption)
+      .skip(offset)
+      .limit(pageSize);
 
     // 文件名排序时使用 collation（大小写不敏感、中文支持）
     if (sortBy === 'name') {
       query = query.collation({ locale: 'zh', strength: 2 });
     }
 
-    // 团队所有者：数据库分页，跳过权限计算
-    if (isTeamOwner) {
-      query = query.skip(offset).limit(pageSize);
-      const collections = await query.lean();
-
-      return {
-        list: await Promise.all(
-          collections.map(async (item) => ({
-            ...item,
-            tags: await collectionTagsToTagLabel({
-              datasetId,
-              tags: item.tags
-            }),
-            dataAmount: 0,
-            processedCount: 0,
-            remainingCount: 0,
-            indexAmount: 0,
-            trainingAmount: 0,
-            hasError: false,
-            errorCount: 0,
-            status:
-              item.type === DatasetCollectionTypeEnum.folder
-                ? CollectionStatusEnum.ready
-                : CollectionStatusEnum.queued,
-            permission,
-            ...(isDatabaseDataset && item.tableSchema
-              ? { tableSchemaDescription: item.tableSchema.description }
-              : {}),
-            ...(isStructureDocument && item.metadata
-              ? { rows: item.metadata.rows, cols: item.metadata.cols }
-              : {})
-          }))
-        ),
-        total: await MongoDatasetCollection.countDocuments(match)
-      };
-    }
-
-    // 非所有者：全量查询 + 内存权限过滤 + 内存分页
-    const allCollections = await query.lean();
-
-    // 计算权限并过滤
-    const permissionsMap = computeCollectionPermissions(
-      allCollections,
-      myRoles,
-      parentFolderPermission,
-      tmbId
-    );
-    const filteredCollections = allCollections.filter(
-      (item) => (permissionsMap.get(String(item._id)) ?? parentFolderPermission).hasReadPer
-    );
-
-    // 内存分页
-    const total = filteredCollections.length;
-    const paginatedCollections = filteredCollections.slice(offset, offset + pageSize);
+    const collections = await query.lean();
+    const total = await MongoDatasetCollection.countDocuments(queryMatch);
 
     return {
       list: await Promise.all(
-        paginatedCollections.map(async (item) => ({
+        collections.map(async (item) => ({
           ...item,
           tags: await collectionTagsToTagLabel({
             datasetId,
@@ -409,7 +403,9 @@ async function handler(
             item.type === DatasetCollectionTypeEnum.folder
               ? CollectionStatusEnum.ready
               : CollectionStatusEnum.queued,
-          permission: permissionsMap.get(String(item._id)) ?? parentFolderPermission,
+          permission: isTeamOwner
+            ? permission
+            : permissionsMap.get(String(item._id)) ?? parentFolderPermission,
           ...(isDatabaseDataset && item.tableSchema
             ? { tableSchemaDescription: item.tableSchema.description }
             : {}),
@@ -440,7 +436,8 @@ async function handler(
       isDatabaseDataset,
       isStructureDocument,
       permission,
-      myRoles,
+      permissionsMap,
+      readableIds,
       isTeamOwner
     });
   } else {
@@ -459,7 +456,8 @@ async function handler(
       isDatabaseDataset,
       isStructureDocument,
       permission,
-      myRoles,
+      permissionsMap,
+      readableIds,
       isTeamOwner
     });
   }
@@ -480,7 +478,8 @@ async function handleFieldSort({
   isDatabaseDataset,
   isStructureDocument,
   permission,
-  myRoles,
+  permissionsMap,
+  readableIds,
   isTeamOwner
 }: {
   match: any;
@@ -496,154 +495,36 @@ async function handleFieldSort({
   isDatabaseDataset: boolean;
   isStructureDocument: boolean;
   permission: DatasetPermission;
-  myRoles: any[];
+  permissionsMap: Map<string, DatasetPermission>;
+  readableIds: Set<string>;
   isTeamOwner: boolean;
 }): Promise<PaginationResponse<DatasetCollectionsListItemType>> {
   const sortDirection = sortOrder === 'asc' ? 1 : -1;
   const sortOption: Record<string, 1 | -1> = { [sortBy]: sortDirection };
 
-  // 团队所有者：数据库分页，跳过权限计算
-  if (isTeamOwner) {
-    let query = MongoDatasetCollection.find(match, undefined, { ...readFromSecondary })
-      .select(selectField)
-      .sort(sortOption)
-      .skip(offset)
-      .limit(pageSize);
+  const queryMatch = isTeamOwner
+    ? match
+    : readableIds.size === 0
+      ? null
+      : { ...match, _id: { $in: Array.from(readableIds) } };
 
-    if (sortBy === 'name') {
-      query = query.collation({ locale: 'zh', strength: 2 });
-    }
-
-    const paginatedCollections = await query.lean();
-
-    const errorCountMap = await getErrorCountMap(
-      teamId,
-      datasetId,
-      paginatedCollections.map((item) => item._id)
-    );
-
-    // 从预计算字段构建 training/data Map
-    const trainingMap = new Map(
-      paginatedCollections.map((item) => [
-        String(item._id),
-        {
-          count: item.trainingAmount || 0,
-          hasError: item.hasError || false,
-          errorCount: errorCountMap.get(String(item._id)) || 0,
-          allParse: item.allParse ?? false
-        }
-      ])
-    );
-    const dataMap = new Map(
-      paginatedCollections.map((item) => [
-        String(item._id),
-        {
-          count: item.dataAmount || 0,
-          processedCount: item.processedCount || 0,
-          remainingCount: item.remainingCount || 0
-        }
-      ])
-    );
-
-    const tagResults = await Promise.all(
-      paginatedCollections.map((item) => collectionTagsToTagLabel({ datasetId, tags: item.tags }))
-    );
-
-    const list = paginatedCollections.map((item, index) => {
-      const itemId = String(item._id);
-      const training = trainingMap.get(itemId);
-      const data = dataMap.get(itemId);
-
-      const trainingAmount = training?.count || 0;
-      const dataAmount = data?.count || 0;
-      const processedCount = data?.processedCount || 0;
-      const remainingCount = data?.remainingCount || 0;
-      const hasError = training?.hasError || false;
-      const errorCount = training?.errorCount || 0;
-      const allParse = training?.allParse || false;
-
-      const isFolder = item.type === DatasetCollectionTypeEnum.folder;
-
-      if (isFolder) {
-        return {
-          ...item,
-          tags: tagResults[index] as any,
-          trainingAmount,
-          dataAmount,
-          processedCount,
-          remainingCount,
-          hasError,
-          errorCount,
-          permission,
-          ...(isDatabaseDataset && item.tableSchema
-            ? { tableSchemaDescription: item.tableSchema.description }
-            : {}),
-          ...(isStructureDocument && item.metadata
-            ? { rows: item.metadata.rows, cols: item.metadata.cols }
-            : {})
-        };
-      } else {
-        const fileStatus = getFileStatus({
-          dataAmount,
-          trainingAmount,
-          hasError,
-          errorCount,
-          allParse,
-          parseStartTime: item.parseStartTime,
-          tableSchemaExist: item.tableSchema?.exist,
-          statsUpdatedAt: item.statsUpdatedAt,
-          processedCount
-        });
-        return {
-          ...item,
-          tags: tagResults[index] as any,
-          trainingAmount,
-          dataAmount,
-          processedCount,
-          remainingCount,
-          hasError,
-          errorCount,
-          status: fileStatus,
-          permission,
-          ...(isDatabaseDataset && item.tableSchema
-            ? { tableSchemaDescription: item.tableSchema.description }
-            : {}),
-          ...(isStructureDocument && item.metadata
-            ? { rows: item.metadata.rows, cols: item.metadata.cols }
-            : {})
-        };
-      }
-    });
-
-    return { list, total: await MongoDatasetCollection.countDocuments(match) };
+  if (!queryMatch) {
+    return { list: [], total: 0 };
   }
 
-  // 1. 全量查询（不加 skip/limit）
-  let query = MongoDatasetCollection.find(match, undefined, { ...readFromSecondary })
+  let query = MongoDatasetCollection.find(queryMatch, undefined, { ...readFromSecondary })
     .select(selectField)
-    .sort(sortOption);
+    .sort(sortOption)
+    .skip(offset)
+    .limit(pageSize);
 
-  // 文件名排序时使用 collation
+  // 文件名排序时使用 collation（大小写不敏感、中文支持）
   if (sortBy === 'name') {
     query = query.collation({ locale: 'zh', strength: 2 });
   }
 
-  const allCollections = await query.lean();
-
-  // 2. 计算权限并过滤
-  const permissionsMap = computeCollectionPermissions(
-    allCollections,
-    myRoles,
-    parentFolderPermission,
-    tmbId
-  );
-  const filteredCollections = allCollections.filter(
-    (item) => (permissionsMap.get(String(item._id)) ?? parentFolderPermission).hasReadPer
-  );
-
-  // 3. 内存分页
-  const total = filteredCollections.length;
-  const paginatedCollections = filteredCollections.slice(offset, offset + pageSize);
+  const paginatedCollections = await query.lean();
+  const total = await MongoDatasetCollection.countDocuments(queryMatch);
 
   const errorCountMap = await getErrorCountMap(
     teamId,
@@ -674,12 +555,10 @@ async function handleFieldSort({
     ])
   );
 
-  // 同时并行处理 tags
   const tagResults = await Promise.all(
     paginatedCollections.map((item) => collectionTagsToTagLabel({ datasetId, tags: item.tags }))
   );
 
-  // 组装最终结果
   const list = paginatedCollections.map((item, index) => {
     const itemId = String(item._id);
     const training = trainingMap.get(itemId);
@@ -692,7 +571,9 @@ async function handleFieldSort({
     const hasError = training?.hasError || false;
     const errorCount = training?.errorCount || 0;
     const allParse = training?.allParse || false;
-    const itemPermission = permissionsMap.get(itemId) ?? parentFolderPermission;
+    const itemPermission = isTeamOwner
+      ? permission
+      : permissionsMap.get(itemId) ?? parentFolderPermission;
 
     const isFolder = item.type === DatasetCollectionTypeEnum.folder;
 
@@ -768,7 +649,8 @@ async function handleDataAmountSortOrStatusFilter({
   isDatabaseDataset,
   isStructureDocument,
   permission,
-  myRoles,
+  permissionsMap,
+  readableIds,
   isTeamOwner
 }: {
   match: any;
@@ -785,7 +667,8 @@ async function handleDataAmountSortOrStatusFilter({
   isDatabaseDataset: boolean;
   isStructureDocument: boolean;
   permission: DatasetPermission;
-  myRoles: any[];
+  permissionsMap: Map<string, DatasetPermission>;
+  readableIds: Set<string>;
   isTeamOwner: boolean;
 }): Promise<PaginationResponse<DatasetCollectionsListItemType>> {
   const teamIdObj = new Types.ObjectId(teamId);
@@ -808,13 +691,17 @@ async function handleDataAmountSortOrStatusFilter({
       isDatabaseDataset,
       isStructureDocument,
       permission,
-      myRoles,
+      permissionsMap,
+      readableIds,
       isTeamOwner
     });
   }
 
   // 无状态筛选时，直接从 collection 字段读取预计算的 stats（无需 $lookup 聚合）
-  const basePipeline: any[] = [{ $match: match }];
+  const readableMatch = !isTeamOwner
+    ? { ...match, _id: { $in: Array.from(readableIds) } }
+    : match;
+  const basePipeline: any[] = [{ $match: readableMatch }];
 
   // 排序
   if (sortBy === 'dataAmount') {
@@ -831,29 +718,16 @@ async function handleDataAmountSortOrStatusFilter({
     basePipeline.push({ $sort: { [sortBy]: sortDirection } });
   }
 
-  // 聚合获取全量数据
-  const collections = await MongoDatasetCollection.aggregate(basePipeline, {
+  // 数据库分页
+  basePipeline.push({ $skip: offset });
+  basePipeline.push({ $limit: pageSize });
+
+  // 聚合获取当前页数据
+  const paginatedCollections = await MongoDatasetCollection.aggregate(basePipeline, {
     ...readFromSecondary
   });
 
-  // 计算权限并过滤
-  let permissionsMap = new Map<string, DatasetPermission>();
-  let filteredCollections = collections;
-  if (!isTeamOwner) {
-    permissionsMap = computeCollectionPermissions(
-      collections,
-      myRoles,
-      parentFolderPermission,
-      tmbId
-    );
-    filteredCollections = collections.filter(
-      (item: any) => (permissionsMap.get(String(item._id)) ?? parentFolderPermission).hasReadPer
-    );
-  }
-
-  // 内存分页
-  const total = filteredCollections.length;
-  const paginatedCollections = filteredCollections.slice(offset, offset + pageSize);
+  const total = await MongoDatasetCollection.countDocuments(readableMatch);
 
   const errorCountMap = await getErrorCountMap(
     teamId,
@@ -927,7 +801,8 @@ async function handleStatusFilterWithMemoryPagination({
   isDatabaseDataset,
   isStructureDocument,
   permission,
-  myRoles,
+  permissionsMap,
+  readableIds,
   isTeamOwner
 }: {
   match: any;
@@ -943,14 +818,20 @@ async function handleStatusFilterWithMemoryPagination({
   isDatabaseDataset: boolean;
   isStructureDocument: boolean;
   permission: DatasetPermission;
-  myRoles: any[];
+  permissionsMap: Map<string, DatasetPermission>;
+  readableIds: Set<string>;
   isTeamOwner: boolean;
 }): Promise<PaginationResponse<DatasetCollectionsListItemType>> {
   const teamIdObj = new Types.ObjectId(teamId);
   const datasetIdObj = new Types.ObjectId(datasetId);
 
+  // 非所有者先用 _id $in 缩小范围，再内存计算状态
+  const readableMatch = !isTeamOwner
+    ? { ...match, _id: { $in: Array.from(readableIds) } }
+    : match;
+
   // 获取所有匹配的 collection
-  const allCollections = await MongoDatasetCollection.find(match, undefined, {
+  const allCollections = await MongoDatasetCollection.find(readableMatch, undefined, {
     ...readFromSecondary
   }).lean();
 
@@ -1034,24 +915,8 @@ async function handleStatusFilterWithMemoryPagination({
     }
   });
 
-  // 计算权限并过滤（非 owner）
-  let permissionFilteredCollections = collectionsWithData;
-  const permissionsMap = new Map<string, DatasetPermission>();
-  if (!isTeamOwner) {
-    const computedMap = computeCollectionPermissions(
-      collectionsWithData,
-      myRoles,
-      parentFolderPermission,
-      tmbId
-    );
-    computedMap.forEach((v, k) => permissionsMap.set(k, v));
-    permissionFilteredCollections = collectionsWithData.filter(
-      (item) => (permissionsMap.get(String(item._id)) ?? parentFolderPermission).hasReadPer
-    );
-  }
-
   // 状态筛选：folder 无法精确匹配（无 matchingStatuses），统一排除
-  const filteredCollections = permissionFilteredCollections.filter((item) => {
+  const filteredCollections = collectionsWithData.filter((item) => {
     const isFolder = item.type === DatasetCollectionTypeEnum.folder;
     if (isFolder) {
       return false;
