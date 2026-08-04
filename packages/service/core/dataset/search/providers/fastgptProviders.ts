@@ -621,14 +621,39 @@ export function createFastGPTFullTextSearchProvider(
 
 /**
  * 创建 FastGPT Rerank Provider
+ *
+ * 对齐 capabilities.rerank 的双重保护（packages/service/core/dataset/search/capabilities.ts:1048-1053）：
+ *   - 单 doc 截断 RERANK_DOC_MAX_CHARS=4000（bge-reranker-v2-m3 单 doc max ~8000 tokens / ~32000 chars，取 4000 留余量）
+ *   - 单批总字符 RERANK_BATCH_CHAR_LIMIT=28000（bge-reranker-v2-m3 max context 8194 tokens，留 1000 tokens 给 query+overhead）
+ *
+ * 修复根因：生产 agentic-search-core 路径默认 SKIP_INTERNAL_RERANK=true 跳过有保护的 capabilities.rerank，
+ * 走本 provider → reRankRecall（无截断/分批），中文长 chunk 累计 token 超 8194 触发 reranker 网关 400。
+ * 详见 .claude/design/agentic_search_21pp_hit1_gap_root_cause_20260804.md §9。
  */
+const RERANK_DOC_MAX_CHARS = 4000;
+const RERANK_BATCH_CHAR_LIMIT = 28000;
+// query 长度兜底：resolvedQuery 偶尔被 LLM 写超时截到此长度，避免 query 侧触发 400
+const RERANK_QUERY_MAX_CHARS = 1000;
+
 export function createFastGPTRerankProvider(config: FastGPTProvidersConfig): RerankProvider {
   return {
     async rerank(query: string, chunks: ChunkResult[]): Promise<RerankResult[]> {
       try {
+        if (chunks.length === 0) {
+          return [];
+        }
+
+        // query 截断兜底
+        const safeQuery =
+          query.length > RERANK_QUERY_MAX_CHARS ? query.slice(0, RERANK_QUERY_MAX_CHARS) : query;
+
+        // 截断每个 doc 到 RERANK_DOC_MAX_CHARS
         const documents = chunks.map((c) => ({
           id: c.id,
-          text: c.content
+          text:
+            c.content.length > RERANK_DOC_MAX_CHARS
+              ? c.content.slice(0, RERANK_DOC_MAX_CHARS)
+              : c.content
         }));
 
         let rerankModelData: RerankModelItemType | undefined;
@@ -645,17 +670,58 @@ export function createFastGPTRerankProvider(config: FastGPTProvidersConfig): Rer
           }));
         }
 
-        const result = await reRankRecall({
-          query,
-          documents,
-          model: rerankModelData
-        });
+        // 分批：按 RERANK_BATCH_CHAR_LIMIT 累积字符，超过则开新批
+        const batches: { id: string; text: string }[][] = [];
+        let currentBatch: { id: string; text: string }[] = [];
+        let currentChars = 0;
+        for (const doc of documents) {
+          if (currentBatch.length > 0 && currentChars + doc.text.length > RERANK_BATCH_CHAR_LIMIT) {
+            batches.push(currentBatch);
+            currentBatch = [];
+            currentChars = 0;
+          }
+          currentBatch.push(doc);
+          currentChars += doc.text.length;
+        }
+        if (currentBatch.length > 0) batches.push(currentBatch);
 
-        const rerankMap = new Map(result.results.map((r: any) => [r.id, r.score]));
+        // 逐批调用 reRankRecall，合并分数（每 doc 只属于一批，分数不会跨批冲突）
+        const scoreMap = new Map<string, number>();
+        let batchFailCount = 0;
+        for (const batch of batches) {
+          try {
+            const result = await reRankRecall({
+              query: safeQuery,
+              documents: batch,
+              model: rerankModelData
+            });
+            for (const item of result.results) {
+              const score = item.score ?? 0;
+              if (!scoreMap.has(item.id)) {
+                scoreMap.set(item.id, score);
+              }
+            }
+          } catch (error) {
+            batchFailCount++;
+            addLog.error('[FastGPRerank] batch failed', {
+              batchSize: batch.length,
+              batchFailCount,
+              error: error instanceof Error ? error.message : String(error)
+            });
+            // 失败的批保持 0 分，继续处理其他批
+          }
+        }
+
+        // 全部批失败 → 降级用原始 score（对齐原 catch 行为）
+        if (scoreMap.size === 0) {
+          addLog.error('[FastGPRerank] All batches failed, falling back to original score');
+          return chunks.map((c) => ({ ...c, rerankScore: c.score }));
+        }
+
         return chunks.map((c) => ({
           ...c,
           rerankScore:
-            rerankMap.get(c.id) ?? (typeof c.score === 'number' ? c.score : c.vectorScore ?? 0)
+            scoreMap.get(c.id) ?? (typeof c.score === 'number' ? c.score : c.vectorScore ?? 0)
         }));
       } catch (error) {
         addLog.error('[FastGPRerank] Failed', { error });

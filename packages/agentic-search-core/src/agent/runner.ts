@@ -445,6 +445,18 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
           STAGE1_ENABLED_PLAYBOOKS.has(session.playbook);
         const pinnedChunkIds = session.getPinnedChunkIds();
         const evalBudget = Math.max(session.config.tokenBudget * 3, 30000);
+        // 对齐 after_tool_call.ts:265-276：构造 pinnedDimensions，让缺失维度的 pinned chunk
+        // 不被信息增益过滤误删，保留 high-precision chunk 进入 listwise top-1 候选
+        const pinnedDimensions: Array<{ dimension: string; chunk_ids: string[] }> = [];
+        if (session.missingDimensions.length > 0) {
+          for (const dim of session.missingDimensions) {
+            const entry = session.dimensionCoverage.get(dim);
+            const coveredBy = entry?.covered_by ?? [];
+            if (coveredBy.length > 0) {
+              pinnedDimensions.push({ dimension: dim, chunk_ids: coveredBy });
+            }
+          }
+        }
         const selectResult = await skills.chunkSelectorSkill.execute({
           context: null as never,
           query: session.question,
@@ -453,6 +465,9 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
           playbook: session.playbook,
           pinnedChunkIds,
           synonymDict: session.synonymDict,
+          missingDimensions: session.missingDimensions,
+          pinnedDimensions: pinnedDimensions.length > 0 ? pinnedDimensions : undefined,
+          answerMaxChunks: session.config.answerMaxChunks,
           resolvedQuery: session.resolvedQuery,
           analysis: session.analysis,
           ...(skipStage2 ? { enableLLMRerank: false } : {})
