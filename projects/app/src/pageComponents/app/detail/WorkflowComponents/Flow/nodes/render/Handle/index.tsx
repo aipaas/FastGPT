@@ -135,7 +135,16 @@ export const MySourceHandle = React.memo(function MySourceHandle({
             </Box>
           </Flex>
           <Flex data-testid="app-detail-workflow-components-flow-nodes-render-handle-5">
-            <Box data-testid="app-detail-workflow-components-flow-nodes-render-handle-8">
+            <Box
+              color={'myGray.900'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-handle-8"
+            >
+              {t('workflow:Drag')}
+            </Box>
+            <Box
+              color={'myGray.600'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-handle-15"
+            >
               {t('workflow:to_connect_node')}
             </Box>
           </Flex>

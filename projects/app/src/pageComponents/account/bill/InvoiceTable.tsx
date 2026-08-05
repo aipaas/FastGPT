@@ -202,9 +202,7 @@ function InvoiceDetailModal({
             data-testid="account-bill-invoice-table-paragraph-icon-1"
           />
           <Box ml={'0.62rem'} data-testid="account-bill-invoice-table-box-4">
-            {t(
-              'account_bill:invoice_de data-testid="account-bill-invoice-table-paragraph-modal"tail'
-            )}
+            {t('account_bill:invoice_detail')}
           </Box>
         </Flex>
       }

@@ -491,12 +491,11 @@ const CreateModal = ({
                           {t('dataset:permission_sync_tip')}
                         </Box>
                         <Box data-testid="dataset-list-create-modal-box-6">
-                          {t(
-                            'dataset:p data-testid="dataset-list-create-modal-question-tip-2"ermission_sync_tip_2'
-                          )}
+                          {t('dataset:permission_sync_tip_2')}
                         </Box>
                       </Box>
                     }
+                    data-testid="dataset-list-create-modal-question-tip-2"
                   />
                 </HStack>
               </FormLabel>
