@@ -430,29 +430,64 @@ const BaseModelTrainModal = ({
       maxH={'750px'}
       isCentered
       isLoading={isFetching}
+      data-testid="core-ai-model-table-base-model-train-modal-modal-1"
     >
-      <ModalBody flex={1} h={0} overflowY={'auto'} display={'flex'} flexDirection={'column'}>
-        <Box mb={4}>
-          <Flex {...labelStyles} alignItems={'center'}>
-            <Box mr={0.5} color={'red.500'}>
+      <ModalBody
+        flex={1}
+        h={0}
+        overflowY={'auto'}
+        display={'flex'}
+        flexDirection={'column'}
+        data-testid="core-ai-model-table-base-model-train-modal-modal-body-1"
+      >
+        <Box mb={4} data-testid="core-ai-model-table-base-model-train-modal-box-1">
+          <Flex
+            {...labelStyles}
+            alignItems={'center'}
+            data-testid="core-ai-model-table-base-model-train-modal-flex-1"
+          >
+            <Box
+              mr={0.5}
+              color={'red.500'}
+              data-testid="core-ai-model-table-base-model-train-modal-box-2"
+            >
               *
             </Box>
-            <Box>{t('account_model:train_new_model_name')}</Box>
+            <Box data-testid="core-ai-model-table-base-model-train-modal-box-3">
+              {t('account_model:train_new_model_name')}
+            </Box>
           </Flex>
           <Input
             value={modelName}
             onChange={(e) => {
               setModelName(e.target.value);
             }}
+            data-testid="core-ai-model-table-base-model-train-modal-input-1"
           />
         </Box>
 
-        <Box flex={1} display={'flex'} flexDirection={'column'} minH={0}>
-          <Flex {...labelStyles} alignItems={'center'}>
-            <Box mr={0.5} color={'red.500'}>
+        <Box
+          flex={1}
+          display={'flex'}
+          flexDirection={'column'}
+          minH={0}
+          data-testid="core-ai-model-table-base-model-train-modal-box-4"
+        >
+          <Flex
+            {...labelStyles}
+            alignItems={'center'}
+            data-testid="core-ai-model-table-base-model-train-modal-flex-2"
+          >
+            <Box
+              mr={0.5}
+              color={'red.500'}
+              data-testid="core-ai-model-table-base-model-train-modal-box-5"
+            >
               *
             </Box>
-            <Box>{t('account_model:train_data')}</Box>
+            <Box data-testid="core-ai-model-table-base-model-train-modal-box-6">
+              {t('account_model:train_data')}
+            </Box>
           </Flex>
           <Grid
             border={'1px solid'}
@@ -462,6 +497,7 @@ const BaseModelTrainModal = ({
             flex={1}
             minH={'260px'}
             overflow={'hidden'}
+            data-testid="core-ai-model-table-base-model-train-modal-grid-1"
           >
             <Flex
               h={'100%'}
@@ -470,13 +506,15 @@ const BaseModelTrainModal = ({
               borderColor={'myGray.200'}
               py={3}
               overflow={'hidden'}
+              data-testid="core-ai-model-table-base-model-train-modal-flex-3"
             >
-              <Box mb={2} px={3}>
+              <Box mb={2} px={3} data-testid="core-ai-model-table-base-model-train-modal-box-7">
                 <SearchInput
                   placeholder={t('app:Search_dataset')}
                   value={searchKey}
                   onChange={(e) => setSearchKey(e.target.value?.trim())}
                   size={'md'}
+                  data-testid="core-ai-model-table-base-model-train-modal-search-1"
                 />
               </Box>
               <Box
@@ -488,6 +526,7 @@ const BaseModelTrainModal = ({
                 display={'flex'}
                 alignItems={'center'}
                 color={'myGray.500'}
+                data-testid="core-ai-model-table-base-model-train-modal-box-8"
               >
                 {searchKey ? t('chat:search_results') : t('common:root_folder')}
               </Box>
@@ -499,9 +538,13 @@ const BaseModelTrainModal = ({
                 overflowY={'auto'}
                 h={0}
                 minH={0}
+                data-testid="core-ai-model-table-base-model-train-modal-vstack-1"
               >
                 {visibleNodes.length === 0 && !isFetching && (
-                  <EmptyTip text={t('common:folder.empty')} />
+                  <EmptyTip
+                    text={t('common:folder.empty')}
+                    data-testid="core-ai-model-table-base-model-train-modal-empty-tip-1"
+                  />
                 )}
                 {visibleNodes.map((node) => {
                   const { item, id, level, isFolder, childrenIds } = node;
@@ -524,7 +567,11 @@ const BaseModelTrainModal = ({
                   const isExpanded = searchKey ? true : expandedFolderIds.has(id);
 
                   return (
-                    <Box key={id} userSelect={'none'}>
+                    <Box
+                      key={id}
+                      userSelect={'none'}
+                      data-testid="core-ai-model-table-base-model-train-modal-box-9"
+                    >
                       <Flex
                         align={'center'}
                         pr={2}
@@ -552,13 +599,18 @@ const BaseModelTrainModal = ({
                           }
                           onSelectDataset(item, !selectedDatasetIdSet.has(id));
                         }}
+                        data-testid="core-ai-model-table-base-model-train-modal-flex-4"
                       >
-                        <MyTooltip label={disabledTooltip}>
+                        <MyTooltip
+                          label={disabledTooltip}
+                          data-testid="core-ai-model-table-base-model-train-modal-tooltip-1"
+                        >
                           <Box
                             w={5}
                             onClick={(e) => {
                               e.stopPropagation();
                             }}
+                            data-testid="core-ai-model-table-base-model-train-modal-box-10"
                           >
                             <Checkbox
                               isChecked={folderCheckState.isChecked}
@@ -574,15 +626,38 @@ const BaseModelTrainModal = ({
                               }}
                               colorScheme={'blue'}
                               size={'sm'}
+                              data-testid="core-ai-model-table-base-model-train-modal-checkbox-1"
                             />
                           </Box>
                         </MyTooltip>
-                        <Avatar src={item.avatar} w={7} h={7} borderRadius={'sm'} ml={2} mr={2.5} />
-                        <Box flex={1} minW={0}>
-                          <Box fontSize={'sm'} color={'myGray.900'} lineHeight={1}>
+                        <Avatar
+                          src={item.avatar}
+                          w={7}
+                          h={7}
+                          borderRadius={'sm'}
+                          ml={2}
+                          mr={2.5}
+                          data-testid="core-ai-model-table-base-model-train-modal-avatar-1"
+                        />
+                        <Box
+                          flex={1}
+                          minW={0}
+                          data-testid="core-ai-model-table-base-model-train-modal-box-11"
+                        >
+                          <Box
+                            fontSize={'sm'}
+                            color={'myGray.900'}
+                            lineHeight={1}
+                            data-testid="core-ai-model-table-base-model-train-modal-box-12"
+                          >
                             {item.name}
                           </Box>
-                          <Box fontSize={'xs'} color={'myGray.500'} mt={0.5}>
+                          <Box
+                            fontSize={'xs'}
+                            color={'myGray.500'}
+                            mt={0.5}
+                            data-testid="core-ai-model-table-base-model-train-modal-box-13"
+                          >
                             {isFolder ? t('common:Folder') : item.vectorModel?.name}
                           </Box>
                         </Box>
@@ -592,11 +667,20 @@ const BaseModelTrainModal = ({
                             alignItems={'center'}
                             justifyContent={'center'}
                             color={'myGray.500'}
+                            data-testid="core-ai-model-table-base-model-train-modal-box-14"
                           >
                             {isExpanded ? (
-                              <ChevronDownIcon w={5} h={5} />
+                              <ChevronDownIcon
+                                w={5}
+                                h={5}
+                                data-testid="core-ai-model-table-base-model-train-modal-chevron-down-icon"
+                              />
                             ) : (
-                              <ChevronRightIcon w={5} h={5} />
+                              <ChevronRightIcon
+                                w={5}
+                                h={5}
+                                data-testid="core-ai-model-table-base-model-train-modal-chevron-right-ico"
+                              />
                             )}
                           </Box>
                         )}
@@ -606,21 +690,45 @@ const BaseModelTrainModal = ({
                 })}
               </VStack>
               {datasetTree.length > 0 && (
-                <Flex mt={2} px={3} align={'center'}>
+                <Flex
+                  mt={2}
+                  px={3}
+                  align={'center'}
+                  data-testid="core-ai-model-table-base-model-train-modal-flex-5"
+                >
                   <Checkbox
                     isChecked={isAllSelected}
                     onChange={(e) => handleSelectAll(e.target.checked)}
                     colorScheme={'blue'}
                     size={'sm'}
+                    data-testid="core-ai-model-table-base-model-train-modal-checkbox-2"
                   >
-                    <Box fontSize={'sm'}>{t('common:Select_all')}</Box>
+                    <Box
+                      fontSize={'sm'}
+                      data-testid="core-ai-model-table-base-model-train-modal-box-15"
+                    >
+                      {t('common:Select_all')}
+                    </Box>
                   </Checkbox>
                 </Flex>
               )}
             </Flex>
 
-            <Flex h={'100%'} py={3} direction={'column'} overflow={'hidden'} minH={0}>
-              <Box mb={2} px={4} fontSize={'sm'} color={'myGray.600'}>
+            <Flex
+              h={'100%'}
+              py={3}
+              direction={'column'}
+              overflow={'hidden'}
+              minH={0}
+              data-testid="core-ai-model-table-base-model-train-modal-flex-6"
+            >
+              <Box
+                mb={2}
+                px={4}
+                fontSize={'sm'}
+                color={'myGray.600'}
+                data-testid="core-ai-model-table-base-model-train-modal-box-16"
+              >
                 {t('app:Selected')}: {selectedDatasets.length}
               </Box>
               <VStack
@@ -631,8 +739,14 @@ const BaseModelTrainModal = ({
                 px={4}
                 h={0}
                 minH={0}
+                data-testid="core-ai-model-table-base-model-train-modal-vstack-2"
               >
-                {selectedDatasets.length === 0 && <EmptyTip text={t('app:No_selected_dataset')} />}
+                {selectedDatasets.length === 0 && (
+                  <EmptyTip
+                    text={t('app:No_selected_dataset')}
+                    data-testid="core-ai-model-table-base-model-train-modal-empty-tip-2"
+                  />
+                )}
                 {selectedDatasets.map((item) => (
                   <Flex
                     key={item.datasetId}
@@ -641,16 +755,38 @@ const BaseModelTrainModal = ({
                     borderRadius={'md'}
                     _hover={{ bg: 'myGray.50' }}
                     alignItems={'center'}
+                    data-testid="core-ai-model-table-base-model-train-modal-flex-7"
                   >
-                    <Avatar src={item.avatar} w={6} h={6} borderRadius={'sm'} mr={3} />
-                    <Box flex={1} minW={0}>
-                      <Box fontSize={'sm'} className={'textEllipsis'}>
+                    <Avatar
+                      src={item.avatar}
+                      w={6}
+                      h={6}
+                      borderRadius={'sm'}
+                      mr={3}
+                      data-testid="core-ai-model-table-base-model-train-modal-avatar-2"
+                    />
+                    <Box
+                      flex={1}
+                      minW={0}
+                      data-testid="core-ai-model-table-base-model-train-modal-box-17"
+                    >
+                      <Box
+                        fontSize={'sm'}
+                        className={'textEllipsis'}
+                        data-testid="core-ai-model-table-base-model-train-modal-box-18"
+                      >
                         {item.name}
                       </Box>
                     </Box>
                     <IconButton
                       aria-label={'Remove'}
-                      icon={<CloseIcon w={2.5} h={2.5} />}
+                      icon={
+                        <CloseIcon
+                          w={2.5}
+                          h={2.5}
+                          data-testid="core-ai-model-table-base-model-train-modal-close-icon-1"
+                        />
+                      }
                       size={'xs'}
                       variant={'ghost'}
                       _hover={{ bg: 'myGray.200' }}
@@ -659,6 +795,7 @@ const BaseModelTrainModal = ({
                           prev.filter((d) => d.datasetId !== item.datasetId)
                         )
                       }
+                      data-testid="core-ai-model-table-base-model-train-modal-icon-btn-1"
                     />
                   </Flex>
                 ))}
@@ -668,14 +805,20 @@ const BaseModelTrainModal = ({
         </Box>
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="core-ai-model-table-base-model-train-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="core-ai-model-table-base-model-train-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
           isDisabled={!modelName.trim() || selectedDatasets.length === 0}
           isLoading={isSubmitting}
           onClick={handleConfirm}
+          data-testid="core-ai-model-table-base-model-train-modal-confirm-btn"
         >
           {t('common:Confirm')}
         </Button>

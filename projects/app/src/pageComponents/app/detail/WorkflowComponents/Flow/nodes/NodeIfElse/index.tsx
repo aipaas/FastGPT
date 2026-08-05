@@ -48,8 +48,17 @@ const NodeIfElse = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
 
   return (
-    <NodeCard selected={selected} maxW={'1000px'} {...data}>
-      <Flex flexDirection={'column'} cursor={'default'}>
+    <NodeCard
+      selected={selected}
+      maxW={'1000px'}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-if-else-index"
+    >
+      <Flex
+        flexDirection={'column'}
+        cursor={'default'}
+        data-testid="app-detail-workflow-components-flow-nodes-node-if-else--2"
+      >
         <DndDrag<IfElseListItemType>
           onDragEndCb={(list: IfElseListItemType[]) => onUpdateIfElseList(list)}
           dataList={ifElseList}
@@ -62,16 +71,22 @@ const NodeIfElse = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               ifElseList={ifElseList}
               onUpdateIfElseList={onUpdateIfElseList}
               nodeId={nodeId}
+              data-testid="app-detail-workflow-components-flow-nodes-node-if-else--3"
             />
           )}
         >
           {({ provided }) => (
-            <Box {...provided.droppableProps} ref={provided.innerRef}>
+            <Box
+              {...provided.droppableProps}
+              ref={provided.innerRef}
+              data-testid="app-detail-workflow-components-flow-nodes-node-if-else--4"
+            >
               {ifElseList.map((conditionItem, conditionIndex) => (
                 <Draggable
                   key={conditionIndex}
                   draggableId={conditionIndex.toString()}
                   index={conditionIndex}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-if-else--5"
                 >
                   {(provided, snapshot) => (
                     <ListItem
@@ -82,6 +97,7 @@ const NodeIfElse = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                       ifElseList={ifElseList}
                       onUpdateIfElseList={onUpdateIfElseList}
                       nodeId={nodeId}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-if-else--6"
                     />
                   )}
                 </Draggable>
@@ -90,9 +106,20 @@ const NodeIfElse = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
           )}
         </DndDrag>
 
-        <Container position={'relative'}>
-          <Flex alignItems={'center'}>
-            <Box color={'black'} fontSize={'md'} ml={2}>
+        <Container
+          position={'relative'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-if-else--7"
+        >
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-if-else--8"
+          >
+            <Box
+              color={'black'}
+              fontSize={'md'}
+              ml={2}
+              data-testid="app-detail-workflow-components-flow-nodes-node-if-else--9"
+            >
               {IfElseResultEnum.ELSE}
             </Box>
             <MySourceHandle
@@ -100,15 +127,23 @@ const NodeIfElse = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               handleId={elseHandleId}
               position={Position.Right}
               translate={[18, 0]}
+              data-testid="app-detail-workflow-components-flow-nodes-node-if-else--10"
             />
           </Flex>
         </Container>
       </Flex>
-      <Box py={3} px={4}>
+      <Box py={3} px={4} data-testid="app-detail-workflow-components-flow-nodes-node-if-else--11">
         <Button
           variant={'whiteBase'}
           w={'full'}
-          leftIcon={<MyIcon name={'common/addLight'} boxSize={4} mr={-1} />}
+          leftIcon={
+            <MyIcon
+              name={'common/addLight'}
+              boxSize={4}
+              mr={-1}
+              data-testid="app-detail-workflow-components-flow-nodes-node-if-else--12"
+            />
+          }
           onClick={() => {
             const ifElseListInput = inputs.find(
               (input) => input.key === NodeInputKeyEnum.ifElseList
@@ -129,6 +164,7 @@ const NodeIfElse = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               }
             ]);
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-node-if-else--13"
         >
           {t('common:core.module.input.Add Branch')}
         </Button>

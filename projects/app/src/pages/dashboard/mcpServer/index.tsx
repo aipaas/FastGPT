@@ -63,7 +63,7 @@ const McpServer = () => {
 
   return (
     <>
-      <DashboardContainer>
+      <DashboardContainer data-testid="dashboard-mcp-server-index-dashboardcontainer-container-1">
         {({ MenuIcon }) => (
           <MyBox
             isLoading={isLoading}
@@ -72,60 +72,110 @@ const McpServer = () => {
             pb={3}
             display={'flex'}
             flexDirection={'column'}
+            data-testid="dashboard-mcp-server-index-box-1"
           >
             {isPc ? (
-              <Flex alignItems={'center'} justifyContent={'space-between'} h={'76px'}>
-                <Box fontSize={'lg'} color={'myGray.900'} fontWeight={500}>
+              <Flex
+                alignItems={'center'}
+                justifyContent={'space-between'}
+                h={'76px'}
+                data-testid="dashboard-mcp-server-index-flex-1"
+              >
+                <Box
+                  fontSize={'lg'}
+                  color={'myGray.900'}
+                  fontWeight={500}
+                  data-testid="dashboard-mcp-server-index-box-1-1"
+                >
                   {t('dashboard_mcp:mcp_server')}
                 </Box>
                 <Button
                   isDisabled={!userInfo?.team.permission.hasAppCreatePer}
                   onClick={() => setEditMcp(defaultForm)}
+                  data-testid="dashboard-mcp-server-index-btn-1"
                 >
                   {t('dashboard_mcp:create_mcp_server')}
                 </Button>
               </Flex>
             ) : (
               <>
-                <HStack>
-                  <Box>{MenuIcon}</Box>
-                  <Box fontSize={'lg'} color={'myGray.900'} fontWeight={500}>
+                <HStack data-testid="dashboard-mcp-server-index-hstack-1">
+                  <Box data-testid="dashboard-mcp-server-index-box-2">{MenuIcon}</Box>
+                  <Box
+                    fontSize={'lg'}
+                    color={'myGray.900'}
+                    fontWeight={500}
+                    data-testid="dashboard-mcp-server-index-box-3"
+                  >
                     {t('dashboard_mcp:mcp_server')}
                   </Box>
                 </HStack>
-                <Flex mt={2} justifyContent={'flex-end'}>
+                <Flex
+                  mt={2}
+                  justifyContent={'flex-end'}
+                  data-testid="dashboard-mcp-server-index-flex-2"
+                >
                   <Button
                     isDisabled={!userInfo?.team.permission.hasAppCreatePer}
                     onClick={() => setEditMcp(defaultForm)}
+                    data-testid="dashboard-mcp-server-index-btn-2"
                   >
                     {t('dashboard_mcp:create_mcp_server')}
                   </Button>
                 </Flex>
               </>
             )}
-            <Card flex={1} px={4} display={'flex'} flexDirection={'column'}>
+            <Card
+              flex={1}
+              px={4}
+              display={'flex'}
+              flexDirection={'column'}
+              data-testid="dashboard-mcp-server-index-card-1"
+            >
               {/* table */}
-              <TableContainer mt={4} overflowY={'auto'} fontSize={'sm'}>
-                <Table>
-                  <Thead>
-                    <Tr>
-                      <Th>{t('dashboard_mcp:mcp_name')}</Th>
-                      <Th>{t('dashboard_mcp:mcp_apps')}</Th>
-                      <Th w={'311px'}>{t('common:Action')}</Th>
+              <TableContainer
+                mt={4}
+                overflowY={'auto'}
+                fontSize={'sm'}
+                data-testid="dashboard-mcp-server-index-table-container-1"
+              >
+                <Table data-testid="dashboard-mcp-server-index-table-1">
+                  <Thead data-testid="dashboard-mcp-server-index-thead-1">
+                    <Tr data-testid="dashboard-mcp-server-index-tr-1">
+                      <Th data-testid="dashboard-mcp-server-index-th-1">
+                        {t('dashboard_mcp:mcp_name')}
+                      </Th>
+                      <Th data-testid="dashboard-mcp-server-index-th-2">
+                        {t('dashboard_mcp:mcp_apps')}
+                      </Th>
+                      <Th w={'311px'} data-testid="dashboard-mcp-server-index-th-3">
+                        {t('common:Action')}
+                      </Th>
                     </Tr>
                   </Thead>
-                  <Tbody>
+                  <Tbody data-testid="dashboard-mcp-server-index-tbody-1">
                     {mcpServerList.map((mcp) => {
                       return (
-                        <Tr key={mcp._id} _hover={{ bg: 'myGray.100' }} h={'50px'}>
-                          <Td>{mcp.name}</Td>
-                          <Td>{mcp.apps.length}</Td>
-                          <Td h={'50px'} w={'311px'} py={'10px'}>
-                            <HStack spacing={2}>
+                        <Tr
+                          key={mcp._id}
+                          _hover={{ bg: 'myGray.100' }}
+                          h={'50px'}
+                          data-testid="dashboard-mcp-server-index-tr-2"
+                        >
+                          <Td data-testid="dashboard-mcp-server-index-td-1">{mcp.name}</Td>
+                          <Td data-testid="dashboard-mcp-server-index-td-2">{mcp.apps.length}</Td>
+                          <Td
+                            h={'50px'}
+                            w={'311px'}
+                            py={'10px'}
+                            data-testid="dashboard-mcp-server-index-td-3"
+                          >
+                            <HStack spacing={2} data-testid="dashboard-mcp-server-index-hstack-2">
                               <Button
                                 variant={'whiteBase'}
                                 size={'sm'}
                                 onClick={() => setUsageWay(mcp)}
+                                data-testid="dashboard-mcp-server-index-btn-3"
                               >
                                 {t('dashboard_mcp:start_use')}
                               </Button>
@@ -139,19 +189,25 @@ const McpServer = () => {
                                     apps: mcp.apps
                                   })
                                 }
+                                data-testid="dashboard-mcp-server-index-btn-4"
                               >
                                 {t('common:Edit')}
                               </Button>
 
                               <PopoverConfirm
                                 Trigger={
-                                  <Button variant={'whiteBase'} size={'sm'}>
+                                  <Button
+                                    variant={'whiteBase'}
+                                    size={'sm'}
+                                    data-testid="dashboard-mcp-server-index-button-el-1"
+                                  >
                                     {t('common:Delete')}
                                   </Button>
                                 }
                                 type="delete"
                                 content={t('dashboard_mcp:delete_mcp_server_confirm_tip')}
                                 onConfirm={() => onDeleteMcpServer(mcp._id)}
+                                data-testid="dashboard-mcp-server-index-tcommon-delete-popover"
                               />
                             </HStack>
                           </Td>
@@ -161,13 +217,26 @@ const McpServer = () => {
                   </Tbody>
                 </Table>
               </TableContainer>
-              {mcpServerList.length === 0 && <EmptyTip flex={1} py={0} justifyContent={'center'} />}
+              {mcpServerList.length === 0 && (
+                <EmptyTip
+                  flex={1}
+                  py={0}
+                  justifyContent={'center'}
+                  data-testid="dashboard-mcp-server-index-empty-tip-1"
+                />
+              )}
             </Card>
           </MyBox>
         )}
       </DashboardContainer>
 
-      {!!usageWay && <UsageWay mcp={usageWay} onClose={() => setUsageWay(undefined)} />}
+      {!!usageWay && (
+        <UsageWay
+          mcp={usageWay}
+          onClose={() => setUsageWay(undefined)}
+          data-testid="dashboard-mcp-server-index-usageway-el-1"
+        />
+      )}
       {!!editMcp && (
         <EditMcpModal
           editMcp={editMcp}
@@ -176,6 +245,7 @@ const McpServer = () => {
             setEditMcp(undefined);
             loadMcpList();
           }}
+          data-testid="dashboard-mcp-server-index-editmcpmodal-modal-1"
         />
       )}
     </>

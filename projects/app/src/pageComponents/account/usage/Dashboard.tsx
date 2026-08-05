@@ -71,28 +71,42 @@ const UsageDashboard = ({
 
   return (
     <>
-      <Flex>
-        <Box>{Tabs}</Box>
-        <Box flex={1} />
+      <Flex data-testid="account-usage-dashboard-flex-1">
+        <Box data-testid="account-usage-dashboard-box-1">{Tabs}</Box>
+        <Box flex={1} data-testid="account-usage-dashboard-box-2" />
         <Button
           size={'md'}
           variant={'transparentBase'}
           color={'primary.700'}
           onClick={onOpenRecharge}
+          data-testid="account-usage-dashboard-open-recharge-btn"
         >
           {t('account_usage:check_left_points')}
         </Button>
       </Flex>
-      <Box mt={4}>{Selectors}</Box>
-      <MyBox overflowY={'auto'} isLoading={totalPointsLoading}>
+      <Box mt={4} data-testid="account-usage-dashboard-box-3">
+        {Selectors}
+      </Box>
+      <MyBox
+        overflowY={'auto'}
+        isLoading={totalPointsLoading}
+        data-testid="account-usage-dashboard-box-1-1"
+      >
         <DashboardChart
           totalPoints={totalPoints}
           totalUsage={totalUsage}
           totalInputTokens={totalInputTokens}
           totalOutputTokens={totalOutputTokens}
+          data-testid="account-usage-dashboard-dashboardchart-chart-1"
         />
       </MyBox>
-      {isOpenRecharge && <RechargeModal onClose={onCloseRecharge} onPaySuccess={onCloseRecharge} />}
+      {isOpenRecharge && (
+        <RechargeModal
+          onClose={onCloseRecharge}
+          onPaySuccess={onCloseRecharge}
+          data-testid="account-usage-dashboard-rechargemodal-modal-1"
+        />
+      )}
     </>
   );
 };

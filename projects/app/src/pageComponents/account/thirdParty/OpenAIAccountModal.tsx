@@ -44,29 +44,60 @@ const OpenAIAccountModal = ({
       onClose={onClose}
       iconSrc="common/openai"
       title={t('account_thirdParty:openai_account_configuration')}
+      data-testid="account-third-party-open-aiaccount-modal-modal-1"
     >
-      <ModalBody>
-        <Box fontSize={'sm'} color={'myGray.500'}>
+      <ModalBody data-testid="account-third-party-open-aiaccount-modal-modal-body-1">
+        <Box
+          fontSize={'sm'}
+          color={'myGray.500'}
+          data-testid="account-third-party-open-aiaccount-modal-box-1"
+        >
           {t('account_thirdParty:open_api_notice')}
         </Box>
-        <Flex alignItems={'center'} mt={5}>
-          <Box flex={'0 0 65px'}>API Key:</Box>
-          <Input flex={1} {...register('key')}></Input>
+        <Flex
+          alignItems={'center'}
+          mt={5}
+          data-testid="account-third-party-open-aiaccount-modal-flex-1"
+        >
+          <Box flex={'0 0 65px'} data-testid="account-third-party-open-aiaccount-modal-box-2">
+            API Key:
+          </Box>
+          <Input
+            flex={1}
+            {...register('key')}
+            data-testid="account-third-party-open-aiaccount-modal-input-el-1"
+          ></Input>
         </Flex>
-        <Flex alignItems={'center'} mt={5}>
-          <Box flex={'0 0 65px'}>BaseUrl:</Box>
+        <Flex
+          alignItems={'center'}
+          mt={5}
+          data-testid="account-third-party-open-aiaccount-modal-flex-2"
+        >
+          <Box flex={'0 0 65px'} data-testid="account-third-party-open-aiaccount-modal-box-3">
+            BaseUrl:
+          </Box>
           <Input
             flex={1}
             {...register('baseUrl')}
             placeholder={t('account_thirdParty:request_address_notice')}
+            data-testid="account-third-party-open-aiaccount-modal-input-el-2"
           />
         </Flex>
       </ModalBody>
-      <ModalFooter>
-        <Button mr={3} variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter data-testid="account-third-party-open-aiaccount-modal-modal-footer-1">
+        <Button
+          mr={3}
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="account-third-party-open-aiaccount-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
-        <Button isLoading={loading} onClick={handleSubmit(onSubmit)}>
+        <Button
+          isLoading={loading}
+          onClick={handleSubmit(onSubmit)}
+          data-testid="account-third-party-open-aiaccount-modal-submit-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

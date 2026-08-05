@@ -79,12 +79,25 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
   };
 
   return (
-    <Flex flexDirection="column" h="100%">
-      <Box fontSize={'sm'} fontWeight={'medium'} color={'myGray.900'} mb={3}>
+    <Flex flexDirection="column" h="100%" data-testid="app-detail-publish-playground-index-flex-1">
+      <Box
+        fontSize={'sm'}
+        fontWeight={'medium'}
+        color={'myGray.900'}
+        mb={3}
+        data-testid="app-detail-publish-playground-index-box-1"
+      >
         {t('app:publish.playground_link')}
       </Box>
 
-      <Box borderRadius={'md'} bg={'myGray.100'} overflow={'hidden'} fontSize={'sm'} mb={6}>
+      <Box
+        borderRadius={'md'}
+        bg={'myGray.100'}
+        overflow={'hidden'}
+        fontSize={'sm'}
+        mb={6}
+        data-testid="app-detail-publish-playground-index-box-2"
+      >
         <Flex
           p={3}
           bg={'myWhite.500'}
@@ -92,8 +105,14 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
           borderTopLeftRadius={'md'}
           borderTopRightRadius={'md'}
           alignItems={'center'}
+          data-testid="app-detail-publish-playground-index-flex-2"
         >
-          <Box flex={1} fontSize={'xs'} color={'myGray.600'}>
+          <Box
+            flex={1}
+            fontSize={'xs'}
+            color={'myGray.600'}
+            data-testid="app-detail-publish-playground-index-box-3"
+          >
             {t('common:core.app.outLink.Link block title')}
           </Box>
           <MyIcon
@@ -103,21 +122,41 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
             cursor={'pointer'}
             _hover={{ color: 'primary.500' }}
             onClick={() => copyData(playgroundLink)}
+            data-testid="app-detail-publish-playground-index-icon-1"
           />
         </Flex>
-        <Box whiteSpace={'nowrap'} p={3} overflowX={'auto'}>
+        <Box
+          whiteSpace={'nowrap'}
+          p={3}
+          overflowX={'auto'}
+          data-testid="app-detail-publish-playground-index-box-4"
+        >
           {playgroundLink}
         </Box>
       </Box>
 
-      <Box fontSize={'sm'} fontWeight={'medium'} color={'myGray.900'}>
+      <Box
+        fontSize={'sm'}
+        fontWeight={'medium'}
+        color={'myGray.900'}
+        data-testid="app-detail-publish-playground-index-box-5"
+      >
         {t('publish:private_config')}
       </Box>
 
-      <Flex flexDirection="column" gap={4} mt={4}>
-        <Flex gap={4} flexWrap={'wrap'}>
-          <Flex alignItems={'center'}>
-            <FormLabel fontSize={'12px'} flex={'0 0 127px'}>
+      <Flex
+        flexDirection="column"
+        gap={4}
+        mt={4}
+        data-testid="app-detail-publish-playground-index-flex-3"
+      >
+        <Flex gap={4} flexWrap={'wrap'} data-testid="app-detail-publish-playground-index-flex-4">
+          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-5">
+            <FormLabel
+              fontSize={'12px'}
+              flex={'0 0 127px'}
+              data-testid="app-detail-publish-playground-index-form-label-1"
+            >
               {t('publish:show_node')}
             </FormLabel>
             <Switch
@@ -125,16 +164,25 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
                 onChange: autoSave
               })}
               isChecked={showRunningStatus}
+              data-testid="app-detail-publish-playground-index-switch-1"
             />
           </Flex>
-          <Flex alignItems={'center'}>
-            <Flex alignItems={'center'} flex={'0 0 127px'}>
-              <FormLabel fontSize={'12px'}>
+          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-6">
+            <Flex
+              alignItems={'center'}
+              flex={'0 0 127px'}
+              data-testid="app-detail-publish-playground-index-flex-7"
+            >
+              <FormLabel
+                fontSize={'12px'}
+                data-testid="app-detail-publish-playground-index-form-label-2"
+              >
                 {t('common:core.chat.response.Read complete response')}
               </FormLabel>
               <QuestionTip
                 ml={1}
                 label={t('common:core.chat.response.Read complete response tips')}
+                data-testid="app-detail-publish-playground-index-question-tip-1"
               />
             </Flex>
             <Switch
@@ -142,16 +190,28 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
                 onChange: autoSave
               })}
               isChecked={showWholeResponse}
+              data-testid="app-detail-publish-playground-index-switch-2"
             />
           </Flex>
         </Flex>
-        <Flex gap={4} flexWrap={'wrap'}>
-          <Flex alignItems={'center'}>
-            <Flex alignItems={'center'} flex={'0 0 127px'}>
-              <FormLabel fontSize={'12px'}>
+        <Flex gap={4} flexWrap={'wrap'} data-testid="app-detail-publish-playground-index-flex-8">
+          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-9">
+            <Flex
+              alignItems={'center'}
+              flex={'0 0 127px'}
+              data-testid="app-detail-publish-playground-index-flex-10"
+            >
+              <FormLabel
+                fontSize={'12px'}
+                data-testid="app-detail-publish-playground-index-form-label-3"
+              >
                 {t('common:support.outlink.share.Response Quote')}
               </FormLabel>
-              <QuestionTip ml={1} label={t('common:support.outlink.share.Response Quote tips')} />
+              <QuestionTip
+                ml={1}
+                label={t('common:support.outlink.share.Response Quote tips')}
+                data-testid="app-detail-publish-playground-index-question-tip-2"
+              />
             </Flex>
             <Switch
               {...register('showCite', {
@@ -166,13 +226,14 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
                 }
               })}
               isChecked={showCite}
+              data-testid="app-detail-publish-playground-index-switch-3"
             />
           </Flex>
           {/*
-          <Flex alignItems={'center'}>
-            <Flex alignItems={'center'} flex={'0 0 127px'}>
-              <FormLabel fontSize={'12px'}>{t('common:core.app.share.Show full text')}</FormLabel>
-              <QuestionTip ml={1} label={t('common:support.outlink.share.Show full text tips')} />
+          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-11">
+            <Flex alignItems={'center'} flex={'0 0 127px'} data-testid="app-detail-publish-playground-index-flex-12">
+              <FormLabel fontSize={'12px'} data-testid="app-detail-publish-playground-index-form-label-4">{t('common:core.app.share.Show full text')}</FormLabel>
+              <QuestionTip ml={1} label={t('common:support.outlink.share.Show full text tips')}  data-testid="app-detail-publish-playground-index-question-tip-3"/>
             </Flex>
             <Switch
               {...register('showFullText', {
@@ -186,15 +247,27 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
                 }
               })}
               isChecked={showFullText}
-            />
+             data-testid="app-detail-publish-playground-index-switch-4"/>
           </Flex>
           */}
-          <Flex alignItems={'center'}>
-            <Flex alignItems={'center'} flex={'0 0 127px'}>
-              <FormLabel fontSize={'12px'} fontWeight={'medium'}>
+          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-13">
+            <Flex
+              alignItems={'center'}
+              flex={'0 0 127px'}
+              data-testid="app-detail-publish-playground-index-flex-14"
+            >
+              <FormLabel
+                fontSize={'12px'}
+                fontWeight={'medium'}
+                data-testid="app-detail-publish-playground-index-form-label-5"
+              >
                 {t('common:core.app.share.Download source')}
               </FormLabel>
-              <QuestionTip ml={1} label={t('common:support.outlink.share.Download source tips')} />
+              <QuestionTip
+                ml={1}
+                label={t('common:support.outlink.share.Download source tips')}
+                data-testid="app-detail-publish-playground-index-question-tip-4"
+              />
             </Flex>
             <Switch
               {...register('canDownloadSource', {
@@ -207,14 +280,28 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
                 }
               })}
               isChecked={canDownloadSource}
+              data-testid="app-detail-publish-playground-index-switch-5"
             />
           </Flex>
         </Flex>
-        <Flex gap={4} flexWrap={'wrap'}>
-          <Flex alignItems={'center'}>
-            <Flex alignItems={'center'} flex={'0 0 127px'}>
-              <FormLabel fontSize={'12px'}>{t('publish:show_skill_reference')}</FormLabel>
-              <QuestionTip ml={1} label={t('publish:show_skill_reference_tips')} />
+        <Flex gap={4} flexWrap={'wrap'} data-testid="app-detail-publish-playground-index-flex-15">
+          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-16">
+            <Flex
+              alignItems={'center'}
+              flex={'0 0 127px'}
+              data-testid="app-detail-publish-playground-index-flex-17"
+            >
+              <FormLabel
+                fontSize={'12px'}
+                data-testid="app-detail-publish-playground-index-form-label-6"
+              >
+                {t('publish:show_skill_reference')}
+              </FormLabel>
+              <QuestionTip
+                ml={1}
+                label={t('publish:show_skill_reference_tips')}
+                data-testid="app-detail-publish-playground-index-question-tip-5"
+              />
             </Flex>
             <Switch
               {...register('showSkillReferences', {
@@ -226,6 +313,7 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
                 }
               })}
               isChecked={showSkillReferences}
+              data-testid="app-detail-publish-playground-index-switch-6"
             />
           </Flex>
         </Flex>

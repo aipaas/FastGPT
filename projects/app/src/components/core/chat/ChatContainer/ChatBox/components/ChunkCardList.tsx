@@ -159,14 +159,18 @@ const ChunkCardList = React.memo(function QuoteList({
   const listRef = useRef<HTMLDivElement>(null);
 
   return (
-    <Box ref={listRef}>
+    <Box ref={listRef} data-testid="core-chat-chat-container-chat-box-components-chunk-card-list">
       {formatedDataList.map((item, i) => (
         <Box
           key={item.id || `${item.collectionId || 'collection'}-${item.chunkIndex || i}`}
           mb={1}
           display={isShowAll || i < maxCount ? undefined : 'none'}
+          data-testid="core-chat-chat-container-chat-box-components-chunk-card-2"
         >
-          <ChunkInfoCard {...item} />
+          <ChunkInfoCard
+            {...item}
+            data-testid="core-chat-chat-container-chat-box-components-chunk-card-3"
+          />
         </Box>
       ))}
       {!isShowAll && (
@@ -189,6 +193,7 @@ const ChunkCardList = React.memo(function QuoteList({
           }}
           w="100%"
           variant={'primaryOutline'}
+          data-testid="core-chat-chat-container-chat-box-components-chunk-card-4"
         >
           {t('chat:view_all_knowledge', { count: formatedDataList.length })}
         </Button>

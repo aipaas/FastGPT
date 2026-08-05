@@ -305,6 +305,7 @@ const CollectionCard = () => {
             w={'12px'}
             cursor={'pointer'}
             _hover={{ color: 'primary.600' }}
+            data-testid="dataset-detail-refined-collection-card-index-icon-1"
           />
         );
       }
@@ -314,6 +315,7 @@ const CollectionCard = () => {
           name={sortOrder === 'asc' ? 'common/table/asc' : 'common/table/desc'}
           w={'12px'}
           cursor={'pointer'}
+          data-testid="dataset-detail-refined-collection-card-index-icon-2"
         />
       );
     },
@@ -513,14 +515,43 @@ const CollectionCard = () => {
     isDropping;
 
   return (
-    <MyBox isLoading={isLoading} h={'100%'} py={[2, 4]} overflow={'hidden'}>
-      <Flex ref={BoxRef} flexDirection={'column'} py={[1, 0]} h={'100%'} px={[2, 4]}>
+    <MyBox
+      isLoading={isLoading}
+      h={'100%'}
+      py={[2, 4]}
+      overflow={'hidden'}
+      data-testid="dataset-detail-refined-collection-card-index-box-1"
+    >
+      <Flex
+        ref={BoxRef}
+        flexDirection={'column'}
+        py={[1, 0]}
+        h={'100%'}
+        px={[2, 4]}
+        data-testid="dataset-detail-refined-collection-card-index-flex-1"
+      >
         {/* banner */}
         {isDatabase && (
-          <Alert status="info" mb={4} borderRadius="md">
-            <Flex fontSize="sm">
-              <MyIcon name="common/info" w={'1.25rem'} mr={2} color="primary.600" />
-              <Text color={'myGray.600'}>{t('dataset:database_structure_change_tip')}</Text>
+          <Alert
+            status="info"
+            mb={4}
+            borderRadius="md"
+            data-testid="dataset-detail-refined-collection-card-index-alert-el-1"
+          >
+            <Flex fontSize="sm" data-testid="dataset-detail-refined-collection-card-index-flex-2">
+              <MyIcon
+                name="common/info"
+                w={'1.25rem'}
+                mr={2}
+                color="primary.600"
+                data-testid="dataset-detail-refined-collection-card-index-commoninfo-ic"
+              />
+              <Text
+                color={'myGray.600'}
+                data-testid="dataset-detail-refined-collection-card-index-text-1"
+              >
+                {t('dataset:database_structure_change_tip')}
+              </Text>
             </Flex>
           </Alert>
         )}
@@ -542,6 +573,7 @@ const CollectionCard = () => {
                 customContent: t('dataset:confirm_remove_database_table')
               })();
             }}
+            data-testid="dataset-detail-refined-collection-card-index-databaselistt"
           />
         ) : (
           <TableContainer
@@ -551,72 +583,136 @@ const CollectionCard = () => {
             fontSize={'sm'}
             flex={'1 0 0'}
             h={0}
+            data-testid="dataset-detail-refined-collection-card-index-table-contain"
           >
             <Table
               variant={'simple'}
               draggable={false}
               sx={{ tableLayout: 'fixed', width: '100%', minW: '1100px' }}
+              data-testid="dataset-detail-refined-collection-card-index-table-1"
             >
-              <Thead draggable={false}>
-                <Tr>
-                  <Th py={4} w="25%" maxW="350px">
-                    <HStack>
-                      <Checkbox isChecked={isSelecteAll} onChange={selectAllTrigger} />
-                      <HStack spacing={1} cursor={'pointer'} onClick={() => handleSort('name')}>
-                        <Box>{t('common:Name')}</Box>
+              <Thead
+                draggable={false}
+                data-testid="dataset-detail-refined-collection-card-index-thead-1"
+              >
+                <Tr data-testid="dataset-detail-refined-collection-card-index-tr-1">
+                  <Th
+                    py={4}
+                    w="25%"
+                    maxW="350px"
+                    data-testid="dataset-detail-refined-collection-card-index-th-1"
+                  >
+                    <HStack data-testid="dataset-detail-refined-collection-card-index-hstack-1">
+                      <Checkbox
+                        isChecked={isSelecteAll}
+                        onChange={selectAllTrigger}
+                        data-testid="dataset-detail-refined-collection-card-index-checkbox-1"
+                      />
+                      <HStack
+                        spacing={1}
+                        cursor={'pointer'}
+                        onClick={() => handleSort('name')}
+                        data-testid="dataset-detail-refined-collection-card-index-hstack-2"
+                      >
+                        <Box data-testid="dataset-detail-refined-collection-card-index-box-1-1">
+                          {t('common:Name')}
+                        </Box>
                         {renderSortIcon('name')}
                       </HStack>
                     </HStack>
                   </Th>
                   {isStructureDocument ? (
                     <>
-                      <Th py={4} w="14%">
-                        <Box>{t('dataset:collection_data_count')}</Box>
+                      <Th
+                        py={4}
+                        w="14%"
+                        data-testid="dataset-detail-refined-collection-card-index-th-2"
+                      >
+                        <Box data-testid="dataset-detail-refined-collection-card-index-box-2">
+                          {t('dataset:collection_data_count')}
+                        </Box>
                       </Th>
-                      <Th py={4} w="150px">
+                      <Th
+                        py={4}
+                        w="150px"
+                        data-testid="dataset-detail-refined-collection-card-index-th-3"
+                      >
                         <HStack
                           spacing={1}
                           cursor={'pointer'}
                           onClick={() => handleSort('createTime')}
+                          data-testid="dataset-detail-refined-collection-card-index-hstack-3"
                         >
-                          <Box>{t('common:create_time')}</Box>
+                          <Box data-testid="dataset-detail-refined-collection-card-index-box-3">
+                            {t('common:create_time')}
+                          </Box>
                           {renderSortIcon('createTime')}
                         </HStack>
                       </Th>
-                      <Th py={4} w="150px">
+                      <Th
+                        py={4}
+                        w="150px"
+                        data-testid="dataset-detail-refined-collection-card-index-th-4"
+                      >
                         <HStack
                           spacing={1}
                           cursor={'pointer'}
                           onClick={() => handleSort('updateTime')}
+                          data-testid="dataset-detail-refined-collection-card-index-hstack-4"
                         >
-                          <Box>{t('common:update_time')}</Box>
+                          <Box data-testid="dataset-detail-refined-collection-card-index-box-4">
+                            {t('common:update_time')}
+                          </Box>
                           {renderSortIcon('updateTime')}
                         </HStack>
                       </Th>
                     </>
                   ) : (
                     <>
-                      <Th py={4} w="100px">
+                      <Th
+                        py={4}
+                        w="100px"
+                        data-testid="dataset-detail-refined-collection-card-index-th-5"
+                      >
                         <HStack
                           spacing={1}
                           cursor={'pointer'}
                           onClick={() => handleSort('dataAmount')}
+                          data-testid="dataset-detail-refined-collection-card-index-hstack-5"
                         >
-                          <Box>{t('dataset:chunk_count')}</Box>
+                          <Box data-testid="dataset-detail-refined-collection-card-index-box-5">
+                            {t('dataset:chunk_count')}
+                          </Box>
                           {renderSortIcon('dataAmount')}
                         </HStack>
                       </Th>
-                      <Th py={4} w="180px">
-                        <HStack spacing={1}>
-                          <Box>{t('common:Status')}</Box>
+                      <Th
+                        py={4}
+                        w="180px"
+                        data-testid="dataset-detail-refined-collection-card-index-th-6"
+                      >
+                        <HStack
+                          spacing={1}
+                          data-testid="dataset-detail-refined-collection-card-index-hstack-6"
+                        >
+                          <Box data-testid="dataset-detail-refined-collection-card-index-box-6">
+                            {t('common:Status')}
+                          </Box>
                           <StatusFilter
                             value={statusFilter}
                             onChange={setStatusFilter}
                             hideNotExist
+                            data-testid="dataset-detail-refined-collection-card-index-statusfilter-"
                           />
                           {datasetHasError && (
-                            <Box ml={3}>
-                              <MyTooltip label={t('dataset:retry_all_errors_tip')}>
+                            <Box
+                              ml={3}
+                              data-testid="dataset-detail-refined-collection-card-index-box-7"
+                            >
+                              <MyTooltip
+                                label={t('dataset:retry_all_errors_tip')}
+                                data-testid="dataset-detail-refined-collection-card-index-tooltip-1"
+                              >
                                 <Box
                                   color="#156AD9"
                                   fontSize={'xs'}
@@ -627,6 +723,7 @@ const CollectionCard = () => {
                                     e.stopPropagation();
                                     onRetryAllErrors();
                                   }}
+                                  data-testid="dataset-detail-refined-collection-card-index-box-8"
                                 >
                                   {t('dataset:retry_all_errors')}
                                 </Box>
@@ -636,43 +733,74 @@ const CollectionCard = () => {
                         </HStack>
                       </Th>
                       {feConfigs?.isPlus && (
-                        <Th py={4} w="180px">
-                          <HStack spacing={1}>
-                            <Box>{t('dataset:tag.tags')}</Box>
-                            <TagFilter />
+                        <Th
+                          py={4}
+                          w="180px"
+                          data-testid="dataset-detail-refined-collection-card-index-th-7"
+                        >
+                          <HStack
+                            spacing={1}
+                            data-testid="dataset-detail-refined-collection-card-index-hstack-7"
+                          >
+                            <Box data-testid="dataset-detail-refined-collection-card-index-box-9">
+                              {t('dataset:tag.tags')}
+                            </Box>
+                            <TagFilter data-testid="dataset-detail-refined-collection-card-index-tagfilter-el-" />
                           </HStack>
                         </Th>
                       )}
-                      <Th py={4} w="150px">
+                      <Th
+                        py={4}
+                        w="150px"
+                        data-testid="dataset-detail-refined-collection-card-index-th-8"
+                      >
                         <HStack
                           spacing={1}
                           cursor={'pointer'}
                           onClick={() => handleSort('createTime')}
+                          data-testid="dataset-detail-refined-collection-card-index-hstack-8"
                         >
-                          <Box>{t('common:create_time')}</Box>
+                          <Box data-testid="dataset-detail-refined-collection-card-index-box-10">
+                            {t('common:create_time')}
+                          </Box>
                           {renderSortIcon('createTime')}
                         </HStack>
                       </Th>
-                      <Th py={4} w="150px">
+                      <Th
+                        py={4}
+                        w="150px"
+                        data-testid="dataset-detail-refined-collection-card-index-th-9"
+                      >
                         <HStack
                           spacing={1}
                           cursor={'pointer'}
                           onClick={() => handleSort('updateTime')}
+                          data-testid="dataset-detail-refined-collection-card-index-hstack-9"
                         >
-                          <Box>{t('common:update_time')}</Box>
+                          <Box data-testid="dataset-detail-refined-collection-card-index-box-11">
+                            {t('common:update_time')}
+                          </Box>
                           {renderSortIcon('updateTime')}
                         </HStack>
                       </Th>
-                      <Th py={4} w="100px">
+                      <Th
+                        py={4}
+                        w="100px"
+                        data-testid="dataset-detail-refined-collection-card-index-th-10"
+                      >
                         {t('dataset:Enable')}
                       </Th>
                     </>
                   )}
-                  <Th py={4} w="100px" />
+                  <Th
+                    py={4}
+                    w="100px"
+                    data-testid="dataset-detail-refined-collection-card-index-th-11"
+                  />
                 </Tr>
               </Thead>
-              <Tbody>
-                <Tr h={'5px'} />
+              <Tbody data-testid="dataset-detail-refined-collection-card-index-tbody-1">
+                <Tr h={'5px'} data-testid="dataset-detail-refined-collection-card-index-tr-2" />
                 {formatCollections.map((collection) => (
                   <Tr
                     key={collection._id}
@@ -705,29 +833,52 @@ const CollectionCard = () => {
                         });
                       }
                     }}
+                    data-testid="dataset-detail-refined-collection-card-index-tr-3"
                   >
-                    <Td w="25%" maxW={'350px'} draggable py={2}>
-                      <HStack>
-                        <Box onClick={(e) => e.stopPropagation()}>
+                    <Td
+                      w="25%"
+                      maxW={'350px'}
+                      draggable
+                      py={2}
+                      data-testid="dataset-detail-refined-collection-card-index-td-1"
+                    >
+                      <HStack data-testid="dataset-detail-refined-collection-card-index-hstack-10">
+                        <Box
+                          onClick={(e) => e.stopPropagation()}
+                          data-testid="dataset-detail-refined-collection-card-index-box-12"
+                        >
                           <Checkbox
                             isChecked={isSelected(collection)}
                             onChange={(e) => toggleSelect(collection)}
+                            data-testid="dataset-detail-refined-collection-card-index-checkbox-2"
                           />
                         </Box>
-                        <Box minW={0}>
-                          <Flex alignItems={'center'}>
+                        <Box
+                          minW={0}
+                          data-testid="dataset-detail-refined-collection-card-index-box-13"
+                        >
+                          <Flex
+                            alignItems={'center'}
+                            data-testid="dataset-detail-refined-collection-card-index-flex-3"
+                          >
                             <MyIcon
                               name={collection.icon as any}
                               w={'16px'}
                               mr={2}
                               flexShrink={0}
+                              data-testid="dataset-detail-refined-collection-card-index-icon-3"
                             />
                             {isStructureDocument ? (
-                              <MyTooltip label={collection.name} shouldWrapChildren={false}>
+                              <MyTooltip
+                                label={collection.name}
+                                shouldWrapChildren={false}
+                                data-testid="dataset-detail-refined-collection-card-index-tooltip-2"
+                              >
                                 <Box
                                   fontSize={'xs'}
                                   color={'myWhite.1000'}
                                   className="textEllipsis"
+                                  data-testid="dataset-detail-refined-collection-card-index-box-14"
                                 >
                                   {collection.name}
                                 </Box>
@@ -736,11 +887,13 @@ const CollectionCard = () => {
                               <MyTooltip
                                 label={t('common:click_drag_tip')}
                                 shouldWrapChildren={false}
+                                data-testid="dataset-detail-refined-collection-card-index-tooltip-3"
                               >
                                 <Box
                                   fontSize={'xs'}
                                   color={'myWhite.1000'}
                                   className="textEllipsis"
+                                  data-testid="dataset-detail-refined-collection-card-index-box-15"
                                 >
                                   {collection.name}
                                 </Box>
@@ -752,28 +905,63 @@ const CollectionCard = () => {
                     </Td>
                     {isStructureDocument ? (
                       <>
-                        <Td fontSize={'xs'} py={2} color={'myWhite.1000'} w="14%">
+                        <Td
+                          fontSize={'xs'}
+                          py={2}
+                          color={'myWhite.1000'}
+                          w="14%"
+                          data-testid="dataset-detail-refined-collection-card-index-td-2"
+                        >
                           {formatDataAmount(collection, isStructureDocument)}
                         </Td>
-                        <Td fontSize={'xs'} py={2} color={'myWhite.1000'} w="150px">
+                        <Td
+                          fontSize={'xs'}
+                          py={2}
+                          color={'myWhite.1000'}
+                          w="150px"
+                          data-testid="dataset-detail-refined-collection-card-index-td-3"
+                        >
                           {formatTime2YMDHM(collection.createTime)}
                         </Td>
-                        <Td fontSize={'xs'} py={2} color={'myWhite.1000'} w="150px">
+                        <Td
+                          fontSize={'xs'}
+                          py={2}
+                          color={'myWhite.1000'}
+                          w="150px"
+                          data-testid="dataset-detail-refined-collection-card-index-td-4"
+                        >
                           {formatTime2YMDHM(collection.updateTime)}
                         </Td>
                       </>
                     ) : (
                       <>
-                        <Td fontSize={'xs'} py={2} color={'myWhite.1000'} w="8%">
+                        <Td
+                          fontSize={'xs'}
+                          py={2}
+                          color={'myWhite.1000'}
+                          w="8%"
+                          data-testid="dataset-detail-refined-collection-card-index-td-5"
+                        >
                           {formatDataAmount(collection, isStructureDocument)}
                         </Td>
-                        <Td py={2} w="180px">
+                        <Td
+                          py={2}
+                          w="180px"
+                          data-testid="dataset-detail-refined-collection-card-index-td-6"
+                        >
                           {collection.statusKey === 'folder' ? (
-                            <Box fontSize={'xs'} color={'myWhite.1000'}>
+                            <Box
+                              fontSize={'xs'}
+                              color={'myWhite.1000'}
+                              data-testid="dataset-detail-refined-collection-card-index-box-16"
+                            >
                               {collection.statusText}
                             </Box>
                           ) : collection.statusKey === 'error' ? (
-                            <MyTooltip label={t('common:Click_to_expand')}>
+                            <MyTooltip
+                              label={t('common:Click_to_expand')}
+                              data-testid="dataset-detail-refined-collection-card-index-tooltip-4"
+                            >
                               <MyTag
                                 colorSchema={collection.colorSchema as any}
                                 type={'fill'}
@@ -782,26 +970,49 @@ const CollectionCard = () => {
                                   e.stopPropagation();
                                   setExceptionInfoCollection({ collectionId: collection._id });
                                 }}
+                                data-testid="dataset-detail-refined-collection-card-index-tag-1"
                               >
-                                <Flex fontWeight={'medium'} alignItems={'center'} gap={1}>
+                                <Flex
+                                  fontWeight={'medium'}
+                                  alignItems={'center'}
+                                  gap={1}
+                                  data-testid="dataset-detail-refined-collection-card-index-flex-4"
+                                >
                                   {t(collection.statusText as any)}
-                                  <MyIcon name={'common/maximize'} w={'11px'} />
+                                  <MyIcon
+                                    name={'common/maximize'}
+                                    w={'11px'}
+                                    data-testid="dataset-detail-refined-collection-card-index-icon-4"
+                                  />
                                 </Flex>
                               </MyTag>
                             </MyTooltip>
                           ) : (
-                            <Flex alignItems={'center'} gap={2}>
+                            <Flex
+                              alignItems={'center'}
+                              gap={2}
+                              data-testid="dataset-detail-refined-collection-card-index-flex-5"
+                            >
                               <MyTag
                                 colorSchema={collection.colorSchema as any}
                                 type={'fill'}
                                 h={'28px'}
+                                data-testid="dataset-detail-refined-collection-card-index-tag-2"
                               >
-                                <Flex fontWeight={'medium'} alignItems={'center'} gap={1}>
+                                <Flex
+                                  fontWeight={'medium'}
+                                  alignItems={'center'}
+                                  gap={1}
+                                  data-testid="dataset-detail-refined-collection-card-index-flex-6"
+                                >
                                   {t(collection.statusText as any)}
                                 </Flex>
                               </MyTag>
                               {collection.hasPartialError && (
-                                <MyTooltip label={t('common:Click_to_expand')}>
+                                <MyTooltip
+                                  label={t('common:Click_to_expand')}
+                                  data-testid="dataset-detail-refined-collection-card-index-tooltip-5"
+                                >
                                   <MyIcon
                                     name={'common/circleAlert'}
                                     w={'16px'}
@@ -812,6 +1023,7 @@ const CollectionCard = () => {
                                         collectionId: collection._id
                                       });
                                     }}
+                                    data-testid="dataset-detail-refined-collection-card-index-icon-5"
                                   />
                                 </MyTooltip>
                               )}
@@ -819,13 +1031,26 @@ const CollectionCard = () => {
                           )}
                         </Td>
                         {feConfigs?.isPlus && (
-                          <Td py={2} w="180px" onClick={(e) => e.stopPropagation()}>
+                          <Td
+                            py={2}
+                            w="180px"
+                            onClick={(e) => e.stopPropagation()}
+                            data-testid="dataset-detail-refined-collection-card-index-td-7"
+                          >
                             {(() => {
                               const tagValues = (collection.tags || []).filter(
                                 (t): t is CollectionTagValueType =>
                                   typeof t === 'object' && t !== null
                               );
-                              if (tagValues.length === 0) return <Box color="myGray.400">-</Box>;
+                              if (tagValues.length === 0)
+                                return (
+                                  <Box
+                                    color="myGray.400"
+                                    data-testid="dataset-detail-refined-collection-card-index-box-17"
+                                  >
+                                    -
+                                  </Box>
+                                );
                               const visible = tagValues.slice(0, 2);
                               const overflowCount = tagValues.length - 2;
                               const getTagText = (tv: CollectionTagValueType) => {
@@ -845,12 +1070,18 @@ const CollectionCard = () => {
                                   borderRadius={'6px'}
                                   whiteSpace={'nowrap'}
                                   lineHeight={'14px'}
+                                  data-testid="dataset-detail-refined-collection-card-index-box-18"
                                 >
                                   {getTagText(tv)}
                                 </Box>
                               );
                               const trigger = (
-                                <Flex gap={1} align={'center'} flexWrap={'nowrap'}>
+                                <Flex
+                                  gap={1}
+                                  align={'center'}
+                                  flexWrap={'nowrap'}
+                                  data-testid="dataset-detail-refined-collection-card-index-flex-7"
+                                >
                                   {visible.map((tv, idx) => tagBadge(tv, idx))}
                                   {overflowCount > 0 && (
                                     <Box
@@ -863,6 +1094,7 @@ const CollectionCard = () => {
                                       whiteSpace={'nowrap'}
                                       cursor={'pointer'}
                                       lineHeight={'14px'}
+                                      data-testid="dataset-detail-refined-collection-card-index-box-19"
                                     >
                                       {`+${overflowCount}`}
                                     </Box>
@@ -877,9 +1109,15 @@ const CollectionCard = () => {
                                     w="fit-content"
                                     maxW="none"
                                     Trigger={trigger}
+                                    data-testid="dataset-detail-refined-collection-card-index-mypopover-pop"
                                   >
                                     {({}) => (
-                                      <Flex flexDirection={'column'} gap={2} p={3}>
+                                      <Flex
+                                        flexDirection={'column'}
+                                        gap={2}
+                                        p={3}
+                                        data-testid="dataset-detail-refined-collection-card-index-flex-8"
+                                      >
                                         {tagValues.map((tv, idx) => (
                                           <Box
                                             key={idx}
@@ -892,6 +1130,7 @@ const CollectionCard = () => {
                                             whiteSpace={'nowrap'}
                                             lineHeight={'14px'}
                                             alignSelf={'flex-start'}
+                                            data-testid="dataset-detail-refined-collection-card-index-box-20"
                                           >
                                             {getTagText(tv)}
                                           </Box>
@@ -905,13 +1144,30 @@ const CollectionCard = () => {
                             })()}
                           </Td>
                         )}
-                        <Td fontSize={'xs'} py={2} color={'myWhite.1000'} w="150px">
+                        <Td
+                          fontSize={'xs'}
+                          py={2}
+                          color={'myWhite.1000'}
+                          w="150px"
+                          data-testid="dataset-detail-refined-collection-card-index-td-8"
+                        >
                           {formatTime2YMDHM(collection.createTime)}
                         </Td>
-                        <Td fontSize={'xs'} py={2} color={'myWhite.1000'} w="150px">
+                        <Td
+                          fontSize={'xs'}
+                          py={2}
+                          color={'myWhite.1000'}
+                          w="150px"
+                          data-testid="dataset-detail-refined-collection-card-index-td-9"
+                        >
                           {formatTime2YMDHM(collection.updateTime)}
                         </Td>
-                        <Td py={2} onClick={(e) => e.stopPropagation()} w="100px">
+                        <Td
+                          py={2}
+                          onClick={(e) => e.stopPropagation()}
+                          w="100px"
+                          data-testid="dataset-detail-refined-collection-card-index-td-10"
+                        >
                           <Switch
                             isChecked={!collection.forbid}
                             size={'sm'}
@@ -921,11 +1177,17 @@ const CollectionCard = () => {
                                 forbid: !e.target.checked
                               })
                             }
+                            data-testid="dataset-detail-refined-collection-card-index-switch-1"
                           />
                         </Td>
                       </>
                     )}
-                    <Td py={2} onClick={(e) => e.stopPropagation()} w="100px">
+                    <Td
+                      py={2}
+                      onClick={(e) => e.stopPropagation()}
+                      w="100px"
+                      data-testid="dataset-detail-refined-collection-card-index-td-11"
+                    >
                       {collection.permission.hasWritePer && (
                         <MyMenu
                           width={100}
@@ -942,6 +1204,7 @@ const CollectionCard = () => {
                                   bg: 'myGray.200'
                                 }
                               }}
+                              data-testid="dataset-detail-refined-collection-card-index-box-21"
                             >
                               <MyIcon
                                 className="icon"
@@ -951,6 +1214,7 @@ const CollectionCard = () => {
                                 px={1}
                                 py={1}
                                 borderRadius={'md'}
+                                data-testid="dataset-detail-refined-collection-card-index-icon-6"
                               />
                             </Box>
                           }
@@ -964,8 +1228,14 @@ const CollectionCard = () => {
                                   <Flex
                                     alignItems={'center'}
                                     opacity={collection.permission.hasManagePer ? 1 : 0.4}
+                                    data-testid="dataset-detail-refined-collection-card-index-flex-9"
                                   >
-                                    <MyIcon name={'key'} w={'0.9rem'} mr={2} />
+                                    <MyIcon
+                                      name={'key'}
+                                      w={'0.9rem'}
+                                      mr={2}
+                                      data-testid="dataset-detail-refined-collection-card-index-icon-7"
+                                    />
                                     {t('common:Permission')}
                                   </Flex>
                                 ),
@@ -982,8 +1252,16 @@ const CollectionCard = () => {
                               feConfigs?.isPlus && !isStructureDocument
                                 ? {
                                     label: (
-                                      <Flex alignItems={'center'}>
-                                        <MyIcon name={'core/dataset/tag'} w={'0.9rem'} mr={2} />
+                                      <Flex
+                                        alignItems={'center'}
+                                        data-testid="dataset-detail-refined-collection-card-index-flex-10"
+                                      >
+                                        <MyIcon
+                                          name={'core/dataset/tag'}
+                                          w={'0.9rem'}
+                                          mr={2}
+                                          data-testid="dataset-detail-refined-collection-card-index-icon-8"
+                                        />
                                         {t('dataset:tag.tags')}
                                       </Flex>
                                     ),
@@ -993,8 +1271,16 @@ const CollectionCard = () => {
 
                             const moveItem = {
                               label: (
-                                <Flex alignItems={'center'}>
-                                  <MyIcon name={'common/file/move'} w={'0.9rem'} mr={2} />
+                                <Flex
+                                  alignItems={'center'}
+                                  data-testid="dataset-detail-refined-collection-card-index-flex-11"
+                                >
+                                  <MyIcon
+                                    name={'common/file/move'}
+                                    w={'0.9rem'}
+                                    mr={2}
+                                    data-testid="dataset-detail-refined-collection-card-index-icon-9"
+                                  />
                                   {t('common:Move')}
                                 </Flex>
                               ),
@@ -1007,8 +1293,16 @@ const CollectionCard = () => {
 
                             const renameItem = {
                               label: (
-                                <Flex alignItems={'center'}>
-                                  <MyIcon name={'edit'} w={'0.9rem'} mr={2} />
+                                <Flex
+                                  alignItems={'center'}
+                                  data-testid="dataset-detail-refined-collection-card-index-flex-12"
+                                >
+                                  <MyIcon
+                                    name={'edit'}
+                                    w={'0.9rem'}
+                                    mr={2}
+                                    data-testid="dataset-detail-refined-collection-card-index-icon-10"
+                                  />
                                   {t('common:Rename')}
                                 </Flex>
                               ),
@@ -1025,14 +1319,20 @@ const CollectionCard = () => {
 
                             const deleteItem = {
                               label: (
-                                <Flex alignItems={'center'}>
+                                <Flex
+                                  alignItems={'center'}
+                                  data-testid="dataset-detail-refined-collection-card-index-flex-13"
+                                >
                                   <MyIcon
                                     mr={2}
                                     name={'delete'}
                                     w={'0.9rem'}
                                     _hover={{ color: 'red.600' }}
+                                    data-testid="dataset-detail-refined-collection-card-index-icon-11"
                                   />
-                                  <Box>{t('common:Delete')}</Box>
+                                  <Box data-testid="dataset-detail-refined-collection-card-index-box-22">
+                                    {t('common:Delete')}
+                                  </Box>
                                 </Flex>
                               ),
                               type: 'danger' as const,
@@ -1047,11 +1347,15 @@ const CollectionCard = () => {
 
                             const sourceItem = {
                               label: (
-                                <Flex alignItems={'center'}>
+                                <Flex
+                                  alignItems={'center'}
+                                  data-testid="dataset-detail-refined-collection-card-index-flex-14"
+                                >
                                   <MyIcon
                                     name={isLink ? 'common/routePushLight' : 'common/download'}
                                     w={'0.9rem'}
                                     mr={2}
+                                    data-testid="dataset-detail-refined-collection-card-index-icon-12"
                                   />
                                   {isApiDataset
                                     ? t('dataset:view_original')
@@ -1075,8 +1379,16 @@ const CollectionCard = () => {
                             if (isLink) {
                               const syncNowItem = {
                                 label: (
-                                  <Flex alignItems={'center'}>
-                                    <MyIcon name={'common/refreshLight'} w={'0.9rem'} mr={2} />
+                                  <Flex
+                                    alignItems={'center'}
+                                    data-testid="dataset-detail-refined-collection-card-index-flex-15"
+                                  >
+                                    <MyIcon
+                                      name={'common/refreshLight'}
+                                      w={'0.9rem'}
+                                      mr={2}
+                                      data-testid="dataset-detail-refined-collection-card-index-icon-13"
+                                    />
                                     {t('dataset:collection_sync')}
                                   </Flex>
                                 ),
@@ -1087,8 +1399,16 @@ const CollectionCard = () => {
                               };
                               const syncSettingsItem = {
                                 label: (
-                                  <Flex alignItems={'center'}>
-                                    <MyIcon name={'common/settingLight'} w={'0.9rem'} mr={2} />
+                                  <Flex
+                                    alignItems={'center'}
+                                    data-testid="dataset-detail-refined-collection-card-index-flex-16"
+                                  >
+                                    <MyIcon
+                                      name={'common/settingLight'}
+                                      w={'0.9rem'}
+                                      mr={2}
+                                      data-testid="dataset-detail-refined-collection-card-index-icon-14"
+                                    />
                                     {t('dataset:sync_settings')}
                                   </Flex>
                                 ),
@@ -1132,15 +1452,21 @@ const CollectionCard = () => {
               </Tbody>
             </Table>
 
-            {total === 0 && <EmptyCollectionTip />}
+            {total === 0 && (
+              <EmptyCollectionTip data-testid="dataset-detail-refined-collection-card-index-emptycollecti" />
+            )}
           </TableContainer>
         )}
 
         <FloatingActionBar
           Controler={
-            <HStack>
+            <HStack data-testid="dataset-detail-refined-collection-card-index-hstack-11">
               {feConfigs?.isPlus && !isStructureDocument && (
-                <Button variant={'whiteBase'} onClick={() => setShowBatchSetTags(true)}>
+                <Button
+                  variant={'whiteBase'}
+                  onClick={() => setShowBatchSetTags(true)}
+                  data-testid="dataset-detail-refined-collection-card-index-btn-1"
+                >
                   {t('dataset:tag.batch_set_tags')}
                 </Button>
               )}
@@ -1153,6 +1479,7 @@ const CollectionCard = () => {
                     );
                     linkItems.forEach((item) => onclickStartSync(item._id));
                   }}
+                  data-testid="dataset-detail-refined-collection-card-index-btn-2"
                 >
                   {t('dataset:batch_sync')}
                 </Button>
@@ -1160,6 +1487,7 @@ const CollectionCard = () => {
               <Button
                 variant={'whiteBase'}
                 onClick={() => onBatchDownload(selectedItems.map((e) => e._id))}
+                data-testid="dataset-detail-refined-collection-card-index-btn-3"
               >
                 {t('dataset:batch_download')}
               </Button>
@@ -1176,6 +1504,7 @@ const CollectionCard = () => {
                     })
                   })()
                 }
+                data-testid="dataset-detail-refined-collection-card-index-btn-4"
               >
                 {t('dataset:batch_delete')}
               </Button>
@@ -1183,15 +1512,18 @@ const CollectionCard = () => {
           }
         >
           {total > 0 && (
-            <Flex justifyContent={'center'}>
-              <Pagination />
+            <Flex
+              justifyContent={'center'}
+              data-testid="dataset-detail-refined-collection-card-index-flex-17"
+            >
+              <Pagination data-testid="dataset-detail-refined-collection-card-index-pagination-el" />
             </Flex>
           )}
         </FloatingActionBar>
 
-        <ConfirmDeleteModal />
-        <ConfirmSyncModal />
-        <EditTitleModal />
+        <ConfirmDeleteModal data-testid="dataset-detail-refined-collection-card-index-confirmdelete" />
+        <ConfirmSyncModal data-testid="dataset-detail-refined-collection-card-index-confirmsyncmo" />
+        <EditTitleModal data-testid="dataset-detail-refined-collection-card-index-edittitlemoda" />
 
         {!!exceptionInfoCollection && !isDatabase && (
           <ExceptionInfoModal
@@ -1199,6 +1531,7 @@ const CollectionCard = () => {
             collectionId={exceptionInfoCollection.collectionId}
             onClose={() => setExceptionInfoCollection(undefined)}
             onSuccess={() => getData(pageNum)}
+            data-testid="dataset-detail-refined-collection-card-index-exceptioninfo"
           />
         )}
 
@@ -1208,6 +1541,7 @@ const CollectionCard = () => {
             collectionId={databaseExceptionCollection.collectionId}
             onClose={() => setDatabaseExceptionCollection(undefined)}
             onSuccess={() => getData(pageNum)}
+            data-testid="dataset-detail-refined-collection-card-index-databaseexcep"
           />
         )}
 
@@ -1230,6 +1564,7 @@ const CollectionCard = () => {
               });
               setMoveCollectionData(undefined);
             }}
+            data-testid="dataset-detail-refined-collection-card-index-selectcollect"
           />
         )}
 
@@ -1278,6 +1613,7 @@ const CollectionCard = () => {
                 setIsMoveLoading(false);
               }
             }}
+            data-testid="dataset-detail-refined-collection-card-index-movecollectio"
           />
         )}
 
@@ -1285,7 +1621,11 @@ const CollectionCard = () => {
           (() => {
             const col = formatCollections.find((c) => c._id === setTagsCollectionId);
             return col ? (
-              <SetTagsModal collection={col} onClose={() => setSetTagsCollectionId(undefined)} />
+              <SetTagsModal
+                collection={col}
+                onClose={() => setSetTagsCollectionId(undefined)}
+                data-testid="dataset-detail-refined-collection-card-index-settagsmodal-"
+              />
             ) : null;
           })()}
 
@@ -1297,6 +1637,7 @@ const CollectionCard = () => {
               setShowBatchSetTags(false);
               setSelectedItems([]);
             }}
+            data-testid="dataset-detail-refined-collection-card-index-batchsettagsm"
           />
         )}
 
@@ -1307,16 +1648,26 @@ const CollectionCard = () => {
             maxW={['90vw', '400px']}
             title={t('common:Move')}
             onClose={() => setPendingMoveData(undefined)}
+            data-testid="dataset-detail-refined-collection-card-index-modal-1"
           >
-            <ModalBody pt={5} whiteSpace={'pre-wrap'} fontSize={'sm'}>
+            <ModalBody
+              pt={5}
+              whiteSpace={'pre-wrap'}
+              fontSize={'sm'}
+              data-testid="dataset-detail-refined-collection-card-index-modal-body-1"
+            >
               {t('dataset:move.permission_choice_tip')}
             </ModalBody>
-            <ModalFooter gap={2}>
+            <ModalFooter
+              gap={2}
+              data-testid="dataset-detail-refined-collection-card-index-modal-footer-"
+            >
               <Button
                 size={'sm'}
                 px={5}
                 variant={'whiteBase'}
                 onClick={() => setPendingMoveData(undefined)}
+                data-testid="dataset-detail-refined-collection-card-index-btn-5"
               >
                 {t('common:Cancel')}
               </Button>
@@ -1349,6 +1700,7 @@ const CollectionCard = () => {
                     toast({ status: 'success', title: t('common:move_success') });
                   }
                 }}
+                data-testid="dataset-detail-refined-collection-card-index-async-btn"
               >
                 {t('dataset:move.inherit_folder_permission')}
               </Button>
@@ -1381,6 +1733,7 @@ const CollectionCard = () => {
                     toast({ status: 'success', title: t('common:move_success') });
                   }
                 }}
+                data-testid="dataset-detail-refined-collection-card-index-async-btn-1"
               >
                 {t('dataset:move.keep_independent_permission')}
               </Button>
@@ -1431,6 +1784,7 @@ const CollectionCard = () => {
                 }
               : {})}
             onClose={() => setEditPerCollection(undefined)}
+            data-testid="dataset-detail-refined-collection-card-index-configpermoda"
           />
         )}
 
@@ -1441,25 +1795,49 @@ const CollectionCard = () => {
             maxW={['90vw', '400px']}
             title={t('dataset:sync_settings')}
             onClose={() => setSyncSettingsCollection(undefined)}
+            data-testid="dataset-detail-refined-collection-card-index-modal-2"
           >
-            <ModalBody p={8}>
-              <Flex alignItems="center">
-                <HStack flex="1" spacing={1}>
-                  <Box fontSize="sm">{t('dataset:sync_schedule')}</Box>
-                  <QuestionTip label={t('dataset:sync_schedule_tip')} />
+            <ModalBody
+              p={8}
+              data-testid="dataset-detail-refined-collection-card-index-modal-body-2"
+            >
+              <Flex
+                alignItems="center"
+                data-testid="dataset-detail-refined-collection-card-index-flex-18"
+              >
+                <HStack
+                  flex="1"
+                  spacing={1}
+                  data-testid="dataset-detail-refined-collection-card-index-hstack-12"
+                >
+                  <Box
+                    fontSize="sm"
+                    data-testid="dataset-detail-refined-collection-card-index-box-23"
+                  >
+                    {t('dataset:sync_schedule')}
+                  </Box>
+                  <QuestionTip
+                    label={t('dataset:sync_schedule_tip')}
+                    data-testid="dataset-detail-refined-collection-card-index-question-tip-"
+                  />
                 </HStack>
                 <Switch
                   isChecked={syncAutoSync}
                   onChange={(e) => setSyncAutoSync(e.target.checked)}
+                  data-testid="dataset-detail-refined-collection-card-index-switch-2"
                 />
               </Flex>
             </ModalBody>
-            <ModalFooter gap={2}>
+            <ModalFooter
+              gap={2}
+              data-testid="dataset-detail-refined-collection-card-index-modal-footer--1"
+            >
               <Button
                 size={'sm'}
                 px={5}
                 variant={'whiteBase'}
                 onClick={() => setSyncSettingsCollection(undefined)}
+                data-testid="dataset-detail-refined-collection-card-index-btn-6"
               >
                 {t('common:Cancel')}
               </Button>
@@ -1473,6 +1851,7 @@ const CollectionCard = () => {
                   });
                   setSyncSettingsCollection(undefined);
                 }}
+                data-testid="dataset-detail-refined-collection-card-index-async-btn-2"
               >
                 {t('common:Confirm')}
               </Button>

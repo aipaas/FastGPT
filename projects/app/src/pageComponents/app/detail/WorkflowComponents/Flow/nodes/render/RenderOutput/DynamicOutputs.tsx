@@ -70,33 +70,84 @@ const DynamicOutputs = ({ nodeId, outputs, addOutput }: DynamicOutputsProps) => 
 
   const Render = useMemo(() => {
     return (
-      <Box pb={3}>
-        <HStack className="nodrag" cursor={'default'} position={'relative'}>
-          <HStack spacing={1} position={'relative'} fontWeight={'medium'} color={'myGray.600'}>
-            <Box>{addOutput.label || t('common:core.workflow.Custom outputs')}</Box>
-            {addOutput.description && <QuestionTip label={addOutput.description} />}
+      <Box pb={3} data-testid="app-detail-workflow-components-flow-nodes-render-render-248">
+        <HStack
+          className="nodrag"
+          cursor={'default'}
+          position={'relative'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-251"
+        >
+          <HStack
+            spacing={1}
+            position={'relative'}
+            fontWeight={'medium'}
+            color={'myGray.600'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-254"
+          >
+            <Box data-testid="app-detail-workflow-components-flow-nodes-render-render-257">
+              {addOutput.label || t('common:core.workflow.Custom outputs')}
+            </Box>
+            {addOutput.description && (
+              <QuestionTip
+                label={addOutput.description}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-260"
+              />
+            )}
           </HStack>
         </HStack>
-        <Box mt={2}>
-          <Flex alignItems={'center'} mb={2} gap={2} px={1}>
-            <Flex flex={'1'}>
-              <Box fontSize={'sm'} color={'myGray.500'} fontWeight={'medium'} flex={1} px={3}>
+        <Box mt={2} data-testid="app-detail-workflow-components-flow-nodes-render-render-263">
+          <Flex
+            alignItems={'center'}
+            mb={2}
+            gap={2}
+            px={1}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-266"
+          >
+            <Flex
+              flex={'1'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-269"
+            >
+              <Box
+                fontSize={'sm'}
+                color={'myGray.500'}
+                fontWeight={'medium'}
+                flex={1}
+                px={3}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-272"
+              >
                 {t('workflow:Variable_name')}
               </Box>
-              <Box fontSize={'sm'} color={'myGray.500'} fontWeight={'medium'} minW={'240px'} px={3}>
+              <Box
+                fontSize={'sm'}
+                color={'myGray.500'}
+                fontWeight={'medium'}
+                minW={'240px'}
+                px={3}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-275"
+              >
                 {t('common:core.module.Data Type')}
               </Box>
             </Flex>
-            {outputs.length > 0 && <Box w={6} />}
+            {outputs.length > 0 && (
+              <Box
+                w={6}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-278"
+              />
+            )}
           </Flex>
           {[...outputs, defaultOutput].map((output, index) => (
-            <Box key={output.key || index} _notLast={{ mb: 1.5 }}>
+            <Box
+              key={output.key || index}
+              _notLast={{ mb: 1.5 }}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-281"
+            >
               <DynamicOutputItem
                 output={output}
                 outputs={outputs}
                 onUpdate={handleUpdateOutput}
                 onDelete={handleDeleteOutput}
                 onAdd={handleAddOutput}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-284"
               />
             </Box>
           ))}
@@ -181,8 +232,18 @@ const DynamicOutputItem = ({
   const selectValueType = getFlowValueTypeMeta(output?.valueType).value;
 
   return (
-    <Flex alignItems={'center'} mb={1} gap={2}>
-      <Flex flex={'1'} bg={'white'} rounded={'md'}>
+    <Flex
+      alignItems={'center'}
+      mb={1}
+      gap={2}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-287"
+    >
+      <Flex
+        flex={'1'}
+        bg={'white'}
+        rounded={'md'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-290"
+      >
         <Input
           placeholder={t('workflow:Variable_name')}
           value={isEditing ? tempLabel : output?.label || ''}
@@ -195,6 +256,7 @@ const DynamicOutputItem = ({
           h={10}
           borderRightRadius={'none'}
           flex={1}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-293"
         />
         <MySelect
           h={10}
@@ -210,10 +272,11 @@ const DynamicOutputItem = ({
           }}
           minW={'240px'}
           className="nowheel"
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-296"
         />
       </Flex>
       {!isEmptyItem && (
-        <Box w={6}>
+        <Box w={6} data-testid="app-detail-workflow-components-flow-nodes-render-render-299">
           <MyIconButton
             icon={'delete'}
             color={'myGray.600'}
@@ -221,10 +284,13 @@ const DynamicOutputItem = ({
             hoverColor={'red.600'}
             size={'14px'}
             onClick={() => onDelete(output.key)}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-301"
           />
         </Box>
       )}
-      {isEmptyItem && outputs.length > 0 && <Box w={6} />}
+      {isEmptyItem && outputs.length > 0 && (
+        <Box w={6} data-testid="app-detail-workflow-components-flow-nodes-render-render-303" />
+      )}
     </Flex>
   );
 };

@@ -92,9 +92,10 @@ const EditForm = ({ defaultValues, onSubmit, onValidationChange }: EditFormProps
       align="stretch"
       onSubmit={handleSubmit(handleFormSubmit)}
       py={4}
+      data-testid="dashboard-evaluation-dimension-edit-form-vstack-1"
     >
       {/* 名称输入框 */}
-      <Flex gap={10} h={10}>
+      <Flex gap={10} h={10} data-testid="dashboard-evaluation-dimension-edit-form-flex-1">
         <FormLabel
           w={'80px'}
           h={10}
@@ -106,6 +107,7 @@ const EditForm = ({ defaultValues, onSubmit, onValidationChange }: EditFormProps
           fontSize={'14px'}
           fontWeight={'medium'}
           required
+          data-testid="dashboard-evaluation-dimension-edit-form-form-label-1"
         >
           {t('dashboard_evaluation:dimension_name_label')}
         </FormLabel>
@@ -114,11 +116,12 @@ const EditForm = ({ defaultValues, onSubmit, onValidationChange }: EditFormProps
           {...register('name', { required: true })}
           autoFocus
           isInvalid={!!errors.name}
+          data-testid="dashboard-evaluation-dimension-edit-form-input-el-1"
         />
       </Flex>
 
       {/* 介绍输入框 */}
-      <Flex gap={10}>
+      <Flex gap={10} data-testid="dashboard-evaluation-dimension-edit-form-flex-2">
         <FormLabel
           w={'80px'}
           h={10}
@@ -127,14 +130,19 @@ const EditForm = ({ defaultValues, onSubmit, onValidationChange }: EditFormProps
           color={'myGray.900'}
           fontSize={'14px'}
           fontWeight={'medium'}
+          data-testid="dashboard-evaluation-dimension-edit-form-form-label-2"
         >
           {t('dashboard_evaluation:dimension_description_label')}
         </FormLabel>
-        <MyTextarea {...register('description')} rows={3} />
+        <MyTextarea
+          {...register('description')}
+          rows={3}
+          data-testid="dashboard-evaluation-dimension-edit-form-mytextarea-el-1"
+        />
       </Flex>
 
       {/* 提示词输入框和引用模板按钮 */}
-      <Flex gap={10}>
+      <Flex gap={10} data-testid="dashboard-evaluation-dimension-edit-form-flex-3">
         <FormLabel
           w={'80px'}
           h={10}
@@ -146,16 +154,34 @@ const EditForm = ({ defaultValues, onSubmit, onValidationChange }: EditFormProps
           fontSize={'14px'}
           fontWeight={'medium'}
           required
+          data-testid="dashboard-evaluation-dimension-edit-form-form-label-3"
         >
           {t('dashboard_evaluation:prompt_label')}
         </FormLabel>
-        <Flex w={'100%'} flexDirection={'column'}>
-          <Flex justify="flex-start" mb={2}>
-            <Button variant="whiteBase" size="xs" onClick={onOpenCitationTemplate}>
+        <Flex
+          w={'100%'}
+          flexDirection={'column'}
+          data-testid="dashboard-evaluation-dimension-edit-form-flex-4"
+        >
+          <Flex
+            justify="flex-start"
+            mb={2}
+            data-testid="dashboard-evaluation-dimension-edit-form-flex-5"
+          >
+            <Button
+              variant="whiteBase"
+              size="xs"
+              onClick={onOpenCitationTemplate}
+              data-testid="dashboard-evaluation-dimension-edit-form-open-citation-templ"
+            >
               {t('dashboard_evaluation:citation_template_button')}
             </Button>
           </Flex>
-          <MyTextarea {...register('prompt', { required: true })} rows={15} />
+          <MyTextarea
+            {...register('prompt', { required: true })}
+            rows={15}
+            data-testid="dashboard-evaluation-dimension-edit-form-mytextarea-el-2"
+          />
         </Flex>
       </Flex>
 
@@ -165,6 +191,7 @@ const EditForm = ({ defaultValues, onSubmit, onValidationChange }: EditFormProps
           isOpen={isCitationTemplateOpen}
           onClose={onCloseCitationTemplate}
           onConfirm={handleCitationTemplateConfirm}
+          data-testid="dashboard-evaluation-dimension-edit-form-citationtemplate-el"
         />
       )}
     </VStack>

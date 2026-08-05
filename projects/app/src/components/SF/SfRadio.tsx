@@ -21,7 +21,7 @@ const SfRadio = ({ list, value, onChange, ...props }: Props) => {
   const { toast } = useToast();
 
   return (
-    <Flex gap={'8px'} {...props}>
+    <Flex gap={'8px'} {...props} data-testid="sf-sf-radio-flex-1">
       {list.map((item) => (
         <Flex
           key={item.value}
@@ -58,8 +58,9 @@ const SfRadio = ({ list, value, onChange, ...props }: Props) => {
               onChange(item.value);
             }
           }}
+          data-testid="sf-sf-radio-flex-2"
         >
-          <Box fontWeight={'400'} noOfLines={1} w="100%">
+          <Box fontWeight={'400'} noOfLines={1} w="100%" data-testid="sf-sf-radio-box-1">
             {item.title}
           </Box>
         </Flex>

@@ -146,20 +146,33 @@ const AppChatWindow = () => {
   );
 
   return (
-    <Flex h={'100%'} flexDirection={['column', 'row']}>
+    <Flex
+      h={'100%'}
+      flexDirection={['column', 'row']}
+      data-testid="chat-chat-window-app-chat-window-flex-1"
+    >
       {/* set window title and icon */}
-      <NextHead title={chatBoxData.app.name} icon={chatBoxData.app.avatar} />
+      <NextHead
+        title={chatBoxData.app.name}
+        icon={chatBoxData.app.avatar}
+        data-testid="chat-chat-window-app-chat-window-next-head-1"
+      />
 
       {/* show history slider */}
       {isPc ? (
-        <SideBar externalTrigger={Boolean(datasetCiteData)}>
+        <SideBar
+          externalTrigger={Boolean(datasetCiteData)}
+          data-testid="chat-chat-window-app-chat-window-sidebar-el-1"
+        >
           <ChatHistorySidebar
             menuConfirmButtonText={t('common:core.chat.Confirm to clear history')}
+            data-testid="chat-chat-window-app-chat-window-chathistorysidebar-el-1"
           />
         </SideBar>
       ) : (
         <ChatSliderMobileDrawer
           menuConfirmButtonText={t('common:core.chat.Confirm to clear history')}
+          data-testid="chat-chat-window-app-chat-window-chatslidermobiledrawer-draw"
         />
       )}
 
@@ -170,6 +183,7 @@ const AppChatWindow = () => {
         w={['100%', 0]}
         flex={'1 0 0'}
         flexDirection={'column'}
+        data-testid="chat-chat-window-app-chat-window-flex-2"
       >
         <ChatHeader
           pane={pane}
@@ -177,9 +191,10 @@ const AppChatWindow = () => {
           showHistory
           history={chatRecords}
           totalRecordsCount={totalRecordsCount}
+          data-testid="chat-chat-window-app-chat-window-chatheader-header-1"
         />
 
-        <Box flex={'1 0 0'} bg={'white'}>
+        <Box flex={'1 0 0'} bg={'white'} data-testid="chat-chat-window-app-chat-window-box-1">
           {isPlugin ? (
             <CustomPluginRunBox
               appId={appId}
@@ -187,6 +202,7 @@ const AppChatWindow = () => {
               outLinkAuthData={outLinkAuthData}
               onNewChat={() => onChangeChatId(getNanoid())}
               onStartChat={onStartChat}
+              data-testid="chat-chat-window-app-chat-window-custompluginrunbox-box-1"
             />
           ) : (
             <ChatBox
@@ -198,6 +214,7 @@ const AppChatWindow = () => {
               chatType={chatType || ChatTypeEnum.chat}
               outLinkAuthData={outLinkAuthData}
               onStartChat={onStartChat}
+              data-testid="chat-chat-window-app-chat-window-chatbox-box-1"
             />
           )}
         </Box>

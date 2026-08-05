@@ -65,12 +65,19 @@ const FeedbackTypeFilter = ({
       strategy={'fixed'}
       autoSelect={false}
       placement={placement}
+      data-testid="app-detail-logs-feedback-type-filter-menu-1"
     >
       <MenuButton
         as={Button}
         variant={'grayGhost'}
         size="sm"
-        rightIcon={<MyIcon name={'core/chat/chevronDown'} w={4} />}
+        rightIcon={
+          <MyIcon
+            name={'core/chat/chevronDown'}
+            w={4}
+            data-testid="app-detail-logs-feedback-type-filter-icon-1"
+          />
+        }
         fontWeight={'normal'}
         {...menuButtonProps}
       >
@@ -89,6 +96,7 @@ const FeedbackTypeFilter = ({
           '0px 4px 10px 0px rgba(19, 51, 107, 0.10), 0px 0px 1px 0px rgba(19, 51, 107, 0.10)'
         }
         zIndex={99}
+        data-testid="app-detail-logs-feedback-type-filter-menu-list-1"
       >
         {/* Radio options */}
         {feedbackOptions.map((option) => (
@@ -113,13 +121,18 @@ const FeedbackTypeFilter = ({
               // Don't close the menu - allow user to continue selecting checkbox
             }}
           >
-            <Flex alignItems={'center'} gap={2}>
+            <Flex
+              alignItems={'center'}
+              gap={2}
+              data-testid="app-detail-logs-feedback-type-filter-flex-1"
+            >
               <Box
                 w={'18px'}
                 h={'18px'}
                 borderWidth={'2.4px'}
                 borderColor={feedbackType === option.value ? 'primary.015' : 'transparent'}
                 borderRadius={'50%'}
+                data-testid="app-detail-logs-feedback-type-filter-box-1"
               >
                 <Flex
                   w={'100%'}
@@ -130,12 +143,14 @@ const FeedbackTypeFilter = ({
                   borderRadius={'50%'}
                   alignItems={'center'}
                   justifyContent={'center'}
+                  data-testid="app-detail-logs-feedback-type-filter-flex-2"
                 >
                   <Box
                     w={'5px'}
                     h={'5px'}
                     borderRadius={'50%'}
                     bg={feedbackType === option.value ? 'primary.600' : 'transparent'}
+                    data-testid="app-detail-logs-feedback-type-filter-box-2"
                   />
                 </Flex>
               </Box>
@@ -147,7 +162,11 @@ const FeedbackTypeFilter = ({
         {/* Divider + Checkbox (only show when feedbackType is not "all") */}
         {feedbackType !== 'all' && (
           <>
-            <Divider my={2} borderColor="gray.200" />
+            <Divider
+              my={2}
+              borderColor="gray.200"
+              data-testid="app-detail-logs-feedback-type-filter-divider-1"
+            />
             <MenuItem
               borderRadius="sm"
               py={2}
@@ -158,9 +177,22 @@ const FeedbackTypeFilter = ({
                 setUnreadOnly(!unreadOnly);
               }}
               autoFocus={false}
+              data-testid="app-detail-logs-feedback-type-filter-menu-item-1"
             >
-              <Checkbox isChecked={unreadOnly} size="sm" colorScheme="primary" pointerEvents="none">
-                <Box fontSize={'sm'} fontWeight={'normal'} ml={0.5} whiteSpace={'nowrap'}>
+              <Checkbox
+                isChecked={unreadOnly}
+                size="sm"
+                colorScheme="primary"
+                pointerEvents="none"
+                data-testid="app-detail-logs-feedback-type-filter-checkbox-el-1"
+              >
+                <Box
+                  fontSize={'sm'}
+                  fontWeight={'normal'}
+                  ml={0.5}
+                  whiteSpace={'nowrap'}
+                  data-testid="app-detail-logs-feedback-type-filter-box-3"
+                >
                   {t('app:logs_unread_only')}
                 </Box>
               </Checkbox>
@@ -278,27 +310,51 @@ export const DetailLogsModalFeedbackTypeFilter = ({
   }, []);
 
   return (
-    <Flex alignItems={'center'} gap={3} w={'100%'}>
+    <Flex
+      alignItems={'center'}
+      gap={3}
+      w={'100%'}
+      data-testid="app-detail-logs-feedback-type-filter-flex-3"
+    >
       <FeedbackTypeFilter
         feedbackType={feedbackType}
         setFeedbackType={handleFeedbackTypeChange}
         unreadOnly={unreadOnly}
         setUnreadOnly={handleUnreadOnlyChange}
         menuButtonProps={menuButtonProps}
+        data-testid="app-detail-logs-feedback-type-filter-feedbacktypefilter-el-1"
       />
 
       {showNavigation && (
         <>
           {/* Current position indicator */}
-          <Box fontSize={'sm'} color={'myGray.600'} whiteSpace={'nowrap'} flex={1}>
+          <Box
+            fontSize={'sm'}
+            color={'myGray.600'}
+            whiteSpace={'nowrap'}
+            flex={1}
+            data-testid="app-detail-logs-feedback-type-filter-box-4"
+          >
             {currentPosition}/{totalCount}
           </Box>
 
           {/* Previous button */}
-          <Button size="sm" w={'100px'} variant={'whiteBase'} onClick={handlePrev}>
+          <Button
+            size="sm"
+            w={'100px'}
+            variant={'whiteBase'}
+            onClick={handlePrev}
+            data-testid="app-detail-logs-feedback-type-filter-prev-btn"
+          >
             {t('chat:Previous')}
           </Button>
-          <Button size="sm" w={'100px'} variant={'whiteBase'} onClick={handleNext}>
+          <Button
+            size="sm"
+            w={'100px'}
+            variant={'whiteBase'}
+            onClick={handleNext}
+            data-testid="app-detail-logs-feedback-type-filter-next-btn"
+          >
             {t('chat:Next')}
           </Button>
         </>

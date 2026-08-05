@@ -37,14 +37,27 @@ const ScoreBar: React.FC<ScoreBarProps> = ({
       gap={4}
       cursor={isClickable ? 'pointer' : 'default'}
       onClick={onClick}
+      data-testid="dashboard-evaluation-task-detail-score-bar-flex-1"
     >
       {/* Dimension name */}
-      <Box fontSize={'12px'} fontWeight={'500'} color={'myGray.900'} minW={'80px'}>
+      <Box
+        fontSize={'12px'}
+        fontWeight={'500'}
+        color={'myGray.900'}
+        minW={'80px'}
+        data-testid="dashboard-evaluation-task-detail-score-bar-box-1"
+      >
         {dimensionName}
       </Box>
 
       {/* Score bar */}
-      <Box position={'relative'} flex={1} h={'2px'} bg={'myGray.200'}>
+      <Box
+        position={'relative'}
+        flex={1}
+        h={'2px'}
+        bg={'myGray.200'}
+        data-testid="dashboard-evaluation-task-detail-score-bar-box-2"
+      >
         {/* Threshold line */}
         <Box
           position={'absolute'}
@@ -54,6 +67,7 @@ const ScoreBar: React.FC<ScoreBarProps> = ({
           h={'6px'}
           bg={'myGray.200'}
           transform={'translate(-50%, -50%)'}
+          data-testid="dashboard-evaluation-task-detail-score-bar-box-3"
         />
 
         {/* Actual score line */}
@@ -65,6 +79,7 @@ const ScoreBar: React.FC<ScoreBarProps> = ({
           h={'6px'}
           bg={scoreColor}
           transform={'translate(-50%, -50%)'}
+          data-testid="dashboard-evaluation-task-detail-score-bar-box-4"
         />
       </Box>
 
@@ -75,6 +90,7 @@ const ScoreBar: React.FC<ScoreBarProps> = ({
         color={scoreColor}
         minW={'30px'}
         textAlign={'right'}
+        data-testid="dashboard-evaluation-task-detail-score-bar-box-5"
       >
         {actualScore}
       </Box>

@@ -50,18 +50,34 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
       title={t('account_info:discount_coupon')}
       isLoading={loading}
       maxW={'900px'}
+      data-testid="account-info-discount-coupons-modal-modal-1"
     >
-      <ModalBody minH={'200px'} px={6} py={4}>
+      <ModalBody
+        minH={'200px'}
+        px={6}
+        py={4}
+        data-testid="account-info-discount-coupons-modal-modal-body-1"
+      >
         {coupons.length > 0 ? (
-          <Flex flexDirection={'column'} gap={6}>
+          <Flex
+            flexDirection={'column'}
+            gap={6}
+            data-testid="account-info-discount-coupons-modal-flex-1"
+          >
             {coupons.map((coupon) => {
               return (
                 <Box
                   key={coupon._id}
                   position={'relative'}
                   filter={'drop-shadow(0 4px 20.2px rgba(14, 66, 187, 0.12))'}
+                  data-testid="account-info-discount-coupons-modal-box-1"
                 >
-                  <Flex alignItems={'stretch'} position={'relative'} minH={'96px'}>
+                  <Flex
+                    alignItems={'stretch'}
+                    position={'relative'}
+                    minH={'96px'}
+                    data-testid="account-info-discount-coupons-modal-flex-2"
+                  >
                     <Flex
                       px={2}
                       bg={'white'}
@@ -87,6 +103,7 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                         maskSize: '51% 51%',
                         maskRepeat: 'no-repeat'
                       }}
+                      data-testid="account-info-discount-coupons-modal-flex-3"
                     >
                       <Box
                         w={20}
@@ -94,11 +111,16 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                         bg={'#F9FAFE'}
                         mr={2}
                         opacity={coupon.status === DiscountCouponStatusEnum.active ? 1 : 0.6}
+                        data-testid="account-info-discount-coupons-modal-box-2"
                       >
-                        <MyImage src={isZh ? coupon.iconZh : coupon.iconEn} alt={coupon.name} />
+                        <MyImage
+                          src={isZh ? coupon.iconZh : coupon.iconEn}
+                          alt={coupon.name}
+                          data-testid="account-info-discount-coupons-modal-image-1"
+                        />
                       </Box>
 
-                      <Box flex={1} pr={4}>
+                      <Box flex={1} pr={4} data-testid="account-info-discount-coupons-modal-box-3">
                         <Box
                           fontSize={'18px'}
                           fontWeight={'600'}
@@ -108,11 +130,16 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                               : 'myGray.500'
                           }
                           mb={1}
+                          data-testid="account-info-discount-coupons-modal-box-4"
                         >
                           {`${getStatusText(coupon.status as DiscountCouponStatusEnum)}
                             ${t(coupon.name)}`}
                         </Box>
-                        <Box fontSize={'mini'} color={'myGray.500'}>
+                        <Box
+                          fontSize={'mini'}
+                          color={'myGray.500'}
+                          data-testid="account-info-discount-coupons-modal-box-5"
+                        >
                           {t(coupon.description)}
                         </Box>
                       </Box>
@@ -142,6 +169,7 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                         maskSize: '51% 51%',
                         maskRepeat: 'no-repeat'
                       }}
+                      data-testid="account-info-discount-coupons-modal-flex-4"
                     >
                       {coupon.usedAt ? (
                         <Box
@@ -150,6 +178,7 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                           color={'myGray.500'}
                           mb={1}
                           mx={'auto'}
+                          data-testid="account-info-discount-coupons-modal-box-6"
                         >
                           {`${t('account_info:used_time')}: `}
                           {dayjs(coupon.usedAt).format('YYYY-MM-DD')}
@@ -161,6 +190,7 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                           color={'myGray.500'}
                           mb={1}
                           mx={'auto'}
+                          data-testid="account-info-discount-coupons-modal-box-7"
                         >
                           {`${t('account_info:expiration_time')}: `}
                           {dayjs(coupon.expiredTime).format('YYYY-MM-DD')}
@@ -171,7 +201,14 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                           variant={'primary'}
                           size={'md'}
                           onClick={() => router.push('/price')}
-                          leftIcon={<MyIcon name={'common/arrowRight'} w={4} />}
+                          leftIcon={
+                            <MyIcon
+                              name={'common/arrowRight'}
+                              w={4}
+                              data-testid="account-info-discount-coupons-modal-icon-1"
+                            />
+                          }
+                          data-testid="account-info-discount-coupons-modal-btn-1"
                         >
                           {t('account_info:use')}
                         </Button>
@@ -181,6 +218,7 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                           fontSize={'10px'}
                           fontWeight={'medium'}
                           color={'myGray.500'}
+                          data-testid="account-info-discount-coupons-modal-box-8"
                         >
                           {t('account_info:expired_tips')}
                         </Box>
@@ -190,6 +228,7 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                           fontSize={'10px'}
                           fontWeight={'medium'}
                           color={'myGray.500'}
+                          data-testid="account-info-discount-coupons-modal-box-9"
                         >
                           {t('account_info:not_started_tips')}
                         </Box>
@@ -203,6 +242,7 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
                           onClick={() => {
                             router.push('/account/bill');
                           }}
+                          data-testid="account-info-discount-coupons-modal-box-10"
                         >
                           {t('account_info:check_purchase_history')}
                         </Box>
@@ -214,15 +254,29 @@ const DiscountCouponsModal = ({ onClose }: { onClose: () => void }) => {
             })}
           </Flex>
         ) : (
-          <EmptyTip py={4} />
+          <EmptyTip py={4} data-testid="account-info-discount-coupons-modal-empty-tip-1" />
         )}
-        <Flex justifyContent={'flex-end'} mt={6}>
-          <Button variant={'whiteBase'} onClick={onClose}>
+        <Flex
+          justifyContent={'flex-end'}
+          mt={6}
+          data-testid="account-info-discount-coupons-modal-flex-5"
+        >
+          <Button
+            variant={'whiteBase'}
+            onClick={onClose}
+            data-testid="account-info-discount-coupons-modal-close-btn"
+          >
             {t('common:Close')}
           </Button>
         </Flex>
       </ModalBody>
-      {!!billId && <BillDetailModal billId={billId} onClose={() => setBillId(undefined)} />}
+      {!!billId && (
+        <BillDetailModal
+          billId={billId}
+          onClose={() => setBillId(undefined)}
+          data-testid="account-info-discount-coupons-modal-billdetailmodal-modal-1"
+        />
+      )}
     </MyModal>
   );
 };

@@ -283,6 +283,7 @@ const OutLink = (props: Props) => {
       <ChatHistorySidebar
         menuConfirmButtonText={t('chat:confirm_to_clear_share_chat_history')}
         isShareMode={true}
+        data-testid="chat-share-chathistorysidebar-el-1"
       />
     ),
     [t]
@@ -296,6 +297,7 @@ const OutLink = (props: Props) => {
         showHeader={false}
         showFooter={false}
         menuConfirmButtonText={t('common:core.chat.Confirm to clear history')}
+        data-testid="chat-share-chatslidermobiledrawer-drawer-1"
       />
     ) : null;
   }, [isPc, showHistory, t]);
@@ -306,8 +308,15 @@ const OutLink = (props: Props) => {
         title={props.appName || data?.app?.name || 'AI'}
         desc={props.appIntro || data?.app?.intro}
         icon={props.appAvatar || data?.app?.avatar}
+        data-testid="chat-share-next-head-1"
       />
-      <Flex h={'full'} p={'0 !important'} borderRadius={'0'} boxShadow={'none'}>
+      <Flex
+        h={'full'}
+        p={'0 !important'}
+        borderRadius={'0'}
+        boxShadow={'none'}
+        data-testid="chat-share-flex-1"
+      >
         {/* PC Sidebar with resizable divider */}
         {isPc && showHistory === '1' && (
           <>
@@ -320,6 +329,7 @@ const OutLink = (props: Props) => {
                 `0 0 ${sidebarWidth}px`
               ]}
               externalTrigger={!!datasetCiteData}
+              data-testid="chat-share-sidebar-el-1"
             >
               {historySidebarChildren}
             </SideBar>
@@ -329,6 +339,7 @@ const OutLink = (props: Props) => {
               defaultWidth={250}
               direction="left"
               onResize={setSidebarWidth}
+              data-testid="chat-share-resizabledivider-el-1"
             />
           </>
         )}
@@ -339,8 +350,9 @@ const OutLink = (props: Props) => {
             w={0}
             p={'0 !important'}
             insertProps={{ borderRadius: '0' }}
+            data-testid="chat-share-pagecontainer-container-1"
           >
-            <Flex h={'100%'} flexDirection={['column', 'row']}>
+            <Flex h={'100%'} flexDirection={['column', 'row']} data-testid="chat-share-flex-2">
               {RenderHistoryList}
 
               {/* chat container */}
@@ -350,6 +362,7 @@ const OutLink = (props: Props) => {
                 w={['100%', 0]}
                 flex={'1 0 0'}
                 flexDirection={'column'}
+                data-testid="chat-share-flex-3"
               >
                 {/* header */}
                 {isShowHeader ? (
@@ -361,10 +374,11 @@ const OutLink = (props: Props) => {
                     showHistory={showHistory === '1'}
                     reserveSpace={showWorkorder !== undefined}
                     hideMenu={hideMenu === '1'}
+                    data-testid="chat-share-chatheader-header-1"
                   />
                 ) : null}
                 {/* chat box */}
-                <Box flex={1} bg={'white'}>
+                <Box flex={1} bg={'white'} data-testid="chat-share-box-1">
                   {isPlugin ? (
                     <CustomPluginRunBox
                       appId={appId}
@@ -372,6 +386,7 @@ const OutLink = (props: Props) => {
                       outLinkAuthData={outLinkAuthData}
                       onNewChat={() => onChangeChatId(getNanoid())}
                       onStartChat={startChat}
+                      data-testid="chat-share-custompluginrunbox-box-1"
                     />
                   ) : (
                     <ChatBox
@@ -384,6 +399,7 @@ const OutLink = (props: Props) => {
                       onStartChat={startChat}
                       chatType={ChatTypeEnum.share}
                       showWorkorder={showWorkorder === '1'}
+                      data-testid="chat-share-chatbox-box-1"
                     />
                   )}
                 </Box>
@@ -399,37 +415,54 @@ const OutLink = (props: Props) => {
               maxWidth={900}
               defaultWidth={580}
               onResize={setReferencePanelWidth}
+              data-testid="chat-share-resizabledivider-el-2"
             />
-            <Box w={`${referencePanelWidth}px`} flexShrink={0} h={'full'} overflow={'hidden'}>
+            <Box
+              w={`${referencePanelWidth}px`}
+              flexShrink={0}
+              h={'full'}
+              overflow={'hidden'}
+              data-testid="chat-share-box-2"
+            >
               {'collectionId' in datasetCiteData.metadata ? (
                 <ReferencePanel
                   rawSearch={datasetCiteData.rawSearch}
                   metadata={datasetCiteData.metadata}
                   onClose={handleCloseCiteModal}
+                  data-testid="chat-share-referencepanel-el-1"
                 />
               ) : (
                 <QuoteReader
                   rawSearch={datasetCiteData.rawSearch}
                   metadata={datasetCiteData.metadata}
                   onClose={handleCloseCiteModal}
+                  data-testid="chat-share-quotereader-el-1"
                 />
               )}
             </Box>
           </>
         )}
         {datasetCiteData && !isPc && (
-          <PageContainer flex={'1 0 0'} w={0} maxW={'560px'} p={'0 !important'}>
+          <PageContainer
+            flex={'1 0 0'}
+            w={0}
+            maxW={'560px'}
+            p={'0 !important'}
+            data-testid="chat-share-pagecontainer-container-2"
+          >
             {'collectionId' in datasetCiteData.metadata ? (
               <ReferencePanel
                 rawSearch={datasetCiteData.rawSearch}
                 metadata={datasetCiteData.metadata}
                 onClose={handleCloseCiteModal}
+                data-testid="chat-share-referencepanel-el-2"
               />
             ) : (
               <QuoteReader
                 rawSearch={datasetCiteData.rawSearch}
                 metadata={datasetCiteData.metadata}
                 onClose={handleCloseCiteModal}
+                data-testid="chat-share-quotereader-el-2"
               />
             )}
           </PageContainer>
@@ -576,13 +609,14 @@ const Render = (props: Props) => {
     if (isChecking) {
       return (
         <>
-          <NextHead title={feConfigs?.systemTitle} />
+          <NextHead title={feConfigs?.systemTitle} data-testid="chat-share-next-head-2" />
           <MyBox
             display="flex"
             justifyContent="center"
             alignItems="center"
             h="100vh"
             isLoading={isChecking}
+            data-testid="chat-share-box-1-1"
           ></MyBox>
         </>
       );
@@ -591,8 +625,12 @@ const Render = (props: Props) => {
     if (showLoginModal) {
       return (
         <>
-          <NextHead title={feConfigs?.systemTitle} />
-          <LoginModal onSuccess={handleLoginSuccess} teamId={teamId} />
+          <NextHead title={feConfigs?.systemTitle} data-testid="chat-share-next-head-3" />
+          <LoginModal
+            onSuccess={handleLoginSuccess}
+            teamId={teamId}
+            data-testid="chat-share-loginmodal-modal-1"
+          />
         </>
       );
     }
@@ -602,13 +640,16 @@ const Render = (props: Props) => {
 
   // 当不允许匿名访问且未确认时，显示自动登录检查组件
   if (allowAnonymous === false && !isConfirmed) {
-    return <AutoLoginChecker />;
+    return <AutoLoginChecker data-testid="chat-share-autologinchecker-el-1" />;
   }
 
   return source === ChatSourceEnum.share &&
     chatHistoryProviderParams.outLinkUid &&
     localUIdReady ? (
-    <ChatContextProvider params={chatHistoryProviderParams}>
+    <ChatContextProvider
+      params={chatHistoryProviderParams}
+      data-testid="chat-share-chatcontextprovider-provider-1"
+    >
       <ChatItemContextProvider
         showRouteToDatasetDetail={false}
         showWholeResponse={false}
@@ -618,14 +659,23 @@ const Render = (props: Props) => {
         showRunningStatus={props.showRunningStatus}
         showSkillReferences={props.showSkillReferences}
         chatType={ChatTypeEnum.share}
+        data-testid="chat-share-chatitemcontextprovider-item-1"
       >
-        <ChatRecordContextProvider params={chatRecordProviderParams}>
-          <OutLink {...props} />
+        <ChatRecordContextProvider
+          params={chatRecordProviderParams}
+          data-testid="chat-share-chatrecordcontextprovider-provider-1"
+        >
+          <OutLink {...props} data-testid="chat-share-outlink-el-1" />
         </ChatRecordContextProvider>
       </ChatItemContextProvider>
     </ChatContextProvider>
   ) : (
-    <NextHead title={props.appName} desc={props.appIntro} icon={props.appAvatar} />
+    <NextHead
+      title={props.appName}
+      desc={props.appIntro}
+      icon={props.appAvatar}
+      data-testid="chat-share-next-head-4"
+    />
   );
 };
 

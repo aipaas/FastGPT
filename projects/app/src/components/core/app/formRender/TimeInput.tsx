@@ -86,7 +86,7 @@ const TimeInput: React.FC<TimeInputProps> = ({
   const enableSecond = timeGranularity === 'second';
 
   return (
-    <Flex alignItems={'center'} gap={2}>
+    <Flex alignItems={'center'} gap={2} data-testid="core-app-form-render-time-input-flex-1">
       <DateTimePicker
         value={formatValue}
         onChange={handleDateChange}
@@ -95,8 +95,9 @@ const TimeInput: React.FC<TimeInputProps> = ({
         h={8}
         borderColor={'myGray.200'}
         bg={'white'}
+        data-testid="core-app-form-render-time-input-datetimepicker-el-1"
       />
-      <Box position={'relative'}>
+      <Box position={'relative'} data-testid="core-app-form-render-time-input-box-1">
         <MyNumberInput
           value={hour}
           onChange={handleHourChange}
@@ -112,6 +113,7 @@ const TimeInput: React.FC<TimeInputProps> = ({
             bg: isDisabled || !enableHour ? 'myGray.100' : 'white',
             color: isDisabled || !enableHour ? 'myGray.400' : 'inherit'
           }}
+          data-testid="core-app-form-render-time-input-num-input-1"
         />
         <Box
           position={'absolute'}
@@ -122,11 +124,12 @@ const TimeInput: React.FC<TimeInputProps> = ({
           color={isDisabled || !enableHour ? 'myGray.300' : 'myGray.500'}
           pointerEvents={'none'}
           zIndex={1}
+          data-testid="core-app-form-render-time-input-box-2"
         >
           {t('common:hour_unit')}
         </Box>
       </Box>
-      <Box position={'relative'}>
+      <Box position={'relative'} data-testid="core-app-form-render-time-input-box-3">
         <MyNumberInput
           value={minute}
           onChange={handleMinuteChange}
@@ -142,6 +145,7 @@ const TimeInput: React.FC<TimeInputProps> = ({
             bg: isDisabled || !enableMinute ? 'myGray.100' : 'white',
             color: isDisabled || !enableMinute ? 'myGray.400' : 'inherit'
           }}
+          data-testid="core-app-form-render-time-input-num-input-2"
         />
         <Box
           position={'absolute'}
@@ -152,11 +156,12 @@ const TimeInput: React.FC<TimeInputProps> = ({
           color={isDisabled || !enableMinute ? 'myGray.300' : 'myGray.500'}
           pointerEvents={'none'}
           zIndex={1}
+          data-testid="core-app-form-render-time-input-box-4"
         >
           {t('common:minute_unit')}
         </Box>
       </Box>
-      <Box position={'relative'}>
+      <Box position={'relative'} data-testid="core-app-form-render-time-input-box-5">
         <MyNumberInput
           value={second}
           onChange={handleSecondChange}
@@ -172,6 +177,7 @@ const TimeInput: React.FC<TimeInputProps> = ({
             bg: isDisabled || !enableSecond ? 'myGray.100' : 'white',
             color: isDisabled || !enableSecond ? 'myGray.400' : 'inherit'
           }}
+          data-testid="core-app-form-render-time-input-num-input-3"
         />
         <Box
           position={'absolute'}
@@ -182,6 +188,7 @@ const TimeInput: React.FC<TimeInputProps> = ({
           color={isDisabled || !enableSecond ? 'myGray.300' : 'myGray.500'}
           pointerEvents={'none'}
           zIndex={1}
+          data-testid="core-app-form-render-time-input-box-6"
         >
           {t('common:second_unit')}
         </Box>

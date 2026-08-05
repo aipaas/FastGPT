@@ -102,7 +102,7 @@ const AnimatedSection: React.FC<
   };
 
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence mode="wait" data-testid="chat-slider-index-animatepresence-el-1">
       {show && (
         <MotionBox
           variants={getVariants()}
@@ -111,6 +111,7 @@ const AnimatedSection: React.FC<
           exit="hide"
           layout={false}
           {...props}
+          data-testid="chat-slider-index-motionbox-box-1"
         >
           {children}
         </MotionBox>
@@ -128,7 +129,7 @@ type AnimatedTextProps = {
 };
 
 const AnimatedText: React.FC<AnimatedTextProps> = ({ show, children, className, ...props }) => (
-  <AnimatePresence mode="wait">
+  <AnimatePresence mode="wait" data-testid="chat-slider-index-animatepresence-el-2">
     {show && (
       <MotionBox
         variants={textVariants}
@@ -138,6 +139,7 @@ const AnimatedText: React.FC<AnimatedTextProps> = ({ show, children, className, 
         className={className}
         layout={false}
         {...props}
+        data-testid="chat-slider-index-motionbox-box-2"
       >
         {children}
       </MotionBox>
@@ -163,9 +165,10 @@ const LogoSection = () => {
       animate={{ paddingLeft: isCollapsed ? 0 : 12 }}
       transition={{ duration: ANIMATION_DURATION, ease: ANIMATION_EASE }}
       justifyContent={isCollapsed ? 'center' : 'space-between'}
+      data-testid="chat-slider-index-motionflex-flex-1"
     >
-      <AnimatedSection show={!isCollapsed}>
-        <Flex align="center" gap="8px">
+      <AnimatedSection show={!isCollapsed} data-testid="chat-slider-index-animatedsection-el-1">
+        <Flex align="center" gap="8px" data-testid="chat-slider-index-flex-1">
           <MyImage
             w="32px"
             h="32px"
@@ -174,21 +177,36 @@ const LogoSection = () => {
             borderRadius="8px"
             flexShrink={0}
             loading="eager"
+            data-testid="chat-slider-index-image-1"
           />
-          <Text fontSize="18px" fontWeight={600} color="myGray.900" whiteSpace="nowrap">
+          <Text
+            fontSize="18px"
+            fontWeight={600}
+            color="myGray.900"
+            whiteSpace="nowrap"
+            data-testid="chat-slider-index-text-1"
+          >
             {feConfigs?.systemShortName || DEFAULT_SYSTEM_SHORT_NAME}
           </Text>
         </Flex>
       </AnimatedSection>
 
-      <AnimatedSection show={isCollapsed}>
-        <Flex justifyContent="center" w="100%">
-          <MyImage w="33px" h="33px" src={logoSrc} alt="logo" borderRadius="8px" loading="eager" />
+      <AnimatedSection show={isCollapsed} data-testid="chat-slider-index-animatedsection-el-2">
+        <Flex justifyContent="center" w="100%" data-testid="chat-slider-index-flex-2">
+          <MyImage
+            w="33px"
+            h="33px"
+            src={logoSrc}
+            alt="logo"
+            borderRadius="8px"
+            loading="eager"
+            data-testid="chat-slider-index-image-2"
+          />
         </Flex>
       </AnimatedSection>
 
-      <AnimatedSection show={!isCollapsed}>
-        <Flex pr={3}>
+      <AnimatedSection show={!isCollapsed} data-testid="chat-slider-index-animatedsection-el-3">
+        <Flex pr={3} data-testid="chat-slider-index-flex-3">
           <MyIcon
             p={1}
             cursor={'pointer'}
@@ -197,6 +215,7 @@ const LogoSection = () => {
             name={'core/chat/sidebar/fold'}
             color={isHomeActive ? 'primary.500' : 'myGray.400'}
             onClick={onTriggerCollapse}
+            data-testid="chat-slider-index-icon-1"
           />
         </Flex>
       </AnimatedSection>
@@ -210,9 +229,11 @@ const ActionButton: React.FC<{
   isCollapsed: boolean;
   icon: Parameters<typeof MyIcon>[0]['name'];
   onClick: () => void;
-}> = ({ icon, text, isActive = false, isCollapsed, onClick }) => {
+  testId?: string;
+}> = ({ icon, text, isActive = false, isCollapsed, onClick, testId }) => {
   return (
     <Flex
+      data-testid={testId}
       p={isCollapsed ? '8px' : 2}
       flex={isCollapsed ? undefined : 1}
       cursor={'pointer'}
@@ -236,13 +257,21 @@ const ActionButton: React.FC<{
           })}
       onClick={onClick}
     >
-      <MyIcon w="20px" h="20px" name={icon} viewBox="0 0 20 20" mr={isCollapsed ? 0 : 2} />
+      <MyIcon
+        w="20px"
+        h="20px"
+        name={icon}
+        viewBox="0 0 20 20"
+        mr={isCollapsed ? 0 : 2}
+        data-testid="chat-slider-index-icon-2"
+      />
       <AnimatedText
         show={!isCollapsed && !!text}
         fontSize="sm"
         fontWeight={500}
         flexShrink={0}
         whiteSpace="nowrap"
+        data-testid="chat-slider-index-animatedtext-el-1"
       >
         {text}
       </AnimatedText>
@@ -275,74 +304,98 @@ const NavigationSection = () => {
   const handlePaneChange = useContextSelector(ChatPageContext, (v) => v.handlePaneChange);
 
   return (
-    <Flex mt={4} flexDirection={'column'} gap={1} px={isCollapsed ? 2 : 3}>
-      <AnimatedSection show={isCollapsed}>
-        <ActionButton isCollapsed icon="core/chat/sidebar/expand" onClick={onTriggerCollapse} />
+    <Flex
+      mt={4}
+      flexDirection={'column'}
+      gap={1}
+      px={isCollapsed ? 2 : 3}
+      data-testid="chat-slider-index-flex-4"
+    >
+      <AnimatedSection show={isCollapsed} data-testid="chat-slider-index-animatedsection-el-4">
+        <ActionButton
+          testId="chat-sidebar-collapse-btn"
+          isCollapsed
+          icon="core/chat/sidebar/expand"
+          onClick={onTriggerCollapse}
+          data-testid="chat-slider-index-actionbutton-btn-1"
+        />
       </AnimatedSection>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" data-testid="chat-slider-index-animatepresence-el-3">
         {isCollapsed ? (
-          <AnimatedSection show={true}>
-            <Flex flexDir="column" gap={2}>
+          <AnimatedSection show={true} data-testid="chat-slider-index-animatedsection-el-5">
+            <Flex flexDir="column" gap={2} data-testid="chat-slider-index-flex-5">
               {feConfigs.isPlus && (
                 <>
                   {isEnableHome && (
                     <ActionButton
+                      testId="chat-sidebar-home-btn"
                       icon="core/chat/sidebar/home"
                       isCollapsed={true}
                       isActive={isHomeActive}
                       onClick={() => handlePaneChange(ChatSidebarPaneEnum.HOME)}
+                      data-testid="chat-slider-index-actionbutton-btn-2"
                     />
                   )}
 
                   <ActionButton
+                    testId="chat-sidebar-favorite-btn"
                     icon="core/chat/sidebar/star"
                     isCollapsed={true}
                     isActive={isFavouriteAppsActive}
                     onClick={() => handlePaneChange(ChatSidebarPaneEnum.FAVORITE_APPS)}
+                    data-testid="chat-slider-index-actionbutton-btn-3"
                   />
                 </>
               )}
 
               <ActionButton
+                testId="chat-sidebar-team-apps-btn"
                 icon="common/app"
                 isCollapsed={true}
                 isActive={isTeamAppsActive}
                 onClick={() => handlePaneChange(ChatSidebarPaneEnum.TEAM_APPS)}
+                data-testid="chat-slider-index-actionbutton-btn-4"
               />
             </Flex>
           </AnimatedSection>
         ) : (
-          <AnimatedSection show={true}>
-            <Flex flexDir="column" gap={2}>
+          <AnimatedSection show={true} data-testid="chat-slider-index-animatedsection-el-6">
+            <Flex flexDir="column" gap={2} data-testid="chat-slider-index-flex-6">
               {feConfigs.isPlus && (
                 <>
                   {isEnableHome && (
                     <ActionButton
+                      testId="chat-sidebar-home-btn"
                       icon="core/chat/sidebar/home"
                       text={t('chat:sidebar.home')}
                       isCollapsed={false}
                       isActive={isHomeActive}
                       onClick={() => handlePaneChange(ChatSidebarPaneEnum.HOME)}
+                      data-testid="chat-slider-index-actionbutton-btn-5"
                     />
                   )}
 
                   <ActionButton
+                    testId="chat-sidebar-favorite-btn"
                     icon="core/chat/sidebar/star"
                     text={t('chat:sidebar.favourite_apps')}
                     isCollapsed={false}
                     isActive={isFavouriteAppsActive}
                     onClick={() => handlePaneChange(ChatSidebarPaneEnum.FAVORITE_APPS)}
+                    data-testid="chat-slider-index-actionbutton-btn-6"
                   />
                 </>
               )}
 
               <ActionButton
+                testId="chat-sidebar-team-apps-btn"
                 icon="common/app"
                 text={t('chat:sidebar.team_apps')}
                 isCollapsed={false}
                 isActive={isTeamAppsActive}
                 onClick={() => handlePaneChange(ChatSidebarPaneEnum.TEAM_APPS)}
+                data-testid="chat-slider-index-actionbutton-btn-7"
               />
             </Flex>
           </AnimatedSection>
@@ -372,27 +425,43 @@ const BottomSection = () => {
   const onSettingClick = useContextSelector(ChatPageContext, (v) => v.handlePaneChange);
 
   return (
-    <Box mt={'auto'} p={3}>
+    <Box mt={'auto'} p={3} data-testid="chat-slider-index-box-1">
       <Flex
         flexDirection={isCollapsed ? 'column' : 'row'}
         alignItems={'center'}
         justifyContent={isCollapsed ? 'center' : 'space-between'}
         gap={isCollapsed ? 3 : 0}
         minH="36px"
+        data-testid="chat-slider-index-flex-7"
       >
         {/* 用户头像区 */}
         <Flex
           alignItems="center"
           overflow="hidden"
           maxW={isCollapsed ? 'fit-content' : 'calc(100% - 36px)'}
+          data-testid="chat-slider-index-flex-8"
         >
           {isLoggedIn ? (
             <UserAvatarPopover
               isCollapsed={isCollapsed}
               placement={isCollapsed ? 'right-start' : 'top-end'}
+              data-testid="chat-slider-index-useravatarpopover-popover-1"
             >
-              <Flex alignItems="center" gap={2} h="36px" minW={'36px'}>
-                <Avatar src={avatar} bg="myGray.200" borderRadius="50%" w="36px" h="36px" />
+              <Flex
+                alignItems="center"
+                gap={2}
+                h="36px"
+                minW={'36px'}
+                data-testid="chat-slider-index-flex-9"
+              >
+                <Avatar
+                  src={avatar}
+                  bg="myGray.200"
+                  borderRadius="50%"
+                  w="36px"
+                  h="36px"
+                  data-testid="chat-slider-index-avatar-1"
+                />
                 <AnimatedText
                   show={!isCollapsed}
                   className="textEllipsis"
@@ -400,6 +469,7 @@ const BottomSection = () => {
                   fontSize={'sm'}
                   fontWeight={500}
                   minW={0}
+                  data-testid="chat-slider-index-animatedtext-el-2"
                 >
                   {userInfo?.team?.memberName}
                 </AnimatedText>
@@ -416,8 +486,15 @@ const BottomSection = () => {
               _hover={{ bg: 'myGray.100' }}
               borderRadius="md"
               px={2}
+              data-testid="chat-slider-index-flex-10"
             >
-              <Avatar bg="myGray.200" borderRadius="50%" w="36px" h="36px" />
+              <Avatar
+                bg="myGray.200"
+                borderRadius="50%"
+                w="36px"
+                h="36px"
+                data-testid="chat-slider-index-avatar-2"
+              />
               <AnimatedText
                 show={!isCollapsed}
                 flexGrow={1}
@@ -427,6 +504,7 @@ const BottomSection = () => {
                 whiteSpace="nowrap"
                 textOverflow="ellipsis"
                 minW={0}
+                data-testid="chat-slider-index-animatedtext-el-3"
               >
                 {t('login:Login')}
               </AnimatedText>
@@ -447,12 +525,14 @@ const BottomSection = () => {
             _hover={{ bg: 'myGray.200' }}
             bg={isSettingActive ? 'myGray.200' : 'transparent'}
             onClick={() => onSettingClick(ChatSidebarPaneEnum.SETTING)}
+            data-testid="chat-slider-index-flex-11"
           >
             <MyIcon
               w={'20px'}
               h={'20px'}
               name={'common/setting'}
               fill={isSettingActive ? 'primary.500' : 'myGray.400'}
+              data-testid="chat-slider-index-icon-3"
             />
           </Flex>
         )}
@@ -486,28 +566,56 @@ const ChatSlider = ({ activeAppId }: Props) => {
       animate={isCollapsed ? 'folded' : 'expanded'}
       initial={false}
       userSelect={'none'}
+      data-testid="chat-slider-index-motionflex-flex-2"
     >
-      <LogoSection />
+      <LogoSection data-testid="chat-slider-index-logosection-el-1" />
 
-      <NavigationSection />
+      <NavigationSection data-testid="chat-slider-index-navigationsection-el-1" />
 
       {/* recently used apps */}
-      <AnimatedSection show={!isCollapsed} display={'flex'} flexDir={'column'} flex={'1 0 0'}>
-        <MyDivider h={1} my={1} mx="16px" w="calc(100% - 32px)" />
+      <AnimatedSection
+        show={!isCollapsed}
+        display={'flex'}
+        flexDir={'column'}
+        flex={'1 0 0'}
+        data-testid="chat-slider-index-animatedsection-el-7"
+      >
+        <MyDivider
+          h={1}
+          my={1}
+          mx="16px"
+          w="calc(100% - 32px)"
+          data-testid="chat-slider-index-divider-1"
+        />
 
-        <HStack px={3} my={2} color={'myGray.500'} fontSize={'sm'} justifyContent={'space-between'}>
+        <HStack
+          px={3}
+          my={2}
+          color={'myGray.500'}
+          fontSize={'sm'}
+          justifyContent={'space-between'}
+          data-testid="chat-slider-index-hstack-1"
+        >
           <Box
             whiteSpace={'nowrap'}
             overflow={'hidden'}
             textOverflow={'ellipsis'}
             pl={2}
             flexGrow={1}
+            data-testid="chat-slider-index-box-2"
           >
             {t('common:core.chat.Recent use')}
           </Box>
         </HStack>
 
-        <MyBox flex={'1 0 0'} h={0} overflow={'overlay'} px={3} position={'relative'}>
+        <MyBox
+          flex={'1 0 0'}
+          h={0}
+          overflow={'overlay'}
+          px={3}
+          position={'relative'}
+          data-testid="chat-slider-index-box-1-1"
+        >
           {myApps.map((item) => (
             <Flex
               key={item.appId}
@@ -525,11 +633,29 @@ const ChatSlider = ({ activeAppId }: Props) => {
                     onClick: () =>
                       handlePaneChange(ChatSidebarPaneEnum.RECENTLY_USED_APPS, item.appId)
                   })}
+              data-testid="chat-slider-index-flex-12"
             >
-              <Avatar src={item.avatar} w={'1.5rem'} borderRadius={'md'} />
-              <Box ml={2} flex={'1 0 0'} w={0} className={'textEllipsis'}>
-                <MyTooltip label={item.name} shouldWrapChildren={false}>
-                  <Box className="textEllipsis">{item.name}</Box>
+              <Avatar
+                src={item.avatar}
+                w={'1.5rem'}
+                borderRadius={'md'}
+                data-testid="chat-slider-index-avatar-3"
+              />
+              <Box
+                ml={2}
+                flex={'1 0 0'}
+                w={0}
+                className={'textEllipsis'}
+                data-testid="chat-slider-index-box-3"
+              >
+                <MyTooltip
+                  label={item.name}
+                  shouldWrapChildren={false}
+                  data-testid="chat-slider-index-tooltip-1"
+                >
+                  <Box className="textEllipsis" data-testid="chat-slider-index-box-4">
+                    {item.name}
+                  </Box>
                 </MyTooltip>
               </Box>
             </Flex>
@@ -537,7 +663,7 @@ const ChatSlider = ({ activeAppId }: Props) => {
         </MyBox>
       </AnimatedSection>
 
-      <BottomSection />
+      <BottomSection data-testid="chat-slider-index-bottomsection-el-1" />
     </MotionFlex>
   );
 };

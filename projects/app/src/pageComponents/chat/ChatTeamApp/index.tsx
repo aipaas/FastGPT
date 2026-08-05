@@ -57,8 +57,11 @@ const MyApps = () => {
   ];
 
   return (
-    <Flex flexDirection={'column'} h={'100%'}>
-      <NextHead title={feConfigs?.systemTitle || DEFAULT_SYSTEM_TITLE} />
+    <Flex flexDirection={'column'} h={'100%'} data-testid="chat-chat-team-app-index-flex-1">
+      <NextHead
+        title={feConfigs?.systemTitle || DEFAULT_SYSTEM_TITLE}
+        data-testid="chat-chat-team-app-index-next-head-1"
+      />
 
       {!isPc && (
         <Flex
@@ -68,6 +71,7 @@ const MyApps = () => {
           alignItems={'center'}
           pr={2}
           justifyContent={'space-between'}
+          data-testid="chat-chat-team-app-index-flex-2"
         >
           <MyIcon
             ml={3}
@@ -75,13 +79,15 @@ const MyApps = () => {
             color="myGray.500"
             name="core/chat/sidebar/menu"
             onClick={onOpenSlider}
+            data-testid="chat-chat-team-app-index-corechatsidebarme-icon"
           />
 
-          <Box w="70%">
+          <Box w="70%" data-testid="chat-chat-team-app-index-box-1">
             <SearchInput
               onChange={(e) => setSearchKey(e.target.value)}
               placeholder={t('app:search_app')}
               maxLength={30}
+              data-testid="chat-chat-team-app-index-search-1"
             />
           </Box>
 
@@ -89,12 +95,13 @@ const MyApps = () => {
             showList={false}
             showMenu={false}
             menuConfirmButtonText={t('common:core.chat.Confirm to clear history')}
+            data-testid="chat-chat-team-app-index-chatslidermobiledrawer-drawer-1"
           />
         </Flex>
       )}
 
       {paths.length > 0 && (
-        <Box pt={[4, 6]} pl={5}>
+        <Box pt={[4, 6]} pl={5} data-testid="chat-chat-team-app-index-box-2">
           <FolderPath
             paths={paths}
             hoverStyle={{ bg: 'myGray.200' }}
@@ -107,11 +114,12 @@ const MyApps = () => {
                 }
               });
             }}
+            data-testid="chat-chat-team-app-index-folder-path-1"
           />
         </Box>
       )}
 
-      <Flex gap={5} flex={'1 0 0'} h={0}>
+      <Flex gap={5} flex={'1 0 0'} h={0} data-testid="chat-chat-team-app-index-flex-3">
         <Flex
           px={[3, 6]}
           flex={'1 0 0'}
@@ -119,26 +127,43 @@ const MyApps = () => {
           h={'100%'}
           overflowY={'auto'}
           overflowX={'hidden'}
+          data-testid="chat-chat-team-app-index-flex-4"
         >
-          <Flex pt={paths.length > 0 ? 3 : [0, 6]} alignItems={'center'} gap={3}>
+          <Flex
+            pt={paths.length > 0 ? 3 : [0, 6]}
+            alignItems={'center'}
+            gap={3}
+            data-testid="chat-chat-team-app-index-flex-5"
+          >
             {isPc && (
-              <Tabs variant="unstyled" onChange={(index) => setAppType(tabs[index])}>
-                <TabList gap={5}>
+              <Tabs
+                variant="unstyled"
+                onChange={(index) => setAppType(tabs[index])}
+                data-testid="chat-chat-team-app-index-tabs-1"
+              >
+                <TabList gap={5} data-testid="chat-chat-team-app-index-tab-list-1">
                   {tabs.map((item, index) => (
                     <Tab
                       key={item}
                       color={appType === item ? 'primary.700' : 'myGray.500'}
                       fontWeight={500}
                       px={0}
+                      data-testid="chat-chat-team-app-index-tab-1"
                     >
                       {map[item as keyof typeof map]}
                     </Tab>
                   ))}
                 </TabList>
-                <TabIndicator mt="-1.5px" height="2px" bg="primary.600" borderRadius="1px" />
+                <TabIndicator
+                  mt="-1.5px"
+                  height="2px"
+                  bg="primary.600"
+                  borderRadius="1px"
+                  data-testid="chat-chat-team-app-index-tabindicator-tab-1"
+                />
               </Tabs>
             )}
-            <Box flex={1} />
+            <Box flex={1} data-testid="chat-chat-team-app-index-box-3" />
 
             {isPc && (
               <SearchInput
@@ -146,12 +171,17 @@ const MyApps = () => {
                 onChange={(e) => setSearchKey(e.target.value)}
                 placeholder={t('app:search_app')}
                 maxLength={30}
+                data-testid="chat-chat-team-app-index-search-2"
               />
             )}
           </Flex>
 
-          <MyBox flex={'1 0 0'} isLoading={myApps.length === 0 && isFetchingApps}>
-            <List appType={appType} />
+          <MyBox
+            flex={'1 0 0'}
+            isLoading={myApps.length === 0 && isFetchingApps}
+            data-testid="chat-chat-team-app-index-box-1-1"
+          >
+            <List appType={appType} data-testid="chat-chat-team-app-index-list-list-1" />
           </MyBox>
         </Flex>
       </Flex>
@@ -161,8 +191,8 @@ const MyApps = () => {
 
 function ContextRender() {
   return (
-    <AppListContextProvider>
-      <MyApps />
+    <AppListContextProvider data-testid="chat-chat-team-app-index-applistcontextprovider-list-1">
+      <MyApps data-testid="chat-chat-team-app-index-myapps-el-1" />
     </AppListContextProvider>
   );
 }

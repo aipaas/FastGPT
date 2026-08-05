@@ -68,11 +68,31 @@ const TemplateImportModal = ({
       isOpen
       w={'500px'}
       h={'auto'}
+      data-testid="dataset-detail-collection-card-template-import-modal-modal-1"
     >
-      <ModalBody py={6} px={8}>
-        <VStack spacing={3} alignItems="stretch">
-          <Flex justify={'space-between'} align={'center'} fontSize={'sm'} fontWeight={500}>
-            <Box color={'myGray.900'}>{t('dataset:upload_by_template_format')}</Box>
+      <ModalBody
+        py={6}
+        px={8}
+        data-testid="dataset-detail-collection-card-template-import-modal-modal-b"
+      >
+        <VStack
+          spacing={3}
+          alignItems="stretch"
+          data-testid="dataset-detail-collection-card-template-import-modal-vstack-"
+        >
+          <Flex
+            justify={'space-between'}
+            align={'center'}
+            fontSize={'sm'}
+            fontWeight={500}
+            data-testid="dataset-detail-collection-card-template-import-modal-flex-1"
+          >
+            <Box
+              color={'myGray.900'}
+              data-testid="dataset-detail-collection-card-template-import-modal-box-1"
+            >
+              {t('dataset:upload_by_template_format')}
+            </Box>
             <Link
               display={'flex'}
               alignItems={'center'}
@@ -80,8 +100,13 @@ const TemplateImportModal = ({
               href={getDocPath('/docs/introduction/guide/knowledge_base/template/')}
               color="primary.600"
               target="_blank"
+              data-testid="dataset-detail-collection-card-template-import-modal-link-1"
             >
-              <MyIcon name={'book'} w={'18px'} />
+              <MyIcon
+                name={'book'}
+                w={'18px'}
+                data-testid="dataset-detail-collection-card-template-import-modal-icon-1"
+              />
               {t('common:Instructions')}
             </Link>
           </Flex>
@@ -90,8 +115,15 @@ const TemplateImportModal = ({
             variant="whiteBase"
             w={'100%'}
             h={'48px'}
-            leftIcon={<MyIcon name={'common/download'} w={'18px'} />}
+            leftIcon={
+              <MyIcon
+                name={'common/download'}
+                w={'18px'}
+                data-testid="dataset-detail-collection-card-template-import-modal-icon-2"
+              />
+            }
             onClick={handleDownloadTemplate}
+            data-testid="dataset-detail-collection-card-template-import-modal-downloa"
           >
             {t('dataset:download_csv_template')}
           </Button>
@@ -102,14 +134,24 @@ const TemplateImportModal = ({
             selectFiles={selectFiles}
             setSelectFiles={setSelectFiles}
             FileTypeNode={
-              <Box fontSize={'xs'}>
+              <Box
+                fontSize={'xs'}
+                data-testid="dataset-detail-collection-card-template-import-modal-box-2"
+              >
                 <Trans
                   i18nKey="file:template_csv_file_select_tip"
                   values={{
                     fileType: '.csv'
                   }}
                   components={{
-                    highlight: <Box as="span" color="primary.600" fontWeight="medium" />
+                    highlight: (
+                      <Box
+                        as="span"
+                        color="primary.600"
+                        fontWeight="medium"
+                        data-testid="dataset-detail-collection-card-template-import-modal-box-3"
+                      />
+                    )
                   }}
                 />
               </Box>
@@ -118,12 +160,30 @@ const TemplateImportModal = ({
 
           {/* File render */}
           {selectFiles.length > 0 && (
-            <VStack gap={2}>
+            <VStack gap={2} data-testid="dataset-detail-collection-card-template-import-modal-vs-2">
               {selectFiles.map((item, index) => (
-                <HStack key={index} w={'100%'}>
-                  <MyIcon name={item.icon as any} w={'1rem'} />
-                  <Box color={'myGray.900'}>{item.name}</Box>
-                  <Box fontSize={'xs'} color={'myGray.500'} flex={1}>
+                <HStack
+                  key={index}
+                  w={'100%'}
+                  data-testid="dataset-detail-collection-card-template-import-modal-hstack-"
+                >
+                  <MyIcon
+                    name={item.icon as any}
+                    w={'1rem'}
+                    data-testid="dataset-detail-collection-card-template-import-modal-icon-3"
+                  />
+                  <Box
+                    color={'myGray.900'}
+                    data-testid="dataset-detail-collection-card-template-import-modal-box-4"
+                  >
+                    {item.name}
+                  </Box>
+                  <Box
+                    fontSize={'xs'}
+                    color={'myGray.500'}
+                    flex={1}
+                    data-testid="dataset-detail-collection-card-template-import-modal-box-5"
+                  >
                     {item.size}
                   </Box>
                   <MyIconButton
@@ -133,6 +193,7 @@ const TemplateImportModal = ({
                     onClick={() => {
                       setSelectFiles(selectFiles.filter((_, i) => i !== index));
                     }}
+                    data-testid="dataset-detail-collection-card-template-import-modal-delete-"
                   />
                 </HStack>
               ))}
@@ -140,11 +201,21 @@ const TemplateImportModal = ({
           )}
         </VStack>
       </ModalBody>
-      <ModalFooter>
-        <Button isLoading={isImporting} variant="whiteBase" mr={2} onClick={onClose}>
+      <ModalFooter data-testid="dataset-detail-collection-card-template-import-modal-modal-f">
+        <Button
+          isLoading={isImporting}
+          variant="whiteBase"
+          mr={2}
+          onClick={onClose}
+          data-testid="dataset-detail-collection-card-template-import-modal-close-b"
+        >
           {t('common:Close')}
         </Button>
-        <Button onClick={onImport} isDisabled={selectFiles.length === 0 || isImporting}>
+        <Button
+          onClick={onImport}
+          isDisabled={selectFiles.length === 0 || isImporting}
+          data-testid="dataset-detail-collection-card-template-import-modal-import-"
+        >
           {isImporting
             ? percent === 100
               ? t('dataset:data_parsing')

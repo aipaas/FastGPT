@@ -57,11 +57,20 @@ const StandaloneResponseModal = ({
       minW={['90vw', '880px']}
       iconSrc="/imgs/modal/wholeRecord.svg"
       title={<React.Fragment>{t('common:core.chat.response.Complete Response')}</React.Fragment>}
+      data-testid="core-chat-components-standalone-response-modal-modal-1"
     >
       {!!response?.length ? (
-        <ResponseBox response={response} dataId={dataId} chatTime={chatTime} />
+        <ResponseBox
+          response={response}
+          dataId={dataId}
+          chatTime={chatTime}
+          data-testid="core-chat-components-standalone-response-modal-responsebox-b"
+        />
       ) : (
-        <EmptyTip text={t('chat:no_workflow_response')} />
+        <EmptyTip
+          text={t('chat:no_workflow_response')}
+          data-testid="core-chat-components-standalone-response-modal-empty-tip-1"
+        />
       )}
     </MyModal>
   );

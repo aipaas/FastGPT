@@ -322,9 +322,13 @@ const SandboxEditor = ({ appId, chatId, outLinkAuthData }: Props) => {
       if (loadingRoot) return null;
 
       return (
-        <Center h="full" w={'full'}>
-          <VStack spacing={3}>
-            <EmptyTip text={t('chat:sandbox_no_file')} mt={0} />
+        <Center h="full" w={'full'} data-testid="chat-sandbox-editor-editor-center-1">
+          <VStack spacing={3} data-testid="chat-sandbox-editor-editor-vstack-1">
+            <EmptyTip
+              text={t('chat:sandbox_no_file')}
+              mt={0}
+              data-testid="chat-sandbox-editor-editor-empty-tip-1"
+            />
           </VStack>
         </Center>
       );
@@ -344,6 +348,7 @@ const SandboxEditor = ({ appId, chatId, outLinkAuthData }: Props) => {
           toggleDirectory={toggleDirectory}
           downloadingWorkspace={downloadingWorkspace}
           downloadWorkspace={downloadWorkspace}
+          data-testid="chat-sandbox-editor-editor-filetree-el-1"
         />
 
         {/* 右侧: 编辑器区域 */}
@@ -355,6 +360,7 @@ const SandboxEditor = ({ appId, chatId, outLinkAuthData }: Props) => {
           minH={0}
           flexDirection="column"
           bg="myGray.25"
+          data-testid="chat-sandbox-editor-editor-box-1"
         >
           {openedFiles.length > 0 ? (
             <>
@@ -363,6 +369,7 @@ const SandboxEditor = ({ appId, chatId, outLinkAuthData }: Props) => {
                 activeFilePath={activeFilePath}
                 setActiveFilePath={setActiveFilePath}
                 closeFile={closeFile}
+                data-testid="chat-sandbox-editor-editor-filetabs-tab-1"
               />
               <EditorContent
                 activeFile={activeFile}
@@ -378,13 +385,18 @@ const SandboxEditor = ({ appId, chatId, outLinkAuthData }: Props) => {
                 appId={appId}
                 chatId={chatId}
                 outLinkAuthData={outLinkAuthData}
+                data-testid="chat-sandbox-editor-editor-editorcontent-editor-1"
               />
             </>
           ) : (
             filteredTree.length > 0 && (
-              <Center h="full">
-                <VStack spacing={3}>
-                  <EmptyTip text={t('chat:sandbox_select_file_edit')} mt={0} />
+              <Center h="full" data-testid="chat-sandbox-editor-editor-center-2">
+                <VStack spacing={3} data-testid="chat-sandbox-editor-editor-vstack-2">
+                  <EmptyTip
+                    text={t('chat:sandbox_select_file_edit')}
+                    mt={0}
+                    data-testid="chat-sandbox-editor-editor-empty-tip-2"
+                  />
                 </VStack>
               </Center>
             )
@@ -405,6 +417,7 @@ const SandboxEditor = ({ appId, chatId, outLinkAuthData }: Props) => {
       overflow="hidden"
       border="1px solid"
       borderColor="myGray.200"
+      data-testid="chat-sandbox-editor-editor-box-2"
     >
       {renderContent()}
     </MyBox>

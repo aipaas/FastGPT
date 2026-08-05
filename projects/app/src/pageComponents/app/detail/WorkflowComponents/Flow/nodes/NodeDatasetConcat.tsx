@@ -46,7 +46,14 @@ const NodeDatasetConcat = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
     return {
       [NodeInputKeyEnum.datasetMaxTokens]: (item: FlowNodeInputItemType) =>
         llmMaxQuoteContext ? (
-          <Box px={2} bg={'white'} py={2} border={'base'} borderRadius={'md'}>
+          <Box
+            px={2}
+            bg={'white'}
+            py={2}
+            border={'base'}
+            borderRadius={'md'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-dataset-conca"
+          >
             <InputSlider
               min={100}
               max={llmMaxQuoteContext}
@@ -63,6 +70,7 @@ const NodeDatasetConcat = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                   }
                 });
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-node-dataset--2"
             />
           </Box>
         ) : (
@@ -85,19 +93,38 @@ const NodeDatasetConcat = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                 }
               });
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-dataset--3"
           />
         ),
       [NodeInputKeyEnum.datasetQuoteList]: (item: FlowNodeInputItemType) => {
         return (
           <>
-            <HStack className="nodrag" cursor={'default'} position={'relative'}>
-              <HStack spacing={1} position={'relative'} fontWeight={'medium'} color={'myGray.600'}>
-                <Box>{t('common:core.workflow.Dataset quote')}</Box>
+            <HStack
+              className="nodrag"
+              cursor={'default'}
+              position={'relative'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-dataset--4"
+            >
+              <HStack
+                spacing={1}
+                position={'relative'}
+                fontWeight={'medium'}
+                color={'myGray.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-dataset--5"
+              >
+                <Box data-testid="app-detail-workflow-components-flow-nodes-node-dataset--6">
+                  {t('common:core.workflow.Dataset quote')}
+                </Box>
               </HStack>
-              <Box flex={'1 0 0'} />
+              <Box
+                flex={'1 0 0'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-dataset--7"
+              />
               <Button
                 variant={'whiteBase'}
-                leftIcon={<SmallAddIcon />}
+                leftIcon={
+                  <SmallAddIcon data-testid="app-detail-workflow-components-flow-nodes-node-dataset--8" />
+                }
                 iconSpacing={1}
                 size={'sm'}
                 onClick={() => {
@@ -107,14 +134,23 @@ const NodeDatasetConcat = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                     value: getOneQuoteInputTemplate({ index: quoteList.length + 1 })
                   });
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-dataset--9"
               >
                 {t('common:add_new')}
               </Button>
             </HStack>
-            <Box mt={2}>
+            <Box mt={2} data-testid="app-detail-workflow-components-flow-nodes-node-dataset--10">
               {quoteList.map((children) => (
-                <Box key={children.key} _notLast={{ mb: 3 }}>
-                  <VariableSelector nodeId={nodeId} inputChildren={children} />
+                <Box
+                  key={children.key}
+                  _notLast={{ mb: 3 }}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-dataset--11"
+                >
+                  <VariableSelector
+                    nodeId={nodeId}
+                    inputChildren={children}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-dataset--12"
+                  />
                 </Box>
               ))}
             </Box>
@@ -126,14 +162,34 @@ const NodeDatasetConcat = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
 
   const Render = useMemo(() => {
     return (
-      <NodeCard minW={'400px'} selected={selected} {...data}>
-        <Container position={'relative'}>
-          <RenderInput nodeId={nodeId} flowInputList={inputs} CustomComponent={CustomComponent} />
+      <NodeCard
+        minW={'400px'}
+        selected={selected}
+        {...data}
+        data-testid="app-detail-workflow-components-flow-nodes-node-dataset--13"
+      >
+        <Container
+          position={'relative'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-dataset--14"
+        >
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={inputs}
+            CustomComponent={CustomComponent}
+            data-testid="app-detail-workflow-components-flow-nodes-node-dataset--15"
+          />
           {/* {RenderQuoteList} */}
         </Container>
-        <Container>
-          <IOTitle text={t('common:Output')} />
-          <RenderOutput nodeId={nodeId} flowOutputList={outputs} />
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-dataset--16">
+          <IOTitle
+            text={t('common:Output')}
+            data-testid="app-detail-workflow-components-flow-nodes-node-dataset--17"
+          />
+          <RenderOutput
+            nodeId={nodeId}
+            flowOutputList={outputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-dataset--18"
+          />
         </Container>
       </NodeCard>
     );
@@ -185,10 +241,23 @@ const VariableSelector = ({
 
   return (
     <>
-      <Flex alignItems={'center'} mb={1}>
-        <FormLabel required={inputChildren.required}>{t(inputChildren.label as any)}</FormLabel>
+      <Flex
+        alignItems={'center'}
+        mb={1}
+        data-testid="app-detail-workflow-components-flow-nodes-node-dataset--19"
+      >
+        <FormLabel
+          required={inputChildren.required}
+          data-testid="app-detail-workflow-components-flow-nodes-node-dataset--20"
+        >
+          {t(inputChildren.label as any)}
+        </FormLabel>
         {/* value */}
-        <ValueTypeLabel valueType={inputChildren.valueType} valueDesc={inputChildren.valueDesc} />
+        <ValueTypeLabel
+          valueType={inputChildren.valueType}
+          valueDesc={inputChildren.valueDesc}
+          data-testid="app-detail-workflow-components-flow-nodes-node-dataset--21"
+        />
 
         <MyIcon
           className="delete"
@@ -199,6 +268,7 @@ const VariableSelector = ({
           ml={2}
           _hover={{ color: 'red.600' }}
           onClick={onDel}
+          data-testid="app-detail-workflow-components-flow-nodes-node-dataset--22"
         />
       </Flex>
       <ReferSelector
@@ -210,6 +280,7 @@ const VariableSelector = ({
         value={inputChildren.value}
         onSelect={onSelect}
         isArray={false}
+        data-testid="app-detail-workflow-components-flow-nodes-node-dataset--23"
       />
     </>
   );

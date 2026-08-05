@@ -43,6 +43,7 @@ const Edit = ({
       gap={1}
       borderRadius={'lg'}
       overflowY={['auto', 'unset']}
+      data-testid="app-detail-smart-customer-service-edit-box-1"
     >
       {renderEdit && (
         <Flex
@@ -53,23 +54,39 @@ const Edit = ({
           flex={'1'}
           mb={3}
           flexDirection={'column'}
+          data-testid="app-detail-smart-customer-service-edit-flex-1"
         >
-          <Box {...cardStyles} boxShadow={'2'}>
-            <AssistantCard />
+          <Box
+            {...cardStyles}
+            boxShadow={'2'}
+            data-testid="app-detail-smart-customer-service-edit-box-2"
+          >
+            <AssistantCard data-testid="app-detail-smart-customer-service-edit-assistantcard-card" />
           </Box>
 
-          <Box mt={4} {...cardStyles} boxShadow={'3.5'} flex={1}>
-            <EditForm appForm={appForm} setAppForm={setAppForm} />
+          <Box
+            mt={4}
+            {...cardStyles}
+            boxShadow={'3.5'}
+            flex={1}
+            data-testid="app-detail-smart-customer-service-edit-box-3"
+          >
+            <EditForm
+              appForm={appForm}
+              setAppForm={setAppForm}
+              data-testid="app-detail-smart-customer-service-edit-editform-form-1"
+            />
           </Box>
         </Flex>
       )}
       {isPc && (
-        <Box flex={'2 0 0'} w={0} mb={3}>
+        <Box flex={'2 0 0'} w={0} mb={3} data-testid="app-detail-smart-customer-service-edit-box-4">
           <ChatTest
             appForm={appForm}
             setRenderEdit={setRenderEdit}
             form2WorkflowFn={assistantForm2Workflow}
             debuggerMode={true}
+            data-testid="app-detail-smart-customer-service-edit-chattest-el-1"
           />
         </Box>
       )}

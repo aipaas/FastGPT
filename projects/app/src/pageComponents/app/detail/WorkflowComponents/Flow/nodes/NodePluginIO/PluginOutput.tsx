@@ -47,27 +47,53 @@ const NodePluginOutput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
         delete: true
       }}
       {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-153"
     >
-      <Container mt={1}>
-        <Flex className="nodrag" cursor={'default'} alignItems={'center'} position={'relative'}>
-          <IOTitle mb={0} text={t('common:core.workflow.Custom outputs')}></IOTitle>
-          <Box flex={'1 0 0'} />
+      <Container mt={1} data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-155">
+        <Flex
+          className="nodrag"
+          cursor={'default'}
+          alignItems={'center'}
+          position={'relative'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-157"
+        >
+          <IOTitle
+            mb={0}
+            text={t('common:core.workflow.Custom outputs')}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-159"
+          ></IOTitle>
+          <Box
+            flex={'1 0 0'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-161"
+          />
           <Button
             variant={'whitePrimary'}
-            leftIcon={<SmallAddIcon />}
+            leftIcon={
+              <SmallAddIcon data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-163" />
+            }
             iconSpacing={1}
             size={'sm'}
             onClick={() => setEditField(defaultOutput)}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-165"
           >
             {t('common:add_new')}
           </Button>
         </Flex>
 
         {/* render input */}
-        <Box mt={2}>
+        <Box mt={2} data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-167">
           {inputs.map((input) => (
-            <Box key={input.key} _notLast={{ mb: 3 }}>
-              <Reference nodeId={nodeId} keys={inputs.map((input) => input.key)} input={input} />
+            <Box
+              key={input.key}
+              _notLast={{ mb: 3 }}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-169"
+            >
+              <Reference
+                nodeId={nodeId}
+                keys={inputs.map((input) => input.key)}
+                input={input}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-171"
+              />
             </Box>
           ))}
         </Box>
@@ -85,6 +111,7 @@ const NodePluginOutput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               value: data
             });
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-173"
         />
       )}
     </NodeCard>
@@ -152,12 +179,32 @@ function Reference({
 
   return (
     <>
-      <Flex alignItems={'center'} justify={'space-between'} mb={1}>
-        <Flex>
-          <FormLabel required={input.required}>{input.label}</FormLabel>
-          {input.description && <QuestionTip ml={0.5} label={input.description}></QuestionTip>}
+      <Flex
+        alignItems={'center'}
+        justify={'space-between'}
+        mb={1}
+        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-174"
+      >
+        <Flex data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-175">
+          <FormLabel
+            required={input.required}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-176"
+          >
+            {input.label}
+          </FormLabel>
+          {input.description && (
+            <QuestionTip
+              ml={0.5}
+              label={input.description}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-177"
+            ></QuestionTip>
+          )}
           {/* value */}
-          <ValueTypeLabel valueType={input.valueType} valueDesc={input.valueDesc} />
+          <ValueTypeLabel
+            valueType={input.valueType}
+            valueDesc={input.valueDesc}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-178"
+          />
 
           <MyIconButton
             icon={'common/settingLight'}
@@ -167,17 +214,19 @@ function Reference({
             hoverBg="primary.50"
             hoverColor="primary.500"
             onClick={() => setEditField(input)}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-179"
           />
 
           <PopoverConfirm
             Trigger={
-              <Box ml={1}>
+              <Box ml={1} data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-180">
                 <MyIconButton
                   icon="delete"
                   color={'myGray.600'}
                   hoverBg="red.50"
                   size={'14px'}
                   hoverColor="red.600"
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-181"
                 />
               </Box>
             }
@@ -187,7 +236,10 @@ function Reference({
             onConfirm={onDel}
           />
         </Flex>
-        <MyTooltip label={t('workflow:plugin_output_tool')}>
+        <MyTooltip
+          label={t('workflow:plugin_output_tool')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-182"
+        >
           <MyIcon
             name={
               input.isToolOutput !== false
@@ -200,6 +252,7 @@ function Reference({
             mr={2}
             _hover={{ color: 'red.600' }}
             onClick={() => setEditField(input)}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-183"
           />
         </MyTooltip>
       </Flex>
@@ -209,6 +262,7 @@ function Reference({
         value={input.value}
         onSelect={onSelect}
         isArray={input.valueType?.includes('array')}
+        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-184"
       />
 
       {!!editField && (
@@ -218,6 +272,7 @@ function Reference({
           keys={keys}
           onClose={() => setEditField(undefined)}
           onSubmit={onUpdateField}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-185"
         />
       )}
     </>

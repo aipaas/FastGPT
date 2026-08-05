@@ -204,14 +204,20 @@ const Header = ({
   });
 
   return (
-    <Box h={'64px'}>
+    <Box h={'64px'} data-testid="app-detail-edit-form-component-header-box-1">
       {!isPc && (
-        <Flex justifyContent={'center'}>
-          <RouteTab />
+        <Flex justifyContent={'center'} data-testid="app-detail-edit-form-component-header-flex-1">
+          <RouteTab data-testid="app-detail-edit-form-component-header-routetab-tab-1" />
         </Flex>
       )}
-      <Flex w={'full'} alignItems={'center'} position={'relative'} h={'full'}>
-        <Box flex={'1'}>
+      <Flex
+        w={'full'}
+        alignItems={'center'}
+        position={'relative'}
+        h={'full'}
+        data-testid="app-detail-edit-form-component-header-flex-2"
+      >
+        <Box flex={'1'} data-testid="app-detail-edit-form-component-header-box-2">
           <FolderPath
             rootName={t('common:back')}
             paths={paths}
@@ -219,15 +225,21 @@ const Header = ({
             hoverStyle={{ bg: 'rgba(50, 136, 250, 0.06)' }}
             onClick={onClickRoute}
             fontSize={'14px'}
+            data-testid="app-detail-edit-form-component-header-folder-path-1"
           />
         </Box>
         {isPc && (
-          <Box position={'absolute'} left={'50%'} transform={'translateX(-50%)'}>
-            <RouteTab />
+          <Box
+            position={'absolute'}
+            left={'50%'}
+            transform={'translateX(-50%)'}
+            data-testid="app-detail-edit-form-component-header-box-3"
+          >
+            <RouteTab data-testid="app-detail-edit-form-component-header-routetab-tab-2" />
           </Box>
         )}
         {currentTab === TabEnum.appEdit && (
-          <Flex alignItems={'center'}>
+          <Flex alignItems={'center'} data-testid="app-detail-edit-form-component-header-flex-3">
             {!isShowHistories && (
               <>
                 {isPc && (
@@ -239,6 +251,7 @@ const Header = ({
                         ? publishStatusStyle.published.colorSchema
                         : publishStatusStyle.unPublish.colorSchema
                     }
+                    data-testid="app-detail-edit-form-component-header-tag-1"
                   >
                     {t(
                       isSaved
@@ -248,16 +261,26 @@ const Header = ({
                   </MyTag>
                 )}
 
-                <MyTooltip label={t('app:version_history')}>
+                <MyTooltip
+                  label={t('app:version_history')}
+                  data-testid="app-detail-edit-form-component-header-tooltip-1"
+                >
                   <IconButton
                     mx={3}
-                    icon={<MyIcon name={'history'} w={'18px'} />}
+                    icon={
+                      <MyIcon
+                        name={'history'}
+                        w={'18px'}
+                        data-testid="app-detail-edit-form-component-header-icon-1"
+                      />
+                    }
                     aria-label={t('app:version_history')}
                     size={'sm'}
                     w={'34px'}
                     h={'34px'}
                     variant={'whitePrimary'}
                     onClick={setIsShowHistories}
+                    data-testid="app-detail-edit-form-component-header-set-is-show-histories-"
                   />
                 </MyTooltip>
                 <SaveButton
@@ -280,6 +303,7 @@ const Header = ({
                     }
                     return !checkResults;
                   }}
+                  data-testid="app-detail-edit-form-component-header-savebutton-btn-1"
                 />
               </>
             )}

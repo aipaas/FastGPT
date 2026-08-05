@@ -96,6 +96,7 @@ export const WorkflowModalProvider = ({ children }: { children: React.ReactNode 
         onClose={onCloseTest}
         chatId={chatId}
         debuggerMode={true}
+        data-testid="app-detail-workflow-components-context-workflow-modal-contex"
       />
     </WorkflowModalContext.Provider>
   );

@@ -55,11 +55,23 @@ const FAQ = () => {
       flexDirection={'column'}
       alignItems={'center'}
       position={'relative'}
+      data-testid="price-faq-flex-1"
     >
-      <Box fontWeight={'bold'} fontSize={['24px', '36px']} color={'myGray.900'}>
+      <Box
+        fontWeight={'bold'}
+        fontSize={['24px', '36px']}
+        color={'myGray.900'}
+        data-testid="price-faq-box-1"
+      >
         {t('common:support.wallet.subscription.FAQ')}
       </Box>
-      <Grid mt={12} gridTemplateColumns={['1fr', '1fr 1fr']} gap={4} w={'100%'}>
+      <Grid
+        mt={12}
+        gridTemplateColumns={['1fr', '1fr 1fr']}
+        gap={4}
+        w={'100%'}
+        data-testid="price-faq-grid-1"
+      >
         {faqs.map((item, i) => (
           <Box
             key={i}
@@ -72,11 +84,12 @@ const FAQ = () => {
             _hover={{
               borderColor: 'primary.300'
             }}
+            data-testid="price-faq-box-2"
           >
-            <Box fontWeight={'bold'} pb={3} color={'myGray.900'}>
+            <Box fontWeight={'bold'} pb={3} color={'myGray.900'} data-testid="price-faq-box-3">
               {item.title}
             </Box>
-            <Box fontSize={'sm'} color={'myGray.600'}>
+            <Box fontSize={'sm'} color={'myGray.600'} data-testid="price-faq-box-4">
               {item.desc}
             </Box>
           </Box>

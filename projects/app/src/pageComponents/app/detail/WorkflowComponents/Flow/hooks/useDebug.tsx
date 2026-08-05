@@ -271,8 +271,14 @@ export const useDebug = () => {
         title={t('workflow:debug_test')}
         maxW={['90vw', '40vw']}
         px={0}
+        data-testid="app-detail-workflow-components-flow-hooks-use-debug-myrightd"
       >
-        <Box flex={'1 0 0'} overflow={'auto'} px={6}>
+        <Box
+          flex={'1 0 0'}
+          overflow={'auto'}
+          px={6}
+          data-testid="app-detail-workflow-components-flow-hooks-use-debug-box-1"
+        >
           {(variables.length > 0 || entryPoints.length > 0) && (
             <LightRowTabs<TabEnum>
               gap={3}
@@ -292,7 +298,10 @@ export const useDebug = () => {
               onChange={setCurrentTab}
             />
           )}
-          <Box display={currentTab === TabEnum.node ? 'block' : 'none'}>
+          <Box
+            display={currentTab === TabEnum.node ? 'block' : 'none'}
+            data-testid="app-detail-workflow-components-flow-hooks-use-debug-box-2"
+          >
             {renderInputs.map((item) => {
               if (item.key === NodeInputKeyEnum.fileUrlList) {
                 return (
@@ -305,6 +314,7 @@ export const useDebug = () => {
                     fileSelectConfig={
                       appDetail.chatConfig?.fileSelectConfig ?? defaultAppSelectFileConfig
                     }
+                    data-testid="app-detail-workflow-components-flow-hooks-use-debug-debugfil"
                   />
                 );
               }
@@ -319,11 +329,15 @@ export const useDebug = () => {
                   form={variablesForm}
                   fieldName={`nodeVariables.${item.key}`}
                   bg={'myGray.50'}
+                  data-testid="app-detail-workflow-components-flow-hooks-use-debug-labeland"
                 />
               );
             })}
           </Box>
-          <Box display={currentTab === TabEnum.global ? 'block' : 'none'}>
+          <Box
+            display={currentTab === TabEnum.global ? 'block' : 'none'}
+            data-testid="app-detail-workflow-components-flow-hooks-use-debug-box-3"
+          >
             {customVar.map((item) => (
               <LabelAndFormRender
                 {...item}
@@ -335,6 +349,7 @@ export const useDebug = () => {
                 form={variablesForm}
                 fieldName={`variables.${item.key}`}
                 bg={'myGray.50'}
+                data-testid="app-detail-workflow-components-flow-hooks-use-debug-lab-2"
               />
             ))}
             {internalVar.map((item) => (
@@ -348,6 +363,7 @@ export const useDebug = () => {
                 form={variablesForm}
                 fieldName={`variables.${item.key}`}
                 bg={'myGray.50'}
+                data-testid="app-detail-workflow-components-flow-hooks-use-debug-lab-3"
               />
             ))}
             {filteredVar.map((item) => (
@@ -361,10 +377,14 @@ export const useDebug = () => {
                 form={variablesForm}
                 fieldName={`variables.${item.key}`}
                 bg={'myGray.50'}
+                data-testid="app-detail-workflow-components-flow-hooks-use-debug-lab-4"
               />
             ))}
           </Box>
-          <Box display={currentTab === TabEnum.entryPoint ? 'block' : 'none'}>
+          <Box
+            display={currentTab === TabEnum.entryPoint ? 'block' : 'none'}
+            data-testid="app-detail-workflow-components-flow-hooks-use-debug-box-4"
+          >
             <LabelAndFormRender
               label={t('workflow:entry_point')}
               required={false}
@@ -373,14 +393,21 @@ export const useDebug = () => {
               form={variablesForm}
               fieldName={`variables.${ENTRY_POINT_VARIABLE_KEY}`}
               bg={'myGray.50'}
+              data-testid="app-detail-workflow-components-flow-hooks-use-debug-lab-5"
             />
           </Box>
         </Box>
-        <Flex py={2} justifyContent={'flex-end'} px={6}>
+        <Flex
+          py={2}
+          justifyContent={'flex-end'}
+          px={6}
+          data-testid="app-detail-workflow-components-flow-hooks-use-debug-flex-1"
+        >
           <Button
             isDisabled={debugUploading}
             isLoading={debugUploading}
             onClick={handleSubmit(onClickRun, onCheckRunError)}
+            data-testid="app-detail-workflow-components-flow-hooks-use-debug-submit-b"
           >
             {t('common:Run')}
           </Button>

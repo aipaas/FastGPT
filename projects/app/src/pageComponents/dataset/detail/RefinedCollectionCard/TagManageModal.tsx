@@ -124,17 +124,32 @@ const TagManageModal = ({ onClose }: { onClose: (refresh?: boolean) => void }) =
         isOpen
         onClose={onClose}
         title={
-          <Flex align={'center'}>
+          <Flex
+            align={'center'}
+            data-testid="dataset-detail-refined-collection-card-tag-manage-modal-flex"
+          >
             {t('dataset:tag.manage')}
-            <QuestionTip label={t('dataset:tag.manage_tip')} ml={3} />
+            <QuestionTip
+              label={t('dataset:tag.manage_tip')}
+              ml={3}
+              data-testid="dataset-detail-refined-collection-card-tag-manage-modal-ques"
+            />
           </Flex>
         }
         w={'600px'}
         h={'600px'}
         closeOnOverlayClick={false}
+        data-testid="dataset-detail-refined-collection-card-tag-manage-modal-moda"
       >
         <>
-          <Box flex={'1 0 0'} overflow={'auto'} p={8} display={'flex'} flexDirection={'column'}>
+          <Box
+            flex={'1 0 0'}
+            overflow={'auto'}
+            p={8}
+            display={'flex'}
+            flexDirection={'column'}
+            data-testid="dataset-detail-refined-collection-card-tag-manage-modal-box-"
+          >
             {!hasTagRows && (
               <Box
                 fontSize={'12px'}
@@ -142,16 +157,18 @@ const TagManageModal = ({ onClose }: { onClose: (refresh?: boolean) => void }) =
                 lineHeight={'16px'}
                 color={'#666666'}
                 mb={1}
+                data-testid="dataset-detail-refined-collection-card-tag-manage-modal-2"
               >
                 {t('dataset:tag.manage_desc')}
               </Box>
             )}
             {hasTagRows && (
-              <Box mb={1}>
+              <Box mb={1} data-testid="dataset-detail-refined-collection-card-tag-manage-modal-3">
                 {displayedTags.map((item, index) => (
                   <Box
                     key={item._id}
                     mb={index < displayedTags.length - 1 || pendingNewTags.length > 0 ? 1 : 0}
+                    data-testid="dataset-detail-refined-collection-card-tag-manage-modal-4"
                   >
                     <TagRow
                       tag={item.tag}
@@ -163,11 +180,16 @@ const TagManageModal = ({ onClose }: { onClose: (refresh?: boolean) => void }) =
                           onConfirm: () => setDeletedTagIds((prev) => new Set([...prev, item._id]))
                         })()
                       }
+                      data-testid="dataset-detail-refined-collection-card-tag-manage-modal-tagr"
                     />
                   </Box>
                 ))}
                 {pendingNewTags.map((pt, index) => (
-                  <Box key={pt.id} mb={index < pendingNewTags.length - 1 ? 1 : 0}>
+                  <Box
+                    key={pt.id}
+                    mb={index < pendingNewTags.length - 1 ? 1 : 0}
+                    data-testid="dataset-detail-refined-collection-card-tag-manage-modal-5"
+                  >
                     <TagRow
                       tag={pt.tag}
                       tagType={pt.tagType}
@@ -191,6 +213,7 @@ const TagManageModal = ({ onClose }: { onClose: (refresh?: boolean) => void }) =
                       onDelete={() =>
                         setPendingNewTags((prev) => prev.filter((item) => item.id !== pt.id))
                       }
+                      data-testid="dataset-detail-refined-collection-card-tag-manage-modal-7"
                     />
                   </Box>
                 ))}
@@ -201,28 +224,46 @@ const TagManageModal = ({ onClose }: { onClose: (refresh?: boolean) => void }) =
               py={2}
               onClick={addTagRow}
               leftIcon={
-                <MyIcon name={'common/addLight' as any} w="16px" color="#1770E6" mt="2px" />
+                <MyIcon
+                  name={'common/addLight' as any}
+                  w="16px"
+                  color="#1770E6"
+                  mt="2px"
+                  data-testid="dataset-detail-refined-collection-card-tag-manage-modal-icon"
+                />
               }
               iconSpacing="4px"
               fontSize="12px"
               color="#156AD9"
               fontWeight="normal"
               alignSelf="flex-start"
+              data-testid="dataset-detail-refined-collection-card-tag-manage-modal-add-"
             >
               {t('dataset:tag.add_tag')}
             </Button>
           </Box>
-          <ModalFooter gap={3}>
-            <Button variant={'whiteBase'} onClick={() => onClose()}>
+          <ModalFooter
+            gap={3}
+            data-testid="dataset-detail-refined-collection-card-tag-manage-modal-8"
+          >
+            <Button
+              variant={'whiteBase'}
+              onClick={() => onClose()}
+              data-testid="dataset-detail-refined-collection-card-tag-manage-modal-btn-"
+            >
               {t('common:Cancel')}
             </Button>
-            <Button isLoading={loading} onClick={() => onConfirmSave().catch(() => {})}>
+            <Button
+              isLoading={loading}
+              onClick={() => onConfirmSave().catch(() => {})}
+              data-testid="dataset-detail-refined-collection-card-tag-manage-modal-9"
+            >
               {t('common:Confirm')}
             </Button>
           </ModalFooter>
         </>
       </MyModal>
-      <DeleteConfirmModal />
+      <DeleteConfirmModal data-testid="dataset-detail-refined-collection-card-tag-manage-modal-dele" />
     </>
   );
 };
@@ -252,13 +293,18 @@ const TagRow = ({
 }: TagRowProps) => {
   const { t } = useTranslation();
   return (
-    <Flex gap={2} align={'center'}>
+    <Flex
+      gap={2}
+      align={'center'}
+      data-testid="dataset-detail-refined-collection-card-tag-manage-modal-10"
+    >
       <Input
         value={tag}
         flex={'1'}
         onChange={(e) => onTagChange?.(e.target.value)}
         placeholder={t('dataset:tag.tag_name')}
         borderColor={isDuplicate ? 'red.500' : undefined}
+        data-testid="dataset-detail-refined-collection-card-tag-manage-modal-inpu"
       />
       <MySelect
         w={'130px'}
@@ -266,8 +312,15 @@ const TagRow = ({
         list={tagTypeOptions}
         onChange={(val) => onTagTypeChange?.(val)}
         isDisabled={!isEditable}
+        data-testid="dataset-detail-refined-collection-card-tag-manage-modal-sele"
       />
-      <MyIconButton icon="delete" hoverColor="red.500" hoverBg="red.50" onClick={onDelete} />
+      <MyIconButton
+        icon="delete"
+        hoverColor="red.500"
+        hoverBg="red.50"
+        onClick={onDelete}
+        data-testid="dataset-detail-refined-collection-card-tag-manage-modal-6"
+      />
     </Flex>
   );
 };

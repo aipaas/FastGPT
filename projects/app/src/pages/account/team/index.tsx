@@ -80,6 +80,7 @@ const Team = () => {
         ]}
         px={'1rem'}
         value={teamTab}
+        testIdPrefix="team-tab"
         onChange={(e) => {
           if (e === TeamTabEnum.audit && planContent && !planContent?.auditLogStoreDuration) {
             toast({
@@ -95,14 +96,15 @@ const Team = () => {
             }
           });
         }}
+        data-testid="account-team-index-row-tabs-1"
       />
     ),
     [planContent, router, t, teamTab, toast]
   );
 
   return (
-    <AccountContainer>
-      <Flex h={'100%'} flexDirection={'column'}>
+    <AccountContainer data-testid="account-team-index-accountcontainer-container-1">
+      <Flex h={'100%'} flexDirection={'column'} data-testid="account-team-index-flex-1">
         {/* header */}
         <Flex
           w={'100%'}
@@ -115,17 +117,39 @@ const Team = () => {
           align={'center'}
           gap={6}
           justify={'space-between'}
+          data-testid="account-team-index-flex-2"
         >
-          <Flex align={'center'}>
-            <Flex gap={2} color={'myGray.900'} alignItems={'center'}>
-              <Icon name="support/user/usersLight" w={'1.25rem'} h={'1.25rem'} />
-              <Box fontSize={'1rem'}>{t('common:team')}</Box>
+          <Flex align={'center'} data-testid="account-team-index-flex-3">
+            <Flex
+              gap={2}
+              color={'myGray.900'}
+              alignItems={'center'}
+              data-testid="account-team-index-flex-4"
+            >
+              <Icon
+                name="support/user/usersLight"
+                w={'1.25rem'}
+                h={'1.25rem'}
+                data-testid="account-team-index-supportuserusers-li-icon"
+              />
+              <Box fontSize={'1rem'} data-testid="account-team-index-box-1">
+                {t('common:team')}
+              </Box>
             </Flex>
-            <Flex align={'center'} ml={6}>
-              <TeamSelector height={'28px'} />
+            <Flex align={'center'} ml={6} data-testid="account-team-index-flex-5">
+              <TeamSelector
+                height={'28px'}
+                data-testid="account-team-index-teamselector-select-1"
+              />
             </Flex>
             {userInfo?.team?.role === TeamMemberRoleEnum.owner && (
-              <Flex align={'center'} justify={'center'} ml={2} p={'0.44rem'}>
+              <Flex
+                align={'center'}
+                justify={'center'}
+                ml={2}
+                p={'0.44rem'}
+                data-testid="account-team-index-flex-6"
+              >
                 <MyIcon
                   name="edit"
                   w="18px"
@@ -142,6 +166,7 @@ const Team = () => {
                       notificationAccount: userInfo.team.notificationAccount
                     });
                   }}
+                  data-testid="account-team-index-edit-icon"
                 />
               </Flex>
             )}
@@ -156,6 +181,7 @@ const Team = () => {
             fontSize={'0.75rem'}
             borderRadius={'1.25rem'}
             bg={'myGray.150'}
+            data-testid="account-team-index-box-2"
           >
             {t('account_team:total_team_members', { amount: teamSize })}
           </Box>
@@ -169,15 +195,31 @@ const Team = () => {
           display={'flex'}
           flexDirection={'column'}
           overflow={'auto'}
+          data-testid="account-team-index-box-3"
         >
-          {teamTab === TeamTabEnum.member && <MemberTable Tabs={Tabs} />}
-          {teamTab === TeamTabEnum.org && <OrgManage Tabs={Tabs} />}
-          {teamTab === TeamTabEnum.group && <GroupManage Tabs={Tabs} />}
-          {teamTab === TeamTabEnum.permission && <PermissionManage Tabs={Tabs} />}
-          {teamTab === TeamTabEnum.audit && <AuditLog Tabs={Tabs} />}
+          {teamTab === TeamTabEnum.member && (
+            <MemberTable Tabs={Tabs} data-testid="account-team-index-membertable-tab-1" />
+          )}
+          {teamTab === TeamTabEnum.org && (
+            <OrgManage Tabs={Tabs} data-testid="account-team-index-orgmanage-el-1" />
+          )}
+          {teamTab === TeamTabEnum.group && (
+            <GroupManage Tabs={Tabs} data-testid="account-team-index-groupmanage-group-1" />
+          )}
+          {teamTab === TeamTabEnum.permission && (
+            <PermissionManage Tabs={Tabs} data-testid="account-team-index-permissionmanage-el-1" />
+          )}
+          {teamTab === TeamTabEnum.audit && (
+            <AuditLog Tabs={Tabs} data-testid="account-team-index-auditlog-el-1" />
+          )}
         </Box>
       </Flex>
-      {invitelinkid && <HandleInviteModal invitelinkid={invitelinkid} />}
+      {invitelinkid && (
+        <HandleInviteModal
+          invitelinkid={invitelinkid}
+          data-testid="account-team-index-handleinvitemodal-modal-1"
+        />
+      )}
     </AccountContainer>
   );
 };
@@ -194,8 +236,8 @@ const Render = () => {
   const { userInfo } = useUserStore();
 
   return !!userInfo?.team ? (
-    <TeamModalContextProvider>
-      <Team />
+    <TeamModalContextProvider data-testid="account-team-index-teammodalcontextprovider-modal-1">
+      <Team data-testid="account-team-index-team-el-1" />
     </TeamModalContextProvider>
   ) : null;
 };

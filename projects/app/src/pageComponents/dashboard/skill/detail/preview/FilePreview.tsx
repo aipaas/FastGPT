@@ -18,7 +18,15 @@ const FilePreview = ({
   if (fileList.length === 0) return null;
 
   return (
-    <Flex overflow={'visible'} wrap={'wrap'} pt={3} userSelect={'none'} mb={2} gap={'6px'}>
+    <Flex
+      overflow={'visible'}
+      wrap={'wrap'}
+      pt={3}
+      userSelect={'none'}
+      mb={2}
+      gap={'6px'}
+      data-testid="dashboard-skill-detail-preview-file-preview-flex-1"
+    >
       {fileList.map((item, index) => {
         const isFile = item.type === ChatFileTypeEnum.file;
         const isImage = item.type === ChatFileTypeEnum.image;
@@ -30,6 +38,7 @@ const FilePreview = ({
             maxW={isFile ? 56 : 14}
             w={isFile ? 'calc(50% - 3px)' : '12.5%'}
             aspectRatio={isFile ? 4 : 1}
+            data-testid="dashboard-skill-detail-preview-file-preview-box-1"
           >
             <Box
               border={'sm'}
@@ -43,6 +52,7 @@ const FilePreview = ({
               h={'full'}
               alignItems={'center'}
               pl={isFile ? 1 : 0}
+              data-testid="dashboard-skill-detail-preview-file-preview-box-1-1"
             >
               {removeFiles && (
                 <MyIcon
@@ -61,6 +71,7 @@ const FilePreview = ({
                   className="close-icon"
                   display={['', 'none']}
                   zIndex={10}
+                  data-testid="dashboard-skill-detail-preview-file-preview-icon-1"
                 />
               )}
               {isImage && (
@@ -71,12 +82,28 @@ const FilePreview = ({
                   h={'full'}
                   borderRadius={'md'}
                   objectFit={'contain'}
+                  data-testid="dashboard-skill-detail-preview-file-preview-image-1"
                 />
               )}
               {isFile && (
-                <HStack alignItems={'center'} h={'full'}>
-                  <MyIcon name={icon as any} w={'2rem'} h={'2rem'} />
-                  <Box flex={'1 0 0'} pr={2} className="textEllipsis" fontSize={'xs'}>
+                <HStack
+                  alignItems={'center'}
+                  h={'full'}
+                  data-testid="dashboard-skill-detail-preview-file-preview-hstack-1"
+                >
+                  <MyIcon
+                    name={icon as any}
+                    w={'2rem'}
+                    h={'2rem'}
+                    data-testid="dashboard-skill-detail-preview-file-preview-icon-2"
+                  />
+                  <Box
+                    flex={'1 0 0'}
+                    pr={2}
+                    className="textEllipsis"
+                    fontSize={'xs'}
+                    data-testid="dashboard-skill-detail-preview-file-preview-box-2"
+                  >
                     {item.name}
                   </Box>
                 </HStack>
@@ -88,12 +115,14 @@ const FilePreview = ({
                   bg="rgba(255,255,255,0.4)"
                   alignItems="center"
                   justifyContent="center"
+                  data-testid="dashboard-skill-detail-preview-file-preview-flex-2"
                 >
                   <CircularProgress
                     value={item.process}
                     color="primary.600"
                     bg={'white'}
                     size={'30px'}
+                    data-testid="dashboard-skill-detail-preview-file-preview-circularprogress"
                   />
                 </Flex>
               )}

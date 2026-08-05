@@ -159,55 +159,100 @@ const TagFilterSection = ({
   };
 
   return (
-    <Accordion allowToggle defaultIndex={[]}>
-      <AccordionItem border="none">
-        <AccordionButton _hover={{}} px={0}>
+    <Accordion
+      allowToggle
+      defaultIndex={[]}
+      data-testid="app-detail-smart-customer-service-tag-filter-section-accordi"
+    >
+      <AccordionItem
+        border="none"
+        data-testid="app-detail-smart-customer-service-tag-filter-section-ac-2"
+      >
+        <AccordionButton
+          _hover={{}}
+          px={0}
+          data-testid="app-detail-smart-customer-service-tag-filter-section-ac-3"
+        >
           <Flex
             flex="1"
             color={'myWhite.1000'}
             fontSize={'sm'}
             fontWeight="600"
             alignItems={'center'}
+            data-testid="app-detail-smart-customer-service-tag-filter-section-flex-1"
           >
             {t('workflow:retrieval_filter')}
           </Flex>
-          <AccordionIcon />
+          <AccordionIcon data-testid="app-detail-smart-customer-service-tag-filter-section-ac-4" />
         </AccordionButton>
-        <AccordionPanel pb={4} px={0}>
-          <VStack spacing={3} align="stretch">
+        <AccordionPanel
+          pb={4}
+          px={0}
+          data-testid="app-detail-smart-customer-service-tag-filter-section-ac-5"
+        >
+          <VStack
+            spacing={3}
+            align="stretch"
+            data-testid="app-detail-smart-customer-service-tag-filter-section-vstack-"
+          >
             {/* 权限过滤行 */}
-            <Flex alignItems={'center'} w={'100%'}>
+            <Flex
+              alignItems={'center'}
+              w={'100%'}
+              data-testid="app-detail-smart-customer-service-tag-filter-section-flex-2"
+            >
               <FormLabel
                 display={'flex'}
                 alignItems={'center'}
                 fontSize={'12px'}
                 fontWeight={'500'}
                 minW={'120px'}
+                data-testid="app-detail-smart-customer-service-tag-filter-section-form-la"
               >
                 {t('workflow:permission_filter_label')}
-                <QuestionTip ml={1} label={t('workflow:permission_filter_tooltip')} />
+                <QuestionTip
+                  ml={1}
+                  label={t('workflow:permission_filter_tooltip')}
+                  data-testid="app-detail-smart-customer-service-tag-filter-section-questio"
+                />
               </FormLabel>
               <Switch
                 isChecked={authTmbId}
                 onChange={(e) => onAuthTmbIdChange?.(e.target.checked)}
+                data-testid="app-detail-smart-customer-service-tag-filter-section-switch-"
               />
             </Flex>
             {/* 标签过滤行 */}
-            <Flex alignItems={'center'} w={'100%'}>
+            <Flex
+              alignItems={'center'}
+              w={'100%'}
+              data-testid="app-detail-smart-customer-service-tag-filter-section-flex-3"
+            >
               <FormLabel
                 display={'flex'}
                 alignItems={'center'}
                 fontSize={'12px'}
                 fontWeight={'500'}
                 minW={'120px'}
+                data-testid="app-detail-smart-customer-service-tag-filter-section-fo-2"
               >
                 {t('workflow:tag_filter_label')}
-                <QuestionTip ml={1} label={t('workflow:tag_filter_label_tooltip')} />
+                <QuestionTip
+                  ml={1}
+                  label={t('workflow:tag_filter_label_tooltip')}
+                  data-testid="app-detail-smart-customer-service-tag-filter-section-qu-2"
+                />
               </FormLabel>
-              <Flex flex={1} alignItems={'center'} gap={2}>
+              <Flex
+                flex={1}
+                alignItems={'center'}
+                gap={2}
+                data-testid="app-detail-smart-customer-service-tag-filter-section-flex-4"
+              >
                 <Switch
                   isChecked={mode === 'manual'}
                   onChange={(e) => handleModeChange(e.target.checked ? 'manual' : 'closed')}
+                  data-testid="app-detail-smart-customer-service-tag-filter-section-sw-2"
                 />
                 {mode === 'manual' && (
                   <Flex
@@ -219,9 +264,15 @@ const TagFilterSection = ({
                     _hover={{ bg: 'myGray.200' }}
                     rounded={'md'}
                     onClick={toggleLogic}
+                    data-testid="app-detail-smart-customer-service-tag-filter-section-flex-5"
                   >
                     {logic}
-                    <MyIcon ml={1} boxSize={5} name="change" />
+                    <MyIcon
+                      ml={1}
+                      boxSize={5}
+                      name="change"
+                      data-testid="app-detail-smart-customer-service-tag-filter-section-change-"
+                    />
                   </Flex>
                 )}
                 {unAuthDatasetNames.length > 0 && (
@@ -231,8 +282,14 @@ const TagFilterSection = ({
                         .map((n) => t('common:enum_quote', { name: n }))
                         .join(t('common:comma'))
                     })}
+                    data-testid="app-detail-smart-customer-service-tag-filter-section-tooltip"
                   >
-                    <MyIcon name="common/circleAlert" boxSize={4} color={'orange.400'} />
+                    <MyIcon
+                      name="common/circleAlert"
+                      boxSize={4}
+                      color={'orange.400'}
+                      data-testid="app-detail-smart-customer-service-tag-filter-section-commonc"
+                    />
                   </MyTooltip>
                 )}
               </Flex>
@@ -240,7 +297,7 @@ const TagFilterSection = ({
 
             {/* 条件行列表 */}
             {mode === 'manual' && (
-              <Box>
+              <Box data-testid="app-detail-smart-customer-service-tag-filter-section-box-1">
                 {rows.map((row, index) => {
                   const tagDef = tagMap.get(row.tagId);
                   const tagType = tagDef?.tagType || 'string';
@@ -248,7 +305,13 @@ const TagFilterSection = ({
                   const hideValue = noValueOps.has(row.op);
 
                   return (
-                    <HStack key={index} mb={2} spacing={1} align={'center'}>
+                    <HStack
+                      key={index}
+                      mb={2}
+                      spacing={1}
+                      align={'center'}
+                      data-testid="app-detail-smart-customer-service-tag-filter-section-hstack-"
+                    >
                       {/* 标签选择 */}
                       <MySelect
                         w={'120px'}
@@ -276,6 +339,7 @@ const TagFilterSection = ({
                             valueRef: undefined
                           });
                         }}
+                        data-testid="app-detail-smart-customer-service-tag-filter-section-select-"
                       />
 
                       {/* 操作符 */}
@@ -289,22 +353,29 @@ const TagFilterSection = ({
                         placeholder={t('workflow:tag_filter_select_op')}
                         list={ops.map((op) => ({ label: t(op.labelKey), value: op.value }))}
                         onChange={(val) => updateRow(index, { op: val })}
+                        data-testid="app-detail-smart-customer-service-tag-filter-section-se-2"
                       />
 
                       {/* 值输入区域（无引用模式切换） */}
                       {!hideValue && (
-                        <Box flex={1} minW={0}>
+                        <Box
+                          flex={1}
+                          minW={0}
+                          data-testid="app-detail-smart-customer-service-tag-filter-section-box-2"
+                        >
                           {tagType === 'number' ? (
                             <NumberInput
                               w={'full'}
                               value={row.value}
                               onChange={(v) => updateRow(index, { value: v })}
                               min={undefined}
+                              data-testid="app-detail-smart-customer-service-tag-filter-section-num-inp"
                             >
                               <NumberInputField
                                 h={'32px'}
                                 bg={'white'}
                                 placeholder={t('workflow:tag_filter_value_number')}
+                                data-testid="app-detail-smart-customer-service-tag-filter-section-numberi"
                               />
                             </NumberInput>
                           ) : tagType === 'datetime' ? (
@@ -315,6 +386,7 @@ const TagFilterSection = ({
                               type="datetime-local"
                               value={row.value}
                               onChange={(e) => updateRow(index, { value: e.target.value })}
+                              data-testid="app-detail-smart-customer-service-tag-filter-section-input-1"
                             />
                           ) : (
                             <Input
@@ -324,6 +396,7 @@ const TagFilterSection = ({
                               value={row.value}
                               onChange={(e) => updateRow(index, { value: e.target.value })}
                               placeholder={t('workflow:tag_filter_input_value')}
+                              data-testid="app-detail-smart-customer-service-tag-filter-section-input-2"
                             />
                           )}
                         </Box>
@@ -332,12 +405,19 @@ const TagFilterSection = ({
                       {/* 删除 */}
                       <IconButton
                         aria-label="remove"
-                        icon={<MyIcon name={'delete'} w={'0.85rem'} />}
+                        icon={
+                          <MyIcon
+                            name={'delete'}
+                            w={'0.85rem'}
+                            data-testid="app-detail-smart-customer-service-tag-filter-section-icon-1"
+                          />
+                        }
                         variant={'ghost'}
                         size={'xs'}
                         color={'myGray.500'}
                         _hover={{ color: 'red.500' }}
                         onClick={() => removeRow(index)}
+                        data-testid="app-detail-smart-customer-service-tag-filter-section-remove-"
                       />
                     </HStack>
                   );
@@ -346,23 +426,39 @@ const TagFilterSection = ({
                 {allTags.length > 0 && (
                   <Button
                     variant={'link'}
-                    leftIcon={<MyIcon name={'common/addLight'} boxSize={4} mr={-1} />}
+                    leftIcon={
+                      <MyIcon
+                        name={'common/addLight'}
+                        boxSize={4}
+                        mr={-1}
+                        data-testid="app-detail-smart-customer-service-tag-filter-section-icon-2"
+                      />
+                    }
                     color={'primary.700'}
                     onClick={addRow}
                     mt={rows.length > 0 ? 2 : 0}
+                    data-testid="app-detail-smart-customer-service-tag-filter-section-add-row"
                   >
                     {t('workflow:tag_filter_add_condition')}
                   </Button>
                 )}
 
                 {datasetIds.length === 0 && (
-                  <Box fontSize={'xs'} color={'myGray.400'}>
+                  <Box
+                    fontSize={'xs'}
+                    color={'myGray.400'}
+                    data-testid="app-detail-smart-customer-service-tag-filter-section-box-3"
+                  >
                     {t('workflow:tag_filter_no_dataset')}
                   </Box>
                 )}
 
                 {datasetIds.length > 0 && allTags.length === 0 && (
-                  <Box fontSize={'xs'} color={'myGray.400'}>
+                  <Box
+                    fontSize={'xs'}
+                    color={'myGray.400'}
+                    data-testid="app-detail-smart-customer-service-tag-filter-section-box-4"
+                  >
                     {t('workflow:tag_filter_no_tags')}
                   </Box>
                 )}

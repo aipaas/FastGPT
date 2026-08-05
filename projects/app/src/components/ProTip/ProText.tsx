@@ -38,10 +38,14 @@ const ProText = ({ children, signKey }: { children: React.ReactNode; signKey: st
 
   return feConfigs?.isPlus ? null : (
     <>
-      <Box userSelect={'none'} onClick={() => setIsOpen(true)}>
+      <Box userSelect={'none'} onClick={() => setIsOpen(true)} data-testid="pro-tip-pro-text-box-1">
         {children}
       </Box>
-      <ProModal isOpen={isOpen} onClose={handleClose} />
+      <ProModal
+        isOpen={isOpen}
+        onClose={handleClose}
+        data-testid="pro-tip-pro-text-promodal-modal-1"
+      />
     </>
   );
 };

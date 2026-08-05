@@ -259,7 +259,11 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
   const renderDisplayContent = useMemo(() => {
     if (value?.noKnowledgeBase) {
       return (
-        <Text color="myGray.700" noOfLines={1}>
+        <Text
+          color="myGray.700"
+          noOfLines={1}
+          data-testid="core-chat-chat-container-chat-box-components-files-cascader-"
+        >
           {t('app:files_cascader_no_knowledge_base')}
         </Text>
       );
@@ -275,18 +279,53 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
       });
 
       return (
-        <Flex alignItems="center" flex={1} minW={0}>
+        <Flex
+          alignItems="center"
+          flex={1}
+          minW={0}
+          data-testid="core-chat-chat-container-chat-box-components-files-casc-2"
+        >
           {datasetAvatar && (
-            <Avatar src={datasetAvatar} w="1rem" h="1rem" borderRadius="sm" mr={1} />
+            <Avatar
+              src={datasetAvatar}
+              w="1rem"
+              h="1rem"
+              borderRadius="sm"
+              mr={1}
+              data-testid="core-chat-chat-container-chat-box-components-files-casc-3"
+            />
           )}
-          <Text color="myGray.700" noOfLines={1} mr={1}>
+          <Text
+            color="myGray.700"
+            noOfLines={1}
+            mr={1}
+            data-testid="core-chat-chat-container-chat-box-components-files-casc-4"
+          >
             {value.datasetName}
           </Text>
-          <MyIcon name="common/rightArrowFill" w="12px" h="12px" color="myGray.400" mx={1} />
+          <MyIcon
+            name="common/rightArrowFill"
+            w="12px"
+            h="12px"
+            color="myGray.400"
+            mx={1}
+            data-testid="core-chat-chat-container-chat-box-components-files-casc-5"
+          />
           {collectionIcon && (
-            <Avatar src={collectionIcon as any} w="1rem" h="1rem" borderRadius="sm" mr={1} />
+            <Avatar
+              src={collectionIcon as any}
+              w="1rem"
+              h="1rem"
+              borderRadius="sm"
+              mr={1}
+              data-testid="core-chat-chat-container-chat-box-components-files-casc-6"
+            />
           )}
-          <Text color="myGray.700" noOfLines={1}>
+          <Text
+            color="myGray.700"
+            noOfLines={1}
+            data-testid="core-chat-chat-container-chat-box-components-files-casc-7"
+          >
             {value.collectionName}
           </Text>
         </Flex>
@@ -297,11 +336,25 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
       const datasetAvatar =
         value.datasetAvatar || (value.datasetId ? getDatasetAvatar(value.datasetId) : undefined);
       return (
-        <Flex alignItems="center">
+        <Flex
+          alignItems="center"
+          data-testid="core-chat-chat-container-chat-box-components-files-casc-8"
+        >
           {datasetAvatar && (
-            <Avatar src={datasetAvatar} w="1rem" h="1rem" borderRadius="sm" mr={2} />
+            <Avatar
+              src={datasetAvatar}
+              w="1rem"
+              h="1rem"
+              borderRadius="sm"
+              mr={2}
+              data-testid="core-chat-chat-container-chat-box-components-files-casc-9"
+            />
           )}
-          <Text color="myGray.700" noOfLines={1}>
+          <Text
+            color="myGray.700"
+            noOfLines={1}
+            data-testid="core-chat-chat-container-chat-box-components-files-casc-10"
+          >
             {value.datasetName}
           </Text>
         </Flex>
@@ -309,7 +362,11 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
     }
 
     return (
-      <Text color="myGray.700" noOfLines={1}>
+      <Text
+        color="myGray.700"
+        noOfLines={1}
+        data-testid="core-chat-chat-container-chat-box-components-files-casc-11"
+      >
         {placeholder || t('app:files_cascader_select_knowledge_base')}
       </Text>
     );
@@ -323,7 +380,12 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
       return (
         <>
           {list.map((item) => (
-            <Box key={item.id} _notLast={{ mb: 0.5 }} userSelect={'none'}>
+            <Box
+              key={item.id}
+              _notLast={{ mb: 0.5 }}
+              userSelect={'none'}
+              data-testid="core-chat-chat-container-chat-box-components-files-casc-12"
+            >
               <Flex
                 alignItems={'center'}
                 cursor={'pointer'}
@@ -336,6 +398,7 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
                 }}
                 bg={selectedDatasetId === item.id ? 'primary.50' : 'transparent'}
                 onClick={() => handleDatasetSelect(item)}
+                data-testid="core-chat-chat-container-chat-box-components-files-casc-13"
               >
                 {item.isFolder && (
                   <Flex
@@ -348,6 +411,7 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
                     _hover={{
                       bg: 'rgba(31, 35, 41, 0.08)'
                     }}
+                    data-testid="core-chat-chat-container-chat-box-components-files-casc-14"
                   >
                     <MyIcon
                       name={
@@ -358,6 +422,7 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
                       w={'14px'}
                       color={'myGray.500'}
                       transform={item.open ? 'rotate(90deg)' : 'none'}
+                      data-testid="core-chat-chat-container-chat-box-components-files-casc-15"
                     />
                   </Flex>
                 )}
@@ -367,13 +432,25 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
                   w={'1.25rem'}
                   h={'1.25rem'}
                   borderRadius={'sm'}
+                  data-testid="core-chat-chat-container-chat-box-components-files-casc-16"
                 />
-                <Text fontSize={'sm'} ml={2} noOfLines={1} flex={1}>
+                <Text
+                  fontSize={'sm'}
+                  ml={2}
+                  noOfLines={1}
+                  flex={1}
+                  data-testid="core-chat-chat-container-chat-box-components-files-casc-17"
+                >
                   {item.name}
                 </Text>
               </Flex>
               {item.children && item.open && (
-                <Box mt={0.5}>{renderDatasetTree({ list: item.children, index: index + 1 })}</Box>
+                <Box
+                  mt={0.5}
+                  data-testid="core-chat-chat-container-chat-box-components-files-casc-18"
+                >
+                  {renderDatasetTree({ list: item.children, index: index + 1 })}
+                </Box>
               )}
             </Box>
           ))}
@@ -383,14 +460,28 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
   );
 
   return (
-    <Box>
-      <Menu autoSelect={false} isOpen={isOpen} onOpen={onOpen} onClose={onClose} strategy={'fixed'}>
+    <Box data-testid="core-chat-chat-container-chat-box-components-files-casc-19">
+      <Menu
+        autoSelect={false}
+        isOpen={isOpen}
+        onOpen={onOpen}
+        onClose={onClose}
+        strategy={'fixed'}
+        data-testid="core-chat-chat-container-chat-box-components-files-casc-20"
+      >
         <MenuButton
           as={Button}
           ref={ButtonRef}
           width={width}
           px={3}
-          rightIcon={<MyIcon name={'core/chat/chevronDown'} w={4} color={'myGray.500'} />}
+          rightIcon={
+            <MyIcon
+              name={'core/chat/chevronDown'}
+              w={4}
+              color={'myGray.500'}
+              data-testid="core-chat-chat-container-chat-box-components-files-casc-21"
+            />
+          }
           variant={'whitePrimaryOutline'}
           size={'md'}
           fontSize={'sm'}
@@ -409,9 +500,27 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
           boxShadow={isOpen ? '0px 0px 0px 2.4px rgba(51, 112, 255, 0.15)' : 'none'}
           _hover={{ borderColor: 'primary.300' }}
         >
-          <Flex alignItems={'center'} justifyContent="space-between" w="100%" minW={0}>
-            <Flex alignItems={'center'} flex={1} minW={0}>
-              {loading && <MyIcon mr={2} name={'common/loading'} w={'1rem'} />}
+          <Flex
+            alignItems={'center'}
+            justifyContent="space-between"
+            w="100%"
+            minW={0}
+            data-testid="core-chat-chat-container-chat-box-components-files-casc-22"
+          >
+            <Flex
+              alignItems={'center'}
+              flex={1}
+              minW={0}
+              data-testid="core-chat-chat-container-chat-box-components-files-casc-23"
+            >
+              {loading && (
+                <MyIcon
+                  mr={2}
+                  name={'common/loading'}
+                  w={'1rem'}
+                  data-testid="core-chat-chat-container-chat-box-components-files-casc-24"
+                />
+              )}
               {renderDisplayContent}
             </Flex>
           </Flex>
@@ -434,8 +543,9 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
           zIndex={99}
           h={'300px'}
           overflow={'hidden'}
+          data-testid="core-chat-chat-container-chat-box-components-files-casc-25"
         >
-          <Flex h={'100%'}>
+          <Flex h={'100%'} data-testid="core-chat-chat-container-chat-box-components-files-casc-26">
             {/* 左侧知识库列表 */}
             <MyBox
               isLoading={loading}
@@ -446,8 +556,13 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
               borderColor="myGray.100"
               px={'6px'}
               py={'6px'}
+              data-testid="core-chat-chat-container-chat-box-components-files-casc-27"
             >
-              <VStack align="stretch" spacing={0}>
+              <VStack
+                align="stretch"
+                spacing={0}
+                data-testid="core-chat-chat-container-chat-box-components-files-casc-28"
+              >
                 {/* 不加入知识库选项 */}
                 {!loading && (
                   <Box
@@ -459,15 +574,24 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
                     onClick={handleNoKnowledgeBase}
                     bg={value?.noKnowledgeBase ? 'primary.50' : 'transparent'}
                     mb={1}
+                    data-testid="core-chat-chat-container-chat-box-components-files-casc-29"
                   >
-                    <Text fontSize="sm" color="myGray.700">
+                    <Text
+                      fontSize="sm"
+                      color="myGray.700"
+                      data-testid="core-chat-chat-container-chat-box-components-files-casc-30"
+                    >
                       {t('app:files_cascader_no_knowledge_base')}
                     </Text>
                   </Box>
                 )}
 
                 {/* 知识库列表 */}
-                {datasetList.length !== 0 && <Box>{renderDatasetTree({ list: datasetList })}</Box>}
+                {datasetList.length !== 0 && (
+                  <Box data-testid="core-chat-chat-container-chat-box-components-files-casc-31">
+                    {renderDatasetTree({ list: datasetList })}
+                  </Box>
+                )}
               </VStack>
             </MyBox>
 
@@ -479,17 +603,40 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
               overflowY="auto"
               px={'6px'}
               py={'6px'}
+              data-testid="core-chat-chat-container-chat-box-components-files-casc-32"
             >
-              <VStack align="stretch" spacing={0}>
+              <VStack
+                align="stretch"
+                spacing={0}
+                data-testid="core-chat-chat-container-chat-box-components-files-casc-33"
+              >
                 {!selectedDatasetId || value?.noKnowledgeBase ? (
-                  <Box px={2} py={2}>
-                    <Text fontSize="sm" color="myGray.400" textAlign="center">
+                  <Box
+                    px={2}
+                    py={2}
+                    data-testid="core-chat-chat-container-chat-box-components-files-casc-34"
+                  >
+                    <Text
+                      fontSize="sm"
+                      color="myGray.400"
+                      textAlign="center"
+                      data-testid="core-chat-chat-container-chat-box-components-files-casc-35"
+                    >
                       {t('app:files_cascader_select_first')}
                     </Text>
                   </Box>
                 ) : formatCollections.length === 0 && !loadingCollections ? (
-                  <Box px={2} py={2}>
-                    <Text fontSize="sm" color="myGray.400" textAlign="center">
+                  <Box
+                    px={2}
+                    py={2}
+                    data-testid="core-chat-chat-container-chat-box-components-files-casc-36"
+                  >
+                    <Text
+                      fontSize="sm"
+                      color="myGray.400"
+                      textAlign="center"
+                      data-testid="core-chat-chat-container-chat-box-components-files-casc-37"
+                    >
                       {t('app:files_cascader_dataset_empty')}
                     </Text>
                   </Box>
@@ -505,10 +652,24 @@ const FilesCascader: React.FC<FilesCascaderProps> = ({
                       bg={value?.collectionId === collection._id ? 'primary.50' : 'transparent'}
                       onClick={() => handleCollectionSelect(collection)}
                       mb={0.5}
+                      data-testid="core-chat-chat-container-chat-box-components-files-casc-38"
                     >
-                      <HStack spacing={2}>
-                        <MyIcon name={collection.icon as any} w="16px" h="16px" />
-                        <Text fontSize="sm" noOfLines={1} flex={1}>
+                      <HStack
+                        spacing={2}
+                        data-testid="core-chat-chat-container-chat-box-components-files-casc-39"
+                      >
+                        <MyIcon
+                          name={collection.icon as any}
+                          w="16px"
+                          h="16px"
+                          data-testid="core-chat-chat-container-chat-box-components-files-casc-40"
+                        />
+                        <Text
+                          fontSize="sm"
+                          noOfLines={1}
+                          flex={1}
+                          data-testid="core-chat-chat-container-chat-box-components-files-casc-41"
+                        >
                           {collection.name}
                         </Text>
                       </HStack>

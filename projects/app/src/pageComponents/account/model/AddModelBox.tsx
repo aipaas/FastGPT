@@ -61,7 +61,11 @@ export const AddModelButton = ({
     <MyMenu
       trigger="hover"
       size="sm"
-      Button={<Button {...props}>{t('account:create_model')}</Button>}
+      Button={
+        <Button {...props} data-testid="account-model-add-model-box-button-el-1">
+          {t('account:create_model')}
+        </Button>
+      }
       menuList={[
         {
           children: [
@@ -88,6 +92,7 @@ export const AddModelButton = ({
           ]
         }
       ]}
+      data-testid="account-model-add-model-box-mymenu-menu-1"
     />
   );
 };
@@ -244,11 +249,19 @@ const Section = ({
     py={6}
     borderBottom={showBorder ? '1px solid' : 'none'}
     borderColor={'myGray.200'}
+    data-testid="account-model-add-model-box-grid-1"
   >
-    <Box fontSize={'14px'} w={'160px'} fontWeight={'600'} color={'myGray.900'} lineHeight={1.2}>
+    <Box
+      fontSize={'14px'}
+      w={'160px'}
+      fontWeight={'600'}
+      color={'myGray.900'}
+      lineHeight={1.2}
+      data-testid="account-model-add-model-box-box-1"
+    >
       {title}
     </Box>
-    <Box>{children}</Box>
+    <Box data-testid="account-model-add-model-box-box-2">{children}</Box>
   </Grid>
 );
 
@@ -265,17 +278,22 @@ const Field = ({
   colSpan?: number | number[];
   required?: boolean;
 }) => (
-  <GridItem colSpan={colSpan}>
-    <Flex alignItems={'center'} gap={1} mb={2}>
-      <Box fontSize={'12px'} fontWeight={'500'} color={'myGray.900'}>
+  <GridItem colSpan={colSpan} data-testid="account-model-add-model-box-grid-item-1">
+    <Flex alignItems={'center'} gap={1} mb={2} data-testid="account-model-add-model-box-flex-1">
+      <Box
+        fontSize={'12px'}
+        fontWeight={'500'}
+        color={'myGray.900'}
+        data-testid="account-model-add-model-box-box-3"
+      >
         {required && (
-          <Box as={'span'} color={'red.500'}>
+          <Box as={'span'} color={'red.500'} data-testid="account-model-add-model-box-box-4">
             *
           </Box>
         )}
         {label}
       </Box>
-      {tip && <QuestionTip label={tip} />}
+      {tip && <QuestionTip label={tip} data-testid="account-model-add-model-box-question-tip-1" />}
     </Flex>
     {children}
   </GridItem>
@@ -292,14 +310,23 @@ const SwitchField = ({
   field: string;
   register: UseFormRegister<GetModelDetailResponse>;
 }) => (
-  <GridItem>
-    <Flex alignItems={'center'} gap={1} mb={3}>
-      <Box fontSize={'12px'} fontWeight={'500'} color={'myGray.900'}>
+  <GridItem data-testid="account-model-add-model-box-grid-item-2">
+    <Flex alignItems={'center'} gap={1} mb={3} data-testid="account-model-add-model-box-flex-2">
+      <Box
+        fontSize={'12px'}
+        fontWeight={'500'}
+        color={'myGray.900'}
+        data-testid="account-model-add-model-box-box-5"
+      >
         {label}
       </Box>
-      {tip && <QuestionTip label={tip} />}
+      {tip && <QuestionTip label={tip} data-testid="account-model-add-model-box-question-tip-2" />}
     </Flex>
-    <Switch size={'md'} {...register(field as any)} />
+    <Switch
+      size={'md'}
+      {...register(field as any)}
+      data-testid="account-model-add-model-box-switch-el-1"
+    />
   </GridItem>
 );
 
@@ -320,12 +347,17 @@ const ProviderField = React.memo(function ProviderField({
   });
 
   return (
-    <Field label={t('common:model.provider')} required>
+    <Field
+      label={t('common:model.provider')}
+      required
+      data-testid="account-model-add-model-box-field-1"
+    >
       <MySelect
         value={provider}
         onChange={(value) => setValue('provider', value)}
         list={providerList.current}
         {...InputStyles}
+        data-testid="account-model-add-model-box-select-1"
       />
     </Field>
   );
@@ -357,7 +389,10 @@ const ResponseFormatField = React.memo(function ResponseFormatField({
   }, [responseFormatList]);
 
   return (
-    <Field label={t('account:model.response_format')}>
+    <Field
+      label={t('account:model.response_format')}
+      data-testid="account-model-add-model-box-field-2"
+    >
       <MultipleSelect<string>
         list={responseFormatOptions}
         value={Array.isArray(responseFormatList) ? responseFormatList : []}
@@ -452,7 +487,7 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
   );
 
   return (
-    <Box>
+    <Box data-testid="account-model-add-model-box-box-6">
       <Box
         bg={'white'}
         border={'1px solid'}
@@ -468,6 +503,7 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
             filter: 'none !important'
           }
         }}
+        data-testid="account-model-add-model-box-box-7"
       >
         <Table
           size={'sm'}
@@ -482,9 +518,10 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
               verticalAlign: 'middle'
             }
           }}
+          data-testid="account-model-add-model-box-table-1"
         >
-          <Thead bg={'#FBFBFC'} h={'32px'}>
-            <Tr>
+          <Thead bg={'#FBFBFC'} h={'32px'} data-testid="account-model-add-model-box-thead-1">
+            <Tr data-testid="account-model-add-model-box-tr-1">
               <Th
                 textTransform={'none'}
                 px={3}
@@ -493,6 +530,7 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                 fontSize={'12px'}
                 borderRight={'1px solid'}
                 borderColor={'myGray.200'}
+                data-testid="account-model-add-model-box-th-1"
               >
                 {t('common:model.price_tier_range')}
               </Th>
@@ -504,6 +542,7 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                 fontSize={'12px'}
                 borderRight={'1px solid'}
                 borderColor={'myGray.200'}
+                data-testid="account-model-add-model-box-th-2"
               >
                 {t('common:model.input_price')}
               </Th>
@@ -515,6 +554,7 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                 fontSize={'12px'}
                 borderRight={'1px solid'}
                 borderColor={'myGray.200'}
+                data-testid="account-model-add-model-box-th-3"
               >
                 {t('common:model.output_price')}
               </Th>
@@ -526,12 +566,13 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                 maxW={'50px'}
                 textAlign={'center'}
                 fontSize={'12px'}
+                data-testid="account-model-add-model-box-th-4"
               >
                 {t('account:model.action')}
               </Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="account-model-add-model-box-tbody-1">
             {priceTierFields.map((field, index) => {
               const currentTier = watchedPriceTiers?.[index];
               const previousTier = watchedPriceTiers?.[index - 1];
@@ -566,13 +607,14 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
               });
 
               return (
-                <Tr key={field.id}>
+                <Tr key={field.id} data-testid="account-model-add-model-box-tr-2">
                   <Td
                     px={3}
                     py={'2.5px'}
                     borderTop={'1px solid'}
                     borderRight={'1px solid'}
                     borderColor={'myGray.200'}
+                    data-testid="account-model-add-model-box-td-1"
                   >
                     <Flex
                       gap={1}
@@ -580,6 +622,7 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                       color={'myGray.700'}
                       fontSize={'12px'}
                       whiteSpace={'nowrap'}
+                      data-testid="account-model-add-model-box-flex-3"
                     >
                       <Input
                         type={'number'}
@@ -594,8 +637,9 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                           cursor: 'not-allowed'
                         }}
                         {...PriceInputStyles}
+                        data-testid="account-model-add-model-box-input-el-1"
                       />
-                      <Box>
+                      <Box data-testid="account-model-add-model-box-box-8">
                         {' < '}
                         {t('common:Input')}
                         {' <= '}
@@ -627,6 +671,7 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                         }}
                         isInvalid={isInvalidMaxInput}
                         {...(isInvalidMaxInput ? InvalidPriceInputStyles : {})}
+                        data-testid="account-model-add-model-box-input-1"
                       />
                     </Flex>
                   </Td>
@@ -637,8 +682,15 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                     borderTop={'1px solid'}
                     borderRight={'1px solid'}
                     borderColor={'myGray.200'}
+                    data-testid="account-model-add-model-box-td-2"
                   >
-                    <Flex justifyContent={'center'} alignItems={'center'} gap={1} px={3}>
+                    <Flex
+                      justifyContent={'center'}
+                      alignItems={'center'}
+                      gap={1}
+                      px={3}
+                      data-testid="account-model-add-model-box-flex-4"
+                    >
                       <Input
                         type={'number'}
                         step={0.01}
@@ -647,8 +699,13 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                         {...PriceInputStyles}
                         {...BorderlessPriceInputStyles}
                         {...FixedPriceValueInputStyles}
+                        data-testid="account-model-add-model-box-input-el-2"
                       />
-                      <Box flexShrink={0} color={'myGray.500'}>
+                      <Box
+                        flexShrink={0}
+                        color={'myGray.500'}
+                        data-testid="account-model-add-model-box-box-9"
+                      >
                         {t('common:support.wallet.subscription.point')}
                       </Box>
                     </Flex>
@@ -660,8 +717,15 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                     borderTop={'1px solid'}
                     borderRight={'1px solid'}
                     borderColor={'myGray.200'}
+                    data-testid="account-model-add-model-box-td-3"
                   >
-                    <Flex justifyContent={'center'} alignItems={'center'} gap={1} px={3}>
+                    <Flex
+                      justifyContent={'center'}
+                      alignItems={'center'}
+                      gap={1}
+                      px={3}
+                      data-testid="account-model-add-model-box-flex-5"
+                    >
                       <Input
                         type={'number'}
                         step={0.01}
@@ -670,8 +734,13 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                         {...PriceInputStyles}
                         {...BorderlessPriceInputStyles}
                         {...FixedPriceValueInputStyles}
+                        data-testid="account-model-add-model-box-input-el-3"
                       />
-                      <Box flexShrink={0} color={'myGray.500'}>
+                      <Box
+                        flexShrink={0}
+                        color={'myGray.500'}
+                        data-testid="account-model-add-model-box-box-10"
+                      >
                         {t('common:support.wallet.subscription.point')}
                       </Box>
                     </Flex>
@@ -683,6 +752,7 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                     py={'2.5px'}
                     borderTop={'1px solid'}
                     borderColor={'myGray.200'}
+                    data-testid="account-model-add-model-box-td-4"
                   >
                     <Button
                       variant={'ghost'}
@@ -693,6 +763,7 @@ const PriceTiersTable = React.memo(function PriceTiersTable({
                       onClick={() => clearPriceTier(index)}
                       isDisabled={priceTierFields.length === 1 && isEmptyAction}
                       _hover={{ bg: 'transparent' }}
+                      data-testid="account-model-add-model-box-btn-1"
                     >
                       {t('account_model:clear')}
                     </Button>
@@ -724,7 +795,12 @@ const DefaultConfigField = React.memo(function DefaultConfigField({
   });
 
   return (
-    <Field label={label} tip={tip} colSpan={[1, 2]}>
+    <Field
+      label={label}
+      tip={tip}
+      colSpan={[1, 2]}
+      data-testid="account-model-add-model-box-field-3"
+    >
       <JsonEditor
         value={JSON.stringify(defaultConfig, null, 2)}
         resize
@@ -741,6 +817,7 @@ const DefaultConfigField = React.memo(function DefaultConfigField({
         }}
         {...MultilineInputStyles}
         pr={2.5}
+        data-testid="account-model-add-model-box-jsoneditor-editor-1"
       />
     </Field>
   );
@@ -761,7 +838,12 @@ const VoicesField = React.memo(function VoicesField({
   });
 
   return (
-    <Field label={t('account:model.voices')} tip={t('account:model.voices_tip')} colSpan={[1, 2]}>
+    <Field
+      label={t('account:model.voices')}
+      tip={t('account:model.voices_tip')}
+      colSpan={[1, 2]}
+      data-testid="account-model-add-model-box-field-4"
+    >
       <JsonEditor
         value={JSON.stringify(voices, null, 2)}
         onChange={(e) => {
@@ -772,6 +854,7 @@ const VoicesField = React.memo(function VoicesField({
           }
         }}
         {...MultilineInputStyles}
+        data-testid="account-model-add-model-box-jsoneditor-editor-2"
       />
     </Field>
   );
@@ -831,9 +914,9 @@ export const ModelEditModal = ({
   const providerList = useRef<{ label: React.ReactNode; value: string }[]>(
     getModelProviders(i18n.language).map((item) => ({
       label: (
-        <HStack>
-          <Avatar src={item.avatar} w={'1rem'} />
-          <Box>{item.name}</Box>
+        <HStack data-testid="account-model-add-model-box-hstack-1">
+          <Avatar src={item.avatar} w={'1rem'} data-testid="account-model-add-model-box-avatar-1" />
+          <Box data-testid="account-model-add-model-box-box-11">{item.name}</Box>
         </HStack>
       ),
       value: item.id
@@ -949,36 +1032,59 @@ export const ModelEditModal = ({
   const CustomApi = useMemo(
     () => (
       <>
-        <GridItem colSpan={[1, 2]}>
-          <Flex alignItems={'center'} gap={1} mb={2}>
+        <GridItem colSpan={[1, 2]} data-testid="account-model-add-model-box-grid-item-3">
+          <Flex
+            alignItems={'center'}
+            gap={1}
+            mb={2}
+            data-testid="account-model-add-model-box-flex-6"
+          >
             <FormLabel
               required={isNormalUser}
               fontSize={'12px'}
               fontWeight={'500'}
               color={'myGray.900'}
+              data-testid="account-model-add-model-box-form-label-1"
             >
               {t('account:model.request_url')}
             </FormLabel>
-            <QuestionTip label={t('account:model.request_url_tip')} />
+            <QuestionTip
+              label={t('account:model.request_url_tip')}
+              data-testid="account-model-add-model-box-question-tip-3"
+            />
           </Flex>
-          <Input {...register('requestUrl', { required: isNormalUser })} {...InputStyles} />
+          <Input
+            {...register('requestUrl', { required: isNormalUser })}
+            {...InputStyles}
+            data-testid="account-model-add-model-box-input-el-4"
+          />
         </GridItem>
-        <GridItem colSpan={[1, 2]}>
-          <Flex alignItems={'center'} gap={1} mb={2}>
+        <GridItem colSpan={[1, 2]} data-testid="account-model-add-model-box-grid-item-4">
+          <Flex
+            alignItems={'center'}
+            gap={1}
+            mb={2}
+            data-testid="account-model-add-model-box-flex-7"
+          >
             <FormLabel
               required={isNormalUser}
               fontSize={'12px'}
               fontWeight={'500'}
               color={'myGray.900'}
+              data-testid="account-model-add-model-box-form-label-2"
             >
               {t('account:model.request_auth')}
             </FormLabel>
-            <QuestionTip label={t('account:model.request_auth_tip')} />
+            <QuestionTip
+              label={t('account:model.request_auth_tip')}
+              data-testid="account-model-add-model-box-question-tip-4"
+            />
           </Flex>
           <Input
             {...register('requestAuth', { required: isNormalUser })}
             {...InputStyles}
             type={'password'}
+            data-testid="account-model-add-model-box-input-el-5"
           />
         </GridItem>
       </>
@@ -1000,30 +1106,50 @@ export const ModelEditModal = ({
         px={0}
         py={8}
         headerPx={'32px'}
+        data-testid="account-model-add-model-box-modal-1"
       >
-        <ModalBody px={'32px'} py={0}>
-          <Section title={t('account:model.basic_config_section')}>
-            <Grid templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']} gap={4}>
+        <ModalBody px={'32px'} py={0} data-testid="account-model-add-model-box-modal-body-1">
+          <Section
+            title={t('account:model.basic_config_section')}
+            data-testid="account-model-add-model-box-section-el-1"
+          >
+            <Grid
+              templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']}
+              gap={4}
+              data-testid="account-model-add-model-box-grid-2"
+            >
               <Field
                 label={t('account:model.model_id')}
                 tip={t('account:model.model_id_tip')}
                 required
+                data-testid="account-model-add-model-box-field-5"
               >
                 <Input
                   {...register('model', { required: true })}
                   {...InputStyles}
                   isReadOnly={!isCustom}
+                  data-testid="account-model-add-model-box-input-el-6"
                 />
               </Field>
-              <Field label={t('account:model.alias')} tip={t('account:model.alias_tip')} required>
-                <Input {...register('name', { required: true })} {...InputStyles} />
+              <Field
+                label={t('account:model.alias')}
+                tip={t('account:model.alias_tip')}
+                required
+                data-testid="account-model-add-model-box-field-6"
+              >
+                <Input
+                  {...register('name', { required: true })}
+                  {...InputStyles}
+                  data-testid="account-model-add-model-box-input-el-7"
+                />
               </Field>
-              <GridItem colSpan={[1, 2]}>
+              <GridItem colSpan={[1, 2]} data-testid="account-model-add-model-box-grid-item-5">
                 <ProviderField
                   control={control}
                   setValue={setValue}
                   providerList={providerList}
                   t={t}
+                  data-testid="account-model-add-model-box-providerfield-provider-1"
                 />
               </GridItem>
               {CustomApi}
@@ -1031,14 +1157,26 @@ export const ModelEditModal = ({
           </Section>
 
           {isLLMModel && (
-            <Section title={t('account:model.params_config_section')}>
-              <Grid templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']} gap={'16px'}>
-                <Field label={t('common:core.ai.Max context')} required>
+            <Section
+              title={t('account:model.params_config_section')}
+              data-testid="account-model-add-model-box-section-el-2"
+            >
+              <Grid
+                templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']}
+                gap={'16px'}
+                data-testid="account-model-add-model-box-grid-3"
+              >
+                <Field
+                  label={t('common:core.ai.Max context')}
+                  required
+                  data-testid="account-model-add-model-box-field-7"
+                >
                   <MyNumberInput
                     register={register}
                     isRequired
                     name="maxContext"
                     {...NumberInputStyles}
+                    data-testid="account-model-add-model-box-max-context-num-input"
                   />
                 </Field>
 
@@ -1046,6 +1184,7 @@ export const ModelEditModal = ({
                   label={t('common:core.chat.response.module maxToken')}
                   tip={t('account_model:maxToken_tip')}
                   required
+                  data-testid="account-model-add-model-box-field-8"
                 >
                   <MyNumberInput
                     register={register}
@@ -1053,21 +1192,28 @@ export const ModelEditModal = ({
                     name="maxResponse"
                     min={2000}
                     {...NumberInputStyles}
+                    data-testid="account-model-add-model-box-max-response-num-input"
                   />
                 </Field>
 
-                <Field label={t('account:model.max_quote')} required>
+                <Field
+                  label={t('account:model.max_quote')}
+                  required
+                  data-testid="account-model-add-model-box-field-9"
+                >
                   <MyNumberInput
                     register={register}
                     isRequired
                     name="quoteMaxToken"
                     {...NumberInputStyles}
+                    data-testid="account-model-add-model-box-quote-max-token-num-input"
                   />
                 </Field>
 
                 <Field
                   label={t('account:model.max_temperature')}
                   tip={t('account_model:max_temperature_tip')}
+                  data-testid="account-model-add-model-box-field-10"
                 >
                   <MyNumberInput
                     register={register}
@@ -1075,6 +1221,7 @@ export const ModelEditModal = ({
                     min={0}
                     step={0.1}
                     {...NumberInputStyles}
+                    data-testid="account-model-add-model-box-max-temperature-num-input"
                   />
                 </Field>
 
@@ -1082,29 +1229,48 @@ export const ModelEditModal = ({
                   label={t('account:model.show_top_p')}
                   field={'showTopP'}
                   register={register}
+                  data-testid="account-model-add-model-box-switchfield-el-1"
                 />
 
                 <SwitchField
                   label={t('account:model.show_stop_sign')}
                   field={'showStopSign'}
                   register={register}
+                  data-testid="account-model-add-model-box-switchfield-el-2"
                 />
 
-                <ResponseFormatField control={control} setValue={setValue} t={t} />
+                <ResponseFormatField
+                  control={control}
+                  setValue={setValue}
+                  t={t}
+                  data-testid="account-model-add-model-box-responseformatfield-form-1"
+                />
               </Grid>
             </Section>
           )}
 
           {isEmbeddingModel && (
-            <Section title={t('account:model.params_config_section')}>
-              <Grid templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']} gap={4}>
+            <Section
+              title={t('account:model.params_config_section')}
+              data-testid="account-model-add-model-box-section-el-3"
+            >
+              <Grid
+                templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']}
+                gap={4}
+                data-testid="account-model-add-model-box-grid-4"
+              >
                 <SwitchField
                   label={t('account:model.normalization')}
                   tip={t('account:model.normalization_tip')}
                   field={'normalization'}
                   register={register}
+                  data-testid="account-model-add-model-box-switchfield-el-3"
                 />
-                <Field label={t('account_model:batch_size')} required>
+                <Field
+                  label={t('account_model:batch_size')}
+                  required
+                  data-testid="account-model-add-model-box-field-11"
+                >
                   <MyNumberInput
                     register={register}
                     isRequired
@@ -1112,26 +1278,34 @@ export const ModelEditModal = ({
                     min={1}
                     step={1}
                     {...NumberInputStyles}
+                    data-testid="account-model-add-model-box-batch-size-num-input"
                   />
                 </Field>
                 <Field
                   label={t('account:model.default_token')}
                   tip={t('account:model.default_token_tip')}
                   required
+                  data-testid="account-model-add-model-box-field-12"
                 >
                   <MyNumberInput
                     register={register}
                     isRequired
                     name="defaultToken"
                     {...NumberInputStyles}
+                    data-testid="account-model-add-model-box-default-token-num-input"
                   />
                 </Field>
-                <Field label={t('common:core.ai.Max context')} required>
+                <Field
+                  label={t('common:core.ai.Max context')}
+                  required
+                  data-testid="account-model-add-model-box-field-13"
+                >
                   <MyNumberInput
                     register={register}
                     isRequired
                     name="maxToken"
                     {...NumberInputStyles}
+                    data-testid="account-model-add-model-box-max-token-num-input"
                   />
                 </Field>
                 <SwitchField
@@ -1139,18 +1313,27 @@ export const ModelEditModal = ({
                   tip={t('account:model.support_train_tip')}
                   field={'supportTrain'}
                   register={register}
+                  data-testid="account-model-add-model-box-switchfield-el-4"
                 />
               </Grid>
             </Section>
           )}
 
           {isRerankModel && (
-            <Section title={t('account:model.params_config_section')}>
-              <Grid templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']} gap={4}>
+            <Section
+              title={t('account:model.params_config_section')}
+              data-testid="account-model-add-model-box-section-el-4"
+            >
+              <Grid
+                templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']}
+                gap={4}
+                data-testid="account-model-add-model-box-grid-5"
+              >
                 <Field
                   label={t('account_model:rerank_max_token')}
                   tip={t('account_model:rerank_max_token_tip')}
                   required
+                  data-testid="account-model-add-model-box-field-14"
                 >
                   <MyNumberInput
                     register={register}
@@ -1158,6 +1341,7 @@ export const ModelEditModal = ({
                     name="maxToken"
                     min={1000}
                     {...NumberInputStyles}
+                    data-testid="account-model-add-model-box-max-token-num-input-1"
                   />
                 </Field>
                 <SwitchField
@@ -1165,31 +1349,42 @@ export const ModelEditModal = ({
                   tip={t('account:model.support_train_tip')}
                   field={'supportTrain'}
                   register={register}
+                  data-testid="account-model-add-model-box-switchfield-el-5"
                 />
               </Grid>
             </Section>
           )}
 
           {isLLMModel && (
-            <Section title={t('account:model.feature_config_section')}>
-              <Grid templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']} gap={4}>
+            <Section
+              title={t('account:model.feature_config_section')}
+              data-testid="account-model-add-model-box-section-el-5"
+            >
+              <Grid
+                templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']}
+                gap={4}
+                data-testid="account-model-add-model-box-grid-6"
+              >
                 <SwitchField
                   label={t('account:model.tool_choice')}
                   tip={t('account:model.tool_choice_tip')}
                   field={'toolChoice'}
                   register={register}
+                  data-testid="account-model-add-model-box-switchfield-el-6"
                 />
                 <SwitchField
                   label={t('account:model.vision')}
                   tip={t('account:model.vision_tip')}
                   field={'vision'}
                   register={register}
+                  data-testid="account-model-add-model-box-switchfield-el-7"
                 />
                 <SwitchField
                   label={t('account:model.reasoning')}
                   tip={t('account:model.reasoning_tip')}
                   field={'reasoning'}
                   register={register}
+                  data-testid="account-model-add-model-box-switchfield-el-8"
                 />
                 {feConfigs?.isPlus && (
                   <SwitchField
@@ -1197,6 +1392,7 @@ export const ModelEditModal = ({
                     tip={t('account:model.censor_tip')}
                     field={'censor'}
                     register={register}
+                    data-testid="account-model-add-model-box-switchfield-el-9"
                   />
                 )}
               </Grid>
@@ -1204,7 +1400,10 @@ export const ModelEditModal = ({
           )}
 
           {priceUnit && feConfigs?.isPlus && (
-            <Section title={t('account:model.price_config_section')}>
+            <Section
+              title={t('account:model.price_config_section')}
+              data-testid="account-model-add-model-box-section-el-6"
+            >
               {isLLMModel ? (
                 <PriceTiersTable
                   control={control}
@@ -1212,21 +1411,37 @@ export const ModelEditModal = ({
                   getValues={getValues}
                   setValue={setValue}
                   t={t}
+                  data-testid="account-model-add-model-box-pricetierstable-tab-1"
                 />
               ) : (
-                <Grid templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']} gap={4}>
+                <Grid
+                  templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']}
+                  gap={4}
+                  data-testid="account-model-add-model-box-grid-7"
+                >
                   <Field
                     label={`${t('account:model.charsPointsPrice')}`}
                     tip={t('account:model.charsPointsPrice_tip')}
+                    data-testid="account-model-add-model-box-field-15"
                   >
-                    <Flex alignItems={'center'} gap={2}>
+                    <Flex
+                      alignItems={'center'}
+                      gap={2}
+                      data-testid="account-model-add-model-box-flex-8"
+                    >
                       <MyNumberInput
                         register={register}
                         name="charsPointsPrice"
                         step={0.01}
                         {...NumberInputStyles}
+                        data-testid="account-model-add-model-box-chars-points-price-num-input"
                       />
-                      <Box flexShrink={0} fontSize={'12px'} color={'myGray.900'}>
+                      <Box
+                        flexShrink={0}
+                        fontSize={'12px'}
+                        color={'myGray.900'}
+                        data-testid="account-model-add-model-box-box-12"
+                      >
                         / 1k Tokens
                       </Box>
                     </Flex>
@@ -1236,18 +1451,28 @@ export const ModelEditModal = ({
             </Section>
           )}
 
-          <Section title={t('common:Other')} showBorder={false}>
-            <Grid templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']} gap={4}>
+          <Section
+            title={t('common:Other')}
+            showBorder={false}
+            data-testid="account-model-add-model-box-section-el-7"
+          >
+            <Grid
+              templateColumns={['1fr', 'repeat(2, minmax(0, 1fr))']}
+              gap={4}
+              data-testid="account-model-add-model-box-grid-8"
+            >
               {isLLMModel && (
                 <Field
                   label={t('account:model.default_system_chat_prompt')}
                   tip={t('account:model.default_system_chat_prompt_tip')}
                   colSpan={[1, 2]}
+                  data-testid="account-model-add-model-box-field-16"
                 >
                   <MyTextarea
                     {...register('defaultSystemChatPrompt')}
                     {...MultilineInputStyles}
                     minH={'110px'}
+                    data-testid="account-model-add-model-box-mytextarea-el-1"
                   />
                 </Field>
               )}
@@ -1266,21 +1491,49 @@ export const ModelEditModal = ({
                       ? t('account:model.default_config_tip')
                       : t('account:model.defaultConfig_tip')
                   }
+                  data-testid="account-model-add-model-box-defaultconfigfield-el-1"
                 />
               )}
-              {isTTSModel && <VoicesField control={control} setValue={setValue} t={t} />}
+              {isTTSModel && (
+                <VoicesField
+                  control={control}
+                  setValue={setValue}
+                  t={t}
+                  data-testid="account-model-add-model-box-voicesfield-el-1"
+                />
+              )}
               <SwitchField
                 label={t('account:model.test_mode')}
                 tip={t('account:model.test_mode_tip')}
                 field={'testMode'}
                 register={register}
+                data-testid="account-model-add-model-box-switchfield-el-10"
               />
             </Grid>
           </Section>
         </ModalBody>
-        <ModalFooter display={'flex'} w="full" px={'32px'} py={0} mt={4} alignItems={'center'}>
-          <Flex alignItems={'center'} gap={2} mr={'auto'}>
-            <Flex alignItems={'center'} bg={'myGray.100'} borderRadius={'full'} p={'2px'}>
+        <ModalFooter
+          display={'flex'}
+          w="full"
+          px={'32px'}
+          py={0}
+          mt={4}
+          alignItems={'center'}
+          data-testid="account-model-add-model-box-modal-footer-1"
+        >
+          <Flex
+            alignItems={'center'}
+            gap={2}
+            mr={'auto'}
+            data-testid="account-model-add-model-box-flex-9"
+          >
+            <Flex
+              alignItems={'center'}
+              bg={'myGray.100'}
+              borderRadius={'full'}
+              p={'2px'}
+              data-testid="account-model-add-model-box-flex-10"
+            >
               {[
                 { value: true, label: t('account:model.permission_public') },
                 { value: false, label: t('account:model.permission_private') }
@@ -1298,12 +1551,16 @@ export const ModelEditModal = ({
                   color={isShared === item.value ? 'primary.700' : 'myGray.500'}
                   transition={'all 0.15s'}
                   onClick={() => setValue('isShared', item.value)}
+                  data-testid="account-model-add-model-box-box-13"
                 >
                   {item.label}
                 </Box>
               ))}
             </Flex>
-            <QuestionTip label={t('account:model.permission_tip')} />
+            <QuestionTip
+              label={t('account:model.permission_tip')}
+              data-testid="account-model-add-model-box-question-tip-5"
+            />
           </Flex>
 
           {!modelData.isCustom && (
@@ -1313,16 +1570,28 @@ export const ModelEditModal = ({
               mr={4}
               size={'md'}
               onClick={() => loadDefaultConfig(modelData.id)}
+              data-testid="account-model-add-model-box-btn-2"
             >
               {t('account:reset_default')}
             </Button>
           )}
 
-          <Box>
-            <Button variant={'whiteBase'} mr={3} size={'md'} onClick={onClose}>
+          <Box data-testid="account-model-add-model-box-box-14">
+            <Button
+              variant={'whiteBase'}
+              mr={3}
+              size={'md'}
+              onClick={onClose}
+              data-testid="account-model-add-model-box-close-btn"
+            >
               {t('common:Cancel')}
             </Button>
-            <Button size={'md'} isLoading={updatingModel} onClick={handleSubmit(updateModel)}>
+            <Button
+              size={'md'}
+              isLoading={updatingModel}
+              onClick={handleSubmit(updateModel)}
+              data-testid="account-model-add-model-box-submit-btn"
+            >
               {t('common:Confirm')}
             </Button>
           </Box>
@@ -1333,6 +1602,7 @@ export const ModelEditModal = ({
         isOpen={referenceDialog.isOpen}
         references={referenceDialog.references}
         onClose={() => setReferenceDialog({ isOpen: false, references: [] })}
+        data-testid="account-model-add-model-box-modelreferencemodal-modal-1"
       />
     </>
   );

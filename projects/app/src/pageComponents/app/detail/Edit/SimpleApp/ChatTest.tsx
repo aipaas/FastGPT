@@ -72,7 +72,7 @@ const ChatTest = ({ appForm, setRenderEdit, form2WorkflowFn, debuggerMode = fals
   const isAssistantType = appDetail.type === AppTypeEnum.assistant;
 
   return (
-    <Flex h={'full'} gap={2}>
+    <Flex h={'full'} gap={2} data-testid="app-detail-edit-simple-app-chat-test-flex-1">
       <MyBox
         flex={'1 0 0'}
         w={0}
@@ -83,28 +83,58 @@ const ChatTest = ({ appForm, setRenderEdit, form2WorkflowFn, debuggerMode = fals
         py={4}
         {...cardStyles}
         boxShadow={'3'}
+        data-testid="app-detail-edit-simple-app-chat-test-box-1"
       >
-        <Flex px={[2, 5]} pb={2}>
+        <Flex px={[2, 5]} pb={2} data-testid="app-detail-edit-simple-app-chat-test-flex-2">
           {isAssistantType ? (
-            <Box fontSize={'16px'} fontWeight={500} color={'myGray.900'} mr={3}>
+            <Box
+              fontSize={'16px'}
+              fontWeight={500}
+              color={'myGray.900'}
+              mr={3}
+              data-testid="app-detail-edit-simple-app-chat-test-box-1-1"
+            >
               {t('chat:run_preview')}
             </Box>
           ) : (
-            <Box fontSize={['md', 'lg']} fontWeight={'bold'} color={'myGray.900'} mr={3}>
+            <Box
+              fontSize={['md', 'lg']}
+              fontWeight={'bold'}
+              color={'myGray.900'}
+              mr={3}
+              data-testid="app-detail-edit-simple-app-chat-test-box-2"
+            >
               {t('app:chat_debug')}
             </Box>
           )}
           {!isVariableVisible && !isAssistantType && (
-            <VariablePopover chatType={ChatTypeEnum.test} />
+            <VariablePopover
+              chatType={ChatTypeEnum.test}
+              data-testid="app-detail-edit-simple-app-chat-test-variablepopover-popover"
+            />
           )}
-          <Box flex={1} />
+          <Box flex={1} data-testid="app-detail-edit-simple-app-chat-test-box-3" />
 
-          <SandboxEntryIcon size={'smSquare'} mr={2} onOpen={onOpenSandboxModal} />
-          <MyTooltip label={t('common:core.chat.Restart')}>
+          <SandboxEntryIcon
+            size={'smSquare'}
+            mr={2}
+            onOpen={onOpenSandboxModal}
+            data-testid="app-detail-edit-simple-app-chat-test-sandboxentryicon-icon-1"
+          />
+          <MyTooltip
+            label={t('common:core.chat.Restart')}
+            data-testid="app-detail-edit-simple-app-chat-test-tooltip-1"
+          >
             <IconButton
               className="chat"
               size={'smSquare'}
-              icon={<MyIcon name={'common/clearLight'} w={'14px'} />}
+              icon={
+                <MyIcon
+                  name={'common/clearLight'}
+                  w={'14px'}
+                  data-testid="app-detail-edit-simple-app-chat-test-icon-1"
+                />
+              }
               variant={'whiteDanger'}
               borderRadius={'md'}
               aria-label={'delete'}
@@ -113,24 +143,33 @@ const ChatTest = ({ appForm, setRenderEdit, form2WorkflowFn, debuggerMode = fals
                 restartChat();
                 setSandboxExists(false);
               }}
+              data-testid="app-detail-edit-simple-app-chat-test-icon-btn-1"
             />
           </MyTooltip>
         </Flex>
-        <Box flex={1}>
-          <ChatContainer />
+        <Box flex={1} data-testid="app-detail-edit-simple-app-chat-test-box-4">
+          <ChatContainer data-testid="app-detail-edit-simple-app-chat-test-chatcontainer-container" />
         </Box>
       </MyBox>
       {datasetCiteData && (
-        <Box flex={'1 0 0'} w={0} maxW={'560px'} {...cardStyles} boxShadow={'3'}>
+        <Box
+          flex={'1 0 0'}
+          w={0}
+          maxW={'560px'}
+          {...cardStyles}
+          boxShadow={'3'}
+          data-testid="app-detail-edit-simple-app-chat-test-box-5"
+        >
           <ChatQuoteList
             rawSearch={datasetCiteData.rawSearch}
             metadata={datasetCiteData.metadata}
             onClose={() => setCiteModalData(undefined)}
+            data-testid="app-detail-edit-simple-app-chat-test-chatquotelist-list-1"
           />
         </Box>
       )}
 
-      <SandboxEditorModal />
+      <SandboxEditorModal data-testid="app-detail-edit-simple-app-chat-test-sandboxeditormodal-moda" />
     </Flex>
   );
 };
@@ -156,13 +195,18 @@ const Render = ({ appForm, setRenderEdit, form2WorkflowFn, debuggerMode = false 
       showRunningStatus={true}
       showSkillReferences={true}
       showWholeResponse={true}
+      data-testid="app-detail-edit-simple-app-chat-test-chatitemcontextprovider"
     >
-      <ChatRecordContextProvider params={chatRecordProviderParams}>
+      <ChatRecordContextProvider
+        params={chatRecordProviderParams}
+        data-testid="app-detail-edit-simple-app-chat-test-chatrecordcontextprovid"
+      >
         <ChatTest
           appForm={appForm}
           setRenderEdit={setRenderEdit}
           form2WorkflowFn={form2WorkflowFn}
           debuggerMode={debuggerMode}
+          data-testid="app-detail-edit-simple-app-chat-test-chattest-el-1"
         />
       </ChatRecordContextProvider>
     </ChatItemContextProvider>

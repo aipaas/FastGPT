@@ -48,51 +48,89 @@ const RenderToolInput = ({
 
   return (
     <>
-      <HStack mb={2} justifyContent={'space-between'}>
-        <IOTitle text={t('workflow:tool_input')} mb={0} />
+      <HStack
+        mb={2}
+        justifyContent={'space-between'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-291"
+      >
+        <IOTitle
+          text={t('workflow:tool_input')}
+          mb={0}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-294"
+        />
         {dynamicInput && (
           <Button
             variant={'whiteBase'}
-            leftIcon={<SmallAddIcon />}
+            leftIcon={
+              <SmallAddIcon data-testid="app-detail-workflow-components-flow-nodes-render-render-297" />
+            }
             iconSpacing={1}
             size={'sm'}
             onClick={() => setEditField(defaultEditFormData)}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-300"
           >
             {t('common:add_new')}
           </Button>
         )}
       </HStack>
 
-      <Box borderRadius={'md'} overflow={'hidden'} border={'base'}>
-        <TableContainer>
-          <Table bg={'white'}>
-            <Thead>
-              <Tr>
-                <Th>{t('common:item_name')}</Th>
-                <Th>{t('common:item_description')}</Th>
-                <Th>{t('common:required')}</Th>
-                {dynamicInput && <Th></Th>}
+      <Box
+        borderRadius={'md'}
+        overflow={'hidden'}
+        border={'base'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-302"
+      >
+        <TableContainer data-testid="app-detail-workflow-components-flow-nodes-render-render-304">
+          <Table
+            bg={'white'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-306"
+          >
+            <Thead data-testid="app-detail-workflow-components-flow-nodes-render-render-308">
+              <Tr data-testid="app-detail-workflow-components-flow-nodes-render-render-310">
+                <Th data-testid="app-detail-workflow-components-flow-nodes-render-render-312">
+                  {t('common:item_name')}
+                </Th>
+                <Th data-testid="app-detail-workflow-components-flow-nodes-render-render-314">
+                  {t('common:item_description')}
+                </Th>
+                <Th data-testid="app-detail-workflow-components-flow-nodes-render-render-316">
+                  {t('common:required')}
+                </Th>
+                {dynamicInput && (
+                  <Th data-testid="app-detail-workflow-components-flow-nodes-render-render-318"></Th>
+                )}
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="app-detail-workflow-components-flow-nodes-render-render-320">
               {toolInputs.map((item, index) => (
                 <Tr
                   key={index}
                   position={'relative'}
                   whiteSpace={'pre-wrap'}
                   wordBreak={'break-all'}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-322"
                 >
-                  <Td>{item.key}</Td>
-                  <Td>{item.toolDescription}</Td>
-                  <Td>{item.required ? '✔' : ''}</Td>
+                  <Td data-testid="app-detail-workflow-components-flow-nodes-render-render-324">
+                    {item.key}
+                  </Td>
+                  <Td data-testid="app-detail-workflow-components-flow-nodes-render-render-326">
+                    {item.toolDescription}
+                  </Td>
+                  <Td data-testid="app-detail-workflow-components-flow-nodes-render-render-328">
+                    {item.required ? '✔' : ''}
+                  </Td>
                   {dynamicInput && (
-                    <Td whiteSpace={'nowrap'}>
+                    <Td
+                      whiteSpace={'nowrap'}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-330"
+                    >
                       <MyIcon
                         mr={3}
                         name={'common/settingLight'}
                         w={'16px'}
                         cursor={'pointer'}
                         onClick={() => setEditField(item)}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-render-332"
                       />
                       <MyIcon
                         name={'delete'}
@@ -105,6 +143,7 @@ const RenderToolInput = ({
                             key: item.key
                           });
                         }}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-render-334"
                       />
                     </Td>
                   )}
@@ -120,6 +159,7 @@ const RenderToolInput = ({
           defaultValue={editField}
           nodeId={nodeId}
           onClose={() => setEditField(undefined)}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-336"
         />
       )}
     </>

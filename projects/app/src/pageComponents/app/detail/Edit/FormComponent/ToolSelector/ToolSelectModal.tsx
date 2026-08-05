@@ -171,9 +171,17 @@ const ToolSelectModal = ({ onClose, ...props }: Props & { onClose: () => void })
       maxW={['90vw', '700px']}
       w={'700px'}
       h={['90vh', '80vh']}
+      data-testid="app-detail-edit-form-component-tool-selector-tool-select-mod"
     >
       {/* Header: row and search */}
-      <Box px={[3, 6]} pt={4} display={'flex'} justifyContent={'space-between'} w={'full'}>
+      <Box
+        px={[3, 6]}
+        pt={4}
+        display={'flex'}
+        justifyContent={'space-between'}
+        w={'full'}
+        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-5"
+      >
         <FillRowTabs
           list={[
             {
@@ -201,8 +209,9 @@ const ToolSelectModal = ({ onClose, ...props }: Props & { onClose: () => void })
               parentId: null
             })
           }
+          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-48"
         />
-        <Box w={200}>
+        <Box w={200} data-testid="app-detail-edit-form-component-tool-selector-tool-selec-51">
           <SearchInput
             value={searchKey}
             onChange={(e) => setSearchKey(e.target.value)}
@@ -211,32 +220,59 @@ const ToolSelectModal = ({ onClose, ...props }: Props & { onClose: () => void })
                 ? t('common:search_tool')
                 : t('app:search_app')
             }
+            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-52"
           />
         </Box>
       </Box>
       {templateType === TemplateTypeEnum.systemTools && allTags.length > 0 && (
-        <Box mt={3} px={[3, 6]}>
+        <Box
+          mt={3}
+          px={[3, 6]}
+          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-6"
+        >
           <ToolTagFilterBox
             tags={allTags}
             selectedTagIds={selectedTagIds}
             onTagSelect={setSelectedTagIds}
             size="sm"
+            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-7"
           />
         </Box>
       )}
       {/* route components */}
       {!searchKey && parentId && (
-        <Flex mt={1} px={[3, 6]}>
-          <FolderPath paths={paths} FirstPathDom={null} onClick={onUpdateParentId} />
+        <Flex
+          mt={1}
+          px={[3, 6]}
+          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-8"
+        >
+          <FolderPath
+            paths={paths}
+            FirstPathDom={null}
+            onClick={onUpdateParentId}
+            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-9"
+          />
         </Flex>
       )}
-      <MyBox isLoading={isLoading} mt={1} pb={3} flex={'1 0 0'} h={0}>
-        <Box overflow={'overlay'} height={'100%'}>
+      <MyBox
+        isLoading={isLoading}
+        mt={1}
+        pb={3}
+        flex={'1 0 0'}
+        h={0}
+        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-10"
+      >
+        <Box
+          overflow={'overlay'}
+          height={'100%'}
+          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-11"
+        >
           <RenderList
             templates={templates}
             type={templateType}
             setParentId={onUpdateParentId}
             {...props}
+            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-12"
           />
         </Box>
       </MyBox>
@@ -309,20 +345,34 @@ const RenderList = React.memo(function RenderList({
     return (
       <>
         {templates.length > 0 ? (
-          <Grid gridTemplateColumns={['1fr', '1fr 1fr']} gap={3} px={[3, 6]}>
+          <Grid
+            gridTemplateColumns={['1fr', '1fr 1fr']}
+            gap={3}
+            px={[3, 6]}
+            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-13"
+          >
             {templates.map((template) => {
               const selected = selectedTools.some((tool) => tool.pluginId === template.id);
               return (
                 <MyTooltip
                   key={template.id}
                   label={
-                    <Box py={2} minW={['auto', '250px']}>
-                      <Flex alignItems={'center'} w={'100%'}>
+                    <Box
+                      py={2}
+                      minW={['auto', '250px']}
+                      data-testid="app-detail-edit-form-component-tool-selector-tool-selec-14"
+                    >
+                      <Flex
+                        alignItems={'center'}
+                        w={'100%'}
+                        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-15"
+                      >
                         <MyAvatar
                           src={template.avatar}
                           w={'1.75rem'}
                           objectFit={'contain'}
                           borderRadius={'sm'}
+                          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-16"
                         />
                         <Box
                           fontWeight={'bold'}
@@ -330,16 +380,26 @@ const RenderList = React.memo(function RenderList({
                           color={'myGray.900'}
                           flex={'1 0 0'}
                           overflow={'hidden'}
+                          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-17"
                         >
                           {t(parseI18nString(template.name, i18n.language))}
                         </Box>
                         {isSystemTool && (
-                          <Box color={'myGray.500'}>
+                          <Box
+                            color={'myGray.500'}
+                            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-18"
+                          >
                             By {template.author || feConfigs?.systemTitle}
                           </Box>
                         )}
                       </Flex>
-                      <Box mt={2} color={'myGray.500'} maxH={'100px'} overflow={'hidden'}>
+                      <Box
+                        mt={2}
+                        color={'myGray.500'}
+                        maxH={'100px'}
+                        overflow={'hidden'}
+                        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-19"
+                      >
                         {t(parseI18nString(template.intro || '', i18n.language)) ||
                           t('common:core.workflow.Not intro')}
                       </Box>
@@ -347,6 +407,7 @@ const RenderList = React.memo(function RenderList({
                         <CostTooltip
                           cost={template.currentCost}
                           hasTokenFee={template.hasTokenFee}
+                          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-21"
                         />
                       )}
                     </Box>
@@ -359,6 +420,7 @@ const RenderList = React.memo(function RenderList({
                     _hover={{ bg: 'myWhite.600' }}
                     borderRadius={'sm'}
                     h={'100%'}
+                    data-testid="app-detail-edit-form-component-tool-selector-tool-selec-22"
                   >
                     <MyAvatar
                       src={template.avatar}
@@ -366,51 +428,87 @@ const RenderList = React.memo(function RenderList({
                       objectFit={'contain'}
                       borderRadius={'sm'}
                       flexShrink={0}
+                      data-testid="app-detail-edit-form-component-tool-selector-tool-selec-23"
                     />
-                    <Box flex={'1 0 0'} ml={3}>
+                    <Box
+                      flex={'1 0 0'}
+                      ml={3}
+                      data-testid="app-detail-edit-form-component-tool-selector-tool-selec-24"
+                    >
                       <Box
                         color={'myGray.900'}
                         fontWeight={'500'}
                         fontSize={'sm'}
                         className="textEllipsis"
+                        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-25"
                       >
                         {t(parseI18nString(template.name, i18n.language))}
                       </Box>
                     </Box>
-                    <Box flex={1} />
+                    <Box
+                      flex={1}
+                      data-testid="app-detail-edit-form-component-tool-selector-tool-selec-26"
+                    />
 
                     {selected ? (
                       <Button
                         size={'sm'}
                         variant={'grayDanger'}
-                        leftIcon={<MyIcon name={'delete'} w={'16px'} mr={-1} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'delete'}
+                            w={'16px'}
+                            mr={-1}
+                            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-27"
+                          />
+                        }
                         onClick={() => onRemoveTool(template)}
                         px={2}
                         fontSize={'mini'}
+                        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-28"
                       >
                         {t('common:Remove')}
                       </Button>
                     ) : template.flowNodeType === 'toolSet' ? (
-                      <Flex gap={2}>
+                      <Flex
+                        gap={2}
+                        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-29"
+                      >
                         <Button
                           size={'sm'}
                           variant={'whiteBase'}
                           isLoading={isLoading}
-                          leftIcon={<MyIcon name={'common/arrowRight'} w={'16px'} mr={-1.5} />}
+                          leftIcon={
+                            <MyIcon
+                              name={'common/arrowRight'}
+                              w={'16px'}
+                              mr={-1.5}
+                              data-testid="app-detail-edit-form-component-tool-selector-tool-selec-30"
+                            />
+                          }
                           onClick={() => setParentId(template.id)}
                           px={2}
                           fontSize={'mini'}
+                          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-31"
                         >
                           {t('common:Open')}
                         </Button>
                         <Button
                           size={'sm'}
                           variant={'primaryOutline'}
-                          leftIcon={<MyIcon name={'common/addLight'} w={'16px'} mr={-1.5} />}
+                          leftIcon={
+                            <MyIcon
+                              name={'common/addLight'}
+                              w={'16px'}
+                              mr={-1.5}
+                              data-testid="app-detail-edit-form-component-tool-selector-tool-selec-32"
+                            />
+                          }
                           isLoading={isLoading}
                           onClick={() => onClickAdd(template)}
                           px={2}
                           fontSize={'mini'}
+                          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-33"
                         >
                           {t('common:Add')}
                         </Button>
@@ -419,10 +517,18 @@ const RenderList = React.memo(function RenderList({
                       <Button
                         size={'sm'}
                         variant={'whiteBase'}
-                        leftIcon={<MyIcon name={'common/arrowRight'} w={'16px'} mr={-1.5} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'common/arrowRight'}
+                            w={'16px'}
+                            mr={-1.5}
+                            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-34"
+                          />
+                        }
                         onClick={() => setParentId(template.id)}
                         px={2}
                         fontSize={'mini'}
+                        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-35"
                       >
                         {t('common:Open')}
                       </Button>
@@ -430,11 +536,19 @@ const RenderList = React.memo(function RenderList({
                       <Button
                         size={'sm'}
                         variant={'primaryOutline'}
-                        leftIcon={<MyIcon name={'common/addLight'} w={'16px'} mr={-1.5} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'common/addLight'}
+                            w={'16px'}
+                            mr={-1.5}
+                            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-36"
+                          />
+                        }
                         isLoading={isLoading}
                         onClick={() => onClickAdd(template)}
                         px={2}
                         fontSize={'mini'}
+                        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-37"
                       >
                         {t('common:Add')}
                       </Button>
@@ -445,16 +559,29 @@ const RenderList = React.memo(function RenderList({
             })}
           </Grid>
         ) : (
-          <EmptyTip text={t('app:module.No Modules')} />
+          <EmptyTip
+            text={t('app:module.No Modules')}
+            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-38"
+          />
         )}
       </>
     );
   });
 
   return (
-    <Flex position="relative" direction="column" h="100%">
-      <Box overflowY="auto" mb={8} w={'full'}>
-        <PluginListRender />
+    <Flex
+      position="relative"
+      direction="column"
+      h="100%"
+      data-testid="app-detail-edit-form-component-tool-selector-tool-selec-39"
+    >
+      <Box
+        overflowY="auto"
+        mb={8}
+        w={'full'}
+        data-testid="app-detail-edit-form-component-tool-selector-tool-selec-40"
+      >
+        <PluginListRender data-testid="app-detail-edit-form-component-tool-selector-tool-selec-41" />
       </Box>
       {type === TemplateTypeEnum.systemTools && (
         <Flex
@@ -469,9 +596,19 @@ const RenderList = React.memo(function RenderList({
           right={[3, 6]}
           position="absolute"
           zIndex={2}
+          data-testid="app-detail-edit-form-component-tool-selector-tool-selec-42"
         >
-          <Box fontSize="sm">{t('app:find_more_tools')}</Box>
-          <MyIcon name="common/rightArrowLight" w="0.9rem" />
+          <Box
+            fontSize="sm"
+            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-43"
+          >
+            {t('app:find_more_tools')}
+          </Box>
+          <MyIcon
+            name="common/rightArrowLight"
+            w="0.9rem"
+            data-testid="app-detail-edit-form-component-tool-selector-tool-selec-44"
+          />
         </Flex>
       )}
     </Flex>

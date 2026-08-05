@@ -128,16 +128,29 @@ const NavBar = ({
       borderBottom={theme.borders.base}
       borderColor={'myGray.200'}
       position={'relative'}
+      data-testid="dashboard-evaluation-task-detail-nav-bar-flex-1"
     >
-      <Flex py={'0.38rem'} px={2} h={10} ml={0.5}>
+      <Flex
+        py={'0.38rem'}
+        px={2}
+        h={10}
+        ml={0.5}
+        data-testid="dashboard-evaluation-task-detail-nav-bar-flex-2"
+      >
         <FolderPath
           rootName={t('dashboard_evaluation:evaluation_tasks')}
           paths={paths}
           onClick={handleNavigateBack}
+          data-testid="dashboard-evaluation-task-detail-nav-bar-folder-path-1"
         />
       </Flex>
 
-      <Box position={'absolute'} left={'50%'} transform={'translateX(-50%)'}>
+      <Box
+        position={'absolute'}
+        left={'50%'}
+        transform={'translateX(-50%)'}
+        data-testid="dashboard-evaluation-task-detail-nav-bar-box-1"
+      >
         <LightRowTabs<TabEnum>
           px={4}
           py={1}
@@ -161,21 +174,35 @@ const NavBar = ({
         />
       </Box>
 
-      <HStack spacing={2}>
+      <HStack spacing={2} data-testid="dashboard-evaluation-task-detail-nav-bar-hstack-1">
         <Button
           variant={'grayGhost'}
-          leftIcon={<MyIcon name={'export'} w={'14px'} />}
+          leftIcon={
+            <MyIcon
+              name={'export'}
+              w={'14px'}
+              data-testid="dashboard-evaluation-task-detail-nav-bar-icon-1"
+            />
+          }
           onClick={handleExport}
           size={'sm'}
+          data-testid="dashboard-evaluation-task-detail-nav-bar-export-btn"
         >
           {t('dashboard_evaluation:export_data')}
         </Button>
         {validCurrentTab === TabEnum.errorData && (
           <Button
             variant={'grayGhost'}
-            leftIcon={<MyIcon name={'common/retryLight'} w={'14px'} />}
+            leftIcon={
+              <MyIcon
+                name={'common/retryLight'}
+                w={'14px'}
+                data-testid="dashboard-evaluation-task-detail-nav-bar-icon-2"
+              />
+            }
             onClick={handleRetry}
             size={'sm'}
+            data-testid="dashboard-evaluation-task-detail-nav-bar-retry-btn"
           >
             {t('dashboard_evaluation:retry_action')}
           </Button>

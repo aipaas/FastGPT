@@ -119,8 +119,17 @@ const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
   };
 
   return (
-    <Flex flexDirection={'column'} alignItems={'center'}>
-      <Box position={'relative'} w={`${size}px`} h={`${size / 2 + 30}px`}>
+    <Flex
+      flexDirection={'column'}
+      alignItems={'center'}
+      data-testid="dashboard-evaluation-task-detail-score-dashboard-flex-1"
+    >
+      <Box
+        position={'relative'}
+        w={`${size}px`}
+        h={`${size / 2 + 30}px`}
+        data-testid="dashboard-evaluation-task-detail-score-dashboard-box-1"
+      >
         <svg width={size} height={size / 2 + 30} style={{ overflow: 'visible' }}>
           {/* 外层背景半圆 */}
           <path d={createSemiCirclePath(outerRadius, outerInnerRadius)} fill={'#F4F6FA'} />
@@ -130,6 +139,7 @@ const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
             <path
               d={createArcPath(thresholdAngle + 1, 179, outerRadius - 6, outerRadius - 18)}
               fill={'#FDB022'}
+              data-testid="projects-app-src-pageComponents-dashboard-evaluation-task-detail-ScoreDashboard-svg-1"
             />
           )}
 
@@ -157,6 +167,7 @@ const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
           fontSize={'16px'}
           fontWeight={'600'}
           color={scoreColor}
+          data-testid="dashboard-evaluation-task-detail-score-dashboard-box-2"
         >
           {actualScore}
         </Box>

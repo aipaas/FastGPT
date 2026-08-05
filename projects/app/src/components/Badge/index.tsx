@@ -13,12 +13,24 @@ const Badge = ({
   count?: number;
 }) => {
   return (
-    <Box position={'relative'}>
+    <Box position={'relative'} data-testid="badge-index-box-1">
       {children}
       {count > 0 && (
-        <Box position={'absolute'} right={0} top={0} transform={'translate(70%,-50%)'}>
+        <Box
+          position={'absolute'}
+          right={0}
+          top={0}
+          transform={'translate(70%,-50%)'}
+          data-testid="badge-index-box-2"
+        >
           {isDot ? (
-            <Box w={'5px'} h={'5px'} bg={'red.600'} borderRadius={'20px'}></Box>
+            <Box
+              w={'5px'}
+              h={'5px'}
+              bg={'red.600'}
+              borderRadius={'20px'}
+              data-testid="badge-index-box-3"
+            ></Box>
           ) : (
             <Box
               color={'white'}
@@ -29,6 +41,7 @@ const Badge = ({
               py={'2px'}
               fontSize={'12px'}
               border={'1px solid white'}
+              data-testid="badge-index-box-4"
             >
               {count > max ? `${max}+` : count}
             </Box>

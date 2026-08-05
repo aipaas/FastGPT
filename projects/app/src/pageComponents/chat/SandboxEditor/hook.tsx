@@ -46,6 +46,7 @@ export const useSandboxEditor = ({
         appId={appId}
         chatId={chatId}
         outLinkAuthData={outLinkAuthData}
+        data-testid="chat-sandbox-editor-hook-sandboxeditormodal-modal-1"
       />
     ) : null;
   }, [sandboxModalOpen, onCloseSandboxModal, appId, chatId, outLinkAuthData]);
@@ -125,14 +126,24 @@ export const useSandboxStatus = ({
       if (!sandboxExists) return null;
 
       return (
-        <MyTooltip label={t('chat:sandbox_entry_tooltip')}>
+        <MyTooltip
+          label={t('chat:sandbox_entry_tooltip')}
+          data-testid="chat-sandbox-editor-hook-tooltip-1"
+        >
           <IconButton
             variant={'whiteBase'}
             size={'smSquare'}
-            icon={<MyIcon name={'core/chat/fileSelect'} w={'16px'} />}
+            icon={
+              <MyIcon
+                name={'core/chat/fileSelect'}
+                w={'16px'}
+                data-testid="chat-sandbox-editor-hook-icon-1"
+              />
+            }
             onClick={onOpen}
             {...props}
             aria-label="Files Entry"
+            data-testid="chat-sandbox-editor-hook-files-entry-icon-btn"
           />
         </MyTooltip>
       );

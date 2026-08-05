@@ -222,6 +222,7 @@ const AppListContextProvider = ({ children }: { children: ReactNode }) => {
           onClose={() => setMoveAppId(undefined)}
           onConfirm={onMoveApp}
           moveHint={t('app:move.hint')}
+          data-testid="dashboard-agent-context-movemodal-modal-1"
         />
       )}
     </AppListContext.Provider>

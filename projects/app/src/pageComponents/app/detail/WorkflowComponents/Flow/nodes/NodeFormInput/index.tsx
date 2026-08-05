@@ -125,22 +125,37 @@ const NodeFormInput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
         };
 
         return (
-          <Box>
-            <HStack className="nodrag" cursor={'default'} mb={3}>
-              <FormLabel fontSize={'sm'} color={'myGray.600'}>
+          <Box data-testid="app-detail-workflow-components-flow-nodes-node-form-input-in">
+            <HStack
+              className="nodrag"
+              cursor={'default'}
+              mb={3}
+              data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-2"
+            >
+              <FormLabel
+                fontSize={'sm'}
+                color={'myGray.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-3"
+              >
                 {t('workflow:user_form_input_config')}
               </FormLabel>
-              <Box flex={'1 0 0'} />
+              <Box
+                flex={'1 0 0'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-4"
+              />
               <Button
                 variant={'grayGhost'}
                 px={2}
                 color={'myGray.600'}
-                leftIcon={<SmallAddIcon />}
+                leftIcon={
+                  <SmallAddIcon data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-5" />
+                }
                 iconSpacing={1}
                 size={'sm'}
                 onClick={() => {
                   setEditField(defaultFormInput);
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-6"
               >
                 {t('common:Add_new_input')}
               </Button>
@@ -153,17 +168,33 @@ const NodeFormInput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                     setEditField(undefined);
                   }}
                   onSubmit={onSubmit}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-7"
                 />
               )}
             </HStack>
-            <TableContainer borderWidth={'1px'} borderRadius={'md'}>
-              <Table variant={'workflow'}>
-                <Thead>
-                  <Tr>
-                    <Th>{t('workflow:user_form_input_name')}</Th>
-                    <Th>{t('workflow:user_form_input_description')}</Th>
-                    <Th>{t('common:Required_input')}</Th>
-                    <Th>{t('user:operations')}</Th>
+            <TableContainer
+              borderWidth={'1px'}
+              borderRadius={'md'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-8"
+            >
+              <Table
+                variant={'workflow'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-9"
+              >
+                <Thead data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-10">
+                  <Tr data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-11">
+                    <Th data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-12">
+                      {t('workflow:user_form_input_name')}
+                    </Th>
+                    <Th data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-13">
+                      {t('workflow:user_form_input_description')}
+                    </Th>
+                    <Th data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-14">
+                      {t('common:Required_input')}
+                    </Th>
+                    <Th data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-15">
+                      {t('user:operations')}
+                    </Th>
                   </Tr>
                 </Thead>
                 <DndDrag<UserInputFormItemType>
@@ -207,17 +238,27 @@ const NodeFormInput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                         icon={icon}
                         setEditField={setEditField}
                         onDelete={onDelete}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-16"
                       />
                     );
                   }}
                   zoom={zoom}
                 >
                   {({ provided }) => (
-                    <Tbody {...provided.droppableProps} ref={provided.innerRef}>
+                    <Tbody
+                      {...provided.droppableProps}
+                      ref={provided.innerRef}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-17"
+                    >
                       {inputs.map((item, index) => {
                         const icon = FlowNodeInputMap[item.type as FlowNodeInputTypeEnum]?.icon;
                         return (
-                          <Draggable key={item.key} draggableId={item.key} index={index}>
+                          <Draggable
+                            key={item.key}
+                            draggableId={item.key}
+                            index={index}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-18"
+                          >
                             {(provided, snapshot) => (
                               <TableItem
                                 provided={provided}
@@ -227,6 +268,7 @@ const NodeFormInput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                                 icon={icon}
                                 setEditField={setEditField}
                                 onDelete={onDelete}
+                                data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-19"
                               />
                             )}
                           </Draggable>
@@ -245,14 +287,34 @@ const NodeFormInput = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
 
   return (
-    <NodeCard minW={'400px'} selected={selected} {...data}>
-      <Container>
-        <IOTitle text={t('common:Input')} />
-        <RenderInput nodeId={nodeId} flowInputList={inputs} CustomComponent={CustomComponent} />
+    <NodeCard
+      minW={'400px'}
+      selected={selected}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-20"
+    >
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-21">
+        <IOTitle
+          text={t('common:Input')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-22"
+        />
+        <RenderInput
+          nodeId={nodeId}
+          flowInputList={inputs}
+          CustomComponent={CustomComponent}
+          data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-23"
+        />
       </Container>
-      <Container>
-        <IOTitle text={t('common:Output')} />
-        <RenderOutput nodeId={nodeId} flowOutputList={outputs} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-24">
+        <IOTitle
+          text={t('common:Output')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-25"
+        />
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={outputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-26"
+        />
       </Container>
     </NodeCard>
   );
@@ -284,27 +346,62 @@ const TableItem = ({
         ...provided.draggableProps.style,
         opacity: snapshot.isDragging ? 0.8 : 1
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-27"
     >
-      <Td>
-        <Flex alignItems={'center'} fontSize={'mini'} fontWeight={'medium'} whiteSpace={'nowrap'}>
-          {!!icon && <MyIcon name={icon as any} w={'14px'} mr={1} color={'myGray.400'} />}
+      <Td data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-28">
+        <Flex
+          alignItems={'center'}
+          fontSize={'mini'}
+          fontWeight={'medium'}
+          whiteSpace={'nowrap'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-29"
+        >
+          {!!icon && (
+            <MyIcon
+              name={icon as any}
+              w={'14px'}
+              mr={1}
+              color={'myGray.400'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-30"
+            />
+          )}
           {item.label}
         </Flex>
       </Td>
-      <Td>{item.description || '-'}</Td>
-      <Td>
+      <Td data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-31">
+        {item.description || '-'}
+      </Td>
+      <Td data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-32">
         {item.required ? (
-          <Flex alignItems={'center'}>
-            <MyIcon name={'check'} w={'16px'} color={'myGray.900'} mr={2} />
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-33"
+          >
+            <MyIcon
+              name={'check'}
+              w={'16px'}
+              color={'myGray.900'}
+              mr={2}
+              data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-34"
+            />
           </Flex>
         ) : (
           '-'
         )}
       </Td>
-      <Td>
-        <Flex>
-          <MyIconButton icon={'common/settingLight'} onClick={() => setEditField(item)} />
-          <MyIconButton icon={'delete'} hoverColor={'red.500'} onClick={() => onDelete(item.key)} />
+      <Td data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-35">
+        <Flex data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-36">
+          <MyIconButton
+            icon={'common/settingLight'}
+            onClick={() => setEditField(item)}
+            data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-37"
+          />
+          <MyIconButton
+            icon={'delete'}
+            hoverColor={'red.500'}
+            onClick={() => onDelete(item.key)}
+            data-testid="app-detail-workflow-components-flow-nodes-node-form-inp-38"
+          />
         </Flex>
       </Td>
     </Tr>

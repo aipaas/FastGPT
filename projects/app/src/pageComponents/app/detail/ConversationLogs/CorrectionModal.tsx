@@ -246,19 +246,36 @@ const CorrectionModal = ({
       closeOnOverlayClick={false}
       closeOnEsc={false}
       isLoading={isInitializing}
+      data-testid="app-detail-conversation-logs-correction-modal-modal-1"
     >
-      <ModalBody>
-        <VStack spacing={4} align="stretch">
+      <ModalBody data-testid="app-detail-conversation-logs-correction-modal-modal-body-1">
+        <VStack
+          spacing={4}
+          align="stretch"
+          data-testid="app-detail-conversation-logs-correction-modal-vstack-1"
+        >
           {/* 问题输入框 */}
-          <Box>
-            <FormLabel mb={2} color={'myGray.900'} fontSize={'14px'} fontWeight={'medium'} required>
+          <Box data-testid="app-detail-conversation-logs-correction-modal-box-1">
+            <FormLabel
+              mb={2}
+              color={'myGray.900'}
+              fontSize={'14px'}
+              fontWeight={'medium'}
+              required
+              data-testid="app-detail-conversation-logs-correction-modal-form-label-1"
+            >
               {t('app:Correction_Question_Label')}
             </FormLabel>
-            <MyTextarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={3} />
+            <MyTextarea
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              rows={3}
+              data-testid="app-detail-conversation-logs-correction-modal-mytextarea-el-"
+            />
           </Box>
 
           {/* 答案类型选择 */}
-          <Box>
+          <Box data-testid="app-detail-conversation-logs-correction-modal-box-2">
             <FormLabel
               mb={2}
               color={'myGray.900'}
@@ -266,6 +283,7 @@ const CorrectionModal = ({
               fontWeight={'medium'}
               alignItems={'baseline'}
               required
+              data-testid="app-detail-conversation-logs-correction-modal-form-label-2"
             >
               {t('app:Correction_Answer_Label')}
               <Text
@@ -275,6 +293,7 @@ const CorrectionModal = ({
                 fontSize={'12px'}
                 fontWeight={'400'}
                 ml={2}
+                data-testid="app-detail-conversation-logs-correction-modal-text-1"
               >
                 {t('app:Correction_Answer_Label_Desc')}
               </Text>
@@ -282,8 +301,13 @@ const CorrectionModal = ({
             <ChakraRadioGroup
               value={correctionMode}
               onChange={(value) => setCorrectionMode(value as CorrectionModeEnum)}
+              data-testid="app-detail-conversation-logs-correction-modal-chakraradiogro"
             >
-              <SimpleGrid columns={2} spacing={4}>
+              <SimpleGrid
+                columns={2}
+                spacing={4}
+                data-testid="app-detail-conversation-logs-correction-modal-grid-1"
+              >
                 <Box
                   border="1px solid"
                   borderColor={
@@ -297,14 +321,36 @@ const CorrectionModal = ({
                   transition="all 0.2s"
                   bg={correctionMode === CorrectionModeEnum.edit ? 'primary.50' : 'transparent'}
                   _hover={{ borderColor: 'primary.300' }}
+                  data-testid="app-detail-conversation-logs-correction-modal-box-3"
                 >
-                  <HStack align="start" spacing={2}>
-                    <Radio value={CorrectionModeEnum.edit} mt={1} />
-                    <VStack align="start" spacing={1}>
-                      <Text fontWeight="medium" fontSize="14px" color="myGray.900">
+                  <HStack
+                    align="start"
+                    spacing={2}
+                    data-testid="app-detail-conversation-logs-correction-modal-hstack-1"
+                  >
+                    <Radio
+                      value={CorrectionModeEnum.edit}
+                      mt={1}
+                      data-testid="app-detail-conversation-logs-correction-modal-radio-radio-1"
+                    />
+                    <VStack
+                      align="start"
+                      spacing={1}
+                      data-testid="app-detail-conversation-logs-correction-modal-vstack-2"
+                    >
+                      <Text
+                        fontWeight="medium"
+                        fontSize="14px"
+                        color="myGray.900"
+                        data-testid="app-detail-conversation-logs-correction-modal-text-2"
+                      >
                         {t('app:Correction_Edit_Answer')}
                       </Text>
-                      <Text fontSize="12px" color="myGray.500">
+                      <Text
+                        fontSize="12px"
+                        color="myGray.500"
+                        data-testid="app-detail-conversation-logs-correction-modal-text-3"
+                      >
                         {t('app:Correction_Edit_Answer_Desc')}
                       </Text>
                     </VStack>
@@ -324,14 +370,36 @@ const CorrectionModal = ({
                   transition="all 0.2s"
                   bg={correctionMode === CorrectionModeEnum.annotate ? 'primary.50' : 'transparent'}
                   _hover={{ borderColor: 'primary.300' }}
+                  data-testid="app-detail-conversation-logs-correction-modal-box-4"
                 >
-                  <HStack align="start" spacing={2}>
-                    <Radio value={CorrectionModeEnum.annotate} mt={1} />
-                    <VStack align="start" spacing={1}>
-                      <Text fontWeight="medium" fontSize="14px" color="myGray.900">
+                  <HStack
+                    align="start"
+                    spacing={2}
+                    data-testid="app-detail-conversation-logs-correction-modal-hstack-2"
+                  >
+                    <Radio
+                      value={CorrectionModeEnum.annotate}
+                      mt={1}
+                      data-testid="app-detail-conversation-logs-correction-modal-radio-radio-2"
+                    />
+                    <VStack
+                      align="start"
+                      spacing={1}
+                      data-testid="app-detail-conversation-logs-correction-modal-vstack-3"
+                    >
+                      <Text
+                        fontWeight="medium"
+                        fontSize="14px"
+                        color="myGray.900"
+                        data-testid="app-detail-conversation-logs-correction-modal-text-4"
+                      >
                         {t('app:Correction_Annotate_Knowledge')}
                       </Text>
-                      <Text fontSize="12px" color="myGray.500">
+                      <Text
+                        fontSize="12px"
+                        color="myGray.500"
+                        data-testid="app-detail-conversation-logs-correction-modal-text-5"
+                      >
                         {t('app:Correction_Annotate_Knowledge_Desc')}
                       </Text>
                     </VStack>
@@ -343,23 +411,25 @@ const CorrectionModal = ({
 
           {/* 根据选择的模式显示对应的输入框 */}
           {correctionMode === CorrectionModeEnum.edit && (
-            <Box>
+            <Box data-testid="app-detail-conversation-logs-correction-modal-box-5">
               <MyTextarea
                 value={correctedAnswer}
                 onChange={(e) => setCorrectedAnswer(e.target.value)}
                 rows={15}
+                data-testid="app-detail-conversation-logs-correction-modal-mytextare-2"
               />
             </Box>
           )}
 
           {correctionMode === CorrectionModeEnum.annotate && (
-            <Box>
+            <Box data-testid="app-detail-conversation-logs-correction-modal-box-6">
               <KnowledgeSelect
                 correctedQuoteList={correctedQuoteList}
                 onCorrectedQuoteListChange={setCorrectedQuoteList}
                 appId={appId}
                 chatId={chatId}
                 datasetIds={datasetIds}
+                data-testid="app-detail-conversation-logs-correction-modal-knowledgeselec"
               />
             </Box>
           )}
@@ -367,11 +437,21 @@ const CorrectionModal = ({
       </ModalBody>
 
       {/* 底部按钮 */}
-      <ModalFooter>
-        <Button variant="whiteBase" mr={3} onClick={handleCancel}>
+      <ModalFooter data-testid="app-detail-conversation-logs-correction-modal-modal-footer-1">
+        <Button
+          variant="whiteBase"
+          mr={3}
+          onClick={handleCancel}
+          data-testid="app-detail-conversation-logs-correction-modal-cancel-btn"
+        >
           {t('common:Cancel')}
         </Button>
-        <Button isDisabled={!canSubmit} isLoading={isSubmitting} onClick={handleConfirm}>
+        <Button
+          isDisabled={!canSubmit}
+          isLoading={isSubmitting}
+          onClick={handleConfirm}
+          data-testid="app-detail-conversation-logs-correction-modal-confirm-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

@@ -46,17 +46,32 @@ const SyncLogKeysPopover = ({
       closeOnBlur={true}
       trigger="click"
       Trigger={
-        <Flex alignItems={'center'} cursor={'pointer'}>
-          <MyIcon name="common/warn" w={4} color={'yellow.500'} />
+        <Flex
+          alignItems={'center'}
+          cursor={'pointer'}
+          data-testid="app-detail-logs-sync-log-keys-popover-flex-1"
+        >
+          <MyIcon
+            name="common/warn"
+            w={4}
+            color={'yellow.500'}
+            data-testid="app-detail-logs-sync-log-keys-popover-commonwarn-icon"
+          />
         </Flex>
       }
     >
       {({ onClose }) => {
         return (
-          <Box p={4}>
-            <Box mb={4}>{t('app:sync_log_keys_popover_text')}</Box>
+          <Box p={4} data-testid="app-detail-logs-sync-log-keys-popover-box-1">
+            <Box mb={4} data-testid="app-detail-logs-sync-log-keys-popover-box-2">
+              {t('app:sync_log_keys_popover_text')}
+            </Box>
 
-            <Flex justifyContent={'end'} gap={2}>
+            <Flex
+              justifyContent={'end'}
+              gap={2}
+              data-testid="app-detail-logs-sync-log-keys-popover-flex-2"
+            >
               <Button
                 variant={'outline'}
                 size={'sm'}
@@ -64,6 +79,7 @@ const SyncLogKeysPopover = ({
                   setLogKeys(teamLogKeys);
                   onClose();
                 }}
+                data-testid="app-detail-logs-sync-log-keys-popover-btn-1"
               >
                 {t('app:sync_team_app_log_keys')}
               </Button>
@@ -77,6 +93,7 @@ const SyncLogKeysPopover = ({
                   });
                   onClose();
                 }}
+                data-testid="app-detail-logs-sync-log-keys-popover-async-btn"
               >
                 {t('app:save_team_app_log_keys')}
               </Button>

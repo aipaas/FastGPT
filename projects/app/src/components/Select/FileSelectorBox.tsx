@@ -289,17 +289,32 @@ const FileSelector = ({
             onClick: onOpen
           })}
       {...props}
+      data-testid="select-file-selector-box-box-1"
     >
-      <MyIcon name={'common/uploadFileFill'} w={'32px'} />
+      <MyIcon
+        name={'common/uploadFileFill'}
+        w={'32px'}
+        data-testid="select-file-selector-box-icon-1"
+      />
       {isMaxSelected ? (
         <>
-          <Box fontWeight={'500'} fontSize={'sm'} color={'#111824'}>
+          <Box
+            fontWeight={'500'}
+            fontSize={'sm'}
+            color={'#111824'}
+            data-testid="select-file-selector-box-box-1-1"
+          >
             {t('file:reached_max_file_count')}
           </Box>
         </>
       ) : (
         <>
-          <Box fontWeight={'500'} fontSize={'sm'} color={'#111824'}>
+          <Box
+            fontWeight={'500'}
+            fontSize={'sm'}
+            color={'#111824'}
+            data-testid="select-file-selector-box-box-2"
+          >
             {isDragging
               ? t('file:release_the_mouse_to_upload_the_file')
               : t('file:select_and_drag_file_tip')}
@@ -309,11 +324,15 @@ const FileSelector = ({
             {FileTypeNode ? (
               FileTypeNode
             ) : (
-              <Box color={'myGray.500'} fontSize={'xs'}>
+              <Box
+                color={'myGray.500'}
+                fontSize={'xs'}
+                data-testid="select-file-selector-box-box-3"
+              >
                 {t('file:support_file_type', { fileType: effectiveFileType })}
               </Box>
             )}
-            <Box color={'myGray.500'} fontSize={'xs'}>
+            <Box color={'myGray.500'} fontSize={'xs'} data-testid="select-file-selector-box-box-4">
               {fileTipNode ? (
                 fileTipNode
               ) : (
@@ -331,7 +350,10 @@ const FileSelector = ({
             </Box>
           </>
 
-          <File onSelect={(files) => onSelectFile(files)} />
+          <File
+            onSelect={(files) => onSelectFile(files)}
+            data-testid="select-file-selector-box-file-el-1"
+          />
         </>
       )}
     </MyBox>

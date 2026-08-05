@@ -56,6 +56,7 @@ const RawSourceBox = ({
     <MyTooltip
       label={canPreview ? t('file:click_to_view_raw_source') : ''}
       shouldWrapChildren={false}
+      data-testid="core-dataset-raw-source-box-tooltip-1"
     >
       <Box
         color={'myGray.900'}
@@ -70,12 +71,19 @@ const RawSourceBox = ({
             }
           : {})}
         {...props}
+        data-testid="core-dataset-raw-source-box-box-1"
       >
-        <MyIcon name={icon as any} w={['1rem', '1.25rem']} mr={2} />
+        <MyIcon
+          name={icon as any}
+          w={['1rem', '1.25rem']}
+          mr={2}
+          data-testid="core-dataset-raw-source-box-icon-1"
+        />
         <Box
           maxW={['200px', '300px']}
           className={props.className ?? 'textEllipsis'}
           wordBreak={'break-all'}
+          data-testid="core-dataset-raw-source-box-box-2"
         >
           {sourceName || t('common:unknow_source')}
         </Box>

@@ -149,11 +149,15 @@ const DatasetCard = React.memo(function DatasetCard({
   return (
     <MyTooltip
       label={
-        <Flex flexDirection={'column'} alignItems={'center'}>
-          <Box fontSize={'xs'} color={'myGray.500'}>
+        <Flex
+          flexDirection={'column'}
+          alignItems={'center'}
+          data-testid="dataset-list-dataset-card-flex-1"
+        >
+          <Box fontSize={'xs'} color={'myGray.500'} data-testid="dataset-list-dataset-card-box-1">
             {dataset.type === DatasetTypeEnum.folder
               ? t('common:open_folder')
-              : t('common:folder.open_dataset')}
+              : t('common:f data-testid="dataset-list-dataset-card-tooltip-1"older.open_dataset')}
           </Box>
         </Flex>
       }
@@ -203,21 +207,36 @@ const DatasetCard = React.memo(function DatasetCard({
             });
           }
         }}
+        data-testid="dataset-list-dataset-card-box-1-1"
       >
-        <Flex w="100%" alignItems={'center'}>
-          <Avatar src={dataset.avatar} borderRadius={6} w={'28px'} flexShrink={0} />
-          <Box width="0" flex="1" className="textEllipsis" color={'myGray.900'} ml={2}>
+        <Flex w="100%" alignItems={'center'} data-testid="dataset-list-dataset-card-flex-2">
+          <Avatar
+            src={dataset.avatar}
+            borderRadius={6}
+            w={'28px'}
+            flexShrink={0}
+            data-testid="dataset-list-dataset-card-avatar-1"
+          />
+          <Box
+            width="0"
+            flex="1"
+            className="textEllipsis"
+            color={'myGray.900'}
+            ml={2}
+            data-testid="dataset-list-dataset-card-box-2"
+          >
             {dataset.name}
           </Box>
 
           {dataset.type !== DatasetTypeEnum.folder && (
-            <Box flexShrink={0} mr={-5}>
+            <Box flexShrink={0} mr={-5} data-testid="dataset-list-dataset-card-box-3">
               <SideTag
                 type={dataset.type}
                 py={0.5}
                 px={2}
                 borderLeftRadius={'sm'}
                 borderRightRadius={0}
+                data-testid="dataset-list-dataset-card-sidetag-el-1"
               />
             </Box>
           )}
@@ -230,8 +249,13 @@ const DatasetCard = React.memo(function DatasetCard({
           wordBreak={'break-all'}
           fontSize={'xs'}
           color={'myGray.500'}
+          data-testid="dataset-list-dataset-card-box-4"
         >
-          <Box className={'textEllipsis3'} whiteSpace={'pre-wrap'}>
+          <Box
+            className={'textEllipsis3'}
+            whiteSpace={'pre-wrap'}
+            data-testid="dataset-list-dataset-card-box-5"
+          >
             {dataset.intro ||
               (dataset.type === DatasetTypeEnum.folder
                 ? t('common:core.dataset.Folder placeholder')
@@ -246,29 +270,44 @@ const DatasetCard = React.memo(function DatasetCard({
           fontSize={'sm'}
           fontWeight={500}
           color={'myGray.500'}
+          data-testid="dataset-list-dataset-card-flex-3"
         >
-          <HStack spacing={3.5}>
+          <HStack spacing={3.5} data-testid="dataset-list-dataset-card-hstack-1">
             <UserBox
               sourceMember={dataset.sourceMember}
               fontSize="xs"
               avatarSize="1rem"
               spacing={0.5}
+              data-testid="dataset-list-dataset-card-userbox-box-1"
             />
             <PermissionIconText
               flexShrink={0}
               private={dataset.private}
               iconColor="myGray.400"
               color={'myGray.500'}
+              data-testid="dataset-list-dataset-card-permissionicontext-icon-1"
             />
           </HStack>
 
-          <HStack>
+          <HStack data-testid="dataset-list-dataset-card-hstack-2">
             {isPc &&
               dataset.type !== DatasetTypeEnum.folder &&
               dataset.type !== DatasetTypeEnum.structureDocument && (
-                <HStack spacing={1} className="time">
-                  <Avatar src={vectorModelAvatar} w={'0.85rem'} />
-                  <Box color={'myGray.500'} fontSize={'mini'}>
+                <HStack
+                  spacing={1}
+                  className="time"
+                  data-testid="dataset-list-dataset-card-hstack-3"
+                >
+                  <Avatar
+                    src={vectorModelAvatar}
+                    w={'0.85rem'}
+                    data-testid="dataset-list-dataset-card-avatar-2"
+                  />
+                  <Box
+                    color={'myGray.500'}
+                    fontSize={'mini'}
+                    data-testid="dataset-list-dataset-card-box-6"
+                  >
                     {dataset.vectorModel?.name}
                   </Box>
                 </HStack>
@@ -285,10 +324,11 @@ const DatasetCard = React.memo(function DatasetCard({
                 onClick={(e) => {
                   e.stopPropagation();
                 }}
+                data-testid="dataset-list-dataset-card-box-7"
               >
                 <MyMenu
                   Button={
-                    <Box w={'22px'} h={'22px'}>
+                    <Box w={'22px'} h={'22px'} data-testid="dataset-list-dataset-card-box-8">
                       <MyIcon
                         className="icon"
                         name={'more'}
@@ -298,6 +338,7 @@ const DatasetCard = React.memo(function DatasetCard({
                         py={1}
                         borderRadius={'md'}
                         cursor={'pointer'}
+                        data-testid="dataset-list-dataset-card-icon-1"
                       />
                     </Box>
                   }

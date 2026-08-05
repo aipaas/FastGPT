@@ -127,8 +127,8 @@ const Header = () => {
     return (
       <>
         {!isPc && (
-          <Flex pt={2} justifyContent={'center'}>
-            <RouteTab />
+          <Flex pt={2} justifyContent={'center'} data-testid="app-detail-plugin-header-flex-1">
+            <RouteTab data-testid="app-detail-plugin-header-routetab-tab-1" />
           </Flex>
         )}
         <Flex
@@ -153,6 +153,7 @@ const Header = () => {
                 bg: 'transparent',
                 borderBottomColor: 'transparent'
               })}
+          data-testid="app-detail-plugin-header-flex-2"
         >
           {/* back */}
           <Box
@@ -161,34 +162,62 @@ const Header = () => {
             }}
             p={0.5}
             borderRadius={'sm'}
+            data-testid="app-detail-plugin-header-box-1"
           >
             <IconButton
-              icon={<MyIcon name={'common/leftArrowLight'} color={'myGray.600'} w={'0.8rem'} />}
+              icon={
+                <MyIcon
+                  name={'common/leftArrowLight'}
+                  color={'myGray.600'}
+                  w={'0.8rem'}
+                  data-testid="app-detail-plugin-header-icon-1"
+                />
+              }
               aria-label={''}
               size={'xs'}
               w={'1rem'}
               variant={'ghost'}
               onClick={isSaved ? onBack : onOpenBackConfirm}
+              data-testid="app-detail-plugin-header-is-saved-icon-btn"
             />
           </Box>
 
           {/* app info */}
-          <Box ml={1}>
-            <AppCard isSaved={isSaved} showSaveStatus={isV2Workflow} />
+          <Box ml={1} data-testid="app-detail-plugin-header-box-2">
+            <AppCard
+              isSaved={isSaved}
+              showSaveStatus={isV2Workflow}
+              data-testid="app-detail-plugin-header-appcard-card-1"
+            />
           </Box>
 
           {isPc && (
-            <Box position={'absolute'} left={'50%'} transform={'translateX(-50%)'}>
-              <RouteTab />
+            <Box
+              position={'absolute'}
+              left={'50%'}
+              transform={'translateX(-50%)'}
+              data-testid="app-detail-plugin-header-box-3"
+            >
+              <RouteTab data-testid="app-detail-plugin-header-routetab-tab-2" />
             </Box>
           )}
-          <Box flex={1} />
+          <Box flex={1} data-testid="app-detail-plugin-header-box-4" />
 
           {currentTab === TabEnum.appEdit && (
-            <HStack flexDirection={['column', 'row']} spacing={[2, 3]}>
+            <HStack
+              flexDirection={['column', 'row']}
+              spacing={[2, 3]}
+              data-testid="app-detail-plugin-header-hstack-1"
+            >
               {!showHistoryModal && (
                 <IconButton
-                  icon={<MyIcon name={'history'} w={'18px'} />}
+                  icon={
+                    <MyIcon
+                      name={'history'}
+                      w={'18px'}
+                      data-testid="app-detail-plugin-header-icon-2"
+                    />
+                  }
                   aria-label={''}
                   size={'sm'}
                   w={'34px'}
@@ -197,10 +226,17 @@ const Header = () => {
                   onClick={() => {
                     setShowHistoryModal(true);
                   }}
+                  data-testid="app-detail-plugin-header-icon-btn-1"
                 />
               )}
               <Button
-                leftIcon={<MyIcon name={'core/workflow/debug'} w={['14px', '16px']} />}
+                leftIcon={
+                  <MyIcon
+                    name={'core/workflow/debug'}
+                    w={['14px', '16px']}
+                    data-testid="app-detail-plugin-header-icon-3"
+                  />
+                }
                 w={'81px'}
                 h={'34px'}
                 variant={'whitePrimary'}
@@ -211,6 +247,7 @@ const Header = () => {
                     setWorkflowTestData(data);
                   }
                 }}
+                data-testid="app-detail-plugin-header-btn-1"
               >
                 {t('common:core.workflow.Run')}
               </Button>
@@ -220,6 +257,7 @@ const Header = () => {
                   isLoading={loading}
                   onClickSave={onClickSave}
                   checkData={() => !!flowData2StoreDataAndCheck()}
+                  data-testid="app-detail-plugin-header-savebutton-btn-1"
                 />
               )}
             </HStack>
@@ -263,12 +301,17 @@ const Header = () => {
         iconSrc="common/warn"
         title={t('common:Exit')}
         w={'400px'}
+        data-testid="app-detail-plugin-header-modal-1"
       >
-        <ModalBody>
-          <Box>{t('workflow:workflow.exit_tips')}</Box>
+        <ModalBody data-testid="app-detail-plugin-header-modal-body-1">
+          <Box data-testid="app-detail-plugin-header-box-5">{t('workflow:workflow.exit_tips')}</Box>
         </ModalBody>
-        <ModalFooter gap={3}>
-          <Button variant={'whiteDanger'} onClick={onBack}>
+        <ModalFooter gap={3} data-testid="app-detail-plugin-header-modal-footer-1">
+          <Button
+            variant={'whiteDanger'}
+            onClick={onBack}
+            data-testid="app-detail-plugin-header-back-btn"
+          >
             {t('common:exit_directly')}
           </Button>
           <Button
@@ -285,6 +328,7 @@ const Header = () => {
                 });
               } catch (error) {}
             }}
+            data-testid="app-detail-plugin-header-async-btn"
           >
             {t('common:Save_and_exit')}
           </Button>

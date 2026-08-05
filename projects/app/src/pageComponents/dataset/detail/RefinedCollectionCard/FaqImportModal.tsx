@@ -314,20 +314,40 @@ const FaqImportModal = ({
         closeOnOverlayClick={false}
         w={'500px'}
         h={'auto'}
+        data-testid="dataset-detail-refined-collection-card-faq-import-modal-moda"
       >
-        <ModalBody>
-          <VStack spacing={3} alignItems="stretch">
-            <HStack w={'100%'} spacing={2}>
+        <ModalBody data-testid="dataset-detail-refined-collection-card-faq-import-modal-2">
+          <VStack
+            spacing={3}
+            alignItems="stretch"
+            data-testid="dataset-detail-refined-collection-card-faq-import-modal-vsta"
+          >
+            <HStack
+              w={'100%'}
+              spacing={2}
+              data-testid="dataset-detail-refined-collection-card-faq-import-modal-hsta"
+            >
               <Button
                 variant="whiteBase"
                 flex={1}
                 h={'40px'}
-                leftIcon={<MyIcon name={'common/download'} w={'18px'} />}
+                leftIcon={
+                  <MyIcon
+                    name={'common/download'}
+                    w={'18px'}
+                    data-testid="dataset-detail-refined-collection-card-faq-import-modal-icon"
+                  />
+                }
                 onClick={handleDownloadTemplate}
+                data-testid="dataset-detail-refined-collection-card-faq-import-modal-down"
               >
                 {t('dataset:download_template')}
               </Button>
-              <QuestionTip label={t('dataset:template_csv_format_tip')} maxW={'400px'} />
+              <QuestionTip
+                label={t('dataset:template_csv_format_tip')}
+                maxW={'400px'}
+                data-testid="dataset-detail-refined-collection-card-faq-import-modal-ques"
+              />
             </HStack>
 
             <FileSelector
@@ -339,14 +359,24 @@ const FaqImportModal = ({
               setSelectFiles={setSelectFiles}
               autoFilterOverSize={true}
               FileTypeNode={
-                <Box fontSize={'xs'}>
+                <Box
+                  fontSize={'xs'}
+                  data-testid="dataset-detail-refined-collection-card-faq-import-modal-box-"
+                >
                   <Trans
                     i18nKey={'file:template_csv_file_select_tip'}
                     values={{
                       fileType: '.xlsx, .xls, .csv'
                     }}
                     components={{
-                      highlight: <Box as="span" color="myGray.900" fontWeight="bold" />
+                      highlight: (
+                        <Box
+                          as="span"
+                          color="myGray.900"
+                          fontWeight="bold"
+                          data-testid="dataset-detail-refined-collection-card-faq-import-modal-7"
+                        />
+                      )
                     }}
                   />
                 </Box>
@@ -355,12 +385,36 @@ const FaqImportModal = ({
 
             {/* File render */}
             {selectFiles.length > 0 && (
-              <VStack gap={2} alignItems="stretch">
+              <VStack
+                gap={2}
+                alignItems="stretch"
+                data-testid="dataset-detail-refined-collection-card-faq-import-modal-3"
+              >
                 {selectFiles.map((item, index) => (
-                  <HStack key={index} w={'100%'} spacing={2} justifyContent="space-between">
-                    <HStack spacing={2} flex={1} overflow="hidden">
-                      <MyIcon name={item.icon as any} w={'1rem'} flexShrink={0} />
-                      <MyTooltip label={item.name} maxW="500px">
+                  <HStack
+                    key={index}
+                    w={'100%'}
+                    spacing={2}
+                    justifyContent="space-between"
+                    data-testid="dataset-detail-refined-collection-card-faq-import-modal-4"
+                  >
+                    <HStack
+                      spacing={2}
+                      flex={1}
+                      overflow="hidden"
+                      data-testid="dataset-detail-refined-collection-card-faq-import-modal-8"
+                    >
+                      <MyIcon
+                        name={item.icon as any}
+                        w={'1rem'}
+                        flexShrink={0}
+                        data-testid="dataset-detail-refined-collection-card-faq-import-modal-5"
+                      />
+                      <MyTooltip
+                        label={item.name}
+                        maxW="500px"
+                        data-testid="dataset-detail-refined-collection-card-faq-import-modal-tool"
+                      >
                         <Box
                           fontSize={'sm'}
                           color={'myGray.900'}
@@ -369,11 +423,17 @@ const FaqImportModal = ({
                           textOverflow="ellipsis"
                           whiteSpace="nowrap"
                           maxW="320px"
+                          data-testid="dataset-detail-refined-collection-card-faq-import-modal-11"
                         >
                           {item.name}
                         </Box>
                       </MyTooltip>
-                      <Box fontSize={'xs'} color={'myGray.500'} flexShrink={0}>
+                      <Box
+                        fontSize={'xs'}
+                        color={'myGray.500'}
+                        flexShrink={0}
+                        data-testid="dataset-detail-refined-collection-card-faq-import-modal-9"
+                      >
                         {item.size}
                       </Box>
                     </HStack>
@@ -384,6 +444,7 @@ const FaqImportModal = ({
                       onClick={() => {
                         setSelectFiles(selectFiles.filter((_, i) => i !== index));
                       }}
+                      data-testid="dataset-detail-refined-collection-card-faq-import-modal-dele"
                     />
                   </HStack>
                 ))}
@@ -393,28 +454,51 @@ const FaqImportModal = ({
         </ModalBody>
 
         {/* 增强索引开关 */}
-        <HStack justify="space-between" px={6} pb={4}>
-          <HStack spacing={2}>
-            <Text fontSize="sm" color="myGray.900">
+        <HStack
+          justify="space-between"
+          px={6}
+          pb={4}
+          data-testid="dataset-detail-refined-collection-card-faq-import-modal-13"
+        >
+          <HStack
+            spacing={2}
+            data-testid="dataset-detail-refined-collection-card-faq-import-modal-10"
+          >
+            <Text
+              fontSize="sm"
+              color="myGray.900"
+              data-testid="dataset-detail-refined-collection-card-faq-import-modal-text"
+            >
               {t('dataset:enable_enhance_index')}
             </Text>
-            <QuestionTip label={t('dataset:enable_enhance_index_tip')} />
+            <QuestionTip
+              label={t('dataset:enable_enhance_index_tip')}
+              data-testid="dataset-detail-refined-collection-card-faq-import-modal-6"
+            />
           </HStack>
           <Switch
             isChecked={enableEnhance}
             onChange={(e) => setEnableEnhance(e.target.checked)}
             colorScheme="blue"
             size="md"
+            data-testid="dataset-detail-refined-collection-card-faq-import-modal-swit"
           />
         </HStack>
 
-        <ModalFooter>
-          <Button isLoading={isImporting} variant="whiteBase" mr={2} onClick={onClose}>
+        <ModalFooter data-testid="dataset-detail-refined-collection-card-faq-import-modal-12">
+          <Button
+            isLoading={isImporting}
+            variant="whiteBase"
+            mr={2}
+            onClick={onClose}
+            data-testid="dataset-detail-refined-collection-card-faq-import-modal-clos"
+          >
             {t('dataset:cancel')}
           </Button>
           <Button
             onClick={handleCheckAndImport}
             isDisabled={selectFiles.length === 0 || isImporting}
+            data-testid="dataset-detail-refined-collection-card-faq-import-modal-chec"
           >
             {isImporting
               ? uploadProgress.totalPercent === 100
@@ -435,6 +519,7 @@ const FaqImportModal = ({
         onSkipDuplicates={handleSkipDuplicates}
         onContinueUpload={handleContinueUpload}
         onReplaceFiles={handleReplaceFiles}
+        data-testid="dataset-detail-refined-collection-card-faq-import-modal-dupl"
       />
       {/* MD5 重复弹窗 */}
       <Md5DuplicateModal
@@ -442,6 +527,7 @@ const FaqImportModal = ({
         onClose={() => setShowMd5DuplicateModal(false)}
         md5DuplicateFiles={md5DuplicateFiles}
         onConfirm={handleMd5Confirm}
+        data-testid="dataset-detail-refined-collection-card-faq-import-modal-md5d"
       />
     </>
   );

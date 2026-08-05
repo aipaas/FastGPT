@@ -38,11 +38,20 @@ const ImportSettings = ({ onClose }: Props) => {
       iconColor="primary.600"
       title={t('app:import_configs')}
       size={'md'}
+      data-testid="app-detail-workflow-components-flow-import-settings-modal-1"
     >
-      <ModalBody>
-        <ImportAppConfigEditor value={value} onChange={setValue} rows={16} />
+      <ModalBody data-testid="app-detail-workflow-components-flow-import-settings-modal-bo">
+        <ImportAppConfigEditor
+          value={value}
+          onChange={setValue}
+          rows={16}
+          data-testid="app-detail-workflow-components-flow-import-settings-importap"
+        />
       </ModalBody>
-      <ModalFooter justifyItems={'flex-end'}>
+      <ModalFooter
+        justifyItems={'flex-end'}
+        data-testid="app-detail-workflow-components-flow-import-settings-modal-fo"
+      >
         <Button
           px={5}
           py={2}
@@ -70,6 +79,7 @@ const ImportSettings = ({ onClose }: Props) => {
             }
           }}
           fontWeight={'500'}
+          data-testid="app-detail-workflow-components-flow-import-settings-async-bt"
         >
           {t('common:Save')}
         </Button>

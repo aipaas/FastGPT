@@ -130,6 +130,7 @@ const MermaidBlock = ({ code }: { code: string }) => {
         bg={'gray.50'}
         borderRadius={'md'}
         textAlign={'center'}
+        data-testid="markdown-img-mermaid-code-block-box-1"
       >
         Loading...
       </Box>
@@ -138,8 +139,16 @@ const MermaidBlock = ({ code }: { code: string }) => {
 
   if (error) {
     return (
-      <Box minW={'100px'} minH={'50px'} py={4} bg={'red.50'} borderRadius={'md'} p={3}>
-        <Box color={'red.600'} fontSize={'sm'}>
+      <Box
+        minW={'100px'}
+        minH={'50px'}
+        py={4}
+        bg={'red.50'}
+        borderRadius={'md'}
+        p={3}
+        data-testid="markdown-img-mermaid-code-block-box-2"
+      >
+        <Box color={'red.600'} fontSize={'sm'} data-testid="markdown-img-mermaid-code-block-box-3">
           {error}
         </Box>
       </Box>
@@ -154,6 +163,7 @@ const MermaidBlock = ({ code }: { code: string }) => {
           display: 'block'
         }
       }}
+      data-testid="markdown-img-mermaid-code-block-box-4"
     >
       <Box
         overflowX={'auto'}
@@ -162,6 +172,7 @@ const MermaidBlock = ({ code }: { code: string }) => {
         minH={'50px'}
         py={4}
         dangerouslySetInnerHTML={{ __html: svg }}
+        data-testid="markdown-img-mermaid-code-block-box-5"
       />
       <MyIcon
         className="export"
@@ -177,6 +188,7 @@ const MermaidBlock = ({ code }: { code: string }) => {
         top={0}
         cursor={'pointer'}
         onClick={onclickExport}
+        data-testid="markdown-img-mermaid-code-block-icon-1"
       />
     </Box>
   );

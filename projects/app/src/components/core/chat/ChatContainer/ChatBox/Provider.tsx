@@ -281,6 +281,7 @@ const Provider = ({
           ? fileSelectConfig
           : undefined
       }
+      data-testid="core-chat-chat-container-chat-box-provider-workflowruntimeco"
     >
       <ChatBoxContext.Provider value={value}>{children}</ChatBoxContext.Provider>
     </WorkflowRuntimeContextProvider>

@@ -100,7 +100,13 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
 
   return (
     <>
-      <Box fontWeight={'medium'} fontSize={'lg'} textAlign={'center'} color={'myGray.900'}>
+      <Box
+        fontWeight={'medium'}
+        fontSize={'lg'}
+        textAlign={'center'}
+        color={'myGray.900'}
+        data-testid="login-register-form-box-1"
+      >
         {t('user:register.register_account', { account: feConfigs?.systemTitle })}
       </Box>
       <Box
@@ -110,8 +116,9 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
             handleSubmit(onclickRegister, onSubmitErr)();
           }
         }}
+        data-testid="login-register-form-box-2"
       >
-        <FormControl isInvalid={!!errors.username}>
+        <FormControl isInvalid={!!errors.username} data-testid="login-register-form-form-control-1">
           <Input
             bg={'myGray.50'}
             size={'lg'}
@@ -124,6 +131,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
                 message: t('user:password.email_phone_error')
               }
             })}
+            data-testid="login-register-form-input-el-1"
           ></Input>
         </FormControl>
         <FormControl
@@ -132,6 +140,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
           display={'flex'}
           alignItems={'center'}
           position={'relative'}
+          data-testid="login-register-form-form-control-2"
         >
           <Input
             size={'lg'}
@@ -142,10 +151,15 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
             {...register('code', {
               required: t('user:password.code_required')
             })}
+            data-testid="login-register-form-input-el-2"
           ></Input>
-          <SendCodeBox username={username} />
+          <SendCodeBox username={username} data-testid="login-register-form-sendcodebox-box-1" />
         </FormControl>
-        <FormControl mt={6} isInvalid={!!errors.password}>
+        <FormControl
+          mt={6}
+          isInvalid={!!errors.password}
+          data-testid="login-register-form-form-control-3"
+        >
           <Input
             bg={'myGray.50'}
             size={'lg'}
@@ -160,9 +174,14 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
                 return true;
               }
             })}
+            data-testid="login-register-form-input-el-3"
           ></Input>
         </FormControl>
-        <FormControl mt={6} isInvalid={!!errors.password2}>
+        <FormControl
+          mt={6}
+          isInvalid={!!errors.password2}
+          data-testid="login-register-form-form-control-4"
+        >
           <Input
             bg={'myGray.50'}
             size={'lg'}
@@ -172,6 +191,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
               validate: (val) =>
                 getValues('password') === val ? true : t('user:password.not_match')
             })}
+            data-testid="login-register-form-input-el-4"
           />
         </FormControl>
         <Button
@@ -185,6 +205,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
           colorScheme="blue"
           isLoading={requesting}
           onClick={handleSubmit(onclickRegister, onSubmitErr)}
+          data-testid="login-register-form-submit-btn"
         >
           {t('user:register.confirm')}
         </Button>
@@ -197,6 +218,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
           cursor={'pointer'}
           _hover={{ textDecoration: 'underline' }}
           onClick={() => setPageType(LoginPageTypeEnum.passwordLogin)}
+          data-testid="login-register-form-box-3"
         >
           {t('user:register.to_login')}
         </Box>

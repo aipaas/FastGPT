@@ -151,31 +151,67 @@ const WecomEditModal = ({
       }
       minW={['auto', '60rem']}
       onClose={onClose}
+      data-testid="app-detail-publish-wecom-wecom-edit-modal-modal-1"
     >
-      <ModalBody fontSize={'14px'} p={8}>
-        <MyStep />
+      <ModalBody
+        fontSize={'14px'}
+        p={8}
+        data-testid="app-detail-publish-wecom-wecom-edit-modal-modal-body-1"
+      >
+        <MyStep data-testid="app-detail-publish-wecom-wecom-edit-modal-mystep-el-1" />
         {activeStep === 0 && (
           <>
-            <Grid gridTemplateColumns={['1fr', '1fr 1fr']} gap={6} mt="4">
+            <Grid
+              gridTemplateColumns={['1fr', '1fr 1fr']}
+              gap={6}
+              mt="4"
+              data-testid="app-detail-publish-wecom-wecom-edit-modal-grid-1"
+            >
               {/* 左栏：基本信息 */}
-              <Flex flexDir={'column'} gap="4">
-                <Box color="myGray.900" fontWeight={'500'}>
+              <Flex
+                flexDir={'column'}
+                gap="4"
+                data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-1"
+              >
+                <Box
+                  color="myGray.900"
+                  fontWeight={'500'}
+                  data-testid="app-detail-publish-wecom-wecom-edit-modal-box-1"
+                >
                   {t('publish:basic_info')}
                 </Box>
-                <Flex flexDir={'column'} gap="2">
-                  <FormLabel required>{t('common:Name')}</FormLabel>
+                <Flex
+                  flexDir={'column'}
+                  gap="2"
+                  data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-2"
+                >
+                  <FormLabel
+                    required
+                    data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-1"
+                  >
+                    {t('common:Name')}
+                  </FormLabel>
                   <Input
                     placeholder={t('publish:publish_name')}
                     maxLength={100}
                     {...register('name', {
                       required: t('common:name_is_empty')
                     })}
+                    data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-1"
                   />
                 </Flex>
-                <Flex flexDir={'column'} gap="2">
-                  <FormLabel>
+                <Flex
+                  flexDir={'column'}
+                  gap="2"
+                  data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-3"
+                >
+                  <FormLabel data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-2">
                     QPM
-                    <QuestionTip ml={1} label={t('publish:qpm_tips')}></QuestionTip>
+                    <QuestionTip
+                      ml={1}
+                      label={t('publish:qpm_tips')}
+                      data-testid="app-detail-publish-wecom-wecom-edit-modal-question-tip-1"
+                    ></QuestionTip>
                   </FormLabel>
                   <Input
                     max={1000}
@@ -185,14 +221,20 @@ const WecomEditModal = ({
                       valueAsNumber: true,
                       required: t('publish:qpm_is_empty')
                     })}
+                    data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-2"
                   />
                 </Flex>
-                <Flex flexDir={'column'} gap="2">
-                  <FormLabel>
+                <Flex
+                  flexDir={'column'}
+                  gap="2"
+                  data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-4"
+                >
+                  <FormLabel data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-3">
                     {t('common:support.outlink.Max usage points')}
                     <QuestionTip
                       ml={1}
                       label={t('common:support.outlink.Max usage points tip')}
+                      data-testid="app-detail-publish-wecom-wecom-edit-modal-question-tip-2"
                     ></QuestionTip>
                   </FormLabel>
                   <Input
@@ -202,10 +244,17 @@ const WecomEditModal = ({
                       valueAsNumber: true,
                       required: true
                     })}
+                    data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-3"
                   />
                 </Flex>
-                <Flex flexDir={'column'} gap="2">
-                  <FormLabel>{t('common:expired_time')}</FormLabel>
+                <Flex
+                  flexDir={'column'}
+                  gap="2"
+                  data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-5"
+                >
+                  <FormLabel data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-4">
+                    {t('common:expired_time')}
+                  </FormLabel>
                   <Input
                     type="datetime-local"
                     defaultValue={
@@ -216,17 +265,30 @@ const WecomEditModal = ({
                     onChange={(e) => {
                       setValue('limit.expiredTime', new Date(e.target.value));
                     }}
+                    data-testid="app-detail-publish-wecom-wecom-edit-modal-input-1"
                   />
                 </Flex>
               </Flex>
 
               {/* 右栏：企微接口 */}
-              <Flex flexDir={'column'} gap="4">
-                <Flex h="min" alignItems={'center'}>
-                  <Box color="myGray.900" fontWeight="500">
+              <Flex
+                flexDir={'column'}
+                gap="4"
+                data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-6"
+              >
+                <Flex
+                  h="min"
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-7"
+                >
+                  <Box
+                    color="myGray.900"
+                    fontWeight="500"
+                    data-testid="app-detail-publish-wecom-wecom-edit-modal-box-2"
+                  >
                     {t('publish:wecom.api')}
                   </Box>
-                  <Flex>
+                  <Flex data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-8">
                     {feConfigs?.docUrl && (
                       <Link
                         href={getDocPath('/docs/use-cases/external-integration/wecom')}
@@ -234,9 +296,19 @@ const WecomEditModal = ({
                         ml={2}
                         color={'primary.500'}
                         fontSize={'sm'}
+                        data-testid="app-detail-publish-wecom-wecom-edit-modal-link-1"
                       >
-                        <Flex alignItems={'center'}>
-                          <MyIcon name="book" w={'17px'} h={'17px'} mr="1" />
+                        <Flex
+                          alignItems={'center'}
+                          data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-9"
+                        >
+                          <MyIcon
+                            name="book"
+                            w={'17px'}
+                            h={'17px'}
+                            mr="1"
+                            data-testid="app-detail-publish-wecom-wecom-edit-modal-book-icon"
+                          />
                           {t('common:read_doc')}
                         </Flex>
                       </Link>
@@ -244,8 +316,17 @@ const WecomEditModal = ({
                   </Flex>
                 </Flex>
 
-                <Flex flexDir={'column'} gap="2">
-                  <FormLabel required>{t('publish:wecom.connection_mode')}</FormLabel>
+                <Flex
+                  flexDir={'column'}
+                  gap="2"
+                  data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-10"
+                >
+                  <FormLabel
+                    required
+                    data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-5"
+                  >
+                    {t('publish:wecom.connection_mode')}
+                  </FormLabel>
                   <MyRadio
                     gridTemplateColumns={['repeat(1,1fr)', 'repeat(2,1fr)']}
                     list={modeList}
@@ -253,49 +334,95 @@ const WecomEditModal = ({
                     onChange={(value) => {
                       setValue('app.mode', value);
                     }}
+                    data-testid="app-detail-publish-wecom-wecom-edit-modal-myradio-el-1"
                   />
                 </Flex>
 
                 {isWebsocketMode ? (
                   <>
-                    <Flex flexDir={'column'} gap="2">
-                      <FormLabel required>{t('publish:wecom.bot_id')}</FormLabel>
+                    <Flex
+                      flexDir={'column'}
+                      gap="2"
+                      data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-11"
+                    >
+                      <FormLabel
+                        required
+                        data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-6"
+                      >
+                        {t('publish:wecom.bot_id')}
+                      </FormLabel>
                       <Input
                         placeholder="Bot ID"
                         {...register('app.botId', {
                           required: true
                         })}
+                        data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-4"
                       />
                     </Flex>
-                    <Flex flexDir={'column'} gap="2">
-                      <FormLabel required>{t('publish:wecom.secret')}</FormLabel>
+                    <Flex
+                      flexDir={'column'}
+                      gap="2"
+                      data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-12"
+                    >
+                      <FormLabel
+                        required
+                        data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-7"
+                      >
+                        {t('publish:wecom.secret')}
+                      </FormLabel>
                       <Input
                         placeholder="Secret"
                         type="password"
                         {...register('app.secret', { required: true })}
+                        data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-5"
                       />
                     </Flex>
                   </>
                 ) : (
                   <>
-                    <Flex flexDir={'column'} gap="2">
-                      <FormLabel required>Token</FormLabel>
+                    <Flex
+                      flexDir={'column'}
+                      gap="2"
+                      data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-13"
+                    >
+                      <FormLabel
+                        required
+                        data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-8"
+                      >
+                        Token
+                      </FormLabel>
                       <Input
                         placeholder="Token"
                         {...register('app.CallbackToken', {
                           required: true
                         })}
+                        data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-6"
                       />
                     </Flex>
-                    <Flex flexDir={'column'} gap="2">
-                      <FormLabel required>AES key</FormLabel>
+                    <Flex
+                      flexDir={'column'}
+                      gap="2"
+                      data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-14"
+                    >
+                      <FormLabel
+                        required
+                        data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-9"
+                      >
+                        AES key
+                      </FormLabel>
                       <Input
                         placeholder="AES key"
                         {...register('app.CallbackEncodingAesKey', { required: true })}
+                        data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-7"
                       />
                     </Flex>
-                    <Alert status="info" variant="left-accent" borderRadius={'md'}>
-                      <AlertIcon />
+                    <Alert
+                      status="info"
+                      variant="left-accent"
+                      borderRadius={'md'}
+                      data-testid="app-detail-publish-wecom-wecom-edit-modal-alert-el-1"
+                    >
+                      <AlertIcon data-testid="app-detail-publish-wecom-wecom-edit-modal-alerticon-icon-1" />
                       {t('publish:wecom.callback_tip')}
                     </Alert>
                   </>
@@ -305,7 +432,13 @@ const WecomEditModal = ({
           </>
         )}
         {activeStep === 1 && !isWebsocketMode && (
-          <Flex flexDir="column" alignItems="center" mt="8" px="8">
+          <Flex
+            flexDir="column"
+            alignItems="center"
+            mt="8"
+            px="8"
+            data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-15"
+          >
             <Flex
               w="64px"
               h="64px"
@@ -314,20 +447,50 @@ const WecomEditModal = ({
               alignItems="center"
               justifyContent="center"
               mb="4"
+              data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-16"
             >
-              <MyIcon name="check" w="32px" h="32px" color="green.500" />
+              <MyIcon
+                name="check"
+                w="32px"
+                h="32px"
+                color="green.500"
+                data-testid="app-detail-publish-wecom-wecom-edit-modal-check-icon"
+              />
             </Flex>
-            <Box fontSize="lg" fontWeight="500" color="myGray.900" mb="2">
+            <Box
+              fontSize="lg"
+              fontWeight="500"
+              color="myGray.900"
+              mb="2"
+              data-testid="app-detail-publish-wecom-wecom-edit-modal-box-3"
+            >
               {t('publish:wecom.create_success')}
             </Box>
-            <Box fontSize="sm" color="myGray.500" mb="8" textAlign="center">
+            <Box
+              fontSize="sm"
+              color="myGray.500"
+              mb="8"
+              textAlign="center"
+              data-testid="app-detail-publish-wecom-wecom-edit-modal-box-4"
+            >
               {t('publish:wecom.create_success_tip')}
             </Box>
 
-            <Box w="100%" maxW="480px">
-              <FormLabel>{t('publish:wecom.callback_address')}</FormLabel>
-              <Flex gap="2">
-                <Input value={`${baseUrl}/support/outLink/wecom/${shareId}`} isReadOnly flex="1" />
+            <Box
+              w="100%"
+              maxW="480px"
+              data-testid="app-detail-publish-wecom-wecom-edit-modal-box-5"
+            >
+              <FormLabel data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-10">
+                {t('publish:wecom.callback_address')}
+              </FormLabel>
+              <Flex gap="2" data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-17">
+                <Input
+                  value={`${baseUrl}/support/outLink/wecom/${shareId}`}
+                  isReadOnly
+                  flex="1"
+                  data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-8"
+                />
                 <Button
                   variant="whitePrimary"
                   onClick={() => {
@@ -337,18 +500,24 @@ const WecomEditModal = ({
                       title: t('common:copy_successful')
                     });
                   }}
+                  data-testid="app-detail-publish-wecom-wecom-edit-modal-btn-1"
                 >
                   {t('common:Copy')}
                 </Button>
               </Flex>
-              <Box fontSize="sm" color="myGray.500" mt="2">
+              <Box
+                fontSize="sm"
+                color="myGray.500"
+                mt="2"
+                data-testid="app-detail-publish-wecom-wecom-edit-modal-box-6"
+              >
                 {t('publish:wecom.callback_verify_tip')}
               </Box>
             </Box>
           </Flex>
         )}
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter data-testid="app-detail-publish-wecom-wecom-edit-modal-modal-footer-1">
         {activeStep === 1 && !isWebsocketMode && (
           <Button
             variant={'whiteBase'}
@@ -356,6 +525,7 @@ const WecomEditModal = ({
             onClick={() => {
               goToPrevious();
             }}
+            data-testid="app-detail-publish-wecom-wecom-edit-modal-btn-2"
           >
             {t('common:last_step')}
           </Button>
@@ -369,6 +539,7 @@ const WecomEditModal = ({
               onClose();
             }
           }}
+          data-testid="app-detail-publish-wecom-wecom-edit-modal-btn-3"
         >
           {activeStep === 1 && !isWebsocketMode
             ? t('common:Finish')

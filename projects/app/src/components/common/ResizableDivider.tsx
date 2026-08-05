@@ -63,6 +63,7 @@ const ResizableDivider = ({
       onMouseDown={handleMouseDown}
       flexShrink={0}
       userSelect="none"
+      data-testid="common-resizable-divider-box-1"
     />
   );
 };

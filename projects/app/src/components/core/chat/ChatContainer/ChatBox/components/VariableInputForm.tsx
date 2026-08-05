@@ -78,9 +78,13 @@ const VariableInputForm = ({
   const isUnChange = chatType === ChatTypeEnum.log;
 
   return !hasVariables || isAssistantType ? null : (
-    <Box py={3}>
+    <Box py={3} data-testid="core-chat-chat-container-chat-box-components-variable-input-">
       {internalVariableList.length > 0 && (
-        <Box textAlign={'left'} mt={2}>
+        <Box
+          textAlign={'left'}
+          mt={2}
+          data-testid="core-chat-chat-container-chat-box-components-variable-i-2"
+        >
           <Flex
             color={'primary.600'}
             bg={'primary.100'}
@@ -90,11 +94,17 @@ const VariableInputForm = ({
             gap={1}
             fontSize={'mini'}
             rounded={'sm'}
+            data-testid="core-chat-chat-container-chat-box-components-variable-i-3"
           >
-            <MyIcon name={'common/info'} color={'primary.600'} w={4} />
+            <MyIcon
+              name={'common/info'}
+              color={'primary.600'}
+              w={4}
+              data-testid="core-chat-chat-container-chat-box-components-variable-i-4"
+            />
             {t('chat:internal_variables_tip')}
           </Flex>
-          <Box>
+          <Box data-testid="core-chat-chat-container-chat-box-components-variable-i-5">
             {internalVariableList.map((item) => {
               return (
                 <LabelAndFormRender
@@ -105,6 +115,7 @@ const VariableInputForm = ({
                   inputType={variableInputTypeToInputType(item.type, item.valueType)}
                   form={variablesForm}
                   fieldName={`variables.${item.key}`}
+                  data-testid="core-chat-chat-container-chat-box-components-variable-i-6"
                 />
               );
             })}
@@ -113,7 +124,11 @@ const VariableInputForm = ({
       )}
 
       {externalVariableList.length > 0 && (
-        <Box textAlign={'left'} mt={2}>
+        <Box
+          textAlign={'left'}
+          mt={2}
+          data-testid="core-chat-chat-container-chat-box-components-variable-i-7"
+        >
           {chatType !== ChatTypeEnum.chat && (
             <Flex
               color={'primary.600'}
@@ -124,12 +139,18 @@ const VariableInputForm = ({
               gap={1}
               fontSize={'mini'}
               rounded={'sm'}
+              data-testid="core-chat-chat-container-chat-box-components-variable-i-8"
             >
-              <MyIcon name={'common/info'} color={'primary.600'} w={4} />
+              <MyIcon
+                name={'common/info'}
+                color={'primary.600'}
+                w={4}
+                data-testid="core-chat-chat-container-chat-box-components-variable-i-9"
+              />
               {t('chat:variable_invisable_in_share')}
             </Flex>
           )}
-          <Box>
+          <Box data-testid="core-chat-chat-container-chat-box-components-variable-i-10">
             {externalVariableList.map((item) => {
               return (
                 <LabelAndFormRender
@@ -140,13 +161,20 @@ const VariableInputForm = ({
                   inputType={variableInputTypeToInputType(item.type, item.valueType)}
                   form={variablesForm}
                   fieldName={`variables.${item.key}`}
+                  data-testid="core-chat-chat-container-chat-box-components-variable-i-11"
                 />
               );
             })}
           </Box>
           {!chatStarted && commonVariableList.length === 0 && (
             <Button
-              leftIcon={<MyIcon name={'core/chat/chatFill'} w={'16px'} />}
+              leftIcon={
+                <MyIcon
+                  name={'core/chat/chatFill'}
+                  w={'16px'}
+                  data-testid="core-chat-chat-container-chat-box-components-variable-i-12"
+                />
+              }
               mt={4}
               h={'36px'}
               px={'14px'}
@@ -159,6 +187,7 @@ const VariableInputForm = ({
               onClick={variablesForm.handleSubmit(() => {
                 chatForm.setValue('chatStarted', true);
               })}
+              data-testid="core-chat-chat-container-chat-box-components-variable-i-13"
             >
               {t('chat:start_chat')}
             </Button>
@@ -167,8 +196,12 @@ const VariableInputForm = ({
       )}
 
       {commonVariableList.length > 0 && (
-        <Box textAlign={'left'} mt={2}>
-          <Box>
+        <Box
+          textAlign={'left'}
+          mt={2}
+          data-testid="core-chat-chat-container-chat-box-components-variable-i-14"
+        >
+          <Box data-testid="core-chat-chat-container-chat-box-components-variable-i-15">
             {commonVariableList.map((item) => {
               return (
                 <LabelAndFormRender
@@ -179,13 +212,20 @@ const VariableInputForm = ({
                   inputType={variableInputTypeToInputType(item.type)}
                   form={variablesForm}
                   fieldName={`variables.${item.key}`}
+                  data-testid="core-chat-chat-container-chat-box-components-variable-i-16"
                 />
               );
             })}
           </Box>
           {!chatStarted && (
             <Button
-              leftIcon={<MyIcon name={'common/chat'} w={'16px'} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/chat'}
+                  w={'16px'}
+                  data-testid="core-chat-chat-container-chat-box-components-variable-i-17"
+                />
+              }
               mt={4}
               h={'36px'}
               px={'14px'}
@@ -198,6 +238,7 @@ const VariableInputForm = ({
               onClick={variablesForm.handleSubmit(() => {
                 chatForm.setValue('chatStarted', true);
               })}
+              data-testid="core-chat-chat-container-chat-box-components-variable-i-18"
             >
               {t('chat:start_chat')}
             </Button>

@@ -13,18 +13,32 @@ const SkillDetail = () => {
 
   return (
     <>
-      {isPc && <DashboardNavbar isCollapsed={true} setIsCollapsed={() => {}} hideCollapseButton />}
+      {isPc && (
+        <DashboardNavbar
+          isCollapsed={true}
+          setIsCollapsed={() => {}}
+          hideCollapseButton
+          data-testid="skill-detail-dashboardnavbar-el-1"
+        />
+      )}
       <Box
         h={'100%'}
         pl={isPc ? SIDEBAR_COLLAPSED_WIDTH : 0}
         position={'relative'}
         bgGradient="linear(180deg, #F2F8FF 0%, #F7F9FC 12%)"
         transition="padding-left 0.2s ease"
+        data-testid="skill-detail-box-1"
       >
-        <SkillDetailContextProvider>
-          <Flex h={'100%'} flexDirection={'column'} px={'16px'} pb={'12px'}>
-            <Header />
-            <Content />
+        <SkillDetailContextProvider data-testid="skill-detail-skilldetailcontextprovider-provider-1">
+          <Flex
+            h={'100%'}
+            flexDirection={'column'}
+            px={'16px'}
+            pb={'12px'}
+            data-testid="skill-detail-flex-1"
+          >
+            <Header data-testid="skill-detail-header-1" />
+            <Content data-testid="skill-detail-content-el-1" />
           </Flex>
         </SkillDetailContextProvider>
       </Box>

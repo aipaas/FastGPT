@@ -75,13 +75,19 @@ const ModifyEvaluationModal = ({
       size="md"
       iconSrc="modal/edit"
       title={t('dashboard_evaluation:modify_evaluation_result_title')}
+      data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-modal-"
     >
-      <ModalBody>
-        <FormControl mb={4}>
-          <FormLabel fontSize="14px" fontWeight="medium" color="myGray.900">
+      <ModalBody data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-m-2">
+        <FormControl mb={4} data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-m-3">
+          <FormLabel
+            fontSize="14px"
+            fontWeight="medium"
+            color="myGray.900"
+            data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-m-4"
+          >
             {t('dashboard_evaluation:evaluation_result_label')}
           </FormLabel>
-          <Box w={'100%'}>
+          <Box w={'100%'} data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-m-5">
             <QualitySelect
               value={evaluationData.evaluationStatus}
               onSelect={(status) => {
@@ -91,12 +97,18 @@ const ModifyEvaluationModal = ({
                 }));
               }}
               w={'344px'}
+              data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-m-6"
             />
           </Box>
         </FormControl>
 
-        <FormControl mb={6}>
-          <FormLabel fontSize="14px" fontWeight="medium" color="myGray.900">
+        <FormControl mb={6} data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-m-7">
+          <FormLabel
+            fontSize="14px"
+            fontWeight="medium"
+            color="myGray.900"
+            data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-m-8"
+          >
             {t('dashboard_evaluation:modify_reason_label')}
           </FormLabel>
           <Textarea
@@ -113,8 +125,12 @@ const ModifyEvaluationModal = ({
           />
         </FormControl>
       </ModalBody>
-      <ModalFooter>
-        <HStack spacing={3} justify="flex-end">
+      <ModalFooter data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-m-9">
+        <HStack
+          spacing={3}
+          justify="flex-end"
+          data-testid="dashboard-evaluation-dataset-detail-modify-evaluation-m-10"
+        >
           <Button variant="outline" onClick={handleClose}>
             {t('common:Cancel')}
           </Button>

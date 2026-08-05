@@ -12,7 +12,7 @@ const SliderRender = ({ item, nodeId }: RenderInputProps) => {
 
   const Render = useMemo(() => {
     return (
-      <Box px={2}>
+      <Box px={2} data-testid="app-detail-workflow-components-flow-nodes-render-render-180">
         <MySlider
           markList={item.markList}
           width={'100%'}
@@ -31,6 +31,7 @@ const SliderRender = ({ item, nodeId }: RenderInputProps) => {
               }
             });
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-181"
         />
       </Box>
     );

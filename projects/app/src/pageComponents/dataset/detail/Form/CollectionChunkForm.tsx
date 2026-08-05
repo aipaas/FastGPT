@@ -67,18 +67,34 @@ const PromptTextarea = ({
       iconSrc="modal/edit"
       w={'600px'}
       onClose={onClose}
+      data-testid="dataset-detail-form-collection-chunk-form-modal-1"
     >
-      <ModalBody whiteSpace={'pre-wrap'} fontSize={'sm'} px={[3, 6]} pt={[3, 6]}>
-        <Textarea ref={ref} rows={8} fontSize={'sm'} defaultValue={defaultValue} />
-        <Box>{Prompt_AgentQA.fixedText}</Box>
+      <ModalBody
+        whiteSpace={'pre-wrap'}
+        fontSize={'sm'}
+        px={[3, 6]}
+        pt={[3, 6]}
+        data-testid="dataset-detail-form-collection-chunk-form-modal-body-1"
+      >
+        <Textarea
+          ref={ref}
+          rows={8}
+          fontSize={'sm'}
+          defaultValue={defaultValue}
+          data-testid="dataset-detail-form-collection-chunk-form-textarea-el-1"
+        />
+        <Box data-testid="dataset-detail-form-collection-chunk-form-box-1">
+          {Prompt_AgentQA.fixedText}
+        </Box>
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter data-testid="dataset-detail-form-collection-chunk-form-modal-footer-1">
         <Button
           onClick={() => {
             const val = ref.current?.value || Prompt_AgentQA.description;
             onChange(val);
             onClose();
           }}
+          data-testid="dataset-detail-form-collection-chunk-form-btn-1"
         >
           {t('common:Confirm')}
         </Button>
@@ -290,8 +306,13 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
 
   return (
     <>
-      <Box>
-        <Box fontSize={'sm'} mb={2} color={'myGray.600'}>
+      <Box data-testid="dataset-detail-form-collection-chunk-form-box-2">
+        <Box
+          fontSize={'sm'}
+          mb={2}
+          color={'myGray.600'}
+          data-testid="dataset-detail-form-collection-chunk-form-box-3"
+        >
           {t('dataset:training_mode')}
         </Box>
         <LeftRadio<DatasetCollectionDataProcessModeEnum>
@@ -314,13 +335,28 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
       </Box>
 
       {trainingType === DatasetCollectionDataProcessModeEnum.chunk && (
-        <Box mt={6}>
-          <HStack fontSize={'sm'} mb={2} color={'myGray.600'} spacing={1}>
-            <Box>{t('dataset:chunk_trigger')}</Box>
-            <QuestionTip label={t('dataset:chunk_trigger_tips')} />
+        <Box mt={6} data-testid="dataset-detail-form-collection-chunk-form-box-4">
+          <HStack
+            fontSize={'sm'}
+            mb={2}
+            color={'myGray.600'}
+            spacing={1}
+            data-testid="dataset-detail-form-collection-chunk-form-hstack-1"
+          >
+            <Box data-testid="dataset-detail-form-collection-chunk-form-box-5">
+              {t('dataset:chunk_trigger')}
+            </Box>
+            <QuestionTip
+              label={t('dataset:chunk_trigger_tips')}
+              data-testid="dataset-detail-form-collection-chunk-form-question-tip-1"
+            />
           </HStack>
-          <HStack>
-            <Box flex={'1 0 0'} h={'34px'}>
+          <HStack data-testid="dataset-detail-form-collection-chunk-form-hstack-2">
+            <Box
+              flex={'1 0 0'}
+              h={'34px'}
+              data-testid="dataset-detail-form-collection-chunk-form-box-6"
+            >
               <MySelect
                 borderRadius={'md'}
                 list={chunkTriggerSelectList}
@@ -328,10 +364,11 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                 onChange={(e) => {
                   setValue('chunkTriggerType', e);
                 }}
+                data-testid="dataset-detail-form-collection-chunk-form-select-1"
               />
             </Box>
             {chunkTriggerType === ChunkTriggerConfigTypeEnum.minSize && (
-              <Box flex={'1 0 0'}>
+              <Box flex={'1 0 0'} data-testid="dataset-detail-form-collection-chunk-form-box-7">
                 <MyNumberInput
                   h={'34px'}
                   inputFieldProps={{ bg: 'white' }}
@@ -340,6 +377,7 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                   register={register}
                   name={'chunkTriggerMinSize'}
                   step={100}
+                  data-testid="dataset-detail-form-collection-chunk-form-num-input-1"
                 />
               </Box>
             )}
@@ -347,36 +385,71 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
         </Box>
       )}
 
-      <Box mt={6}>
-        <Box fontSize={'sm'} mb={2} color={'myGray.600'}>
+      <Box mt={6} data-testid="dataset-detail-form-collection-chunk-form-box-8">
+        <Box
+          fontSize={'sm'}
+          mb={2}
+          color={'myGray.600'}
+          data-testid="dataset-detail-form-collection-chunk-form-box-9"
+        >
           {t('dataset:enhanced_indexes')}
         </Box>
         <Grid
           gridTemplateColumns={i18n.language === 'en' ? '1fr' : '1fr 1fr'}
           rowGap={[1, 4]}
           columnGap={[3, 7]}
+          data-testid="dataset-detail-form-collection-chunk-form-grid-1"
         >
-          <HStack flex={'1'} spacing={1}>
-            <Checkbox isChecked={indexPrefixTitle} {...register('indexPrefixTitle')}>
-              <FormLabel>{t('dataset:index_prefix_title')}</FormLabel>
+          <HStack
+            flex={'1'}
+            spacing={1}
+            data-testid="dataset-detail-form-collection-chunk-form-hstack-3"
+          >
+            <Checkbox
+              isChecked={indexPrefixTitle}
+              {...register('indexPrefixTitle')}
+              data-testid="dataset-detail-form-collection-chunk-form-checkbox-el-1"
+            >
+              <FormLabel data-testid="dataset-detail-form-collection-chunk-form-form-label-1">
+                {t('dataset:index_prefix_title')}
+              </FormLabel>
             </Checkbox>
-            <QuestionTip label={t('dataset:index_prefix_title_tips')} />
+            <QuestionTip
+              label={t('dataset:index_prefix_title_tips')}
+              data-testid="dataset-detail-form-collection-chunk-form-question-tip-2"
+            />
           </HStack>
           {trainingType === DatasetCollectionDataProcessModeEnum.chunk &&
             feConfigs?.show_dataset_enhance !== false && (
               <>
-                <HStack flex={'1'} spacing={1}>
-                  <MyTooltip label={!feConfigs?.isPlus ? t('common:commercial_function_tip') : ''}>
+                <HStack
+                  flex={'1'}
+                  spacing={1}
+                  data-testid="dataset-detail-form-collection-chunk-form-hstack-4"
+                >
+                  <MyTooltip
+                    label={!feConfigs?.isPlus ? t('common:commercial_function_tip') : ''}
+                    data-testid="dataset-detail-form-collection-chunk-form-tooltip-1"
+                  >
                     <Checkbox
                       isDisabled={!feConfigs?.isPlus}
                       isChecked={autoIndexes}
                       {...register('autoIndexes')}
+                      data-testid="dataset-detail-form-collection-chunk-form-checkbox-el-2"
                     >
-                      <FormLabel>{t('dataset:auto_indexes')}</FormLabel>
+                      <FormLabel data-testid="dataset-detail-form-collection-chunk-form-form-label-2">
+                        {t('dataset:auto_indexes')}
+                      </FormLabel>
                     </Checkbox>
                   </MyTooltip>
-                  <QuestionTip label={t('dataset:auto_indexes_tips')} />
-                  <MyTooltip label={t('dataset:config_prompt')}>
+                  <QuestionTip
+                    label={t('dataset:auto_indexes_tips')}
+                    data-testid="dataset-detail-form-collection-chunk-form-question-tip-3"
+                  />
+                  <MyTooltip
+                    label={t('dataset:config_prompt')}
+                    data-testid="dataset-detail-form-collection-chunk-form-tooltip-2"
+                  >
                     <MyIcon
                       name={'common/settingLight'}
                       w={'16px'}
@@ -384,21 +457,38 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                       color={feConfigs?.isPlus ? 'myGray.500' : 'myGray.300'}
                       _hover={{ color: feConfigs?.isPlus ? 'primary.500' : 'myGray.300' }}
                       onClick={() => feConfigs?.isPlus && handleOpenConfigPrompt('autoIndexes')}
+                      data-testid="dataset-detail-form-collection-chunk-form-icon-1"
                     />
                   </MyTooltip>
                 </HStack>
-                <HStack flex={'1'} spacing={1}>
-                  <MyTooltip label={!feConfigs?.isPlus ? t('common:commercial_function_tip') : ''}>
+                <HStack
+                  flex={'1'}
+                  spacing={1}
+                  data-testid="dataset-detail-form-collection-chunk-form-hstack-5"
+                >
+                  <MyTooltip
+                    label={!feConfigs?.isPlus ? t('common:commercial_function_tip') : ''}
+                    data-testid="dataset-detail-form-collection-chunk-form-tooltip-3"
+                  >
                     <Checkbox
                       isDisabled={!feConfigs?.isPlus}
                       isChecked={hypeIndexes}
                       {...register('hypeIndexes')}
+                      data-testid="dataset-detail-form-collection-chunk-form-checkbox-el-3"
                     >
-                      <FormLabel>{t('dataset:hype_enhanced_index')}</FormLabel>
+                      <FormLabel data-testid="dataset-detail-form-collection-chunk-form-form-label-3">
+                        {t('dataset:hype_enhanced_index')}
+                      </FormLabel>
                     </Checkbox>
                   </MyTooltip>
-                  <QuestionTip label={t('dataset:hype_enhanced_index_tips')} />
-                  <MyTooltip label={t('dataset:config_prompt')}>
+                  <QuestionTip
+                    label={t('dataset:hype_enhanced_index_tips')}
+                    data-testid="dataset-detail-form-collection-chunk-form-question-tip-4"
+                  />
+                  <MyTooltip
+                    label={t('dataset:config_prompt')}
+                    data-testid="dataset-detail-form-collection-chunk-form-tooltip-4"
+                  >
                     <MyIcon
                       name={'common/settingLight'}
                       w={'16px'}
@@ -406,10 +496,15 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                       color={feConfigs?.isPlus ? 'myGray.500' : 'myGray.300'}
                       _hover={{ color: feConfigs?.isPlus ? 'primary.500' : 'myGray.300' }}
                       onClick={() => feConfigs?.isPlus && handleOpenConfigPrompt('hypeIndexes')}
+                      data-testid="dataset-detail-form-collection-chunk-form-icon-2"
                     />
                   </MyTooltip>
                 </HStack>
-                <HStack flex={'1'} spacing={1}>
+                <HStack
+                  flex={'1'}
+                  spacing={1}
+                  data-testid="dataset-detail-form-collection-chunk-form-hstack-6"
+                >
                   <MyTooltip
                     label={
                       !feConfigs?.isPlus
@@ -418,17 +513,27 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                           ? t('common:error_vlm_not_config')
                           : ''
                     }
+                    data-testid="dataset-detail-form-collection-chunk-form-tooltip-5"
                   >
                     <Checkbox
                       isDisabled={!feConfigs?.isPlus || !datasetDetail?.vlmModel}
                       isChecked={imageIndex}
                       {...register('imageIndex')}
+                      data-testid="dataset-detail-form-collection-chunk-form-checkbox-el-4"
                     >
-                      <FormLabel>{t('dataset:image_auto_parse')}</FormLabel>
+                      <FormLabel data-testid="dataset-detail-form-collection-chunk-form-form-label-4">
+                        {t('dataset:image_auto_parse')}
+                      </FormLabel>
                     </Checkbox>
                   </MyTooltip>
-                  <QuestionTip label={t('dataset:image_auto_parse_tips')} />
-                  <MyTooltip label={t('dataset:config_prompt')}>
+                  <QuestionTip
+                    label={t('dataset:image_auto_parse_tips')}
+                    data-testid="dataset-detail-form-collection-chunk-form-question-tip-5"
+                  />
+                  <MyTooltip
+                    label={t('dataset:config_prompt')}
+                    data-testid="dataset-detail-form-collection-chunk-form-tooltip-6"
+                  >
                     <MyIcon
                       name={'common/settingLight'}
                       w={'16px'}
@@ -449,6 +554,7 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                         datasetDetail?.vlmModel &&
                         handleOpenConfigPrompt('imageIndex')
                       }
+                      data-testid="dataset-detail-form-collection-chunk-form-icon-3"
                     />
                   </MyTooltip>
                 </HStack>
@@ -456,8 +562,13 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
             )}
         </Grid>
       </Box>
-      <Box mt={6}>
-        <Box fontSize={'sm'} mb={2} color={'myGray.600'}>
+      <Box mt={6} data-testid="dataset-detail-form-collection-chunk-form-box-10">
+        <Box
+          fontSize={'sm'}
+          mb={2}
+          color={'myGray.600'}
+          data-testid="dataset-detail-form-collection-chunk-form-box-11"
+        >
           {t('dataset:chunk_process_params')}
         </Box>
         <LeftRadio<ChunkSettingModeEnum>
@@ -472,8 +583,8 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
               desc: t('dataset:custom_data_process_params_desc'),
               value: ChunkSettingModeEnum.custom,
               children: chunkSettingMode === ChunkSettingModeEnum.custom && (
-                <Box>
-                  <Box>
+                <Box data-testid="dataset-detail-form-collection-chunk-form-box-12">
+                  <Box data-testid="dataset-detail-form-collection-chunk-form-box-13">
                     <RadioGroup<DataChunkSplitModeEnum>
                       list={[
                         {
@@ -500,8 +611,17 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
 
                     {chunkSplitMode === DataChunkSplitModeEnum.paragraph && (
                       <>
-                        <Box mt={3} fontSize={'sm'}>
-                          <Box mb={1}>{t('dataset:llm_paragraph_mode')}</Box>
+                        <Box
+                          mt={3}
+                          fontSize={'sm'}
+                          data-testid="dataset-detail-form-collection-chunk-form-box-14"
+                        >
+                          <Box
+                            mb={1}
+                            data-testid="dataset-detail-form-collection-chunk-form-box-15"
+                          >
+                            {t('dataset:llm_paragraph_mode')}
+                          </Box>
                           <MySelect<ParagraphChunkAIModeEnum>
                             size={'sm'}
                             bg={'myGray.50'}
@@ -528,8 +648,17 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                             ]}
                           />
                         </Box>
-                        <Box mt={2} fontSize={'sm'}>
-                          <Box mb={1}>{t('dataset:paragraph_max_deep')}</Box>
+                        <Box
+                          mt={2}
+                          fontSize={'sm'}
+                          data-testid="dataset-detail-form-collection-chunk-form-box-16"
+                        >
+                          <Box
+                            mb={1}
+                            data-testid="dataset-detail-form-collection-chunk-form-box-17"
+                          >
+                            {t('dataset:paragraph_max_deep')}
+                          </Box>
                           <MyNumberInput
                             size={'sm'}
                             bg={'myGray.50'}
@@ -539,22 +668,34 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                             max={8}
                             step={1}
                             h={'32px'}
+                            data-testid="dataset-detail-form-collection-chunk-form-num-input-2"
                           />
                         </Box>
-                        <Box mt={2} fontSize={'sm'}>
-                          <Box mb={1}>{t('dataset:max_chunk_size')}</Box>
+                        <Box
+                          mt={2}
+                          fontSize={'sm'}
+                          data-testid="dataset-detail-form-collection-chunk-form-box-18"
+                        >
+                          <Box
+                            mb={1}
+                            data-testid="dataset-detail-form-collection-chunk-form-box-19"
+                          >
+                            {t('dataset:max_chunk_size')}
+                          </Box>
                           <Box
                             css={{
                               '& > span': {
                                 display: 'block'
                               }
                             }}
+                            data-testid="dataset-detail-form-collection-chunk-form-box-20"
                           >
                             <MyTooltip
                               label={t('common:core.dataset.import.Chunk Range', {
                                 min: minChunkSizeValue,
                                 max: maxChunkSize
                               })}
+                              data-testid="dataset-detail-form-collection-chunk-form-tooltip-7"
                             >
                               <MyNumberInput
                                 register={register}
@@ -563,6 +704,7 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                                 max={maxChunkSize}
                                 size={'sm'}
                                 step={100}
+                                data-testid="dataset-detail-form-collection-chunk-form-num-input-3"
                               />
                             </MyTooltip>
                           </Box>
@@ -571,20 +713,28 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                     )}
 
                     {chunkSplitMode === DataChunkSplitModeEnum.size && (
-                      <Box mt={3} fontSize={'sm'}>
-                        <Box>{t('dataset:chunk_size')}</Box>
+                      <Box
+                        mt={3}
+                        fontSize={'sm'}
+                        data-testid="dataset-detail-form-collection-chunk-form-box-21"
+                      >
+                        <Box data-testid="dataset-detail-form-collection-chunk-form-box-22">
+                          {t('dataset:chunk_size')}
+                        </Box>
                         <Box
                           css={{
                             '& > span': {
                               display: 'block'
                             }
                           }}
+                          data-testid="dataset-detail-form-collection-chunk-form-box-23"
                         >
                           <MyTooltip
                             label={t('common:core.dataset.import.Chunk Range', {
                               min: minChunkSizeValue,
                               max: maxChunkSize
                             })}
+                            data-testid="dataset-detail-form-collection-chunk-form-tooltip-8"
                           >
                             <MyNumberInput
                               register={register}
@@ -593,6 +743,7 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                               max={maxChunkSize}
                               size={'sm'}
                               step={100}
+                              data-testid="dataset-detail-form-collection-chunk-form-num-input-4"
                             />
                           </MyTooltip>
                         </Box>
@@ -600,10 +751,19 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                     )}
 
                     {chunkSplitMode === DataChunkSplitModeEnum.char && (
-                      <Box mt={3} fontSize={'sm'}>
-                        <Box mb={1}>{t('dataset:custom_split_char')}</Box>
-                        <HStack>
-                          <Box flex={'1 0 0'}>
+                      <Box
+                        mt={3}
+                        fontSize={'sm'}
+                        data-testid="dataset-detail-form-collection-chunk-form-box-24"
+                      >
+                        <Box mb={1} data-testid="dataset-detail-form-collection-chunk-form-box-25">
+                          {t('dataset:custom_split_char')}
+                        </Box>
+                        <HStack data-testid="dataset-detail-form-collection-chunk-form-hstack-7">
+                          <Box
+                            flex={'1 0 0'}
+                            data-testid="dataset-detail-form-collection-chunk-form-box-26"
+                          >
                             <MySelect<string>
                               list={customSplitList}
                               size={'sm'}
@@ -628,6 +788,7 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                               bg={'myGray.50'}
                               placeholder="\n;======;==SPLIT=="
                               {...register('chunkSplitter')}
+                              data-testid="dataset-detail-form-collection-chunk-form-input-el-1"
                             />
                           )}
                         </HStack>
@@ -636,12 +797,24 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                   </Box>
 
                   {trainingType === DatasetCollectionDataProcessModeEnum.chunk && (
-                    <Box fontSize={'sm'} mt={2}>
-                      <Flex alignItems={'center'}>
-                        <Box>{t('dataset:index_size')}</Box>
-                        <QuestionTip label={t('dataset:index_size_tips')} />
+                    <Box
+                      fontSize={'sm'}
+                      mt={2}
+                      data-testid="dataset-detail-form-collection-chunk-form-box-27"
+                    >
+                      <Flex
+                        alignItems={'center'}
+                        data-testid="dataset-detail-form-collection-chunk-form-flex-1"
+                      >
+                        <Box data-testid="dataset-detail-form-collection-chunk-form-box-28">
+                          {t('dataset:index_size')}
+                        </Box>
+                        <QuestionTip
+                          label={t('dataset:index_size_tips')}
+                          data-testid="dataset-detail-form-collection-chunk-form-question-tip-6"
+                        />
                       </Flex>
-                      <Box>
+                      <Box data-testid="dataset-detail-form-collection-chunk-form-box-29">
                         <MySelect<number>
                           bg={'myGray.50'}
                           list={indexSizeSeletorList}
@@ -655,8 +828,10 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                   )}
 
                   {showQAPromptInput && (
-                    <Box mt={2}>
-                      <Box>{t('common:core.dataset.collection.QA Prompt')}</Box>
+                    <Box mt={2} data-testid="dataset-detail-form-collection-chunk-form-box-30">
+                      <Box data-testid="dataset-detail-form-collection-chunk-form-box-31">
+                        {t('common:core.dataset.collection.QA Prompt')}
+                      </Box>
                       <Box
                         position={'relative'}
                         py={2}
@@ -674,6 +849,7 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                             display: 'block'
                           }
                         }}
+                        data-testid="dataset-detail-form-collection-chunk-form-box-32"
                       >
                         {qaPrompt}
 
@@ -688,16 +864,24 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                           background={
                             'linear-gradient(182deg, rgba(255, 255, 255, 0.00) 1.76%, #FFF 84.07%)'
                           }
+                          data-testid="dataset-detail-form-collection-chunk-form-box-33"
                         >
                           <Button
                             size="xs"
                             variant={'whiteBase'}
-                            leftIcon={<MyIcon name={'edit'} w={'13px'} />}
+                            leftIcon={
+                              <MyIcon
+                                name={'edit'}
+                                w={'13px'}
+                                data-testid="dataset-detail-form-collection-chunk-form-icon-4"
+                              />
+                            }
                             color={'black'}
                             position={'absolute'}
                             right={2}
                             bottom={2}
                             onClick={onOpenCustomPrompt}
+                            data-testid="dataset-detail-form-collection-chunk-form-open-custom-prompt"
                           >
                             {t('common:core.dataset.import.Custom prompt')}
                           </Button>
@@ -728,6 +912,7 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
             setValue('qaPrompt', e);
           }}
           onClose={onCloseCustomPrompt}
+          data-testid="dataset-detail-form-collection-chunk-form-prompttextarea-el-"
         />
       )}
 
@@ -746,6 +931,7 @@ const CollectionChunkForm = ({ form }: { form: UseFormReturn<CollectionChunkForm
                   : ''
           }
           onConfirm={handleSavePrompt}
+          data-testid="dataset-detail-form-collection-chunk-form-configpromptmodal-"
         />
       )}
     </>

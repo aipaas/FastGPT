@@ -25,8 +25,19 @@ const MCPTools = () => {
   const [currentTool, setCurrentTool] = useState<McpToolConfigType>(toolSetData.toolList[0]);
 
   return (
-    <Flex h={'100%'} flexDirection={'column'} px={[3, 4]} py={3}>
-      <Header url={url} toolList={toolList} headerSecret={headerSecret} />
+    <Flex
+      h={'100%'}
+      flexDirection={'column'}
+      px={[3, 4]}
+      py={3}
+      data-testid="app-detail-edit-mcptools-index-flex-1"
+    >
+      <Header
+        url={url}
+        toolList={toolList}
+        headerSecret={headerSecret}
+        data-testid="app-detail-edit-mcptools-index-header-1"
+      />
       <Edit
         url={url}
         setUrl={setUrl}
@@ -36,6 +47,7 @@ const MCPTools = () => {
         setCurrentTool={setCurrentTool}
         headerSecret={headerSecret}
         setHeaderSecret={setHeaderSecret}
+        data-testid="app-detail-edit-mcptools-index-edit-el-1"
       />
     </Flex>
   );

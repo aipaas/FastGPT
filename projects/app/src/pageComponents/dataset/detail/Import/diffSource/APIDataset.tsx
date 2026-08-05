@@ -23,7 +23,9 @@ import SearchInput from '@fastgpt/web/components/common/Input/SearchInput';
 import { useMount } from 'ahooks';
 
 const DataProcess = dynamic(() => import('../commonProgress/DataProcess'), {
-  loading: () => <Loading fixed={false} />
+  loading: () => (
+    <Loading fixed={false} data-testid="dataset-detail-import-diff-source-apidataset-loading-1" />
+  )
 });
 const Upload = dynamic(() => import('../commonProgress/Upload'));
 const PreviewData = dynamic(() => import('../commonProgress/PreviewData'));
@@ -33,10 +35,18 @@ const APIDatasetCollection = () => {
 
   return (
     <>
-      {activeStep === 0 && <CustomAPIFileInput />}
-      {activeStep === 1 && <DataProcess />}
-      {activeStep === 2 && <PreviewData />}
-      {activeStep === 3 && <Upload />}
+      {activeStep === 0 && (
+        <CustomAPIFileInput data-testid="dataset-detail-import-diff-source-apidataset-customapifilein" />
+      )}
+      {activeStep === 1 && (
+        <DataProcess data-testid="dataset-detail-import-diff-source-apidataset-dataprocess-el-" />
+      )}
+      {activeStep === 2 && (
+        <PreviewData data-testid="dataset-detail-import-diff-source-apidataset-previewdata-pre" />
+      )}
+      {activeStep === 3 && (
+        <Upload data-testid="dataset-detail-import-diff-source-apidataset-upload-el-1" />
+      )}
     </>
   );
 };
@@ -158,9 +168,21 @@ const CustomAPIFileInput = () => {
   }, [isSelectAll, parent?.parentId]);
 
   return (
-    <MyBox isLoading={loading} position="relative" h="full">
-      <Flex flexDirection={'column'} h="full">
-        <Flex justifyContent={'space-between'}>
+    <MyBox
+      isLoading={loading}
+      position="relative"
+      h="full"
+      data-testid="dataset-detail-import-diff-source-apidataset-box-1"
+    >
+      <Flex
+        flexDirection={'column'}
+        h="full"
+        data-testid="dataset-detail-import-diff-source-apidataset-flex-1"
+      >
+        <Flex
+          justifyContent={'space-between'}
+          data-testid="dataset-detail-import-diff-source-apidataset-flex-2"
+        >
           <FolderPath
             forbidLastClick
             paths={paths}
@@ -177,19 +199,27 @@ const CustomAPIFileInput = () => {
               setParent(paths[index]);
               setPaths(paths.slice(0, index + 1));
             }}
+            data-testid="dataset-detail-import-diff-source-apidataset-folder-path-1"
           />
           {datasetDetail?.apiDatasetServer?.apiServer && (
-            <Box w={'240px'}>
+            <Box w={'240px'} data-testid="dataset-detail-import-diff-source-apidataset-box-1-1">
               <SearchInput
                 value={searchKey}
                 onChange={(e) => setSearchKey(e.target.value)}
                 placeholder={t('common:core.workflow.template.Search')}
+                data-testid="dataset-detail-import-diff-source-apidataset-search-1"
               />
             </Box>
           )}
         </Flex>
-        <Box flex={1} overflowY="auto" mb={16} userSelect={'none'}>
-          <Box ml={2} mt={3}>
+        <Box
+          flex={1}
+          overflowY="auto"
+          mb={16}
+          userSelect={'none'}
+          data-testid="dataset-detail-import-diff-source-apidataset-box-2"
+        >
+          <Box ml={2} mt={3} data-testid="dataset-detail-import-diff-source-apidataset-box-3">
             <Flex
               alignItems={'center'}
               py={3}
@@ -200,6 +230,7 @@ const CustomAPIFileInput = () => {
               fontSize={'sm'}
               fontWeight={'medium'}
               color={'myGray.900'}
+              data-testid="dataset-detail-import-diff-source-apidataset-flex-3"
             >
               {parent?.parentId ? (
                 <>{t('dataset:filename')}</>
@@ -210,8 +241,11 @@ const CustomAPIFileInput = () => {
                   onChange={(e) => {
                     handleSelectAll();
                   }}
+                  data-testid="dataset-detail-import-diff-source-apidataset-checkbox-1"
                 >
-                  <Box>{t('dataset:Select_all')}</Box>
+                  <Box data-testid="dataset-detail-import-diff-source-apidataset-box-4">
+                    {t('dataset:Select_all')}
+                  </Box>
                 </Checkbox>
               )}
             </Flex>
@@ -256,6 +290,7 @@ const CustomAPIFileInput = () => {
                       }
                     }
                   }}
+                  data-testid="dataset-detail-import-diff-source-apidataset-flex-4"
                 >
                   <Checkbox
                     className="checkbox"
@@ -278,6 +313,7 @@ const CustomAPIFileInput = () => {
                         }
                       }
                     }}
+                    data-testid="dataset-detail-import-diff-source-apidataset-checkbox-2"
                   />
                   <MyIcon
                     name={
@@ -287,11 +323,24 @@ const CustomAPIFileInput = () => {
                     }
                     w={'18px'}
                     mr={1.5}
+                    data-testid="dataset-detail-import-diff-source-apidataset-icon-1"
                   />
-                  <Box fontSize={'sm'} fontWeight={'medium'} color={'myGray.900'}>
+                  <Box
+                    fontSize={'sm'}
+                    fontWeight={'medium'}
+                    color={'myGray.900'}
+                    data-testid="dataset-detail-import-diff-source-apidataset-box-5"
+                  >
                     {item.name}
                   </Box>
-                  {canEnter && <MyIcon name="core/chat/chevronRight" w={'18px'} ml={2} />}
+                  {canEnter && (
+                    <MyIcon
+                      name="core/chat/chevronRight"
+                      w={'18px'}
+                      ml={2}
+                      data-testid="dataset-detail-import-diff-source-apidataset-corechatchevron"
+                    />
+                  )}
                 </Flex>
               );
             })}
@@ -306,11 +355,13 @@ const CustomAPIFileInput = () => {
           left={0}
           right={0}
           p={4}
+          data-testid="dataset-detail-import-diff-source-apidataset-box-6"
         >
           <Button
             isDisabled={selectFiles.length === 0 && !isSelectAll}
             isLoading={onNextLoading}
             onClick={onclickNext}
+            data-testid="dataset-detail-import-diff-source-apidataset-click-next-btn"
           >
             {selectFiles.length > 0
               ? `${t('dataset:total_num_files', { total: selectFiles.length })} | `

@@ -45,8 +45,13 @@ const FileTabs = ({ openedFiles, activeFilePath, setActiveFilePath, closeFile }:
           background: 'transparent'
         }
       }}
+      data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-16"
     >
-      <Flex gap={2} alignItems={'center'}>
+      <Flex
+        gap={2}
+        alignItems={'center'}
+        data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-17"
+      >
         {openedFiles.map((file) => {
           const active = activeFilePath === file.path;
           return (
@@ -70,13 +75,20 @@ const FileTabs = ({ openedFiles, activeFilePath, setActiveFilePath, closeFile }:
               _hover={{
                 bg: active ? 'white' : 'myGray.100'
               }}
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-18"
             >
-              <MyIcon name={getIconByFilename(file.name)} w="16px" color="myGray.600" />
+              <MyIcon
+                name={getIconByFilename(file.name)}
+                w="16px"
+                color="myGray.600"
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-19"
+              />
               <Text
                 flex={1}
                 noOfLines={1}
                 fontWeight={active ? '500' : '400'}
                 color={active ? 'primary.700' : 'myGray.500'}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-20"
               >
                 {file.name}
               </Text>
@@ -90,6 +102,7 @@ const FileTabs = ({ openedFiles, activeFilePath, setActiveFilePath, closeFile }:
                   color: 'primary.600'
                 }}
                 onClick={(e) => closeFile(file.path, e)}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-21"
               />
             </Flex>
           );

@@ -58,16 +58,28 @@ const SelectAppModal = ({
       onClose={onClose}
       position={'relative'}
       w={'600px'}
+      data-testid="app-detail-workflow-components-flow-select-app-modal-modal-1"
     >
-      <ModalBody flex={'1 0 0'} overflow={'auto'} minH={'400px'} position={'relative'}>
+      <ModalBody
+        flex={'1 0 0'}
+        overflow={'auto'}
+        minH={'400px'}
+        position={'relative'}
+        data-testid="app-detail-workflow-components-flow-select-app-modal-modal-b"
+      >
         <SelectOneResource
           value={selectedApp?.id}
           onSelect={(item) => setSelectedApp(item ? { id: item.id } : undefined)}
           server={getAppList}
+          data-testid="app-detail-workflow-components-flow-select-app-modal-selecto"
         />
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-workflow-components-flow-select-app-modal-modal-f">
+        <Button
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="app-detail-workflow-components-flow-select-app-modal-close-b"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
@@ -78,6 +90,7 @@ const SelectAppModal = ({
             onSuccess(selectedApp);
             onClose();
           }}
+          data-testid="app-detail-workflow-components-flow-select-app-modal-btn-1"
         >
           {t('common:Confirm')}
         </Button>

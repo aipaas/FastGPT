@@ -291,6 +291,7 @@ const TrainDetailDrawer = ({
             cursor={'pointer'}
             color={'myGray.400'}
             _hover={{ color: 'primary.600' }}
+            data-testid="core-ai-model-table-train-detail-drawer-icon-1"
           />
         );
       }
@@ -301,6 +302,7 @@ const TrainDetailDrawer = ({
           w={'12px'}
           cursor={'pointer'}
           color={'primary.600'}
+          data-testid="core-ai-model-table-train-detail-drawer-icon-2"
         />
       );
     },
@@ -381,7 +383,10 @@ const TrainDetailDrawer = ({
 
       if (isFailedTrainTaskStatus(item.status) && item.errorMsg) {
         return (
-          <MyTooltip label={t('common:Click_to_expand')}>
+          <MyTooltip
+            label={t('common:Click_to_expand')}
+            data-testid="core-ai-model-table-train-detail-drawer-tooltip-1"
+          >
             <MyTag
               {...tagProps}
               cursor={'pointer'}
@@ -392,17 +397,32 @@ const TrainDetailDrawer = ({
                   errorMsg: item.errorMsg as TrainTaskErrorMessage
                 });
               }}
+              data-testid="core-ai-model-table-train-detail-drawer-tag-1"
             >
-              <Flex fontWeight={'medium'} alignItems={'center'} gap={1}>
+              <Flex
+                fontWeight={'medium'}
+                alignItems={'center'}
+                gap={1}
+                data-testid="core-ai-model-table-train-detail-drawer-flex-1"
+              >
                 {statusText}
-                <MyIcon name={'common/maximize'} w={'11px'} color={statusStyle.color} />
+                <MyIcon
+                  name={'common/maximize'}
+                  w={'11px'}
+                  color={statusStyle.color}
+                  data-testid="core-ai-model-table-train-detail-drawer-icon-3"
+                />
               </Flex>
             </MyTag>
           </MyTooltip>
         );
       }
 
-      return <MyTag {...tagProps}>{statusText}</MyTag>;
+      return (
+        <MyTag {...tagProps} data-testid="core-ai-model-table-train-detail-drawer-tag-2">
+          {statusText}
+        </MyTag>
+      );
     },
     [t]
   );
@@ -425,20 +445,51 @@ const TrainDetailDrawer = ({
       };
 
       return (
-        <HStack spacing={1} key={label}>
-          <Text color={'myGray.500'} fontSize={'xs'} minW={'88px'}>
+        <HStack
+          spacing={1}
+          key={label}
+          data-testid="core-ai-model-table-train-detail-drawer-hstack-1"
+        >
+          <Text
+            color={'myGray.500'}
+            fontSize={'xs'}
+            minW={'88px'}
+            data-testid="core-ai-model-table-train-detail-drawer-text-1"
+          >
             {label}:
           </Text>
-          <Text color={'myGray.700'} fontSize={'xs'}>
+          <Text
+            color={'myGray.700'}
+            fontSize={'xs'}
+            data-testid="core-ai-model-table-train-detail-drawer-text-2"
+          >
             {formatVal(before)}
           </Text>
-          <MyIcon name={'common/arrowRight'} w={'14px'} color={isWorse ? 'red.500' : '#039855'} />
-          <Text color={'myGray.700'} fontSize={'xs'}>
+          <MyIcon
+            name={'common/arrowRight'}
+            w={'14px'}
+            color={isWorse ? 'red.500' : '#039855'}
+            data-testid="core-ai-model-table-train-detail-drawer-icon-4"
+          />
+          <Text
+            color={'myGray.700'}
+            fontSize={'xs'}
+            data-testid="core-ai-model-table-train-detail-drawer-text-3"
+          >
             {formatVal(after)}
           </Text>
           {isWorse && tabType !== modelTableTabValues.base && (
-            <MyTooltip label={t('account_model:train_detail_result_worse_tip')}>
-              <MyIcon name={'infoRounded'} w={'14px'} color={'red.500'} cursor={'pointer'} />
+            <MyTooltip
+              label={t('account_model:train_detail_result_worse_tip')}
+              data-testid="core-ai-model-table-train-detail-drawer-tooltip-2"
+            >
+              <MyIcon
+                name={'infoRounded'}
+                w={'14px'}
+                color={'red.500'}
+                cursor={'pointer'}
+                data-testid="core-ai-model-table-train-detail-drawer-icon-5"
+              />
             </MyTooltip>
           )}
         </HStack>
@@ -453,13 +504,21 @@ const TrainDetailDrawer = ({
       const hasData = Object.values(metrics).some((value) => value !== undefined);
 
       if (!hasData) {
-        return <Text color={'myGray.500'}>-</Text>;
+        return (
+          <Text color={'myGray.500'} data-testid="core-ai-model-table-train-detail-drawer-text-4">
+            -
+          </Text>
+        );
       }
 
       const { k, precisionBefore, precisionAfter, mrrBefore, mrrAfter } = metrics;
 
       return (
-        <Flex flexDirection={'column'} gap={1}>
+        <Flex
+          flexDirection={'column'}
+          gap={1}
+          data-testid="core-ai-model-table-train-detail-drawer-flex-2"
+        >
           {renderMetricRow(`Hit@${k}`, precisionBefore, precisionAfter, true)}
           {renderMetricRow(`MRR@${k}`, mrrBefore, mrrAfter, false)}
         </Flex>
@@ -482,8 +541,14 @@ const TrainDetailDrawer = ({
           bg={'white'}
           _hover={{ bg: 'myGray.50', borderColor: 'myGray.300' }}
           _active={{ bg: 'myGray.100' }}
+          data-testid="core-ai-model-table-train-detail-drawer-button-el-1"
         >
-          <MyIcon name={'more'} w={'16px'} color={'myGray.500'} />
+          <MyIcon
+            name={'more'}
+            w={'16px'}
+            color={'myGray.500'}
+            data-testid="core-ai-model-table-train-detail-drawer-icon-6"
+          />
         </Button>
       );
 
@@ -509,6 +574,7 @@ const TrainDetailDrawer = ({
                 ]
               }
             ]}
+            data-testid="core-ai-model-table-train-detail-drawer-mymenu-menu-1"
           />
         );
       }
@@ -533,6 +599,7 @@ const TrainDetailDrawer = ({
                 ]
               }
             ]}
+            data-testid="core-ai-model-table-train-detail-drawer-mymenu-menu-2"
           />
         );
       }
@@ -568,6 +635,7 @@ const TrainDetailDrawer = ({
                 ]
               }
             ]}
+            data-testid="core-ai-model-table-train-detail-drawer-mymenu-menu-3"
           />
         );
       }
@@ -603,6 +671,7 @@ const TrainDetailDrawer = ({
                 ]
               }
             ]}
+            data-testid="core-ai-model-table-train-detail-drawer-mymenu-menu-4"
           />
         );
       }
@@ -622,7 +691,12 @@ const TrainDetailDrawer = ({
 
   const resultTipLabel = useMemo(
     () => (
-      <Box fontSize={'xs'} whiteSpace={'pre-wrap'} maxW={'300px'}>
+      <Box
+        fontSize={'xs'}
+        whiteSpace={'pre-wrap'}
+        maxW={'300px'}
+        data-testid="core-ai-model-table-train-detail-drawer-box-1"
+      >
         {baseModelType === ModelTypeEnum.rerank
           ? t('account_model:train_detail_rerank_result_tip')
           : t('account_model:train_detail_embedding_result_tip')}
@@ -633,24 +707,46 @@ const TrainDetailDrawer = ({
 
   return (
     <>
-      <Drawer isOpen placement="right" onClose={onClose} size="full">
-        <DrawerOverlay />
-        <DrawerContent maxW={'1000px'}>
+      <Drawer
+        isOpen
+        placement="right"
+        onClose={onClose}
+        size="full"
+        data-testid="core-ai-model-table-train-detail-drawer-drawer-drawer-1"
+      >
+        <DrawerOverlay data-testid="core-ai-model-table-train-detail-drawer-draweroverlay-drawer" />
+        <DrawerContent
+          maxW={'1000px'}
+          data-testid="core-ai-model-table-train-detail-drawer-drawercontent-drawer"
+        >
           <DrawerHeader
             borderBottomWidth={'1px'}
             borderColor={'myGray.200'}
             bg={'myGray.50'}
             py={3}
             px={5}
+            data-testid="core-ai-model-table-train-detail-drawer-drawerheader-drawer-"
           >
-            <Flex alignItems={'center'} justifyContent={'space-between'}>
+            <Flex
+              alignItems={'center'}
+              justifyContent={'space-between'}
+              data-testid="core-ai-model-table-train-detail-drawer-flex-3"
+            >
               {tabType === modelTableTabValues.base ? (
-                <Text fontWeight={'semibold'} fontSize={'md'}>
+                <Text
+                  fontWeight={'semibold'}
+                  fontSize={'md'}
+                  data-testid="core-ai-model-table-train-detail-drawer-text-5"
+                >
                   {modelName}
                 </Text>
               ) : (
-                <HStack spacing={2}>
-                  <Text fontWeight={'semibold'} fontSize={'md'}>
+                <HStack spacing={2} data-testid="core-ai-model-table-train-detail-drawer-hstack-2">
+                  <Text
+                    fontWeight={'semibold'}
+                    fontSize={'md'}
+                    data-testid="core-ai-model-table-train-detail-drawer-text-6"
+                  >
                     {modelName}
                   </Text>
                   <Box
@@ -661,88 +757,174 @@ const TrainDetailDrawer = ({
                     py={0.5}
                     borderRadius={'sm'}
                     fontWeight={'normal'}
+                    data-testid="core-ai-model-table-train-detail-drawer-box-2"
                   >
                     {t('account_model:train_detail_base')}: {baseModelType}
                   </Box>
                 </HStack>
               )}
-              <DrawerCloseButton position={'relative'} top={0} right={0} />
+              <DrawerCloseButton
+                position={'relative'}
+                top={0}
+                right={0}
+                data-testid="core-ai-model-table-train-detail-drawer-drawerclosebutton-dr"
+              />
             </Flex>
           </DrawerHeader>
-          <DrawerBody p={0} overflowY={'auto'}>
-            <ScrollData isLoading={actualIsLoading}>
-              <Table variant={'simple'}>
-                <Thead bg={'myGray.50'} position={'sticky'} top={0} zIndex={1}>
-                  <Tr>
-                    <Th>
+          <DrawerBody
+            p={0}
+            overflowY={'auto'}
+            data-testid="core-ai-model-table-train-detail-drawer-drawerbody-drawer-1"
+          >
+            <ScrollData
+              isLoading={actualIsLoading}
+              data-testid="core-ai-model-table-train-detail-drawer-scroll-data-1"
+            >
+              <Table
+                variant={'simple'}
+                data-testid="core-ai-model-table-train-detail-drawer-table-1"
+              >
+                <Thead
+                  bg={'myGray.50'}
+                  position={'sticky'}
+                  top={0}
+                  zIndex={1}
+                  data-testid="core-ai-model-table-train-detail-drawer-thead-1"
+                >
+                  <Tr data-testid="core-ai-model-table-train-detail-drawer-tr-1">
+                    <Th data-testid="core-ai-model-table-train-detail-drawer-th-1">
                       <HStack
                         spacing={1}
                         cursor={'pointer'}
                         userSelect={'none'}
                         onClick={toggleSort}
+                        data-testid="core-ai-model-table-train-detail-drawer-hstack-3"
                       >
-                        <Text>{t('account_model:train_detail_train_time')}</Text>
+                        <Text data-testid="core-ai-model-table-train-detail-drawer-text-7">
+                          {t('account_model:train_detail_train_time')}
+                        </Text>
                         {renderSortIcon('createTime')}
                       </HStack>
                     </Th>
-                    <Th>{t('account_model:train_detail_new_model')}</Th>
-                    <Th>{t('account_model:train_detail_trainer')}</Th>
-                    <Th>
+                    <Th data-testid="core-ai-model-table-train-detail-drawer-th-2">
+                      {t('account_model:train_detail_new_model')}
+                    </Th>
+                    <Th data-testid="core-ai-model-table-train-detail-drawer-th-3">
+                      {t('account_model:train_detail_trainer')}
+                    </Th>
+                    <Th data-testid="core-ai-model-table-train-detail-drawer-th-4">
                       <TableHeaderFilter
                         label={t('account_model:train_detail_status')}
                         value={selectedStatus}
                         onChange={setSelectedStatus}
                         options={statusOptions}
+                        data-testid="core-ai-model-table-train-detail-drawer-tableheaderfilter-ta"
                       />
                     </Th>
-                    <Th>{t('account_model:train_data')}</Th>
-                    <Th>
-                      <HStack spacing={1}>
-                        <Text>{t('account_model:train_detail_train_result')}</Text>
-                        <QuestionTip label={resultTipLabel} maxW={'320px'} />
+                    <Th data-testid="core-ai-model-table-train-detail-drawer-th-5">
+                      {t('account_model:train_data')}
+                    </Th>
+                    <Th data-testid="core-ai-model-table-train-detail-drawer-th-6">
+                      <HStack
+                        spacing={1}
+                        data-testid="core-ai-model-table-train-detail-drawer-hstack-4"
+                      >
+                        <Text data-testid="core-ai-model-table-train-detail-drawer-text-8">
+                          {t('account_model:train_detail_train_result')}
+                        </Text>
+                        <QuestionTip
+                          label={resultTipLabel}
+                          maxW={'320px'}
+                          data-testid="core-ai-model-table-train-detail-drawer-question-tip-1"
+                        />
                       </HStack>
                     </Th>
-                    <Th>{t('account_model:action')}</Th>
+                    <Th data-testid="core-ai-model-table-train-detail-drawer-th-7">
+                      {t('account_model:action')}
+                    </Th>
                   </Tr>
                 </Thead>
-                <Tbody>
+                <Tbody data-testid="core-ai-model-table-train-detail-drawer-tbody-1">
                   {trainTasks.map((item) => (
-                    <Tr key={item._id} _hover={{ bg: 'myGray.50' }}>
-                      <Td fontSize={'sm'} whiteSpace={'nowrap'}>
-                        <Text color={'myGray.700'}>{formatTime2YMDHMS(item.createTime)}</Text>
+                    <Tr
+                      key={item._id}
+                      _hover={{ bg: 'myGray.50' }}
+                      data-testid="core-ai-model-table-train-detail-drawer-tr-2"
+                    >
+                      <Td
+                        fontSize={'sm'}
+                        whiteSpace={'nowrap'}
+                        data-testid="core-ai-model-table-train-detail-drawer-td-1"
+                      >
+                        <Text
+                          color={'myGray.700'}
+                          data-testid="core-ai-model-table-train-detail-drawer-text-9"
+                        >
+                          {formatTime2YMDHMS(item.createTime)}
+                        </Text>
                       </Td>
-                      <Td fontSize={'sm'} maxW={'180px'} w={'180px'} className="tdTooltipFix">
-                        <MyTooltip label={item.newModelName}>
+                      <Td
+                        fontSize={'sm'}
+                        maxW={'180px'}
+                        w={'180px'}
+                        className="tdTooltipFix"
+                        data-testid="core-ai-model-table-train-detail-drawer-td-2"
+                      >
+                        <MyTooltip
+                          label={item.newModelName}
+                          data-testid="core-ai-model-table-train-detail-drawer-tooltip-3"
+                        >
                           <Text
                             color={'myGray.700'}
                             overflow={'hidden'}
                             textOverflow={'ellipsis'}
                             whiteSpace={'nowrap'}
                             maxW={'160px'}
+                            data-testid="core-ai-model-table-train-detail-drawer-text-10"
                           >
                             {item.newModelName || '-'}
                           </Text>
                         </MyTooltip>
                       </Td>
-                      <Td fontSize={'sm'} color={'myGray.700'}>
+                      <Td
+                        fontSize={'sm'}
+                        color={'myGray.700'}
+                        data-testid="core-ai-model-table-train-detail-drawer-td-3"
+                      >
                         {item.creatorName || '-'}
                       </Td>
-                      <Td>{renderStatus(item)}</Td>
-                      <Td fontSize={'sm'} maxW={'150px'} w={'150px'} className="tdTooltipFix">
-                        <MyTooltip label={getTrainDatasetDisplay(item)}>
+                      <Td data-testid="core-ai-model-table-train-detail-drawer-td-4">
+                        {renderStatus(item)}
+                      </Td>
+                      <Td
+                        fontSize={'sm'}
+                        maxW={'150px'}
+                        w={'150px'}
+                        className="tdTooltipFix"
+                        data-testid="core-ai-model-table-train-detail-drawer-td-5"
+                      >
+                        <MyTooltip
+                          label={getTrainDatasetDisplay(item)}
+                          data-testid="core-ai-model-table-train-detail-drawer-tooltip-4"
+                        >
                           <Text
                             color={'myGray.700'}
                             overflow={'hidden'}
                             textOverflow={'ellipsis'}
                             whiteSpace={'nowrap'}
                             maxW={'130px'}
+                            data-testid="core-ai-model-table-train-detail-drawer-text-11"
                           >
                             {getTrainDatasetDisplay(item)}
                           </Text>
                         </MyTooltip>
                       </Td>
-                      <Td>{renderResult(item)}</Td>
-                      <Td>{renderOperations(item)}</Td>
+                      <Td data-testid="core-ai-model-table-train-detail-drawer-td-6">
+                        {renderResult(item)}
+                      </Td>
+                      <Td data-testid="core-ai-model-table-train-detail-drawer-td-7">
+                        {renderOperations(item)}
+                      </Td>
                     </Tr>
                   ))}
                 </Tbody>
@@ -764,9 +946,10 @@ const TrainDetailDrawer = ({
         onClose={handleCloseErrorModal}
         onRetry={handleRetryErrorTask}
         isRetrying={selectedError ? retryingTaskIds.has(selectedError.taskId) : false}
+        data-testid="core-ai-model-table-train-detail-drawer-trainexceptionmodal-"
       />
 
-      <DeleteConfirmModal />
+      <DeleteConfirmModal data-testid="core-ai-model-table-train-detail-drawer-deleteconfirmmodal-m" />
     </>
   );
 };

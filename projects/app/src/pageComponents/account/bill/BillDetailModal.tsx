@@ -128,92 +128,167 @@ const BillDetailModal = ({ billId, onClose }: BillDetailModalProps) => {
       title={t('account:bill_detail')}
       maxW={['90vw', '700px']}
       isLoading={loading}
+      data-testid="account-bill-bill-detail-modal-modal-1"
     >
-      <ModalBody minH={400}>
-        <Flex alignItems={'center'} pb={4}>
-          <FormLabel flex={'0 0 120px'}>{t('account:order_number')}:</FormLabel>
-          <Box>{bill?.orderId}</Box>
+      <ModalBody minH={400} data-testid="account-bill-bill-detail-modal-modal-body-1">
+        <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-1">
+          <FormLabel flex={'0 0 120px'} data-testid="account-bill-bill-detail-modal-form-label-1">
+            {t('account:order_number')}:
+          </FormLabel>
+          <Box data-testid="account-bill-bill-detail-modal-box-1">{bill?.orderId}</Box>
         </Flex>
-        <Flex alignItems={'center'} pb={4}>
-          <FormLabel flex={'0 0 120px'}>{t('account:generation_time')}:</FormLabel>
-          <Box>{dayjs(bill?.createTime).format('YYYY/MM/DD HH:mm:ss')}</Box>
+        <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-2">
+          <FormLabel flex={'0 0 120px'} data-testid="account-bill-bill-detail-modal-form-label-2">
+            {t('account:generation_time')}:
+          </FormLabel>
+          <Box data-testid="account-bill-bill-detail-modal-box-2">
+            {dayjs(bill?.createTime).format('YYYY/MM/DD HH:mm:ss')}
+          </Box>
         </Flex>
         {bill?.type && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:order_type')}:</FormLabel>
-            <Box>{t(billTypeMap[bill.type]?.label as any)}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-3">
+            <FormLabel flex={'0 0 120px'} data-testid="account-bill-bill-detail-modal-form-label-3">
+              {t('account:order_type')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-3">
+              {t(billTypeMap[bill.type]?.label as any)}
+            </Box>
           </Flex>
         )}
         {bill?.status && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:status')}:</FormLabel>
-            <Box>{t(billStatusMap[bill.status]?.label as any)}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-4">
+            <FormLabel flex={'0 0 120px'} data-testid="account-bill-bill-detail-modal-form-label-4">
+              {t('account:status')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-4">
+              {t(billStatusMap[bill.status]?.label as any)}
+            </Box>
           </Flex>
         )}
         {!!bill?.discountCouponName && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account_info:discount_coupon')}:</FormLabel>
-            <Box>{t(bill?.discountCouponName as any)}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-5">
+            <FormLabel flex={'0 0 120px'} data-testid="account-bill-bill-detail-modal-form-label-5">
+              {t('account_info:discount_coupon')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-5">
+              {t(bill?.discountCouponName as any)}
+            </Box>
           </Flex>
         )}
         {!!bill?.metadata?.payWay && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:payment_method')}:</FormLabel>
-            <Box>{t(billPayWayMap[bill?.metadata.payWay]?.label as any)}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-6">
+            <FormLabel flex={'0 0 120px'} data-testid="account-bill-bill-detail-modal-form-label-6">
+              {t('account:payment_method')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-6">
+              {t(billPayWayMap[bill?.metadata.payWay]?.label as any)}
+            </Box>
           </Flex>
         )}
         {!!bill?.price && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:support_wallet_amount')}:</FormLabel>
-            <Box>{t('account:yuan', { amount: formatStorePrice2Read(bill?.price) })}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-7">
+            <FormLabel flex={'0 0 120px'} data-testid="account-bill-bill-detail-modal-form-label-7">
+              {t('account:support_wallet_amount')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-7">
+              {t('account:yuan', { amount: formatStorePrice2Read(bill?.price) })}
+            </Box>
           </Flex>
         )}
         {bill?.metadata && !!bill?.price && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:has_invoice')}:</FormLabel>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-8">
+            <FormLabel flex={'0 0 120px'} data-testid="account-bill-bill-detail-modal-form-label-8">
+              {t('account:has_invoice')}:
+            </FormLabel>
             {bill?.metadata.payWay === 'balance' ? (
               t('user:bill.not_need_invoice')
             ) : (
-              <Box>{bill.hasInvoice ? t('account:yes') : t('account:no')}</Box>
+              <Box data-testid="account-bill-bill-detail-modal-box-8">
+                {bill.hasInvoice ? t('account:yes') : t('account:no')}
+              </Box>
             )}
           </Flex>
         )}
         {!!bill?.metadata?.subMode && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:subscription_period')}:</FormLabel>
-            <Box>{t(subModeMap[bill.metadata.subMode]?.label as any)}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-9">
+            <FormLabel flex={'0 0 120px'} data-testid="account-bill-bill-detail-modal-form-label-9">
+              {t('account:subscription_period')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-9">
+              {t(subModeMap[bill.metadata.subMode]?.label as any)}
+            </Box>
           </Flex>
         )}
         {!!bill?.metadata?.standSubLevel && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:subscription_package')}:</FormLabel>
-            <Box>{t(standardSubLevelMap[bill.metadata.standSubLevel]?.label as any)}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-10">
+            <FormLabel
+              flex={'0 0 120px'}
+              data-testid="account-bill-bill-detail-modal-form-label-10"
+            >
+              {t('account:subscription_package')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-10">
+              {t(standardSubLevelMap[bill.metadata.standSubLevel]?.label as any)}
+            </Box>
           </Flex>
         )}
         {bill?.metadata?.month !== undefined && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:subscription_mode_month')}:</FormLabel>
-            <Box>{`${bill.metadata?.month} ${t('account:month')}`}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-11">
+            <FormLabel
+              flex={'0 0 120px'}
+              data-testid="account-bill-bill-detail-modal-form-label-11"
+            >
+              {t('account:subscription_mode_month')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-11">{`${bill.metadata?.month} ${t('account:month')}`}</Box>
           </Flex>
         )}
         {bill?.metadata?.datasetSize !== undefined && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:extra_dataset_size')}:</FormLabel>
-            <Box>{bill.metadata?.datasetSize}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-12">
+            <FormLabel
+              flex={'0 0 120px'}
+              data-testid="account-bill-bill-detail-modal-form-label-12"
+            >
+              {t('account:extra_dataset_size')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-12">
+              {bill.metadata?.datasetSize}
+            </Box>
           </Flex>
         )}
         {bill?.metadata?.extraPoints !== undefined && (
-          <Flex alignItems={'center'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:extra_ai_points')}:</FormLabel>
-            <Box>{bill.metadata.extraPoints}</Box>
+          <Flex alignItems={'center'} pb={4} data-testid="account-bill-bill-detail-modal-flex-13">
+            <FormLabel
+              flex={'0 0 120px'}
+              data-testid="account-bill-bill-detail-modal-form-label-13"
+            >
+              {t('account:extra_ai_points')}:
+            </FormLabel>
+            <Box data-testid="account-bill-bill-detail-modal-box-13">
+              {bill.metadata.extraPoints}
+            </Box>
           </Flex>
         )}
         {customConfigItems.length > 0 && (
-          <Flex alignItems={'flex-start'} pb={4}>
-            <FormLabel flex={'0 0 120px'}>{t('account:custom_config_details')}:</FormLabel>
-            <Box flex={1} fontSize="sm" color="gray.600">
+          <Flex
+            alignItems={'flex-start'}
+            pb={4}
+            data-testid="account-bill-bill-detail-modal-flex-14"
+          >
+            <FormLabel
+              flex={'0 0 120px'}
+              data-testid="account-bill-bill-detail-modal-form-label-14"
+            >
+              {t('account:custom_config_details')}:
+            </FormLabel>
+            <Box
+              flex={1}
+              fontSize="sm"
+              color="gray.600"
+              data-testid="account-bill-bill-detail-modal-box-14"
+            >
               {customConfigItems.map((item, idx) => (
-                <Box key={idx} pb={0.5}>
+                <Box key={idx} pb={0.5} data-testid="account-bill-bill-detail-modal-box-15">
                   {t(item.key)}: {item.value}
                   {item.unit &&
                     (item.unit === 'day'

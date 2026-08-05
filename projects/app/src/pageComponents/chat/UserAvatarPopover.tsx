@@ -34,7 +34,7 @@ const UserAvatarPopover = ({
     <>
       <MyPopover
         Trigger={
-          <Box cursor="pointer" w="full">
+          <Box cursor="pointer" w="full" data-testid="chat-user-avatar-popover-box-1">
             {children}
           </Box>
         }
@@ -50,7 +50,7 @@ const UserAvatarPopover = ({
           }, [onClose]);
 
           return (
-            <Flex p={2} direction="column" gap={3}>
+            <Flex p={2} direction="column" gap={3} data-testid="chat-user-avatar-popover-flex-1">
               {!!isCollapsed && (
                 <Flex
                   borderBottom="1px solid"
@@ -61,9 +61,22 @@ const UserAvatarPopover = ({
                   fontWeight="500"
                   fontSize="14px"
                   gap={2}
+                  data-testid="chat-user-avatar-popover-flex-2"
                 >
-                  <Avatar src={userInfo?.avatar} bg="myGray.200" borderRadius="50%" w={5} h={5} />
-                  <Box flex="1 1 0" minW="0" whiteSpace="pre-wrap">
+                  <Avatar
+                    src={userInfo?.avatar}
+                    bg="myGray.200"
+                    borderRadius="50%"
+                    w={5}
+                    h={5}
+                    data-testid="chat-user-avatar-popover-avatar-1"
+                  />
+                  <Box
+                    flex="1 1 0"
+                    minW="0"
+                    whiteSpace="pre-wrap"
+                    data-testid="chat-user-avatar-popover-box-2"
+                  >
                     {userInfo?.team.memberName ?? '-'}
                   </Box>
                 </Flex>
@@ -79,16 +92,22 @@ const UserAvatarPopover = ({
                 gap={1}
                 onClick={onLogout}
                 w="100%"
+                data-testid="chat-user-avatar-popover-flex-3"
               >
-                <MyIcon name="core/chat/sidebar/logout" />
-                <Text fontSize="14px">{t('common:logout')}</Text>
+                <MyIcon
+                  name="core/chat/sidebar/logout"
+                  data-testid="chat-user-avatar-popover-corechatsidebarlo-icon"
+                />
+                <Text fontSize="14px" data-testid="chat-user-avatar-popover-text-1">
+                  {t('common:logout')}
+                </Text>
               </Flex>
             </Flex>
           );
         }}
       </MyPopover>
 
-      <ConfirmModal />
+      <ConfirmModal data-testid="chat-user-avatar-popover-confirm-modal-1" />
     </>
   );
 };

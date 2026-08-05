@@ -40,16 +40,44 @@ const NodeParallelRun = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   }, [inputs, concurrencyMax]);
 
   return (
-    <NodeCard selected={selected} maxW="full" menuForbid={{ copy: true }} {...data}>
-      <Container position={'relative'} flex={1}>
-        <IOTitle text={t('common:Input')} />
+    <NodeCard
+      selected={selected}
+      maxW="full"
+      menuForbid={{ copy: true }}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-loop-node-parallel"
+    >
+      <Container
+        position={'relative'}
+        flex={1}
+        data-testid="app-detail-workflow-components-flow-nodes-loop-node-par-2"
+      >
+        <IOTitle
+          text={t('common:Input')}
+          data-testid="app-detail-workflow-components-flow-nodes-loop-node-par-3"
+        />
 
-        <Box mb={6} maxW={'500px'} ref={inputBoxRef}>
-          <RenderInput nodeId={nodeId} flowInputList={patchedInputs} />
+        <Box
+          mb={6}
+          maxW={'500px'}
+          ref={inputBoxRef}
+          data-testid="app-detail-workflow-components-flow-nodes-loop-node-par-4"
+        >
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={patchedInputs}
+            data-testid="app-detail-workflow-components-flow-nodes-loop-node-par-5"
+          />
         </Box>
 
         <>
-          <FormLabel required fontWeight={'medium'} mb={3} color={'myGray.600'}>
+          <FormLabel
+            required
+            fontWeight={'medium'}
+            mb={3}
+            color={'myGray.600'}
+            data-testid="app-detail-workflow-components-flow-nodes-loop-node-par-6"
+          >
             {t('workflow:parallel_run_execution_logic')}
           </FormLabel>
           <Box
@@ -62,11 +90,16 @@ const NodeParallelRun = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               minW: nodeWidth,
               minH: nodeHeight
             })}
+            data-testid="app-detail-workflow-components-flow-nodes-loop-node-par-7"
           />
         </>
       </Container>
-      <Container>
-        <RenderOutput nodeId={nodeId} flowOutputList={outputs} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-loop-node-par-8">
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={outputs}
+          data-testid="app-detail-workflow-components-flow-nodes-loop-node-par-9"
+        />
       </Container>
     </NodeCard>
   );

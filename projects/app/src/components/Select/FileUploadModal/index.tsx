@@ -283,16 +283,30 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
         w={'500px'}
         h={'auto'}
         closeOnOverlayClick={!isUploading}
+        data-testid="select-file-upload-modal-index-modal-1"
       >
-        <ModalBody py={4} px={8}>
-          <VStack spacing={3} alignItems="stretch" w={'100%'} gap={0}>
+        <ModalBody py={4} px={8} data-testid="select-file-upload-modal-index-modal-body-1">
+          <VStack
+            spacing={3}
+            alignItems="stretch"
+            w={'100%'}
+            gap={0}
+            data-testid="select-file-upload-modal-index-vstack-1"
+          >
             {/* 模板下载区域 */}
-            <HStack>
+            <HStack data-testid="select-file-upload-modal-index-hstack-1">
               <Button
                 variant={'whiteBase'}
                 w={'100%'}
-                leftIcon={<MyIcon name={'common/download'} w={4} />}
+                leftIcon={
+                  <MyIcon
+                    name={'common/download'}
+                    w={4}
+                    data-testid="select-file-upload-modal-index-icon-1"
+                  />
+                }
                 onClick={handleDownloadTemplate}
+                data-testid="select-file-upload-modal-index-download-template-btn"
               >
                 {t('dataset:download_template')}
               </Button>
@@ -309,14 +323,21 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
               fileNameValidator={fileNameValidator}
               fileNameValidationError={t('dataset:filename_format_tip')}
               FileTypeNode={
-                <Box fontSize={'xs'}>
+                <Box fontSize={'xs'} data-testid="select-file-upload-modal-index-box-1">
                   <Trans
                     i18nKey={'file:template_csv_file_select_tip'}
                     values={{
                       fileType: acceptedTypes.join(t('common:comma_symbol'))
                     }}
                     components={{
-                      highlight: <Box as="span" color="primary.600" fontWeight="medium" />
+                      highlight: (
+                        <Box
+                          as="span"
+                          color="primary.600"
+                          fontWeight="medium"
+                          data-testid="select-file-upload-modal-index-box-2"
+                        />
+                      )
                     }}
                   />
                 </Box>
@@ -332,13 +353,20 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
                 onRemoveFile={handleRemoveFile}
                 onRetryFailed={retryFailedFiles}
                 disabled={isUploading}
+                data-testid="select-file-upload-modal-index-filelist-list-1"
               />
             )}
           </VStack>
         </ModalBody>
 
-        <ModalFooter pt={4}>
-          <Button mr={2} variant="outline" isDisabled={isUploading} onClick={onClose}>
+        <ModalFooter pt={4} data-testid="select-file-upload-modal-index-modal-footer-1">
+          <Button
+            mr={2}
+            variant="outline"
+            isDisabled={isUploading}
+            onClick={onClose}
+            data-testid="select-file-upload-modal-index-close-btn"
+          >
             {cancelText || t('common:Cancel')}
           </Button>
 
@@ -348,6 +376,7 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
             isDisabled={!canUpload}
             isLoading={hasUploadingFiles}
             loadingText={t('dataset:uploading_progress_with_count', { completedCount, totalCount })}
+            data-testid="select-file-upload-modal-index-check-and-import-btn"
           >
             {hasUploadingFiles
               ? t('dataset:uploading_progress_with_count', { completedCount, totalCount })
@@ -363,6 +392,7 @@ const FileUploadModal: React.FC<FileUploadModalProps> = ({
         onSkipDuplicates={handleSkipDuplicates}
         onContinueUpload={handleContinueUpload}
         onReplaceFiles={handleReplaceFiles}
+        data-testid="select-file-upload-modal-index-duplicateconfirmmodal-modal"
       />
     </>
   );

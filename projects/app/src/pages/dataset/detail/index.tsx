@@ -64,14 +64,27 @@ const Detail = ({ datasetId, currentTab }: Props) => {
 
   return (
     <>
-      <NextHead title={datasetDetail?.name} icon={datasetDetail?.avatar} />
+      <NextHead
+        title={datasetDetail?.name}
+        icon={datasetDetail?.avatar}
+        data-testid="dataset-detail-index-next-head-1"
+      />
 
       {isPc ? (
         (() => {
           const showNavBar = currentTab !== TabEnum.import;
           const layout = (
-            <Flex h={'100%'} pb={3} pl={4} pr={3} flexDir={'column'}>
-              {showNavBar && <NavBar currentTab={currentTab} />}
+            <Flex
+              h={'100%'}
+              pb={3}
+              pl={4}
+              pr={3}
+              flexDir={'column'}
+              data-testid="dataset-detail-index-flex-1"
+            >
+              {showNavBar && (
+                <NavBar currentTab={currentTab} data-testid="dataset-detail-index-navbar-el-1" />
+              )}
               <Flex
                 flex={1}
                 bg={'white'}
@@ -79,40 +92,83 @@ const Detail = ({ datasetId, currentTab }: Props) => {
                 boxShadow={'2'}
                 borderRadius={'md'}
                 overflow={'hidden'}
+                data-testid="dataset-detail-index-flex-2"
               >
-                <Box flex={'1'} overflowY={'auto'}>
-                  {currentTab === TabEnum.collectionCard && <CollectionCard />}
-                  {currentTab === TabEnum.test && <Test datasetId={datasetId} />}
-                  {currentTab === TabEnum.dataCard && <DataCard />}
-                  {currentTab === TabEnum.fileDataCard && <FileDataCard />}
-                  {currentTab === TabEnum.import && <Import />}
-                  {currentTab === TabEnum.synonym && <Synonym />}
+                <Box flex={'1'} overflowY={'auto'} data-testid="dataset-detail-index-box-1">
+                  {currentTab === TabEnum.collectionCard && (
+                    <CollectionCard data-testid="dataset-detail-index-collectioncard-card-1" />
+                  )}
+                  {currentTab === TabEnum.test && (
+                    <Test datasetId={datasetId} data-testid="dataset-detail-index-test-el-1" />
+                  )}
+                  {currentTab === TabEnum.dataCard && (
+                    <DataCard data-testid="dataset-detail-index-datacard-card-1" />
+                  )}
+                  {currentTab === TabEnum.fileDataCard && (
+                    <FileDataCard data-testid="dataset-detail-index-filedatacard-card-1" />
+                  )}
+                  {currentTab === TabEnum.import && (
+                    <Import data-testid="dataset-detail-index-import-el-1" />
+                  )}
+                  {currentTab === TabEnum.synonym && (
+                    <Synonym data-testid="dataset-detail-index-synonym-el-1" />
+                  )}
                 </Box>
               </Flex>
             </Flex>
           );
 
           return showNavBar ? (
-            <CollectionPageContextProvider>{layout}</CollectionPageContextProvider>
+            <CollectionPageContextProvider data-testid="dataset-detail-index-collectionpagecontextprovider-col-1">
+              {layout}
+            </CollectionPageContextProvider>
           ) : (
             layout
           );
         })()
       ) : (
-        <PageContainer insertProps={{ bg: 'white' }}>
-          <MyBox display={'flex'} flexDirection={'column'} h={'100%'} pt={1}>
-            <CollectionPageContextProvider>
-              <NavBar currentTab={currentTab} />
+        <PageContainer
+          insertProps={{ bg: 'white' }}
+          data-testid="dataset-detail-index-pagecontainer-container-1"
+        >
+          <MyBox
+            display={'flex'}
+            flexDirection={'column'}
+            h={'100%'}
+            pt={1}
+            data-testid="dataset-detail-index-box-1-1"
+          >
+            <CollectionPageContextProvider data-testid="dataset-detail-index-collectionpagecontextprovider-col-2">
+              <NavBar currentTab={currentTab} data-testid="dataset-detail-index-navbar-el-2" />
 
               {!!datasetDetail._id && (
-                <Box flex={'1 0 0'} pb={0} overflow={'auto'}>
-                  {currentTab === TabEnum.collectionCard && <CollectionCard />}
-                  {currentTab === TabEnum.synonym && <Synonym />}
-                  {currentTab === TabEnum.dataCard && <DataCard />}
-                  {currentTab === TabEnum.fileDataCard && <FileDataCard />}
-                  {currentTab === TabEnum.test && <Test datasetId={datasetId} />}
-                  {currentTab === TabEnum.info && <Info datasetId={datasetId} />}
-                  {currentTab === TabEnum.import && <Import />}
+                <Box
+                  flex={'1 0 0'}
+                  pb={0}
+                  overflow={'auto'}
+                  data-testid="dataset-detail-index-box-2"
+                >
+                  {currentTab === TabEnum.collectionCard && (
+                    <CollectionCard data-testid="dataset-detail-index-collectioncard-card-2" />
+                  )}
+                  {currentTab === TabEnum.synonym && (
+                    <Synonym data-testid="dataset-detail-index-synonym-el-2" />
+                  )}
+                  {currentTab === TabEnum.dataCard && (
+                    <DataCard data-testid="dataset-detail-index-datacard-card-2" />
+                  )}
+                  {currentTab === TabEnum.fileDataCard && (
+                    <FileDataCard data-testid="dataset-detail-index-filedatacard-card-2" />
+                  )}
+                  {currentTab === TabEnum.test && (
+                    <Test datasetId={datasetId} data-testid="dataset-detail-index-test-el-2" />
+                  )}
+                  {currentTab === TabEnum.info && (
+                    <Info datasetId={datasetId} data-testid="dataset-detail-index-info-el-1" />
+                  )}
+                  {currentTab === TabEnum.import && (
+                    <Import data-testid="dataset-detail-index-import-el-2" />
+                  )}
                 </Box>
               )}
             </CollectionPageContextProvider>
@@ -130,7 +186,12 @@ const Render = (data: Props) => {
   return (
     <>
       {isPc && (
-        <DashboardNavbar isCollapsed={isCollapsed} setIsCollapsed={() => {}} hideCollapseButton />
+        <DashboardNavbar
+          isCollapsed={isCollapsed}
+          setIsCollapsed={() => {}}
+          hideCollapseButton
+          data-testid="dataset-detail-index-dashboardnavbar-el-1"
+        />
       )}
       <Box
         h={'100%'}
@@ -138,10 +199,14 @@ const Render = (data: Props) => {
         position={'relative'}
         bgGradient="linear(180deg, #F2F8FF 0%, #F7F9FC 12%)"
         transition="padding-left 0.2s ease"
+        data-testid="dataset-detail-index-box-3"
       >
-        {/* <BgDecoration /> */}
-        <DatasetPageContextProvider datasetId={data.datasetId}>
-          <Detail {...data} />
+        {/* <BgDecoration  data-testid="dataset-detail-index-bgdecoration-el-1"/> */}
+        <DatasetPageContextProvider
+          datasetId={data.datasetId}
+          data-testid="dataset-detail-index-datasetpagecontextprovider-provider"
+        >
+          <Detail {...data} data-testid="dataset-detail-index-detail-el-1" />
         </DatasetPageContextProvider>
       </Box>
     </>

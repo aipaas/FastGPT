@@ -73,9 +73,15 @@ const UsageTable = () => {
     () =>
       members.map((item) => ({
         label: (
-          <HStack spacing={1} color={'myGray.500'}>
-            <Avatar src={item.avatar} w={'1.2rem'} mr={1} rounded={'full'} />
-            <Box>{item.memberName}</Box>
+          <HStack spacing={1} color={'myGray.500'} data-testid="account-usage-index-hstack-1">
+            <Avatar
+              src={item.avatar}
+              w={'1.2rem'}
+              mr={1}
+              rounded={'full'}
+              data-testid="account-usage-index-avatar-1"
+            />
+            <Box data-testid="account-usage-index-box-1">{item.memberName}</Box>
           </HStack>
         ),
         value: item.tmbId
@@ -174,6 +180,7 @@ const UsageTable = () => {
             }
           });
         }}
+        data-testid="account-usage-index-row-tabs-1"
       />
     ),
     [router, t, usageTab]
@@ -190,8 +197,13 @@ const UsageTable = () => {
 
   const Selectors = useMemo(
     () => (
-      <Flex alignItems={'center'} gap={2} flexWrap={'wrap'}>
-        <Flex>
+      <Flex
+        alignItems={'center'}
+        gap={2}
+        flexWrap={'wrap'}
+        data-testid="account-usage-index-flex-1"
+      >
+        <Flex data-testid="account-usage-index-flex-2">
           <DateRangePicker
             defaultDate={dateRange}
             dateRange={dateRange}
@@ -203,10 +215,11 @@ const UsageTable = () => {
             _hover={{
               borderColor: 'primary.300'
             }}
+            data-testid="account-usage-index-daterangepicker-el-1"
           />
         </Flex>
         {hasManagePer && (
-          <Flex w={'240px'}>
+          <Flex w={'240px'} data-testid="account-usage-index-flex-3">
             <MySelect
               list={filterModeOptions}
               value={filterMode}
@@ -219,6 +232,7 @@ const UsageTable = () => {
               minW={'80px'}
               w={'80px'}
               flexShrink={0}
+              data-testid="account-usage-index-select-1"
             />
             {filterMode === 'member' && (
               <MultipleSelect<string>
@@ -284,11 +298,12 @@ const UsageTable = () => {
                 bg={'white'}
                 rounded={'0 4px 4px 0'}
                 borderColor={'myGray.200'}
+                data-testid="account-usage-index-orgtreeselector-select-1"
               />
             )}
           </Flex>
         )}
-        <Flex w={'160px'}>
+        <Flex w={'160px'} data-testid="account-usage-index-flex-4">
           <MultipleSelect<UsageSourceEnum>
             list={sourceList}
             value={usageSources}
@@ -392,7 +407,7 @@ const UsageTable = () => {
   ]);
 
   return (
-    <AccountContainer>
+    <AccountContainer data-testid="account-usage-index-accountcontainer-container-1">
       <Box
         px={[3, 8]}
         pt={[0, 4]}
@@ -401,12 +416,23 @@ const UsageTable = () => {
         overflow={'hidden'}
         display={'flex'}
         flexDirection={'column'}
+        data-testid="account-usage-index-box-2"
       >
         {usageTab === UsageTabEnum.detail && (
-          <UsageTableList filterParams={filterParams} Tabs={Tabs} Selectors={Selectors} />
+          <UsageTableList
+            filterParams={filterParams}
+            Tabs={Tabs}
+            Selectors={Selectors}
+            data-testid="account-usage-index-usagetablelist-tab-1"
+          />
         )}
         {usageTab === UsageTabEnum.dashboard && (
-          <UsageDashboard filterParams={filterParams} Tabs={Tabs} Selectors={Selectors} />
+          <UsageDashboard
+            filterParams={filterParams}
+            Tabs={Tabs}
+            Selectors={Selectors}
+            data-testid="account-usage-index-usagedashboard-el-1"
+          />
         )}
       </Box>
     </AccountContainer>

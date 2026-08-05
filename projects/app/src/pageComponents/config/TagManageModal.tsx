@@ -112,8 +112,14 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
       onClose={onClose}
       w={'580px'}
       h={'600px'}
+      data-testid="config-tag-manage-modal-modal-1"
     >
-      <ModalBody display={'flex'} flexDirection={'column'} px={0}>
+      <ModalBody
+        display={'flex'}
+        flexDirection={'column'}
+        px={0}
+        data-testid="config-tag-manage-modal-modal-body-1"
+      >
         <Flex
           alignItems={'center'}
           color={'myGray.900'}
@@ -124,14 +130,26 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
           pt={6}
           px={2}
           flexShrink={0}
+          data-testid="config-tag-manage-modal-flex-1"
         >
-          <MyIcon name="menu" w={5} />
-          <Box ml={2} fontWeight={'semibold'} flex={'1 0 0'}>
+          <MyIcon name="menu" w={5} data-testid="config-tag-manage-modal-menu-icon" />
+          <Box
+            ml={2}
+            fontWeight={'semibold'}
+            flex={'1 0 0'}
+            data-testid="config-tag-manage-modal-box-1"
+          >
             {t('app:toolkit_tags_total', { count: localTags.length })}
           </Box>
           <Button
             size={'sm'}
-            leftIcon={<MyIcon name="common/addLight" w={4} />}
+            leftIcon={
+              <MyIcon
+                name="common/addLight"
+                w={4}
+                data-testid="config-tag-manage-modal-commonadd-light-icon"
+              />
+            }
             variant={'outline'}
             fontSize={'xs'}
             onClick={() => {
@@ -143,9 +161,24 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
           </Button>
         </Flex>
 
-        <Box px={12} mt={2} flex={'1 0 0'} fontSize={'sm'} overflowY={'auto'}>
+        <Box
+          px={12}
+          mt={2}
+          flex={'1 0 0'}
+          fontSize={'sm'}
+          overflowY={'auto'}
+          data-testid="config-tag-manage-modal-box-2"
+        >
           {editingTagId && !localTags.find((tag) => tag.tagId === editingTagId) && (
-            <Flex h={10} alignItems={'center'} mb={2} px={2} bg={'myGray.50'} borderRadius={'md'}>
+            <Flex
+              h={10}
+              alignItems={'center'}
+              mb={2}
+              px={2}
+              bg={'myGray.50'}
+              borderRadius={'md'}
+              data-testid="config-tag-manage-modal-flex-2"
+            >
               <Input
                 placeholder={t('app:toolkit_tags_enter_name')}
                 value={inputValue}
@@ -187,13 +220,22 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
             dataList={localTags}
           >
             {({ provided }) => (
-              <Box {...provided.droppableProps} ref={provided.innerRef}>
+              <Box
+                {...provided.droppableProps}
+                ref={provided.innerRef}
+                data-testid="config-tag-manage-modal-box-3"
+              >
                 {localTags.map((tag, index) => {
                   const isEditing = editingTagId === tag.tagId;
                   const displayName = parseI18nString(tag.tagName, i18n.language);
 
                   return (
-                    <Draggable key={tag.tagId} draggableId={tag.tagId} index={index}>
+                    <Draggable
+                      key={tag.tagId}
+                      draggableId={tag.tagId}
+                      index={index}
+                      data-testid="config-tag-manage-modal-draggable-el-1"
+                    >
                       {(provided, snapshot) => (
                         <Flex
                           ref={provided.innerRef}
@@ -209,6 +251,7 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                           my={1}
                           borderBottom={'1px solid'}
                           borderColor={'myGray.100'}
+                          data-testid="config-tag-manage-modal-flex-3"
                         >
                           {isEditing ? (
                             <Input
@@ -238,7 +281,11 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                               }}
                             />
                           ) : (
-                            <Flex w={'full'} alignItems={'center'}>
+                            <Flex
+                              w={'full'}
+                              alignItems={'center'}
+                              data-testid="config-tag-manage-modal-flex-4"
+                            >
                               <Flex
                                 h={'full'}
                                 rounded={'xs'}
@@ -246,8 +293,14 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                                 cursor={'grab'}
                                 _hover={{ bg: 'myGray.05' }}
                                 {...provided.dragHandleProps}
+                                data-testid="config-tag-manage-modal-flex-5"
                               >
-                                <MyIcon name="drag" w={'14px'} color={'myGray.400'} />
+                                <MyIcon
+                                  name="drag"
+                                  w={'14px'}
+                                  color={'myGray.400'}
+                                  data-testid="config-tag-manage-modal-drag-icon"
+                                />
                               </Flex>
                               <Box
                                 as={'span'}
@@ -256,10 +309,11 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                                 borderRadius={'8px'}
                                 fontSize={'sm'}
                                 fontWeight={'medium'}
+                                data-testid="config-tag-manage-modal-box-4"
                               >
                                 {t(displayName)}
                               </Box>
-                              <Flex flex={1} />
+                              <Flex flex={1} data-testid="config-tag-manage-modal-flex-6" />
 
                               {!tag.isSystem && (
                                 <>
@@ -274,7 +328,12 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                                       setInputValue(displayName);
                                     }}
                                   >
-                                    <MyIcon name="edit" w={4} color={'myGray.600'} />
+                                    <MyIcon
+                                      name="edit"
+                                      w={4}
+                                      color={'myGray.600'}
+                                      data-testid="config-tag-manage-modal-edit-icon"
+                                    />
                                   </Flex>
                                   <PopoverConfirm
                                     type="delete"
@@ -286,7 +345,12 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
                                         borderRadius={'sm'}
                                         cursor={'pointer'}
                                       >
-                                        <MyIcon name="delete" w={4} color={'myGray.600'} />
+                                        <MyIcon
+                                          name="delete"
+                                          w={4}
+                                          color={'myGray.600'}
+                                          data-testid="config-tag-manage-modal-delete-icon"
+                                        />
                                       </Flex>
                                     }
                                     onConfirm={() => handleDeleteTag(tag)}
@@ -305,7 +369,7 @@ const TagManageModal = ({ onClose }: { onClose: () => void }) => {
           </DndDrag>
         </Box>
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter data-testid="config-tag-manage-modal-modal-footer-1">
         <Button onClick={onClose}>{t('common:Close')}</Button>
       </ModalFooter>
     </MyModal>

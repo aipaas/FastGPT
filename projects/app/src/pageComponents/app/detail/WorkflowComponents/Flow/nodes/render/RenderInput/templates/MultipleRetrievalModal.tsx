@@ -86,15 +86,26 @@ const MultipleRetrievalModal = ({
       w={['90vw', '550px']}
       iconSrc="core/workflow/template/datasetSearch"
       title={t('app:retrieval_mode_multiple')}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-52"
     >
-      <ModalBody>
+      <ModalBody data-testid="app-detail-workflow-components-flow-nodes-render-render-53">
         {!hideAiModel && (
-          <HStack justifyContent={'space-between'}>
-            <FormLabel>
+          <HStack
+            justifyContent={'space-between'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-54"
+          >
+            <FormLabel data-testid="app-detail-workflow-components-flow-nodes-render-render-55">
               {t('app:smart_customer_service_ai_model')}
-              <QuestionTip ml={0.5} label={t('app:retrieval_multiple_ai_model_tip')} />
+              <QuestionTip
+                ml={0.5}
+                label={t('app:retrieval_multiple_ai_model_tip')}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-56"
+              />
             </FormLabel>
-            <Box flex={'0 0 340px'}>
+            <Box
+              flex={'0 0 340px'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-57"
+            >
               <SelectAiModel
                 width="100%"
                 value={agenticSearchLLMModelId}
@@ -103,17 +114,29 @@ const MultipleRetrievalModal = ({
                   label: item.name
                 }))}
                 onChange={(val: string) => setValue('agenticSearchLLMModelId', val)}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-58"
               />
             </Box>
           </HStack>
         )}
 
-        <HStack mt={hideAiModel ? 0 : 4} justifyContent={'space-between'}>
-          <FormLabel>
+        <HStack
+          mt={hideAiModel ? 0 : 4}
+          justifyContent={'space-between'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-59"
+        >
+          <FormLabel data-testid="app-detail-workflow-components-flow-nodes-render-render-60">
             {t('common:core.ai.model.Vector Model')}
-            <QuestionTip ml={0.5} label={t('app:smart_customer_service_embedding_model_tip')} />
+            <QuestionTip
+              ml={0.5}
+              label={t('app:smart_customer_service_embedding_model_tip')}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-61"
+            />
           </FormLabel>
-          <Box flex={'0 0 340px'}>
+          <Box
+            flex={'0 0 340px'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-62"
+          >
             <SelectAiModel
               width="100%"
               value={embeddingModelId}
@@ -124,13 +147,23 @@ const MultipleRetrievalModal = ({
                   : undefined
               }
               onChange={(val: string) => setValue('embeddingModelId', val)}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-63"
             />
           </Box>
         </HStack>
 
-        <HStack mt={4} justifyContent={'space-between'}>
-          <FormLabel>{t('app:smart_customer_service_rerank_model')}</FormLabel>
-          <Box flex={'0 0 340px'}>
+        <HStack
+          mt={4}
+          justifyContent={'space-between'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-64"
+        >
+          <FormLabel data-testid="app-detail-workflow-components-flow-nodes-render-render-65">
+            {t('app:smart_customer_service_rerank_model')}
+          </FormLabel>
+          <Box
+            flex={'0 0 340px'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-66"
+          >
             <SelectAiModel
               width="100%"
               value={agenticSearchRerankModelId}
@@ -139,27 +172,47 @@ const MultipleRetrievalModal = ({
                 label: item.name
               }))}
               onChange={(val: string) => setValue('agenticSearchRerankModelId', val)}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-67"
             />
           </Box>
         </HStack>
 
-        <HStack mt={4} justifyContent={'space-between'}>
-          <FormLabel>
+        <HStack
+          mt={4}
+          justifyContent={'space-between'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-68"
+        >
+          <FormLabel data-testid="app-detail-workflow-components-flow-nodes-render-render-69">
             {t('app:retrieval_output_thinking')}
-            <QuestionTip ml={0.5} label={t('app:retrieval_output_thinking_tooltip')} />
+            <QuestionTip
+              ml={0.5}
+              label={t('app:retrieval_output_thinking_tooltip')}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-70"
+            />
           </FormLabel>
           <Switch
             isChecked={agenticSearchReasoning}
             onChange={(e) => setValue('agenticSearchReasoning', e.target.checked)}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-71"
           />
         </HStack>
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="whiteBase" mr={3} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-workflow-components-flow-nodes-render-render-72">
+        <Button
+          variant="whiteBase"
+          mr={3}
+          onClick={onClose}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-73"
+        >
           {t('common:Cancel')}
         </Button>
-        <Button onClick={onSubmit}>{t('common:Confirm')}</Button>
+        <Button
+          onClick={onSubmit}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-74"
+        >
+          {t('common:Confirm')}
+        </Button>
       </ModalFooter>
     </MyModal>
   );

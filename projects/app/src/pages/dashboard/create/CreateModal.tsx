@@ -191,11 +191,12 @@ const CreateModal = ({
       w={'600px'}
       maxW={['90vw', '600px']}
       isLoading={isCreating}
+      data-testid="dashboard-create-create-modal-modal-1"
     >
-      <ModalBody>
+      <ModalBody data-testid="dashboard-create-create-modal-modal-body-1">
         {/* 工作流：类型选择 */}
         {type === AppTypeEnum.workflow && (
-          <Box mb={4}>
+          <Box mb={4} data-testid="dashboard-create-create-modal-box-1">
             <SfRadio
               list={[
                 { title: t('app:create_mode_manual'), value: 'manual' },
@@ -203,17 +204,21 @@ const CreateModal = ({
               ]}
               value={createMode}
               onChange={(v) => setCreateMode(v as CreateMode)}
+              data-testid="dashboard-create-create-modal-sfradio-el-1"
             />
           </Box>
         )}
 
         {/* 图标 & 名称 */}
-        <Box mb={4}>
-          <FormLabel required mb={2.5}>
+        <Box mb={4} data-testid="dashboard-create-create-modal-box-2">
+          <FormLabel required mb={2.5} data-testid="dashboard-create-create-modal-form-label-1">
             {t('common:app_icon_and_name')}
           </FormLabel>
-          <Flex alignItems={'center'}>
-            <MyTooltip label={t('common:set_avatar')}>
+          <Flex alignItems={'center'} data-testid="dashboard-create-create-modal-flex-1">
+            <MyTooltip
+              label={t('common:set_avatar')}
+              data-testid="dashboard-create-create-modal-tooltip-1"
+            >
               <Flex
                 borderRadius={'6px'}
                 w={10}
@@ -226,8 +231,13 @@ const CreateModal = ({
                 cursor={'pointer'}
                 flexShrink={0}
                 onClick={handleAvatarSelectorOpen}
+                data-testid="dashboard-create-create-modal-flex-2"
               >
-                <Avatar src={avatar} borderRadius={'4.667px'} />
+                <Avatar
+                  src={avatar}
+                  borderRadius={'4.667px'}
+                  data-testid="dashboard-create-create-modal-avatar-1"
+                />
               </Flex>
             </MyTooltip>
             <Input
@@ -237,14 +247,23 @@ const CreateModal = ({
               {...register('name', {
                 required: t('common:core.app.error.App name can not be empty')
               })}
+              data-testid="dashboard-create-create-modal-input-el-1"
             />
           </Flex>
         </Box>
 
         {/* 描述 */}
-        <Box mb={4}>
-          <FormLabel mb={2.5}>{t('common:plugin.Description')}</FormLabel>
-          <Textarea resize={'vertical'} minH={'50px'} h={'50px'} {...register('intro')} />
+        <Box mb={4} data-testid="dashboard-create-create-modal-box-3">
+          <FormLabel mb={2.5} data-testid="dashboard-create-create-modal-form-label-2">
+            {t('common:plugin.Description')}
+          </FormLabel>
+          <Textarea
+            resize={'vertical'}
+            minH={'50px'}
+            h={'50px'}
+            {...register('intro')}
+            data-testid="dashboard-create-create-modal-textarea-el-1"
+          />
         </Box>
 
         {/* 智能问答：知识库选择 */}
@@ -252,14 +271,15 @@ const CreateModal = ({
           <SmartCustomerServiceForm
             value={smartCustomerService!}
             onChange={(data) => setValue('smartCustomerService', data)}
+            data-testid="dashboard-create-create-modal-smartcustomerserviceform-form-"
           />
         )}
 
         {/* 工作流-智能生成：AI 模型 + 需求 */}
         {type === AppTypeEnum.workflow && createMode === 'copilot' && (
           <>
-            <Box mb={4}>
-              <FormLabel required mb={2.5}>
+            <Box mb={4} data-testid="dashboard-create-create-modal-box-4">
+              <FormLabel required mb={2.5} data-testid="dashboard-create-create-modal-form-label-3">
                 {t('app:workflow_model_label')}
               </FormLabel>
               <AIModelSelector
@@ -267,12 +287,19 @@ const CreateModal = ({
                 value={copilotModel}
                 list={modelList}
                 onChange={setCopilotModel}
+                data-testid="dashboard-create-create-modal-model-selector-1"
               />
             </Box>
 
-            <Box>
-              <Flex alignItems={'center'} mb={2.5}>
-                <FormLabel required>{t('app:workflow_requirement_label')}</FormLabel>
+            <Box data-testid="dashboard-create-create-modal-box-5">
+              <Flex
+                alignItems={'center'}
+                mb={2.5}
+                data-testid="dashboard-create-create-modal-flex-3"
+              >
+                <FormLabel required data-testid="dashboard-create-create-modal-form-label-4">
+                  {t('app:workflow_requirement_label')}
+                </FormLabel>
                 <MyPopover
                   trigger={'hover'}
                   placement={'right-start'}
@@ -280,14 +307,30 @@ const CreateModal = ({
                   p={0}
                   w={'360px'}
                   Trigger={
-                    <Box ml={1} display={'inline-flex'} alignItems={'center'} cursor={'default'}>
-                      <MyIcon name={'help' as any} w={'16px'} color={'myGray.500'} />
+                    <Box
+                      ml={1}
+                      display={'inline-flex'}
+                      alignItems={'center'}
+                      cursor={'default'}
+                      data-testid="dashboard-create-create-modal-box-6"
+                    >
+                      <MyIcon
+                        name={'help' as any}
+                        w={'16px'}
+                        color={'myGray.500'}
+                        data-testid="dashboard-create-create-modal-icon-1"
+                      />
                     </Box>
                   }
                 >
                   {() => (
-                    <Box p={'12px'}>
-                      <Box fontSize={'xs'} color={'#333'} mb={2}>
+                    <Box p={'12px'} data-testid="dashboard-create-create-modal-box-7">
+                      <Box
+                        fontSize={'xs'}
+                        color={'#333'}
+                        mb={2}
+                        data-testid="dashboard-create-create-modal-box-8"
+                      >
                         {t('app:workflow_requirement_tooltip_title')}
                       </Box>
                       <Box
@@ -300,6 +343,7 @@ const CreateModal = ({
                         cursor={'default'}
                         maxH={'400px'}
                         overflowY={'auto'}
+                        data-testid="dashboard-create-create-modal-box-9"
                       >
                         {t('app:workflow_requirement_tooltip_example')}
                       </Box>
@@ -312,17 +356,26 @@ const CreateModal = ({
                 onChange={(e) => setValue('workflowGenerationRequirement', e.target.value)}
                 minH={'200px'}
                 resize={'vertical'}
+                data-testid="dashboard-create-create-modal-textarea-1"
               />
             </Box>
           </>
         )}
       </ModalBody>
 
-      <ModalFooter gap={2}>
-        <Button variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter gap={2} data-testid="dashboard-create-create-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="dashboard-create-create-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
-        <MyTooltip label={tooltipLabel} isDisabled={!tooltipLabel}>
+        <MyTooltip
+          label={tooltipLabel}
+          isDisabled={!tooltipLabel}
+          data-testid="dashboard-create-create-modal-tooltip-2"
+        >
           <Button
             variant={'primary'}
             isLoading={isCreating}
@@ -330,12 +383,13 @@ const CreateModal = ({
             onClick={handleSubmit((data) =>
               onclickCreate(data, isWorkflowCopilot ? 'copilot' : 'manual')
             )}
+            data-testid="dashboard-create-create-modal-submit-btn"
           >
             {t('common:Confirm')}
           </Button>
         </MyTooltip>
       </ModalFooter>
-      <AvatarUploader />
+      <AvatarUploader data-testid="dashboard-create-create-modal-avatar-uploader-1" />
     </MyModal>
   );
 };

@@ -120,8 +120,13 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
   );
 
   return (
-    <VStack>
-      <Grid gridTemplateColumns={['1fr', '1fr 1fr']} gap={5} w={['100%', 'auto']}>
+    <VStack data-testid="price-extra-plan-vstack-1">
+      <Grid
+        gridTemplateColumns={['1fr', '1fr 1fr']}
+        gap={5}
+        w={['100%', 'auto']}
+        data-testid="price-extra-plan-grid-1"
+      >
         <Box
           position={'relative'}
           bg={'white'}
@@ -133,6 +138,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
           borderColor={'myGray.200'}
           boxShadow={'0 1px 2px 0 rgba(19, 51, 107, 0.10), 0 0 1px 0 rgba(19, 51, 107, 0.15)'}
           overflow={'hidden'}
+          data-testid="price-extra-plan-box-1"
         >
           {subPlans?.activityExpirationTime && (
             <>
@@ -146,6 +152,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                 bgImage={'url(/imgs/system/extraSnowflake1.svg)'}
                 backgroundSize="100% 100%"
                 backgroundRepeat="no-repeat"
+                data-testid="price-extra-plan-box-2"
               />
               <Box
                 position={'absolute'}
@@ -157,6 +164,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                 bgImage={'url(/imgs/system/extraSnowflake2.svg)'}
                 backgroundSize="100% 100%"
                 backgroundRepeat="no-repeat"
+                data-testid="price-extra-plan-box-3"
               />
               <Box
                 position={'absolute'}
@@ -168,6 +176,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                 bgImage={'url(/imgs/system/extraSnowflake3.svg)'}
                 backgroundSize="100% 100%"
                 backgroundRepeat="no-repeat"
+                data-testid="price-extra-plan-box-4"
               />
             </>
           )}
@@ -180,9 +189,16 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
             pb={subPlans?.activityExpirationTime ? 2 : 6}
             borderBottomWidth={'1px'}
             borderBottomColor={'myGray.200'}
+            data-testid="price-extra-plan-box-5"
           >
             {t('common:support.wallet.subscription.Extra ai points')}
-            <Box fontSize={'12px'} fontWeight={'normal'} color={'myGray.600'} mt={0.5}>
+            <Box
+              fontSize={'12px'}
+              fontWeight={'normal'}
+              color={'myGray.600'}
+              mt={0.5}
+              data-testid="price-extra-plan-box-6"
+            >
               {activityExpirationTime}
             </Box>
           </Box>
@@ -193,6 +209,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
             gap={[2, 3]}
             py={[3, 4]}
             minHeight={['180px', '220px']}
+            data-testid="price-extra-plan-grid-2"
           >
             {extraPointsPackages.map((pkg, index) => (
               <Flex
@@ -215,6 +232,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                 transition={'all 0.2s'}
                 position={'relative'}
                 overflow={'hidden'}
+                data-testid="price-extra-plan-flex-1"
               >
                 {!!pkg.activityBonusPoints && (
                   <Flex
@@ -230,13 +248,19 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                     bg={'#ED372C'}
                     transform={'rotate(37deg)'}
                     whiteSpace={'nowrap'}
+                    data-testid="price-extra-plan-flex-2"
                   >
                     +{formatNumberWithUnit(pkg.activityBonusPoints, i18n.language)}
                   </Flex>
                 )}
-                <Box fontSize={'24px'} fontWeight={'medium'} color={'myGray.600'}>
+                <Box
+                  fontSize={'24px'}
+                  fontWeight={'medium'}
+                  color={'myGray.600'}
+                  data-testid="price-extra-plan-box-7"
+                >
                   {formatNumberWithUnit(pkg.points, i18n.language)}{' '}
-                  <Box as={'span'} fontSize={'12px'}>
+                  <Box as={'span'} fontSize={'12px'} data-testid="price-extra-plan-box-8">
                     {t('common:support.wallet.subscription.point')}
                   </Box>
                 </Box>
@@ -245,6 +269,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                   fontWeight={'medium'}
                   color={'myGray.500'}
                   mt={[1, 2]}
+                  data-testid="price-extra-plan-box-9"
                 >
                   {t('common:invalid_time') + ' '}
                   {getMonthText(pkg.month)}
@@ -258,16 +283,23 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
             zIndex={1}
             justifyContent={'space-between'}
             alignItems={'center'}
+            data-testid="price-extra-plan-flex-3"
           >
             <Box
               fontSize={['13px', '14px']}
               color={'myGray.600'}
               fontWeight={'medium'}
               textAlign={['center', 'left']}
+              data-testid="price-extra-plan-box-10"
             >
               {t('common:support.wallet.subscription.total_points')}
             </Box>
-            <Box color={'myGray.600'} fontSize={['18px', '20px']} fontWeight={'medium'}>
+            <Box
+              color={'myGray.600'}
+              fontSize={['18px', '20px']}
+              fontWeight={'medium'}
+              data-testid="price-extra-plan-box-11"
+            >
               {selectedPackageIndex !== undefined && extraPointsPackages[selectedPackageIndex]
                 ? formatNumberWithUnit(
                     extraPointsPackages[selectedPackageIndex].points +
@@ -282,16 +314,23 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
             zIndex={1}
             justifyContent={'space-between'}
             alignItems={'center'}
+            data-testid="price-extra-plan-flex-4"
           >
             <Box
               fontSize={['13px', '14px']}
               color={'myGray.600'}
               fontWeight={'medium'}
               textAlign={['center', 'left']}
+              data-testid="price-extra-plan-box-12"
             >
               {t('common:support.wallet.subscription.Update extra price')}
             </Box>
-            <Box color={'myGray.600'} fontSize={['18px', '20px']} fontWeight={'medium'}>
+            <Box
+              color={'myGray.600'}
+              fontSize={['18px', '20px']}
+              fontWeight={'medium'}
+              data-testid="price-extra-plan-box-13"
+            >
               {selectedPackageIndex !== undefined && extraPointsPackages[selectedPackageIndex]
                 ? t('common:extraPointsPrice', {
                     price: extraPointsPackages[selectedPackageIndex].price
@@ -328,13 +367,30 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
             fontSize={['14px', '16px']}
             color={'primary.700'}
             mt={[3, 4]}
+            data-testid="price-extra-plan-btn-1"
           >
             {t('common:support.wallet.Buy')}
           </Button>
 
-          <HStack position={'relative'} zIndex={1} color={'blue.700'} mt={[4, 6]} spacing={[2, 0]}>
-            <MyIcon name={'infoRounded'} w={['16px', '18px']} />
-            <Box fontSize={['12px', '14px']} fontWeight={'medium'} lineHeight={['1.4', 'normal']}>
+          <HStack
+            position={'relative'}
+            zIndex={1}
+            color={'blue.700'}
+            mt={[4, 6]}
+            spacing={[2, 0]}
+            data-testid="price-extra-plan-hstack-1"
+          >
+            <MyIcon
+              name={'infoRounded'}
+              w={['16px', '18px']}
+              data-testid="price-extra-plan-icon-1"
+            />
+            <Box
+              fontSize={['12px', '14px']}
+              fontWeight={'medium'}
+              lineHeight={['1.4', 'normal']}
+              data-testid="price-extra-plan-box-14"
+            >
               {t('common:support.wallet.subscription.Update extra ai points tips')}
             </Box>
           </HStack>
@@ -352,10 +408,26 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
           flexDir="column"
           borderWidth={'1px'}
           gap={2}
+          data-testid="price-extra-plan-flex-5"
         >
-          <Flex borderBottomWidth={'1px'} borderBottomColor={'myGray.200'} pb={[2, 4]}>
-            <Flex flexDir="column" gap={[2, 3]} flex={'1 0 0'}>
-              <Box fontSize={['16px', '18px', 'lg']} fontWeight={'500'} color={'primary.700'}>
+          <Flex
+            borderBottomWidth={'1px'}
+            borderBottomColor={'myGray.200'}
+            pb={[2, 4]}
+            data-testid="price-extra-plan-flex-6"
+          >
+            <Flex
+              flexDir="column"
+              gap={[2, 3]}
+              flex={'1 0 0'}
+              data-testid="price-extra-plan-flex-7"
+            >
+              <Box
+                fontSize={['16px', '18px', 'lg']}
+                fontWeight={'500'}
+                color={'primary.700'}
+                data-testid="price-extra-plan-box-15"
+              >
                 {t('common:support.wallet.subscription.Extra dataset size')}
               </Box>
               <Box
@@ -363,6 +435,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                 fontWeight={'bold'}
                 color={'black'}
                 lineHeight={['1.2', 'normal']}
+                data-testid="price-extra-plan-box-16"
               >
                 {`￥${extraDatasetPrice}/1000${t('common:support.wallet.subscription.Extra dataset unit')}`}
               </Box>
@@ -372,6 +445,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                 color={'myGray.600'}
                 fontWeight={'500'}
                 lineHeight={['1.3', 'normal']}
+                data-testid="price-extra-plan-box-17"
               >
                 {t('common:support.wallet.subscription.Extra dataset description')}
               </Box>
@@ -383,25 +457,42 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
               name={'support/bill/extraDatasetsize'}
               fill={'none'}
               w={['60px', 'auto']}
+              data-testid="price-extra-plan-icon-2"
             />
           </Flex>
 
-          <Flex flexDir="column" gap={[3, 4]} h={['auto', '180px']} w={'100%'}>
-            <Flex color={'myGray.900'} alignItems={'center'}>
+          <Flex
+            flexDir="column"
+            gap={[3, 4]}
+            h={['auto', '180px']}
+            w={'100%'}
+            data-testid="price-extra-plan-flex-8"
+          >
+            <Flex color={'myGray.900'} alignItems={'center'} data-testid="price-extra-plan-flex-9">
               <MyIcon
                 mr={[2, 3]}
                 name={'support/bill/shoppingCart'}
                 fontWeight={'500'}
                 w={['14px', '16px']}
                 color={'primary.600'}
+                data-testid="price-extra-plan-icon-3"
               />
-              <Box fontSize={['14px', 'sm']} fontWeight={'500'}>
+              <Box
+                fontSize={['14px', 'sm']}
+                fontWeight={'500'}
+                data-testid="price-extra-plan-box-18"
+              >
                 {t('common:support.wallet.buy_dataset_capacity')}
               </Box>
             </Flex>
 
-            <Flex alignItems={'center'} fontSize={'sm'}>
-              <Box flex={['0 0 100px', '1 0 0']} color={'myGray.600'} fontWeight={'500'}>
+            <Flex alignItems={'center'} fontSize={'sm'} data-testid="price-extra-plan-flex-10">
+              <Box
+                flex={['0 0 100px', '1 0 0']}
+                color={'myGray.600'}
+                fontWeight={'500'}
+                data-testid="price-extra-plan-box-19"
+              >
                 {t('common:support.wallet.subscription.Dataset size')}
               </Box>
               <Flex
@@ -410,6 +501,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                 mt={[0, 1]}
                 w={['100%', '180px']}
                 position={'relative'}
+                data-testid="price-extra-plan-flex-11"
               >
                 <MyNumberInput
                   name="datasetSize"
@@ -418,15 +510,21 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                   max={10000}
                   min={0}
                   size={'sm'}
+                  data-testid="price-extra-plan-dataset-size-num-input"
                 />
-                <Box flexShrink={0} color={'myGray.600'}>
+                <Box flexShrink={0} color={'myGray.600'} data-testid="price-extra-plan-box-20">
                   &nbsp;{`X 1000${t('common:core.dataset.data.group')}`}
                 </Box>
               </Flex>
             </Flex>
 
-            <Flex alignItems={'center'} fontSize={'sm'}>
-              <Box flex={['0 0 100px', '1 0 0']} color={'myGray.600'} fontWeight={'500'}>
+            <Flex alignItems={'center'} fontSize={'sm'} data-testid="price-extra-plan-flex-12">
+              <Box
+                flex={['0 0 100px', '1 0 0']}
+                color={'myGray.600'}
+                fontWeight={'500'}
+                data-testid="price-extra-plan-box-21"
+              >
                 {t('common:invalid_time')}
               </Box>
               <Flex
@@ -435,6 +533,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                 mt={[0, 1]}
                 w={['100%', '180px']}
                 position={'relative'}
+                data-testid="price-extra-plan-flex-13"
               >
                 <MySelect
                   bg={'myGray.50'}
@@ -442,12 +541,24 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                   size={'sm'}
                   list={expireSelectorOptions}
                   onChange={(val) => setValueDatasetSize('month', val)}
+                  data-testid="price-extra-plan-select-1"
                 />
               </Flex>
             </Flex>
 
-            <Flex alignItems={'end'} fontSize={'sm'} h="36px" gap={[2, 0]}>
-              <Box flex={['0 0 100px', '1 0 0']} color={'myGray.600'} fontWeight={'500'}>
+            <Flex
+              alignItems={'end'}
+              fontSize={'sm'}
+              h="36px"
+              gap={[2, 0]}
+              data-testid="price-extra-plan-flex-14"
+            >
+              <Box
+                flex={['0 0 100px', '1 0 0']}
+                color={'myGray.600'}
+                fontWeight={'500'}
+                data-testid="price-extra-plan-box-22"
+              >
                 {t('common:support.wallet.subscription.Update extra price')}
               </Box>
               <Flex
@@ -458,6 +569,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
                 position={'relative'}
                 fontWeight={500}
                 fontSize={'20px'}
+                data-testid="price-extra-plan-flex-15"
               >
                 {`￥${(() => {
                   const price = calculatePrice(extraDatasetPrice, {
@@ -471,7 +583,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
             </Flex>
           </Flex>
 
-          <Box mt={['auto', 4]}>
+          <Box mt={['auto', 4]} data-testid="price-extra-plan-box-23">
             <Button
               w={'100%'}
               h={['40px', '44px']}
@@ -488,13 +600,30 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
               }}
               color={'primary.700'}
               fontSize={['14px', '16px']}
+              data-testid="price-extra-plan-btn-2"
             >
               {t('common:support.wallet.Buy')}
             </Button>
 
-            <Flex color={'blue.700'} mt={5} alignItems={['flex-start', 'center']} gap={[2, 0]}>
-              <MyIcon name={'infoRounded'} w={['14px', '1rem']} mt={['2px', 0]} />
-              <Box fontSize={['12px', 'sm']} fontWeight={'500'} lineHeight={['1.4', 'normal']}>
+            <Flex
+              color={'blue.700'}
+              mt={5}
+              alignItems={['flex-start', 'center']}
+              gap={[2, 0]}
+              data-testid="price-extra-plan-flex-16"
+            >
+              <MyIcon
+                name={'infoRounded'}
+                w={['14px', '1rem']}
+                mt={['2px', 0]}
+                data-testid="price-extra-plan-icon-4"
+              />
+              <Box
+                fontSize={['12px', 'sm']}
+                fontWeight={'500'}
+                lineHeight={['1.4', 'normal']}
+                data-testid="price-extra-plan-box-24"
+              >
                 {t('common:support.wallet.subscription.Update extra dataset tips')}
               </Box>
             </Flex>
@@ -507,6 +636,7 @@ const ExtraPlan = ({ onPaySuccess }: { onPaySuccess?: () => void }) => {
           onSuccess={onPaySuccess}
           onClose={() => setQRPayData(undefined)}
           {...qrPayData}
+          data-testid="price-extra-plan-qrcodepaymodal-modal-1"
         />
       )}
     </VStack>

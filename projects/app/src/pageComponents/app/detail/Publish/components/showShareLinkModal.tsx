@@ -88,24 +88,34 @@ export const ShareLinkContainer = ({
     <>
       {/* 自定义域名选择器 */}
       {showCustomDomainSelector && domainOptions.length > 1 && (
-        <Box mb={4}>
+        <Box mb={4} data-testid="app-detail-publish-components-show-share-link-modal-box-1">
           <MySelect
             value={customDomain || ''}
             list={domainOptions}
             onChange={(value) => setCustomDomain(value || undefined)}
+            data-testid="app-detail-publish-components-show-share-link-modal-select-1"
           />
         </Box>
       )}
 
-      <Box borderRadius={'md'} bg={'myGray.100'} overflow={'hidden'} fontSize={'sm'}>
+      <Box
+        borderRadius={'md'}
+        bg={'myGray.100'}
+        overflow={'hidden'}
+        fontSize={'sm'}
+        data-testid="app-detail-publish-components-show-share-link-modal-box-2"
+      >
         <Flex
           p={3}
           bg={'myWhite.500'}
           border="base"
           borderTopLeftRadius={'md'}
           borderTopRightRadius={'md'}
+          data-testid="app-detail-publish-components-show-share-link-modal-flex-1"
         >
-          <Box flex={1}>{t('publish:copy_link_hint')}</Box>
+          <Box flex={1} data-testid="app-detail-publish-components-show-share-link-modal-box-3">
+            {t('publish:copy_link_hint')}
+          </Box>
           <MyIcon
             name={'copy'}
             w={'16px'}
@@ -113,26 +123,44 @@ export const ShareLinkContainer = ({
             cursor={'pointer'}
             _hover={{ color: 'primary.500' }}
             onClick={() => copyData(displayShareLink)}
+            data-testid="app-detail-publish-components-show-share-link-modal-icon-1"
           />
         </Flex>
-        <Box whiteSpace={'pre'} p={3} overflowX={'auto'}>
+        <Box
+          whiteSpace={'pre'}
+          p={3}
+          overflowX={'auto'}
+          data-testid="app-detail-publish-components-show-share-link-modal-box-4"
+        >
           {displayShareLink}
         </Box>
       </Box>
 
-      <Box mt="4" borderRadius="0.5rem" border="1px" borderStyle="solid" borderColor="myGray.200">
-        <MyImage src={img} borderRadius="0.5rem" alt="" />
+      <Box
+        mt="4"
+        borderRadius="0.5rem"
+        border="1px"
+        borderStyle="solid"
+        borderColor="myGray.200"
+        data-testid="app-detail-publish-components-show-share-link-modal-box-5"
+      >
+        <MyImage
+          src={img}
+          borderRadius="0.5rem"
+          alt=""
+          data-testid="app-detail-publish-components-show-share-link-modal-image-1"
+        />
       </Box>
 
-      {/*<Box borderRadius={'md'} bg={'myGray.100'} overflow={'hidden'} fontSize={'sm'} mt="4">
+      {/*<Box borderRadius={'md'} bg={'myGray.100'} overflow={'hidden'} fontSize={'sm'} mt="4" data-testid="app-detail-publish-components-show-share-link-modal-box-6">
       <Flex
         p={3}
         bg={'myWhite.500'}
         border="base"
         borderTopLeftRadius={'md'}
         borderTopRightRadius={'md'}
-      >
-        <Box flex="1">{t('publish:ip_whitelist')}</Box>
+       data-testid="app-detail-publish-components-show-share-link-modal-flex-2">
+        <Box flex="1" data-testid="app-detail-publish-components-show-share-link-modal-box-7">{t('publish:ip_whitelist')}</Box>
         <MyIcon
           name={'copy'}
           w={'16px'}
@@ -140,10 +168,10 @@ export const ShareLinkContainer = ({
           cursor={'pointer'}
           _hover={{ color: 'primary.500' }}
           onClick={() => copyData(feConfigs?.ip_whitelist || '')}
-        />
+         data-testid="app-detail-publish-components-show-share-link-modal-icon-2"/>
       </Flex>
 
-      <Box p={3} wordBreak={'break-all'}>
+      <Box p={3} wordBreak={'break-all'} data-testid="app-detail-publish-components-show-share-link-modal-box-8">
         {feConfigs.ip_whitelist}
       </Box>
     </Box>*/}
@@ -161,13 +189,18 @@ function ShowShareLinkModal({
   const { t } = useTranslation();
 
   return (
-    <MyModal onClose={onClose} title={t('publish:show_share_link_modal_title')}>
-      <ModalBody>
+    <MyModal
+      onClose={onClose}
+      title={t('publish:show_share_link_modal_title')}
+      data-testid="app-detail-publish-components-show-share-link-modal-modal-1"
+    >
+      <ModalBody data-testid="app-detail-publish-components-show-share-link-modal-modal-bo">
         <ShareLinkContainer
           shareLink={shareLink}
           img={img}
           defaultDomain={defaultDomain}
           showCustomDomainSelector={showCustomDomainSelector}
+          data-testid="app-detail-publish-components-show-share-link-modal-sharelin"
         />
       </ModalBody>
     </MyModal>

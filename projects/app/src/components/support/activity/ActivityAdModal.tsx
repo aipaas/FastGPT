@@ -98,8 +98,12 @@ const ActivityAdModal = () => {
       size="xl"
       closeOnOverlayClick={false}
       blockScrollOnMount
+      data-testid="support-activity-activity-ad-modal-modal-modal-1"
     >
-      <ModalOverlay bg="blackAlpha.600" />
+      <ModalOverlay
+        bg="blackAlpha.600"
+        data-testid="support-activity-activity-ad-modal-modaloverlay-modal-1"
+      />
       <ModalContent
         maxW="400px"
         bg="white"
@@ -107,6 +111,7 @@ const ActivityAdModal = () => {
         overflow="hidden"
         position="relative"
         p={0}
+        data-testid="support-activity-activity-ad-modal-modalcontent-modal-1"
       >
         <ModalCloseButton
           position="absolute"
@@ -121,11 +126,12 @@ const ActivityAdModal = () => {
           justifyContent="center"
           color={'white'}
           _hover={{ bg: 'rgba(244, 246, 248, 0.60)' }}
+          data-testid="support-activity-activity-ad-modal-modal-close-btn-1"
         />
 
-        <Flex direction="column">
+        <Flex direction="column" data-testid="support-activity-activity-ad-modal-flex-1">
           {/* Activity Image */}
-          <Box position="relative">
+          <Box position="relative" data-testid="support-activity-activity-ad-modal-box-1">
             <Image
               src={data.activityAdImage}
               alt="Activity"
@@ -134,6 +140,7 @@ const ActivityAdModal = () => {
               objectFit="cover"
               userSelect="none"
               draggable={false}
+              data-testid="support-activity-activity-ad-modal-image-el-1"
             />
             {/* Gradient overlay for smooth transition */}
             <Box
@@ -144,6 +151,7 @@ const ActivityAdModal = () => {
               h={10}
               bg="linear-gradient(180deg, rgba(255, 255, 255, 0.00) 0%, #FFF 100%)"
               pointerEvents="none"
+              data-testid="support-activity-activity-ad-modal-box-2"
             />
           </Box>
 
@@ -153,16 +161,35 @@ const ActivityAdModal = () => {
             color={'black'}
             fontSize="20px"
             fontWeight={'medium'}
+            data-testid="support-activity-activity-ad-modal-flex-2"
           >
             {t('common:activity_ad.title')}
           </Flex>
 
-          <Flex mt={6} color={'black'} justifyContent={'center'} fontSize={'14px'} px={8}>
+          <Flex
+            mt={6}
+            color={'black'}
+            justifyContent={'center'}
+            fontSize={'14px'}
+            px={8}
+            data-testid="support-activity-activity-ad-modal-flex-3"
+          >
             {t('common:activity_ad.desc')}
           </Flex>
 
-          <Flex direction="column" align="center" p={8} bg="white">
-            <Flex direction="column" width="100%" gap={3}>
+          <Flex
+            direction="column"
+            align="center"
+            p={8}
+            bg="white"
+            data-testid="support-activity-activity-ad-modal-flex-4"
+          >
+            <Flex
+              direction="column"
+              width="100%"
+              gap={3}
+              data-testid="support-activity-activity-ad-modal-flex-5"
+            >
               <Button
                 width={'100%'}
                 bg={'#ED372C'}
@@ -192,10 +219,17 @@ const ActivityAdModal = () => {
                 }}
                 _hover={{ bg: '#DE0D00' }}
                 onClick={handleJoin}
+                data-testid="support-activity-activity-ad-modal-join-btn"
               >
                 {t('common:activity_ad.join_now')}
               </Button>
-              <Button width="100%" variant="whiteBase" h={10} onClick={handleClose}>
+              <Button
+                width="100%"
+                variant="whiteBase"
+                h={10}
+                onClick={handleClose}
+                data-testid="support-activity-activity-ad-modal-close-btn"
+              >
                 {t('common:activity_ad.later')}
               </Button>
             </Flex>

@@ -31,10 +31,23 @@ const UseGuideModal = ({
     <>
       {children({ onClick })}
       {isOpen && (
-        <MyModal isOpen iconSrc={iconSrc} title={title} onClose={onClose} minW={'600px'}>
-          <ModalBody>
-            <Box border={'base'} borderRadius={'10px'} p={4} minH={'500px'}>
-              <Markdown source={text} />
+        <MyModal
+          isOpen
+          iconSrc={iconSrc}
+          title={title}
+          onClose={onClose}
+          minW={'600px'}
+          data-testid="common-modal-use-guide-modal-modal-1"
+        >
+          <ModalBody data-testid="common-modal-use-guide-modal-modal-body-1">
+            <Box
+              border={'base'}
+              borderRadius={'10px'}
+              p={4}
+              minH={'500px'}
+              data-testid="common-modal-use-guide-modal-box-1"
+            >
+              <Markdown source={text} data-testid="common-modal-use-guide-modal-markdown-1" />
             </Box>
           </ModalBody>
         </MyModal>

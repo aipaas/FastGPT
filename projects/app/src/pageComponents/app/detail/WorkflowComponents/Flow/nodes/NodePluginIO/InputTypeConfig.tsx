@@ -395,10 +395,29 @@ const InputTypeConfig = ({
   );
 
   return (
-    <Stack flex={1} borderLeft={'1px solid #F0F1F6'} justifyContent={'space-between'}>
-      <Flex flexDirection={'column'} p={8} gap={4} flex={'1 0 0'} overflow={'auto'}>
-        <Flex alignItems={'center'}>
-          <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+    <Stack
+      flex={1}
+      borderLeft={'1px solid #F0F1F6'}
+      justifyContent={'space-between'}
+      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-7"
+    >
+      <Flex
+        flexDirection={'column'}
+        p={8}
+        gap={4}
+        flex={'1 0 0'}
+        overflow={'auto'}
+        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-8"
+      >
+        <Flex
+          alignItems={'center'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-9"
+        >
+          <FormLabel
+            flex={'0 0 132px'}
+            fontWeight={'medium'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-10"
+          >
             {typeLabels.name[type] || typeLabels.name.formInput}
           </FormLabel>
           <Input
@@ -408,10 +427,18 @@ const InputTypeConfig = ({
             {...register('label', {
               required: true
             })}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-11"
           />
         </Flex>
-        <Flex alignItems={'flex-start'}>
-          <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+        <Flex
+          alignItems={'flex-start'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-12"
+        >
+          <FormLabel
+            flex={'0 0 132px'}
+            fontWeight={'medium'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-13"
+          >
             {typeLabels.description[type] || typeLabels.description.plugin}
           </FormLabel>
           <Textarea
@@ -422,17 +449,28 @@ const InputTypeConfig = ({
             {...register('description', {
               required: showIsToolInput && isToolInput ? true : false
             })}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-14"
           />
         </Flex>
 
         {/* value type */}
         {type !== 'formInput' && (
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-15"
+          >
+            <FormLabel
+              flex={'0 0 132px'}
+              fontWeight={'medium'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-16"
+            >
               {t('common:core.module.Data Type')}
             </FormLabel>
             {showValueTypeSelect ? (
-              <Box flex={1}>
+              <Box
+                flex={1}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-17"
+              >
                 <MySelect<WorkflowIOValueTypeEnum>
                   list={valueTypeSelectList.filter(
                     (item) => item.value !== WorkflowIOValueTypeEnum.arrayAny
@@ -444,25 +482,45 @@ const InputTypeConfig = ({
                 />
               </Box>
             ) : (
-              <Box fontSize={'14px'}>
+              <Box
+                fontSize={'14px'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-18"
+              >
                 {defaultValueType ? t(FlowValueTypeMap[defaultValueType]?.label as any) : ''}
               </Box>
             )}
           </Flex>
         )}
         {showRequired && (
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-19"
+          >
+            <FormLabel
+              flex={'0 0 132px'}
+              fontWeight={'medium'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-20"
+            >
               {t('workflow:field_required')}
             </FormLabel>
-            <Switch {...register('required')} />
+            <Switch
+              {...register('required')}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-21"
+            />
           </Flex>
         )}
         {/* reference */}
         {showIsToolInput && (
           <>
-            <Flex alignItems={'center'}>
-              <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-22"
+            >
+              <FormLabel
+                flex={'0 0 132px'}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-23"
+              >
                 {t('workflow:field_used_as_tool_input')}
               </FormLabel>
               <Switch
@@ -470,14 +528,22 @@ const InputTypeConfig = ({
                 onChange={(e) => {
                   setValue('toolDescription', e.target.checked ? 'sign' : '');
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-24"
               />
             </Flex>
           </>
         )}
 
         {showMaxLenInput && (
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-25"
+          >
+            <FormLabel
+              flex={'0 0 132px'}
+              fontWeight={'medium'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-26"
+            >
               {t('common:core.module.Max Length')}
             </FormLabel>
             <MyNumberInput
@@ -488,14 +554,22 @@ const InputTypeConfig = ({
                 // @ts-ignore
                 setValue('maxLength', e ?? '');
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-27"
             />
           </Flex>
         )}
 
         {showMinMaxInput && (
           <>
-            <Flex alignItems={'center'}>
-              <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-28"
+            >
+              <FormLabel
+                flex={'0 0 132px'}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-29"
+              >
                 {t('common:core.module.Max Value')}
               </FormLabel>
               <MyNumberInput
@@ -504,10 +578,18 @@ const InputTypeConfig = ({
                   // @ts-ignore
                   setValue('max', e ?? '');
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-30"
               />
             </Flex>
-            <Flex alignItems={'center'}>
-              <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-31"
+            >
+              <FormLabel
+                flex={'0 0 132px'}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-32"
+              >
                 {t('common:core.module.Min Value')}
               </FormLabel>
               <MyNumberInput
@@ -516,6 +598,7 @@ const InputTypeConfig = ({
                   // @ts-ignore
                   setValue('min', e ?? '');
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-33"
               />
             </Flex>
           </>
@@ -524,8 +607,12 @@ const InputTypeConfig = ({
         {(inputType === VariableInputEnum.timePointSelect ||
           inputType === VariableInputEnum.timeRangeSelect) && (
           <>
-            <Flex>
-              <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+            <Flex data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-34">
+              <FormLabel
+                flex={'0 0 132px'}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-35"
+              >
                 {t('app:time_granularity')}
               </FormLabel>
               <RadioGroup
@@ -537,15 +624,32 @@ const InputTypeConfig = ({
                 ]}
                 value={timeGranularity || 'day'}
                 onChange={(value) => setValue('timeGranularity', value)}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-36"
               />
             </Flex>
-            <Flex alignItems={'flex-top'}>
-              <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+            <Flex
+              alignItems={'flex-top'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-37"
+            >
+              <FormLabel
+                flex={'0 0 132px'}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-38"
+              >
                 {t('app:time_range_limit')}
               </FormLabel>
-              <Flex flexDirection={'column'} gap={3}>
-                <Box>
-                  <Box color={'myGray.500'} fontSize="12px" mb={1}>
+              <Flex
+                flexDirection={'column'}
+                gap={3}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-39"
+              >
+                <Box data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-40">
+                  <Box
+                    color={'myGray.500'}
+                    fontSize="12px"
+                    mb={1}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-41"
+                  >
                     {t('app:time_range_start')}
                   </Box>
                   <TimeInput
@@ -556,10 +660,16 @@ const InputTypeConfig = ({
                     popPosition="top"
                     timeGranularity={timeGranularity || 'day'}
                     maxDate={timeRangeEnd ? new Date(timeRangeEnd) : undefined}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-42"
                   />
                 </Box>
-                <Box>
-                  <Box color={'myGray.500'} fontSize="12px" mb={1}>
+                <Box data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-43">
+                  <Box
+                    color={'myGray.500'}
+                    fontSize="12px"
+                    mb={1}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-44"
+                  >
                     {t('app:time_range_end')}
                   </Box>
                   <TimeInput
@@ -570,6 +680,7 @@ const InputTypeConfig = ({
                     popPosition="top"
                     timeGranularity={timeGranularity || 'day'}
                     minDate={timeRangeStart ? new Date(timeRangeStart) : undefined}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-45"
                   />
                 </Box>
               </Flex>
@@ -578,11 +689,23 @@ const InputTypeConfig = ({
         )}
 
         {showDefaultValue && (
-          <Flex alignItems={'center'} minH={'40px'}>
-            <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+          <Flex
+            alignItems={'center'}
+            minH={'40px'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-46"
+          >
+            <FormLabel
+              flex={'0 0 132px'}
+              fontWeight={'medium'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-47"
+            >
               {t('common:core.module.Default Value')}
             </FormLabel>
-            <Flex flex={1} h={10}>
+            <Flex
+              flex={1}
+              h={10}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-48"
+            >
               {(inputType === FlowNodeInputTypeEnum.numberInput ||
                 ((inputType === VariableInputEnum.custom ||
                   inputType === VariableInputEnum.internal ||
@@ -597,6 +720,7 @@ const InputTypeConfig = ({
                     // @ts-ignore
                     setValue('defaultValue', e ?? '');
                   }}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-49"
                 />
               )}
               {(inputType === FlowNodeInputTypeEnum.input ||
@@ -613,6 +737,7 @@ const InputTypeConfig = ({
                   title={t('common:core.module.Default Value')}
                   minH={40}
                   maxH={100}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-50"
                 />
               )}
               {(inputType === FlowNodeInputTypeEnum.JSONEditor ||
@@ -633,6 +758,7 @@ const InputTypeConfig = ({
                     setValue('defaultValue', e);
                   }}
                   value={defaultValue}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-51"
                 />
               )}
               {(inputType === FlowNodeInputTypeEnum.switch ||
@@ -641,8 +767,15 @@ const InputTypeConfig = ({
                   inputType === FlowNodeInputTypeEnum.customVariable ||
                   inputType === FlowNodeInputTypeEnum.hidden) &&
                   valueType === WorkflowIOValueTypeEnum.boolean)) && (
-                <Flex h={10} alignItems={'center'}>
-                  <Switch {...register('defaultValue')} />
+                <Flex
+                  h={10}
+                  alignItems={'center'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-52"
+                >
+                  <Switch
+                    {...register('defaultValue')}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-53"
+                  />
                 </Flex>
               )}
               {inputType === FlowNodeInputTypeEnum.select && !isFormInputSelectWithReference && (
@@ -706,12 +839,22 @@ const InputTypeConfig = ({
                   timeGranularity={timeGranularity || 'day'}
                   minDate={timeRangeStart ? new Date(timeRangeStart) : undefined}
                   maxDate={timeRangeEnd ? new Date(timeRangeEnd) : undefined}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-54"
                 />
               )}
               {inputType === VariableInputEnum.timeRangeSelect && (
-                <Flex flexDirection={'column'} gap={3}>
-                  <Box>
-                    <Box color={'myGray.500'} fontSize="12px" mb={1}>
+                <Flex
+                  flexDirection={'column'}
+                  gap={3}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-55"
+                >
+                  <Box data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-56">
+                    <Box
+                      color={'myGray.500'}
+                      fontSize="12px"
+                      mb={1}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-57"
+                    >
                       {t('app:time_range_start')}
                     </Box>
                     <TimeInput
@@ -736,10 +879,16 @@ const InputTypeConfig = ({
                               ? new Date(timeRangeEnd)
                               : undefined
                       }
+                      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-58"
                     />
                   </Box>
-                  <Box>
-                    <Box color={'myGray.500'} fontSize="12px" mb={1}>
+                  <Box data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-59">
+                    <Box
+                      color={'myGray.500'}
+                      fontSize="12px"
+                      mb={1}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-60"
+                    >
                       {t('app:time_range_end')}
                     </Box>
                     <TimeInput
@@ -764,19 +913,24 @@ const InputTypeConfig = ({
                               : undefined
                       }
                       maxDate={timeRangeEnd ? new Date(timeRangeEnd) : undefined}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-61"
                     />
                   </Box>
                 </Flex>
               )}
               {(inputType === VariableInputEnum.llmSelect ||
                 inputType === FlowNodeInputTypeEnum.selectLLMModel) && (
-                <Box flex={'1'}>
+                <Box
+                  flex={'1'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-62"
+                >
                   <AIModelSelector
                     value={defaultValue}
                     list={availableModels}
                     onChange={(model) => {
                       setValue('defaultValue', model);
                     }}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-63"
                   />
                 </Box>
               )}
@@ -818,10 +972,24 @@ const InputTypeConfig = ({
         )}
         {inputType === FlowNodeInputTypeEnum.addInputParam && (
           <>
-            <Box w={'full'}>
-              <HStack mb={1}>
-                <FormLabel fontWeight={'medium'}>{t('workflow:optional_value_type')}</FormLabel>
-                <QuestionTip label={t('workflow:optional_value_type_tip')} />
+            <Box
+              w={'full'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-64"
+            >
+              <HStack
+                mb={1}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-65"
+              >
+                <FormLabel
+                  fontWeight={'medium'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-66"
+                >
+                  {t('workflow:optional_value_type')}
+                </FormLabel>
+                <QuestionTip
+                  label={t('workflow:optional_value_type_tip')}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-67"
+                />
               </HStack>
               <MultipleSelect<WorkflowIOValueTypeEnum>
                 list={valueTypeSelectList}
@@ -844,8 +1012,15 @@ const InputTypeConfig = ({
           <>
             {/* formInput 模式：显示"选项"label行 + 普通下拉切换 */}
             {type === 'formInput' && (
-              <Flex alignItems={'center'}>
-                <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+              <Flex
+                alignItems={'center'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-68"
+              >
+                <FormLabel
+                  flex={'0 0 132px'}
+                  fontWeight={'medium'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-69"
+                >
                   {t('workflow:list_options')}
                 </FormLabel>
                 <MySelect<FlowNodeInputTypeEnum.reference | FlowNodeInputTypeEnum.custom>
@@ -874,17 +1049,28 @@ const InputTypeConfig = ({
 
             {/* formInput 引用模式：显示"选项变量"label + 引用变量选择器 */}
             {isFormInputSelectWithReference && (
-              <Flex alignItems={'center'}>
-                <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+              <Flex
+                alignItems={'center'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-70"
+              >
+                <FormLabel
+                  flex={'0 0 132px'}
+                  fontWeight={'medium'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-71"
+                >
                   {t('workflow:list_options_variable')}
                 </FormLabel>
-                <Box flex={1}>
+                <Box
+                  flex={1}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-72"
+                >
                   <ReferSelector
                     isArray={true}
                     list={referenceList}
                     value={listReference as [string, string][]}
                     onSelect={(val) => setValue('listReference', val)}
                     listLayout="wrap"
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-73"
                   />
                 </Box>
               </Flex>
@@ -923,6 +1109,7 @@ const InputTypeConfig = ({
                         boxShadow="md"
                         {...provided.draggableProps}
                         {...provided.dragHandleProps}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-74"
                       >
                         {mergedSelectEnums[rubric.source.index].value}
                       </Box>
@@ -936,9 +1123,15 @@ const InputTypeConfig = ({
                       display={'flex'}
                       flexDirection={'column'}
                       gap={4}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-75"
                     >
                       {mergedSelectEnums.map((item, i) => (
-                        <Draggable key={item.id} draggableId={item.id} index={i}>
+                        <Draggable
+                          key={item.id}
+                          draggableId={item.id}
+                          index={i}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-76"
+                        >
                           {(provided, snapshot) => (
                             <Box
                               ref={provided.innerRef}
@@ -947,17 +1140,23 @@ const InputTypeConfig = ({
                                 ...provided.draggableProps.style,
                                 opacity: snapshot.isDragging ? 0.8 : 1
                               }}
+                              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-77"
                             >
                               <Flex
                                 alignItems={'center'}
                                 position={'relative'}
                                 transform={snapshot.isDragging ? `scale(0.5)` : ''}
                                 transformOrigin={'top left'}
+                                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-78"
                               >
-                                <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+                                <FormLabel
+                                  flex={'0 0 132px'}
+                                  fontWeight={'medium'}
+                                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-79"
+                                >
                                   {`${t('common:core.module.variable.variable options')} ${i + 1}`}
                                 </FormLabel>
-                                <FormControl>
+                                <FormControl data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-80">
                                   <Input
                                     fontSize={'12px'}
                                     bg={'myGray.50'}
@@ -968,9 +1167,10 @@ const InputTypeConfig = ({
                                         setValue(`list.${i}.value`, e.target.value);
                                       }
                                     })}
+                                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-81"
                                   />
                                 </FormControl>
-                                <Flex>
+                                <Flex data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-82">
                                   {selectEnums.length > 1 && (
                                     <MyIcon
                                       ml={3}
@@ -981,6 +1181,7 @@ const InputTypeConfig = ({
                                       borderRadius={'md'}
                                       _hover={{ bg: 'red.100' }}
                                       onClick={() => removeEnums(i)}
+                                      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-83"
                                     />
                                   )}
                                   <Box
@@ -989,6 +1190,7 @@ const InputTypeConfig = ({
                                     opacity={selectEnums.length > 1 ? 1 : 0.4}
                                     cursor={selectEnums.length > 1 ? 'pointer' : 'not-allowed'}
                                     pointerEvents={selectEnums.length > 1 ? 'auto' : 'none'}
+                                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-84"
                                   >
                                     <MyIcon
                                       name={'drag'}
@@ -1001,6 +1203,7 @@ const InputTypeConfig = ({
                                           : undefined
                                       }
                                       w={'16px'}
+                                      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-85"
                                     />
                                   </Box>
                                 </Flex>
@@ -1014,12 +1217,19 @@ const InputTypeConfig = ({
                 </DndDrag>
                 <Button
                   variant={'whiteBase'}
-                  leftIcon={<MyIcon name={'common/addLight'} w={'16px'} />}
+                  leftIcon={
+                    <MyIcon
+                      name={'common/addLight'}
+                      w={'16px'}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-86"
+                    />
+                  }
                   onClick={() => appendEnums({ label: '', value: '' })}
                   fontWeight={'medium'}
                   fontSize={'12px'}
                   w={'24'}
                   py={2}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-87"
                 >
                   {t('common:core.module.variable add option')}
                 </Button>
@@ -1030,11 +1240,23 @@ const InputTypeConfig = ({
         {(inputType === FlowNodeInputTypeEnum.fileSelect ||
           inputType === VariableInputEnum.file) && (
           <>
-            <Flex alignItems={'center'}>
-              <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-88"
+            >
+              <FormLabel
+                flex={'0 0 132px'}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-89"
+              >
                 {t('app:upload_method')}
               </FormLabel>
-              <Grid gridTemplateColumns={'1fr 1fr'} gap={'12px'} flex={1}>
+              <Grid
+                gridTemplateColumns={'1fr 1fr'}
+                gap={'12px'}
+                flex={1}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-90"
+              >
                 <Checkbox
                   p={'3'}
                   h={'32px'}
@@ -1044,8 +1266,14 @@ const InputTypeConfig = ({
                   borderRadius={'md'}
                   isChecked={canLocalUpload}
                   onChange={(e) => setValue('canLocalUpload', e.target.checked)}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-91"
                 >
-                  <Box fontSize={'sm'}>{t('app:local_upload')}</Box>
+                  <Box
+                    fontSize={'sm'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-92"
+                  >
+                    {t('app:local_upload')}
+                  </Box>
                 </Checkbox>
                 <Checkbox
                   p={'3'}
@@ -1056,18 +1284,42 @@ const InputTypeConfig = ({
                   borderRadius={'md'}
                   isChecked={canUrlUpload ?? false}
                   onChange={(e) => setValue('canUrlUpload', e.target.checked)}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-93"
                 >
-                  <Box fontSize={'sm'}>{t('app:url_upload')}</Box>
+                  <Box
+                    fontSize={'sm'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-94"
+                  >
+                    {t('app:url_upload')}
+                  </Box>
                 </Checkbox>
               </Grid>
             </Flex>
-            <Flex alignItems={'center'}>
-              <HStack flex={'0 0 132px'} gap={1}>
-                <FormLabel fontWeight={'medium'}>{t('app:upload_file_max_amount')}</FormLabel>
-                <QuestionTip label={t('app:upload_file_max_amount_tip')} />
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-95"
+            >
+              <HStack
+                flex={'0 0 132px'}
+                gap={1}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-96"
+              >
+                <FormLabel
+                  fontWeight={'medium'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-97"
+                >
+                  {t('app:upload_file_max_amount')}
+                </FormLabel>
+                <QuestionTip
+                  label={t('app:upload_file_max_amount_tip')}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-98"
+                />
               </HStack>
 
-              <Box flex={'1 0 0'}>
+              <Box
+                flex={'1 0 0'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-99"
+              >
                 <InputSlider
                   min={1}
                   max={maxSelectFiles}
@@ -1076,11 +1328,20 @@ const InputTypeConfig = ({
                   onChange={(val) => {
                     setValue('maxFiles', val);
                   }}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-100"
                 />
               </Box>
             </Flex>
-            <Box alignItems={'flex-start'}>
-              <FormLabel fontWeight={'medium'}>{t('app:upload_file_extension_types')}</FormLabel>
+            <Box
+              alignItems={'flex-start'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-101"
+            >
+              <FormLabel
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-102"
+              >
+                {t('app:upload_file_extension_types')}
+              </FormLabel>
               <Stack
                 w="full"
                 spacing={3}
@@ -1090,6 +1351,7 @@ const InputTypeConfig = ({
                 borderRadius="md"
                 p={4}
                 mt={2}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-103"
               >
                 <FileTypeSelectorPanel
                   value={{
@@ -1105,6 +1367,7 @@ const InputTypeConfig = ({
                       setValue(key as any, val);
                     });
                   }}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-104"
                 />
               </Stack>
             </Box>
@@ -1113,8 +1376,16 @@ const InputTypeConfig = ({
 
         {inputType === VariableInputEnum.datasetSelect && (
           <>
-            <Flex w={'full'} alignItems={'center'}>
-              <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+            <Flex
+              w={'full'}
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-105"
+            >
+              <FormLabel
+                flex={'0 0 132px'}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-106"
+              >
                 {t('app:dataset_select')}
               </FormLabel>
               <Button
@@ -1122,15 +1393,35 @@ const InputTypeConfig = ({
                 size={'md'}
                 flex={1}
                 onClick={onOpenDatasetSelect}
-                leftIcon={<MyIcon name={'core/dataset/datasetLightSmall'} w={4} />}
+                leftIcon={
+                  <MyIcon
+                    name={'core/dataset/datasetLightSmall'}
+                    w={4}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-107"
+                  />
+                }
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-108"
               >
                 {t('chat:select')}
               </Button>
             </Flex>
-            <Flex>
-              <Box flex={'0 0 132px'} />
-              <Flex flex={1} gap={2} flexDirection={'column'} alignItems={'stretch'}>
-                <Grid gridTemplateColumns={'1fr 1fr'} gap={'12px'}>
+            <Flex data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-109">
+              <Box
+                flex={'0 0 132px'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-110"
+              />
+              <Flex
+                flex={1}
+                gap={2}
+                flexDirection={'column'}
+                alignItems={'stretch'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-111"
+              >
+                <Grid
+                  gridTemplateColumns={'1fr 1fr'}
+                  gap={'12px'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-112"
+                >
                   {datasetOptions.map((item: SelectedDatasetType) => (
                     <Flex
                       key={item.datasetId}
@@ -1140,9 +1431,21 @@ const InputTypeConfig = ({
                       border={'1px solid'}
                       borderColor={'myGray.200'}
                       borderRadius={'md'}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-113"
                     >
-                      <Avatar src={item.avatar} w={6} h={6} borderRadius="sm" />
-                      <Box fontSize={'sm'}>{item.name}</Box>
+                      <Avatar
+                        src={item.avatar}
+                        w={6}
+                        h={6}
+                        borderRadius="sm"
+                        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-114"
+                      />
+                      <Box
+                        fontSize={'sm'}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-115"
+                      >
+                        {item.name}
+                      </Box>
                     </Flex>
                   ))}
                 </Grid>
@@ -1164,14 +1467,22 @@ const InputTypeConfig = ({
                   setValue('datasetOptions', newDatasetList);
                 }}
                 onClose={onCloseDatasetSelect}
+                data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-116"
               />
             )}
           </>
         )}
 
         {inputType === VariableInputEnum.password && (
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 132px'} fontWeight={'medium'}>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-117"
+          >
+            <FormLabel
+              flex={'0 0 132px'}
+              fontWeight={'medium'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-118"
+            >
               {t('common:core.module.Min Length')}
             </FormLabel>
             <MyNumberInput
@@ -1181,13 +1492,27 @@ const InputTypeConfig = ({
               onChange={(e) => {
                 setValue('minLength', e);
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-119"
             />
           </Flex>
         )}
       </Flex>
 
-      <Flex justify={'flex-end'} mt={4} gap={3} pb={6} pr={8}>
-        <Button variant={'whiteBase'} fontWeight={'medium'} onClick={onClose} w={20}>
+      <Flex
+        justify={'flex-end'}
+        mt={4}
+        gap={3}
+        pb={6}
+        pr={8}
+        data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-120"
+      >
+        <Button
+          variant={'whiteBase'}
+          fontWeight={'medium'}
+          onClick={onClose}
+          w={20}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-121"
+        >
           {t('common:Close')}
         </Button>
         <Button
@@ -1198,6 +1523,7 @@ const InputTypeConfig = ({
             onSubmitError
           )}
           w={20}
+          data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-122"
         >
           {t('common:Confirm')}
         </Button>
@@ -1209,6 +1535,7 @@ const InputTypeConfig = ({
               onSubmitError
             )}
             w={20}
+            data-testid="app-detail-workflow-components-flow-nodes-node-plugin-i-123"
           >
             {t('common:Continue_Adding')}
           </Button>

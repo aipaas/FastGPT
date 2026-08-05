@@ -176,29 +176,66 @@ const MetaDataCard = ({ datasetId }: { datasetId: string }) => {
   }, [collection, t]);
 
   return (
-    <MyBox isLoading={isLoading} w={'100%'} h={'100%'} p={6} overflow={'auto'}>
-      <Box fontSize={'md'} fontWeight={'bold'} color={'myGray.900'} pb={4}>
+    <MyBox
+      isLoading={isLoading}
+      w={'100%'}
+      h={'100%'}
+      p={6}
+      overflow={'auto'}
+      data-testid="dataset-detail-meta-data-card-box-1"
+    >
+      <Box
+        fontSize={'md'}
+        fontWeight={'bold'}
+        color={'myGray.900'}
+        pb={4}
+        data-testid="dataset-detail-meta-data-card-box-1-1"
+      >
         {t('common:core.dataset.collection.metadata.metadata')}
       </Box>
       {metadataList.map(
         (item, i) =>
           item.label &&
           item.value && (
-            <Box key={i} mb={3} wordBreak={'break-all'}>
-              <Box color={'myGray.500'} fontSize={'xs'}>
+            <Box
+              key={i}
+              mb={3}
+              wordBreak={'break-all'}
+              data-testid="dataset-detail-meta-data-card-box-2"
+            >
+              <Box
+                color={'myGray.500'}
+                fontSize={'xs'}
+                data-testid="dataset-detail-meta-data-card-box-3"
+              >
                 {item.label}
               </Box>
-              <Box color={'myGray.900'} fontSize={'sm'}>
+              <Box
+                color={'myGray.900'}
+                fontSize={'sm'}
+                data-testid="dataset-detail-meta-data-card-box-4"
+              >
                 {item.value}
               </Box>
             </Box>
           )
       )}
       {collection?.sourceId && (
-        <Button variant={'whitePrimary'} onClick={readSource}>
-          <Flex py={2} px={3}>
-            <MyIcon name="visible" w={'1rem'} mr={'0.38rem'} />
-            <Box>{t('common:core.dataset.collection.metadata.read source')}</Box>
+        <Button
+          variant={'whitePrimary'}
+          onClick={readSource}
+          data-testid="dataset-detail-meta-data-card-read-source-btn"
+        >
+          <Flex py={2} px={3} data-testid="dataset-detail-meta-data-card-flex-1">
+            <MyIcon
+              name="visible"
+              w={'1rem'}
+              mr={'0.38rem'}
+              data-testid="dataset-detail-meta-data-card-visible-icon"
+            />
+            <Box data-testid="dataset-detail-meta-data-card-box-5">
+              {t('common:core.dataset.collection.metadata.read source')}
+            </Box>
           </Flex>
         </Button>
       )}

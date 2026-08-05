@@ -64,12 +64,29 @@ const WechatForm = ({ setPageType, loginSuccess }: Props) => {
   );
 
   return (
-    <FormLayout setPageType={setPageType} pageType={LoginPageTypeEnum.wechat}>
-      <Box>
-        <Box w={'full'} textAlign={'center'} pt={8} fontWeight={'medium'} fontSize={['sm', 'md']}>
+    <FormLayout
+      setPageType={setPageType}
+      pageType={LoginPageTypeEnum.wechat}
+      data-testid="login-login-form-wechat-form-formlayout-form-1"
+    >
+      <Box data-testid="login-login-form-wechat-form-box-1">
+        <Box
+          w={'full'}
+          textAlign={'center'}
+          pt={8}
+          fontWeight={'medium'}
+          fontSize={['sm', 'md']}
+          data-testid="login-login-form-wechat-form-box-2"
+        >
           {t('common:support.user.login.wx_qr_login')}
         </Box>
-        <Box my={5} display={'flex'} w={'full'} justifyContent={'center'}>
+        <Box
+          my={5}
+          display={'flex'}
+          w={'full'}
+          justifyContent={'center'}
+          data-testid="login-login-form-wechat-form-box-3"
+        >
           {wechatInfo?.codeUrl ? (
             <Box
               border={'base'}
@@ -79,16 +96,28 @@ const WechatForm = ({ setPageType, loginSuccess }: Props) => {
               overflow={'hidden'}
               w={['186px', '226px']}
               h={['186px', '226px']}
+              data-testid="login-login-form-wechat-form-box-4"
             >
-              <MyImage w={'100%'} h={'100%'} src={wechatInfo?.codeUrl} alt="qrcode"></MyImage>
+              <MyImage
+                w={'100%'}
+                h={'100%'}
+                src={wechatInfo?.codeUrl}
+                alt="qrcode"
+                data-testid="login-login-form-wechat-form-image-1"
+              ></MyImage>
             </Box>
           ) : (
-            <Center w={200} h={200} position={'relative'}>
-              <Loading fixed={false} />
+            <Center
+              w={200}
+              h={200}
+              position={'relative'}
+              data-testid="login-login-form-wechat-form-center-1"
+            >
+              <Loading fixed={false} data-testid="login-login-form-wechat-form-loading-1" />
             </Center>
           )}
         </Box>
-        <PolicyTip isCenter />
+        <PolicyTip isCenter data-testid="login-login-form-wechat-form-policytip-el-1" />
       </Box>
     </FormLayout>
   );

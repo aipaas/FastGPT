@@ -80,14 +80,47 @@ const ImportAppConfigEditor = ({ value, onChange, rows = 16 }: Props) => {
 
   return (
     <>
-      <Box w={['100%', '31rem']} h={'full'} display={'flex'} flexDir={'column'}>
-        <Flex justify={'space-between'} align={'center'} pb={3} flexShrink={0}>
-          <Box fontSize={'sm'} color={'myGray.900'} fontWeight={'500'}>
+      <Box
+        w={['100%', '31rem']}
+        h={'full'}
+        display={'flex'}
+        flexDir={'column'}
+        data-testid="app-import-app-config-editor-box-1"
+      >
+        <Flex
+          justify={'space-between'}
+          align={'center'}
+          pb={3}
+          flexShrink={0}
+          data-testid="app-import-app-config-editor-flex-1"
+        >
+          <Box
+            fontSize={'sm'}
+            color={'myGray.900'}
+            fontWeight={'500'}
+            data-testid="app-import-app-config-editor-box-2"
+          >
             {t('common:json_config')}
           </Box>
-          <Button onClick={onOpen} variant={'whiteBase'} p={0}>
-            <Flex px={'0.88rem'} py={'0.44rem'} color={'myGray.600'} fontSize={'mini'}>
-              <MyIcon name={'file/uploadFile'} w={'1rem'} mr={'0.38rem'} />
+          <Button
+            onClick={onOpen}
+            variant={'whiteBase'}
+            p={0}
+            data-testid="app-import-app-config-editor-open-btn"
+          >
+            <Flex
+              px={'0.88rem'}
+              py={'0.44rem'}
+              color={'myGray.600'}
+              fontSize={'mini'}
+              data-testid="app-import-app-config-editor-flex-2"
+            >
+              <MyIcon
+                name={'file/uploadFile'}
+                w={'1rem'}
+                mr={'0.38rem'}
+                data-testid="app-import-app-config-editor-icon-1"
+              />
               {t('common:upload_file')}
             </Flex>
           </Button>
@@ -99,6 +132,7 @@ const ImportAppConfigEditor = ({ value, onChange, rows = 16 }: Props) => {
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
           onDragLeave={handleDragLeave}
+          data-testid="app-import-app-config-editor-box-3"
         >
           <Textarea
             bg={'myGray.50'}
@@ -113,6 +147,7 @@ const ImportAppConfigEditor = ({ value, onChange, rows = 16 }: Props) => {
             resize={'none'}
             opacity={isDragging ? 0.3 : 1}
             transition={'opacity 0.2s'}
+            data-testid="app-import-app-config-editor-textarea-1"
           />
           {isDragging && (
             <Flex
@@ -129,10 +164,27 @@ const ImportAppConfigEditor = ({ value, onChange, rows = 16 }: Props) => {
               borderColor={'primary.400'}
               zIndex={1}
               pointerEvents={'none'}
+              data-testid="app-import-app-config-editor-flex-3"
             >
-              <Flex align={'center'} justify={'center'} flexDir={'column'} gap={'0.62rem'}>
-                <MyIcon name={'configmap'} w={'2rem'} color={'primary.500'} />
-                <Box color={'primary.600'} fontSize={'sm'} fontWeight={'medium'}>
+              <Flex
+                align={'center'}
+                justify={'center'}
+                flexDir={'column'}
+                gap={'0.62rem'}
+                data-testid="app-import-app-config-editor-flex-4"
+              >
+                <MyIcon
+                  name={'configmap'}
+                  w={'2rem'}
+                  color={'primary.500'}
+                  data-testid="app-import-app-config-editor-icon-2"
+                />
+                <Box
+                  color={'primary.600'}
+                  fontSize={'sm'}
+                  fontWeight={'medium'}
+                  data-testid="app-import-app-config-editor-box-4"
+                >
                   {t('app:file_recover')}
                 </Box>
               </Flex>
@@ -140,7 +192,9 @@ const ImportAppConfigEditor = ({ value, onChange, rows = 16 }: Props) => {
           )}
         </Box>
       </Box>
-      {File && <File onSelect={onSelectFile} />}
+      {File && (
+        <File onSelect={onSelectFile} data-testid="app-import-app-config-editor-file-el-1" />
+      )}
     </>
   );
 };

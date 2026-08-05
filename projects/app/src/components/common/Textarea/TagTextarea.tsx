@@ -61,17 +61,29 @@ const TagTextarea = ({ defaultValues, onUpdate, ...props }: Props) => {
           setFocus(true);
         }
       }}
+      data-testid="common-textarea-tag-textarea-box-1"
     >
-      <Flex alignItems={'center'} gap={2} flexWrap={'wrap'}>
+      <Flex
+        alignItems={'center'}
+        gap={2}
+        flexWrap={'wrap'}
+        data-testid="common-textarea-tag-textarea-flex-1"
+      >
         {tags.map((tag, i) => (
-          <Tag key={tag} colorScheme="primary" onClick={(e) => e.stopPropagation()}>
-            <TagLabel>{tag}</TagLabel>
+          <Tag
+            key={tag}
+            colorScheme="primary"
+            onClick={(e) => e.stopPropagation()}
+            data-testid="common-textarea-tag-textarea-tag-1"
+          >
+            <TagLabel data-testid="common-textarea-tag-textarea-taglabel-label-1">{tag}</TagLabel>
             <TagCloseButton
               onClick={() => {
                 const val = tags.filter((_, index) => index !== i);
                 setTags(val);
                 onUpdate(val);
               }}
+              data-testid="common-textarea-tag-textarea-tagclosebutton-btn-1"
             />
           </Tag>
         ))}
@@ -92,6 +104,7 @@ const TagTextarea = ({ defaultValues, onUpdate, ...props }: Props) => {
               onUpdateValue(InputRef.current?.value);
             }
           }}
+          data-testid="common-textarea-tag-textarea-input-1"
         />
       </Flex>
     </Box>

@@ -24,9 +24,12 @@ const Divider = ({
       borderTop={theme.borders.base}
       borderBottom={showBorderBottom ? theme.borders.base : 0}
       fontWeight={'medium'}
+      data-testid="app-detail-workflow-components-flow-components-divider-box-1"
     >
       {icon}
-      {icon && <Box w={1} />}
+      {icon && (
+        <Box w={1} data-testid="app-detail-workflow-components-flow-components-divider-box-2" />
+      )}
       {text}
     </Box>
   );

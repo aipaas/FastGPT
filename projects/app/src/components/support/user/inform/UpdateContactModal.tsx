@@ -86,42 +86,83 @@ const UpdateContactModal = ({
             ? t('common:support.user.info.notification_receiving_hint')
             : t('common:contact_way')
         }
+        data-testid="support-user-inform-update-contact-modal-modal-1"
       >
-        <ModalBody px={10}>
-          <Flex flexDirection="column">
-            <HStack px="6" py="3" color="primary.600" bgColor="primary.50" borderRadius="md">
-              <Icon name="common/info" w="1rem" />
-              <Box fontSize={'sm'}>{t('common:support.user.info.bind_notification_hint')}</Box>
+        <ModalBody px={10} data-testid="support-user-inform-update-contact-modal-modal-body-1">
+          <Flex
+            flexDirection="column"
+            data-testid="support-user-inform-update-contact-modal-flex-1"
+          >
+            <HStack
+              px="6"
+              py="3"
+              color="primary.600"
+              bgColor="primary.50"
+              borderRadius="md"
+              data-testid="support-user-inform-update-contact-modal-hstack-1"
+            >
+              <Icon
+                name="common/info"
+                w="1rem"
+                data-testid="support-user-inform-update-contact-modal-commoninfo-icon"
+              />
+              <Box fontSize={'sm'} data-testid="support-user-inform-update-contact-modal-box-1">
+                {t('common:support.user.info.bind_notification_hint')}
+              </Box>
             </HStack>
-            <Flex mt="4" alignItems="center">
-              <Box flex={'0 0 70px'}>{t('common:user.Account')}</Box>
+            <Flex
+              mt="4"
+              alignItems="center"
+              data-testid="support-user-inform-update-contact-modal-flex-2"
+            >
+              <Box flex={'0 0 70px'} data-testid="support-user-inform-update-contact-modal-box-2">
+                {t('common:user.Account')}
+              </Box>
               <Input
                 flex={1}
                 bg={'myGray.50'}
                 {...register('contact', { required: true })}
                 placeholder={placeholder}
+                data-testid="support-user-inform-update-contact-modal-input-el-1"
               ></Input>
             </Flex>
-            <Flex mt="6" alignItems="center" position={'relative'}>
-              <Box flex={'0 0 70px'}>{t('common:support.user.info.verification_code')}</Box>
+            <Flex
+              mt="6"
+              alignItems="center"
+              position={'relative'}
+              data-testid="support-user-inform-update-contact-modal-flex-3"
+            >
+              <Box flex={'0 0 70px'} data-testid="support-user-inform-update-contact-modal-box-3">
+                {t('common:support.user.info.verification_code')}
+              </Box>
               <Input
                 flex={1}
                 bg={'myGray.50'}
                 {...register('verifyCode', { required: true })}
                 placeholder={t('common:support.user.info.code_required')}
+                data-testid="support-user-inform-update-contact-modal-input-el-2"
               ></Input>
-              <SendCodeBox username={account} />
+              <SendCodeBox
+                username={account}
+                data-testid="support-user-inform-update-contact-modal-sendcodebox-box-1"
+              />
             </Flex>
           </Flex>
         </ModalBody>
-        <ModalFooter>
-          <Button mr={3} variant={'whiteBase'} onClick={onClose}>
+        <ModalFooter data-testid="support-user-inform-update-contact-modal-modal-footer-1">
+          <Button
+            mr={3}
+            variant={'whiteBase'}
+            onClick={onClose}
+            data-testid="support-user-inform-update-contact-modal-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
           <Button
             isLoading={isLoading}
             isDisabled={!account || !verifyCode}
             onClick={handleSubmit((data) => onSubmit(data))}
+            data-testid="support-user-inform-update-contact-modal-submit-btn"
           >
             {t('common:Confirm')}
           </Button>

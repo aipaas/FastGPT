@@ -162,7 +162,14 @@ const QRCodePayModal = ({
   });
   const renderPaymentContent = () => {
     if (payWayRenderData.qrCode) {
-      return <Box ref={canvasRef} display={'inline-block'} h={`${dynamicQRSize}px`} />;
+      return (
+        <Box
+          ref={canvasRef}
+          display={'inline-block'}
+          h={`${dynamicQRSize}px`}
+          data-testid="support-wallet-qrcode-pay-modal-box-1"
+        />
+      );
     }
     if (payWayRenderData.iframeCode) {
       return (
@@ -178,7 +185,12 @@ const QRCodePayModal = ({
       );
     }
     if (payWayRenderData.markdown) {
-      return <Markdown source={payWayRenderData.markdown} />;
+      return (
+        <Markdown
+          source={payWayRenderData.markdown}
+          data-testid="support-wallet-qrcode-pay-modal-markdown-1"
+        />
+      );
     }
     return null;
   };
@@ -192,21 +204,40 @@ const QRCodePayModal = ({
       w={'600px'}
       onClose={onClose}
       closeOnOverlayClick={false}
+      data-testid="support-wallet-qrcode-pay-modal-modal-1"
     >
-      <ModalBody textAlign={'center'} padding={['16px 24px', '32px 52px']}>
-        {tip && <LightTip text={tip} mb={6} textAlign={'left'} />}
-        <Box>{t('common:pay_money')}</Box>
+      <ModalBody
+        textAlign={'center'}
+        padding={['16px 24px', '32px 52px']}
+        data-testid="support-wallet-qrcode-pay-modal-modal-body-1"
+      >
+        {tip && (
+          <LightTip
+            text={tip}
+            mb={6}
+            textAlign={'left'}
+            data-testid="support-wallet-qrcode-pay-modal-lighttip-el-1"
+          />
+        )}
+        <Box data-testid="support-wallet-qrcode-pay-modal-box-2">{t('common:pay_money')}</Box>
         <Box
           color="primary.600"
           fontSize="32px"
           fontWeight="600"
           lineHeight="40px"
           mb={discountCouponName ? 1 : 6}
+          data-testid="support-wallet-qrcode-pay-modal-box-3"
         >
           ¥{readPrice.toFixed(2)}
         </Box>
         {discountCouponName && (
-          <Box color={'myGray.900'} fontSize={'14px'} fontWeight={'500'} mb={6}>
+          <Box
+            color={'myGray.900'}
+            fontSize={'14px'}
+            fontWeight={'500'}
+            mb={6}
+            data-testid="support-wallet-qrcode-pay-modal-box-4"
+          >
             {t('common:discount_coupon_used') + t(discountCouponName)}
           </Box>
         )}
@@ -221,20 +252,31 @@ const QRCodePayModal = ({
             alignItems="center"
             justifyContent="center"
             gap={1}
+            data-testid="support-wallet-qrcode-pay-modal-box-5"
           >
-            <MyIcon name={'common/info'} w={4} h={4} />
+            <MyIcon
+              name={'common/info'}
+              w={4}
+              h={4}
+              data-testid="support-wallet-qrcode-pay-modal-icon-1"
+            />
             {t('common:pay.noclose')}
           </Box>
         )}
 
         {/* WeChat Work payment: only show WeChat Work option, no switching allowed */}
         {payment === BillPayWayEnum.wecom ? (
-          <Flex justifyContent="center" mt={6}>
+          <Flex justifyContent="center" mt={6} data-testid="support-wallet-qrcode-pay-modal-flex-1">
             <Button
               flex={1}
               h={10}
               color={'myGray.900'}
-              leftIcon={<MyIcon name={'common/wecom'} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/wecom'}
+                  data-testid="support-wallet-qrcode-pay-modal-icon-2"
+                />
+              }
               variant={'solid'}
               isDisabled
             >
@@ -242,15 +284,26 @@ const QRCodePayModal = ({
             </Button>
           </Flex>
         ) : (
-          <Flex justifyContent="center" gap={3} mt={6}>
+          <Flex
+            justifyContent="center"
+            gap={3}
+            mt={6}
+            data-testid="support-wallet-qrcode-pay-modal-flex-2"
+          >
             {isWxConfigured && (
               <Button
                 flex={1}
                 h={10}
                 onClick={() => handlePaymentChange(BillPayWayEnum.wx)}
                 color={'myGray.900'}
-                leftIcon={<MyIcon name={'common/wechat'} />}
+                leftIcon={
+                  <MyIcon
+                    name={'common/wechat'}
+                    data-testid="support-wallet-qrcode-pay-modal-icon-3"
+                  />
+                }
                 sx={getPaymentButtonStyles(selectedPayment === BillPayWayEnum.wx).baseStyle}
+                data-testid="support-wallet-qrcode-pay-modal-btn-1"
               >
                 {t('common:pay.wx_payment')}
               </Button>
@@ -261,8 +314,14 @@ const QRCodePayModal = ({
                 h={10}
                 color={'myGray.900'}
                 onClick={() => handlePaymentChange(BillPayWayEnum.alipay)}
-                leftIcon={<MyIcon name={'common/alipay'} />}
+                leftIcon={
+                  <MyIcon
+                    name={'common/alipay'}
+                    data-testid="support-wallet-qrcode-pay-modal-icon-4"
+                  />
+                }
                 sx={getPaymentButtonStyles(selectedPayment === BillPayWayEnum.alipay).baseStyle}
+                data-testid="support-wallet-qrcode-pay-modal-btn-2"
               >
                 {t('common:pay_alipay_payment')}
               </Button>
@@ -274,6 +333,7 @@ const QRCodePayModal = ({
                 color={'myGray.900'}
                 onClick={() => handlePaymentChange(BillPayWayEnum.bank)}
                 sx={getPaymentButtonStyles(selectedPayment === BillPayWayEnum.bank).baseStyle}
+                data-testid="support-wallet-qrcode-pay-modal-btn-3"
               >
                 {t('common:pay_corporate_payment')}
               </Button>
@@ -282,11 +342,23 @@ const QRCodePayModal = ({
         )}
 
         {feConfigs.payFormUrl && (
-          <Box mt={4} textAlign="center" fontSize="sm">
+          <Box
+            mt={4}
+            textAlign="center"
+            fontSize="sm"
+            data-testid="support-wallet-qrcode-pay-modal-box-6"
+          >
             <Trans
               i18nKey="common:pay.payment_form_tip"
               components={{
-                payLink: <Link href={feConfigs.payFormUrl} target="_blank" color="primary.600" />
+                payLink: (
+                  <Link
+                    href={feConfigs.payFormUrl}
+                    target="_blank"
+                    color="primary.600"
+                    data-testid="support-wallet-qrcode-pay-modal-link-1"
+                  />
+                )
               }}
             />
           </Box>

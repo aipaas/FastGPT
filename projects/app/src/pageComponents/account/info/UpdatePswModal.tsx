@@ -70,26 +70,49 @@ const UpdatePswModal = ({ onClose }: { onClose: () => void }) => {
       iconSrc="/imgs/modal/password.svg"
       width={'500px'}
       title={t('account_info:update_password')}
+      data-testid="account-info-update-psw-modal-modal-1"
     >
-      <ModalBody>
-        <Flex alignItems={'center'}>
-          <Box flex={`0 0 ${labelWidth}`} mr={3} fontSize={'sm'} minWidth="70px">
+      <ModalBody data-testid="account-info-update-psw-modal-modal-body-1">
+        <Flex alignItems={'center'} data-testid="account-info-update-psw-modal-flex-1">
+          <Box
+            flex={`0 0 ${labelWidth}`}
+            mr={3}
+            fontSize={'sm'}
+            minWidth="70px"
+            data-testid="account-info-update-psw-modal-box-1"
+          >
             {t('account_info:old_password') + ':'}
           </Box>
-          <Input flex={1} type={'password'} {...register('oldPsw', { required: true })}></Input>
+          <Input
+            flex={1}
+            type={'password'}
+            {...register('oldPsw', { required: true })}
+            data-testid="account-info-update-psw-modal-input-el-1"
+          ></Input>
         </Flex>
-        <Flex alignItems={'center'} mt={5}>
-          <Box flex={`0 0 ${labelWidth}`} mr={3} fontSize={'sm'} minWidth="70px">
+        <Flex alignItems={'center'} mt={5} data-testid="account-info-update-psw-modal-flex-2">
+          <Box
+            flex={`0 0 ${labelWidth}`}
+            mr={3}
+            fontSize={'sm'}
+            minWidth="70px"
+            data-testid="account-info-update-psw-modal-box-2"
+          >
             {t('account_info:new_password') + ':'}
           </Box>
           <MyTooltip
             shouldWrapChildren={false}
             label={
-              <UnorderedList>
-                <ListItem>{t('account_info:password_min_length')}</ListItem>
-                <ListItem>{t('account_info:password_requirement')}</ListItem>
+              <UnorderedList data-testid="account-info-update-psw-modal-unorderedlist-list-1">
+                <ListItem data-testid="account-info-update-psw-modal-listitem-list-1">
+                  {t('account_info:password_min_length')}
+                </ListItem>
+                <ListItem data-testid="account-info-update-psw-modal-listitem-list-2">
+                  {t('account_info:password_requirement')}
+                </ListItem>
               </UnorderedList>
             }
+            data-testid="account-info-update-psw-modal-tooltip-1"
           >
             <Input
               flex={1}
@@ -104,11 +127,18 @@ const UpdatePswModal = ({ onClose }: { onClose: () => void }) => {
                   return true;
                 }
               })}
+              data-testid="account-info-update-psw-modal-input-el-2"
             ></Input>
           </MyTooltip>
         </Flex>
-        <Flex alignItems={'center'} mt={5}>
-          <Box flex={`0 0 ${labelWidth}`} mr={3} fontSize={'sm'} minWidth="70px">
+        <Flex alignItems={'center'} mt={5} data-testid="account-info-update-psw-modal-flex-3">
+          <Box
+            flex={`0 0 ${labelWidth}`}
+            mr={3}
+            fontSize={'sm'}
+            minWidth="70px"
+            data-testid="account-info-update-psw-modal-box-3"
+          >
             {t('account_info:confirm_password') + ':'}
           </Box>
           <Input
@@ -118,14 +148,24 @@ const UpdatePswModal = ({ onClose }: { onClose: () => void }) => {
               required: true,
               validate: (val) => (getValues('newPsw') === val ? true : t('user:password.not_match'))
             })}
+            data-testid="account-info-update-psw-modal-input-el-3"
           ></Input>
         </Flex>
       </ModalBody>
-      <ModalFooter>
-        <Button mr={3} variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter data-testid="account-info-update-psw-modal-modal-footer-1">
+        <Button
+          mr={3}
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="account-info-update-psw-modal-close-btn"
+        >
           {t('account_info:cancel')}
         </Button>
-        <Button isLoading={isLoading} onClick={handleSubmit((data) => onSubmit(data))}>
+        <Button
+          isLoading={isLoading}
+          onClick={handleSubmit((data) => onSubmit(data))}
+          data-testid="account-info-update-psw-modal-submit-btn"
+        >
           {t('account_info:confirm')}
         </Button>
       </ModalFooter>

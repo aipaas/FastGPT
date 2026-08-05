@@ -71,7 +71,7 @@ const SfLeftRadio = <T = any,>({
   );
 
   return (
-    <Grid gridGap={gridGap} {...props}>
+    <Grid gridGap={gridGap} {...props} data-testid="sf-sf-left-radio-grid-1">
       {list.map((item) => {
         const isActive = value === item.value;
         return (
@@ -80,6 +80,7 @@ const SfLeftRadio = <T = any,>({
             userSelect={'none'}
             onClick={() => !isDisabled && onChange(item.value)}
             {...getBoxStyle(isActive)}
+            data-testid="sf-sf-left-radio-box-1"
           >
             {typeof item.title === 'string' ? (
               <HStack
@@ -88,15 +89,30 @@ const SfLeftRadio = <T = any,>({
                 fontSize={'12px'}
                 lineHeight={'20px'}
                 color={'myGray.900'}
+                data-testid="sf-sf-left-radio-hstack-1"
               >
-                <Box noOfLines={1}>{t(item.title as any)}</Box>
-                {!!item.tooltip && <QuestionTip label={item.tooltip} color={'myGray.600'} />}
+                <Box noOfLines={1} data-testid="sf-sf-left-radio-box-2">
+                  {t(item.title as any)}
+                </Box>
+                {!!item.tooltip && (
+                  <QuestionTip
+                    label={item.tooltip}
+                    color={'myGray.600'}
+                    data-testid="sf-sf-left-radio-question-tip-1"
+                  />
+                )}
               </HStack>
             ) : (
               item.title
             )}
             {!!item.desc && (
-              <Box fontSize={'xs'} mt={1} lineHeight={1.2} color={'myGray.600'}>
+              <Box
+                fontSize={'xs'}
+                mt={1}
+                lineHeight={1.2}
+                color={'myGray.600'}
+                data-testid="sf-sf-left-radio-box-3"
+              >
                 {t(item.desc as any)}
               </Box>
             )}
@@ -107,6 +123,7 @@ const SfLeftRadio = <T = any,>({
                 borderTop={'1px solid'}
                 borderTopColor={'#E8EBF0'}
                 cursor={'default'}
+                data-testid="sf-sf-left-radio-box-4"
               >
                 {item.children}
               </Box>

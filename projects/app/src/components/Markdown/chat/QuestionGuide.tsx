@@ -23,9 +23,18 @@ const QuestionGuide = ({ text }: { text: string }) => {
   }, [text]);
 
   return questionGuides.length > 0 ? (
-    <Box mt={2}>
-      <ChatBoxDivider icon="core/chat/QGFill" text={t('common:core.chat.Question Guide')} />
-      <Flex alignItems={'center'} flexWrap={'wrap'} gap={2}>
+    <Box mt={2} data-testid="markdown-chat-question-guide-box-1">
+      <ChatBoxDivider
+        icon="core/chat/QGFill"
+        text={t('common:core.chat.Question Guide')}
+        data-testid="markdown-chat-question-guide-chatboxdivider-box-1"
+      />
+      <Flex
+        alignItems={'center'}
+        flexWrap={'wrap'}
+        gap={2}
+        data-testid="markdown-chat-question-guide-flex-1"
+      >
         {questionGuides.map((text) => (
           <Flex
             key={text}
@@ -43,8 +52,13 @@ const QuestionGuide = ({ text }: { text: string }) => {
             }}
             overflow={'hidden'}
             position={'relative'}
+            data-testid="markdown-chat-question-guide-flex-2"
           >
-            <Box className="textEllipsis" flex={'1 0 0'}>
+            <Box
+              className="textEllipsis"
+              flex={'1 0 0'}
+              data-testid="markdown-chat-question-guide-box-2"
+            >
               {text}
             </Box>
             <Box
@@ -59,8 +73,12 @@ const QuestionGuide = ({ text }: { text: string }) => {
               h={'100%'}
               lineHeight={0}
               bg={`linear-gradient(to left, white,white min(60px,100%),rgba(255,255,255,0) 80%)`}
+              data-testid="markdown-chat-question-guide-box-3"
             >
-              <MyTooltip label={t('common:core.chat.markdown.Edit Question')}>
+              <MyTooltip
+                label={t('common:core.chat.markdown.Edit Question')}
+                data-testid="markdown-chat-question-guide-tooltip-1"
+              >
                 <MyIcon
                   name={'edit'}
                   w={'14px'}
@@ -69,9 +87,13 @@ const QuestionGuide = ({ text }: { text: string }) => {
                     color: 'green.600'
                   }}
                   onClick={() => eventBus.emit(EventNameEnum.editQuestion, { text })}
+                  data-testid="markdown-chat-question-guide-icon-1"
                 />
               </MyTooltip>
-              <MyTooltip label={t('common:core.chat.markdown.Send Question')}>
+              <MyTooltip
+                label={t('common:core.chat.markdown.Send Question')}
+                data-testid="markdown-chat-question-guide-tooltip-2"
+              >
                 <MyIcon
                   ml={4}
                   name={'core/chat/sendLight'}
@@ -79,6 +101,7 @@ const QuestionGuide = ({ text }: { text: string }) => {
                   cursor={'pointer'}
                   _hover={{ color: 'primary.500' }}
                   onClick={() => eventBus.emit(EventNameEnum.sendQuestion, { text })}
+                  data-testid="markdown-chat-question-guide-icon-2"
                 />
               </MyTooltip>
             </Box>

@@ -20,9 +20,13 @@ const QGConfig = ({
   const isOpenQG = value.open;
 
   return (
-    <Flex>
-      <Flex minW={'120px'} alignItems={'center'}>
-        <FormLabel fontSize={'12px'} color={'myGray.900'}>
+    <Flex data-testid="core-app-assistant-qgconfig-flex-1">
+      <Flex minW={'120px'} alignItems={'center'} data-testid="core-app-assistant-qgconfig-flex-2">
+        <FormLabel
+          fontSize={'12px'}
+          color={'myGray.900'}
+          data-testid="core-app-assistant-qgconfig-form-label-1"
+        >
           {t('common:core.app.Question Guide')}
         </FormLabel>
       </Flex>
@@ -34,6 +38,7 @@ const QGConfig = ({
             open: e.target.checked
           });
         }}
+        data-testid="core-app-assistant-qgconfig-switch-1"
       />
     </Flex>
   );

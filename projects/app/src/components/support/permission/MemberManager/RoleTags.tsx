@@ -19,7 +19,13 @@ function RoleTags({ permission }: PermissionTagsProp) {
   const roleTagList = getRoleLabelList(permission);
 
   return (
-    <Flex gap="2" alignItems="center" flexWrap="wrap" minH="15px">
+    <Flex
+      gap="2"
+      alignItems="center"
+      flexWrap="wrap"
+      minH="15px"
+      data-testid="support-permission-member-manager-role-tags-flex-1"
+    >
       {roleTagList.map((item) => (
         <Tag
           mixBlendMode={'multiply'}
@@ -29,6 +35,7 @@ function RoleTags({ permission }: PermissionTagsProp) {
           py={1}
           px={2}
           fontSize={'2xs'}
+          data-testid="support-permission-member-manager-role-tags-tag-1"
         >
           {t(item as any)}
         </Tag>

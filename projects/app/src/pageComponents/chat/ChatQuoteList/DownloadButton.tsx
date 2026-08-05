@@ -26,6 +26,7 @@ const DownloadButton = ({
             boxShadow={
               '0px 1px 2px 0px rgba(19, 51, 107, 0.05), 0px 0px 1px 0px rgba(19, 51, 107, 0.08)'
             }
+            data-testid="chat-chat-quote-list-download-button-myiconbutton-el-1"
           />
         }
         menuList={[
@@ -44,11 +45,19 @@ const DownloadButton = ({
             ]
           }
         ]}
+        data-testid="chat-chat-quote-list-download-button-mymenu-menu-1"
       />
     );
   }
 
-  return <MyIconButton icon="common/download" size={'1rem'} onClick={onDownload} />;
+  return (
+    <MyIconButton
+      icon="common/download"
+      size={'1rem'}
+      onClick={onDownload}
+      data-testid="chat-chat-quote-list-download-button-commondownload-icon-btn"
+    />
+  );
 };
 
 export default DownloadButton;

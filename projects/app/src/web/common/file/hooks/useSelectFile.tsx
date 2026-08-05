@@ -20,7 +20,13 @@ export const useSelectFile = (props?: {
 
   const File = useCallback(
     ({ onSelect }: { onSelect: (e: File[], sign?: any) => void }) => (
-      <Box position={'absolute'} w={0} h={0} overflow={'hidden'}>
+      <Box
+        position={'absolute'}
+        w={0}
+        h={0}
+        overflow={'hidden'}
+        data-testid="projects-app-src-web-common-file-hooks-useSelectFile-box-1"
+      >
         <input
           key={inputMountKey}
           ref={SelectFileDom}

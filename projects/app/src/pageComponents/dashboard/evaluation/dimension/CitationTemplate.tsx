@@ -104,9 +104,10 @@ const CitationTemplate = ({ isOpen, onClose, onConfirm }: CitationTemplateProps)
       w={'100%'}
       maxW={['90vw', '800px']}
       h="610px"
+      data-testid="dashboard-evaluation-dimension-citation-template-modal-1"
     >
-      <ModalBody>
-        <Flex h={'full'}>
+      <ModalBody data-testid="dashboard-evaluation-dimension-citation-template-modal-body-">
+        <Flex h={'full'} data-testid="dashboard-evaluation-dimension-citation-template-flex-1">
           {/* 左侧维度列表 */}
           <Box
             w="200px"
@@ -117,8 +118,13 @@ const CitationTemplate = ({ isOpen, onClose, onConfirm }: CitationTemplateProps)
             p={1}
             mr={4}
             h="fit-content"
+            data-testid="dashboard-evaluation-dimension-citation-template-box-1"
           >
-            <VStack spacing={1} align="stretch">
+            <VStack
+              spacing={1}
+              align="stretch"
+              data-testid="dashboard-evaluation-dimension-citation-template-vstack-1"
+            >
               {DIMENSION_LIST.map((dimension) => (
                 <Button
                   key={dimension}
@@ -146,9 +152,15 @@ const CitationTemplate = ({ isOpen, onClose, onConfirm }: CitationTemplateProps)
           </Box>
 
           {/* 右侧内容区域 */}
-          <Box flex={1} display="flex" flexDirection="column">
+          <Box
+            flex={1}
+            display="flex"
+            flexDirection="column"
+            data-testid="dashboard-evaluation-dimension-citation-template-box-2"
+          >
             <Textarea
               flex={1}
+              data-testid="eval-dimension-template-input"
               {...register('template', { required: true })}
               resize="none"
               bg="myGray.50"
@@ -165,7 +177,7 @@ const CitationTemplate = ({ isOpen, onClose, onConfirm }: CitationTemplateProps)
         </Flex>
       </ModalBody>
 
-      <ModalFooter>
+      <ModalFooter data-testid="dashboard-evaluation-dimension-citation-template-modal-foote">
         <Button variant={'whiteBase'} mr={4} onClick={handleCancel}>
           {t('common:Cancel')}
         </Button>

@@ -129,16 +129,27 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
       onClose={onClose}
       w={'600px'}
       isCentered
+      data-testid="dataset-detail-refined-collection-card-apifile-select-modal-"
     >
-      <MyBox isLoading={loading}>
+      <MyBox
+        isLoading={loading}
+        data-testid="dataset-detail-refined-collection-card-apifile-select-m-2"
+      >
         <Flex
           flexDirection={'column'}
           h={fileMode === FileSelectMode.Partial ? '547px' : 'auto'}
           py={2}
           px={4}
+          data-testid="dataset-detail-refined-collection-card-apifile-select-m-3"
         >
           {/* 全部文件 / 部分文件 切换卡片 */}
-          <SimpleGrid columns={2} spacing={4} mb={4} flexShrink={0}>
+          <SimpleGrid
+            columns={2}
+            spacing={4}
+            mb={4}
+            flexShrink={0}
+            data-testid="dataset-detail-refined-collection-card-apifile-select-m-4"
+          >
             <Box
               border="1px solid"
               borderColor={fileMode === FileSelectMode.All ? 'primary.600' : 'myGray.200'}
@@ -154,12 +165,26 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
               transition="all 0.2s"
               bg={fileMode === FileSelectMode.All ? 'primary.50' : 'transparent'}
               _hover={{ borderColor: 'primary.300' }}
+              data-testid="dataset-detail-refined-collection-card-apifile-select-m-5"
             >
-              <VStack align="start" spacing={1}>
-                <Text fontWeight="medium" fontSize="14px" color="myGray.900">
+              <VStack
+                align="start"
+                spacing={1}
+                data-testid="dataset-detail-refined-collection-card-apifile-select-m-6"
+              >
+                <Text
+                  fontWeight="medium"
+                  fontSize="14px"
+                  color="myGray.900"
+                  data-testid="dataset-detail-refined-collection-card-apifile-select-m-7"
+                >
                   {t('dataset:all_files')}
                 </Text>
-                <Text fontSize="12px" color="myGray.500">
+                <Text
+                  fontSize="12px"
+                  color="myGray.500"
+                  data-testid="dataset-detail-refined-collection-card-apifile-select-m-8"
+                >
                   {t('dataset:all_files_desc')}
                 </Text>
               </VStack>
@@ -176,12 +201,26 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
               transition="all 0.2s"
               bg={fileMode === FileSelectMode.Partial ? 'primary.50' : 'transparent'}
               _hover={{ borderColor: 'primary.300' }}
+              data-testid="dataset-detail-refined-collection-card-apifile-select-m-9"
             >
-              <VStack align="start" spacing={1}>
-                <Text fontWeight="medium" fontSize="14px" color="myGray.900">
+              <VStack
+                align="start"
+                spacing={1}
+                data-testid="dataset-detail-refined-collection-card-apifile-select-m-10"
+              >
+                <Text
+                  fontWeight="medium"
+                  fontSize="14px"
+                  color="myGray.900"
+                  data-testid="dataset-detail-refined-collection-card-apifile-select-m-11"
+                >
                   {t('dataset:partial_files')}
                 </Text>
-                <Text fontSize="12px" color="myGray.500">
+                <Text
+                  fontSize="12px"
+                  color="myGray.500"
+                  data-testid="dataset-detail-refined-collection-card-apifile-select-m-12"
+                >
                   {t('dataset:partial_files_desc')}
                 </Text>
               </VStack>
@@ -191,7 +230,12 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
           {/* 部分文件模式：显示文件导航和文件列表 */}
           {fileMode === FileSelectMode.Partial && (
             <>
-              <Flex justifyContent={'space-between'} mb={2} flexShrink={0}>
+              <Flex
+                justifyContent={'space-between'}
+                mb={2}
+                flexShrink={0}
+                data-testid="dataset-detail-refined-collection-card-apifile-select-m-13"
+              >
                 <FolderPath
                   forbidLastClick
                   paths={paths}
@@ -205,20 +249,31 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
                     setParent(paths[index]);
                     setPaths(paths.slice(0, index + 1));
                   }}
+                  data-testid="dataset-detail-refined-collection-card-apifile-select-m-14"
                 />
                 {datasetDetail?.apiDatasetServer?.apiServer && (
-                  <Box w={'240px'}>
+                  <Box
+                    w={'240px'}
+                    data-testid="dataset-detail-refined-collection-card-apifile-select-m-15"
+                  >
                     <SearchInput
                       value={searchKey}
                       onChange={(e) => setSearchKey(e.target.value)}
                       placeholder={t('common:core.workflow.template.Search')}
+                      data-testid="dataset-detail-refined-collection-card-apifile-select-m-16"
                     />
                   </Box>
                 )}
               </Flex>
 
-              <Box overflowY="auto" flex={'1 1 0'} mb={4} userSelect={'none'}>
-                <Box>
+              <Box
+                overflowY="auto"
+                flex={'1 1 0'}
+                mb={4}
+                userSelect={'none'}
+                data-testid="dataset-detail-refined-collection-card-apifile-select-m-17"
+              >
+                <Box data-testid="dataset-detail-refined-collection-card-apifile-select-m-18">
                   <Flex
                     alignItems={'center'}
                     py={3}
@@ -229,6 +284,7 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
                     fontSize={'sm'}
                     fontWeight={'medium'}
                     color={'myGray.900'}
+                    data-testid="dataset-detail-refined-collection-card-apifile-select-m-19"
                   >
                     {parent?.parentId ? (
                       <>{t('dataset:filename')}</>
@@ -237,8 +293,11 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
                         className="checkbox"
                         isChecked={isSelectAll}
                         onChange={handleSelectAll}
+                        data-testid="dataset-detail-refined-collection-card-apifile-select-m-20"
                       >
-                        <Box>{t('dataset:Select_all')}</Box>
+                        <Box data-testid="dataset-detail-refined-collection-card-apifile-select-m-21">
+                          {t('dataset:Select_all')}
+                        </Box>
                       </Checkbox>
                     )}
                   </Flex>
@@ -280,6 +339,7 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
                             }
                           }
                         }}
+                        data-testid="dataset-detail-refined-collection-card-apifile-select-m-22"
                       >
                         <Checkbox
                           className="checkbox"
@@ -301,6 +361,7 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
                               }
                             }
                           }}
+                          data-testid="dataset-detail-refined-collection-card-apifile-select-m-23"
                         />
                         <MyIcon
                           name={
@@ -310,11 +371,24 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
                           }
                           w={'18px'}
                           mr={1.5}
+                          data-testid="dataset-detail-refined-collection-card-apifile-select-m-24"
                         />
-                        <Box fontSize={'sm'} fontWeight={'medium'} color={'myGray.900'}>
+                        <Box
+                          fontSize={'sm'}
+                          fontWeight={'medium'}
+                          color={'myGray.900'}
+                          data-testid="dataset-detail-refined-collection-card-apifile-select-m-25"
+                        >
                           {item.name}
                         </Box>
-                        {canEnter && <MyIcon name="core/chat/chevronRight" w={'18px'} ml={2} />}
+                        {canEnter && (
+                          <MyIcon
+                            name="core/chat/chevronRight"
+                            w={'18px'}
+                            ml={2}
+                            data-testid="dataset-detail-refined-collection-card-apifile-select-m-26"
+                          />
+                        )}
                       </Flex>
                     );
                   })}
@@ -323,8 +397,19 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
             </>
           )}
 
-          <Box display={'flex'} justifyContent={'end'} flexShrink={0} pt={3}>
-            <Button variant="outline" mr={3} onClick={onClose}>
+          <Box
+            display={'flex'}
+            justifyContent={'end'}
+            flexShrink={0}
+            pt={3}
+            data-testid="dataset-detail-refined-collection-card-apifile-select-m-27"
+          >
+            <Button
+              variant="outline"
+              mr={3}
+              onClick={onClose}
+              data-testid="dataset-detail-refined-collection-card-apifile-select-m-28"
+            >
               {t('common:Cancel')}
             </Button>
             <Button
@@ -333,6 +418,7 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
               }
               isLoading={onSubmitLoading}
               onClick={onclickSubmit}
+              data-testid="dataset-detail-refined-collection-card-apifile-select-m-29"
             >
               {fileMode === FileSelectMode.Partial && selectFiles.length > 0
                 ? `${t('dataset:total_num_files', { total: selectFiles.length })} | `

@@ -107,10 +107,25 @@ const FileInfo: React.FC<FileInfoProps> = ({
   const uploaderLabel = isUploadedFile ? userInfo?.team?.memberName || '-' : uploaderName || '-';
 
   return (
-    <VStack spacing={2} alignItems="stretch" w={'100%'}>
-      <Box p={4} borderRadius="10px" bg="#FCFCFD" border="1px solid #E8EBF0">
-        <Flex alignItems="stretch" justifyContent="space-between">
-          <Flex alignItems="stretch" gap={3}>
+    <VStack
+      spacing={2}
+      alignItems="stretch"
+      w={'100%'}
+      data-testid="dataset-detail-synonym-index-vstack-1"
+    >
+      <Box
+        p={4}
+        borderRadius="10px"
+        bg="#FCFCFD"
+        border="1px solid #E8EBF0"
+        data-testid="dataset-detail-synonym-index-box-1"
+      >
+        <Flex
+          alignItems="stretch"
+          justifyContent="space-between"
+          data-testid="dataset-detail-synonym-index-flex-1"
+        >
+          <Flex alignItems="stretch" gap={3} data-testid="dataset-detail-synonym-index-flex-2">
             {/* 图标容器 */}
             <Flex
               flexShrink={0}
@@ -121,12 +136,23 @@ const FileInfo: React.FC<FileInfoProps> = ({
               bg="white"
               border="1px solid #DCE0E6"
               sx={{ boxShadow: '0px 1px 4px 0px rgba(0, 0, 0, 0.08)' }}
+              data-testid="dataset-detail-synonym-index-flex-3"
             >
-              <MyIcon name={getFileIcon(name) as any} w="32px" h="32px" />
+              <MyIcon
+                name={getFileIcon(name) as any}
+                w="32px"
+                h="32px"
+                data-testid="dataset-detail-synonym-index-icon-1"
+              />
             </Flex>
 
             {/* 文件信息 */}
-            <Flex flex={1} direction="column" justifyContent="center">
+            <Flex
+              flex={1}
+              direction="column"
+              justifyContent="center"
+              data-testid="dataset-detail-synonym-index-flex-4"
+            >
               <Text
                 h="24px"
                 fontSize="16px"
@@ -134,25 +160,61 @@ const FileInfo: React.FC<FileInfoProps> = ({
                 lineHeight="24px"
                 color="#111824"
                 noOfLines={1}
+                data-testid="dataset-detail-synonym-index-text-1"
               >
                 {name}
               </Text>
-              <HStack gap="40px" mt={2} alignItems="center">
-                <Flex alignItems="center" gap={1}>
-                  <MyIcon name="common/list" color="#9CA0A6" w="16px" h="16px" />
-                  <Text fontSize="12px" color="#666666">
+              <HStack
+                gap="40px"
+                mt={2}
+                alignItems="center"
+                data-testid="dataset-detail-synonym-index-hstack-1"
+              >
+                <Flex alignItems="center" gap={1} data-testid="dataset-detail-synonym-index-flex-5">
+                  <MyIcon
+                    name="common/list"
+                    color="#9CA0A6"
+                    w="16px"
+                    h="16px"
+                    data-testid="dataset-detail-synonym-index-commonlist-icon"
+                  />
+                  <Text
+                    fontSize="12px"
+                    color="#666666"
+                    data-testid="dataset-detail-synonym-index-text-2"
+                  >
                     {size}
                   </Text>
                 </Flex>
-                <Flex alignItems="center" gap={1}>
-                  <MyIcon name="common/user" color="#9CA0A6" w="16px" h="16px" />
-                  <Text fontSize="12px" color="#666666">
+                <Flex alignItems="center" gap={1} data-testid="dataset-detail-synonym-index-flex-6">
+                  <MyIcon
+                    name="common/user"
+                    color="#9CA0A6"
+                    w="16px"
+                    h="16px"
+                    data-testid="dataset-detail-synonym-index-commonuser-icon"
+                  />
+                  <Text
+                    fontSize="12px"
+                    color="#666666"
+                    data-testid="dataset-detail-synonym-index-text-3"
+                  >
                     {uploaderLabel}
                   </Text>
                 </Flex>
-                <Flex alignItems="center" gap={1}>
-                  <MyIcon name="history" color="#9CA0A6" w="16px" h="16px" />
-                  <Text fontSize="12px" color="#666666">
+                <Flex alignItems="center" gap={1} data-testid="dataset-detail-synonym-index-flex-7">
+                  <MyIcon
+                    name="history"
+                    color="#9CA0A6"
+                    w="16px"
+                    h="16px"
+                    data-testid="dataset-detail-synonym-index-history-icon"
+                  />
+                  <Text
+                    fontSize="12px"
+                    color="#666666"
+                    data-testid="dataset-detail-synonym-index-text-4"
+                  >
                     {uploadTime.toLocaleString()}
                   </Text>
                 </Flex>
@@ -161,10 +223,15 @@ const FileInfo: React.FC<FileInfoProps> = ({
           </Flex>
 
           {/* 操作按钮 */}
-          <HStack gap={2} alignSelf="center">
+          <HStack gap={2} alignSelf="center" data-testid="dataset-detail-synonym-index-hstack-2">
             {isFailedUpload && (
-              <Center w={6} h={6}>
-                <MyIcon name={'common/warnTriangle'} w={'16px'} h={'16px'} />
+              <Center w={6} h={6} data-testid="dataset-detail-synonym-index-center-1">
+                <MyIcon
+                  name={'common/warnTriangle'}
+                  w={'16px'}
+                  h={'16px'}
+                  data-testid="dataset-detail-synonym-index-icon-2"
+                />
               </Center>
             )}
 
@@ -176,8 +243,14 @@ const FileInfo: React.FC<FileInfoProps> = ({
                 cursor="pointer"
                 onClick={onDownload}
                 _hover={{ color: 'primary.500' }}
+                data-testid="dataset-detail-synonym-index-center-2"
               >
-                <MyIcon name={'common/download'} w={'16px'} h={'16px'} />
+                <MyIcon
+                  name={'common/download'}
+                  w={'16px'}
+                  h={'16px'}
+                  data-testid="dataset-detail-synonym-index-icon-3"
+                />
               </Center>
             )}
 
@@ -188,11 +261,22 @@ const FileInfo: React.FC<FileInfoProps> = ({
                 h={6}
                 cursor={isUploading ? 'not-allowed' : 'pointer'}
                 onClick={isUploading ? undefined : onClear}
+                data-testid="dataset-detail-synonym-index-center-3"
               >
                 {isUploading ? (
-                  <Spinner size="sm" emptyColor="gray.200" color="primary.500" />
+                  <Spinner
+                    size="sm"
+                    emptyColor="gray.200"
+                    color="primary.500"
+                    data-testid="dataset-detail-synonym-index-spinner-1"
+                  />
                 ) : (
-                  <MyIcon name={'delete'} w={'16px'} h={'16px'} />
+                  <MyIcon
+                    name={'delete'}
+                    w={'16px'}
+                    h={'16px'}
+                    data-testid="dataset-detail-synonym-index-icon-4"
+                  />
                 )}
               </Center>
             ) : (
@@ -201,29 +285,56 @@ const FileInfo: React.FC<FileInfoProps> = ({
                 onClose={onCancelDelete}
                 placement="left"
                 closeOnBlur={true}
+                data-testid="dataset-detail-synonym-index-popover-1"
               >
-                <PopoverTrigger>
+                <PopoverTrigger data-testid="dataset-detail-synonym-index-popover-trigger-1">
                   <Center
                     w={6}
                     h={6}
                     cursor="pointer"
                     onClick={onDelete}
                     _hover={{ color: 'red.500' }}
+                    data-testid="dataset-detail-synonym-index-center-4"
                   >
-                    <MyIcon name={'delete'} w={'16px'} h={'16px'} />
+                    <MyIcon
+                      name={'delete'}
+                      w={'16px'}
+                      h={'16px'}
+                      data-testid="dataset-detail-synonym-index-icon-5"
+                    />
                   </Center>
                 </PopoverTrigger>
-                <PopoverContent w={POPOVER_WIDTH}>
-                  <PopoverArrow />
-                  <PopoverBody p={3}>
-                    <VStack spacing={3} align="stretch">
-                      <HStack spacing={2}>
-                        <MyIcon name="common/warn" w={'24px'} h={'24px'} />
-                        <Text fontSize="14px" fontWeight="medium">
+                <PopoverContent
+                  w={POPOVER_WIDTH}
+                  data-testid="dataset-detail-synonym-index-popover-content-1"
+                >
+                  <PopoverArrow data-testid="dataset-detail-synonym-index-popover-arrow-1" />
+                  <PopoverBody p={3} data-testid="dataset-detail-synonym-index-popover-body-1">
+                    <VStack
+                      spacing={3}
+                      align="stretch"
+                      data-testid="dataset-detail-synonym-index-vstack-2"
+                    >
+                      <HStack spacing={2} data-testid="dataset-detail-synonym-index-hstack-3">
+                        <MyIcon
+                          name="common/warn"
+                          w={'24px'}
+                          h={'24px'}
+                          data-testid="dataset-detail-synonym-index-commonwarn-icon"
+                        />
+                        <Text
+                          fontSize="14px"
+                          fontWeight="medium"
+                          data-testid="dataset-detail-synonym-index-text-5"
+                        >
                           {t('dataset:synonym_confirm_delete')}
                         </Text>
                       </HStack>
-                      <HStack spacing={2} justify="flex-end">
+                      <HStack
+                        spacing={2}
+                        justify="flex-end"
+                        data-testid="dataset-detail-synonym-index-hstack-4"
+                      >
                         <Button
                           size="sm"
                           variant="outline"
@@ -232,6 +343,7 @@ const FileInfo: React.FC<FileInfoProps> = ({
                             e.stopPropagation();
                             onCancelDelete?.();
                           }}
+                          data-testid="dataset-detail-synonym-index-btn-1"
                         >
                           {t('common:Cancel')}
                         </Button>
@@ -241,6 +353,7 @@ const FileInfo: React.FC<FileInfoProps> = ({
                           variant="solid"
                           onClick={onConfirmDelete}
                           isLoading={isDeleting}
+                          data-testid="dataset-detail-synonym-index-confirm-delete-btn"
                         >
                           {t('common:Delete')}
                         </Button>
@@ -256,8 +369,12 @@ const FileInfo: React.FC<FileInfoProps> = ({
 
       {/* 错误信息显示 */}
       {isFailedUpload && errorMessage && (
-        <Box py={'4px'} px={'8px'}>
-          <Text fontSize={'12px'} color={'red.600'}>
+        <Box py={'4px'} px={'8px'} data-testid="dataset-detail-synonym-index-box-2">
+          <Text
+            fontSize={'12px'}
+            color={'red.600'}
+            data-testid="dataset-detail-synonym-index-text-6"
+          >
             {errorMessage}
           </Text>
         </Box>
@@ -485,7 +602,7 @@ const SynonymTab = () => {
     const existingFileNode = (() => {
       if (uploadedFile) {
         return (
-          <Box py="40px" px="32px">
+          <Box py="40px" px="32px" data-testid="dataset-detail-synonym-index-box-3">
             <FileInfo
               name={uploadedFile.name}
               size={uploadedFile.size}
@@ -495,13 +612,14 @@ const SynonymTab = () => {
               errorMessage={uploadedFile.errorMessage}
               onClear={handleClearUpload}
               isUploading={isUploading}
+              data-testid="dataset-detail-synonym-index-fileinfo-el-1"
             />
           </Box>
         );
       }
       if (synonymFile) {
         return (
-          <Box py="40px" px="32px">
+          <Box py="40px" px="32px" data-testid="dataset-detail-synonym-index-box-4">
             <FileInfo
               name={synonymFile.fileName}
               size={formatFileSize(synonymFile.size)}
@@ -514,13 +632,32 @@ const SynonymTab = () => {
               onCancelDelete={() => setDeleteConfirmItem(false)}
               onConfirmDelete={handleDeleteConfirmClick}
               isDeleting={isDeleting}
+              data-testid="dataset-detail-synonym-index-fileinfo-el-2"
             />
             {/* 卡片下方说明文字 */}
-            <Box mt="16px" ml="4px">
+            <Box mt="16px" ml="4px" data-testid="dataset-detail-synonym-index-box-5">
               {[t('dataset:synonym_file_tip1'), t('dataset:synonym_file_tip2')].map((tip) => (
-                <Flex key={tip} alignItems="center" gap={2} lineHeight="24px">
-                  <Box flexShrink={0} w="4px" h="4px" borderRadius="full" bg="#666666" />
-                  <Text fontSize="14px" lineHeight="24px" color="#666666">
+                <Flex
+                  key={tip}
+                  alignItems="center"
+                  gap={2}
+                  lineHeight="24px"
+                  data-testid="dataset-detail-synonym-index-flex-8"
+                >
+                  <Box
+                    flexShrink={0}
+                    w="4px"
+                    h="4px"
+                    borderRadius="full"
+                    bg="#666666"
+                    data-testid="dataset-detail-synonym-index-box-6"
+                  />
+                  <Text
+                    fontSize="14px"
+                    lineHeight="24px"
+                    color="#666666"
+                    data-testid="dataset-detail-synonym-index-text-7"
+                  >
                     {tip}
                   </Text>
                 </Flex>
@@ -534,15 +671,33 @@ const SynonymTab = () => {
 
     // 空状态：左右布局
     const emptyStateNode = (
-      <Flex justifyContent="center" alignItems="center" h="100%">
-        <Flex gap="80px" alignItems="flex-start">
+      <Flex
+        justifyContent="center"
+        alignItems="center"
+        h="100%"
+        data-testid="dataset-detail-synonym-index-flex-9"
+      >
+        <Flex gap="80px" alignItems="flex-start" data-testid="dataset-detail-synonym-index-flex-10">
           {/* 左侧说明区域 */}
-          <Box w="380px">
-            <Text h="22px" fontSize="16px" fontWeight={600} color="#333333" lineHeight="22px">
+          <Box w="380px" data-testid="dataset-detail-synonym-index-box-7">
+            <Text
+              h="22px"
+              fontSize="16px"
+              fontWeight={600}
+              color="#333333"
+              lineHeight="22px"
+              data-testid="dataset-detail-synonym-index-text-8"
+            >
               {t('dataset:synonym_empty_title')}
             </Text>
 
-            <Text mt="14px" fontSize="14px" lineHeight="20px" color="#333333">
+            <Text
+              mt="14px"
+              fontSize="14px"
+              lineHeight="20px"
+              color="#333333"
+              data-testid="dataset-detail-synonym-index-text-9"
+            >
               {t('dataset:synonym_empty_description')}
             </Text>
 
@@ -557,6 +712,7 @@ const SynonymTab = () => {
                   'conic-gradient(from 180deg at 50% 50%, rgba(50, 170, 255, 0.6) -42deg, rgba(119, 226, 57, 0.6) 19deg, rgba(38, 219, 131, 0.6) 50deg, rgba(81, 155, 252, 0.6) 133deg, rgba(36, 131, 255, 0.6) 151deg, rgba(118, 105, 253, 0.6) 225deg, rgba(237, 125, 214, 0.6) 244deg, rgba(50, 170, 255, 0.6) 318deg, rgba(119, 226, 57, 0.6) 379deg)',
                 boxShadow: '0px 2px 6px 0px rgba(0, 78, 212, 0.06)'
               }}
+              data-testid="dataset-detail-synonym-index-box-8"
             >
               <Box
                 display="grid"
@@ -564,10 +720,24 @@ const SynonymTab = () => {
                 borderRadius="8px"
                 overflow="hidden"
                 bg="white"
+                data-testid="dataset-detail-synonym-index-box-9"
               >
                 {/* 表头 */}
-                <Box bg="#E6F1FF" h="40px" display="flex" alignItems="center" px={3}>
-                  <Text whiteSpace="nowrap" fontSize="12px" lineHeight="20px" color="#475466">
+                <Box
+                  bg="#E6F1FF"
+                  h="40px"
+                  display="flex"
+                  alignItems="center"
+                  px={3}
+                  data-testid="dataset-detail-synonym-index-box-10"
+                >
+                  <Text
+                    whiteSpace="nowrap"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-10"
+                  >
                     {t('dataset:synonym_template_col_standard')}
                   </Text>
                 </Box>
@@ -578,52 +748,106 @@ const SynonymTab = () => {
                   alignItems="center"
                   px={3}
                   sx={{ gridColumn: 'span 3' }}
+                  data-testid="dataset-detail-synonym-index-box-11"
                 >
-                  <Text fontSize="12px" lineHeight="20px" color="#475466">
+                  <Text
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-11"
+                  >
                     {t('dataset:synonym_template_col_synonyms')}
                   </Text>
                 </Box>
 
                 {/* 第一行：库存单位 */}
-                <Box px={3} py={2}>
-                  <Text whiteSpace="nowrap" fontSize="12px" lineHeight="20px" color="#475466">
+                <Box px={3} py={2} data-testid="dataset-detail-synonym-index-box-12">
+                  <Text
+                    whiteSpace="nowrap"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-12"
+                  >
                     {t('dataset:synonym_display_term1')}
                   </Text>
                 </Box>
-                <Box px={3} py={2}>
-                  <Text whiteSpace="nowrap" fontSize="12px" lineHeight="20px" color="#475466">
+                <Box px={3} py={2} data-testid="dataset-detail-synonym-index-box-13">
+                  <Text
+                    whiteSpace="nowrap"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-13"
+                  >
                     {t('dataset:synonym_display_term1_syn1')}
                   </Text>
                 </Box>
-                <Box px={3} py={2}>
-                  <Text whiteSpace="nowrap" fontSize="12px" lineHeight="20px" color="#475466">
+                <Box px={3} py={2} data-testid="dataset-detail-synonym-index-box-14">
+                  <Text
+                    whiteSpace="nowrap"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-14"
+                  >
                     {t('dataset:synonym_display_term1_syn2')}
                   </Text>
                 </Box>
-                <Box px={3} py={2}>
-                  <Text whiteSpace="nowrap" fontSize="12px" lineHeight="20px" color="#475466">
+                <Box px={3} py={2} data-testid="dataset-detail-synonym-index-box-15">
+                  <Text
+                    whiteSpace="nowrap"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-15"
+                  >
                     {t('dataset:synonym_display_term1_syn3')}
                   </Text>
                 </Box>
 
                 {/* 第二行：应收账款 */}
-                <Box px={3} py={2}>
-                  <Text whiteSpace="nowrap" fontSize="12px" lineHeight="20px" color="#475466">
+                <Box px={3} py={2} data-testid="dataset-detail-synonym-index-box-16">
+                  <Text
+                    whiteSpace="nowrap"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-16"
+                  >
                     {t('dataset:synonym_display_term2')}
                   </Text>
                 </Box>
-                <Box px={3} py={2}>
-                  <Text whiteSpace="nowrap" fontSize="12px" lineHeight="20px" color="#475466">
+                <Box px={3} py={2} data-testid="dataset-detail-synonym-index-box-17">
+                  <Text
+                    whiteSpace="nowrap"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-17"
+                  >
                     {t('dataset:synonym_display_term2_syn1')}
                   </Text>
                 </Box>
-                <Box px={3} py={2}>
-                  <Text whiteSpace="nowrap" fontSize="12px" lineHeight="20px" color="#475466">
+                <Box px={3} py={2} data-testid="dataset-detail-synonym-index-box-18">
+                  <Text
+                    whiteSpace="nowrap"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-18"
+                  >
                     {t('dataset:synonym_display_term2_syn2')}
                   </Text>
                 </Box>
-                <Box px={3} py={2}>
-                  <Text whiteSpace="nowrap" fontSize="12px" lineHeight="20px" color="#475466">
+                <Box px={3} py={2} data-testid="dataset-detail-synonym-index-box-19">
+                  <Text
+                    whiteSpace="nowrap"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    color="#475466"
+                    data-testid="dataset-detail-synonym-index-text-19"
+                  >
                     {t('dataset:synonym_display_term2_syn3')}
                   </Text>
                 </Box>
@@ -631,12 +855,13 @@ const SynonymTab = () => {
             </Box>
 
             {/* 下载模板按钮 */}
-            <Box mt="8px">
+            <Box mt="8px" data-testid="dataset-detail-synonym-index-box-20">
               <Button
                 variant="link"
                 fontSize="12px"
                 color="#156AD9"
                 onClick={handleDownloadTemplate}
+                data-testid="dataset-detail-synonym-index-download-template-btn"
               >
                 {t('dataset:synonym_download_template')}
               </Button>
@@ -653,14 +878,21 @@ const SynonymTab = () => {
             w="480px"
             h="280px"
             FileTypeNode={
-              <Box fontSize={'xs'}>
+              <Box fontSize={'xs'} data-testid="dataset-detail-synonym-index-box-21">
                 <Trans
                   i18nKey={'file:template_csv_file_select_tip'}
                   values={{
                     fileType: ACCEPTED_FILE_TYPES.join(t('common:comma_symbol'))
                   }}
                   components={{
-                    highlight: <Box as="span" color="myGray.900" fontWeight="bold" />
+                    highlight: (
+                      <Box
+                        as="span"
+                        color="myGray.900"
+                        fontWeight="bold"
+                        data-testid="dataset-detail-synonym-index-box-22"
+                      />
+                    )
                   }}
                 />
               </Box>
@@ -693,7 +925,13 @@ const SynonymTab = () => {
   ]);
 
   return (
-    <Flex flexDirection={'column'} h={'100%'} py={6} px={4}>
+    <Flex
+      flexDirection={'column'}
+      h={'100%'}
+      py={6}
+      px={4}
+      data-testid="dataset-detail-synonym-index-flex-11"
+    >
       {/* 主要内容区域 */}
       <MyBox
         flex={1}
@@ -701,6 +939,7 @@ const SynonymTab = () => {
         bg={'white'}
         borderRadius={'md'}
         borderColor={theme.borders.base}
+        data-testid="dataset-detail-synonym-index-box-1-1"
       >
         {renderNodes.existingFileNode || renderNodes.emptyStateNode}
       </MyBox>

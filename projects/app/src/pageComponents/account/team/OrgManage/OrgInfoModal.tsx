@@ -108,30 +108,48 @@ function OrgInfoModal({
       onClose={onClose}
       title={isEdit ? t('account_team:edit_org_info') : t('account_team:create_org')}
       iconSrc={'modal/edit'}
+      data-testid="account-team-org-manage-org-info-modal-modal-1"
     >
-      <ModalBody flex={1} overflow={'auto'} display={'flex'} flexDirection={'column'} gap={4}>
-        <FormLabel w="80px">{t('user:team.avatar_and_name')}</FormLabel>
-        <HStack>
+      <ModalBody
+        flex={1}
+        overflow={'auto'}
+        display={'flex'}
+        flexDirection={'column'}
+        gap={4}
+        data-testid="account-team-org-manage-org-info-modal-modal-body-1"
+      >
+        <FormLabel w="80px" data-testid="account-team-org-manage-org-info-modal-form-label-1">
+          {t('user:team.avatar_and_name')}
+        </FormLabel>
+        <HStack data-testid="account-team-org-manage-org-info-modal-hstack-1">
           <Avatar
             src={avatar || DEFAULT_ORG_AVATAR}
             onClick={handleAvatarSelectorOpen}
             cursor={'pointer'}
             borderRadius={'md'}
+            data-testid="account-team-org-manage-org-info-modal-avatar-1"
           />
           <Input
             bgColor="myGray.50"
             {...register('name', { required: true })}
             placeholder={t('account_team:org_name')}
+            data-testid="account-team-org-manage-org-info-modal-input-el-1"
           />
         </HStack>
-        <FormLabel w="80px">{t('account_team:org_description')}</FormLabel>
+        <FormLabel w="80px" data-testid="account-team-org-manage-org-info-modal-form-label-2">
+          {t('account_team:org_description')}
+        </FormLabel>
         <Textarea
           bgColor="myGray.50"
           {...register('description')}
           placeholder={t('account_team:org_description')}
+          data-testid="account-team-org-manage-org-info-modal-textarea-el-1"
         />
       </ModalBody>
-      <ModalFooter alignItems="flex-end">
+      <ModalFooter
+        alignItems="flex-end"
+        data-testid="account-team-org-manage-org-info-modal-modal-footer-1"
+      >
         <Button
           isLoading={isLoading}
           onClick={handleSubmit((data) => {
@@ -143,11 +161,12 @@ function OrgInfoModal({
               onCreate(data);
             }
           })}
+          data-testid="account-team-org-manage-org-info-modal-submit-btn"
         >
           {isEdit ? t('common:Save') : t('common:new_create')}
         </Button>
       </ModalFooter>
-      <AvatarUploader />
+      <AvatarUploader data-testid="account-team-org-manage-org-info-modal-avatar-uploader-1" />
     </MyModal>
   );
 }

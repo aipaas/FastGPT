@@ -52,6 +52,7 @@ export const ToolTargetHandle = ({ show, nodeId }: ToolHandleProps) => {
         id={handleId}
         position={Position.Top}
         isConnectableEnd={showHandle}
+        data-testid="app-detail-workflow-components-flow-nodes-render-handle-tool"
       >
         <Box
           className="flow-handle"
@@ -62,6 +63,7 @@ export const ToolTargetHandle = ({ show, nodeId }: ToolHandleProps) => {
           bg={'white'}
           transform={'translate(0,0) rotate(45deg)'}
           pointerEvents={'none'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-handle-13"
         />
       </Handle>
     );
@@ -99,7 +101,11 @@ export const ToolSourceHandle = ({ nodeId }: { nodeId: string }) => {
 
   const Render = useMemo(() => {
     return (
-      <MyTooltip label={t('common:core.workflow.tool.Handle')} shouldWrapChildren={false}>
+      <MyTooltip
+        label={t('common:core.workflow.tool.Handle')}
+        shouldWrapChildren={false}
+        data-testid="app-detail-workflow-components-flow-nodes-render-handle-15"
+      >
         <Handle
           style={{
             borderRadius: '0',
@@ -117,6 +123,7 @@ export const ToolSourceHandle = ({ nodeId }: { nodeId: string }) => {
           id={NodeOutputKeyEnum.selectedTools}
           position={Position.Bottom}
           onConnect={onConnect}
+          data-testid="app-detail-workflow-components-flow-nodes-render-handle-16"
         >
           <Box
             w={size}
@@ -126,6 +133,7 @@ export const ToolSourceHandle = ({ nodeId }: { nodeId: string }) => {
             bg={'white'}
             transform={'translate(0,0) rotate(45deg)'}
             pointerEvents={'none'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-handle-17"
           />
         </Handle>
       </MyTooltip>

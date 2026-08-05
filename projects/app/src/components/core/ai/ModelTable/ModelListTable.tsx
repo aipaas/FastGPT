@@ -192,16 +192,30 @@ const ModelListTable = ({
 
   return (
     <>
-      <TableContainer mt={4} flex={'1 0 0'} h={0} overflowY={'auto'}>
-        <Table>
-          <Thead>
-            <Tr color={'myGray.600'}>
-              <Th fontSize={'xs'} w={showTrainedModelColumns ? '180px' : undefined}>
-                <HStack>
+      <TableContainer
+        mt={4}
+        flex={'1 0 0'}
+        h={0}
+        overflowY={'auto'}
+        data-testid="core-ai-model-table-model-list-table-table-container-1"
+      >
+        <Table data-testid="core-ai-model-table-model-list-table-table-1">
+          <Thead data-testid="core-ai-model-table-model-list-table-thead-1">
+            <Tr color={'myGray.600'} data-testid="core-ai-model-table-model-list-table-tr-1">
+              <Th
+                fontSize={'xs'}
+                w={showTrainedModelColumns ? '180px' : undefined}
+                data-testid="core-ai-model-table-model-list-table-th-1"
+              >
+                <HStack data-testid="core-ai-model-table-model-list-table-hstack-1">
                   {permissionConfig && hasManagePer && (
-                    <Box w="20px" mr={1}>
+                    <Box w="20px" mr={1} data-testid="core-ai-model-table-model-list-table-box-1">
                       {hasSelectableModel && (
-                        <Checkbox isChecked={isSelecteAll} onChange={selectAllTrigger}></Checkbox>
+                        <Checkbox
+                          isChecked={isSelecteAll}
+                          onChange={selectAllTrigger}
+                          data-testid="core-ai-model-table-model-list-table-checkbox-1"
+                        ></Checkbox>
                       )}
                     </Box>
                   )}
@@ -209,13 +223,24 @@ const ModelListTable = ({
                     spacing={1}
                     cursor={'pointer'}
                     onClick={() => setShowModelId(!showModelId)}
+                    data-testid="core-ai-model-table-model-list-table-hstack-2"
                   >
-                    <Box>{showModelId ? t('account:model.model_id') : t('common:model.name')}</Box>
-                    <MyIcon name={'modal/changePer'} w={'1rem'} />
+                    <Box data-testid="core-ai-model-table-model-list-table-box-2">
+                      {showModelId ? t('account:model.model_id') : t('common:model.name')}
+                    </Box>
+                    <MyIcon
+                      name={'modal/changePer'}
+                      w={'1rem'}
+                      data-testid="core-ai-model-table-model-list-table-icon-1"
+                    />
                   </HStack>
                 </HStack>
               </Th>
-              <Th fontSize={'xs'} w={showTrainedModelColumns ? '132px' : undefined}>
+              <Th
+                fontSize={'xs'}
+                w={showTrainedModelColumns ? '132px' : undefined}
+                data-testid="core-ai-model-table-model-list-table-th-2"
+              >
                 <TableHeaderFilter
                   value={modelType || undefined}
                   onChange={(val) => onModelTypeChange((val as ModelTypeEnum) || '')}
@@ -224,6 +249,7 @@ const ModelListTable = ({
                     .map((item) => ({ key: item.value, label: item.label }))}
                   label={t('common:model.model_type')}
                   allLabel={t('common:model.all_type')}
+                  data-testid="core-ai-model-table-model-list-table-tableheaderfilter-tab-1"
                 />
               </Th>
               {showTrainedModelColumns ? (
@@ -234,9 +260,12 @@ const ModelListTable = ({
                     cursor={'pointer'}
                     userSelect={'none'}
                     onClick={() => toggleTrainTimeSort?.()}
+                    data-testid="core-ai-model-table-model-list-table-th-3"
                   >
-                    <HStack spacing={1}>
-                      <Box>{t('account_model:train_detail_train_time')}</Box>
+                    <HStack spacing={1} data-testid="core-ai-model-table-model-list-table-hstack-3">
+                      <Box data-testid="core-ai-model-table-model-list-table-box-3">
+                        {t('account_model:train_detail_train_time')}
+                      </Box>
                       {trainTimeSortOrder ? (
                         <MyIcon
                           name={
@@ -245,6 +274,7 @@ const ModelListTable = ({
                           w={'12px'}
                           cursor={'pointer'}
                           color={'primary.600'}
+                          data-testid="core-ai-model-table-model-list-table-icon-2"
                         />
                       ) : (
                         <MyIcon
@@ -253,19 +283,30 @@ const ModelListTable = ({
                           cursor={'pointer'}
                           color={'myGray.400'}
                           _hover={{ color: 'primary.600' }}
+                          data-testid="core-ai-model-table-model-list-table-icon-3"
                         />
                       )}
                     </HStack>
                   </Th>
-                  <Th fontSize={'xs'} w={'150px'}>
+                  <Th
+                    fontSize={'xs'}
+                    w={'150px'}
+                    data-testid="core-ai-model-table-model-list-table-th-4"
+                  >
                     {t('account_model:train_detail_trainer')}
                   </Th>
-                  <Th fontSize={'xs'} w={'80px'}>
+                  <Th
+                    fontSize={'xs'}
+                    w={'80px'}
+                    data-testid="core-ai-model-table-model-list-table-th-5"
+                  >
                     {t('account_model:train_data')}
                   </Th>
                 </>
               ) : (
-                <Th fontSize={'xs'}>{t('common:model.billing')}</Th>
+                <Th fontSize={'xs'} data-testid="core-ai-model-table-model-list-table-th-6">
+                  {t('common:model.billing')}
+                </Th>
               )}
               {showTrainTaskColumn && (
                 <Th
@@ -273,9 +314,12 @@ const ModelListTable = ({
                   cursor={'pointer'}
                   userSelect={'none'}
                   onClick={toggleTrainTaskCountSort}
+                  data-testid="core-ai-model-table-model-list-table-th-7"
                 >
-                  <HStack spacing={1}>
-                    <Box>{t('account_model:train_task_count')}</Box>
+                  <HStack spacing={1} data-testid="core-ai-model-table-model-list-table-hstack-4">
+                    <Box data-testid="core-ai-model-table-model-list-table-box-4">
+                      {t('account_model:train_task_count')}
+                    </Box>
                     {trainTaskCountSortOrder ? (
                       <MyIcon
                         name={
@@ -286,6 +330,7 @@ const ModelListTable = ({
                         w={'12px'}
                         cursor={'pointer'}
                         color={'primary.600'}
+                        data-testid="core-ai-model-table-model-list-table-icon-4"
                       />
                     ) : (
                       <MyIcon
@@ -294,6 +339,7 @@ const ModelListTable = ({
                         cursor={'pointer'}
                         color={'myGray.400'}
                         _hover={{ color: 'primary.600' }}
+                        data-testid="core-ai-model-table-model-list-table-icon-5"
                       />
                     )}
                   </HStack>
@@ -301,16 +347,24 @@ const ModelListTable = ({
               )}
               {permissionConfig && (
                 <>
-                  <Th fontSize={'xs'}>{t('account:model.creator')}</Th>
-                  <Th fontSize={'xs'}>{t('account:model.permission_label')}</Th>
+                  <Th fontSize={'xs'} data-testid="core-ai-model-table-model-list-table-th-8">
+                    {t('account:model.creator')}
+                  </Th>
+                  <Th fontSize={'xs'} data-testid="core-ai-model-table-model-list-table-th-9">
+                    {t('account:model.permission_label')}
+                  </Th>
                 </>
               )}
-              <Th fontSize={'xs'} w={showTrainedModelColumns ? '240px' : undefined}>
+              <Th
+                fontSize={'xs'}
+                w={showTrainedModelColumns ? '240px' : undefined}
+                data-testid="core-ai-model-table-model-list-table-th-10"
+              >
                 {t('account_model:action')}
               </Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="core-ai-model-table-model-list-table-tbody-1">
             {modelList.map((item) => (
               <ModelTableRow
                 key={item.id}
@@ -327,6 +381,7 @@ const ModelListTable = ({
                 datasetInfo={datasetInfo}
                 showModelId={showModelId}
                 handleCollaboratorError={handleCollaboratorError}
+                data-testid="core-ai-model-table-model-list-table-modeltablerow-tab-1"
               />
             ))}
           </Tbody>
@@ -338,6 +393,7 @@ const ModelListTable = ({
         isOpen={referenceDialog.isOpen}
         references={referenceDialog.references}
         onClose={() => setReferenceDialog({ isOpen: false, references: [] })}
+        data-testid="core-ai-model-table-model-list-table-modelreferencemodal-mod"
       />
     </>
   );
@@ -404,74 +460,108 @@ const ModelTableRow = ({
   }, [showTrainedModelColumns, latestTask, datasetInfo, t]);
 
   return (
-    <Tr _hover={{ bg: 'myGray.50' }}>
-      <Td fontSize={'sm'}>
-        <HStack>
+    <Tr _hover={{ bg: 'myGray.50' }} data-testid="core-ai-model-table-model-list-table-tr-2">
+      <Td fontSize={'sm'} data-testid="core-ai-model-table-model-list-table-td-1">
+        <HStack data-testid="core-ai-model-table-model-list-table-hstack-5">
           {permissionConfig && (
-            <Box w="20px" mr={1}>
+            <Box w="20px" mr={1} data-testid="core-ai-model-table-model-list-table-box-5">
               {item.permission.hasManagePer && (
                 <Checkbox
                   isChecked={isSelected(item)}
                   onChange={() => toggleSelect(item)}
+                  data-testid="core-ai-model-table-model-list-table-checkbox-2"
                 ></Checkbox>
               )}
             </Box>
           )}
-          <Avatar src={item.avatar} w={'1.2rem'} />
+          <Avatar
+            src={item.avatar}
+            w={'1.2rem'}
+            data-testid="core-ai-model-table-model-list-table-avatar-1"
+          />
           <CopyBox
             value={showModelId ? item.id : item.name}
             color={'myGray.900'}
             fontWeight={'500'}
+            data-testid="core-ai-model-table-model-list-table-copybox-box-1"
           >
             {showModelId ? item.id : item.name}
           </CopyBox>
         </HStack>
       </Td>
-      <Td>
-        <MyTag colorSchema={item.tagColor as any}>{item.typeLabel}</MyTag>
+      <Td data-testid="core-ai-model-table-model-list-table-td-2">
+        <MyTag
+          colorSchema={item.tagColor as any}
+          data-testid="core-ai-model-table-model-list-table-tag-1"
+        >
+          {item.typeLabel}
+        </MyTag>
       </Td>
       {showTrainedModelColumns ? (
         <>
-          <Td fontSize={'sm'} color={'myGray.700'}>
+          <Td
+            fontSize={'sm'}
+            color={'myGray.700'}
+            data-testid="core-ai-model-table-model-list-table-td-3"
+          >
             {latestTask?.createTime ? formatTime2YMDHMS(latestTask.createTime) : '-'}
           </Td>
-          <Td fontSize={'sm'} color={'myGray.700'}>
+          <Td
+            fontSize={'sm'}
+            color={'myGray.700'}
+            data-testid="core-ai-model-table-model-list-table-td-4"
+          >
             {latestTask?.creatorName || '-'}
           </Td>
-          <Td fontSize={'sm'}>
-            <EllipsisTooltip label={trainDatasetDisplay} color={'myGray.700'} />
+          <Td fontSize={'sm'} data-testid="core-ai-model-table-model-list-table-td-5">
+            <EllipsisTooltip
+              label={trainDatasetDisplay}
+              color={'myGray.700'}
+              data-testid="core-ai-model-table-model-list-table-ellipsistooltip-el-1"
+            />
           </Td>
         </>
       ) : (
-        <Td fontSize={'sm'}>{item.priceLabel}</Td>
+        <Td fontSize={'sm'} data-testid="core-ai-model-table-model-list-table-td-6">
+          {item.priceLabel}
+        </Td>
       )}
       {showTrainTaskColumn && (
         <Td
           fontSize={'sm'}
           cursor={trainTaskCount > 0 && item.trainableModelType ? 'pointer' : 'default'}
           onClick={onClickTrainTaskCell}
+          data-testid="core-ai-model-table-model-list-table-td-7"
         >
           {trainTaskCount > 0 ? (
-            <HStack spacing={1}>
+            <HStack spacing={1} data-testid="core-ai-model-table-model-list-table-hstack-6">
               <Box
                 color={'blue.500'}
                 _hover={item.trainableModelType ? { textDecoration: 'underline' } : undefined}
+                data-testid="core-ai-model-table-model-list-table-box-6"
               >
                 {trainTaskCount}
               </Box>
               {showErrorTask && (
-                <MyTooltip label={t('account_model:has_error_train_task')}>
+                <MyTooltip
+                  label={t('account_model:has_error_train_task')}
+                  data-testid="core-ai-model-table-model-list-table-tooltip-1"
+                >
                   <MyIcon
                     name={'infoRounded'}
                     w={'16px'}
                     h={'16px'}
                     color={'red.500'}
                     cursor={'pointer'}
+                    data-testid="core-ai-model-table-model-list-table-icon-6"
                   />
                 </MyTooltip>
               )}
               {showRunningTask && (
-                <MyTooltip label={t('account_model:has_running_train_task')}>
+                <MyTooltip
+                  label={t('account_model:has_running_train_task')}
+                  data-testid="core-ai-model-table-model-list-table-tooltip-2"
+                >
                   <Box
                     cursor={'pointer'}
                     display={'flex'}
@@ -488,29 +578,41 @@ const ModelTableRow = ({
                       },
                       animation: 'modelTrainTaskSpin 1s linear infinite'
                     }}
+                    data-testid="core-ai-model-table-model-list-table-box-7"
                   >
                     <MyIcon
                       name={'common/running'}
                       w={'16px'}
                       h={'16px'}
                       transform={'scaleX(-1)'}
+                      data-testid="core-ai-model-table-model-list-table-icon-7"
                     />
                   </Box>
                 </MyTooltip>
               )}
             </HStack>
           ) : (
-            <Box color={'myGray.500'}>-</Box>
+            <Box color={'myGray.500'} data-testid="core-ai-model-table-model-list-table-box-8">
+              -
+            </Box>
           )}
         </Td>
       )}
       {permissionConfig && (
         <>
-          <Td fontSize={'sm'} color={'myGray.700'}>
+          <Td
+            fontSize={'sm'}
+            color={'myGray.700'}
+            data-testid="core-ai-model-table-model-list-table-td-8"
+          >
             {item.sourceMember?.name || (item.isCustom ? '-' : 'System')}
           </Td>
-          <Td fontSize={'sm'}>
-            <MyTag type="borderFill" colorSchema={item.isShared ? 'blue' : 'gray'}>
+          <Td fontSize={'sm'} data-testid="core-ai-model-table-model-list-table-td-9">
+            <MyTag
+              type="borderFill"
+              colorSchema={item.isShared ? 'blue' : 'gray'}
+              data-testid="core-ai-model-table-model-list-table-tag-2"
+            >
               {item.isShared
                 ? t('account:model.permission_public')
                 : t('account:model.permission_private')}
@@ -518,7 +620,7 @@ const ModelTableRow = ({
           </Td>
         </>
       )}
-      <Td fontSize={'sm'}>
+      <Td fontSize={'sm'} data-testid="core-ai-model-table-model-list-table-td-10">
         <ModelTableActionCell
           item={item}
           tabType={tabType}
@@ -528,6 +630,7 @@ const ModelTableRow = ({
           userPermission={userPermission}
           handleOpenTrainDrawer={handleOpenTrainDrawer}
           handleCollaboratorError={handleCollaboratorError}
+          data-testid="core-ai-model-table-model-list-table-modeltableactioncell-ta"
         />
       </Td>
     </Tr>
@@ -558,13 +661,14 @@ const ModelTableActionCell = ({
       variant={'whiteBase'}
       fontSize={'12px'}
       onClick={() => handleOpenTrainDrawer(item.trainableModelType!, item.id, item.model)}
+      data-testid="core-ai-model-table-model-list-table-btn-1"
     >
       {t('account_model:train')}
     </Button>
   ) : null;
 
   return (
-    <HStack spacing={2}>
+    <HStack spacing={2} data-testid="core-ai-model-table-model-list-table-hstack-7">
       {showPermissionButton && (
         <LazyCollaboratorProvider
           selectedHint={item.isShared ? t('account_model:model_permission_public_hint') : undefined}
@@ -594,16 +698,28 @@ const ModelTableActionCell = ({
           }}
           refetchResource={() => clientInitData()}
           permission={userPermission}
+          data-testid="core-ai-model-table-model-list-table-lazycollaboratorprovide"
         >
           {({ onOpenManageModal }) => (
-            <Button size={'sm'} variant={'whiteBase'} fontSize={'12px'} onClick={onOpenManageModal}>
+            <Button
+              size={'sm'}
+              variant={'whiteBase'}
+              fontSize={'12px'}
+              onClick={onOpenManageModal}
+              data-testid="core-ai-model-table-model-list-table-open-manage-modal-btn"
+            >
               {t('common:permission.Permission')}
             </Button>
           )}
         </LazyCollaboratorProvider>
       )}
       {showTrainButton && (
-        <MyTooltip label={t('account_model:base_model_train_tip')}>{trainButton}</MyTooltip>
+        <MyTooltip
+          label={t('account_model:base_model_train_tip')}
+          data-testid="core-ai-model-table-model-list-table-tooltip-3"
+        >
+          {trainButton}
+        </MyTooltip>
       )}
     </HStack>
   );

@@ -84,26 +84,66 @@ const EditFieldModal = ({
   );
 
   return (
-    <MyModal isOpen iconSrc="modal/edit" title={t('workflow:tool_field')} onClose={onClose}>
-      <ModalBody>
-        <Flex alignItems={'center'} mb={5}>
-          <Box flex={'0 0 80px'}>{t('common:Required_input')}</Box>
-          <Switch {...register('required')} />
+    <MyModal
+      isOpen
+      iconSrc="modal/edit"
+      title={t('workflow:tool_field')}
+      onClose={onClose}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-tool"
+    >
+      <ModalBody data-testid="app-detail-workflow-components-flow-nodes-render-render-240">
+        <Flex
+          alignItems={'center'}
+          mb={5}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-243"
+        >
+          <Box
+            flex={'0 0 80px'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-246"
+          >
+            {t('common:Required_input')}
+          </Box>
+          <Switch
+            {...register('required')}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-249"
+          />
         </Flex>
-        <Flex alignItems={'center'} mb={5}>
-          <Box flex={'0 0 80px'}>{t('common:core.module.Data Type')}</Box>
-          <Box flex={'1 0 0'}>
+        <Flex
+          alignItems={'center'}
+          mb={5}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-252"
+        >
+          <Box
+            flex={'0 0 80px'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-255"
+          >
+            {t('common:core.module.Data Type')}
+          </Box>
+          <Box
+            flex={'1 0 0'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-258"
+          >
             <MySelect
               list={toolValueTypeList}
               value={valueType}
               onChange={(e: any) => {
                 setValue('valueType', e);
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-261"
             />
           </Box>
         </Flex>
-        <Flex alignItems={'center'} mb={5}>
-          <Box flex={'0 0 80px'}>{t('common:core.module.Field Name')}</Box>
+        <Flex
+          alignItems={'center'}
+          mb={5}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-264"
+        >
+          <Box
+            flex={'0 0 80px'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-267"
+          >
+            {t('common:core.module.Field Name')}
+          </Box>
           <Input
             bg={'myGray.50'}
             {...register('key', {
@@ -113,24 +153,39 @@ const EditFieldModal = ({
                 message: t('common:info.felid_message')
               }
             })}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-270"
           />
         </Flex>
-        <Box mb={5}>
-          <Box flex={'0 0 80px'}>{t('common:core.module.Field Description')}</Box>
+        <Box mb={5} data-testid="app-detail-workflow-components-flow-nodes-render-render-273">
+          <Box
+            flex={'0 0 80px'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-276"
+          >
+            {t('common:core.module.Field Description')}
+          </Box>
           <Textarea
             bg={'myGray.50'}
             rows={5}
             {...register('toolDescription', {
               required: true
             })}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-279"
           />
         </Box>
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={2} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-workflow-components-flow-nodes-render-render-282">
+        <Button
+          variant={'whiteBase'}
+          mr={2}
+          onClick={onClose}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-285"
+        >
           {t('common:Close')}
         </Button>
-        <Button onClick={handleSubmit((data) => onclickSubmit(data), onclickSubmitError)}>
+        <Button
+          onClick={handleSubmit((data) => onclickSubmit(data), onclickSubmitError)}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-288"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

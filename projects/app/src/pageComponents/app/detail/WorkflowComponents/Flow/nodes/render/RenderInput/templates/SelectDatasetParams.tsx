@@ -269,28 +269,54 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
   const Render = useMemo(() => {
     return (
       <>
-        <Flex alignItems="center" justifyContent="space-between" mb={2} fontWeight={'medium'}>
-          <FormLabel w="96px" color={'myGray.600'}>
+        <Flex
+          alignItems="center"
+          justifyContent="space-between"
+          mb={2}
+          fontWeight={'medium'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-110"
+        >
+          <FormLabel
+            w="96px"
+            color={'myGray.600'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-111"
+          >
             {t('app:retrieval_mode')}
             <QuestionTip
               ml={1}
               label={
-                <Box lineHeight={'24px'} fontSize={'12px'}>
-                  <Box>
-                    <span style={{ fontWeight: 600 }}>{t('app:retrieval_mode_single_title')}</span>
-                    <span>{t('app:retrieval_mode_single_desc')}</span>
+                <Box
+                  lineHeight={'24px'}
+                  fontSize={'12px'}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-112"
+                >
+                  <Box data-testid="app-detail-workflow-components-flow-nodes-render-render-113">
+                    <span
+                      style={{ fontWeight: 600 }}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-span-single-title"
+                    >
+                      {t('app:retrieval_mode_single_title')}
+                    </span>
+                    <span data-testid="app-detail-workflow-components-flow-nodes-render-render-span-single-desc">
+                      {t('app:retrieval_mode_single_desc')}
+                    </span>
                   </Box>
-                  <Box>
-                    <span style={{ fontWeight: 600 }}>
+                  <Box data-testid="app-detail-workflow-components-flow-nodes-render-render-114">
+                    <span
+                      style={{ fontWeight: 600 }}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-span-multiple-title"
+                    >
                       {t('app:retrieval_mode_multiple_title')}
                     </span>
-                    <span>{t('app:retrieval_mode_multiple_desc')}</span>
+                    <span data-testid="app-detail-workflow-components-flow-nodes-render-render-115">
+                      {t('app:retrieval_mode_multiple_desc')}
+                    </span>
                   </Box>
                 </Box>
               }
             />
           </FormLabel>
-          <Box flex="1">
+          <Box flex="1" data-testid="app-detail-workflow-components-flow-nodes-render-render-116">
             <RetrievalModeSelector
               value={retrievalMode}
               onChange={(mode) => {
@@ -343,32 +369,59 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
                   }
                 }
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-117"
             />
           </Box>
         </Flex>
 
         {/* 内联表单 / 参数配置入口 */}
-        <Box>
+        <Box data-testid="app-detail-workflow-components-flow-nodes-render-render-118">
           {retrievalMode === DatasetRetrievalModeEnum.standard && showDatasetSearchParams ? (
             /* 标准检索 + 开关开启: 参数配置入口 */
-            <Flex alignItems="center" justifyContent="space-between" mb={2} fontWeight={'medium'}>
-              <FormLabel w="96px" color={'myGray.600'}>
+            <Flex
+              alignItems="center"
+              justifyContent="space-between"
+              mb={2}
+              fontWeight={'medium'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-119"
+            >
+              <FormLabel
+                w="96px"
+                color={'myGray.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-120"
+              >
                 {t('app:Params_config')}
               </FormLabel>
-              <Box flex="1" display="flex" alignItems="center">
+              <Box
+                flex="1"
+                display="flex"
+                alignItems="center"
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-121"
+              >
                 <MyIcon
                   name="common/settingLight"
                   w="16px"
                   cursor="pointer"
                   onClick={onOpenDatasetParamsModal}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-122"
                 />
               </Box>
             </Flex>
           ) : (
             <>
               {/* AI 模型 */}
-              <Flex alignItems="center" justifyContent="space-between" mb={2} fontWeight={'medium'}>
-                <FormLabel w="96px" color={'myGray.600'}>
+              <Flex
+                alignItems="center"
+                justifyContent="space-between"
+                mb={2}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-123"
+              >
+                <FormLabel
+                  w="96px"
+                  color={'myGray.600'}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-124"
+                >
                   {t('app:smart_customer_service_ai_model')}
                   <QuestionTip
                     ml={1}
@@ -377,9 +430,13 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
                         ? t('app:smart_customer_service_ai_model_tip_agentic')
                         : t('app:smart_customer_service_ai_model_tip_standard')
                     }
+                    data-testid="app-detail-workflow-components-flow-nodes-render-render-125"
                   />
                 </FormLabel>
-                <Box flex="1">
+                <Box
+                  flex="1"
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-126"
+                >
                   <SelectAiModel
                     fontSize="12px"
                     fontWeight="normal"
@@ -405,22 +462,37 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
                         updateNodeInput(NodeInputKeyEnum.generateSqlModelId, val);
                       }
                     }}
+                    data-testid="app-detail-workflow-components-flow-nodes-render-render-127"
                   />
                 </Box>
               </Flex>
 
               {/* 向量模型 */}
-              <Flex alignItems="center" justifyContent="space-between" mb={2} fontWeight={'medium'}>
-                <FormLabel w="96px" color={'myGray.600'}>
+              <Flex
+                alignItems="center"
+                justifyContent="space-between"
+                mb={2}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-128"
+              >
+                <FormLabel
+                  w="96px"
+                  color={'myGray.600'}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-129"
+                >
                   {t('common:core.ai.model.Vector Model')}
                   {retrievalMode === DatasetRetrievalModeEnum.agentic && (
                     <QuestionTip
                       ml={1}
                       label={t('app:smart_customer_service_embedding_model_tip')}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-130"
                     />
                   )}
                 </FormLabel>
-                <Box flex="1">
+                <Box
+                  flex="1"
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-131"
+                >
                   <SelectAiModel
                     width="100%"
                     fontSize="12px"
@@ -439,16 +511,30 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
                       }
                       updateNodeInput(NodeInputKeyEnum.datasetSearchEmbeddingModelId, val);
                     }}
+                    data-testid="app-detail-workflow-components-flow-nodes-render-render-132"
                   />
                 </Box>
               </Flex>
 
               {/* 重排模型 */}
-              <Flex alignItems="center" justifyContent="space-between" mb={2} fontWeight={'medium'}>
-                <FormLabel w="96px" color={'myGray.600'}>
+              <Flex
+                alignItems="center"
+                justifyContent="space-between"
+                mb={2}
+                fontWeight={'medium'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-133"
+              >
+                <FormLabel
+                  w="96px"
+                  color={'myGray.600'}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-134"
+                >
                   {t('app:smart_customer_service_rerank_model')}
                 </FormLabel>
-                <Box flex="1">
+                <Box
+                  flex="1"
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-135"
+                >
                   <SelectAiModel
                     width="100%"
                     fontSize="12px"
@@ -471,6 +557,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
                         updateNodeInput(NodeInputKeyEnum.datasetSearchRerankModelId, val);
                       }
                     }}
+                    data-testid="app-detail-workflow-components-flow-nodes-render-render-136"
                   />
                 </Box>
               </Flex>
@@ -479,10 +566,23 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
 
           {/* 问题改写 */}
           {retrievalMode === DatasetRetrievalModeEnum.standard && !showDatasetSearchParams && (
-            <Flex alignItems="center" mb={2} fontWeight={'medium'}>
-              <FormLabel w="96px" color={'myGray.600'}>
+            <Flex
+              alignItems="center"
+              mb={2}
+              fontWeight={'medium'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-137"
+            >
+              <FormLabel
+                w="96px"
+                color={'myGray.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-138"
+              >
                 {t('common:core.module.template.Query extension')}
-                <QuestionTip ml={1} label={t('common:core.dataset.Query extension intro')} />
+                <QuestionTip
+                  ml={1}
+                  label={t('common:core.dataset.Query extension intro')}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-139"
+                />
               </FormLabel>
               <Switch
                 ml={2}
@@ -492,16 +592,30 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
                   setData((prev) => ({ ...prev, datasetSearchUsingExtensionQuery: checked }));
                   updateNodeInput(NodeInputKeyEnum.datasetSearchUsingExtensionQuery, checked);
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-140"
               />
             </Flex>
           )}
 
           {/* 输出思考过程 —— 仅多轮智能检索 */}
           {retrievalMode === DatasetRetrievalModeEnum.agentic && (
-            <Flex alignItems="center" mb={2} fontWeight={'medium'}>
-              <FormLabel w="96px" color={'myGray.600'}>
+            <Flex
+              alignItems="center"
+              mb={2}
+              fontWeight={'medium'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-141"
+            >
+              <FormLabel
+                w="96px"
+                color={'myGray.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-142"
+              >
                 {t('app:retrieval_output_thinking')}
-                <QuestionTip ml={1} label={t('app:retrieval_output_thinking_tooltip')} />
+                <QuestionTip
+                  ml={1}
+                  label={t('app:retrieval_output_thinking_tooltip')}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-143"
+                />
               </FormLabel>
               <Switch
                 ml={2}
@@ -513,6 +627,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
                   }));
                   updateNodeInput(NodeInputKeyEnum.datasetAgenticSearchReasoning, e.target.checked);
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-144"
               />
             </Flex>
           )}
@@ -571,6 +686,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
               });
             }
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-145"
         />
       )}
     </>

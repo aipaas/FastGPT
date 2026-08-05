@@ -237,11 +237,18 @@ const CreateAppsPage = () => {
   );
 
   return (
-    <Box h={'100vh'} overflow={'hidden'}>
-      <Flex px={2} py={3} bg={'myGray.25'}>
+    <Box h={'100vh'} overflow={'hidden'} data-testid="dashboard-create-index-box-1">
+      <Flex px={2} py={3} bg={'myGray.25'} data-testid="dashboard-create-index-flex-1">
         <Button
           variant={'transparentBase'}
-          leftIcon={<MyIcon name={'common/backLight'} w={4} color={'myGray.600'} />}
+          leftIcon={
+            <MyIcon
+              name={'common/backLight'}
+              w={4}
+              color={'myGray.600'}
+              data-testid="dashboard-create-index-icon-1"
+            />
+          }
           onClick={() =>
             router.replace(
               ToolTypeList.includes(appType as CreateAppType)
@@ -250,11 +257,19 @@ const CreateAppsPage = () => {
             )
           }
           fontSize={'20px'}
+          data-testid="dashboard-create-index-btn-1"
         >
           {t('common:Create') + (isToolType ? t('app:type.Tool') : ' Agent')}
         </Button>
       </Flex>
-      <Flex bg={'white'} flex={1} gap={7} p={6} h={'calc(100vh - 60px)'}>
+      <Flex
+        bg={'white'}
+        flex={1}
+        gap={7}
+        p={6}
+        h={'calc(100vh - 60px)'}
+        data-testid="dashboard-create-index-flex-2"
+      >
         <Flex
           flex={1}
           p={6}
@@ -280,12 +295,23 @@ const CreateAppsPage = () => {
               background: 'rgba(0, 0, 0, 0.15)'
             }
           }}
+          data-testid="dashboard-create-index-flex-3"
         >
-          <Box mb={5} borderBottom={'1px solid'} borderColor={'myGray.200'}>
-            <Box color={'myGray.900'} fontWeight={'medium'} mb={2.5}>
+          <Box
+            mb={5}
+            borderBottom={'1px solid'}
+            borderColor={'myGray.200'}
+            data-testid="dashboard-create-index-box-2"
+          >
+            <Box
+              color={'myGray.900'}
+              fontWeight={'medium'}
+              mb={2.5}
+              data-testid="dashboard-create-index-box-3"
+            >
               {(isToolType ? t('app:type.Tool') : 'Agent ') + t('common:support.standard.type')}
             </Box>
-            <SimpleGrid columns={3} gap={2.5} pb={5}>
+            <SimpleGrid columns={3} gap={2.5} pb={5} data-testid="dashboard-create-index-grid-1">
               {Object.values(createAppTypeMap)
                 .filter((option) =>
                   isToolType
@@ -304,16 +330,26 @@ const CreateAppsPage = () => {
                       );
                     }}
                     option={option}
+                    data-testid="dashboard-create-index-apptypecard-card-1"
                   />
                 ))}
             </SimpleGrid>
           </Box>
-          <Box mb={5}>
-            <Box color={'myGray.900'} fontWeight={'medium'} mb={2.5} letterSpacing={'0.15px'}>
+          <Box mb={5} data-testid="dashboard-create-index-box-4">
+            <Box
+              color={'myGray.900'}
+              fontWeight={'medium'}
+              mb={2.5}
+              letterSpacing={'0.15px'}
+              data-testid="dashboard-create-index-box-5"
+            >
               {t('common:app_icon_and_name')}
             </Box>
-            <Flex alignItems={'center'}>
-              <MyTooltip label={t('common:set_avatar')}>
+            <Flex alignItems={'center'} data-testid="dashboard-create-index-flex-4">
+              <MyTooltip
+                label={t('common:set_avatar')}
+                data-testid="dashboard-create-index-tooltip-1"
+              >
                 <Flex
                   borderRadius={'6px'}
                   w={10}
@@ -323,12 +359,14 @@ const CreateAppsPage = () => {
                   justifyContent={'center'}
                   alignItems={'center'}
                   mr={2.5}
+                  data-testid="dashboard-create-index-flex-5"
                 >
                   <Avatar
                     src={avatar}
                     borderRadius={'4.667px'}
                     cursor={'pointer'}
                     onClick={handleAvatarSelectorOpen}
+                    data-testid="dashboard-create-index-avatar-1"
                   />
                 </Flex>
               </MyTooltip>
@@ -338,12 +376,14 @@ const CreateAppsPage = () => {
                 mr={selectedAppType !== AppTypeEnum.mcpToolSet ? 3 : 0}
                 placeholder={t('app:unnamed_app')}
                 {...register('name')}
+                data-testid="dashboard-create-index-input-el-1"
               />
               {selectedAppType !== AppTypeEnum.mcpToolSet && (
                 <Button
                   isLoading={isCreating}
                   onClick={handleSubmit((data) => onClickCreate(data))}
                   h={'34px'}
+                  data-testid="dashboard-create-index-submit-btn"
                 >
                   {t('common:Create')}
                 </Button>
@@ -351,9 +391,18 @@ const CreateAppsPage = () => {
             </Flex>
           </Box>
           {selectedAppType === AppTypeEnum.workflow && (
-            <Box mb={5}>
-              <Flex justifyContent={'space-between'} alignItems={'center'} mb={2.5}>
-                <Box color={'myGray.900'} fontWeight={'medium'}>
+            <Box mb={5} data-testid="dashboard-create-index-box-6">
+              <Flex
+                justifyContent={'space-between'}
+                alignItems={'center'}
+                mb={2.5}
+                data-testid="dashboard-create-index-flex-6"
+              >
+                <Box
+                  color={'myGray.900'}
+                  fontWeight={'medium'}
+                  data-testid="dashboard-create-index-box-7"
+                >
                   智能生成
                 </Box>
                 <Button
@@ -362,17 +411,19 @@ const CreateAppsPage = () => {
                   isLoading={isCreatingSmartWorkflow}
                   isDisabled={!workflowGenerationRequirement?.trim() || !copilotModel}
                   onClick={handleSubmit((data) => onClickSmartGenerate(data))}
+                  data-testid="dashboard-create-index-submit-btn-1"
                 >
                   确认生成
                 </Button>
               </Flex>
               {modelList.length > 0 && (
-                <Box mb={2.5}>
+                <Box mb={2.5} data-testid="dashboard-create-index-box-8">
                   <AIModelSelector
                     w={'100%'}
                     value={copilotModel}
                     list={modelList}
                     onChange={setCopilotModel}
+                    data-testid="dashboard-create-index-model-selector-1"
                   />
                 </Box>
               )}
@@ -384,21 +435,35 @@ const CreateAppsPage = () => {
                   '业务背景：请描述业务场景、服务对象、已有系统或数据来源。\n\n核心流程：请描述用户从发起请求到完成业务目标的主要步骤。\n\n要求：请描述节点、分支、工具等要求。'
                 }
                 {...register('workflowGenerationRequirement')}
+                data-testid="dashboard-create-index-textarea-el-1"
               />
             </Box>
           )}
           {templateData?.list && templateData.list.length > 0 && (
-            <Box>
-              <Flex justifyContent={'space-between'} mb={2.5}>
-                <Box color={'myGray.900'} fontWeight={'medium'}>
+            <Box data-testid="dashboard-create-index-box-9">
+              <Flex
+                justifyContent={'space-between'}
+                mb={2.5}
+                data-testid="dashboard-create-index-flex-7"
+              >
+                <Box
+                  color={'myGray.900'}
+                  fontWeight={'medium'}
+                  data-testid="dashboard-create-index-box-10"
+                >
                   {t('app:create_by_template')}
                 </Box>
                 <Flex
                   alignItems={'center'}
                   cursor={'pointer'}
                   onClick={() => router.push('/dashboard/templateMarket')}
+                  data-testid="dashboard-create-index-flex-8"
                 >
-                  <Box fontSize={'mini'} fontWeight={'medium'}>
+                  <Box
+                    fontSize={'mini'}
+                    fontWeight={'medium'}
+                    data-testid="dashboard-create-index-box-11"
+                  >
                     {t('common:template_market')}
                   </Box>
                   <MyIcon
@@ -406,11 +471,19 @@ const CreateAppsPage = () => {
                     w={'14px'}
                     h={'14px'}
                     color={'myGray.500'}
+                    data-testid="dashboard-create-index-icon-2"
                   />
                 </Flex>
               </Flex>
-              <Fade in={!isLoadingTemplates && templateData?.list && templateData.list.length > 0}>
-                <SimpleGrid columns={[1, 3]} gridGap={2.5}>
+              <Fade
+                in={!isLoadingTemplates && templateData?.list && templateData.list.length > 0}
+                data-testid="dashboard-create-index-fade-el-1"
+              >
+                <SimpleGrid
+                  columns={[1, 3]}
+                  gridGap={2.5}
+                  data-testid="dashboard-create-index-grid-2"
+                >
                   {templateData.list.map((item) => (
                     <MyBox
                       key={item.templateId}
@@ -431,6 +504,7 @@ const CreateAppsPage = () => {
                           handleSubmit((data) => onClickCreate(data, item.templateId))();
                         }
                       }}
+                      data-testid="dashboard-create-index-box-1-1"
                     >
                       <Box
                         position={'relative'}
@@ -438,6 +512,7 @@ const CreateAppsPage = () => {
                         borderRadius={'12px'}
                         overflow={'hidden'}
                         mb={2}
+                        data-testid="dashboard-create-index-box-12"
                       >
                         <Avatar
                           src={item.avatar}
@@ -448,6 +523,7 @@ const CreateAppsPage = () => {
                           transform={'translate(0, -50%)'}
                           filter={'blur(20px)'}
                           zIndex={0}
+                          data-testid="dashboard-create-index-avatar-2"
                         />
                         <Box
                           position={'absolute'}
@@ -460,6 +536,7 @@ const CreateAppsPage = () => {
                             'linear-gradient(180deg, rgba(51, 51, 51, 0.00) 50%, #333 131.5%)'
                           }
                           zIndex={1}
+                          data-testid="dashboard-create-index-box-13"
                         />
 
                         <Box
@@ -468,13 +545,28 @@ const CreateAppsPage = () => {
                           left={'50%'}
                           transform={'translate(-50%, -50%)'}
                           zIndex={2}
+                          data-testid="dashboard-create-index-box-14"
                         >
-                          <Avatar src={item.avatar} w={6} borderRadius={'4px'} />
+                          <Avatar
+                            src={item.avatar}
+                            w={6}
+                            borderRadius={'4px'}
+                            data-testid="dashboard-create-index-avatar-3"
+                          />
                         </Box>
                       </Box>
 
-                      <Box color={'myGray.900'}>{t(item.name as any)}</Box>
-                      <Box fontSize={'mini'} color={'myGray.500'} flex={1} noOfLines={2} mt={1}>
+                      <Box color={'myGray.900'} data-testid="dashboard-create-index-box-15">
+                        {t(item.name as any)}
+                      </Box>
+                      <Box
+                        fontSize={'mini'}
+                        color={'myGray.500'}
+                        flex={1}
+                        noOfLines={2}
+                        mt={1}
+                        data-testid="dashboard-create-index-box-16"
+                      >
                         {t(item.intro as any)}
                       </Box>
                     </MyBox>
@@ -487,21 +579,27 @@ const CreateAppsPage = () => {
           {/* mcp */}
           {selectedAppType === AppTypeEnum.mcpToolSet && (
             <>
-              <Box mb={5}>
+              <Box mb={5} data-testid="dashboard-create-index-box-17">
                 <HeaderAuthForm
                   headerSecretValue={mcpHeaderSecret || {}}
                   onChange={(data) => {
                     setValue('mcpHeaderSecret', data);
                   }}
                   bg={'white'}
+                  data-testid="dashboard-create-index-headerauthform-form-1"
                 />
               </Box>
 
-              <Box mb={5}>
-                <Box color={'myGray.900'} fontWeight={'medium'} mb={2.5}>
+              <Box mb={5} data-testid="dashboard-create-index-box-18">
+                <Box
+                  color={'myGray.900'}
+                  fontWeight={'medium'}
+                  mb={2.5}
+                  data-testid="dashboard-create-index-box-19"
+                >
                   {t('app:MCP_tools_url')}
                 </Box>
-                <Flex alignItems={'center'} gap={2}>
+                <Flex alignItems={'center'} gap={2} data-testid="dashboard-create-index-flex-9">
                   <Input
                     flex={1}
                     h={8}
@@ -509,6 +607,7 @@ const CreateAppsPage = () => {
                     {...register('mcpUrl', {
                       required: t('app:MCP_tools_url_is_empty')
                     })}
+                    data-testid="dashboard-create-index-input-el-2"
                   />
                   <Button
                     size={'sm'}
@@ -522,14 +621,20 @@ const CreateAppsPage = () => {
                         headerSecret
                       });
                     }}
+                    data-testid="dashboard-create-index-btn-2"
                   >
                     {t('common:Parse')}
                   </Button>
                 </Flex>
               </Box>
 
-              <Box mb={5}>
-                <Box color={'myGray.900'} fontWeight={'medium'} mb={2.5}>
+              <Box mb={5} data-testid="dashboard-create-index-box-20">
+                <Box
+                  color={'myGray.900'}
+                  fontWeight={'medium'}
+                  mb={2.5}
+                  data-testid="dashboard-create-index-box-21"
+                >
                   {t('app:MCP_tools_list')}
                 </Box>
                 <Box
@@ -537,22 +642,42 @@ const CreateAppsPage = () => {
                   overflow={'hidden'}
                   borderWidth={'1px'}
                   position={'relative'}
+                  data-testid="dashboard-create-index-box-22"
                 >
-                  <TableContainer maxH={360} minH={200} overflowY={'auto'}>
-                    <Table bg={'white'}>
-                      <Thead bg={'myGray.50'}>
-                        <Tr>
-                          <Th fontSize={'mini'} py={0} h={'34px'}>
+                  <TableContainer
+                    maxH={360}
+                    minH={200}
+                    overflowY={'auto'}
+                    data-testid="dashboard-create-index-table-container-1"
+                  >
+                    <Table bg={'white'} data-testid="dashboard-create-index-table-1">
+                      <Thead bg={'myGray.50'} data-testid="dashboard-create-index-thead-1">
+                        <Tr data-testid="dashboard-create-index-tr-1">
+                          <Th
+                            fontSize={'mini'}
+                            py={0}
+                            h={'34px'}
+                            data-testid="dashboard-create-index-th-1"
+                          >
                             {t('common:Name')}
                           </Th>
-                          <Th fontSize={'mini'} py={0} h={'34px'}>
+                          <Th
+                            fontSize={'mini'}
+                            py={0}
+                            h={'34px'}
+                            data-testid="dashboard-create-index-th-2"
+                          >
                             {t('common:plugin.Description')}
                           </Th>
                         </Tr>
                       </Thead>
-                      <Tbody>
+                      <Tbody data-testid="dashboard-create-index-tbody-1">
                         {(mcpToolList || []).map((item: McpToolConfigType) => (
-                          <Tr key={item.name} height={'28px'}>
+                          <Tr
+                            key={item.name}
+                            height={'28px'}
+                            data-testid="dashboard-create-index-tr-2"
+                          >
                             <Td
                               fontSize={'mini'}
                               color={'myGray.900'}
@@ -562,6 +687,7 @@ const CreateAppsPage = () => {
                               overflow={'hidden'}
                               textOverflow={'ellipsis'}
                               whiteSpace={'nowrap'}
+                              data-testid="dashboard-create-index-td-1"
                             >
                               {item.name}
                             </Td>
@@ -574,6 +700,7 @@ const CreateAppsPage = () => {
                               overflow={'hidden'}
                               textOverflow={'ellipsis'}
                               whiteSpace={'nowrap'}
+                              data-testid="dashboard-create-index-td-2"
                             >
                               {item.description}
                             </Td>
@@ -592,18 +719,20 @@ const CreateAppsPage = () => {
                       fontSize={'mini'}
                       color={'myGray.500'}
                       bg={'white'}
+                      data-testid="dashboard-create-index-center-1"
                     >
                       {t('app:no_mcp_tools_list')}
                     </Center>
                   )}
                 </Box>
               </Box>
-              <Flex justifyContent={'end'}>
+              <Flex justifyContent={'end'} data-testid="dashboard-create-index-flex-10">
                 <Button
                   isLoading={isCreating}
                   isDisabled={!mcpToolList || mcpToolList.length === 0}
                   onClick={handleSubmit((data) => onClickCreate(data))}
                   w={20}
+                  data-testid="dashboard-create-index-submit-btn-2"
                 >
                   {t('common:Create')}
                 </Button>
@@ -613,14 +742,33 @@ const CreateAppsPage = () => {
           {/* http */}
           {selectedAppType === AppTypeEnum.httpToolSet && (
             <>
-              <Box mb={5}>
-                <Flex alignItems={'center'} mb={2.5}>
-                  <Box color={'myGray.900'} fontWeight={'medium'}>
+              <Box mb={5} data-testid="dashboard-create-index-box-23">
+                <Flex alignItems={'center'} mb={2.5} data-testid="dashboard-create-index-flex-11">
+                  <Box
+                    color={'myGray.900'}
+                    fontWeight={'medium'}
+                    data-testid="dashboard-create-index-box-24"
+                  >
                     {t('app:HTTPTools_Create_Type')}
                   </Box>
-                  <Flex ml={'auto'} alignItems={'center'} gap={1}>
-                    <MyIcon name={'common/info'} w={'14px'} h={'14px'} color={'myGray.500'} />
-                    <Box fontSize={'xs'} color={'myGray.500'}>
+                  <Flex
+                    ml={'auto'}
+                    alignItems={'center'}
+                    gap={1}
+                    data-testid="dashboard-create-index-flex-12"
+                  >
+                    <MyIcon
+                      name={'common/info'}
+                      w={'14px'}
+                      h={'14px'}
+                      color={'myGray.500'}
+                      data-testid="dashboard-create-index-icon-3"
+                    />
+                    <Box
+                      fontSize={'xs'}
+                      color={'myGray.500'}
+                      data-testid="dashboard-create-index-box-25"
+                    >
                       {t('app:HTTPTools_Create_Type_Tip')}
                     </Box>
                   </Flex>
@@ -646,13 +794,14 @@ const CreateAppsPage = () => {
                   py={2}
                   px={3}
                   gridGap={2.5}
+                  data-testid="dashboard-create-index-leftradio-el-1"
                 />
               </Box>
             </>
           )}
         </Flex>
         {isPc && (
-          <Box flex={1} position={'relative'}>
+          <Box flex={1} position={'relative'} data-testid="dashboard-create-index-box-26">
             <Box
               position={'absolute'}
               zIndex={10}
@@ -660,9 +809,19 @@ const CreateAppsPage = () => {
               left={'50%'}
               transform={'translateX(-50%)'}
               w={'full'}
+              data-testid="dashboard-create-index-box-27"
             >
-              <Flex alignItems={'center'} justifyContent={'center'}>
-                <Box color={'myGray.900'} fontSize={'32px'} fontWeight={'medium'}>
+              <Flex
+                alignItems={'center'}
+                justifyContent={'center'}
+                data-testid="dashboard-create-index-flex-13"
+              >
+                <Box
+                  color={'myGray.900'}
+                  fontSize={'32px'}
+                  fontWeight={'medium'}
+                  data-testid="dashboard-create-index-box-28"
+                >
                   {t(createAppTypeMap[selectedAppType].title)}
                 </Box>
               </Flex>
@@ -674,6 +833,7 @@ const CreateAppsPage = () => {
                 mt={2.5}
                 textAlign={'center'}
                 justifyContent={'center'}
+                data-testid="dashboard-create-index-flex-14"
               >
                 {t(createAppTypeMap[selectedAppType].description)}
               </Flex>
@@ -687,11 +847,12 @@ const CreateAppsPage = () => {
               right={0}
               bottom={0}
               style={{ pointerEvents: 'none' }}
+              data-testid="dashboard-create-index-image-1"
             />
           </Box>
         )}
       </Flex>
-      <AvatarUploader />
+      <AvatarUploader data-testid="dashboard-create-index-avatar-uploader-1" />
     </Box>
   );
 };

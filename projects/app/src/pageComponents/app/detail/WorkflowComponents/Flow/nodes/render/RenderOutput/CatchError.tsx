@@ -13,11 +13,22 @@ const CatchError = ({
   errorOutputs: FlowNodeOutputItemType[];
 }) => {
   return (
-    <Box position={'relative'}>
-      <Container>
-        <RenderOutput nodeId={nodeId} flowOutputList={errorOutputs} />
+    <Box
+      position={'relative'}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-outp"
+    >
+      <Container data-testid="app-detail-workflow-components-flow-nodes-render-render-239">
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={errorOutputs}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-242"
+        />
       </Container>
-      <ConnectionSourceHandle nodeId={nodeId} sourceType="source_catch" />
+      <ConnectionSourceHandle
+        nodeId={nodeId}
+        sourceType="source_catch"
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-245"
+      />
     </Box>
   );
 };

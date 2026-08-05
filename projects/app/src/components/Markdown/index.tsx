@@ -52,10 +52,14 @@ const Markdown = (props: Props) => {
   const source = props.source || '';
 
   if (source.length < 200000) {
-    return <MarkdownRender {...props} />;
+    return <MarkdownRender {...props} data-testid="markdown-index-markdownrender-el-1" />;
   }
 
-  return <Box whiteSpace={'pre-wrap'}>{source}</Box>;
+  return (
+    <Box whiteSpace={'pre-wrap'} data-testid="markdown-index-box-1">
+      {source}
+    </Box>
+  );
 };
 const MarkdownRender = ({
   source = '',
@@ -99,7 +103,12 @@ const MarkdownRender = ({
   // imgComponent 只依赖 chatAuthData，流式期间保持稳定引用，防止 Image 被 unmount/remount 导致闪烁
   const imgComponent = useCreation(() => {
     const ImgComponent = (props: any) => (
-      <Image {...props} alt={props.alt} chatAuthData={chatAuthData} />
+      <Image
+        {...props}
+        alt={props.alt}
+        chatAuthData={chatAuthData}
+        data-testid="markdown-index-image-el-1"
+      />
     );
     ImgComponent.displayName = 'ImgComponent';
     return ImgComponent;
@@ -123,6 +132,7 @@ const MarkdownRender = ({
           citeSourceMap={citeSourceMap}
           chatType={chatType}
           isShowFullText={isShowFullText}
+          data-testid="markdown-index-link-1"
         />
       )
     };
@@ -149,7 +159,7 @@ const MarkdownRender = ({
   }, []);
 
   return (
-    <Box position={'relative'}>
+    <Box position={'relative'} data-testid="markdown-index-box-2">
       <ReactMarkdown
         className={`markdown ${styles.markdown}
       ${showAnimation ? `${formatSource && !hideCursor ? styles.waitingAnimation : ''}` : ''}
@@ -163,10 +173,20 @@ const MarkdownRender = ({
         ]}
         components={components}
         urlTransform={urlTransform}
+        data-testid="markdown-index-reactmarkdown-el-1"
       >
         {formatSource}
       </ReactMarkdown>
-      {isDisabled && <Box position={'absolute'} top={0} right={0} left={0} bottom={0} />}
+      {isDisabled && (
+        <Box
+          position={'absolute'}
+          top={0}
+          right={0}
+          left={0}
+          bottom={0}
+          data-testid="markdown-index-box-3"
+        />
+      )}
     </Box>
   );
 };
@@ -183,36 +203,55 @@ function Code(e: any) {
 
   const Component = useMemo(() => {
     if (codeType === CodeClassNameEnum.mermaid) {
-      return <MermaidCodeBlock code={strChildren} />;
+      return (
+        <MermaidCodeBlock code={strChildren} data-testid="markdown-index-mermaidcodeblock-el-1" />
+      );
     }
     if (codeType === CodeClassNameEnum.guide) {
-      return <ChatGuide text={strChildren} />;
+      return <ChatGuide text={strChildren} data-testid="markdown-index-chatguide-el-1" />;
     }
     if (codeType === CodeClassNameEnum.questionguide) {
-      return <QuestionGuide text={strChildren} />;
+      return <QuestionGuide text={strChildren} data-testid="markdown-index-questionguide-el-1" />;
     }
     if (codeType === CodeClassNameEnum.echarts) {
-      return <EChartsCodeBlock code={strChildren} />;
+      return (
+        <EChartsCodeBlock
+          code={strChildren}
+          data-testid="markdown-index-echartscodeblock-chart-1"
+        />
+      );
     }
     if (codeType === CodeClassNameEnum.iframe) {
-      return <IframeCodeBlock code={strChildren} />;
+      return (
+        <IframeCodeBlock code={strChildren} data-testid="markdown-index-iframecodeblock-el-1" />
+      );
     }
     if (codeType === CodeClassNameEnum.html || codeType === CodeClassNameEnum.svg) {
       return (
-        <IframeHtmlCodeBlock className={className} codeBlock={codeBlock} match={match}>
+        <IframeHtmlCodeBlock
+          className={className}
+          codeBlock={codeBlock}
+          match={match}
+          data-testid="markdown-index-iframehtmlcodeblock-el-1"
+        >
           {children}
         </IframeHtmlCodeBlock>
       );
     }
     if (codeType === CodeClassNameEnum.video) {
-      return <VideoBlock code={strChildren} />;
+      return <VideoBlock code={strChildren} data-testid="markdown-index-videoblock-el-1" />;
     }
     if (codeType === CodeClassNameEnum.audio) {
-      return <AudioBlock code={strChildren} />;
+      return <AudioBlock code={strChildren} data-testid="markdown-index-audioblock-el-1" />;
     }
 
     return (
-      <CodeLight className={className} codeBlock={codeBlock} match={match}>
+      <CodeLight
+        className={className}
+        codeBlock={codeBlock}
+        match={match}
+        data-testid="markdown-index-codelight-el-1"
+      >
         {children}
       </CodeLight>
     );
@@ -222,7 +261,9 @@ function Code(e: any) {
 }
 
 function Image({ src, chatAuthData }: { src?: string; chatAuthData?: AProps['chatAuthData'] }) {
-  return <MdImage src={src} chatAuthData={chatAuthData} />;
+  return (
+    <MdImage src={src} chatAuthData={chatAuthData} data-testid="markdown-index-mdimage-el-1" />
+  );
 }
 
 function RewritePre({ children }: any) {

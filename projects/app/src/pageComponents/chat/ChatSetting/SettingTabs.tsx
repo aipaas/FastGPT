@@ -43,8 +43,16 @@ const SettingTabs = ({ tab, children, onTabChange }: Props) => {
       alignItems={'center'}
       flexWrap="wrap"
       px={[2, 0]}
+      data-testid="chat-chat-setting-setting-tabs-flex-1"
     >
-      <FillRowTabs px={3} py={2} list={tabOptions} value={tab} onChange={onTabChange} />
+      <FillRowTabs
+        px={3}
+        py={2}
+        list={tabOptions}
+        value={tab}
+        onChange={onTabChange}
+        data-testid="chat-chat-setting-setting-tabs-row-tabs-1"
+      />
 
       {children}
     </Flex>

@@ -53,12 +53,21 @@ const SystemMsgModal = ({}: {}) => {
       isOpen
       iconSrc={getWebReqUrl(feConfigs?.systemLogo || LOGO_ICON)}
       title={t('common:support.user.inform.System message')}
+      data-testid="support-user-inform-system-msg-modal-modal-1"
     >
-      <ModalBody overflow={'auto'}>
-        <Markdown source={data?.content} />
+      <ModalBody overflow={'auto'} data-testid="support-user-inform-system-msg-modal-modal-body-1">
+        <Markdown
+          source={data?.content}
+          data-testid="support-user-inform-system-msg-modal-markdown-1"
+        />
       </ModalBody>
-      <ModalFooter>
-        <Button onClick={onclickRead}>{t('common:support.inform.Read')}</Button>
+      <ModalFooter data-testid="support-user-inform-system-msg-modal-modal-footer-1">
+        <Button
+          onClick={onclickRead}
+          data-testid="support-user-inform-system-msg-modal-click-read-btn"
+        >
+          {t('common:support.inform.Read')}
+        </Button>
       </ModalFooter>
     </MyModal>
   ) : null;

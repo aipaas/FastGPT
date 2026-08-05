@@ -86,7 +86,13 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
 
   return (
     <>
-      <Box fontWeight={'medium'} fontSize={'lg'} textAlign={'center'} color={'myGray.900'}>
+      <Box
+        fontWeight={'medium'}
+        fontSize={'lg'}
+        textAlign={'center'}
+        color={'myGray.900'}
+        data-testid="login-forget-password-form-box-1"
+      >
         {t('user:password.retrieved_account', { account: feConfigs?.systemTitle })}
       </Box>
       <Box
@@ -96,8 +102,12 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
             handleSubmit(onclickFindPassword, onSubmitErr)();
           }
         }}
+        data-testid="login-forget-password-form-box-2"
       >
-        <FormControl isInvalid={!!errors.username}>
+        <FormControl
+          isInvalid={!!errors.username}
+          data-testid="login-forget-password-form-form-control-1"
+        >
           <Input
             bg={'myGray.50'}
             size={'lg'}
@@ -110,6 +120,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
                 message: t('user:password.email_phone_error')
               }
             })}
+            data-testid="login-forget-password-form-input-el-1"
           ></Input>
         </FormControl>
         <FormControl
@@ -118,6 +129,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
           display={'flex'}
           alignItems={'center'}
           position={'relative'}
+          data-testid="login-forget-password-form-form-control-2"
         >
           <Input
             bg={'myGray.50'}
@@ -128,10 +140,18 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
             {...register('code', {
               required: t('user:password.code_required')
             })}
+            data-testid="login-forget-password-form-input-el-2"
           ></Input>
-          <SendCodeBox username={username} />
+          <SendCodeBox
+            username={username}
+            data-testid="login-forget-password-form-sendcodebox-box-1"
+          />
         </FormControl>
-        <FormControl mt={6} isInvalid={!!errors.password}>
+        <FormControl
+          mt={6}
+          isInvalid={!!errors.password}
+          data-testid="login-forget-password-form-form-control-3"
+        >
           <Input
             bg={'myGray.50'}
             type={'password'}
@@ -146,9 +166,14 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
                 return true;
               }
             })}
+            data-testid="login-forget-password-form-input-el-3"
           ></Input>
         </FormControl>
-        <FormControl mt={6} isInvalid={!!errors.password2}>
+        <FormControl
+          mt={6}
+          isInvalid={!!errors.password2}
+          data-testid="login-forget-password-form-form-control-4"
+        >
           <Input
             bg={'myGray.50'}
             type={'password'}
@@ -158,6 +183,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
               validate: (val) =>
                 getValues('password') === val ? true : t('user:password.not_match')
             })}
+            data-testid="login-forget-password-form-input-el-4"
           ></Input>
         </FormControl>
 
@@ -172,6 +198,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
           colorScheme="blue"
           isLoading={requesting}
           onClick={handleSubmit(onclickFindPassword, onSubmitErr)}
+          data-testid="login-forget-password-form-submit-btn"
         >
           {t('user:password.retrieve')}
         </Button>
@@ -184,6 +211,7 @@ const RegisterForm = ({ setPageType, loginSuccess }: Props) => {
           cursor={'pointer'}
           _hover={{ textDecoration: 'underline' }}
           onClick={() => setPageType(LoginPageTypeEnum.passwordLogin)}
+          data-testid="login-forget-password-form-box-3"
         >
           {t('user:password.to_login')}
         </Box>

@@ -170,18 +170,48 @@ const NodeVariableUpdate = ({ data, selected }: NodeProps<FlowNodeItemType>) => 
       };
 
       return (
-        <Container key={index} w={'full'} mx={0} pt={4}>
+        <Container
+          key={index}
+          w={'full'}
+          mx={0}
+          pt={4}
+          data-testid="app-detail-workflow-components-flow-nodes-node-variable-upda"
+        >
           {/* 目标变量 */}
-          <Flex className="nodrag" cursor={'default'} alignItems={'center'} position={'relative'}>
-            <Flex alignItems={'center'} position={'relative'} fontWeight={'medium'}>
-              <FormLabel required color={'myGray.600'}>
+          <Flex
+            className="nodrag"
+            cursor={'default'}
+            alignItems={'center'}
+            position={'relative'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-variable-2"
+          >
+            <Flex
+              alignItems={'center'}
+              position={'relative'}
+              fontWeight={'medium'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-variable-3"
+            >
+              <FormLabel
+                required
+                color={'myGray.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-variable-4"
+              >
                 {t('common:core.workflow.variable')}
               </FormLabel>
             </Flex>
           </Flex>
 
-          <Flex mt={2} alignItems={'center'} w="full">
-            <Box flex={1} w={0}>
+          <Flex
+            mt={2}
+            alignItems={'center'}
+            w="full"
+            data-testid="app-detail-workflow-components-flow-nodes-node-variable-5"
+          >
+            <Box
+              flex={1}
+              w={0}
+              data-testid="app-detail-workflow-components-flow-nodes-node-variable-6"
+            >
               <VariableSelector
                 nodeId={nodeId}
                 variable={updateItem.variable}
@@ -197,17 +227,31 @@ const NodeVariableUpdate = ({ data, selected }: NodeProps<FlowNodeItemType>) => 
                     ...getDefaultsForValueType(newValueType)
                   });
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-variable-7"
               />
             </Box>
-            <ValueTypeLabel valueType={valueType} />
+            <ValueTypeLabel
+              valueType={valueType}
+              data-testid="app-detail-workflow-components-flow-nodes-node-variable-8"
+            />
           </Flex>
 
           {/* 值 */}
-          <Flex mt={4} className="nodrag" cursor={'default'} alignItems={'center'}>
-            <FormLabel required color={'myGray.600'}>
+          <Flex
+            mt={4}
+            className="nodrag"
+            cursor={'default'}
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-variable-9"
+          >
+            <FormLabel
+              required
+              color={'myGray.600'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-variable-10"
+            >
               {t('common:value')}
             </FormLabel>
-            <Box ml={2}>
+            <Box ml={2} data-testid="app-detail-workflow-components-flow-nodes-node-variable-11">
               <NodeInputSelect
                 renderTypeList={[inputType, FlowNodeInputTypeEnum.reference]}
                 renderTypeIndex={updateItem.renderType === FlowNodeInputTypeEnum.reference ? 1 : 0}
@@ -218,11 +262,17 @@ const NodeVariableUpdate = ({ data, selected }: NodeProps<FlowNodeItemType>) => 
                       : FlowNodeInputTypeEnum.input;
                   applyPatch({ renderType: nt, value: undefined });
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-variable-12"
               />
             </Box>
           </Flex>
 
-          <Box mt={2} w={'full'} className="nodrag">
+          <Box
+            mt={2}
+            w={'full'}
+            className="nodrag"
+            data-testid="app-detail-workflow-components-flow-nodes-node-variable-13"
+          >
             <ValueRenderer
               nodeId={nodeId}
               valueType={valueType}
@@ -236,6 +286,7 @@ const NodeVariableUpdate = ({ data, selected }: NodeProps<FlowNodeItemType>) => 
               variables={[...variables, ...externalProviderWorkflowVariables]}
               variableLabels={variables}
               onChange={applyPatch}
+              data-testid="app-detail-workflow-components-flow-nodes-node-variable-14"
             />
           </Box>
 
@@ -251,6 +302,7 @@ const NodeVariableUpdate = ({ data, selected }: NodeProps<FlowNodeItemType>) => 
               top={3}
               right={3}
               onClick={() => onUpdateList(updateList.filter((_, i) => i !== index))}
+              data-testid="app-detail-workflow-components-flow-nodes-node-variable-15"
             />
           )}
         </Container>
@@ -260,17 +312,39 @@ const NodeVariableUpdate = ({ data, selected }: NodeProps<FlowNodeItemType>) => 
 
   const Render = useMemo(() => {
     return (
-      <NodeCard selected={selected} minW={'522px'} maxW={'1000px'} {...data}>
-        <Box px={4} pb={4}>
-          <Flex flexDirection={'column'} gap={4}>
+      <NodeCard
+        selected={selected}
+        minW={'522px'}
+        maxW={'1000px'}
+        {...data}
+        data-testid="app-detail-workflow-components-flow-nodes-node-variable-16"
+      >
+        <Box px={4} pb={4} data-testid="app-detail-workflow-components-flow-nodes-node-variable-17">
+          <Flex
+            flexDirection={'column'}
+            gap={4}
+            data-testid="app-detail-workflow-components-flow-nodes-node-variable-18"
+          >
             {updateList.map((updateItem, index) => (
-              <ValueRow key={index} updateItem={updateItem} index={index} />
+              <ValueRow
+                key={index}
+                updateItem={updateItem}
+                index={index}
+                data-testid="app-detail-workflow-components-flow-nodes-node-variable-19"
+              />
             ))}
           </Flex>
-          <Flex className="nodrag" alignItems={'center'} mt={4}>
+          <Flex
+            className="nodrag"
+            alignItems={'center'}
+            mt={4}
+            data-testid="app-detail-workflow-components-flow-nodes-node-variable-20"
+          >
             <Button
               variant={'whiteBase'}
-              leftIcon={<SmallAddIcon />}
+              leftIcon={
+                <SmallAddIcon data-testid="app-detail-workflow-components-flow-nodes-node-variable-21" />
+              }
               iconSpacing={1}
               w={'full'}
               size={'sm'}
@@ -284,6 +358,7 @@ const NodeVariableUpdate = ({ data, selected }: NodeProps<FlowNodeItemType>) => 
                   }
                 ]);
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-node-variable-22"
             >
               {t('common:add_new')}
             </Button>

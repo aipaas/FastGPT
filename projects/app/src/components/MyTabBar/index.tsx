@@ -13,9 +13,10 @@ type MyTabBarProps = {
   tabs: Tab[];
   activeKey: string;
   onChange: (key: string) => void;
+  testIdPrefix?: string;
 };
 
-const MyTabBar = ({ tabs, activeKey, onChange }: MyTabBarProps) => {
+const MyTabBar = ({ tabs, activeKey, onChange, testIdPrefix }: MyTabBarProps) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeft, setShowLeft] = useState(false);
   const [showRight, setShowRight] = useState(false);
@@ -39,7 +40,7 @@ const MyTabBar = ({ tabs, activeKey, onChange }: MyTabBarProps) => {
   }, [updateArrows, tabs]);
 
   return (
-    <Box position="relative">
+    <Box position="relative" data-testid="my-tab-bar-index-box-1">
       {showLeft && (
         <>
           <Box
@@ -51,6 +52,7 @@ const MyTabBar = ({ tabs, activeKey, onChange }: MyTabBarProps) => {
             zIndex={1}
             bgGradient="linear(to-r, white, transparent)"
             pointerEvents="none"
+            data-testid="my-tab-bar-index-box-2"
           />
           <Flex
             position="absolute"
@@ -67,8 +69,14 @@ const MyTabBar = ({ tabs, activeKey, onChange }: MyTabBarProps) => {
             justify="center"
             cursor="pointer"
             onClick={() => scrollRef.current?.scrollTo({ left: 0, behavior: 'smooth' })}
+            data-testid="my-tab-bar-index-flex-1"
           >
-            <MyIcon name="common/leftArrow2" w="24px" color="myGray.500" />
+            <MyIcon
+              name="common/leftArrow2"
+              w="24px"
+              color="myGray.500"
+              data-testid="my-tab-bar-index-commonleft-arrow2-icon"
+            />
           </Flex>
         </>
       )}
@@ -82,6 +90,7 @@ const MyTabBar = ({ tabs, activeKey, onChange }: MyTabBarProps) => {
         sx={{ '&::-webkit-scrollbar': { display: 'none' }, scrollbarWidth: 'none' }}
         pl={showLeft ? '36px' : 0}
         pr={showRight ? '36px' : 0}
+        data-testid="my-tab-bar-index-flex-2"
       >
         {tabs.map((tab) => {
           const isActive = tab.key === activeKey;
@@ -90,6 +99,7 @@ const MyTabBar = ({ tabs, activeKey, onChange }: MyTabBarProps) => {
           return (
             <Box
               key={tab.key}
+              data-testid={testIdPrefix ? `${testIdPrefix}-${tab.key}` : undefined}
               flexShrink={0}
               px="12px"
               h="36px"
@@ -123,6 +133,7 @@ const MyTabBar = ({ tabs, activeKey, onChange }: MyTabBarProps) => {
             zIndex={1}
             bgGradient="linear(to-l, white, transparent)"
             pointerEvents="none"
+            data-testid="my-tab-bar-index-box-3"
           />
           <Flex
             position="absolute"
@@ -144,8 +155,14 @@ const MyTabBar = ({ tabs, activeKey, onChange }: MyTabBarProps) => {
                 behavior: 'smooth'
               })
             }
+            data-testid="my-tab-bar-index-flex-3"
           >
-            <MyIcon name="common/rightArrow2" w="24px" color="myGray.500" />
+            <MyIcon
+              name="common/rightArrow2"
+              w="24px"
+              color="myGray.500"
+              data-testid="my-tab-bar-index-commonright-arrow2-icon"
+            />
           </Flex>
         </>
       )}

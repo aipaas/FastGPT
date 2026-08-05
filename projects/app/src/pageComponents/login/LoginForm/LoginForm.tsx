@@ -121,7 +121,11 @@ const LoginForm = ({ setPageType, loginSuccess, teamId }: Props) => {
   });
 
   return (
-    <FormLayout setPageType={setPageType} pageType={LoginPageTypeEnum.passwordLogin}>
+    <FormLayout
+      setPageType={setPageType}
+      pageType={LoginPageTypeEnum.passwordLogin}
+      data-testid="login-login-form-login-form-formlayout-form-1"
+    >
       <Box
         mt={8}
         onKeyDown={(e) => {
@@ -129,18 +133,27 @@ const LoginForm = ({ setPageType, loginSuccess, teamId }: Props) => {
             handleSubmit(onclickLogin)();
           }
         }}
+        data-testid="login-login-form-login-form-box-1"
       >
-        <FormControl isInvalid={!!errors.username}>
+        <FormControl
+          isInvalid={!!errors.username}
+          data-testid="login-login-form-login-form-form-control-1"
+        >
           <Input
             size={'lg'}
             placeholder={placeholder}
             {...register('username', {
               required: true
             })}
+            data-testid="login-login-form-login-form-input-el-1"
           ></Input>
         </FormControl>
-        <FormControl mt={7} isInvalid={!!errors.password}>
-          <InputGroup size={'lg'}>
+        <FormControl
+          mt={7}
+          isInvalid={!!errors.password}
+          data-testid="login-login-form-login-form-form-control-2"
+        >
+          <InputGroup size={'lg'} data-testid="login-login-form-login-form-input-group-1">
             <Input
               type={showPassword ? 'text' : 'password'}
               placeholder={
@@ -155,17 +168,26 @@ const LoginForm = ({ setPageType, loginSuccess, teamId }: Props) => {
                   message: t('login:password_condition')
                 }
               })}
+              data-testid="login-login-form-login-form-input-el-2"
             />
-            <InputRightElement>
+            <InputRightElement data-testid="login-login-form-login-form-inputrightelement-input-1">
               {showPassword ? (
-                <ViewOffIcon cursor={'pointer'} onClick={() => setShowPassword(false)} />
+                <ViewOffIcon
+                  cursor={'pointer'}
+                  onClick={() => setShowPassword(false)}
+                  data-testid="login-login-form-login-form-view-off-icon-1"
+                />
               ) : (
-                <ViewIcon cursor={'pointer'} onClick={() => setShowPassword(true)} />
+                <ViewIcon
+                  cursor={'pointer'}
+                  onClick={() => setShowPassword(true)}
+                  data-testid="login-login-form-login-form-view-icon-1"
+                />
               )}
             </InputRightElement>
           </InputGroup>
         </FormControl>
-        <PolicyTip isCenter={false} />
+        <PolicyTip isCenter={false} data-testid="login-login-form-login-form-policytip-el-1" />
 
         <Button
           type="submit"
@@ -177,6 +199,7 @@ const LoginForm = ({ setPageType, loginSuccess, teamId }: Props) => {
           colorScheme="blue"
           isLoading={requesting}
           onClick={handleSubmit(onclickLogin)}
+          data-testid="login-login-form-login-form-submit-btn"
         >
           {t('login:Login')}
         </Button>
@@ -186,6 +209,7 @@ const LoginForm = ({ setPageType, loginSuccess, teamId }: Props) => {
           justifyContent={['flex-end', 'center']}
           color={'primary.700'}
           fontWeight={'medium'}
+          data-testid="login-login-form-login-form-flex-1"
         >
           {feConfigs?.find_password_method && feConfigs.find_password_method.length > 0 && (
             <Box
@@ -193,18 +217,26 @@ const LoginForm = ({ setPageType, loginSuccess, teamId }: Props) => {
               _hover={{ textDecoration: 'underline' }}
               onClick={() => setPageType('forgetPassword')}
               fontSize="mini"
+              data-testid="login-login-form-login-form-box-2"
             >
               {t('login:forget_password')}
             </Box>
           )}
           {feConfigs?.register_method && feConfigs.register_method.length > 0 && (
-            <Flex alignItems={'center'}>
-              <Box mx={3} h={'12px'} w={'1px'} bg={'myGray.250'}></Box>
+            <Flex alignItems={'center'} data-testid="login-login-form-login-form-flex-2">
+              <Box
+                mx={3}
+                h={'12px'}
+                w={'1px'}
+                bg={'myGray.250'}
+                data-testid="login-login-form-login-form-box-3"
+              ></Box>
               <Box
                 cursor={'pointer'}
                 _hover={{ textDecoration: 'underline' }}
                 onClick={() => setPageType('register')}
                 fontSize="mini"
+                data-testid="login-login-form-login-form-box-4"
               >
                 {t('login:register')}
               </Box>

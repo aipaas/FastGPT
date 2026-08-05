@@ -165,39 +165,60 @@ const SystemToolConfigModal = ({
   // Secret input render
   const renderInputField = (item: InputConfigType) => {
     const labelSection = (
-      <HStack>
-        <Box position={'relative'} fontSize={'sm'} fontWeight={'medium'}>
+      <HStack data-testid="config-tool-system-tool-config-modal-hstack-1">
+        <Box
+          position={'relative'}
+          fontSize={'sm'}
+          fontWeight={'medium'}
+          data-testid="config-tool-system-tool-config-modal-box-1"
+        >
           {item.required && (
-            <Box position={'absolute'} color={'red.600'} left={'-2'} top={'-1'}>
+            <Box
+              position={'absolute'}
+              color={'red.600'}
+              left={'-2'}
+              top={'-1'}
+              data-testid="config-tool-system-tool-config-modal-box-2"
+            >
               *
             </Box>
           )}
           {item.label}
         </Box>
-        {item.description && <QuestionTip label={item.description} pt={1} />}
+        {item.description && (
+          <QuestionTip
+            label={item.description}
+            pt={1}
+            data-testid="config-tool-system-tool-config-modal-question-tip-1"
+          />
+        )}
       </HStack>
     );
 
     if (item.inputType === 'switch') {
       return (
-        <Box key={item.key}>
+        <Box key={item.key} data-testid="config-tool-system-tool-config-modal-box-3">
           {labelSection}
-          <Box mt={1}>
-            <Switch {...register(`inputListVal.${item.key}`)} />
+          <Box mt={1} data-testid="config-tool-system-tool-config-modal-box-4">
+            <Switch
+              {...register(`inputListVal.${item.key}`)}
+              data-testid="config-tool-system-tool-config-modal-switch-el-1"
+            />
           </Box>
         </Box>
       );
     }
 
     return (
-      <Box key={item.key}>
+      <Box key={item.key} data-testid="config-tool-system-tool-config-modal-box-5">
         {labelSection}
-        <Box mt={1}>
+        <Box mt={1} data-testid="config-tool-system-tool-config-modal-box-6">
           <Input
             bg={'myGray.50'}
             {...register(`inputListVal.${item.key}`, {
               required: item.required
             })}
+            data-testid="config-tool-system-tool-config-modal-input-el-1"
           />
         </Box>
       </Box>
@@ -206,11 +227,16 @@ const SystemToolConfigModal = ({
 
   const systemConfigSection = showSystemSecretInput && !!inputListVal && (
     <>
-      <MyDivider my={2} />
+      <MyDivider my={2} data-testid="config-tool-system-tool-config-modal-divider-1" />
 
       {!isFolder && (
-        <HStack>
-          <Box flex={1} fontSize={'sm'} fontWeight={'medium'}>
+        <HStack data-testid="config-tool-system-tool-config-modal-hstack-2">
+          <Box
+            flex={1}
+            fontSize={'sm'}
+            fontWeight={'medium'}
+            data-testid="config-tool-system-tool-config-modal-box-7"
+          >
             {t('app:toolkit_system_key_cost')}
           </Box>
           <MyNumberInput
@@ -219,6 +245,7 @@ const SystemToolConfigModal = ({
             name="systemKeyCost"
             defaultValue={0}
             {...COST_LIMITS}
+            data-testid="config-tool-system-tool-config-modal-system-key-cost-num-inp"
           />
         </HStack>
       )}
@@ -237,17 +264,32 @@ const SystemToolConfigModal = ({
       height={isFolder ? '500px' : 'auto'}
       maxW={isFolder ? '900px' : '600px'}
       bg={'white'}
+      data-testid="config-tool-system-tool-config-modal-modal-1"
     >
-      <ModalBody>
+      <ModalBody data-testid="config-tool-system-tool-config-modal-modal-body-1">
         {isFolder ? (
-          <Flex gap={5}>
-            <Flex flexDirection={'column'} gap={5} flex={'0 0 300px'}>
-              <Box fontWeight={'medium'} color={'myGray.900'}>
+          <Flex gap={5} data-testid="config-tool-system-tool-config-modal-flex-1">
+            <Flex
+              flexDirection={'column'}
+              gap={5}
+              flex={'0 0 300px'}
+              data-testid="config-tool-system-tool-config-modal-flex-2"
+            >
+              <Box
+                fontWeight={'medium'}
+                color={'myGray.900'}
+                data-testid="config-tool-system-tool-config-modal-box-8"
+              >
                 {t('app:toolkit_basic_config')}
               </Box>
 
-              <HStack>
-                <Box flex={1} fontSize={'sm'} fontWeight={'medium'}>
+              <HStack data-testid="config-tool-system-tool-config-modal-hstack-3">
+                <Box
+                  flex={1}
+                  fontSize={'sm'}
+                  fontWeight={'medium'}
+                  data-testid="config-tool-system-tool-config-modal-box-9"
+                >
                   {t('app:toolkit_plugin_status')}
                 </Box>
                 <MySelect<PluginStatusEnum>
@@ -270,8 +312,13 @@ const SystemToolConfigModal = ({
                 />
               </HStack>
 
-              <HStack>
-                <Box flex={1} fontSize={'sm'} fontWeight={'medium'}>
+              <HStack data-testid="config-tool-system-tool-config-modal-hstack-4">
+                <Box
+                  flex={1}
+                  fontSize={'sm'}
+                  fontWeight={'medium'}
+                  data-testid="config-tool-system-tool-config-modal-box-10"
+                >
                   {t('app:toolkit_default_install')}
                 </Box>
                 <Switch
@@ -286,8 +333,14 @@ const SystemToolConfigModal = ({
                 />
               </HStack>
 
-              <Box>
-                <Box color={'myGray.900'} fontSize={'sm'} fontWeight={'medium'} mb={2}>
+              <Box data-testid="config-tool-system-tool-config-modal-box-11">
+                <Box
+                  color={'myGray.900'}
+                  fontSize={'sm'}
+                  fontWeight={'medium'}
+                  mb={2}
+                  data-testid="config-tool-system-tool-config-modal-box-12"
+                >
                   {t('app:custom_plugin_tags_label')}
                 </Box>
                 <MultipleSelect
@@ -310,8 +363,13 @@ const SystemToolConfigModal = ({
 
               {showSystemSecretInput && (
                 <>
-                  <HStack>
-                    <Box flex={1} fontSize={'sm'} fontWeight={'medium'}>
+                  <HStack data-testid="config-tool-system-tool-config-modal-hstack-5">
+                    <Box
+                      flex={1}
+                      fontSize={'sm'}
+                      fontWeight={'medium'}
+                      data-testid="config-tool-system-tool-config-modal-box-13"
+                    >
                       {t('app:toolkit_config_system_key')}
                     </Box>
                     <Switch
@@ -332,11 +390,22 @@ const SystemToolConfigModal = ({
 
               {feConfigs?.showWecomConfig && (
                 <>
-                  <Box>
-                    <Box color={'myGray.900'} fontSize={'sm'} fontWeight={'medium'} mb={2}>
+                  <Box data-testid="config-tool-system-tool-config-modal-box-14">
+                    <Box
+                      color={'myGray.900'}
+                      fontSize={'sm'}
+                      fontWeight={'medium'}
+                      mb={2}
+                      data-testid="config-tool-system-tool-config-modal-box-15"
+                    >
                       {t('app:toolkit_promote_tags')}
                     </Box>
-                    <Box color={'myGray.500'} fontSize={'xs'} mb={2}>
+                    <Box
+                      color={'myGray.500'}
+                      fontSize={'xs'}
+                      mb={2}
+                      data-testid="config-tool-system-tool-config-modal-box-16"
+                    >
                       {t('app:toolkit_promote_tags_tip')}
                     </Box>
                     <MultipleSelect
@@ -348,11 +417,22 @@ const SystemToolConfigModal = ({
                     />
                   </Box>
 
-                  <Box>
-                    <Box color={'myGray.900'} fontSize={'sm'} fontWeight={'medium'} mb={2}>
+                  <Box data-testid="config-tool-system-tool-config-modal-box-17">
+                    <Box
+                      color={'myGray.900'}
+                      fontSize={'sm'}
+                      fontWeight={'medium'}
+                      mb={2}
+                      data-testid="config-tool-system-tool-config-modal-box-18"
+                    >
                       {t('app:toolkit_hide_tags')}
                     </Box>
-                    <Box color={'myGray.500'} fontSize={'xs'} mb={2}>
+                    <Box
+                      color={'myGray.500'}
+                      fontSize={'xs'}
+                      mb={2}
+                      data-testid="config-tool-system-tool-config-modal-box-19"
+                    >
                       {t('app:toolkit_hide_tags_tip')}
                     </Box>
                     <MultipleSelect
@@ -367,43 +447,76 @@ const SystemToolConfigModal = ({
               )}
             </Flex>
 
-            <Flex flex={'3 0 0'} flexDirection={'column'}>
-              <Box mb={4} fontWeight={'medium'} color={'myGray.900'}>
+            <Flex
+              flex={'3 0 0'}
+              flexDirection={'column'}
+              data-testid="config-tool-system-tool-config-modal-flex-3"
+            >
+              <Box
+                mb={4}
+                fontWeight={'medium'}
+                color={'myGray.900'}
+                data-testid="config-tool-system-tool-config-modal-box-20"
+              >
                 {t('app:toolkit_tool_list')}
               </Box>
-              <TableContainer>
-                <Table size="sm">
-                  <Thead bg={'myGray.50'}>
-                    <Tr>
-                      <Th fontSize="xs" py={2} px={2} width="50px">
+              <TableContainer data-testid="config-tool-system-tool-config-modal-table-container-1">
+                <Table size="sm" data-testid="config-tool-system-tool-config-modal-table-1">
+                  <Thead
+                    bg={'myGray.50'}
+                    data-testid="config-tool-system-tool-config-modal-thead-1"
+                  >
+                    <Tr data-testid="config-tool-system-tool-config-modal-tr-1">
+                      <Th
+                        fontSize="xs"
+                        py={2}
+                        px={2}
+                        width="50px"
+                        data-testid="config-tool-system-tool-config-modal-th-1"
+                      >
                         {t('app:toolkit_tool_name')}
                       </Th>
-                      <Th fontSize="xs" py={2} px={2} width="50px">
+                      <Th
+                        fontSize="xs"
+                        py={2}
+                        px={2}
+                        width="50px"
+                        data-testid="config-tool-system-tool-config-modal-th-2"
+                      >
                         {t('app:toolkit_key_price')}
                       </Th>
                     </Tr>
                   </Thead>
-                  <Tbody>
+                  <Tbody data-testid="config-tool-system-tool-config-modal-tbody-1">
                     {tool?.childTools?.map((childTool, index) => {
                       return (
-                        <Tr key={childTool.pluginId}>
-                          <Td fontSize="xs">
-                            <Text fontSize="xs" fontWeight="medium">
+                        <Tr
+                          key={childTool.pluginId}
+                          data-testid="config-tool-system-tool-config-modal-tr-2"
+                        >
+                          <Td fontSize="xs" data-testid="config-tool-system-tool-config-modal-td-1">
+                            <Text
+                              fontSize="xs"
+                              fontWeight="medium"
+                              data-testid="config-tool-system-tool-config-modal-text-1"
+                            >
                               {childTool.name}
                             </Text>
                           </Td>
-                          <Td fontSize="xs">
+                          <Td fontSize="xs" data-testid="config-tool-system-tool-config-modal-td-2">
                             <MyNumberInput
                               width={'100px'}
                               register={register}
                               defaultValue={0}
                               name={`childTools.${index}.systemKeyCost`}
                               {...COST_LIMITS}
+                              data-testid="config-tool-system-tool-config-modal-num-input-1"
                             />
                             <Input
                               type="hidden"
                               {...register(`childTools.${index}.pluginId`)}
                               value={childTool.pluginId}
+                              data-testid="config-tool-system-tool-config-modal-input-el-2"
                             />
                           </Td>
                         </Tr>
@@ -415,9 +528,18 @@ const SystemToolConfigModal = ({
             </Flex>
           </Flex>
         ) : (
-          <Flex flexDirection={'column'} gap={5}>
-            <HStack>
-              <Box flex={1} fontSize={'sm'} fontWeight={'medium'}>
+          <Flex
+            flexDirection={'column'}
+            gap={5}
+            data-testid="config-tool-system-tool-config-modal-flex-4"
+          >
+            <HStack data-testid="config-tool-system-tool-config-modal-hstack-6">
+              <Box
+                flex={1}
+                fontSize={'sm'}
+                fontWeight={'medium'}
+                data-testid="config-tool-system-tool-config-modal-box-21"
+              >
                 {t('app:toolkit_plugin_status')}
               </Box>
               <MySelect<PluginStatusEnum>
@@ -440,8 +562,13 @@ const SystemToolConfigModal = ({
               />
             </HStack>
 
-            <HStack>
-              <Box flex={1} fontSize={'sm'} fontWeight={'medium'}>
+            <HStack data-testid="config-tool-system-tool-config-modal-hstack-7">
+              <Box
+                flex={1}
+                fontSize={'sm'}
+                fontWeight={'medium'}
+                data-testid="config-tool-system-tool-config-modal-box-22"
+              >
                 {t('app:toolkit_default_install')}
               </Box>
               <Switch
@@ -453,13 +580,19 @@ const SystemToolConfigModal = ({
                     setValue('status', PluginStatusEnum.Normal);
                   }
                 }}
+                data-testid="config-tool-system-tool-config-modal-switch-1"
               />
             </HStack>
 
             {showSystemSecretInput && (
               <>
-                <HStack>
-                  <Box flex={1} fontSize={'sm'} fontWeight={'medium'}>
+                <HStack data-testid="config-tool-system-tool-config-modal-hstack-8">
+                  <Box
+                    flex={1}
+                    fontSize={'sm'}
+                    fontWeight={'medium'}
+                    data-testid="config-tool-system-tool-config-modal-box-23"
+                  >
                     {t('app:toolkit_config_system_key')}
                   </Box>
                   <Switch
@@ -472,19 +605,21 @@ const SystemToolConfigModal = ({
                         setValue('inputListVal', null);
                       }
                     }}
+                    data-testid="config-tool-system-tool-config-modal-switch-2"
                   />
                 </HStack>
                 {systemConfigSection}
               </>
             )}
 
-            <HStack>
+            <HStack data-testid="config-tool-system-tool-config-modal-hstack-9">
               <Box
                 flex={'0 0 160px'}
                 color={'myGray.900'}
                 fontWeight={'medium'}
                 fontSize={'sm'}
                 mb={2}
+                data-testid="config-tool-system-tool-config-modal-box-24"
               >
                 {t('app:custom_plugin_tags_label')}
               </Box>
@@ -506,16 +641,28 @@ const SystemToolConfigModal = ({
                 h={9}
                 borderRadius={'sm'}
                 bg={'myGray.50'}
+                data-testid="config-tool-system-tool-config-modal-multi-select-1"
               />
             </HStack>
 
             {feConfigs?.showWecomConfig && (
               <>
-                <Box>
-                  <Box color={'myGray.900'} fontSize={'sm'} fontWeight={'medium'} mb={2}>
+                <Box data-testid="config-tool-system-tool-config-modal-box-25">
+                  <Box
+                    color={'myGray.900'}
+                    fontSize={'sm'}
+                    fontWeight={'medium'}
+                    mb={2}
+                    data-testid="config-tool-system-tool-config-modal-box-26"
+                  >
                     {t('app:toolkit_promote_tags')}
                   </Box>
-                  <Box color={'myGray.500'} fontSize={'xs'} mb={2}>
+                  <Box
+                    color={'myGray.500'}
+                    fontSize={'xs'}
+                    mb={2}
+                    data-testid="config-tool-system-tool-config-modal-box-27"
+                  >
                     {t('app:toolkit_promote_tags_tip')}
                   </Box>
                   <MultipleSelect
@@ -524,14 +671,26 @@ const SystemToolConfigModal = ({
                     onSelect={(val) => setValue('promoteTags', val)}
                     placeholder={t('app:toolkit_select_user_tags')}
                     w={'100%'}
+                    data-testid="config-tool-system-tool-config-modal-multi-select-2"
                   />
                 </Box>
 
-                <Box>
-                  <Box color={'myGray.900'} fontSize={'sm'} fontWeight={'medium'} mb={2}>
+                <Box data-testid="config-tool-system-tool-config-modal-box-28">
+                  <Box
+                    color={'myGray.900'}
+                    fontSize={'sm'}
+                    fontWeight={'medium'}
+                    mb={2}
+                    data-testid="config-tool-system-tool-config-modal-box-29"
+                  >
                     {t('app:toolkit_hide_tags')}
                   </Box>
-                  <Box color={'myGray.500'} fontSize={'xs'} mb={2}>
+                  <Box
+                    color={'myGray.500'}
+                    fontSize={'xs'}
+                    mb={2}
+                    data-testid="config-tool-system-tool-config-modal-box-30"
+                  >
                     {t('app:toolkit_hide_tags_tip')}
                   </Box>
                   <MultipleSelect
@@ -540,6 +699,7 @@ const SystemToolConfigModal = ({
                     onSelect={(val) => setValue('hideTags', val)}
                     placeholder={t('app:toolkit_select_user_tags')}
                     w={'100%'}
+                    data-testid="config-tool-system-tool-config-modal-multi-select-3"
                   />
                 </Box>
               </>
@@ -547,7 +707,11 @@ const SystemToolConfigModal = ({
           </Flex>
         )}
       </ModalBody>
-      <ModalFooter gap={4} justifyContent={'space-between'}>
+      <ModalFooter
+        gap={4}
+        justifyContent={'space-between'}
+        data-testid="config-tool-system-tool-config-modal-modal-footer-1"
+      >
         <PopoverConfirm
           type="delete"
           content={t('app:confirm_delete_tool')}
@@ -559,7 +723,7 @@ const SystemToolConfigModal = ({
           }
         />
 
-        <Flex gap={4}>
+        <Flex gap={4} data-testid="config-tool-system-tool-config-modal-flex-5">
           <Button variant={'whiteBase'} onClick={onClose}>
             {t('common:Close')}
           </Button>

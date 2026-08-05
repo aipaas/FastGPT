@@ -1782,13 +1782,13 @@ const ChatBox = ({
     lastInteractive?.type === 'agentPlanCheck' && !lastInteractive.params.confirmed;
   const RecordsBox = useMemo(() => {
     return (
-      <Box id={'history'}>
+      <Box id={'history'} data-testid="core-chat-chat-container-chat-box-index-box-1">
         {processedRecords.map((item, index) => {
           // 判断是否应该渲染：非删除 或 dataId 在展开集合中
           const shouldRender = !item.deleteTime || expandedDeletedGroups.has(item.dataId);
 
           return (
-            <Box key={item.dataId}>
+            <Box key={item.dataId} data-testid="core-chat-chat-container-chat-box-index-box-2">
               {/* 顶部折叠按钮：有 collapseTop 信息时显示 */}
               {item.collapseTop && (
                 <DeletedItemsCollapse
@@ -1796,6 +1796,7 @@ const ChatBox = ({
                   isExpanded={item.collapseTop.isExpanded}
                   onToggle={() => toggleDeletedGroup(item.collapseTop!.dataIds)}
                   position="top"
+                  data-testid="core-chat-chat-container-chat-box-index-deleteditemscollapse"
                 />
               )}
 
@@ -1805,6 +1806,7 @@ const ChatBox = ({
                   ref={(e) => {
                     itemRefs.current.set(item.dataId, e);
                   }}
+                  data-testid="core-chat-chat-container-chat-box-index-box-3"
                 >
                   {/* 时间间隔显示逻辑：相邻消息时间差超过10分钟则显示时间 */}
                   {index !== 0 &&
@@ -1812,9 +1814,17 @@ const ChatBox = ({
                     processedRecords[index - 1].time !== undefined &&
                     new Date(item.time).getTime() -
                       new Date(processedRecords[index - 1].time!).getTime() >
-                      10 * 60 * 1000 && <TimeBox time={item.time} />}
+                      10 * 60 * 1000 && (
+                      <TimeBox
+                        time={item.time}
+                        data-testid="core-chat-chat-container-chat-box-index-timebox-box-1"
+                      />
+                    )}
 
-                  <Box py={item.hideInUI ? 0 : 6}>
+                  <Box
+                    py={item.hideInUI ? 0 : 6}
+                    data-testid="core-chat-chat-container-chat-box-index-box-4"
+                  >
                     {item.obj === ChatRoleEnum.Human && !item.hideInUI && (
                       <ChatItem
                         type={ChatRoleEnum.Human}
@@ -1824,6 +1834,7 @@ const ChatBox = ({
                         onRetry={retryInput(item.dataId)}
                         onDelete={delOneMessage(item.dataId)}
                         isLastChild={index === processedRecords.length - 1}
+                        data-testid="core-chat-chat-container-chat-box-index-chatitem-item-1"
                       />
                     )}
                     {item.obj === ChatRoleEnum.AI && (
@@ -1846,21 +1857,34 @@ const ChatBox = ({
                           onAddUserDislike: onAddUserDislike(item),
                           onToggleFeedbackReadStatus: onToggleFeedbackReadStatus(item)
                         }}
+                        data-testid="core-chat-chat-container-chat-box-index-chatitem-item-2"
                       >
                         {item.customFeedbacks && item.customFeedbacks.length > 0 && (
-                          <Box>
+                          <Box data-testid="core-chat-chat-container-chat-box-index-box-5">
                             <ChatBoxDivider
                               icon={'core/app/customFeedback'}
                               text={t('common:core.app.feedback.Custom feedback')}
+                              data-testid="core-chat-chat-container-chat-box-index-chatboxdivider-box-1"
                             />
                             {item.customFeedbacks.map((text, i) => (
-                              <Box key={i}>
+                              <Box
+                                key={i}
+                                data-testid="core-chat-chat-container-chat-box-index-box-6"
+                              >
                                 <MyTooltip
                                   label={t('common:core.app.feedback.close custom feedback')}
+                                  data-testid="core-chat-chat-container-chat-box-index-tooltip-1"
                                 >
                                   <Checkbox
                                     onChange={onCloseCustomFeedback(item, i)}
-                                    icon={<MyIcon name={'common/check'} w={'12px'} />}
+                                    icon={
+                                      <MyIcon
+                                        name={'common/check'}
+                                        w={'12px'}
+                                        data-testid="core-chat-chat-container-chat-box-index-icon-1"
+                                      />
+                                    }
+                                    data-testid="core-chat-chat-container-chat-box-index-checkbox-1"
                                   >
                                     {text}
                                   </Checkbox>
@@ -1870,14 +1894,31 @@ const ChatBox = ({
                           </Box>
                         )}
                         {showMarkIcon && item.adminFeedback && (
-                          <Box fontSize={'sm'}>
+                          <Box
+                            fontSize={'sm'}
+                            data-testid="core-chat-chat-container-chat-box-index-box-7"
+                          >
                             <ChatBoxDivider
                               icon="core/app/markLight"
                               text={t('common:core.chat.Admin Mark Content')}
+                              data-testid="core-chat-chat-container-chat-box-index-chatboxdivider-box-2"
                             />
-                            <Box whiteSpace={'pre-wrap'}>
-                              <Box color={'black'}>{item.adminFeedback.q}</Box>
-                              <Box color={'myGray.600'}>{item.adminFeedback.a}</Box>
+                            <Box
+                              whiteSpace={'pre-wrap'}
+                              data-testid="core-chat-chat-container-chat-box-index-box-8"
+                            >
+                              <Box
+                                color={'black'}
+                                data-testid="core-chat-chat-container-chat-box-index-box-9"
+                              >
+                                {item.adminFeedback.q}
+                              </Box>
+                              <Box
+                                color={'myGray.600'}
+                                data-testid="core-chat-chat-container-chat-box-index-box-10"
+                              >
+                                {item.adminFeedback.a}
+                              </Box>
                             </Box>
                           </Box>
                         )}
@@ -1894,6 +1935,7 @@ const ChatBox = ({
                   isExpanded={item.collapseBottom.isExpanded}
                   onToggle={() => toggleDeletedGroup(item.collapseBottom!.dataIds)}
                   position="bottom"
+                  data-testid="core-chat-chat-container-chat-box-index-deleteditemscol-2"
                 />
               )}
             </Box>
@@ -1937,13 +1979,29 @@ const ChatBox = ({
           maskImage: 'linear-gradient(to bottom, transparent 0px, black 48px)',
           WebkitMaskImage: 'linear-gradient(to bottom, transparent 0px, black 48px)'
         }}
+        data-testid="core-chat-chat-container-chat-box-index-scroll-data-1"
       >
-        <Box maxW={['100%', 'min(738px, 92%)']} h={'100%'} mx={'auto'}>
-          {!!welcomeText && <WelcomeBox welcomeText={welcomeText} />}
+        <Box
+          maxW={['100%', 'min(738px, 92%)']}
+          h={'100%'}
+          mx={'auto'}
+          data-testid="core-chat-chat-container-chat-box-index-box-11"
+        >
+          {!!welcomeText && (
+            <WelcomeBox
+              welcomeText={welcomeText}
+              data-testid="core-chat-chat-container-chat-box-index-welcomebox-box-1"
+            />
+          )}
 
           {/* variable input */}
-          <Box id="variable-input">
-            <VariableInputForm chatStarted={chatStarted} chatForm={chatForm} chatType={chatType} />
+          <Box id="variable-input" data-testid="core-chat-chat-container-chat-box-index-box-12">
+            <VariableInputForm
+              chatStarted={chatStarted}
+              chatForm={chatForm}
+              chatType={chatType}
+              data-testid="core-chat-chat-container-chat-box-index-variableinputform-fo"
+            />
           </Box>
 
           {RecordsBox}
@@ -1954,10 +2012,10 @@ const ChatBox = ({
   const HomeChatRenderBox = useMemo(() => {
     return (
       <>
-        <WelcomeHomeBox />
+        <WelcomeHomeBox data-testid="core-chat-chat-container-chat-box-index-welcomehomebox-box-1" />
 
-        <Box mt={5} w={'100%'}>
-          <QuickApps />
+        <Box mt={5} w={'100%'} data-testid="core-chat-chat-container-chat-box-index-box-13">
+          <QuickApps data-testid="core-chat-chat-container-chat-box-index-quickapps-el-1" />
         </Box>
       </>
     );
@@ -1969,8 +2027,13 @@ const ChatBox = ({
       flexDirection={'column'}
       h={'100%'}
       position={'relative'}
+      data-testid="core-chat-chat-container-chat-box-index-box-1-1"
     >
-      <Script src={getWebReqUrl('/js/html2pdf.bundle.min.js')} strategy="lazyOnload"></Script>
+      <Script
+        src={getWebReqUrl('/js/html2pdf.bundle.min.js')}
+        strategy="lazyOnload"
+        data-testid="core-chat-chat-container-chat-box-index-script-el-1"
+      ></Script>
       {/* chat box container */}
       {isHomeRender ? (
         <MyBox
@@ -1981,21 +2044,44 @@ const ChatBox = ({
           w="100%"
           maxW={['auto', 'min(820px, 100%)']}
           mx={'auto'}
+          data-testid="core-chat-chat-container-chat-box-index-box-2-1"
         >
-          <Flex h={'100%'} flexDir={'column'} justifyContent={'center'} w={'100%'}>
+          <Flex
+            h={'100%'}
+            flexDir={'column'}
+            justifyContent={'center'}
+            w={'100%'}
+            data-testid="core-chat-chat-container-chat-box-index-flex-1"
+          >
             {HomeChatRenderBox}
             {variableList.filter((item) => item.type !== VariableInputEnum.internal).length > 0 ? (
-              <Box w={'100%'}>
-                <ChatHomeVariablesForm chatForm={chatForm} />
+              <Box w={'100%'} data-testid="core-chat-chat-container-chat-box-index-box-14">
+                <ChatHomeVariablesForm
+                  chatForm={chatForm}
+                  data-testid="core-chat-chat-container-chat-box-index-chathomevariablesfor"
+                />
               </Box>
             ) : (
-              <Box w={'100%'} position="relative" mt={entryPoints.length > 0 ? 10 : 0} mb={'32px'}>
+              <Box
+                w={'100%'}
+                position="relative"
+                mt={entryPoints.length > 0 ? 10 : 0}
+                mb={'32px'}
+                data-testid="core-chat-chat-container-chat-box-index-box-15"
+              >
                 {entryPoints.length > 0 && (
-                  <Box position="absolute" bottom="calc(100% + 8px)" left={0} right={0}>
+                  <Box
+                    position="absolute"
+                    bottom="calc(100% + 8px)"
+                    left={0}
+                    right={0}
+                    data-testid="core-chat-chat-container-chat-box-index-box-16"
+                  >
                     <EntryPointBar
                       entryPoints={entryPoints}
                       selected={selectedEntryPoint}
                       onChange={setSelectedEntryPoint}
+                      data-testid="core-chat-chat-container-chat-box-index-entrypointbar-el-1"
                     />
                   </Box>
                 )}
@@ -2005,6 +2091,7 @@ const ChatBox = ({
                   TextareaDom={TextareaDom}
                   resetInputVal={resetInputVal}
                   chatForm={chatForm}
+                  data-testid="core-chat-chat-container-chat-box-index-chatinput-input-1"
                 />
               </Box>
             )}
@@ -2018,9 +2105,13 @@ const ChatBox = ({
           w="100%"
           position="relative"
           overflow="hidden"
+          data-testid="core-chat-chat-container-chat-box-index-box-3-1"
         >
           {/* 右上角装饰区域 */}
-          <BgDecoration hideBgImg={true} />
+          <BgDecoration
+            hideBgImg={true}
+            data-testid="core-chat-chat-container-chat-box-index-bgdecoration-el-1"
+          />
 
           {/* 居中区域：标题 + 输入框 */}
           <Flex
@@ -2031,8 +2122,9 @@ const ChatBox = ({
             position="relative"
             zIndex={1}
             px={[2, 4]}
+            data-testid="core-chat-chat-container-chat-box-index-flex-2"
           >
-            <AppChatEmptyBox />
+            <AppChatEmptyBox data-testid="core-chat-chat-container-chat-box-index-appchatemptybox-box-" />
             <Box
               w={'100%'}
               maxW={['100%', 'min(738px, 92%)']}
@@ -2040,13 +2132,21 @@ const ChatBox = ({
               mb={'32px'}
               position="relative"
               mt={entryPoints.length > 0 ? 10 : 0}
+              data-testid="core-chat-chat-container-chat-box-index-box-17"
             >
               {entryPoints.length > 0 && (
-                <Box position="absolute" bottom="calc(100% + 8px)" left={0} right={0}>
+                <Box
+                  position="absolute"
+                  bottom="calc(100% + 8px)"
+                  left={0}
+                  right={0}
+                  data-testid="core-chat-chat-container-chat-box-index-box-18"
+                >
                   <EntryPointBar
                     entryPoints={entryPoints}
                     selected={selectedEntryPoint}
                     onChange={setSelectedEntryPoint}
+                    data-testid="core-chat-chat-container-chat-box-index-entrypointbar-el-2"
                   />
                 </Box>
               )}
@@ -2056,6 +2156,7 @@ const ChatBox = ({
                 TextareaDom={TextareaDom}
                 resetInputVal={resetInputVal}
                 chatForm={chatForm}
+                data-testid="core-chat-chat-container-chat-box-index-chatinput-input-2"
               />
             </Box>
           </Flex>
@@ -2072,15 +2173,25 @@ const ChatBox = ({
               maxW={['100%', 'min(738px, 92%)']}
               sx={sx}
               position="relative"
+              data-testid="core-chat-chat-container-chat-box-index-box-19"
             >
-              {showWorkorder && <WorkorderEntrance />}
+              {showWorkorder && (
+                <WorkorderEntrance data-testid="core-chat-chat-container-chat-box-index-workorderentrance-el" />
+              )}
 
               {entryPoints.length > 0 && (
-                <Box position="absolute" bottom="calc(100% + 8px)" left={0} right={0}>
+                <Box
+                  position="absolute"
+                  bottom="calc(100% + 8px)"
+                  left={0}
+                  right={0}
+                  data-testid="core-chat-chat-container-chat-box-index-box-20"
+                >
                   <EntryPointBar
                     entryPoints={entryPoints}
                     selected={selectedEntryPoint}
                     onChange={setSelectedEntryPoint}
+                    data-testid="core-chat-chat-container-chat-box-index-entrypointbar-el-3"
                   />
                 </Box>
               )}
@@ -2091,6 +2202,7 @@ const ChatBox = ({
                 TextareaDom={TextareaDom}
                 resetInputVal={resetInputVal}
                 chatForm={chatForm}
+                data-testid="core-chat-chat-container-chat-box-index-chatinput-input-3"
               />
             </Box>
           )}
@@ -2112,6 +2224,7 @@ const ChatBox = ({
             );
             setFeedbackId(undefined);
           }}
+          data-testid="core-chat-chat-container-chat-box-index-feedbackmodal-modal-"
         />
       )}
       {/* admin mark data */}
@@ -2141,6 +2254,7 @@ const ChatBox = ({
               )
             );
           }}
+          data-testid="core-chat-chat-container-chat-box-index-selectmarkcollection"
         />
       )}
     </MyBox>
@@ -2149,8 +2263,11 @@ const ChatBox = ({
 
 const ChatBoxContainer = (props: Props) => {
   return (
-    <ChatProvider {...props}>
-      <ChatBox {...props} />
+    <ChatProvider
+      {...props}
+      data-testid="core-chat-chat-container-chat-box-index-chatprovider-provide"
+    >
+      <ChatBox {...props} data-testid="core-chat-chat-container-chat-box-index-chatbox-box-1" />
     </ChatProvider>
   );
 };

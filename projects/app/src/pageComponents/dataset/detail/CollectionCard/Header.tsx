@@ -120,9 +120,20 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
   const isWebSite = datasetDetail?.type === DatasetTypeEnum.websiteDataset;
 
   return (
-    <MyBox display={['block', 'flex']} alignItems={'center'} gap={2}>
-      <HStack flex={1}>
-        <Box flex={1} fontWeight={'500'} color={'myGray.900'} whiteSpace={'nowrap'}>
+    <MyBox
+      display={['block', 'flex']}
+      alignItems={'center'}
+      gap={2}
+      data-testid="dataset-detail-collection-card-header-box-1"
+    >
+      <HStack flex={1} data-testid="dataset-detail-collection-card-header-hstack-1">
+        <Box
+          flex={1}
+          fontWeight={'500'}
+          color={'myGray.900'}
+          whiteSpace={'nowrap'}
+          data-testid="dataset-detail-collection-card-header-box-1-1"
+        >
           <FolderPath
             paths={paths.map((path, i) => ({
               parentId: path.parentId,
@@ -136,21 +147,36 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                 fontSize={isWebSite ? 'sm' : 'md'}
                 fontWeight={'500'}
                 color={'myGray.600'}
+                data-testid="dataset-detail-collection-card-header-flex-1"
               >
-                <Flex align={'center'}>
-                  {!isWebSite && <MyIcon name="common/list" mr={2} w={'20px'} color={'black'} />}
+                <Flex align={'center'} data-testid="dataset-detail-collection-card-header-flex-2">
+                  {!isWebSite && (
+                    <MyIcon
+                      name="common/list"
+                      mr={2}
+                      w={'20px'}
+                      color={'black'}
+                      data-testid="dataset-detail-collection-card-header-commonlist-icon"
+                    />
+                  )}
                   {t(DatasetTypeMap[datasetDetail?.type]?.collectionLabel as any)}({total})
                 </Flex>
                 {/* Website sync */}
                 {datasetDetail?.websiteConfig?.url && (
-                  <Flex fontSize={'mini'}>
-                    <Box>{t('common:core.dataset.website.Base Url')}:</Box>
+                  <Flex
+                    fontSize={'mini'}
+                    data-testid="dataset-detail-collection-card-header-flex-3"
+                  >
+                    <Box data-testid="dataset-detail-collection-card-header-box-2">
+                      {t('common:core.dataset.website.Base Url')}:
+                    </Box>
                     <Link
                       className="textEllipsis"
                       maxW={'300px'}
                       href={datasetDetail.websiteConfig.url}
                       target="_blank"
                       color={'blue.700'}
+                      data-testid="dataset-detail-collection-card-header-link-1"
                     >
                       {datasetDetail.websiteConfig.url}
                     </Link>
@@ -184,6 +210,7 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                 position={'absolute'}
                 w={'16px'}
                 color={'myGray.500'}
+                data-testid="dataset-detail-collection-card-header-commonsearch-light-i"
               />
             }
             onChange={(e) => {
@@ -195,12 +222,14 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
         {/* Tag */}
         {datasetDetail.type !== DatasetTypeEnum.websiteDataset &&
           datasetDetail.permission.hasWritePer &&
-          feConfigs?.isPlus && <HeaderTagPopOver />}
+          feConfigs?.isPlus && (
+            <HeaderTagPopOver data-testid="dataset-detail-collection-card-header-headertagpopover-pop" />
+          )}
       </HStack>
 
       {/* diff collection button */}
       {datasetDetail.permission.hasWritePer && (
-        <Box mt={[3, 0]}>
+        <Box mt={[3, 0]} data-testid="dataset-detail-collection-card-header-box-3">
           {datasetDetail?.type === DatasetTypeEnum.dataset && (
             <MyMenu
               offset={[0, 5]}
@@ -210,6 +239,7 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     color: 'primary.500'
                   }}
                   fontSize={['sm', 'md']}
+                  data-testid="dataset-detail-collection-card-header-menu-btn-1"
                 >
                   <Flex
                     px={3.5}
@@ -219,17 +249,28 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     bg={'primary.500'}
                     overflow={'hidden'}
                     color={'white'}
+                    data-testid="dataset-detail-collection-card-header-flex-4"
                   >
-                    <Flex h={'20px'} alignItems={'center'}>
+                    <Flex
+                      h={'20px'}
+                      alignItems={'center'}
+                      data-testid="dataset-detail-collection-card-header-flex-5"
+                    >
                       <MyIcon
                         name={'common/folderImport'}
                         mr={2}
                         w={'18px'}
                         h={'18px'}
                         color={'white'}
+                        data-testid="dataset-detail-collection-card-header-icon-1"
                       />
                     </Flex>
-                    <Box h={'20px'} fontSize={'sm'} fontWeight={'500'}>
+                    <Box
+                      h={'20px'}
+                      fontSize={'sm'}
+                      fontWeight={'500'}
+                      data-testid="dataset-detail-collection-card-header-box-4"
+                    >
                       {t('common:dataset.collections.Create And Import')}
                     </Box>
                   </Flex>
@@ -240,8 +281,13 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                   children: [
                     {
                       label: (
-                        <Flex>
-                          <MyIcon name={'common/folderFill'} w={'20px'} mr={2} />
+                        <Flex data-testid="dataset-detail-collection-card-header-flex-6">
+                          <MyIcon
+                            name={'common/folderFill'}
+                            w={'20px'}
+                            mr={2}
+                            data-testid="dataset-detail-collection-card-header-icon-2"
+                          />
                           {t('common:Folder')}
                         </Flex>
                       ),
@@ -249,8 +295,13 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     },
                     {
                       label: (
-                        <Flex>
-                          <MyIcon name={'core/dataset/fileCollection'} mr={2} w={'20px'} />
+                        <Flex data-testid="dataset-detail-collection-card-header-flex-7">
+                          <MyIcon
+                            name={'core/dataset/fileCollection'}
+                            mr={2}
+                            w={'20px'}
+                            data-testid="dataset-detail-collection-card-header-icon-3"
+                          />
                           {t('common:core.dataset.Text collection')}
                         </Flex>
                       ),
@@ -260,8 +311,13 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                       ? [
                           {
                             label: (
-                              <Flex>
-                                <MyIcon name={'image'} mr={2} w={'20px'} />
+                              <Flex data-testid="dataset-detail-collection-card-header-flex-8">
+                                <MyIcon
+                                  name={'image'}
+                                  mr={2}
+                                  w={'20px'}
+                                  data-testid="dataset-detail-collection-card-header-icon-4"
+                                />
                                 {t('dataset:core.dataset.Image collection')}
                               </Flex>
                             ),
@@ -279,8 +335,13 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
 
                     {
                       label: (
-                        <Flex>
-                          <MyIcon name={'core/dataset/manualCollection'} mr={2} w={'20px'} />
+                        <Flex data-testid="dataset-detail-collection-card-header-flex-9">
+                          <MyIcon
+                            name={'core/dataset/manualCollection'}
+                            mr={2}
+                            w={'20px'}
+                            data-testid="dataset-detail-collection-card-header-icon-5"
+                          />
                           {t('dataset:empty_collection')}
                         </Flex>
                       ),
@@ -298,8 +359,13 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                   children: [
                     {
                       label: (
-                        <Flex>
-                          <MyIcon name={'common/layer'} w={'20px'} mr={2} />
+                        <Flex data-testid="dataset-detail-collection-card-header-flex-10">
+                          <MyIcon
+                            name={'common/layer'}
+                            w={'20px'}
+                            mr={2}
+                            data-testid="dataset-detail-collection-card-header-icon-6"
+                          />
                           {t('dataset:template_dataset')}
                         </Flex>
                       ),
@@ -307,8 +373,13 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     },
                     {
                       label: (
-                        <Flex>
-                          <MyIcon name={'backup'} mr={2} w={'20px'} />
+                        <Flex data-testid="dataset-detail-collection-card-header-flex-11">
+                          <MyIcon
+                            name={'backup'}
+                            mr={2}
+                            w={'20px'}
+                            data-testid="dataset-detail-collection-card-header-icon-7"
+                          />
                           {t('dataset:backup_dataset')}
                         </Flex>
                       ),
@@ -324,10 +395,17 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
               {datasetDetail?.websiteConfig?.url ? (
                 <>
                   {datasetDetail.status === DatasetStatusEnum.active && (
-                    <HStack gap={2}>
+                    <HStack gap={2} data-testid="dataset-detail-collection-card-header-hstack-2">
                       <Button
                         onClick={onOpenWebsiteModal}
-                        leftIcon={<Icon name="change" w={'1rem'} />}
+                        leftIcon={
+                          <Icon
+                            name="change"
+                            w={'1rem'}
+                            data-testid="dataset-detail-collection-card-header-change-icon"
+                          />
+                        }
+                        data-testid="dataset-detail-collection-card-header-open-website-modal-b"
                       >
                         {t('dataset:params_config')}
                       </Button>
@@ -335,7 +413,14 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                         <Button
                           variant={'whitePrimary'}
                           onClick={openDatasetSyncConfirm}
-                          leftIcon={<Icon name="common/confirm/restoreTip" w={'1rem'} />}
+                          leftIcon={
+                            <Icon
+                              name="common/confirm/restoreTip"
+                              w={'1rem'}
+                              data-testid="dataset-detail-collection-card-header-commonconfirmresto-i"
+                            />
+                          }
+                          data-testid="dataset-detail-collection-card-header-open-dataset-sync-co"
                         >
                           {t('dataset:immediate_sync')}
                         </Button>
@@ -353,6 +438,7 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                         h: '8px',
                         animation: 'zoomStopIcon 0.5s infinite alternate'
                       }}
+                      data-testid="dataset-detail-collection-card-header-tag-1"
                     >
                       {t('common:core.dataset.status.syncing')}
                     </MyTag>
@@ -368,15 +454,31 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                         h: '8px',
                         animation: 'zoomStopIcon 0.5s infinite alternate'
                       }}
+                      data-testid="dataset-detail-collection-card-header-tag-2"
                     >
                       {t('common:core.dataset.status.waiting')}
                     </MyTag>
                   )}
                   {datasetDetail.status === DatasetStatusEnum.error && (
-                    <MyTag colorSchema="red" showDot px={3} h={'36px'}>
-                      <HStack spacing={1}>
-                        <Box>{t('dataset:status_error')}</Box>
-                        <QuestionTip color={'red.500'} label={datasetDetail.errorMsg} />
+                    <MyTag
+                      colorSchema="red"
+                      showDot
+                      px={3}
+                      h={'36px'}
+                      data-testid="dataset-detail-collection-card-header-tag-3"
+                    >
+                      <HStack
+                        spacing={1}
+                        data-testid="dataset-detail-collection-card-header-hstack-3"
+                      >
+                        <Box data-testid="dataset-detail-collection-card-header-box-5">
+                          {t('dataset:status_error')}
+                        </Box>
+                        <QuestionTip
+                          color={'red.500'}
+                          label={datasetDetail.errorMsg}
+                          data-testid="dataset-detail-collection-card-header-question-tip-1"
+                        />
                       </HStack>
                     </MyTag>
                   )}
@@ -384,7 +486,14 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
               ) : (
                 <Button
                   onClick={onOpenWebsiteModal}
-                  leftIcon={<Icon name="common/setting" w={'18px'} />}
+                  leftIcon={
+                    <Icon
+                      name="common/setting"
+                      w={'18px'}
+                      data-testid="dataset-detail-collection-card-header-commonsetting-icon"
+                    />
+                  }
+                  data-testid="dataset-detail-collection-card-header-open-website-modal-b-1"
                 >
                   {t('common:core.dataset.Set Website Config')}
                 </Button>
@@ -400,6 +509,7 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     color: 'primary.500'
                   }}
                   fontSize={['sm', 'md']}
+                  data-testid="dataset-detail-collection-card-header-menu-btn-2"
                 >
                   <Flex
                     px={3.5}
@@ -409,17 +519,28 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     bg={'primary.500'}
                     overflow={'hidden'}
                     color={'white'}
+                    data-testid="dataset-detail-collection-card-header-flex-12"
                   >
-                    <Flex h={'20px'} alignItems={'center'}>
+                    <Flex
+                      h={'20px'}
+                      alignItems={'center'}
+                      data-testid="dataset-detail-collection-card-header-flex-13"
+                    >
                       <MyIcon
                         name={'common/folderImport'}
                         mr={2}
                         w={'18px'}
                         h={'18px'}
                         color={'white'}
+                        data-testid="dataset-detail-collection-card-header-icon-8"
                       />
                     </Flex>
-                    <Box h={'20px'} fontSize={'sm'} fontWeight={'500'}>
+                    <Box
+                      h={'20px'}
+                      fontSize={'sm'}
+                      fontWeight={'500'}
+                      data-testid="dataset-detail-collection-card-header-box-6"
+                    >
                       {t('common:dataset.collections.Create And Import')}
                     </Box>
                   </Flex>
@@ -430,8 +551,13 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                   children: [
                     {
                       label: (
-                        <Flex>
-                          <MyIcon name={'common/folderFill'} w={'20px'} mr={2} />
+                        <Flex data-testid="dataset-detail-collection-card-header-flex-14">
+                          <MyIcon
+                            name={'common/folderFill'}
+                            w={'20px'}
+                            mr={2}
+                            data-testid="dataset-detail-collection-card-header-icon-9"
+                          />
                           {t('common:Folder')}
                         </Flex>
                       ),
@@ -439,8 +565,13 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     },
                     {
                       label: (
-                        <Flex>
-                          <MyIcon name={'core/dataset/fileCollection'} mr={2} w={'20px'} />
+                        <Flex data-testid="dataset-detail-collection-card-header-flex-15">
+                          <MyIcon
+                            name={'core/dataset/fileCollection'}
+                            mr={2}
+                            w={'20px'}
+                            data-testid="dataset-detail-collection-card-header-icon-10"
+                          />
                           {t('common:core.dataset.Text collection')}
                         </Flex>
                       ),
@@ -462,7 +593,7 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
           {datasetDetail?.type && ApiDatasetTypeMap[datasetDetail.type] && (
             <>
               {datasetDetail.status === DatasetStatusEnum.active && (
-                <HStack gap={2}>
+                <HStack gap={2} data-testid="dataset-detail-collection-card-header-hstack-4">
                   <Flex
                     px={3.5}
                     py={2}
@@ -480,17 +611,28 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                         }
                       })
                     }
+                    data-testid="dataset-detail-collection-card-header-flex-16"
                   >
-                    <Flex h={'20px'} alignItems={'center'}>
+                    <Flex
+                      h={'20px'}
+                      alignItems={'center'}
+                      data-testid="dataset-detail-collection-card-header-flex-17"
+                    >
                       <MyIcon
                         name={'common/folderImport'}
                         mr={2}
                         w={'18px'}
                         h={'18px'}
                         color={'white'}
+                        data-testid="dataset-detail-collection-card-header-icon-11"
                       />
                     </Flex>
-                    <Box h={'20px'} fontSize={'sm'} fontWeight={'500'}>
+                    <Box
+                      h={'20px'}
+                      fontSize={'sm'}
+                      fontWeight={'500'}
+                      data-testid="dataset-detail-collection-card-header-box-7"
+                    >
                       {t('dataset:add_file')}
                     </Box>
                   </Flex>
@@ -498,7 +640,14 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     <Button
                       variant={'whitePrimary'}
                       onClick={openDatasetSyncConfirm}
-                      leftIcon={<Icon name="common/confirm/restoreTip" w={'1rem'} />}
+                      leftIcon={
+                        <Icon
+                          name="common/confirm/restoreTip"
+                          w={'1rem'}
+                          data-testid="dataset-detail-collection-card-header-commonconfirmresto-i-1"
+                        />
+                      }
+                      data-testid="dataset-detail-collection-card-header-open-dataset-sync-co-1"
                     >
                       {t('dataset:immediate_sync')}
                     </Button>
@@ -516,6 +665,7 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     h: '8px',
                     animation: 'zoomStopIcon 0.5s infinite alternate'
                   }}
+                  data-testid="dataset-detail-collection-card-header-tag-4"
                 >
                   {t('common:core.dataset.status.syncing')}
                 </MyTag>
@@ -531,15 +681,28 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
                     h: '8px',
                     animation: 'zoomStopIcon 0.5s infinite alternate'
                   }}
+                  data-testid="dataset-detail-collection-card-header-tag-5"
                 >
                   {t('common:core.dataset.status.waiting')}
                 </MyTag>
               )}
               {datasetDetail.status === DatasetStatusEnum.error && (
-                <MyTag colorSchema="red" showDot px={3} h={'36px'}>
-                  <HStack spacing={1}>
-                    <Box>{t('dataset:status_error')}</Box>
-                    <QuestionTip color={'red.500'} label={datasetDetail.errorMsg} />
+                <MyTag
+                  colorSchema="red"
+                  showDot
+                  px={3}
+                  h={'36px'}
+                  data-testid="dataset-detail-collection-card-header-tag-6"
+                >
+                  <HStack spacing={1} data-testid="dataset-detail-collection-card-header-hstack-5">
+                    <Box data-testid="dataset-detail-collection-card-header-box-8">
+                      {t('dataset:status_error')}
+                    </Box>
+                    <QuestionTip
+                      color={'red.500'}
+                      label={datasetDetail.errorMsg}
+                      data-testid="dataset-detail-collection-card-header-question-tip-2"
+                    />
                   </HStack>
                 </MyTag>
               )}
@@ -572,19 +735,27 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
           }}
           isEdit={!!editFolderData.id}
           name={editFolderData.name}
+          data-testid="dataset-detail-collection-card-header-editfoldermodal-moda"
         />
       )}
       <EditCreateVirtualFileModal
         iconSrc={'modal/manualDataset'}
         closeBtnText={t('common:Cancel')}
+        data-testid="dataset-detail-collection-card-header-editcreatevirtualfil"
       />
-      {isOpenFileSourceSelector && <FileSourceSelector onClose={onCloseFileSourceSelector} />}
+      {isOpenFileSourceSelector && (
+        <FileSourceSelector
+          onClose={onCloseFileSourceSelector}
+          data-testid="dataset-detail-collection-card-header-filesourceselector-s"
+        />
+      )}
       {isOpenBackupImportModal && (
         <BackupImportModal
           onFinish={() => {
             getData(1);
           }}
           onClose={onCloseBackupImportModal}
+          data-testid="dataset-detail-collection-card-header-backupimportmodal-mo"
         />
       )}
       {isOpenTemplateImportModal && (
@@ -593,6 +764,7 @@ const Header = ({ hasTrainingData }: { hasTrainingData: boolean }) => {
             getData(1);
           }}
           onClose={onCloseTemplateImportModal}
+          data-testid="dataset-detail-collection-card-header-templateimportmodal-"
         />
       )}
     </MyBox>

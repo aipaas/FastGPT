@@ -126,15 +126,31 @@ const ThirdParty = () => {
   );
 
   return (
-    <AccountContainer>
-      <MyBox isLoading={loading} px={[4, 8]} py={[4, 6]} bg={'white'} h={'full'}>
-        <Flex>
-          <MyIcon name={'common/thirdParty'} w={'24px'} color={'myGray.900'} />
-          <Box ml={3}>
-            <Box fontSize={'md'} color={'myGray.900'}>
+    <AccountContainer data-testid="account-third-party-index-accountcontainer-container-1">
+      <MyBox
+        isLoading={loading}
+        px={[4, 8]}
+        py={[4, 6]}
+        bg={'white'}
+        h={'full'}
+        data-testid="account-third-party-index-box-1"
+      >
+        <Flex data-testid="account-third-party-index-flex-1">
+          <MyIcon
+            name={'common/thirdParty'}
+            w={'24px'}
+            color={'myGray.900'}
+            data-testid="account-third-party-index-icon-1"
+          />
+          <Box ml={3} data-testid="account-third-party-index-box-1-1">
+            <Box fontSize={'md'} color={'myGray.900'} data-testid="account-third-party-index-box-2">
               {t('account_thirdParty:third_party_account')}
             </Box>
-            <Box fontSize={'mini'} color={'myGray.500'}>
+            <Box
+              fontSize={'mini'}
+              color={'myGray.500'}
+              data-testid="account-third-party-index-box-3"
+            >
               {t('account_thirdParty:third_party_account_desc')}
             </Box>
           </Box>
@@ -151,6 +167,7 @@ const ThirdParty = () => {
           alignItems={'stretch'}
           mt={5}
           pb={5}
+          data-testid="account-third-party-index-grid-1"
         >
           {accountList
             .filter((item) => item.isOpen)
@@ -178,10 +195,23 @@ const ThirdParty = () => {
                         })
                 }
                 position={'relative'}
+                data-testid="account-third-party-index-flex-2"
               >
-                <Flex>
-                  <MyIcon name={item.icon as any} w={'24px'} color={item.iconColor} />
-                  <Box ml={2} flex={1} fontWeight={'medium'} fontSize={'16px'} color={'myGray.900'}>
+                <Flex data-testid="account-third-party-index-flex-3">
+                  <MyIcon
+                    name={item.icon as any}
+                    w={'24px'}
+                    color={item.iconColor}
+                    data-testid="account-third-party-index-icon-2"
+                  />
+                  <Box
+                    ml={2}
+                    flex={1}
+                    fontWeight={'medium'}
+                    fontSize={'16px'}
+                    color={'myGray.900'}
+                    data-testid="account-third-party-index-box-4"
+                  >
                     {item.name}
                   </Box>
                   <Box
@@ -191,6 +221,7 @@ const ThirdParty = () => {
                     py={1}
                     borderRadius={'sm'}
                     fontSize={'10px'}
+                    data-testid="account-third-party-index-box-5"
                   >
                     {item.active
                       ? t('account_thirdParty:configured')
@@ -203,23 +234,32 @@ const ThirdParty = () => {
                   fontSize={'mini'}
                   color={'myGray.500'}
                   lineHeight={'18px'}
+                  data-testid="account-third-party-index-box-6"
                 >
                   {item.intro}
                 </Box>
-                <Box flex={1} />
+                <Box flex={1} data-testid="account-third-party-index-box-7" />
                 {item.active && item.usage && (
-                  <Box w={'full'} mb={4}>
-                    <Flex fontSize={'mini'} color={'myGray.500'}>
-                      <Box>{t('account_thirdParty:usage')}</Box>
+                  <Box w={'full'} mb={4} data-testid="account-third-party-index-box-8">
+                    <Flex
+                      fontSize={'mini'}
+                      color={'myGray.500'}
+                      data-testid="account-third-party-index-flex-4"
+                    >
+                      <Box data-testid="account-third-party-index-box-9">
+                        {t('account_thirdParty:usage')}
+                      </Box>
                       {item.usage?.total ? (
-                        <Box ml={1}>
+                        <Box ml={1} data-testid="account-third-party-index-box-10">
                           {item.usage.used}/{item.usage.total}
                         </Box>
                       ) : (
-                        <Box ml={1}>{t('account_thirdParty:unavailable')}</Box>
+                        <Box ml={1} data-testid="account-third-party-index-box-11">
+                          {t('account_thirdParty:unavailable')}
+                        </Box>
                       )}
                     </Flex>
-                    <Box mt={1} w={'full'}>
+                    <Box mt={1} w={'full'} data-testid="account-third-party-index-box-12">
                       <Progress
                         size={'sm'}
                         value={(item.usage.used / item.usage.total) * 100}
@@ -229,6 +269,7 @@ const ThirdParty = () => {
                         borderColor={'low'}
                         isAnimated
                         hasStripe
+                        data-testid="account-third-party-index-progress-el-1"
                       />
                     </Box>
                   </Box>
@@ -239,15 +280,24 @@ const ThirdParty = () => {
       </MyBox>
 
       {isOpenLaf && userInfo && (
-        <LafAccountModal defaultData={userInfo?.team?.lafAccount} onClose={onCloseLaf} />
+        <LafAccountModal
+          defaultData={userInfo?.team?.lafAccount}
+          onClose={onCloseLaf}
+          data-testid="account-third-party-index-lafaccountmodal-modal-1"
+        />
       )}
       {isOpenOpenai && userInfo && (
-        <OpenAIAccountModal defaultData={userInfo?.team?.openaiAccount} onClose={onCloseOpenai} />
+        <OpenAIAccountModal
+          defaultData={userInfo?.team?.openaiAccount}
+          onClose={onCloseOpenai}
+          data-testid="account-third-party-index-openaiaccountmodal-modal-1"
+        />
       )}
       {workflowVariable && (
         <WorkflowVariableModal
           defaultData={workflowVariable}
           onClose={() => setWorkflowVariable(undefined)}
+          data-testid="account-third-party-index-workflowvariablemodal-modal-1"
         />
       )}
     </AccountContainer>

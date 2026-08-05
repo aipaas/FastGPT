@@ -194,21 +194,38 @@ const ChatHistory = ({ showMarkIcon, statusBoxData, onCloseCustomFeedback }: Cha
       px={[4, 0]}
       pb={10}
       dataScrollContainer="true"
+      data-testid="core-chat-chat-container-chat-box-components-assistant-chat-"
     >
-      <Box id="chat-container" maxW={['100%', '92%']} h={'100%'} mx={'auto'}>
+      <Box
+        id="chat-container"
+        maxW={['100%', '92%']}
+        h={'100%'}
+        mx={'auto'}
+        data-testid="core-chat-chat-container-chat-box-components-assistant--2"
+      >
         {chatRecords.length === 0 && !isLoading ? (
-          <EmptyTip />
+          <EmptyTip data-testid="core-chat-chat-container-chat-box-components-assistant--3" />
         ) : (
-          <Box id={'history'}>
+          <Box
+            id={'history'}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--4"
+          >
             {chatRecords.map((item, index) => (
-              <Box key={item.dataId}>
-                <Box py={item.hideInUI ? 0 : 5}>
+              <Box
+                key={item.dataId}
+                data-testid="core-chat-chat-container-chat-box-components-assistant--5"
+              >
+                <Box
+                  py={item.hideInUI ? 0 : 5}
+                  data-testid="core-chat-chat-container-chat-box-components-assistant--6"
+                >
                   {item.obj === ChatRoleEnum.Human && !item.hideInUI && (
                     <SfChatItem
                       type={item.obj}
                       chat={item}
                       isLastChild={index === chatRecords.length - 1}
                       showExtraInfo
+                      data-testid="core-chat-chat-container-chat-box-components-assistant--7"
                     />
                   )}
                   {item.obj === ChatRoleEnum.AI && (
@@ -224,22 +241,35 @@ const ChatHistory = ({ showMarkIcon, statusBoxData, onCloseCustomFeedback }: Cha
                       {...{
                         statusBoxData
                       }}
+                      data-testid="core-chat-chat-container-chat-box-components-assistant--8"
                     >
                       {/* custom feedback */}
                       {item.customFeedbacks && item.customFeedbacks.length > 0 && (
-                        <Box>
+                        <Box data-testid="core-chat-chat-container-chat-box-components-assistant--9">
                           <ChatBoxDivider
                             icon={'core/app/customFeedback'}
                             text={t('common:core.app.feedback.Custom feedback')}
+                            data-testid="core-chat-chat-container-chat-box-components-assistant--10"
                           />
                           {item.customFeedbacks.map((text, i) => (
-                            <Box key={i}>
+                            <Box
+                              key={i}
+                              data-testid="core-chat-chat-container-chat-box-components-assistant--11"
+                            >
                               <MyTooltip
                                 label={t('common:core.app.feedback.close custom feedback')}
+                                data-testid="core-chat-chat-container-chat-box-components-assistant--12"
                               >
                                 <Checkbox
                                   onChange={onCloseCustomFeedback(item, i)}
-                                  icon={<MyIcon name={'common/check'} w={'12px'} />}
+                                  icon={
+                                    <MyIcon
+                                      name={'common/check'}
+                                      w={'12px'}
+                                      data-testid="core-chat-chat-container-chat-box-components-assistant--13"
+                                    />
+                                  }
+                                  data-testid="core-chat-chat-container-chat-box-components-assistant--14"
                                 >
                                   {text}
                                 </Checkbox>
@@ -250,14 +280,31 @@ const ChatHistory = ({ showMarkIcon, statusBoxData, onCloseCustomFeedback }: Cha
                       )}
                       {/* admin mark content */}
                       {showMarkIcon && item.adminFeedback && (
-                        <Box fontSize={'sm'}>
+                        <Box
+                          fontSize={'sm'}
+                          data-testid="core-chat-chat-container-chat-box-components-assistant--15"
+                        >
                           <ChatBoxDivider
                             icon="core/app/markLight"
                             text={t('common:core.chat.Admin Mark Content')}
+                            data-testid="core-chat-chat-container-chat-box-components-assistant--16"
                           />
-                          <Box whiteSpace={'pre-wrap'}>
-                            <Box color={'black'}>{item.adminFeedback.q}</Box>
-                            <Box color={'myGray.600'}>{item.adminFeedback.a}</Box>
+                          <Box
+                            whiteSpace={'pre-wrap'}
+                            data-testid="core-chat-chat-container-chat-box-components-assistant--17"
+                          >
+                            <Box
+                              color={'black'}
+                              data-testid="core-chat-chat-container-chat-box-components-assistant--18"
+                            >
+                              {item.adminFeedback.q}
+                            </Box>
+                            <Box
+                              color={'myGray.600'}
+                              data-testid="core-chat-chat-container-chat-box-components-assistant--19"
+                            >
+                              {item.adminFeedback.a}
+                            </Box>
                           </Box>
                         </Box>
                       )}
@@ -281,6 +328,7 @@ const ChatHistory = ({ showMarkIcon, statusBoxData, onCloseCustomFeedback }: Cha
           defaultCorrectionData={correctionModalData.defaultCorrectionData}
           onSubmit={handleSubmitCorrection}
           correctionId={correctionModalData.correctionId}
+          data-testid="core-chat-chat-container-chat-box-components-assistant--20"
         />
       )}
     </ScrollData>

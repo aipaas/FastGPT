@@ -49,9 +49,16 @@ const SelectAppRender = ({ item, nodeId }: RenderInputProps) => {
   const Render = useMemo(() => {
     return (
       <>
-        <Box onClick={onOpenSelectApp}>
+        <Box
+          onClick={onOpenSelectApp}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-95"
+        >
           {!value ? (
-            <Button variant={'whiteBase'} w={'100%'}>
+            <Button
+              variant={'whiteBase'}
+              w={'100%'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-96"
+            >
               {t('common:core.module.Select app')}
             </Button>
           ) : (
@@ -60,7 +67,13 @@ const SelectAppRender = ({ item, nodeId }: RenderInputProps) => {
               w={'100%'}
               justifyContent={loading ? 'center' : 'flex-start'}
               variant={'whiteBase'}
-              leftIcon={<Avatar src={appDetail?.avatar} w={6} />}
+              leftIcon={
+                <Avatar
+                  src={appDetail?.avatar}
+                  w={6}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-97"
+                />
+              }
             >
               {appDetail?.name}
             </Button>
@@ -83,6 +96,7 @@ const SelectAppRender = ({ item, nodeId }: RenderInputProps) => {
                 }
               });
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-98"
           />
         )}
       </>

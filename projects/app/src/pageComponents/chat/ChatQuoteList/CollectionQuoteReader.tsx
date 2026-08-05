@@ -143,16 +143,33 @@ const CollectionReader = ({
   });
 
   return (
-    <MyBox display={'flex'} flexDirection={'column'} h={'full'}>
+    <MyBox
+      display={'flex'}
+      flexDirection={'column'}
+      h={'full'}
+      data-testid="chat-chat-quote-list-collection-quote-reader-box-1"
+    >
       {/* title */}
-      <Box borderBottom={'1px solid'} borderBottomColor={'myGray.150'} px={3} py={2}>
+      <Box
+        borderBottom={'1px solid'}
+        borderBottomColor={'myGray.150'}
+        px={3}
+        py={2}
+        data-testid="chat-chat-quote-list-collection-quote-reader-box-1-1"
+      >
         {/* name */}
-        <HStack>
-          <Flex alignItems={'center'} flex={'1 0 0'} w={0}>
+        <HStack data-testid="chat-chat-quote-list-collection-quote-reader-hstack-1">
+          <Flex
+            alignItems={'center'}
+            flex={'1 0 0'}
+            w={0}
+            data-testid="chat-chat-quote-list-collection-quote-reader-flex-1"
+          >
             <MyIcon
               name={getSourceNameIcon({ sourceId, sourceName }) as any}
               w={['1rem', '1.25rem']}
               color={'primary.600'}
+              data-testid="chat-chat-quote-list-collection-quote-reader-icon-1"
             />
             <Box
               ml={1}
@@ -172,15 +189,17 @@ const CollectionReader = ({
                     );
                   }
                 })}
+              data-testid="chat-chat-quote-list-collection-quote-reader-box-2"
             >
               {sourceName || t('common:unknow_source')}
             </Box>
-            <Box ml={3}>
+            <Box ml={3} data-testid="chat-chat-quote-list-collection-quote-reader-box-3">
               {canDownloadSource && (
                 <DownloadButton
                   canAccessRawData={true}
                   onDownload={handleDownload}
                   onRead={handleRead}
+                  data-testid="chat-chat-quote-list-collection-quote-reader-downloadbutton-"
                 />
               )}
             </Box>
@@ -190,6 +209,7 @@ const CollectionReader = ({
             size={'1.25rem'}
             color={'myGray.900'}
             onClick={onClose}
+            data-testid="chat-chat-quote-list-collection-quote-reader-close-icon-btn"
           />
         </HStack>
         {datasetData?.permission?.hasReadPer && (
@@ -205,6 +225,7 @@ const CollectionReader = ({
                   }
                 }
               : {})}
+            data-testid="chat-chat-quote-list-collection-quote-reader-box-4"
           >
             {t('chat:data_source', {
               name: datasetData.datasetName
@@ -215,7 +236,7 @@ const CollectionReader = ({
 
       {/* header control */}
       {datasetDataList.length > 0 && (
-        <Box>
+        <Box data-testid="chat-chat-quote-list-collection-quote-reader-box-5">
           <Flex
             w={'full'}
             px={4}
@@ -223,23 +244,45 @@ const CollectionReader = ({
             alignItems={'center'}
             borderBottom={'1px solid'}
             borderColor={'myGray.150'}
+            data-testid="chat-chat-quote-list-collection-quote-reader-flex-2"
           >
             {/* 引用序号 */}
-            <Flex fontSize={'mini'} mr={3} alignItems={'center'} gap={1}>
-              <Box as={'span'} color={'myGray.900'}>
+            <Flex
+              fontSize={'mini'}
+              mr={3}
+              alignItems={'center'}
+              gap={1}
+              data-testid="chat-chat-quote-list-collection-quote-reader-flex-3"
+            >
+              <Box
+                as={'span'}
+                color={'myGray.900'}
+                data-testid="chat-chat-quote-list-collection-quote-reader-box-6"
+              >
                 {t('common:core.chat.Quote')} {quoteIndex + 1}
               </Box>
-              <Box as={'span'} color={'myGray.500'}>
+              <Box
+                as={'span'}
+                color={'myGray.500'}
+                data-testid="chat-chat-quote-list-collection-quote-reader-box-7"
+              >
                 /
               </Box>
-              <Box as={'span'} color={'myGray.500'}>
+              <Box
+                as={'span'}
+                color={'myGray.500'}
+                data-testid="chat-chat-quote-list-collection-quote-reader-box-8"
+              >
                 {filterResults.length}
               </Box>
             </Flex>
 
             {/* 检索分数 */}
             {currentQuoteItem?.score ? (
-              <ScoreTag {...formatScore(currentQuoteItem?.score)} />
+              <ScoreTag
+                {...formatScore(currentQuoteItem?.score)}
+                data-testid="chat-chat-quote-list-collection-quote-reader-scoretag-el-1"
+              />
             ) : isDeleted ? (
               <Flex
                 borderRadius={'sm'}
@@ -249,29 +292,45 @@ const CollectionReader = ({
                 bg={'red.50'}
                 alignItems={'center'}
                 fontSize={'11px'}
+                data-testid="chat-chat-quote-list-collection-quote-reader-flex-4"
               >
-                <MyIcon name="common/info" w={'14px'} mr={1} color={'red.600'} />
+                <MyIcon
+                  name="common/info"
+                  w={'14px'}
+                  mr={1}
+                  color={'red.600'}
+                  data-testid="chat-chat-quote-list-collection-quote-reader-commoninfo-icon"
+                />
                 {t('chat:chat.quote.deleted')}
               </Flex>
             ) : null}
 
-            <Box flex={1} />
+            <Box flex={1} data-testid="chat-chat-quote-list-collection-quote-reader-box-9" />
 
             {/* 检索按钮 */}
-            <Flex gap={1}>
+            <Flex gap={1} data-testid="chat-chat-quote-list-collection-quote-reader-flex-5">
               <NavButton
                 direction="up"
                 isDisabled={quoteIndex === 0}
                 onClick={() => setQuoteIndex(quoteIndex - 1)}
+                data-testid="chat-chat-quote-list-collection-quote-reader-navbutton-btn-1"
               />
               <NavButton
                 direction="down"
                 isDisabled={quoteIndex === filterResults.length - 1}
                 onClick={() => setQuoteIndex(quoteIndex + 1)}
+                data-testid="chat-chat-quote-list-collection-quote-reader-navbutton-btn-2"
               />
             </Flex>
           </Flex>
-          <Box fontSize={'mini'} color={'myGray.500'} bg={'myGray.25'} px={4} py={1}>
+          <Box
+            fontSize={'mini'}
+            color={'myGray.500'}
+            bg={'myGray.25'}
+            px={4}
+            py={1}
+            data-testid="chat-chat-quote-list-collection-quote-reader-box-10"
+          >
             {t('common:core.chat.quote.Quote Tip')}
           </Box>
         </Box>
@@ -279,8 +338,17 @@ const CollectionReader = ({
 
       {/* quote list */}
       {isLoading || datasetDataList.length > 0 ? (
-        <ScrollData flex={'1 0 0'} mt={2} px={5} py={1}>
-          <Flex flexDir={'column'}>
+        <ScrollData
+          flex={'1 0 0'}
+          mt={2}
+          px={5}
+          py={1}
+          data-testid="chat-chat-quote-list-collection-quote-reader-scroll-data-1"
+        >
+          <Flex
+            flexDir={'column'}
+            data-testid="chat-chat-quote-list-collection-quote-reader-flex-6"
+          >
             {formatedDataList.map((item, index) => (
               <CollectionQuoteItem
                 key={item._id}
@@ -295,6 +363,7 @@ const CollectionReader = ({
                 dataId={item._id}
                 collectionId={collectionId}
                 canEdit={!!userInfo && !!datasetData?.permission?.hasWritePer}
+                data-testid="chat-chat-quote-list-collection-quote-reader-collectionquote"
               />
             ))}
           </Flex>
@@ -306,11 +375,25 @@ const CollectionReader = ({
           gap={1}
           justifyContent={'center'}
           alignItems={'center'}
+          data-testid="chat-chat-quote-list-collection-quote-reader-flex-7"
         >
-          <Box border={'1px dashed'} borderColor={'myGray.400'} p={2} borderRadius={'full'}>
-            <MyIcon name="common/fileNotFound" />
+          <Box
+            border={'1px dashed'}
+            borderColor={'myGray.400'}
+            p={2}
+            borderRadius={'full'}
+            data-testid="chat-chat-quote-list-collection-quote-reader-box-11"
+          >
+            <MyIcon
+              name="common/fileNotFound"
+              data-testid="chat-chat-quote-list-collection-quote-reader-commonfile-not-"
+            />
           </Box>
-          <Box fontSize={'sm'} color={'myGray.500'}>
+          <Box
+            fontSize={'sm'}
+            color={'myGray.500'}
+            data-testid="chat-chat-quote-list-collection-quote-reader-box-12"
+          >
             {t('chat:chat.quote.No Data')}
           </Box>
         </Flex>

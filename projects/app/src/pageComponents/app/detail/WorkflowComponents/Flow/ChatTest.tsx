@@ -79,7 +79,7 @@ const ChatTest = ({ isOpen, nodes = [], edges = [], onClose, chatId, debuggerMod
   });
 
   return (
-    <Flex h={'full'}>
+    <Flex h={'full'} data-testid="app-detail-workflow-components-flow-chat-test-flex-1">
       <Box
         zIndex={300}
         display={isOpen ? 'block' : 'none'}
@@ -92,6 +92,7 @@ const ChatTest = ({ isOpen, nodes = [], edges = [], onClose, chatId, debuggerMod
           setCiteModalData(undefined);
           onClose();
         }}
+        data-testid="app-detail-workflow-components-flow-chat-test-box-1"
       />
       <MyBox
         zIndex={300}
@@ -107,6 +108,7 @@ const ChatTest = ({ isOpen, nodes = [], edges = [], onClose, chatId, debuggerMod
         borderRadius={'md'}
         overflow={'hidden'}
         transition={'.2s ease'}
+        data-testid="app-detail-workflow-components-flow-chat-test-box-1-1"
       >
         {isPlugin ? (
           <Flex
@@ -116,6 +118,7 @@ const ChatTest = ({ isOpen, nodes = [], edges = [], onClose, chatId, debuggerMod
             pt={3}
             bg={'myGray.25'}
             borderBottom={'base'}
+            data-testid="app-detail-workflow-components-flow-chat-test-flex-2"
           >
             <LightRowTabs<PluginRunBoxTabEnum>
               list={[
@@ -135,7 +138,11 @@ const ChatTest = ({ isOpen, nodes = [], edges = [], onClose, chatId, debuggerMod
               fontSize={'sm'}
             />
 
-            <CloseIcon mt={1} onClick={onClose} />
+            <CloseIcon
+              mt={1}
+              onClick={onClose}
+              data-testid="app-detail-workflow-components-flow-chat-test-close-icon-1"
+            />
           </Flex>
         ) : (
           <Flex
@@ -144,52 +151,106 @@ const ChatTest = ({ isOpen, nodes = [], edges = [], onClose, chatId, debuggerMod
             whiteSpace={'nowrap'}
             bg={'myGray.25'}
             borderBottom={'1px solid #F4F4F7'}
+            data-testid="app-detail-workflow-components-flow-chat-test-flex-3"
           >
-            <Flex fontSize={'16px'} fontWeight={'bold'} alignItems={'center'} mr={3}>
-              <MyIcon name={'common/paused'} w={'14px'} mr={2.5} />
-              <MyTooltip label={chatId ? t('common:chat_chatId', { chatId }) : ''}>
+            <Flex
+              fontSize={'16px'}
+              fontWeight={'bold'}
+              alignItems={'center'}
+              mr={3}
+              data-testid="app-detail-workflow-components-flow-chat-test-flex-4"
+            >
+              <MyIcon
+                name={'common/paused'}
+                w={'14px'}
+                mr={2.5}
+                data-testid="app-detail-workflow-components-flow-chat-test-icon-1"
+              />
+              <MyTooltip
+                label={chatId ? t('common:chat_chatId', { chatId }) : ''}
+                data-testid="app-detail-workflow-components-flow-chat-test-tooltip-1"
+              >
                 <Box
                   cursor={'pointer'}
                   onClick={() => {
                     copyData(chatId);
                   }}
+                  data-testid="app-detail-workflow-components-flow-chat-test-box-2"
                 >
                   {t('common:core.chat.Run test')}
                 </Box>
               </MyTooltip>
             </Flex>
-            {!isVariableVisible && <VariablePopover chatType={ChatTypeEnum.test} />}
-            <Box flex={1} />
+            {!isVariableVisible && (
+              <VariablePopover
+                chatType={ChatTypeEnum.test}
+                data-testid="app-detail-workflow-components-flow-chat-test-variablepopove"
+              />
+            )}
+            <Box flex={1} data-testid="app-detail-workflow-components-flow-chat-test-box-3" />
 
-            <SandboxEntryIcon mr={2} onOpen={onOpenSandboxModal} />
-            <MyTooltip label={t('common:core.chat.Restart')}>
+            <SandboxEntryIcon
+              mr={2}
+              onOpen={onOpenSandboxModal}
+              data-testid="app-detail-workflow-components-flow-chat-test-sandboxentryic"
+            />
+            <MyTooltip
+              label={t('common:core.chat.Restart')}
+              data-testid="app-detail-workflow-components-flow-chat-test-tooltip-2"
+            >
               <IconButton
                 mr={2}
                 className="chat"
                 size={'smSquare'}
-                icon={<MyIcon name={'common/clearLight'} w={'14px'} />}
+                icon={
+                  <MyIcon
+                    name={'common/clearLight'}
+                    w={'14px'}
+                    data-testid="app-detail-workflow-components-flow-chat-test-icon-2"
+                  />
+                }
                 variant={'whiteDanger'}
                 borderRadius={'md'}
                 aria-label={'delete'}
                 onClick={restartChat}
+                data-testid="app-detail-workflow-components-flow-chat-test-restart-chat-i"
               />
             </MyTooltip>
-            <MyTooltip label={t('common:Close')}>
+            <MyTooltip
+              label={t('common:Close')}
+              data-testid="app-detail-workflow-components-flow-chat-test-tooltip-3"
+            >
               <IconButton
-                icon={<SmallCloseIcon fontSize={'22px'} />}
+                icon={
+                  <SmallCloseIcon
+                    fontSize={'22px'}
+                    data-testid="app-detail-workflow-components-flow-chat-test-smallcloseicon"
+                  />
+                }
                 variant={'grayBase'}
                 size={'smSquare'}
                 aria-label={''}
                 onClick={onClose}
                 bg={'none'}
+                data-testid="app-detail-workflow-components-flow-chat-test-close-icon-btn"
               />
             </MyTooltip>
           </Flex>
         )}
 
-        <Flex flex={'1 0 0'} alignItems={'end'} h={'100%'}>
-          <Box flex={'1 0 0'} h={'100%'} overflow={'auto'}>
-            <ChatContainer />
+        <Flex
+          flex={'1 0 0'}
+          alignItems={'end'}
+          h={'100%'}
+          data-testid="app-detail-workflow-components-flow-chat-test-flex-5"
+        >
+          <Box
+            flex={'1 0 0'}
+            h={'100%'}
+            overflow={'auto'}
+            data-testid="app-detail-workflow-components-flow-chat-test-box-4"
+          >
+            <ChatContainer data-testid="app-detail-workflow-components-flow-chat-test-chatcontainer-" />
           </Box>
 
           {datasetCiteData && (
@@ -204,18 +265,20 @@ const ChatTest = ({ isOpen, nodes = [], edges = [], onClose, chatId, debuggerMod
                 '0px 4px 10px 0px rgba(19, 51, 107, 0.10), 0px 0px 1px 0px rgba(19, 51, 107, 0.10)'
               }
               borderRadius={'md'}
+              data-testid="app-detail-workflow-components-flow-chat-test-box-5"
             >
               <ChatQuoteList
                 rawSearch={datasetCiteData.rawSearch}
                 metadata={datasetCiteData.metadata}
                 onClose={() => setCiteModalData(undefined)}
+                data-testid="app-detail-workflow-components-flow-chat-test-chatquotelist-"
               />
             </Box>
           )}
         </Flex>
       </MyBox>
 
-      <SandboxEditorModal />
+      <SandboxEditorModal data-testid="app-detail-workflow-components-flow-chat-test-sandboxeditorm" />
     </Flex>
   );
 };
@@ -241,9 +304,17 @@ const Render = (Props: Props) => {
       showRunningStatus={true}
       showSkillReferences={true}
       showWholeResponse={true}
+      data-testid="app-detail-workflow-components-flow-chat-test-chatitemcontex"
     >
-      <ChatRecordContextProvider params={chatRecordProviderParams}>
-        <ChatTest {...Props} chatId={chatId} />
+      <ChatRecordContextProvider
+        params={chatRecordProviderParams}
+        data-testid="app-detail-workflow-components-flow-chat-test-chatrecordcont"
+      >
+        <ChatTest
+          {...Props}
+          chatId={chatId}
+          data-testid="app-detail-workflow-components-flow-chat-test-chattest-el-1"
+        />
       </ChatRecordContextProvider>
     </ChatItemContextProvider>
   );

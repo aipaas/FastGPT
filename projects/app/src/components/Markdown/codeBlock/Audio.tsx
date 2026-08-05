@@ -22,8 +22,13 @@ const AudioBlock = ({ code: audioUrl }: { code: string }) => {
   }, [audioUrl]);
 
   return (
-    <Box w={width} ref={Ref} my={4}>
-      <audio ref={audioRef} controls style={{ width: '100%' }} />
+    <Box w={width} ref={Ref} my={4} data-testid="markdown-code-block-audio-box-1">
+      <audio
+        ref={audioRef}
+        controls
+        style={{ width: '100%' }}
+        data-testid="projects-app-src-components-Markdown-codeBlock-Audio-audio-1"
+      />
     </Box>
   );
 };

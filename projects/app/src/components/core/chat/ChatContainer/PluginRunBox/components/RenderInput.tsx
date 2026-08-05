@@ -175,7 +175,7 @@ const RenderInput = () => {
   const isDisabledInput = !!hasHistory;
 
   return (
-    <Box>
+    <Box data-testid="core-chat-chat-container-plugin-run-box-components-render-in">
       {/* instruction */}
       {instruction && (
         <Box
@@ -186,36 +186,62 @@ const RenderInput = () => {
           fontSize={'sm'}
           color={'myGray.600'}
           mb={4}
+          data-testid="core-chat-chat-container-plugin-run-box-components-rend-2"
         >
-          <Markdown source={instruction} />
+          <Markdown
+            source={instruction}
+            data-testid="core-chat-chat-container-plugin-run-box-components-rend-3"
+          />
         </Box>
       )}
       {/* file select(Abandoned) */}
       {(showSelectFile || showSelectImg) && (
-        <Box mb={5}>
-          <Flex alignItems={'center'}>
-            <FormLabel fontSize={'md'} fontWeight={'medium'}>
+        <Box mb={5} data-testid="core-chat-chat-container-plugin-run-box-components-rend-4">
+          <Flex
+            alignItems={'center'}
+            data-testid="core-chat-chat-container-plugin-run-box-components-rend-5"
+          >
+            <FormLabel
+              fontSize={'md'}
+              fontWeight={'medium'}
+              data-testid="core-chat-chat-container-plugin-run-box-components-rend-6"
+            >
               {t('chat:file_input')}
             </FormLabel>
-            <QuestionTip ml={1} label={t('chat:file_input_tip')} />
-            <Box flex={1} />
+            <QuestionTip
+              ml={1}
+              label={t('chat:file_input_tip')}
+              data-testid="core-chat-chat-container-plugin-run-box-components-rend-7"
+            />
+            <Box flex={1} data-testid="core-chat-chat-container-plugin-run-box-components-rend-8" />
             {histories.length === 0 && (
               <Button
-                leftIcon={<MyIcon name={selectFileIcon as any} w={'16px'} />}
+                leftIcon={
+                  <MyIcon
+                    name={selectFileIcon as any}
+                    w={'16px'}
+                    data-testid="core-chat-chat-container-plugin-run-box-components-rend-9"
+                  />
+                }
                 variant={'whiteBase'}
                 isDisabled={isChatting || fileUploading}
                 onClick={() => {
                   onOpenSelectFile();
                 }}
+                data-testid="core-chat-chat-container-plugin-run-box-components-rend-10"
               >
                 {t('chat:select')}
               </Button>
             )}
-            <File onSelect={(files) => onSelectFile({ files })} />
+            <File
+              onSelect={(files) => onSelectFile({ files })}
+              data-testid="core-chat-chat-container-plugin-run-box-components-rend-11"
+            />
           </Flex>
           <FilePreview
             fileList={fileList}
             removeFiles={isDisabledInput ? undefined : removeFiles}
+            data-testid="core-chat-chat-container-plugin-run-box-components-rend-12"
           />
         </Box>
       )}
@@ -244,11 +270,34 @@ const RenderInput = () => {
           const isOutLink = outLinkAuthData && Object.keys(outLinkAuthData).length > 0;
 
           return (
-            <Box _notLast={{ mb: 4 }} key={inputKey}>
-              <Flex alignItems={'center'} mb={1}>
-                {input.required && <Box color={'red.500'}>*</Box>}
-                <FormLabel>{input.label}</FormLabel>
-                {input.description && <QuestionTip ml={1} label={input.description} />}
+            <Box
+              _notLast={{ mb: 4 }}
+              key={inputKey}
+              data-testid="core-chat-chat-container-plugin-run-box-components-rend-13"
+            >
+              <Flex
+                alignItems={'center'}
+                mb={1}
+                data-testid="core-chat-chat-container-plugin-run-box-components-rend-14"
+              >
+                {input.required && (
+                  <Box
+                    color={'red.500'}
+                    data-testid="core-chat-chat-container-plugin-run-box-components-rend-15"
+                  >
+                    *
+                  </Box>
+                )}
+                <FormLabel data-testid="core-chat-chat-container-plugin-run-box-components-rend-16">
+                  {input.label}
+                </FormLabel>
+                {input.description && (
+                  <QuestionTip
+                    ml={1}
+                    label={input.description}
+                    data-testid="core-chat-chat-container-plugin-run-box-components-rend-17"
+                  />
+                )}
                 {isOutLink && inputType === FlowNodeInputTypeEnum.customVariable && (
                   <Flex
                     color={'primary.600'}
@@ -259,8 +308,14 @@ const RenderInput = () => {
                     ml={2}
                     fontSize={'mini'}
                     rounded={'sm'}
+                    data-testid="core-chat-chat-container-plugin-run-box-components-rend-18"
                   >
-                    <MyIcon name={'common/info'} color={'primary.600'} w={4} />
+                    <MyIcon
+                      name={'common/info'}
+                      color={'primary.600'}
+                      w={4}
+                      data-testid="core-chat-chat-container-plugin-run-box-components-rend-19"
+                    />
                     {t('chat:variable_invisable_in_share')}
                   </Flex>
                 )}
@@ -297,7 +352,10 @@ const RenderInput = () => {
                 }}
                 render={({ field: { onChange, value }, fieldState: { error } }) => {
                   return (
-                    <FormControl isInvalid={!!error}>
+                    <FormControl
+                      isInvalid={!!error}
+                      data-testid="core-chat-chat-container-plugin-run-box-components-rend-20"
+                    >
                       <InputRender
                         {...input}
                         key={inputKey}
@@ -311,8 +369,13 @@ const RenderInput = () => {
                         modelList={llmModelList}
                         isRichText={false}
                         canLocalUpload={input.canLocalUpload ?? true}
+                        data-testid="core-chat-chat-container-plugin-run-box-components-rend-21"
                       />
-                      {error && <FormErrorMessage>{error.message}</FormErrorMessage>}
+                      {error && (
+                        <FormErrorMessage data-testid="core-chat-chat-container-plugin-run-box-components-rend-22">
+                          {error.message}
+                        </FormErrorMessage>
+                      )}
                     </FormControl>
                   );
                 }}
@@ -322,11 +385,24 @@ const RenderInput = () => {
         })}
       {/* Run Button */}
       {onStartChat && onNewChat && (
-        <Flex justifyContent={'end'} mt={8} gap={4}>
+        <Flex
+          justifyContent={'end'}
+          mt={8}
+          gap={4}
+          data-testid="core-chat-chat-container-plugin-run-box-components-rend-23"
+        >
           <PopoverConfirm
             content={t('chat:confirm_clear_input_value')}
             onConfirm={onResetDefault}
-            Trigger={<Button variant={'whiteBase'}>{t('chat:clear_input_value')}</Button>}
+            Trigger={
+              <Button
+                variant={'whiteBase'}
+                data-testid="core-chat-chat-container-plugin-run-box-components-rend-24"
+              >
+                {t('chat:clear_input_value')}
+              </Button>
+            }
+            data-testid="core-chat-chat-container-plugin-run-box-components-rend-25"
           />
 
           <Button
@@ -342,6 +418,7 @@ const RenderInput = () => {
                 }
               })();
             }}
+            data-testid="core-chat-chat-container-plugin-run-box-components-rend-26"
           >
             {hasHistory ? t('common:Restart') : t('common:Run')}
           </Button>

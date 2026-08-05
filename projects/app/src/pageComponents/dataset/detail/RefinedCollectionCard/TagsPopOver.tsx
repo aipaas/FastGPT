@@ -115,8 +115,9 @@ const TagsPopOver = ({
             setShowTagManage(true);
           }}
           cursor={'pointer'}
+          data-testid="dataset-detail-refined-collection-card-tags-pop-over-box-1"
         >
-          <Flex>
+          <Flex data-testid="dataset-detail-refined-collection-card-tags-pop-over-flex-1">
             {visibleTags.map((item, index) => (
               <Box
                 key={index}
@@ -128,13 +129,21 @@ const TagsPopOver = ({
                 bg={'#F0FBFF'}
                 color={'#0884DD'}
                 borderRadius={'xs'}
+                data-testid="dataset-detail-refined-collection-card-tags-pop-over-box-1-1"
               >
                 {item.tag}
               </Box>
             ))}
           </Flex>
           {overflowTags.length > 0 && (
-            <Box h={5} px={2} bg={'#1118240D'} borderRadius={'33px'} fontSize={'11px'}>
+            <Box
+              h={5}
+              px={2}
+              bg={'#1118240D'}
+              borderRadius={'33px'}
+              fontSize={'11px'}
+              data-testid="dataset-detail-refined-collection-card-tags-pop-over-box-2"
+            >
               {`+${overflowTags.length}`}
             </Box>
           )}
@@ -158,8 +167,16 @@ const TagsPopOver = ({
       {({}) => (
         <>
           {showTagManage ? (
-            <MyBox isLoading={isCreateCollectionTagLoading} onClick={(e) => e.stopPropagation()}>
-              <Box px={1.5} pt={1.5}>
+            <MyBox
+              isLoading={isCreateCollectionTagLoading}
+              onClick={(e) => e.stopPropagation()}
+              data-testid="dataset-detail-refined-collection-card-tags-pop-over-box-2-1"
+            >
+              <Box
+                px={1.5}
+                pt={1.5}
+                data-testid="dataset-detail-refined-collection-card-tags-pop-over-box-3"
+              >
                 <Input
                   pl={2}
                   h={7}
@@ -167,9 +184,16 @@ const TagsPopOver = ({
                   value={searchTagKey}
                   placeholder={t('dataset:tag.searchOrAddTag')}
                   onChange={(e) => setSearchTagKey(e.target.value)}
+                  data-testid="dataset-detail-refined-collection-card-tags-pop-over-input-1"
                 />
               </Box>
-              <Box my={1} px={1.5} maxH={'200px'} overflow={'auto'}>
+              <Box
+                my={1}
+                px={1.5}
+                maxH={'200px'}
+                overflow={'auto'}
+                data-testid="dataset-detail-refined-collection-card-tags-pop-over-box-4"
+              >
                 {searchTagKey &&
                   !searchDatasetTagsResult.map((item) => item.tag).includes(searchTagKey) && (
                     <Flex
@@ -180,9 +204,18 @@ const TagsPopOver = ({
                       _hover={{ bg: '#1118240D', color: '#2B5FD9' }}
                       borderRadius={'xs'}
                       onClick={() => onCreateCollectionTag(searchTagKey)}
+                      data-testid="dataset-detail-refined-collection-card-tags-pop-over-flex-2"
                     >
-                      <MyIcon name={'common/addLight'} w={'1rem'} />
-                      <Box ml={1} py={1}>
+                      <MyIcon
+                        name={'common/addLight'}
+                        w={'1rem'}
+                        data-testid="dataset-detail-refined-collection-card-tags-pop-over-icon-1"
+                      />
+                      <Box
+                        ml={1}
+                        py={1}
+                        data-testid="dataset-detail-refined-collection-card-tags-pop-over-box-5"
+                      >
                         {t('dataset:tag.add') + ` "${searchTagKey}"`}
                       </Box>
                     </Flex>
@@ -213,6 +246,7 @@ const TagsPopOver = ({
                           setCheckedTags([...checkedTags, item]);
                         }
                       }}
+                      data-testid="dataset-detail-refined-collection-card-tags-pop-over-flex-3"
                     >
                       <Checkbox
                         isChecked={tagsList.includes(item.tag)}
@@ -223,16 +257,33 @@ const TagsPopOver = ({
                             setCheckedTags(checkedTags.filter((t) => t._id !== item._id));
                           }
                         }}
-                        icon={<MyIcon name={'common/check'} w={'12px'} />}
+                        icon={
+                          <MyIcon
+                            name={'common/check'}
+                            w={'12px'}
+                            data-testid="dataset-detail-refined-collection-card-tags-pop-over-icon-2"
+                          />
+                        }
+                        data-testid="dataset-detail-refined-collection-card-tags-pop-over-checkbo"
                       />
-                      <Box ml={2}>{item.tag}</Box>
+                      <Box
+                        ml={2}
+                        data-testid="dataset-detail-refined-collection-card-tags-pop-over-box-6"
+                      >
+                        {item.tag}
+                      </Box>
                     </Flex>
                   );
                 })}
               </Box>
             </MyBox>
           ) : (
-            <Flex gap={1} p={3} flexWrap={'wrap'}>
+            <Flex
+              gap={1}
+              p={3}
+              flexWrap={'wrap'}
+              data-testid="dataset-detail-refined-collection-card-tags-pop-over-flex-4"
+            >
               {overflowTags.map((tag, index) => (
                 <Box
                   key={index}
@@ -242,6 +293,7 @@ const TagsPopOver = ({
                   bg={'#F0FBFF'}
                   color={'#0884DD'}
                   borderRadius={'xs'}
+                  data-testid="dataset-detail-refined-collection-card-tags-pop-over-box-7"
                 >
                   {tag.tag}
                 </Box>

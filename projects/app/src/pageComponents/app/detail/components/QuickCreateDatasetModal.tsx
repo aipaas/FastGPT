@@ -201,13 +201,34 @@ const QuickCreateDatasetModal = ({
       title={t('app:Create_dataset')}
       minW={'800px'}
       ml={'20px'}
+      data-testid="app-detail-components-quick-create-dataset-modal-modal-1"
     >
-      <ModalBody py={6} minH={'500px'}>
-        <Box mb={6}>
-          <FormLabel mb={2}>{t('app:icon_and_name')}</FormLabel>
-          <Flex alignItems={'center'}>
-            <MyTooltip label={t('common:set_avatar')}>
-              <Box w={9} h={9} mr={4}>
+      <ModalBody
+        py={6}
+        minH={'500px'}
+        data-testid="app-detail-components-quick-create-dataset-modal-modal-body-"
+      >
+        <Box mb={6} data-testid="app-detail-components-quick-create-dataset-modal-box-1">
+          <FormLabel
+            mb={2}
+            data-testid="app-detail-components-quick-create-dataset-modal-form-label-"
+          >
+            {t('app:icon_and_name')}
+          </FormLabel>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-components-quick-create-dataset-modal-flex-1"
+          >
+            <MyTooltip
+              label={t('common:set_avatar')}
+              data-testid="app-detail-components-quick-create-dataset-modal-tooltip-1"
+            >
+              <Box
+                w={9}
+                h={9}
+                mr={4}
+                data-testid="app-detail-components-quick-create-dataset-modal-box-2"
+              >
                 <Avatar
                   src={avatar}
                   w={'full'}
@@ -215,31 +236,42 @@ const QuickCreateDatasetModal = ({
                   borderRadius={'8px'}
                   cursor={'pointer'}
                   onClick={handleAvatarSelectorOpen}
+                  data-testid="app-detail-components-quick-create-dataset-modal-avatar-1"
                 />
               </Box>
             </MyTooltip>
-            <FormControl flex={1}>
+            <FormControl
+              flex={1}
+              data-testid="app-detail-components-quick-create-dataset-modal-form-contro"
+            >
               <Input
                 {...register('name', { required: true })}
                 placeholder={t('common:dataset.dataset_name')}
                 h={8}
                 autoFocus
+                data-testid="app-detail-components-quick-create-dataset-modal-input-el-1"
               />
             </FormControl>
           </Flex>
         </Box>
 
-        <Box>
+        <Box data-testid="app-detail-components-quick-create-dataset-modal-box-3">
           <FileSelector
             fileType={
               '.txt, .docx, .csv, .xlsx, .pdf, .md, .html, .htm, .pptx, .doc, .xls, .ppt, .wps, .ofd'
             }
             selectFiles={selectFiles}
             onSelectFiles={handleSelectFiles}
+            data-testid="app-detail-components-quick-create-dataset-modal-fileselecto"
           />
 
           {selectFiles.length > 0 && (
-            <Flex mt={6} flexDirection={'column'} gap={1.5}>
+            <Flex
+              mt={6}
+              flexDirection={'column'}
+              gap={1.5}
+              data-testid="app-detail-components-quick-create-dataset-modal-flex-2"
+            >
               {selectFiles.map((item) => (
                 <Flex
                   key={item.id}
@@ -252,8 +284,13 @@ const QuickCreateDatasetModal = ({
                     '0 1px 2px 0 rgba(19, 51, 107, 0.05), 0 0 1px 0 rgba(19, 51, 107, 0.08)'
                   }
                   gap={2}
+                  data-testid="app-detail-components-quick-create-dataset-modal-flex-3"
                 >
-                  <MyIcon name={item.icon as any} w={5} />
+                  <MyIcon
+                    name={item.icon as any}
+                    w={5}
+                    data-testid="app-detail-components-quick-create-dataset-modal-icon-1"
+                  />
                   <Flex
                     alignItems={'center'}
                     w={2 / 5}
@@ -264,21 +301,47 @@ const QuickCreateDatasetModal = ({
                     color={'myGray.900'}
                     mr={4}
                     flexShrink={0}
+                    data-testid="app-detail-components-quick-create-dataset-modal-flex-4"
                   >
                     {item.sourceName}
                   </Flex>
-                  <Flex w={2 / 5} pl={2} flexShrink={0}>
+                  <Flex
+                    w={2 / 5}
+                    pl={2}
+                    flexShrink={0}
+                    data-testid="app-detail-components-quick-create-dataset-modal-flex-5"
+                  >
                     {item.errorMsg ? (
-                      <MyTooltip label={item.errorMsg}>
-                        <Flex alignItems={'center'} color={'red.500'}>
-                          <Box mr={1} fontSize={'sm'}>
+                      <MyTooltip
+                        label={item.errorMsg}
+                        data-testid="app-detail-components-quick-create-dataset-modal-tooltip-2"
+                      >
+                        <Flex
+                          alignItems={'center'}
+                          color={'red.500'}
+                          data-testid="app-detail-components-quick-create-dataset-modal-flex-6"
+                        >
+                          <Box
+                            mr={1}
+                            fontSize={'sm'}
+                            data-testid="app-detail-components-quick-create-dataset-modal-box-4"
+                          >
                             {t('common:Error')}
                           </Box>
-                          <MyIcon name={'help'} w={4} />
+                          <MyIcon
+                            name={'help'}
+                            w={4}
+                            data-testid="app-detail-components-quick-create-dataset-modal-icon-2"
+                          />
                         </Flex>
                       </MyTooltip>
                     ) : !!item.uploadedFileRate ? (
-                      <Flex alignItems={'center'} fontSize={'xs'} w={'full'}>
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'xs'}
+                        w={'full'}
+                        data-testid="app-detail-components-quick-create-dataset-modal-flex-7"
+                      >
                         <Progress
                           value={item.uploadedFileRate}
                           h={'4px'}
@@ -291,14 +354,25 @@ const QuickCreateDatasetModal = ({
                           hasStripe
                           isAnimated
                           mr={4}
+                          data-testid="app-detail-components-quick-create-dataset-modal-progress-el"
                         />
                         {`${item.uploadedFileRate}%`}
                       </Flex>
                     ) : null}
                   </Flex>
-                  <Flex w={1 / 5} justifyContent={'end'}>
+                  <Flex
+                    w={1 / 5}
+                    justifyContent={'end'}
+                    data-testid="app-detail-components-quick-create-dataset-modal-flex-8"
+                  >
                     {!item.isUploading && (
-                      <Flex alignItems={'center'} justifyContent={'center'} w={6} h={6}>
+                      <Flex
+                        alignItems={'center'}
+                        justifyContent={'center'}
+                        w={6}
+                        h={6}
+                        data-testid="app-detail-components-quick-create-dataset-modal-flex-9"
+                      >
                         <MyIcon
                           name={'delete'}
                           w={4}
@@ -309,6 +383,7 @@ const QuickCreateDatasetModal = ({
                               prev.filter((prevItem) => prevItem.id !== item.id)
                             )
                           }
+                          data-testid="app-detail-components-quick-create-dataset-modal-icon-3"
                         />
                       </Flex>
                     )}
@@ -320,9 +395,21 @@ const QuickCreateDatasetModal = ({
         </Box>
       </ModalBody>
 
-      <ModalFooter justifyContent={'space-between'} fontSize={'14px'}>
-        <Flex fontWeight={'medium'}>
-          <Box color={'myGray.500'}>{t('app:dataset.create_dataset_tips')}</Box>
+      <ModalFooter
+        justifyContent={'space-between'}
+        fontSize={'14px'}
+        data-testid="app-detail-components-quick-create-dataset-modal-modal-foote"
+      >
+        <Flex
+          fontWeight={'medium'}
+          data-testid="app-detail-components-quick-create-dataset-modal-flex-10"
+        >
+          <Box
+            color={'myGray.500'}
+            data-testid="app-detail-components-quick-create-dataset-modal-box-5"
+          >
+            {t('app:dataset.create_dataset_tips')}
+          </Box>
           <Box
             px={1}
             cursor={'pointer'}
@@ -330,25 +417,31 @@ const QuickCreateDatasetModal = ({
             onClick={() => {
               router.push('/dataset/list');
             }}
+            data-testid="app-detail-components-quick-create-dataset-modal-box-6"
           >
             {t('common:core.dataset.Dataset')}
           </Box>
         </Flex>
-        <Flex gap={3}>
-          <Button variant={'whiteBase'} onClick={onClose}>
+        <Flex gap={3} data-testid="app-detail-components-quick-create-dataset-modal-flex-11">
+          <Button
+            variant={'whiteBase'}
+            onClick={onClose}
+            data-testid="app-detail-components-quick-create-dataset-modal-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
           <Button
             isLoading={isCreating}
             isDisabled={successFiles.length === 0 || uploading}
             onClick={handleSubmit(onCreate)}
+            data-testid="app-detail-components-quick-create-dataset-modal-submit-btn"
           >
             {t('common:Confirm')}
           </Button>
         </Flex>
       </ModalFooter>
 
-      <AvatarUploader />
+      <AvatarUploader data-testid="app-detail-components-quick-create-dataset-modal-avatar-uplo" />
     </MyModal>
   );
 };

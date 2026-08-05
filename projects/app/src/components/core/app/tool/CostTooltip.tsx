@@ -36,8 +36,10 @@ const CostTooltip = ({
 
   return (
     <>
-      <Divider mt={4} mb={2} />
-      <Box color={'myGray.600'}>{getCostText()}</Box>
+      <Divider mt={4} mb={2} data-testid="core-app-tool-cost-tooltip-divider-1" />
+      <Box color={'myGray.600'} data-testid="core-app-tool-cost-tooltip-box-1">
+        {getCostText()}
+      </Box>
     </>
   );
 };

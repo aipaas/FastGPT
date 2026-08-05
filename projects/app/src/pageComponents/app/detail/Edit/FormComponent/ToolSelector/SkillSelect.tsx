@@ -31,19 +31,39 @@ const SkillSelect = ({
 
   return (
     <>
-      <Flex h={'32px'} alignItems={'center'}>
-        <Flex alignItems={'center'} flex={1}>
-          <FormLabel color={'myWhite.1000'} fontWeight="600">
+      <Flex
+        h={'32px'}
+        alignItems={'center'}
+        data-testid="app-detail-edit-form-component-tool-selector-skill-select-fl"
+      >
+        <Flex
+          alignItems={'center'}
+          flex={1}
+          data-testid="app-detail-edit-form-component-tool-selector-skill-sele-2"
+        >
+          <FormLabel
+            color={'myWhite.1000'}
+            fontWeight="600"
+            data-testid="app-detail-edit-form-component-tool-selector-skill-select-fo"
+          >
             {title || t('skill:associated_skills')}
           </FormLabel>
         </Flex>
         <Button
           variant={'transparentBase'}
-          leftIcon={<MyIcon name="core/chat/sendLight" w={'14px'} transform="rotate(-135deg)" />}
+          leftIcon={
+            <MyIcon
+              name="core/chat/sendLight"
+              w={'14px'}
+              transform="rotate(-135deg)"
+              data-testid="app-detail-edit-form-component-tool-selector-skill-select-co"
+            />
+          }
           mr={'-5px'}
           size={'sm'}
           fontSize={'sm'}
           onClick={onOpenSkillSelect}
+          data-testid="app-detail-edit-form-component-tool-selector-skill-select-op"
         >
           {t('common:Choose')}
         </Button>
@@ -52,9 +72,14 @@ const SkillSelect = ({
         mt={selectedSkills.length > 0 ? 2 : 0}
         gridTemplateColumns={'repeat(2, minmax(0, 1fr))'}
         gridGap={[2, 2]}
+        data-testid="app-detail-edit-form-component-tool-selector-skill-select-gr"
       >
         {selectedSkills.map((item) => (
-          <MyTooltip key={item.skillId} label={item.description}>
+          <MyTooltip
+            key={item.skillId}
+            label={item.description}
+            data-testid="app-detail-edit-form-component-tool-selector-skill-select-to"
+          >
             <Flex
               overflow={'hidden'}
               alignItems={'center'}
@@ -74,11 +99,23 @@ const SkillSelect = ({
                   display: 'flex'
                 }
               }}
+              data-testid="app-detail-edit-form-component-tool-selector-skill-sele-3"
             >
               {item.avatar ? (
-                <Avatar src={item.avatar} w={'1.5rem'} h={'1.5rem'} borderRadius={'sm'} />
+                <Avatar
+                  src={item.avatar}
+                  w={'1.5rem'}
+                  h={'1.5rem'}
+                  borderRadius={'sm'}
+                  data-testid="app-detail-edit-form-component-tool-selector-skill-select-av"
+                />
               ) : (
-                <MyIcon name={'core/skill/default'} w={'1.5rem'} h={'1.5rem'} />
+                <MyIcon
+                  name={'core/skill/default'}
+                  w={'1.5rem'}
+                  h={'1.5rem'}
+                  data-testid="app-detail-edit-form-component-tool-selector-skill-select-ic"
+                />
               )}
               <Box
                 flex={'1 0 0'}
@@ -86,11 +123,17 @@ const SkillSelect = ({
                 className={'textEllipsis'}
                 fontSize={'sm'}
                 color={'myGray.900'}
+                data-testid="app-detail-edit-form-component-tool-selector-skill-select-bo"
               >
                 {item.name}
               </Box>
               {/* Delete icon */}
-              <Box className="hoverStyle" display={['flex', 'none']} ml={0.5}>
+              <Box
+                className="hoverStyle"
+                display={['flex', 'none']}
+                ml={0.5}
+                data-testid="app-detail-edit-form-component-tool-selector-skill-sele-31"
+              >
                 <MyIconButton
                   icon="delete"
                   hoverBg="red.50"
@@ -99,6 +142,7 @@ const SkillSelect = ({
                     e.stopPropagation();
                     onRemoveSkill(item.skillId);
                   }}
+                  data-testid="app-detail-edit-form-component-tool-selector-skill-select-de"
                 />
               </Box>
             </Flex>
@@ -112,6 +156,7 @@ const SkillSelect = ({
           onAddSkill={onAddSkill}
           onRemoveSkill={onRemoveSkill}
           onClose={onCloseSkillSelect}
+          data-testid="app-detail-edit-form-component-tool-selector-skill-select-sk"
         />
       )}
     </>

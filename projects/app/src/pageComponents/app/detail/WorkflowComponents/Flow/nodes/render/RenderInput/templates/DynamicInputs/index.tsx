@@ -39,16 +39,44 @@ const DynamicInputs = ({ item, inputs = [], nodeId }: RenderInputProps) => {
   const existsKeys = useMemoEnhance(() => inputs.map((item) => item.key), [inputs]);
 
   return (
-    <Box borderBottom={'base'} pb={3}>
-      <HStack className="nodrag" cursor={'default'} position={'relative'}>
-        <HStack spacing={1} position={'relative'} fontWeight={'medium'} color={'myGray.600'}>
-          <Box>{item.label || t('workflow:custom_input')}</Box>
-          {item.description && <QuestionTip label={t(item.description as any)} />}
+    <Box
+      borderBottom={'base'}
+      pb={3}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-211"
+    >
+      <HStack
+        className="nodrag"
+        cursor={'default'}
+        position={'relative'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-212"
+      >
+        <HStack
+          spacing={1}
+          position={'relative'}
+          fontWeight={'medium'}
+          color={'myGray.600'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-213"
+        >
+          <Box data-testid="app-detail-workflow-components-flow-nodes-render-render-214">
+            {item.label || t('workflow:custom_input')}
+          </Box>
+          {item.description && (
+            <QuestionTip
+              label={t(item.description as any)}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-215"
+            />
+          )}
 
           {item.deprecated && (
             <>
-              <Box flex={'1'} />
-              <MyTooltip label={t('app:Click_to_delete_this_field')}>
+              <Box
+                flex={'1'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-216"
+              />
+              <MyTooltip
+                label={t('app:Click_to_delete_this_field')}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-217"
+              >
                 <Flex
                   px={1.5}
                   py={1}
@@ -67,9 +95,21 @@ const DynamicInputs = ({ item, inputs = [], nodeId }: RenderInputProps) => {
                       key: item.key
                     });
                   }}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-218"
                 >
-                  <MyIcon name={'common/info'} color={'adora.600'} w={4} mr={1} />
-                  <Box color={'adora.600'}>{t('app:Filed_is_deprecated')}</Box>
+                  <MyIcon
+                    name={'common/info'}
+                    color={'adora.600'}
+                    w={4}
+                    mr={1}
+                    data-testid="app-detail-workflow-components-flow-nodes-render-render-219"
+                  />
+                  <Box
+                    color={'adora.600'}
+                    data-testid="app-detail-workflow-components-flow-nodes-render-render-220"
+                  >
+                    {t('app:Filed_is_deprecated')}
+                  </Box>
                 </Flex>
               </MyTooltip>
             </>
@@ -77,29 +117,66 @@ const DynamicInputs = ({ item, inputs = [], nodeId }: RenderInputProps) => {
         </HStack>
       </HStack>
       {/* field render */}
-      <Box mt={2}>
-        <Flex alignItems={'center'} mb={2} gap={2} px={1}>
-          <Flex flex={'1'}>
-            <Box fontSize={'sm'} color={'myGray.500'} fontWeight={'medium'} flex={1} px={3}>
+      <Box mt={2} data-testid="app-detail-workflow-components-flow-nodes-render-render-221">
+        <Flex
+          alignItems={'center'}
+          mb={2}
+          gap={2}
+          px={1}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-222"
+        >
+          <Flex
+            flex={'1'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-223"
+          >
+            <Box
+              fontSize={'sm'}
+              color={'myGray.500'}
+              fontWeight={'medium'}
+              flex={1}
+              px={3}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-224"
+            >
               {t('workflow:Variable_name')}
             </Box>
-            <Box fontSize={'sm'} color={'myGray.500'} fontWeight={'medium'} minW={'240px'} px={3}>
+            <Box
+              fontSize={'sm'}
+              color={'myGray.500'}
+              fontWeight={'medium'}
+              minW={'240px'}
+              px={3}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-225"
+            >
               {t('app:reference_variable')}
             </Box>
-            <Box fontSize={'sm'} color={'myGray.500'} fontWeight={'medium'} minW={'140px'} px={3}>
+            <Box
+              fontSize={'sm'}
+              color={'myGray.500'}
+              fontWeight={'medium'}
+              minW={'140px'}
+              px={3}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-226"
+            >
               {t('common:core.module.Data Type')}
             </Box>
           </Flex>
-          {dynamicInputs.length > 0 && <Box w={6} />}
+          {dynamicInputs.length > 0 && (
+            <Box w={6} data-testid="app-detail-workflow-components-flow-nodes-render-render-227" />
+          )}
         </Flex>
         {[...dynamicInputs, defaultInput].map((children) => (
-          <Box key={children.key} _notLast={{ mb: 1.5 }}>
+          <Box
+            key={children.key}
+            _notLast={{ mb: 1.5 }}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-228"
+          >
             <Reference
               nodeId={nodeId}
               existsKeys={existsKeys}
               item={item}
               inputChildren={children}
               hasDynamicInputs={dynamicInputs.length > 0}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-229"
             />
           </Box>
         ))}
@@ -211,8 +288,18 @@ const Reference = ({
   }, [inputChildren.key, nodeId, onChangeNode]);
 
   return (
-    <Flex alignItems={'center'} mb={1} gap={2}>
-      <Flex flex={'1'} bg={'white'} rounded={'md'}>
+    <Flex
+      alignItems={'center'}
+      mb={1}
+      gap={2}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-230"
+    >
+      <Flex
+        flex={'1'}
+        bg={'white'}
+        rounded={'md'}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-231"
+      >
         <Input
           placeholder={t('workflow:Variable_name')}
           value={isEditing ? tempLabel : inputChildren.label || ''}
@@ -224,6 +311,7 @@ const Reference = ({
           onBlur={(e) => onlBlurLabel(e.target.value.trim())}
           h={10}
           borderRightRadius={'none'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-232"
         />
         <ReferSelector
           placeholder={t('common:select_reference_variable')}
@@ -242,6 +330,7 @@ const Reference = ({
               borderColor: 'blue.300'
             }
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-233"
         />
         <Flex
           h={10}
@@ -254,12 +343,13 @@ const Reference = ({
           opacity={isEmptyItem ? 0.5 : 1}
           fontSize={'sm'}
           fontWeight={'medium'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-234"
         >
           {t(getFlowValueTypeMeta(inputChildren.valueType).label)}
         </Flex>
       </Flex>
       {!isEmptyItem && (
-        <Box w={6}>
+        <Box w={6} data-testid="app-detail-workflow-components-flow-nodes-render-render-235">
           <MyIconButton
             icon={'delete'}
             color={'myGray.600'}
@@ -267,10 +357,13 @@ const Reference = ({
             hoverColor={'red.600'}
             size={'14px'}
             onClick={onDeleteInput}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-236"
           />
         </Box>
       )}
-      {isEmptyItem && hasDynamicInputs && <Box w={6} />}
+      {isEmptyItem && hasDynamicInputs && (
+        <Box w={6} data-testid="app-detail-workflow-components-flow-nodes-render-render-237" />
+      )}
     </Flex>
   );
 };

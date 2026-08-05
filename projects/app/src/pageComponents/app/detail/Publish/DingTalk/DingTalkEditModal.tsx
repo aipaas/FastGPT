@@ -80,14 +80,45 @@ const DingTalkEditModal = ({
         isEdit ? t('publish:dingtalk.edit_modal_title') : t('publish:dingtalk.create_modal_title')
       }
       minW={['auto', '60rem']}
+      data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-modal-1"
     >
-      <ModalBody display={'grid'} gridTemplateColumns={['1fr', '1fr 1fr']} fontSize={'14px'} p={0}>
-        <Box p={8} h={['auto', '400px']} borderRight={'base'}>
-          <BasicInfo register={register} setValue={setValue} defaultData={defaultData} />
+      <ModalBody
+        display={'grid'}
+        gridTemplateColumns={['1fr', '1fr 1fr']}
+        fontSize={'14px'}
+        p={0}
+        data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-modal-body"
+      >
+        <Box
+          p={8}
+          h={['auto', '400px']}
+          borderRight={'base'}
+          data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-box-1"
+        >
+          <BasicInfo
+            register={register}
+            setValue={setValue}
+            defaultData={defaultData}
+            data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-basicinfo-"
+          />
         </Box>
-        <Flex p={8} h={['auto', '400px']} flexDirection="column" gap={6}>
-          <Flex alignItems="center">
-            <Box color="myGray.600">{t('publish:dingtalk.api')}</Box>
+        <Flex
+          p={8}
+          h={['auto', '400px']}
+          flexDirection="column"
+          gap={6}
+          data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-flex-1"
+        >
+          <Flex
+            alignItems="center"
+            data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-flex-2"
+          >
+            <Box
+              color="myGray.600"
+              data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-box-2"
+            >
+              {t('publish:dingtalk.api')}
+            </Box>
             {feConfigs?.docUrl && (
               <Link
                 href={getDocPath('/docs/use-cases/external-integration/dingtalk/')}
@@ -95,16 +126,33 @@ const DingTalkEditModal = ({
                 ml={2}
                 color={'primary.500'}
                 fontSize={'sm'}
+                data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-link-1"
               >
-                <Flex alignItems={'center'}>
-                  <MyIcon w={'17px'} h={'17px'} name="book" mr="1" />
+                <Flex
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-flex-3"
+                >
+                  <MyIcon
+                    w={'17px'}
+                    h={'17px'}
+                    name="book"
+                    mr="1"
+                    data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-book-icon"
+                  />
                   {t('common:read_doc')}
                 </Flex>
               </Link>
             )}
           </Flex>
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 6.25rem'} required>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-flex-4"
+          >
+            <FormLabel
+              flex={'0 0 6.25rem'}
+              required
+              data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-form-label"
+            >
               Client ID
             </FormLabel>
             <Input
@@ -112,10 +160,18 @@ const DingTalkEditModal = ({
               {...register('app.clientId', {
                 required: true
               })}
+              data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-input-el-1"
             />
           </Flex>
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 6.25rem'} required>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-flex-5"
+          >
+            <FormLabel
+              flex={'0 0 6.25rem'}
+              required
+              data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-form--2"
+            >
               Client secret
             </FormLabel>
             <Input
@@ -123,12 +179,21 @@ const DingTalkEditModal = ({
               {...register('app.clientSecret', {
                 required: true
               })}
+              data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-input-el-2"
             />
           </Flex>
-          <Box flex={1}></Box>
+          <Box flex={1} data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-box-3"></Box>
 
-          <Flex justifyContent={'end'}>
-            <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+          <Flex
+            justifyContent={'end'}
+            data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-flex-6"
+          >
+            <Button
+              variant={'whiteBase'}
+              mr={3}
+              onClick={onClose}
+              data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-close-btn"
+            >
               {t('common:Close')}
             </Button>
             <Button
@@ -136,6 +201,7 @@ const DingTalkEditModal = ({
               onClick={submitShareChat((data) =>
                 isEdit ? onclickUpdate(data) : onclickCreate(data)
               )}
+              data-testid="app-detail-publish-ding-talk-ding-talk-edit-modal-submit-sha"
             >
               {t('common:Confirm')}
             </Button>

@@ -180,19 +180,40 @@ const FileImport = () => {
   };
 
   return (
-    <DashboardContainer>
+    <DashboardContainer data-testid="dashboard-evaluation-dataset-file-import-dashboardcontainer-">
       {() => (
-        <MyBox h={'100%'} px={6} py={4} bg={'white'} overflow={'auto'}>
-          <Flex alignItems={'center'}>
+        <MyBox
+          h={'100%'}
+          px={6}
+          py={4}
+          bg={'white'}
+          overflow={'auto'}
+          data-testid="dashboard-evaluation-dataset-file-import-box-1"
+        >
+          <Flex alignItems={'center'} data-testid="dashboard-evaluation-dataset-file-import-flex-1">
             <Button
-              leftIcon={<MyIcon name={'common/backFill'} w={4} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/backFill'}
+                  w={4}
+                  data-testid="dashboard-evaluation-dataset-file-import-icon-1"
+                />
+              }
               variant={'whitePrimary'}
               onClick={() => router.push(getRedirectUrl())}
+              data-testid="dashboard-evaluation-dataset-file-import-btn-1"
             >
               {t('dashboard_evaluation:file_import_back')}
             </Button>
           </Flex>
-          <VStack gap={4} align="stretch" maxW={['90vw', '800px']} mx="auto" mt={8}>
+          <VStack
+            gap={4}
+            align="stretch"
+            maxW={['90vw', '800px']}
+            mx="auto"
+            mt={8}
+            data-testid="dashboard-evaluation-dataset-file-import-vstack-1"
+          >
             <VStack
               as="form"
               id="file-import-form"
@@ -201,11 +222,17 @@ const FileImport = () => {
               onSubmit={handleSubmit(onSubmit)}
               px={7}
               py={4}
+              data-testid="dashboard-evaluation-dataset-file-import-vstack-2"
             >
               {/* 名称输入框 - 只在没有collectionId时显示 */}
               {!router.query.collectionId && (
-                <HStack>
-                  <FormLabel mb={1} w="110px" mr="54px">
+                <HStack data-testid="dashboard-evaluation-dataset-file-import-hstack-1">
+                  <FormLabel
+                    mb={1}
+                    w="110px"
+                    mr="54px"
+                    data-testid="dashboard-evaluation-dataset-file-import-form-label-1"
+                  >
                     {t('dashboard_evaluation:file_import_name_label')}
                   </FormLabel>
                   <Input
@@ -214,22 +241,45 @@ const FileImport = () => {
                     autoFocus
                     flex={1}
                     {...register('name', { required: true })}
+                    data-testid="dashboard-evaluation-dataset-file-import-input-el-1"
                   />
                 </HStack>
               )}
 
               {/* 文件上传 */}
-              <HStack alignItems={'flex-start'}>
-                <FormLabel mb={1} w="110px" mr="54px" lineHeight={'34px'} h={'34px'}>
+              <HStack
+                alignItems={'flex-start'}
+                data-testid="dashboard-evaluation-dataset-file-import-hstack-2"
+              >
+                <FormLabel
+                  mb={1}
+                  w="110px"
+                  mr="54px"
+                  lineHeight={'34px'}
+                  h={'34px'}
+                  data-testid="dashboard-evaluation-dataset-file-import-form-label-2"
+                >
                   {t('dashboard_evaluation:file_import_file_label')}
                 </FormLabel>
-                <VStack flex={1}>
-                  <Flex align="center" w={'100%'} position={'relative'}>
+                <VStack flex={1} data-testid="dashboard-evaluation-dataset-file-import-vstack-3">
+                  <Flex
+                    align="center"
+                    w={'100%'}
+                    position={'relative'}
+                    data-testid="dashboard-evaluation-dataset-file-import-flex-2"
+                  >
                     <Button
                       variant={'whiteBase'}
                       w={'100%'}
-                      leftIcon={<MyIcon name={'common/download'} w={4} />}
+                      leftIcon={
+                        <MyIcon
+                          name={'common/download'}
+                          w={4}
+                          data-testid="dashboard-evaluation-dataset-file-import-icon-2"
+                        />
+                      }
                       onClick={handleDownloadTemplate}
+                      data-testid="dashboard-evaluation-dataset-file-import-download-template-b"
                     >
                       {t('dashboard_evaluation:file_import_download_template')}
                     </Button>
@@ -238,24 +288,48 @@ const FileImport = () => {
                       top="10px"
                       ml={1}
                       label={
-                        <Box>
-                          <Text fontSize={'sm'} color={'myGray.700'} mb={2}>
+                        <Box data-testid="dashboard-evaluation-dataset-file-import-box-1-1">
+                          <Text
+                            fontSize={'sm'}
+                            color={'myGray.700'}
+                            mb={2}
+                            data-testid="dashboard-evaluation-dataset-file-import-text-1"
+                          >
                             {t('dashboard_evaluation:file_import_download_template_tip')}
                           </Text>
-                          <TableContainer>
-                            <Table>
-                              <Thead>
-                                <Tr>
-                                  <Th p={2}>input</Th>
-                                  <Th p={2}>excepted_output</Th>
+                          <TableContainer data-testid="dashboard-evaluation-dataset-file-import-table-container-1">
+                            <Table data-testid="dashboard-evaluation-dataset-file-import-table-1">
+                              <Thead data-testid="dashboard-evaluation-dataset-file-import-thead-1">
+                                <Tr data-testid="dashboard-evaluation-dataset-file-import-tr-1">
+                                  <Th
+                                    p={2}
+                                    data-testid="dashboard-evaluation-dataset-file-import-th-1"
+                                  >
+                                    input
+                                  </Th>
+                                  <Th
+                                    p={2}
+                                    data-testid="dashboard-evaluation-dataset-file-import-th-2"
+                                  >
+                                    excepted_output
+                                  </Th>
                                 </Tr>
                               </Thead>
-                              <Tbody>
-                                <Tr _hover={{ bg: 'myGray.100' }}>
-                                  <Td p={2}>
+                              <Tbody data-testid="dashboard-evaluation-dataset-file-import-tbody-1">
+                                <Tr
+                                  _hover={{ bg: 'myGray.100' }}
+                                  data-testid="dashboard-evaluation-dataset-file-import-tr-2"
+                                >
+                                  <Td
+                                    p={2}
+                                    data-testid="dashboard-evaluation-dataset-file-import-td-1"
+                                  >
                                     {t('dashboard_evaluation:example_highest_mountain_question')}
                                   </Td>
-                                  <Td p={2}>
+                                  <Td
+                                    p={2}
+                                    data-testid="dashboard-evaluation-dataset-file-import-td-2"
+                                  >
                                     {t('dashboard_evaluation:example_highest_mountain_answer')}
                                   </Td>
                                 </Tr>
@@ -272,6 +346,7 @@ const FileImport = () => {
                     selectFiles={selectFiles}
                     w={'100%'}
                     setSelectFiles={(e) => setSelectFiles(e)}
+                    data-testid="dashboard-evaluation-dataset-file-import-fileselector-select"
                   />
 
                   {/* 渲染已选择的文件 */}
@@ -285,15 +360,37 @@ const FileImport = () => {
                       borderColor={'myGray.200'}
                       borderRadius={'md'}
                       p={3}
+                      data-testid="dashboard-evaluation-dataset-file-import-vstack-4"
                     >
                       {selectFiles.map((item, index) => (
-                        <VStack key={index} w={'100%'} align="stretch">
-                          <HStack w={'100%'}>
-                            <MyIcon name={item.icon as any} w={'1rem'} />
-                            <Box fontSize={'sm'} color={'myGray.900'}>
+                        <VStack
+                          key={index}
+                          w={'100%'}
+                          align="stretch"
+                          data-testid="dashboard-evaluation-dataset-file-import-vstack-5"
+                        >
+                          <HStack
+                            w={'100%'}
+                            data-testid="dashboard-evaluation-dataset-file-import-hstack-3"
+                          >
+                            <MyIcon
+                              name={item.icon as any}
+                              w={'1rem'}
+                              data-testid="dashboard-evaluation-dataset-file-import-icon-3"
+                            />
+                            <Box
+                              fontSize={'sm'}
+                              color={'myGray.900'}
+                              data-testid="dashboard-evaluation-dataset-file-import-box-2"
+                            >
                               {item.name}
                             </Box>
-                            <Box fontSize={'xs'} color={'myGray.500'} flex={1}>
+                            <Box
+                              fontSize={'xs'}
+                              color={'myGray.500'}
+                              flex={1}
+                              data-testid="dashboard-evaluation-dataset-file-import-box-3"
+                            >
                               {item.size}
                             </Box>
                             <MyIconButton
@@ -303,6 +400,7 @@ const FileImport = () => {
                               onClick={() => {
                                 setSelectFiles(selectFiles.filter((_, i) => i !== index));
                               }}
+                              data-testid="dashboard-evaluation-dataset-file-import-delete-icon-btn"
                             />
                           </HStack>
                           {/* 显示上传进度条 */}
@@ -313,6 +411,7 @@ const FileImport = () => {
                               colorScheme="blue"
                               borderRadius="md"
                               ml={6}
+                              data-testid="dashboard-evaluation-dataset-file-import-progress-el-1"
                             />
                           )}
                         </VStack>
@@ -323,28 +422,47 @@ const FileImport = () => {
               </HStack>
 
               {/* 自动评测开关 */}
-              <HStack>
-                <Flex align="center" mb={1} w="110px" mr="54px">
-                  <FormLabel mb={0}>
+              <HStack data-testid="dashboard-evaluation-dataset-file-import-hstack-4">
+                <Flex
+                  align="center"
+                  mb={1}
+                  w="110px"
+                  mr="54px"
+                  data-testid="dashboard-evaluation-dataset-file-import-flex-3"
+                >
+                  <FormLabel
+                    mb={0}
+                    data-testid="dashboard-evaluation-dataset-file-import-form-label-3"
+                  >
                     {t('dashboard_evaluation:auto_quality_eval_after_add')}
                   </FormLabel>
-                  <QuestionTip label={t('dashboard_evaluation:auto_quality_eval_add_tip')} ml={1} />
+                  <QuestionTip
+                    label={t('dashboard_evaluation:auto_quality_eval_add_tip')}
+                    ml={1}
+                    data-testid="dashboard-evaluation-dataset-file-import-question-tip-1"
+                  />
                 </Flex>
                 <Switch
                   isChecked={autoEvaluation}
                   onChange={(e) => setValue('autoEvaluation', e.target.checked)}
                   colorScheme="blue"
                   flex={1}
+                  data-testid="dashboard-evaluation-dataset-file-import-switch-1"
                 />
               </HStack>
 
               {/* 质量评测模型 - 只在自动评测开启时显示 */}
               {autoEvaluation && (
-                <HStack>
-                  <FormLabel mb={1} w="110px" mr="54px">
+                <HStack data-testid="dashboard-evaluation-dataset-file-import-hstack-5">
+                  <FormLabel
+                    mb={1}
+                    w="110px"
+                    mr="54px"
+                    data-testid="dashboard-evaluation-dataset-file-import-form-label-4"
+                  >
                     {t('dashboard_evaluation:file_import_evaluation_model_label')}
                   </FormLabel>
-                  <Box flex={1}>
+                  <Box flex={1} data-testid="dashboard-evaluation-dataset-file-import-box-4">
                     <AIModelSelector
                       bg="myGray.50"
                       value={evaluationModelId}
@@ -356,20 +474,32 @@ const FileImport = () => {
                       placeholder={t(
                         'dashboard_evaluation:file_import_evaluation_model_placeholder'
                       )}
+                      data-testid="dashboard-evaluation-dataset-file-import-model-selector-1"
                     />
                   </Box>
                 </HStack>
               )}
             </VStack>
           </VStack>
-          <Flex maxW={['90vw', '800px']} mx="auto">
-            <Flex w={'100%'} justifyContent={'flex-end'} pt={'48px'} px={7}>
+          <Flex
+            maxW={['90vw', '800px']}
+            mx="auto"
+            data-testid="dashboard-evaluation-dataset-file-import-flex-4"
+          >
+            <Flex
+              w={'100%'}
+              justifyContent={'flex-end'}
+              pt={'48px'}
+              px={7}
+              data-testid="dashboard-evaluation-dataset-file-import-flex-5"
+            >
               <Button
                 h={9}
                 type="submit"
                 form="file-import-form"
                 isDisabled={!isFormValid}
                 isLoading={isSubmitting}
+                data-testid="dashboard-evaluation-dataset-file-import-button-el-1"
               >
                 {isSubmitting
                   ? percent === 100

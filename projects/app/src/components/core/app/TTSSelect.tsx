@@ -39,9 +39,14 @@ const TTSSelect = ({
         const providerData = getModelProvider(model.provider, i18n.language);
         return {
           label: (
-            <HStack>
-              <Avatar borderRadius={'0'} w={'1.25rem'} src={providerData.avatar} />
-              <Box>{t(model.name as any)}</Box>
+            <HStack data-testid="core-app-ttsselect-hstack-1">
+              <Avatar
+                borderRadius={'0'}
+                w={'1.25rem'}
+                src={providerData.avatar}
+                data-testid="core-app-ttsselect-avatar-1"
+              />
+              <Box data-testid="core-app-ttsselect-box-1">{t(model.name as any)}</Box>
             </HStack>
           ),
           value: model.id,
@@ -70,12 +75,17 @@ const TTSSelect = ({
     const provider = selectorList.find((item) => item.value === formatValue[0]) || selectorList[0];
     const voice = provider.children.find((item) => item.value === formatValue[1]);
     return (
-      <Box>
+      <Box data-testid="core-app-ttsselect-box-2">
         {voice ? (
-          <Flex maxW={['200px', '250px']} overflow={'hidden'} alignItems={'center'}>
-            <Box>{provider.label}</Box>
-            <Box>/</Box>
-            <Box>{voice.label}</Box>
+          <Flex
+            maxW={['200px', '250px']}
+            overflow={'hidden'}
+            alignItems={'center'}
+            data-testid="core-app-ttsselect-flex-1"
+          >
+            <Box data-testid="core-app-ttsselect-box-3">{provider.label}</Box>
+            <Box data-testid="core-app-ttsselect-box-4">/</Box>
+            <Box data-testid="core-app-ttsselect-box-5">{voice.label}</Box>
           </Flex>
         ) : (
           provider.label
@@ -112,12 +122,19 @@ const TTSSelect = ({
   }, [cancelAudio, onClose]);
 
   return (
-    <Flex alignItems={'center'}>
-      <MyIcon name={'core/app/simpleMode/tts'} mr={2} w={'20px'} />
-      <FormLabel>{t('common:core.app.TTS')}</FormLabel>
-      <ChatFunctionTip type={'tts'} />
-      <Box flex={1} />
-      <MyTooltip label={t('common:core.app.Select TTS')}>
+    <Flex alignItems={'center'} data-testid="core-app-ttsselect-flex-2">
+      <MyIcon
+        name={'core/app/simpleMode/tts'}
+        mr={2}
+        w={'20px'}
+        data-testid="core-app-ttsselect-icon-1"
+      />
+      <FormLabel data-testid="core-app-ttsselect-form-label-1">
+        {t('common:core.app.TTS')}
+      </FormLabel>
+      <ChatFunctionTip type={'tts'} data-testid="core-app-ttsselect-chatfunctiontip-el-1" />
+      <Box flex={1} data-testid="core-app-ttsselect-box-6" />
+      <MyTooltip label={t('common:core.app.Select TTS')} data-testid="core-app-ttsselect-tooltip-1">
         <Button
           variant={'transparentBase'}
           iconSpacing={1}
@@ -125,6 +142,7 @@ const TTSSelect = ({
           mr={'-5px'}
           onClick={onOpen}
           color={'myGray.600'}
+          data-testid="core-app-ttsselect-open-btn"
         >
           {formLabel}
         </Button>
@@ -135,20 +153,33 @@ const TTSSelect = ({
         isOpen={isOpen}
         onClose={onCloseTTSModal}
         w={'500px'}
+        data-testid="core-app-ttsselect-modal-1"
       >
-        <ModalBody px={[5, 16]} py={[4, 8]}>
-          <Flex justifyContent={'space-between'} alignItems={'center'}>
-            <FormLabel>{t('common:core.app.tts.Speech model')}</FormLabel>
+        <ModalBody px={[5, 16]} py={[4, 8]} data-testid="core-app-ttsselect-modal-body-1">
+          <Flex
+            justifyContent={'space-between'}
+            alignItems={'center'}
+            data-testid="core-app-ttsselect-flex-3"
+          >
+            <FormLabel data-testid="core-app-ttsselect-form-label-2">
+              {t('common:core.app.tts.Speech model')}
+            </FormLabel>
             <MultipleRowSelect
               rowMinWidth="160px"
-              label={<Box minW={'150px'}>{formLabel}</Box>}
+              label={
+                <Box minW={'150px'} data-testid="core-app-ttsselect-box-7">
+                  {formLabel}
+                </Box>
+              }
               value={formatValue}
               list={selectorList}
               onSelect={onclickChange}
             />
           </Flex>
-          <Flex mt={8} justifyContent={'space-between'}>
-            <FormLabel>{t('common:core.app.tts.Speech speed')}</FormLabel>
+          <Flex mt={8} justifyContent={'space-between'} data-testid="core-app-ttsselect-flex-4">
+            <FormLabel data-testid="core-app-ttsselect-form-label-3">
+              {t('common:core.app.tts.Speech speed')}
+            </FormLabel>
             <MySlider
               markList={[
                 { label: '0.3', value: 0.3 },
@@ -165,20 +196,33 @@ const TTSSelect = ({
                   speed: e
                 });
               }}
+              data-testid="core-app-ttsselect-myslider-el-1"
             />
           </Flex>
           {formatValue[0] !== TTSTypeEnum.none && (
-            <Flex mt={10} justifyContent={'end'}>
+            <Flex mt={10} justifyContent={'end'} data-testid="core-app-ttsselect-flex-5">
               {audioPlaying ? (
-                <Flex>
-                  <MyImage src="/icon/speaking.gif" w={'24px'} alt={''} />
+                <Flex data-testid="core-app-ttsselect-flex-6">
+                  <MyImage
+                    src="/icon/speaking.gif"
+                    w={'24px'}
+                    alt={''}
+                    data-testid="core-app-ttsselect-image-1"
+                  />
                   <Button
                     ml={2}
                     variant={'grayBase'}
                     color={'primary.600'}
                     isLoading={audioLoading}
-                    leftIcon={<MyIcon name={'core/chat/stopSpeech'} w={'16px'} />}
+                    leftIcon={
+                      <MyIcon
+                        name={'core/chat/stopSpeech'}
+                        w={'16px'}
+                        data-testid="core-app-ttsselect-icon-2"
+                      />
+                    }
                     onClick={cancelAudio}
+                    data-testid="core-app-ttsselect-cancel-audio-btn"
                   >
                     {t('common:core.chat.tts.Stop Speech')}
                   </Button>
@@ -186,12 +230,19 @@ const TTSSelect = ({
               ) : (
                 <Button
                   isLoading={audioLoading}
-                  leftIcon={<MyIcon name={'core/app/headphones'} w={'16px'} />}
+                  leftIcon={
+                    <MyIcon
+                      name={'core/app/headphones'}
+                      w={'16px'}
+                      data-testid="core-app-ttsselect-icon-3"
+                    />
+                  }
                   onClick={() => {
                     playAudioByText({
                       text: t('common:core.app.tts.Test Listen Text')
                     });
                   }}
+                  data-testid="core-app-ttsselect-btn-1"
                 >
                   {t('common:core.app.tts.Test Listen')}
                 </Button>

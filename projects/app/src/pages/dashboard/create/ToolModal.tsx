@@ -203,12 +203,18 @@ const ToolModal = ({
       w={'800px'}
       maxW={['90vw', '800px']}
       isLoading={isCreating || isRequestTemplates}
+      data-testid="dashboard-create-tool-modal-modal-1"
     >
-      <ModalBody>
+      <ModalBody data-testid="dashboard-create-tool-modal-modal-body-1">
         {/* 名称和头像 */}
-        <Box color={'myGray.800'}>{t('common:input_name')}</Box>
-        <Flex mt={2} alignItems={'center'}>
-          <MyTooltip label={t('common:set_avatar')}>
+        <Box color={'myGray.800'} data-testid="dashboard-create-tool-modal-box-1">
+          {t('common:input_name')}
+        </Box>
+        <Flex mt={2} alignItems={'center'} data-testid="dashboard-create-tool-modal-flex-1">
+          <MyTooltip
+            label={t('common:set_avatar')}
+            data-testid="dashboard-create-tool-modal-tooltip-1"
+          >
             <Avatar
               flexShrink={0}
               src={avatar}
@@ -217,6 +223,7 @@ const ToolModal = ({
               cursor={'pointer'}
               borderRadius={'md'}
               onClick={handleAvatarSelectorOpen}
+              data-testid="dashboard-create-tool-modal-avatar-1"
             />
           </MyTooltip>
           <Input
@@ -228,17 +235,23 @@ const ToolModal = ({
             {...register('name', {
               required: t('common:core.app.error.App name can not be empty')
             })}
+            data-testid="dashboard-create-tool-modal-input-el-1"
           />
         </Flex>
 
         {/* 工作流工具 - 模板列表 */}
         {type === AppTypeEnum.workflowTool && (
           <>
-            <Flex mt={[4, 7]} mb={3}>
-              <Box color={'myGray.900'} fontWeight={'bold'} fontSize={'sm'}>
+            <Flex mt={[4, 7]} mb={3} data-testid="dashboard-create-tool-modal-flex-2">
+              <Box
+                color={'myGray.900'}
+                fontWeight={'bold'}
+                fontSize={'sm'}
+                data-testid="dashboard-create-tool-modal-box-2"
+              >
                 {t('app:create_by_template')}
               </Box>
-              <Box flex={1} />
+              <Box flex={1} data-testid="dashboard-create-tool-modal-box-3" />
               <Flex
                 onClick={() => {
                   router.push({
@@ -255,9 +268,14 @@ const ToolModal = ({
                 color={'myGray.600'}
                 fontSize={'xs'}
                 _hover={{ color: 'blue.700' }}
+                data-testid="dashboard-create-tool-modal-flex-3"
               >
                 {t('common:core.app.switch_to_template_market')}
-                <ChevronRightIcon w={4} h={4} />
+                <ChevronRightIcon
+                  w={4}
+                  h={4}
+                  data-testid="dashboard-create-tool-modal-chevron-right-icon-1"
+                />
               </Flex>
             </Flex>
 
@@ -267,6 +285,7 @@ const ToolModal = ({
                 templateList.length > 0 ? ['repeat(1,1fr)', 'repeat(2,1fr)'] : '1fr'
               }
               gridGap={[2, 4]}
+              data-testid="dashboard-create-tool-modal-grid-1"
             >
               <Card
                 borderWidth={'1px'}
@@ -285,9 +304,14 @@ const ToolModal = ({
                   borderColor: 'primary.300'
                 }}
                 onClick={handleSubmit((data) => onClickCreate(data))}
+                data-testid="dashboard-create-tool-modal-card-1"
               >
-                <MyIcon name={'common/addLight'} w={'1.5rem'} />
-                <Box fontSize={'sm'} mt={2}>
+                <MyIcon
+                  name={'common/addLight'}
+                  w={'1.5rem'}
+                  data-testid="dashboard-create-tool-modal-icon-1"
+                />
+                <Box fontSize={'sm'} mt={2} data-testid="dashboard-create-tool-modal-box-4">
                   {t(typeData.intro)}
                 </Box>
               </Card>
@@ -308,18 +332,38 @@ const ToolModal = ({
                   }}
                   display={'flex'}
                   flexDirection={'column'}
+                  data-testid="dashboard-create-tool-modal-card-2"
                 >
-                  <Flex alignItems={'center'}>
-                    <Avatar src={item.avatar} borderRadius={'sm'} w={'1.5rem'} />
-                    <Box ml={3} color={'myGray.900'} fontWeight={500}>
+                  <Flex alignItems={'center'} data-testid="dashboard-create-tool-modal-flex-4">
+                    <Avatar
+                      src={item.avatar}
+                      borderRadius={'sm'}
+                      w={'1.5rem'}
+                      data-testid="dashboard-create-tool-modal-avatar-2"
+                    />
+                    <Box
+                      ml={3}
+                      color={'myGray.900'}
+                      fontWeight={500}
+                      data-testid="dashboard-create-tool-modal-box-5"
+                    >
                       {t(item.name as any)}
                     </Box>
                   </Flex>
-                  <Box fontSize={'xs'} mt={2} color={'myGray.600'} flex={1}>
+                  <Box
+                    fontSize={'xs'}
+                    mt={2}
+                    color={'myGray.600'}
+                    flex={1}
+                    data-testid="dashboard-create-tool-modal-box-6"
+                  >
                     {t(item.intro as any)}
                   </Box>
-                  <Box w={'full'} fontSize={'mini'}>
-                    <Box color={'myGray.500'}>{`By ${item.author || feConfigs.systemTitle}`}</Box>
+                  <Box w={'full'} fontSize={'mini'} data-testid="dashboard-create-tool-modal-box-7">
+                    <Box
+                      color={'myGray.500'}
+                      data-testid="dashboard-create-tool-modal-box-8"
+                    >{`By ${item.author || feConfigs.systemTitle}`}</Box>
                     <Box
                       className="buttons"
                       display={'none'}
@@ -335,6 +379,7 @@ const ToolModal = ({
                       height={'40px'}
                       bg={'white'}
                       zIndex={1}
+                      data-testid="dashboard-create-tool-modal-box-9"
                     >
                       <Button
                         variant={'whiteBase'}
@@ -342,6 +387,7 @@ const ToolModal = ({
                         borderRadius={'sm'}
                         w={'40%'}
                         onClick={handleSubmit((data) => onClickCreate(data, item.templateId))}
+                        data-testid="dashboard-create-tool-modal-submit-btn"
                       >
                         {t('app:templateMarket.Use')}
                       </Button>
@@ -355,14 +401,33 @@ const ToolModal = ({
 
         {/* HTTP 工具 - 创建类型选择 */}
         {type === AppTypeEnum.httpToolSet && (
-          <Box mt={5}>
-            <Flex alignItems={'center'} mb={2.5}>
-              <Box color={'myGray.900'} fontWeight={'medium'}>
+          <Box mt={5} data-testid="dashboard-create-tool-modal-box-10">
+            <Flex alignItems={'center'} mb={2.5} data-testid="dashboard-create-tool-modal-flex-5">
+              <Box
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                data-testid="dashboard-create-tool-modal-box-11"
+              >
                 {t('app:HTTPTools_Create_Type')}
               </Box>
-              <Flex ml={'auto'} alignItems={'center'} gap={1}>
-                <MyIcon name={'common/info'} w={'14px'} h={'14px'} color={'myGray.500'} />
-                <Box fontSize={'xs'} color={'myGray.500'}>
+              <Flex
+                ml={'auto'}
+                alignItems={'center'}
+                gap={1}
+                data-testid="dashboard-create-tool-modal-flex-6"
+              >
+                <MyIcon
+                  name={'common/info'}
+                  w={'14px'}
+                  h={'14px'}
+                  color={'myGray.500'}
+                  data-testid="dashboard-create-tool-modal-icon-2"
+                />
+                <Box
+                  fontSize={'xs'}
+                  color={'myGray.500'}
+                  data-testid="dashboard-create-tool-modal-box-12"
+                >
                   {t('app:HTTPTools_Create_Type_Tip')}
                 </Box>
               </Flex>
@@ -388,6 +453,7 @@ const ToolModal = ({
               py={2}
               px={3}
               gridGap={2.5}
+              data-testid="dashboard-create-tool-modal-leftradio-el-1"
             />
           </Box>
         )}
@@ -395,19 +461,25 @@ const ToolModal = ({
         {/* MCP 工具 - URL 和工具列表 */}
         {type === AppTypeEnum.mcpToolSet && (
           <>
-            <Box mt={5}>
+            <Box mt={5} data-testid="dashboard-create-tool-modal-box-13">
               <HeaderAuthForm
                 headerSecretValue={mcpHeaderSecret || {}}
                 onChange={(data) => setValue('mcpHeaderSecret', data)}
                 bg={'white'}
+                data-testid="dashboard-create-tool-modal-headerauthform-form-1"
               />
             </Box>
 
-            <Box mt={5}>
-              <Box color={'myGray.900'} fontWeight={'medium'} mb={2.5}>
+            <Box mt={5} data-testid="dashboard-create-tool-modal-box-14">
+              <Box
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                mb={2.5}
+                data-testid="dashboard-create-tool-modal-box-15"
+              >
                 {t('app:MCP_tools_url')}
               </Box>
-              <Flex alignItems={'center'} gap={2}>
+              <Flex alignItems={'center'} gap={2} data-testid="dashboard-create-tool-modal-flex-7">
                 <Input
                   flex={1}
                   h={8}
@@ -415,6 +487,7 @@ const ToolModal = ({
                   {...register('mcpUrl', {
                     required: t('app:MCP_tools_url_is_empty')
                   })}
+                  data-testid="dashboard-create-tool-modal-input-el-2"
                 />
                 <Button
                   size={'sm'}
@@ -425,14 +498,20 @@ const ToolModal = ({
                     const headerSecret = headerValue2StoreHeader(mcpHeaderSecret || {});
                     runGetMCPTools({ url: mcpUrl || '', headerSecret });
                   }}
+                  data-testid="dashboard-create-tool-modal-btn-1"
                 >
                   {t('common:Parse')}
                 </Button>
               </Flex>
             </Box>
 
-            <Box mt={5}>
-              <Box color={'myGray.900'} fontWeight={'medium'} mb={2.5}>
+            <Box mt={5} data-testid="dashboard-create-tool-modal-box-16">
+              <Box
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                mb={2.5}
+                data-testid="dashboard-create-tool-modal-box-17"
+              >
                 {t('app:MCP_tools_list')}
               </Box>
               <Box
@@ -440,22 +519,42 @@ const ToolModal = ({
                 overflow={'hidden'}
                 borderWidth={'1px'}
                 position={'relative'}
+                data-testid="dashboard-create-tool-modal-box-18"
               >
-                <TableContainer maxH={260} minH={150} overflowY={'auto'}>
-                  <Table bg={'white'}>
-                    <Thead bg={'myGray.50'}>
-                      <Tr>
-                        <Th fontSize={'mini'} py={0} h={'34px'}>
+                <TableContainer
+                  maxH={260}
+                  minH={150}
+                  overflowY={'auto'}
+                  data-testid="dashboard-create-tool-modal-table-container-1"
+                >
+                  <Table bg={'white'} data-testid="dashboard-create-tool-modal-table-1">
+                    <Thead bg={'myGray.50'} data-testid="dashboard-create-tool-modal-thead-1">
+                      <Tr data-testid="dashboard-create-tool-modal-tr-1">
+                        <Th
+                          fontSize={'mini'}
+                          py={0}
+                          h={'34px'}
+                          data-testid="dashboard-create-tool-modal-th-1"
+                        >
                           {t('common:Name')}
                         </Th>
-                        <Th fontSize={'mini'} py={0} h={'34px'}>
+                        <Th
+                          fontSize={'mini'}
+                          py={0}
+                          h={'34px'}
+                          data-testid="dashboard-create-tool-modal-th-2"
+                        >
                           {t('common:plugin.Description')}
                         </Th>
                       </Tr>
                     </Thead>
-                    <Tbody>
+                    <Tbody data-testid="dashboard-create-tool-modal-tbody-1">
                       {(mcpToolList || []).map((item: McpToolConfigType) => (
-                        <Tr key={item.name} height={'28px'}>
+                        <Tr
+                          key={item.name}
+                          height={'28px'}
+                          data-testid="dashboard-create-tool-modal-tr-2"
+                        >
                           <Td
                             fontSize={'mini'}
                             color={'myGray.900'}
@@ -465,6 +564,7 @@ const ToolModal = ({
                             overflow={'hidden'}
                             textOverflow={'ellipsis'}
                             whiteSpace={'nowrap'}
+                            data-testid="dashboard-create-tool-modal-td-1"
                           >
                             {item.name}
                           </Td>
@@ -477,6 +577,7 @@ const ToolModal = ({
                             overflow={'hidden'}
                             textOverflow={'ellipsis'}
                             whiteSpace={'nowrap'}
+                            data-testid="dashboard-create-tool-modal-td-2"
                           >
                             {item.description}
                           </Td>
@@ -495,6 +596,7 @@ const ToolModal = ({
                     fontSize={'mini'}
                     color={'myGray.500'}
                     bg={'white'}
+                    data-testid="dashboard-create-tool-modal-center-1"
                   >
                     {t('app:no_mcp_tools_list')}
                   </Center>
@@ -505,8 +607,12 @@ const ToolModal = ({
         )}
       </ModalBody>
 
-      <ModalFooter gap={4}>
-        <Button variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter gap={4} data-testid="dashboard-create-tool-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="dashboard-create-tool-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
@@ -514,11 +620,12 @@ const ToolModal = ({
           isLoading={isCreating}
           isDisabled={isMcpToolsEmpty}
           onClick={handleSubmit((data) => onClickCreate(data))}
+          data-testid="dashboard-create-tool-modal-submit-btn-1"
         >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>
-      <AvatarUploader />
+      <AvatarUploader data-testid="dashboard-create-tool-modal-avatar-uploader-1" />
     </MyModal>
   );
 };

@@ -44,18 +44,29 @@ const EditFolderModal = ({
   );
 
   return (
-    <MyModal isOpen onClose={onClose} iconSrc="common/folderFill" title={typeMap.title}>
-      <ModalBody>
+    <MyModal
+      isOpen
+      onClose={onClose}
+      iconSrc="common/folderFill"
+      title={typeMap.title}
+      data-testid="dataset-edit-folder-modal-modal-1"
+    >
+      <ModalBody data-testid="dataset-edit-folder-modal-modal-body-1">
         <Input
           ref={inputRef}
           defaultValue={name}
           placeholder={t('common:dataset.Folder Name') || ''}
           autoFocus
           maxLength={100}
+          data-testid="dataset-edit-folder-modal-input-el-1"
         />
       </ModalBody>
-      <ModalFooter>
-        <Button isLoading={isLoading} onClick={onSave}>
+      <ModalFooter data-testid="dataset-edit-folder-modal-modal-footer-1">
+        <Button
+          isLoading={isLoading}
+          onClick={onSave}
+          data-testid="dataset-edit-folder-modal-save-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

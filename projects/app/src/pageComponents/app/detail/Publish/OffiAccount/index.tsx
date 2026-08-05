@@ -66,10 +66,24 @@ const OffiAccount = ({ appId }: { appId: string }) => {
   const [showShareLink, setShowShareLink] = useState<string | null>(null);
 
   return (
-    <Box position={'relative'} pt={3} px={5} minH={'50vh'}>
-      <Flex justifyContent={'space-between'} flexDirection="row">
-        <HStack>
-          <Box fontWeight={'bold'} fontSize={['md', 'lg']}>
+    <Box
+      position={'relative'}
+      pt={3}
+      px={5}
+      minH={'50vh'}
+      data-testid="app-detail-publish-offi-account-index-box-1"
+    >
+      <Flex
+        justifyContent={'space-between'}
+        flexDirection="row"
+        data-testid="app-detail-publish-offi-account-index-flex-1"
+      >
+        <HStack data-testid="app-detail-publish-offi-account-index-hstack-1">
+          <Box
+            fontWeight={'bold'}
+            fontSize={['md', 'lg']}
+            data-testid="app-detail-publish-offi-account-index-box-2"
+          >
             {t('publish:official_account.name')}
           </Box>
 
@@ -80,9 +94,18 @@ const OffiAccount = ({ appId }: { appId: string }) => {
               ml={2}
               color={'primary.500'}
               fontSize={'sm'}
+              data-testid="app-detail-publish-offi-account-index-link-1"
             >
-              <Flex alignItems={'center'}>
-                <MyIcon name="book" mr="1" w={'1rem'} />
+              <Flex
+                alignItems={'center'}
+                data-testid="app-detail-publish-offi-account-index-flex-2"
+              >
+                <MyIcon
+                  name="book"
+                  mr="1"
+                  w={'1rem'}
+                  data-testid="app-detail-publish-offi-account-index-book-icon"
+                />
                 {t('common:read_doc')}
               </Flex>
             </Link>
@@ -92,7 +115,14 @@ const OffiAccount = ({ appId }: { appId: string }) => {
           variant={'primary'}
           colorScheme={'blue'}
           size={['sm', 'md']}
-          leftIcon={<MyIcon name={'common/addLight'} w="1.25rem" color="white" />}
+          leftIcon={
+            <MyIcon
+              name={'common/addLight'}
+              w="1.25rem"
+              color="white"
+              data-testid="app-detail-publish-offi-account-index-icon-1"
+            />
+          }
           ml={3}
           {...(shareChatList.length >= 10
             ? {
@@ -104,31 +134,48 @@ const OffiAccount = ({ appId }: { appId: string }) => {
             setEditOffiAccountData(defaultOutLinkForm as any); // HACK
             setIsEdit(false);
           }}
+          data-testid="app-detail-publish-offi-account-index-btn-1"
         >
           {t('common:add_new')}
         </Button>
       </Flex>
-      <TableContainer mt={3}>
-        <Table variant={'simple'} w={'100%'} overflowX={'auto'} fontSize={'sm'}>
-          <Thead>
-            <Tr>
-              <Th>{t('common:Name')} </Th>
-              <Th> {t('common:support.outlink.Usage points')} </Th>
+      <TableContainer mt={3} data-testid="app-detail-publish-offi-account-index-table-container-1">
+        <Table
+          variant={'simple'}
+          w={'100%'}
+          overflowX={'auto'}
+          fontSize={'sm'}
+          data-testid="app-detail-publish-offi-account-index-table-1"
+        >
+          <Thead data-testid="app-detail-publish-offi-account-index-thead-1">
+            <Tr data-testid="app-detail-publish-offi-account-index-tr-1">
+              <Th data-testid="app-detail-publish-offi-account-index-th-1">{t('common:Name')} </Th>
+              <Th data-testid="app-detail-publish-offi-account-index-th-2">
+                {' '}
+                {t('common:support.outlink.Usage points')}{' '}
+              </Th>
               {feConfigs?.isPlus && (
                 <>
-                  <Th>{t('common:core.app.share.Ip limit title')} </Th>
-                  <Th> {t('common:expired_time')} </Th>
+                  <Th data-testid="app-detail-publish-offi-account-index-th-3">
+                    {t('common:core.app.share.Ip limit title')}{' '}
+                  </Th>
+                  <Th data-testid="app-detail-publish-offi-account-index-th-4">
+                    {' '}
+                    {t('common:expired_time')}{' '}
+                  </Th>
                 </>
               )}
-              <Th>{t('common:last_use_time')} </Th>
-              <Th> </Th>
+              <Th data-testid="app-detail-publish-offi-account-index-th-5">
+                {t('common:last_use_time')}{' '}
+              </Th>
+              <Th data-testid="app-detail-publish-offi-account-index-th-6"> </Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="app-detail-publish-offi-account-index-tbody-1">
             {shareChatList.map((item) => (
-              <Tr key={item._id}>
-                <Td>{item.name} </Td>
-                <Td>
+              <Tr key={item._id} data-testid="app-detail-publish-offi-account-index-tr-2">
+                <Td data-testid="app-detail-publish-offi-account-index-td-1">{item.name} </Td>
+                <Td data-testid="app-detail-publish-offi-account-index-td-2">
                   {Math.round(item.usagePoints)}
                   {feConfigs?.isPlus
                     ? `${
@@ -140,20 +187,26 @@ const OffiAccount = ({ appId }: { appId: string }) => {
                 </Td>
                 {feConfigs?.isPlus && (
                   <>
-                    <Td>{item?.limit?.QPM || '-'} </Td>
-                    <Td>
+                    <Td data-testid="app-detail-publish-offi-account-index-td-3">
+                      {item?.limit?.QPM || '-'}{' '}
+                    </Td>
+                    <Td data-testid="app-detail-publish-offi-account-index-td-4">
                       {item?.limit?.expiredTime
                         ? dayjs(item.limit?.expiredTime).format('YYYY/MM/DD\nHH:mm')
                         : '-'}
                     </Td>
                   </>
                 )}
-                <Td>
+                <Td data-testid="app-detail-publish-offi-account-index-td-5">
                   {item.lastTime
                     ? t(formatTimeToChatTime(item.lastTime) as any).replace('#', ':')
                     : t('common:un_used')}
                 </Td>
-                <Td display={'flex'} alignItems={'center'}>
+                <Td
+                  display={'flex'}
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-offi-account-index-td-6"
+                >
                   <Button
                     onClick={() => {
                       setShowShareLink(`${baseUrl}/support/outLink/offiaccount/${item.shareId}`);
@@ -162,6 +215,7 @@ const OffiAccount = ({ appId }: { appId: string }) => {
                     size={'sm'}
                     mr={3}
                     variant={'whitePrimary'}
+                    data-testid="app-detail-publish-offi-account-index-btn-2"
                   >
                     {t('publish:request_address')}
                   </Button>
@@ -174,6 +228,7 @@ const OffiAccount = ({ appId }: { appId: string }) => {
                         borderRadius={'md'}
                         w={'14px'}
                         p={2}
+                        data-testid="app-detail-publish-offi-account-index-icon-2"
                       />
                     }
                     menuList={[
@@ -227,17 +282,28 @@ const OffiAccount = ({ appId }: { appId: string }) => {
           onEdit={() => Promise.all([refetchShareChatList(), setEditOffiAccountData(undefined)])}
           onClose={() => setEditOffiAccountData(undefined)}
           isEdit={isEdit}
+          data-testid="app-detail-publish-offi-account-index-offiaccounteditmodal-m"
         />
       )}
       {shareChatList.length === 0 && !isFetching && (
-        <EmptyTip text={t('common:core.app.share.Not share link')}> </EmptyTip>
+        <EmptyTip
+          text={t('common:core.app.share.Not share link')}
+          data-testid="app-detail-publish-offi-account-index-empty-tip-1"
+        >
+          {' '}
+        </EmptyTip>
       )}
-      <Loading loading={isFetching} fixed={false} />
+      <Loading
+        loading={isFetching}
+        fixed={false}
+        data-testid="app-detail-publish-offi-account-index-loading-1"
+      />
       {showShareLinkModalOpen && (
         <ShowShareLinkModal
           shareLink={showShareLink ?? ''}
           onClose={closeShowShareLinkModal}
           img="/imgs/outlink/offiaccount-copylink-instruction.jpg"
+          data-testid="app-detail-publish-offi-account-index-showsharelinkmodal-mod"
         />
       )}
     </Box>

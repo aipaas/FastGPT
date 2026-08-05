@@ -33,8 +33,9 @@ const NotificationDetailsModal = ({ inform, onClose }: { inform: any; onClose: (
       iconColor="blue.600"
       maxW="680px"
       maxH="80vh"
+      data-testid="account-notification-details-modal-modal-1"
     >
-      <Flex flexDirection="column" p={8}>
+      <Flex flexDirection="column" p={8} data-testid="account-notification-details-modal-flex-1">
         <Flex
           {...textStyles.time}
           fontFamily="PingFang SC"
@@ -42,11 +43,22 @@ const NotificationDetailsModal = ({ inform, onClose }: { inform: any; onClose: (
           justifyContent="space-between"
           alignItems="center"
           alignSelf="stretch"
+          data-testid="account-notification-details-modal-flex-2"
         >
-          <Box {...textStyles.title} fontFamily="PingFang SC">
+          <Box
+            {...textStyles.title}
+            fontFamily="PingFang SC"
+            data-testid="account-notification-details-modal-box-1"
+          >
             {inform.title}
           </Box>
-          <Box {...textStyles.time} ml={3} flex={1} fontFamily="PingFang SC">
+          <Box
+            {...textStyles.time}
+            ml={3}
+            flex={1}
+            fontFamily="PingFang SC"
+            data-testid="account-notification-details-modal-box-2"
+          >
             {t(formatTimeToChatTime(inform.time) as any).replace('#', ':')}
           </Box>
           <MyTag
@@ -56,14 +68,18 @@ const NotificationDetailsModal = ({ inform, onClose }: { inform: any; onClose: (
             fontWeight="medium"
             showDot={false}
             type="fill"
+            data-testid="account-notification-details-modal-tag-1"
           >
             {inform.teamId ? t('account_inform:team') : t('account_inform:system')}
           </MyTag>
         </Flex>
-        <MyDivider my={4} />
+        <MyDivider my={4} data-testid="account-notification-details-modal-divider-1" />
 
-        <Box fontSize="sm" lineHeight={1.8}>
-          <Markdown source={inform?.content} />
+        <Box fontSize="sm" lineHeight={1.8} data-testid="account-notification-details-modal-box-3">
+          <Markdown
+            source={inform?.content}
+            data-testid="account-notification-details-modal-markdown-1"
+          />
         </Box>
       </Flex>
     </MyModal>

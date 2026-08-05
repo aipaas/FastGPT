@@ -116,10 +116,20 @@ const QuoteItem = ({
         h={'100%'}
         display={'flex'}
         flexDirection={'column'}
+        data-testid="core-dataset-quote-item-box-1"
       >
-        <Flex alignItems={'center'} mb={3} flexWrap={'wrap'} gap={3}>
+        <Flex
+          alignItems={'center'}
+          mb={3}
+          flexWrap={'wrap'}
+          gap={3}
+          data-testid="core-dataset-quote-item-flex-1"
+        >
           {score?.primaryScore && (
-            <MyTooltip label={t(SearchScoreTypeMap[score.primaryScore.type]?.desc as any)}>
+            <MyTooltip
+              label={t(SearchScoreTypeMap[score.primaryScore.type]?.desc as any)}
+              data-testid="core-dataset-quote-item-tooltip-1"
+            >
               <Flex
                 px={'12px'}
                 py={'5px'}
@@ -130,10 +140,19 @@ const QuoteItem = ({
                 borderColor={'primary.200'}
                 alignItems={'center'}
                 fontSize={'sm'}
+                data-testid="core-dataset-quote-item-flex-2"
               >
-                <Box>#{score.primaryScore.index + 1}</Box>
-                <Box borderRightColor={'primary.700'} borderRightWidth={'1px'} h={'14px'} mx={2} />
-                <Box>
+                <Box data-testid="core-dataset-quote-item-box-1-1">
+                  #{score.primaryScore.index + 1}
+                </Box>
+                <Box
+                  borderRightColor={'primary.700'}
+                  borderRightWidth={'1px'}
+                  h={'14px'}
+                  mx={2}
+                  data-testid="core-dataset-quote-item-box-2"
+                />
+                <Box data-testid="core-dataset-quote-item-box-3">
                   {t(SearchScoreTypeMap[score.primaryScore.type]?.label as any)}
                   {SearchScoreTypeMap[score.primaryScore.type]?.showScore
                     ? ` ${score.primaryScore.value?.toFixed(4)}`
@@ -143,23 +162,35 @@ const QuoteItem = ({
             </MyTooltip>
           )}
           {score.secondaryScore.map((item, i) => (
-            <MyTooltip key={item.type} label={t(SearchScoreTypeMap[item.type]?.desc as any)}>
-              <Box fontSize={'xs'}>
-                <Flex alignItems={'flex-start'} lineHeight={1.2} mb={1}>
+            <MyTooltip
+              key={item.type}
+              label={t(SearchScoreTypeMap[item.type]?.desc as any)}
+              data-testid="core-dataset-quote-item-tooltip-2"
+            >
+              <Box fontSize={'xs'} data-testid="core-dataset-quote-item-box-4">
+                <Flex
+                  alignItems={'flex-start'}
+                  lineHeight={1.2}
+                  mb={1}
+                  data-testid="core-dataset-quote-item-flex-3"
+                >
                   <Box
                     px={'5px'}
                     borderWidth={'1px'}
                     borderRadius={'sm'}
                     mr={'2px'}
                     {...(scoreTheme[i] && scoreTheme[i])}
+                    data-testid="core-dataset-quote-item-box-5"
                   >
-                    <Box transform={'scale(0.9)'}>#{item.index + 1}</Box>
+                    <Box transform={'scale(0.9)'} data-testid="core-dataset-quote-item-box-6">
+                      #{item.index + 1}
+                    </Box>
                   </Box>
-                  <Box transform={'scale(0.9)'}>
+                  <Box transform={'scale(0.9)'} data-testid="core-dataset-quote-item-box-7">
                     {t(SearchScoreTypeMap[item.type]?.label as any)}: {item.value.toFixed(4)}
                   </Box>
                 </Flex>
-                <Box h={'4px'}>
+                <Box h={'4px'} data-testid="core-dataset-quote-item-box-8">
                   {SearchScoreTypeMap[item.type]?.showScore && (
                     <Progress
                       value={item.value * 100}
@@ -171,6 +202,7 @@ const QuoteItem = ({
                         colorScheme: scoreTheme[i].colorScheme
                       })}
                       bg="#E8EBF0"
+                      data-testid="core-dataset-quote-item-progress-el-1"
                     />
                   )}
                 </Box>
@@ -179,9 +211,9 @@ const QuoteItem = ({
           ))}
         </Flex>
 
-        <Box flex={'1 0 0'}>
-          <Markdown source={quoteItem.q} />
-          <Markdown source={quoteItem.a} />
+        <Box flex={'1 0 0'} data-testid="core-dataset-quote-item-box-9">
+          <Markdown source={quoteItem.q} data-testid="core-dataset-quote-item-markdown-1" />
+          <Markdown source={quoteItem.a} data-testid="core-dataset-quote-item-markdown-2" />
         </Box>
 
         <Flex
@@ -191,10 +223,20 @@ const QuoteItem = ({
           gap={4}
           color={'myGray.500'}
           fontSize={'xs'}
+          data-testid="core-dataset-quote-item-flex-4"
         >
-          <MyTooltip label={t('common:core.dataset.Quote Length')}>
-            <Flex alignItems={'center'}>
-              <MyIcon name="common/text/t" w={'14px'} mr={1} color={'myGray.500'} />
+          <MyTooltip
+            label={t('common:core.dataset.Quote Length')}
+            data-testid="core-dataset-quote-item-tooltip-3"
+          >
+            <Flex alignItems={'center'} data-testid="core-dataset-quote-item-flex-5">
+              <MyIcon
+                name="common/text/t"
+                w={'14px'}
+                mr={1}
+                color={'myGray.500'}
+                data-testid="core-dataset-quote-item-commontextt-icon"
+              />
               {quoteItem.q.length + (quoteItem.a?.length || 0)}
             </Flex>
           </MyTooltip>
@@ -206,16 +248,21 @@ const QuoteItem = ({
             sourceId={quoteItem.sourceId}
             canView={canDownloadSource}
             {...RawSourceBoxProps}
+            data-testid="core-dataset-quote-item-rawsourcebox-box-1"
           />
-          <Box flex={1} />
+          <Box flex={1} data-testid="core-dataset-quote-item-box-10" />
           {quoteItem.id && canEditData && (
-            <MyTooltip label={t('common:core.dataset.data.Edit')}>
+            <MyTooltip
+              label={t('common:core.dataset.data.Edit')}
+              data-testid="core-dataset-quote-item-tooltip-4"
+            >
               <Box
                 className="hover-data"
                 visibility={'hidden'}
                 display={'flex'}
                 alignItems={'center'}
                 justifyContent={'center'}
+                data-testid="core-dataset-quote-item-box-11"
               >
                 <MyIcon
                   name={'edit'}
@@ -232,6 +279,7 @@ const QuoteItem = ({
                       collectionId: quoteItem.collectionId
                     })
                   }
+                  data-testid="core-dataset-quote-item-icon-1"
                 />
               </Box>
             </MyTooltip>
@@ -245,9 +293,14 @@ const QuoteItem = ({
               visibility={'hidden'}
               color={'primary.500'}
               href={`/dataset/detail?datasetId=${quoteItem.datasetId}&currentTab=dataCard&collectionId=${quoteItem.collectionId}`}
+              data-testid="core-dataset-quote-item-link-1"
             >
               {t('common:to_dataset')}
-              <MyIcon name={'common/rightArrowLight'} w={'10px'} />
+              <MyIcon
+                name={'common/rightArrowLight'}
+                w={'10px'}
+                data-testid="core-dataset-quote-item-icon-2"
+              />
             </Link>
           )}
         </Flex>
@@ -261,6 +314,7 @@ const QuoteItem = ({
           }}
           dataId={editInputData.dataId}
           collectionId={editInputData.collectionId}
+          data-testid="core-dataset-quote-item-inputdatamodal-modal-1"
         />
       )}
     </>

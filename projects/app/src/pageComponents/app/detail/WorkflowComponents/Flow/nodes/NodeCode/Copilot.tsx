@@ -139,14 +139,23 @@ const NodeCopilot = ({
   const modelOptions = useMemo(() => {
     return llmModelList.map((model) => ({
       label: (
-        <Flex alignItems="center">
+        <Flex
+          alignItems="center"
+          data-testid="app-detail-workflow-components-flow-nodes-node-code-copilot-"
+        >
           <Avatar
             src={model.avatar || HUGGING_FACE_ICON}
             fallbackSrc={HUGGING_FACE_ICON}
             mr={1.5}
             w={5}
+            data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-2"
           />
-          <Box fontWeight="normal" fontSize="14px" color="myGray.900">
+          <Box
+            fontWeight="normal"
+            fontSize="14px"
+            color="myGray.900"
+            data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-3"
+          >
             {model.name}
           </Box>
         </Flex>
@@ -356,12 +365,17 @@ const NodeCopilot = ({
       placement="right-start"
       w="482px"
       className="nowheel"
+      data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-4"
     >
       {({ onClose }) => {
         closePopoverRef.current = onClose;
         return (
-          <Box p={4}>
-            <Flex align="center" pb={2}>
+          <Box p={4} data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-5">
+            <Flex
+              align="center"
+              pb={2}
+              data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-6"
+            >
               {modelOptions.length > 0 && (
                 <AIModelSelector
                   borderColor="transparent"
@@ -370,27 +384,50 @@ const NodeCopilot = ({
                   value={selectedModel}
                   list={modelOptions}
                   onChange={setSelectedModel}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-7"
                 />
               )}
-              <Box flex={1} />
+              <Box
+                flex={1}
+                data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-8"
+              />
               <CloseButton
                 onClick={() => {
                   setConversationHistory([]);
                   setCodeResult('');
                   onClose();
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-9"
               />
             </Flex>
 
-            <Box mb={3}>
+            <Box mb={3} data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-10">
               {codeResult && (
-                <Box px={'10px'} maxHeight={'300px'} overflowY={'auto'} mb={4}>
-                  <Markdown source={codeResult} />
+                <Box
+                  px={'10px'}
+                  maxHeight={'300px'}
+                  overflowY={'auto'}
+                  mb={4}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-11"
+                >
+                  <Markdown
+                    source={codeResult}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-12"
+                  />
                 </Box>
               )}
               {loading && (
-                <Flex mb={3} ml={4}>
-                  <MyIcon name="common/ellipsis" w={6} color="myGray.400" />
+                <Flex
+                  mb={3}
+                  ml={4}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-13"
+                >
+                  <MyIcon
+                    name="common/ellipsis"
+                    w={6}
+                    color="myGray.400"
+                    data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-14"
+                  />
                 </Flex>
               )}
               <Flex
@@ -399,9 +436,19 @@ const NodeCopilot = ({
                 borderRadius="md"
                 p={2}
                 _focusWithin={{ borderColor: 'primary.600' }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-15"
               >
-                <MyIcon name="optimizer" alignSelf={'flex-start'} mt={0.5} w={5} />
-                <Box flex={1}>
+                <MyIcon
+                  name="optimizer"
+                  alignSelf={'flex-start'}
+                  mt={0.5}
+                  w={5}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-16"
+                />
+                <Box
+                  flex={1}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-17"
+                >
                   <PromptEditor
                     placeholder={t('app:code_function_describe')}
                     placeholderPadding="3px 4px"
@@ -418,6 +465,7 @@ const NodeCopilot = ({
                       padding: '0',
                       boxShadow: 'none'
                     }}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-18"
                   />
                 </Box>
                 <MyIcon
@@ -434,13 +482,26 @@ const NodeCopilot = ({
                       handleSendOptimization();
                     }
                   }}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-19"
                 />
               </Flex>
             </Box>
 
             {codeResult && !loading && (
-              <Flex gap={3} w="full" justifyContent={'end'}>
-                <Button variant="primary" size="md" h={10} px={5} onClick={handleApplyCode}>
+              <Flex
+                gap={3}
+                w="full"
+                justifyContent={'end'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-20"
+              >
+                <Button
+                  variant="primary"
+                  size="md"
+                  h={10}
+                  px={5}
+                  onClick={handleApplyCode}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-code-cop-21"
+                >
                   {t('app:apply_code')}
                 </Button>
               </Flex>

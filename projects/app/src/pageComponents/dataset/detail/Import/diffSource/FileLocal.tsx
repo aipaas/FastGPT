@@ -37,10 +37,18 @@ const FileLocal = () => {
 
   return (
     <>
-      {activeStep === 0 && <SelectFile />}
-      {activeStep === 1 && <DataProcess />}
-      {activeStep === 2 && <PreviewData />}
-      {activeStep === 3 && <Upload />}
+      {activeStep === 0 && (
+        <SelectFile data-testid="dataset-detail-import-diff-source-file-local-selectfile-sele" />
+      )}
+      {activeStep === 1 && (
+        <DataProcess data-testid="dataset-detail-import-diff-source-file-local-dataprocess-el-" />
+      )}
+      {activeStep === 2 && (
+        <PreviewData data-testid="dataset-detail-import-diff-source-file-local-previewdata-pre" />
+      )}
+      {activeStep === 3 && (
+        <Upload data-testid="dataset-detail-import-diff-source-file-local-upload-el-1" />
+      )}
     </>
   );
 };
@@ -244,14 +252,31 @@ const SelectFile = React.memo(function SelectFile() {
   );
 
   return (
-    <Box>
-      <FileSelector fileType={fileType} selectFiles={selectFiles} onSelectFiles={onSelectFiles} />
+    <Box data-testid="dataset-detail-import-diff-source-file-local-box-1">
+      <FileSelector
+        fileType={fileType}
+        selectFiles={selectFiles}
+        onSelectFiles={onSelectFiles}
+        data-testid="dataset-detail-import-diff-source-file-local-fileselector-se"
+      />
 
       {/* render files */}
-      <RenderUploadFiles files={selectFiles} setFiles={setSelectFiles} />
+      <RenderUploadFiles
+        files={selectFiles}
+        setFiles={setSelectFiles}
+        data-testid="dataset-detail-import-diff-source-file-local-renderuploadfil"
+      />
 
-      <Box textAlign={'right'} mt={5}>
-        <Button isDisabled={docSuccessFiles.length === 0 || uploading} onClick={onclickNext}>
+      <Box
+        textAlign={'right'}
+        mt={5}
+        data-testid="dataset-detail-import-diff-source-file-local-box-2"
+      >
+        <Button
+          isDisabled={docSuccessFiles.length === 0 || uploading}
+          onClick={onclickNext}
+          data-testid="dataset-detail-import-diff-source-file-local-click-next-btn"
+        >
           {selectFiles.length > 0
             ? `${t('dataset:total_num_files', { total: selectFiles.length })} | `
             : ''}

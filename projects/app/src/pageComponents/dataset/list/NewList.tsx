@@ -60,14 +60,40 @@ const RelatedAppsContent = ({ datasetId }: { datasetId: string }) => {
   }, [datasetId]);
 
   return (
-    <MyBox isLoading={isLoading} minH={isLoading ? '80px' : 'auto'} px={'14px'} py={'8px'}>
-      <Box maxH={RELATED_APPS_MAX_H} overflowY={'auto'}>
+    <MyBox
+      isLoading={isLoading}
+      minH={isLoading ? '80px' : 'auto'}
+      px={'14px'}
+      py={'8px'}
+      data-testid="dataset-list-new-list-box-1"
+    >
+      <Box maxH={RELATED_APPS_MAX_H} overflowY={'auto'} data-testid="dataset-list-new-list-box-1-1">
         {apps.map((app, index) => (
-          <Box key={app._id}>
-            {index > 0 && <Box h={'1px'} bg={'#E8EBF0'} my={'8px'} />}
-            <Flex h={'36px'} px={'8px'} align={'center'} justify={'space-between'}>
-              <Flex align={'center'} gap={'8px'} overflow={'hidden'}>
-                <Avatar src={app.avatar} w={'20px'} h={'20px'} borderRadius={'sm'} flexShrink={0} />
+          <Box key={app._id} data-testid="dataset-list-new-list-box-2">
+            {index > 0 && (
+              <Box h={'1px'} bg={'#E8EBF0'} my={'8px'} data-testid="dataset-list-new-list-box-3" />
+            )}
+            <Flex
+              h={'36px'}
+              px={'8px'}
+              align={'center'}
+              justify={'space-between'}
+              data-testid="dataset-list-new-list-flex-1"
+            >
+              <Flex
+                align={'center'}
+                gap={'8px'}
+                overflow={'hidden'}
+                data-testid="dataset-list-new-list-flex-2"
+              >
+                <Avatar
+                  src={app.avatar}
+                  w={'20px'}
+                  h={'20px'}
+                  borderRadius={'sm'}
+                  flexShrink={0}
+                  data-testid="dataset-list-new-list-avatar-1"
+                />
                 <Box
                   fontSize={'14px'}
                   fontWeight={'600'}
@@ -76,13 +102,24 @@ const RelatedAppsContent = ({ datasetId }: { datasetId: string }) => {
                   overflow={'hidden'}
                   textOverflow={'ellipsis'}
                   whiteSpace={'nowrap'}
+                  data-testid="dataset-list-new-list-box-4"
                 >
                   {app.name}
                 </Box>
               </Flex>
               {app.sourceMember && (
-                <HStack spacing={'4px'} flexShrink={0} ml={'8px'}>
-                  <MyIcon name={'common/user'} w={'16px'} color={'#B4B9BF'} />
+                <HStack
+                  spacing={'4px'}
+                  flexShrink={0}
+                  ml={'8px'}
+                  data-testid="dataset-list-new-list-hstack-1"
+                >
+                  <MyIcon
+                    name={'common/user'}
+                    w={'16px'}
+                    color={'#B4B9BF'}
+                    data-testid="dataset-list-new-list-icon-1"
+                  />
                   <Box
                     color={'#999'}
                     maxW={'80px'}
@@ -90,6 +127,7 @@ const RelatedAppsContent = ({ datasetId }: { datasetId: string }) => {
                     textOverflow={'ellipsis'}
                     whiteSpace={'nowrap'}
                     fontSize={'xs'}
+                    data-testid="dataset-list-new-list-box-5"
                   >
                     {app.sourceMember.name}
                   </Box>
@@ -115,17 +153,27 @@ const RelatedAppsPopover = ({ datasetId, count }: { datasetId: string; count: nu
       border={'none'}
       boxShadow={'0 4px 16px 0 #E8EBF0'}
       Trigger={
-        <HStack spacing={'4px'} cursor={'pointer'}>
-          <Box color={'#666'} fontSize={'mini'}>
+        <HStack spacing={'4px'} cursor={'pointer'} data-testid="dataset-list-new-list-hstack-2">
+          <Box color={'#666'} fontSize={'mini'} data-testid="dataset-list-new-list-box-6">
             {t('dataset:related_app')}
           </Box>
-          <Box color={'#333'} fontWeight={'bold'} fontSize={'sm'}>
+          <Box
+            color={'#333'}
+            fontWeight={'bold'}
+            fontSize={'sm'}
+            data-testid="dataset-list-new-list-box-7"
+          >
             {count}
           </Box>
         </HStack>
       }
     >
-      {() => <RelatedAppsContent datasetId={datasetId} />}
+      {() => (
+        <RelatedAppsContent
+          datasetId={datasetId}
+          data-testid="dataset-list-new-list-relatedappscontent-el-1"
+        />
+      )}
     </MyPopover>
   );
 };
@@ -320,22 +368,48 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
           router.push({ pathname: '/dataset/detail', query: { datasetId: dataset._id } });
         }
       }}
+      data-testid="dataset-list-new-list-box-2-1"
     >
       {/* 标题行：头像 + 名称 + 类型标签/菜单按钮 */}
-      <Flex alignItems={'center'} gap={2}>
+      <Flex alignItems={'center'} gap={2} data-testid="dataset-list-new-list-flex-3">
         {isFolder ? (
-          <MyIcon name={'common/folderFill'} w={'28px'} flexShrink={0} color={'myGray.500'} />
+          <MyIcon
+            name={'common/folderFill'}
+            w={'28px'}
+            flexShrink={0}
+            color={'myGray.500'}
+            data-testid="dataset-list-new-list-icon-2"
+          />
         ) : (
-          <Avatar src={dataset.avatar} borderRadius={6} w={'28px'} flexShrink={0} />
+          <Avatar
+            src={dataset.avatar}
+            borderRadius={6}
+            w={'28px'}
+            flexShrink={0}
+            data-testid="dataset-list-new-list-avatar-2"
+          />
         )}
-        <Box width="0" flex="1" className="textEllipsis" color={'myGray.900'} fontWeight={'medium'}>
+        <Box
+          width="0"
+          flex="1"
+          className="textEllipsis"
+          color={'myGray.900'}
+          fontWeight={'medium'}
+          data-testid="dataset-list-new-list-box-8"
+        >
           {dataset.name}
         </Box>
         {/* 右侧：非文件夹用相对定位容器叠加切换，文件夹直接内联菜单按钮 */}
         {!isFolder ? (
-          <Box flexShrink={0} position={'relative'}>
-            <Box className="type-tag">
-              <SideTag type={dataset.type} py={0.5} px={2} borderRadius={'4px'} />
+          <Box flexShrink={0} position={'relative'} data-testid="dataset-list-new-list-box-9">
+            <Box className="type-tag" data-testid="dataset-list-new-list-box-10">
+              <SideTag
+                type={dataset.type}
+                py={0.5}
+                px={2}
+                borderRadius={'4px'}
+                data-testid="dataset-list-new-list-sidetag-el-1"
+              />
             </Box>
             {hasMenuPer && (
               <Box
@@ -347,13 +421,21 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
                 visibility={'hidden'}
                 opacity={0}
                 onClick={(e) => e.stopPropagation()}
+                data-testid="dataset-list-new-list-box-11"
               >
                 <MyMenu
                   Button={
                     <IconButton
                       size={'xsSquare'}
                       variant={'whitePrimary'}
-                      icon={<MyIcon name={'more'} w={'12px'} color={'myGray.500'} />}
+                      icon={
+                        <MyIcon
+                          name={'more'}
+                          w={'12px'}
+                          color={'myGray.500'}
+                          data-testid="dataset-list-new-list-icon-3"
+                        />
+                      }
                       aria-label={''}
                     />
                   }
@@ -363,9 +445,15 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
             )}
           </Box>
         ) : (
-          <Box flexShrink={0} position={'relative'}>
-            <Box className="type-tag">
-              <SideTag type={dataset.type} py={0.5} px={2} borderRadius={'4px'} />
+          <Box flexShrink={0} position={'relative'} data-testid="dataset-list-new-list-box-12">
+            <Box className="type-tag" data-testid="dataset-list-new-list-box-13">
+              <SideTag
+                type={dataset.type}
+                py={0.5}
+                px={2}
+                borderRadius={'4px'}
+                data-testid="dataset-list-new-list-sidetag-el-2"
+              />
             </Box>
             {hasMenuPer && (
               <Box
@@ -377,13 +465,21 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
                 visibility={'hidden'}
                 opacity={0}
                 onClick={(e) => e.stopPropagation()}
+                data-testid="dataset-list-new-list-box-14"
               >
                 <MyMenu
                   Button={
                     <IconButton
                       size={'xsSquare'}
                       variant={'whitePrimary'}
-                      icon={<MyIcon name={'more'} w={'12px'} color={'myGray.500'} />}
+                      icon={
+                        <MyIcon
+                          name={'more'}
+                          w={'12px'}
+                          color={'myGray.500'}
+                          data-testid="dataset-list-new-list-icon-4"
+                        />
+                      }
                       aria-label={''}
                     />
                   }
@@ -404,8 +500,14 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
           wordBreak={'break-all'}
           fontSize={'xs'}
           color={'#666'}
+          data-testid="dataset-list-new-list-box-15"
         >
-          <Box className={'textEllipsis2'} whiteSpace={'pre-wrap'} lineHeight={'20px'}>
+          <Box
+            className={'textEllipsis2'}
+            whiteSpace={'pre-wrap'}
+            lineHeight={'20px'}
+            data-testid="dataset-list-new-list-box-16"
+          >
             {dataset.intro}
           </Box>
         </Box>
@@ -419,45 +521,68 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
         w="full"
         mt={dataset.intro ? 2 : 'auto'}
         pt={dataset.intro ? 0 : 3}
+        data-testid="dataset-list-new-list-hstack-3"
       >
         {/* 左侧：关联应用数 + 文件数 */}
         {!isFolder && (
-          <HStack spacing={'12px'}>
+          <HStack spacing={'12px'} data-testid="dataset-list-new-list-hstack-4">
             {(dataset.appCount ?? 0) > 0 ? (
-              <RelatedAppsPopover datasetId={dataset._id} count={dataset.appCount!} />
+              <RelatedAppsPopover
+                datasetId={dataset._id}
+                count={dataset.appCount!}
+                data-testid="dataset-list-new-list-relatedappspopover-popover-1"
+              />
             ) : (
-              <HStack spacing={'4px'}>
-                <Box color={'#666'} fontSize={'mini'}>
+              <HStack spacing={'4px'} data-testid="dataset-list-new-list-hstack-5">
+                <Box color={'#666'} fontSize={'mini'} data-testid="dataset-list-new-list-box-17">
                   {t('dataset:related_app')}
                 </Box>
-                <Box color={'#333'} fontWeight={'bold'} fontSize={'sm'}>
+                <Box
+                  color={'#333'}
+                  fontWeight={'bold'}
+                  fontSize={'sm'}
+                  data-testid="dataset-list-new-list-box-18"
+                >
                   0
                 </Box>
               </HStack>
             )}
-            <HStack spacing={'4px'}>
-              <Box color={'#666'} fontSize={'mini'}>
+            <HStack spacing={'4px'} data-testid="dataset-list-new-list-hstack-6">
+              <Box color={'#666'} fontSize={'mini'} data-testid="dataset-list-new-list-box-19">
                 {dataset.type === DatasetTypeEnum.websiteDataset
                   ? t('dataset:website_label')
                   : dataset.type === DatasetTypeEnum.database
                     ? t('dataset:database_table_label')
                     : t('dataset:file')}
               </Box>
-              <Box color={'#333'} fontWeight={'bold'} fontSize={'sm'}>
+              <Box
+                color={'#333'}
+                fontWeight={'bold'}
+                fontSize={'sm'}
+                data-testid="dataset-list-new-list-box-20"
+              >
                 {dataset.fileCount ?? 0}
               </Box>
             </HStack>
           </HStack>
         )}
 
-        <Spacer />
+        <Spacer data-testid="dataset-list-new-list-spacer-el-1" />
 
         {/* 右侧：创建人 + 更新时间 */}
-        <HStack spacing={'12px'}>
+        <HStack spacing={'12px'} data-testid="dataset-list-new-list-hstack-7">
           {dataset.sourceMember?.name && (
-            <MyTooltip label={t('dataset:creator_tooltip', { creator: dataset.sourceMember.name })}>
-              <HStack spacing={'4px'}>
-                <MyIcon name={'common/user'} w={'16px'} color={'#B4B9BF'} />
+            <MyTooltip
+              label={t('dataset:creator_tooltip', { creator: dataset.sourceMember.name })}
+              data-testid="dataset-list-new-list-tooltip-1"
+            >
+              <HStack spacing={'4px'} data-testid="dataset-list-new-list-hstack-8">
+                <MyIcon
+                  name={'common/user'}
+                  w={'16px'}
+                  color={'#B4B9BF'}
+                  data-testid="dataset-list-new-list-icon-5"
+                />
                 <Box
                   color={'#999'}
                   maxW={'60px'}
@@ -465,6 +590,7 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
                   overflow={'hidden'}
                   textOverflow={'ellipsis'}
                   whiteSpace={'nowrap'}
+                  data-testid="dataset-list-new-list-box-21"
                 >
                   {dataset.sourceMember.name}
                 </Box>
@@ -472,10 +598,20 @@ const NewDatasetCard = React.memo(function NewDatasetCard({
             </MyTooltip>
           )}
           {dataset.updateTime && (
-            <MyTooltip label={t('dataset:update_time_tooltip', { updateTime: updateTimeFullStr })}>
-              <HStack spacing={'4px'}>
-                <MyIcon name={'history'} w={'14px'} color={'#B4B9BF'} />
-                <Box color={'#999'}>{updateTimeStr}</Box>
+            <MyTooltip
+              label={t('dataset:update_time_tooltip', { updateTime: updateTimeFullStr })}
+              data-testid="dataset-list-new-list-tooltip-2"
+            >
+              <HStack spacing={'4px'} data-testid="dataset-list-new-list-hstack-9">
+                <MyIcon
+                  name={'history'}
+                  w={'14px'}
+                  color={'#B4B9BF'}
+                  data-testid="dataset-list-new-list-icon-6"
+                />
+                <Box color={'#999'} data-testid="dataset-list-new-list-box-22">
+                  {updateTimeStr}
+                </Box>
               </HStack>
             </MyTooltip>
           )}
@@ -576,6 +712,7 @@ function NewList() {
           ]}
           gridGap={3}
           alignItems={'stretch'}
+          data-testid="dataset-list-new-list-grid-1"
         >
           {myDatasets.map((dataset) => (
             <NewDatasetCard
@@ -589,20 +726,31 @@ function NewList() {
               exportDataset={exportDataset}
               openConfirmDel={openConfirm}
               onDelDataset={onDelDataset}
+              data-testid="dataset-list-new-list-new-dataset-card-1"
             />
           ))}
         </Grid>
       )}
 
       {myDatasets.length > 0 && (hasMore || isFetchingDatasets) && (
-        <Flex justifyContent="center" py={4}>
-          <Spinner size="md" color="primary.500" />
+        <Flex justifyContent="center" py={4} data-testid="dataset-list-new-list-flex-4">
+          <Spinner size="md" color="primary.500" data-testid="dataset-list-new-list-spinner-1" />
         </Flex>
       )}
-      <Box ref={sentinelCallbackRef} h="1px" aria-hidden />
+      <Box
+        ref={sentinelCallbackRef}
+        h="1px"
+        aria-hidden
+        data-testid="dataset-list-new-list-box-23"
+      />
 
       {myDatasets.length === 0 && (
-        <EmptyTip pt={'35vh'} text={t('common:core.dataset.Empty Dataset Tips')} flexGrow="1" />
+        <EmptyTip
+          pt={'35vh'}
+          text={t('common:core.dataset.Empty Dataset Tips')}
+          flexGrow="1"
+          data-testid="dataset-list-new-list-empty-tip-1"
+        />
       )}
 
       {/* 编辑文件夹（来自 index.tsx 顶部 Edit 按钮，始终是文件夹） */}
@@ -618,6 +766,7 @@ function NewList() {
           onEdit={async ({ id, name, intro, avatar }) => {
             await onUpdateDataset({ id: id!, name, intro, avatar });
           }}
+          data-testid="dataset-list-new-list-editfoldermodal-modal-1"
         />
       )}
 
@@ -634,6 +783,7 @@ function NewList() {
           onEdit={async ({ id, name, intro, avatar }) => {
             await onUpdateDataset({ id: id!, name, intro, avatar });
           }}
+          data-testid="dataset-list-new-list-editfoldermodal-modal-2"
         />
       )}
 
@@ -647,6 +797,7 @@ function NewList() {
             loadMyDatasets();
             refetchPaths();
           }}
+          data-testid="dataset-list-new-list-createmodal-modal-1"
         />
       )}
 
@@ -686,10 +837,11 @@ function NewList() {
             }).then(() => loadMyDatasets())
           }
           onClose={() => setEditPerDatasetId(undefined)}
+          data-testid="dataset-list-new-list-configpermodal-modal-1"
         />
       )}
-      <ConfirmModal />
-      <MoveConfirmModal />
+      <ConfirmModal data-testid="dataset-list-new-list-confirm-modal-1" />
+      <MoveConfirmModal data-testid="dataset-list-new-list-moveconfirmmodal-modal-1" />
     </>
   );
 }

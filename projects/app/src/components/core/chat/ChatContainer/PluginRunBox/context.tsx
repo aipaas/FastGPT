@@ -295,6 +295,7 @@ const PluginRunContextProvider = ({
       chatId={props.chatId}
       outLinkAuthData={props.outLinkAuthData || {}}
       runtimeFileSelectConfig={props.runtimeFileSelectConfig}
+      data-testid="core-chat-chat-container-plugin-run-box-context-workflowrunt"
     >
       <PluginRunContext.Provider value={contextValue}>{children}</PluginRunContext.Provider>
     </WorkflowRuntimeContextProvider>

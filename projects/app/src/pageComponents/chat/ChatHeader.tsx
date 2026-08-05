@@ -71,6 +71,7 @@ const ChatHeader = ({
       color={'myGray.900'}
       bg={'blue.25'}
       fontSize={'sm'}
+      data-testid="chat-chat-header-flex-1"
     >
       {isPc ? (
         <>
@@ -79,8 +80,9 @@ const ChatHeader = ({
             title={chatData.title || t('common:core.chat.New Chat')}
             chatModels={chatData.app.chatModels}
             chatId={chatData.chatId || ''}
+            data-testid="chat-chat-header-pcheader-header-1"
           />
-          <Box flex={1} />
+          <Box flex={1} data-testid="chat-chat-header-box-1" />
         </>
       ) : (
         <MobileHeader
@@ -96,14 +98,26 @@ const ChatHeader = ({
               : chatData.app.avatar
           }
           showHistory={showHistory}
+          data-testid="chat-chat-header-mobileheader-header-1"
         />
       )}
 
-      <Flex gap={2} alignItems={'center'}>
-        {!isVariableVisible && <VariablePopover chatType={chatType} />}
+      <Flex gap={2} alignItems={'center'} data-testid="chat-chat-header-flex-2">
+        {!isVariableVisible && (
+          <VariablePopover
+            chatType={chatType}
+            data-testid="chat-chat-header-variablepopover-popover-1"
+          />
+        )}
 
         {/* control */}
-        {!isPlugin && !hideMenu && <ToolMenu history={history} reserveSpace={reserveSpace} />}
+        {!isPlugin && !hideMenu && (
+          <ToolMenu
+            history={history}
+            reserveSpace={reserveSpace}
+            data-testid="chat-chat-header-toolmenu-menu-1"
+          />
+        )}
       </Flex>
     </Flex>
   );
@@ -152,6 +166,7 @@ const MobileDrawer = ({ onCloseDrawer, appId }: { onCloseDrawer: () => void; app
       onClick={() => {
         onCloseDrawer();
       }}
+      data-testid="chat-chat-header-box-2"
     >
       {/* menu */}
       <Box
@@ -161,6 +176,7 @@ const MobileDrawer = ({ onCloseDrawer, appId }: { onCloseDrawer: () => void; app
         onClick={(e) => e.stopPropagation()}
         background={'white'}
         position={'relative'}
+        data-testid="chat-chat-header-box-3"
       >
         <LightRowTabs<TabEnum>
           gap={3}
@@ -186,13 +202,14 @@ const MobileDrawer = ({ onCloseDrawer, appId }: { onCloseDrawer: () => void; app
         pt={0}
         pb={4}
         h={'65vh'}
+        data-testid="chat-chat-header-box-4"
       >
         {/* history */}
         {currentTab === TabEnum.recently && (
-          <Box px={3} overflow={'auto'} h={'100%'}>
+          <Box px={3} overflow={'auto'} h={'100%'} data-testid="chat-chat-header-box-5">
             {Array.isArray(myApps) &&
               myApps.map((item) => (
-                <Flex justify={'center'} key={item.appId}>
+                <Flex justify={'center'} key={item.appId} data-testid="chat-chat-header-flex-3">
                   <Flex
                     py={2.5}
                     px={2}
@@ -207,9 +224,15 @@ const MobileDrawer = ({ onCloseDrawer, appId }: { onCloseDrawer: () => void; app
                       : {
                           onClick: () => onclickApp(item.appId)
                         })}
+                    data-testid="chat-chat-header-flex-4"
                   >
-                    <Avatar src={item.avatar} w={'24px'} borderRadius={'sm'} />
-                    <Box ml={2} className={'textEllipsis'}>
+                    <Avatar
+                      src={item.avatar}
+                      w={'24px'}
+                      borderRadius={'sm'}
+                      data-testid="chat-chat-header-avatar-1"
+                    />
+                    <Box ml={2} className={'textEllipsis'} data-testid="chat-chat-header-box-6">
                       {item.name}
                     </Box>
                   </Flex>
@@ -225,6 +248,7 @@ const MobileDrawer = ({ onCloseDrawer, appId }: { onCloseDrawer: () => void; app
               onclickApp(item.id);
             }}
             server={getAppList}
+            data-testid="chat-chat-header-selectoneresource-select-1"
           />
         )}
       </Box>
@@ -257,13 +281,26 @@ const MobileHeader = ({
           h={'20px'}
           color={'myGray.900'}
           onClick={onOpenSlider}
+          data-testid="chat-chat-header-icon-1"
         />
       )}
-      <Flex px={3} alignItems={'center'} flex={'1 0 0'} w={0} justifyContent={'center'}>
-        <Flex alignItems={'center'} onClick={toggleDrawer}>
-          <Avatar borderRadius={'sm'} src={avatar} w={'1rem'} />
+      <Flex
+        px={3}
+        alignItems={'center'}
+        flex={'1 0 0'}
+        w={0}
+        justifyContent={'center'}
+        data-testid="chat-chat-header-flex-5"
+      >
+        <Flex alignItems={'center'} onClick={toggleDrawer} data-testid="chat-chat-header-flex-6">
+          <Avatar
+            borderRadius={'sm'}
+            src={avatar}
+            w={'1rem'}
+            data-testid="chat-chat-header-avatar-2"
+          />
 
-          <Box ml={1} className="textEllipsis">
+          <Box ml={1} className="textEllipsis" data-testid="chat-chat-header-box-7">
             {name}
           </Box>
 
@@ -272,12 +309,19 @@ const MobileHeader = ({
               name={'core/chat/chevronSelector'}
               w={'1.25rem'}
               color={isOpenDrawer ? 'primary.600' : 'myGray.900'}
+              data-testid="chat-chat-header-icon-2"
             />
           )}
         </Flex>
       </Flex>
 
-      {isOpenDrawer && !isShareChat && <MobileDrawer appId={appId} onCloseDrawer={onCloseDrawer} />}
+      {isOpenDrawer && !isShareChat && (
+        <MobileDrawer
+          appId={appId}
+          onCloseDrawer={onCloseDrawer}
+          data-testid="chat-chat-header-mobiledrawer-drawer-1"
+        />
+      )}
     </>
   );
 };
@@ -301,6 +345,7 @@ export const PcHeader = ({
       <MyTooltip
         label={chatId ? t('common:chat_chatId', { chatId }) : ''}
         shouldWrapChildren={false}
+        data-testid="chat-chat-header-tooltip-1"
       >
         <Box
           mr={3}
@@ -313,21 +358,24 @@ export const PcHeader = ({
           onClick={() => {
             copyData(chatId);
           }}
+          data-testid="chat-chat-header-box-8"
         >
           {title}
         </Box>
       </MyTooltip>
       {totalRecordsCount !== 0 && (
-        <MyTag colorSchema="lightBlue">
-          <MyIcon name={'history'} w={'14px'} />
-          <Box ml={1}>{t('common:core.chat.History Amount', { amount: totalRecordsCount })}</Box>
+        <MyTag colorSchema="lightBlue" data-testid="chat-chat-header-tag-1">
+          <MyIcon name={'history'} w={'14px'} data-testid="chat-chat-header-icon-3" />
+          <Box ml={1} data-testid="chat-chat-header-box-9">
+            {t('common:core.chat.History Amount', { amount: totalRecordsCount })}
+          </Box>
         </MyTag>
       )}
       {/* {!!chatModels && chatModels.length > 0 && (
-        <MyTooltip label={chatModels.join(',')}>
-          <MyTag ml={2} colorSchema={'green'}>
-            <MyIcon name={'core/chat/chatModelTag'} w={'14px'} />
-            <Box ml={1} maxW={'200px'} className="textEllipsis">
+        <MyTooltip label={chatModels.join(',')} data-testid="chat-chat-header-tooltip-2">
+          <MyTag ml={2} colorSchema={'green'} data-testid="chat-chat-header-tag-2">
+            <MyIcon name={'core/chat/chatModelTag'} w={'14px'}  data-testid="chat-chat-header-icon-4"/>
+            <Box ml={1} maxW={'200px'} className="textEllipsis" data-testid="chat-chat-header-box-10">
               {chatModels.join(',')}
             </Box>
           </MyTag>

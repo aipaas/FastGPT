@@ -63,22 +63,49 @@ const WechatEditModal = ({
       title={isEdit ? t('publish:wechat.edit') : t('publish:wechat.create')}
       minW={['auto', '500px']}
       onClose={onClose}
+      data-testid="app-detail-publish-wechat-wechat-edit-modal-modal-1"
     >
-      <ModalBody fontSize={'14px'} p={8}>
-        <Grid gridTemplateColumns={'1fr'} gap={4}>
-          <Flex flexDir={'column'} gap={2}>
-            <FormLabel required>{t('common:Name')}</FormLabel>
+      <ModalBody
+        fontSize={'14px'}
+        p={8}
+        data-testid="app-detail-publish-wechat-wechat-edit-modal-modal-body-1"
+      >
+        <Grid
+          gridTemplateColumns={'1fr'}
+          gap={4}
+          data-testid="app-detail-publish-wechat-wechat-edit-modal-grid-1"
+        >
+          <Flex
+            flexDir={'column'}
+            gap={2}
+            data-testid="app-detail-publish-wechat-wechat-edit-modal-flex-1"
+          >
+            <FormLabel
+              required
+              data-testid="app-detail-publish-wechat-wechat-edit-modal-form-label-1"
+            >
+              {t('common:Name')}
+            </FormLabel>
             <Input
               placeholder={t('publish:wechat.name_placeholder')}
               maxLength={100}
               {...register('name', { required: t('common:name_is_empty') })}
+              data-testid="app-detail-publish-wechat-wechat-edit-modal-input-el-1"
             />
           </Flex>
 
-          <Flex flexDir={'column'} gap={2}>
-            <FormLabel>
+          <Flex
+            flexDir={'column'}
+            gap={2}
+            data-testid="app-detail-publish-wechat-wechat-edit-modal-flex-2"
+          >
+            <FormLabel data-testid="app-detail-publish-wechat-wechat-edit-modal-form-label-2">
               {t('common:support.outlink.Max usage points')}
-              <QuestionTip ml={1} label={t('common:support.outlink.Max usage points tip')} />
+              <QuestionTip
+                ml={1}
+                label={t('common:support.outlink.Max usage points tip')}
+                data-testid="app-detail-publish-wechat-wechat-edit-modal-question-tip-1"
+              />
             </FormLabel>
             <Input
               {...register('limit.maxUsagePoints', {
@@ -86,17 +113,24 @@ const WechatEditModal = ({
                 max: 10000000,
                 valueAsNumber: true
               })}
+              data-testid="app-detail-publish-wechat-wechat-edit-modal-input-el-2"
             />
           </Flex>
         </Grid>
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="app-detail-publish-wechat-wechat-edit-modal-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="app-detail-publish-wechat-wechat-edit-modal-close-btn"
+        >
           {t('common:Close')}
         </Button>
         <Button
           isLoading={creating || updating}
           onClick={handleSubmit((data) => (isEdit ? onclickUpdate(data) : onclickCreate(data)))}
+          data-testid="app-detail-publish-wechat-wechat-edit-modal-submit-btn"
         >
           {t('common:Confirm')}
         </Button>

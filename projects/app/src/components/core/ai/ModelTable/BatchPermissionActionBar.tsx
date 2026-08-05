@@ -76,9 +76,14 @@ const BatchPermissionActionBar = ({
             }}
             refetchResource={() => clientInitData()}
             permission={permission}
+            data-testid="core-ai-model-table-batch-permission-action-bar-lazycollabor"
           >
             {({ onOpenManageModal }) => (
-              <Button variant={'whiteBase'} onClick={onOpenManageModal}>
+              <Button
+                variant={'whiteBase'}
+                onClick={onOpenManageModal}
+                data-testid="core-ai-model-table-batch-permission-action-bar-open-manage-"
+              >
                 {t('common:permission.Permission config')}
               </Button>
             )}
@@ -89,6 +94,7 @@ const BatchPermissionActionBar = ({
         isOpen={referenceDialog.isOpen}
         references={referenceDialog.references}
         onClose={() => setReferenceDialog({ isOpen: false, references: [] })}
+        data-testid="core-ai-model-table-batch-permission-action-bar-modelreferen"
       />
     </>
   );

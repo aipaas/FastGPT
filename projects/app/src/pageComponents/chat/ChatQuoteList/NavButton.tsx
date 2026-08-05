@@ -38,8 +38,12 @@ const NavButton = ({
       };
 
   return (
-    <Flex {...baseStyles} {...stateStyles}>
-      <MyIcon name={isUp ? `common/solidChevronUp` : `common/solidChevronDown`} w={'18px'} />
+    <Flex {...baseStyles} {...stateStyles} data-testid="chat-chat-quote-list-nav-button-flex-1">
+      <MyIcon
+        name={isUp ? `common/solidChevronUp` : `common/solidChevronDown`}
+        w={'18px'}
+        data-testid="chat-chat-quote-list-nav-button-icon-1"
+      />
     </Flex>
   );
 };

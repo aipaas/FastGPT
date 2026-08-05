@@ -353,13 +353,20 @@ const OrgTreeSelector = ({
 
   // 自定义展开/收起图标
   const switcherIcon = useCallback((props: any) => {
-    if (props.isLeaf) return <span style={{ width: 20, display: 'inline-block' }} />;
+    if (props.isLeaf)
+      return (
+        <span
+          style={{ width: 20, display: 'inline-block' }}
+          data-testid="projects-app-src-pageComponents-account-usage-OrgTreeSelector-span-1"
+        />
+      );
     return (
       <MyIcon
         name={props.expanded ? 'core/chat/chevronDown' : 'core/chat/chevronRight'}
         w={'14px'}
         h={'14px'}
         color={'myGray.500'}
+        data-testid="account-usage-org-tree-selector-icon-1"
       />
     );
   }, []);
@@ -367,7 +374,12 @@ const OrgTreeSelector = ({
   // 自定义节点标题
   const titleRender = useCallback(
     (node: any) => (
-      <Box fontSize={'sm'} color={'#333'} noOfLines={1}>
+      <Box
+        fontSize={'sm'}
+        color={'#333'}
+        noOfLines={1}
+        data-testid="account-usage-org-tree-selector-box-1"
+      >
         {node.title}
       </Box>
     ),
@@ -387,8 +399,13 @@ const OrgTreeSelector = ({
 
   return (
     <>
-      <Global styles={rcTreeStyles} />
-      <Box ref={containerRef} position={'relative'} w={'full'}>
+      <Global styles={rcTreeStyles} data-testid="account-usage-org-tree-selector-global-el-1" />
+      <Box
+        ref={containerRef}
+        position={'relative'}
+        w={'full'}
+        data-testid="account-usage-org-tree-selector-box-2"
+      >
         {/* 触发器 */}
         <Flex
           alignItems={'center'}
@@ -402,17 +419,35 @@ const OrgTreeSelector = ({
           _hover={{ borderColor: 'primary.300' }}
           {...(isOpen ? { boxShadow: '0px 0px 0px 2.4px rgba(51, 112, 255, 0.15)' } : {})}
           onClick={onOpen}
+          data-testid="account-usage-org-tree-selector-flex-1"
         >
           {isSelectAll ? (
-            <Box fontSize={'sm'} color={'myGray.900'} flex={1}>
+            <Box
+              fontSize={'sm'}
+              color={'myGray.900'}
+              flex={1}
+              data-testid="account-usage-org-tree-selector-box-3"
+            >
               {t('common:All')}
             </Box>
           ) : selectedLabels.length === 0 ? (
-            <Box fontSize={'sm'} color={'myGray.500'} flex={1}>
+            <Box
+              fontSize={'sm'}
+              color={'myGray.500'}
+              flex={1}
+              data-testid="account-usage-org-tree-selector-box-4"
+            >
               {placeholder || t('account_usage:org')}
             </Box>
           ) : (
-            <Flex flex={1} gap={1} flexWrap={'nowrap'} overflow={'hidden'} alignItems={'center'}>
+            <Flex
+              flex={1}
+              gap={1}
+              flexWrap={'nowrap'}
+              overflow={'hidden'}
+              alignItems={'center'}
+              data-testid="account-usage-org-tree-selector-flex-2"
+            >
               {selectedLabels.slice(0, visibleCount).map((label, i) => (
                 <MyTag
                   key={i}
@@ -422,18 +457,33 @@ const OrgTreeSelector = ({
                   px={1}
                   py={1}
                   flexShrink={0}
+                  data-testid="account-usage-org-tree-selector-tag-1"
                 >
                   {label}
                 </MyTag>
               ))}
               {selectedLabels.length > visibleCount && (
-                <Box fontSize={'sm'} px={1} py={1} borderRadius={'sm'} bg={'myGray.100'}>
+                <Box
+                  fontSize={'sm'}
+                  px={1}
+                  py={1}
+                  borderRadius={'sm'}
+                  bg={'myGray.100'}
+                  data-testid="account-usage-org-tree-selector-box-5"
+                >
                   +{selectedLabels.length - visibleCount}
                 </Box>
               )}
             </Flex>
           )}
-          <MyIcon name={'core/chat/chevronDown'} color={'myWhite.1000'} w={4} h={4} ml={1} />
+          <MyIcon
+            name={'core/chat/chevronDown'}
+            color={'myWhite.1000'}
+            w={4}
+            h={4}
+            ml={1}
+            data-testid="account-usage-org-tree-selector-icon-2"
+          />
         </Flex>
 
         {/* 下拉面板 */}
@@ -452,13 +502,15 @@ const OrgTreeSelector = ({
             }
             zIndex={10}
             overflow={'hidden'}
+            data-testid="account-usage-org-tree-selector-box-6"
           >
             {/* 搜索框 */}
-            <Box px={'6px'} pt={'6px'}>
+            <Box px={'6px'} pt={'6px'} data-testid="account-usage-org-tree-selector-box-7">
               <SearchInput
                 placeholder={t('account_usage:search')}
                 value={searchKey}
                 onChange={(e) => setSearchKey(e.target.value)}
+                data-testid="account-usage-org-tree-selector-search-1"
               />
             </Box>
 
@@ -477,6 +529,7 @@ const OrgTreeSelector = ({
                 borderRadius={'sm'}
                 mx={'6px'}
                 my={'6px'}
+                data-testid="account-usage-org-tree-selector-flex-3"
               >
                 <Box
                   w={'16px'}
@@ -489,29 +542,60 @@ const OrgTreeSelector = ({
                   display={'flex'}
                   alignItems={'center'}
                   justifyContent={'center'}
+                  data-testid="account-usage-org-tree-selector-box-8"
                 >
                   {isSelectAll && (
-                    <MyIcon name={'common/check'} w={'11px'} h={'11px'} color={'white'} />
+                    <MyIcon
+                      name={'common/check'}
+                      w={'11px'}
+                      h={'11px'}
+                      color={'white'}
+                      data-testid="account-usage-org-tree-selector-icon-3"
+                    />
                   )}
                 </Box>
-                <Box fontSize={'sm'} color={'myWhite.1000'}>
+                <Box
+                  fontSize={'sm'}
+                  color={'myWhite.1000'}
+                  data-testid="account-usage-org-tree-selector-box-9"
+                >
                   {t('common:All')}
                 </Box>
               </Flex>
             )}
 
             {/* 树形组件 */}
-            <Box maxH={'40vh'} overflowY={'auto'} px={'6px'} pb={'6px'}>
+            <Box
+              maxH={'40vh'}
+              overflowY={'auto'}
+              px={'6px'}
+              pb={'6px'}
+              data-testid="account-usage-org-tree-selector-box-10"
+            >
               {rootLoading && treeData.length === 0 ? (
-                <Box px={3} py={4} textAlign={'center'} color={'myGray.500'} fontSize={'sm'}>
+                <Box
+                  px={3}
+                  py={4}
+                  textAlign={'center'}
+                  color={'myGray.500'}
+                  fontSize={'sm'}
+                  data-testid="account-usage-org-tree-selector-box-11"
+                >
                   {t('account_usage:loading')}
                 </Box>
               ) : treeData.length === 0 ? (
-                <Box px={3} py={4} textAlign={'center'} color={'myGray.500'} fontSize={'sm'}>
+                <Box
+                  px={3}
+                  py={4}
+                  textAlign={'center'}
+                  color={'myGray.500'}
+                  fontSize={'sm'}
+                  data-testid="account-usage-org-tree-selector-box-12"
+                >
                   {t('account_usage:no_data')}
                 </Box>
               ) : (
-                <Box className="org-tree-wrap">
+                <Box className="org-tree-wrap" data-testid="account-usage-org-tree-selector-box-13">
                   <Tree
                     treeData={treeData}
                     checkable
@@ -530,6 +614,7 @@ const OrgTreeSelector = ({
                     showIcon={false}
                     selectable={false}
                     virtual={false}
+                    data-testid="account-usage-org-tree-selector-tree-el-1"
                   />
                 </Box>
               )}

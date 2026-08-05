@@ -15,8 +15,15 @@ const ChatAvatar = ({ src, type }: { src?: string; type: `${ChatRoleEnum}` }) =>
       border={theme.borders.base}
       boxShadow={'0 0 5px rgba(0,0,0,0.1)'}
       bg={type === 'Human' ? 'white' : 'primary.50'}
+      data-testid="core-chat-chat-container-chat-box-components-chat-avatar-box"
     >
-      <Avatar src={src} w={'100%'} h={'100%'} borderRadius={'sm'} />
+      <Avatar
+        src={src}
+        w={'100%'}
+        h={'100%'}
+        borderRadius={'sm'}
+        data-testid="core-chat-chat-container-chat-box-components-chat-avatar-ava"
+      />
     </Box>
   );
 };

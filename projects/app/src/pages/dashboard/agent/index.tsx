@@ -111,8 +111,8 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
   const activeAgentTab = !appType || appType === 'all' ? 'all' : (appType as string);
 
   return (
-    <Flex flexDirection={'column'} h={'100%'}>
-      <Flex gap={5} flex={'1 0 0'} h={0}>
+    <Flex flexDirection={'column'} h={'100%'} data-testid="dashboard-agent-index-flex-1">
+      <Flex gap={5} flex={'1 0 0'} h={0} data-testid="dashboard-agent-index-flex-2">
         <Flex
           flex={'1 0 0'}
           flexDirection={'column'}
@@ -123,13 +123,14 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
           gap={4}
           overflowY={'auto'}
           overflowX={'hidden'}
+          data-testid="dashboard-agent-index-flex-3"
         >
-          <Flex alignItems={'center'}>
-            <Flex alignItems={'center'}>
+          <Flex alignItems={'center'} data-testid="dashboard-agent-index-flex-4">
+            <Flex alignItems={'center'} data-testid="dashboard-agent-index-flex-5">
               {!isPc ? (
                 MenuIcon
               ) : paths.length > 0 ? (
-                <Box>
+                <Box data-testid="dashboard-agent-index-box-1">
                   <FolderPath
                     paths={paths}
                     hoverStyle={{ bg: 'myGray.200' }}
@@ -142,16 +143,22 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                         }
                       });
                     }}
+                    data-testid="dashboard-agent-index-folder-path-1"
                   />
                 </Box>
               ) : (
-                <Box color={'myGray.900'} fontSize={'20px'} fontWeight={'medium'}>
+                <Box
+                  color={'myGray.900'}
+                  fontSize={'20px'}
+                  fontWeight={'medium'}
+                  data-testid="dashboard-agent-index-box-2"
+                >
                   {t('app:application')}
                 </Box>
               )}
             </Flex>
             {isPc && paths.length === 0 && (
-              <Box mx={'auto'}>
+              <Box mx={'auto'} data-testid="dashboard-agent-index-box-3">
                 <MyTabs
                   tabs={agentTabList}
                   value={activeAgentTab}
@@ -161,6 +168,7 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                       query: { type: value }
                     });
                   }}
+                  data-testid="dashboard-agent-index-mytabs-tab-1"
                 />
               </Box>
             )}
@@ -168,6 +176,7 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
               ml={!(isPc && paths.length === 0) ? 'auto' : undefined}
               alignItems={'center'}
               gap={2}
+              data-testid="dashboard-agent-index-flex-6"
             >
               {isPc && (
                 <SearchInput
@@ -177,6 +186,7 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                   onChange={(e) => setSearchKey(e.target.value)}
                   placeholder={t('app:search_name_intro')}
                   maxLength={30}
+                  data-testid="dashboard-agent-index-search-1"
                 />
               )}
 
@@ -185,7 +195,12 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                   folderDetail?.type !== AppTypeEnum.httpPlugin
                 : userInfo?.team.permission.hasAppCreatePer) && (
                 <>
-                  <Button variant={'whiteBase'} onClick={() => setEditFolder({})} px={4}>
+                  <Button
+                    variant={'whiteBase'}
+                    onClick={() => setEditFolder({})}
+                    px={4}
+                    data-testid="dashboard-agent-index-btn-1"
+                  >
                     {t('app:new_folder')}
                   </Button>
                   <MyMenu
@@ -193,7 +208,13 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                     Button={
                       <Button
                         variant={'primary'}
-                        leftIcon={<MyIcon name={'common/addLight'} w={'18px'} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'common/addLight'}
+                            w={'18px'}
+                            data-testid="dashboard-agent-index-icon-1"
+                          />
+                        }
                       >
                         {t('app:create_new_app')}
                       </Button>
@@ -225,8 +246,17 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                         children: [
                           {
                             label: (
-                              <Flex alignItems="center" fontSize="14px">
-                                <MyIcon name="common/importLight" w="24px" mr={2} />
+                              <Flex
+                                alignItems="center"
+                                fontSize="14px"
+                                data-testid="dashboard-agent-index-flex-7"
+                              >
+                                <MyIcon
+                                  name="common/importLight"
+                                  w="24px"
+                                  mr={2}
+                                  data-testid="dashboard-agent-index-commonimport-light-icon"
+                                />
                                 {t('app:import_json_config')}
                               </Flex>
                             ),
@@ -234,10 +264,25 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                           },
                           {
                             label: (
-                              <Flex alignItems="center" fontSize="14px">
-                                <MyIcon name="core/app/importTemplateIcon" w="24px" mr={2} />
+                              <Flex
+                                alignItems="center"
+                                fontSize="14px"
+                                data-testid="dashboard-agent-index-flex-8"
+                              >
+                                <MyIcon
+                                  name="core/app/importTemplateIcon"
+                                  w="24px"
+                                  mr={2}
+                                  data-testid="dashboard-agent-index-coreappimport-templ-icon"
+                                />
                                 {t('app:create_from_template')}
-                                <MyIcon name="core/app/share" w="16px" ml={'auto'} mr={2} />
+                                <MyIcon
+                                  name="core/app/share"
+                                  w="16px"
+                                  ml={'auto'}
+                                  mr={2}
+                                  data-testid="dashboard-agent-index-coreappshare-icon"
+                                />
                               </Flex>
                             ),
                             onClick: () => router.push('/dashboard/templateMarket')
@@ -251,7 +296,7 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
             </Flex>
           </Flex>
           {!isPc && (
-            <Box mt={2}>
+            <Box mt={2} data-testid="dashboard-agent-index-box-4">
               {
                 <SearchInput
                   maxW={['auto', '250px']}
@@ -259,19 +304,31 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                   onChange={(e) => setSearchKey(e.target.value)}
                   placeholder={t('app:search_name_intro')}
                   maxLength={30}
+                  data-testid="dashboard-agent-index-search-2"
                 />
               }
             </Box>
           )}
 
-          <MyBox flex={'1 0 0'} isLoading={myApps.length === 0 && isFetchingApps}>
-            <List showCreateCard={false} />
+          <MyBox
+            flex={'1 0 0'}
+            isLoading={myApps.length === 0 && isFetchingApps}
+            data-testid="dashboard-agent-index-box-1-1"
+          >
+            <List showCreateCard={false} data-testid="dashboard-agent-index-list-list-1" />
           </MyBox>
         </Flex>
 
         {/* Folder slider */}
         {!!folderDetail && isPc && (
-          <Box pt={[4, 6]} pr={[4, 6]} h={'100%'} pb={4} overflow={'auto'}>
+          <Box
+            pt={[4, 6]}
+            pr={[4, 6]}
+            h={'100%'}
+            pb={4}
+            overflow={'auto'}
+            data-testid="dashboard-agent-index-box-5"
+          >
             <FolderSlideCard
               refetchResource={() => Promise.all([refetchFolderDetail(), loadMyApps()])}
               resumeInheritPermission={() => resumeInheritPer(folderDetail._id)}
@@ -307,6 +364,7 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
                     appId: folderDetail._id
                   })
               }}
+              data-testid="dashboard-agent-index-folderslidecard-card-1"
             />
           </Box>
         )}
@@ -318,15 +376,22 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
           getPresignedUrl={getUploadAvatarPresignedUrl}
           onCreate={(data) => onCreateFolder({ ...data, parentId, type: AppTypeEnum.folder })}
           onEdit={({ id, ...data }) => onUpdateApp(id, data)}
+          data-testid="dashboard-agent-index-editfoldermodal-modal-1"
         />
       )}
-      {isOpenJsonImportModal && <JsonImportModal onClose={onCloseJsonImportModal} />}
+      {isOpenJsonImportModal && (
+        <JsonImportModal
+          onClose={onCloseJsonImportModal}
+          data-testid="dashboard-agent-index-jsonimportmodal-modal-1"
+        />
+      )}
       {!!createAppType && (
         <CreateModal
           type={createAppType}
           parentId={parentId}
           onClose={() => setCreateAppType(undefined)}
           onSuccess={loadMyApps}
+          data-testid="dashboard-agent-index-createmodal-modal-1"
         />
       )}
     </Flex>
@@ -335,10 +400,10 @@ const MyApps = ({ MenuIcon }: { MenuIcon: JSX.Element }) => {
 
 function ContextRender() {
   return (
-    <DashboardContainer>
+    <DashboardContainer data-testid="dashboard-agent-index-dashboardcontainer-container-1">
       {({ MenuIcon }) => (
-        <AppListContextProvider>
-          <MyApps MenuIcon={MenuIcon} />
+        <AppListContextProvider data-testid="dashboard-agent-index-applistcontextprovider-list-1">
+          <MyApps MenuIcon={MenuIcon} data-testid="dashboard-agent-index-myapps-el-1" />
         </AppListContextProvider>
       )}
     </DashboardContainer>

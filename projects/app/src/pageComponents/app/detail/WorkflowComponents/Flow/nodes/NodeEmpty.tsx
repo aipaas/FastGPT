@@ -4,7 +4,13 @@ import NodeCard from './render/NodeCard';
 import { type FlowNodeItemType } from '@fastgpt/global/core/workflow/type/node';
 
 const NodeEmpty = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
-  return <NodeCard selected={selected} {...data}></NodeCard>;
+  return (
+    <NodeCard
+      selected={selected}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-empty-node-ca"
+    ></NodeCard>
+  );
 };
 
 export default React.memo(NodeEmpty);

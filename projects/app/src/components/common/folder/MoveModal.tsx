@@ -70,7 +70,12 @@ const MoveModal = ({ moveResourceId, title, server, onConfirm, onClose, moveHint
             // can not move to itself
             .filter((item) => moveResourceId !== item.id)
             .map((item) => (
-              <Box key={item.id} _notLast={{ mb: 0.5 }} userSelect={'none'}>
+              <Box
+                key={item.id}
+                _notLast={{ mb: 0.5 }}
+                userSelect={'none'}
+                data-testid="common-folder-move-modal-box-1"
+              >
                 <Flex
                   alignItems={'center'}
                   cursor={'pointer'}
@@ -89,6 +94,7 @@ const MoveModal = ({ moveResourceId, title, server, onConfirm, onClose, moveHint
                     : {
                         onClick: () => setSelectedId(item.id)
                       })}
+                  data-testid="common-folder-move-modal-flex-1"
                 >
                   {index !== 0 && (
                     <Flex
@@ -117,6 +123,7 @@ const MoveModal = ({ moveResourceId, title, server, onConfirm, onClose, moveHint
                         item.open = !item.open;
                         setFolderList([...folderList]);
                       }}
+                      data-testid="common-folder-move-modal-flex-2"
                     >
                       <MyIcon
                         name={
@@ -127,17 +134,27 @@ const MoveModal = ({ moveResourceId, title, server, onConfirm, onClose, moveHint
                         w={'1.25rem'}
                         color={'myGray.500'}
                         transform={item.open ? 'rotate(90deg)' : 'none'}
+                        data-testid="common-folder-move-modal-icon-1"
                       />
                     </Flex>
                   )}
-                  <MyIcon ml={index !== 0 ? '0.5rem' : 0} name={FolderIcon} w={'1.25rem'} />
-                  <Box fontSize={'sm'} ml={2}>
+                  <MyIcon
+                    ml={index !== 0 ? '0.5rem' : 0}
+                    name={FolderIcon}
+                    w={'1.25rem'}
+                    data-testid="common-folder-move-modal-icon-2"
+                  />
+                  <Box fontSize={'sm'} ml={2} data-testid="common-folder-move-modal-box-2">
                     {item.name}
                   </Box>
                 </Flex>
                 {item.children && item.open && (
-                  <Box mt={0.5}>
-                    <RenderList list={item.children} index={index + 1} />
+                  <Box mt={0.5} data-testid="common-folder-move-modal-box-3">
+                    <RenderList
+                      list={item.children}
+                      index={index + 1}
+                      data-testid="common-folder-move-modal-renderlist-list-1"
+                    />
                   </Box>
                 )}
               </Box>
@@ -170,17 +187,28 @@ const MoveModal = ({ moveResourceId, title, server, onConfirm, onClose, moveHint
       w={'30rem'}
       title={title}
       onClose={onClose}
+      data-testid="common-folder-move-modal-modal-1"
     >
-      <ModalBody flex={'1 0 0'} overflow={'auto'} minH={'400px'}>
+      <ModalBody
+        flex={'1 0 0'}
+        overflow={'auto'}
+        minH={'400px'}
+        data-testid="common-folder-move-modal-modal-body-1"
+      >
         {moveHint && (
-          <Box mb={1}>
-            <LightTip text={moveHint} />
+          <Box mb={1} data-testid="common-folder-move-modal-box-4">
+            <LightTip text={moveHint} data-testid="common-folder-move-modal-lighttip-el-1" />
           </Box>
         )}
-        <RenderList list={folderList} />
+        <RenderList list={folderList} data-testid="common-folder-move-modal-renderlist-list-2" />
       </ModalBody>
-      <ModalFooter>
-        <Button isLoading={confirming} isDisabled={!selectedId} onClick={onConfirmSelect}>
+      <ModalFooter data-testid="common-folder-move-modal-modal-footer-1">
+        <Button
+          isLoading={confirming}
+          isDisabled={!selectedId}
+          onClick={onConfirmSelect}
+          data-testid="common-folder-move-modal-confirm-select-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

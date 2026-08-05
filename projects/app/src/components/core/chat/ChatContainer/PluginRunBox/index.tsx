@@ -13,10 +13,19 @@ const PluginRunBox = (props: PluginRunBoxProps) => {
   const formatTab = props.showTab || tab;
 
   return (
-    <PluginRunContextProvider {...props}>
-      {formatTab === PluginRunBoxTabEnum.input && <RenderInput />}
-      {formatTab === PluginRunBoxTabEnum.output && <RenderOutput />}
-      {formatTab === PluginRunBoxTabEnum.detail && <RenderResponseDetail />}
+    <PluginRunContextProvider
+      {...props}
+      data-testid="core-chat-chat-container-plugin-run-box-index-pluginrunconte"
+    >
+      {formatTab === PluginRunBoxTabEnum.input && (
+        <RenderInput data-testid="core-chat-chat-container-plugin-run-box-index-render-input-1" />
+      )}
+      {formatTab === PluginRunBoxTabEnum.output && (
+        <RenderOutput data-testid="core-chat-chat-container-plugin-run-box-index-render-output-" />
+      )}
+      {formatTab === PluginRunBoxTabEnum.detail && (
+        <RenderResponseDetail data-testid="core-chat-chat-container-plugin-run-box-index-renderresponse" />
+      )}
     </PluginRunContextProvider>
   );
 };

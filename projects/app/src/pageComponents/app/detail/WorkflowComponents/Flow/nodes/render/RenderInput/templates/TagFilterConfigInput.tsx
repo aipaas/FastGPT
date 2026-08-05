@@ -146,7 +146,7 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
   };
 
   return (
-    <Box>
+    <Box data-testid="app-detail-workflow-components-flow-nodes-render-render-182">
       {rows.map((row, index) => {
         const tagDef = tagMap.get(row.tagId);
         const tagType = tagDef?.tagType || 'string';
@@ -172,7 +172,13 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
                 .filter((group) => group.children.length > 0);
 
         return (
-          <HStack key={index} mb={2} spacing={1} align={'center'}>
+          <HStack
+            key={index}
+            mb={2}
+            spacing={1}
+            align={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-183"
+          >
             {/* 标签选择 */}
             <MySelect
               w={'120px'}
@@ -200,6 +206,7 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
                   valueRef: undefined
                 });
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-184"
             />
 
             {/* 操作符 */}
@@ -213,17 +220,23 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
               placeholder={t('workflow:tag_filter_select_op')}
               list={ops.map((op) => ({ label: t(op.labelKey), value: op.value }))}
               onChange={(val) => updateRow(index, { op: val })}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-185"
             />
 
             {/* 值输入区域 */}
             {!hideValue && (
-              <Flex flex={1} minW={0}>
+              <Flex
+                flex={1}
+                minW={0}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-186"
+              >
                 <MyTooltip
                   label={
                     row.valueIsRef
                       ? t('workflow:click_to_change_reference')
                       : t('workflow:click_to_change_value')
                   }
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-187"
                 >
                   <HStack
                     w={'4rem'}
@@ -246,27 +259,45 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
                         valueRef: undefined
                       })
                     }
+                    data-testid="app-detail-workflow-components-flow-nodes-render-render-188"
                   >
                     {row.valueIsRef ? (
                       <MyIcon
                         name={'core/workflow/inputType/reference'}
                         w={4}
                         color={'primary.600'}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-render-189"
                       />
                     ) : (
-                      <MyIcon name={'core/app/variable/input'} w={4} color={'primary.600'} />
+                      <MyIcon
+                        name={'core/app/variable/input'}
+                        w={4}
+                        color={'primary.600'}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-render-190"
+                      />
                     )}
-                    <MyIcon name={'common/lineChange'} w={'14px'} color={'myGray.500'} />
+                    <MyIcon
+                      name={'common/lineChange'}
+                      w={'14px'}
+                      color={'myGray.500'}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-191"
+                    />
                   </HStack>
                 </MyTooltip>
-                <Box flex={1} minW={0}>
+                <Box
+                  flex={1}
+                  minW={0}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-192"
+                >
                   {row.valueIsRef ? (
                     <MyTooltip
                       label={noTagSelected ? t('workflow:tag_filter_select_tag_first') : undefined}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-193"
                     >
                       <Box
                         opacity={noTagSelected ? 0.5 : 1}
                         pointerEvents={noTagSelected ? 'none' : 'auto'}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-render-194"
                       >
                         <ReferSelector
                           placeholder={t('common:select_reference_variable')}
@@ -284,6 +315,7 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
                             borderLeftRadius: 'none',
                             borderColor: 'myGray.200'
                           }}
+                          data-testid="app-detail-workflow-components-flow-nodes-render-render-195"
                         />
                       </Box>
                     </MyTooltip>
@@ -293,12 +325,14 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
                       value={row.value}
                       onChange={(v) => updateRow(index, { value: v })}
                       min={undefined}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-196"
                     >
                       <NumberInputField
                         h={'32px'}
                         bg={'white'}
                         borderLeftRadius={'none'}
                         placeholder={t('workflow:tag_filter_value_number')}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-render-197"
                       />
                     </NumberInput>
                   ) : tagType === 'datetime' ? (
@@ -311,6 +345,7 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
                       step={1}
                       value={row.value}
                       onChange={(e) => updateRow(index, { value: e.target.value })}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-198"
                     />
                   ) : (
                     <Input
@@ -321,6 +356,7 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
                       value={row.value}
                       onChange={(e) => updateRow(index, { value: e.target.value })}
                       placeholder={t('workflow:tag_filter_input_value')}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-199"
                     />
                   )}
                 </Box>
@@ -330,12 +366,19 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
             {/* 删除 */}
             <IconButton
               aria-label="remove"
-              icon={<MyIcon name={'delete'} w={'0.85rem'} />}
+              icon={
+                <MyIcon
+                  name={'delete'}
+                  w={'0.85rem'}
+                  data-testid="app-detail-workflow-components-flow-nodes-render-render-200"
+                />
+              }
               variant={'ghost'}
               size={'xs'}
               color={'myGray.400'}
               _hover={{ color: 'red.500' }}
               onClick={() => removeRow(index)}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-201"
             />
           </HStack>
         );
@@ -344,23 +387,39 @@ const TagFilterConfigInput = ({ item, nodeId, inputs }: RenderInputProps) => {
       {allTags.length > 0 && (
         <Button
           variant={'link'}
-          leftIcon={<MyIcon name={'common/addLight'} boxSize={4} mr={-1} />}
+          leftIcon={
+            <MyIcon
+              name={'common/addLight'}
+              boxSize={4}
+              mr={-1}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-202"
+            />
+          }
           color={'primary.700'}
           onClick={addRow}
           mt={rows.length > 0 ? 2 : 0}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-203"
         >
           {t('workflow:tag_filter_add_condition')}
         </Button>
       )}
 
       {datasetIds.length === 0 && (
-        <Box fontSize={'xs'} color={'myGray.400'}>
+        <Box
+          fontSize={'xs'}
+          color={'myGray.400'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-204"
+        >
           {t('workflow:tag_filter_no_dataset')}
         </Box>
       )}
 
       {datasetIds.length > 0 && allTags.length === 0 && (
-        <Box fontSize={'xs'} color={'myGray.400'}>
+        <Box
+          fontSize={'xs'}
+          color={'myGray.400'}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-205"
+        >
           {t('workflow:tag_filter_no_tags')}
         </Box>
       )}
@@ -422,7 +481,10 @@ export const TagFilterLogicToggle = ({ item, nodeId, inputs }: RenderInputProps)
   }, [item, logic, nodeId, onChangeNode]);
 
   return (
-    <Flex alignItems={'center'}>
+    <Flex
+      alignItems={'center'}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-206"
+    >
       <Flex
         ml={1.5}
         px={1}
@@ -433,9 +495,15 @@ export const TagFilterLogicToggle = ({ item, nodeId, inputs }: RenderInputProps)
         _hover={{ bg: 'myGray.200' }}
         rounded={'md'}
         onClick={toggle}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-207"
       >
         {logic}
-        <MyIcon ml={1} boxSize={5} name="change" />
+        <MyIcon
+          ml={1}
+          boxSize={5}
+          name="change"
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-208"
+        />
       </Flex>
       {unAuthDatasetNames.length > 0 && (
         <MyTooltip
@@ -444,8 +512,15 @@ export const TagFilterLogicToggle = ({ item, nodeId, inputs }: RenderInputProps)
               .map((n) => t('common:enum_quote', { name: n }))
               .join(t('common:comma'))
           })}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-209"
         >
-          <MyIcon ml={2} name="common/circleAlert" boxSize={4} color={'orange.400'} />
+          <MyIcon
+            ml={2}
+            name="common/circleAlert"
+            boxSize={4}
+            color={'orange.400'}
+            data-testid="app-detail-workflow-components-flow-nodes-render-render-210"
+          />
         </MyTooltip>
       )}
     </Flex>

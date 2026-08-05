@@ -108,6 +108,7 @@ export const useSkillChatTest = ({
         chatType={ChatTypeEnum.test}
         onStartChat={startChat}
         onDeleteChatItem={handleDeleteChatItem}
+        data-testid="dashboard-skill-detail-preview-use-skill-chat-test-chatbox-b"
       />
     ),
     [skillId, chatId, isReady, startChat, handleDeleteChatItem]

@@ -9,7 +9,7 @@ const NonePage = () => {
     router.push('/dashboard/agent');
   }, [router]);
 
-  return <div></div>;
+  return <div data-testid="page-404"></div>;
 };
 
 export default NonePage;

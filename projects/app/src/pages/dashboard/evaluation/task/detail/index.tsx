@@ -182,7 +182,12 @@ const Detail = ({ taskId, currentTab }: Props) => {
 
   // 空状态提示组件
   const EmptyTipDom = useMemo(
-    () => <EmptyTip text={t('dashboard_evaluation:no_data_available')} />,
+    () => (
+      <EmptyTip
+        text={t('dashboard_evaluation:no_data_available')}
+        data-testid="dashboard-evaluation-task-detail-index-empty-tip-1"
+      />
+    ),
     [t]
   );
 
@@ -605,23 +610,48 @@ const Detail = ({ taskId, currentTab }: Props) => {
 
   return (
     <>
-      <NextHead title={taskDetail?.name} />
+      <NextHead
+        title={taskDetail?.name}
+        data-testid="dashboard-evaluation-task-detail-index-next-head-1"
+      />
 
-      <Flex h={'100%'} py={3} pl={1} pr={3} gap={2}>
+      <Flex
+        h={'100%'}
+        py={3}
+        pl={1}
+        pr={3}
+        gap={2}
+        data-testid="dashboard-evaluation-task-detail-index-flex-1"
+      >
         {/* 左侧主内容区域 */}
-        <Flex flex={1} w={0} bg={'white'} flexDir={'column'} boxShadow={'2'} borderRadius={'md'}>
+        <Flex
+          flex={1}
+          w={0}
+          bg={'white'}
+          flexDir={'column'}
+          boxShadow={'2'}
+          borderRadius={'md'}
+          data-testid="dashboard-evaluation-task-detail-index-flex-2"
+        >
           {/* 顶部 NavBar */}
           <NavBar
             currentTab={currentTab}
             statsData={statsData}
             onExport={handleExport}
             onRetryFailed={handleRetryFailed}
+            data-testid="dashboard-evaluation-task-detail-index-navbar-el-1"
           />
 
           {/* 数据和详情的水平布局 */}
-          <Flex flex={1} h={0}>
+          <Flex flex={1} h={0} data-testid="dashboard-evaluation-task-detail-index-flex-3">
             {/* 数据区域 - 占 4/10 */}
-            <Flex w={'40%'} flexDir={'column'} borderRight={'1px solid'} borderColor={'myGray.200'}>
+            <Flex
+              w={'40%'}
+              flexDir={'column'}
+              borderRight={'1px solid'}
+              borderColor={'myGray.200'}
+              data-testid="dashboard-evaluation-task-detail-index-flex-4"
+            >
               {/* 数据区域头部 */}
               <Flex
                 alignItems={'center'}
@@ -630,10 +660,21 @@ const Detail = ({ taskId, currentTab }: Props) => {
                 h={16}
                 borderBottom={'1px solid'}
                 borderColor={'myGray.200'}
+                data-testid="dashboard-evaluation-task-detail-index-flex-5"
               >
-                <Flex gap={2}>
-                  <MyIcon name={'common/list'} w={5} color={'primary.600'} />
-                  <Box fontSize={14} color={'myGray.900'} fontWeight={'medium'}>
+                <Flex gap={2} data-testid="dashboard-evaluation-task-detail-index-flex-6">
+                  <MyIcon
+                    name={'common/list'}
+                    w={5}
+                    color={'primary.600'}
+                    data-testid="dashboard-evaluation-task-detail-index-icon-1"
+                  />
+                  <Box
+                    fontSize={14}
+                    color={'myGray.900'}
+                    fontWeight={'medium'}
+                    data-testid="dashboard-evaluation-task-detail-index-box-1"
+                  >
                     {t('dashboard_evaluation:data_with_count', {
                       data: statsData
                         ? statsData.completed !== statsData.total
@@ -644,21 +685,37 @@ const Detail = ({ taskId, currentTab }: Props) => {
                   </Box>
                 </Flex>
 
-                <InputGroup w={'150px'}>
-                  <InputLeftElement>
-                    <MyIcon name={'common/searchLight'} w={'16px'} color={'myGray.500'} />
+                <InputGroup
+                  w={'150px'}
+                  data-testid="dashboard-evaluation-task-detail-index-input-group-1"
+                >
+                  <InputLeftElement data-testid="dashboard-evaluation-task-detail-index-inputleftelement-inpu">
+                    <MyIcon
+                      name={'common/searchLight'}
+                      w={'16px'}
+                      color={'myGray.500'}
+                      data-testid="dashboard-evaluation-task-detail-index-icon-2"
+                    />
                   </InputLeftElement>
                   <Input
                     placeholder={t('dashboard_evaluation:search_placeholder')}
                     value={localSearchValue}
                     onChange={(e) => handleSearch(e.target.value)}
                     bg={'white'}
+                    data-testid="dashboard-evaluation-task-detail-index-input-1"
                   />
                 </InputGroup>
               </Flex>
 
               {/* 数据列表内容区域 */}
-              <Box w="full" flex={1} overflow={'hidden'} display="flex" flexDirection="column">
+              <Box
+                w="full"
+                flex={1}
+                overflow={'hidden'}
+                display="flex"
+                flexDirection="column"
+                data-testid="dashboard-evaluation-task-detail-index-box-2"
+              >
                 {/* 表头 - 只在有数据且不在加载中时显示 */}
                 {tableHeaders.length > 0 && !loading.items && (
                   <Flex
@@ -670,6 +727,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                     color={'myGray.600'}
                     mx={6}
                     mt={5}
+                    data-testid="dashboard-evaluation-task-detail-index-flex-7"
                   >
                     {tableHeaders.map((header, index) => (
                       <Box
@@ -678,6 +736,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                         px={4}
                         borderRight={index < tableHeaders.length - 1 ? '1px solid' : 'none'}
                         borderColor={'myGray.200'}
+                        data-testid="dashboard-evaluation-task-detail-index-box-3"
                       >
                         {header.label}
                       </Box>
@@ -686,7 +745,11 @@ const Detail = ({ taskId, currentTab }: Props) => {
                 )}
 
                 {/* 数据列表 - 使用滚动分页组件 */}
-                <ScrollData flex={1} px={6}>
+                <ScrollData
+                  flex={1}
+                  px={6}
+                  data-testid="dashboard-evaluation-task-detail-index-scroll-data-1"
+                >
                   {evaluationItems.map((item, index) => {
                     const evaluatorOutputs = item.evaluatorOutputs || [];
 
@@ -708,12 +771,31 @@ const Detail = ({ taskId, currentTab }: Props) => {
                           // 切换选中项时重置表单
                           resetForm();
                         }}
+                        data-testid="dashboard-evaluation-task-detail-index-flex-8"
                       >
                         {/* 问题列 */}
-                        <Box flex={3} px={4}>
-                          <Flex gap={2} alignItems={'center'}>
-                            <Box color="myGray.500">{getItemNumber(index)}</Box>
-                            <Box noOfLines={2} textOverflow="ellipsis" overflow="hidden">
+                        <Box
+                          flex={3}
+                          px={4}
+                          data-testid="dashboard-evaluation-task-detail-index-box-4"
+                        >
+                          <Flex
+                            gap={2}
+                            alignItems={'center'}
+                            data-testid="dashboard-evaluation-task-detail-index-flex-9"
+                          >
+                            <Box
+                              color="myGray.500"
+                              data-testid="dashboard-evaluation-task-detail-index-box-5"
+                            >
+                              {getItemNumber(index)}
+                            </Box>
+                            <Box
+                              noOfLines={2}
+                              textOverflow="ellipsis"
+                              overflow="hidden"
+                              data-testid="dashboard-evaluation-task-detail-index-box-6"
+                            >
                               {item.dataItem.userInput}
                             </Box>
                           </Flex>
@@ -746,6 +828,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                                     }
                                     return 'myGray.600';
                                   })()}
+                                  data-testid="dashboard-evaluation-task-detail-index-box-7"
                                 >
                                   {(() => {
                                     const statusInfo = EvaluationStatusMap[item.status];
@@ -769,6 +852,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                                 }
                                 return 'myGray.600';
                               })()}
+                              data-testid="dashboard-evaluation-task-detail-index-box-8"
                             >
                               {(() => {
                                 const statusInfo = EvaluationStatusMap[item.status];
@@ -841,6 +925,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                                 display={'flex'}
                                 alignItems={'center'}
                                 color={displayInfo.color}
+                                data-testid="dashboard-evaluation-task-detail-index-box-9"
                               >
                                 {displayInfo.content}
                               </Box>
@@ -911,6 +996,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
 
                               return 'myGray.600';
                             })()}
+                            data-testid="dashboard-evaluation-task-detail-index-box-10"
                           >
                             {(() => {
                               // 只有当外层状态为 completed 时才显示加权综合得分
@@ -975,7 +1061,11 @@ const Detail = ({ taskId, currentTab }: Props) => {
             </Flex>
 
             {/* 详情区域 - 占 6/10 */}
-            <Flex w={'60%'} flexDir={'column'}>
+            <Flex
+              w={'60%'}
+              flexDir={'column'}
+              data-testid="dashboard-evaluation-task-detail-index-flex-10"
+            >
               {/* 详情区域头部 */}
               <Flex
                 alignItems={'center'}
@@ -984,18 +1074,34 @@ const Detail = ({ taskId, currentTab }: Props) => {
                 h={16}
                 borderBottom={'1px solid'}
                 borderColor={'myGray.200'}
+                data-testid="dashboard-evaluation-task-detail-index-flex-11"
               >
-                <Flex gap={2}>
-                  <MyIcon name={'common/detail'} w={5} color={'primary.600'} />
-                  <Box fontSize={14} color={'myGray.900'} fontWeight={'medium'}>
+                <Flex gap={2} data-testid="dashboard-evaluation-task-detail-index-flex-12">
+                  <MyIcon
+                    name={'common/detail'}
+                    w={5}
+                    color={'primary.600'}
+                    data-testid="dashboard-evaluation-task-detail-index-icon-3"
+                  />
+                  <Box
+                    fontSize={14}
+                    color={'myGray.900'}
+                    fontWeight={'medium'}
+                    data-testid="dashboard-evaluation-task-detail-index-box-11"
+                  >
                     {t('dashboard_evaluation:detail_title')}
                   </Box>
                 </Flex>
 
-                <Flex gap={2}>
+                <Flex gap={2} data-testid="dashboard-evaluation-task-detail-index-flex-13">
                   {editing ? (
                     <>
-                      <Button fontSize={'sm'} variant={'whiteBase'} onClick={handleCancel}>
+                      <Button
+                        fontSize={'sm'}
+                        variant={'whiteBase'}
+                        onClick={handleCancel}
+                        data-testid="dashboard-evaluation-task-detail-index-cancel-btn"
+                      >
                         {t('common:Cancel')}
                       </Button>
                       <Popover
@@ -1005,27 +1111,60 @@ const Detail = ({ taskId, currentTab }: Props) => {
                         placement="left"
                         closeOnBlur={true}
                         trigger={'click'}
+                        data-testid="dashboard-evaluation-task-detail-index-popover-1"
                       >
-                        <PopoverTrigger>
-                          <Button fontSize={'sm'}>{t('common:Save')}</Button>
+                        <PopoverTrigger data-testid="dashboard-evaluation-task-detail-index-popover-trigger-1">
+                          <Button
+                            fontSize={'sm'}
+                            data-testid="dashboard-evaluation-task-detail-index-button-el-1"
+                          >
+                            {t('common:Save')}
+                          </Button>
                         </PopoverTrigger>
-                        <PopoverContent p={4} w="280px">
-                          <PopoverArrow />
-                          <Flex alignItems="center" gap={4} mb={4}>
-                            <Box fontSize="14px" color="myGray.900">
+                        <PopoverContent
+                          p={4}
+                          w="280px"
+                          data-testid="dashboard-evaluation-task-detail-index-popover-content-1"
+                        >
+                          <PopoverArrow data-testid="dashboard-evaluation-task-detail-index-popover-arrow-1" />
+                          <Flex
+                            alignItems="center"
+                            gap={4}
+                            mb={4}
+                            data-testid="dashboard-evaluation-task-detail-index-flex-14"
+                          >
+                            <Box
+                              fontSize="14px"
+                              color="myGray.900"
+                              data-testid="dashboard-evaluation-task-detail-index-box-12"
+                            >
                               {t('dashboard_evaluation:modify_dataset_simultaneously')}
                             </Box>
                             <Switch
                               isChecked={modifyDataset}
                               onChange={(e) => setModifyDataset(e.target.checked)}
                               colorScheme="primary"
+                              data-testid="dashboard-evaluation-task-detail-index-switch-1"
                             />
                           </Flex>
-                          <HStack justifyContent="flex-end" spacing={2}>
-                            <Button variant="whiteBase" size="sm" onClick={onSavePopoverClose}>
+                          <HStack
+                            justifyContent="flex-end"
+                            spacing={2}
+                            data-testid="dashboard-evaluation-task-detail-index-hstack-1"
+                          >
+                            <Button
+                              variant="whiteBase"
+                              size="sm"
+                              onClick={onSavePopoverClose}
+                              data-testid="dashboard-evaluation-task-detail-index-save-popover-close-bt"
+                            >
                               {t('common:Cancel')}
                             </Button>
-                            <Button size="sm" onClick={handleSubmit(handleSave)}>
+                            <Button
+                              size="sm"
+                              onClick={handleSubmit(handleSave)}
+                              data-testid="dashboard-evaluation-task-detail-index-submit-btn"
+                            >
                               {t('common:Confirm')}
                             </Button>
                           </HStack>
@@ -1040,22 +1179,41 @@ const Detail = ({ taskId, currentTab }: Props) => {
                           <MyTooltip
                             label={t('dashboard_evaluation:retry_button')}
                             offset={[0, 15]}
+                            data-testid="dashboard-evaluation-task-detail-index-tooltip-1"
                           >
                             <IconButton
                               aria-label="refresh"
                               size={'mdSquare'}
                               variant={'whitePrimary'}
-                              icon={<MyIcon name={'common/retryLight'} w={4} />}
+                              icon={
+                                <MyIcon
+                                  name={'common/retryLight'}
+                                  w={4}
+                                  data-testid="dashboard-evaluation-task-detail-index-icon-4"
+                                />
+                              }
                               onClick={handleRefresh}
+                              data-testid="dashboard-evaluation-task-detail-index-refresh-icon-btn"
                             />
                           </MyTooltip>
-                          <MyTooltip label={t('dashboard_evaluation:edit_action')} offset={[0, 15]}>
+                          <MyTooltip
+                            label={t('dashboard_evaluation:edit_action')}
+                            offset={[0, 15]}
+                            data-testid="dashboard-evaluation-task-detail-index-tooltip-2"
+                          >
                             <IconButton
                               aria-label="edit"
                               size={'mdSquare'}
                               variant={'whitePrimary'}
-                              icon={<MyIcon name={'edit'} w={4} />}
+                              icon={
+                                <MyIcon
+                                  name={'edit'}
+                                  w={4}
+                                  data-testid="dashboard-evaluation-task-detail-index-icon-5"
+                                />
+                              }
                               onClick={handleEdit}
+                              data-testid="dashboard-evaluation-task-detail-index-edit-icon-btn"
                             />
                           </MyTooltip>
                           <PopoverConfirm
@@ -1068,7 +1226,13 @@ const Detail = ({ taskId, currentTab }: Props) => {
                                 aria-label="delete"
                                 size={'mdSquare'}
                                 variant={'whiteDanger'}
-                                icon={<MyIcon name={'delete'} w={4} />}
+                                icon={
+                                  <MyIcon
+                                    name={'delete'}
+                                    w={4}
+                                    data-testid="dashboard-evaluation-task-detail-index-icon-6"
+                                  />
+                                }
                               />
                             }
                           />
@@ -1081,6 +1245,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                             fontSize={'sm'}
                             variant={'whitePrimary'}
                             onClick={handleViewFullResponse}
+                            data-testid="dashboard-evaluation-task-detail-index-view-full-response-bt"
                           >
                             {t('dashboard_evaluation:view_full_response')}
                           </Button>
@@ -1094,7 +1259,13 @@ const Detail = ({ taskId, currentTab }: Props) => {
                                 aria-label="delete"
                                 size={'mdSquare'}
                                 variant={'whiteDanger'}
-                                icon={<MyIcon name={'delete'} w={4} />}
+                                icon={
+                                  <MyIcon
+                                    name={'delete'}
+                                    w={4}
+                                    data-testid="dashboard-evaluation-task-detail-index-icon-7"
+                                  />
+                                }
                               />
                             }
                           />
@@ -1108,7 +1279,14 @@ const Detail = ({ taskId, currentTab }: Props) => {
               </Flex>
 
               {/* 详情内容区域 */}
-              <Box fontSize={'14px'} px={6} py={6} flex={1} overflow={'auto'}>
+              <Box
+                fontSize={'14px'}
+                px={6}
+                py={6}
+                flex={1}
+                overflow={'auto'}
+                data-testid="dashboard-evaluation-task-detail-index-box-13"
+              >
                 {/* 评测维度组件 - 仅在选中项状态为 completed 且有 evaluatorOutputs 时显示 */}
                 {selectedItem &&
                   selectedItem.status === EvaluationStatusEnum.completed &&
@@ -1120,8 +1298,14 @@ const Detail = ({ taskId, currentTab }: Props) => {
                       borderRadius={'lg'}
                       border={'1px solid'}
                       borderColor={'myGray.200'}
+                      data-testid="dashboard-evaluation-task-detail-index-box-14"
                     >
-                      <Flex flexWrap={'wrap'} gap={2} mb={4}>
+                      <Flex
+                        flexWrap={'wrap'}
+                        gap={2}
+                        mb={4}
+                        data-testid="dashboard-evaluation-task-detail-index-flex-15"
+                      >
                         {evaluationDimensions.map((dimension, index) => {
                           const isActive = selectedDimension === index;
                           const isAboveThreshold = dimension.score >= dimension.threshold;
@@ -1147,9 +1331,20 @@ const Detail = ({ taskId, currentTab }: Props) => {
                                 bg: isAboveThreshold ? 'blue.100' : 'yellow.100'
                               }}
                               onClick={() => setSelectedDimension(index)}
+                              data-testid="dashboard-evaluation-task-detail-index-flex-16"
                             >
-                              <Box mr={1}>{dimension.name}</Box>
-                              <Box fontWeight={'bold'}>{dimension.score}</Box>
+                              <Box
+                                mr={1}
+                                data-testid="dashboard-evaluation-task-detail-index-box-15"
+                              >
+                                {dimension.name}
+                              </Box>
+                              <Box
+                                fontWeight={'bold'}
+                                data-testid="dashboard-evaluation-task-detail-index-box-16"
+                              >
+                                {dimension.score}
+                              </Box>
                             </Flex>
                           );
                         })}
@@ -1166,6 +1361,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                           fontSize={'sm'}
                           lineHeight={'1.6'}
                           mt={2}
+                          data-testid="dashboard-evaluation-task-detail-index-box-17"
                         >
                           {evaluationDimensions[selectedDimension].description}
                         </Box>
@@ -1178,16 +1374,33 @@ const Detail = ({ taskId, currentTab }: Props) => {
                   <>
                     {/* 错误信息显示 */}
                     {errorMessages.length > 0 && (
-                      <Box mb={5} p={4} bg={'red.50'} borderRadius={'md'}>
-                        <Flex alignItems={'center'} gap={3}>
-                          <MyIcon name={'common/errorFill'} w={5} h={5} color={'red.500'} />
-                          <Box flex={1}>
+                      <Box
+                        mb={5}
+                        p={4}
+                        bg={'red.50'}
+                        borderRadius={'md'}
+                        data-testid="dashboard-evaluation-task-detail-index-box-18"
+                      >
+                        <Flex
+                          alignItems={'center'}
+                          gap={3}
+                          data-testid="dashboard-evaluation-task-detail-index-flex-17"
+                        >
+                          <MyIcon
+                            name={'common/errorFill'}
+                            w={5}
+                            h={5}
+                            color={'red.500'}
+                            data-testid="dashboard-evaluation-task-detail-index-icon-8"
+                          />
+                          <Box flex={1} data-testid="dashboard-evaluation-task-detail-index-box-19">
                             {errorMessages.map((message, index) => (
                               <Box
                                 key={index}
                                 color={'red.600'}
                                 fontSize={'14px'}
                                 lineHeight={'1.5'}
+                                data-testid="dashboard-evaluation-task-detail-index-box-20"
                               >
                                 {index + 1}、{message}
                               </Box>
@@ -1197,32 +1410,70 @@ const Detail = ({ taskId, currentTab }: Props) => {
                       </Box>
                     )}
 
-                    <Box borderBottom={'1px solid'} borderColor={'myGray.200'} pb={5}>
-                      <Box>{t('dashboard_evaluation:question_field')}</Box>
+                    <Box
+                      borderBottom={'1px solid'}
+                      borderColor={'myGray.200'}
+                      pb={5}
+                      data-testid="dashboard-evaluation-task-detail-index-box-21"
+                    >
+                      <Box data-testid="dashboard-evaluation-task-detail-index-box-22">
+                        {t('dashboard_evaluation:question_field')}
+                      </Box>
                       {editing ? (
-                        <Textarea {...register('question')} bg={'myGray.25'} mt={3} />
+                        <Textarea
+                          {...register('question')}
+                          bg={'myGray.25'}
+                          mt={3}
+                          data-testid="dashboard-evaluation-task-detail-index-textarea-el-1"
+                        />
                       ) : (
-                        <Box color={'myGray.900'} mt={3}>
+                        <Box
+                          color={'myGray.900'}
+                          mt={3}
+                          data-testid="dashboard-evaluation-task-detail-index-box-23"
+                        >
                           {selectedItem.dataItem.userInput}
                         </Box>
                       )}
                     </Box>
 
-                    <Box borderBottom={'1px solid'} borderColor={'myGray.200'} py={5}>
-                      <Box>{t('dashboard_evaluation:reference_answer_field')}</Box>
+                    <Box
+                      borderBottom={'1px solid'}
+                      borderColor={'myGray.200'}
+                      py={5}
+                      data-testid="dashboard-evaluation-task-detail-index-box-24"
+                    >
+                      <Box data-testid="dashboard-evaluation-task-detail-index-box-25">
+                        {t('dashboard_evaluation:reference_answer_field')}
+                      </Box>
                       {editing ? (
-                        <Textarea {...register('expectedResponse')} bg={'myGray.25'} mt={3} />
+                        <Textarea
+                          {...register('expectedResponse')}
+                          bg={'myGray.25'}
+                          mt={3}
+                          data-testid="dashboard-evaluation-task-detail-index-textarea-el-2"
+                        />
                       ) : (
-                        <Box color={'myGray.900'} mt={3}>
+                        <Box
+                          color={'myGray.900'}
+                          mt={3}
+                          data-testid="dashboard-evaluation-task-detail-index-box-26"
+                        >
                           {selectedItem.dataItem.expectedOutput}
                         </Box>
                       )}
                     </Box>
 
                     {!editing && (
-                      <Box py={5}>
-                        <Box>{t('dashboard_evaluation:actual_answer_field')}</Box>
-                        <Box color={'myGray.900'} mt={3}>
+                      <Box py={5} data-testid="dashboard-evaluation-task-detail-index-box-27">
+                        <Box data-testid="dashboard-evaluation-task-detail-index-box-28">
+                          {t('dashboard_evaluation:actual_answer_field')}
+                        </Box>
+                        <Box
+                          color={'myGray.900'}
+                          mt={3}
+                          data-testid="dashboard-evaluation-task-detail-index-box-29"
+                        >
                           {selectedItem.targetOutput?.actualOutput ||
                             t('dashboard_evaluation:no_answer_available')}
                         </Box>
@@ -1244,12 +1495,27 @@ const Detail = ({ taskId, currentTab }: Props) => {
           flex={'0 0 17rem'}
           p={4}
           isLoading={loading.summary || loading.detail}
+          data-testid="dashboard-evaluation-task-detail-index-box-1-1"
         >
-          <Box w={'100%'}>
+          <Box w={'100%'} data-testid="dashboard-evaluation-task-detail-index-box-30">
             {/* 动态标题 */}
-            <Flex alignItems={'center'} justifyContent={'space-between'} mb={5}>
-              <Flex alignItems={'center'} gap={0.5}>
-                <Box fontSize={'14px'} fontWeight={'medium'} color={'myGray.900'}>
+            <Flex
+              alignItems={'center'}
+              justifyContent={'space-between'}
+              mb={5}
+              data-testid="dashboard-evaluation-task-detail-index-flex-18"
+            >
+              <Flex
+                alignItems={'center'}
+                gap={0.5}
+                data-testid="dashboard-evaluation-task-detail-index-flex-19"
+              >
+                <Box
+                  fontSize={'14px'}
+                  fontWeight={'medium'}
+                  color={'myGray.900'}
+                  data-testid="dashboard-evaluation-task-detail-index-box-31"
+                >
                   {summaryData?.data && summaryData.data.length >= 3
                     ? t('dashboard_evaluation:comprehensive_score_title')
                     : t('dashboard_evaluation:dimension_score_title')}
@@ -1257,6 +1523,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                 {summaryData?.data && summaryData.data.length >= 3 && (
                   <QuestionTip
                     label={t('dashboard_evaluation:comprehensive_score_weight_description')}
+                    data-testid="dashboard-evaluation-task-detail-index-question-tip-1"
                   />
                 )}
                 {/* 异常数据提示 */}
@@ -1265,24 +1532,38 @@ const Detail = ({ taskId, currentTab }: Props) => {
                     label={t('dashboard_evaluation:error_data_calculation_notice', {
                       count: statsData.error
                     })}
+                    data-testid="dashboard-evaluation-task-detail-index-tooltip-3"
                   >
-                    <MyIcon name={'common/info'} w={4} color={'red.600'} />
+                    <MyIcon
+                      name={'common/info'}
+                      w={4}
+                      color={'red.600'}
+                      data-testid="dashboard-evaluation-task-detail-index-icon-9"
+                    />
                   </MyTooltip>
                 )}
               </Flex>
 
-              <Flex>
+              <Flex data-testid="dashboard-evaluation-task-detail-index-flex-20">
                 {!isQueuingOrEvaluating && (
                   <MyTooltip
                     label={t('dashboard_evaluation:regenerate_summary_content')}
                     offset={[0, 15]}
+                    data-testid="dashboard-evaluation-task-detail-index-tooltip-4"
                   >
                     <IconButton
                       aria-label="refresh score"
                       size={'sm'}
                       variant={'grayGhost'}
-                      icon={<MyIcon name={'common/confirm/restoreTip'} w={4} />}
+                      icon={
+                        <MyIcon
+                          name={'common/confirm/restoreTip'}
+                          w={4}
+                          data-testid="dashboard-evaluation-task-detail-index-icon-10"
+                        />
+                      }
                       onClick={handleRefreshScore}
+                      data-testid="dashboard-evaluation-task-detail-index-refresh-score-icon-bt"
                     />
                   </MyTooltip>
                 )}
@@ -1290,22 +1571,49 @@ const Detail = ({ taskId, currentTab }: Props) => {
                   aria-label="score settings"
                   size={'sm'}
                   variant={'grayGhost'}
-                  icon={<MyIcon name={'common/settingLight'} w={4} />}
+                  icon={
+                    <MyIcon
+                      name={'common/settingLight'}
+                      w={4}
+                      data-testid="dashboard-evaluation-task-detail-index-icon-11"
+                    />
+                  }
                   onClick={handleScoreSettings}
+                  data-testid="dashboard-evaluation-task-detail-index-score-settings-icon-b"
                 />
               </Flex>
             </Flex>
 
             {/* 根据状态动态渲染内容 */}
-            <Box mb={6}>
+            <Box mb={6} data-testid="dashboard-evaluation-task-detail-index-box-32">
               {isQueuingOrEvaluating && (
-                <GradientBorderBox py={8}>
-                  <Flex flexDirection={'column'} alignItems={'center'} textAlign={'center'}>
+                <GradientBorderBox
+                  py={8}
+                  data-testid="dashboard-evaluation-task-detail-index-gradientborderbox-box"
+                >
+                  <Flex
+                    flexDirection={'column'}
+                    alignItems={'center'}
+                    textAlign={'center'}
+                    data-testid="dashboard-evaluation-task-detail-index-flex-21"
+                  >
                     {/* 加载动画 */}
-                    <MyBox w={'16px'} h={'16px'} mb={3} isLoading={true} size={'sm'} />
+                    <MyBox
+                      w={'16px'}
+                      h={'16px'}
+                      mb={3}
+                      isLoading={true}
+                      size={'sm'}
+                      data-testid="dashboard-evaluation-task-detail-index-box-2-1"
+                    />
 
                     {/* 状态文本 */}
-                    <Box color={'blue.600'} lineHeight={'1.5'} mb={0.5}>
+                    <Box
+                      color={'blue.600'}
+                      lineHeight={'1.5'}
+                      mb={0.5}
+                      data-testid="dashboard-evaluation-task-detail-index-box-33"
+                    >
                       {(() => {
                         if (evaluationDetail?.status) {
                           return `${t(EvaluationStatusMap[evaluationDetail.status].name)}...`;
@@ -1314,7 +1622,11 @@ const Detail = ({ taskId, currentTab }: Props) => {
                       })()}
                     </Box>
 
-                    <Box color={'blue.600'} lineHeight={'1.5'}>
+                    <Box
+                      color={'blue.600'}
+                      lineHeight={'1.5'}
+                      data-testid="dashboard-evaluation-task-detail-index-box-34"
+                    >
                       {t('dashboard_evaluation:view_results_after_completion')}
                     </Box>
                   </Flex>
@@ -1322,17 +1634,37 @@ const Detail = ({ taskId, currentTab }: Props) => {
               )}
 
               {isAllDataFailed && (
-                <GradientBorderBox py={8}>
-                  <Flex flexDirection={'column'} alignItems={'center'} textAlign={'center'}>
-                    <MyIcon name={'core/workflow/runError'} w={5} h={5} mb={4} color={'red.500'} />
+                <GradientBorderBox
+                  py={8}
+                  data-testid="dashboard-evaluation-task-detail-index-gradientborderbo-2"
+                >
+                  <Flex
+                    flexDirection={'column'}
+                    alignItems={'center'}
+                    textAlign={'center'}
+                    data-testid="dashboard-evaluation-task-detail-index-flex-22"
+                  >
+                    <MyIcon
+                      name={'core/workflow/runError'}
+                      w={5}
+                      h={5}
+                      mb={4}
+                      color={'red.500'}
+                      data-testid="dashboard-evaluation-task-detail-index-icon-12"
+                    />
                     <Box
                       fontSize={'12px'}
                       color={'red.500'}
                       lineHeight={'1.5'}
                       textAlign={'center'}
+                      data-testid="dashboard-evaluation-task-detail-index-box-35"
                     >
-                      <Box>{t('dashboard_evaluation:all_data_execution_error')}</Box>
-                      <Box>{t('dashboard_evaluation:check_error_details')}</Box>
+                      <Box data-testid="dashboard-evaluation-task-detail-index-box-36">
+                        {t('dashboard_evaluation:all_data_execution_error')}
+                      </Box>
+                      <Box data-testid="dashboard-evaluation-task-detail-index-box-37">
+                        {t('dashboard_evaluation:check_error_details')}
+                      </Box>
                       <Link
                         color={'red.500'}
                         textDecoration={'underline'}
@@ -1342,6 +1674,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                         }}
                         onClick={handleRetryFailed}
                         cursor={'pointer'}
+                        data-testid="dashboard-evaluation-task-detail-index-link-1"
                       >
                         {t('dashboard_evaluation:click_to_retry')}
                       </Link>
@@ -1356,11 +1689,15 @@ const Detail = ({ taskId, currentTab }: Props) => {
                   {summaryData?.data &&
                     summaryData.data.length >= 3 &&
                     summaryData?.aggregateScore !== undefined && (
-                      <Box mb={5}>
-                        <Flex justifyContent={'center'}>
+                      <Box mb={5} data-testid="dashboard-evaluation-task-detail-index-box-38">
+                        <Flex
+                          justifyContent={'center'}
+                          data-testid="dashboard-evaluation-task-detail-index-flex-23"
+                        >
                           <ScoreDashboard
                             threshold={formatScoreToPercentage(aggregateThreshold)}
                             actualScore={formatScoreToPercentage(summaryData.aggregateScore)}
+                            data-testid="dashboard-evaluation-task-detail-index-scoredashboard-el-1"
                           />
                         </Flex>
                       </Box>
@@ -1385,13 +1722,14 @@ const Detail = ({ taskId, currentTab }: Props) => {
                         actualScore={formatScoreToPercentage(item.metricScore)}
                         isClickable={isClickable}
                         onClick={isClickable ? () => setSelectedSummaryIndex(index) : undefined}
+                        data-testid="dashboard-evaluation-task-detail-index-scorebar-el-1"
                       />
                     );
                   })}
 
                   {/* 使用 EvaluationSummaryCard 组件展示维度总结 */}
                   {summaryData?.data && (
-                    <Box mt={4}>
+                    <Box mt={4} data-testid="dashboard-evaluation-task-detail-index-box-39">
                       <EvaluationSummaryCard
                         data={summaryData.data}
                         selectedIndex={
@@ -1400,6 +1738,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
                         onRetryGeneration={(metricIds) =>
                           generateSummaryForMetrics({ evalId: taskId, metricIds })
                         }
+                        data-testid="dashboard-evaluation-task-detail-index-evaluationsummarycard"
                       />
                     </Box>
                   )}
@@ -1408,10 +1747,20 @@ const Detail = ({ taskId, currentTab }: Props) => {
             </Box>
 
             {/* 分隔线 */}
-            <Box h={'1px'} bg={'myGray.200'} mt={4} mb={5} />
+            <Box
+              h={'1px'}
+              bg={'myGray.200'}
+              mt={4}
+              mb={5}
+              data-testid="dashboard-evaluation-task-detail-index-box-40"
+            />
 
             {/* 基本信息 */}
-            <BasicInfo evaluationDetail={evaluationDetail} appDetail={appDetail} />
+            <BasicInfo
+              evaluationDetail={evaluationDetail}
+              appDetail={appDetail}
+              data-testid="dashboard-evaluation-task-detail-index-basicinfo-el-1"
+            />
           </Box>
         </MyBox>
       </Flex>
@@ -1423,6 +1772,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
           onClose={onConfigParamsClose}
           onConfirm={handleConfigParamsConfirm}
           evalTaskId={taskId}
+          data-testid="dashboard-evaluation-task-detail-index-configparams-el-1"
         />
       )}
 
@@ -1435,6 +1785,7 @@ const Detail = ({ taskId, currentTab }: Props) => {
           dataId={selectedItem.targetOutput?.aiChatItemDataId || ''}
           appId={evaluationDetail?.target?.config?.appId || ''}
           chatTime={selectedItem.finishTime ? new Date(selectedItem.finishTime) : new Date()}
+          data-testid="dashboard-evaluation-task-detail-index-detailedresponsemodal"
         />
       )}
     </>
@@ -1442,8 +1793,11 @@ const Detail = ({ taskId, currentTab }: Props) => {
 };
 
 const Render = (data: Props) => (
-  <TaskPageContextProvider taskId={data.taskId}>
-    <Detail {...data} />
+  <TaskPageContextProvider
+    taskId={data.taskId}
+    data-testid="dashboard-evaluation-task-detail-index-taskpagecontextprovid"
+  >
+    <Detail {...data} data-testid="dashboard-evaluation-task-detail-index-detail-el-1" />
   </TaskPageContextProvider>
 );
 

@@ -8,7 +8,7 @@ const index = () => {
   useEffect(() => {
     router.push('/dashboard/agent');
   }, [router]);
-  return <Loading></Loading>;
+  return <Loading data-testid="index-loading-1"></Loading>;
 };
 
 export async function getServerSideProps(content: any) {

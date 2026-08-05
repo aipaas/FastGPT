@@ -180,7 +180,7 @@ const Test = ({ datasetId }: { datasetId: string }) => {
   const [searchModel, setSearchModel] = useState(defaultModels.llm?.id || llmModelList?.[0]?.id);
 
   return (
-    <Box h={'100%'} display={'flex'}>
+    <Box h={'100%'} display={'flex'} data-testid="dataset-detail-test-box-1">
       {/* left panel */}
       <Box
         h={'100%'}
@@ -191,12 +191,21 @@ const Test = ({ datasetId }: { datasetId: string }) => {
         p={4}
         borderRight={'1px solid #EBEDF0'}
         overflow={'hidden'}
+        data-testid="dataset-detail-test-box-2"
       >
         {/* header: 测试数据 + 检索配置 */}
-        <Flex alignItems={'center'} justifyContent={'space-between'} h={'24px'} mb={2}>
-          <Text {...sectionTitleStyle}>{t('common:core.dataset.test.Test Data')}</Text>
+        <Flex
+          alignItems={'center'}
+          justifyContent={'space-between'}
+          h={'24px'}
+          mb={2}
+          data-testid="dataset-detail-test-flex-1"
+        >
+          <Text {...sectionTitleStyle} data-testid="dataset-detail-test-text-1">
+            {t('common:core.dataset.test.Test Data')}
+          </Text>
           {isDatabaseDataset(datasetDetail.type) ? (
-            <HStack>
+            <HStack data-testid="dataset-detail-test-hstack-1">
               <AIModelSelector
                 _hover={{
                   border: '1px solid',
@@ -211,12 +220,17 @@ const Test = ({ datasetId }: { datasetId: string }) => {
                   label: item.name,
                   value: item.id
                 }))}
+                data-testid="dataset-detail-test-model-selector-1"
               />
               <QuestionTip
                 label={
                   <>
-                    <Text>{t('dataset:search_model_desc')}</Text>
-                    <Text>{t('dataset:search_model_tip')}</Text>
+                    <Text data-testid="dataset-detail-test-text-2">
+                      {t('dataset:search_model_desc')}
+                    </Text>
+                    <Text data-testid="dataset-detail-test-text-3">
+                      {t('dataset:search_model_tip')}
+                    </Text>
                   </>
                 }
               />
@@ -224,11 +238,18 @@ const Test = ({ datasetId }: { datasetId: string }) => {
           ) : (
             <Button
               variant={'whitePrimary'}
-              leftIcon={<MyIcon name={'common/setting'} w={'14px'} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/setting'}
+                  w={'14px'}
+                  data-testid="dataset-detail-test-icon-1"
+                />
+              }
               size={'sm'}
               h={'24px'}
               px={2}
               onClick={onOpenSelectMode}
+              data-testid="dataset-detail-test-open-select-mode-btn"
             >
               {t('common:core.dataset.test.Search Config')}
             </Button>
@@ -250,8 +271,9 @@ const Test = ({ datasetId }: { datasetId: string }) => {
             : {
                 borderColor: 'borderColor.base'
               })}
+          data-testid="dataset-detail-test-box-3"
         >
-          <Box h={'160px'}>
+          <Box h={'160px'} data-testid="dataset-detail-test-box-4">
             <Textarea
               h={'100%'}
               resize={'none'}
@@ -266,9 +288,10 @@ const Test = ({ datasetId }: { datasetId: string }) => {
                   setIsFocus(false);
                 }
               })}
+              data-testid="dataset-detail-test-textarea-1"
             />
           </Box>
-          <Flex justifyContent={'flex-end'}>
+          <Flex justifyContent={'flex-end'} data-testid="dataset-detail-test-flex-2">
             <Button
               size={'sm'}
               isLoading={
@@ -281,6 +304,7 @@ const Test = ({ datasetId }: { datasetId: string }) => {
                   handleSubmit((data) => onTextTest(data))();
                 }
               }}
+              data-testid="dataset-detail-test-btn-1"
             >
               {t('common:core.dataset.test.Test')}
             </Button>
@@ -288,27 +312,42 @@ const Test = ({ datasetId }: { datasetId: string }) => {
         </Box>
 
         {/* test history */}
-        <Box flex={1} overflow={'overlay'}>
+        <Box flex={1} overflow={'overlay'} data-testid="dataset-detail-test-box-5">
           <TestHistories
             datasetId={datasetId}
             datasetTestItem={datasetTestItem}
             setDatasetTestItem={setDatasetTestItem}
+            data-testid="dataset-detail-test-testhistories-el-1"
           />
         </Box>
       </Box>
 
       {/* right panel */}
-      <Box flex={1} h={'100%'} overflow={'overlay'} p={4} bg={'white'}>
-        <Flex alignItems={'center'} mb={2}>
-          <Text {...sectionTitleStyle}>{t('common:core.dataset.test.Test Result')}</Text>
+      <Box
+        flex={1}
+        h={'100%'}
+        overflow={'overlay'}
+        p={4}
+        bg={'white'}
+        data-testid="dataset-detail-test-box-6"
+      >
+        <Flex alignItems={'center'} mb={2} data-testid="dataset-detail-test-flex-3">
+          <Text {...sectionTitleStyle} data-testid="dataset-detail-test-text-4">
+            {t('common:core.dataset.test.Test Result')}
+          </Text>
           {datasetTestItem?.duration && (
-            <Text ml={2} fontSize={'sm'} color={'myGray.500'}>
+            <Text
+              ml={2}
+              fontSize={'sm'}
+              color={'myGray.500'}
+              data-testid="dataset-detail-test-text-5"
+            >
               ({datasetTestItem.duration})
             </Text>
           )}
         </Flex>
         {datasetTestItem && !isDatabaseDataset(datasetDetail.type) && (
-          <Box mb={3}>
+          <Box mb={3} data-testid="dataset-detail-test-box-7">
             <SearchParamsTip
               searchMode={datasetTestItem.searchMode}
               similarity={datasetTestItem.similarity}
@@ -316,13 +355,20 @@ const Test = ({ datasetId }: { datasetId: string }) => {
               usingReRank={datasetTestItem.usingReRank}
               usingExtensionQuery={!!datasetTestItem.queryExtensionModel}
               queryExtensionModel={datasetTestItem.queryExtensionModel}
+              data-testid="dataset-detail-test-searchparamstip-el-1"
             />
           </Box>
         )}
         {isDatabaseDataset(datasetDetail.type) ? (
-          <TestResultDatabase datasetTestItem={datasetTestItem} />
+          <TestResultDatabase
+            datasetTestItem={datasetTestItem}
+            data-testid="dataset-detail-test-testresultdatabase-tab-1"
+          />
         ) : (
-          <TestResults datasetTestItem={datasetTestItem} />
+          <TestResults
+            datasetTestItem={datasetTestItem}
+            data-testid="dataset-detail-test-testresults-el-1"
+          />
         )}
       </Box>
 
@@ -338,6 +384,7 @@ const Test = ({ datasetId }: { datasetId: string }) => {
               ...e
             });
           }}
+          data-testid="dataset-detail-test-datasetparamsmodal-modal-1"
         />
       )}
     </Box>
@@ -365,13 +412,15 @@ const TestHistories = React.memo(function TestHistories({
 
   return (
     <>
-      <Flex alignItems={'center'} h={'24px'} mb={2}>
-        <Text {...sectionTitleStyle}>{t('common:core.dataset.test.test history')}</Text>
+      <Flex alignItems={'center'} h={'24px'} mb={2} data-testid="dataset-detail-test-flex-4">
+        <Text {...sectionTitleStyle} data-testid="dataset-detail-test-text-6">
+          {t('common:core.dataset.test.test history')}
+        </Text>
       </Flex>
       {testHistories.length === 0 ? (
-        <EmptyTip text={t('common:no_data')} />
+        <EmptyTip text={t('common:no_data')} data-testid="dataset-detail-test-empty-tip-1" />
       ) : (
-        <Box>
+        <Box data-testid="dataset-detail-test-box-8">
           {testHistories.map((item) => (
             <Flex
               key={item.id}
@@ -400,15 +449,39 @@ const TestHistories = React.memo(function TestHistories({
                 bg: 'primary.50'
               })}
               onClick={() => setDatasetTestItem(item)}
+              data-testid="dataset-detail-test-flex-5"
             >
-              <Box flex={1} mr={2} wordBreak={'break-all'} fontWeight={'400'} fontSize={'xs'}>
+              <Box
+                flex={1}
+                mr={2}
+                wordBreak={'break-all'}
+                fontWeight={'400'}
+                fontSize={'xs'}
+                data-testid="dataset-detail-test-box-9"
+              >
                 {item.text}
               </Box>
-              <Box className="time" flex={'0 0 auto'} fontSize={'xs'} color={'myGray.500'}>
+              <Box
+                className="time"
+                flex={'0 0 auto'}
+                fontSize={'xs'}
+                color={'myGray.500'}
+                data-testid="dataset-detail-test-box-10"
+              >
                 {t(formatTimeToChatTime(item.time) as any).replace('#', ':')}
               </Box>
-              <MyTooltip label={t('common:core.dataset.test.delete test history')}>
-                <Box className="delete" display={'none'} w={'0.8rem'} h={'0.8rem'} ml={1}>
+              <MyTooltip
+                label={t('common:core.dataset.test.delete test history')}
+                data-testid="dataset-detail-test-tooltip-1"
+              >
+                <Box
+                  className="delete"
+                  display={'none'}
+                  w={'0.8rem'}
+                  h={'0.8rem'}
+                  ml={1}
+                  data-testid="dataset-detail-test-box-11"
+                >
                   <MyIcon
                     name={'delete'}
                     w={'0.8rem'}
@@ -418,6 +491,7 @@ const TestHistories = React.memo(function TestHistories({
                       delDatasetTestItemById(item.id);
                       datasetTestItem?.id === item.id && setDatasetTestItem(undefined);
                     }}
+                    data-testid="dataset-detail-test-icon-2"
                   />
                 </Box>
               </MyTooltip>
@@ -438,9 +512,13 @@ const TestResults = React.memo(function TestResults({
   return (
     <>
       {!datasetTestItem?.results || datasetTestItem.results.length === 0 ? (
-        <EmptyTip text={t('common:no_data')} mt={[10, '20vh']} />
+        <EmptyTip
+          text={t('common:no_data')}
+          mt={[10, '20vh']}
+          data-testid="dataset-detail-test-empty-tip-2"
+        />
       ) : (
-        <Flex flexDirection={'column'} gap={3}>
+        <Flex flexDirection={'column'} gap={3} data-testid="dataset-detail-test-flex-6">
           {datasetTestItem.results.map((item, index) => {
             const descriptionList: string[] = [];
             if (item.score && Array.isArray(item.score)) {
@@ -483,6 +561,7 @@ const TestResults = React.memo(function TestResults({
                 linkUrl={linkUrl}
                 q={item.q}
                 a={item.a}
+                data-testid="dataset-detail-test-chunkinfocard-card-1"
               />
             );
           })}
@@ -503,26 +582,62 @@ const TestResultDatabase = React.memo(function TestResultDatabase({
   return (
     <>
       {isEmpty(datasetTestItem) ? (
-        <EmptyTip text={t('common:no_data')} mt={[10, '20vh']} />
+        <EmptyTip
+          text={t('common:no_data')}
+          mt={[10, '20vh']}
+          data-testid="dataset-detail-test-empty-tip-3"
+        />
       ) : (
         <>
-          <Box mt={1} gap={4}>
-            <Box mb={4}>
-              <Box p={4} borderRadius={'12px'} border={theme.borders.sm}>
-                <Text fontSize={'14px'} fontWeight={'medium'} color={'myGray.900'} mb={2}>
+          <Box mt={1} gap={4} data-testid="dataset-detail-test-box-12">
+            <Box mb={4} data-testid="dataset-detail-test-box-13">
+              <Box
+                p={4}
+                borderRadius={'12px'}
+                border={theme.borders.sm}
+                data-testid="dataset-detail-test-box-14"
+              >
+                <Text
+                  fontSize={'14px'}
+                  fontWeight={'medium'}
+                  color={'myGray.900'}
+                  mb={2}
+                  data-testid="dataset-detail-test-text-7"
+                >
                   {t('dataset:database_sql_query')}
                 </Text>
-                <Text fontSize={'sm'} color={'myGray.700'} whiteSpace={'pre-wrap'}>
+                <Text
+                  fontSize={'sm'}
+                  color={'myGray.700'}
+                  whiteSpace={'pre-wrap'}
+                  data-testid="dataset-detail-test-text-8"
+                >
                   {result?.sql_result || '-'}
                 </Text>
               </Box>
             </Box>
 
-            <Box p={4} borderRadius={'12px'} border={theme.borders.sm}>
-              <Text fontSize={'14px'} fontWeight={'medium'} color={'myGray.900'} mb={2}>
+            <Box
+              p={4}
+              borderRadius={'12px'}
+              border={theme.borders.sm}
+              data-testid="dataset-detail-test-box-15"
+            >
+              <Text
+                fontSize={'14px'}
+                fontWeight={'medium'}
+                color={'myGray.900'}
+                mb={2}
+                data-testid="dataset-detail-test-text-9"
+              >
                 {t('dataset:search_result')}
               </Text>
-              <Text fontSize={'sm'} color={'myGray.700'} lineHeight={'1.6'}>
+              <Text
+                fontSize={'sm'}
+                color={'myGray.700'}
+                lineHeight={'1.6'}
+                data-testid="dataset-detail-test-text-10"
+              >
                 {result?.answer || t('dataset:no_search_result')}
               </Text>
             </Box>

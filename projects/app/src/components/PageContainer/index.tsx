@@ -9,7 +9,13 @@ const PageContainer = ({
   ...props
 }: BoxProps & { isLoading?: boolean; insertProps?: BoxProps }) => {
   return (
-    <MyBox h={'100%'} py={[0, '16px']} pr={[0, '16px']} {...props}>
+    <MyBox
+      h={'100%'}
+      py={[0, '16px']}
+      pr={[0, '16px']}
+      {...props}
+      data-testid="page-container-index-box-1"
+    >
       <MyBox
         isLoading={isLoading}
         h={'100%'}
@@ -20,6 +26,7 @@ const PageContainer = ({
         borderRadius={[0, '16px']}
         overflowX={'hidden'}
         {...insertProps}
+        data-testid="page-container-index-box-2"
       >
         {children}
       </MyBox>

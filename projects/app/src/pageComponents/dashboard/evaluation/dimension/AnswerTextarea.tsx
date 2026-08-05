@@ -55,14 +55,30 @@ const AnswerTextarea = ({
   }, [fold]);
 
   return (
-    <Box p={4} borderRadius={'md'} border={'base'} w={'100%'}>
+    <Box
+      p={4}
+      borderRadius={'md'}
+      border={'base'}
+      w={'100%'}
+      data-testid="dashboard-evaluation-dimension-answer-textarea-box-1"
+    >
       {/* Header */}
       {label && (
-        <Flex mb={2} alignItems={'center'}>
-          <FormLabel flex={'1 0 0'}>{label}</FormLabel>
+        <Flex
+          mb={2}
+          alignItems={'center'}
+          data-testid="dashboard-evaluation-dimension-answer-textarea-flex-1"
+        >
+          <FormLabel
+            flex={'1 0 0'}
+            data-testid="dashboard-evaluation-dimension-answer-textarea-form-label-1"
+          >
+            {label}
+          </FormLabel>
           <MyIconButton
             icon={fold ? 'core/chat/chevronDown' : 'core/chat/chevronUp'}
             onClick={handleClickExpand}
+            data-testid="dashboard-evaluation-dimension-answer-textarea-click-expand-"
           />
         </Flex>
       )}
@@ -78,9 +94,15 @@ const AnswerTextarea = ({
           : {
               maxH: 'auto'
             })}
+        data-testid="dashboard-evaluation-dimension-answer-textarea-box-2"
       >
         {disabled ? (
-          <Box fontSize={'sm'} color={'myGray.500'} whiteSpace={'pre-wrap'}>
+          <Box
+            fontSize={'sm'}
+            color={'myGray.500'}
+            whiteSpace={'pre-wrap'}
+            data-testid="dashboard-evaluation-dimension-answer-textarea-box-3"
+          >
             {value}
           </Box>
         ) : (
@@ -107,6 +129,7 @@ const AnswerTextarea = ({
             value={value}
             onChange={handleTextChange}
             onFocus={handleFocus}
+            data-testid="dashboard-evaluation-dimension-answer-textarea-textarea-1"
           />
         )}
         {fold && (
@@ -123,6 +146,7 @@ const AnswerTextarea = ({
                   cursor: 'pointer',
                   onClick: handleFocus
                 })}
+            data-testid="dashboard-evaluation-dimension-answer-textarea-box-4"
           />
         )}
       </Box>

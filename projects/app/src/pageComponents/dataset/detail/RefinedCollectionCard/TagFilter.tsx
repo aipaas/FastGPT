@@ -84,14 +84,28 @@ const TagFilter = () => {
   };
 
   return (
-    <Popover placement="bottom-start" isLazy isOpen={isOpen} onOpen={onOpen} onClose={onClose}>
-      <PopoverTrigger>
-        <Box as="span" cursor="pointer" display="inline-flex" alignItems="center">
+    <Popover
+      placement="bottom-start"
+      isLazy
+      isOpen={isOpen}
+      onOpen={onOpen}
+      onClose={onClose}
+      data-testid="dataset-detail-refined-collection-card-tag-filter-popover-1"
+    >
+      <PopoverTrigger data-testid="dataset-detail-refined-collection-card-tag-filter-popover-tr">
+        <Box
+          as="span"
+          cursor="pointer"
+          display="inline-flex"
+          alignItems="center"
+          data-testid="dataset-detail-refined-collection-card-tag-filter-box-1"
+        >
           <MyIcon
             name={'common/table/filter'}
             w={'12px'}
             color={isActive ? '#1770E6' : undefined}
             _hover={{ color: '#1770E6' }}
+            data-testid="dataset-detail-refined-collection-card-tag-filter-icon-1"
           />
         </Box>
       </PopoverTrigger>
@@ -101,16 +115,28 @@ const TagFilter = () => {
         _focus={{ outline: 'none', boxShadow: 'none' }}
         boxShadow="lg"
         onClick={(e) => e.stopPropagation()}
+        data-testid="dataset-detail-refined-collection-card-tag-filter-popover-co"
       >
-        <PopoverArrow />
-        <PopoverBody p={0}>
+        <PopoverArrow data-testid="dataset-detail-refined-collection-card-tag-filter-popover-ar" />
+        <PopoverBody
+          p={0}
+          data-testid="dataset-detail-refined-collection-card-tag-filter-popover-bo"
+        >
           {allDatasetTags.length === 0 ? (
-            <Flex fontSize={'xs'} color={'myGray.500'} p={4}>
+            <Flex
+              fontSize={'xs'}
+              color={'myGray.500'}
+              p={4}
+              data-testid="dataset-detail-refined-collection-card-tag-filter-flex-1"
+            >
               {t('dataset:dataset.no_tags')}
             </Flex>
           ) : (
             <>
-              <Flex maxH={'260px'}>
+              <Flex
+                maxH={'260px'}
+                data-testid="dataset-detail-refined-collection-card-tag-filter-flex-2"
+              >
                 <Box
                   flex={'0 0 140px'}
                   borderRight={'1px solid'}
@@ -118,6 +144,7 @@ const TagFilter = () => {
                   overflowY={'auto'}
                   py={1}
                   px={1.5}
+                  data-testid="dataset-detail-refined-collection-card-tag-filter-box-2"
                 >
                   {allDatasetTags.map((tag) => {
                     const selectedCount = filterTagValues[tag._id]?.length ?? 0;
@@ -140,12 +167,14 @@ const TagFilter = () => {
                         }}
                         borderRadius={'xs'}
                         onClick={() => setSelectedTagId(tag._id)}
+                        data-testid="dataset-detail-refined-collection-card-tag-filter-flex-3"
                       >
                         <Box
                           flex={1}
                           overflow={'hidden'}
                           textOverflow={'ellipsis'}
                           whiteSpace={'nowrap'}
+                          data-testid="dataset-detail-refined-collection-card-tag-filter-box-3"
                         >
                           {tag.tag}
                         </Box>
@@ -156,6 +185,7 @@ const TagFilter = () => {
                             ml={1}
                             flexShrink={0}
                             fontWeight={'medium'}
+                            data-testid="dataset-detail-refined-collection-card-tag-filter-box-4"
                           >
                             {selectedCount}
                           </Box>
@@ -166,13 +196,20 @@ const TagFilter = () => {
                           flexShrink={0}
                           ml={1}
                           color={isSelected || hasValue ? '#1770E6' : 'myGray.300'}
+                          data-testid="dataset-detail-refined-collection-card-tag-filter-icon-2"
                         />
                       </Flex>
                     );
                   })}
                 </Box>
 
-                <Box flex={1} overflowY={'auto'} py={1} px={1.5}>
+                <Box
+                  flex={1}
+                  overflowY={'auto'}
+                  py={1}
+                  px={1.5}
+                  data-testid="dataset-detail-refined-collection-card-tag-filter-box-5"
+                >
                   {availableValues.length === 0 ? (
                     <Flex
                       h={'full'}
@@ -181,6 +218,7 @@ const TagFilter = () => {
                       justifyContent={'center'}
                       color={'myGray.400'}
                       fontSize={'sm'}
+                      data-testid="dataset-detail-refined-collection-card-tag-filter-flex-4"
                     >
                       {t('common:no_data')}
                     </Flex>
@@ -200,12 +238,14 @@ const TagFilter = () => {
                           _hover={{ bg: '#1118240D', color: 'primary.700' }}
                           borderRadius={'xs'}
                           onClick={() => toggleValue(currentTagId, val)}
+                          data-testid="dataset-detail-refined-collection-card-tag-filter-flex-5"
                         >
                           <Checkbox
                             isChecked={checked}
                             onChange={() => toggleValue(currentTagId, val)}
                             size={'md'}
                             onClick={(e) => e.stopPropagation()}
+                            data-testid="dataset-detail-refined-collection-card-tag-filter-checkbox-1"
                           />
                           <Box
                             ml={2}
@@ -213,6 +253,7 @@ const TagFilter = () => {
                             overflow={'hidden'}
                             textOverflow={'ellipsis'}
                             whiteSpace={'nowrap'}
+                            data-testid="dataset-detail-refined-collection-card-tag-filter-box-6"
                           >
                             {formatValue(val)}
                           </Box>
@@ -224,13 +265,20 @@ const TagFilter = () => {
               </Flex>
 
               {isActive && (
-                <Flex borderTop={'1px solid #E8EBF0'} px={3} py={1.5} justifyContent={'flex-end'}>
+                <Flex
+                  borderTop={'1px solid #E8EBF0'}
+                  px={3}
+                  py={1.5}
+                  justifyContent={'flex-end'}
+                  data-testid="dataset-detail-refined-collection-card-tag-filter-flex-6"
+                >
                   <Box
                     fontSize={'sm'}
                     color={'myGray.500'}
                     cursor={'pointer'}
                     _hover={{ color: 'primary.600' }}
                     onClick={clearAll}
+                    data-testid="dataset-detail-refined-collection-card-tag-filter-box-7"
                   >
                     {t('dataset:tag.cancel')}
                   </Box>

@@ -107,27 +107,66 @@ const AppSelectWithAll = ({ value, onSelect, showAllOption = false }: AppSelectW
             boxShadow: shadowLight,
             borderColor: 'primary.600'
           }}
+          data-testid="dashboard-evaluation-task-app-select-with-all-flex-1"
         >
-          <Flex alignItems={'center'} w={'100%'} h={'100%'}>
-            <Box color={'myGray.600'} fontSize={'sm'} whiteSpace={'nowrap'}>
+          <Flex
+            alignItems={'center'}
+            w={'100%'}
+            h={'100%'}
+            data-testid="dashboard-evaluation-task-app-select-with-all-flex-2"
+          >
+            <Box
+              color={'myGray.600'}
+              fontSize={'sm'}
+              whiteSpace={'nowrap'}
+              data-testid="dashboard-evaluation-task-app-select-with-all-box-1"
+            >
               {t('dashboard_evaluation:app')}
             </Box>
-            <Box w={'1px'} h={'12px'} bg={'myGray.200'} mx={2} />
-            <Flex flex={'1 0 0'} alignItems={'center'} gap={2}>
+            <Box
+              w={'1px'}
+              h={'12px'}
+              bg={'myGray.200'}
+              mx={2}
+              data-testid="dashboard-evaluation-task-app-select-with-all-box-2"
+            />
+            <Flex
+              flex={'1 0 0'}
+              alignItems={'center'}
+              gap={2}
+              data-testid="dashboard-evaluation-task-app-select-with-all-flex-3"
+            >
               {currentApp && currentApp.showAvatar !== false && (
-                <Avatar src={currentApp.avatar} w={4} borderRadius={'sm'} />
+                <Avatar
+                  src={currentApp.avatar}
+                  w={4}
+                  borderRadius={'sm'}
+                  data-testid="dashboard-evaluation-task-app-select-with-all-avatar-1"
+                />
               )}
-              <Box fontSize={'sm'} color={'myGray.900'} flex={1} noOfLines={1}>
+              <Box
+                fontSize={'sm'}
+                color={'myGray.900'}
+                flex={1}
+                noOfLines={1}
+                data-testid="dashboard-evaluation-task-app-select-with-all-box-3"
+              >
                 {currentApp?.name || t('common:Select_App')}
               </Box>
             </Flex>
-            <MyIcon name={'core/chat/chevronDown'} color={'myGray.600'} w={4} h={4} />
+            <MyIcon
+              name={'core/chat/chevronDown'}
+              color={'myGray.600'}
+              w={4}
+              h={4}
+              data-testid="dashboard-evaluation-task-app-select-with-all-icon-1"
+            />
           </Flex>
         </Flex>
       }
     >
       {({ onClose }) => (
-        <Box minH={'200px'}>
+        <Box minH={'200px'} data-testid="dashboard-evaluation-task-app-select-with-all-box-4">
           <SelectOneResource
             maxH={'60vh'}
             value={value}
@@ -139,6 +178,7 @@ const AppSelectWithAll = ({ value, onSelect, showAllOption = false }: AppSelectW
               onClose();
             }}
             server={getAppList}
+            data-testid="dashboard-evaluation-task-app-select-with-all-selectoneresou"
           />
         </Box>
       )}

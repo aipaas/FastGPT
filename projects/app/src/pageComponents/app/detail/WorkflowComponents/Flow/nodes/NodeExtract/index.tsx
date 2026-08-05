@@ -66,9 +66,18 @@ const NodeExtract = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
       }: Omit<FlowNodeInputItemType, 'value'> & {
         value?: ContextExtractAgentItemType[];
       }) => (
-        <Box mt={-2}>
-          <Flex alignItems={'center'}>
-            <Box flex={'1 0 0'} fontSize={'sm'} fontWeight={'medium'} color={'myGray.600'}>
+        <Box mt={-2} data-testid="app-detail-workflow-components-flow-nodes-node-extract-index">
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--39"
+          >
+            <Box
+              flex={'1 0 0'}
+              fontSize={'sm'}
+              fontWeight={'medium'}
+              color={'myGray.600'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-extract--40"
+            >
               {t('common:core.module.extract.Target field')}
             </Box>
             <Button
@@ -76,53 +85,102 @@ const NodeExtract = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               variant={'grayGhost'}
               px={2}
               color={'myGray.600'}
-              leftIcon={<AddIcon fontSize={'10px'} />}
+              leftIcon={
+                <AddIcon
+                  fontSize={'10px'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-extract--41"
+                />
+              }
               onClick={() => setEditExtractField(defaultField)}
+              data-testid="app-detail-workflow-components-flow-nodes-node-extract--42"
             >
               {t('common:core.module.extract.Add field')}
             </Button>
           </Flex>
 
-          <TableContainer borderRadius={'md'} overflow={'auto'} borderWidth={'1px'} mt={2}>
-            <Table variant={'workflow'}>
-              <Thead>
-                <Tr>
-                  <Th>{t('common:item_name')}</Th>
-                  <Th>{t('common:item_description')}</Th>
-                  <Th>{t('common:required')}</Th>
-                  <Th></Th>
+          <TableContainer
+            borderRadius={'md'}
+            overflow={'auto'}
+            borderWidth={'1px'}
+            mt={2}
+            data-testid="app-detail-workflow-components-flow-nodes-node-extract--43"
+          >
+            <Table
+              variant={'workflow'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-extract--44"
+            >
+              <Thead data-testid="app-detail-workflow-components-flow-nodes-node-extract--45">
+                <Tr data-testid="app-detail-workflow-components-flow-nodes-node-extract--46">
+                  <Th data-testid="app-detail-workflow-components-flow-nodes-node-extract--47">
+                    {t('common:item_name')}
+                  </Th>
+                  <Th data-testid="app-detail-workflow-components-flow-nodes-node-extract--48">
+                    {t('common:item_description')}
+                  </Th>
+                  <Th data-testid="app-detail-workflow-components-flow-nodes-node-extract--49">
+                    {t('common:required')}
+                  </Th>
+                  <Th data-testid="app-detail-workflow-components-flow-nodes-node-extract--50"></Th>
                 </Tr>
               </Thead>
-              <Tbody>
+              <Tbody data-testid="app-detail-workflow-components-flow-nodes-node-extract--51">
                 {extractKeys.map((item, index) => (
-                  <Tr key={index}>
-                    <Td>
-                      <Flex alignItems={'center'} maxW={'300px'} className={'textEllipsis'}>
-                        <MyIcon name={'checkCircle'} w={'14px'} mr={1} color={'myGray.600'} />
+                  <Tr
+                    key={index}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-extract--52"
+                  >
+                    <Td data-testid="app-detail-workflow-components-flow-nodes-node-extract--53">
+                      <Flex
+                        alignItems={'center'}
+                        maxW={'300px'}
+                        className={'textEllipsis'}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-extract--54"
+                      >
+                        <MyIcon
+                          name={'checkCircle'}
+                          w={'14px'}
+                          mr={1}
+                          color={'myGray.600'}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-extract--55"
+                        />
                         {item.key}
                       </Flex>
                     </Td>
-                    <Td>
-                      <Box maxW={'300px'} whiteSpace={'pre-wrap'}>
+                    <Td data-testid="app-detail-workflow-components-flow-nodes-node-extract--56">
+                      <Box
+                        maxW={'300px'}
+                        whiteSpace={'pre-wrap'}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-extract--57"
+                      >
                         {item.desc}
                       </Box>
                     </Td>
-                    <Td>
+                    <Td data-testid="app-detail-workflow-components-flow-nodes-node-extract--58">
                       {item.required ? (
-                        <Flex alignItems={'center'}>
-                          <MyIcon name={'check'} w={'16px'} color={'myGray.900'} mr={2} />
+                        <Flex
+                          alignItems={'center'}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-extract--59"
+                        >
+                          <MyIcon
+                            name={'check'}
+                            w={'16px'}
+                            color={'myGray.900'}
+                            mr={2}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-extract--60"
+                          />
                         </Flex>
                       ) : (
                         '-'
                       )}
                     </Td>
-                    <Td>
-                      <Flex>
+                    <Td data-testid="app-detail-workflow-components-flow-nodes-node-extract--61">
+                      <Flex data-testid="app-detail-workflow-components-flow-nodes-node-extract--62">
                         <MyIconButton
                           icon={'common/settingLight'}
                           onClick={() => {
                             setEditExtractField(item);
                           }}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-extract--63"
                         />
                         <MyIconButton
                           icon={'delete'}
@@ -144,6 +202,7 @@ const NodeExtract = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                               key: item.key
                             });
                           }}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-extract--27"
                         />
                       </Flex>
                     </Td>
@@ -159,27 +218,55 @@ const NodeExtract = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
 
   return (
-    <NodeCard minW={'400px'} selected={selected} {...data}>
+    <NodeCard
+      minW={'400px'}
+      selected={selected}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-extract--28"
+    >
       {isTool && (
         <>
-          <Container>
-            <RenderToolInput nodeId={nodeId} inputs={inputs} />
+          <Container data-testid="app-detail-workflow-components-flow-nodes-node-extract--29">
+            <RenderToolInput
+              nodeId={nodeId}
+              inputs={inputs}
+              data-testid="app-detail-workflow-components-flow-nodes-node-extract--30"
+            />
           </Container>
         </>
       )}
-      <Container>
-        <IOTitle text={t('common:Input')} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-extract--31">
+        <IOTitle
+          text={t('common:Input')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--32"
+        />
         <RenderInput
           nodeId={nodeId}
           flowInputList={commonInputs}
           CustomComponent={CustomComponent}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--33"
         />
       </Container>
-      <Container>
-        <IOTitle text={t('common:Output')} nodeId={nodeId} catchError={catchError} />
-        <RenderOutput nodeId={nodeId} flowOutputList={successOutputs} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-extract--34">
+        <IOTitle
+          text={t('common:Output')}
+          nodeId={nodeId}
+          catchError={catchError}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--35"
+        />
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={successOutputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--36"
+        />
       </Container>
-      {catchError && <CatchError nodeId={nodeId} errorOutputs={errorOutputs} />}
+      {catchError && (
+        <CatchError
+          nodeId={nodeId}
+          errorOutputs={errorOutputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--37"
+        />
+      )}
 
       {!!editExtractFiled && (
         <ExtractFieldModal
@@ -250,6 +337,7 @@ const NodeExtract = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
 
             setEditExtractField(undefined);
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-node-extract--38"
         />
       )}
     </NodeCard>

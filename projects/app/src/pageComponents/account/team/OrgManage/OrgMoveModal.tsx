@@ -35,11 +35,17 @@ function OrgMoveModal({
       title={t('account_team:move_org')}
       iconSrc="common/file/move"
       iconColor="primary.600"
+      data-testid="account-team-org-manage-org-move-modal-modal-1"
     >
-      <ModalBody>
-        <OrgTree selectedOrg={selectedOrg} setSelectedOrg={setSelectedOrg} movingOrg={movingOrg} />
+      <ModalBody data-testid="account-team-org-manage-org-move-modal-modal-body-1">
+        <OrgTree
+          selectedOrg={selectedOrg}
+          setSelectedOrg={setSelectedOrg}
+          movingOrg={movingOrg}
+          data-testid="account-team-org-manage-org-move-modal-orgtree-el-1"
+        />
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter data-testid="account-team-org-manage-org-move-modal-modal-footer-1">
         <Button
           isDisabled={!selectedOrg}
           isLoading={loading}
@@ -50,6 +56,7 @@ function OrgMoveModal({
               targetOrgId: selectedOrg._id
             });
           }}
+          data-testid="account-team-org-manage-org-move-modal-btn-1"
         >
           {t('common:Confirm')}
         </Button>

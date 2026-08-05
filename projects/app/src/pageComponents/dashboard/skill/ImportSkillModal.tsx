@@ -106,8 +106,9 @@ const ImportSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
         title={t('skill:import_skill')}
         w={'480px'}
         closeOnOverlayClick={false}
+        data-testid="dashboard-skill-import-skill-modal-modal-1"
       >
-        <ModalBody>
+        <ModalBody data-testid="dashboard-skill-import-skill-modal-modal-body-1">
           {selectedFile ? (
             <Flex
               alignItems={'center'}
@@ -116,12 +117,30 @@ const ImportSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
               borderColor={'myGray.200'}
               borderRadius={'md'}
               p={3}
+              data-testid="dashboard-skill-import-skill-modal-flex-1"
             >
-              <MyIcon name={'common/importLight'} w={'24px'} flexShrink={0} color={'myGray.500'} />
-              <Box flex={1} fontSize={'sm'} color={'myGray.700'} isTruncated>
+              <MyIcon
+                name={'common/importLight'}
+                w={'24px'}
+                flexShrink={0}
+                color={'myGray.500'}
+                data-testid="dashboard-skill-import-skill-modal-icon-1"
+              />
+              <Box
+                flex={1}
+                fontSize={'sm'}
+                color={'myGray.700'}
+                isTruncated
+                data-testid="dashboard-skill-import-skill-modal-box-1"
+              >
                 {selectedFile.name}
               </Box>
-              <Box fontSize={'xs'} color={'myGray.500'} flexShrink={0}>
+              <Box
+                fontSize={'xs'}
+                color={'myGray.500'}
+                flexShrink={0}
+                data-testid="dashboard-skill-import-skill-modal-box-2"
+              >
                 {formatFileSize(selectedFile.size)}
               </Box>
               <Box
@@ -130,8 +149,13 @@ const ImportSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
                 _hover={{ color: 'myGray.700' }}
                 onClick={() => setSelectedFile(null)}
                 flexShrink={0}
+                data-testid="dashboard-skill-import-skill-modal-box-3"
               >
-                <MyIcon name={'common/closeLight'} w={'16px'} />
+                <MyIcon
+                  name={'common/closeLight'}
+                  w={'16px'}
+                  data-testid="dashboard-skill-import-skill-modal-icon-2"
+                />
               </Box>
             </Flex>
           ) : (
@@ -152,17 +176,35 @@ const ImportSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={onOpen}
+              data-testid="dashboard-skill-import-skill-modal-flex-2"
             >
-              <MyIcon name={'common/uploadFileFill'} w={'32px'} />
-              <Box fontWeight={'bold'} mt={2}>
+              <MyIcon
+                name={'common/uploadFileFill'}
+                w={'32px'}
+                data-testid="dashboard-skill-import-skill-modal-icon-3"
+              />
+              <Box
+                fontWeight={'bold'}
+                mt={2}
+                data-testid="dashboard-skill-import-skill-modal-box-4"
+              >
                 {isDragging
                   ? t('file:release_the_mouse_to_upload_the_file')
                   : t('file:select_and_drag_file_tip')}
               </Box>
-              <Box color={'myGray.500'} fontSize={'xs'} mt={1}>
+              <Box
+                color={'myGray.500'}
+                fontSize={'xs'}
+                mt={1}
+                data-testid="dashboard-skill-import-skill-modal-box-5"
+              >
                 {t('skill:import_skill_file_type_tip', { ext: ACCEPT_TYPES.split(',').join(' ') })}
               </Box>
-              <Box color={'myGray.500'} fontSize={'xs'}>
+              <Box
+                color={'myGray.500'}
+                fontSize={'xs'}
+                data-testid="dashboard-skill-import-skill-modal-box-6"
+              >
                 {t('skill:import_skill_max_size_tip', {
                   maxCount: 1,
                   maxSize: formatFileSize(MAX_SIZE)
@@ -170,13 +212,25 @@ const ImportSkillModal = ({ parentId, onClose, onSuccess }: Props) => {
               </Box>
             </Flex>
           )}
-          <FileInput onSelect={(files) => files[0] && handleFile(files[0])} />
+          <FileInput
+            onSelect={(files) => files[0] && handleFile(files[0])}
+            data-testid="dashboard-skill-import-skill-modal-fileinput-input-1"
+          />
         </ModalBody>
-        <ModalFooter gap={2}>
-          <Button variant={'whiteBase'} onClick={onClose}>
+        <ModalFooter gap={2} data-testid="dashboard-skill-import-skill-modal-modal-footer-1">
+          <Button
+            variant={'whiteBase'}
+            onClick={onClose}
+            data-testid="dashboard-skill-import-skill-modal-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button isDisabled={!selectedFile} isLoading={isImporting} onClick={onImport}>
+          <Button
+            isDisabled={!selectedFile}
+            isLoading={isImporting}
+            onClick={onImport}
+            data-testid="dashboard-skill-import-skill-modal-import-btn"
+          >
             {t('common:Confirm')}
           </Button>
         </ModalFooter>

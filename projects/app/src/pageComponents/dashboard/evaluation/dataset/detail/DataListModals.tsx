@@ -183,6 +183,7 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
           onClose={handleCloseEditModal}
           onSave={handleSaveUpdateData}
           formData={selectedItem}
+          data-testid="dashboard-evaluation-dataset-detail-data-list-modals-editdat"
         />
       )}
 
@@ -193,12 +194,22 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
         iconSrc="common/warn"
         title={t('dashboard_evaluation:confirm')}
         maxW="400px"
+        data-testid="dashboard-evaluation-dataset-detail-data-list-modals-modal-1"
       >
-        <Box p={6}>
-          <Text fontSize="14px" color="myGray.900" mb={6}>
+        <Box p={6} data-testid="dashboard-evaluation-dataset-detail-data-list-modals-box-1">
+          <Text
+            fontSize="14px"
+            color="myGray.900"
+            mb={6}
+            data-testid="dashboard-evaluation-dataset-detail-data-list-modals-text-1"
+          >
             {t('dashboard_evaluation:confirm_quality_evaluation', { total })}
           </Text>
-          <HStack spacing={3} justify="flex-end">
+          <HStack
+            spacing={3}
+            justify="flex-end"
+            data-testid="dashboard-evaluation-dataset-detail-data-list-modals-hstack-"
+          >
             <Button size="sm" variant="outline" onClick={onQualityEvaluationModalClose}>
               {t('dashboard_evaluation:cancel')}
             </Button>
@@ -221,6 +232,7 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
         onConfirm={handleIntelligentGeneration}
         defaultValues={{ collectionId }}
         scene="data"
+        data-testid="dashboard-evaluation-dataset-detail-data-list-modals-intelli"
       />
 
       {/* 手动新增数据弹窗 */}
@@ -232,6 +244,7 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
           autoEvaluation: true
         }}
         onConfirm={refreshList}
+        data-testid="dashboard-evaluation-dataset-detail-data-list-modals-manuala"
       />
 
       {/* 设置弹窗 */}
@@ -242,9 +255,15 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
         iconColor="primary.600"
         title={t('dashboard_evaluation:settings')}
         w="500px"
+        data-testid="dashboard-evaluation-dataset-detail-data-list-modals-modal-2"
       >
-        <ModalBody>
-          <VStack spacing={4} align="stretch" px={2}>
+        <ModalBody data-testid="dashboard-evaluation-dataset-detail-data-list-modals-modal-b">
+          <VStack
+            spacing={4}
+            align="stretch"
+            px={2}
+            data-testid="dashboard-evaluation-dataset-detail-data-list-modals-vstack-"
+          >
             {/* 提示信息 */}
             <Alert
               status="info"
@@ -254,22 +273,52 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
               borderColor="blue.200"
               py={3}
               px={6}
+              data-testid="dashboard-evaluation-dataset-detail-data-list-modals-alert-e"
             >
-              <Flex alignItems={'center'}>
-                <MyIcon color={'primary.600'} name="common/info" w={4} h={4} mr={2}></MyIcon>
-                <Text fontSize="14px" color="myGray.600">
+              <Flex
+                alignItems={'center'}
+                data-testid="dashboard-evaluation-dataset-detail-data-list-modals-flex-1"
+              >
+                <MyIcon
+                  color={'primary.600'}
+                  name="common/info"
+                  w={4}
+                  h={4}
+                  mr={2}
+                  data-testid="dashboard-evaluation-dataset-detail-data-list-modals-commoni"
+                ></MyIcon>
+                <Text
+                  fontSize="14px"
+                  color="myGray.600"
+                  data-testid="dashboard-evaluation-dataset-detail-data-list-modals-text-2"
+                >
                   {t('dashboard_evaluation:model_change_notice')}
                 </Text>
               </Flex>
             </Alert>
             {/* 评测模型选择 */}
-            <HStack w={'100%'}>
-              <FormLabel required>
-                <Text fontSize="14px" fontWeight="medium" color="myGray.900" mb={2}>
+            <HStack
+              w={'100%'}
+              data-testid="dashboard-evaluation-dataset-detail-data-list-modals-hs-2"
+            >
+              <FormLabel
+                required
+                data-testid="dashboard-evaluation-dataset-detail-data-list-modals-form-la"
+              >
+                <Text
+                  fontSize="14px"
+                  fontWeight="medium"
+                  color="myGray.900"
+                  mb={2}
+                  data-testid="dashboard-evaluation-dataset-detail-data-list-modals-text-3"
+                >
                   {t('dashboard_evaluation:evaluation_model')}
                 </Text>
               </FormLabel>
-              <Box flex={1}>
+              <Box
+                flex={1}
+                data-testid="dashboard-evaluation-dataset-detail-data-list-modals-box-2"
+              >
                 <AIModelSelector
                   bg="myGray.50"
                   value={evaluationModel}
@@ -279,12 +328,13 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
                   }))}
                   onChange={(value) => setEvaluationModel(value)}
                   placeholder={t('dashboard_evaluation:select_evaluation_model')}
+                  data-testid="dashboard-evaluation-dataset-detail-data-list-modals-model-s"
                 />
               </Box>
             </HStack>
           </VStack>
         </ModalBody>
-        <ModalFooter>
+        <ModalFooter data-testid="dashboard-evaluation-dataset-detail-data-list-modals-modal-f">
           <Button variant="whiteBase" mr={4} onClick={onSettingsModalClose}>
             {t('dashboard_evaluation:cancel')}
           </Button>

@@ -37,8 +37,9 @@ const ChatHomeVariablesForm = ({ chatForm }: Props) => {
       border={'sm'}
       borderColor={'myGray.200'}
       boxShadow={'0 0 8px rgba(0,0,0,0.05)'}
+      data-testid="core-chat-chat-container-chat-box-components-home-chat-home-"
     >
-      <Box p={3}>
+      <Box p={3} data-testid="core-chat-chat-container-chat-box-components-home-chat--2">
         {/* custom variables */}
         {externalVariableList.length > 0 && (
           <>
@@ -51,6 +52,7 @@ const ChatHomeVariablesForm = ({ chatForm }: Props) => {
                 inputType={variableInputTypeToInputType(item.type, item.valueType)}
                 form={variablesForm}
                 bg={'myGray.50'}
+                data-testid="core-chat-chat-container-chat-box-components-home-chat--3"
               />
             ))}
           </>
@@ -67,12 +69,19 @@ const ChatHomeVariablesForm = ({ chatForm }: Props) => {
                 inputType={variableInputTypeToInputType(item.type)}
                 form={variablesForm}
                 bg={'myGray.50'}
+                data-testid="core-chat-chat-container-chat-box-components-home-chat--4"
               />
             ))}
           </>
         )}
         <Button
-          leftIcon={<MyIcon name={'core/chat/sendLight'} w={'1rem'} />}
+          leftIcon={
+            <MyIcon
+              name={'core/chat/sendLight'}
+              w={'1rem'}
+              data-testid="core-chat-chat-container-chat-box-components-home-chat--5"
+            />
+          }
           w={'100%'}
           mt={6}
           variant={'primaryOutline'}
@@ -80,6 +89,7 @@ const ChatHomeVariablesForm = ({ chatForm }: Props) => {
           onClick={variablesForm.handleSubmit(() => {
             chatForm.setValue('chatStarted', true);
           })}
+          data-testid="core-chat-chat-container-chat-box-components-home-chat--6"
         >
           {t('chat:start_chat')}
         </Button>

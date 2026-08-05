@@ -18,7 +18,10 @@ const ValueTypeLabel = ({
   const label = valueType ? getFlowValueTypeMeta(valueType).label : '';
 
   return !!label ? (
-    <MyTooltip label={valueDesc}>
+    <MyTooltip
+      label={valueDesc}
+      data-testid="app-detail-workflow-components-flow-nodes-render-value-type-"
+    >
       <Box
         bg={'myGray.100'}
         color={'myGray.500'}
@@ -32,6 +35,7 @@ const ValueTypeLabel = ({
         alignItems={'center'}
         fontSize={'11px'}
         {...props}
+        data-testid="app-detail-workflow-components-flow-nodes-render-value--2"
       >
         {t(label as any)}
       </Box>

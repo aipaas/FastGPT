@@ -132,13 +132,24 @@ const BillTable = () => {
   );
 
   return (
-    <MyBox isLoading={isLoading} display={'flex'} flexDir={'column'} h={'100%'}>
-      <TableContainer flex={'1 0 0'} h={0} overflowY={'auto'}>
-        <Table>
-          <Thead>
-            <Tr>
-              <Th>#</Th>
-              <Th>
+    <MyBox
+      isLoading={isLoading}
+      display={'flex'}
+      flexDir={'column'}
+      h={'100%'}
+      data-testid="account-bill-bill-table-box-1"
+    >
+      <TableContainer
+        flex={'1 0 0'}
+        h={0}
+        overflowY={'auto'}
+        data-testid="account-bill-bill-table-table-container-1"
+      >
+        <Table data-testid="account-bill-bill-table-table-1">
+          <Thead data-testid="account-bill-bill-table-thead-1">
+            <Tr data-testid="account-bill-bill-table-tr-1">
+              <Th data-testid="account-bill-bill-table-th-1">#</Th>
+              <Th data-testid="account-bill-bill-table-th-2">
                 <MySelect
                   list={billTypeList}
                   value={billType}
@@ -147,25 +158,38 @@ const BillTable = () => {
                     setBillType(e);
                   }}
                   w={'130px'}
+                  data-testid="account-bill-bill-table-select-1"
                 ></MySelect>
               </Th>
-              <Th>{t('account_bill:time')}</Th>
-              <Th>{t('account:support_wallet_amount')}</Th>
-              <Th>{t('account:status')}</Th>
-              <Th></Th>
+              <Th data-testid="account-bill-bill-table-th-3">{t('account_bill:time')}</Th>
+              <Th data-testid="account-bill-bill-table-th-4">
+                {t('account:support_wallet_amount')}
+              </Th>
+              <Th data-testid="account-bill-bill-table-th-5">{t('account:status')}</Th>
+              <Th data-testid="account-bill-bill-table-th-6"></Th>
             </Tr>
           </Thead>
-          <Tbody fontSize={'sm'}>
+          <Tbody fontSize={'sm'} data-testid="account-bill-bill-table-tbody-1">
             {bills.map((item, i) => (
-              <Tr key={item._id}>
-                <Td>{i + 1}</Td>
-                <Td>{t(billTypeMap[item.type]?.label as any)}</Td>
-                <Td>
+              <Tr key={item._id} data-testid="account-bill-bill-table-tr-2">
+                <Td data-testid="account-bill-bill-table-td-1">{i + 1}</Td>
+                <Td data-testid="account-bill-bill-table-td-2">
+                  {t(billTypeMap[item.type]?.label as any)}
+                </Td>
+                <Td data-testid="account-bill-bill-table-td-3">
                   {item.createTime ? dayjs(item.createTime).format('YYYY/MM/DD HH:mm:ss') : '-'}
                 </Td>
-                <Td>{t('account:yuan', { amount: formatStorePrice2Read(item.price) })}</Td>
-                <Td>{t(billStatusMap[item.status]?.label as any)}</Td>
-                <Td display={'flex'} justifyContent={'end'}>
+                <Td data-testid="account-bill-bill-table-td-4">
+                  {t('account:yuan', { amount: formatStorePrice2Read(item.price) })}
+                </Td>
+                <Td data-testid="account-bill-bill-table-td-5">
+                  {t(billStatusMap[item.status]?.label as any)}
+                </Td>
+                <Td
+                  display={'flex'}
+                  justifyContent={'end'}
+                  data-testid="account-bill-bill-table-td-6"
+                >
                   {item.status === 'NOTPAY' && (
                     <>
                       <Button
@@ -174,6 +198,7 @@ const BillTable = () => {
                         onClick={() => handleRefreshPayOrder(item)}
                         size={'sm'}
                         variant={'primary'}
+                        data-testid="account-bill-bill-table-btn-1"
                       >
                         {t('common:Update')}
                       </Button>
@@ -182,10 +207,17 @@ const BillTable = () => {
                         type={'delete'}
                         onConfirm={() => handleCancelBill(item._id)}
                         Trigger={
-                          <Button isLoading={isCancelling} mr={2} size={'sm'} variant={'whiteBase'}>
+                          <Button
+                            isLoading={isCancelling}
+                            mr={2}
+                            size={'sm'}
+                            variant={'whiteBase'}
+                            data-testid="account-bill-bill-table-button-el-1"
+                          >
                             {t('common:cancel_bill')}
                           </Button>
                         }
+                        data-testid="account-bill-bill-table-tcommoncancel_bill-popover"
                       />
                     </>
                   )}
@@ -193,6 +225,7 @@ const BillTable = () => {
                     variant={'whiteBase'}
                     size={'sm'}
                     onClick={() => setBillDetailId(item._id)}
+                    data-testid="account-bill-bill-table-btn-2"
                   >
                     {t('account_bill:detail')}
                   </Button>
@@ -207,9 +240,16 @@ const BillTable = () => {
             flexDirection={'column'}
             alignItems={'center'}
             justifyContent={'center'}
+            data-testid="account-bill-bill-table-flex-1"
           >
-            <MyIcon name="empty" w={'48px'} h={'48px'} color={'transparent'} />
-            <Box mt={2} color={'myGray.500'}>
+            <MyIcon
+              name="empty"
+              w={'48px'}
+              h={'48px'}
+              color={'transparent'}
+              data-testid="account-bill-bill-table-empty-icon"
+            />
+            <Box mt={2} color={'myGray.500'} data-testid="account-bill-bill-table-box-1-1">
               {t('account_bill:no_invoice_record')}
             </Box>
           </Flex>
@@ -217,12 +257,16 @@ const BillTable = () => {
       </TableContainer>
 
       {total >= pageSize && (
-        <Flex mt={3} justifyContent={'center'}>
-          <Pagination />
+        <Flex mt={3} justifyContent={'center'} data-testid="account-bill-bill-table-flex-2">
+          <Pagination data-testid="account-bill-bill-table-pagination-el-1" />
         </Flex>
       )}
       {!!billDetailId && (
-        <BillDetailModal billId={billDetailId} onClose={() => setBillDetailId(undefined)} />
+        <BillDetailModal
+          billId={billDetailId}
+          onClose={() => setBillDetailId(undefined)}
+          data-testid="account-bill-bill-table-billdetailmodal-modal-1"
+        />
       )}
       {!!qrPayData && (
         <QRCodePayModal
@@ -240,6 +284,7 @@ const BillTable = () => {
             });
             getData(1);
           }}
+          data-testid="account-bill-bill-table-qrcodepaymodal-modal-1"
         />
       )}
     </MyBox>

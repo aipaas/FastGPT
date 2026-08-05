@@ -170,44 +170,96 @@ const DebugFileUrlInput = React.memo(function DebugFileUrlInput({
 
   // ─── Render ──────────────────────────────────────────────────────────────
   return (
-    <Box _notLast={{ mb: 4 }}>
-      <Flex alignItems={'center'} mb={2}>
-        <FormLabel required={required}>{t(label as any)}</FormLabel>
+    <Box
+      _notLast={{ mb: 4 }}
+      data-testid="app-detail-workflow-components-flow-components-debug-file-ur"
+    >
+      <Flex
+        alignItems={'center'}
+        mb={2}
+        data-testid="app-detail-workflow-components-flow-components-debug-fi-2"
+      >
+        <FormLabel
+          required={required}
+          data-testid="app-detail-workflow-components-flow-components-debug-fi-3"
+        >
+          {t(label as any)}
+        </FormLabel>
       </Flex>
 
-      <Flex direction="column" gap={2}>
+      <Flex
+        direction="column"
+        gap={2}
+        data-testid="app-detail-workflow-components-flow-components-debug-fi-4"
+      >
         {/* 上传区（debug 模式只支持文档，不支持图片） */}
         <DatasetFileSelector
           fileType={debugDocumentFileType}
           selectFiles={Array(fileList.length) as any}
           onSelectFiles={onSelectFiles}
+          data-testid="app-detail-workflow-components-flow-components-debug-fi-5"
         />
 
         {/* 已上传文件列表 */}
         {fileList.length > 0 && (
-          <VStack gap={1} alignItems="stretch">
+          <VStack
+            gap={1}
+            alignItems="stretch"
+            data-testid="app-detail-workflow-components-flow-components-debug-fi-6"
+          >
             {fileList.map((file) => (
-              <HStack key={file.id} spacing={2} justifyContent="space-between">
-                <HStack spacing={2} flex={1} overflow="hidden">
-                  <MyIcon name={file.icon as any} w="1rem" flexShrink={0} />
+              <HStack
+                key={file.id}
+                spacing={2}
+                justifyContent="space-between"
+                data-testid="app-detail-workflow-components-flow-components-debug-fi-7"
+              >
+                <HStack
+                  spacing={2}
+                  flex={1}
+                  overflow="hidden"
+                  data-testid="app-detail-workflow-components-flow-components-debug-fi-8"
+                >
+                  <MyIcon
+                    name={file.icon as any}
+                    w="1rem"
+                    flexShrink={0}
+                    data-testid="app-detail-workflow-components-flow-components-debug-fi-9"
+                  />
                   <Box
                     fontSize="sm"
                     flex={1}
                     overflow="hidden"
                     textOverflow="ellipsis"
                     whiteSpace="nowrap"
+                    data-testid="app-detail-workflow-components-flow-components-debug-fi-10"
                   >
                     {file.name}
                   </Box>
-                  <Box fontSize="xs" color="myGray.500" flexShrink={0}>
+                  <Box
+                    fontSize="xs"
+                    color="myGray.500"
+                    flexShrink={0}
+                    data-testid="app-detail-workflow-components-flow-components-debug-fi-11"
+                  >
                     {file.size}
                   </Box>
                   {file.errorMsg ? (
-                    <Box fontSize="xs" color="red.500" flexShrink={0}>
+                    <Box
+                      fontSize="xs"
+                      color="red.500"
+                      flexShrink={0}
+                      data-testid="app-detail-workflow-components-flow-components-debug-fi-12"
+                    >
                       {file.errorMsg}
                     </Box>
                   ) : file.isUploading ? (
-                    <Box fontSize="xs" color="myGray.500" flexShrink={0}>
+                    <Box
+                      fontSize="xs"
+                      color="myGray.500"
+                      flexShrink={0}
+                      data-testid="app-detail-workflow-components-flow-components-debug-fi-13"
+                    >
                       {file.progress}%
                     </Box>
                   ) : null}
@@ -218,6 +270,7 @@ const DebugFileUrlInput = React.memo(function DebugFileUrlInput({
                     hoverColor="red.500"
                     hoverBg="red.50"
                     onClick={() => removeFile(file.id)}
+                    data-testid="app-detail-workflow-components-flow-components-debug-fi-14"
                   />
                 )}
               </HStack>
@@ -227,9 +280,17 @@ const DebugFileUrlInput = React.memo(function DebugFileUrlInput({
 
         {/* 文档链接列表 */}
         {linkList.length > 0 && (
-          <VStack gap={1} alignItems="stretch">
+          <VStack
+            gap={1}
+            alignItems="stretch"
+            data-testid="app-detail-workflow-components-flow-components-debug-fi-15"
+          >
             {linkList.map((link) => (
-              <HStack key={link.id} spacing={2}>
+              <HStack
+                key={link.id}
+                spacing={2}
+                data-testid="app-detail-workflow-components-flow-components-debug-fi-16"
+              >
                 <Input
                   size="sm"
                   placeholder={t('workflow:debug_file_url_input.doc_link_placeholder')}
@@ -237,12 +298,14 @@ const DebugFileUrlInput = React.memo(function DebugFileUrlInput({
                   onChange={(e) => updateLink(link.id, e.target.value)}
                   bg="myGray.50"
                   rounded="md"
+                  data-testid="app-detail-workflow-components-flow-components-debug-fi-17"
                 />
                 <MyIconButton
                   icon="delete"
                   hoverColor="red.500"
                   hoverBg="red.50"
                   onClick={() => removeLink(link.id)}
+                  data-testid="app-detail-workflow-components-flow-components-debug-fi-18"
                 />
               </HStack>
             ))}
@@ -252,11 +315,18 @@ const DebugFileUrlInput = React.memo(function DebugFileUrlInput({
         <Button
           variant="ghost"
           size="sm"
-          leftIcon={<MyIcon name="common/addLight" w="1rem" />}
+          leftIcon={
+            <MyIcon
+              name="common/addLight"
+              w="1rem"
+              data-testid="app-detail-workflow-components-flow-components-debug-fi-19"
+            />
+          }
           color="primary.600"
           alignSelf="flex-start"
           px={1}
           onClick={addLink}
+          data-testid="app-detail-workflow-components-flow-components-debug-fi-20"
         >
           {t('workflow:debug_file_url_input.add_doc_link')}
         </Button>

@@ -43,9 +43,21 @@ const AppMarketCard = ({ item, templateTags, onClick }: AppMarketCardProps) => {
             e.stopPropagation();
             onClick(item);
           }}
+          data-testid="dashboard-template-market-app-market-card-btn-1"
         >
-          <Flex align="center" color="blue.650">
-            <MyIcon name="common/addLight" w="12px" h="12px" mr="4px" display="block" />
+          <Flex
+            align="center"
+            color="blue.650"
+            data-testid="dashboard-template-market-app-market-card-flex-1"
+          >
+            <MyIcon
+              name="common/addLight"
+              w="12px"
+              h="12px"
+              mr="4px"
+              display="block"
+              data-testid="dashboard-template-market-app-market-card-commonadd-light-ic"
+            />
             {t('app:templateMarket.Use')}
           </Flex>
         </Button>

@@ -178,8 +178,8 @@ function PermissionManage({
     id: string;
   }) {
     return (
-      <Td>
-        <Box mx="auto" w="fit-content">
+      <Td data-testid="account-team-permission-manage-index-td-1">
+        <Box mx="auto" w="fit-content" data-testid="account-team-permission-manage-index-box-1">
           <Checkbox
             isDisabled={isDisabled}
             isChecked={clbPer.checkRole(role)}
@@ -196,6 +196,7 @@ function PermissionManage({
                     per: role
                   })
             }
+            data-testid="account-team-permission-manage-index-checkbox-1"
           />
         </Box>
       </Td>
@@ -204,14 +205,20 @@ function PermissionManage({
 
   return (
     <>
-      <Flex justify={'space-between'} align={'center'} pb={'1rem'}>
+      <Flex
+        justify={'space-between'}
+        align={'center'}
+        pb={'1rem'}
+        data-testid="account-team-permission-manage-index-flex-1"
+      >
         {Tabs}
-        <Box ml="auto">
+        <Box ml="auto" data-testid="account-team-permission-manage-index-box-2">
           <SearchInput
             placeholder={t('user:search_group_org_user')}
             w="200px"
             value={searchKey}
             onChange={(e) => setSearchKey(e.target.value)}
+            data-testid="account-team-permission-manage-index-search-1"
           />
         </Box>
         {userInfo?.team.permission.hasManagePer && (
@@ -221,92 +228,187 @@ function PermissionManage({
             borderRadius={'md'}
             ml={3}
             onClick={onOpenAddMember}
+            data-testid="account-team-permission-manage-index-open-add-member-btn"
           >
             {t('account_team:manage_per')}
           </Button>
         )}
       </Flex>
-      <MyBox isLoading={addLoading || deleteLoading}>
-        <TableContainer fontSize={'sm'}>
-          <Table>
-            <Thead>
-              <Tr bg={'white !important'}>
-                <Th bg="myGray.100" borderLeftRadius="md" maxW={'150px'}>
+      <MyBox
+        isLoading={addLoading || deleteLoading}
+        data-testid="account-team-permission-manage-index-box-1-1"
+      >
+        <TableContainer
+          fontSize={'sm'}
+          data-testid="account-team-permission-manage-index-table-container-1"
+        >
+          <Table data-testid="account-team-permission-manage-index-table-1">
+            <Thead data-testid="account-team-permission-manage-index-thead-1">
+              <Tr bg={'white !important'} data-testid="account-team-permission-manage-index-tr-1">
+                <Th
+                  bg="myGray.100"
+                  borderLeftRadius="md"
+                  maxW={'150px'}
+                  data-testid="account-team-permission-manage-index-th-1"
+                >
                   {`${t('user:team.group.members')}/${t('user:team.org.org')}/${t('user:team.group.group')}`}
-                  <QuestionTip ml="1" label={t('user:team.group.permission_tip')} />
+                  <QuestionTip
+                    ml="1"
+                    label={t('user:team.group.permission_tip')}
+                    data-testid="account-team-permission-manage-index-question-tip-1"
+                  />
                 </Th>
-                <Th bg="myGray.100">
-                  <Box mx="auto" w="fit-content">
+                <Th bg="myGray.100" data-testid="account-team-permission-manage-index-th-2">
+                  <Box
+                    mx="auto"
+                    w="fit-content"
+                    data-testid="account-team-permission-manage-index-box-3"
+                  >
                     {t('account_team:permission_appCreate')}
-                    <QuestionTip ml="1" label={t('account_team:permission_appCreate_tip')} />
+                    <QuestionTip
+                      ml="1"
+                      label={t('account_team:permission_appCreate_tip')}
+                      data-testid="account-team-permission-manage-index-question-tip-2"
+                    />
                   </Box>
                 </Th>
-                <Th bg="myGray.100">
-                  <Box mx="auto" w="fit-content">
+                <Th bg="myGray.100" data-testid="account-team-permission-manage-index-th-3">
+                  <Box
+                    mx="auto"
+                    w="fit-content"
+                    data-testid="account-team-permission-manage-index-box-4"
+                  >
                     {t('account_team:permission_modelCreate')}
-                    <QuestionTip ml="1" label={t('account_team:permission_modelCreate_tip')} />
+                    <QuestionTip
+                      ml="1"
+                      label={t('account_team:permission_modelCreate_tip')}
+                      data-testid="account-team-permission-manage-index-question-tip-3"
+                    />
                   </Box>
                 </Th>
-                <Th bg="myGray.100">
-                  <Box mx="auto" w="fit-content">
+                <Th bg="myGray.100" data-testid="account-team-permission-manage-index-th-4">
+                  <Box
+                    mx="auto"
+                    w="fit-content"
+                    data-testid="account-team-permission-manage-index-box-5"
+                  >
                     {t('account_team:permission_skillCreate')}
-                    <QuestionTip ml="1" label={t('account_team:permission_skillCreate_Tip')} />
+                    <QuestionTip
+                      ml="1"
+                      label={t('account_team:permission_skillCreate_Tip')}
+                      data-testid="account-team-permission-manage-index-question-tip-4"
+                    />
                   </Box>
                 </Th>
-                <Th bg="myGray.100">
-                  <Box mx="auto" w="fit-content">
+                <Th bg="myGray.100" data-testid="account-team-permission-manage-index-th-5">
+                  <Box
+                    mx="auto"
+                    w="fit-content"
+                    data-testid="account-team-permission-manage-index-box-6"
+                  >
                     {t('account_team:permission_datasetCreate')}
-                    <QuestionTip ml="1" label={t('account_team:permission_datasetCreate_Tip')} />
+                    <QuestionTip
+                      ml="1"
+                      label={t('account_team:permission_datasetCreate_Tip')}
+                      data-testid="account-team-permission-manage-index-question-tip-5"
+                    />
                   </Box>
                 </Th>
-                <Th bg="myGray.100">
-                  <Box mx="auto" w="fit-content">
+                <Th bg="myGray.100" data-testid="account-team-permission-manage-index-th-6">
+                  <Box
+                    mx="auto"
+                    w="fit-content"
+                    data-testid="account-team-permission-manage-index-box-7"
+                  >
                     {t('account_team:permission_apikeyCreate')}
-                    <QuestionTip ml="1" label={t('account_team:permission_apikeyCreate_Tip')} />
+                    <QuestionTip
+                      ml="1"
+                      label={t('account_team:permission_apikeyCreate_Tip')}
+                      data-testid="account-team-permission-manage-index-question-tip-6"
+                    />
                   </Box>
                 </Th>
                 {feConfigs?.show_evaluation && (
-                  <Th bg="myGray.100">
-                    <Box mx="auto" w="fit-content">
+                  <Th bg="myGray.100" data-testid="account-team-permission-manage-index-th-7">
+                    <Box
+                      mx="auto"
+                      w="fit-content"
+                      data-testid="account-team-permission-manage-index-box-8"
+                    >
                       {t('account_team:permission_evaluationCreate')}
                       <QuestionTip
                         ml="1"
                         label={t('account_team:permission_evaluationCreate_Tip')}
+                        data-testid="account-team-permission-manage-index-question-tip-7"
                       />
                     </Box>
                   </Th>
                 )}
-                <Th bg="myGray.100">
-                  <Box mx="auto" w="fit-content">
+                <Th bg="myGray.100" data-testid="account-team-permission-manage-index-th-8">
+                  <Box
+                    mx="auto"
+                    w="fit-content"
+                    data-testid="account-team-permission-manage-index-box-9"
+                  >
                     {t('account_team:permission_manage')}
-                    <QuestionTip ml="1" label={t('account_team:permission_manage_tip')} />
+                    <QuestionTip
+                      ml="1"
+                      label={t('account_team:permission_manage_tip')}
+                      data-testid="account-team-permission-manage-index-question-tip-8"
+                    />
                   </Box>
                 </Th>
-                <Th bg="myGray.100" borderRightRadius="md">
-                  <Box mx="auto" w="fit-content">
+                <Th
+                  bg="myGray.100"
+                  borderRightRadius="md"
+                  data-testid="account-team-permission-manage-index-th-9"
+                >
+                  <Box
+                    mx="auto"
+                    w="fit-content"
+                    data-testid="account-team-permission-manage-index-box-10"
+                  >
                     {t('common:Action')}
                   </Box>
                 </Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="account-team-permission-manage-index-tbody-1">
               <>
-                <Tr userSelect={'none'}>
-                  <HStack pl={3} pt={3} pb={isExpandMember && !!tmbList.length ? 0 : 3}>
+                <Tr userSelect={'none'} data-testid="account-team-permission-manage-index-tr-2">
+                  <HStack
+                    pl={3}
+                    pt={3}
+                    pb={isExpandMember && !!tmbList.length ? 0 : 3}
+                    data-testid="account-team-permission-manage-index-hstack-1"
+                  >
                     <MyIconButton
                       icon={isExpandMember ? 'common/downArrowFill' : 'common/rightArrowFill'}
                       onClick={setExpandMember.toggle}
+                      data-testid="account-team-permission-manage-index-set-expand-member-ic"
                     />
-                    <Box color={'myGray.900'}>{t('user:team.group.members')}</Box>
+                    <Box
+                      color={'myGray.900'}
+                      data-testid="account-team-permission-manage-index-box-11"
+                    >
+                      {t('user:team.group.members')}
+                    </Box>
                   </HStack>
                 </Tr>
                 {isExpandMember &&
                   tmbList.map((member) => (
-                    <Tr key={member.tmbId}>
-                      <Td pl={10}>
-                        <HStack>
-                          <Avatar src={member.avatar} w="1.5rem" borderRadius={'50%'} />
-                          <Box>{member.name}</Box>
+                    <Tr key={member.tmbId} data-testid="account-team-permission-manage-index-tr-3">
+                      <Td pl={10} data-testid="account-team-permission-manage-index-td-2">
+                        <HStack data-testid="account-team-permission-manage-index-hstack-2">
+                          <Avatar
+                            src={member.avatar}
+                            w="1.5rem"
+                            borderRadius={'50%'}
+                            data-testid="account-team-permission-manage-index-avatar-1"
+                          />
+                          <Box data-testid="account-team-permission-manage-index-box-12">
+                            {member.name}
+                          </Box>
                         </HStack>
                       </Td>
                       <PermissionCheckBox
@@ -314,30 +416,35 @@ function PermissionManage({
                         role={TeamAppCreateRoleVal}
                         clbPer={member.permission}
                         id={member.tmbId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-1"
                       />
                       <PermissionCheckBox
                         isDisabled={member.permission.hasManagePer && !userInfo?.permission.isOwner}
                         role={TeamModelCreateRoleVal}
                         clbPer={member.permission}
                         id={member.tmbId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-2"
                       />
                       <PermissionCheckBox
                         isDisabled={member.permission.hasManagePer && !userInfo?.permission.isOwner}
                         role={TeamSkillCreateRoleVal}
                         clbPer={member.permission}
                         id={member.tmbId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-3"
                       />
                       <PermissionCheckBox
                         isDisabled={member.permission.hasManagePer && !userInfo?.permission.isOwner}
                         role={TeamDatasetCreateRoleVal}
                         clbPer={member.permission}
                         id={member.tmbId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-4"
                       />
                       <PermissionCheckBox
                         isDisabled={member.permission.hasManagePer && !userInfo?.permission.isOwner}
                         role={TeamApikeyCreateRoleVal}
                         clbPer={member.permission}
                         id={member.tmbId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-5"
                       />
                       {feConfigs?.show_evaluation && (
                         <PermissionCheckBox
@@ -345,6 +452,7 @@ function PermissionManage({
                           role={TeamEvaluationCreateRoleVal}
                           clbPer={member.permission}
                           id={member.tmbId!}
+                          data-testid="account-team-permission-manage-index-perm-checkbox-6"
                         />
                       )}
                       <PermissionCheckBox
@@ -352,16 +460,22 @@ function PermissionManage({
                         role={TeamManageRoleVal}
                         clbPer={member.permission}
                         id={member.tmbId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-7"
                       />
-                      <Td>
+                      <Td data-testid="account-team-permission-manage-index-td-3">
                         {hasDeletePer(member.permission) &&
                           userInfo?.team.tmbId !== member.tmbId && (
-                            <Box mx="auto" w="fit-content">
+                            <Box
+                              mx="auto"
+                              w="fit-content"
+                              data-testid="account-team-permission-manage-index-box-13"
+                            >
                               <MyIconButton
                                 icon="common/trash"
                                 onClick={() =>
                                   onDeleteMemberPermission({ tmbId: String(member.tmbId) })
                                 }
+                                data-testid="account-team-permission-manage-index-commontrash-icon-btn"
                               />
                             </Box>
                           )}
@@ -370,51 +484,72 @@ function PermissionManage({
                   ))}
               </>
               <>
-                <Tr borderBottom={'1px solid'} borderColor={'myGray.200'} />
-                <Tr userSelect={'none'}>
-                  <HStack pl={3} pt={3} pb={isExpandOrg && !!orgList.length ? 0 : 3}>
+                <Tr
+                  borderBottom={'1px solid'}
+                  borderColor={'myGray.200'}
+                  data-testid="account-team-permission-manage-index-tr-4"
+                />
+                <Tr userSelect={'none'} data-testid="account-team-permission-manage-index-tr-5">
+                  <HStack
+                    pl={3}
+                    pt={3}
+                    pb={isExpandOrg && !!orgList.length ? 0 : 3}
+                    data-testid="account-team-permission-manage-index-hstack-3"
+                  >
                     <MyIconButton
                       icon={isExpandOrg ? 'common/downArrowFill' : 'common/rightArrowFill'}
                       onClick={setExpandOrg.toggle}
+                      data-testid="account-team-permission-manage-index-set-expand-org-icon-"
                     />
-                    <Text>{t('user:team.org.org')}</Text>
+                    <Text data-testid="account-team-permission-manage-index-text-1">
+                      {t('user:team.org.org')}
+                    </Text>
                   </HStack>
                 </Tr>
                 {isExpandOrg &&
                   orgList.map((org) => (
-                    <Tr key={org.orgId}>
-                      <Td pl={10}>
-                        <MemberTag name={org.name} avatar={org.avatar} />
+                    <Tr key={org.orgId} data-testid="account-team-permission-manage-index-tr-6">
+                      <Td pl={10} data-testid="account-team-permission-manage-index-td-4">
+                        <MemberTag
+                          name={org.name}
+                          avatar={org.avatar}
+                          data-testid="account-team-permission-manage-index-membertag-el-1"
+                        />
                       </Td>
                       <PermissionCheckBox
                         isDisabled={org.permission.isOwner || !userManage}
                         role={TeamAppCreatePermissionVal}
                         clbPer={org.permission}
                         id={org.orgId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-8"
                       />
                       <PermissionCheckBox
                         isDisabled={org.permission.isOwner || !userManage}
                         role={TeamModelCreatePermissionVal}
                         clbPer={org.permission}
                         id={org.orgId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-9"
                       />
                       <PermissionCheckBox
                         isDisabled={org.permission.isOwner || !userManage}
                         role={TeamSkillCreatePermissionVal}
                         clbPer={org.permission}
                         id={org.orgId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-10"
                       />
                       <PermissionCheckBox
                         isDisabled={org.permission.isOwner || !userManage}
                         role={TeamDatasetCreatePermissionVal}
                         clbPer={org.permission}
                         id={org.orgId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-11"
                       />
                       <PermissionCheckBox
                         isDisabled={org.permission.isOwner || !userManage}
                         role={TeamApikeyCreatePermissionVal}
                         clbPer={org.permission}
                         id={org.orgId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-12"
                       />
                       {feConfigs?.show_evaluation && (
                         <PermissionCheckBox
@@ -422,6 +557,7 @@ function PermissionManage({
                           role={TeamEvaluationCreatePermissionVal}
                           clbPer={org.permission}
                           id={org.orgId!}
+                          data-testid="account-team-permission-manage-index-perm-checkbox-13"
                         />
                       )}
                       <PermissionCheckBox
@@ -429,13 +565,19 @@ function PermissionManage({
                         role={TeamManagePermissionVal}
                         clbPer={org.permission}
                         id={org.orgId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-14"
                       />
-                      <Td>
+                      <Td data-testid="account-team-permission-manage-index-td-5">
                         {hasDeletePer(org.permission) && (
-                          <Box mx="auto" w="fit-content">
+                          <Box
+                            mx="auto"
+                            w="fit-content"
+                            data-testid="account-team-permission-manage-index-box-14"
+                          >
                             <MyIconButton
                               icon="common/trash"
                               onClick={() => onDeleteMemberPermission({ orgId: org.orgId! })}
+                              data-testid="account-team-permission-manage-index-commontrash-icon-btn-1"
                             />
                           </Box>
                         )}
@@ -445,20 +587,32 @@ function PermissionManage({
               </>
 
               <>
-                <Tr borderBottom={'1px solid'} borderColor={'myGray.200'} />
-                <Tr userSelect={'none'}>
-                  <HStack pl={3} pt={3} pb={isExpandGroup && !!groupList.length ? 0 : 3}>
+                <Tr
+                  borderBottom={'1px solid'}
+                  borderColor={'myGray.200'}
+                  data-testid="account-team-permission-manage-index-tr-7"
+                />
+                <Tr userSelect={'none'} data-testid="account-team-permission-manage-index-tr-8">
+                  <HStack
+                    pl={3}
+                    pt={3}
+                    pb={isExpandGroup && !!groupList.length ? 0 : 3}
+                    data-testid="account-team-permission-manage-index-hstack-4"
+                  >
                     <MyIconButton
                       icon={isExpandGroup ? 'common/downArrowFill' : 'common/rightArrowFill'}
                       onClick={setExpandGroup.toggle}
+                      data-testid="account-team-permission-manage-index-set-expand-group-ico"
                     />
-                    <Text>{t('user:team.group.group')}</Text>
+                    <Text data-testid="account-team-permission-manage-index-text-2">
+                      {t('user:team.group.group')}
+                    </Text>
                   </HStack>
                 </Tr>
                 {isExpandGroup &&
                   groupList.map((group) => (
-                    <Tr key={group.groupId}>
-                      <Td pl={10}>
+                    <Tr key={group.groupId} data-testid="account-team-permission-manage-index-tr-9">
+                      <Td pl={10} data-testid="account-team-permission-manage-index-td-6">
                         <MemberTag
                           name={
                             group.name === DefaultGroupName
@@ -466,6 +620,7 @@ function PermissionManage({
                               : group.name
                           }
                           avatar={group.avatar}
+                          data-testid="account-team-permission-manage-index-membertag-el-2"
                         />
                       </Td>
                       <PermissionCheckBox
@@ -473,30 +628,35 @@ function PermissionManage({
                         role={TeamAppCreatePermissionVal}
                         clbPer={group.permission}
                         id={group.groupId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-15"
                       />
                       <PermissionCheckBox
                         isDisabled={group.permission.isOwner || !userManage}
                         role={TeamModelCreatePermissionVal}
                         clbPer={group.permission}
                         id={group.groupId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-16"
                       />
                       <PermissionCheckBox
                         isDisabled={group.permission.isOwner || !userManage}
                         role={TeamSkillCreatePermissionVal}
                         clbPer={group.permission}
                         id={group.groupId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-17"
                       />
                       <PermissionCheckBox
                         isDisabled={group.permission.isOwner || !userManage}
                         role={TeamDatasetCreatePermissionVal}
                         clbPer={group.permission}
                         id={group.groupId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-18"
                       />
                       <PermissionCheckBox
                         isDisabled={group.permission.isOwner || !userManage}
                         role={TeamApikeyCreatePermissionVal}
                         clbPer={group.permission}
                         id={group.groupId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-19"
                       />
                       {feConfigs?.show_evaluation && (
                         <PermissionCheckBox
@@ -504,6 +664,7 @@ function PermissionManage({
                           role={TeamEvaluationCreatePermissionVal}
                           clbPer={group.permission}
                           id={group.groupId!}
+                          data-testid="account-team-permission-manage-index-perm-checkbox-20"
                         />
                       )}
                       <PermissionCheckBox
@@ -511,13 +672,19 @@ function PermissionManage({
                         role={TeamManagePermissionVal}
                         clbPer={group.permission}
                         id={group.groupId!}
+                        data-testid="account-team-permission-manage-index-perm-checkbox-21"
                       />
-                      <Td>
+                      <Td data-testid="account-team-permission-manage-index-td-7">
                         {hasDeletePer(group.permission) && (
-                          <Box mx="auto" w="fit-content">
+                          <Box
+                            mx="auto"
+                            w="fit-content"
+                            data-testid="account-team-permission-manage-index-box-15"
+                          >
                             <MyIconButton
                               icon="common/trash"
                               onClick={() => onDeleteMemberPermission({ groupId: group.groupId! })}
+                              data-testid="account-team-permission-manage-index-commontrash-icon-btn-2"
                             />
                           </Box>
                         )}
@@ -546,9 +713,14 @@ export const Render = ({ Tabs }: { Tabs: React.ReactNode }) => {
       onDelOneCollaborator={deleteMemberPermission}
       refreshDeps={[userInfo?.team.teamId]}
       addPermissionOnly={true}
+      data-testid="account-team-permission-manage-index-collaboratorcontextp"
     >
       {({ onOpenManageModal }) => (
-        <PermissionManage Tabs={Tabs} onOpenAddMember={onOpenManageModal} />
+        <PermissionManage
+          Tabs={Tabs}
+          onOpenAddMember={onOpenManageModal}
+          data-testid="account-team-permission-manage-index-permissionmanage-el-"
+        />
       )}
     </CollaboratorContextProvider>
   ) : null;

@@ -56,10 +56,25 @@ const LabelAndFormRender = ({
   const { control } = props.form;
 
   return (
-    <Box _notLast={{ mb: 4 }}>
-      <Flex alignItems={'center'} mb={1}>
-        {typeof label === 'string' ? <FormLabel required={required}>{t(label)}</FormLabel> : label}
-        {description && <QuestionTip ml={1} label={description} />}
+    <Box _notLast={{ mb: 4 }} data-testid="core-app-form-render-label-and-form-box-1">
+      <Flex alignItems={'center'} mb={1} data-testid="core-app-form-render-label-and-form-flex-1">
+        {typeof label === 'string' ? (
+          <FormLabel
+            required={required}
+            data-testid="core-app-form-render-label-and-form-form-label-1"
+          >
+            {t(label)}
+          </FormLabel>
+        ) : (
+          label
+        )}
+        {description && (
+          <QuestionTip
+            ml={1}
+            label={description}
+            data-testid="core-app-form-render-label-and-form-question-tip-1"
+          />
+        )}
       </Flex>
 
       <Controller
@@ -100,7 +115,10 @@ const LabelAndFormRender = ({
         }}
         render={({ field: { onChange, value }, fieldState: { error } }) => {
           return (
-            <FormControl isInvalid={!!error}>
+            <FormControl
+              isInvalid={!!error}
+              data-testid="core-app-form-render-label-and-form-form-control-1"
+            >
               <InputRender
                 inputType={inputType}
                 isRichText={false}
@@ -109,8 +127,13 @@ const LabelAndFormRender = ({
                 placeholder={placeholder}
                 isInvalid={!!error}
                 {...props}
+                data-testid="core-app-form-render-label-and-form-inputrender-input-1"
               />
-              {error && <FormErrorMessage>{error.message}</FormErrorMessage>}
+              {error && (
+                <FormErrorMessage data-testid="core-app-form-render-label-and-form-form-error-1">
+                  {error.message}
+                </FormErrorMessage>
+              )}
             </FormControl>
           );
         }}

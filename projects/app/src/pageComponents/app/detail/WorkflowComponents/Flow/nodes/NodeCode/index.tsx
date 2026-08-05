@@ -73,8 +73,13 @@ const NodeCode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
     return {
       [NodeInputKeyEnum.code]: (item: FlowNodeInputItemType) => {
         return (
-          <Box mt={-4}>
-            <Flex mb={2} alignItems={'center'} className="nodrag">
+          <Box mt={-4} data-testid="app-detail-workflow-components-flow-nodes-node-code-index-bo">
+            <Flex
+              mb={2}
+              alignItems={'center'}
+              className="nodrag"
+              data-testid="app-detail-workflow-components-flow-nodes-node-code-index-fl"
+            >
               <MySelect<SandboxCodeTypeEnum>
                 fontSize="xs"
                 size="sm"
@@ -108,8 +113,16 @@ const NodeCode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               />
 
               {!!packages && (
-                <MyTooltip label={packageText}>
-                  <Box ml={2} fontSize={'sm'} color={'primary.500'}>
+                <MyTooltip
+                  label={packageText}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-code-index-to"
+                >
+                  <Box
+                    ml={2}
+                    fontSize={'sm'}
+                    color={'primary.500'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-code-ind-2"
+                  >
                     {t('workflow:code_allow_packages')}
                   </Box>
                 </MyTooltip>
@@ -117,7 +130,14 @@ const NodeCode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
 
               <PopoverConfirm
                 Trigger={
-                  <Box cursor={'pointer'} color={'primary.500'} fontSize={'xs'} ml="auto" mr={2}>
+                  <Box
+                    cursor={'pointer'}
+                    color={'primary.500'}
+                    fontSize={'xs'}
+                    ml="auto"
+                    mr={2}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-code-ind-3"
+                  >
                     {t('workflow:code.Reset template')}
                   </Box>
                 }
@@ -138,7 +158,10 @@ const NodeCode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               />
             </Flex>
             {presentationMode ? (
-              <Box h={'200px'} />
+              <Box
+                h={'200px'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-code-ind-4"
+              />
             ) : (
               <CodeEditor
                 bg={'white'}
@@ -153,6 +176,7 @@ const NodeCode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                   });
                 }}
                 language={codeType.value}
+                data-testid="app-detail-workflow-components-flow-nodes-node-code-index-co"
               />
             )}
           </Box>
@@ -176,7 +200,15 @@ const NodeCode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
         trigger={
           <Button
             variant={'grayGhost'}
-            leftIcon={<MyIcon name={'codeCopilot'} w={'16px'} h={'16px'} mr={-1} />}
+            leftIcon={
+              <MyIcon
+                name={'codeCopilot'}
+                w={'16px'}
+                h={'16px'}
+                mr={-1}
+                data-testid="app-detail-workflow-components-flow-nodes-node-code-index-ic"
+              />
+            }
             size={'xs'}
             px={1}
           >
@@ -188,26 +220,56 @@ const NodeCode = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   }, [t, nodeId, inputs, outputs]);
 
   return (
-    <NodeCard minW={'400px'} selected={selected} rtDoms={rtDoms} {...data}>
+    <NodeCard
+      minW={'400px'}
+      selected={selected}
+      rtDoms={rtDoms}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-code-index-no"
+    >
       {isTool && (
-        <Container>
-          <RenderToolInput nodeId={nodeId} inputs={inputs} />
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-code-ind-5">
+          <RenderToolInput
+            nodeId={nodeId}
+            inputs={inputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-code-index-re"
+          />
         </Container>
       )}
-      <Container>
-        <IOTitle text={t('common:Input')} mb={-1} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-code-ind-8">
+        <IOTitle
+          text={t('common:Input')}
+          mb={-1}
+          data-testid="app-detail-workflow-components-flow-nodes-node-code-index-io"
+        />
         <RenderInput
           nodeId={nodeId}
           flowInputList={commonInputs}
           CustomComponent={CustomComponent}
+          data-testid="app-detail-workflow-components-flow-nodes-node-code-ind-6"
         />
       </Container>
-      <Container>
-        <IOTitle text={t('common:Output')} nodeId={nodeId} catchError={catchError} />
-        <RenderOutput nodeId={nodeId} flowOutputList={successOutputs} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-code-ind-10">
+        <IOTitle
+          text={t('common:Output')}
+          nodeId={nodeId}
+          catchError={catchError}
+          data-testid="app-detail-workflow-components-flow-nodes-node-code-ind-7"
+        />
+        <RenderOutput
+          nodeId={nodeId}
+          flowOutputList={successOutputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-code-ind-9"
+        />
       </Container>
-      {catchError && <CatchError nodeId={nodeId} errorOutputs={errorOutputs} />}
-      <SwitchLangConfirm />
+      {catchError && (
+        <CatchError
+          nodeId={nodeId}
+          errorOutputs={errorOutputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-code-index-ca"
+        />
+      )}
+      <SwitchLangConfirm data-testid="app-detail-workflow-components-flow-nodes-node-code-index-sw" />
     </NodeCard>
   );
 };

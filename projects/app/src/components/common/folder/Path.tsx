@@ -62,7 +62,7 @@ const FolderPath = (props: {
       const middlePaths = concatPaths.slice(1, -2);
 
       return (
-        <Flex alignItems={'center'} key={index}>
+        <Flex alignItems={'center'} key={index} data-testid="common-folder-path-flex-1">
           <MyMenu
             Button={
               <Box
@@ -77,8 +77,14 @@ const FolderPath = (props: {
                 _hover={{
                   bg: 'myGray.200'
                 }}
+                data-testid="common-folder-path-box-1"
               >
-                <MyIcon name={'common/ellipsis'} color={'myGray.500'} width={'12px'} />
+                <MyIcon
+                  name={'common/ellipsis'}
+                  color={'myGray.500'}
+                  width={'12px'}
+                  data-testid="common-folder-path-icon-1"
+                />
               </Box>
             }
             trigger={'hover'}
@@ -87,7 +93,12 @@ const FolderPath = (props: {
               {
                 children: middlePaths.map((pathItem) => ({
                   label: (
-                    <Box overflow={'hidden'} textOverflow={'ellipsis'} whiteSpace={'nowrap'}>
+                    <Box
+                      overflow={'hidden'}
+                      textOverflow={'ellipsis'}
+                      whiteSpace={'nowrap'}
+                      data-testid="common-folder-path-box-2"
+                    >
                       {pathItem.parentName}
                     </Box>
                   ),
@@ -97,7 +108,13 @@ const FolderPath = (props: {
               }
             ]}
           />
-          <MyIcon name={'common/line'} color={'myGray.500'} mx={1} width={'5px'} />
+          <MyIcon
+            name={'common/line'}
+            color={'myGray.500'}
+            mx={1}
+            width={'5px'}
+            data-testid="common-folder-path-icon-2"
+          />
         </Flex>
       );
     }
@@ -140,11 +157,17 @@ const FolderPath = (props: {
                 ...clickStyles
               })}
         {...(isLast && !forbidLastClick && clickStyles)}
+        data-testid="common-folder-path-box-3"
       >
         {index === 0 && showReturnIcon ? (
-          <Flex alignItems={'center'} gap={'4px'}>
-            <MyIcon name={'common/backLight'} w={'14px'} flexShrink={0} />
-            <Box>{displayName}</Box>
+          <Flex alignItems={'center'} gap={'4px'} data-testid="common-folder-path-flex-2">
+            <MyIcon
+              name={'common/backLight'}
+              w={'14px'}
+              flexShrink={0}
+              data-testid="common-folder-path-icon-3"
+            />
+            <Box data-testid="common-folder-path-box-4">{displayName}</Box>
           </Flex>
         ) : (
           displayName
@@ -157,9 +180,24 @@ const FolderPath = (props: {
         key={item.parentId || index}
         alignItems={'center'}
         {...(isLast ? { flex: 1, minW: 0, overflow: 'hidden' } : { flexShrink: 0 })}
+        data-testid="common-folder-path-flex-3"
       >
-        {shouldTruncate ? <MyTooltip label={item.parentName}>{pathBox}</MyTooltip> : pathBox}
-        {!isLast && <MyIcon name={'common/line'} color={'myGray.500'} mx={1} width={'5px'} />}
+        {shouldTruncate ? (
+          <MyTooltip label={item.parentName} data-testid="common-folder-path-tooltip-1">
+            {pathBox}
+          </MyTooltip>
+        ) : (
+          pathBox
+        )}
+        {!isLast && (
+          <MyIcon
+            name={'common/line'}
+            color={'myGray.500'}
+            mx={1}
+            width={'5px'}
+            data-testid="common-folder-path-icon-4"
+          />
+        )}
       </Flex>
     );
   };
@@ -167,7 +205,7 @@ const FolderPath = (props: {
   return paths.length === 0 && !!FirstPathDom ? (
     <>{FirstPathDom}</>
   ) : (
-    <Flex flex={1} minW={0} overflow={'hidden'}>
+    <Flex flex={1} minW={0} overflow={'hidden'} data-testid="common-folder-path-flex-4">
       {displayPaths.map((item, index) => renderPathItem(item, index))}
     </Flex>
   );

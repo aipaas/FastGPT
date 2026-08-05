@@ -62,9 +62,10 @@ const SettingLLMModel = ({ defaultData, onChange, ...props }: AIChatSettingsModa
         }
       })}
       position={'relative'}
+      data-testid="core-ai-setting-llmmodel-index-box-1"
     >
-      <HStack spacing={1}>
-        <Box flex={'1 0 0'}>
+      <HStack spacing={1} data-testid="core-ai-setting-llmmodel-index-hstack-1">
+        <Box flex={'1 0 0'} data-testid="core-ai-setting-llmmodel-index-box-2">
           <AIModelSelector
             {...props}
             w={'100%'}
@@ -79,15 +80,26 @@ const SettingLLMModel = ({ defaultData, onChange, ...props }: AIChatSettingsModa
                 modelId: e
               });
             }}
+            data-testid="core-ai-setting-llmmodel-index-model-selector-1"
           />
         </Box>
-        <MyTooltip label={t('app:config_ai_model_params')}>
+        <MyTooltip
+          label={t('app:config_ai_model_params')}
+          data-testid="core-ai-setting-llmmodel-index-tooltip-1"
+        >
           <IconButton
             variant={'transparentBase'}
-            icon={<MyIcon name="common/settingLight" w={'1.2rem'} />}
+            icon={
+              <MyIcon
+                name="common/settingLight"
+                w={'1.2rem'}
+                data-testid="core-ai-setting-llmmodel-index-commonsetting-light-icon"
+              />
+            }
             aria-label={''}
             size={'mdSquare'}
             onClick={onOpenAIChatSetting}
+            data-testid="core-ai-setting-llmmodel-index-open-aichat-setting-icon-b"
           />
         </MyTooltip>
       </HStack>
@@ -101,6 +113,7 @@ const SettingLLMModel = ({ defaultData, onChange, ...props }: AIChatSettingsModa
           defaultData={defaultData}
           llmModels={modelList}
           {...props}
+          data-testid="core-ai-setting-llmmodel-index-aisettingmodal-modal-1"
         />
       )}
     </Box>

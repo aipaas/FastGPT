@@ -189,37 +189,73 @@ const FormLayout = ({ children, setPageType, pageType }: Props) => {
   ]);
 
   return (
-    <Flex flexDirection={'column'} h={'100%'}>
-      <Flex alignItems={'center'} justifyContent={'center'}>
-        <Flex flexDirection={'column'} alignItems={'center'} gap={8}>
-          <MyImage src={logoSrc} w={['36px', '48px']} alt={'icon'} />
-          <Box fontSize={['lg', 'xl']} fontWeight={'bold'} color={'myGray.900'}>
+    <Flex flexDirection={'column'} h={'100%'} data-testid="login-login-form-form-layout-flex-1">
+      <Flex
+        alignItems={'center'}
+        justifyContent={'center'}
+        data-testid="login-login-form-form-layout-flex-2"
+      >
+        <Flex
+          flexDirection={'column'}
+          alignItems={'center'}
+          gap={8}
+          data-testid="login-login-form-form-layout-flex-3"
+        >
+          <MyImage
+            src={logoSrc}
+            w={['36px', '48px']}
+            alt={'icon'}
+            data-testid="login-login-form-form-layout-image-1"
+          />
+          <Box
+            fontSize={['lg', 'xl']}
+            fontWeight={'bold'}
+            color={'myGray.900'}
+            data-testid="login-login-form-form-layout-box-1"
+          >
             {feConfigs?.systemTitle || t('sangfor:support.user.login.fastgpt_sxf_com')}
           </Box>
         </Flex>
-        {/* {!isPc && <I18nLngSelector />} */}
+        {/* {!isPc && <I18nLngSelector  data-testid="login-login-form-form-layout-i18nlngselector-select-1"/>} */}
       </Flex>
       {children}
       {show_oauth && (
-        <Box mt={8}>
-          <Box flex={1} />
-          <Box position={'relative'}>
-            <Box h={'1px'} bg={'myGray.250'} />
-            <AbsoluteCenter bg={'white'} px={3} color={'myGray.500'} fontSize={'mini'}>
+        <Box mt={8} data-testid="login-login-form-form-layout-box-2">
+          <Box flex={1} data-testid="login-login-form-form-layout-box-3" />
+          <Box position={'relative'} data-testid="login-login-form-form-layout-box-4">
+            <Box h={'1px'} bg={'myGray.250'} data-testid="login-login-form-form-layout-box-5" />
+            <AbsoluteCenter
+              bg={'white'}
+              px={3}
+              color={'myGray.500'}
+              fontSize={'mini'}
+              data-testid="login-login-form-form-layout-abs-center-1"
+            >
               or
             </AbsoluteCenter>
           </Box>
-          <Box mt={4}>
+          <Box mt={4} data-testid="login-login-form-form-layout-box-6">
             {oAuthList.map((item) => (
-              <Box key={item.provider} _notFirst={{ mt: 4 }}>
+              <Box
+                key={item.provider}
+                _notFirst={{ mt: 4 }}
+                data-testid="login-login-form-form-layout-box-7"
+              >
                 <Button
                   variant={'whitePrimary'}
                   w={'100%'}
                   h={'40px'}
                   borderRadius={'sm'}
                   fontWeight={'medium'}
-                  leftIcon={<Avatar src={item.icon as any} w={'20px'} />}
+                  leftIcon={
+                    <Avatar
+                      src={item.icon as any}
+                      w={'20px'}
+                      data-testid="login-login-form-form-layout-avatar-1"
+                    />
+                  }
                   onClick={() => onClickOauth(item)}
+                  data-testid="login-login-form-form-layout-btn-1"
                 >
                   {item.label}
                 </Button>

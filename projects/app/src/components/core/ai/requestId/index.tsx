@@ -49,7 +49,13 @@ export const RequestIdDetailModal = ({ onClose, requestId }: RequestIdDetailModa
       isOpen
       onClose={onClose}
       title={
-        <Box fontSize={'20px'} lineHeight={'26px'} letterSpacing={'0.15px'} fontWeight={500}>
+        <Box
+          fontSize={'20px'}
+          lineHeight={'26px'}
+          letterSpacing={'0.15px'}
+          fontWeight={500}
+          data-testid="core-ai-request-id-index-box-1"
+        >
           {t('chat:llm_request_detail')}
         </Box>
       }
@@ -61,16 +67,24 @@ export const RequestIdDetailModal = ({ onClose, requestId }: RequestIdDetailModa
       px={0}
       py={8}
       headerPx={'32px'}
+      data-testid="core-ai-request-id-index-modal-1"
     >
       {record && (
-        <Flex height={'100%'} mx={'32px'} gap={4}>
-          <Flex flex={1} flexDirection={'column'} gap={2} minW={0}>
+        <Flex height={'100%'} mx={'32px'} gap={4} data-testid="core-ai-request-id-index-flex-1">
+          <Flex
+            flex={1}
+            flexDirection={'column'}
+            gap={2}
+            minW={0}
+            data-testid="core-ai-request-id-index-flex-2"
+          >
             <Box
               fontSize={'12px'}
               lineHeight={'16px'}
               fontWeight={500}
               color={'myGray.900'}
               letterSpacing={'0.5px'}
+              data-testid="core-ai-request-id-index-box-2"
             >
               {t('chat:request_body')}
             </Box>
@@ -82,6 +96,7 @@ export const RequestIdDetailModal = ({ onClose, requestId }: RequestIdDetailModa
               borderColor={'myGray.200'}
               borderRadius={'8px'}
               overflow={'hidden'}
+              data-testid="core-ai-request-id-index-box-3"
             >
               <CodeEditor
                 value={formatJson(record.body)}
@@ -93,17 +108,25 @@ export const RequestIdDetailModal = ({ onClose, requestId }: RequestIdDetailModa
                   scrollBeyondLastLine: false
                 }}
                 h={'100%'}
+                data-testid="core-ai-request-id-index-codeeditor-editor-1"
               />
             </Box>
           </Flex>
 
-          <Flex flex={1} flexDirection={'column'} gap={2} minW={0}>
+          <Flex
+            flex={1}
+            flexDirection={'column'}
+            gap={2}
+            minW={0}
+            data-testid="core-ai-request-id-index-flex-3"
+          >
             <Box
               fontSize={'12px'}
               lineHeight={'16px'}
               fontWeight={500}
               color={'myGray.900'}
               letterSpacing={'0.5px'}
+              data-testid="core-ai-request-id-index-box-4"
             >
               {t('chat:response_content')}
             </Box>
@@ -115,6 +138,7 @@ export const RequestIdDetailModal = ({ onClose, requestId }: RequestIdDetailModa
               borderColor={'myGray.200'}
               borderRadius={'8px'}
               overflow={'hidden'}
+              data-testid="core-ai-request-id-index-box-5"
             >
               <CodeEditor
                 value={formatJson(record.response)}
@@ -126,6 +150,7 @@ export const RequestIdDetailModal = ({ onClose, requestId }: RequestIdDetailModa
                   scrollBeyondLastLine: false
                 }}
                 h={'100%'}
+                data-testid="core-ai-request-id-index-codeeditor-editor-2"
               />
             </Box>
           </Flex>

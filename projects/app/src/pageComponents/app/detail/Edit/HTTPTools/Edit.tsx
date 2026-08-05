@@ -61,6 +61,7 @@ const Edit = () => {
       gap={1}
       borderRadius={'lg'}
       overflowY={['auto', 'unset']}
+      data-testid="app-detail-edit-httptools-edit-box-1"
     >
       <Flex
         flexDirection={'column'}
@@ -69,12 +70,20 @@ const Edit = () => {
         minW={['auto', '580px']}
         mb={3}
         flex={'1 0 0'}
+        data-testid="app-detail-edit-httptools-edit-flex-1"
       >
-        <Box {...cardStyles} boxShadow={'2'}>
-          <AppCard />
+        <Box {...cardStyles} boxShadow={'2'} data-testid="app-detail-edit-httptools-edit-box-1-1">
+          <AppCard data-testid="app-detail-edit-httptools-edit-appcard-card-1" />
         </Box>
 
-        <Box mt={4} {...cardStyles} flex={'1 0 0'} overflow={'auto'} boxShadow={'2'}>
+        <Box
+          mt={4}
+          {...cardStyles}
+          flex={'1 0 0'}
+          overflow={'auto'}
+          boxShadow={'2'}
+          data-testid="app-detail-edit-httptools-edit-box-2"
+        >
           <EditForm
             currentTool={currentTool}
             setCurrentTool={setCurrentTool}
@@ -83,16 +92,18 @@ const Edit = () => {
             apiSchemaStr={apiSchemaStr}
             headerSecret={headerSecret}
             customHeaders={customHeaders}
+            data-testid="app-detail-edit-httptools-edit-editform-form-1"
           />
         </Box>
       </Flex>
       {isPc && (
-        <Box flex={'2 0 0'} w={0} mb={3}>
+        <Box flex={'2 0 0'} w={0} mb={3} data-testid="app-detail-edit-httptools-edit-box-3">
           <ChatTest
             currentTool={currentTool}
             baseUrl={baseUrl}
             headerSecret={headerSecret}
             customHeaders={parsedCustomHeaders}
+            data-testid="app-detail-edit-httptools-edit-chattest-el-1"
           />
         </Box>
       )}

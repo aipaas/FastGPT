@@ -118,6 +118,7 @@ const ContentIndexCard: React.FC<ContentIndexCardProps> = ({
       borderColor={'myGray.200'}
       borderRadius={'sm'}
       position={'relative'}
+      data-testid="dataset-detail-refined-data-card-content-index-card-card-1"
     >
       {/* Content or Input */}
       {isEditing ? (
@@ -140,6 +141,7 @@ const ContentIndexCard: React.FC<ContentIndexCardProps> = ({
             border: 'none',
             boxShadow: 'none'
           }}
+          data-testid="dataset-detail-refined-data-card-content-index-card-textarea"
         />
       ) : (
         <Box
@@ -149,6 +151,7 @@ const ContentIndexCard: React.FC<ContentIndexCardProps> = ({
           wordBreak={'break-word'}
           lineHeight={'1.6'}
           pr={16}
+          data-testid="dataset-detail-refined-data-card-content-index-card-box-1"
         >
           {content}
         </Box>
@@ -165,10 +168,17 @@ const ContentIndexCard: React.FC<ContentIndexCardProps> = ({
           bottom={0}
           gap={1}
           alignItems={'center'}
+          data-testid="dataset-detail-refined-data-card-content-index-card-flex-1"
         >
           {/* Edit Button */}
           <IconButton
-            icon={<MyIcon name={'edit'} w={'14px'} />}
+            icon={
+              <MyIcon
+                name={'edit'}
+                w={'14px'}
+                data-testid="dataset-detail-refined-data-card-content-index-card-icon-1"
+              />
+            }
             variant={'transparentBase'}
             size={'xsSquare'}
             aria-label={'edit'}
@@ -177,13 +187,20 @@ const ContentIndexCard: React.FC<ContentIndexCardProps> = ({
               color: 'primary.600'
             }}
             onClick={handleEditClick}
+            data-testid="dataset-detail-refined-data-card-content-index-card-edit-cli"
           />
 
           {/* Delete Button */}
           <PopoverConfirm
             Trigger={
               <IconButton
-                icon={<MyIcon name={'common/trash'} w={'14px'} />}
+                icon={
+                  <MyIcon
+                    name={'common/trash'}
+                    w={'14px'}
+                    data-testid="dataset-detail-refined-data-card-content-index-card-icon-2"
+                  />
+                }
                 variant={'transparentDanger'}
                 size={'xsSquare'}
                 aria-label={'delete'}
@@ -194,6 +211,7 @@ const ContentIndexCard: React.FC<ContentIndexCardProps> = ({
                 onClick={(e) => {
                   e.stopPropagation();
                 }}
+                data-testid="dataset-detail-refined-data-card-content-index-card-icon-btn"
               />
             }
             content={t('dataset:confirm_delete_index')}

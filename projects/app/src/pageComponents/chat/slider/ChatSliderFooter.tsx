@@ -22,11 +22,43 @@ const ChatSliderFooter = () => {
   const isSettingPane = pane === ChatSidebarPaneEnum.SETTING;
 
   return (
-    <Flex flexShrink={0} gap={2} alignItems="center" justifyContent="space-between" p={2} mt="auto">
-      <UserAvatarPopover isCollapsed={false} placement="top-end">
-        <Flex alignItems="center" gap={2} borderRadius="50%" p={2}>
-          <Avatar src={userInfo?.avatar} w={8} h={8} borderRadius="50%" bg="myGray.200" />
-          <Box className="textEllipsis" flexGrow={1} fontSize={'sm'} fontWeight={500} minW={0}>
+    <Flex
+      flexShrink={0}
+      gap={2}
+      alignItems="center"
+      justifyContent="space-between"
+      p={2}
+      mt="auto"
+      data-testid="chat-slider-chat-slider-footer-flex-1"
+    >
+      <UserAvatarPopover
+        isCollapsed={false}
+        placement="top-end"
+        data-testid="chat-slider-chat-slider-footer-useravatarpopover-popover-1"
+      >
+        <Flex
+          alignItems="center"
+          gap={2}
+          borderRadius="50%"
+          p={2}
+          data-testid="chat-slider-chat-slider-footer-flex-2"
+        >
+          <Avatar
+            src={userInfo?.avatar}
+            w={8}
+            h={8}
+            borderRadius="50%"
+            bg="myGray.200"
+            data-testid="chat-slider-chat-slider-footer-avatar-1"
+          />
+          <Box
+            className="textEllipsis"
+            flexGrow={1}
+            fontSize={'sm'}
+            fontWeight={500}
+            minW={0}
+            data-testid="chat-slider-chat-slider-footer-box-1"
+          >
             {userInfo?.team?.memberName}
           </Box>
         </Flex>
@@ -47,11 +79,13 @@ const ChatSliderFooter = () => {
             handlePaneChange(ChatSidebarPaneEnum.SETTING);
             onCloseSlider();
           }}
+          data-testid="chat-slider-chat-slider-footer-flex-3"
         >
           <MyIcon
             w="20px"
             name="common/setting"
             fill={isSettingPane ? 'primary.500' : 'myGray.400'}
+            data-testid="chat-slider-chat-slider-footer-commonsetting-icon"
           />
         </Flex>
       )}

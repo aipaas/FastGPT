@@ -171,11 +171,17 @@ const List = ({ showCreateCard = true }: { showCreateCard?: boolean }) => {
     <>
       {myApps.length === 0 && !folderDetail ? (
         searchKey ? (
-          <Flex h={'100%'} minH={'300px'} alignItems={'center'} justifyContent={'center'}>
-            <EmptyTip py={0} />
+          <Flex
+            h={'100%'}
+            minH={'300px'}
+            alignItems={'center'}
+            justifyContent={'center'}
+            data-testid="dashboard-agent-list-flex-1"
+          >
+            <EmptyTip py={0} data-testid="dashboard-agent-list-empty-tip-1" />
           </Flex>
         ) : isPc && hasCreatePer && showCreateCard ? (
-          <CreateButton appType={appType} />
+          <CreateButton appType={appType} data-testid="dashboard-agent-list-createbutton-btn-1" />
         ) : showCreateCard ? (
           <Grid
             gridTemplateColumns={
@@ -185,12 +191,26 @@ const List = ({ showCreateCard = true }: { showCreateCard?: boolean }) => {
             }
             gridGap={3}
             alignItems={'stretch'}
+            data-testid="dashboard-agent-list-grid-1"
           >
-            {hasCreatePer ? <ListCreateButton appType={appType} /> : <ForbiddenCreateButton />}
+            {hasCreatePer ? (
+              <ListCreateButton
+                appType={appType}
+                data-testid="dashboard-agent-list-listcreatebutton-list-1"
+              />
+            ) : (
+              <ForbiddenCreateButton data-testid="dashboard-agent-list-forbiddencreatebutton-btn-1" />
+            )}
           </Grid>
         ) : (
-          <Flex h={'100%'} minH={'300px'} alignItems={'center'} justifyContent={'center'}>
-            <EmptyTip py={0} />
+          <Flex
+            h={'100%'}
+            minH={'300px'}
+            alignItems={'center'}
+            justifyContent={'center'}
+            data-testid="dashboard-agent-list-flex-2"
+          >
+            <EmptyTip py={0} data-testid="dashboard-agent-list-empty-tip-2" />
           </Flex>
         )
       ) : (
@@ -202,9 +222,17 @@ const List = ({ showCreateCard = true }: { showCreateCard?: boolean }) => {
           }
           gridGap={3}
           alignItems={'stretch'}
+          data-testid="dashboard-agent-list-grid-2"
         >
           {showCreateCard &&
-            (hasCreatePer ? <ListCreateButton appType={appType} /> : <ForbiddenCreateButton />)}
+            (hasCreatePer ? (
+              <ListCreateButton
+                appType={appType}
+                data-testid="dashboard-agent-list-listcreatebutton-list-2"
+              />
+            ) : (
+              <ForbiddenCreateButton data-testid="dashboard-agent-list-forbiddencreatebutton-btn-2" />
+            ))}
           {myApps.map((app) => (
             <AppCard
               key={app._id}
@@ -219,6 +247,7 @@ const List = ({ showCreateCard = true }: { showCreateCard?: boolean }) => {
               onclickDelApp={onclickDelApp}
               onclickCopy={onclickCopy}
               toast={toast}
+              data-testid="dashboard-agent-list-appcard-card-1"
             />
           ))}
         </Grid>
@@ -228,14 +257,14 @@ const List = ({ showCreateCard = true }: { showCreateCard?: boolean }) => {
           - 搭配 rootMargin 提前加载：数据在用户滚动到此处之前已开始拉取，Spinner 正好作为等待反馈
           - hasMore=false 且不在加载中时消失，表示已全部加载完 */}
       {myApps.length > 0 && (hasMore || isFetchingApps) && (
-        <Flex justifyContent="center" py={4}>
-          <Spinner size="md" color="primary.500" />
+        <Flex justifyContent="center" py={4} data-testid="dashboard-agent-list-flex-3">
+          <Spinner size="md" color="primary.500" data-testid="dashboard-agent-list-spinner-1" />
         </Flex>
       )}
       {/* 哨兵：始终挂载，IntersectionObserver 观察此元素来触发 loadMore */}
-      <Box ref={sentinelCallbackRef} h="1px" aria-hidden />
-      <DelConfirmModal />
-      <ConfirmCopyModal />
+      <Box ref={sentinelCallbackRef} h="1px" aria-hidden data-testid="dashboard-agent-list-box-1" />
+      <DelConfirmModal data-testid="dashboard-agent-list-delconfirmmodal-modal-1" />
+      <ConfirmCopyModal data-testid="dashboard-agent-list-confirmcopymodal-modal-1" />
       {!!editedApp && (
         <EditResourceModal
           {...editedApp}
@@ -244,6 +273,7 @@ const List = ({ showCreateCard = true }: { showCreateCard?: boolean }) => {
             setEditedApp(undefined);
           }}
           onEdit={({ id, ...data }) => onUpdateApp(id, data)}
+          data-testid="dashboard-agent-list-editresourcemodal-modal-1"
         />
       )}
       {!!exportSkillApp && (
@@ -252,6 +282,7 @@ const List = ({ showCreateCard = true }: { showCreateCard?: boolean }) => {
           appName={exportSkillApp.name}
           appIntro={exportSkillApp.intro}
           onClose={() => setExportSkillApp(undefined)}
+          data-testid="dashboard-agent-list-exportskillmodal-modal-1"
         />
       )}
       {!!editPerApp && (
@@ -293,9 +324,10 @@ const List = ({ showCreateCard = true }: { showCreateCard?: boolean }) => {
             refreshDeps: [editPerApp.inheritPermission]
           }}
           onClose={() => setEditPerAppId(undefined)}
+          data-testid="dashboard-agent-list-configpermodal-modal-1"
         />
       )}
-      <MoveConfirmModal />
+      <MoveConfirmModal data-testid="dashboard-agent-list-moveconfirmmodal-modal-1" />
     </>
   );
 };
@@ -335,6 +367,7 @@ const CreateButton = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
       }
       userSelect={'none'}
       mt={4}
+      data-testid="dashboard-agent-list-box-2"
     >
       <Box
         as="img"
@@ -345,6 +378,7 @@ const CreateButton = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
         display="block"
         transition="transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)"
         transform={isHoverCreateButton ? 'scale(1.2) translateY(-12px)' : 'scale(1) translateY(0)'}
+        data-testid="dashboard-agent-list-box-3"
       />
       <VStack
         position="absolute"
@@ -354,9 +388,10 @@ const CreateButton = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
         color="#334155"
         fontSize="32px"
         fontWeight="medium"
+        data-testid="dashboard-agent-list-vstack-1"
       >
-        <Flex gap={2.5} alignItems={'center'}>
-          <MyIcon name={'core/app/create'} w={8} />
+        <Flex gap={2.5} alignItems={'center'} data-testid="dashboard-agent-list-flex-4">
+          <MyIcon name={'core/app/create'} w={8} data-testid="dashboard-agent-list-icon-1" />
           {isToolType ? t('app:create_your_first_tool') : t('app:create_your_first_agent')}
         </Flex>
         <Box
@@ -369,8 +404,14 @@ const CreateButton = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
           sx={{
             background: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='330' height='56'%3E%3Crect x='0.5' y='0.5' width='329' height='55' rx='12' fill='none' stroke='%237895FE' stroke-width='1' stroke-dasharray='6 6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center`
           }}
+          data-testid="dashboard-agent-list-box-4"
         >
-          <MyIcon name={'common/addLight'} w={8} color={'#7895FE'} />
+          <MyIcon
+            name={'common/addLight'}
+            w={8}
+            color={'#7895FE'}
+            data-testid="dashboard-agent-list-icon-2"
+          />
         </Box>
       </VStack>
     </Box>
@@ -408,8 +449,9 @@ const ListCreateButton = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
           `/dashboard/create?appType=${createAppType}${parentId ? `&parentId=${parentId}` : ''}`
         );
       }}
+      data-testid="dashboard-agent-list-box-1-1"
     >
-      <Box color={'myGray.900'} fontWeight={'medium'}>
+      <Box color={'myGray.900'} fontWeight={'medium'} data-testid="dashboard-agent-list-box-5">
         {t('common:new_create')}
       </Box>
       <Box
@@ -422,6 +464,7 @@ const ListCreateButton = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
         justifyContent={'center'}
         position={'relative'}
         flex={'1 0 56px'}
+        data-testid="dashboard-agent-list-box-6"
       >
         <Box
           className="create-box"
@@ -433,6 +476,7 @@ const ListCreateButton = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
           bottom={'1px'}
           bg={'primary.50'}
           borderRadius={'14px'}
+          data-testid="dashboard-agent-list-box-7"
         />
         <Box
           w={'100%'}
@@ -444,8 +488,15 @@ const ListCreateButton = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
             background: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' viewBox='0 0 330 56' preserveAspectRatio='none'%3E%3Crect x='0.5' y='0.5' width='329' height='55' rx='12' fill='none' stroke='%237895FE' stroke-width='1' stroke-dasharray='6 6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center`,
             backgroundSize: '100% 100%'
           }}
+          data-testid="dashboard-agent-list-box-8"
         >
-          <MyIcon name={'common/addLight'} w={8} color={'#7895FE'} zIndex={1} />
+          <MyIcon
+            name={'common/addLight'}
+            w={8}
+            color={'#7895FE'}
+            zIndex={1}
+            data-testid="dashboard-agent-list-icon-3"
+          />
         </Box>
       </Box>
     </MyBox>
@@ -464,8 +515,9 @@ const ForbiddenCreateButton = () => {
       position={'relative'}
       display={'flex'}
       flexDirection={'column'}
+      data-testid="dashboard-agent-list-box-2-1"
     >
-      <Box color={'myGray.900'} fontWeight={'medium'}>
+      <Box color={'myGray.900'} fontWeight={'medium'} data-testid="dashboard-agent-list-box-9">
         {t('common:new_create')}
       </Box>
       <Box
@@ -478,6 +530,7 @@ const ForbiddenCreateButton = () => {
         justifyContent={'center'}
         position={'relative'}
         flex={'1 0 56px'}
+        data-testid="dashboard-agent-list-box-10"
       >
         <Box
           position={'absolute'}
@@ -487,6 +540,7 @@ const ForbiddenCreateButton = () => {
           bottom={'1px'}
           bg={'myGray.50'}
           borderRadius={'14px'}
+          data-testid="dashboard-agent-list-box-11"
         />
         <Box
           w={'100%'}
@@ -499,9 +553,22 @@ const ForbiddenCreateButton = () => {
             background: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' viewBox='0 0 330 56' preserveAspectRatio='none'%3E%3Crect x='0.5' y='0.5' width='329' height='55' rx='12' fill='none' stroke='%23D7D7D7' stroke-width='1' stroke-dasharray='6 6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center`,
             backgroundSize: '100% 100%'
           }}
+          data-testid="dashboard-agent-list-box-12"
         >
-          <MyIcon name={'common/disable'} w={'34px'} color={'#DFE2EA'} zIndex={1} />
-          <Box color={'myGray.500'} fontSize={'11px'} fontWeight={'medium'} zIndex={1}>
+          <MyIcon
+            name={'common/disable'}
+            w={'34px'}
+            color={'#DFE2EA'}
+            zIndex={1}
+            data-testid="dashboard-agent-list-icon-4"
+          />
+          <Box
+            color={'myGray.500'}
+            fontSize={'11px'}
+            fontWeight={'medium'}
+            zIndex={1}
+            data-testid="dashboard-agent-list-box-13"
+          >
             {t('app:has_no_create_per')}
           </Box>
         </Box>

@@ -78,8 +78,9 @@ const ToolRow = ({
       onClick={() => {
         setEditingToolId(tool.id);
       }}
+      data-testid="config-tool-tool-row-box-1"
     >
-      <Box display={'flex'} w={2 / 10} pl={2}>
+      <Box display={'flex'} w={2 / 10} pl={2} data-testid="config-tool-tool-row-box-1-1">
         <Flex
           h={'full'}
           rounded={'xs'}
@@ -89,28 +90,46 @@ const ToolRow = ({
           }}
           _hover={{ bg: 'myGray.05' }}
           {...provided.dragHandleProps}
+          data-testid="config-tool-tool-row-flex-1"
         >
-          <MyIcon name="drag" w={'14px'} color={'myGray.500'} cursor={'grab'} />
+          <MyIcon
+            name="drag"
+            w={'14px'}
+            color={'myGray.500'}
+            cursor={'grab'}
+            data-testid="config-tool-tool-row-drag-icon"
+          />
         </Flex>
-        <Avatar src={tool?.avatar} borderRadius={'xs'} w={'20px'} />
+        <Avatar
+          src={tool?.avatar}
+          borderRadius={'xs'}
+          w={'20px'}
+          data-testid="config-tool-tool-row-avatar-1"
+        />
         <Box
           pl={1.5}
           fontWeight={'medium'}
           whiteSpace={'nowrap'}
           overflow={'hidden'}
           textOverflow={'ellipsis'}
+          data-testid="config-tool-tool-row-box-2"
         >
           {tool?.name}
         </Box>
         {/* {tool?.isOfficial && (
-          <Box color={'myGray.500'} ml={3} whiteSpace={'nowrap'}>
+          <Box color={'myGray.500'} ml={3} whiteSpace={'nowrap'} data-testid="config-tool-tool-row-box-3">
             {t('app:toolkit_official')}
           </Box>
         )} */}
       </Box>
-      <Box w={1.5 / 10}>
+      <Box w={1.5 / 10} data-testid="config-tool-tool-row-box-4">
         {tool.tags && tool.tags.length > 0 ? (
-          <Flex gap={1} overflow={'hidden'} whiteSpace={'nowrap'}>
+          <Flex
+            gap={1}
+            overflow={'hidden'}
+            whiteSpace={'nowrap'}
+            data-testid="config-tool-tool-row-flex-2"
+          >
             {tool.tags.map((tag, index) => (
               <Box
                 key={index}
@@ -123,21 +142,33 @@ const ToolRow = ({
                 fontSize={'xs'}
                 flexShrink={0}
                 data-tag-item
+                data-testid="config-tool-tool-row-box-5"
               >
                 {tag}
               </Box>
             ))}
           </Flex>
         ) : (
-          <Box as={'span'} color={'myGray.500'} fontSize={'xs'}>
+          <Box
+            as={'span'}
+            color={'myGray.500'}
+            fontSize={'xs'}
+            data-testid="config-tool-tool-row-box-6"
+          >
             -
           </Box>
         )}
       </Box>
-      <Box w={2.5 / 10} overflow={'hidden'} textOverflow={'ellipsis'} whiteSpace={'nowrap'}>
+      <Box
+        w={2.5 / 10}
+        overflow={'hidden'}
+        textOverflow={'ellipsis'}
+        whiteSpace={'nowrap'}
+        data-testid="config-tool-tool-row-box-7"
+      >
         {tool?.intro || '-'}
       </Box>
-      <Box w={1 / 10} pl={6}>
+      <Box w={1 / 10} pl={6} data-testid="config-tool-tool-row-box-8">
         <Box
           as={'span'}
           color={
@@ -147,6 +178,7 @@ const ToolRow = ({
                 ? 'yellow.500'
                 : 'myGray.600'
           }
+          data-testid="config-tool-tool-row-box-9"
         >
           {tool.status === PluginStatusEnum.Offline
             ? t('app:toolkit_status_offline')
@@ -155,7 +187,7 @@ const ToolRow = ({
               : t('app:toolkit_status_normal')}
         </Box>
       </Box>
-      <Box w={1 / 10} pl={4}>
+      <Box w={1 / 10} pl={4} data-testid="config-tool-tool-row-box-10">
         <Box
           as={'span'}
           onClick={(e: React.MouseEvent) => {
@@ -173,11 +205,16 @@ const ToolRow = ({
             }
             updateSystemTool(updateFields);
           }}
+          data-testid="config-tool-tool-row-box-11"
         >
-          <Checkbox isChecked={tool.defaultInstalled} colorScheme="primary" />
+          <Checkbox
+            isChecked={tool.defaultInstalled}
+            colorScheme="primary"
+            data-testid="config-tool-tool-row-checkbox-el-1"
+          />
         </Box>
       </Box>
-      <Box w={1 / 10}>
+      <Box w={1 / 10} data-testid="config-tool-tool-row-box-12">
         {tool?.associatedPluginId ? (
           <Box
             as={'span'}
@@ -189,22 +226,34 @@ const ToolRow = ({
               });
             }}
             pl={2}
+            data-testid="config-tool-tool-row-box-13"
           >
-            <Switch isChecked={tool?.hasTokenFee} size={'sm'} />
+            <Switch
+              isChecked={tool?.hasTokenFee}
+              size={'sm'}
+              data-testid="config-tool-tool-row-switch-el-1"
+            />
           </Box>
         ) : (
-          <Box pl={4}>-</Box>
+          <Box pl={4} data-testid="config-tool-tool-row-box-14">
+            -
+          </Box>
         )}
       </Box>
-      <Box w={1 / 10}>
+      <Box w={1 / 10} data-testid="config-tool-tool-row-box-15">
         {!!tool?.hasSecretInput ? (
-          <Box color={tool?.hasSystemSecret ? 'green.600' : 'myGray.500'}>
+          <Box
+            color={tool?.hasSystemSecret ? 'green.600' : 'myGray.500'}
+            data-testid="config-tool-tool-row-box-16"
+          >
             {tool?.hasSystemSecret
               ? t('app:toolkit_system_key_configured')
               : t('app:toolkit_system_key_not_configured')}
           </Box>
         ) : (
-          <Box pl={4}>-</Box>
+          <Box pl={4} data-testid="config-tool-tool-row-box-17">
+            -
+          </Box>
         )}
       </Box>
     </MyBox>

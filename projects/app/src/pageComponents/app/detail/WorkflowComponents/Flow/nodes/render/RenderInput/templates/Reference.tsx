@@ -94,9 +94,19 @@ export const useReference = ({
       .map((node) => {
         return {
           label: (
-            <Flex alignItems={'center'}>
-              <Avatar src={node.avatar} w={isArray ? '1rem' : '1.05rem'} borderRadius={'xs'} />
-              <Box ml={1}>{t(node.name as any)}</Box>
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-75"
+            >
+              <Avatar
+                src={node.avatar}
+                w={isArray ? '1rem' : '1.05rem'}
+                borderRadius={'xs'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-76"
+              />
+              <Box ml={1} data-testid="app-detail-workflow-components-flow-nodes-render-render-77">
+                {t(node.name as any)}
+              </Box>
             </Flex>
           ),
           value: node.nodeId,
@@ -163,7 +173,10 @@ const Reference = ({ item, nodeId }: RenderInputProps) => {
   const showAddHandle = item.key === NodeInputKeyEnum.userSelectOptions;
 
   return (
-    <Box position={'relative'}>
+    <Box
+      position={'relative'}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-78"
+    >
       <ReferSelector
         placeholder={t(item.referencePlaceholder as any) || t('common:select_reference_variable')}
         list={referenceList}
@@ -171,6 +184,7 @@ const Reference = ({ item, nodeId }: RenderInputProps) => {
         onSelect={onSelect}
         popDirection={popDirection}
         isArray={isArray}
+        data-testid="app-detail-workflow-components-flow-nodes-render-render-79"
       />
       {showAddHandle && (
         <MySourceHandle
@@ -178,6 +192,7 @@ const Reference = ({ item, nodeId }: RenderInputProps) => {
           handleId={getHandleId(nodeId, 'source', 'ref_default')}
           position={Position.Right}
           translate={[34, 0]}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-80"
         />
       )}
     </Box>
@@ -234,13 +249,29 @@ const SingleReferenceSelector = ({
       <MultipleRowSelect
         label={
           isValidSelect ? (
-            <Flex py={1} pl={1} alignItems={'center'} fontSize={'sm'}>
+            <Flex
+              py={1}
+              pl={1}
+              alignItems={'center'}
+              fontSize={'sm'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-81"
+            >
               {nodeName}
-              <MyIcon name={'common/rightArrowLight'} mx={0.5} w={'12px'} color={'myGray.500'} />
+              <MyIcon
+                name={'common/rightArrowLight'}
+                mx={0.5}
+                w={'12px'}
+                color={'myGray.500'}
+                data-testid="app-detail-workflow-components-flow-nodes-render-render-82"
+              />
               {outputName}
             </Flex>
           ) : (
-            <Box fontSize={'sm'} color={'myGray.400'}>
+            <Box
+              fontSize={'sm'}
+              color={'myGray.400'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-83"
+            >
               {placeholder}
             </Box>
           )
@@ -331,6 +362,7 @@ const MultipleReferenceSelector = ({
                   visibility: 'visible'
                 }
               }}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-84"
             >
               {invalidList.map(({ nodeName, outputName }, index) => {
                 return (
@@ -343,14 +375,21 @@ const MultipleReferenceSelector = ({
                     py={1}
                     px={1.5}
                     rounded={'sm'}
+                    data-testid="app-detail-workflow-components-flow-nodes-render-render-85"
                   >
-                    <Flex alignItems={'center'} {...innerFlexProps} className="textEllipsis">
+                    <Flex
+                      alignItems={'center'}
+                      {...innerFlexProps}
+                      className="textEllipsis"
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-86"
+                    >
                       {nodeName}
                       <MyIcon
                         name={'common/rightArrowLight'}
                         mx={1}
                         w={'12px'}
                         color={'myGray.500'}
+                        data-testid="app-detail-workflow-components-flow-nodes-render-render-87"
                       />
                       {outputName}
                     </Flex>
@@ -369,13 +408,18 @@ const MultipleReferenceSelector = ({
                         e.stopPropagation();
                         onSelect(value?.filter((_, i) => i !== index));
                       }}
+                      data-testid="app-detail-workflow-components-flow-nodes-render-render-88"
                     />
                   </Flex>
                 );
               })}
             </ContainerTag>
           ) : (
-            <Box fontSize={'sm'} color={'myGray.400'}>
+            <Box
+              fontSize={'sm'}
+              color={'myGray.400'}
+              data-testid="app-detail-workflow-components-flow-nodes-render-render-89"
+            >
               {placeholder}
             </Box>
           )
@@ -394,8 +438,14 @@ const MultipleReferenceSelector = ({
 };
 export const ReferSelector = <T extends boolean>(props: SelectProps<T>) => {
   return props.isArray ? (
-    <MultipleReferenceSelector {...(props as SelectProps<true>)} />
+    <MultipleReferenceSelector
+      {...(props as SelectProps<true>)}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-91"
+    />
   ) : (
-    <SingleReferenceSelector {...(props as SelectProps<false>)} />
+    <SingleReferenceSelector
+      {...(props as SelectProps<false>)}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-92"
+    />
   );
 };

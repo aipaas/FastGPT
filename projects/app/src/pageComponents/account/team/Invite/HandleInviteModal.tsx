@@ -41,9 +41,13 @@ function Invite({ invitelinkid }: { invitelinkid: string }) {
       iconSrc="support/user/usersLight"
       title={t('account_team:handle_invitation')}
       iconColor={'primary.600'}
+      data-testid="account-team-invite-handle-invite-modal-modal-1"
     >
-      <ModalCloseButton onClick={onClose} />
-      <ModalBody>
+      <ModalCloseButton
+        onClick={onClose}
+        data-testid="account-team-invite-handle-invite-modal-modal-close-btn-1"
+      />
+      <ModalBody data-testid="account-team-invite-handle-invite-modal-modal-body-1">
         <Flex
           key={invitationInfo._id}
           alignItems={'center'}
@@ -52,20 +56,35 @@ function Invite({ invitelinkid }: { invitelinkid: string }) {
           borderRadius={'md'}
           px={3}
           py={2}
+          data-testid="account-team-invite-handle-invite-modal-flex-1"
         >
-          <Avatar src={invitationInfo.teamAvatar} w={['16px', '23px']} />
-          <Box mx={2}>{invitationInfo.teamName}</Box>
-          <Box flex={1} />
+          <Avatar
+            src={invitationInfo.teamAvatar}
+            w={['16px', '23px']}
+            data-testid="account-team-invite-handle-invite-modal-avatar-1"
+          />
+          <Box mx={2} data-testid="account-team-invite-handle-invite-modal-box-1">
+            {invitationInfo.teamName}
+          </Box>
+          <Box flex={1} data-testid="account-team-invite-handle-invite-modal-box-2" />
           <Button
             size="sm"
             variant={'solid'}
             colorScheme="green"
             onClick={acceptInvitation}
             isLoading={accepting}
+            data-testid="account-team-invite-handle-invite-modal-accept-invitation-bt"
           >
             {t('account_team:accept')}
           </Button>
-          <Button size="sm" ml={2} variant="outline" onClick={onClose} isLoading={accepting}>
+          <Button
+            size="sm"
+            ml={2}
+            variant="outline"
+            onClick={onClose}
+            isLoading={accepting}
+            data-testid="account-team-invite-handle-invite-modal-close-btn"
+          >
             {t('account_team:ignore')}
           </Button>
         </Flex>

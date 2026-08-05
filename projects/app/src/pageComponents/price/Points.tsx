@@ -13,11 +13,23 @@ const Points = () => {
       flexDirection={'column'}
       alignItems={'center'}
       position={'relative'}
+      data-testid="price-points-flex-1"
     >
-      <Box id="point-card" fontWeight={'bold'} fontSize={['24px', '36px']} color={'myGray.900'}>
+      <Box
+        id="point-card"
+        fontWeight={'bold'}
+        fontSize={['24px', '36px']}
+        color={'myGray.900'}
+        data-testid="price-points-box-1"
+      >
         {t('common:support.wallet.subscription.Ai points')}
       </Box>
-      <Link href="https://tiktokenizer.vercel.app/" target="_blank" mb={['30px', 10]}>
+      <Link
+        href="https://tiktokenizer.vercel.app/"
+        target="_blank"
+        mb={['30px', 10]}
+        data-testid="price-points-link-1"
+      >
         {t('common:support.wallet.subscription.token_compute')}
       </Link>
       <Box
@@ -28,8 +40,9 @@ const Points = () => {
         borderRadius={'lg'}
         boxShadow={'md'}
         overflow={'hidden'}
+        data-testid="price-points-box-2"
       >
-        <ModelTable />
+        <ModelTable data-testid="price-points-modeltable-tab-1" />
       </Box>
     </Flex>
   );
@@ -42,7 +55,7 @@ export const AiPointsTable = () => {
   const { llmModelList, ttsModelList, embeddingModelList, sttModelList } = useSystemStore();
 
   return (
-    <Grid gap={6} w={'100%'} color={'myGray.900'}>
+    <Grid gap={6} w={'100%'} color={'myGray.900'} data-testid="price-points-grid-1">
       <Box
         display={['block', 'flex']}
         borderRadius={'xl'}
@@ -50,6 +63,7 @@ export const AiPointsTable = () => {
         borderColor={'myGray.150'}
         bg={'rgba(255,255,255,0.9)'}
         overflow={'hidden'}
+        data-testid="price-points-box-3"
       >
         <Box
           flex={1}
@@ -60,14 +74,22 @@ export const AiPointsTable = () => {
           fontSize={'md'}
           fontWeight={'bold'}
           color={'myGray.900'}
+          data-testid="price-points-box-4"
         >
           {t('common:support.wallet.subscription.ai_model')}
         </Box>
-        <Box flex={4} textAlign={'center'}>
+        <Box flex={4} textAlign={'center'} data-testid="price-points-box-5">
           {llmModelList?.map((item, i) => (
-            <Flex key={item.model} py={4} bg={i % 2 !== 0 ? 'myGray.100' : ''}>
-              <Box flex={'1 0 0'}>{item.name}</Box>
-              <Box flex={'1 0 0'}>
+            <Flex
+              key={item.model}
+              py={4}
+              bg={i % 2 !== 0 ? 'myGray.100' : ''}
+              data-testid="price-points-flex-2"
+            >
+              <Box flex={'1 0 0'} data-testid="price-points-box-6">
+                {item.name}
+              </Box>
+              <Box flex={'1 0 0'} data-testid="price-points-box-7">
                 {item.charsPointsPrice +
                   t('common:support.wallet.subscription.point') +
                   ' / 1000 Tokens'}
@@ -83,20 +105,35 @@ export const AiPointsTable = () => {
         borderColor={'myGray.150'}
         bg={'rgba(255,255,255,0.9)'}
         overflow={'hidden'}
+        data-testid="price-points-box-8"
       >
-        <Box flex={1} borderRightWidth={'1px'} borderRightColor={'myGray.150'} py={8} pl={10}>
-          <Box fontSize={'md'} fontWeight={'bold'}>
+        <Box
+          flex={1}
+          borderRightWidth={'1px'}
+          borderRightColor={'myGray.150'}
+          py={8}
+          pl={10}
+          data-testid="price-points-box-9"
+        >
+          <Box fontSize={'md'} fontWeight={'bold'} data-testid="price-points-box-10">
             {t('common:core.ai.model.Vector Model')}
           </Box>
-          <Box fontSize={'sm'} mt={1} color={'myGray.600'}>
+          <Box fontSize={'sm'} mt={1} color={'myGray.600'} data-testid="price-points-box-11">
             {t('common:core.ai.model.doc_index_and_dialog')}
           </Box>
         </Box>
-        <Box flex={4} textAlign={'center'}>
+        <Box flex={4} textAlign={'center'} data-testid="price-points-box-12">
           {embeddingModelList?.map((item, i) => (
-            <Flex key={item.model} py={4} bg={i % 2 !== 0 ? 'myGray.100' : ''}>
-              <Box flex={'1 0 0'}>{item.name}</Box>
-              <Box flex={'1 0 0'}>
+            <Flex
+              key={item.model}
+              py={4}
+              bg={i % 2 !== 0 ? 'myGray.100' : ''}
+              data-testid="price-points-flex-3"
+            >
+              <Box flex={'1 0 0'} data-testid="price-points-box-13">
+                {item.name}
+              </Box>
+              <Box flex={'1 0 0'} data-testid="price-points-box-14">
                 {item.charsPointsPrice +
                   t('common:support.wallet.subscription.point') +
                   ' / 1000 Tokens'}
@@ -112,17 +149,32 @@ export const AiPointsTable = () => {
         borderColor={'myGray.150'}
         bg={'rgba(255,255,255,0.9)'}
         overflow={'hidden'}
+        data-testid="price-points-box-15"
       >
-        <Box flex={1} borderRightWidth={'1px'} borderRightColor={'myGray.150'} py={8} pl={10}>
-          <Box fontSize={'md'} fontWeight={'bold'}>
+        <Box
+          flex={1}
+          borderRightWidth={'1px'}
+          borderRightColor={'myGray.150'}
+          py={8}
+          pl={10}
+          data-testid="price-points-box-16"
+        >
+          <Box fontSize={'md'} fontWeight={'bold'} data-testid="price-points-box-17">
             {t('common:core.app.TTS')}
           </Box>
         </Box>
-        <Box flex={4} textAlign={'center'}>
+        <Box flex={4} textAlign={'center'} data-testid="price-points-box-18">
           {ttsModelList?.map((item, i) => (
-            <Flex key={item.model} py={4} bg={i % 2 !== 0 ? 'myGray.50' : ''}>
-              <Box flex={'1 0 0'}>{item.name}</Box>
-              <Box flex={'1 0 0'}>
+            <Flex
+              key={item.model}
+              py={4}
+              bg={i % 2 !== 0 ? 'myGray.50' : ''}
+              data-testid="price-points-flex-4"
+            >
+              <Box flex={'1 0 0'} data-testid="price-points-box-19">
+                {item.name}
+              </Box>
+              <Box flex={'1 0 0'} data-testid="price-points-box-20">
                 {item.charsPointsPrice +
                   t('common:support.wallet.subscription.point') +
                   ' / 1000' +
@@ -139,17 +191,27 @@ export const AiPointsTable = () => {
         borderColor={'myGray.150'}
         bg={'rgba(255,255,255,0.9)'}
         overflow={'hidden'}
+        data-testid="price-points-box-21"
       >
-        <Box flex={1} borderRightWidth={'1px'} borderRightColor={'myGray.150'} py={4} pl={10}>
-          <Box fontSize={'md'} fontWeight={'bold'}>
+        <Box
+          flex={1}
+          borderRightWidth={'1px'}
+          borderRightColor={'myGray.150'}
+          py={4}
+          pl={10}
+          data-testid="price-points-box-22"
+        >
+          <Box fontSize={'md'} fontWeight={'bold'} data-testid="price-points-box-23">
             {t('common:core.app.Whisper')}
           </Box>
         </Box>
-        <Box flex={4} textAlign={'center'} h={'100%'}>
+        <Box flex={4} textAlign={'center'} h={'100%'} data-testid="price-points-box-24">
           {sttModelList.map((item) => (
-            <Flex key={item.model} py={4}>
-              <Box flex={'1 0 0'}>{item.name}</Box>
-              <Box flex={'1 0 0'}>
+            <Flex key={item.model} py={4} data-testid="price-points-flex-5">
+              <Box flex={'1 0 0'} data-testid="price-points-box-25">
+                {item.name}
+              </Box>
+              <Box flex={'1 0 0'} data-testid="price-points-box-26">
                 {item.charsPointsPrice +
                   t('common:support.wallet.subscription.point') +
                   ' / 60' +

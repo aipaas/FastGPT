@@ -44,24 +44,34 @@ const QGConfig = ({
     : t('common:core.app.whisper.Close');
 
   return (
-    <Flex alignItems={'center'}>
-      <MyIcon name={'core/chat/QGFill'} mr={2} w={'20px'} />
-      <FormLabel>{t('common:core.app.Question Guide')}</FormLabel>
-      <ChatFunctionTip type={'nextQuestion'} />
-      <Box flex={1} />
-      <MyTooltip label={t('app:config_question_guide')}>
+    <Flex alignItems={'center'} data-testid="core-app-qgconfig-flex-1">
+      <MyIcon name={'core/chat/QGFill'} mr={2} w={'20px'} data-testid="core-app-qgconfig-icon-1" />
+      <FormLabel data-testid="core-app-qgconfig-form-label-1">
+        {t('common:core.app.Question Guide')}
+      </FormLabel>
+      <ChatFunctionTip type={'nextQuestion'} data-testid="core-app-qgconfig-chatfunctiontip-el-1" />
+      <Box flex={1} data-testid="core-app-qgconfig-box-1" />
+      <MyTooltip label={t('app:config_question_guide')} data-testid="core-app-qgconfig-tooltip-1">
         <Button
           variant={'transparentBase'}
           size={'sm'}
           mr={'-5px'}
           color={'myGray.600'}
           onClick={onOpen}
+          data-testid="core-app-qgconfig-open-btn"
         >
           {formLabel}
         </Button>
       </MyTooltip>
 
-      {isOpen && <QGConfigModal value={value} onChange={onChange} onClose={onClose} />}
+      {isOpen && (
+        <QGConfigModal
+          value={value}
+          onChange={onChange}
+          onClose={onClose}
+          data-testid="core-app-qgconfig-qgconfigmodal-modal-1"
+        />
+      )}
     </Flex>
   );
 };
@@ -105,10 +115,22 @@ const QGConfigModal = ({
         isOpen
         onClose={onClose}
         width="500px"
+        data-testid="core-app-qgconfig-modal-1"
       >
-        <ModalBody px={[5, 10]} py={[4, 8]} pb={[4, 12]}>
-          <Flex justifyContent={'space-between'} alignItems={'center'}>
-            <FormLabel flex={'0 0 100px'}>{t('app:core.app.QG.Switch')}</FormLabel>
+        <ModalBody
+          px={[5, 10]}
+          py={[4, 8]}
+          pb={[4, 12]}
+          data-testid="core-app-qgconfig-modal-body-1"
+        >
+          <Flex
+            justifyContent={'space-between'}
+            alignItems={'center'}
+            data-testid="core-app-qgconfig-flex-2"
+          >
+            <FormLabel flex={'0 0 100px'} data-testid="core-app-qgconfig-form-label-2">
+              {t('app:core.app.QG.Switch')}
+            </FormLabel>
             <Switch
               isChecked={isOpenQG}
               onChange={(e) => {
@@ -117,15 +139,16 @@ const QGConfigModal = ({
                   open: e.target.checked
                 });
               }}
+              data-testid="core-app-qgconfig-switch-1"
             />
           </Flex>
           {isOpenQG && (
             <>
-              <Flex alignItems={'center'} mt={4}>
-                <Box {...LabelStyles} mr={2}>
+              <Flex alignItems={'center'} mt={4} data-testid="core-app-qgconfig-flex-3">
+                <Box {...LabelStyles} mr={2} data-testid="core-app-qgconfig-box-2">
                   {t('common:core.ai.Model')}
                 </Box>
-                <Box flex={'1 0 0'}>
+                <Box flex={'1 0 0'} data-testid="core-app-qgconfig-box-3">
                   <AIModelSelector
                     width={'100%'}
                     value={modelId}
@@ -139,20 +162,30 @@ const QGConfigModal = ({
                         modelId: e
                       });
                     }}
+                    data-testid="core-app-qgconfig-model-selector-1"
                   />
                 </Box>
               </Flex>
 
-              <Box mt={4}>
-                <Flex alignItems={'center'} mb={1}>
-                  <FormLabel>{t('app:core.dataset.import.Custom prompt')}</FormLabel>
-                  <QuestionTip ml={1} label={t('common:core.app.QG.Custom prompt tip')} />
-                  <Box flex={1} />
+              <Box mt={4} data-testid="core-app-qgconfig-box-4">
+                <Flex alignItems={'center'} mb={1} data-testid="core-app-qgconfig-flex-4">
+                  <FormLabel data-testid="core-app-qgconfig-form-label-3">
+                    {t('app:core.dataset.import.Custom prompt')}
+                  </FormLabel>
+                  <QuestionTip
+                    ml={1}
+                    label={t('common:core.app.QG.Custom prompt tip')}
+                    data-testid="core-app-qgconfig-question-tip-1"
+                  />
+                  <Box flex={1} data-testid="core-app-qgconfig-box-5" />
                   <Button
                     size="xs"
                     variant={'transparentBase'}
-                    leftIcon={<MyIcon name={'edit'} w={'14px'} />}
+                    leftIcon={
+                      <MyIcon name={'edit'} w={'14px'} data-testid="core-app-qgconfig-icon-2" />
+                    }
                     onClick={onOpenCustomPrompt}
+                    data-testid="core-app-qgconfig-open-custom-prompt-btn"
                   >
                     {t('common:Edit')}
                   </Button>
@@ -175,6 +208,7 @@ const QGConfigModal = ({
                       display: 'block'
                     }
                   }}
+                  data-testid="core-app-qgconfig-box-6"
                 >
                   {customPrompt || QuestionGuidePrompt}
                 </Box>
@@ -195,6 +229,7 @@ const QGConfigModal = ({
             });
           }}
           onClose={onCloseCustomPrompt}
+          data-testid="core-app-qgconfig-customprompteditor-editor-1"
         />
       )}
     </>

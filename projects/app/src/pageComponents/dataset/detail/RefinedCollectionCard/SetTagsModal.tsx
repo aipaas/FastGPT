@@ -109,15 +109,23 @@ const SetTagsModal = ({
         onClose={onClose}
         iconColor={'primary.600'}
         title={
-          <Flex align={'center'}>
+          <Flex
+            align={'center'}
+            data-testid="dataset-detail-refined-collection-card-set-tags-modal-flex-1"
+          >
             {t('dataset:tag.set_tags')}
-            <QuestionTip label={t('dataset:tag.manage_tip')} ml={3} />
+            <QuestionTip
+              label={t('dataset:tag.manage_tip')}
+              ml={3}
+              data-testid="dataset-detail-refined-collection-card-set-tags-modal-questi"
+            />
           </Flex>
         }
         w={'600px'}
         h={'400px'}
+        data-testid="dataset-detail-refined-collection-card-set-tags-modal-modal-"
       >
-        <ModalBody p={8}>
+        <ModalBody p={8} data-testid="dataset-detail-refined-collection-card-set-tags-modal-m-2">
           <TagRowsEditor
             rows={rows}
             allTagOptions={allTagOptions}
@@ -129,26 +137,41 @@ const SetTagsModal = ({
                 variant={'whiteBase'}
                 w="100%"
                 leftIcon={
-                  <MyIcon name={'core/dataset/tag' as any} w="12px" h="12px" color="#3E4A59" />
+                  <MyIcon
+                    name={'core/dataset/tag' as any}
+                    w="12px"
+                    h="12px"
+                    color="#3E4A59"
+                    data-testid="dataset-detail-refined-collection-card-set-tags-modal-icon-1"
+                  />
                 }
                 onClick={() => {
                   closeMenu();
                   setShowTagManageModal(true);
                 }}
+                data-testid="dataset-detail-refined-collection-card-set-tags-modal-btn-1"
               >
                 {t('dataset:tag.manage')}
               </Button>
             )}
           />
         </ModalBody>
-        <ModalFooter gap={3}>
-          <Button variant={'whiteBase'} onClick={onClose}>
+        <ModalFooter
+          gap={3}
+          data-testid="dataset-detail-refined-collection-card-set-tags-modal-m-3"
+        >
+          <Button
+            variant={'whiteBase'}
+            onClick={onClose}
+            data-testid="dataset-detail-refined-collection-card-set-tags-modal-close-"
+          >
             {t('common:Cancel')}
           </Button>
           <Button
             isLoading={loading}
             isDisabled={rows.some((r) => !r.tagId || r.value === '')}
             onClick={onSave}
+            data-testid="dataset-detail-refined-collection-card-set-tags-modal-save-b"
           >
             {t('common:Confirm')}
           </Button>
@@ -160,6 +183,7 @@ const SetTagsModal = ({
             setShowTagManageModal(false);
             loadAllDatasetTags();
           }}
+          data-testid="dataset-detail-refined-collection-card-set-tags-modal-tagman"
         />
       )}
     </>

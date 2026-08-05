@@ -112,13 +112,27 @@ const SearchButton = (props: ButtonProps) => {
 
   if (keyword === undefined) {
     return (
-      <Box position={'absolute'} top={32} left={6} zIndex={1}>
+      <Box
+        position={'absolute'}
+        top={32}
+        left={6}
+        zIndex={1}
+        data-testid="app-detail-workflow-components-search-button-box-1"
+      >
         <MyTooltip
           shouldWrapChildren={false}
           label={isMac ? t('workflow:find_tip_mac') : t('workflow:find_tip')}
+          data-testid="app-detail-workflow-components-search-button-tooltip-1"
         >
           <IconButton
-            icon={<MyIcon name="common/searchLight" w={5} color={'myGray.400'} />}
+            icon={
+              <MyIcon
+                name="common/searchLight"
+                w={5}
+                color={'myGray.400'}
+                data-testid="app-detail-workflow-components-search-button-commonsearch-li"
+              />
+            }
             w={9}
             h={9}
             borderRadius={'50%'}
@@ -129,6 +143,7 @@ const SearchButton = (props: ButtonProps) => {
             boxShadow={'0 4px 10px 0 rgba(19, 51, 107, 0.20), 0 0 1px 0 rgba(19, 51, 107, 0.50)'}
             onClick={() => setKeyword('')}
             {...props}
+            data-testid="app-detail-workflow-components-search-button-icon-btn-1"
           />
         </MyTooltip>
       </Box>
@@ -154,6 +169,7 @@ const SearchButton = (props: ButtonProps) => {
       border={'0.5px solid rgba(0, 0, 0, 0.13)'}
       maxW={['90vw', '550px']}
       w={'100%'}
+      data-testid="app-detail-workflow-components-search-button-flex-1"
     >
       <Input
         flex="1 0 0"
@@ -177,16 +193,30 @@ const SearchButton = (props: ButtonProps) => {
             goToNextMatch();
           }
         }}
+        data-testid="app-detail-workflow-components-search-button-input-1"
       />
 
-      <Box fontSize="sm" color="myGray.600" whiteSpace={'nowrap'} userSelect={'none'}>
+      <Box
+        fontSize="sm"
+        color="myGray.600"
+        whiteSpace={'nowrap'}
+        userSelect={'none'}
+        data-testid="app-detail-workflow-components-search-button-box-2"
+      >
         {searchedNodeCount > 0
           ? `${searchIndex + 1} / ${searchedNodeCount}`
           : t('workflow:no_match_node')}
       </Box>
 
       {/* Border */}
-      <Box h={5} w={'1px'} bg={'myGray.250'} ml={3} mr={2} />
+      <Box
+        h={5}
+        w={'1px'}
+        bg={'myGray.250'}
+        ml={3}
+        mr={2}
+        data-testid="app-detail-workflow-components-search-button-box-3"
+      />
 
       <Button
         size="xs"
@@ -194,6 +224,7 @@ const SearchButton = (props: ButtonProps) => {
         px={2}
         isDisabled={searchedNodeCount <= 1}
         onClick={goToPreviousMatch}
+        data-testid="app-detail-workflow-components-search-button-go-to-previous-"
       >
         {t('workflow:previous')}
       </Button>
@@ -203,6 +234,7 @@ const SearchButton = (props: ButtonProps) => {
         px={2}
         isDisabled={searchedNodeCount <= 1}
         onClick={goToNextMatch}
+        data-testid="app-detail-workflow-components-search-button-go-to-next-matc"
       >
         {t('workflow:next')}
       </Button>
@@ -214,8 +246,13 @@ const SearchButton = (props: ButtonProps) => {
         p={'1'}
         cursor="pointer"
         onClick={clearSearch}
+        data-testid="app-detail-workflow-components-search-button-flex-2"
       >
-        <MyIcon name="common/closeLight" w="1.2rem" />
+        <MyIcon
+          name="common/closeLight"
+          w="1.2rem"
+          data-testid="app-detail-workflow-components-search-button-commonclose-lig"
+        />
       </Flex>
     </Flex>
   );

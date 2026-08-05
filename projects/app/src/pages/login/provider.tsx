@@ -151,7 +151,7 @@ const provider = () => {
     })();
   }, [initd, authProps, error, loginStore, router, state, t, toast, props, errorRedirectPage]);
 
-  return <Loading />;
+  return <Loading data-testid="login-provider-loading-1" />;
 };
 
 export default provider;

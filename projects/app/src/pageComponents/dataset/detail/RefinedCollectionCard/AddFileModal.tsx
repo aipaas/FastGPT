@@ -834,11 +834,19 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
   // ── 标签输入区渲染 ────────────────────────
   const TagSection = useMemo(
     () => (
-      <Flex alignItems="flex-start" mt={4}>
-        <FormLabel flex="0 0 95px" h="32px">
+      <Flex
+        alignItems="flex-start"
+        mt={4}
+        data-testid="dataset-detail-refined-collection-card-add-file-modal-flex-1"
+      >
+        <FormLabel
+          flex="0 0 95px"
+          h="32px"
+          data-testid="dataset-detail-refined-collection-card-add-file-modal-form-l"
+        >
           {t('dataset:tag.tags')}
         </FormLabel>
-        <Box flex={1}>
+        <Box flex={1} data-testid="dataset-detail-refined-collection-card-add-file-modal-box-1">
           <TagRowsEditor
             rows={tagRows}
             allTagOptions={tagOptions}
@@ -850,12 +858,19 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
                 variant={'whiteBase'}
                 w="100%"
                 leftIcon={
-                  <MyIcon name={'core/dataset/tag' as any} w="12px" h="12px" color="#3E4A59" />
+                  <MyIcon
+                    name={'core/dataset/tag' as any}
+                    w="12px"
+                    h="12px"
+                    color="#3E4A59"
+                    data-testid="dataset-detail-refined-collection-card-add-file-modal-icon-1"
+                  />
                 }
                 onClick={() => {
                   closeMenu();
                   setShowTagManageModal(true);
                 }}
+                data-testid="dataset-detail-refined-collection-card-add-file-modal-btn-1"
               >
                 {t('dataset:tag.manage')}
               </Button>
@@ -876,14 +891,28 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
         w="750px"
         maxW="750px"
         closeOnOverlayClick={false}
+        data-testid="dataset-detail-refined-collection-card-add-file-modal-modal-"
       >
-        <ModalBody p={8}>
+        <ModalBody p={8} data-testid="dataset-detail-refined-collection-card-add-file-modal-m-2">
           {/* ── 添加方式 ── */}
-          <Flex alignItems="flex-start">
-            <FormLabel flex="0 0 95px" h="32px" required>
+          <Flex
+            alignItems="flex-start"
+            data-testid="dataset-detail-refined-collection-card-add-file-modal-flex-2"
+          >
+            <FormLabel
+              flex="0 0 95px"
+              h="32px"
+              required
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-f-2"
+            >
               {t('dataset:add_type_label')}
             </FormLabel>
-            <Grid flex={1} gridTemplateColumns="repeat(3, 1fr)" gap={2}>
+            <Grid
+              flex={1}
+              gridTemplateColumns="repeat(3, 1fr)"
+              gap={2}
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-grid-1"
+            >
               {ADD_MODE_CARDS.map((card) => {
                 const isSelected = addMode === card.mode;
                 return (
@@ -895,14 +924,34 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
                     cursor="pointer"
                     boxShadow={isSelected ? '0px 0px 0px 2px rgba(23, 112, 230, 0.15)' : 'none'}
                     onClick={() => setAddMode(card.mode)}
+                    data-testid="dataset-detail-refined-collection-card-add-file-modal-box-2"
                   >
-                    <HStack spacing="8px">
-                      <MyIcon name={card.icon as any} w="20px" h="20px" flexShrink={0} />
-                      <Text fontSize="14px" fontWeight="600" color="#333">
+                    <HStack
+                      spacing="8px"
+                      data-testid="dataset-detail-refined-collection-card-add-file-modal-hstack"
+                    >
+                      <MyIcon
+                        name={card.icon as any}
+                        w="20px"
+                        h="20px"
+                        flexShrink={0}
+                        data-testid="dataset-detail-refined-collection-card-add-file-modal-icon-2"
+                      />
+                      <Text
+                        fontSize="14px"
+                        fontWeight="600"
+                        color="#333"
+                        data-testid="dataset-detail-refined-collection-card-add-file-modal-text-1"
+                      >
                         {t(card.nameKey as any)}
                       </Text>
                     </HStack>
-                    <Text fontSize="12px" color="#666" mt="4px">
+                    <Text
+                      fontSize="12px"
+                      color="#666"
+                      mt="4px"
+                      data-testid="dataset-detail-refined-collection-card-add-file-modal-text-2"
+                    >
                       {t(card.descKey as any)}
                     </Text>
                   </Box>
@@ -920,6 +969,7 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
               selectFiles={selectFiles}
               onSelectFiles={onSelectFiles}
               setSelectFiles={setSelectFiles}
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-filefi"
             />
           )}
           {addMode === 'faq' && (
@@ -930,6 +980,7 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
               faqSelectFiles={faqSelectFiles}
               setFaqSelectFiles={setFaqSelectFiles}
               handleDownloadTemplate={handleDownloadTemplate}
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-faqfie"
             />
           )}
           {addMode === 'web' && (
@@ -940,12 +991,18 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
               setWebAutoSync={setWebAutoSync}
               tagSection={TagSection}
               t={t}
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-webfie"
             />
           )}
         </ModalBody>
 
-        <ModalFooter>
-          <Button variant="whiteBase" mr={3} onClick={onClose}>
+        <ModalFooter data-testid="dataset-detail-refined-collection-card-add-file-modal-m-3">
+          <Button
+            variant="whiteBase"
+            mr={3}
+            onClick={onClose}
+            data-testid="dataset-detail-refined-collection-card-add-file-modal-close-"
+          >
             {t('common:Cancel')}
           </Button>
           <Button
@@ -957,6 +1014,7 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
               (addMode === 'faq' && faqSelectFiles.length === 0) ||
               (addMode === 'web' && !webUrl.trim())
             }
+            data-testid="dataset-detail-refined-collection-card-add-file-modal-confir"
           >
             {t('common:Confirm')}
           </Button>
@@ -969,12 +1027,14 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
         onSkipDuplicates={handleSkipDuplicates}
         onContinueUpload={handleContinueUpload}
         onReplaceFiles={handleReplaceFiles}
+        data-testid="dataset-detail-refined-collection-card-add-file-modal-duplic"
       />
       <Md5DuplicateModal
         isOpen={showMd5DuplicateModal}
         onClose={() => setShowMd5DuplicateModal(false)}
         md5DuplicateFiles={md5DuplicateFiles}
         onConfirm={handleMd5Confirm}
+        data-testid="dataset-detail-refined-collection-card-add-file-modal-md5dup"
       />
       {showTagManageModal && (
         <TagManageModal
@@ -982,6 +1042,7 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
             setShowTagManageModal(false);
             if (refresh) loadTagOptions();
           }}
+          data-testid="dataset-detail-refined-collection-card-add-file-modal-tagman"
         />
       )}
     </>
@@ -1001,23 +1062,58 @@ const FileFields: React.FC<{
   const { t } = useTranslation();
   return (
     <>
-      <Flex alignItems="flex-start" mt={4}>
-        <FormLabel flex="0 0 95px" h="32px" required>
+      <Flex
+        alignItems="flex-start"
+        mt={4}
+        data-testid="dataset-detail-refined-collection-card-add-file-modal-flex-3"
+      >
+        <FormLabel
+          flex="0 0 95px"
+          h="32px"
+          required
+          data-testid="dataset-detail-refined-collection-card-add-file-modal-f-3"
+        >
           {t('dataset:file')}
         </FormLabel>
-        <Box flex={1}>
+        <Box flex={1} data-testid="dataset-detail-refined-collection-card-add-file-modal-box-3">
           <FileSelector
             fileType={documentAndImageFileType}
             selectFiles={selectFiles}
             onSelectFiles={onSelectFiles}
+            data-testid="dataset-detail-refined-collection-card-add-file-modal-filese"
           />
           {selectFiles.length > 0 && (
-            <VStack gap={2} alignItems="stretch" mt={2}>
+            <VStack
+              gap={2}
+              alignItems="stretch"
+              mt={2}
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-vstack"
+            >
               {selectFiles.map((item, index) => (
-                <HStack key={item.id} w="100%" spacing={2} justifyContent="space-between">
-                  <HStack spacing={2} flex={1} overflow="hidden">
-                    <MyIcon name={item.icon as any} w="1rem" flexShrink={0} />
-                    <MyTooltip label={item.sourceName} maxW="500px">
+                <HStack
+                  key={item.id}
+                  w="100%"
+                  spacing={2}
+                  justifyContent="space-between"
+                  data-testid="dataset-detail-refined-collection-card-add-file-modal-h-2"
+                >
+                  <HStack
+                    spacing={2}
+                    flex={1}
+                    overflow="hidden"
+                    data-testid="dataset-detail-refined-collection-card-add-file-modal-h-3"
+                  >
+                    <MyIcon
+                      name={item.icon as any}
+                      w="1rem"
+                      flexShrink={0}
+                      data-testid="dataset-detail-refined-collection-card-add-file-modal-icon-3"
+                    />
+                    <MyTooltip
+                      label={item.sourceName}
+                      maxW="500px"
+                      data-testid="dataset-detail-refined-collection-card-add-file-modal-toolti"
+                    >
                       <Box
                         fontSize="sm"
                         lineHeight={1.6}
@@ -1027,19 +1123,35 @@ const FileFields: React.FC<{
                         textOverflow="ellipsis"
                         whiteSpace="nowrap"
                         maxW="380px"
+                        data-testid="dataset-detail-refined-collection-card-add-file-modal-box-4"
                       >
                         {item.sourceName}
                       </Box>
                     </MyTooltip>
-                    <Box fontSize="xs" color="myGray.500" flexShrink={0}>
+                    <Box
+                      fontSize="xs"
+                      color="myGray.500"
+                      flexShrink={0}
+                      data-testid="dataset-detail-refined-collection-card-add-file-modal-box-5"
+                    >
                       {item.sourceSize}
                     </Box>
                     {item.errorMsg ? (
-                      <Box fontSize="xs" color="red.500" flexShrink={0}>
+                      <Box
+                        fontSize="xs"
+                        color="red.500"
+                        flexShrink={0}
+                        data-testid="dataset-detail-refined-collection-card-add-file-modal-box-6"
+                      >
                         {item.errorMsg}
                       </Box>
                     ) : item.isUploading ? (
-                      <Box fontSize="xs" color="myGray.500" flexShrink={0}>
+                      <Box
+                        fontSize="xs"
+                        color="myGray.500"
+                        flexShrink={0}
+                        data-testid="dataset-detail-refined-collection-card-add-file-modal-box-7"
+                      >
                         {item.uploadedFileRate}%
                       </Box>
                     ) : null}
@@ -1050,6 +1162,7 @@ const FileFields: React.FC<{
                       hoverColor="red.500"
                       hoverBg="red.50"
                       onClick={() => setSelectFiles((s) => s.filter((_, i) => i !== index))}
+                      data-testid="dataset-detail-refined-collection-card-add-file-modal-delete"
                     />
                   )}
                 </HStack>
@@ -1074,11 +1187,20 @@ const FaqFields: React.FC<{
   const { t } = useTranslation();
   return (
     <>
-      <Flex alignItems="flex-start" mt={4}>
-        <FormLabel flex="0 0 95px" h="32px" required>
+      <Flex
+        alignItems="flex-start"
+        mt={4}
+        data-testid="dataset-detail-refined-collection-card-add-file-modal-flex-4"
+      >
+        <FormLabel
+          flex="0 0 95px"
+          h="32px"
+          required
+          data-testid="dataset-detail-refined-collection-card-add-file-modal-f-4"
+        >
           {t('dataset:file')}
         </FormLabel>
-        <Box flex={1}>
+        <Box flex={1} data-testid="dataset-detail-refined-collection-card-add-file-modal-box-8">
           <FileSelectorBox
             showFaqTip
             fileType=".csv,.xlsx,.xls"
@@ -1086,24 +1208,59 @@ const FaqFields: React.FC<{
             setSelectFiles={setFaqSelectFiles}
             autoFilterOverSize
             FileTypeNode={
-              <Box fontSize="xs">
+              <Box
+                fontSize="xs"
+                data-testid="dataset-detail-refined-collection-card-add-file-modal-box-9"
+              >
                 <Trans
                   i18nKey={'file:template_csv_file_select_tip'}
                   values={{ fileType: '.xlsx, .xls, .csv' }}
                   components={{
-                    highlight: <Box as="span" color="myGray.900" fontWeight="bold" />
+                    highlight: (
+                      <Box
+                        as="span"
+                        color="myGray.900"
+                        fontWeight="bold"
+                        data-testid="dataset-detail-refined-collection-card-add-file-modal-box-10"
+                      />
+                    )
                   }}
                 />
               </Box>
             }
           />
           {faqSelectFiles.length > 0 && (
-            <VStack gap={2} alignItems="stretch" mt={2}>
+            <VStack
+              gap={2}
+              alignItems="stretch"
+              mt={2}
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-v-2"
+            >
               {faqSelectFiles.map((item, index) => (
-                <HStack key={index} w="100%" spacing={2} justifyContent="space-between">
-                  <HStack spacing={2} flex={1} overflow="hidden">
-                    <MyIcon name={item.icon as any} w="1rem" flexShrink={0} />
-                    <MyTooltip label={item.name} maxW="500px">
+                <HStack
+                  key={index}
+                  w="100%"
+                  spacing={2}
+                  justifyContent="space-between"
+                  data-testid="dataset-detail-refined-collection-card-add-file-modal-h-4"
+                >
+                  <HStack
+                    spacing={2}
+                    flex={1}
+                    overflow="hidden"
+                    data-testid="dataset-detail-refined-collection-card-add-file-modal-h-5"
+                  >
+                    <MyIcon
+                      name={item.icon as any}
+                      w="1rem"
+                      flexShrink={0}
+                      data-testid="dataset-detail-refined-collection-card-add-file-modal-icon-4"
+                    />
+                    <MyTooltip
+                      label={item.name}
+                      maxW="500px"
+                      data-testid="dataset-detail-refined-collection-card-add-file-modal-t-2"
+                    >
                       <Box
                         fontSize="sm"
                         lineHeight={1.6}
@@ -1113,11 +1270,17 @@ const FaqFields: React.FC<{
                         textOverflow="ellipsis"
                         whiteSpace="nowrap"
                         maxW="380px"
+                        data-testid="dataset-detail-refined-collection-card-add-file-modal-box-11"
                       >
                         {item.name}
                       </Box>
                     </MyTooltip>
-                    <Box fontSize="xs" color="myGray.500" flexShrink={0}>
+                    <Box
+                      fontSize="xs"
+                      color="myGray.500"
+                      flexShrink={0}
+                      data-testid="dataset-detail-refined-collection-card-add-file-modal-box-12"
+                    >
                       {item.size}
                     </Box>
                   </HStack>
@@ -1126,18 +1289,24 @@ const FaqFields: React.FC<{
                     hoverColor="red.500"
                     hoverBg="red.50"
                     onClick={() => setFaqSelectFiles((s) => s.filter((_, i) => i !== index))}
+                    data-testid="dataset-detail-refined-collection-card-add-file-modal-d-2"
                   />
                 </HStack>
               ))}
             </VStack>
           )}
-          <HStack mt={1} spacing={1}>
+          <HStack
+            mt={1}
+            spacing={1}
+            data-testid="dataset-detail-refined-collection-card-add-file-modal-h-6"
+          >
             <Button
               variant="link"
               fontSize="12px"
               fontWeight="normal"
               color="#156AD9"
               onClick={handleDownloadTemplate}
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-downlo"
             >
               {t('dataset:add_file_download_template')}
             </Button>
@@ -1146,9 +1315,11 @@ const FaqFields: React.FC<{
                 <Trans
                   i18nKey="dataset:faq_template_format_tip"
                   components={{ bold: <strong /> }}
+                  data-testid="dataset-detail-refined-collection-card-add-file-modal-trans-"
                 />
               }
               maxW="400px"
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-questi"
             />
           </HStack>
         </Box>
@@ -1168,8 +1339,17 @@ const WebFields: React.FC<{
 }> = ({ webUrl, setWebUrl, webAutoSync, setWebAutoSync, tagSection, t }) => {
   return (
     <>
-      <Flex alignItems="flex-start" mt={4}>
-        <FormLabel flex="0 0 95px" h="32px" required>
+      <Flex
+        alignItems="flex-start"
+        mt={4}
+        data-testid="dataset-detail-refined-collection-card-add-file-modal-flex-5"
+      >
+        <FormLabel
+          flex="0 0 95px"
+          h="32px"
+          required
+          data-testid="dataset-detail-refined-collection-card-add-file-modal-f-5"
+        >
           {t('dataset:web_page_url')}
         </FormLabel>
         <Textarea
@@ -1181,17 +1361,38 @@ const WebFields: React.FC<{
           bg="white"
           fontSize="sm"
           resize="vertical"
+          data-testid="dataset-detail-refined-collection-card-add-file-modal-textar"
         />
       </Flex>
 
-      <Flex alignItems="center" mt={4}>
-        <FormLabel flex="0 0 95px" h="32px">
-          <HStack spacing={1}>
-            <Box>{t('dataset:sync_schedule')}</Box>
-            <QuestionTip label={t('dataset:sync_schedule_tip')} />
+      <Flex
+        alignItems="center"
+        mt={4}
+        data-testid="dataset-detail-refined-collection-card-add-file-modal-flex-6"
+      >
+        <FormLabel
+          flex="0 0 95px"
+          h="32px"
+          data-testid="dataset-detail-refined-collection-card-add-file-modal-f-6"
+        >
+          <HStack
+            spacing={1}
+            data-testid="dataset-detail-refined-collection-card-add-file-modal-h-7"
+          >
+            <Box data-testid="dataset-detail-refined-collection-card-add-file-modal-box-13">
+              {t('dataset:sync_schedule')}
+            </Box>
+            <QuestionTip
+              label={t('dataset:sync_schedule_tip')}
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-q-2"
+            />
           </HStack>
         </FormLabel>
-        <Switch isChecked={webAutoSync} onChange={(e) => setWebAutoSync(e.target.checked)} />
+        <Switch
+          isChecked={webAutoSync}
+          onChange={(e) => setWebAutoSync(e.target.checked)}
+          data-testid="dataset-detail-refined-collection-card-add-file-modal-switch"
+        />
       </Flex>
 
       {tagSection}

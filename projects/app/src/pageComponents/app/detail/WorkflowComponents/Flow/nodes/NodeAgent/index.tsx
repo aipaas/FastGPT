@@ -88,14 +88,31 @@ const CustomInputLabel = React.memo(function CustomInputLabel({
   );
 
   return (
-    <Flex className="nodrag" cursor={'default'} alignItems={'center'}>
-      <Flex alignItems={'center'} fontWeight={'medium'}>
-        <FormLabel color={'myGray.600'}>{t(input.label as any)}</FormLabel>
+    <Flex
+      className="nodrag"
+      cursor={'default'}
+      alignItems={'center'}
+      data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-f"
+    >
+      <Flex
+        alignItems={'center'}
+        fontWeight={'medium'}
+        data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-2"
+      >
+        <FormLabel
+          color={'myGray.600'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-3"
+        >
+          {t(input.label as any)}
+        </FormLabel>
       </Flex>
 
       {/* In reference mode show a readable type tag instead of "Array<object>" */}
       {renderType === FlowNodeInputTypeEnum.reference && refLabel && (
-        <MyTooltip label={refTooltip}>
+        <MyTooltip
+          label={refTooltip}
+          data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-t"
+        >
           <Box
             bg={'myGray.100'}
             color={'myGray.500'}
@@ -108,6 +125,7 @@ const CustomInputLabel = React.memo(function CustomInputLabel({
             display={'flex'}
             alignItems={'center'}
             fontSize={'11px'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-b"
           >
             {refLabel}
           </Box>
@@ -116,11 +134,12 @@ const CustomInputLabel = React.memo(function CustomInputLabel({
 
       {/* Mode switch */}
       {input.renderTypeList && input.renderTypeList.length > 1 && (
-        <Box ml={2}>
+        <Box ml={2} data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-19">
           <NodeInputSelect
             renderTypeList={input.renderTypeList}
             renderTypeIndex={input.selectedTypeIndex}
             onChange={onChangeRenderType}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-n"
           />
         </Box>
       )}
@@ -348,9 +367,20 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   const PromptSkillTip = useMemo(
     () =>
       promptRenderType === FlowNodeInputTypeEnum.textarea ? (
-        <HStack fontSize={'11px'} spacing={1} color={'myGray.500'}>
-          <MyIcon name={'common/info'} w={'0.8rem'} />
-          <Box>{t('workflow:agent.prompt_skill_tip')}</Box>
+        <HStack
+          fontSize={'11px'}
+          spacing={1}
+          color={'myGray.500'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-h"
+        >
+          <MyIcon
+            name={'common/info'}
+            w={'0.8rem'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-i"
+          />
+          <Box data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-30">
+            {t('workflow:agent.prompt_skill_tip')}
+          </Box>
         </HStack>
       ) : undefined,
     [promptRenderType, t]
@@ -361,6 +391,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
         iconButtonStyle={iconButtonStyle}
         defaultPrompt={promptInput?.value}
         onChangeText={onPromptChange}
+        data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-o"
       />
     ),
     [promptInput?.value, onPromptChange]
@@ -399,24 +430,57 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   }, [inputs]);
 
   return (
-    <NodeCard minW={'524px'} selected={selected} {...data}>
+    <NodeCard
+      minW={'524px'}
+      selected={selected}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-20"
+    >
       {isTool && (
-        <Container>
-          <RenderToolInput nodeId={nodeId} inputs={inputs} />
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-c">
+          <RenderToolInput
+            nodeId={nodeId}
+            inputs={inputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-r"
+          />
         </Container>
       )}
 
-      <Container>
-        <IOTitle text={t('common:Input')} nodeId={nodeId} inputs={inputs} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-4">
+        <IOTitle
+          text={t('common:Input')}
+          nodeId={nodeId}
+          inputs={inputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-5"
+        />
 
         {/* 1. Model settings */}
-        {modelInputs.length > 0 && <RenderInput nodeId={nodeId} flowInputList={modelInputs} />}
+        {modelInputs.length > 0 && (
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={modelInputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-6"
+          />
+        )}
 
         {/* 2. System prompt */}
         {promptInput && (
-          <Box position={'relative'} mb={5}>
-            <InputLabel nodeId={nodeId} input={promptInput} RightComponent={PromptSkillTip} />
-            <Box mt={2} className={'nodrag'}>
+          <Box
+            position={'relative'}
+            mb={5}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-21"
+          >
+            <InputLabel
+              nodeId={nodeId}
+              input={promptInput}
+              RightComponent={PromptSkillTip}
+              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-31"
+            />
+            <Box
+              mt={2}
+              className={'nodrag'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-22"
+            >
               {promptRenderType === FlowNodeInputTypeEnum.textarea ? (
                 <PromptEditor
                   minH={160}
@@ -434,20 +498,32 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                   onRemoveSkill={onRemoveSkill}
                   ExtensionPopover={[OptimizerPopoverComponent]}
                   placeholder={promptInput.placeholder ? t(promptInput.placeholder as any) : ''}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-p"
                 />
               ) : (
-                <ReferenceRender inputs={inputs} item={promptInput} nodeId={nodeId} />
+                <ReferenceRender
+                  inputs={inputs}
+                  item={promptInput}
+                  nodeId={nodeId}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-32"
+                />
               )}
             </Box>
           </Box>
         )}
 
         {/* 3. Chat inputs (fileLink, userChatInput) */}
-        {chatInputs.length > 0 && <RenderInput nodeId={nodeId} flowInputList={chatInputs} />}
+        {chatInputs.length > 0 && (
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={chatInputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-40"
+          />
+        )}
 
         {/* 4. Skills section (manual select / reference dual mode) */}
         {skillsInput && (
-          <Box mb={5}>
+          <Box mb={5} data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-23">
             <CustomInputLabel
               nodeId={nodeId}
               input={skillsInput}
@@ -455,8 +531,13 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               refTooltip={`{
   skillId: string;
 }[]`}
+              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-33"
             />
-            <Box mt={2} className={'nodrag'}>
+            <Box
+              mt={2}
+              className={'nodrag'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-7"
+            >
               {skillsRenderType === FlowNodeInputTypeEnum.selectSkill ? (
                 <>
                   <Grid
@@ -464,6 +545,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                     gridGap={4}
                     minW={'350px'}
                     w={'100%'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-g"
                   >
                     <Button
                       h={10}
@@ -476,14 +558,20 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                           name={'core/chat/sendLight'}
                           w={'14px'}
                           transform="rotate(-135deg)"
+                          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-41"
                         />
                       }
                       onClick={onOpenSkillSelect}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-24"
                     >
                       {t('common:Choose')}
                     </Button>
                     {selectedAgentSkills.map((item) => (
-                      <MyTooltip key={item.skillId} label={item.description}>
+                      <MyTooltip
+                        key={item.skillId}
+                        label={item.description}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-8"
+                      >
                         <Flex
                           alignItems={'center'}
                           h={10}
@@ -496,11 +584,21 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                             borderColor: 'primary.300',
                             '& .delete-btn': { display: 'flex' }
                           }}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-42"
                         >
                           {item.avatar ? (
-                            <Avatar src={item.avatar} w={'18px'} borderRadius={'xs'} />
+                            <Avatar
+                              src={item.avatar}
+                              w={'18px'}
+                              borderRadius={'xs'}
+                              data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-a"
+                            />
                           ) : (
-                            <MyIcon name={'core/skill/default'} w={'18px'} />
+                            <MyIcon
+                              name={'core/skill/default'}
+                              w={'18px'}
+                              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-47"
+                            />
                           )}
                           <Box
                             ml={1.5}
@@ -509,10 +607,15 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                             className="textEllipsis"
                             fontWeight={'bold'}
                             fontSize={['sm', 'sm']}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-25"
                           >
                             {item.name}
                           </Box>
-                          <Box className="delete-btn" display={'none'}>
+                          <Box
+                            className="delete-btn"
+                            display={'none'}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-9"
+                          >
                             <MyIconButton
                               icon="delete"
                               hoverBg="red.50"
@@ -532,6 +635,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                                   }
                                 });
                               }}
+                              data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-d"
                             />
                           </Box>
                         </Flex>
@@ -566,11 +670,17 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                         });
                       }}
                       onClose={onCloseSkillSelect}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-agent-index-s"
                     />
                   )}
                 </>
               ) : (
-                <ReferenceRender inputs={inputs} item={skillsInput} nodeId={nodeId} />
+                <ReferenceRender
+                  inputs={inputs}
+                  item={skillsInput}
+                  nodeId={nodeId}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-48"
+                />
               )}
             </Box>
           </Box>
@@ -578,7 +688,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
 
         {/* 5. Tools section (manual select / reference dual mode) */}
         {toolsInput && (
-          <Box mb={5}>
+          <Box mb={5} data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-10">
             <CustomInputLabel
               nodeId={nodeId}
               input={toolsInput}
@@ -586,8 +696,13 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               refTooltip={`{
   toolId: string;
 }[]`}
+              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-43"
             />
-            <Box mt={2} className={'nodrag'}>
+            <Box
+              mt={2}
+              className={'nodrag'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-11"
+            >
               {toolsRenderType === FlowNodeInputTypeEnum.selectTool ? (
                 <>
                   <Grid
@@ -595,6 +710,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                     gridGap={4}
                     minW={'350px'}
                     w={'100%'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-26"
                   >
                     <Button
                       h={10}
@@ -607,14 +723,20 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                           name={'core/chat/sendLight'}
                           w={'14px'}
                           transform="rotate(-135deg)"
+                          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-52"
                         />
                       }
                       onClick={onOpenToolSelect}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-34"
                     >
                       {t('common:Choose')}
                     </Button>
                     {selectedTools.map((item) => (
-                      <MyTooltip key={item.id} label={item.intro}>
+                      <MyTooltip
+                        key={item.id}
+                        label={item.intro}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-35"
+                      >
                         <Flex
                           alignItems={'center'}
                           h={10}
@@ -627,8 +749,14 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                             borderColor: 'primary.300',
                             '& .delete-btn': { display: 'flex' }
                           }}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-49"
                         >
-                          <Avatar src={item.avatar} w={'18px'} borderRadius={'xs'} />
+                          <Avatar
+                            src={item.avatar}
+                            w={'18px'}
+                            borderRadius={'xs'}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-27"
+                          />
                           <Box
                             ml={1.5}
                             flex={'1 0 0'}
@@ -636,10 +764,15 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                             className="textEllipsis"
                             fontWeight={'bold'}
                             fontSize={['sm', 'sm']}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-12"
                           >
                             {item.name}
                           </Box>
-                          <Box className="delete-btn" display={'none'}>
+                          <Box
+                            className="delete-btn"
+                            display={'none'}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-13"
+                          >
                             <MyIconButton
                               icon="delete"
                               hoverBg="red.50"
@@ -648,6 +781,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                                 e.stopPropagation();
                                 onDeleteTool(item.pluginId!);
                               }}
+                              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-28"
                             />
                           </Box>
                         </Flex>
@@ -662,11 +796,17 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                       onAddTool={(tool) => onUpdateOrAddTool({ ...tool, id: tool.pluginId! })}
                       onRemoveTool={(tool) => onDeleteTool(tool.id)}
                       onClose={onCloseToolSelect}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-44"
                     />
                   )}
                 </>
               ) : (
-                <ReferenceRender inputs={inputs} item={toolsInput} nodeId={nodeId} />
+                <ReferenceRender
+                  inputs={inputs}
+                  item={toolsInput}
+                  nodeId={nodeId}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-53"
+                />
               )}
             </Box>
           </Box>
@@ -674,20 +814,37 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
 
         {/* 6. Dataset inputs (datasetSelectList, datasetParams, etc.) */}
         {datasetSelectInput && (
-          <Box mb={5}>
-            <Flex className="nodrag" cursor={'default'} alignItems={'center'}>
-              <FormLabel color={'myGray.600'}>{t('common:core.dataset.Dataset')}</FormLabel>
+          <Box mb={5} data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-14">
+            <Flex
+              className="nodrag"
+              cursor={'default'}
+              alignItems={'center'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-54"
+            >
+              <FormLabel
+                color={'myGray.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-56"
+              >
+                {t('common:core.dataset.Dataset')}
+              </FormLabel>
               {datasetSelectInput.renderTypeList &&
                 datasetSelectInput.renderTypeList.length > 1 && (
-                  <Box ml={2}>
+                  <Box
+                    ml={2}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-15"
+                  >
                     <NodeInputSelect
                       renderTypeList={datasetSelectInput.renderTypeList}
                       renderTypeIndex={datasetSelectInput.selectedTypeIndex}
                       onChange={onChangeDatasetSelectRenderType}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-36"
                     />
                   </Box>
                 )}
-              <MyTooltip label={t('workflow:params_setting')}>
+              <MyTooltip
+                label={t('workflow:params_setting')}
+                data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-50"
+              >
                 <Box
                   ml={2}
                   display={'inline-flex'}
@@ -696,12 +853,21 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                   color={'myGray.500'}
                   _hover={{ color: 'primary.600' }}
                   onClick={onOpenDatasetParams}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-16"
                 >
-                  <MyIcon name={'common/settingLight'} w={'16px'} />
+                  <MyIcon
+                    name={'common/settingLight'}
+                    w={'16px'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-57"
+                  />
                 </Box>
               </MyTooltip>
             </Flex>
-            <Box mt={2} className={'nodrag'}>
+            <Box
+              mt={2}
+              className={'nodrag'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-17"
+            >
               {datasetSelectRenderType === FlowNodeInputTypeEnum.selectDataset ? (
                 <>
                   <Grid
@@ -709,6 +875,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                     gridGap={4}
                     minW={'350px'}
                     w={'100%'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-37"
                   >
                     <Button
                       h={10}
@@ -721,9 +888,11 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                           name={'core/chat/sendLight'}
                           w={'14px'}
                           transform="rotate(-135deg)"
+                          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-59"
                         />
                       }
                       onClick={onOpenDatasetSelect}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-45"
                     >
                       {t('common:Choose')}
                     </Button>
@@ -737,8 +906,14 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                         border={'base'}
                         px={2}
                         borderRadius={'md'}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-60"
                       >
-                        <Avatar src={dataset.avatar} w={'18px'} borderRadius={'xs'} />
+                        <Avatar
+                          src={dataset.avatar}
+                          w={'18px'}
+                          borderRadius={'xs'}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-38"
+                        />
                         <Box
                           ml={1.5}
                           flex={'1 0 0'}
@@ -746,6 +921,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                           className="textEllipsis"
                           fontWeight={'bold'}
                           fontSize={['sm', 'sm']}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-18"
                         >
                           {dataset.name}
                         </Box>
@@ -770,29 +946,54 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                         });
                       }}
                       onClose={onCloseDatasetSelect}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-39"
                     />
                   )}
                 </>
               ) : (
-                <ReferenceRender inputs={inputs} item={datasetSelectInput} nodeId={nodeId} />
+                <ReferenceRender
+                  inputs={inputs}
+                  item={datasetSelectInput}
+                  nodeId={nodeId}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-58"
+                />
               )}
             </Box>
           </Box>
         )}
         {datasetOtherInputs.length > 0 && (
-          <RenderInput nodeId={nodeId} flowInputList={datasetOtherInputs} />
+          <RenderInput
+            nodeId={nodeId}
+            flowInputList={datasetOtherInputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-61"
+          />
         )}
       </Container>
 
       {successOutputs.length > 0 && (
-        <Container>
-          <IOTitle text={t('common:Output')} nodeId={nodeId} catchError={catchError} />
-          <RenderOutput nodeId={nodeId} flowOutputList={successOutputs} />
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-51">
+          <IOTitle
+            text={t('common:Output')}
+            nodeId={nodeId}
+            catchError={catchError}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-62"
+          />
+          <RenderOutput
+            nodeId={nodeId}
+            flowOutputList={successOutputs}
+            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-63"
+          />
         </Container>
       )}
-      {catchError && <CatchError nodeId={nodeId} errorOutputs={errorOutputs} />}
+      {catchError && (
+        <CatchError
+          nodeId={nodeId}
+          errorOutputs={errorOutputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-55"
+        />
+      )}
 
-      <SkillModal />
+      <SkillModal data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-29" />
 
       {isOpenDatasetParams && (
         <DatasetParamsModal
@@ -814,6 +1015,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
               });
             }
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-46"
         />
       )}
     </NodeCard>

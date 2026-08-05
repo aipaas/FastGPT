@@ -42,7 +42,7 @@ const MySlider = ({
   };
 
   return (
-    <Box pb={4} zIndex={10}>
+    <Box pb={4} zIndex={10} data-testid="slider-index-box-1">
       <Slider
         max={max}
         min={min}
@@ -60,6 +60,7 @@ const MySlider = ({
             display: 'block'
           }
         }}
+        data-testid="slider-index-slider-1"
       >
         {markList?.map((item, i) => (
           <SliderMark
@@ -70,8 +71,9 @@ const MySlider = ({
             whiteSpace={'nowrap'}
             transform={'translateX(-50%)'}
             color={'myGray.600'}
+            data-testid="slider-index-slidermark-el-1"
           >
-            <Box px={3} cursor={'pointer'}>
+            <Box px={3} cursor={'pointer'} data-testid="slider-index-box-2">
               {item.label}
             </Box>
           </SliderMark>
@@ -90,8 +92,11 @@ const MySlider = ({
           transform={'translate(-50%, -155%)'}
           fontSize={'11px'}
           display={['block', 'none']}
+          data-testid="slider-index-slidermark-el-2"
         >
-          <Box transform={'scale(0.9)'}>{value}</Box>
+          <Box transform={'scale(0.9)'} data-testid="slider-index-box-3">
+            {value}
+          </Box>
         </SliderMark>
         <SliderTrack
           bg={'#EAEDF3'}
@@ -105,10 +110,15 @@ const MySlider = ({
             ...startEndPointStyle,
             right: '-3px'
           }}
+          data-testid="slider-index-slidertrack-el-1"
         >
-          <SliderFilledTrack bg={'primary.500'} />
+          <SliderFilledTrack bg={'primary.500'} data-testid="slider-index-sliderfilledtrack-el-1" />
         </SliderTrack>
-        <SliderThumb border={'3px solid'} borderColor={'primary.500'}></SliderThumb>
+        <SliderThumb
+          border={'3px solid'}
+          borderColor={'primary.500'}
+          data-testid="slider-index-sliderthumb-el-1"
+        ></SliderThumb>
       </Slider>
     </Box>
   );

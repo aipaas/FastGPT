@@ -86,14 +86,45 @@ const OffiAccountEditModal = ({
           : t('publish:official_account.create_modal_title')
       }
       minW={['auto', '60rem']}
+      data-testid="app-detail-publish-offi-account-offi-account-edit-modal-moda"
     >
-      <ModalBody display={'grid'} gridTemplateColumns={['1fr', '1fr 1fr']} fontSize={'14px'} p={0}>
-        <Box p={8} minH={['auto', '400px']} borderRight={'base'}>
-          <BasicInfo register={register} setValue={setValue} defaultData={defaultData} />
+      <ModalBody
+        display={'grid'}
+        gridTemplateColumns={['1fr', '1fr 1fr']}
+        fontSize={'14px'}
+        p={0}
+        data-testid="app-detail-publish-offi-account-offi-account-edit-modal-2"
+      >
+        <Box
+          p={8}
+          minH={['auto', '400px']}
+          borderRight={'base'}
+          data-testid="app-detail-publish-offi-account-offi-account-edit-modal-box-"
+        >
+          <BasicInfo
+            register={register}
+            setValue={setValue}
+            defaultData={defaultData}
+            data-testid="app-detail-publish-offi-account-offi-account-edit-modal-basi"
+          />
         </Box>
-        <Flex p={8} minH={['auto', '400px']} flexDirection="column" gap={6}>
-          <Flex alignItems="center">
-            <Box color="myGray.600">{t('publish:official_account.params')}</Box>
+        <Flex
+          p={8}
+          minH={['auto', '400px']}
+          flexDirection="column"
+          gap={6}
+          data-testid="app-detail-publish-offi-account-offi-account-edit-modal-flex"
+        >
+          <Flex
+            alignItems="center"
+            data-testid="app-detail-publish-offi-account-offi-account-edit-modal-9"
+          >
+            <Box
+              color="myGray.600"
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-3"
+            >
+              {t('publish:official_account.params')}
+            </Box>
             {feConfigs?.docUrl && (
               <Link
                 href={getDocPath('/docs/use-cases/external-integration/official_account/')}
@@ -101,16 +132,33 @@ const OffiAccountEditModal = ({
                 ml={2}
                 color={'primary.500'}
                 fontSize={'sm'}
+                data-testid="app-detail-publish-offi-account-offi-account-edit-modal-link"
               >
-                <Flex alignItems={'center'}>
-                  <MyIcon name="book" w={'17px'} h={'17px'} mr="1" />
+                <Flex
+                  alignItems={'center'}
+                  data-testid="app-detail-publish-offi-account-offi-account-edit-modal-10"
+                >
+                  <MyIcon
+                    name="book"
+                    w={'17px'}
+                    h={'17px'}
+                    mr="1"
+                    data-testid="app-detail-publish-offi-account-offi-account-edit-modal-book"
+                  />
                   {t('common:read_doc')}
                 </Flex>
               </Link>
             )}
           </Flex>
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 6.25rem'} required>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-publish-offi-account-offi-account-edit-modal-4"
+          >
+            <FormLabel
+              flex={'0 0 6.25rem'}
+              required
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-form"
+            >
               App ID
             </FormLabel>
             <Input
@@ -118,10 +166,18 @@ const OffiAccountEditModal = ({
               {...register('app.appId', {
                 required: true
               })}
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-inpu"
             />
           </Flex>
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 6.25rem'} required>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-publish-offi-account-offi-account-edit-modal-5"
+          >
+            <FormLabel
+              flex={'0 0 6.25rem'}
+              required
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-11"
+            >
               Secret
             </FormLabel>
             <Input
@@ -129,10 +185,18 @@ const OffiAccountEditModal = ({
               {...register('app.secret', {
                 required: true
               })}
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-12"
             />
           </Flex>
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 6.25rem'} required>
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-publish-offi-account-offi-account-edit-modal-6"
+          >
+            <FormLabel
+              flex={'0 0 6.25rem'}
+              required
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-13"
+            >
               Token
             </FormLabel>
             <Input
@@ -140,17 +204,41 @@ const OffiAccountEditModal = ({
               {...register('app.CallbackToken', {
                 required: true
               })}
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-14"
             />
           </Flex>
-          <Flex alignItems={'center'}>
-            <FormLabel flex={'0 0 6.25rem'}>AES Key</FormLabel>
-            <Input placeholder="AES Key" {...register('app.CallbackEncodingAesKey')} />
+          <Flex
+            alignItems={'center'}
+            data-testid="app-detail-publish-offi-account-offi-account-edit-modal-7"
+          >
+            <FormLabel
+              flex={'0 0 6.25rem'}
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-16"
+            >
+              AES Key
+            </FormLabel>
+            <Input
+              placeholder="AES Key"
+              {...register('app.CallbackEncodingAesKey')}
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-17"
+            />
           </Flex>
 
-          <Box flex={1}></Box>
+          <Box
+            flex={1}
+            data-testid="app-detail-publish-offi-account-offi-account-edit-modal-15"
+          ></Box>
 
-          <Flex justifyContent={'end'}>
-            <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+          <Flex
+            justifyContent={'end'}
+            data-testid="app-detail-publish-offi-account-offi-account-edit-modal-8"
+          >
+            <Button
+              variant={'whiteBase'}
+              mr={3}
+              onClick={onClose}
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-clos"
+            >
               {t('common:Close')}
             </Button>
             <Button
@@ -158,6 +246,7 @@ const OffiAccountEditModal = ({
               onClick={submitShareChat((data) =>
                 isEdit ? onclickUpdate(data) : onclickCreate(data)
               )}
+              data-testid="app-detail-publish-offi-account-offi-account-edit-modal-subm"
             >
               {t('common:Confirm')}
             </Button>

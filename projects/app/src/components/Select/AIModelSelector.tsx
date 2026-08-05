@@ -26,8 +26,15 @@ const isTestModeModel = (model?: GetModelDetailResponse) => {
 
 const SelectorActiveTestModeTip = React.memo(function SelectorActiveTestModeTip() {
   return (
-    <Box position={'absolute'} top={'50%'} right={'40px'} transform={'translateY(-50%)'} zIndex={3}>
-      <TestModeBetaTag />
+    <Box
+      position={'absolute'}
+      top={'50%'}
+      right={'40px'}
+      transform={'translateY(-50%)'}
+      zIndex={3}
+      data-testid="select-aimodel-selector-box-1"
+    >
+      <TestModeBetaTag data-testid="select-aimodel-selector-testmodebetatag-el-1" />
     </Box>
   );
 });
@@ -42,17 +49,29 @@ const ModelOptionLabel = React.memo(function ModelOptionLabel({
   noOfLines?: ResponsiveValue<number>;
 }) {
   return (
-    <Flex alignItems={'center'} flex={'1 1 0'} minW={0} overflow={'hidden'}>
+    <Flex
+      alignItems={'center'}
+      flex={'1 1 0'}
+      minW={0}
+      overflow={'hidden'}
+      data-testid="select-aimodel-selector-flex-1"
+    >
       <EllipsisTooltip
         label={name}
         noOfLines={noOfLines ?? 1}
         flex={'1 1 0'}
         minW={0}
         overflow={'hidden'}
+        data-testid="select-aimodel-selector-ellipsistooltip-el-1"
       />
       {showTestModeTip && (
-        <Box ml={1} flexShrink={0} pointerEvents={'auto'}>
-          <TestModeBetaTag />
+        <Box
+          ml={1}
+          flexShrink={0}
+          pointerEvents={'auto'}
+          data-testid="select-aimodel-selector-box-2"
+        >
+          <TestModeBetaTag data-testid="select-aimodel-selector-testmodebetatag-el-2" />
         </Box>
       )}
     </Flex>
@@ -130,18 +149,25 @@ const OneRowSelector = ({
         return {
           value: item.value,
           label: (
-            <Flex alignItems={'center'} py={1} minW={0}>
+            <Flex
+              alignItems={'center'}
+              py={1}
+              minW={0}
+              data-testid="select-aimodel-selector-flex-2"
+            >
               <Avatar
                 borderRadius={'0'}
                 mr={2}
                 src={avatar || HUGGING_FACE_ICON}
                 w={avatarSize}
                 fallbackSrc={HUGGING_FACE_ICON}
+                data-testid="select-aimodel-selector-avatar-1"
               />
               <ModelOptionLabel
                 name={modelData.name}
                 noOfLines={noOfLines}
                 showTestModeTip={isTestModeModel(modelData)}
+                data-testid="select-aimodel-selector-modeloptionlabel-label-1"
               />
             </Flex>
           )
@@ -161,26 +187,35 @@ const OneRowSelector = ({
           display: 'block'
         }
       }}
+      data-testid="select-aimodel-selector-box-3"
     >
-      <MyTooltip label={disableTip}>
+      <MyTooltip label={disableTip} data-testid="select-aimodel-selector-tooltip-1">
         <MySelect
           className="nowheel"
           isDisabled={!!disableTip}
           list={avatarList}
           valueLabel={
             selectedModelData ? (
-              <Flex alignItems={'center'} py={1} minW={0} overflow={'hidden'}>
+              <Flex
+                alignItems={'center'}
+                py={1}
+                minW={0}
+                overflow={'hidden'}
+                data-testid="select-aimodel-selector-flex-3"
+              >
                 <Avatar
                   borderRadius={'0'}
                   mr={2}
                   src={getModelProvider(selectedModelData.provider)?.avatar || HUGGING_FACE_ICON}
                   w={avatarSize}
                   fallbackSrc={HUGGING_FACE_ICON}
+                  data-testid="select-aimodel-selector-avatar-2"
                 />
                 <ModelOptionLabel
                   name={selectedModelData.name}
                   noOfLines={noOfLines}
                   showTestModeTip={false}
+                  data-testid="select-aimodel-selector-modeloptionlabel-label-2"
                 />
               </Flex>
             ) : undefined
@@ -199,7 +234,9 @@ const OneRowSelector = ({
           }}
         />
       </MyTooltip>
-      {isTestModeModel(selectedModelData) && <SelectorActiveTestModeTip />}
+      {isTestModeModel(selectedModelData) && (
+        <SelectorActiveTestModeTip data-testid="select-aimodel-selector-selectoractivetestmodetip-select-1" />
+      )}
     </Box>
   );
 };
@@ -273,15 +310,16 @@ const MultipleRowSelector = ({
       children: { label: string | React.ReactNode; value: string }[];
     }>((provider) => ({
       label: (
-        <Flex alignItems={'center'} py={1}>
+        <Flex alignItems={'center'} py={1} data-testid="select-aimodel-selector-flex-4">
           <Avatar
             borderRadius={'0'}
             mr={2}
             src={provider?.avatar || HUGGING_FACE_ICON}
             fallbackSrc={HUGGING_FACE_ICON}
             w={avatarSize}
+            data-testid="select-aimodel-selector-avatar-3"
           />
-          <Box>{provider.name}</Box>
+          <Box data-testid="select-aimodel-selector-box-4">{provider.name}</Box>
         </Flex>
       ),
       value: provider.id,
@@ -297,7 +335,11 @@ const MultipleRowSelector = ({
 
       provider?.children.push({
         label: (
-          <ModelOptionLabel name={modelData.name} showTestModeTip={isTestModeModel(modelData)} />
+          <ModelOptionLabel
+            name={modelData.name}
+            showTestModeTip={isTestModeModel(modelData)}
+            data-testid="select-aimodel-selector-modeloptionlabel-label-3"
+          />
         ),
         value: modelData.id
       });
@@ -337,15 +379,27 @@ const MultipleRowSelector = ({
     const avatar = getModelProvider(modelData.provider)?.avatar;
 
     return (
-      <Flex alignItems={'center'} py={1} minW={0} overflow={'hidden'}>
+      <Flex
+        alignItems={'center'}
+        py={1}
+        minW={0}
+        overflow={'hidden'}
+        data-testid="select-aimodel-selector-flex-5"
+      >
         <Avatar
           borderRadius={'0'}
           mr={2}
           src={avatar}
           fallbackSrc={HUGGING_FACE_ICON}
           w={avatarSize}
+          data-testid="select-aimodel-selector-avatar-4"
         />
-        <ModelOptionLabel name={modelData.name} noOfLines={noOfLines} showTestModeTip={false} />
+        <ModelOptionLabel
+          name={modelData.name}
+          noOfLines={noOfLines}
+          showTestModeTip={false}
+          data-testid="select-aimodel-selector-modeloptionlabel-label-4"
+        />
       </Flex>
     );
   }, [loading, props.value, t, modelList, getModelProvider, avatarSize, noOfLines]);
@@ -358,8 +412,9 @@ const MultipleRowSelector = ({
           display: 'block'
         }
       }}
+      data-testid="select-aimodel-selector-box-5"
     >
-      <MyTooltip label={disableTip}>
+      <MyTooltip label={disableTip} data-testid="select-aimodel-selector-tooltip-2">
         <MultipleRowSelect
           label={SelectedLabel}
           list={selectorList}
@@ -373,14 +428,24 @@ const MultipleRowSelector = ({
             whiteSpace: 'nowrap',
             ...props
           }}
+          data-testid="select-aimodel-selector-multiplerowselect-select-1"
         />
       </MyTooltip>
-      {isTestModeModel(selectedModelData) && <SelectorActiveTestModeTip />}
+      {isTestModeModel(selectedModelData) && (
+        <SelectorActiveTestModeTip data-testid="select-aimodel-selector-selectoractivetestmodetip-select-2" />
+      )}
     </Box>
   );
 };
 
 const AIModelSelector = (props: Props) => {
-  return props?.isMultipleRow ? <MultipleRowSelector {...props} /> : <OneRowSelector {...props} />;
+  return props?.isMultipleRow ? (
+    <MultipleRowSelector
+      {...props}
+      data-testid="select-aimodel-selector-multiplerowselector-select-1"
+    />
+  ) : (
+    <OneRowSelector {...props} data-testid="select-aimodel-selector-onerowselector-select-1" />
+  );
 };
 export default AIModelSelector;

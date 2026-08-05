@@ -67,11 +67,31 @@ const ListItem = ({
         transform={snapshot.isDragging ? `scale(${getZoom()})` : ''}
         transformOrigin={'top left'}
         mb={2}
+        data-testid="app-detail-workflow-components-flow-nodes-node-if-else-list-"
       >
-        <Container w={snapshot.isDragging ? '' : 'full'} className="nodrag">
-          <Flex mb={4} alignItems={'center'}>
-            {ifElseList.length > 1 && <DragIcon provided={provided} />}
-            <Box color={'myGray.900'} fontWeight={'medium'} fontSize={'md'} ml={2}>
+        <Container
+          w={snapshot.isDragging ? '' : 'full'}
+          className="nodrag"
+          data-testid="app-detail-workflow-components-flow-nodes-node-if-else--37"
+        >
+          <Flex
+            mb={4}
+            alignItems={'center'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-if-else--38"
+          >
+            {ifElseList.length > 1 && (
+              <DragIcon
+                provided={provided}
+                data-testid="app-detail-workflow-components-flow-nodes-node-if-else--39"
+              />
+            )}
+            <Box
+              color={'myGray.900'}
+              fontWeight={'medium'}
+              fontSize={'md'}
+              ml={2}
+              data-testid="app-detail-workflow-components-flow-nodes-node-if-else--40"
+            >
               {getElseIFLabel(conditionIndex)}
             </Box>
             {conditionItem.list?.length > 1 && (
@@ -99,12 +119,21 @@ const ListItem = ({
                     })
                   );
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-if-else--41"
               >
                 {conditionItem.condition}
-                <MyIcon ml={1} boxSize={5} name="change" />
+                <MyIcon
+                  ml={1}
+                  boxSize={5}
+                  name="change"
+                  data-testid="app-detail-workflow-components-flow-nodes-node-if-else--42"
+                />
               </Flex>
             )}
-            <Box flex={1} />
+            <Box
+              flex={1}
+              data-testid="app-detail-workflow-components-flow-nodes-node-if-else--43"
+            />
             {ifElseList.length > 1 && (
               <MyIcon
                 ml={2}
@@ -120,15 +149,24 @@ const ListItem = ({
                     sourceHandle: handleId
                   });
                 }}
+                data-testid="app-detail-workflow-components-flow-nodes-node-if-else--44"
               />
             )}
           </Flex>
-          <Box>
+          <Box data-testid="app-detail-workflow-components-flow-nodes-node-if-else--45">
             {conditionItem.list?.map((item, i) => {
               return (
-                <Box key={i}>
+                <Box
+                  key={i}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-if-else--46"
+                >
                   {/* condition list */}
-                  <Flex gap={1.5} mb={2} alignItems={'center'}>
+                  <Flex
+                    gap={1.5}
+                    mb={2}
+                    alignItems={'center'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-if-else--47"
+                  >
                     {/* variable reference */}
                     <VariableSelector
                       nodeId={nodeId}
@@ -155,6 +193,7 @@ const ListItem = ({
                           })
                         );
                       }}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-if-else--48"
                     />
                     {/* condition select */}
                     <ConditionSelect
@@ -181,6 +220,7 @@ const ListItem = ({
                           })
                         );
                       }}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-if-else--14"
                     />
                     {/* value */}
                     <ConditionValueInput
@@ -211,6 +251,7 @@ const ListItem = ({
                           })
                         );
                       }}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-if-else--15"
                     />
                     {/* delete */}
                     {conditionItem.list.length > 1 && (
@@ -231,6 +272,7 @@ const ListItem = ({
                             })
                           );
                         }}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-if-else--16"
                       />
                     )}
                   </Flex>
@@ -238,7 +280,7 @@ const ListItem = ({
               );
             })}
           </Box>
-          <Flex>
+          <Flex data-testid="app-detail-workflow-components-flow-nodes-node-if-else--17">
             <Button
               onClick={() => {
                 onUpdateIfElseList(
@@ -258,8 +300,16 @@ const ListItem = ({
                 );
               }}
               variant={'link'}
-              leftIcon={<MyIcon name={'common/addLight'} boxSize={4} mr={-1} />}
+              leftIcon={
+                <MyIcon
+                  name={'common/addLight'}
+                  boxSize={4}
+                  mr={-1}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-if-else--18"
+                />
+              }
               color={'primary.700'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-if-else--19"
             >
               {t('common:core.module.input.add')}
             </Button>
@@ -271,6 +321,7 @@ const ListItem = ({
             handleId={handleId}
             position={Position.Right}
             translate={[5, 0]}
+            data-testid="app-detail-workflow-components-flow-nodes-node-if-else--20"
           />
         )}
       </Flex>
@@ -298,6 +349,7 @@ const ListItem = ({
         ...provided.draggableProps.style,
         opacity: snapshot.isDragging ? 0.8 : 1
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-if-else--21"
     >
       {Render}
     </Box>
@@ -334,6 +386,7 @@ const VariableSelector = ({
         borderColor: 'myGray.200',
         borderRadius: 'sm'
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-node-if-else--22"
     />
   );
 };
@@ -411,6 +464,7 @@ const ConditionSelect = ({
       value={condition}
       onChange={onSelect}
       placeholder={t('common:chose_condition')}
+      data-testid="app-detail-workflow-components-flow-nodes-node-if-else--23"
     />
   );
 };
@@ -523,6 +577,7 @@ const ConditionValueInput = ({
           borderLeftRadius={0}
           h={10}
           borderColor={'myGray.200'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-if-else--24"
         />
       );
     } else if (showNumberInput) {
@@ -535,6 +590,7 @@ const ConditionValueInput = ({
           }}
           value={Number(value as string)}
           onChange={(e) => updateValue(String(e), 'input')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-if-else--25"
         />
       );
     } else {
@@ -551,6 +607,7 @@ const ConditionValueInput = ({
           bg={'white'}
           borderLeftRadius={0}
           onChange={(e) => updateValue(e.target.value, 'input')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-if-else--26"
         />
       );
     }
@@ -572,6 +629,7 @@ const ConditionValueInput = ({
           borderColor: 'myGray.200',
           w: '100%'
         }}
+        data-testid="app-detail-workflow-components-flow-nodes-node-if-else--27"
       />
     );
   }, [t, referenceList, isReference, value, updateValue]);
@@ -580,14 +638,18 @@ const ConditionValueInput = ({
     condition === VariableConditionEnum.isEmpty || condition === VariableConditionEnum.isNotEmpty;
 
   return (
-    <Flex position="relative">
-      <Flex>
+    <Flex
+      position="relative"
+      data-testid="app-detail-workflow-components-flow-nodes-node-if-else--28"
+    >
+      <Flex data-testid="app-detail-workflow-components-flow-nodes-node-if-else--29">
         <MyTooltip
           label={
             isReference
               ? t('workflow:click_to_change_reference')
               : t('workflow:click_to_change_value')
           }
+          data-testid="app-detail-workflow-components-flow-nodes-node-if-else--30"
         >
           <HStack
             w={'4rem'}
@@ -613,16 +675,34 @@ const ConditionValueInput = ({
                 updateValue(['', undefined], 'reference');
               }
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-if-else--31"
           >
             {isReference ? (
-              <MyIcon name={'core/workflow/inputType/reference'} w={4} color={'primary.600'} />
+              <MyIcon
+                name={'core/workflow/inputType/reference'}
+                w={4}
+                color={'primary.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-if-else--32"
+              />
             ) : (
-              <MyIcon name={'core/app/variable/input'} w={4} color={'primary.600'} />
+              <MyIcon
+                name={'core/app/variable/input'}
+                w={4}
+                color={'primary.600'}
+                data-testid="app-detail-workflow-components-flow-nodes-node-if-else--33"
+              />
             )}
-            <MyIcon name={'common/lineChange'} w={'14px'} color={'myGray.500'} />
+            <MyIcon
+              name={'common/lineChange'}
+              w={'14px'}
+              color={'myGray.500'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-if-else--34"
+            />
           </HStack>
         </MyTooltip>
-        <Box w={'14rem'}>{isReference ? RenderReference : RenderInput}</Box>
+        <Box w={'14rem'} data-testid="app-detail-workflow-components-flow-nodes-node-if-else--35">
+          {isReference ? RenderReference : RenderInput}
+        </Box>
       </Flex>
 
       {isDisabled && (
@@ -636,6 +716,7 @@ const ConditionValueInput = ({
           zIndex={1}
           borderRadius="sm"
           cursor="not-allowed"
+          data-testid="app-detail-workflow-components-flow-nodes-node-if-else--36"
         />
       )}
     </Flex>

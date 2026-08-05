@@ -149,9 +149,13 @@ const ChannelLog = () => {
         ...item,
         channelName: channelName || item.channel,
         model: (
-          <HStack>
-            <MyIcon name={provider?.avatar as any} w={'1rem'} />
-            <Box>{model?.model}</Box>
+          <HStack data-testid="account-model-log-index-hstack-1">
+            <MyIcon
+              name={provider?.avatar as any}
+              w={'1rem'}
+              data-testid="account-model-log-index-icon-1"
+            />
+            <Box data-testid="account-model-log-index-box-1">{model?.model}</Box>
           </HStack>
         ),
         duration: durationSecond,
@@ -165,12 +169,19 @@ const ChannelLog = () => {
 
   return (
     <>
-      <Flex alignItems={'center'} gap={2} mb={4} flexWrap={'nowrap'}>
+      <Flex
+        alignItems={'center'}
+        gap={2}
+        mb={4}
+        flexWrap={'nowrap'}
+        data-testid="account-model-log-index-flex-1"
+      >
         <DateRangePicker
           h={'36px'}
           defaultDate={filterProps.dateRange}
           dateRange={filterProps.dateRange}
           onSuccess={(e) => setFilterProps({ ...filterProps, dateRange: e })}
+          data-testid="account-model-log-index-daterangepicker-el-1"
         />
         <MySelect<string>
           h={'36px'}
@@ -209,53 +220,87 @@ const ChannelLog = () => {
         />
         {isRoot && (
           <>
-            <Box flex={1} />
-            <Box flex={'0 0 200px'}>
+            <Box flex={1} data-testid="account-model-log-index-box-2" />
+            <Box flex={'0 0 200px'} data-testid="account-model-log-index-box-3">
               <SearchInput
                 h={'36px'}
                 placeholder={t('account_model:log_request_id_search')}
                 defaultValue={filterProps.request_id}
                 onBlur={(e) => setFilterProps({ ...filterProps, request_id: e.target.value })}
+                data-testid="account-model-log-index-search-1"
               />
             </Box>
           </>
         )}
       </Flex>
-      <MyBox flex={'1 0 0'} h={0} isLoading={isLoading}>
-        <ScrollData h={'100%'}>
-          <TableContainer fontSize={'sm'}>
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t('account_model:channel_name')}</Th>
-                  <Th>{t('account_model:model')}</Th>
-                  <Th>{t('account_model:model_tokens')}</Th>
-                  <Th>{t('account_model:duration')}</Th>
-                  <Th>{t('account_model:channel_status')}</Th>
-                  <Th>{t('account_model:request_at')}</Th>
-                  <Th></Th>
+      <MyBox
+        flex={'1 0 0'}
+        h={0}
+        isLoading={isLoading}
+        data-testid="account-model-log-index-box-1-1"
+      >
+        <ScrollData h={'100%'} data-testid="account-model-log-index-scroll-data-1">
+          <TableContainer fontSize={'sm'} data-testid="account-model-log-index-table-container-1">
+            <Table data-testid="account-model-log-index-table-1">
+              <Thead data-testid="account-model-log-index-thead-1">
+                <Tr data-testid="account-model-log-index-tr-1">
+                  <Th data-testid="account-model-log-index-th-1">
+                    {t('account_model:channel_name')}
+                  </Th>
+                  <Th data-testid="account-model-log-index-th-2">{t('account_model:model')}</Th>
+                  <Th data-testid="account-model-log-index-th-3">
+                    {t('account_model:model_tokens')}
+                  </Th>
+                  <Th data-testid="account-model-log-index-th-4">{t('account_model:duration')}</Th>
+                  <Th data-testid="account-model-log-index-th-5">
+                    {t('account_model:channel_status')}
+                  </Th>
+                  <Th data-testid="account-model-log-index-th-6">
+                    {t('account_model:request_at')}
+                  </Th>
+                  <Th data-testid="account-model-log-index-th-7"></Th>
                 </Tr>
               </Thead>
-              <Tbody>
+              <Tbody data-testid="account-model-log-index-tbody-1">
                 {formatData.map((item, index) => (
-                  <Tr key={index}>
-                    <Td>{item.channelName}</Td>
-                    <Td>{item.model}</Td>
-                    <Td>
+                  <Tr key={index} data-testid="account-model-log-index-tr-2">
+                    <Td data-testid="account-model-log-index-td-1">{item.channelName}</Td>
+                    <Td data-testid="account-model-log-index-td-2">{item.model}</Td>
+                    <Td data-testid="account-model-log-index-td-3">
                       {item.usage?.input_tokens} / {item.usage?.output_tokens}
                     </Td>
-                    <Td color={item.duration > 10 ? 'red.600' : ''}>{item.duration.toFixed(2)}s</Td>
-                    <Td color={item.code === 200 ? 'green.600' : 'red.600'}>
-                      {item.code}
-                      {item.content && <QuestionTip label={item.content} />}
+                    <Td
+                      color={item.duration > 10 ? 'red.600' : ''}
+                      data-testid="account-model-log-index-td-4"
+                    >
+                      {item.duration.toFixed(2)}s
                     </Td>
-                    <Td>{item.request_at}</Td>
-                    <Td>
+                    <Td
+                      color={item.code === 200 ? 'green.600' : 'red.600'}
+                      data-testid="account-model-log-index-td-5"
+                    >
+                      {item.code}
+                      {item.content && (
+                        <QuestionTip
+                          label={item.content}
+                          data-testid="account-model-log-index-question-tip-1"
+                        />
+                      )}
+                    </Td>
+                    <Td data-testid="account-model-log-index-td-6">{item.request_at}</Td>
+                    <Td data-testid="account-model-log-index-td-7">
                       <Button
-                        leftIcon={<MyIcon name={'menu'} w={'1rem'} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'menu'}
+                            w={'1rem'}
+                            data-testid="account-model-log-index-icon-2"
+                          />
+                        }
                         size={'sm'}
                         variant={'outline'}
                         onClick={() => setLogDetail(item)}
+                        data-testid="account-model-log-index-btn-1"
                       >
                         {t('account_model:detail')}
                       </Button>
@@ -268,7 +313,13 @@ const ChannelLog = () => {
         </ScrollData>
       </MyBox>
 
-      {!!logDetail && <LogDetail data={logDetail} onClose={() => setLogDetail(undefined)} />}
+      {!!logDetail && (
+        <LogDetail
+          data={logDetail}
+          onClose={() => setLogDetail(undefined)}
+          data-testid="account-model-log-index-logdetail-el-1"
+        />
+      )}
     </>
   );
 };
@@ -304,6 +355,7 @@ const LogDetail = ({ data, onClose }: { data: LogDetailType; onClose: () => void
         p={3}
         flex={'0 0 100px'}
         {...props}
+        data-testid="account-model-log-index-box-4"
       >
         {children}
       </Box>
@@ -312,7 +364,7 @@ const LogDetail = ({ data, onClose }: { data: LogDetailType; onClose: () => void
   const Container = useCallback(
     ({ children, ...props }: { children: React.ReactNode } & BoxProps) => {
       return (
-        <Box p={3} flex={1} {...props}>
+        <Box p={3} flex={1} {...props} data-testid="account-model-log-index-box-5">
           {children}
         </Box>
       );
@@ -328,9 +380,10 @@ const LogDetail = ({ data, onClose }: { data: LogDetailType; onClose: () => void
       onClose={onClose}
       maxW={['90vw', '800px']}
       w={'100%'}
+      data-testid="account-model-log-index-modal-1"
     >
       {detailData && (
-        <ModalBody>
+        <ModalBody data-testid="account-model-log-index-modal-body-1">
           {/* 基本信息表格 */}
           <Grid
             templateColumns="repeat(2, 1fr)"
@@ -339,76 +392,182 @@ const LogDetail = ({ data, onClose }: { data: LogDetailType; onClose: () => void
             borderRadius="md"
             fontSize={'sm'}
             overflow={'hidden'}
+            data-testid="account-model-log-index-grid-1"
           >
             {/* 第一行 */}
-            <GridItem display={'flex'} borderBottomWidth="1px" borderRightWidth="1px">
-              <Title>Request ID</Title>
-              <Container>{detailData?.request_id}</Container>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              borderRightWidth="1px"
+              data-testid="account-model-log-index-grid-item-1"
+            >
+              <Title data-testid="account-model-log-index-title-1">Request ID</Title>
+              <Container data-testid="account-model-log-index-container-1">
+                {detailData?.request_id}
+              </Container>
             </GridItem>
-            <GridItem display={'flex'} borderBottomWidth="1px">
-              <Title>Request IP</Title>
-              <Container>{detailData?.ip}</Container>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              data-testid="account-model-log-index-grid-item-2"
+            >
+              <Title data-testid="account-model-log-index-title-2">Request IP</Title>
+              <Container data-testid="account-model-log-index-container-2">
+                {detailData?.ip}
+              </Container>
             </GridItem>
-            <GridItem display={'flex'} borderBottomWidth="1px" borderRightWidth="1px">
-              <Title>{t('account_model:channel_status')}</Title>
-              <Container color={detailData.code === 200 ? 'green.600' : 'red.600'}>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              borderRightWidth="1px"
+              data-testid="account-model-log-index-grid-item-3"
+            >
+              <Title data-testid="account-model-log-index-title-3">
+                {t('account_model:channel_status')}
+              </Title>
+              <Container
+                color={detailData.code === 200 ? 'green.600' : 'red.600'}
+                data-testid="account-model-log-index-container-3"
+              >
                 {detailData?.code}
               </Container>
             </GridItem>
-            <GridItem display={'flex'} borderBottomWidth="1px">
-              <Title>Endpoint</Title>
-              <Container>{detailData?.endpoint}</Container>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              data-testid="account-model-log-index-grid-item-4"
+            >
+              <Title data-testid="account-model-log-index-title-4">Endpoint</Title>
+              <Container data-testid="account-model-log-index-container-4">
+                {detailData?.endpoint}
+              </Container>
             </GridItem>
-            <GridItem display={'flex'} borderBottomWidth="1px" borderRightWidth="1px">
-              <Title>{t('account_model:channel_name')}</Title>
-              <Container>{detailData?.channelName}</Container>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              borderRightWidth="1px"
+              data-testid="account-model-log-index-grid-item-5"
+            >
+              <Title data-testid="account-model-log-index-title-5">
+                {t('account_model:channel_name')}
+              </Title>
+              <Container data-testid="account-model-log-index-container-5">
+                {detailData?.channelName}
+              </Container>
             </GridItem>
-            <GridItem display={'flex'} borderBottomWidth="1px">
-              <Title>{t('account_model:model')}</Title>
-              <Container>{detailData?.model}</Container>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              data-testid="account-model-log-index-grid-item-6"
+            >
+              <Title data-testid="account-model-log-index-title-6">
+                {t('account_model:model')}
+              </Title>
+              <Container data-testid="account-model-log-index-container-6">
+                {detailData?.model}
+              </Container>
             </GridItem>
-            <GridItem display={'flex'} borderBottomWidth="1px" borderRightWidth="1px">
-              <Title>{t('account_model:request_at')}</Title>
-              <Container>{detailData?.request_at}</Container>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              borderRightWidth="1px"
+              data-testid="account-model-log-index-grid-item-7"
+            >
+              <Title data-testid="account-model-log-index-title-7">
+                {t('account_model:request_at')}
+              </Title>
+              <Container data-testid="account-model-log-index-container-7">
+                {detailData?.request_at}
+              </Container>
             </GridItem>
-            <GridItem display={'flex'} borderBottomWidth="1px">
-              <Title>{t('account_model:duration')}</Title>
-              <Container>{detailData?.duration.toFixed(2)}s</Container>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              data-testid="account-model-log-index-grid-item-8"
+            >
+              <Title data-testid="account-model-log-index-title-8">
+                {t('account_model:duration')}
+              </Title>
+              <Container data-testid="account-model-log-index-container-8">
+                {detailData?.duration.toFixed(2)}s
+              </Container>
             </GridItem>
-            <GridItem display={'flex'} borderBottomWidth="1px" borderRightWidth="1px">
-              <Title flex={'0 0 150px'}>{t('account_model:model_ttfb_time')}</Title>
-              <Container>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              borderRightWidth="1px"
+              data-testid="account-model-log-index-grid-item-9"
+            >
+              <Title flex={'0 0 150px'} data-testid="account-model-log-index-title-9">
+                {t('account_model:model_ttfb_time')}
+              </Title>
+              <Container data-testid="account-model-log-index-container-9">
                 {detailData.ttfb_milliseconds ? `${detailData.ttfb_milliseconds}ms` : '-'}
               </Container>
             </GridItem>
-            <GridItem display={'flex'} borderBottomWidth="1px">
-              <Title flex={'0 0 150px'}>{t('account_model:model_tokens')}</Title>
-              <Container>
+            <GridItem
+              display={'flex'}
+              borderBottomWidth="1px"
+              data-testid="account-model-log-index-grid-item-10"
+            >
+              <Title flex={'0 0 150px'} data-testid="account-model-log-index-title-10">
+                {t('account_model:model_tokens')}
+              </Title>
+              <Container data-testid="account-model-log-index-container-10">
                 {detailData?.usage?.input_tokens} / {detailData?.usage?.output_tokens}
               </Container>
             </GridItem>
             {detailData?.retry_times !== undefined && (
-              <GridItem display={'flex'} borderBottomWidth="1px" colSpan={2}>
-                <Title>{t('account_model:retry_times')}</Title>
-                <Container>{detailData?.retry_times}</Container>
+              <GridItem
+                display={'flex'}
+                borderBottomWidth="1px"
+                colSpan={2}
+                data-testid="account-model-log-index-grid-item-11"
+              >
+                <Title data-testid="account-model-log-index-title-11">
+                  {t('account_model:retry_times')}
+                </Title>
+                <Container data-testid="account-model-log-index-container-11">
+                  {detailData?.retry_times}
+                </Container>
               </GridItem>
             )}
             {detailData?.content && (
-              <GridItem display={'flex'} borderBottomWidth="1px" colSpan={2}>
-                <Title>Content</Title>
-                <Container>{detailData?.content}</Container>
+              <GridItem
+                display={'flex'}
+                borderBottomWidth="1px"
+                colSpan={2}
+                data-testid="account-model-log-index-grid-item-12"
+              >
+                <Title data-testid="account-model-log-index-title-12">Content</Title>
+                <Container data-testid="account-model-log-index-container-12">
+                  {detailData?.content}
+                </Container>
               </GridItem>
             )}
             {detailData?.request_body && (
-              <GridItem display={'flex'} borderBottomWidth="1px" colSpan={2}>
-                <Title>Request Body</Title>
-                <Container userSelect={'all'}>{detailData?.request_body}</Container>
+              <GridItem
+                display={'flex'}
+                borderBottomWidth="1px"
+                colSpan={2}
+                data-testid="account-model-log-index-grid-item-13"
+              >
+                <Title data-testid="account-model-log-index-title-13">Request Body</Title>
+                <Container userSelect={'all'} data-testid="account-model-log-index-container-13">
+                  {detailData?.request_body}
+                </Container>
               </GridItem>
             )}
             {detailData?.response_body && (
-              <GridItem display={'flex'} colSpan={2}>
-                <Title>Response Body</Title>
-                <Container>{detailData?.response_body}</Container>
+              <GridItem
+                display={'flex'}
+                colSpan={2}
+                data-testid="account-model-log-index-grid-item-14"
+              >
+                <Title data-testid="account-model-log-index-title-14">Response Body</Title>
+                <Container data-testid="account-model-log-index-container-14">
+                  {detailData?.response_body}
+                </Container>
               </GridItem>
             )}
           </Grid>

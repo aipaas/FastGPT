@@ -182,16 +182,24 @@ function GroupEditModal({
       minW="800px"
       h={'100%'}
       isCentered
+      data-testid="account-team-group-manage-group-manage-member-modal-1"
     >
-      <ModalBody flex={1}>
+      <ModalBody flex={1} data-testid="account-team-group-manage-group-manage-member-modal-body-1">
         <Grid
           border="1px solid"
           borderColor="myGray.200"
           borderRadius="0.5rem"
           gridTemplateColumns="1fr 1fr"
           h={'100%'}
+          data-testid="account-team-group-manage-group-manage-member-grid-1"
         >
-          <Flex flexDirection="column" p="4" overflowY={'auto'} overflowX={'hidden'}>
+          <Flex
+            flexDirection="column"
+            p="4"
+            overflowY={'auto'}
+            overflowX={'hidden'}
+            data-testid="account-team-group-manage-group-manage-member-flex-1"
+          >
             <SearchInput
               placeholder={t('user:search_user')}
               fontSize="sm"
@@ -199,8 +207,14 @@ function GroupEditModal({
               onChange={(e) => {
                 setSearchKey(e.target.value);
               }}
+              data-testid="account-team-group-manage-group-manage-member-search-1"
             />
-            <MemberScrollData mt={3} flexGrow="1" overflow={'auto'}>
+            <MemberScrollData
+              mt={3}
+              flexGrow="1"
+              overflow={'auto'}
+              data-testid="account-team-group-manage-group-manage-member-memberscrollda"
+            >
               {allMembers.map((member) => {
                 return (
                   <MemberItemCard
@@ -210,16 +224,28 @@ function GroupEditModal({
                     onChange={() => handleToggleSelect(member.tmbId)}
                     isChecked={!!isSelected(member.tmbId)}
                     orgs={member.orgs}
+                    data-testid="account-team-group-manage-group-manage-member-memberitemcard"
                   />
                 );
               })}
             </MemberScrollData>
           </Flex>
-          <Flex borderLeft="1px" borderColor="myGray.200" flexDirection="column" p="4" h={'100%'}>
-            <Box mt={2} mb={3}>
+          <Flex
+            borderLeft="1px"
+            borderColor="myGray.200"
+            flexDirection="column"
+            p="4"
+            h={'100%'}
+            data-testid="account-team-group-manage-group-manage-member-flex-2"
+          >
+            <Box mt={2} mb={3} data-testid="account-team-group-manage-group-manage-member-box-1">
               {t('common:chosen') + ': ' + selected.length}
             </Box>
-            <GroupScrollData flex={'1 0 0'} h={0}>
+            <GroupScrollData
+              flex={'1 0 0'}
+              h={0}
+              data-testid="account-team-group-manage-group-manage-member-groupscrolldat"
+            >
               {selected.map((member) => {
                 return (
                   <HStack
@@ -232,22 +258,41 @@ function GroupEditModal({
                     key={member.tmbId + member.role}
                     _hover={{ bg: 'myGray.50' }}
                     _notLast={{ mb: 2 }}
+                    data-testid="account-team-group-manage-group-manage-member-hstack-1"
                   >
-                    <HStack>
-                      <Avatar src={member.avatar} w="1.5rem" borderRadius={'md'} />
-                      <Box>{member.name}</Box>
+                    <HStack data-testid="account-team-group-manage-group-manage-member-hstack-2">
+                      <Avatar
+                        src={member.avatar}
+                        w="1.5rem"
+                        borderRadius={'md'}
+                        data-testid="account-team-group-manage-group-manage-member-avatar-1"
+                      />
+                      <Box data-testid="account-team-group-manage-group-manage-member-box-2">
+                        {member.name}
+                      </Box>
                     </HStack>
-                    <Box mr="auto">
+                    <Box
+                      mr="auto"
+                      data-testid="account-team-group-manage-group-manage-member-box-3"
+                    >
                       {(() => {
                         if (member.role === 'owner') {
                           return (
-                            <Tag ml={2} colorSchema="gray">
+                            <Tag
+                              ml={2}
+                              colorSchema="gray"
+                              data-testid="account-team-group-manage-group-manage-member-tag-1"
+                            >
                               {t('user:team.group.role.owner')}
                             </Tag>
                           );
                         } else if (member.role === 'admin') {
                           return (
-                            <Tag ml={2} mr="auto">
+                            <Tag
+                              ml={2}
+                              mr="auto"
+                              data-testid="account-team-group-manage-group-manage-member-tag-2"
+                            >
                               {t('user:team.group.role.admin')}
                               {myRole === 'owner' && (
                                 <MyIcon
@@ -257,6 +302,7 @@ function GroupEditModal({
                                   cursor={'pointer'}
                                   _hover={{ color: 'red.600' }}
                                   onClick={() => handleToggleAdmin(member.tmbId)}
+                                  data-testid="account-team-group-manage-group-manage-member-icon-1"
                                 />
                               )}
                             </Tag>
@@ -270,6 +316,7 @@ function GroupEditModal({
                                 colorSchema="yellow"
                                 cursor={'pointer'}
                                 onClick={() => handleToggleAdmin(member.tmbId)}
+                                data-testid="account-team-group-manage-group-manage-member-tag-3"
                               >
                                 {t('user:team.group.set_as_admin')}
                               </Tag>
@@ -285,6 +332,7 @@ function GroupEditModal({
                         cursor={'pointer'}
                         _hover={{ color: 'red.600' }}
                         onClick={() => handleToggleSelect(member.tmbId)}
+                        data-testid="account-team-group-manage-group-manage-member-icon-2"
                       />
                     )}
                   </HStack>
@@ -294,11 +342,20 @@ function GroupEditModal({
           </Flex>
         </Grid>
       </ModalBody>
-      <ModalFooter>
-        <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+      <ModalFooter data-testid="account-team-group-manage-group-manage-member-modal-footer-1">
+        <Button
+          variant={'whiteBase'}
+          mr={3}
+          onClick={onClose}
+          data-testid="account-team-group-manage-group-manage-member-close-btn"
+        >
           {t('common:Close')}
         </Button>
-        <Button isLoading={isLoading} onClick={onUpdate}>
+        <Button
+          isLoading={isLoading}
+          onClick={onUpdate}
+          data-testid="account-team-group-manage-group-manage-member-update-btn"
+        >
           {t('common:Save')}
         </Button>
       </ModalFooter>

@@ -93,16 +93,34 @@ const RenderResoningContent = React.memo(function RenderResoningContent({
   const effectiveDuration = reasoningDuration ?? durationSeconds;
 
   return (
-    <Accordion allowToggle defaultIndex={defaultExpanded && isLastResponseValue ? 0 : undefined}>
-      <AccordionItem borderTop={'none'} borderBottom={'none'}>
-        <AccordionButton {...reasoningAccordionButtonStyle}>
-          <HStack spacing={2}>
-            <MyIcon name={'core/chat/thinking'} w={'14px'} h={'14px'} flexShrink={0} />
+    <Accordion
+      allowToggle
+      defaultIndex={defaultExpanded && isLastResponseValue ? 0 : undefined}
+      data-testid="core-chat-components-airesponse-box-accordion-1"
+    >
+      <AccordionItem
+        borderTop={'none'}
+        borderBottom={'none'}
+        data-testid="core-chat-components-airesponse-box-accordion-item-1"
+      >
+        <AccordionButton
+          {...reasoningAccordionButtonStyle}
+          data-testid="core-chat-components-airesponse-box-accordion-btn-1"
+        >
+          <HStack spacing={2} data-testid="core-chat-components-airesponse-box-hstack-1">
+            <MyIcon
+              name={'core/chat/thinking'}
+              w={'14px'}
+              h={'14px'}
+              flexShrink={0}
+              data-testid="core-chat-components-airesponse-box-icon-1"
+            />
             <Box
               fontSize={'xs'}
               color={'myGray.800' /* Gray modern/900 */}
               lineHeight={'18px'}
               fontWeight={500}
+              data-testid="core-chat-components-airesponse-box-box-1"
             >
               {isDone
                 ? effectiveDuration
@@ -110,12 +128,19 @@ const RenderResoningContent = React.memo(function RenderResoningContent({
                   : t('chat:ai_reasoning_done_simple')
                 : t('chat:ai_reasoning')}
             </Box>
-            {showAnimation && <MyIcon name={'common/loading'} w={'14px'} />}
+            {showAnimation && (
+              <MyIcon
+                name={'common/loading'}
+                w={'14px'}
+                data-testid="core-chat-components-airesponse-box-icon-2"
+              />
+            )}
           </HStack>
           <AccordionIcon
             color={'myGray.550' /* HJ/color/light/general/surface/on-surface-low */}
             ml={1}
             opacity={0.8}
+            data-testid="core-chat-components-airesponse-box-accordion-icon-1"
           />
         </AccordionButton>
         <AccordionPanel
@@ -129,12 +154,14 @@ const RenderResoningContent = React.memo(function RenderResoningContent({
           color={'myWhite.800' /* Gray/D30 */}
           fontSize={'xs'}
           lineHeight={'20px'}
+          data-testid="core-chat-components-airesponse-box-accordion-panel-1"
         >
           <Markdown
             source={content}
             showAnimation={showAnimation}
             citeStyle="index"
             isDisabled={isDisabled}
+            data-testid="core-chat-components-airesponse-box-markdown-1"
           />
         </AccordionPanel>
       </AccordionItem>
@@ -193,6 +220,7 @@ const RenderText = React.memo(function RenderText({
       citeSourceMap={citeSourceMap}
       chatType={chatType}
       isShowFullText={isShowFullText}
+      data-testid="core-chat-components-airesponse-box-markdown-2"
     />
   );
 });
@@ -235,19 +263,47 @@ const RenderTool = React.memo(
     }, [tool.functionName, tool.response]);
 
     return (
-      <Accordion allowToggle>
-        <AccordionItem borderTop={'none'} borderBottom={'none'}>
-          <AccordionButton {...reasoningAccordionButtonStyle}>
-            <HStack spacing={2}>
-              <MyIcon name={'core/chat/toolCall'} w={'16px'} h={'16px'} flexShrink={0} />
-              <Box fontSize={'xs'} color={'myGray.800'} lineHeight={'18px'} fontWeight={500}>
+      <Accordion allowToggle data-testid="core-chat-components-airesponse-box-accordion-2">
+        <AccordionItem
+          borderTop={'none'}
+          borderBottom={'none'}
+          data-testid="core-chat-components-airesponse-box-accordion-item-2"
+        >
+          <AccordionButton
+            {...reasoningAccordionButtonStyle}
+            data-testid="core-chat-components-airesponse-box-accordion-btn-2"
+          >
+            <HStack spacing={2} data-testid="core-chat-components-airesponse-box-hstack-2">
+              <MyIcon
+                name={'core/chat/toolCall'}
+                w={'16px'}
+                h={'16px'}
+                flexShrink={0}
+                data-testid="core-chat-components-airesponse-box-icon-3"
+              />
+              <Box
+                fontSize={'xs'}
+                color={'myGray.800'}
+                lineHeight={'18px'}
+                fontWeight={500}
+                data-testid="core-chat-components-airesponse-box-box-2"
+              >
                 {t(tool.toolName)}
               </Box>
               {showAnimation && tool.response === undefined && (
-                <MyIcon name={'common/loading'} w={'14px'} />
+                <MyIcon
+                  name={'common/loading'}
+                  w={'14px'}
+                  data-testid="core-chat-components-airesponse-box-icon-4"
+                />
               )}
             </HStack>
-            <AccordionIcon color={'myGray.550'} ml={1} opacity={0.8} />
+            <AccordionIcon
+              color={'myGray.550'}
+              ml={1}
+              opacity={0.8}
+              data-testid="core-chat-components-airesponse-box-accordion-icon-2"
+            />
           </AccordionButton>
           <AccordionPanel
             py={2}
@@ -259,22 +315,28 @@ const RenderTool = React.memo(
             borderColor={'myGray.200'}
             maxH={'500px'}
             overflowY={'auto'}
+            data-testid="core-chat-components-airesponse-box-accordion-panel-2"
           >
             {params && params !== '{}' && (
-              <Box mb={3}>
+              <Box mb={3} data-testid="core-chat-components-airesponse-box-box-3">
                 <Markdown
                   source={`~~~json#Input
 ${params}`}
+                  data-testid="core-chat-components-airesponse-box-markdown-3"
                 />
               </Box>
             )}
             {sandboxFiles ? (
-              <SandboxFilesPreview files={sandboxFiles} />
+              <SandboxFilesPreview
+                files={sandboxFiles}
+                data-testid="core-chat-components-airesponse-box-sandboxfilespreview-box-"
+              />
             ) : (
               response && (
                 <Markdown
                   source={`~~~json#Response
 ${response}`}
+                  data-testid="core-chat-components-airesponse-box-markdown-4"
                 />
               )
             )}
@@ -298,11 +360,24 @@ const RenderSkill = React.memo(
     const isLoading = skill.status === 'loading';
 
     return (
-      <Accordion allowToggle>
-        <AccordionItem borderTop={'none'} borderBottom={'none'}>
-          <AccordionButton {...accordionButtonStyle}>
+      <Accordion allowToggle data-testid="core-chat-components-airesponse-box-accordion-3">
+        <AccordionItem
+          borderTop={'none'}
+          borderBottom={'none'}
+          data-testid="core-chat-components-airesponse-box-accordion-item-3"
+        >
+          <AccordionButton
+            {...accordionButtonStyle}
+            data-testid="core-chat-components-airesponse-box-accordion-btn-3"
+          >
             {isLoading ? (
-              <MyIcon name={'common/loading'} w={'14px'} h={'14px'} flexShrink={0} />
+              <MyIcon
+                name={'common/loading'}
+                w={'14px'}
+                h={'14px'}
+                flexShrink={0}
+                data-testid="core-chat-components-airesponse-box-icon-5"
+              />
             ) : (
               <MyIcon
                 name={'common/check'}
@@ -310,12 +385,24 @@ const RenderSkill = React.memo(
                 h={'14px'}
                 flexShrink={0}
                 color={'green.500'}
+                data-testid="core-chat-components-airesponse-box-icon-6"
               />
             )}
-            <Box mx={2} fontSize={'sm'} color={'myGray.900'}>
+            <Box
+              mx={2}
+              fontSize={'sm'}
+              color={'myGray.900'}
+              data-testid="core-chat-components-airesponse-box-box-4"
+            >
               {t('chat:skill_completed', { skillName: skill.skillName })}
             </Box>
-            {!isLoading && <AccordionIcon color={'myGray.600'} ml={5} />}
+            {!isLoading && (
+              <AccordionIcon
+                color={'myGray.600'}
+                ml={5}
+                data-testid="core-chat-components-airesponse-box-accordion-icon-3"
+              />
+            )}
           </AccordionButton>
           {!isLoading && (
             <AccordionPanel
@@ -326,15 +413,25 @@ const RenderSkill = React.memo(
               overflow={'hidden'}
               maxH={'500px'}
               overflowY={'auto'}
+              data-testid="core-chat-components-airesponse-box-accordion-panel-3"
             >
               {skill.description && (
-                <Box mb={3} fontSize={'xs'} color={'myGray.500'} px={3}>
+                <Box
+                  mb={3}
+                  fontSize={'xs'}
+                  color={'myGray.500'}
+                  px={3}
+                  data-testid="core-chat-components-airesponse-box-box-5"
+                >
                   {skill.description}
                 </Box>
               )}
               {skill.content && (
-                <Box mb={2} px={3}>
-                  <Markdown source={skill.content} />
+                <Box mb={2} px={3} data-testid="core-chat-components-airesponse-box-box-6">
+                  <Markdown
+                    source={skill.content}
+                    data-testid="core-chat-components-airesponse-box-markdown-5"
+                  />
                 </Box>
               )}
             </AccordionPanel>
@@ -362,6 +459,7 @@ const RenderUserSelectInteractive = React.memo(function RenderInteractive({
       onSelect={(value) => {
         onSendPrompt(value);
       }}
+      data-testid="core-chat-components-airesponse-box-selectoptionscomponent-s"
     />
   );
 });
@@ -399,7 +497,12 @@ const RenderUserFormInteractive = React.memo(function RenderFormInput({
   );
 
   return (
-    <Flex flexDirection={'column'} gap={2} minW={'250px'}>
+    <Flex
+      flexDirection={'column'}
+      gap={2}
+      minW={'250px'}
+      data-testid="core-chat-components-airesponse-box-flex-1"
+    >
       <FormInputComponent
         interactiveParams={{
           ...interactive.params,
@@ -412,6 +515,7 @@ const RenderUserFormInteractive = React.memo(function RenderFormInput({
             onClick={() => onSubmit(handleFormSubmit)()}
             isDisabled={isFileUploading}
             isLoading={isFileUploading}
+            data-testid="core-chat-components-airesponse-box-btn-1"
           >
             {t('common:Submit')}
           </Button>
@@ -428,15 +532,20 @@ const RenderPaymentPauseInteractive = React.memo(function RenderPaymentPauseInte
   const { t } = useTranslation();
 
   return interactive.params.continue ? (
-    <Box>{t('chat:task_has_continued')}</Box>
+    <Box data-testid="core-chat-components-airesponse-box-box-7">
+      {t('chat:task_has_continued')}
+    </Box>
   ) : (
     <>
-      <Box color={'myGray.500'}>{t(interactive.params.description)}</Box>
+      <Box color={'myGray.500'} data-testid="core-chat-components-airesponse-box-box-8">
+        {t(interactive.params.description)}
+      </Box>
       <Button
         maxW={'250px'}
         onClick={() => {
           onSendPrompt('Continue');
         }}
+        data-testid="core-chat-components-airesponse-box-btn-2"
       >
         {t('chat:continue_run')}
       </Button>
@@ -447,19 +556,54 @@ const RenderPlan = React.memo(function RenderPlan({ plan }: { plan: AgentPlanTyp
   const { t } = useTranslation();
 
   return (
-    <Box border={'base'} bg={'white'} overflow={'hidden'} borderRadius={'md'} w={'full'}>
-      <Flex alignItems={'center'} px={4} py={3} bg={'myGray.50'} borderBottom={'base'}>
-        <MyIcon name={'common/list'} w={'1rem'} mr={2} color={'myGray.600'} />
-        <Box fontWeight={'bold'} fontSize={'sm'} flex={1}>
+    <Box
+      border={'base'}
+      bg={'white'}
+      overflow={'hidden'}
+      borderRadius={'md'}
+      w={'full'}
+      data-testid="core-chat-components-airesponse-box-box-9"
+    >
+      <Flex
+        alignItems={'center'}
+        px={4}
+        py={3}
+        bg={'myGray.50'}
+        borderBottom={'base'}
+        data-testid="core-chat-components-airesponse-box-flex-2"
+      >
+        <MyIcon
+          name={'common/list'}
+          w={'1rem'}
+          mr={2}
+          color={'myGray.600'}
+          data-testid="core-chat-components-airesponse-box-icon-7"
+        />
+        <Box
+          fontWeight={'bold'}
+          fontSize={'sm'}
+          flex={1}
+          data-testid="core-chat-components-airesponse-box-box-10"
+        >
           {plan.task || '-'}
         </Box>
       </Flex>
-      <Box px={4} py={4}>
-        <Flex direction="column" gap={0}>
+      <Box px={4} py={4} data-testid="core-chat-components-airesponse-box-box-11">
+        <Flex direction="column" gap={0} data-testid="core-chat-components-airesponse-box-flex-3">
           {plan.steps.map((step, index) => (
-            <Flex key={step.id} gap={3} position="relative">
+            <Flex
+              key={step.id}
+              gap={3}
+              position="relative"
+              data-testid="core-chat-components-airesponse-box-flex-4"
+            >
               {/* Left side: dot and line */}
-              <Flex direction="column" alignItems="center" position="relative">
+              <Flex
+                direction="column"
+                alignItems="center"
+                position="relative"
+                data-testid="core-chat-components-airesponse-box-flex-5"
+              >
                 {/* Dot */}
                 <Box
                   w="10px"
@@ -469,20 +613,43 @@ const RenderPlan = React.memo(function RenderPlan({ plan }: { plan: AgentPlanTyp
                   borderColor="primary.600"
                   flexShrink={0}
                   mt={1.5}
+                  data-testid="core-chat-components-airesponse-box-box-12"
                 />
                 {/* Connecting line */}
                 {index < plan.steps.length - 1 && (
-                  <Box w="1.5px" h="100%" bg="myGray.250" mb={-1} flexGrow={1} minH="20px" />
+                  <Box
+                    w="1.5px"
+                    h="100%"
+                    bg="myGray.250"
+                    mb={-1}
+                    flexGrow={1}
+                    minH="20px"
+                    data-testid="core-chat-components-airesponse-box-box-13"
+                  />
                 )}
               </Flex>
 
               {/* Right side: content */}
-              <Box flex={1} pb={index < plan.steps.length - 1 ? 3 : 0}>
-                <Box fontSize="sm" fontWeight="medium" color="myGray.900">
+              <Box
+                flex={1}
+                pb={index < plan.steps.length - 1 ? 3 : 0}
+                data-testid="core-chat-components-airesponse-box-box-14"
+              >
+                <Box
+                  fontSize="sm"
+                  fontWeight="medium"
+                  color="myGray.900"
+                  data-testid="core-chat-components-airesponse-box-box-15"
+                >
                   {step.title}
                 </Box>
                 {step.description && (
-                  <Box fontSize="xs" mt={1} color="myGray.500">
+                  <Box
+                    fontSize="xs"
+                    mt={1}
+                    color="myGray.500"
+                    data-testid="core-chat-components-airesponse-box-box-16"
+                  >
                     {step.description}
                   </Box>
                 )}
@@ -535,6 +702,7 @@ const RenderStepTitle = React.memo(function RenderStepTitle({
           });
         });
       }}
+      data-testid="core-chat-components-airesponse-box-hstack-3"
     >
       <Box
         w={'10px'}
@@ -542,14 +710,18 @@ const RenderStepTitle = React.memo(function RenderStepTitle({
         borderRadius={'full'}
         border={'2px solid'}
         borderColor={'primary.600'}
+        data-testid="core-chat-components-airesponse-box-box-17"
       ></Box>
-      <Box fontWeight={'bold'}>{step.title}</Box>
+      <Box fontWeight={'bold'} data-testid="core-chat-components-airesponse-box-box-18">
+        {step.title}
+      </Box>
       <Icon
         name={'common/leftArrowLight'}
         w={'1rem'}
         h={'1rem'}
         transition={'transform 0.2s ease-in-out'}
         transform={folded ? 'rotate(90deg)' : 'rotate(-90deg)'}
+        data-testid="core-chat-components-airesponse-box-icon-8"
       />
     </HStack>
   );
@@ -597,6 +769,7 @@ const AIResponseBox = ({
         hideCiteIcon={hideCiteIcon}
         isDisabled={disableStreamingInteraction}
         citeSourceMap={citeSourceMap}
+        data-testid="core-chat-components-airesponse-box-rendertext-el-1"
       />
     );
   }
@@ -610,27 +783,41 @@ const AIResponseBox = ({
         durationSeconds={durationSeconds}
         reasoningDuration={value.reasoning.duration}
         defaultExpanded={reasoningDefaultExpanded}
+        data-testid="core-chat-components-airesponse-box-renderresoningcontent-el"
       />
     );
   }
   if (tools && showRunningStatus) {
     return tools.map((tool) => (
-      <Box key={tool.id}>
-        <RenderTool showAnimation={isChatting} tool={tool} />
+      <Box key={tool.id} data-testid="core-chat-components-airesponse-box-box-19">
+        <RenderTool
+          showAnimation={isChatting}
+          tool={tool}
+          data-testid="core-chat-components-airesponse-box-rendertool-el-1"
+        />
       </Box>
     ));
   }
   if (skills && showSkillReferences && showRunningStatus) {
     return skills.map((skill) => (
-      <Box key={skill.id}>
-        <RenderSkill showAnimation={isChatting} skill={skill} />
+      <Box key={skill.id} data-testid="core-chat-components-airesponse-box-box-20">
+        <RenderSkill
+          showAnimation={isChatting}
+          skill={skill}
+          data-testid="core-chat-components-airesponse-box-renderskill-el-1"
+        />
       </Box>
     ));
   }
   if ('interactive' in value && value.interactive) {
     const interactive = extractDeepestInteractive(value.interactive);
     if (interactive.type === 'userSelect' || interactive.type === 'agentPlanAskUserSelect') {
-      return <RenderUserSelectInteractive interactive={interactive} />;
+      return (
+        <RenderUserSelectInteractive
+          interactive={interactive}
+          data-testid="core-chat-components-airesponse-box-renderuserselectinteract"
+        />
+      );
     }
     if (interactive.type === 'userInput' || interactive.type === 'agentPlanAskUserForm') {
       return (
@@ -638,6 +825,7 @@ const AIResponseBox = ({
           interactive={interactive}
           chatItemDataId={chatItemDataId}
           isLastChild={isLastChild}
+          data-testid="core-chat-components-airesponse-box-renderuserforminteractiv"
         />
       );
     }
@@ -645,17 +833,37 @@ const AIResponseBox = ({
       return null;
     }
     if (interactive.type === 'agentPlanAskQuery') {
-      return <Box>{interactive.params.content}</Box>;
+      return (
+        <Box data-testid="core-chat-components-airesponse-box-box-21">
+          {interactive.params.content}
+        </Box>
+      );
     }
     if (interactive.type === 'paymentPause') {
-      return <RenderPaymentPauseInteractive interactive={interactive} />;
+      return (
+        <RenderPaymentPauseInteractive
+          interactive={interactive}
+          data-testid="core-chat-components-airesponse-box-renderpaymentpauseintera"
+        />
+      );
     }
   }
   if ('plan' in value && value.plan) {
-    return <RenderPlan plan={value.plan} />;
+    return (
+      <RenderPlan
+        plan={value.plan}
+        data-testid="core-chat-components-airesponse-box-renderplan-el-1"
+      />
+    );
   }
   if ('stepTitle' in value && value.stepTitle) {
-    return <RenderStepTitle chatItemDataId={chatItemDataId} step={value.stepTitle} />;
+    return (
+      <RenderStepTitle
+        chatItemDataId={chatItemDataId}
+        step={value.stepTitle}
+        data-testid="core-chat-components-airesponse-box-rendersteptitle-title-1"
+      />
+    );
   }
 
   return null;

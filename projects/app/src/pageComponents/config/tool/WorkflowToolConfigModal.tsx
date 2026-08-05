@@ -231,20 +231,35 @@ const WorkflowToolConfigModal = ({
       position={'relative'}
       onClose={onClose}
       isLoading={loadingPlugins || loadingTags}
+      data-testid="config-tool-workflow-tool-config-modal-modal-1"
     >
-      <ModalBody flex={1} w={'full'}>
-        <Flex w={'full'} gap={5}>
-          <Box w={'full'}>
-            <Box color={'myGray.900'} fontWeight={'medium'} fontSize={'sm'}>
+      <ModalBody
+        flex={1}
+        w={'full'}
+        data-testid="config-tool-workflow-tool-config-modal-modal-body-1"
+      >
+        <Flex w={'full'} gap={5} data-testid="config-tool-workflow-tool-config-modal-flex-1">
+          <Box w={'full'} data-testid="config-tool-workflow-tool-config-modal-box-1">
+            <Box
+              color={'myGray.900'}
+              fontWeight={'medium'}
+              fontSize={'sm'}
+              data-testid="config-tool-workflow-tool-config-modal-box-2"
+            >
               {t('app:custom_plugin_name_label')}
             </Box>
-            <Flex mt={2} alignItems={'center'}>
+            <Flex
+              mt={2}
+              alignItems={'center'}
+              data-testid="config-tool-workflow-tool-config-modal-flex-2"
+            >
               <MyTooltip
                 label={
                   isUploadingAvatar
                     ? t('app:custom_plugin_uploading')
                     : t('app:custom_plugin_click_upload_avatar')
                 }
+                data-testid="config-tool-workflow-tool-config-modal-tooltip-1"
               >
                 <Avatar
                   flexShrink={0}
@@ -255,6 +270,7 @@ const WorkflowToolConfigModal = ({
                   borderRadius={'md'}
                   onClick={isUploadingAvatar ? undefined : handleAvatarSelectorOpen}
                   opacity={isUploadingAvatar ? 0.6 : 1}
+                  data-testid="config-tool-workflow-tool-config-modal-avatar-1"
                 />
               </MyTooltip>
               <Input
@@ -267,21 +283,38 @@ const WorkflowToolConfigModal = ({
                 })}
               />
             </Flex>
-            <Box mt={6}>
-              <Box color={'myGray.900'} fontWeight={'medium'} fontSize={'sm'} mb={2}>
+            <Box mt={6} data-testid="config-tool-workflow-tool-config-modal-box-3">
+              <Box
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                fontSize={'sm'}
+                mb={2}
+                data-testid="config-tool-workflow-tool-config-modal-box-4"
+              >
                 {t('app:custom_plugin_intro_label')}
               </Box>
               <Textarea
+                data-testid="workflow-tool-intro-input"
                 {...register('intro')}
                 bg={'myGray.50'}
                 placeholder={t('app:custom_plugin_intro_placeholder')}
               />
             </Box>
-            <HStack mt={6}>
-              <Box flex={'0 0 160px'} color={'myGray.900'} fontWeight={'medium'} fontSize={'sm'}>
+            <HStack mt={6} data-testid="config-tool-workflow-tool-config-modal-hstack-1">
+              <Box
+                flex={'0 0 160px'}
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                fontSize={'sm'}
+                data-testid="config-tool-workflow-tool-config-modal-box-5"
+              >
                 {t('app:custom_plugin_associated_plugin_label')}
               </Box>
-              <Flex flex={'1 0 0'} flexDirection={'column'}>
+              <Flex
+                flex={'1 0 0'}
+                flexDirection={'column'}
+                data-testid="config-tool-workflow-tool-config-modal-flex-3"
+              >
                 {associatedPluginId && (
                   <Avatar
                     src={currentApp?.avatar}
@@ -291,6 +324,7 @@ const WorkflowToolConfigModal = ({
                     borderRadius={'2px'}
                     position="absolute"
                     zIndex={1}
+                    data-testid="config-tool-workflow-tool-config-modal-avatar-2"
                   />
                 )}
                 <Input
@@ -328,6 +362,7 @@ const WorkflowToolConfigModal = ({
                     maxH={'200px'}
                     maxW={'260px'}
                     overflow={'auto'}
+                    data-testid="config-tool-workflow-tool-config-modal-flex-4"
                   >
                     {apps.map((item) => (
                       <Flex
@@ -344,8 +379,17 @@ const WorkflowToolConfigModal = ({
                           onCloseAppListMenu();
                         }}
                       >
-                        <Avatar src={item.avatar} w="1.25rem" rounded={'2px'} />
-                        <Box ml="2" fontSize={'14px'}>
+                        <Avatar
+                          src={item.avatar}
+                          w="1.25rem"
+                          rounded={'2px'}
+                          data-testid="config-tool-workflow-tool-config-modal-avatar-3"
+                        />
+                        <Box
+                          ml="2"
+                          fontSize={'14px'}
+                          data-testid="config-tool-workflow-tool-config-modal-box-6"
+                        >
                           {item.name}
                         </Box>
                       </Flex>
@@ -354,13 +398,14 @@ const WorkflowToolConfigModal = ({
                 )}
               </Flex>
             </HStack>
-            <HStack mt={6}>
+            <HStack mt={6} data-testid="config-tool-workflow-tool-config-modal-hstack-2">
               <Box
                 flex={'0 0 160px'}
                 color={'myGray.900'}
                 fontWeight={'medium'}
                 fontSize={'sm'}
                 mb={2}
+                data-testid="config-tool-workflow-tool-config-modal-box-7"
               >
                 {t('app:custom_plugin_tags_label')}
               </Box>
@@ -384,24 +429,37 @@ const WorkflowToolConfigModal = ({
                 bg={'myGray.50'}
               />
             </HStack>
-            <HStack mt={6}>
-              <Box flex={'0 0 160px'} color={'myGray.900'} fontWeight={'medium'} fontSize={'sm'}>
+            <HStack mt={6} data-testid="config-tool-workflow-tool-config-modal-hstack-3">
+              <Box
+                flex={'0 0 160px'}
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                fontSize={'sm'}
+                data-testid="config-tool-workflow-tool-config-modal-box-8"
+              >
                 {t('app:custom_plugin_author_label')}
               </Box>
-              <Box flex={1}>
+              <Box flex={1} data-testid="config-tool-workflow-tool-config-modal-box-9">
                 <Input
                   placeholder={t('app:custom_plugin_author_placeholder')}
                   h={9}
                   bg={'myGray.50'}
+                  data-testid="workflow-tool-author-input"
                   {...register('author')}
                 />
               </Box>
             </HStack>
-            <HStack mt={6}>
-              <Box flex={'0 0 160px'} color={'myGray.900'} fontWeight={'medium'} fontSize={'sm'}>
+            <HStack mt={6} data-testid="config-tool-workflow-tool-config-modal-hstack-4">
+              <Box
+                flex={'0 0 160px'}
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                fontSize={'sm'}
+                data-testid="config-tool-workflow-tool-config-modal-box-10"
+              >
                 {t('app:custom_plugin_plugin_status_label')}
               </Box>
-              <Box flex={'1 0 0'}>
+              <Box flex={'1 0 0'} data-testid="config-tool-workflow-tool-config-modal-box-11">
                 <MySelect<PluginStatusEnum>
                   value={status}
                   w={'full'}
@@ -424,8 +482,14 @@ const WorkflowToolConfigModal = ({
                 />
               </Box>
             </HStack>
-            <HStack mt={6}>
-              <Box flex={1} color={'myGray.900'} fontWeight={'medium'} fontSize={'sm'}>
+            <HStack mt={6} data-testid="config-tool-workflow-tool-config-modal-hstack-5">
+              <Box
+                flex={1}
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                fontSize={'sm'}
+                data-testid="config-tool-workflow-tool-config-modal-box-12"
+              >
                 {t('app:custom_plugin_default_installed_label')}
               </Box>
               <Switch
@@ -439,17 +503,29 @@ const WorkflowToolConfigModal = ({
                 }}
               />
             </HStack>
-            <HStack mt={6}>
-              <Box flex={1} color={'myGray.900'} fontWeight={'medium'} fontSize={'sm'}>
+            <HStack mt={6} data-testid="config-tool-workflow-tool-config-modal-hstack-6">
+              <Box
+                flex={1}
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                fontSize={'sm'}
+                data-testid="config-tool-workflow-tool-config-modal-box-13"
+              >
                 {t('app:custom_plugin_has_token_fee_label')}
               </Box>
-              <Switch {...register('hasTokenFee')} />
+              <Switch data-testid="workflow-tool-fee-switch" {...register('hasTokenFee')} />
             </HStack>
-            <HStack mt={6}>
-              <Box flex={'0 0 160px'} color={'myGray.900'} fontWeight={'medium'} fontSize={'sm'}>
+            <HStack mt={6} data-testid="config-tool-workflow-tool-config-modal-hstack-7">
+              <Box
+                flex={'0 0 160px'}
+                color={'myGray.900'}
+                fontWeight={'medium'}
+                fontSize={'sm'}
+                data-testid="config-tool-workflow-tool-config-modal-box-14"
+              >
                 {t('app:custom_plugin_call_price_label')}
               </Box>
-              <Box flex={'1 0 0'}>
+              <Box flex={'1 0 0'} data-testid="config-tool-workflow-tool-config-modal-box-15">
                 <MyNumberInput
                   value={currentCost ?? 0}
                   onChange={(e) => setValue('currentCost', e ?? 0)}
@@ -458,15 +534,23 @@ const WorkflowToolConfigModal = ({
                   step={0.1}
                   w={'full'}
                   h={9}
+                  data-testid="config-tool-workflow-tool-config-modal-num-input-1"
                 />
               </Box>
             </HStack>
           </Box>
-          <Box w={'full'}>
-            <Box mb={'9px'} color={'myGray.900'} fontWeight={'medium'} fontSize={'sm'}>
+          <Box w={'full'} data-testid="config-tool-workflow-tool-config-modal-box-16">
+            <Box
+              mb={'9px'}
+              color={'myGray.900'}
+              fontWeight={'medium'}
+              fontSize={'sm'}
+              data-testid="config-tool-workflow-tool-config-modal-box-17"
+            >
               {t('app:custom_plugin_user_guide_label')}
             </Box>
             <Textarea
+              data-testid="workflow-tool-guide-input"
               {...register('userGuide')}
               placeholder={t('app:custom_plugin_user_guide_placeholder')}
               bg={'myGray.50'}
@@ -476,7 +560,10 @@ const WorkflowToolConfigModal = ({
           </Box>
         </Flex>
       </ModalBody>
-      <ModalFooter justifyContent={'space-between'}>
+      <ModalFooter
+        justifyContent={'space-between'}
+        data-testid="config-tool-workflow-tool-config-modal-modal-footer-1"
+      >
         {toolId ? (
           <PopoverConfirm
             type="delete"
@@ -489,11 +576,15 @@ const WorkflowToolConfigModal = ({
             }
           />
         ) : (
-          <Box />
+          <Box data-testid="config-tool-workflow-tool-config-modal-box-18" />
         )}
 
-        <Flex gap={4}>
-          <Button variant={'whiteBase'} onClick={onClose}>
+        <Flex gap={4} data-testid="config-tool-workflow-tool-config-modal-flex-5">
+          <Button
+            variant={'whiteBase'}
+            onClick={onClose}
+            data-testid="projects-app-src-pageComponents-config-tool-WorkflowToolConfigModal-switch-1"
+          >
             {t('common:Close')}
           </Button>
           <Button isLoading={isSubmitting || isUploadingAvatar} onClick={handleSubmit(onSubmit)}>
@@ -501,7 +592,7 @@ const WorkflowToolConfigModal = ({
           </Button>
         </Flex>
       </ModalFooter>
-      <AvatarUploader />
+      <AvatarUploader data-testid="config-tool-workflow-tool-config-modal-avatar-uploader-1" />
     </MyModal>
   );
 };

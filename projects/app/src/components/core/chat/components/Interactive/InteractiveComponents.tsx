@@ -24,8 +24,11 @@ const DescriptionBox = React.memo(function DescriptionBox({
 }) {
   if (!description) return null;
   return (
-    <Box mb={4}>
-      <Markdown source={description} />
+    <Box mb={4} data-testid="core-chat-components-interactive-interactive-components-box-">
+      <Markdown
+        source={description}
+        data-testid="core-chat-components-interactive-interactive-components-mark"
+      />
     </Box>
   );
 });
@@ -40,16 +43,24 @@ export const SelectOptionsComponent = React.memo(function SelectOptionsComponent
   const { description, userSelectOptions, userSelectedVal } = interactiveParams;
 
   return (
-    <Box maxW={'100%'}>
-      <DescriptionBox description={description} />
-      <Box w={'250px'}>
+    <Box maxW={'100%'} data-testid="core-chat-components-interactive-interactive-components-2">
+      <DescriptionBox
+        description={description}
+        data-testid="core-chat-components-interactive-interactive-components-desc"
+      />
+      <Box w={'250px'} data-testid="core-chat-components-interactive-interactive-components-3">
         <LeftRadio<string>
           py={3.5}
           gridGap={3}
           align={'center'}
           list={userSelectOptions.map((option: UserSelectOptionItemType) => ({
             title: (
-              <Box fontSize={'sm'} whiteSpace={'pre-wrap'} wordBreak={'break-word'}>
+              <Box
+                fontSize={'sm'}
+                whiteSpace={'pre-wrap'}
+                wordBreak={'break-word'}
+                data-testid="core-chat-components-interactive-interactive-components-4"
+              >
                 {option.value}
               </Box>
             ),
@@ -140,9 +151,16 @@ export const FormInputComponent = React.memo(function FormInputComponent({
   }, [inputForm, formValues]);
 
   return (
-    <Box>
-      <DescriptionBox description={description} />
-      <Flex flexDirection={'column'} gap={3}>
+    <Box data-testid="core-chat-components-interactive-interactive-components-5">
+      <DescriptionBox
+        description={description}
+        data-testid="core-chat-components-interactive-interactive-components-7"
+      />
+      <Flex
+        flexDirection={'column'}
+        gap={3}
+        data-testid="core-chat-components-interactive-interactive-components-flex"
+      >
         {inputForm.map((input) => {
           const inputType = nodeInputTypeToInputType([input.type]);
 
@@ -172,11 +190,33 @@ export const FormInputComponent = React.memo(function FormInputComponent({
               }}
               render={({ field: { onChange, value }, fieldState: { error } }) => {
                 return (
-                  <FormControl isInvalid={!!error}>
-                    <Flex alignItems={'center'} mb={1}>
-                      {input.required && <Box color={'red.500'}>*</Box>}
-                      <FormLabel>{input.label}</FormLabel>
-                      {input.description && <QuestionTip ml={1} label={input.description} />}
+                  <FormControl
+                    isInvalid={!!error}
+                    data-testid="core-chat-components-interactive-interactive-components-form"
+                  >
+                    <Flex
+                      alignItems={'center'}
+                      mb={1}
+                      data-testid="core-chat-components-interactive-interactive-components-8"
+                    >
+                      {input.required && (
+                        <Box
+                          color={'red.500'}
+                          data-testid="core-chat-components-interactive-interactive-components-6"
+                        >
+                          *
+                        </Box>
+                      )}
+                      <FormLabel data-testid="core-chat-components-interactive-interactive-components-9">
+                        {input.label}
+                      </FormLabel>
+                      {input.description && (
+                        <QuestionTip
+                          ml={1}
+                          label={input.description}
+                          data-testid="core-chat-components-interactive-interactive-components-ques"
+                        />
+                      )}
                     </Flex>
                     <InputRender
                       {...input}
@@ -186,8 +226,13 @@ export const FormInputComponent = React.memo(function FormInputComponent({
                       isDisabled={submitted}
                       isInvalid={!!error}
                       isRichText={false}
+                      data-testid="core-chat-components-interactive-interactive-components-inpu"
                     />
-                    {error && error.message && <FormErrorMessage>{error.message}</FormErrorMessage>}
+                    {error && error.message && (
+                      <FormErrorMessage data-testid="core-chat-components-interactive-interactive-components-10">
+                        {error.message}
+                      </FormErrorMessage>
+                    )}
                   </FormControl>
                 );
               }}
@@ -197,8 +242,16 @@ export const FormInputComponent = React.memo(function FormInputComponent({
       </Flex>
 
       {!submitted && (
-        <Flex justifyContent={'flex-end'} mt={4}>
-          <SubmitButton onSubmit={handleSubmit} isFileUploading={isFileUploading} />
+        <Flex
+          justifyContent={'flex-end'}
+          mt={4}
+          data-testid="core-chat-components-interactive-interactive-components-11"
+        >
+          <SubmitButton
+            onSubmit={handleSubmit}
+            isFileUploading={isFileUploading}
+            data-testid="core-chat-components-interactive-interactive-components-subm"
+          />
         </Flex>
       )}
     </Box>

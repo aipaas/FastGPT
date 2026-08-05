@@ -89,13 +89,39 @@ const PreviewData = () => {
   );
 
   return (
-    <Flex flexDirection={'column'} h={'100%'}>
-      <Flex flex={'1 0 0'} border={'base'} borderRadius={'md'}>
-        <Flex flexDirection={'column'} flex={'1 0 0'} borderRight={'base'}>
-          <FormLabel fontSize={'md'} py={4} px={5} borderBottom={'base'}>
+    <Flex
+      flexDirection={'column'}
+      h={'100%'}
+      data-testid="dataset-detail-import-common-progress-preview-data-flex-1"
+    >
+      <Flex
+        flex={'1 0 0'}
+        border={'base'}
+        borderRadius={'md'}
+        data-testid="dataset-detail-import-common-progress-preview-data-flex-2"
+      >
+        <Flex
+          flexDirection={'column'}
+          flex={'1 0 0'}
+          borderRight={'base'}
+          data-testid="dataset-detail-import-common-progress-preview-data-flex-3"
+        >
+          <FormLabel
+            fontSize={'md'}
+            py={4}
+            px={5}
+            borderBottom={'base'}
+            data-testid="dataset-detail-import-common-progress-preview-data-form-labe"
+          >
             {t('dataset:file_list')}
           </FormLabel>
-          <Box flex={'1 0 0'} overflowY={'auto'} px={5} py={3}>
+          <Box
+            flex={'1 0 0'}
+            overflowY={'auto'}
+            px={5}
+            py={3}
+            data-testid="dataset-detail-import-common-progress-preview-data-box-1"
+          >
             {sources.map((source) => (
               <HStack
                 key={source.id}
@@ -124,24 +150,65 @@ const PreviewData = () => {
                     setPreviewFile(source);
                   }
                 }}
+                data-testid="dataset-detail-import-common-progress-preview-data-hstack-1"
               >
-                <MyIcon name={source.icon as any} w={'1.25rem'} />
-                <Box ml={1} flex={'1 0 0'} wordBreak={'break-all'} fontSize={'sm'}>
+                <MyIcon
+                  name={source.icon as any}
+                  w={'1.25rem'}
+                  data-testid="dataset-detail-import-common-progress-preview-data-icon-1"
+                />
+                <Box
+                  ml={1}
+                  flex={'1 0 0'}
+                  wordBreak={'break-all'}
+                  fontSize={'sm'}
+                  data-testid="dataset-detail-import-common-progress-preview-data-box-2"
+                >
                   {source.sourceName}
                 </Box>
               </HStack>
             ))}
           </Box>
         </Flex>
-        <Flex flexDirection={'column'} flex={'1 0 0'}>
-          <Flex py={4} px={5} borderBottom={'base'} justifyContent={'space-between'}>
-            <FormLabel fontSize={'md'}>{t('dataset:preview_chunk')}</FormLabel>
-            <Box fontSize={'xs'} color={'myGray.500'}>
+        <Flex
+          flexDirection={'column'}
+          flex={'1 0 0'}
+          data-testid="dataset-detail-import-common-progress-preview-data-flex-4"
+        >
+          <Flex
+            py={4}
+            px={5}
+            borderBottom={'base'}
+            justifyContent={'space-between'}
+            data-testid="dataset-detail-import-common-progress-preview-data-flex-5"
+          >
+            <FormLabel
+              fontSize={'md'}
+              data-testid="dataset-detail-import-common-progress-preview-data-form-2"
+            >
+              {t('dataset:preview_chunk')}
+            </FormLabel>
+            <Box
+              fontSize={'xs'}
+              color={'myGray.500'}
+              data-testid="dataset-detail-import-common-progress-preview-data-box-3"
+            >
               {t('dataset:preview_chunk_intro', { total: data.total })}
             </Box>
           </Flex>
-          <MyBox isLoading={isLoading} flex={'1 0 0'} h={0}>
-            <Box h={'100%'} overflowY={'auto'} px={5} py={3}>
+          <MyBox
+            isLoading={isLoading}
+            flex={'1 0 0'}
+            h={0}
+            data-testid="dataset-detail-import-common-progress-preview-data-box-1-1"
+          >
+            <Box
+              h={'100%'}
+              overflowY={'auto'}
+              px={5}
+              py={3}
+              data-testid="dataset-detail-import-common-progress-preview-data-box-4"
+            >
               {previewFile ? (
                 <>
                   {data.chunks.map((item, index) => (
@@ -157,21 +224,40 @@ const PreviewData = () => {
                       _hover={{
                         bg: 'myGray.100'
                       }}
+                      data-testid="dataset-detail-import-common-progress-preview-data-box-5"
                     >
-                      <Markdown source={item.q} />
-                      <Markdown source={item.a} />
+                      <Markdown
+                        source={item.q}
+                        data-testid="dataset-detail-import-common-progress-preview-data-markdown-"
+                      />
+                      <Markdown
+                        source={item.a}
+                        data-testid="dataset-detail-import-common-progress-preview-data-mark-2"
+                      />
                     </Box>
                   ))}
                 </>
               ) : (
-                <EmptyTip text={t('dataset:preview_chunk_not_selected')} />
+                <EmptyTip
+                  text={t('dataset:preview_chunk_not_selected')}
+                  data-testid="dataset-detail-import-common-progress-preview-data-empty-tip"
+                />
               )}
             </Box>
           </MyBox>
         </Flex>
       </Flex>
-      <Flex mt={2} justifyContent={'flex-end'}>
-        <Button onClick={goToNext}>{t('common:next_step')}</Button>
+      <Flex
+        mt={2}
+        justifyContent={'flex-end'}
+        data-testid="dataset-detail-import-common-progress-preview-data-flex-6"
+      >
+        <Button
+          onClick={goToNext}
+          data-testid="dataset-detail-import-common-progress-preview-data-go-to-nex"
+        >
+          {t('common:next_step')}
+        </Button>
       </Flex>
     </Flex>
   );

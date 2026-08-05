@@ -113,9 +113,21 @@ const NodeLoopEnd = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
         delete: true,
         debug: true
       }}
+      data-testid="app-detail-workflow-components-flow-nodes-loop-node-loop-end"
     >
-      <Box px={4} pb={4} pt={2}>
-        {inputItem && <Reference item={inputItem} nodeId={nodeId} />}
+      <Box
+        px={4}
+        pb={4}
+        pt={2}
+        data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-4"
+      >
+        {inputItem && (
+          <Reference
+            item={inputItem}
+            nodeId={nodeId}
+            data-testid="app-detail-workflow-components-flow-nodes-loop-node-loo-17"
+          />
+        )}
       </Box>
     </NodeCard>
   );

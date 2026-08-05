@@ -54,20 +54,39 @@ const ConfigToolModal = ({
       title={t('app:tool_param_config')}
       iconSrc="core/app/toolCall"
       overflow={'auto'}
+      data-testid="app-detail-edit-component-config-tool-modal-modal-1"
     >
-      <ModalBody>
-        <HStack mb={4} spacing={1} fontSize={'sm'}>
-          <MyIcon name={'common/info'} color={'primary.600'} w={'1.25rem'} />
-          <Box flex={1}>{t('app:tool_input_param_tip')}</Box>
+      <ModalBody data-testid="app-detail-edit-component-config-tool-modal-modal-body-1">
+        <HStack
+          mb={4}
+          spacing={1}
+          fontSize={'sm'}
+          data-testid="app-detail-edit-component-config-tool-modal-hstack-1"
+        >
+          <MyIcon
+            name={'common/info'}
+            color={'primary.600'}
+            w={'1.25rem'}
+            data-testid="app-detail-edit-component-config-tool-modal-icon-1"
+          />
+          <Box flex={1} data-testid="app-detail-edit-component-config-tool-modal-box-1">
+            {t('app:tool_input_param_tip')}
+          </Box>
           {!!(configTool?.courseUrl || configTool?.userGuide) && (
             <UseGuideModal
               title={configTool?.name}
               iconSrc={configTool?.avatar}
               text={configTool?.userGuide}
               link={configTool?.courseUrl}
+              data-testid="app-detail-edit-component-config-tool-modal-useguidemodal-mo"
             >
               {({ onClick }) => (
-                <Box cursor={'pointer'} color={'primary.500'} onClick={onClick}>
+                <Box
+                  cursor={'pointer'}
+                  color={'primary.500'}
+                  onClick={onClick}
+                  data-testid="app-detail-edit-component-config-tool-modal-box-2"
+                >
                   {t('app:workflow.Input guide')}
                 </Box>
               )}
@@ -84,11 +103,34 @@ const ConfigToolModal = ({
           )
           .map((input) => {
             return (
-              <Box key={input.key} _notLast={{ mb: 4 }}>
-                <Flex alignItems={'center'} mb={1}>
-                  {input.required && <Box color={'red.500'}>*</Box>}
-                  <FormLabel>{t(input.label)}</FormLabel>
-                  {input.description && <QuestionTip ml={1} label={t(input.description)} />}
+              <Box
+                key={input.key}
+                _notLast={{ mb: 4 }}
+                data-testid="app-detail-edit-component-config-tool-modal-box-3"
+              >
+                <Flex
+                  alignItems={'center'}
+                  mb={1}
+                  data-testid="app-detail-edit-component-config-tool-modal-flex-1"
+                >
+                  {input.required && (
+                    <Box
+                      color={'red.500'}
+                      data-testid="app-detail-edit-component-config-tool-modal-box-4"
+                    >
+                      *
+                    </Box>
+                  )}
+                  <FormLabel data-testid="app-detail-edit-component-config-tool-modal-form-label-1">
+                    {t(input.label)}
+                  </FormLabel>
+                  {input.description && (
+                    <QuestionTip
+                      ml={1}
+                      label={t(input.description)}
+                      data-testid="app-detail-edit-component-config-tool-modal-question-tip-1"
+                    />
+                  )}
                 </Flex>
 
                 {input.key === NodeInputKeyEnum.systemInputConfig && input.inputList ? (
@@ -99,8 +141,12 @@ const ConfigToolModal = ({
                       required: true
                     }}
                     render={({ field: { onChange, value }, fieldState: { error } }) => (
-                      <Box>
-                        <FormLabel mb={1} required>
+                      <Box data-testid="app-detail-edit-component-config-tool-modal-box-5">
+                        <FormLabel
+                          mb={1}
+                          required
+                          data-testid="app-detail-edit-component-config-tool-modal-form-label-2"
+                        >
                           {t('common:secret_key')}
                         </FormLabel>
                         <Button
@@ -109,9 +155,16 @@ const ConfigToolModal = ({
                           borderRadius={'md'}
                           borderColor={error ? 'red.500' : 'borderColor.low'}
                           leftIcon={
-                            <Box w={'6px'} h={'6px'} bg={'primary.600'} borderRadius={'md'} />
+                            <Box
+                              w={'6px'}
+                              h={'6px'}
+                              bg={'primary.600'}
+                              borderRadius={'md'}
+                              data-testid="app-detail-edit-component-config-tool-modal-box-6"
+                            />
                           }
                           onClick={setTrueSecretModal}
+                          data-testid="app-detail-edit-component-config-tool-modal-set-true-secret-"
                         >
                           {(() => {
                             const val = value as ToolParamsFormType;
@@ -141,6 +194,7 @@ const ConfigToolModal = ({
                               onChange(data);
                               setFalseSecretModal();
                             }}
+                            data-testid="app-detail-edit-component-config-tool-modal-secretinputmodal"
                           />
                         )}
                       </Box>
@@ -172,6 +226,7 @@ const ConfigToolModal = ({
                           inputType={nodeInputTypeToInputType(input.renderTypeList)}
                           value={value}
                           onChange={onChange}
+                          data-testid="app-detail-edit-component-config-tool-modal-inputrender-inpu"
                         />
                       );
                     }}
@@ -181,8 +236,12 @@ const ConfigToolModal = ({
             );
           })}
       </ModalBody>
-      <ModalFooter gap={3}>
-        <Button onClick={onCloseConfigTool} variant={'whiteBase'}>
+      <ModalFooter gap={3} data-testid="app-detail-edit-component-config-tool-modal-modal-footer-1">
+        <Button
+          onClick={onCloseConfigTool}
+          variant={'whiteBase'}
+          data-testid="app-detail-edit-component-config-tool-modal-close-config-too"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
@@ -197,6 +256,7 @@ const ConfigToolModal = ({
             });
             onCloseConfigTool();
           })}
+          data-testid="app-detail-edit-component-config-tool-modal-submit-btn"
         >
           {t('common:Confirm')}
         </Button>

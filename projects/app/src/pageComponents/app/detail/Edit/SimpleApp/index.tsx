@@ -71,7 +71,13 @@ const SimpleEdit = () => {
   );
 
   return (
-    <Flex h={'100%'} flexDirection={'column'} px={[3, 0]} pr={[3, 3]}>
+    <Flex
+      h={'100%'}
+      flexDirection={'column'}
+      px={[3, 0]}
+      pr={[3, 3]}
+      data-testid="app-detail-edit-simple-app-index-flex-1"
+    >
       <Header
         appForm={appForm}
         forbiddenSaveSnapshot={forbiddenSaveSnapshot}
@@ -81,13 +87,31 @@ const SimpleEdit = () => {
         saveSnapshot={saveSnapshot}
         form2WorkflowFn={form2AppWorkflow}
         form2AppWorkflowFn={appWorkflow2Form}
+        data-testid="app-detail-edit-simple-app-index-header-1"
       />
       {currentTab === TabEnum.appEdit ? (
-        <Edit appForm={appForm} setAppForm={setAppForm} setPast={setPast} />
+        <Edit
+          appForm={appForm}
+          setAppForm={setAppForm}
+          setPast={setPast}
+          data-testid="app-detail-edit-simple-app-index-edit-el-1"
+        />
       ) : (
-        <Box flex={'1 0 0'} h={0} mt={[4, 0]} mb={[2, 4]} bg={'white'} borderRadius={'lg'}>
-          {currentTab === TabEnum.publish && <PublishChannel />}
-          {currentTab === TabEnum.logs && <Logs />}
+        <Box
+          flex={'1 0 0'}
+          h={0}
+          mt={[4, 0]}
+          mb={[2, 4]}
+          bg={'white'}
+          borderRadius={'lg'}
+          data-testid="app-detail-edit-simple-app-index-box-1"
+        >
+          {currentTab === TabEnum.publish && (
+            <PublishChannel data-testid="app-detail-edit-simple-app-index-publishchannel-el-1" />
+          )}
+          {currentTab === TabEnum.logs && (
+            <Logs data-testid="app-detail-edit-simple-app-index-logs-el-1" />
+          )}
         </Box>
       )}
     </Flex>

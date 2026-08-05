@@ -115,17 +115,22 @@ const CurlImportModal = ({
       iconSrc="modal/edit"
       title={t('common:core.module.http.curl import')}
       w={600}
+      data-testid="app-detail-workflow-components-flow-nodes-node-http-curl-imp"
     >
-      <ModalBody>
+      <ModalBody data-testid="app-detail-workflow-components-flow-nodes-node-http-cur-2">
         <Textarea
           rows={20}
           mt={2}
           {...register('curlContent')}
           placeholder={t('common:core.module.http.curl import placeholder')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-cur-3"
         />
       </ModalBody>
-      <ModalFooter>
-        <Button onClick={handleSubmit((data) => handleFileProcessing(data.curlContent))}>
+      <ModalFooter data-testid="app-detail-workflow-components-flow-nodes-node-http-cur-4">
+        <Button
+          onClick={handleSubmit((data) => handleFileProcessing(data.curlContent))}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-cur-5"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

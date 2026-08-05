@@ -66,6 +66,7 @@ export const ConnectionSourceHandle = ({
               handleId={firstHandleId}
               position={Position.Right}
               translate={[4, 0]}
+              data-testid="app-detail-workflow-components-flow-nodes-render-handle-conn"
             />
           );
         }
@@ -86,6 +87,7 @@ export const ConnectionSourceHandle = ({
           handleId={handleId}
           position={Position.Right}
           translate={[4, 0]}
+          data-testid="app-detail-workflow-components-flow-nodes-render-handle-2"
         />
       );
     })();
@@ -160,6 +162,7 @@ export const ConnectionTargetHandle = React.memo(function ConnectionTargetHandle
           position={Position.Left}
           translate={[-4, 0]}
           showHandle={showHandle}
+          data-testid="app-detail-workflow-components-flow-nodes-render-handle-3"
         />
       );
     })();

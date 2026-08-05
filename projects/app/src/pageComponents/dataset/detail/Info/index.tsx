@@ -155,18 +155,25 @@ const Info = ({ datasetId }: { datasetId: string }) => {
   const isStructureDocument = datasetDetail?.type === DatasetTypeEnum.structureDocument;
 
   return (
-    <Box w={'100%'} h={'100%'} p={6}>
-      <Box>
-        <Flex mb={2} alignItems={'center'}>
-          <Avatar src={datasetDetail.avatar} w={'20px'} h={'20px'} borderRadius={'xs'} />
-          <Box ml={1.5}>
-            <MyTooltip label={datasetDetail.name}>
+    <Box w={'100%'} h={'100%'} p={6} data-testid="dataset-detail-info-index-box-1">
+      <Box data-testid="dataset-detail-info-index-box-2">
+        <Flex mb={2} alignItems={'center'} data-testid="dataset-detail-info-index-flex-1">
+          <Avatar
+            src={datasetDetail.avatar}
+            w={'20px'}
+            h={'20px'}
+            borderRadius={'xs'}
+            data-testid="dataset-detail-info-index-avatar-1"
+          />
+          <Box ml={1.5} data-testid="dataset-detail-info-index-box-3">
+            <MyTooltip label={datasetDetail.name} data-testid="dataset-detail-info-index-tooltip-1">
               <Box
                 fontWeight={'bold'}
                 color={'myGray.900'}
                 className={'textEllipsis'}
                 maxW={'180px'}
                 lineHeight={'20px'}
+                data-testid="dataset-detail-info-index-box-4"
               >
                 {datasetDetail.name}
               </Box>
@@ -187,15 +194,26 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                   intro: datasetDetail.intro
                 })
               }
+              data-testid="dataset-detail-info-index-icon-1"
             />
           )}
         </Flex>
         {DatasetTypeMap[datasetDetail.type] && (
-          <Flex alignItems={'center'} justifyContent={'space-between'}>
-            <DatasetTypeTag type={datasetDetail.type} />
+          <Flex
+            alignItems={'center'}
+            justifyContent={'space-between'}
+            data-testid="dataset-detail-info-index-flex-2"
+          >
+            <DatasetTypeTag
+              type={datasetDetail.type}
+              data-testid="dataset-detail-info-index-datasettypetag-el-1"
+            />
           </Flex>
         )}
-        <MyTooltip label={datasetDetail.intro || t('common:core.dataset.Intro Placeholder')}>
+        <MyTooltip
+          label={datasetDetail.intro || t('common:core.dataset.Intro Placeholder')}
+          data-testid="dataset-detail-info-index-tooltip-2"
+        >
           <Box
             lineHeight={'20px'}
             className={'textEllipsis3'}
@@ -203,28 +221,45 @@ const Info = ({ datasetId }: { datasetId: string }) => {
             wordBreak={'break-all'}
             fontSize={'xs'}
             color={'myGray.500'}
+            data-testid="dataset-detail-info-index-box-5"
           >
             {datasetDetail.intro || t('common:core.dataset.Intro Placeholder')}
           </Box>
         </MyTooltip>
       </Box>
 
-      <MyDivider mt={3} mb={4} h={'2px'} maxW={'500px'} />
+      <MyDivider
+        mt={3}
+        mb={4}
+        h={'2px'}
+        maxW={'500px'}
+        data-testid="dataset-detail-info-index-divider-1"
+      />
 
-      <Box>
-        <Flex w={'100%'} flexDir={'column'}>
-          <FormLabel fontSize={'mini'} fontWeight={'500'}>
+      <Box data-testid="dataset-detail-info-index-box-6">
+        <Flex w={'100%'} flexDir={'column'} data-testid="dataset-detail-info-index-flex-3">
+          <FormLabel
+            fontSize={'mini'}
+            fontWeight={'500'}
+            data-testid="dataset-detail-info-index-form-label-1"
+          >
             {t('common:core.dataset.Dataset ID')}
           </FormLabel>
-          <Box fontSize={'mini'}>{datasetDetail._id}</Box>
+          <Box fontSize={'mini'} data-testid="dataset-detail-info-index-box-7">
+            {datasetDetail._id}
+          </Box>
         </Flex>
 
         {isDatabase && datasetDetail.databaseConfig?.clientType && (
-          <Flex w={'100%'} flexDir={'column'} mt={5}>
-            <FormLabel fontSize={'mini'} fontWeight={'500'}>
+          <Flex w={'100%'} flexDir={'column'} mt={5} data-testid="dataset-detail-info-index-flex-4">
+            <FormLabel
+              fontSize={'mini'}
+              fontWeight={'500'}
+              data-testid="dataset-detail-info-index-form-label-2"
+            >
               {t('dataset:database_type')}
             </FormLabel>
-            <Box fontSize={'mini'}>
+            <Box fontSize={'mini'} data-testid="dataset-detail-info-index-box-8">
               {getDatabaseTypeConfig(datasetDetail.databaseConfig.clientType)?.name ||
                 datasetDetail.databaseConfig.clientType}
             </Box>
@@ -232,20 +267,28 @@ const Info = ({ datasetId }: { datasetId: string }) => {
         )}
 
         {!showVectorModel?.isHidden && !isStructureDocument && (
-          <Box mt={5} w={'100%'}>
-            <Flex alignItems={'center'}>
-              <FormLabel fontWeight={'500'} flex={'1 0 0'} fontSize={'mini'}>
+          <Box mt={5} w={'100%'} data-testid="dataset-detail-info-index-box-9">
+            <Flex alignItems={'center'} data-testid="dataset-detail-info-index-flex-5">
+              <FormLabel
+                fontWeight={'500'}
+                flex={'1 0 0'}
+                fontSize={'mini'}
+                data-testid="dataset-detail-info-index-form-label-3"
+              >
                 {t('common:core.ai.model.Vector Model')}
               </FormLabel>
               {!isDatabase && (
-                <MyTooltip label={t('dataset:vector_model_max_tokens_tip')}>
-                  <Box fontSize={'mini'}>
+                <MyTooltip
+                  label={t('dataset:vector_model_max_tokens_tip')}
+                  data-testid="dataset-detail-info-index-tooltip-3"
+                >
+                  <Box fontSize={'mini'} data-testid="dataset-detail-info-index-box-10">
                     {t('dataset:chunk_max_tokens')}: {vectorModel?.maxToken || 0}
                   </Box>
                 </MyTooltip>
               )}
             </Flex>
-            <Box pt={2}>
+            <Box pt={2} data-testid="dataset-detail-info-index-box-11">
               <AIModelSelector
                 w={'100%'}
                 value={vectorModel?.id}
@@ -268,17 +311,22 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                     }
                   })();
                 }}
+                data-testid="dataset-detail-info-index-model-selector-1"
               />
             </Box>
           </Box>
         )}
 
         {!showAgentModelConfig?.isHidden && (
-          <Box pt={5}>
-            <FormLabel fontSize={'mini'} fontWeight={'500'}>
+          <Box pt={5} data-testid="dataset-detail-info-index-box-12">
+            <FormLabel
+              fontSize={'mini'}
+              fontWeight={'500'}
+              data-testid="dataset-detail-info-index-form-label-4"
+            >
               {t('common:core.ai.model.Dataset Agent Model')}
             </FormLabel>
-            <Box pt={2}>
+            <Box pt={2} data-testid="dataset-detail-info-index-box-13">
               <AIModelSelector
                 w={'100%'}
                 value={agentModel.id}
@@ -290,17 +338,22 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                   setValue('agentModel', agentModel);
                   return handleSubmit((data) => onSave({ ...data, agentModel: agentModel }))();
                 }}
+                data-testid="dataset-detail-info-index-model-selector-2"
               />
             </Box>
           </Box>
         )}
 
         {!showVlmModel?.isHidden && (
-          <Box pt={5}>
-            <FormLabel fontSize={'mini'} fontWeight={'500'}>
+          <Box pt={5} data-testid="dataset-detail-info-index-box-14">
+            <FormLabel
+              fontSize={'mini'}
+              fontWeight={'500'}
+              data-testid="dataset-detail-info-index-form-label-5"
+            >
               {t('dataset:vllm_model')}
             </FormLabel>
-            <Box pt={2}>
+            <Box pt={2} data-testid="dataset-detail-info-index-box-15">
               <AIModelSelector
                 w={'100%'}
                 clearable
@@ -312,18 +365,27 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                   setValue('vlmModel', vlmModel);
                   return handleSubmit((data) => onSave({ ...data, vlmModel }))();
                 }}
+                data-testid="dataset-detail-info-index-model-selector-3"
               />
             </Box>
           </Box>
         )}
 
         {feConfigs?.isPlus && !isDatabaseDataset(datasetDetail?.type || '') && (
-          <Flex alignItems={'center'} pt={5}>
-            <FormLabel fontSize={'mini'} fontWeight={'500'}>
+          <Flex alignItems={'center'} pt={5} data-testid="dataset-detail-info-index-flex-6">
+            <FormLabel
+              fontSize={'mini'}
+              fontWeight={'500'}
+              data-testid="dataset-detail-info-index-form-label-6"
+            >
               {t('dataset:sync_schedule')}
             </FormLabel>
-            <QuestionTip ml={1} label={t('dataset:sync_schedule_tip')} />
-            <Box flex={1} />
+            <QuestionTip
+              ml={1}
+              label={t('dataset:sync_schedule_tip')}
+              data-testid="dataset-detail-info-index-question-tip-1"
+            />
+            <Box flex={1} data-testid="dataset-detail-info-index-box-16" />
             <Switch
               isChecked={!!datasetDetail.autoSync}
               onChange={(e) => {
@@ -341,16 +403,33 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                   customContent: text
                 })();
               }}
+              data-testid="dataset-detail-info-index-switch-1"
             />
           </Flex>
         )}
 
         {datasetDetail.type === DatasetTypeEnum.externalFile && (
           <>
-            <Box w={'100%'} alignItems={'center'} pt={4}>
-              <FormLabel display={'flex'} pb={2} fontSize={'mini'} fontWeight={'500'}>
-                <Box>{t('dataset:external_read_url')}</Box>
-                <QuestionTip label={t('dataset:external_read_url_tip')} />
+            <Box
+              w={'100%'}
+              alignItems={'center'}
+              pt={4}
+              data-testid="dataset-detail-info-index-box-17"
+            >
+              <FormLabel
+                display={'flex'}
+                pb={2}
+                fontSize={'mini'}
+                fontWeight={'500'}
+                data-testid="dataset-detail-info-index-form-label-7"
+              >
+                <Box data-testid="dataset-detail-info-index-box-18">
+                  {t('dataset:external_read_url')}
+                </Box>
+                <QuestionTip
+                  label={t('dataset:external_read_url_tip')}
+                  data-testid="dataset-detail-info-index-question-tip-2"
+                />
               </FormLabel>
               <Input
                 fontSize={'mini'}
@@ -358,6 +437,7 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                 placeholder="https://test.com/read?fileId={{fileId}}"
                 {...register('externalReadUrl')}
                 onBlur={handleSubmit((data) => onSave(data))}
+                data-testid="dataset-detail-info-index-httpstestcomrea-input"
               />
             </Box>
           </>
@@ -365,9 +445,22 @@ const Info = ({ datasetId }: { datasetId: string }) => {
 
         {datasetDetail.type === DatasetTypeEnum.apiDataset && (
           <>
-            <Box w={'100%'} alignItems={'center'} pt={4}>
-              <Flex justifyContent={'space-between'} mb={1}>
-                <FormLabel fontSize={'mini'} fontWeight={'500'}>
+            <Box
+              w={'100%'}
+              alignItems={'center'}
+              pt={4}
+              data-testid="dataset-detail-info-index-box-19"
+            >
+              <Flex
+                justifyContent={'space-between'}
+                mb={1}
+                data-testid="dataset-detail-info-index-flex-7"
+              >
+                <FormLabel
+                  fontSize={'mini'}
+                  fontWeight={'500'}
+                  data-testid="dataset-detail-info-index-form-label-8"
+                >
                   {t('dataset:api_url')}
                 </FormLabel>
                 <MyIcon
@@ -381,18 +474,34 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                       apiDatasetServer: datasetDetail.apiDatasetServer
                     })
                   }
+                  data-testid="dataset-detail-info-index-icon-2"
                 />
               </Flex>
-              <Box fontSize={'mini'}>{datasetDetail.apiDatasetServer?.apiServer?.baseUrl}</Box>
+              <Box fontSize={'mini'} data-testid="dataset-detail-info-index-box-20">
+                {datasetDetail.apiDatasetServer?.apiServer?.baseUrl}
+              </Box>
             </Box>
           </>
         )}
 
         {datasetDetail.type === DatasetTypeEnum.yuque && (
           <>
-            <Box w={'100%'} alignItems={'center'} pt={4}>
-              <Flex justifyContent={'space-between'} mb={1}>
-                <FormLabel fontSize={'mini'} fontWeight={'500'}>
+            <Box
+              w={'100%'}
+              alignItems={'center'}
+              pt={4}
+              data-testid="dataset-detail-info-index-box-21"
+            >
+              <Flex
+                justifyContent={'space-between'}
+                mb={1}
+                data-testid="dataset-detail-info-index-flex-8"
+              >
+                <FormLabel
+                  fontSize={'mini'}
+                  fontWeight={'500'}
+                  data-testid="dataset-detail-info-index-form-label-9"
+                >
                   {t('dataset:yuque_dataset_config')}
                 </FormLabel>
                 <MyIcon
@@ -406,18 +515,34 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                       apiDatasetServer: datasetDetail.apiDatasetServer
                     })
                   }
+                  data-testid="dataset-detail-info-index-icon-3"
                 />
               </Flex>
-              <Box fontSize={'mini'}>{datasetDetail.apiDatasetServer?.yuqueServer?.userId}</Box>
+              <Box fontSize={'mini'} data-testid="dataset-detail-info-index-box-22">
+                {datasetDetail.apiDatasetServer?.yuqueServer?.userId}
+              </Box>
             </Box>
           </>
         )}
 
         {datasetDetail.type === DatasetTypeEnum.feishu && (
           <>
-            <Box w={'100%'} alignItems={'center'} pt={4}>
-              <Flex justifyContent={'space-between'} mb={1}>
-                <FormLabel fontSize={'mini'} fontWeight={'500'}>
+            <Box
+              w={'100%'}
+              alignItems={'center'}
+              pt={4}
+              data-testid="dataset-detail-info-index-box-23"
+            >
+              <Flex
+                justifyContent={'space-between'}
+                mb={1}
+                data-testid="dataset-detail-info-index-flex-9"
+              >
+                <FormLabel
+                  fontSize={'mini'}
+                  fontWeight={'500'}
+                  data-testid="dataset-detail-info-index-form-label-10"
+                >
                   {t('dataset:feishu_dataset_config')}
                 </FormLabel>
                 <MyIcon
@@ -431,9 +556,10 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                       apiDatasetServer: datasetDetail.apiDatasetServer
                     })
                   }
+                  data-testid="dataset-detail-info-index-icon-4"
                 />
               </Flex>
-              <Box fontSize={'mini'}>
+              <Box fontSize={'mini'} data-testid="dataset-detail-info-index-box-24">
                 {datasetDetail.apiDatasetServer?.feishuServer?.folderToken}
               </Box>
             </Box>
@@ -443,8 +569,13 @@ const Info = ({ datasetId }: { datasetId: string }) => {
 
       {datasetDetail.permission.hasManagePer && (
         <>
-          <MyDivider my={4} h={'2px'} maxW={'500px'} />
-          <Box>
+          <MyDivider
+            my={4}
+            h={'2px'}
+            maxW={'500px'}
+            data-testid="dataset-detail-info-index-divider-2"
+          />
+          <Box data-testid="dataset-detail-info-index-box-25">
             <MemberManager
               managePer={{
                 defaultRole: ReadRoleVal,
@@ -475,13 +606,17 @@ const Info = ({ datasetId }: { datasetId: string }) => {
                   }
                 }
               }}
+              data-testid="dataset-detail-info-index-membermanager-el-1"
             />
           </Box>
         </>
       )}
 
-      <ConfirmRebuildModal countDown={10} />
-      <ConfirmSyncScheduleModal />
+      <ConfirmRebuildModal
+        countDown={10}
+        data-testid="dataset-detail-info-index-confirmrebuildmodal-modal-1"
+      />
+      <ConfirmSyncScheduleModal data-testid="dataset-detail-info-index-confirmsyncschedulemodal-modal" />
       {editedDataset && (
         <EditResourceModal
           {...editedDataset}
@@ -495,6 +630,7 @@ const Info = ({ datasetId }: { datasetId: string }) => {
               avatar: data.avatar
             })
           }
+          data-testid="dataset-detail-info-index-editresourcemodal-modal-1"
         />
       )}
       {editedAPIDataset && (
@@ -508,6 +644,7 @@ const Info = ({ datasetId }: { datasetId: string }) => {
               apiDatasetServer: data.apiDatasetServer
             })
           }
+          data-testid="dataset-detail-info-index-editapidatasetinfomodal-modal-"
         />
       )}
     </Box>

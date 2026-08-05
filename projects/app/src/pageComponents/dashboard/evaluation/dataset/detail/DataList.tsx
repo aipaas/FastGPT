@@ -111,7 +111,15 @@ const DataListContent = () => {
     }
   }, [searchKey, status, collectionId]);
 
-  const EmptyTipDom = useMemo(() => <EmptyTip text={t('dashboard_evaluation:no_data')} />, [t]);
+  const EmptyTipDom = useMemo(
+    () => (
+      <EmptyTip
+        text={t('dashboard_evaluation:no_data')}
+        data-testid="dashboard-evaluation-dataset-detail-data-list-empty-tip-1"
+      />
+    ),
+    [t]
+  );
 
   const {
     data: evaluationDataList,
@@ -209,12 +217,13 @@ const DataListContent = () => {
     }
 
     return (
-      <Box>
+      <Box data-testid="dashboard-evaluation-dataset-detail-data-list-box-1">
         <MyTag
           colorSchema={getStatusColor(qualityStatus, qualityResult)}
           type={'fill'}
           mx={6}
           fontWeight={500}
+          data-testid="dashboard-evaluation-dataset-detail-data-list-tag-1"
         >
           {statusText}
         </MyTag>
@@ -276,14 +285,49 @@ const DataListContent = () => {
   };
 
   return (
-    <MyBox h={'100%'} py={[2, 4]} overflow={'hidden'}>
-      <Flex flexDirection={'column'} py={[1, 0]} h={'100%'} px={[2, 6]}>
+    <MyBox
+      h={'100%'}
+      py={[2, 4]}
+      overflow={'hidden'}
+      data-testid="dashboard-evaluation-dataset-detail-data-list-box-1-1"
+    >
+      <Flex
+        flexDirection={'column'}
+        py={[1, 0]}
+        h={'100%'}
+        px={[2, 6]}
+        data-testid="dashboard-evaluation-dataset-detail-data-list-flex-1"
+      >
         {/* Header */}
-        <MyBox display={['block', 'flex']} alignItems={'center'} gap={2}>
-          <HStack flex={1} spacing={4}>
-            <Box flex={1} fontWeight={'500'} color={'myGray.900'} whiteSpace={'nowrap'}>
-              <Flex align={'center'}>
-                <MyIcon name="common/list" mr={2} w={'20px'} color={'black'} />
+        <MyBox
+          display={['block', 'flex']}
+          alignItems={'center'}
+          gap={2}
+          data-testid="dashboard-evaluation-dataset-detail-data-list-box-2"
+        >
+          <HStack
+            flex={1}
+            spacing={4}
+            data-testid="dashboard-evaluation-dataset-detail-data-list-hstack-1"
+          >
+            <Box
+              flex={1}
+              fontWeight={'500'}
+              color={'myGray.900'}
+              whiteSpace={'nowrap'}
+              data-testid="dashboard-evaluation-dataset-detail-data-list-box-2-1"
+            >
+              <Flex
+                align={'center'}
+                data-testid="dashboard-evaluation-dataset-detail-data-list-flex-2"
+              >
+                <MyIcon
+                  name="common/list"
+                  mr={2}
+                  w={'20px'}
+                  color={'black'}
+                  data-testid="dashboard-evaluation-dataset-detail-data-list-commonlist-ico"
+                />
                 {t('dashboard_evaluation:data_list')} ({total})
               </Flex>
             </Box>
@@ -293,6 +337,7 @@ const DataListContent = () => {
               onSelect={(e) => {
                 setStatus(e);
               }}
+              data-testid="dashboard-evaluation-dataset-detail-data-list-evaluationstat"
             />
             {/* Search Input */}
             <MyInput
@@ -308,6 +353,7 @@ const DataListContent = () => {
                   position={'absolute'}
                   w={'16px'}
                   color={'myGray.500'}
+                  data-testid="dashboard-evaluation-dataset-detail-data-list-commonsearch-l"
                 />
               }
               onChange={(e) => {
@@ -316,7 +362,7 @@ const DataListContent = () => {
             />
 
             {/* Action Buttons */}
-            <HStack>
+            <HStack data-testid="dashboard-evaluation-dataset-detail-data-list-hstack-2">
               <Button h={'36px'} variant={'whitePrimary'} onClick={onSettingsModalOpen}>
                 {t('dashboard_evaluation:settings')}
               </Button>
@@ -334,6 +380,7 @@ const DataListContent = () => {
                         w={'18px'}
                         color={'white'}
                         bg={'primary.600'}
+                        data-testid="dashboard-evaluation-dataset-detail-data-list-icon-1"
                       />
                     }
                   >
@@ -367,8 +414,17 @@ const DataListContent = () => {
         </MyBox>
 
         {/* Data Cards */}
-        <ScrollData mt={3} flex={'1 0 0'} h={0}>
-          <VStack spacing={3} align={'stretch'}>
+        <ScrollData
+          mt={3}
+          flex={'1 0 0'}
+          h={0}
+          data-testid="dashboard-evaluation-dataset-detail-data-list-scroll-data-1"
+        >
+          <VStack
+            spacing={3}
+            align={'stretch'}
+            data-testid="dashboard-evaluation-dataset-detail-data-list-vstack-1"
+          >
             {evaluationDataList.map((item) => (
               <Box
                 key={item._id}
@@ -377,16 +433,43 @@ const DataListContent = () => {
                 onMouseLeave={() => setHoveredItem(null)}
                 onClick={() => handleItemClick(item)}
               >
-                <HStack justify="space-between" align="center" spacing={4}>
-                  <Text fontSize="14px" color="gray.500" fontWeight="medium" minW="20px">
+                <HStack
+                  justify="space-between"
+                  align="center"
+                  spacing={4}
+                  data-testid="dashboard-evaluation-dataset-detail-data-list-hstack-3"
+                >
+                  <Text
+                    fontSize="14px"
+                    color="gray.500"
+                    fontWeight="medium"
+                    minW="20px"
+                    data-testid="dashboard-evaluation-dataset-detail-data-list-text-1"
+                  >
                     {String(evaluationDataList.indexOf(item) + 1).padStart(2, '0')}
                   </Text>
-                  <Flex flexDirection="column" align="flex-start" flex={1}>
-                    <Text fontSize="14px" fontWeight="medium" color="myGray.900" mb={1} flex={1}>
+                  <Flex
+                    flexDirection="column"
+                    align="flex-start"
+                    flex={1}
+                    data-testid="dashboard-evaluation-dataset-detail-data-list-flex-3"
+                  >
+                    <Text
+                      fontSize="14px"
+                      fontWeight="medium"
+                      color="myGray.900"
+                      mb={1}
+                      flex={1}
+                      data-testid="dashboard-evaluation-dataset-detail-data-list-text-2"
+                    >
                       {item.userInput}
                     </Text>
-                    <Box>
-                      <Text fontSize="14px" color="gray.600">
+                    <Box data-testid="dashboard-evaluation-dataset-detail-data-list-box-3">
+                      <Text
+                        fontSize="14px"
+                        color="gray.600"
+                        data-testid="dashboard-evaluation-dataset-detail-data-list-text-3"
+                      >
                         {item.expectedOutput || t('dashboard_evaluation:no_answer')}
                       </Text>
                     </Box>
@@ -398,11 +481,18 @@ const DataListContent = () => {
                     onClose={() => setDeleteConfirmItem(null)}
                     placement="left"
                     closeOnBlur={true}
+                    data-testid="dashboard-evaluation-dataset-detail-data-list-popover-1"
                   >
-                    <PopoverTrigger>
+                    <PopoverTrigger data-testid="dashboard-evaluation-dataset-detail-data-list-popover-trigge">
                       <IconButton
                         aria-label={t('dashboard_evaluation:delete')}
-                        icon={<MyIcon name={'delete'} w={'14px'} />}
+                        icon={
+                          <MyIcon
+                            name={'delete'}
+                            w={'14px'}
+                            data-testid="dashboard-evaluation-dataset-detail-data-list-icon-2"
+                          />
+                        }
                         size="sm"
                         variant="outline"
                         color={hoveredItem === item._id ? 'myGray.900' : 'transparent'}
@@ -416,17 +506,44 @@ const DataListContent = () => {
                         onClick={(e) => handleDeleteClick(e, item._id)}
                       />
                     </PopoverTrigger>
-                    <PopoverContent w="318px" onClick={(e) => e.stopPropagation()}>
-                      <PopoverArrow />
-                      <PopoverBody p={3}>
-                        <VStack spacing={3} align="stretch">
-                          <HStack spacing={2}>
-                            <MyIcon name="common/warn" w={'24px'} h={'24px'}></MyIcon>
-                            <Text fontSize="14px" fontWeight="medium">
+                    <PopoverContent
+                      w="318px"
+                      onClick={(e) => e.stopPropagation()}
+                      data-testid="dashboard-evaluation-dataset-detail-data-list-popover-conten"
+                    >
+                      <PopoverArrow data-testid="dashboard-evaluation-dataset-detail-data-list-popover-arrow-" />
+                      <PopoverBody
+                        p={3}
+                        data-testid="dashboard-evaluation-dataset-detail-data-list-popover-body-1"
+                      >
+                        <VStack
+                          spacing={3}
+                          align="stretch"
+                          data-testid="dashboard-evaluation-dataset-detail-data-list-vstack-2"
+                        >
+                          <HStack
+                            spacing={2}
+                            data-testid="dashboard-evaluation-dataset-detail-data-list-hstack-4"
+                          >
+                            <MyIcon
+                              name="common/warn"
+                              w={'24px'}
+                              h={'24px'}
+                              data-testid="dashboard-evaluation-dataset-detail-data-list-commonwarn-ico"
+                            ></MyIcon>
+                            <Text
+                              fontSize="14px"
+                              fontWeight="medium"
+                              data-testid="dashboard-evaluation-dataset-detail-data-list-text-4"
+                            >
                               {t('dashboard_evaluation:confirm_delete_data')}
                             </Text>
                           </HStack>
-                          <HStack spacing={2} justify="flex-end">
+                          <HStack
+                            spacing={2}
+                            justify="flex-end"
+                            data-testid="dashboard-evaluation-dataset-detail-data-list-hstack-5"
+                          >
                             <Button
                               size="sm"
                               variant="outline"
@@ -434,6 +551,7 @@ const DataListContent = () => {
                                 e.stopPropagation();
                                 setDeleteConfirmItem(null);
                               }}
+                              data-testid="dashboard-evaluation-dataset-detail-data-list-btn-1"
                             >
                               {t('dashboard_evaluation:cancel')}
                             </Button>
@@ -459,7 +577,11 @@ const DataListContent = () => {
       </Flex>
 
       {/* 所有弹窗组件 */}
-      <DataListModals total={total} refreshList={refreshList} />
+      <DataListModals
+        total={total}
+        refreshList={refreshList}
+        data-testid="dashboard-evaluation-dataset-detail-data-list-datalistmodals"
+      />
     </MyBox>
   );
 };
@@ -467,8 +589,11 @@ const DataListContent = () => {
 // 主组件，只提供 Context
 const DataList = ({ collectionId }: { collectionId: string }) => {
   return (
-    <DataListProvider collectionId={collectionId}>
-      <DataListContent />
+    <DataListProvider
+      collectionId={collectionId}
+      data-testid="dashboard-evaluation-dataset-detail-data-list-datalistprovid"
+    >
+      <DataListContent data-testid="dashboard-evaluation-dataset-detail-data-list-datalistconten" />
     </DataListProvider>
   );
 };

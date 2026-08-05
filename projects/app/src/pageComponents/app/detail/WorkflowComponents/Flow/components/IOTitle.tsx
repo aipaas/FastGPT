@@ -48,26 +48,57 @@ const IOTitle = ({
   };
 
   return (
-    <HStack fontSize={'md'} alignItems={'center'} fontWeight={'medium'} mb={4} {...props}>
-      <Box w={'3px'} h={'14px'} borderRadius={'13px'} bg={'primary.600'} />
-      <Box color={'myGray.900'}>{text}</Box>
-      <Box flex={1} />
+    <HStack
+      fontSize={'md'}
+      alignItems={'center'}
+      fontWeight={'medium'}
+      mb={4}
+      {...props}
+      data-testid="app-detail-workflow-components-flow-components-iotitle-hstac"
+    >
+      <Box
+        w={'3px'}
+        h={'14px'}
+        borderRadius={'13px'}
+        bg={'primary.600'}
+        data-testid="app-detail-workflow-components-flow-components-iotitle-box-1"
+      />
+      <Box
+        color={'myGray.900'}
+        data-testid="app-detail-workflow-components-flow-components-iotitle-box-2"
+      >
+        {text}
+      </Box>
+      <Box flex={1} data-testid="app-detail-workflow-components-flow-components-iotitle-box-3" />
 
       {/* Error catch switch for output */}
       {catchError !== undefined && (
-        <HStack spacing={2} className="nodrag">
-          <Text fontSize={'sm'} color={'myGray.600'}>
+        <HStack
+          spacing={2}
+          className="nodrag"
+          data-testid="app-detail-workflow-components-flow-components-iotitle--2"
+        >
+          <Text
+            fontSize={'sm'}
+            color={'myGray.600'}
+            data-testid="app-detail-workflow-components-flow-components-iotitle-text-"
+          >
             {t('workflow:error_catch')}
           </Text>
           <Switch
             size={'sm'}
             isChecked={catchError}
             onChange={(e) => handleCatchErrorChange(e.target.checked)}
+            data-testid="app-detail-workflow-components-flow-components-iotitle-switc"
           />
         </HStack>
       )}
 
-      <ToolParamConfig nodeId={nodeId} inputs={inputs} />
+      <ToolParamConfig
+        nodeId={nodeId}
+        inputs={inputs}
+        data-testid="app-detail-workflow-components-flow-components-iotitle-toolp"
+      />
     </HStack>
   );
 };

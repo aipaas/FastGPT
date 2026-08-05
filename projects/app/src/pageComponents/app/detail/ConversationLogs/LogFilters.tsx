@@ -83,11 +83,7 @@ export interface LogFiltersType {
   logKeys: AppLogKeysType[];
 }
 
-const LogFilters: React.FC<LogFiltersProps> = ({
-  onFiltersChange,
-  initialFilters,
-  logKeys
-}) => {
+const LogFilters: React.FC<LogFiltersProps> = ({ onFiltersChange, initialFilters, logKeys }) => {
   const { t } = useTranslation();
   const { feConfigs } = useSystemStore();
 
@@ -129,9 +125,18 @@ const LogFilters: React.FC<LogFiltersProps> = ({
     () =>
       members.map((item) => ({
         label: (
-          <HStack spacing={1}>
-            <Avatar src={item.avatar} w={'1.2rem'} rounded={'full'} />
-            <Box color={'myGray.900'} className="textEllipsis">
+          <HStack spacing={1} data-testid="app-detail-conversation-logs-log-filters-hstack-1">
+            <Avatar
+              src={item.avatar}
+              w={'1.2rem'}
+              rounded={'full'}
+              data-testid="app-detail-conversation-logs-log-filters-avatar-1"
+            />
+            <Box
+              color={'myGray.900'}
+              className="textEllipsis"
+              data-testid="app-detail-conversation-logs-log-filters-box-1"
+            >
               {item.memberName}
             </Box>
           </HStack>
@@ -200,9 +205,14 @@ const LogFilters: React.FC<LogFiltersProps> = ({
   }, [triggerFiltersChange]);
 
   return (
-    <Flex alignItems={'center'} gap={2} flexWrap={'wrap'}>
+    <Flex
+      alignItems={'center'}
+      gap={2}
+      flexWrap={'wrap'}
+      data-testid="app-detail-conversation-logs-log-filters-flex-1"
+    >
       {/* 日期筛选 - 置前 */}
-      <Flex>
+      <Flex data-testid="app-detail-conversation-logs-log-filters-flex-2">
         <DateRangePicker
           defaultDate={dateRange}
           onSuccess={(date) => {
@@ -217,21 +227,23 @@ const LogFilters: React.FC<LogFiltersProps> = ({
           _hover={{
             borderColor: 'primary.300'
           }}
+          data-testid="app-detail-conversation-logs-log-filters-daterangepicker-el-"
         />
       </Flex>
 
       {/* 反馈筛选 */}
-      <Flex w="148px">
+      <Flex w="148px" data-testid="app-detail-conversation-logs-log-filters-flex-3">
         <FeedbackSelect
           value={feedbackFilters}
           onChange={setFeedbackFilters}
           isSelectAll={isSelectAllFeedback}
           setIsSelectAll={setIsSelectAllFeedback}
+          data-testid="app-detail-conversation-logs-log-filters-feedbackselect-sele"
         />
       </Flex>
 
       {/* 来源筛选 */}
-      <Flex w="148px">
+      <Flex w="148px" data-testid="app-detail-conversation-logs-log-filters-flex-4">
         <MultipleSelect<ChatSourceEnum>
           list={sourceList}
           value={chatSources}
@@ -256,7 +268,7 @@ const LogFilters: React.FC<LogFiltersProps> = ({
 
       {/* 团队成员筛选 */}
       {feConfigs?.isPlus && (
-        <Flex>
+        <Flex data-testid="app-detail-conversation-logs-log-filters-flex-5">
           <MultipleSelect<string>
             list={tmbList}
             value={selectTmbIds}
@@ -296,11 +308,25 @@ const LogFilters: React.FC<LogFiltersProps> = ({
           boxShadow: '0 0 0 2.4px rgba(51, 112, 255, 0.15)'
         }}
         px={3}
+        data-testid="app-detail-conversation-logs-log-filters-flex-6"
       >
-        <Box rounded={'4px'} bg={'white'} fontSize={'sm'} border={'none'} whiteSpace={'nowrap'}>
+        <Box
+          rounded={'4px'}
+          bg={'white'}
+          fontSize={'sm'}
+          border={'none'}
+          whiteSpace={'nowrap'}
+          data-testid="app-detail-conversation-logs-log-filters-box-2"
+        >
           {t('common:chat')}
         </Box>
-        <Box w={'1px'} h={'12px'} bg={'myGray.200'} mx={2} />
+        <Box
+          w={'1px'}
+          h={'12px'}
+          bg={'myGray.200'}
+          mx={2}
+          data-testid="app-detail-conversation-logs-log-filters-box-3"
+        />
         <Input
           placeholder={t('app:logs_search_title')}
           value={chatSearch}
@@ -314,6 +340,7 @@ const LogFilters: React.FC<LogFiltersProps> = ({
           _placeholder={{
             fontSize: 'sm'
           }}
+          data-testid="app-detail-conversation-logs-log-filters-input-1"
         />
       </Flex>
     </Flex>

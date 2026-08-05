@@ -101,6 +101,7 @@ const FlowController = React.memo(function FlowController() {
           }}
           pannable
           nodeComponent={MiniMapNode}
+          data-testid="app-detail-workflow-components-flow-components-flow-controll"
         />
         <Panel
           position={'bottom-right'}
@@ -116,6 +117,7 @@ const FlowController = React.memo(function FlowController() {
             boxShadow:
               '0px 0px 1px 0px rgba(19, 51, 107, 0.20), 0px 12px 16px -4px rgba(19, 51, 107, 0.20)'
           }}
+          data-testid="app-detail-workflow-components-flow-components-flow-con-2"
         >
           {/* Control Mode */}
           <MyTooltip
@@ -124,6 +126,7 @@ const FlowController = React.memo(function FlowController() {
                 ? t('workflow:pan_priority')
                 : t('workflow:mouse_priority')
             }
+            data-testid="app-detail-workflow-components-flow-components-flow-con-3"
           >
             <ControlButton
               onClick={() => {
@@ -133,6 +136,7 @@ const FlowController = React.memo(function FlowController() {
                 ...buttonStyle
               }}
               className={`${styles.customControlButton}`}
+              data-testid="app-detail-workflow-components-flow-components-flow-con-4"
             >
               <MyIcon
                 name={
@@ -140,43 +144,71 @@ const FlowController = React.memo(function FlowController() {
                     ? 'core/workflow/touchTable'
                     : 'core/workflow/mouse'
                 }
+                data-testid="app-detail-workflow-components-flow-components-flow-con-5"
               />
             </ControlButton>
           </MyTooltip>
 
-          <Box w="1px" h="20px" bg="gray.200" mx={1.5}></Box>
+          <Box
+            w="1px"
+            h="20px"
+            bg="gray.200"
+            mx={1.5}
+            data-testid="app-detail-workflow-components-flow-components-flow-con-6"
+          ></Box>
 
           {/* undo */}
-          <MyTooltip label={isMac ? t('common:undo_tip_mac') : t('common:undo_tip')}>
+          <MyTooltip
+            label={isMac ? t('common:undo_tip_mac') : t('common:undo_tip')}
+            data-testid="app-detail-workflow-components-flow-components-flow-con-7"
+          >
             <ControlButton
               onClick={undo}
               style={buttonStyle}
               className={`${styles.customControlButton}`}
               disabled={!canUndo}
+              data-testid="app-detail-workflow-components-flow-components-flow-con-8"
             >
-              <MyIcon name={'core/workflow/undo'} />
+              <MyIcon
+                name={'core/workflow/undo'}
+                data-testid="app-detail-workflow-components-flow-components-flow-con-9"
+              />
             </ControlButton>
           </MyTooltip>
 
           {/* redo */}
-          <MyTooltip label={isMac ? t('common:redo_tip_mac') : t('common:redo_tip')}>
+          <MyTooltip
+            label={isMac ? t('common:redo_tip_mac') : t('common:redo_tip')}
+            data-testid="app-detail-workflow-components-flow-components-flow-con-10"
+          >
             <ControlButton
               onClick={redo}
               style={buttonStyle}
               className={`${styles.customControlButton}`}
               disabled={!canRedo}
+              data-testid="app-detail-workflow-components-flow-components-flow-con-11"
             >
-              <MyIcon name={'core/workflow/redo'} />
+              <MyIcon
+                name={'core/workflow/redo'}
+                data-testid="app-detail-workflow-components-flow-components-flow-con-12"
+              />
             </ControlButton>
           </MyTooltip>
 
-          <Box w="1px" h="20px" bg="gray.200" mx={1.5}></Box>
+          <Box
+            w="1px"
+            h="20px"
+            bg="gray.200"
+            mx={1.5}
+            data-testid="app-detail-workflow-components-flow-components-flow-con-13"
+          ></Box>
 
           {/* presentation */}
           <MyTooltip
             label={
               presentationMode ? t('workflow:Edit_mode_tip') : t('workflow:Presentation_mode_tip')
             }
+            data-testid="app-detail-workflow-components-flow-components-flow-con-14"
           >
             <ControlButton
               onClick={() => {
@@ -187,15 +219,29 @@ const FlowController = React.memo(function FlowController() {
                 ...(presentationMode ? { backgroundColor: 'rgba(17, 24, 36, 0.05)' } : {})
               }}
               className={`${styles.customControlButton}`}
+              data-testid="app-detail-workflow-components-flow-components-flow-con-15"
             >
-              <MyIcon name={'core/workflow/present'} fill="none" />
+              <MyIcon
+                name={'core/workflow/present'}
+                fill="none"
+                data-testid="app-detail-workflow-components-flow-components-flow-con-16"
+              />
             </ControlButton>
           </MyTooltip>
 
-          <Box w="1px" h="20px" bg="gray.200" mx={1.5}></Box>
+          <Box
+            w="1px"
+            h="20px"
+            bg="gray.200"
+            mx={1.5}
+            data-testid="app-detail-workflow-components-flow-components-flow-con-17"
+          ></Box>
 
           {/* fit view */}
-          <MyTooltip label={t('common:page_center')}>
+          <MyTooltip
+            label={t('common:page_center')}
+            data-testid="app-detail-workflow-components-flow-components-flow-con-18"
+          >
             <ControlButton
               onClick={() => {
                 const validNodes = getNodes().filter((node) => node.width && node.height);
@@ -203,12 +249,21 @@ const FlowController = React.memo(function FlowController() {
               }}
               style={buttonStyle}
               className={`custom-workflow-fix_view ${styles.customControlButton}`}
+              data-testid="app-detail-workflow-components-flow-components-flow-con-19"
             >
-              <MyIcon name={'core/modules/fitView'} />
+              <MyIcon
+                name={'core/modules/fitView'}
+                data-testid="app-detail-workflow-components-flow-components-flow-con-20"
+              />
             </ControlButton>
           </MyTooltip>
         </Panel>
-        <Background color="#A4A4A4" gap={60} size={3} />
+        <Background
+          color="#A4A4A4"
+          gap={60}
+          size={3}
+          data-testid="app-detail-workflow-components-flow-components-flow-con-21"
+        />
       </>
     );
   }, [

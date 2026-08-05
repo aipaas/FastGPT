@@ -66,9 +66,16 @@ const ProviderItem = ({
         : {})}
       onClick={isDisabled ? undefined : onClick}
       cursor={isDisabled ? 'not-allowed' : 'pointer'}
+      data-testid="account-custom-domain-create-modal-flex-1"
     >
-      <Radio isChecked={selected} />
-      <Icon name={icon} padding={'11px'} h="20px" w="100px" />
+      <Radio isChecked={selected} data-testid="account-custom-domain-create-modal-radio-radio-1" />
+      <Icon
+        name={icon}
+        padding={'11px'}
+        h="20px"
+        w="100px"
+        data-testid="account-custom-domain-create-modal-icon-1"
+      />
     </Flex>
   );
 };
@@ -166,55 +173,100 @@ function CreateCustomDomainModal<T extends 'create' | 'refresh'>({
       iconSrc="common/globalLine"
       title={t('common:custom_domain')}
       minW="800px"
+      data-testid="account-custom-domain-create-modal-modal-1"
     >
-      <ModalBody>
-        <Box fontWeight="500" color="gray.900">
+      <ModalBody data-testid="account-custom-domain-create-modal-modal-body-1">
+        <Box
+          fontWeight="500"
+          color="gray.900"
+          data-testid="account-custom-domain-create-modal-box-1"
+        >
           {t('account:custom_domain.provider')}
         </Box>
-        <Flex flexDirection="row" gap="16px" w="100%" marginTop={'10px'}>
+        <Flex
+          flexDirection="row"
+          gap="16px"
+          w="100%"
+          marginTop={'10px'}
+          data-testid="account-custom-domain-create-modal-flex-2"
+        >
           <ProviderItem
             icon="support/account/customDomain/provider/tencent"
             selected={provider === 'tencent'}
             onClick={() => setProvider('tencent')}
             isDisabled={!editDomain || type === 'refresh'}
+            data-testid="account-custom-domain-create-modal-provideritem-item-1"
           />
           <ProviderItem
             icon="support/account/customDomain/provider/aliyun"
             selected={provider === 'aliyun'}
             onClick={() => setProvider('aliyun')}
             isDisabled={!editDomain || type === 'refresh'}
+            data-testid="account-custom-domain-create-modal-provideritem-item-2"
           />
           <ProviderItem
             icon="support/account/customDomain/provider/volcengine"
             selected={provider === 'volcengine'}
             onClick={() => setProvider('volcengine')}
             isDisabled={!editDomain || type === 'refresh'}
+            data-testid="account-custom-domain-create-modal-provideritem-item-3"
           />
         </Flex>
-        <Box marginTop={'16px'} fontSize={'sm'} color={'gray.600'}>
+        <Box
+          marginTop={'16px'}
+          fontSize={'sm'}
+          color={'gray.600'}
+          data-testid="account-custom-domain-create-modal-box-2"
+        >
           <Trans
             i18nKey="account:custom_domain.registration_hint"
             values={{ provider: t(providerMap[provider]) }}
-            components={{ bold: <Text as="span" fontWeight="bold" color="gray.900" /> }}
+            components={{
+              bold: (
+                <Text
+                  as="span"
+                  fontWeight="bold"
+                  color="gray.900"
+                  data-testid="account-custom-domain-create-modal-text-1"
+                />
+              )
+            }}
           />
         </Box>
-        <Flex marginTop={'16px'} alignItems="center">
-          <InputGroup>
+        <Flex
+          marginTop={'16px'}
+          alignItems="center"
+          data-testid="account-custom-domain-create-modal-flex-3"
+        >
+          <InputGroup data-testid="account-custom-domain-create-modal-input-group-1">
             <Input
               h="40px"
               placeholder="www.example.com"
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
               isDisabled={!editDomain || type === 'refresh'}
+              data-testid="account-custom-domain-create-modal-wwwexamplecom-input"
             />
-            <InputRightElement width="auto" paddingRight={'8px'}>
+            <InputRightElement
+              width="auto"
+              paddingRight={'8px'}
+              data-testid="account-custom-domain-create-modal-inputrightelement-input-1"
+            >
               {!editDomain && domain && startDnsResolve ? (
                 DnsResolved ? (
-                  <Tag colorScheme="green" size="sm">
+                  <Tag
+                    colorScheme="green"
+                    size="sm"
+                    data-testid="account-custom-domain-create-modal-tag-1"
+                  >
                     {t('account:custom_domain.dns_resolved')}
                   </Tag>
                 ) : (
-                  <Tag colorScheme="red" size="sm">
+                  <Tag
+                    colorScheme="red"
+                    size="sm"
+                    data-testid="account-custom-domain-create-modal-tag-2"
+                  >
                     {t('account:custom_domain.dns_resolving')}
                   </Tag>
                 )
@@ -235,6 +287,7 @@ function CreateCustomDomainModal<T extends 'create' | 'refresh'>({
                 setStartDnsResolve(true);
               }
             }}
+            data-testid="account-custom-domain-create-modal-btn-1"
           >
             {type === 'create'
               ? editDomain
@@ -252,38 +305,78 @@ function CreateCustomDomainModal<T extends 'create' | 'refresh'>({
           w="full"
           marginTop="24px"
           flexDir="column"
+          data-testid="account-custom-domain-create-modal-flex-4"
         >
-          <Box fontWeight="500" color="gray.900">
+          <Box
+            fontWeight="500"
+            color="gray.900"
+            data-testid="account-custom-domain-create-modal-box-3"
+          >
             {t('account:custom_domain.DNS_record')}
           </Box>
-          <Box marginTop={'16px'} fontSize={'sm'} color={'gray.600'}>
+          <Box
+            marginTop={'16px'}
+            fontSize={'sm'}
+            color={'gray.600'}
+            data-testid="account-custom-domain-create-modal-box-4"
+          >
             <Trans
               i18nKey="account:custom_domain.DNS_resolve_hint"
               values={{ domain: cnameDomain }}
-              components={{ bold: <Text as="span" fontWeight="bold" color="gray.900" /> }}
+              components={{
+                bold: (
+                  <Text
+                    as="span"
+                    fontWeight="bold"
+                    color="gray.900"
+                    data-testid="account-custom-domain-create-modal-text-2"
+                  />
+                )
+              }}
             />
           </Box>
-          <Table size="sm" marginTop={'16px'} w="full">
-            <Thead>
-              <Tr>
-                <Th>{t('account:custom_domain.DNS_record.type')}</Th>
-                <Th>TTL</Th>
-                <Th>{t('common:value')}</Th>
+          <Table
+            size="sm"
+            marginTop={'16px'}
+            w="full"
+            data-testid="account-custom-domain-create-modal-table-1"
+          >
+            <Thead data-testid="account-custom-domain-create-modal-thead-1">
+              <Tr data-testid="account-custom-domain-create-modal-tr-1">
+                <Th data-testid="account-custom-domain-create-modal-th-1">
+                  {t('account:custom_domain.DNS_record.type')}
+                </Th>
+                <Th data-testid="account-custom-domain-create-modal-th-2">TTL</Th>
+                <Th data-testid="account-custom-domain-create-modal-th-3">{t('common:value')}</Th>
               </Tr>
             </Thead>
-            <Tbody>
-              <Tr>
-                <Td>CNAME</Td>
-                <Td>Auto</Td>
-                <Td>
-                  <Flex alignItems="center" gap={2} justifyContent="space-between">
-                    <Text>{cnameDomain}</Text>
+            <Tbody data-testid="account-custom-domain-create-modal-tbody-1">
+              <Tr data-testid="account-custom-domain-create-modal-tr-2">
+                <Td data-testid="account-custom-domain-create-modal-td-1">CNAME</Td>
+                <Td data-testid="account-custom-domain-create-modal-td-2">Auto</Td>
+                <Td data-testid="account-custom-domain-create-modal-td-3">
+                  <Flex
+                    alignItems="center"
+                    gap={2}
+                    justifyContent="space-between"
+                    data-testid="account-custom-domain-create-modal-flex-5"
+                  >
+                    <Text data-testid="account-custom-domain-create-modal-text-3">
+                      {cnameDomain}
+                    </Text>
                     <IconButton
-                      icon={<Icon name="copy" w="14px" />}
+                      icon={
+                        <Icon
+                          name="copy"
+                          w="14px"
+                          data-testid="account-custom-domain-create-modal-copy-icon"
+                        />
+                      }
                       aria-label="copy"
                       size="xs"
                       variant="ghost"
                       onClick={() => copyData(cnameDomain || '')}
+                      data-testid="account-custom-domain-create-modal-copy-icon-btn"
                     />
                   </Flex>
                 </Td>
@@ -301,16 +394,29 @@ function CreateCustomDomainModal<T extends 'create' | 'refresh'>({
             ml="2"
             color={'primary.500'}
             fontSize={'sm'}
+            data-testid="account-custom-domain-create-modal-link-1"
           >
-            <Flex alignItems={'center'}>
-              <Icon w={'17px'} h={'17px'} name="book" mr="1" />
+            <Flex alignItems={'center'} data-testid="account-custom-domain-create-modal-flex-6">
+              <Icon
+                w={'17px'}
+                h={'17px'}
+                name="book"
+                mr="1"
+                data-testid="account-custom-domain-create-modal-book-icon"
+              />
               {t('common:read_doc')}
             </Flex>
           </Link>
         </Flex>
       </ModalBody>
-      <ModalFooter>
-        <Button onClick={onClose} colorScheme="gray" variant="outline" mr={3}>
+      <ModalFooter data-testid="account-custom-domain-create-modal-modal-footer-1">
+        <Button
+          onClick={onClose}
+          colorScheme="gray"
+          variant="outline"
+          mr={3}
+          data-testid="account-custom-domain-create-modal-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
@@ -327,6 +433,7 @@ function CreateCustomDomainModal<T extends 'create' | 'refresh'>({
           colorScheme="blue"
           isLoading={loading}
           isDisabled={!DnsResolved}
+          data-testid="account-custom-domain-create-modal-btn-2"
         >
           {t('common:Confirm')}
         </Button>

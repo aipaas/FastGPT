@@ -105,14 +105,22 @@ function EditModal({
       iconSrc="support/team/group"
       iconColor="primary.600"
       title={defaultData.id ? t('user:team.Update Team') : t('user:team.Create Team')}
+      data-testid="account-team-edit-info-modal-modal-1"
     >
-      <ModalBody>
-        <Box color={'myGray.800'} fontWeight={'bold'}>
+      <ModalBody data-testid="account-team-edit-info-modal-modal-body-1">
+        <Box
+          color={'myGray.800'}
+          fontWeight={'bold'}
+          data-testid="account-team-edit-info-modal-box-1"
+        >
           {t('account_team:set_name_avatar')}
         </Box>
-        <AvatarUploader />
-        <Flex mt={3} alignItems={'center'}>
-          <MyTooltip label={t('common:set_avatar_in_edit_modal')}>
+        <AvatarUploader data-testid="account-team-edit-info-modal-avatar-uploader-1" />
+        <Flex mt={3} alignItems={'center'} data-testid="account-team-edit-info-modal-flex-1">
+          <MyTooltip
+            label={t('common:set_avatar_in_edit_modal')}
+            data-testid="account-team-edit-info-modal-tooltip-1"
+          >
             <Avatar
               flexShrink={0}
               src={avatar}
@@ -121,6 +129,7 @@ function EditModal({
               cursor={'pointer'}
               borderRadius={'md'}
               onClick={handleFileSelectorOpen}
+              data-testid="account-team-edit-info-modal-avatar-1"
             />
           </MyTooltip>
           <Input
@@ -133,15 +142,27 @@ function EditModal({
             {...register('name', {
               required: t('common:please_input_name')
             })}
+            data-testid="account-team-edit-info-modal-input-el-1"
           />
         </Flex>
-        <Box color={'myGray.800'} fontWeight={'bold'} mt={4}>
+        <Box
+          color={'myGray.800'}
+          fontWeight={'bold'}
+          mt={4}
+          data-testid="account-team-edit-info-modal-box-2"
+        >
           {t('account_team:notification_recieve')}
         </Box>
-        <HStack w="full" justifyContent={'space-between'}>
+        <HStack
+          w="full"
+          justifyContent={'space-between'}
+          data-testid="account-team-edit-info-modal-hstack-1"
+        >
           {(() => {
             return notificationAccount ? (
-              <Box width="full">{notificationAccount}</Box>
+              <Box width="full" data-testid="account-team-edit-info-modal-box-3">
+                {notificationAccount}
+              </Box>
             ) : (
               <HStack
                 px="3"
@@ -151,32 +172,55 @@ function EditModal({
                 borderRadius="md"
                 fontSize={'sm'}
                 width={'fit-content'}
+                data-testid="account-team-edit-info-modal-hstack-2"
               >
-                <Icon name="common/info" w="1rem" />
-                <Box width="fit-content">{t('account_team:please_bind_contact')}</Box>
+                <Icon
+                  name="common/info"
+                  w="1rem"
+                  data-testid="account-team-edit-info-modal-commoninfo-icon"
+                />
+                <Box width="fit-content" data-testid="account-team-edit-info-modal-box-4">
+                  {t('account_team:please_bind_contact')}
+                </Box>
               </HStack>
             );
           })()}
           <Button
             variant={'whiteBase'}
-            leftIcon={<Icon name="common/setting" w="1rem" />}
+            leftIcon={
+              <Icon
+                name="common/setting"
+                w="1rem"
+                data-testid="account-team-edit-info-modal-commonsetting-icon"
+              />
+            }
             onClick={() => {
               onOpenContact();
             }}
+            data-testid="account-team-edit-info-modal-btn-1"
           >
             {t('common:Setting')}
           </Button>
         </HStack>
       </ModalBody>
 
-      <ModalFooter>
+      <ModalFooter data-testid="account-team-edit-info-modal-modal-footer-1">
         {!!defaultData.id ? (
           <>
-            <Box flex={1} />
-            <Button variant={'whiteBase'} mr={3} onClick={onClose}>
+            <Box flex={1} data-testid="account-team-edit-info-modal-box-5" />
+            <Button
+              variant={'whiteBase'}
+              mr={3}
+              onClick={onClose}
+              data-testid="account-team-edit-info-modal-close-btn"
+            >
               {t('common:Close')}
             </Button>
-            <Button isLoading={updating} onClick={handleSubmit((data) => onclickUpdate(data))}>
+            <Button
+              isLoading={updating}
+              onClick={handleSubmit((data) => onclickUpdate(data))}
+              data-testid="account-team-edit-info-modal-submit-btn"
+            >
               {t('common:confirm_update')}
             </Button>
           </>
@@ -185,6 +229,7 @@ function EditModal({
             w={'100%'}
             isLoading={creating}
             onClick={handleSubmit((data) => onclickCreate(data))}
+            data-testid="account-team-edit-info-modal-submit-btn-1"
           >
             {t('common:comfirn_create')}
           </Button>
@@ -197,6 +242,7 @@ function EditModal({
             setValue('notificationAccount', val);
           }}
           mode="notification_account"
+          data-testid="account-team-edit-info-modal-updatecontact-el-1"
         />
       )}
     </MyModal>

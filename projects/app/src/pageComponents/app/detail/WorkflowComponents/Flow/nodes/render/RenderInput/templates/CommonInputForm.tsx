@@ -95,6 +95,7 @@ const CommonInputForm = ({ item, nodeId }: RenderInputProps) => {
           onChangeText={(e) => {
             handleChange(e);
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-render-render-38"
         />
       );
     },
@@ -111,6 +112,7 @@ const CommonInputForm = ({ item, nodeId }: RenderInputProps) => {
       modelList={llmModelList}
       ExtensionPopover={canOptimizePrompt ? [OptimizerPopverComponent] : undefined}
       {...item}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-39"
     />
   );
 };

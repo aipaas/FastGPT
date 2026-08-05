@@ -33,16 +33,33 @@ const NodeToolParams = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
 
   const Render = useMemo(() => {
     return (
-      <NodeCard selected={selected} {...data}>
-        <Container>
-          <Flex alignItems={'center'} justifyContent={'space-between'} mb={1.5}>
-            <FormLabel fontSize={'sm'}>{t('workflow:tool_custom_field')}</FormLabel>
+      <NodeCard
+        selected={selected}
+        {...data}
+        data-testid="app-detail-workflow-components-flow-nodes-node-tool-params-i"
+      >
+        <Container data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-2">
+          <Flex
+            alignItems={'center'}
+            justifyContent={'space-between'}
+            mb={1.5}
+            data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-3"
+          >
+            <FormLabel
+              fontSize={'sm'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-4"
+            >
+              {t('workflow:tool_custom_field')}
+            </FormLabel>
             <Button
               variant={'whiteBase'}
-              leftIcon={<SmallAddIcon />}
+              leftIcon={
+                <SmallAddIcon data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-5" />
+              }
               iconSpacing={1}
               size={'sm'}
               onClick={() => setEditField(defaultEditFormData)}
+              data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-6"
             >
               {t('common:add_new_param')}
             </Button>
@@ -51,6 +68,7 @@ const NodeToolParams = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                 defaultValue={editField}
                 nodeId={nodeId}
                 onClose={() => setEditField(undefined)}
+                data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-7"
               />
             )}
           </Flex>
@@ -59,22 +77,43 @@ const NodeToolParams = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
             overflow={'hidden'}
             border={'1px solid'}
             borderColor={'myGray.200'}
+            data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-8"
           >
-            <Table bg={'white'}>
-              <Thead>
-                <Tr h={8}>
-                  <Th p={0} px={4} bg={'myGray.50'} borderBottomLeftRadius={'none !important'}>
+            <Table
+              bg={'white'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-9"
+            >
+              <Thead data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-10">
+                <Tr h={8} data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-11">
+                  <Th
+                    p={0}
+                    px={4}
+                    bg={'myGray.50'}
+                    borderBottomLeftRadius={'none !important'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-12"
+                  >
                     {t('workflow:tool_params.params_name')}
                   </Th>
-                  <Th p={0} px={4} bg={'myGray.50'}>
+                  <Th
+                    p={0}
+                    px={4}
+                    bg={'myGray.50'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-13"
+                  >
                     {t('workflow:tool_params.params_description')}
                   </Th>
-                  <Th p={0} px={4} bg={'myGray.50'} borderBottomRightRadius={'none !important'}>
+                  <Th
+                    p={0}
+                    px={4}
+                    bg={'myGray.50'}
+                    borderBottomRightRadius={'none !important'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-14"
+                  >
                     {t('common:Operation')}
                   </Th>
                 </Tr>
               </Thead>
-              <Tbody>
+              <Tbody data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-15">
                 {inputs.map((item, index) => (
                   <Tr
                     key={index}
@@ -82,14 +121,26 @@ const NodeToolParams = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                     whiteSpace={'pre-wrap'}
                     wordBreak={'break-all'}
                     h={10}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-16"
                   >
                     <Td
                       p={0}
                       px={4}
                       borderBottom={index === inputs.length - 1 ? 'none' : undefined}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-17"
                     >
-                      <Flex alignItems={'center'} fontSize={'xs'}>
-                        <MyIcon name={'checkCircle'} w={'14px'} mr={1} color={'myGray.600'} />
+                      <Flex
+                        alignItems={'center'}
+                        fontSize={'xs'}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-18"
+                      >
+                        <MyIcon
+                          name={'checkCircle'}
+                          w={'14px'}
+                          mr={1}
+                          color={'myGray.600'}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-19"
+                        />
                         {item.key}
                       </Flex>
                     </Td>
@@ -98,6 +149,7 @@ const NodeToolParams = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                       px={4}
                       borderBottom={index === inputs.length - 1 ? 'none' : undefined}
                       fontSize={'xs'}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-20"
                     >
                       {item.toolDescription}
                     </Td>
@@ -106,8 +158,12 @@ const NodeToolParams = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                       px={4}
                       borderBottom={index === inputs.length - 1 ? 'none' : undefined}
                       whiteSpace={'nowrap'}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-21"
                     >
-                      <Flex alignItems={'center'}>
+                      <Flex
+                        alignItems={'center'}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-22"
+                      >
                         <Flex
                           mr={3}
                           p={1}
@@ -122,8 +178,13 @@ const NodeToolParams = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                             color: 'primary.600'
                           }}
                           onClick={() => setEditField(item)}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-23"
                         >
-                          <MyIcon name={'common/settingLight'} w={'16px'} />
+                          <MyIcon
+                            name={'common/settingLight'}
+                            w={'16px'}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-24"
+                          />
                         </Flex>
                         <Flex
                           p={1}
@@ -149,8 +210,13 @@ const NodeToolParams = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                               key: item.key
                             });
                           }}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-25"
                         >
-                          <MyIcon name={'delete'} w={'16px'} />
+                          <MyIcon
+                            name={'delete'}
+                            w={'16px'}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-tool-par-26"
+                          />
                         </Flex>
                       </Flex>
                     </Td>

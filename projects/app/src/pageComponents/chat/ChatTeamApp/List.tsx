@@ -51,6 +51,7 @@ const List = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
         ]}
         gridGap={5}
         alignItems={'stretch'}
+        data-testid="chat-chat-team-app-list-grid-1"
       >
         {myApps.map((app) => {
           return (
@@ -60,6 +61,7 @@ const List = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
               label={
                 app.type === AppTypeEnum.folder ? t('common:open_folder') : t('app:go_to_chat')
               }
+              data-testid="chat-chat-team-app-list-tooltip-1"
             >
               <MyBox
                 lineHeight={1.5}
@@ -97,20 +99,30 @@ const List = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
                     handlePaneChange(ChatSidebarPaneEnum.RECENTLY_USED_APPS, app._id);
                   }
                 }}
+                data-testid="chat-chat-team-app-list-box-1"
               >
-                <HStack>
-                  <Avatar src={app.avatar} borderRadius={'sm'} w={'1.5rem'} />
+                <HStack data-testid="chat-chat-team-app-list-hstack-1">
+                  <Avatar
+                    src={app.avatar}
+                    borderRadius={'sm'}
+                    w={'1.5rem'}
+                    data-testid="chat-chat-team-app-list-avatar-1"
+                  />
                   <Box
                     flex={'1'}
                     width={'0'}
                     color={'myGray.900'}
                     className={'textEllipsis'}
                     fontWeight={'medium'}
+                    data-testid="chat-chat-team-app-list-box-1-1"
                   >
                     {app.name}
                   </Box>
-                  <Box mr={'-1.25rem'}>
-                    <AppTypeTag type={app.type} />
+                  <Box mr={'-1.25rem'} data-testid="chat-chat-team-app-list-box-2">
+                    <AppTypeTag
+                      type={app.type}
+                      data-testid="chat-chat-team-app-list-apptypetag-el-1"
+                    />
                   </Box>
                 </HStack>
                 <Box
@@ -121,25 +133,42 @@ const List = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
                   wordBreak={'break-all'}
                   fontSize={'xs'}
                   color={'myGray.500'}
+                  data-testid="chat-chat-team-app-list-box-3"
                 >
-                  <Box className={'textEllipsis2'} whiteSpace={'pre-wrap'}>
+                  <Box
+                    className={'textEllipsis2'}
+                    whiteSpace={'pre-wrap'}
+                    data-testid="chat-chat-team-app-list-box-4"
+                  >
                     {app.intro || t('common:no_intro')}
                   </Box>
                 </Box>
-                <HStack h={'24px'} fontSize={'mini'} color={'myGray.500'} w="full">
-                  <HStack flex={'1 0 0'}>
+                <HStack
+                  h={'24px'}
+                  fontSize={'mini'}
+                  color={'myGray.500'}
+                  w="full"
+                  data-testid="chat-chat-team-app-list-hstack-2"
+                >
+                  <HStack flex={'1 0 0'} data-testid="chat-chat-team-app-list-hstack-3">
                     <UserBox
                       sourceMember={app.sourceMember}
                       fontSize="xs"
                       avatarSize="1rem"
                       spacing={0.5}
+                      data-testid="chat-chat-team-app-list-userbox-box-1"
                     />
                   </HStack>
-                  <HStack>
+                  <HStack data-testid="chat-chat-team-app-list-hstack-4">
                     {isPc && (
-                      <HStack spacing={0.5}>
-                        <MyIcon name={'history'} w={'0.85rem'} color={'myGray.400'} />
-                        <Box color={'myGray.500'}>
+                      <HStack spacing={0.5} data-testid="chat-chat-team-app-list-hstack-5">
+                        <MyIcon
+                          name={'history'}
+                          w={'0.85rem'}
+                          color={'myGray.400'}
+                          data-testid="chat-chat-team-app-list-icon-1"
+                        />
+                        <Box color={'myGray.500'} data-testid="chat-chat-team-app-list-box-5">
                           {t(formatTimeToChatTime(app.updateTime) as any).replace('#', ':')}
                         </Box>
                       </HStack>
@@ -151,13 +180,24 @@ const List = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
           );
         })}
       </Grid>
-      {myApps.length === 0 && <EmptyTip text={t('common:core.app.no_app')} pt={'30vh'} />}
+      {myApps.length === 0 && (
+        <EmptyTip
+          text={t('common:core.app.no_app')}
+          pt={'30vh'}
+          data-testid="chat-chat-team-app-list-empty-tip-1"
+        />
+      )}
       {myApps.length > 0 && (hasMore || isFetchingApps) && (
-        <Flex justifyContent="center" py={4}>
-          <Spinner size="md" color="primary.500" />
+        <Flex justifyContent="center" py={4} data-testid="chat-chat-team-app-list-flex-1">
+          <Spinner size="md" color="primary.500" data-testid="chat-chat-team-app-list-spinner-1" />
         </Flex>
       )}
-      <Box ref={sentinelCallbackRef} h="1px" aria-hidden />
+      <Box
+        ref={sentinelCallbackRef}
+        h="1px"
+        aria-hidden
+        data-testid="chat-chat-team-app-list-box-6"
+      />
     </>
   );
 };

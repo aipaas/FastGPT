@@ -62,6 +62,7 @@ export default function InputGuideBox({
       zIndex={150}
       transform={'translateY(-100%)'}
       overflow={'hidden'}
+      data-testid="core-chat-chat-container-chat-box-input-input-guide-box-box-"
     >
       {data.map((item) => (
         <Flex
@@ -82,11 +83,22 @@ export default function InputGuideBox({
             }
           }}
           onClick={() => onSelect(item)}
+          data-testid="core-chat-chat-container-chat-box-input-input-guide-box-flex"
         >
-          <Box fontSize={'12px'} lineHeight={'20px'} flex={'1 0 0'}>
-            <HighlightText rawText={item} matchText={text} color={'blue.600'} />
+          <Box
+            fontSize={'12px'}
+            lineHeight={'20px'}
+            flex={'1 0 0'}
+            data-testid="core-chat-chat-container-chat-box-input-input-guide-box-2"
+          >
+            <HighlightText
+              rawText={item}
+              matchText={text}
+              color={'blue.600'}
+              data-testid="core-chat-chat-container-chat-box-input-input-guide-box-high"
+            />
           </Box>
-          {/* <MyTooltip label={t('common:core.chat.markdown.Send Question')}>
+          {/* <MyTooltip label={t('common:core.chat.markdown.Send Question')} data-testid="core-chat-chat-container-chat-box-input-input-guide-box-tool">
             <MyIcon
               className="send-icon"
               display={'none'}
@@ -100,7 +112,7 @@ export default function InputGuideBox({
                 e.stopPropagation();
                 onSend(item);
               }}
-            />
+             data-testid="core-chat-chat-container-chat-box-input-input-guide-box-icon"/>
           </MyTooltip> */}
         </Flex>
       ))}

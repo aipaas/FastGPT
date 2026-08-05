@@ -107,6 +107,7 @@ export const TeamModalContextProvider = ({ children }: { children: ReactNode }) 
                 refetchTeams();
                 initUserInfo();
               }}
+              data-testid="account-team-context-editinfomodal-modal-1"
             />
           )}
         </>

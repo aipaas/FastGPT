@@ -136,7 +136,11 @@ export const SimpleCitationDisplay = React.memo(
     if (citationList.length === 0) return null;
 
     return (
-      <Box mb={'24px'} className="ddd">
+      <Box
+        mb={'24px'}
+        className="ddd"
+        data-testid="core-chat-chat-container-chat-box-components-assistant--21"
+      >
         {/* 引用头部 */}
         <Flex
           mt={2}
@@ -144,9 +148,23 @@ export const SimpleCitationDisplay = React.memo(
           alignItems={'center'}
           cursor={'pointer'}
           onClick={() => setIsExpanded(!isExpanded)}
+          data-testid="core-chat-chat-container-chat-box-components-assistant--22"
         >
-          <MyIcon name="core/chat/quoteBg" w={'14px'} h={'14px'} mr={2} />
-          <Box fontSize={'12px'} lineHeight={'12px'} color={'myWhite.1000'} fontWeight={500} mr={2}>
+          <MyIcon
+            name="core/chat/quoteBg"
+            w={'14px'}
+            h={'14px'}
+            mr={2}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--23"
+          />
+          <Box
+            fontSize={'12px'}
+            lineHeight={'12px'}
+            color={'myWhite.1000'}
+            fontWeight={500}
+            mr={2}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--24"
+          >
             {t('app:chat_item_citation_source', { count: citationList.length })}
           </Box>
           <MyIcon
@@ -154,6 +172,7 @@ export const SimpleCitationDisplay = React.memo(
             w={'12px'}
             h={'12px'}
             color={'myGray.550'}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--25"
           />
         </Flex>
 
@@ -168,11 +187,13 @@ export const SimpleCitationDisplay = React.memo(
             gap={2}
             display="flex"
             flexDirection="column"
+            data-testid="core-chat-chat-container-chat-box-components-assistant--26"
           >
             {citationList.map((item) => (
               <MyTooltip
                 key={item.id}
                 label={item.noPermission ? t('common:core.dataset.error.unAuthDataset') : ''}
+                data-testid="core-chat-chat-container-chat-box-components-assistant--27"
               >
                 <Flex
                   height={'16px'}
@@ -204,6 +225,7 @@ export const SimpleCitationDisplay = React.memo(
                       ? {}
                       : { '& .citation-file-name': { textDecoration: 'underline' } }
                   }
+                  data-testid="core-chat-chat-container-chat-box-components-assistant--28"
                 >
                   <Box
                     w={'14px'}
@@ -217,6 +239,7 @@ export const SimpleCitationDisplay = React.memo(
                     borderRadius={'10px'}
                     mr={'5px'}
                     flexShrink={0}
+                    data-testid="core-chat-chat-container-chat-box-components-assistant--29"
                   >
                     {item.index}
                   </Box>
@@ -226,6 +249,7 @@ export const SimpleCitationDisplay = React.memo(
                     lineHeight={'16px'}
                     color={item.noPermission ? 'myWhite.850' : 'blue.700'}
                     noOfLines={1}
+                    data-testid="core-chat-chat-container-chat-box-components-assistant--30"
                   >
                     {item.displayText}
                   </Box>
@@ -257,9 +281,20 @@ export const HumanContentCard = React.memo(
             textDecorationColor: 'white'
           }
         }}
+        data-testid="core-chat-chat-container-chat-box-components-assistant--31"
       >
-        {files.length > 0 && <FilesBlock files={files} />}
-        {text && <Markdown source={text} />}
+        {files.length > 0 && (
+          <FilesBlock
+            files={files}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--32"
+          />
+        )}
+        {text && (
+          <Markdown
+            source={text}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--33"
+          />
+        )}
       </Flex>
     );
   },
@@ -277,7 +312,11 @@ const AIContentCard = React.memo(function AIContentCard({
   isChatting: boolean;
 }) {
   return (
-    <Flex flexDirection={'column'} gap={2}>
+    <Flex
+      flexDirection={'column'}
+      gap={2}
+      data-testid="core-chat-chat-container-chat-box-components-assistant--34"
+    >
       {chatValue.map((value, i) => {
         const key = `${dataId}-ai-${i}`;
 
@@ -290,6 +329,7 @@ const AIContentCard = React.memo(function AIContentCard({
             isLastChild={isLastChild}
             isChatting={isChatting}
             hideCiteIcon={true}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--35"
           />
         );
       })}
@@ -423,15 +463,30 @@ const ChatItem = (props: Props) => {
           display: 'block'
         }
       }}
+      data-testid="core-chat-chat-container-chat-box-components-assistant--36"
     >
       {/* control icon */}
-      <Flex w={'100%'} alignItems={'center'} gap={2} justifyContent={styleMap.justifyContent}>
+      <Flex
+        w={'100%'}
+        alignItems={'center'}
+        gap={2}
+        justifyContent={styleMap.justifyContent}
+        data-testid="core-chat-chat-container-chat-box-components-assistant--37"
+      >
         {isChatting && type === ChatRoleEnum.AI && isLastChild ? null : (
-          <Flex w={'100%'} order={styleMap.order} ml={styleMap.ml} align={'center'} gap={'0.62rem'}>
+          <Flex
+            w={'100%'}
+            order={styleMap.order}
+            ml={styleMap.ml}
+            align={'center'}
+            gap={'0.62rem'}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--38"
+          >
             <ChatItemController
               chat={chat}
               isLastChild={isLastChild}
               onCorrectError={onCorrectError ? () => onCorrectError(chat.dataId) : undefined}
+              data-testid="core-chat-chat-container-chat-box-components-assistant--39"
             />
           </Flex>
         )}
@@ -445,6 +500,7 @@ const ChatItem = (props: Props) => {
             borderRadius="md"
             bg={chatStatusMap.bg}
             fontSize={'sm'}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--40"
           >
             <Box
               className={styles.statusAnimation}
@@ -453,8 +509,13 @@ const ChatItem = (props: Props) => {
               h="8px"
               borderRadius={'50%'}
               mt={'1px'}
+              data-testid="core-chat-chat-container-chat-box-components-assistant--41"
             />
-            <Box ml={2} color={'myGray.600'}>
+            <Box
+              ml={2}
+              color={'myGray.600'}
+              data-testid="core-chat-chat-container-chat-box-components-assistant--42"
+            >
               {statusBoxData.name}
             </Box>
           </Flex>
@@ -472,6 +533,7 @@ const ChatItem = (props: Props) => {
               display: 'block'
             }
           }}
+          data-testid="core-chat-chat-container-chat-box-components-assistant--43"
         >
           <Card
             {...cardStyle}
@@ -479,10 +541,14 @@ const ChatItem = (props: Props) => {
             borderRadius={styleMap.borderRadius}
             textAlign={'left'}
             maxW={'100%'}
+            data-testid="core-chat-chat-container-chat-box-components-assistant--44"
           >
             {type === ChatRoleEnum.Human && (
               <>
-                <HumanContentCard chatValue={value} />
+                <HumanContentCard
+                  chatValue={value}
+                  data-testid="core-chat-chat-container-chat-box-components-assistant--45"
+                />
               </>
             )}
             {type === ChatRoleEnum.AI && (
@@ -492,13 +558,20 @@ const ChatItem = (props: Props) => {
                   dataId={chat.dataId}
                   isLastChild={isLastChild && i === splitAiResponseResults.length - 1}
                   isChatting={isChatting}
+                  data-testid="core-chat-chat-container-chat-box-components-assistant--46"
                 />
                 <SimpleCitationDisplay
                   historyItem={chat}
                   datasetReadPerMap={datasetReadPerMap}
                   isShowCite={isShowCite}
+                  data-testid="core-chat-chat-container-chat-box-components-assistant--47"
                 />
-                <Box color={'myWhite.700'} mt={2} fontSize={'0.85rem'}>
+                <Box
+                  color={'myWhite.700'}
+                  mt={2}
+                  fontSize={'0.85rem'}
+                  data-testid="core-chat-chat-container-chat-box-components-assistant--48"
+                >
                   {t('app:chat_item_cost_time')} {chat.durationSeconds}s
                 </Box>
               </>
@@ -508,9 +581,20 @@ const ChatItem = (props: Props) => {
               <>
                 {/* error message */}
                 {!!chat.errorMsg && (
-                  <Box mt={2}>
-                    <ChatBoxDivider icon={'common/errorFill'} text={t('chat:error_message')} />
-                    <Box fontSize={'xs'} color={'myGray.500'}>
+                  <Box
+                    mt={2}
+                    data-testid="core-chat-chat-container-chat-box-components-assistant--49"
+                  >
+                    <ChatBoxDivider
+                      icon={'common/errorFill'}
+                      text={t('chat:error_message')}
+                      data-testid="core-chat-chat-container-chat-box-components-assistant--50"
+                    />
+                    <Box
+                      fontSize={'xs'}
+                      color={'myGray.500'}
+                      data-testid="core-chat-chat-container-chat-box-components-assistant--51"
+                    >
                       {chat.errorMsg}
                     </Box>
                   </Box>
@@ -531,6 +615,7 @@ const ChatItem = (props: Props) => {
                 w={'fit-content'}
                 maxW={'100%'}
                 borderRadius={'0px 8px 8px 8px'}
+                data-testid="core-chat-chat-container-chat-box-components-assistant--52"
               >
                 {t('app:chat_item_rewrite')}：{chat.rewriteStandardizedQuery}
               </Box>

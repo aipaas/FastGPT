@@ -61,45 +61,98 @@ function CreateInvitationModal({
       isOpen
       iconSrc="common/addLight"
       iconColor="primary.500"
-      title={<Box>{t('account_team:create_invitation_link')}</Box>}
+      title={
+        <Box data-testid="account-team-invite-create-invitation-modal-box-1">
+          {t('account_team:create_invitation_link')}
+        </Box>
+      }
+      data-testid="account-team-invite-create-invitation-modal-modal-1"
     >
-      <ModalCloseButton onClick={() => onClose()} />
-      <ModalBody>
-        <Grid gap={6} templateColumns="max-content 1fr" alignItems="center">
+      <ModalCloseButton
+        onClick={() => onClose()}
+        data-testid="account-team-invite-create-invitation-modal-modal-close-btn-"
+      />
+      <ModalBody data-testid="account-team-invite-create-invitation-modal-modal-body-1">
+        <Grid
+          gap={6}
+          templateColumns="max-content 1fr"
+          alignItems="center"
+          data-testid="account-team-invite-create-invitation-modal-grid-1"
+        >
           <>
-            <FormLabel required={true}>{t('account_team:invitation_link_description')}</FormLabel>
-            <Input {...register('description', { required: true })} />
+            <FormLabel
+              required={true}
+              data-testid="account-team-invite-create-invitation-modal-form-label-1"
+            >
+              {t('account_team:invitation_link_description')}
+            </FormLabel>
+            <Input
+              {...register('description', { required: true })}
+              data-testid="account-team-invite-create-invitation-modal-input-el-1"
+            />
           </>
 
           <>
-            <FormLabel required={true}>{t('account_team:expires')}</FormLabel>
+            <FormLabel
+              required={true}
+              data-testid="account-team-invite-create-invitation-modal-form-label-2"
+            >
+              {t('account_team:expires')}
+            </FormLabel>
             <MySelect
               list={expiresOptions}
               value={expires}
               onChange={(val) => setValue('expires', val)}
               minW="120px"
+              data-testid="account-team-invite-create-invitation-modal-select-1"
             />
           </>
 
           <>
-            <FormLabel required={true}>{t('account_team:used_times_limit')}</FormLabel>
+            <FormLabel
+              required={true}
+              data-testid="account-team-invite-create-invitation-modal-form-label-3"
+            >
+              {t('account_team:used_times_limit')}
+            </FormLabel>
             <RadioGroup
               onChange={(val: '1' | '-1') => setValue('usedTimesLimit', Number(val) as 1 | -1)}
               value={String(usedTimesLimit)}
+              data-testid="account-team-invite-create-invitation-modal-radiogroup-group"
             >
-              <HStack gap={6}>
-                <Radio value="1">{t('account_team:1person')}</Radio>
-                <Radio value="-1">{t('account_team:unlimited')}</Radio>
+              <HStack gap={6} data-testid="account-team-invite-create-invitation-modal-hstack-1">
+                <Radio
+                  value="1"
+                  data-testid="account-team-invite-create-invitation-modal-radio-radio-1"
+                >
+                  {t('account_team:1person')}
+                </Radio>
+                <Radio
+                  value="-1"
+                  data-testid="account-team-invite-create-invitation-modal-radio-radio-2"
+                >
+                  {t('account_team:unlimited')}
+                </Radio>
               </HStack>
             </RadioGroup>
           </>
         </Grid>
       </ModalBody>
-      <ModalFooter>
-        <Button isLoading={loading} onClick={() => onClose()} variant="outline">
+      <ModalFooter data-testid="account-team-invite-create-invitation-modal-modal-footer-1">
+        <Button
+          isLoading={loading}
+          onClick={() => onClose()}
+          variant="outline"
+          data-testid="account-team-invite-create-invitation-modal-btn-1"
+        >
           {t('common:Cancel')}
         </Button>
-        <Button isLoading={loading} onClick={handleSubmit(createInvitationLink)} ml="4">
+        <Button
+          isLoading={loading}
+          onClick={handleSubmit(createInvitationLink)}
+          ml="4"
+          data-testid="account-team-invite-create-invitation-modal-submit-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

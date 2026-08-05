@@ -41,13 +41,30 @@ const CustomTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>) =
         boxShadow={
           '0px 24px 48px -12px rgba(19, 51, 107, 0.20), 0px 0px 1px 0px rgba(19, 51, 107, 0.20)'
         }
+        data-testid="account-usage-dashboard-chart-box-1"
       >
-        <Box fontSize={'mini'} color={'myGray.600'} mb={3}>
+        <Box
+          fontSize={'mini'}
+          color={'myGray.600'}
+          mb={3}
+          data-testid="account-usage-dashboard-chart-box-2"
+        >
           {data.date}
         </Box>
-        <Flex alignItems={'center'} gap={2}>
-          <Box w={2} h={2} borderRadius={'full'} bg={POINTS_COLOR} flexShrink={0} />
-          <Box fontSize={'14px'} color={'myGray.600'}>
+        <Flex alignItems={'center'} gap={2} data-testid="account-usage-dashboard-chart-flex-1">
+          <Box
+            w={2}
+            h={2}
+            borderRadius={'full'}
+            bg={POINTS_COLOR}
+            flexShrink={0}
+            data-testid="account-usage-dashboard-chart-box-3"
+          />
+          <Box
+            fontSize={'14px'}
+            color={'myGray.600'}
+            data-testid="account-usage-dashboard-chart-box-4"
+          >
             {`${t('account_usage:points')}: ${formatNumber(data.totalPoints)}`}
           </Box>
         </Flex>
@@ -118,20 +135,38 @@ const DashboardChart = ({
   // 加载状态
   if (isLoading) {
     return (
-      <Box>
-        <Flex fontSize={'20px'} fontWeight={'medium'} my={6}>
-          <Box color={'black'}>{t('account_usage:total_usage')}</Box>
-          <Box color={'primary.600'} ml={2}>
+      <Box data-testid="account-usage-dashboard-chart-box-5">
+        <Flex
+          fontSize={'20px'}
+          fontWeight={'medium'}
+          my={6}
+          data-testid="account-usage-dashboard-chart-flex-2"
+        >
+          <Box color={'black'} data-testid="account-usage-dashboard-chart-box-6">
+            {t('account_usage:total_usage')}
+          </Box>
+          <Box color={'primary.600'} ml={2} data-testid="account-usage-dashboard-chart-box-7">
             {t('account_usage:usage_summary', {
               points: formatNumber(totalUsage),
               tokens: totalInputTokens + totalOutputTokens
             })}
           </Box>
         </Flex>
-        <Flex mb={4} fontSize={'mini'} color={'myGray.500'} fontWeight={'medium'}>
+        <Flex
+          mb={4}
+          fontSize={'mini'}
+          color={'myGray.500'}
+          fontWeight={'medium'}
+          data-testid="account-usage-dashboard-chart-flex-3"
+        >
           {t('account_usage:points')}
         </Flex>
-        <Skeleton height="424px" width="100%" borderRadius={'md'} />
+        <Skeleton
+          height="424px"
+          width="100%"
+          borderRadius={'md'}
+          data-testid="account-usage-dashboard-chart-skeleton-el-1"
+        />
       </Box>
     );
   }
@@ -139,18 +174,32 @@ const DashboardChart = ({
   // 错误状态
   if (error || !recharts) {
     return (
-      <Box>
-        <Flex fontSize={'20px'} fontWeight={'medium'} my={6}>
-          <Box color={'black'}>{t('account_usage:total_usage')}</Box>
-          <Box color={'primary.600'} ml={2}>
+      <Box data-testid="account-usage-dashboard-chart-box-8">
+        <Flex
+          fontSize={'20px'}
+          fontWeight={'medium'}
+          my={6}
+          data-testid="account-usage-dashboard-chart-flex-4"
+        >
+          <Box color={'black'} data-testid="account-usage-dashboard-chart-box-9">
+            {t('account_usage:total_usage')}
+          </Box>
+          <Box color={'primary.600'} ml={2} data-testid="account-usage-dashboard-chart-box-10">
             {t('account_usage:usage_summary', {
               points: formatNumber(totalUsage),
               tokens: totalInputTokens + totalOutputTokens
             })}
           </Box>
         </Flex>
-        <Box minH={'424px'} py={4} bg={'red.50'} borderRadius={'md'} p={3}>
-          <Box color={'red.600'} fontSize={'sm'}>
+        <Box
+          minH={'424px'}
+          py={4}
+          bg={'red.50'}
+          borderRadius={'md'}
+          p={3}
+          data-testid="account-usage-dashboard-chart-box-11"
+        >
+          <Box color={'red.600'} fontSize={'sm'} data-testid="account-usage-dashboard-chart-box-12">
             {error || t('account_usage:chart_load_failed')}
           </Box>
         </Box>
@@ -162,55 +211,105 @@ const DashboardChart = ({
 
   return (
     <>
-      <Flex fontSize={'20px'} fontWeight={'medium'} my={6}>
-        <Box color={'black'}>{t('account_usage:total_usage')}</Box>
-        <Box color={'primary.600'} ml={2}>
+      <Flex
+        fontSize={'20px'}
+        fontWeight={'medium'}
+        my={6}
+        data-testid="account-usage-dashboard-chart-flex-5"
+      >
+        <Box color={'black'} data-testid="account-usage-dashboard-chart-box-13">
+          {t('account_usage:total_usage')}
+        </Box>
+        <Box color={'primary.600'} ml={2} data-testid="account-usage-dashboard-chart-box-14">
           {t('account_usage:usage_summary', {
             points: formatNumber(totalUsage),
             tokens: totalInputTokens + totalOutputTokens
           })}
         </Box>
       </Flex>
-      <Flex mb={4} fontSize={'mini'} color={'myGray.500'} fontWeight={'medium'}>
+      <Flex
+        mb={4}
+        fontSize={'mini'}
+        color={'myGray.500'}
+        fontWeight={'medium'}
+        data-testid="account-usage-dashboard-chart-flex-6"
+      >
         {t('account_usage:points')}
       </Flex>
-      <ResponsiveContainer width="100%" height={424}>
-        <LineChart data={totalPoints} margin={{ top: 10, right: 30, left: -12, bottom: 0 }}>
+      <ResponsiveContainer
+        width="100%"
+        height={424}
+        data-testid="account-usage-dashboard-chart-resp-container-1"
+      >
+        <LineChart
+          data={totalPoints}
+          margin={{ top: 10, right: 30, left: -12, bottom: 0 }}
+          data-testid="account-usage-dashboard-chart-linechart-chart-1"
+        >
           <XAxis
             dataKey="date"
             padding={{ left: 40, right: 40 }}
             tickMargin={10}
             tickSize={0}
             tick={{ fontSize: '12px', color: '#667085', fontWeight: '500' }}
+            data-testid="account-usage-dashboard-chart-x-axis-1"
           />
           <YAxis
             axisLine={false}
             tickSize={0}
             tickMargin={12}
             tick={{ fontSize: '12px', color: '#667085', fontWeight: '500' }}
+            data-testid="account-usage-dashboard-chart-y-axis-1"
           />
-          <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
-          <Tooltip content={<CustomTooltip />} />
+          <CartesianGrid
+            strokeDasharray="3 3"
+            horizontal={true}
+            vertical={false}
+            data-testid="account-usage-dashboard-chart-cartesian-grid-1"
+          />
+          <Tooltip
+            content={
+              <CustomTooltip data-testid="account-usage-dashboard-chart-customtooltip-el-1" />
+            }
+            data-testid="account-usage-dashboard-chart-tooltip-1"
+          />
           <Line
             type="monotone"
             dataKey="totalPoints"
             stroke={POINTS_COLOR}
             strokeWidth={2.5}
             dot={false}
+            data-testid="account-usage-dashboard-chart-line-el-1"
           />
         </LineChart>
       </ResponsiveContainer>
-      <Flex mb={4} mt={8} fontSize={'mini'} color={'myGray.500'} fontWeight={'medium'}>
+      <Flex
+        mb={4}
+        mt={8}
+        fontSize={'mini'}
+        color={'myGray.500'}
+        fontWeight={'medium'}
+        data-testid="account-usage-dashboard-chart-flex-7"
+      >
         {`Tokens`}
       </Flex>
-      <ResponsiveContainer width="100%" height={300}>
-        <LineChart data={tokenChartData} margin={{ top: 10, right: 30, left: -12, bottom: 0 }}>
+      <ResponsiveContainer
+        width="100%"
+        height={300}
+        data-testid="account-usage-dashboard-chart-resp-container-2"
+      >
+        <LineChart
+          data={tokenChartData}
+          margin={{ top: 10, right: 30, left: -12, bottom: 0 }}
+          data-testid="account-usage-dashboard-chart-linechart-chart-2"
+        >
           <XAxis
             dataKey="date"
             padding={{ left: 40, right: 40 }}
             tickMargin={10}
             tickSize={0}
             tick={{ fontSize: '12px', color: '#667085', fontWeight: '500' }}
+            data-testid="account-usage-dashboard-chart-x-axis-2"
           />
           <YAxis
             axisLine={false}
@@ -218,8 +317,14 @@ const DashboardChart = ({
             tickMargin={12}
             tick={{ fontSize: '12px', color: '#667085', fontWeight: '500' }}
             tickFormatter={formatTokenYAxis}
+            data-testid="account-usage-dashboard-chart-y-axis-2"
           />
-          <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
+          <CartesianGrid
+            strokeDasharray="3 3"
+            horizontal={true}
+            vertical={false}
+            data-testid="account-usage-dashboard-chart-cartesian-grid-2"
+          />
           <Tooltip
             content={({ active, payload }: TooltipProps<ValueType, NameType>) => {
               const data = payload?.[0]?.payload as usageFormType;
@@ -236,43 +341,78 @@ const DashboardChart = ({
                     boxShadow={
                       '0px 24px 48px -12px rgba(19, 51, 107, 0.20), 0px 0px 1px 0px rgba(19, 51, 107, 0.20)'
                     }
+                    data-testid="account-usage-dashboard-chart-box-15"
                   >
-                    <Box fontSize={'mini'} color={'myGray.600'} mb={3}>
+                    <Box
+                      fontSize={'mini'}
+                      color={'myGray.600'}
+                      mb={3}
+                      data-testid="account-usage-dashboard-chart-box-16"
+                    >
                       {data.date}
                     </Box>
-                    <Flex alignItems={'center'} gap={2} mb={1}>
+                    <Flex
+                      alignItems={'center'}
+                      gap={2}
+                      mb={1}
+                      data-testid="account-usage-dashboard-chart-flex-8"
+                    >
                       <Box
                         w={2}
                         h={2}
                         borderRadius={'full'}
                         bg={TOTAL_TOKENS_COLOR}
                         flexShrink={0}
+                        data-testid="account-usage-dashboard-chart-box-17"
                       />
-                      <Box fontSize={'14px'} color={'myGray.600'}>
+                      <Box
+                        fontSize={'14px'}
+                        color={'myGray.600'}
+                        data-testid="account-usage-dashboard-chart-box-18"
+                      >
                         {`${t('account_usage:total_tokens')}: ${formatNumber(input + output)}`}
                       </Box>
                     </Flex>
-                    <Flex alignItems={'center'} gap={2} mb={1}>
+                    <Flex
+                      alignItems={'center'}
+                      gap={2}
+                      mb={1}
+                      data-testid="account-usage-dashboard-chart-flex-9"
+                    >
                       <Box
                         w={2}
                         h={2}
                         borderRadius={'full'}
                         bg={INPUT_TOKENS_COLOR}
                         flexShrink={0}
+                        data-testid="account-usage-dashboard-chart-box-19"
                       />
-                      <Box fontSize={'12px'} color={'myGray.600'}>
+                      <Box
+                        fontSize={'12px'}
+                        color={'myGray.600'}
+                        data-testid="account-usage-dashboard-chart-box-20"
+                      >
                         {`${t('account_usage:input_tokens')}: ${formatNumber(input)}`}
                       </Box>
                     </Flex>
-                    <Flex alignItems={'center'} gap={2}>
+                    <Flex
+                      alignItems={'center'}
+                      gap={2}
+                      data-testid="account-usage-dashboard-chart-flex-10"
+                    >
                       <Box
                         w={2}
                         h={2}
                         borderRadius={'full'}
                         bg={OUTPUT_TOKENS_COLOR}
                         flexShrink={0}
+                        data-testid="account-usage-dashboard-chart-box-21"
                       />
-                      <Box fontSize={'12px'} color={'myGray.600'}>
+                      <Box
+                        fontSize={'12px'}
+                        color={'myGray.600'}
+                        data-testid="account-usage-dashboard-chart-box-22"
+                      >
                         {`${t('account_usage:output_tokens')}: ${formatNumber(output)}`}
                       </Box>
                     </Flex>
@@ -289,6 +429,7 @@ const DashboardChart = ({
             stroke={TOTAL_TOKENS_COLOR}
             strokeWidth={2.5}
             dot={false}
+            data-testid="account-usage-dashboard-chart-line-el-2"
           />
           <Line
             type="monotone"
@@ -297,6 +438,7 @@ const DashboardChart = ({
             stroke={INPUT_TOKENS_COLOR}
             strokeWidth={2}
             dot={false}
+            data-testid="account-usage-dashboard-chart-line-el-3"
           />
           <Line
             type="monotone"
@@ -305,6 +447,7 @@ const DashboardChart = ({
             stroke={OUTPUT_TOKENS_COLOR}
             strokeWidth={2}
             dot={false}
+            data-testid="account-usage-dashboard-chart-line-el-4"
           />
         </LineChart>
       </ResponsiveContainer>

@@ -65,24 +65,33 @@ const EntryPointEdit = ({ entryPoints = [], onChange }: Props) => {
   }, []);
 
   return (
-    <Box className="nodrag">
+    <Box className="nodrag" data-testid="core-app-entry-point-edit-box-1">
       {/* 系统配置区块：功能入口配置 */}
       {/* Header */}
-      <Flex alignItems={'center'}>
-        <MyIcon name={'appEntry'} w={'20px'} color="primary.600" />
-        <FormLabel ml={2} color={'myGray.600'}>
+      <Flex alignItems={'center'} data-testid="core-app-entry-point-edit-flex-1">
+        <MyIcon
+          name={'appEntry'}
+          w={'20px'}
+          color="primary.600"
+          data-testid="core-app-entry-point-edit-icon-1"
+        />
+        <FormLabel ml={2} color={'myGray.600'} data-testid="core-app-entry-point-edit-form-label-1">
           {t('workflow:entry_point')}
         </FormLabel>
-        <ChatFunctionTip type={'entryPoint'} />
-        <Box flex={1} />
+        <ChatFunctionTip
+          type={'entryPoint'}
+          data-testid="core-app-entry-point-edit-chatfunctiontip-el-1"
+        />
+        <Box flex={1} data-testid="core-app-entry-point-edit-box-2" />
         <Button
           variant={'transparentBase'}
-          leftIcon={<SmallAddIcon />}
+          leftIcon={<SmallAddIcon data-testid="core-app-entry-point-edit-smalladdicon-icon-1" />}
           iconSpacing={1}
           size={'sm'}
           color={'myGray.600'}
           mr={'-5px'}
           onClick={handleOpenModal}
+          data-testid="core-app-entry-point-edit-open-modal-btn"
         >
           {t('common:add_new')}
         </Button>
@@ -90,9 +99,9 @@ const EntryPointEdit = ({ entryPoints = [], onChange }: Props) => {
 
       {/* Tags display */}
       {entryPoints.length > 0 && (
-        <Wrap mt={2} spacing={2}>
+        <Wrap mt={2} spacing={2} data-testid="core-app-entry-point-edit-wrap-1">
           {entryPoints.map((item) => (
-            <WrapItem key={item.id}>
+            <WrapItem key={item.id} data-testid="core-app-entry-point-edit-wrap-item-1">
               <MyTag
                 colorSchema={'white'}
                 type={'borderFill'}
@@ -101,6 +110,7 @@ const EntryPointEdit = ({ entryPoints = [], onChange }: Props) => {
                 fontSize={'xs'}
                 cursor={'pointer'}
                 onClick={handleOpenModal}
+                data-testid="core-app-entry-point-edit-tag-1"
               >
                 {item.icon && (
                   <Image
@@ -111,6 +121,7 @@ const EntryPointEdit = ({ entryPoints = [], onChange }: Props) => {
                     alt=""
                     borderRadius={'sm'}
                     objectFit={'cover'}
+                    data-testid="core-app-entry-point-edit-image-el-1"
                   />
                 )}
                 {item.name || t('workflow:entry_point_name_placeholder')}
@@ -121,9 +132,15 @@ const EntryPointEdit = ({ entryPoints = [], onChange }: Props) => {
       )}
 
       {/* Edit Modal */}
-      <MyModal isOpen={isOpen} onClose={handleClose} title={t('workflow:entry_point')} w={'600px'}>
-        <ModalBody>
-          <Box px={'16px'}>
+      <MyModal
+        isOpen={isOpen}
+        onClose={handleClose}
+        title={t('workflow:entry_point')}
+        w={'600px'}
+        data-testid="core-app-entry-point-edit-modal-1"
+      >
+        <ModalBody data-testid="core-app-entry-point-edit-modal-body-1">
+          <Box px={'16px'} data-testid="core-app-entry-point-edit-box-3">
             {localEntryPoints.map((item) => (
               <ModalEntryPointItem
                 key={item.id}
@@ -131,28 +148,44 @@ const EntryPointEdit = ({ entryPoints = [], onChange }: Props) => {
                 onNameChange={handleNameChange}
                 onIconChange={handleIconChange}
                 onDelete={handleDelete}
+                data-testid="core-app-entry-point-edit-modalentrypointitem-modal-1"
               />
             ))}
 
             <Button
               variant={'link'}
-              leftIcon={<MyIcon name="common/addLight" w={'14px'} color={'primary.600'} />}
+              leftIcon={
+                <MyIcon
+                  name="common/addLight"
+                  w={'14px'}
+                  color={'primary.600'}
+                  data-testid="core-app-entry-point-edit-commonadd-light-icon"
+                />
+              }
               iconSpacing={1}
               size={'sm'}
               mt={1}
               color={'primary.9'}
               onClick={handleAdd}
+              data-testid="core-app-entry-point-edit-add-btn"
             >
               {t('workflow:add_entry_point')}
             </Button>
           </Box>
         </ModalBody>
 
-        <ModalFooter>
-          <Button variant={'whiteBase'} mr={3} onClick={handleClose}>
+        <ModalFooter data-testid="core-app-entry-point-edit-modal-footer-1">
+          <Button
+            variant={'whiteBase'}
+            mr={3}
+            onClick={handleClose}
+            data-testid="core-app-entry-point-edit-close-btn"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button onClick={handleConfirm}>{t('common:Confirm')}</Button>
+          <Button onClick={handleConfirm} data-testid="core-app-entry-point-edit-confirm-btn">
+            {t('common:Confirm')}
+          </Button>
         </ModalFooter>
       </MyModal>
     </Box>
@@ -180,7 +213,7 @@ const ModalEntryPointItem = ({ item, onNameChange, onIconChange, onDelete }: Mod
   );
 
   return (
-    <Flex mb={2} alignItems={'center'} gap={2}>
+    <Flex mb={2} alignItems={'center'} gap={2} data-testid="core-app-entry-point-edit-flex-2">
       {/* 系统配置功能入口项：包含图标上传和名称输入 */}
       {/* Icon upload area */}
       <Box
@@ -202,10 +235,18 @@ const ModalEntryPointItem = ({ item, onNameChange, onIconChange, onDelete }: Mod
           borderColor: 'primary.500',
           '& .icon-upload-overlay': { opacity: 1 }
         }}
+        data-testid="core-app-entry-point-edit-box-4"
       >
         {item.icon ? (
           <>
-            <Image src={item.icon} w={'full'} h={'full'} objectFit={'cover'} alt="" />
+            <Image
+              src={item.icon}
+              w={'full'}
+              h={'full'}
+              objectFit={'cover'}
+              alt=""
+              data-testid="core-app-entry-point-edit-image-el-2"
+            />
             <Box
               className="icon-upload-overlay"
               position={'absolute'}
@@ -216,14 +257,25 @@ const ModalEntryPointItem = ({ item, onNameChange, onIconChange, onDelete }: Mod
               justifyContent={'center'}
               opacity={0}
               transition={'opacity 0.15s'}
+              data-testid="core-app-entry-point-edit-box-5"
             >
-              <MyIcon name={'image'} w={'14px'} color={'white'} />
+              <MyIcon
+                name={'image'}
+                w={'14px'}
+                color={'white'}
+                data-testid="core-app-entry-point-edit-icon-2"
+              />
             </Box>
           </>
         ) : (
-          <MyIcon name={'image'} w={'16px'} color={'myGray.400'} />
+          <MyIcon
+            name={'image'}
+            w={'16px'}
+            color={'myGray.400'}
+            data-testid="core-app-entry-point-edit-icon-3"
+          />
         )}
-        <AvatarInputComponent />
+        <AvatarInputComponent data-testid="core-app-entry-point-edit-avatarinputcomponent-input-1" />
       </Box>
 
       <Input
@@ -234,6 +286,7 @@ const ModalEntryPointItem = ({ item, onNameChange, onIconChange, onDelete }: Mod
         onChange={(e) => onNameChange(item.id, e.target.value)}
         borderRadius={'md'}
         isInvalid={!item.name.trim()}
+        data-testid="core-app-entry-point-edit-input-1"
       />
       <MyIcon
         name={'delete'}
@@ -242,6 +295,7 @@ const ModalEntryPointItem = ({ item, onNameChange, onIconChange, onDelete }: Mod
         color={'myGray.400'}
         _hover={{ color: 'red.500' }}
         onClick={() => onDelete(item.id)}
+        data-testid="core-app-entry-point-edit-icon-4"
       />
     </Flex>
   );

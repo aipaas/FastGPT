@@ -31,6 +31,7 @@ const GradientBorderBox: React.FC<GradientBorderBoxProps> = ({ children, ...boxP
         pointerEvents: 'none'
       }}
       {...boxProps}
+      data-testid="dashboard-evaluation-task-detail-gradient-border-box-box-1"
     >
       {children}
     </Box>

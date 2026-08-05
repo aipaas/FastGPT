@@ -40,6 +40,7 @@ const Edit = ({
       gap={1}
       borderRadius={'lg'}
       overflowY={['auto', 'unset']}
+      data-testid="app-detail-edit-mcptools-edit-box-1"
     >
       <Flex
         flexDirection={'column'}
@@ -48,12 +49,20 @@ const Edit = ({
         minW={['auto', '580px']}
         mb={3}
         flex={'1 0 0'}
+        data-testid="app-detail-edit-mcptools-edit-flex-1"
       >
-        <Box {...cardStyles} boxShadow={'2'}>
-          <AppCard />
+        <Box {...cardStyles} boxShadow={'2'} data-testid="app-detail-edit-mcptools-edit-box-1-1">
+          <AppCard data-testid="app-detail-edit-mcptools-edit-appcard-card-1" />
         </Box>
 
-        <Box mt={4} {...cardStyles} flex={'1 0 0'} overflow={'auto'} boxShadow={'2'}>
+        <Box
+          mt={4}
+          {...cardStyles}
+          flex={'1 0 0'}
+          overflow={'auto'}
+          boxShadow={'2'}
+          data-testid="app-detail-edit-mcptools-edit-box-2"
+        >
           <EditForm
             toolList={toolList}
             setToolList={setToolList}
@@ -63,12 +72,18 @@ const Edit = ({
             setUrl={setUrl}
             headerSecret={headerSecret}
             setHeaderSecret={setHeaderSecret}
+            data-testid="app-detail-edit-mcptools-edit-editform-form-1"
           />
         </Box>
       </Flex>
       {isPc && (
-        <Box flex={'2 0 0'} w={0} mb={3}>
-          <ChatTest currentTool={currentTool} url={url} headerSecret={headerSecret} />
+        <Box flex={'2 0 0'} w={0} mb={3} data-testid="app-detail-edit-mcptools-edit-box-3">
+          <ChatTest
+            currentTool={currentTool}
+            url={url}
+            headerSecret={headerSecret}
+            data-testid="app-detail-edit-mcptools-edit-chattest-el-1"
+          />
         </Box>
       )}
     </MyBox>

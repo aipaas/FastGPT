@@ -392,6 +392,7 @@ const KnowledgeSelect = ({
       h="306px"
       display="flex"
       flexDirection="column"
+      data-testid="app-detail-conversation-logs-knowledge-select-box-1"
     >
       <Popover
         isOpen={isOpen}
@@ -401,12 +402,18 @@ const KnowledgeSelect = ({
         initialFocusRef={inputRef}
         closeOnBlur={false}
         closeOnEsc={true}
+        data-testid="app-detail-conversation-logs-knowledge-select-popover-1"
       >
-        <PopoverTrigger>
-          <Box>
-            <InputGroup>
-              <InputLeftElement>
-                <MyIcon name={'common/searchLight'} w={'16px'} color={'myGray.500'} />
+        <PopoverTrigger data-testid="app-detail-conversation-logs-knowledge-select-popover-trigge">
+          <Box data-testid="app-detail-conversation-logs-knowledge-select-box-2">
+            <InputGroup data-testid="app-detail-conversation-logs-knowledge-select-input-group-1">
+              <InputLeftElement data-testid="app-detail-conversation-logs-knowledge-select-inputlefteleme">
+                <MyIcon
+                  name={'common/searchLight'}
+                  w={'16px'}
+                  color={'myGray.500'}
+                  data-testid="app-detail-conversation-logs-knowledge-select-icon-1"
+                />
               </InputLeftElement>
               <Input
                 ref={inputRef}
@@ -416,6 +423,7 @@ const KnowledgeSelect = ({
                 bg={'white'}
                 border="1px solid"
                 borderColor="myGray.200"
+                data-testid="app-detail-conversation-logs-knowledge-select-input-click-in"
               />
             </InputGroup>
           </Box>
@@ -427,28 +435,49 @@ const KnowledgeSelect = ({
           borderRadius="md"
           w="100%"
           boxShadow="0px 32px 64px -12px rgba(19, 51, 107, 0.2), 0px 0px 1px 0px rgba(19, 51, 107, 0.2)"
+          data-testid="app-detail-conversation-logs-knowledge-select-popover-conten"
         >
           {!searchKeyword ? (
-            <Flex h="230px" alignItems="center" justifyContent="center">
+            <Flex
+              h="230px"
+              alignItems="center"
+              justifyContent="center"
+              data-testid="app-detail-conversation-logs-knowledge-select-flex-1"
+            >
               <EmptyTip
                 text={t('app:knowledge_search_input_tip')}
                 pt="20px"
                 pb="40px"
                 iconSize="32px"
+                data-testid="app-detail-conversation-logs-knowledge-select-empty-tip-1"
               />
             </Flex>
           ) : !isLoading && knowledgeList.length === 0 ? (
-            <Flex h="230px" alignItems="center" justifyContent="center">
+            <Flex
+              h="230px"
+              alignItems="center"
+              justifyContent="center"
+              data-testid="app-detail-conversation-logs-knowledge-select-flex-2"
+            >
               <EmptyTip
                 text={t('app:knowledge_search_no_results')}
                 pt="20px"
                 pb="40px"
                 iconSize="32px"
+                data-testid="app-detail-conversation-logs-knowledge-select-empty-tip-2"
               />
             </Flex>
           ) : (
-            <ScrollData h="230px" p={3}>
-              <VStack spacing={1.5} align="stretch">
+            <ScrollData
+              h="230px"
+              p={3}
+              data-testid="app-detail-conversation-logs-knowledge-select-scroll-data-1"
+            >
+              <VStack
+                spacing={1.5}
+                align="stretch"
+                data-testid="app-detail-conversation-logs-knowledge-select-vstack-1"
+              >
                 {knowledgeList.map((knowledge) => {
                   const isDisabled = isKnowledgeDisabled(knowledge);
                   const knowledgeItem = (
@@ -461,8 +490,9 @@ const KnowledgeSelect = ({
                       lazyBehavior="unmount"
                       returnFocusOnClose={false}
                       autoFocus={false}
+                      data-testid="app-detail-conversation-logs-knowledge-select-popover-2"
                     >
-                      <PopoverTrigger>
+                      <PopoverTrigger data-testid="app-detail-conversation-logs-knowledge-select-popover-t-2">
                         <Box
                           p={4}
                           border="1px solid"
@@ -495,40 +525,63 @@ const KnowledgeSelect = ({
                             !isDisabled && handleMouseEnter(knowledge.datasetDataId)
                           }
                           onMouseLeave={handleMouseLeave}
+                          data-testid="app-detail-conversation-logs-knowledge-select-box-3"
                         >
-                          <Flex align={'flex-start'} gap={3}>
-                            <Box onClick={(e) => e.stopPropagation()}>
+                          <Flex
+                            align={'flex-start'}
+                            gap={3}
+                            data-testid="app-detail-conversation-logs-knowledge-select-flex-3"
+                          >
+                            <Box
+                              onClick={(e) => e.stopPropagation()}
+                              data-testid="app-detail-conversation-logs-knowledge-select-box-4"
+                            >
                               <Checkbox
                                 isChecked={selectedKnowledgeIds.includes(knowledge.datasetDataId)}
                                 onChange={() => !isDisabled && handleKnowledgeToggle(knowledge)}
                                 isDisabled={isDisabled}
                                 mt={0.5}
+                                data-testid="app-detail-conversation-logs-knowledge-select-checkbox-1"
                               />
                             </Box>
-                            <VStack align={'stretch'} spacing={2} flex={1}>
+                            <VStack
+                              align={'stretch'}
+                              spacing={2}
+                              flex={1}
+                              data-testid="app-detail-conversation-logs-knowledge-select-vstack-2"
+                            >
                               {knowledge.a ? (
                                 <>
                                   <Text
                                     fontSize={'12px'}
                                     color={'myGray.500'}
                                     className={'textEllipsis'}
+                                    data-testid="app-detail-conversation-logs-knowledge-select-text-1"
                                   >
                                     <HighlightText
                                       rawText={knowledge.q}
                                       matchText={searchKeyword}
                                       mode={'text'}
+                                      data-testid="app-detail-conversation-logs-knowledge-select-highlighttext-"
                                     />
                                   </Text>
-                                  <Box h="1px" bg="myGray.200" my="4px" />
+                                  <Box
+                                    h="1px"
+                                    bg="myGray.200"
+                                    my="4px"
+                                    data-testid="app-detail-conversation-logs-knowledge-select-box-5"
+                                  />
                                   <Text
                                     fontSize={'12px'}
                                     color={'myGray.500'}
                                     className={'textEllipsis2'}
+                                    data-testid="app-detail-conversation-logs-knowledge-select-text-2"
                                   >
                                     <HighlightText
                                       rawText={knowledge.a}
                                       matchText={searchKeyword}
                                       mode={'text'}
+                                      data-testid="app-detail-conversation-logs-knowledge-select-highlight-2"
                                     />
                                   </Text>
                                 </>
@@ -537,15 +590,21 @@ const KnowledgeSelect = ({
                                   fontSize={'12px'}
                                   color={'myGray.500'}
                                   className={'textEllipsis3'}
+                                  data-testid="app-detail-conversation-logs-knowledge-select-text-3"
                                 >
                                   <HighlightText
                                     rawText={knowledge.extractiveText || knowledge.q}
                                     matchText={searchKeyword}
                                     mode={'text'}
+                                    data-testid="app-detail-conversation-logs-knowledge-select-highlight-3"
                                   />
                                 </Text>
                               )}
-                              <Flex align="center" gap={1}>
+                              <Flex
+                                align="center"
+                                gap={1}
+                                data-testid="app-detail-conversation-logs-knowledge-select-flex-4"
+                              >
                                 <MyIcon
                                   name={
                                     getSourceNameIcon({
@@ -553,8 +612,13 @@ const KnowledgeSelect = ({
                                     }) as any
                                   }
                                   w="14px"
+                                  data-testid="app-detail-conversation-logs-knowledge-select-icon-2"
                                 />
-                                <Text fontSize={'12px'} color="#000">
+                                <Text
+                                  fontSize={'12px'}
+                                  color="#000"
+                                  data-testid="app-detail-conversation-logs-knowledge-select-text-4"
+                                >
                                   {knowledge.sourceName}
                                 </Text>
                               </Flex>
@@ -570,19 +634,46 @@ const KnowledgeSelect = ({
                         bg="white"
                         onMouseEnter={handlePopoverMouseEnter}
                         onMouseLeave={handlePopoverMouseLeave}
+                        data-testid="app-detail-conversation-logs-knowledge-select-popover-c-2"
                       >
-                        <PopoverBody p={3} maxH="400px" overflowY="auto">
-                          <VStack align="stretch" spacing={2}>
+                        <PopoverBody
+                          p={3}
+                          maxH="400px"
+                          overflowY="auto"
+                          data-testid="app-detail-conversation-logs-knowledge-select-popover-body-1"
+                        >
+                          <VStack
+                            align="stretch"
+                            spacing={2}
+                            data-testid="app-detail-conversation-logs-knowledge-select-vstack-3"
+                          >
                             {knowledge.a ? (
                               <>
-                                <Box fontSize="xs" sx={popoverMarkdownStyles}>
-                                  <Markdown source={knowledge.q} />
-                                  <Markdown source={knowledge.a} />
+                                <Box
+                                  fontSize="xs"
+                                  sx={popoverMarkdownStyles}
+                                  data-testid="app-detail-conversation-logs-knowledge-select-box-6"
+                                >
+                                  <Markdown
+                                    source={knowledge.q}
+                                    data-testid="app-detail-conversation-logs-knowledge-select-markdown-1"
+                                  />
+                                  <Markdown
+                                    source={knowledge.a}
+                                    data-testid="app-detail-conversation-logs-knowledge-select-markdown-2"
+                                  />
                                 </Box>
                               </>
                             ) : (
-                              <Box fontSize="xs" sx={popoverMarkdownStyles}>
-                                <Markdown source={knowledge.q} />
+                              <Box
+                                fontSize="xs"
+                                sx={popoverMarkdownStyles}
+                                data-testid="app-detail-conversation-logs-knowledge-select-box-7"
+                              >
+                                <Markdown
+                                  source={knowledge.q}
+                                  data-testid="app-detail-conversation-logs-knowledge-select-markdown-3"
+                                />
                               </Box>
                             )}
                           </VStack>
@@ -597,6 +688,7 @@ const KnowledgeSelect = ({
                       <MyTooltip
                         key={knowledge.datasetDataId}
                         label={t('app:knowledge_faq_limit_tip')}
+                        data-testid="app-detail-conversation-logs-knowledge-select-tooltip-1"
                       >
                         {knowledgeItem}
                       </MyTooltip>
@@ -613,8 +705,17 @@ const KnowledgeSelect = ({
 
       {/* 已选中的知识项列表 */}
       {correctedQuoteList.length > 0 && (
-        <Box flex={1} overflowY="auto" mt={4}>
-          <VStack spacing={0} align="stretch">
+        <Box
+          flex={1}
+          overflowY="auto"
+          mt={4}
+          data-testid="app-detail-conversation-logs-knowledge-select-box-8"
+        >
+          <VStack
+            spacing={0}
+            align="stretch"
+            data-testid="app-detail-conversation-logs-knowledge-select-vstack-4"
+          >
             {correctedQuoteList.map((knowledge) => (
               <Popover
                 key={knowledge.datasetDataId}
@@ -625,8 +726,9 @@ const KnowledgeSelect = ({
                 lazyBehavior="unmount"
                 returnFocusOnClose={false}
                 autoFocus={false}
+                data-testid="app-detail-conversation-logs-knowledge-select-popover-3"
               >
-                <PopoverTrigger>
+                <PopoverTrigger data-testid="app-detail-conversation-logs-knowledge-select-popover-t-3">
                   <Box
                     {...getSelectedCardStyles(knowledge.datasetDataId)}
                     onMouseEnter={() => {
@@ -637,30 +739,60 @@ const KnowledgeSelect = ({
                       setHoveredSelectedItem(null);
                       handleSelectedItemMouseLeave();
                     }}
+                    data-testid="app-detail-conversation-logs-knowledge-select-box-9"
                   >
-                    <Flex align={'center'} gap={4}>
-                      <VStack align={'stretch'} spacing={2} flex={1}>
+                    <Flex
+                      align={'center'}
+                      gap={4}
+                      data-testid="app-detail-conversation-logs-knowledge-select-flex-5"
+                    >
+                      <VStack
+                        align={'stretch'}
+                        spacing={2}
+                        flex={1}
+                        data-testid="app-detail-conversation-logs-knowledge-select-vstack-5"
+                      >
                         {knowledge.a ? (
                           <>
-                            <Text fontSize={'12px'} color={'myGray.500'} className={'textEllipsis'}>
+                            <Text
+                              fontSize={'12px'}
+                              color={'myGray.500'}
+                              className={'textEllipsis'}
+                              data-testid="app-detail-conversation-logs-knowledge-select-text-5"
+                            >
                               {knowledge.q}
                             </Text>
-                            <Box h="1px" bg="myGray.200" my="4px" />
+                            <Box
+                              h="1px"
+                              bg="myGray.200"
+                              my="4px"
+                              data-testid="app-detail-conversation-logs-knowledge-select-box-10"
+                            />
                             <Text
                               fontSize={'12px'}
                               color={'myGray.500'}
                               className={'textEllipsis2'}
                               mb="8px"
+                              data-testid="app-detail-conversation-logs-knowledge-select-text-6"
                             >
                               {knowledge.a}
                             </Text>
                           </>
                         ) : (
-                          <Text fontSize={'12px'} color={'myGray.500'} className={'textEllipsis3'}>
+                          <Text
+                            fontSize={'12px'}
+                            color={'myGray.500'}
+                            className={'textEllipsis3'}
+                            data-testid="app-detail-conversation-logs-knowledge-select-text-7"
+                          >
                             {knowledge.q}
                           </Text>
                         )}
-                        <Flex align="center" gap={1}>
+                        <Flex
+                          align="center"
+                          gap={1}
+                          data-testid="app-detail-conversation-logs-knowledge-select-flex-6"
+                        >
                           <MyIcon
                             name={
                               getSourceNameIcon({
@@ -668,8 +800,13 @@ const KnowledgeSelect = ({
                               }) as any
                             }
                             w="14px"
+                            data-testid="app-detail-conversation-logs-knowledge-select-icon-3"
                           />
-                          <Text fontSize={'12px'} color="#000">
+                          <Text
+                            fontSize={'12px'}
+                            color="#000"
+                            data-testid="app-detail-conversation-logs-knowledge-select-text-8"
+                          >
                             {knowledge.sourceName}
                           </Text>
                         </Flex>
@@ -678,7 +815,13 @@ const KnowledgeSelect = ({
                         aria-label="delete"
                         size={'mdSquare'}
                         variant={'whiteDanger'}
-                        icon={<MyIcon name={'delete'} w={4} />}
+                        icon={
+                          <MyIcon
+                            name={'delete'}
+                            w={4}
+                            data-testid="app-detail-conversation-logs-knowledge-select-icon-4"
+                          />
+                        }
                         opacity={hoveredSelectedItem === knowledge.datasetDataId ? 1 : 0}
                         visibility={
                           hoveredSelectedItem === knowledge.datasetDataId ? 'visible' : 'hidden'
@@ -688,6 +831,7 @@ const KnowledgeSelect = ({
                           e.stopPropagation();
                           handleRemoveKnowledge(knowledge.datasetDataId);
                         }}
+                        data-testid="app-detail-conversation-logs-knowledge-select-delete-icon-bt"
                       />
                     </Flex>
                   </Box>
@@ -700,19 +844,46 @@ const KnowledgeSelect = ({
                   bg="white"
                   onMouseEnter={handleSelectedItemPopoverMouseEnter}
                   onMouseLeave={handleSelectedItemPopoverMouseLeave}
+                  data-testid="app-detail-conversation-logs-knowledge-select-popover-c-3"
                 >
-                  <PopoverBody p={3} maxH="400px" overflowY="auto">
-                    <VStack align="stretch" spacing={2}>
+                  <PopoverBody
+                    p={3}
+                    maxH="400px"
+                    overflowY="auto"
+                    data-testid="app-detail-conversation-logs-knowledge-select-popover-body-2"
+                  >
+                    <VStack
+                      align="stretch"
+                      spacing={2}
+                      data-testid="app-detail-conversation-logs-knowledge-select-vstack-6"
+                    >
                       {knowledge.a ? (
                         <>
-                          <Box fontSize="xs" sx={popoverMarkdownStyles}>
-                            <Markdown source={knowledge.q} />
-                            <Markdown source={knowledge.a} />
+                          <Box
+                            fontSize="xs"
+                            sx={popoverMarkdownStyles}
+                            data-testid="app-detail-conversation-logs-knowledge-select-box-11"
+                          >
+                            <Markdown
+                              source={knowledge.q}
+                              data-testid="app-detail-conversation-logs-knowledge-select-markdown-4"
+                            />
+                            <Markdown
+                              source={knowledge.a}
+                              data-testid="app-detail-conversation-logs-knowledge-select-markdown-5"
+                            />
                           </Box>
                         </>
                       ) : (
-                        <Box fontSize="xs" sx={popoverMarkdownStyles}>
-                          <Markdown source={knowledge.q} />
+                        <Box
+                          fontSize="xs"
+                          sx={popoverMarkdownStyles}
+                          data-testid="app-detail-conversation-logs-knowledge-select-box-12"
+                        >
+                          <Markdown
+                            source={knowledge.q}
+                            data-testid="app-detail-conversation-logs-knowledge-select-markdown-6"
+                          />
                         </Box>
                       )}
                     </VStack>

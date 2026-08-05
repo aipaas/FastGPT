@@ -19,8 +19,13 @@ const FileModeSelector = ({ onClose }: { onClose: () => void }) => {
       iconSrc="modal/selectSource"
       title={t('common:core.dataset.import.Select source')}
       w={'600px'}
+      data-testid="dataset-detail-import-components-file-source-selector-modal-"
     >
-      <ModalBody px={6} py={4}>
+      <ModalBody
+        px={6}
+        py={4}
+        data-testid="dataset-detail-import-components-file-source-selector-m-2"
+      >
         <LeftRadio
           list={[
             {
@@ -41,9 +46,10 @@ const FileModeSelector = ({ onClose }: { onClose: () => void }) => {
           ]}
           value={value}
           onChange={setValue}
+          data-testid="dataset-detail-import-components-file-source-selector-leftra"
         />
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter data-testid="dataset-detail-import-components-file-source-selector-m-3">
         <Button
           onClick={() =>
             router.replace({
@@ -54,6 +60,7 @@ const FileModeSelector = ({ onClose }: { onClose: () => void }) => {
               }
             })
           }
+          data-testid="dataset-detail-import-components-file-source-selector-btn-1"
         >
           {t('common:Confirm')}
         </Button>

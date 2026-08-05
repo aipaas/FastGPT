@@ -72,7 +72,7 @@ const FastLogin = ({
     authCode(code, token);
   }, [authCode, callbackUrl, code, router, token]);
 
-  return <Loading />;
+  return <Loading data-testid="login-fastlogin-loading-1" />;
 };
 
 export async function getServerSideProps(content: any) {

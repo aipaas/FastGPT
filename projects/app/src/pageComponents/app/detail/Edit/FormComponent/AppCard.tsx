@@ -114,11 +114,32 @@ const AppCard = ({
   return (
     <>
       {/* basic info */}
-      <Box p={'24px'} position={'relative'}>
+      <Box
+        p={'24px'}
+        position={'relative'}
+        data-testid="app-detail-edit-form-component-app-card-box-1"
+      >
         {/* Header: Avatar, Name and Action Icons */}
-        <Flex alignItems={'center'} justifyContent={'space-between'} mb={4}>
-          <Flex alignItems={'center'} flex={1} minW={0} h="32px">
-            <Avatar src={appDetail.avatar} borderRadius={'md'} w={'32px'} h={'32px'} />
+        <Flex
+          alignItems={'center'}
+          justifyContent={'space-between'}
+          mb={4}
+          data-testid="app-detail-edit-form-component-app-card-flex-1"
+        >
+          <Flex
+            alignItems={'center'}
+            flex={1}
+            minW={0}
+            h="32px"
+            data-testid="app-detail-edit-form-component-app-card-flex-2"
+          >
+            <Avatar
+              src={appDetail.avatar}
+              borderRadius={'md'}
+              w={'32px'}
+              h={'32px'}
+              data-testid="app-detail-edit-form-component-app-card-avatar-1"
+            />
             <Box
               ml={3}
               fontWeight={'500'}
@@ -127,44 +148,75 @@ const AppCard = ({
               color={'myGray.550'}
               flex={1}
               noOfLines={1}
+              data-testid="app-detail-edit-form-component-app-card-box-2"
             >
               {appDetail.name}
             </Box>
           </Flex>
 
           {/* Right Action Icons */}
-          <HStack spacing={2} ml={4}>
+          <HStack spacing={2} ml={4} data-testid="app-detail-edit-form-component-app-card-hstack-1">
             {appDetail.permission.hasManagePer && (
-              <MyTooltip label={t('app:app_detail_edit')}>
+              <MyTooltip
+                label={t('app:app_detail_edit')}
+                data-testid="app-detail-edit-form-component-app-card-tooltip-1"
+              >
                 <IconButton
                   variant={'whitePrimary'}
                   size={'mdSquare'}
-                  icon={<MyIcon name={'edit'} w={'16px'} />}
+                  icon={
+                    <MyIcon
+                      name={'edit'}
+                      w={'16px'}
+                      data-testid="app-detail-edit-form-component-app-card-icon-1"
+                    />
+                  }
                   aria-label={'edit'}
                   onClick={onOpenInfoEdit}
+                  data-testid="app-detail-edit-form-component-app-card-open-info-edit-icon-"
                 />
               </MyTooltip>
             )}
-            <MyTooltip label={t('app:app_detail_chat')}>
+            <MyTooltip
+              label={t('app:app_detail_chat')}
+              data-testid="app-detail-edit-form-component-app-card-tooltip-2"
+            >
               <IconButton
                 variant={'whitePrimary'}
                 w="32px"
                 h="32px"
-                icon={<MyIcon name={'core/chat/chatLight'} w={'16px'} />}
+                icon={
+                  <MyIcon
+                    name={'core/chat/chatLight'}
+                    w={'16px'}
+                    data-testid="app-detail-edit-form-component-app-card-icon-2"
+                  />
+                }
                 aria-label={'chat'}
                 onClick={() =>
                   router.push(`/chat?appId=${appId}&pane=${ChatSidebarPaneEnum.RECENTLY_USED_APPS}`)
                 }
+                data-testid="app-detail-edit-form-component-app-card-icon-btn-1"
               />
             </MyTooltip>
             {appDetail.permission.hasManagePer && (
-              <MyTooltip label={t('app:app_detail_permission')}>
+              <MyTooltip
+                label={t('app:app_detail_permission')}
+                data-testid="app-detail-edit-form-component-app-card-tooltip-3"
+              >
                 <IconButton
                   size={['smSquare', 'mdSquare']}
                   variant={'whitePrimary'}
-                  icon={<MyIcon name={'key'} w={'16px'} />}
+                  icon={
+                    <MyIcon
+                      name={'key'}
+                      w={'16px'}
+                      data-testid="app-detail-edit-form-component-app-card-icon-3"
+                    />
+                  }
                   aria-label={'permission'}
                   onClick={() => setEditPerAppId(appDetail._id)}
+                  data-testid="app-detail-edit-form-component-app-card-icon-btn-2"
                 />
               </MyTooltip>
             )}
@@ -175,7 +227,13 @@ const AppCard = ({
                   <IconButton
                     variant={'whitePrimary'}
                     size={'mdSquare'}
-                    icon={<MyIcon name={'more'} w={'16px'} />}
+                    icon={
+                      <MyIcon
+                        name={'more'}
+                        w={'16px'}
+                        data-testid="app-detail-edit-form-component-app-card-icon-4"
+                      />
+                    }
                     aria-label={'more'}
                   />
                 }
@@ -184,7 +242,7 @@ const AppCard = ({
                     children: [
                       {
                         label: (
-                          <Flex>
+                          <Flex data-testid="app-detail-edit-form-component-app-card-flex-3">
                             <ExportConfigPopover
                               appName={appDetail.name}
                               appIntro={appDetail.intro}
@@ -192,6 +250,7 @@ const AppCard = ({
                               chatConfig={appDetail.chatConfig}
                               filterSensitiveInfo={filterSensitiveInfo}
                               onFilterSensitiveInfoChange={setFilterSensitiveInfo}
+                              data-testid="app-detail-edit-form-component-app-card-exportconfigpopover-"
                             />
                           </Flex>
                         )
@@ -226,11 +285,17 @@ const AppCard = ({
           fontSize={'12px'}
           lineHeight={'16px'}
           height={'32px'}
+          data-testid="app-detail-edit-form-component-app-card-box-3"
         >
           {appDetail.intro || t('common:core.app.tip.Add a intro to app')}
         </Box>
       </Box>
-      {TeamTagsSet && <TagsEditModal onClose={() => setTeamTagsSet(undefined)} />}
+      {TeamTagsSet && (
+        <TagsEditModal
+          onClose={() => setTeamTagsSet(undefined)}
+          data-testid="app-detail-edit-form-component-app-card-tagseditmodal-modal-"
+        />
+      )}
       {!!editPerApp && (
         <ConfigPerModal
           {...(editPerApp.permission.isOwner && {
@@ -269,25 +334,55 @@ const AppCard = ({
             refreshDeps: [editPerApp.inheritPermission]
           }}
           onClose={() => setEditPerAppId(undefined)}
+          data-testid="app-detail-edit-form-component-app-card-configpermodal-modal"
         />
       )}
       {transitionCreateNew !== undefined && (
-        <MyModal isOpen title={t('app:transition_to_workflow')} iconSrc="core/app/type/workflow">
-          <ModalBody>
-            <Box mb={3}>{t('app:transition_to_workflow_create_new_tip')}</Box>
-            <HStack cursor={'pointer'} onClick={() => setTransitionCreateNew((state) => !state)}>
+        <MyModal
+          isOpen
+          title={t('app:transition_to_workflow')}
+          iconSrc="core/app/type/workflow"
+          data-testid="app-detail-edit-form-component-app-card-modal-1"
+        >
+          <ModalBody data-testid="app-detail-edit-form-component-app-card-modal-body-1">
+            <Box mb={3} data-testid="app-detail-edit-form-component-app-card-box-4">
+              {t('app:transition_to_workflow_create_new_tip')}
+            </Box>
+            <HStack
+              cursor={'pointer'}
+              onClick={() => setTransitionCreateNew((state) => !state)}
+              data-testid="app-detail-edit-form-component-app-card-hstack-2"
+            >
               <Checkbox
                 isChecked={transitionCreateNew}
-                icon={<MyIcon name={'common/check'} w={'12px'} />}
+                icon={
+                  <MyIcon
+                    name={'common/check'}
+                    w={'12px'}
+                    data-testid="app-detail-edit-form-component-app-card-icon-5"
+                  />
+                }
               />
-              <Box>{t('app:transition_to_workflow_create_new_placeholder')}</Box>
+              <Box data-testid="app-detail-edit-form-component-app-card-box-5">
+                {t('app:transition_to_workflow_create_new_placeholder')}
+              </Box>
             </HStack>
           </ModalBody>
-          <ModalFooter>
-            <Button variant={'whiteBase'} onClick={() => setTransitionCreateNew(undefined)} mr={3}>
+          <ModalFooter data-testid="app-detail-edit-form-component-app-card-modal-footer-1">
+            <Button
+              variant={'whiteBase'}
+              onClick={() => setTransitionCreateNew(undefined)}
+              mr={3}
+              data-testid="app-detail-edit-form-component-app-card-btn-1"
+            >
               {t('common:Close')}
             </Button>
-            <Button variant={'dangerFill'} isLoading={transiting} onClick={() => onTransition()}>
+            <Button
+              variant={'dangerFill'}
+              isLoading={transiting}
+              onClick={() => onTransition()}
+              data-testid="app-detail-edit-form-component-app-card-btn-2"
+            >
               {t('common:Confirm')}
             </Button>
           </ModalFooter>

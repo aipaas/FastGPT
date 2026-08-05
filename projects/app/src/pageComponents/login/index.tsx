@@ -59,13 +59,27 @@ const CookiesModal = () => {
   }
 
   return (
-    <Drawer placement="bottom" size={'xs'} isOpen={isOpen} onClose={handleClose}>
-      <DrawerOverlay backgroundColor={'rgba(0,0,0,0.2)'} />
-      <DrawerContent py={'1.75rem'} px={'3rem'}>
-        <DrawerCloseButton size={'sm'} />
-        <Flex align={'center'} justify={'space-between'}>
-          <Box>
-            <Box color={'myGray.900'} fontWeight={'500'} fontSize={'1rem'}>
+    <Drawer
+      placement="bottom"
+      size={'xs'}
+      isOpen={isOpen}
+      onClose={handleClose}
+      data-testid="login-index-drawer-drawer-1-2"
+    >
+      <DrawerOverlay
+        backgroundColor={'rgba(0,0,0,0.2)'}
+        data-testid="login-index-draweroverlay-drawer-1-2"
+      />
+      <DrawerContent py={'1.75rem'} px={'3rem'} data-testid="login-index-drawercontent-drawer-1-2">
+        <DrawerCloseButton size={'sm'} data-testid="login-index-drawerclosebutton-drawer-1-2" />
+        <Flex align={'center'} justify={'space-between'} data-testid="login-index-flex-1-2">
+          <Box data-testid="login-index-box-1-2">
+            <Box
+              color={'myGray.900'}
+              fontWeight={'500'}
+              fontSize={'1rem'}
+              data-testid="login-index-box-2-2"
+            >
               {t('login:cookies_tip')}
             </Box>
             <Box
@@ -76,11 +90,12 @@ const CookiesModal = () => {
               cursor={'pointer'}
               w={'fit-content'}
               onClick={() => window.open(getDocPath('/docs/introduction/cloud/privacy/'), '_blank')}
+              data-testid="login-index-box-3-2"
             >
               {t('login:privacy_policy')}
             </Box>
           </Box>
-          <Button ml={'0.75rem'} onClick={handleAgree}>
+          <Button ml={'0.75rem'} onClick={handleAgree} data-testid="login-index-agree-btn-2">
             {t('login:agree')}
           </Button>
         </Flex>
@@ -148,13 +163,27 @@ const ChineseRedirectModal = () => {
   }
 
   return (
-    <Drawer placement="bottom" size={'xs'} isOpen={isOpen} onClose={handleClose}>
-      <DrawerOverlay backgroundColor={'rgba(0,0,0,0.2)'} />
-      <DrawerContent py={'1.75rem'} px={'3rem'}>
-        <DrawerCloseButton size={'sm'} />
-        <Flex align={'center'} justify={'space-between'}>
-          <Box>
-            <Box color={'myGray.900'} fontWeight={'500'} fontSize={'1rem'}>
+    <Drawer
+      placement="bottom"
+      size={'xs'}
+      isOpen={isOpen}
+      onClose={handleClose}
+      data-testid="login-index-drawer-drawer-2-2"
+    >
+      <DrawerOverlay
+        backgroundColor={'rgba(0,0,0,0.2)'}
+        data-testid="login-index-draweroverlay-drawer-2-2"
+      />
+      <DrawerContent py={'1.75rem'} px={'3rem'} data-testid="login-index-drawercontent-drawer-2-2">
+        <DrawerCloseButton size={'sm'} data-testid="login-index-drawerclosebutton-drawer-2-2" />
+        <Flex align={'center'} justify={'space-between'} data-testid="login-index-flex-2-2">
+          <Box data-testid="login-index-box-4-2">
+            <Box
+              color={'myGray.900'}
+              fontWeight={'500'}
+              fontSize={'1rem'}
+              data-testid="login-index-box-5-2"
+            >
               {t('login:Chinese_ip_tip')}
             </Box>
             <Box
@@ -165,11 +194,12 @@ const ChineseRedirectModal = () => {
               cursor={'pointer'}
               w={'fit-content'}
               onClick={handleNoRemind}
+              data-testid="login-index-box-6-2"
             >
               {t('login:no_remind')}
             </Box>
           </Box>
-          <Button ml={'0.75rem'} onClick={handleRedirect}>
+          <Button ml={'0.75rem'} onClick={handleRedirect} data-testid="login-index-redirect-btn-2">
             {t('login:redirect')}
           </Button>
         </Flex>
@@ -223,7 +253,14 @@ export const LoginContainer = ({
     const Component = TypeMap[pageType];
     if (!Component) return null;
 
-    return <Component setPageType={setPageType} loginSuccess={loginSuccess} teamId={teamId} />;
+    return (
+      <Component
+        setPageType={setPageType}
+        loginSuccess={loginSuccess}
+        teamId={teamId}
+        data-testid="login-index-component-el-1-2"
+      />
+    );
   }, [pageType, loginSuccess]);
 
   return (
@@ -232,6 +269,7 @@ export const LoginContainer = ({
       {feConfigs.googleClientVerKey && (
         <Script
           src={`https://www.recaptcha.net/recaptcha/api.js?render=${feConfigs.googleClientVerKey}`}
+          data-testid="login-index-script-el-1-2"
         />
       )}
 
@@ -241,10 +279,15 @@ export const LoginContainer = ({
         w="full"
         flex={'1 0 0'}
         flexDirection={'column'}
+        data-testid="login-index-flex-3-2"
       >
         {/* main content area */}
-        <Box w={['100%', '380px']} flex={['', '1 0 0']}>
-          {pageType && DynamicComponent ? DynamicComponent : <Loading fixed={false} />}
+        <Box w={['100%', '380px']} flex={['', '1 0 0']} data-testid="login-index-box-7-2">
+          {pageType && DynamicComponent ? (
+            DynamicComponent
+          ) : (
+            <Loading fixed={false} data-testid="login-index-loading-1-2" />
+          )}
         </Box>
 
         {/* custom content */}
@@ -260,17 +303,23 @@ export const LoginContainer = ({
             cursor={'pointer'}
             textAlign={'center'}
             onClick={() => setShowCommunityModal(true)}
+            data-testid="login-index-box-8-2"
           >
             {t('common:support.user.login.can_not_login')}
           </Box>
         )}
       </Flex>
 
-      <CookiesModal />
-      <ChineseRedirectModal />
+      <CookiesModal data-testid="login-index-cookiesmodal-modal-1" />
+      <ChineseRedirectModal data-testid="login-index-chineseredirectmodal-modal-1" />
 
       {/* Community modal */}
-      {showCommunityModal && <CommunityModal onClose={() => setShowCommunityModal(false)} />}
+      {showCommunityModal && (
+        <CommunityModal
+          onClose={() => setShowCommunityModal(false)}
+          data-testid="login-index-communitymodal-modal-1-2"
+        />
+      )}
     </>
   );
 };

@@ -166,16 +166,30 @@ const FileTree = ({
           align="center"
           fontSize="12px"
           color={'myGray.600'}
+          data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-22"
         >
-          <Flex justify="center" align="center" w="16px" h="16px">
+          <Flex
+            justify="center"
+            align="center"
+            w="16px"
+            h="16px"
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-23"
+          >
             {shouldShowArrow ? (
               isLoading ? (
-                <Spinner size="xs" color="primary.400" w="12px" h="12px" />
+                <Spinner
+                  size="xs"
+                  color="primary.400"
+                  w="12px"
+                  h="12px"
+                  data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-24"
+                />
               ) : (
                 <MyIcon
                   name={isExpanded ? 'core/chat/chevronDown' : 'core/chat/chevronRight'}
                   w="16px"
                   color="myGray.500"
+                  data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-25"
                 />
               )
             ) : null}
@@ -186,6 +200,7 @@ const FileTree = ({
             name={node.type === 'directory' ? 'common/folderFill' : getIconByFilename(node.name)}
             w="16px"
             color={node.type === 'directory' ? '#EF7623' : 'myGray.600'}
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-26"
           />
           <EllipsisTooltip
             label={node.name}
@@ -194,6 +209,7 @@ const FileTree = ({
             fontWeight={isActive ? '600' : '400'}
             letterSpacing="0.5px"
             fontSize="12px"
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-27"
           />
           {canWrite && (
             <IconButton
@@ -202,12 +218,20 @@ const FileTree = ({
               variant="ghost"
               aria-label="More"
               visibility="hidden"
-              icon={<MyIcon name={'more' as any} w={'12px'} color={'myGray.500'} />}
+              icon={
+                <MyIcon
+                  name={'more' as any}
+                  w={'12px'}
+                  color={'myGray.500'}
+                  data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-28"
+                />
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 const rect = e.currentTarget.getBoundingClientRect();
                 setContextMenu({ x: rect.right, y: rect.bottom, node });
               }}
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-29"
             />
           )}
         </Flex>
@@ -227,11 +251,30 @@ const FileTree = ({
       borderColor="myGray.200"
       display="flex"
       flexDirection="column"
+      data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-30"
     >
-      <Flex p={3} pb={2} align="center" gap="4px">
-        <InputGroup size="sm" flex={1}>
-          <InputLeftElement h="24px">
-            <MyIcon name="common/searchLight" w="12px" color="myGray.500" />
+      <Flex
+        p={3}
+        pb={2}
+        align="center"
+        gap="4px"
+        data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-31"
+      >
+        <InputGroup
+          size="sm"
+          flex={1}
+          data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-32"
+        >
+          <InputLeftElement
+            h="24px"
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-33"
+          >
+            <MyIcon
+              name="common/searchLight"
+              w="12px"
+              color="myGray.500"
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-34"
+            />
           </InputLeftElement>
           <Input
             placeholder={t('skill:editor_search_files')}
@@ -243,15 +286,27 @@ const FileTree = ({
             borderRadius="6px"
             borderColor="myGray.200"
             _placeholder={{ color: 'myGray.500' }}
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-35"
           />
         </InputGroup>
         {canWrite && (
-          <Popover placement="bottom-end" isLazy>
-            <PopoverTrigger>
+          <Popover
+            placement="bottom-end"
+            isLazy
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-36"
+          >
+            <PopoverTrigger data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-37">
               <IconButton
                 size={'xsSquare'}
                 variant={'whitePrimary'}
-                icon={<MyIcon name={'common/add2' as any} w={'12px'} color={'myGray.500'} />}
+                icon={
+                  <MyIcon
+                    name={'common/add2' as any}
+                    w={'12px'}
+                    color={'myGray.500'}
+                    data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-38"
+                  />
+                }
                 aria-label={''}
               />
             </PopoverTrigger>
@@ -263,29 +318,44 @@ const FileTree = ({
               p={1}
               border="none"
               _focus={{ outline: 'none' }}
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-39"
             >
               <ContextMenuItem
                 icon="common/addLight"
                 label={t('skill:editor_new_file')}
                 onClick={() => onCreateFile?.('')}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-40"
               />
               <ContextMenuItem
                 icon="common/folderFill"
                 label={t('skill:editor_new_folder')}
                 onClick={() => onCreateFolder?.('')}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-41"
               />
               <ContextMenuItem
                 icon="file/uploadFile"
                 label={t('skill:editor_upload')}
                 onClick={handleUploadClick}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-42"
               />
             </PopoverContent>
           </Popover>
         )}
       </Flex>
 
-      <Box flex={1} overflowY="auto" overflowX="hidden" px={2}>
-        <VStack align="stretch" spacing="0" pb={2}>
+      <Box
+        flex={1}
+        overflowY="auto"
+        overflowX="hidden"
+        px={2}
+        data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-43"
+      >
+        <VStack
+          align="stretch"
+          spacing="0"
+          pb={2}
+          data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-44"
+        >
           {filteredTree.map(renderTreeNode)}
         </VStack>
       </Box>
@@ -319,6 +389,7 @@ const FileTree = ({
           minW="140px"
           zIndex={1500}
           onClick={(e) => e.stopPropagation()}
+          data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-45"
         >
           {contextMenu.node.type === 'directory' ? (
             <>
@@ -326,28 +397,37 @@ const FileTree = ({
                 icon="common/addLight"
                 label={t('skill:editor_new_file')}
                 onClick={() => handleContextMenuAction('newFile', contextMenu.node)}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-46"
               />
               <ContextMenuItem
                 icon="common/folderFill"
                 label={t('skill:editor_new_folder')}
                 onClick={() => handleContextMenuAction('newFolder', contextMenu.node)}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-47"
               />
               <ContextMenuItem
                 icon="file/uploadFile"
                 label={t('skill:editor_upload')}
                 onClick={() => handleContextMenuAction('upload', contextMenu.node)}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-48"
               />
-              <MyDivider h="1.5px" my={1} />
+              <MyDivider
+                h="1.5px"
+                my={1}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-49"
+              />
               <ContextMenuItem
                 icon="edit"
                 label={t('skill:editor_rename')}
                 onClick={() => handleContextMenuAction('rename', contextMenu.node)}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-50"
               />
               <ContextMenuItem
                 icon="delete"
                 label={t('skill:editor_delete')}
                 type="danger"
                 onClick={() => handleContextMenuAction('delete', contextMenu.node)}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-51"
               />
             </>
           ) : (
@@ -356,12 +436,14 @@ const FileTree = ({
                 icon="edit"
                 label={t('skill:editor_rename')}
                 onClick={() => handleContextMenuAction('rename', contextMenu.node)}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-52"
               />
               <ContextMenuItem
                 icon="delete"
                 label={t('skill:editor_delete')}
                 type="danger"
                 onClick={() => handleContextMenuAction('delete', contextMenu.node)}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-53"
               />
             </>
           )}
@@ -391,9 +473,15 @@ const ContextMenuItem = ({ icon, label, onClick, type = 'default' }: ContextMenu
       color={isDanger ? 'red.600' : 'myGray.600'}
       _hover={isDanger ? { bg: 'red.1' } : { bg: 'myGray.05', color: 'primary.600' }}
       onClick={onClick}
+      data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-54"
     >
-      <MyIcon name={icon as any} w="14px" mr={2} />
-      <Text>{label}</Text>
+      <MyIcon
+        name={icon as any}
+        w="14px"
+        mr={2}
+        data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-55"
+      />
+      <Text data-testid="dashboard-skill-detail-config-agent-skill-editor-compon-56">{label}</Text>
     </Flex>
   );
 };

@@ -114,9 +114,24 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
       title={t('chat:setting.favourite.add_new_app')}
       iconSrc="/imgs/modal/add.svg"
       isLoading={isFetching}
+      data-testid="chat-chat-setting-favourite-app-setting-add-favourite-app-mo"
     >
-      <Flex h={'100%'} direction="column" flex={1} overflow={'hidden'} minH={0}>
-        <Box flex={1} overflow={'hidden'} minH={0} p={4} pt={4}>
+      <Flex
+        h={'100%'}
+        direction="column"
+        flex={1}
+        overflow={'hidden'}
+        minH={0}
+        data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-2"
+      >
+        <Box
+          flex={1}
+          overflow={'hidden'}
+          minH={0}
+          p={4}
+          pt={4}
+          data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-3"
+        >
           <Grid
             w="100%"
             color={'myGray.900'}
@@ -128,24 +143,47 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
             h={'100%'}
             overflow={'hidden'}
             minH={0}
+            data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-4"
           >
             <GridItem
               borderRight={['none', '1px solid']}
               borderBottom={['1px solid', 'none']}
               sx={{ borderColor: 'myGray.200 !important' }}
               minH={0}
+              data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-5"
             >
-              <Flex h="100%" direction="column" minH={0} py={4} overflow="hidden">
-                <Box mb={2} px={4}>
+              <Flex
+                h="100%"
+                direction="column"
+                minH={0}
+                py={4}
+                overflow="hidden"
+                data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-6"
+              >
+                <Box
+                  mb={2}
+                  px={4}
+                  data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-7"
+                >
                   <SearchInput
                     placeholder={t('chat:setting.favourite.search_placeholder')}
                     value={searchAppNameValue}
                     onChange={(e) => setValue('name', e.target.value)}
                     size="md"
+                    data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-8"
                   />
                 </Box>
 
-                <Box mb={2} py={1} px={4} fontSize="sm" minH={8} display="flex" alignItems="center">
+                <Box
+                  mb={2}
+                  py={1}
+                  px={4}
+                  fontSize="sm"
+                  minH={8}
+                  display="flex"
+                  alignItems="center"
+                  data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-9"
+                >
                   {searchAppNameValue && (
                     <Box
                       w="100%"
@@ -154,12 +192,17 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
                       alignItems="center"
                       fontSize="sm"
                       color="myGray.500"
+                      data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-10"
                     >
                       {t('chat:search_results')}
                     </Box>
                   )}
                   {!searchAppNameValue && paths.length === 0 && (
-                    <Flex flex={1} alignItems="center">
+                    <Flex
+                      flex={1}
+                      alignItems="center"
+                      data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-11"
+                    >
                       <Box
                         fontSize={['xs', 'sm']}
                         py={0.5}
@@ -172,10 +215,17 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
                         cursor="pointer"
                         _hover={{ bg: 'myGray.100' }}
                         onClick={() => setParentId('')}
+                        data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-12"
                       >
                         {t('common:root_folder')}
                       </Box>
-                      <MyIcon name="common/line" color="myGray.500" mx={1} w="5px" />
+                      <MyIcon
+                        name="common/line"
+                        color="myGray.500"
+                        mx={1}
+                        w="5px"
+                        data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-13"
+                      />
                     </Flex>
                   )}
                   {!searchAppNameValue && paths.length > 0 && (
@@ -183,6 +233,7 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
                       paths={paths.map((p) => ({ parentId: p.parentId, parentName: p.parentName }))}
                       FirstPathDom={t('common:root_folder')}
                       onClick={(e) => setParentId(e)}
+                      data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-14"
                     />
                   )}
                 </Box>
@@ -195,12 +246,20 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
                   overflowY="auto"
                   h={0}
                   minH={0}
+                  data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-15"
                 >
                   {availableApps.length === 0 && !isFetching && (
-                    <EmptyTip text={t('common:folder.empty')} />
+                    <EmptyTip
+                      text={t('common:folder.empty')}
+                      data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-16"
+                    />
                   )}
                   {availableApps.map((item: App) => (
-                    <Box key={item._id} userSelect={'none'}>
+                    <Box
+                      key={item._id}
+                      userSelect={'none'}
+                      data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-17"
+                    >
                       <Flex
                         align="center"
                         pr={2}
@@ -217,8 +276,13 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
                             handleCheck({ id: item._id, name: item.name, avatar: item.avatar });
                           }
                         }}
+                        data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-18"
                       >
-                        <Box w={'5'} onClick={(e) => e.stopPropagation()}>
+                        <Box
+                          w={'5'}
+                          onClick={(e) => e.stopPropagation()}
+                          data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-19"
+                        >
                           {item.type !== AppTypeEnum.folder && (
                             <Checkbox
                               isChecked={selectedApps.some((app) => app.id === item._id)}
@@ -227,24 +291,55 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
                               }
                               colorScheme="blue"
                               size="sm"
+                              data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-20"
                             />
                           )}
                         </Box>
 
-                        <Avatar src={item.avatar} w={7} h={7} borderRadius="sm" ml={3} mr={2.5} />
+                        <Avatar
+                          src={item.avatar}
+                          w={7}
+                          h={7}
+                          borderRadius="sm"
+                          ml={3}
+                          mr={2.5}
+                          data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-21"
+                        />
 
-                        <Box flex={1} minW={0}>
-                          <Box fontSize="sm" color={'myGray.900'} lineHeight={1}>
+                        <Box
+                          flex={1}
+                          minW={0}
+                          data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-22"
+                        >
+                          <Box
+                            fontSize="sm"
+                            color={'myGray.900'}
+                            lineHeight={1}
+                            data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-23"
+                          >
                             {item.name}
                           </Box>
-                          <Box fontSize="xs" color="myGray.500">
+                          <Box
+                            fontSize="xs"
+                            color="myGray.500"
+                            data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-24"
+                          >
                             {item.type === AppTypeEnum.folder ? t('common:Folder') : ''}
                           </Box>
                         </Box>
 
                         {item.type === AppTypeEnum.folder && (
-                          <Box mr={10}>
-                            <ChevronRightIcon w={5} h={5} color="myGray.500" strokeWidth="1px" />
+                          <Box
+                            mr={10}
+                            data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-25"
+                          >
+                            <ChevronRightIcon
+                              w={5}
+                              h={5}
+                              color="myGray.500"
+                              strokeWidth="1px"
+                              data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-26"
+                            />
                           </Box>
                         )}
                       </Flex>
@@ -254,32 +349,80 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
               </Flex>
             </GridItem>
 
-            <GridItem minH={0}>
-              <VStack spacing={2} alignItems="stretch">
-                <Box mb={3} px={4} pt={4} fontSize="sm" color="myGray.600">
+            <GridItem
+              minH={0}
+              data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-27"
+            >
+              <VStack
+                spacing={2}
+                alignItems="stretch"
+                data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-28"
+              >
+                <Box
+                  mb={3}
+                  px={4}
+                  pt={4}
+                  fontSize="sm"
+                  color="myGray.600"
+                  data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-29"
+                >
                   {t('chat:setting.favourite.selected_list', {
                     num: selectedApps.length
                   })}
                 </Box>
 
-                <VStack align="stretch" spacing={1} flex={1} px={4} overflowY="auto" h={0} minH={0}>
+                <VStack
+                  align="stretch"
+                  spacing={1}
+                  flex={1}
+                  px={4}
+                  overflowY="auto"
+                  h={0}
+                  minH={0}
+                  data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-30"
+                >
                   {selectedApps.length === 0 && !isFetching && (
-                    <EmptyTip text={t('chat:setting.home.no_selected_app')} />
+                    <EmptyTip
+                      text={t('chat:setting.home.no_selected_app')}
+                      data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-31"
+                    />
                   )}
                   <VStack
                     spacing={0}
                     alignItems="stretch"
                     maxH={['50vh', '400px']}
                     overflowY="auto"
+                    data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-32"
                   >
                     {selectedApps.map((app) => {
                       return (
-                        <Flex key={app.id} alignItems="center" p={2} borderRadius="md" gap={2}>
-                          <Avatar src={app.avatar} borderRadius={'sm'} w="6" />
-                          <Box flex={1} className="textEllipsis" userSelect="none">
+                        <Flex
+                          key={app.id}
+                          alignItems="center"
+                          p={2}
+                          borderRadius="md"
+                          gap={2}
+                          data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-33"
+                        >
+                          <Avatar
+                            src={app.avatar}
+                            borderRadius={'sm'}
+                            w="6"
+                            data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-34"
+                          />
+                          <Box
+                            flex={1}
+                            className="textEllipsis"
+                            userSelect="none"
+                            data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-35"
+                          >
                             {app.name}
                           </Box>
-                          <Box color="myGray.400" fontSize="xs">
+                          <Box
+                            color="myGray.400"
+                            fontSize="xs"
+                            data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-36"
+                          >
                             <MyIcon
                               name="common/closeLight"
                               w="16px"
@@ -287,6 +430,7 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
                               cursor="pointer"
                               _hover={{ color: 'red.500' }}
                               onClick={() => handleCheck(app)}
+                              data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-37"
                             />
                           </Box>
                         </Flex>
@@ -299,11 +443,27 @@ const AddFavouriteAppModal = ({ onClose, onRefresh }: Props) => {
           </Grid>
         </Box>
 
-        <HStack spacing={2} alignSelf="flex-end" px={4} pb={4}>
-          <Button variant="whitePrimary" isDisabled={isUpdating} onClick={onClose}>
+        <HStack
+          spacing={2}
+          alignSelf="flex-end"
+          px={4}
+          pb={4}
+          data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-38"
+        >
+          <Button
+            variant="whitePrimary"
+            isDisabled={isUpdating}
+            onClick={onClose}
+            data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-39"
+          >
             {t('chat:setting.favourite.cancel_button')}
           </Button>
-          <Button variant="primary" isLoading={isUpdating} onClick={updateFavourites}>
+          <Button
+            variant="primary"
+            isLoading={isUpdating}
+            onClick={updateFavourites}
+            data-testid="chat-chat-setting-favourite-app-setting-add-favourite-a-40"
+          >
             {t('chat:setting.favourite.confirm_button')}
           </Button>
         </HStack>

@@ -166,10 +166,15 @@ const Standard = ({
 
   return (
     <>
-      <Flex flexDirection={'column'} alignItems={'center'} position={'relative'}>
+      <Flex
+        flexDirection={'column'}
+        alignItems={'center'}
+        position={'relative'}
+        data-testid="price-standard-flex-1"
+      >
         {!isWecomTeam && (
-          <Flex>
-            <Box>
+          <Flex data-testid="price-standard-flex-2">
+            <Box data-testid="price-standard-box-1">
               <Box
                 textAlign={'right'}
                 color="#DC7E03"
@@ -182,6 +187,7 @@ const Standard = ({
                 textTransform={'lowercase'}
                 mb={2}
                 mr={'-2'}
+                data-testid="price-standard-box-2"
               >
                 {t('common:pay_year_tip')}
               </Box>
@@ -193,7 +199,7 @@ const Standard = ({
                   },
                   {
                     label: (
-                      <Box whiteSpace={'nowrap'}>
+                      <Box whiteSpace={'nowrap'} data-testid="price-standard-box-3">
                         {t('common:support.wallet.subscription.mode.Year')}
                       </Box>
                     ),
@@ -204,7 +210,12 @@ const Standard = ({
                 onChange={(e) => setSelectSubMode(e as `${SubModeEnum}`)}
               />
             </Box>
-            <MyIcon name={'price/pricearrow'} mt={'10px'} ml={'6px'} />
+            <MyIcon
+              name={'price/pricearrow'}
+              mt={'10px'}
+              ml={'6px'}
+              data-testid="price-standard-icon-1"
+            />
           </Flex>
         )}
 
@@ -216,6 +227,7 @@ const Standard = ({
           w={'100%'}
           maxW={'1440px'}
           minH={'550px'}
+          data-testid="price-standard-grid-1"
         >
           {standardSubList.map((item) => {
             const isCurrentPlan = item.level === myStandardPlan?.currentSubLevel;
@@ -253,6 +265,7 @@ const Standard = ({
                   : {
                       borderColor: 'myGray.150'
                     })}
+                data-testid="price-standard-box-4"
               >
                 {hasActivityExpiration &&
                   (item.level === StandardSubLevelEnum.basic ||
@@ -268,6 +281,7 @@ const Standard = ({
                         bgSize={'contain'}
                         bgRepeat={'no-repeat'}
                         zIndex={0}
+                        data-testid="price-standard-box-5"
                       />
                       <Box
                         position={'absolute'}
@@ -279,6 +293,7 @@ const Standard = ({
                         bgSize={'contain'}
                         bgRepeat={'no-repeat'}
                         zIndex={0}
+                        data-testid="price-standard-box-6"
                       />
                       <Box
                         position={'absolute'}
@@ -290,6 +305,7 @@ const Standard = ({
                         bgSize={'contain'}
                         bgRepeat={'no-repeat'}
                         zIndex={0}
+                        data-testid="price-standard-box-7"
                       />
                     </>
                   )}
@@ -308,12 +324,14 @@ const Standard = ({
                       display={'flex'}
                       alignItems={'center'}
                       justifyContent={'center'}
+                      data-testid="price-standard-box-8"
                     >
                       <Box
                         fontSize={'12px'}
                         fontWeight={'500'}
                         color={'#E45F5F'}
                         textAlign={'center'}
+                        data-testid="price-standard-box-9"
                       >
                         {activityExpirationTime}
                       </Box>
@@ -331,6 +349,7 @@ const Standard = ({
                     bg={'blue.200'}
                     fontWeight={'500'}
                     borderLeftRadius={'sm'}
+                    data-testid="price-standard-box-10"
                   >
                     {t('common:is_using')}
                   </Box>
@@ -340,18 +359,20 @@ const Standard = ({
                   fontWeight={'500'}
                   color={'myGray.900'}
                   mt={hasActivityExpiration ? 2 : 0}
+                  data-testid="price-standard-box-11"
                 >
                   {isWecomTeam && item.level === StandardSubLevelEnum.free
                     ? t('common:support.wallet.subscription.standardSubLevel.trial')
                     : t(item.label as any)}
                 </Box>
-                <Flex alignItems={'center'}>
+                <Flex alignItems={'center'} data-testid="price-standard-flex-3">
                   {item.level === StandardSubLevelEnum.custom ? (
                     <Box
                       fontSize={['32px', '36px']}
                       py={1.5}
                       fontWeight={'bold'}
                       color={'myGray.900'}
+                      data-testid="price-standard-box-12"
                     >
                       {t('common:custom_plan_price')}
                     </Box>
@@ -363,6 +384,7 @@ const Standard = ({
                       zIndex={10}
                       pr={8}
                       bgGradient={'linear(to-r, #fff 90%, transparent)'}
+                      data-testid="price-standard-box-13"
                     >
                       <Flex
                         fontSize={['32px', '42px']}
@@ -370,6 +392,7 @@ const Standard = ({
                         color={'myGray.900'}
                         alignItems={'end'}
                         gap={1}
+                        data-testid="price-standard-flex-4"
                       >
                         ￥
                         {matchedCoupon?.discount && item.price > 0
@@ -384,6 +407,7 @@ const Standard = ({
                             fontSize={'18px'}
                             fontWeight={'500'}
                             whiteSpace={'nowrap'}
+                            data-testid="price-standard-box-14"
                           >
                             {t('common:support.wallet.subscription.per_year')}
                           </Box>
@@ -395,6 +419,7 @@ const Standard = ({
                             fontSize={'18px'}
                             fontWeight={'500'}
                             whiteSpace={'nowrap'}
+                            data-testid="price-standard-box-15"
                           >
                             {t('common:discount_fold', {
                               rate: (matchedCoupon.discount * 10).toFixed(0)
@@ -405,7 +430,12 @@ const Standard = ({
                     </Box>
                   )}
                 </Flex>
-                <Box color={'myGray.500'} minH={'40px'} fontSize={'xs'}>
+                <Box
+                  color={'myGray.500'}
+                  minH={'40px'}
+                  fontSize={'xs'}
+                  data-testid="price-standard-box-16"
+                >
                   {isWecomTeam && item.level === StandardSubLevelEnum.free
                     ? t('common:support.wallet.subscription.standardSubLevel.trial_desc')
                     : t(item.desc as any, { title: feConfigs?.systemTitle })}
@@ -430,6 +460,7 @@ const Standard = ({
                         w={'100%'}
                         isDisabled
                         variant={'whiteBase'}
+                        data-testid="price-standard-button-el-1"
                       >
                         {t('common:free')}
                       </Button>
@@ -448,6 +479,7 @@ const Standard = ({
                             window.open(item.customFormUrl, '_blank');
                           }
                         }}
+                        data-testid="price-standard-btn-1"
                       >
                         {t('common:contact_business')}
                       </Button>
@@ -498,6 +530,7 @@ const Standard = ({
                             discountCouponId: matchedCoupon?._id
                           });
                         }}
+                        data-testid="price-standard-btn-2"
                       >
                         {t('user:bill.renew_plan')}
                       </Button>
@@ -521,6 +554,7 @@ const Standard = ({
                             discountCouponId: matchedCoupon?._id
                           });
                         }}
+                        data-testid="price-standard-btn-3"
                       >
                         {t('common:support.wallet.subscription.Upgrade plan')}
                       </Button>
@@ -539,6 +573,7 @@ const Standard = ({
                         _hover={{}}
                         _active={{}}
                         cursor={'not-allowed'}
+                        data-testid="price-standard-button-el-2"
                       >
                         {t('user:bill.buy_plan')}
                       </Button>
@@ -570,6 +605,7 @@ const Standard = ({
                           discountCouponId: matchedCoupon?._id
                         });
                       }}
+                      data-testid="price-standard-btn-4"
                     >
                       {t('user:bill.buy_plan')}
                     </Button>
@@ -578,26 +614,62 @@ const Standard = ({
 
                 {/* function list */}
                 {item.level === StandardSubLevelEnum.custom ? (
-                  <Grid gap={4} fontSize={'sm'}>
-                    <Flex alignItems={'center'}>
-                      <MyIcon name={'price/right'} w={'16px'} mr={3} color={'primary.600'} />
-                      <Box color={'myGray.600'}>{t('common:custom_plan_feature_1')}</Box>
+                  <Grid gap={4} fontSize={'sm'} data-testid="price-standard-grid-2">
+                    <Flex alignItems={'center'} data-testid="price-standard-flex-5">
+                      <MyIcon
+                        name={'price/right'}
+                        w={'16px'}
+                        mr={3}
+                        color={'primary.600'}
+                        data-testid="price-standard-icon-2"
+                      />
+                      <Box color={'myGray.600'} data-testid="price-standard-box-17">
+                        {t('common:custom_plan_feature_1')}
+                      </Box>
                     </Flex>
-                    <Flex alignItems={'center'}>
-                      <MyIcon name={'price/right'} w={'16px'} mr={3} color={'primary.600'} />
-                      <Box color={'myGray.600'}>{t('common:custom_plan_feature_2')}</Box>
+                    <Flex alignItems={'center'} data-testid="price-standard-flex-6">
+                      <MyIcon
+                        name={'price/right'}
+                        w={'16px'}
+                        mr={3}
+                        color={'primary.600'}
+                        data-testid="price-standard-icon-3"
+                      />
+                      <Box color={'myGray.600'} data-testid="price-standard-box-18">
+                        {t('common:custom_plan_feature_2')}
+                      </Box>
                     </Flex>
-                    <Flex alignItems={'center'}>
-                      <MyIcon name={'price/right'} w={'16px'} mr={3} color={'primary.600'} />
-                      <Box color={'myGray.600'}>{t('common:custom_plan_feature_3')}</Box>
+                    <Flex alignItems={'center'} data-testid="price-standard-flex-7">
+                      <MyIcon
+                        name={'price/right'}
+                        w={'16px'}
+                        mr={3}
+                        color={'primary.600'}
+                        data-testid="price-standard-icon-4"
+                      />
+                      <Box color={'myGray.600'} data-testid="price-standard-box-19">
+                        {t('common:custom_plan_feature_3')}
+                      </Box>
                     </Flex>
-                    <Flex alignItems={'center'}>
-                      <MyIcon name={'price/right'} w={'16px'} mr={3} color={'primary.600'} />
-                      <Box color={'myGray.600'}>{t('common:custom_plan_feature_4')}</Box>
+                    <Flex alignItems={'center'} data-testid="price-standard-flex-8">
+                      <MyIcon
+                        name={'price/right'}
+                        w={'16px'}
+                        mr={3}
+                        color={'primary.600'}
+                        data-testid="price-standard-icon-5"
+                      />
+                      <Box color={'myGray.600'} data-testid="price-standard-box-20">
+                        {t('common:custom_plan_feature_4')}
+                      </Box>
                     </Flex>
                   </Grid>
                 ) : (
-                  <StandardPlanContentList level={item.level} mode={selectSubMode} />
+                  <StandardPlanContentList
+                    level={item.level}
+                    mode={selectSubMode}
+                    data-testid="price-standard-standardplancontentlist-list-1"
+                  />
                 )}
               </Box>
             );
@@ -614,6 +686,7 @@ const Standard = ({
               await getCoupons();
             }}
             {...qrPayData}
+            data-testid="price-standard-qrcodepaymodal-modal-1"
           />
         )}
       </Flex>
@@ -646,6 +719,7 @@ const RowTabs = ({
       borderColor={'primary.300'}
       bg={'primary.50'}
       gap={'4px'}
+      data-testid="price-standard-box-21"
     >
       {list.map((item) => (
         <Flex
@@ -665,11 +739,16 @@ const RowTabs = ({
                 bg: 'primary.600'
               }
             : {
+                'data-testid': 'price-sub-mode-tab',
                 onClick: () => onChange(item.value)
               })}
         >
-          {item.icon && <MyIcon name={item.icon as any} mr={1} w={'14px'} />}
-          <Box fontWeight={'500'}>{item.label}</Box>
+          {item.icon && (
+            <MyIcon name={item.icon as any} mr={1} w={'14px'} data-testid="price-standard-icon-6" />
+          )}
+          <Box fontWeight={'500'} data-testid="price-standard-box-22">
+            {item.label}
+          </Box>
         </Flex>
       ))}
     </Box>

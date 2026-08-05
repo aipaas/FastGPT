@@ -211,67 +211,152 @@ const Upload = () => {
   );
 
   return (
-    <Box h={'100%'} overflow={'auto'}>
-      <TableContainer>
-        <Table variant={'simple'} fontSize={'sm'} draggable={false}>
-          <Thead draggable={false}>
-            <Tr bg={'myGray.100'} mb={2}>
-              <Th borderLeftRadius={'md'} overflow={'hidden'} borderBottom={'none'} py={4}>
+    <Box
+      h={'100%'}
+      overflow={'auto'}
+      data-testid="dataset-detail-import-common-progress-upload-box-1"
+    >
+      <TableContainer data-testid="dataset-detail-import-common-progress-upload-table-container">
+        <Table
+          variant={'simple'}
+          fontSize={'sm'}
+          draggable={false}
+          data-testid="dataset-detail-import-common-progress-upload-table-1"
+        >
+          <Thead
+            draggable={false}
+            data-testid="dataset-detail-import-common-progress-upload-thead-1"
+          >
+            <Tr
+              bg={'myGray.100'}
+              mb={2}
+              data-testid="dataset-detail-import-common-progress-upload-tr-1"
+            >
+              <Th
+                borderLeftRadius={'md'}
+                overflow={'hidden'}
+                borderBottom={'none'}
+                py={4}
+                data-testid="dataset-detail-import-common-progress-upload-th-1"
+              >
                 {t('common:core.dataset.import.Source name')}
               </Th>
-              <Th borderBottom={'none'} py={4}>
+              <Th
+                borderBottom={'none'}
+                py={4}
+                data-testid="dataset-detail-import-common-progress-upload-th-2"
+              >
                 {t('common:core.dataset.import.Upload status')}
               </Th>
-              <Th borderRightRadius={'md'} borderBottom={'none'} py={4}>
+              <Th
+                borderRightRadius={'md'}
+                borderBottom={'none'}
+                py={4}
+                data-testid="dataset-detail-import-common-progress-upload-th-3"
+              >
                 {t('common:Action')}
               </Th>
             </Tr>
           </Thead>
-          <Tbody>
+          <Tbody data-testid="dataset-detail-import-common-progress-upload-tbody-1">
             {sources.map((item) => (
-              <Tr key={item.id}>
-                <Td>
-                  <Flex alignItems={'center'}>
-                    <MyIcon name={item.icon as any} w={'16px'} mr={1} />
-                    <Box whiteSpace={'wrap'} maxW={'30vw'}>
+              <Tr key={item.id} data-testid="dataset-detail-import-common-progress-upload-tr-2">
+                <Td data-testid="dataset-detail-import-common-progress-upload-td-1">
+                  <Flex
+                    alignItems={'center'}
+                    data-testid="dataset-detail-import-common-progress-upload-flex-1"
+                  >
+                    <MyIcon
+                      name={item.icon as any}
+                      w={'16px'}
+                      mr={1}
+                      data-testid="dataset-detail-import-common-progress-upload-icon-1"
+                    />
+                    <Box
+                      whiteSpace={'wrap'}
+                      maxW={'30vw'}
+                      data-testid="dataset-detail-import-common-progress-upload-box-2"
+                    >
                       {item.sourceName}
                     </Box>
                   </Flex>
                 </Td>
-                <Td>
-                  <Box display={'inline-block'}>
+                <Td data-testid="dataset-detail-import-common-progress-upload-td-2">
+                  <Box
+                    display={'inline-block'}
+                    data-testid="dataset-detail-import-common-progress-upload-box-3"
+                  >
                     {item.errorMsg ? (
-                      <Tooltip label={item.errorMsg} fontSize="md">
-                        <Flex alignItems="center">
-                          <MyTag colorSchema={'red'}>{t('common:Error')}</MyTag>
-                          <QuestionOutlineIcon ml={2} color="red.500" w="14px" />
+                      <Tooltip
+                        label={item.errorMsg}
+                        fontSize="md"
+                        data-testid="dataset-detail-import-common-progress-upload-tooltip-1"
+                      >
+                        <Flex
+                          alignItems="center"
+                          data-testid="dataset-detail-import-common-progress-upload-flex-2"
+                        >
+                          <MyTag
+                            colorSchema={'red'}
+                            data-testid="dataset-detail-import-common-progress-upload-tag-1"
+                          >
+                            {t('common:Error')}
+                          </MyTag>
+                          <QuestionOutlineIcon
+                            ml={2}
+                            color="red.500"
+                            w="14px"
+                            data-testid="dataset-detail-import-common-progress-upload-questionoutline"
+                          />
                         </Flex>
                       </Tooltip>
                     ) : (
                       <>
                         {item.createStatus === 'waiting' && (
-                          <MyTag colorSchema={'gray'}>{t('common:Waiting')}</MyTag>
+                          <MyTag
+                            colorSchema={'gray'}
+                            data-testid="dataset-detail-import-common-progress-upload-tag-2"
+                          >
+                            {t('common:Waiting')}
+                          </MyTag>
                         )}
                         {item.createStatus === 'creating' && (
-                          <MyTag colorSchema={'blue'}>{t('common:Creating')}</MyTag>
+                          <MyTag
+                            colorSchema={'blue'}
+                            data-testid="dataset-detail-import-common-progress-upload-tag-3"
+                          >
+                            {t('common:Creating')}
+                          </MyTag>
                         )}
                         {item.createStatus === 'finish' && (
-                          <MyTag colorSchema={'green'}>{t('common:Finish')}</MyTag>
+                          <MyTag
+                            colorSchema={'green'}
+                            data-testid="dataset-detail-import-common-progress-upload-tag-4"
+                          >
+                            {t('common:Finish')}
+                          </MyTag>
                         )}
                       </>
                     )}
                   </Box>
                 </Td>
-                <Td>
+                <Td data-testid="dataset-detail-import-common-progress-upload-td-3">
                   {!hasCreatingFiles && item.createStatus !== 'finish' && (
                     <IconButton
                       variant={'grayDanger'}
                       size={'sm'}
-                      icon={<MyIcon name={'delete'} w={'14px'} />}
+                      icon={
+                        <MyIcon
+                          name={'delete'}
+                          w={'14px'}
+                          data-testid="dataset-detail-import-common-progress-upload-icon-2"
+                        />
+                      }
                       aria-label={'Delete file'}
                       onClick={() => {
                         setSources((prevFiles) => prevFiles.filter((file) => file.id !== item.id));
                       }}
+                      data-testid="dataset-detail-import-common-progress-upload-icon-btn-1"
                     />
                   )}
                 </Td>
@@ -281,10 +366,15 @@ const Upload = () => {
         </Table>
       </TableContainer>
 
-      <Flex justifyContent={'flex-end'} mt={4}>
+      <Flex
+        justifyContent={'flex-end'}
+        mt={4}
+        data-testid="dataset-detail-import-common-progress-upload-flex-3"
+      >
         <Button
           isLoading={isLoading}
           onClick={processParamsForm.handleSubmit((data) => startUpload(data))}
+          data-testid="dataset-detail-import-common-progress-upload-process-params-"
         >
           {totalFilesCount > 0 &&
             `${t('dataset:total_num_files', {

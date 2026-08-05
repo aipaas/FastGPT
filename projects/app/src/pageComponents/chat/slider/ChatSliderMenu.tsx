@@ -22,11 +22,28 @@ const ChatSliderMenu = ({ menuConfirmButtonText }: Props) => {
   const setCiteModalData = useContextSelector(ChatItemContext, (v) => v.setCiteModalData);
 
   return (
-    <Flex w={'100%'} px={3} h={'36px'} mb={4} justify={['space-between', '']} alignItems={'center'}>
+    <Flex
+      w={'100%'}
+      px={3}
+      h={'36px'}
+      mb={4}
+      justify={['space-between', '']}
+      alignItems={'center'}
+      data-testid="chat-slider-chat-slider-menu-flex-1"
+    >
       {!isPc && (
-        <Flex height={'100%'} align={'center'} justify={'center'}>
-          <MyIcon ml={2} name="core/chat/sideLine" />
-          <Box ml={2} fontWeight={'bold'}>
+        <Flex
+          height={'100%'}
+          align={'center'}
+          justify={'center'}
+          data-testid="chat-slider-chat-slider-menu-flex-2"
+        >
+          <MyIcon
+            ml={2}
+            name="core/chat/sideLine"
+            data-testid="chat-slider-chat-slider-menu-corechatside-line-icon"
+          />
+          <Box ml={2} fontWeight={'bold'} data-testid="chat-slider-chat-slider-menu-box-1">
             {t('common:core.chat.History')}
           </Box>
         </Flex>
@@ -42,12 +59,19 @@ const ChatSliderMenu = ({ menuConfirmButtonText }: Props) => {
         borderColor={'myGray.200'}
         boxShadow={'none'}
         borderRadius={'8px'}
-        leftIcon={<MyIcon name={'core/chat/chatLight'} w={'16px'} />}
+        leftIcon={
+          <MyIcon
+            name={'core/chat/chatLight'}
+            w={'16px'}
+            data-testid="chat-slider-chat-slider-menu-icon-1"
+          />
+        }
         overflow={'hidden'}
         onClick={() => {
           onChangeChatId();
           setCiteModalData(undefined);
         }}
+        data-testid="chat-slider-chat-slider-menu-btn-1"
       >
         {t('common:core.chat.New Chat')}
       </Button>
@@ -55,13 +79,13 @@ const ChatSliderMenu = ({ menuConfirmButtonText }: Props) => {
       {/* {isPc && histories.length > 0 && (
         <PopoverConfirm
           Trigger={
-            <Box ml={3} h={'100%'}>
+            <Box ml={3} h={'100%'} data-testid="chat-slider-chat-slider-menu-box-2">
               <IconButton
                 variant={'whiteDanger'}
                 size={'mdSquare'}
                 aria-label={''}
                 borderRadius={'50%'}
-                icon={<MyIcon name={'common/clearLight'} w={'16px'} />}
+                icon={<MyIcon name={'common/clearLight'} w={'16px'}  data-testid="chat-slider-chat-slider-menu-icon-2"/>}
               />
             </Box>
           }

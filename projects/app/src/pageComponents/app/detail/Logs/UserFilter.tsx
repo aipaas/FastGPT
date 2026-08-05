@@ -78,9 +78,21 @@ const UserFilter = ({
         .filter((item: LogUserType) => item.outLinkUid || item.tmbId)
         .map((item: LogUserType) => ({
           label: (
-            <HStack spacing={1}>
-              {item.avatar && <Avatar src={item.avatar} w={'1.2rem'} rounded={'full'} />}
-              <Box color={'myGray.900'} className="textEllipsis" maxW={'150px'}>
+            <HStack spacing={1} data-testid="app-detail-logs-user-filter-hstack-1">
+              {item.avatar && (
+                <Avatar
+                  src={item.avatar}
+                  w={'1.2rem'}
+                  rounded={'full'}
+                  data-testid="app-detail-logs-user-filter-avatar-1"
+                />
+              )}
+              <Box
+                color={'myGray.900'}
+                className="textEllipsis"
+                maxW={'150px'}
+                data-testid="app-detail-logs-user-filter-box-1"
+              >
                 {item.name}
               </Box>
             </HStack>
@@ -101,7 +113,7 @@ const UserFilter = ({
   };
 
   return (
-    <Flex>
+    <Flex data-testid="app-detail-logs-user-filter-flex-1">
       <MultipleSelect<string>
         list={userList}
         value={selectedKeys}

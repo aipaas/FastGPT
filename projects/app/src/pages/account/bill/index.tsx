@@ -26,11 +26,22 @@ const BillAndInvoice = () => {
   const [isOpenInvoiceModal, setIsOpenInvoiceModal] = useState(false);
 
   return (
-    <AccountContainer>
-      <Flex h={'100%'} flexDirection={'column'} p={['2', '4']}>
-        <Flex justifyContent={'space-between'} alignItems={'center'} pb={'0.75rem'}>
+    <AccountContainer data-testid="account-bill-index-accountcontainer-container-1">
+      <Flex
+        h={'100%'}
+        flexDirection={'column'}
+        p={['2', '4']}
+        data-testid="account-bill-index-flex-1"
+      >
+        <Flex
+          justifyContent={'space-between'}
+          alignItems={'center'}
+          pb={'0.75rem'}
+          data-testid="account-bill-index-flex-2"
+        >
           <FillRowTabs
             py={1}
+            testIdPrefix="bill-tab"
             list={[
               { label: t('account_bill:bill_record'), value: InvoiceTabEnum.bill },
               {
@@ -51,27 +62,40 @@ const BillAndInvoice = () => {
                 }
               });
             }}
+            data-testid="account-bill-index-row-tabs-1"
           ></FillRowTabs>
           {invoiceTab !== InvoiceTabEnum.invoiceHeader && (
-            <Button variant={'primary'} px="0" onClick={() => setIsOpenInvoiceModal(true)}>
-              <Flex alignItems={'center'} px={'20px'}>
-                <Box px={'1.25rem'} py={'0.5rem'}>
+            <Button
+              variant={'primary'}
+              px="0"
+              onClick={() => setIsOpenInvoiceModal(true)}
+              data-testid="account-bill-index-btn-1"
+            >
+              <Flex alignItems={'center'} px={'20px'} data-testid="account-bill-index-flex-3">
+                <Box px={'1.25rem'} py={'0.5rem'} data-testid="account-bill-index-box-1">
                   {t('account_bill:support_wallet_invoicing')}
                 </Box>
               </Flex>
             </Button>
           )}
         </Flex>
-        <Box flex={'1 0 0'} h={0} overflow={'auto'}>
-          {invoiceTab === InvoiceTabEnum.bill && <BillTable />}
-          {invoiceTab === InvoiceTabEnum.invoice && <InvoiceTable />}
-          {invoiceTab === InvoiceTabEnum.invoiceHeader && <InvoiceHeaderForm />}
+        <Box flex={'1 0 0'} h={0} overflow={'auto'} data-testid="account-bill-index-box-2">
+          {invoiceTab === InvoiceTabEnum.bill && (
+            <BillTable data-testid="account-bill-index-billtable-tab-1" />
+          )}
+          {invoiceTab === InvoiceTabEnum.invoice && (
+            <InvoiceTable data-testid="account-bill-index-invoicetable-tab-1" />
+          )}
+          {invoiceTab === InvoiceTabEnum.invoiceHeader && (
+            <InvoiceHeaderForm data-testid="account-bill-index-invoiceheaderform-form-1" />
+          )}
         </Box>
         {isOpenInvoiceModal && (
           <ApplyInvoiceModal
             onClose={() => {
               setIsOpenInvoiceModal(false);
             }}
+            data-testid="account-bill-index-applyinvoicemodal-modal-1"
           />
         )}
       </Flex>

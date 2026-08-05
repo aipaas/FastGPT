@@ -40,6 +40,7 @@ export const TreeItem = ({
         bg: 'myGray.50'
       }}
       onClick={() => (folder ? onCollapse(app._id) : onCheck(app._id))}
+      data-testid="chat-chat-setting-app-tree-flex-1"
     >
       {folder ? (
         <Flex
@@ -57,21 +58,44 @@ export const TreeItem = ({
             e.stopPropagation();
             if (folder) onCollapse(app._id);
           }}
+          data-testid="chat-chat-setting-app-tree-flex-2"
         >
           <MyIcon
             w={'14px'}
             color={'myGray.500'}
             name={'common/rightArrowFill'}
             transform={expanded ? 'rotate(90deg)' : 'none'}
+            data-testid="chat-chat-setting-app-tree-icon-1"
           />
         </Flex>
       ) : (
-        <Checkbox isChecked={checked} onChange={() => onCheck(app._id)} size="sm" />
+        <Checkbox
+          isChecked={checked}
+          onChange={() => onCheck(app._id)}
+          size="sm"
+          data-testid="chat-chat-setting-app-tree-checkbox-1"
+        />
       )}
 
-      <Flex alignItems="center" gap={1} flex="1" userSelect="none">
-        <Avatar src={app.avatar} borderRadius={'md'} w="1.5rem" />
-        <Box className="textEllipsis" flex="1" pr="1">
+      <Flex
+        alignItems="center"
+        gap={1}
+        flex="1"
+        userSelect="none"
+        data-testid="chat-chat-setting-app-tree-flex-3"
+      >
+        <Avatar
+          src={app.avatar}
+          borderRadius={'md'}
+          w="1.5rem"
+          data-testid="chat-chat-setting-app-tree-avatar-1"
+        />
+        <Box
+          className="textEllipsis"
+          flex="1"
+          pr="1"
+          data-testid="chat-chat-setting-app-tree-box-1"
+        >
           {app.name}
         </Box>
       </Flex>
@@ -115,7 +139,7 @@ export const Tree = ({
             const folder = node.type === AppTypeEnum.folder;
 
             return (
-              <Box key={nodeId} w="100%">
+              <Box key={nodeId} w="100%" data-testid="chat-chat-setting-app-tree-box-2">
                 <TreeItem
                   app={node}
                   depth={depth}
@@ -124,11 +148,16 @@ export const Tree = ({
                   expanded={isExpanded}
                   checked={checkedIds.includes(nodeId)}
                   onCollapse={handleExpand}
+                  data-testid="chat-chat-setting-app-tree-treeitem-item-1"
                 />
 
                 {folder && isExpanded && (
-                  <Box mt={0.5}>
-                    <RenderNodes parent={nodeId} depth={depth + 1} />
+                  <Box mt={0.5} data-testid="chat-chat-setting-app-tree-box-3">
+                    <RenderNodes
+                      parent={nodeId}
+                      depth={depth + 1}
+                      data-testid="chat-chat-setting-app-tree-rendernodes-el-1"
+                    />
                   </Box>
                 )}
               </Box>
@@ -140,7 +169,13 @@ export const Tree = ({
     [children, checkedIds, expanded, onCheck, handleExpand]
   );
 
-  return <RenderNodes parent="__root__" depth={0} />;
+  return (
+    <RenderNodes
+      parent="__root__"
+      depth={0}
+      data-testid="chat-chat-setting-app-tree-rendernodes-el-2"
+    />
+  );
 };
 
 export default Tree;

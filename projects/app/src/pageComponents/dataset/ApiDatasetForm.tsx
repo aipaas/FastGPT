@@ -117,11 +117,22 @@ const ApiDatasetForm = ({
   };
 
   const renderBaseUrlSelector = () => (
-    <Flex mt={6} alignItems={'center'}>
-      <FormLabel flex={'0 0 114px'} {...LABEL_STYLE}>
+    <Flex mt={6} alignItems={'center'} data-testid="dataset-api-dataset-form-flex-1">
+      <FormLabel
+        flex={'0 0 114px'}
+        {...LABEL_STYLE}
+        data-testid="dataset-api-dataset-form-form-label-1"
+      >
         Base URL
       </FormLabel>
-      <MyBox py={1} fontSize={'sm'} flex={'1 0 0'} overflow="auto" isLoading={isFetching}>
+      <MyBox
+        py={1}
+        fontSize={'sm'}
+        flex={'1 0 0'}
+        overflow="auto"
+        isLoading={isFetching}
+        data-testid="dataset-api-dataset-form-box-1"
+      >
         {pathNames}
       </MyBox>
 
@@ -130,6 +141,7 @@ const ApiDatasetForm = ({
         variant={'whiteBase'}
         onClick={openBaseurlSeletModal}
         isDisabled={!canSelectBaseUrl}
+        data-testid="dataset-api-dataset-form-open-baseurl-selet-moda-btn"
       >
         {t('dataset:selectDirectory')}
       </Button>
@@ -151,6 +163,7 @@ const ApiDatasetForm = ({
         }}
         onConfirm={onSelectBaseUrl}
         onClose={closeBaseurlSelectModal}
+        data-testid="dataset-api-dataset-form-baseurlselector-select-1"
       />
     ) : null;
 
@@ -158,23 +171,35 @@ const ApiDatasetForm = ({
     <>
       {type === DatasetTypeEnum.apiDataset && (
         <>
-          <Flex mt={6} alignItems={'center'}>
-            <FormLabel flex={'0 0 114px'} required {...LABEL_STYLE}>
+          <Flex mt={6} alignItems={'center'} data-testid="dataset-api-dataset-form-flex-2">
+            <FormLabel
+              flex={'0 0 114px'}
+              required
+              {...LABEL_STYLE}
+              data-testid="dataset-api-dataset-form-form-label-2"
+            >
               {t('dataset:api_url')}
             </FormLabel>
             <Input
               maxLength={200}
               {...register('apiDatasetServer.apiServer.baseUrl', { required: true })}
+              data-testid="dataset-api-dataset-form-input-el-1"
             />
           </Flex>
-          <Flex mt={6} alignItems={'center'}>
-            <FormLabel flex={'0 0 114px'} required {...LABEL_STYLE}>
+          <Flex mt={6} alignItems={'center'} data-testid="dataset-api-dataset-form-flex-3">
+            <FormLabel
+              flex={'0 0 114px'}
+              required
+              {...LABEL_STYLE}
+              data-testid="dataset-api-dataset-form-form-label-3"
+            >
               Authorization
             </FormLabel>
             <Input
               placeholder={t('dataset:request_headers')}
               maxLength={2000}
               {...register('apiDatasetServer.apiServer.authorization')}
+              data-testid="dataset-api-dataset-form-input-el-2"
             />
           </Flex>
           {renderBaseUrlSelector()}
@@ -183,34 +208,52 @@ const ApiDatasetForm = ({
       )}
       {type === DatasetTypeEnum.feishu && (
         <>
-          <Flex mt={6} alignItems={'center'}>
-            <FormLabel flex={'0 0 114px'} required {...LABEL_STYLE}>
+          <Flex mt={6} alignItems={'center'} data-testid="dataset-api-dataset-form-flex-4">
+            <FormLabel
+              flex={'0 0 114px'}
+              required
+              {...LABEL_STYLE}
+              data-testid="dataset-api-dataset-form-form-label-4"
+            >
               App ID
             </FormLabel>
             <Input
               placeholder={'App ID'}
               maxLength={200}
               {...register('apiDatasetServer.feishuServer.appId', { required: true })}
+              data-testid="dataset-api-dataset-form-input-el-3"
             />
           </Flex>
-          <Flex mt={6} alignItems={'center'}>
-            <FormLabel flex={'0 0 114px'} required {...LABEL_STYLE}>
+          <Flex mt={6} alignItems={'center'} data-testid="dataset-api-dataset-form-flex-5">
+            <FormLabel
+              flex={'0 0 114px'}
+              required
+              {...LABEL_STYLE}
+              data-testid="dataset-api-dataset-form-form-label-5"
+            >
               App secret
             </FormLabel>
             <Input
               placeholder={'App secret'}
               maxLength={200}
               {...register('apiDatasetServer.feishuServer.appSecret', { required: true })}
+              data-testid="dataset-api-dataset-form-input-el-4"
             />
           </Flex>
-          <Flex mt={6} alignItems={'center'}>
-            <FormLabel flex={'0 0 114px'} {...LABEL_STYLE} required>
+          <Flex mt={6} alignItems={'center'} data-testid="dataset-api-dataset-form-flex-6">
+            <FormLabel
+              flex={'0 0 114px'}
+              {...LABEL_STYLE}
+              required
+              data-testid="dataset-api-dataset-form-form-label-6"
+            >
               Folder token
             </FormLabel>
             <Input
               placeholder={'Folder token'}
               maxLength={200}
               {...register('apiDatasetServer.feishuServer.folderToken', { required: true })}
+              data-testid="dataset-api-dataset-form-input-el-5"
             />
           </Flex>
           {/* {renderBaseUrlSelector()}
@@ -219,22 +262,34 @@ const ApiDatasetForm = ({
       )}
       {type === DatasetTypeEnum.yuque && (
         <>
-          <Flex mt={6} alignItems={'center'}>
-            <FormLabel flex={'0 0 114px'} {...LABEL_STYLE} required>
+          <Flex mt={6} alignItems={'center'} data-testid="dataset-api-dataset-form-flex-7">
+            <FormLabel
+              flex={'0 0 114px'}
+              {...LABEL_STYLE}
+              required
+              data-testid="dataset-api-dataset-form-form-label-7"
+            >
               User ID
             </FormLabel>
             <Input
               maxLength={200}
               {...register('apiDatasetServer.yuqueServer.userId', { required: true })}
+              data-testid="dataset-api-dataset-form-input-el-6"
             />
           </Flex>
-          <Flex mt={6} alignItems={'center'}>
-            <FormLabel flex={'0 0 114px'} {...LABEL_STYLE} required>
+          <Flex mt={6} alignItems={'center'} data-testid="dataset-api-dataset-form-flex-8">
+            <FormLabel
+              flex={'0 0 114px'}
+              {...LABEL_STYLE}
+              required
+              data-testid="dataset-api-dataset-form-form-label-8"
+            >
               Token
             </FormLabel>
             <Input
               maxLength={200}
               {...register('apiDatasetServer.yuqueServer.token', { required: true })}
+              data-testid="dataset-api-dataset-form-input-el-7"
             />
           </Flex>
           {renderBaseUrlSelector()}
@@ -297,7 +352,12 @@ const BaseUrlSelector = ({ selectId, server, onConfirm, onClose }: Props) => {
       return (
         <>
           {list.map((item) => (
-            <Box key={item.id} _notLast={{ mb: 0.5 }} userSelect={'none'}>
+            <Box
+              key={item.id}
+              _notLast={{ mb: 0.5 }}
+              userSelect={'none'}
+              data-testid="dataset-api-dataset-form-box-1-1"
+            >
               <Flex
                 alignItems={'center'}
                 cursor={'pointer'}
@@ -316,6 +376,7 @@ const BaseUrlSelector = ({ selectId, server, onConfirm, onClose }: Props) => {
                   : {
                       onClick: () => setSelectedId(item.id)
                     })}
+                data-testid="dataset-api-dataset-form-flex-9"
               >
                 {index !== 0 && (
                   <Flex
@@ -344,6 +405,7 @@ const BaseUrlSelector = ({ selectId, server, onConfirm, onClose }: Props) => {
                       item.open = !item.open;
                       setFolderList([...folderList]);
                     }}
+                    data-testid="dataset-api-dataset-form-flex-10"
                   >
                     <MyIcon
                       name={
@@ -354,17 +416,27 @@ const BaseUrlSelector = ({ selectId, server, onConfirm, onClose }: Props) => {
                       w={'1.25rem'}
                       color={'myGray.500'}
                       transform={item.open ? 'rotate(90deg)' : 'none'}
+                      data-testid="dataset-api-dataset-form-icon-1"
                     />
                   </Flex>
                 )}
-                <MyIcon ml={index !== 0 ? '0.5rem' : 0} name={FolderIcon} w={'1.25rem'} />
-                <Box fontSize={'sm'} ml={2}>
+                <MyIcon
+                  ml={index !== 0 ? '0.5rem' : 0}
+                  name={FolderIcon}
+                  w={'1.25rem'}
+                  data-testid="dataset-api-dataset-form-icon-2"
+                />
+                <Box fontSize={'sm'} ml={2} data-testid="dataset-api-dataset-form-box-2">
                   {item.name}
                 </Box>
               </Flex>
               {item.children && item.open && (
-                <Box mt={0.5}>
-                  <RenderList list={item.children} index={index + 1} />
+                <Box mt={0.5} data-testid="dataset-api-dataset-form-box-3">
+                  <RenderList
+                    list={item.children}
+                    index={index + 1}
+                    data-testid="dataset-api-dataset-form-renderlist-list-1"
+                  />
                 </Box>
               )}
             </Box>
@@ -396,12 +468,23 @@ const BaseUrlSelector = ({ selectId, server, onConfirm, onClose }: Props) => {
       w={'30rem'}
       title={t('dataset:selectRootFolder')}
       onClose={onClose}
+      data-testid="dataset-api-dataset-form-modal-1"
     >
-      <ModalBody flex={'1 0 0'} overflow={'auto'} minH={'400px'}>
-        <RenderList list={folderList} />
+      <ModalBody
+        flex={'1 0 0'}
+        overflow={'auto'}
+        minH={'400px'}
+        data-testid="dataset-api-dataset-form-modal-body-1"
+      >
+        <RenderList list={folderList} data-testid="dataset-api-dataset-form-renderlist-list-2" />
       </ModalBody>
-      <ModalFooter>
-        <Button isLoading={confirming} isDisabled={!selectedId} onClick={onConfirmSelect}>
+      <ModalFooter data-testid="dataset-api-dataset-form-modal-footer-1">
+        <Button
+          isLoading={confirming}
+          isDisabled={!selectedId}
+          onClick={onConfirmSelect}
+          data-testid="dataset-api-dataset-form-confirm-select-btn"
+        >
           {t('common:Confirm')}
         </Button>
       </ModalFooter>

@@ -7,7 +7,11 @@ const TestModeBetaTag = () => {
   const { t } = useTranslation();
 
   return (
-    <MyTooltip label={t('common:test_model_tip')} hasArrow>
+    <MyTooltip
+      label={t('common:test_model_tip')}
+      hasArrow
+      data-testid="core-ai-test-mode-beta-tag-tooltip-1"
+    >
       <Box
         display={'inline-flex'}
         alignItems={'center'}
@@ -26,6 +30,7 @@ const TestModeBetaTag = () => {
         boxSizing={'border-box'}
         whiteSpace={'nowrap'}
         pointerEvents={'none'}
+        data-testid="core-ai-test-mode-beta-tag-box-1"
       >
         Beta
       </Box>

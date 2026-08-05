@@ -82,27 +82,61 @@ const DimensionCreate = () => {
   };
 
   return (
-    <DashboardContainer>
+    <DashboardContainer data-testid="dashboard-evaluation-dimension-create-dashboardcontainer-">
       {() => (
-        <MyBox h={'100%'} px={6} py={4} bg={'white'} overflow={'auto'}>
+        <MyBox
+          h={'100%'}
+          px={6}
+          py={4}
+          bg={'white'}
+          overflow={'auto'}
+          data-testid="dashboard-evaluation-dimension-create-box-1"
+        >
           <Button
             onClick={() => router.push('/dashboard/evaluation?evaluationTab=dimensions')}
             variant={'whitePrimary'}
-            leftIcon={<MyIcon name={'common/backFill'} w={4} />}
+            leftIcon={
+              <MyIcon
+                name={'common/backFill'}
+                w={4}
+                data-testid="dashboard-evaluation-dimension-create-icon-1"
+              />
+            }
+            data-testid="dashboard-evaluation-dimension-create-btn-1"
           >
             {t('dashboard_evaluation:dimension_create_back')}
           </Button>
-          <VStack gap={4} align="stretch" maxW={['90vw', '800px']} mx="auto">
-            <EditForm onSubmit={onSubmit} onValidationChange={handleValidationChange} />
+          <VStack
+            gap={4}
+            align="stretch"
+            maxW={['90vw', '800px']}
+            mx="auto"
+            data-testid="dashboard-evaluation-dimension-create-vstack-1"
+          >
+            <EditForm
+              onSubmit={onSubmit}
+              onValidationChange={handleValidationChange}
+              data-testid="dashboard-evaluation-dimension-create-editform-form-1"
+            />
           </VStack>
-          <Flex maxW={['90vw', '800px']} mx="auto">
-            <Flex w={'100%'} justifyContent={'flex-end'} pt={8}>
+          <Flex
+            maxW={['90vw', '800px']}
+            mx="auto"
+            data-testid="dashboard-evaluation-dimension-create-flex-1"
+          >
+            <Flex
+              w={'100%'}
+              justifyContent={'flex-end'}
+              pt={8}
+              data-testid="dashboard-evaluation-dimension-create-flex-2"
+            >
               <Button
                 h={9}
                 mr={3}
                 variant={'outline'}
                 isDisabled={!isFormValid}
                 onClick={handleTestRun}
+                data-testid="dashboard-evaluation-dimension-create-test-run-btn"
               >
                 {t('dashboard_evaluation:dimension_create_test_run')}
               </Button>
@@ -112,13 +146,19 @@ const DimensionCreate = () => {
                 form="evaluation-dimension-form"
                 isDisabled={!isFormValid}
                 isLoading={isCreating}
+                data-testid="dashboard-evaluation-dimension-create-button-el-1"
               >
                 {t('dashboard_evaluation:dimension_create_confirm')}
               </Button>
             </Flex>
           </Flex>
 
-          <TestRun isOpen={isTestRunOpen} onClose={handleCloseTestRun} formData={currentFormData} />
+          <TestRun
+            isOpen={isTestRunOpen}
+            onClose={handleCloseTestRun}
+            formData={currentFormData}
+            data-testid="dashboard-evaluation-dimension-create-testrun-el-1"
+          />
         </MyBox>
       )}
     </DashboardContainer>

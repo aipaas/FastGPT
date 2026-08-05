@@ -336,11 +336,17 @@ const AppContextProvider = ({ children }: { children: ReactNode }) => {
           onClose={handleCloseInfoEdit}
           hideAuthConfig={appDetail.type === AppTypeEnum.assistant}
           appForm={infoModalAppForm}
+          data-testid="app-detail-context-infomodal-modal-1"
         />
       )}
-      {isOpenTeamTagModal && <TagsEditModal onClose={onCloseTeamTagModal} />}
+      {isOpenTeamTagModal && (
+        <TagsEditModal
+          onClose={onCloseTeamTagModal}
+          data-testid="app-detail-context-tagseditmodal-modal-1"
+        />
+      )}
 
-      <ConfirmDelModal />
+      <ConfirmDelModal data-testid="app-detail-context-confirmdelmodal-modal-1" />
     </AppContext.Provider>
   );
 };

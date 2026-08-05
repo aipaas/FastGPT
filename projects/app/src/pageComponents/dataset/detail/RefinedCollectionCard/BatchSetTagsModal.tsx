@@ -57,8 +57,14 @@ const ValueInput = ({
         onChange={(v) => onChange(v)}
         isDisabled={disabled}
         min={undefined}
+        data-testid="dataset-detail-refined-collection-card-batch-set-tags-modal-"
       >
-        <NumberInputField h="32px" bg="white" placeholder={t('dataset:tag.tag_value_number')} />
+        <NumberInputField
+          h="32px"
+          bg="white"
+          placeholder={t('dataset:tag.tag_value_number')}
+          data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-2"
+        />
       </NumberInput>
     );
   }
@@ -73,6 +79,7 @@ const ValueInput = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         isDisabled={disabled}
+        data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-3"
       />
     );
   }
@@ -84,6 +91,7 @@ const ValueInput = ({
       onChange={(e) => onChange(e.target.value)}
       placeholder={t('dataset:tag.tag_value')}
       isDisabled={disabled}
+      data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-4"
     />
   );
 };
@@ -211,33 +219,59 @@ const BatchSetTagsModal = ({
       isOpen
       onClose={onClose}
       title={
-        <Flex align={'center'}>
+        <Flex
+          align={'center'}
+          data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-5"
+        >
           {t('dataset:tag.batch_set_tags_count', { count: selectedCollections.length })}
-          <QuestionTip label={t('dataset:tag.manage_tip')} ml={3} />
+          <QuestionTip
+            label={t('dataset:tag.manage_tip')}
+            ml={3}
+            data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-6"
+          />
         </Flex>
       }
       w={'600px'}
+      data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-7"
     >
-      <ModalBody p={8}>
+      <ModalBody p={8} data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-8">
         {/* 已有标签区域 */}
         {existingRows.length > 0 && (
           <>
-            <Flex align={'center'} h="32px" mb={1}>
-              <Text fontSize={'12px'} lineHeight={'16px'} color={'#333333'}>
+            <Flex
+              align={'center'}
+              h="32px"
+              mb={1}
+              data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-9"
+            >
+              <Text
+                fontSize={'12px'}
+                lineHeight={'16px'}
+                color={'#333333'}
+                data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-10"
+              >
                 {t('dataset:tag.existing_tags_tip')}
               </Text>
             </Flex>
-            <Box>
+            <Box data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-11">
               {existingRows.map((row, index) => {
                 const tagDef = tagMap.get(row.tagId);
                 const tagType = tagDef?.tagType || 'string';
                 const isDeleted = !!row.deleteFlag;
                 return (
-                  <Flex key={index} align={'center'} h="32px" mb={1} gap={0}>
+                  <Flex
+                    key={index}
+                    align={'center'}
+                    h="32px"
+                    mb={1}
+                    gap={0}
+                    data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-12"
+                  >
                     <Checkbox
                       isChecked={row.checked}
                       onChange={(e) => updateExisting(index, 'checked', e.target.checked)}
                       isDisabled={isDeleted}
+                      data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-13"
                     />
                     <Text
                       ml={2}
@@ -249,18 +283,27 @@ const BatchSetTagsModal = ({
                       color={isDeleted ? '#666666' : '#111824'}
                       textDecoration={isDeleted ? 'line-through' : 'none'}
                       noOfLines={1}
+                      data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-14"
                     >
                       {tagDef?.tag || row.tagId}
                     </Text>
-                    <Box flex={1} ml={4}>
+                    <Box
+                      flex={1}
+                      ml={4}
+                      data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-15"
+                    >
                       <ValueInput
                         tagType={tagType}
                         value={row.value}
                         onChange={(v) => updateExisting(index, 'value', v)}
                         disabled={!row.checked || isDeleted}
+                        data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-16"
                       />
                     </Box>
-                    <MyTooltip label={isDeleted ? t('dataset:tag.cancel_delete') : undefined}>
+                    <MyTooltip
+                      label={isDeleted ? t('dataset:tag.cancel_delete') : undefined}
+                      data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-17"
+                    >
                       <Flex
                         ml={1}
                         w="32px"
@@ -285,21 +328,41 @@ const BatchSetTagsModal = ({
                           if (!row.checked && !isDeleted) return;
                           updateExisting(index, 'deleteFlag', !isDeleted);
                         }}
+                        data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-18"
                       >
-                        <MyIcon name={'delete'} w={'16px'} h={'16px'} />
+                        <MyIcon
+                          name={'delete'}
+                          w={'16px'}
+                          h={'16px'}
+                          data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-19"
+                        />
                       </Flex>
                     </MyTooltip>
                   </Flex>
                 );
               })}
             </Box>
-            <Divider my={2} borderColor={'#EBEDF0'} />
+            <Divider
+              my={2}
+              borderColor={'#EBEDF0'}
+              data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-20"
+            />
           </>
         )}
 
         {/* 新标签区域 */}
-        <Flex align={'center'} h="32px" mb={1}>
-          <Text fontSize={'12px'} lineHeight={'16px'} color={'#333333'}>
+        <Flex
+          align={'center'}
+          h="32px"
+          mb={1}
+          data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-21"
+        >
+          <Text
+            fontSize={'12px'}
+            lineHeight={'16px'}
+            color={'#333333'}
+            data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-22"
+          >
             {t('dataset:tag.new_tags_tip')}
           </Text>
         </Flex>
@@ -313,11 +376,16 @@ const BatchSetTagsModal = ({
             )
           }
           onRemoveRow={(index) => setNewRows((prev) => prev.filter((_, i) => i !== index))}
+          data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-23"
         />
       </ModalBody>
 
-      <ModalFooter gap={3}>
-        <Button variant={'whiteBase'} onClick={onClose}>
+      <ModalFooter gap={3} data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-24">
+        <Button
+          variant={'whiteBase'}
+          onClick={onClose}
+          data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-25"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
@@ -327,6 +395,7 @@ const BatchSetTagsModal = ({
             newRows.some((row) => !row.tagId || row.value === '')
           }
           onClick={onSave}
+          data-testid="dataset-detail-refined-collection-card-batch-set-tags-m-26"
         >
           {t('common:Confirm')}
         </Button>

@@ -48,13 +48,40 @@ const Evaluation = () => {
   }, [router, evaluationTab, t]);
 
   return (
-    <DashboardContainer>
+    <DashboardContainer data-testid="dashboard-evaluation-index-dashboardcontainer-container-">
       {({ MenuIcon }) => (
-        <Flex h={'full'} pt={6} pb={4} px={4} flexDirection="column">
-          <Flex h={'100%'} flexDirection={'column'} gap={4}>
-            {evaluationTab === 'tasks' && <EvaluationTasks Tab={Tab} />}
-            {evaluationTab === 'datasets' && <EvaluationDatasets Tab={Tab} />}
-            {evaluationTab === 'dimensions' && <EvaluationDimensions Tab={Tab} />}
+        <Flex
+          h={'full'}
+          pt={6}
+          pb={4}
+          px={4}
+          flexDirection="column"
+          data-testid="dashboard-evaluation-index-flex-1"
+        >
+          <Flex
+            h={'100%'}
+            flexDirection={'column'}
+            gap={4}
+            data-testid="dashboard-evaluation-index-flex-2"
+          >
+            {evaluationTab === 'tasks' && (
+              <EvaluationTasks
+                Tab={Tab}
+                data-testid="dashboard-evaluation-index-evaluationtasks-el-1"
+              />
+            )}
+            {evaluationTab === 'datasets' && (
+              <EvaluationDatasets
+                Tab={Tab}
+                data-testid="dashboard-evaluation-index-evaluationdatasets-el-1"
+              />
+            )}
+            {evaluationTab === 'dimensions' && (
+              <EvaluationDimensions
+                Tab={Tab}
+                data-testid="dashboard-evaluation-index-evaluationdimensions-el-1"
+              />
+            )}
           </Flex>
         </Flex>
       )}

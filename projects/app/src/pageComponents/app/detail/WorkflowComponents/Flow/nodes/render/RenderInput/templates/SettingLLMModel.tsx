@@ -68,7 +68,13 @@ const SelectAiModelRender = ({ inputs = [], nodeId }: RenderInputProps) => {
     [inputs, defaultModel]
   );
 
-  return <SettingLLMModel defaultData={llmModelData} onChange={onChangeModel} />;
+  return (
+    <SettingLLMModel
+      defaultData={llmModelData}
+      onChange={onChangeModel}
+      data-testid="app-detail-workflow-components-flow-nodes-render-render-146"
+    />
+  );
 };
 
 export default React.memo(SelectAiModelRender);

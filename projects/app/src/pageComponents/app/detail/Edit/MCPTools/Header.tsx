@@ -59,28 +59,40 @@ const Header = ({
   );
 
   return (
-    <Box h={14}>
+    <Box h={14} data-testid="app-detail-edit-mcptools-header-box-1">
       {/* {!isPc && (
-        <Flex justifyContent={'center'}>
-          <RouteTab />
+        <Flex justifyContent={'center'} data-testid="app-detail-edit-mcptools-header-flex-1">
+          <RouteTab  data-testid="app-detail-edit-mcptools-header-routetab-tab-1"/>
         </Flex>
       )} */}
-      <Flex w={'full'} alignItems={'center'} position={'relative'} h={'full'}>
-        <Box flex={'1'}>
+      <Flex
+        w={'full'}
+        alignItems={'center'}
+        position={'relative'}
+        h={'full'}
+        data-testid="app-detail-edit-mcptools-header-flex-2"
+      >
+        <Box flex={'1'} data-testid="app-detail-edit-mcptools-header-box-2">
           <FolderPath
             rootName={t('common:All')}
             paths={paths}
             hoverStyle={{ color: 'primary.600' }}
             onClick={onClickRoute}
             fontSize={'14px'}
+            data-testid="app-detail-edit-mcptools-header-folder-path-1"
           />
         </Box>
         {/* {isPc && (
-          <Box position={'absolute'} left={'50%'} transform={'translateX(-50%)'}>
-            <RouteTab />
+          <Box position={'absolute'} left={'50%'} transform={'translateX(-50%)'} data-testid="app-detail-edit-mcptools-header-box-3">
+            <RouteTab  data-testid="app-detail-edit-mcptools-header-routetab-tab-2"/>
           </Box>
         )} */}
-        <Button size={'sm'} isLoading={isSavingMCPTools} onClick={() => saveMCPTools()}>
+        <Button
+          size={'sm'}
+          isLoading={isSavingMCPTools}
+          onClick={() => saveMCPTools()}
+          data-testid="app-detail-edit-mcptools-header-btn-1"
+        >
           {t('common:Save')}
         </Button>
       </Flex>

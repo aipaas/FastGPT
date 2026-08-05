@@ -39,16 +39,30 @@ const NotSufficientModal = () => {
 
   return type ? (
     <>
-      <MyModal isOpen iconSrc="common/confirm/deleteTip" title={t('common:Warning')} w={'420px'}>
-        <ModalBody>{textMap[type]}</ModalBody>
-        <ModalFooter>
-          <Button variant={'whiteBase'} mr={2} onClick={onClose}>
+      <MyModal
+        isOpen
+        iconSrc="common/confirm/deleteTip"
+        title={t('common:Warning')}
+        w={'420px'}
+        data-testid="support-wallet-not-sufficient-modal-index-modal-1"
+      >
+        <ModalBody data-testid="support-wallet-not-sufficient-modal-index-modal-body-1">
+          {textMap[type]}
+        </ModalBody>
+        <ModalFooter data-testid="support-wallet-not-sufficient-modal-index-modal-footer-1">
+          <Button
+            variant={'whiteBase'}
+            mr={2}
+            onClick={onClose}
+            data-testid="support-wallet-not-sufficient-modal-index-close-btn"
+          >
             {t('common:Close')}
           </Button>
           <Button
             onClick={() => {
               onRechargeModalOpen();
             }}
+            data-testid="support-wallet-not-sufficient-modal-index-btn-1"
           >
             {t('common:support.wallet.To read plan')}
           </Button>
@@ -56,7 +70,11 @@ const NotSufficientModal = () => {
       </MyModal>
 
       {isRechargeModalOpen && (
-        <RechargeModal onClose={onRechargeModalClose} onPaySuccess={onClose} />
+        <RechargeModal
+          onClose={onRechargeModalClose}
+          onPaySuccess={onClose}
+          data-testid="support-wallet-not-sufficient-modal-index-rechargemodal-mo"
+        />
       )}
     </>
   ) : null;
@@ -100,18 +118,33 @@ export const RechargeModal = ({
       isCentered
       minW={'90%'}
       maxH={'90%'}
+      data-testid="support-wallet-not-sufficient-modal-index-modal-2"
     >
-      <ModalBody px={'52px'}>
-        <Flex alignItems={'center'} mb={6}>
-          <Flex>
-            <FormLabel fontSize={'16px'} fontWeight={'medium'} color={'myGray.900'}>
+      <ModalBody px={'52px'} data-testid="support-wallet-not-sufficient-modal-index-modal-body-2">
+        <Flex
+          alignItems={'center'}
+          mb={6}
+          data-testid="support-wallet-not-sufficient-modal-index-flex-1"
+        >
+          <Flex data-testid="support-wallet-not-sufficient-modal-index-flex-2">
+            <FormLabel
+              fontSize={'16px'}
+              fontWeight={'medium'}
+              color={'myGray.900'}
+              data-testid="support-wallet-not-sufficient-modal-index-form-label-1"
+            >
               {t('common:support.wallet.subscription.Current plan')}
             </FormLabel>
-            <Box fontSize={'14px'} ml={5} color={'myGray.900'}>
+            <Box
+              fontSize={'14px'}
+              ml={5}
+              color={'myGray.900'}
+              data-testid="support-wallet-not-sufficient-modal-index-box-1"
+            >
               {t(planName as any)}
             </Box>
           </Flex>
-          <Box flex={1} />
+          <Box flex={1} data-testid="support-wallet-not-sufficient-modal-index-box-2" />
           <Button
             size={'md'}
             variant={'transparentBase'}
@@ -121,23 +154,47 @@ export const RechargeModal = ({
               onClose();
               onPaySuccess();
             }}
+            data-testid="support-wallet-not-sufficient-modal-index-btn-2"
           >
             {t('common:usage_records')}
           </Button>
         </Flex>
 
-        <Flex mb={6} gap={8} w={'100%'}>
-          <Box flex={1}>
-            <Flex gap={4} alignItems={'center'} mb={2}>
-              <Box fontSize={'16px'} fontWeight={'medium'} color={'myGray.900'}>
+        <Flex
+          mb={6}
+          gap={8}
+          w={'100%'}
+          data-testid="support-wallet-not-sufficient-modal-index-flex-3"
+        >
+          <Box flex={1} data-testid="support-wallet-not-sufficient-modal-index-box-3">
+            <Flex
+              gap={4}
+              alignItems={'center'}
+              mb={2}
+              data-testid="support-wallet-not-sufficient-modal-index-flex-4"
+            >
+              <Box
+                fontSize={'16px'}
+                fontWeight={'medium'}
+                color={'myGray.900'}
+                data-testid="support-wallet-not-sufficient-modal-index-box-4"
+              >
                 {t('common:support.wallet.subscription.AI points usage')}
               </Box>
               <Box
                 fontSize={'14px'}
                 fontWeight={'medium'}
+                data-testid="support-wallet-not-sufficient-modal-index-box-5"
               >{`${Math.round(teamPlanStatus?.usedPoints || 0)} / ${teamPlanStatus?.totalPoints ?? t('common:Unlimited')}`}</Box>
             </Flex>
-            <Flex h={2} w={'full'} p={0.5} bg={'primary.50'} borderRadius={'md'}>
+            <Flex
+              h={2}
+              w={'full'}
+              p={0.5}
+              bg={'primary.50'}
+              borderRadius={'md'}
+              data-testid="support-wallet-not-sufficient-modal-index-flex-5"
+            >
               <Box
                 borderRadius={'sm'}
                 transition="width 0.3s"
@@ -151,20 +208,39 @@ export const RechargeModal = ({
                         : 'red'
                     : 'primary'
                 }.500`}
+                data-testid="support-wallet-not-sufficient-modal-index-box-6"
               />
             </Flex>
           </Box>
-          <Box flex={1}>
-            <Flex gap={4} alignItems={'center'} mb={2}>
-              <Box fontSize={'16px'} fontWeight={'medium'} color={'myGray.900'}>
+          <Box flex={1} data-testid="support-wallet-not-sufficient-modal-index-box-7">
+            <Flex
+              gap={4}
+              alignItems={'center'}
+              mb={2}
+              data-testid="support-wallet-not-sufficient-modal-index-flex-6"
+            >
+              <Box
+                fontSize={'16px'}
+                fontWeight={'medium'}
+                color={'myGray.900'}
+                data-testid="support-wallet-not-sufficient-modal-index-box-8"
+              >
                 {t('common:support.user.team.Dataset usage')}
               </Box>
               <Box
                 fontSize={'14px'}
                 fontWeight={'medium'}
+                data-testid="support-wallet-not-sufficient-modal-index-box-9"
               >{`${teamPlanStatus?.usedDatasetIndexSize || 0} / ${teamPlanStatus?.datasetMaxSize ?? t('common:Unlimited')}`}</Box>
             </Flex>
-            <Flex h={2} w={'full'} p={0.5} bg={'primary.50'} borderRadius={'md'}>
+            <Flex
+              h={2}
+              w={'full'}
+              p={0.5}
+              bg={'primary.50'}
+              borderRadius={'md'}
+              data-testid="support-wallet-not-sufficient-modal-index-flex-7"
+            >
               <Box
                 borderRadius={'sm'}
                 transition="width 0.3s"
@@ -181,6 +257,7 @@ export const RechargeModal = ({
                         : 'red'
                     : 'primary'
                 }.500`}
+                data-testid="support-wallet-not-sufficient-modal-index-box-10"
               />
             </Flex>
           </Box>
@@ -195,6 +272,7 @@ export const RechargeModal = ({
           onChange={(e) => {
             setTab(e as 'standard' | 'extra');
           }}
+          data-testid="support-wallet-not-sufficient-modal-index-row-tabs-1"
         />
 
         <Box
@@ -204,11 +282,19 @@ export const RechargeModal = ({
           border={'1px solid'}
           borderColor={'myGray.200'}
           rounded={'12px'}
+          data-testid="support-wallet-not-sufficient-modal-index-box-11"
         >
           {tab === 'standard' ? (
-            <StandardPlan standardPlan={teamPlanStatus?.standard} onPaySuccess={onPaySuccess} />
+            <StandardPlan
+              standardPlan={teamPlanStatus?.standard}
+              onPaySuccess={onPaySuccess}
+              data-testid="support-wallet-not-sufficient-modal-index-standardplan-el-"
+            />
           ) : (
-            <ExtraPlan onPaySuccess={onPaySuccess} />
+            <ExtraPlan
+              onPaySuccess={onPaySuccess}
+              data-testid="support-wallet-not-sufficient-modal-index-extraplan-el-1"
+            />
           )}
         </Box>
       </ModalBody>

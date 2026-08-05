@@ -29,7 +29,8 @@ const AuthValueDisplay = ({
   onEdit,
   value = '',
   onChange,
-  bg
+  bg,
+  testId
 }: {
   showInput: boolean;
   index?: number;
@@ -37,13 +38,15 @@ const AuthValueDisplay = ({
   value?: string;
   onChange: (value: string) => void;
   bg: string;
+  testId?: string;
 }) => {
   const { t } = useTranslation();
 
   return (
-    <Flex>
+    <Flex data-testid="common-secret-header-auth-form-flex-1">
       {showInput ? (
         <Input
+          data-testid={testId}
           placeholder={'Value'}
           bg={bg}
           h={8}
@@ -64,17 +67,31 @@ const AuthValueDisplay = ({
           px={3}
           alignItems={'center'}
           gap={1}
+          data-testid="common-secret-header-auth-form-flex-2"
         >
-          <MyIcon name="checkCircle" w={'16px'} color={'primary.600'} />
-          <Box fontSize={'sm'} fontWeight={'medium'} color={'primary.600'}>
+          <MyIcon
+            name="checkCircle"
+            w={'16px'}
+            color={'primary.600'}
+            data-testid="common-secret-header-auth-form-check-circle-icon"
+          />
+          <Box
+            fontSize={'sm'}
+            fontWeight={'medium'}
+            color={'primary.600'}
+            data-testid="common-secret-header-auth-form-box-1"
+          >
             {t('common:had_auth_value')}
           </Box>
         </Flex>
       )}
       {!showInput && (
         <IconButton
+          data-testid={testId ? `${testId}-edit-btn` : undefined}
           aria-label="Edit header"
-          icon={<MyIcon name="edit" w={'16px'} />}
+          icon={
+            <MyIcon name="edit" w={'16px'} data-testid="common-secret-header-auth-form-edit-icon" />
+          }
           size="sm"
           variant="ghost"
           color={'myGray.500'}
@@ -138,7 +155,13 @@ const HeaderAuthForm = ({
 
   return (
     <>
-      <Box fontSize={'14px'} fontWeight={fontWeight} color={'myGray.900'} mb={2}>
+      <Box
+        fontSize={'14px'}
+        fontWeight={fontWeight}
+        color={'myGray.900'}
+        mb={2}
+        data-testid="common-secret-header-auth-form-box-2"
+      >
         {t('common:auth_type')}
       </Box>
       <MySelect
@@ -158,13 +181,25 @@ const HeaderAuthForm = ({
           }
         }}
         list={headerSecretList}
+        data-testid="common-secret-header-auth-form-select-1"
       />
       {currentAuthType !== HeaderSecretTypeEnum.None && (
-        <Flex my={2} gap={2} color={'myGray.900'} fontWeight={fontWeight} fontSize={'14px'}>
+        <Flex
+          my={2}
+          gap={2}
+          color={'myGray.900'}
+          fontWeight={fontWeight}
+          fontSize={'14px'}
+          data-testid="common-secret-header-auth-form-flex-3"
+        >
           {currentAuthType === HeaderSecretTypeEnum.Custom && (
-            <Box w={1 / 3}>{t('common:key')}</Box>
+            <Box w={1 / 3} data-testid="common-secret-header-auth-form-box-3">
+              {t('common:key')}
+            </Box>
           )}
-          <Box w={2 / 3}>{t('common:value')}</Box>
+          <Box w={2 / 3} data-testid="common-secret-header-auth-form-box-4">
+            {t('common:value')}
+          </Box>
         </Flex>
       )}
       {currentAuthType !== HeaderSecretTypeEnum.None && (
@@ -173,6 +208,7 @@ const HeaderAuthForm = ({
           currentAuthType === HeaderSecretTypeEnum.Basic ? (
             <AuthValueDisplay
               key={currentAuthType}
+              testId="header-auth-value"
               showInput={getShowInput({
                 secretValue:
                   currentAuthType === HeaderSecretTypeEnum.Bearer ? BearerValue : BasicValue,
@@ -197,12 +233,18 @@ const HeaderAuthForm = ({
                 }
               }}
               bg={bg}
+              data-testid="common-secret-header-auth-form-authvaluedisplay-el-1"
             />
           ) : (
-            <Box>
+            <Box data-testid="common-secret-header-auth-form-box-5">
               {customHeaders?.map((item, index) => {
                 return (
-                  <Flex key={index} mb={2} align="center">
+                  <Flex
+                    key={index}
+                    mb={2}
+                    align="center"
+                    data-testid="common-secret-header-auth-form-flex-4"
+                  >
                     <Input
                       w={1 / 3}
                       h={8}
@@ -217,9 +259,11 @@ const HeaderAuthForm = ({
                           )
                         });
                       }}
+                      data-testid="common-secret-header-auth-form-key-input"
                     />
-                    <Box w={2 / 3} ml={2}>
+                    <Box w={2 / 3} ml={2} data-testid="common-secret-header-auth-form-box-6">
                       <AuthValueDisplay
+                        testId={`header-custom-value-${index}`}
                         showInput={getShowInput({
                           secretValue: item.value,
                           editingIndex,
@@ -236,12 +280,19 @@ const HeaderAuthForm = ({
                         index={index}
                         onEdit={setEditingIndex}
                         bg={bg}
+                        data-testid="common-secret-header-auth-form-authvaluedisplay-el-2"
                       />
                     </Box>
                     {customHeaders.length > 1 && (
                       <IconButton
                         aria-label="Remove header"
-                        icon={<MyIcon name="delete" w="16px" />}
+                        icon={
+                          <MyIcon
+                            name="delete"
+                            w="16px"
+                            data-testid="common-secret-header-auth-form-delete-icon"
+                          />
+                        }
                         size="sm"
                         variant="ghost"
                         color={'myGray.500'}
@@ -252,6 +303,7 @@ const HeaderAuthForm = ({
                             customs: headerSecretValue.customs?.filter((_, i) => i !== index)
                           });
                         }}
+                        data-testid="common-secret-header-auth-form-remove-header-icon-btn"
                       />
                     )}
                   </Flex>
@@ -259,7 +311,13 @@ const HeaderAuthForm = ({
               })}
 
               <Button
-                leftIcon={<MyIcon name="common/addLight" w="16px" />}
+                leftIcon={
+                  <MyIcon
+                    name="common/addLight"
+                    w="16px"
+                    data-testid="common-secret-header-auth-form-commonadd-light-icon"
+                  />
+                }
                 variant="whiteBase"
                 minH={8}
                 h={8}
@@ -271,6 +329,7 @@ const HeaderAuthForm = ({
                     ]
                   });
                 }}
+                data-testid="common-secret-header-auth-form-btn-1"
               >
                 {t('common:add_new')}
               </Button>

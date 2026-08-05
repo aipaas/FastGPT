@@ -190,16 +190,33 @@ const RenderHttpMethodAndUrl = React.memo(function RenderHttpMethodAndUrl({
   }, [feConfigs?.externalProviderWorkflowVariables]);
 
   return (
-    <Box>
-      <Box mb={2} display={'flex'} justifyContent={'space-between'}>
-        <Box fontWeight={'medium'} color={'myGray.600'}>
+    <Box data-testid="app-detail-workflow-components-flow-nodes-node-http-index-bo">
+      <Box
+        mb={2}
+        display={'flex'}
+        justifyContent={'space-between'}
+        data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-2"
+      >
+        <Box
+          fontWeight={'medium'}
+          color={'myGray.600'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-3"
+        >
           {t('common:core.module.Http request settings')}
         </Box>
-        <Button variant={'link'} onClick={onOpenCurl}>
+        <Button
+          variant={'link'}
+          onClick={onOpenCurl}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-index-op"
+        >
           {t('common:core.module.http.curl import')}
         </Button>
       </Box>
-      <Flex alignItems={'center'} className="nodrag">
+      <Flex
+        alignItems={'center'}
+        className="nodrag"
+        data-testid="app-detail-workflow-components-flow-nodes-node-http-index-fl"
+      >
         <MySelect
           h={'40px'}
           w={'88px'}
@@ -218,6 +235,7 @@ const RenderHttpMethodAndUrl = React.memo(function RenderHttpMethodAndUrl({
               }
             });
           }}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-index-se"
         />
         <Box
           w={'full'}
@@ -226,6 +244,7 @@ const RenderHttpMethodAndUrl = React.memo(function RenderHttpMethodAndUrl({
           rounded={'md'}
           bg={'white'}
           ml={2}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-4"
         >
           <PromptEditor
             placeholder={
@@ -240,11 +259,19 @@ const RenderHttpMethodAndUrl = React.memo(function RenderHttpMethodAndUrl({
             onChange={onChangeUrl}
             minH={40}
             showOpenModal={false}
+            data-testid="app-detail-workflow-components-flow-nodes-node-http-index-pr"
           />
         </Box>
       </Flex>
 
-      {isOpenCurl && <CurlImportModal nodeId={nodeId} inputs={inputs} onClose={onCloseCurl} />}
+      {isOpenCurl && (
+        <CurlImportModal
+          nodeId={nodeId}
+          inputs={inputs}
+          onClose={onCloseCurl}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-index-cu"
+        />
+      )}
     </Box>
   );
 });
@@ -321,14 +348,21 @@ export function RenderHttpProps({
     const { params, headers, jsonBody, variables, externalProviderWorkflowVariables } =
       JSON.parse(stringifyVariables);
     return (
-      <Box>
-        <Flex alignItems={'center'} mb={2} fontWeight={'medium'} color={'myGray.600'}>
+      <Box data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-5">
+        <Flex
+          alignItems={'center'}
+          mb={2}
+          fontWeight={'medium'}
+          color={'myGray.600'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-16"
+        >
           {t('common:core.module.Http request props')}
           <QuestionTip
             ml={1}
             label={t('common:core.module.http.Props tip', { variable: variableText })}
+            data-testid="app-detail-workflow-components-flow-nodes-node-http-index-qu"
           />
-          <Flex flex={1} />
+          <Flex flex={1} data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-27" />
           <HeaderAuthConfig
             storeHeaderSecretConfig={headerSecret?.value}
             onUpdate={(data) => {
@@ -342,6 +376,7 @@ export function RenderHttpProps({
                 }
               });
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-http-index-he"
           />
         </Flex>
         <LightRowTabs<TabEnum>
@@ -349,15 +384,34 @@ export function RenderHttpProps({
           mb={2}
           defaultColor={'myGray.250'}
           list={[
-            { label: <RenderPropsItem text="Params" num={paramsLength} />, value: TabEnum.params },
+            {
+              label: (
+                <RenderPropsItem
+                  text="Params"
+                  num={paramsLength}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-http-index-re"
+                />
+              ),
+              value: TabEnum.params
+            },
             ...(!['GET', 'DELETE'].includes(requestMethods)
               ? [
                   {
                     label: (
-                      <Flex alignItems={'center'}>
+                      <Flex
+                        alignItems={'center'}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-33"
+                      >
                         Body
                         {(jsonBody?.value || !!formBody?.value?.length) &&
-                          contentType?.value !== ContentTypes.none && <Box ml={1}>✅</Box>}
+                          contentType?.value !== ContentTypes.none && (
+                            <Box
+                              ml={1}
+                              data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-6"
+                            >
+                              ✅
+                            </Box>
+                          )}
                       </Flex>
                     ),
                     value: TabEnum.body
@@ -365,14 +419,20 @@ export function RenderHttpProps({
                 ]
               : []),
             {
-              label: <RenderPropsItem text="Headers" num={headersLength} />,
+              label: (
+                <RenderPropsItem
+                  text="Headers"
+                  num={headersLength}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-17"
+                />
+              ),
               value: TabEnum.headers
             }
           ]}
           value={selectedTab}
           onChange={setSelectedTab}
         />
-        <Box minW={'560px'}>
+        <Box minW={'560px'} data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-7">
           {params &&
             headers &&
             jsonBody &&
@@ -383,6 +443,7 @@ export function RenderHttpProps({
                   input={params}
                   variables={variables}
                   externalProviderWorkflowVariables={externalProviderWorkflowVariables}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-28"
                 />
               ),
               [TabEnum.body]: (
@@ -393,6 +454,7 @@ export function RenderHttpProps({
                   jsonBody={jsonBody}
                   formBody={formBody}
                   typeInput={contentType}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-34"
                 />
               ),
               [TabEnum.headers]: (
@@ -401,6 +463,7 @@ export function RenderHttpProps({
                   input={headers}
                   variables={variables}
                   externalProviderWorkflowVariables={externalProviderWorkflowVariables}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-36"
                 />
               )
             }[selectedTab]}
@@ -437,11 +500,19 @@ const RenderHttpTimeout = ({
   const onChangeNode = useContextSelector(WorkflowActionsContext, (v) => v.onChangeNode);
 
   return (
-    <Flex alignItems={'center'} justifyContent={'space-between'}>
-      <Box fontWeight={'medium'} color={'myGray.600'}>
+    <Flex
+      alignItems={'center'}
+      justifyContent={'space-between'}
+      data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-37"
+    >
+      <Box
+        fontWeight={'medium'}
+        color={'myGray.600'}
+        data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-8"
+      >
         {t('common:core.module.Http timeout')}
       </Box>
-      <Box>
+      <Box data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-9">
         {isEditTimeout ? (
           <NumberInput
             defaultValue={timeout.value}
@@ -460,11 +531,18 @@ const RenderHttpTimeout = ({
                 }
               });
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-http-index-nu"
           >
-            <NumberInputField autoFocus bg={'white'} px={3} borderRadius={'sm'} />
-            <NumberInputStepper>
-              <NumberIncrementStepper />
-              <NumberDecrementStepper />
+            <NumberInputField
+              autoFocus
+              bg={'white'}
+              px={3}
+              borderRadius={'sm'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-18"
+            />
+            <NumberInputStepper data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-29">
+              <NumberIncrementStepper data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-35" />
+              <NumberDecrementStepper data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-38" />
             </NumberInputStepper>
           </NumberInput>
         ) : (
@@ -472,6 +550,7 @@ const RenderHttpTimeout = ({
             variant={'whiteBase'}
             color={'myGray.600'}
             onClick={() => setIsEditTimeout(true)}
+            data-testid="app-detail-workflow-components-flow-nodes-node-http-index-bt"
           >{`${timeout?.value} s`}</Button>
         )}
       </Box>
@@ -576,23 +655,45 @@ const RenderForm = ({
         borderWidth={'1px'}
         borderBottom={'none'}
         bg={'white'}
+        data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-10"
       >
-        <TableContainer overflowY={'visible'} overflowX={'unset'}>
-          <Table>
-            <Thead>
-              <Tr>
-                <Th px={2} borderBottomLeftRadius={'none !important'}>
+        <TableContainer
+          overflowY={'visible'}
+          overflowX={'unset'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-index-ta"
+        >
+          <Table data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-19">
+            <Thead data-testid="app-detail-workflow-components-flow-nodes-node-http-index-th">
+              <Tr data-testid="app-detail-workflow-components-flow-nodes-node-http-index-tr">
+                <Th
+                  px={2}
+                  borderBottomLeftRadius={'none !important'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-20"
+                >
                   {t('common:core.module.http.Props name')}
                 </Th>
-                <Th px={2} borderBottomRadius={'none !important'}>
+                <Th
+                  px={2}
+                  borderBottomRadius={'none !important'}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-30"
+                >
                   {t('common:core.module.http.Props value')}
                 </Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="app-detail-workflow-components-flow-nodes-node-http-index-tb">
               {[...list, { key: '', value: '', label: '' }].map((item, index) => (
-                <Tr key={`${input.key}${index}`}>
-                  <Td p={0} w={'50%'} borderRight={'1px solid'} borderColor={'myGray.200'}>
+                <Tr
+                  key={`${input.key}${index}`}
+                  data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-21"
+                >
+                  <Td
+                    p={0}
+                    w={'50%'}
+                    borderRight={'1px solid'}
+                    borderColor={'myGray.200'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-http-index-td"
+                  >
                     <HttpInput
                       placeholder={t('common:textarea_variable_picker_tip')}
                       value={item.key}
@@ -608,10 +709,19 @@ const RenderForm = ({
                         }
                       }}
                       updateTrigger={updateTrigger}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-http-index-ht"
                     />
                   </Td>
-                  <Td p={0} w={'50%'}>
-                    <Box display={'flex'} alignItems={'center'}>
+                  <Td
+                    p={0}
+                    w={'50%'}
+                    data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-22"
+                  >
+                    <Box
+                      display={'flex'}
+                      alignItems={'center'}
+                      data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-11"
+                    >
                       <HttpInput
                         placeholder={t('common:textarea_variable_picker_tip')}
                         value={item.value}
@@ -625,6 +735,7 @@ const RenderForm = ({
                           );
                           setShouldUpdateNode(true);
                         }}
+                        data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-23"
                       />
                       {index !== list.length && (
                         <MyIcon
@@ -636,6 +747,7 @@ const RenderForm = ({
                             setList((prevlist) => prevlist.filter((val) => val.key !== item.key));
                             setShouldUpdateNode(true);
                           }}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-http-index-ic"
                         />
                       )}
                     </Box>
@@ -701,8 +813,11 @@ const RenderBody = ({
 
   const Render = useMemo(() => {
     return (
-      <Box>
-        <Flex bg={'myGray.50'}>
+      <Box data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-12">
+        <Flex
+          bg={'myGray.50'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-39"
+        >
           {Object.values(ContentTypes).map((item) => (
             <Box
               key={item}
@@ -741,6 +856,7 @@ const RenderBody = ({
               }}
               cursor={'pointer'}
               whiteSpace={'nowrap'}
+              data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-13"
             >
               {item}
             </Box>
@@ -753,6 +869,7 @@ const RenderBody = ({
             input={formBody}
             variables={variables}
             externalProviderWorkflowVariables={externalProviderWorkflowVariables}
+            data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-40"
           />
         )}
         {typeInput?.value === ContentTypes.json && (
@@ -774,6 +891,7 @@ const RenderBody = ({
                 }
               });
             }}
+            data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-24"
           />
         )}
         {(typeInput?.value === ContentTypes.xml || typeInput?.value === ContentTypes.raw) && (
@@ -794,6 +912,7 @@ const RenderBody = ({
             showOpenModal={false}
             variableLabels={variables}
             minH={200}
+            data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-31"
           />
         )}
       </Box>
@@ -813,10 +932,20 @@ const RenderBody = ({
 
 const RenderPropsItem = ({ text, num }: { text: string; num: number }) => {
   return (
-    <Flex alignItems={'center'}>
-      <Box>{text}</Box>
+    <Flex
+      alignItems={'center'}
+      data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-41"
+    >
+      <Box data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-14">{text}</Box>
       {num > 0 && (
-        <Box ml={1} borderRadius={'50%'} bg={'myGray.200'} px={2} py={'1px'}>
+        <Box
+          ml={1}
+          borderRadius={'50%'}
+          bg={'myGray.200'}
+          px={2}
+          py={'1px'}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-15"
+        >
           {num}
         </Box>
       )}
@@ -838,10 +967,26 @@ const NodeHttp = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
 
   const HttpMethodAndUrl = useMemoizedFn(() => (
-    <RenderHttpMethodAndUrl nodeId={nodeId} inputs={inputs} />
+    <RenderHttpMethodAndUrl
+      nodeId={nodeId}
+      inputs={inputs}
+      data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-42"
+    />
   ));
-  const Headers = useMemoizedFn(() => <RenderHttpProps nodeId={nodeId} inputs={inputs} />);
-  const HttpTimeout = useMemoizedFn(() => <RenderHttpTimeout nodeId={nodeId} inputs={inputs} />);
+  const Headers = useMemoizedFn(() => (
+    <RenderHttpProps
+      nodeId={nodeId}
+      inputs={inputs}
+      data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-43"
+    />
+  ));
+  const HttpTimeout = useMemoizedFn(() => (
+    <RenderHttpTimeout
+      nodeId={nodeId}
+      inputs={inputs}
+      data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-44"
+    />
+  ));
 
   const CustomComponents = useMemo(() => {
     return {
@@ -853,27 +998,55 @@ const NodeHttp = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
 
   // console.log(inputs);
   return (
-    <NodeCard minW={'350px'} selected={selected} {...data}>
+    <NodeCard
+      minW={'350px'}
+      selected={selected}
+      {...data}
+      data-testid="app-detail-workflow-components-flow-nodes-node-http-index-no"
+    >
       {isTool && (
         <>
-          <Container>
-            <RenderToolInput nodeId={nodeId} inputs={inputs} />
+          <Container data-testid="app-detail-workflow-components-flow-nodes-node-http-index-co">
+            <RenderToolInput
+              nodeId={nodeId}
+              inputs={inputs}
+              data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-45"
+            />
           </Container>
         </>
       )}
-      <Container>
-        <IOTitle text={t('common:Input')} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-25">
+        <IOTitle
+          text={t('common:Input')}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-index-io"
+        />
         <RenderInput
           nodeId={nodeId}
           flowInputList={commonInputs}
           CustomComponent={CustomComponents}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-46"
         />
       </Container>
-      <Container>
-        <IOTitle text={t('common:Output')} nodeId={nodeId} catchError={catchError} />
-        <RenderOutput flowOutputList={successOutputs} nodeId={nodeId} />
+      <Container data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-32">
+        <IOTitle
+          text={t('common:Output')}
+          nodeId={nodeId}
+          catchError={catchError}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-26"
+        />
+        <RenderOutput
+          flowOutputList={successOutputs}
+          nodeId={nodeId}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-ind-47"
+        />
       </Container>
-      {catchError && <CatchError nodeId={nodeId} errorOutputs={errorOutputs} />}
+      {catchError && (
+        <CatchError
+          nodeId={nodeId}
+          errorOutputs={errorOutputs}
+          data-testid="app-detail-workflow-components-flow-nodes-node-http-index-ca"
+        />
+      )}
     </NodeCard>
   );
 };

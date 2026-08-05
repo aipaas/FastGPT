@@ -53,7 +53,11 @@ const ChatSetting = () => {
 
   const SettingHeader = useCallback(
     ({ children }: PropsWithChildren) => (
-      <SettingTabs tab={tab} onTabChange={handleTabChange}>
+      <SettingTabs
+        tab={tab}
+        onTabChange={handleTabChange}
+        data-testid="chat-chat-setting-index-settingtabs-tab-1"
+      >
         {children}
       </SettingTabs>
     ),
@@ -68,18 +72,28 @@ const ChatSetting = () => {
 
   return (
     <>
-      <NextHead title={feConfigs?.systemTitle || DEFAULT_SYSTEM_TITLE} />
+      <NextHead
+        title={feConfigs?.systemTitle || DEFAULT_SYSTEM_TITLE}
+        data-testid="chat-chat-setting-index-next-head-1"
+      />
 
-      <Flex flexDir="column" h="100%">
+      <Flex flexDir="column" h="100%" data-testid="chat-chat-setting-index-flex-1">
         {!isPc && (
           <>
-            <Flex borderBottom="sm" color="myGray.900" py={2} flexShrink="0">
+            <Flex
+              borderBottom="sm"
+              color="myGray.900"
+              py={2}
+              flexShrink="0"
+              data-testid="chat-chat-setting-index-flex-2"
+            >
               <MyIcon
                 ml={3}
                 w="20px"
                 color="myGray.900"
                 name="core/chat/sidebar/menu"
                 onClick={onOpenSlider}
+                data-testid="chat-chat-setting-index-corechatsidebarme-icon"
               />
             </Flex>
 
@@ -87,26 +101,49 @@ const ChatSetting = () => {
               showList={false}
               showMenu={false}
               menuConfirmButtonText={t('common:core.chat.Confirm to clear history')}
+              data-testid="chat-chat-setting-index-chatslidermobiledrawer-drawer-1"
             />
           </>
         )}
 
         {chatSettings && (
-          <Box p={['16px 0 16px 0', 6]} flex="1 0 0" h="0" boxSizing="border-box">
+          <Box
+            p={['16px 0 16px 0', 6]}
+            flex="1 0 0"
+            h="0"
+            boxSizing="border-box"
+            data-testid="chat-chat-setting-index-box-1"
+          >
             {/* homepage setting */}
-            {tab === ChatSettingTabOptionEnum.HOME && <HomepageSetting Header={SettingHeader} />}
+            {tab === ChatSettingTabOptionEnum.HOME && (
+              <HomepageSetting
+                Header={SettingHeader}
+                data-testid="chat-chat-setting-index-homepagesetting-el-1"
+              />
+            )}
 
             {/* data dashboard */}
             {tab === ChatSettingTabOptionEnum.DATA_DASHBOARD && (
-              <DataDashboard Header={SettingHeader} />
+              <DataDashboard
+                Header={SettingHeader}
+                data-testid="chat-chat-setting-index-datadashboard-el-1"
+              />
             )}
 
             {/* log details */}
-            {tab === ChatSettingTabOptionEnum.LOG_DETAILS && <LogDetails Header={SettingHeader} />}
+            {tab === ChatSettingTabOptionEnum.LOG_DETAILS && (
+              <LogDetails
+                Header={SettingHeader}
+                data-testid="chat-chat-setting-index-logdetails-el-1"
+              />
+            )}
 
             {/* home chat logs */}
             {tab === ChatSettingTabOptionEnum.FAVOURITE_APPS && (
-              <FavouriteAppSetting Header={SettingHeader} />
+              <FavouriteAppSetting
+                Header={SettingHeader}
+                data-testid="chat-chat-setting-index-favouriteappsetting-el-1"
+              />
             )}
           </Box>
         )}

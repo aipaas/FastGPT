@@ -203,14 +203,19 @@ function MemberModal({
         h={'100%'}
         isCentered
         isLoading={loadingGroupsAndOrgs}
+        data-testid="support-permission-member-manager-member-modal-modal-1"
       >
-        <ModalBody flex={'1'}>
+        <ModalBody
+          flex={'1'}
+          data-testid="support-permission-member-manager-member-modal-modal-body-1"
+        >
           <Grid
             border="1px solid"
             borderColor="myGray.200"
             borderRadius="0.5rem"
             gridTemplateColumns="40% 60%"
             h={'100%'}
+            data-testid="support-permission-member-manager-member-modal-grid-1"
           >
             <Flex
               h={'100%'}
@@ -218,19 +223,28 @@ function MemberModal({
               borderRight="1px solid"
               borderColor="myGray.200"
               py="2"
+              data-testid="support-permission-member-manager-member-modal-flex-1"
             >
-              <Box px={2}>
+              <Box px={2} data-testid="support-permission-member-manager-member-modal-box-1">
                 <SearchInput
                   placeholder={t('user:search_group_org_user')}
                   bgColor="myGray.50"
                   onChange={(e) => setSearchKey(e.target.value)}
+                  data-testid="support-permission-member-manager-member-modal-search-1"
                 />
               </Box>
 
-              <Flex flexDirection="column" mt="3" overflow={'auto'} flex={'1 0 0'} h={0}>
+              <Flex
+                flexDirection="column"
+                mt="3"
+                overflow={'auto'}
+                flex={'1 0 0'}
+                h={0}
+                data-testid="support-permission-member-manager-member-modal-flex-2"
+              >
                 {/* Entry */}
                 {!searchKey && !filterClass && (
-                  <Box px={2}>
+                  <Box px={2} data-testid="support-permission-member-manager-member-modal-box-2">
                     {entryList.current.map((item) => {
                       return (
                         <HStack
@@ -243,12 +257,26 @@ function MemberModal({
                           _hover={HoverBoxStyle}
                           _notLast={{ mb: 1 }}
                           onClick={() => setFilterClass(item.value as any)}
+                          data-testid="support-permission-member-manager-member-modal-hstack-1"
                         >
-                          <MyAvatar src={item.icon} w="1.5rem" borderRadius={'50%'} />
-                          <Box ml="2" w="full">
+                          <MyAvatar
+                            src={item.icon}
+                            w="1.5rem"
+                            borderRadius={'50%'}
+                            data-testid="support-permission-member-manager-member-modal-myavatar-el-1"
+                          />
+                          <Box
+                            ml="2"
+                            w="full"
+                            data-testid="support-permission-member-manager-member-modal-box-3"
+                          >
                             {item.label}
                           </Box>
-                          <MyIcon name="core/chat/chevronRight" w="16px" />
+                          <MyIcon
+                            name="core/chat/chevronRight"
+                            w="16px"
+                            data-testid="support-permission-member-manager-member-modal-corechatchevr"
+                          />
                         </HStack>
                       );
                     })}
@@ -257,7 +285,11 @@ function MemberModal({
 
                 {/* Path */}
                 {!searchKey && filterClass && (
-                  <Box mb={1} px={2}>
+                  <Box
+                    mb={1}
+                    px={2}
+                    data-testid="support-permission-member-manager-member-modal-box-4"
+                  >
                     <Path
                       paths={[
                         {
@@ -287,6 +319,7 @@ function MemberModal({
                         }
                       }}
                       rootName={t('common:Team')}
+                      data-testid="support-permission-member-manager-member-modal-path-el-1"
                     />
                   </Box>
                 )}
@@ -298,10 +331,16 @@ function MemberModal({
                         setCollaboratorList={setCollaboratorList}
                         editCollaborators={editCollaborators}
                         defaultRole={defaultRole}
+                        data-testid="support-permission-member-manager-member-modal-rendermemberl"
                       />
                     );
                     return searchKey ? (
-                      <Box px={2}>{MemberList}</Box>
+                      <Box
+                        px={2}
+                        data-testid="support-permission-member-manager-member-modal-box-5"
+                      >
+                        {MemberList}
+                      </Box>
                     ) : (
                       <TeamMemberScrollData
                         flexDirection={'column'}
@@ -309,6 +348,7 @@ function MemberModal({
                         userSelect={'none'}
                         height={'fit-content'}
                         px={2}
+                        data-testid="support-permission-member-manager-member-modal-teammemberscr"
                       >
                         {MemberList}
                       </TeamMemberScrollData>
@@ -354,6 +394,7 @@ function MemberModal({
                                   onClickOrg(org);
                                   e.stopPropagation();
                                 }}
+                                data-testid="support-permission-member-manager-member-modal-corechat-2"
                               />
                             )
                           }
@@ -361,15 +402,24 @@ function MemberModal({
                       );
                     });
                     return searchKey ? (
-                      <Box px={2}>{Orgs}</Box>
+                      <Box
+                        px={2}
+                        data-testid="support-permission-member-manager-member-modal-box-6"
+                      >
+                        {Orgs}
+                      </Box>
                     ) : (
-                      <OrgMemberScrollData px={2}>
+                      <OrgMemberScrollData
+                        px={2}
+                        data-testid="support-permission-member-manager-member-modal-orgmemberscro"
+                      >
                         {Orgs}
                         <RenderMemberList
                           members={orgMembersWithPer}
                           setCollaboratorList={setCollaboratorList}
                           editCollaborators={editCollaborators}
                           defaultRole={defaultRole}
+                          data-testid="support-permission-member-manager-member-modal-renderme-2"
                         />
                       </OrgMemberScrollData>
                     );
@@ -383,6 +433,7 @@ function MemberModal({
                           overflow: 'auto'
                         })}
                     px={2}
+                    data-testid="support-permission-member-manager-member-modal-box-7"
                   >
                     {groups?.map((group) => {
                       const addGroup = () => {
@@ -412,6 +463,7 @@ function MemberModal({
                           }
                           onChange={addGroup}
                           isChecked={isChecked}
+                          data-testid="support-permission-member-manager-member-modal-memberitemcar"
                         />
                       );
                     })}
@@ -420,12 +472,33 @@ function MemberModal({
               </Flex>
             </Flex>
 
-            <Flex h={'100%'} flexDirection="column" overflow={'auto'} p="2">
-              <Flex alignItems={'center'} mt={2} mb={3}>
-                <Box>{`${t('common:chosen')}: ${editCollaborators.length}`}</Box>
-                {SelectedTip ? <Box ml={1}>{SelectedTip}</Box> : null}
+            <Flex
+              h={'100%'}
+              flexDirection="column"
+              overflow={'auto'}
+              p="2"
+              data-testid="support-permission-member-manager-member-modal-flex-3"
+            >
+              <Flex
+                alignItems={'center'}
+                mt={2}
+                mb={3}
+                data-testid="support-permission-member-manager-member-modal-flex-4"
+              >
+                <Box data-testid="support-permission-member-manager-member-modal-box-8">{`${t('common:chosen')}: ${editCollaborators.length}`}</Box>
+                {SelectedTip ? (
+                  <Box ml={1} data-testid="support-permission-member-manager-member-modal-box-9">
+                    {SelectedTip}
+                  </Box>
+                ) : null}
               </Flex>
-              <Flex flexDirection="column" gap={1} flex={'1 0 0'} h={0}>
+              <Flex
+                flexDirection="column"
+                gap={1}
+                flex={'1 0 0'}
+                h={0}
+                data-testid="support-permission-member-manager-member-modal-flex-5"
+              >
                 {editCollaborators.map((clb) => {
                   const onDelete = () => {
                     setCollaboratorList((state) => {
@@ -461,6 +534,7 @@ function MemberModal({
                         clb.tmbId === userInfo?.team.tmbId ||
                         (clb.permission.hasManagePer && !myRole.isOwner)
                       }
+                      data-testid="support-permission-member-manager-member-modal-memberit-2"
                     />
                   );
                 })}
@@ -468,13 +542,19 @@ function MemberModal({
             </Flex>
           </Grid>
         </ModalBody>
-        <ModalFooter>
-          <Button isLoading={isUpdating} ml="4" h={'32px'} onClick={onConfirm}>
+        <ModalFooter data-testid="support-permission-member-manager-member-modal-modal-footer-">
+          <Button
+            isLoading={isUpdating}
+            ml="4"
+            h={'32px'}
+            onClick={onConfirm}
+            data-testid="support-permission-member-manager-member-modal-confirm-btn"
+          >
             {t('common:Confirm')}
           </Button>
         </ModalFooter>
       </MyModal>
-      <ConfirmDisableInheritPer />
+      <ConfirmDisableInheritPer data-testid="support-permission-member-manager-member-modal-confirmdisabl" />
     </>
   );
 }
@@ -530,6 +610,7 @@ const RenderMemberList = ({
               member.tmbId === userInfo?.team.tmbId ||
               (member.permission.hasManagePer && !myRole.isOwner)
             }
+            data-testid="support-permission-member-manager-member-modal-memberit-3"
           />
         );
       })}

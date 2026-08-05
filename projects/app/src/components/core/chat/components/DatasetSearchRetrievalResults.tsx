@@ -216,19 +216,28 @@ const DatasetSearchRetrievalResults = ({
     const shouldUseFaqCard =
       activeModule.retrievalType === 'correction' || activeModule.retrievalType === 'faq';
     return (
-      <Box ref={recallListRef}>
-        <Flex flexDirection={'column'} gap={3}>
+      <Box
+        ref={recallListRef}
+        data-testid="core-chat-components-dataset-search-retrieval-results-box-1"
+      >
+        <Flex
+          flexDirection={'column'}
+          gap={3}
+          data-testid="core-chat-components-dataset-search-retrieval-results-flex-1"
+        >
           {retrievalMergedList.map((item, index) => {
             if (shouldUseFaqCard) {
               return (
                 <Box
                   key={item._id || `${item.collectionId || 'collection'}-${item.index || index}`}
                   display={isShowAllRecall || index < maxCount ? undefined : 'none'}
+                  data-testid="core-chat-components-dataset-search-retrieval-results-box-2"
                 >
                   <FaqContentCard
                     q={item.q}
                     a={item.a || ''}
                     retrievalType={activeModule.retrievalType}
+                    data-testid="core-chat-components-dataset-search-retrieval-results-faqcon"
                   />
                 </Box>
               );
@@ -260,6 +269,7 @@ const DatasetSearchRetrievalResults = ({
               <Box
                 key={item._id || `${item.collectionId || 'collection'}-${item.index || index}`}
                 display={isShowAllRecall || index < maxCount ? undefined : 'none'}
+                data-testid="core-chat-components-dataset-search-retrieval-results-box-3"
               >
                 <ChunkInfoCard
                   title={title}
@@ -268,6 +278,7 @@ const DatasetSearchRetrievalResults = ({
                   linkUrl={linkUrl}
                   q={item.q}
                   a={item.a}
+                  data-testid="core-chat-components-dataset-search-retrieval-results-chunki"
                 />
               </Box>
             );
@@ -292,6 +303,7 @@ const DatasetSearchRetrievalResults = ({
             }}
             w="100%"
             variant={'primaryOutline'}
+            data-testid="core-chat-components-dataset-search-retrieval-results-btn-1"
           >
             {t('chat:view_all_knowledge', { count: retrievalMergedList.length })}
           </Button>
@@ -310,8 +322,15 @@ const DatasetSearchRetrievalResults = ({
   const rerankListDom = useMemo(() => {
     if (!hasRetrievalResults || rerankMergedList.length === 0) return null;
     return (
-      <Box ref={rerankListRef}>
-        <Flex flexDirection={'column'} gap={3}>
+      <Box
+        ref={rerankListRef}
+        data-testid="core-chat-components-dataset-search-retrieval-results-box-4"
+      >
+        <Flex
+          flexDirection={'column'}
+          gap={3}
+          data-testid="core-chat-components-dataset-search-retrieval-results-flex-2"
+        >
           {rerankMergedList.map((item, index) => {
             const descriptionList: string[] = [];
             if (item.score && Array.isArray(item.score)) {
@@ -339,6 +358,7 @@ const DatasetSearchRetrievalResults = ({
               <Box
                 key={item._id || `${item.collectionId || 'collection'}-${item.index || index}`}
                 display={isShowAllRerank || index < maxCount ? undefined : 'none'}
+                data-testid="core-chat-components-dataset-search-retrieval-results-box-5"
               >
                 <ChunkInfoCard
                   title={title}
@@ -347,6 +367,7 @@ const DatasetSearchRetrievalResults = ({
                   linkUrl={linkUrl}
                   q={item.q}
                   a={item.a}
+                  data-testid="core-chat-components-dataset-search-retrieval-results-c-2"
                 />
               </Box>
             );
@@ -371,6 +392,7 @@ const DatasetSearchRetrievalResults = ({
             }}
             w="100%"
             variant={'primaryOutline'}
+            data-testid="core-chat-components-dataset-search-retrieval-results-btn-2"
           >
             {t('chat:view_all_knowledge', { count: rerankMergedList.length })}
           </Button>
@@ -385,11 +407,25 @@ const DatasetSearchRetrievalResults = ({
 
   return (
     <>
-      {recallListDom && <Row label={t('chat:knowledge_recall')} rawDom={recallListDom} />}
+      {recallListDom && (
+        <Row
+          label={t('chat:knowledge_recall')}
+          rawDom={recallListDom}
+          data-testid="core-chat-components-dataset-search-retrieval-results-row-1"
+        />
+      )}
       {!activeModule.quoteList || activeModule.quoteList.length === 0 ? (
-        <Row label={t('chat:knowledge_rerank')} value={t('chat:no_matching_knowledge')} />
+        <Row
+          label={t('chat:knowledge_rerank')}
+          value={t('chat:no_matching_knowledge')}
+          data-testid="core-chat-components-dataset-search-retrieval-results-row-2"
+        />
       ) : rerankListDom ? (
-        <Row label={t('chat:knowledge_rerank')} rawDom={rerankListDom} />
+        <Row
+          label={t('chat:knowledge_rerank')}
+          rawDom={rerankListDom}
+          data-testid="core-chat-components-dataset-search-retrieval-results-row-3"
+        />
       ) : null}
     </>
   );

@@ -33,6 +33,7 @@ const Edit = ({
       gap={1}
       borderRadius={'lg'}
       overflowY={['auto', 'unset']}
+      data-testid="app-detail-edit-simple-app-edit-box-1"
     >
       {renderEdit && (
         <Box
@@ -41,22 +42,38 @@ const Edit = ({
           overflowY={'auto'}
           minW={['auto', '580px']}
           flex={'1'}
+          data-testid="app-detail-edit-simple-app-edit-box-2"
         >
-          <Box {...cardStyles} boxShadow={'2'}>
-            <AppCard appForm={appForm} setPast={setPast} form2WorkflowFn={form2AppWorkflow} />
+          <Box {...cardStyles} boxShadow={'2'} data-testid="app-detail-edit-simple-app-edit-box-3">
+            <AppCard
+              appForm={appForm}
+              setPast={setPast}
+              form2WorkflowFn={form2AppWorkflow}
+              data-testid="app-detail-edit-simple-app-edit-appcard-card-1"
+            />
           </Box>
 
-          <Box mt={4} {...cardStyles} boxShadow={'3.5'}>
-            <EditForm appForm={appForm} setAppForm={setAppForm} />
+          <Box
+            mt={4}
+            {...cardStyles}
+            boxShadow={'3.5'}
+            data-testid="app-detail-edit-simple-app-edit-box-4"
+          >
+            <EditForm
+              appForm={appForm}
+              setAppForm={setAppForm}
+              data-testid="app-detail-edit-simple-app-edit-editform-form-1"
+            />
           </Box>
         </Box>
       )}
       {isPc && (
-        <Box flex={'2 0 0'} w={0} mb={3}>
+        <Box flex={'2 0 0'} w={0} mb={3} data-testid="app-detail-edit-simple-app-edit-box-5">
           <ChatTest
             appForm={appForm}
             setRenderEdit={setRenderEdit}
             form2WorkflowFn={form2AppWorkflow}
+            data-testid="app-detail-edit-simple-app-edit-chattest-el-1"
           />
         </Box>
       )}

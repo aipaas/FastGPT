@@ -31,6 +31,7 @@ const PermissionRadio = ({
       ]}
       value={value}
       onChange={(e) => onChange(e as `${PermissionTypeEnum}`)}
+      data-testid="support-permission-radio-index-myradio-el-1"
     />
   );
 };

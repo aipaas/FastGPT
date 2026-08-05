@@ -117,54 +117,93 @@ const ErrorModal = ({ isOpen, onClose, collectionId }: ErrorModalProps) => {
     const isEmptyTip = !errorList?.tasks || errorList?.tasks?.length === 0;
 
     return (
-      <MyBox h={'400px'} overflowY={'auto'} isLoading={isTableLoading}>
-        <TableContainer fontSize={'12px'}>
-          <Table variant="simple">
-            <Thead>
-              <Tr>
-                <Th w={'120px'}>{t('dashboard_evaluation:source_knowledge_base')}</Th>
-                <Th w={'90px'}>{t('dashboard_evaluation:source_chunk')}</Th>
-                <Th w={'230px'}>{t('dashboard_evaluation:error_message')}</Th>
-                <Th w={'110px'}>{t('dashboard_evaluation:operations')}</Th>
+      <MyBox
+        h={'400px'}
+        overflowY={'auto'}
+        isLoading={isTableLoading}
+        data-testid="dashboard-evaluation-dataset-error-modal-box-1"
+      >
+        <TableContainer
+          fontSize={'12px'}
+          data-testid="dashboard-evaluation-dataset-error-modal-table-container-1"
+        >
+          <Table
+            variant="simple"
+            data-testid="dashboard-evaluation-dataset-error-modal-simple-table"
+          >
+            <Thead data-testid="dashboard-evaluation-dataset-error-modal-thead-1">
+              <Tr data-testid="dashboard-evaluation-dataset-error-modal-tr-1">
+                <Th w={'120px'} data-testid="dashboard-evaluation-dataset-error-modal-th-1">
+                  {t('dashboard_evaluation:source_knowledge_base')}
+                </Th>
+                <Th w={'90px'} data-testid="dashboard-evaluation-dataset-error-modal-th-2">
+                  {t('dashboard_evaluation:source_chunk')}
+                </Th>
+                <Th w={'230px'} data-testid="dashboard-evaluation-dataset-error-modal-th-3">
+                  {t('dashboard_evaluation:error_message')}
+                </Th>
+                <Th w={'110px'} data-testid="dashboard-evaluation-dataset-error-modal-th-4">
+                  {t('dashboard_evaluation:operations')}
+                </Th>
               </Tr>
             </Thead>
-            <Tbody>
+            <Tbody data-testid="dashboard-evaluation-dataset-error-modal-tbody-1">
               {errorList?.tasks.map((error, index) => (
-                <Tr key={index}>
-                  <Td maxW={120}>
+                <Tr key={index} data-testid="dashboard-evaluation-dataset-error-modal-tr-2">
+                  <Td maxW={120} data-testid="dashboard-evaluation-dataset-error-modal-td-1">
                     <MyTooltip
                       shouldWrapChildren={false}
                       placement={'auto'}
                       label={t(error.datasetName)}
+                      data-testid="dashboard-evaluation-dataset-error-modal-tooltip-1"
                     >
-                      <Text>{t(error.datasetName)}</Text>
+                      <Text data-testid="dashboard-evaluation-dataset-error-modal-text-1">
+                        {t(error.datasetName)}
+                      </Text>
                     </MyTooltip>
                   </Td>
-                  <Td maxW={'90px'}>
+                  <Td maxW={'90px'} data-testid="dashboard-evaluation-dataset-error-modal-td-2">
                     <MyTooltip
                       shouldWrapChildren={false}
                       placement={'auto'}
                       label={t(error.dataId)}
+                      data-testid="dashboard-evaluation-dataset-error-modal-tooltip-2"
                     >
-                      <Text> {t(error.dataId)}</Text>
+                      <Text data-testid="dashboard-evaluation-dataset-error-modal-text-2">
+                        {' '}
+                        {t(error.dataId)}
+                      </Text>
                     </MyTooltip>
                   </Td>
-                  <Td maxW={'230px'}>
+                  <Td maxW={'230px'} data-testid="dashboard-evaluation-dataset-error-modal-td-3">
                     <MyTooltip
                       shouldWrapChildren={false}
                       placement={'auto'}
                       label={t(error.errorMessage)}
+                      data-testid="dashboard-evaluation-dataset-error-modal-tooltip-3"
                     >
-                      <Text> {t(error.errorMessage)}</Text>
+                      <Text data-testid="dashboard-evaluation-dataset-error-modal-text-3">
+                        {' '}
+                        {t(error.errorMessage)}
+                      </Text>
                     </MyTooltip>
                   </Td>
-                  <Td w={'110px'}>
-                    <Flex alignItems={'center'}>
+                  <Td w={'110px'} data-testid="dashboard-evaluation-dataset-error-modal-td-4">
+                    <Flex
+                      alignItems={'center'}
+                      data-testid="dashboard-evaluation-dataset-error-modal-flex-1"
+                    >
                       <Button
                         variant={'ghost'}
                         size={'sm'}
                         color={'myGray.600'}
-                        leftIcon={<MyIcon name={'common/confirm/restoreTip'} w={4} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'common/confirm/restoreTip'}
+                            w={4}
+                            data-testid="dashboard-evaluation-dataset-error-modal-icon-1"
+                          />
+                        }
                         fontSize={'mini'}
                         onClick={() =>
                           onRetryTask({
@@ -172,15 +211,27 @@ const ErrorModal = ({ isOpen, onClose, collectionId }: ErrorModalProps) => {
                             collectionId
                           })
                         }
+                        data-testid="dashboard-evaluation-dataset-error-modal-btn-1"
                       >
                         {t('dashboard_evaluation:retry')}
                       </Button>
-                      <Box w={'1px'} height={'16px'} bg={'myGray.200'} />
+                      <Box
+                        w={'1px'}
+                        height={'16px'}
+                        bg={'myGray.200'}
+                        data-testid="dashboard-evaluation-dataset-error-modal-box-1-1"
+                      />
                       <Button
                         variant={'ghost'}
                         size={'sm'}
                         color={'myGray.600'}
-                        leftIcon={<MyIcon name={'delete'} w={4} />}
+                        leftIcon={
+                          <MyIcon
+                            name={'delete'}
+                            w={4}
+                            data-testid="dashboard-evaluation-dataset-error-modal-icon-2"
+                          />
+                        }
                         fontSize={'mini'}
                         onClick={() =>
                           onDeleteTask({
@@ -188,6 +239,7 @@ const ErrorModal = ({ isOpen, onClose, collectionId }: ErrorModalProps) => {
                             collectionId
                           })
                         }
+                        data-testid="dashboard-evaluation-dataset-error-modal-btn-2"
                       >
                         {t('dashboard_evaluation:delete')}
                       </Button>
@@ -197,7 +249,9 @@ const ErrorModal = ({ isOpen, onClose, collectionId }: ErrorModalProps) => {
               ))}
             </Tbody>
           </Table>
-          {isEmptyTip && <EmptyTip />}
+          {isEmptyTip && (
+            <EmptyTip data-testid="dashboard-evaluation-dataset-error-modal-empty-tip-1" />
+          )}
         </TableContainer>
       </MyBox>
     );
@@ -211,13 +265,31 @@ const ErrorModal = ({ isOpen, onClose, collectionId }: ErrorModalProps) => {
       iconSrc="common/info"
       iconColor="blue.500"
       title={t('dashboard_evaluation:error_info')}
+      data-testid="dashboard-evaluation-dataset-error-modal-modal-1"
     >
-      <ModalBody>
+      <ModalBody data-testid="dashboard-evaluation-dataset-error-modal-modal-body-1">
         {(errorList?.tasks || []).length > 0 && (
-          <Flex align="center" justify="space-between" mb={4}>
-            <Flex align="center">
-              <MyIcon name="closeSolid" w={5} h={5} color="red.500" mr={2} />
-              <Text fontSize="16px" fontWeight="medium" color={'myGray.900'}>
+          <Flex
+            align="center"
+            justify="space-between"
+            mb={4}
+            data-testid="dashboard-evaluation-dataset-error-modal-flex-2"
+          >
+            <Flex align="center" data-testid="dashboard-evaluation-dataset-error-modal-flex-3">
+              <MyIcon
+                name="closeSolid"
+                w={5}
+                h={5}
+                color="red.500"
+                mr={2}
+                data-testid="dashboard-evaluation-dataset-error-modal-close-solid-icon"
+              />
+              <Text
+                fontSize="16px"
+                fontWeight="medium"
+                color={'myGray.900'}
+                data-testid="dashboard-evaluation-dataset-error-modal-text-4"
+              >
                 {t('dashboard_evaluation:data_generation_error_count', {
                   count: errorList?.tasks.length
                 })}
@@ -227,8 +299,8 @@ const ErrorModal = ({ isOpen, onClose, collectionId }: ErrorModalProps) => {
         )}
         {renderContent()}
       </ModalBody>
-      <ModalFooter>
-        <Flex gap={4}>
+      <ModalFooter data-testid="dashboard-evaluation-dataset-error-modal-modal-footer-1">
+        <Flex gap={4} data-testid="dashboard-evaluation-dataset-error-modal-flex-4">
           <Button variant="outline" size="sm" onClick={handleCloseErrorModal}>
             {t('dashboard_evaluation:cancel')}
           </Button>

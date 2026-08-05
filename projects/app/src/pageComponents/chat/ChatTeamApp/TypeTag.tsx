@@ -72,9 +72,15 @@ const AppTypeTag = ({ type }: { type: AppTypeEnum }) => {
       pr={3}
       borderLeftRadius={'sm'}
       whiteSpace={'nowrap'}
+      data-testid="chat-chat-team-app-type-tag-flex-1"
     >
-      <MyIcon name={data.icon as any} w={'0.8rem'} color={'myGray.500'} />
-      <Box ml={1} fontSize={'mini'}>
+      <MyIcon
+        name={data.icon as any}
+        w={'0.8rem'}
+        color={'myGray.500'}
+        data-testid="chat-chat-team-app-type-tag-icon-1"
+      />
+      <Box ml={1} fontSize={'mini'} data-testid="chat-chat-team-app-type-tag-box-1">
         {data.label}
       </Box>
     </Flex>

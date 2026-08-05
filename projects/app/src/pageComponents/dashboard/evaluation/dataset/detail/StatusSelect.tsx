@@ -48,22 +48,55 @@ const EvaluationStatusSelect = ({ value, onSelect, w = '200px' }: EvaluationStat
             boxShadow: shadowLight,
             borderColor: 'primary.600'
           }}
+          data-testid="dashboard-evaluation-dataset-detail-status-select-flex-1"
         >
-          <Flex alignItems={'center'} w={'100%'} h={'100%'}>
-            <Box color={'myGray.600'} fontSize={'sm'} whiteSpace={'nowrap'}>
+          <Flex
+            alignItems={'center'}
+            w={'100%'}
+            h={'100%'}
+            data-testid="dashboard-evaluation-dataset-detail-status-select-flex-2"
+          >
+            <Box
+              color={'myGray.600'}
+              fontSize={'sm'}
+              whiteSpace={'nowrap'}
+              data-testid="dashboard-evaluation-dataset-detail-status-select-box-1"
+            >
               {t('dashboard_evaluation:evaluation_status')}
             </Box>
-            <Box w={'1px'} h={'12px'} bg={'myGray.200'} mx={2} />
-            <Box fontSize={'sm'} color={'myGray.900'} flex={1} noOfLines={1}>
+            <Box
+              w={'1px'}
+              h={'12px'}
+              bg={'myGray.200'}
+              mx={2}
+              data-testid="dashboard-evaluation-dataset-detail-status-select-box-2"
+            />
+            <Box
+              fontSize={'sm'}
+              color={'myGray.900'}
+              flex={1}
+              noOfLines={1}
+              data-testid="dashboard-evaluation-dataset-detail-status-select-box-3"
+            >
               {t(getCurrentStatusLabel())}
             </Box>
-            <MyIcon name={'core/chat/chevronDown'} color={'myGray.600'} w={4} h={4} />
+            <MyIcon
+              name={'core/chat/chevronDown'}
+              color={'myGray.600'}
+              w={4}
+              h={4}
+              data-testid="dashboard-evaluation-dataset-detail-status-select-icon-1"
+            />
           </Flex>
         </Flex>
       }
     >
       {({ onClose }) => (
-        <Box maxH={'300px'} overflowY={'auto'}>
+        <Box
+          maxH={'300px'}
+          overflowY={'auto'}
+          data-testid="dashboard-evaluation-dataset-detail-status-select-box-4"
+        >
           {evaluationStatusOptions.map((option) => (
             <Flex
               key={option.value}
@@ -80,12 +113,23 @@ const EvaluationStatusSelect = ({ value, onSelect, w = '200px' }: EvaluationStat
                 onSelect(option.value as EvaluationStatus);
                 onClose();
               }}
+              data-testid="dashboard-evaluation-dataset-detail-status-select-flex-3"
             >
-              <Box fontSize={'sm'} flex={1}>
+              <Box
+                fontSize={'sm'}
+                flex={1}
+                data-testid="dashboard-evaluation-dataset-detail-status-select-box-5"
+              >
                 {t(option.label)}
               </Box>
               {value === option.value && (
-                <MyIcon name={'common/check'} color={'primary.600'} w={4} h={4} />
+                <MyIcon
+                  name={'common/check'}
+                  color={'primary.600'}
+                  w={4}
+                  h={4}
+                  data-testid="dashboard-evaluation-dataset-detail-status-select-icon-2"
+                />
               )}
             </Flex>
           ))}

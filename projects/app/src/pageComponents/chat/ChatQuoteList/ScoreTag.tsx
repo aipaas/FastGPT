@@ -8,29 +8,48 @@ const ScoreTag = (score: { primaryScore?: ScoreItemType; secondaryScore: ScoreIt
   const { t } = useTranslation();
 
   return (
-    <Flex alignItems={'center'} flexWrap={'wrap'} gap={3}>
+    <Flex
+      alignItems={'center'}
+      flexWrap={'wrap'}
+      gap={3}
+      data-testid="chat-chat-quote-list-score-tag-flex-1"
+    >
       {score?.primaryScore && (
         <MyTooltip
           label={
             score.secondaryScore.length ? (
-              <Flex flexDir={'column'} gap={4}>
+              <Flex flexDir={'column'} gap={4} data-testid="chat-chat-quote-list-score-tag-flex-2">
                 {score.secondaryScore.map((item, i) => (
-                  <Box fontSize={'sm'} key={i}>
-                    <Flex alignItems={'flex-start'} lineHeight={1.2} mb={1}>
+                  <Box fontSize={'sm'} key={i} data-testid="chat-chat-quote-list-score-tag-box-1">
+                    <Flex
+                      alignItems={'flex-start'}
+                      lineHeight={1.2}
+                      mb={1}
+                      data-testid="chat-chat-quote-list-score-tag-flex-3"
+                    >
                       <Box
                         px={'5px'}
                         borderWidth={'1px'}
                         borderRadius={'sm'}
                         mr={'2px'}
                         {...(scoreTheme[i] && scoreTheme[i])}
+                        data-testid="chat-chat-quote-list-score-tag-box-2"
                       >
-                        <Box transform={'scale(0.9)'}>#{item.index + 1}</Box>
+                        <Box
+                          transform={'scale(0.9)'}
+                          data-testid="chat-chat-quote-list-score-tag-box-3"
+                        >
+                          #{item.index + 1}
+                        </Box>
                       </Box>
-                      <Box transform={'scale(0.9)'}>
+                      <Box
+                        transform={'scale(0.9)'}
+                        data-testid="chat-chat-quote-list-score-tag-box-4"
+                      >
                         {t(SearchScoreTypeMap[item.type]?.label as any)}: {item.value.toFixed(4)}
                       </Box>
                     </Flex>
-                    <Box h={'4px'}>
+                    <Box h={'4px'} data-testid="chat-chat-quote-list-score-tag-box-5">
                       {SearchScoreTypeMap[item.type]?.showScore && (
                         <Progress
                           value={item.value * 100}
@@ -61,8 +80,9 @@ const ScoreTag = (score: { primaryScore?: ScoreItemType; secondaryScore: ScoreIt
             bg={'green.50'}
             alignItems={'center'}
             fontSize={'11px'}
+            data-testid="chat-chat-quote-list-score-tag-flex-4"
           >
-            <Box>
+            <Box data-testid="chat-chat-quote-list-score-tag-box-6">
               {t(SearchScoreTypeMap[score.primaryScore.type]?.label as any)}
               {SearchScoreTypeMap[score.primaryScore.type]?.showScore
                 ? ` ${score.primaryScore.value.toFixed(4)}`

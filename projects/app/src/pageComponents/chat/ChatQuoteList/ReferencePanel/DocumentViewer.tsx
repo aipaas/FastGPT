@@ -92,11 +92,25 @@ const DocumentViewer = ({
   }, [currentQuoteId, isLoading]);
 
   return (
-    <ScrollData flex={'1 0 0'} mt={2} px={5} py={1} ScrollContainerRef={containerRef}>
+    <ScrollData
+      flex={'1 0 0'}
+      mt={2}
+      px={5}
+      py={1}
+      ScrollContainerRef={containerRef}
+      data-testid="chat-chat-quote-list-reference-panel-document-viewer-scroll-"
+    >
       {isLoading ? (
-        <MyBox isLoading h={'200px'} />
+        <MyBox
+          isLoading
+          h={'200px'}
+          data-testid="chat-chat-quote-list-reference-panel-document-viewer-box-1"
+        />
       ) : dataList.length > 0 ? (
-        <Flex flexDir={'column'}>
+        <Flex
+          flexDir={'column'}
+          data-testid="chat-chat-quote-list-reference-panel-document-viewer-flex-1"
+        >
           {dataList.map((item) => {
             const isCurrentSelected = currentQuoteId === item._id;
             return (
@@ -115,11 +129,18 @@ const DocumentViewer = ({
                 color={'myGray.800'}
                 lineHeight={'1.6'}
                 wordBreak={'break-all'}
+                data-testid="chat-chat-quote-list-reference-panel-document-viewer-box-1-1"
               >
-                <Markdown source={item.q} />
+                <Markdown
+                  source={item.q}
+                  data-testid="chat-chat-quote-list-reference-panel-document-viewer-markdow"
+                />
                 {item.a && (
-                  <Box>
-                    <Markdown source={item.a} />
+                  <Box data-testid="chat-chat-quote-list-reference-panel-document-viewer-box-2">
+                    <Markdown
+                      source={item.a}
+                      data-testid="chat-chat-quote-list-reference-panel-document-viewer-ma-2"
+                    />
                   </Box>
                 )}
               </Box>
@@ -133,11 +154,25 @@ const DocumentViewer = ({
           gap={1}
           justifyContent={'center'}
           alignItems={'center'}
+          data-testid="chat-chat-quote-list-reference-panel-document-viewer-flex-2"
         >
-          <Box border={'1px dashed'} borderColor={'myGray.400'} p={2} borderRadius={'full'}>
-            <MyIcon name="common/fileNotFound" />
+          <Box
+            border={'1px dashed'}
+            borderColor={'myGray.400'}
+            p={2}
+            borderRadius={'full'}
+            data-testid="chat-chat-quote-list-reference-panel-document-viewer-box-3"
+          >
+            <MyIcon
+              name="common/fileNotFound"
+              data-testid="chat-chat-quote-list-reference-panel-document-viewer-commonf"
+            />
           </Box>
-          <Box fontSize={'sm'} color={'myGray.500'}>
+          <Box
+            fontSize={'sm'}
+            color={'myGray.500'}
+            data-testid="chat-chat-quote-list-reference-panel-document-viewer-box-4"
+          >
             {t('chat:chat.quote.No Data')}
           </Box>
         </Flex>

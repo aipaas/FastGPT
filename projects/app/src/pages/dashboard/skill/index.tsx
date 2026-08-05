@@ -58,7 +58,7 @@ const SkillPageContent = () => {
   const hasCreatePer = userInfo?.team.permission.hasSkillCreatePer;
 
   return (
-    <Flex flexDirection={'column'} h={'100%'}>
+    <Flex flexDirection={'column'} h={'100%'} data-testid="dashboard-skill-index-flex-1">
       <Flex
         flex={'1 0 0'}
         flexDirection={'column'}
@@ -69,25 +69,32 @@ const SkillPageContent = () => {
         gap={4}
         overflowY={'auto'}
         overflowX={'hidden'}
+        data-testid="dashboard-skill-index-flex-2"
       >
         {/* Header */}
-        <Flex alignItems={'center'}>
+        <Flex alignItems={'center'} data-testid="dashboard-skill-index-flex-3">
           {paths.length > 0 ? (
-            <Box>
+            <Box data-testid="dashboard-skill-index-box-1">
               <FolderPath
                 paths={paths}
                 hoverStyle={{ bg: 'myGray.200' }}
                 forbidLastClick
                 onClick={onNavigate}
+                data-testid="dashboard-skill-index-folder-path-1"
               />
             </Box>
           ) : (
-            <Box color={'myGray.900'} fontSize={'20px'} fontWeight={'medium'}>
+            <Box
+              color={'myGray.900'}
+              fontSize={'20px'}
+              fontWeight={'medium'}
+              data-testid="dashboard-skill-index-box-2"
+            >
               Skill
             </Box>
           )}
-          <Flex flex={1} />
-          <Flex alignItems={'center'} gap={3}>
+          <Flex flex={1} data-testid="dashboard-skill-index-flex-4" />
+          <Flex alignItems={'center'} gap={3} data-testid="dashboard-skill-index-flex-5">
             <SearchInput
               w={'180px'}
               value={searchKey}
@@ -95,16 +102,29 @@ const SkillPageContent = () => {
               onChange={(e) => setSearchKey(e.target.value)}
               placeholder={t('skill:search_skill')}
               maxLength={30}
+              data-testid="dashboard-skill-index-search-1"
             />
             {hasCreatePer && (
               <>
-                <Button variant={'whitePrimary'} onClick={() => setEditFolder({})}>
+                <Button
+                  variant={'whitePrimary'}
+                  onClick={() => setEditFolder({})}
+                  data-testid="dashboard-skill-index-btn-1"
+                >
                   {t('skill:create_folder')}
                 </Button>
                 <MyMenu
                   trigger={'hover'}
                   Button={
-                    <Button leftIcon={<MyIcon name={'common/addLight'} w={'18px'} />}>
+                    <Button
+                      leftIcon={
+                        <MyIcon
+                          name={'common/addLight'}
+                          w={'18px'}
+                          data-testid="dashboard-skill-index-icon-1"
+                        />
+                      }
+                    >
                       {t('skill:create_skill')}
                     </Button>
                   }
@@ -113,13 +133,31 @@ const SkillPageContent = () => {
                       children: [
                         {
                           label: (
-                            <Flex alignItems={'center'} gap={3}>
-                              <MyIcon name={'core/skill/default'} w={'32px'} flexShrink={0} />
-                              <Box>
-                                <Box color={'#333'} fontSize={'sm'}>
+                            <Flex
+                              alignItems={'center'}
+                              gap={3}
+                              data-testid="dashboard-skill-index-flex-6"
+                            >
+                              <MyIcon
+                                name={'core/skill/default'}
+                                w={'32px'}
+                                flexShrink={0}
+                                data-testid="dashboard-skill-index-icon-2"
+                              />
+                              <Box data-testid="dashboard-skill-index-box-3">
+                                <Box
+                                  color={'#333'}
+                                  fontSize={'sm'}
+                                  data-testid="dashboard-skill-index-box-4"
+                                >
                                   {t('skill:custom_skill')}
                                 </Box>
-                                <Box color={'#666'} fontSize={'xs'} mt={1}>
+                                <Box
+                                  color={'#666'}
+                                  fontSize={'xs'}
+                                  mt={1}
+                                  data-testid="dashboard-skill-index-box-5"
+                                >
                                   {t('skill:custom_skill_desc')}
                                 </Box>
                               </Box>
@@ -133,14 +171,23 @@ const SkillPageContent = () => {
                       children: [
                         {
                           label: (
-                            <Flex alignItems={'center'} gap={2}>
+                            <Flex
+                              alignItems={'center'}
+                              gap={2}
+                              data-testid="dashboard-skill-index-flex-7"
+                            >
                               <MyIcon
                                 name={'common/folderImport'}
                                 w={'24px'}
                                 flexShrink={0}
                                 color={'#475466'}
+                                data-testid="dashboard-skill-index-icon-3"
                               />
-                              <Box fontSize={'sm'} color={'#333'}>
+                              <Box
+                                fontSize={'sm'}
+                                color={'#333'}
+                                data-testid="dashboard-skill-index-box-6"
+                              >
                                 {t('skill:import_skill_zip')}
                               </Box>
                             </Flex>
@@ -157,8 +204,12 @@ const SkillPageContent = () => {
         </Flex>
 
         {/* List */}
-        <MyBox flex={'1 0 0'} isLoading={skills.length === 0 && isFetchingSkills}>
-          <List />
+        <MyBox
+          flex={'1 0 0'}
+          isLoading={skills.length === 0 && isFetchingSkills}
+          data-testid="dashboard-skill-index-box-1-1"
+        >
+          <List data-testid="dashboard-skill-index-list-list-1" />
         </MyBox>
       </Flex>
 
@@ -168,6 +219,7 @@ const SkillPageContent = () => {
           onClose={() => setEditFolder(undefined)}
           onCreate={({ name, intro }) => onCreateFolder({ name, description: intro, parentId })}
           onEdit={() => Promise.resolve()}
+          data-testid="dashboard-skill-index-editfoldermodal-modal-1"
         />
       )}
 
@@ -176,6 +228,7 @@ const SkillPageContent = () => {
           parentId={parentId}
           onClose={() => setShowCreateModal(false)}
           onSuccess={() => loadSkills()}
+          data-testid="dashboard-skill-index-createskillmodal-modal-1"
         />
       )}
 
@@ -184,6 +237,7 @@ const SkillPageContent = () => {
           parentId={parentId}
           onClose={() => setShowImportModal(false)}
           onSuccess={() => loadSkills()}
+          data-testid="dashboard-skill-index-importskillmodal-modal-1"
         />
       )}
     </Flex>
@@ -192,10 +246,10 @@ const SkillPageContent = () => {
 
 function ContextRender() {
   return (
-    <DashboardContainer>
+    <DashboardContainer data-testid="dashboard-skill-index-dashboardcontainer-container-1">
       {() => (
-        <SkillListContextProvider>
-          <SkillPageContent />
+        <SkillListContextProvider data-testid="dashboard-skill-index-skilllistcontextprovider-list-1">
+          <SkillPageContent data-testid="dashboard-skill-index-skillpagecontent-el-1" />
         </SkillListContextProvider>
       )}
     </DashboardContainer>

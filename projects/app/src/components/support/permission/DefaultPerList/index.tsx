@@ -45,7 +45,7 @@ const DefaultPermissionList = ({
 
   return (
     <>
-      <Box {...styles}>
+      <Box {...styles} data-testid="support-permission-default-per-list-index-box-1">
         <MySelect
           list={defaultPermissionSelectList}
           value={per}
@@ -61,9 +61,10 @@ const DefaultPermissionList = ({
           }}
           fontSize={styles?.fontSize}
           fontWeight={styles?.fontWeight}
+          data-testid="support-permission-default-per-list-index-select-1"
         />
       </Box>
-      <ConfirmModal />
+      <ConfirmModal data-testid="support-permission-default-per-list-index-confirm-modal-1" />
     </>
   );
 };

@@ -72,16 +72,27 @@ const FormItem: React.FC<{
   minWidth?: string;
   tooltip?: string | React.ReactNode;
 }> = ({ label, children, minWidth = SIZES.FORM_LABEL_MIN_WIDTH.MEDIUM, tooltip }) => (
-  <Flex alignItems={'center'} w={'100%'}>
+  <Flex
+    alignItems={'center'}
+    w={'100%'}
+    data-testid="app-detail-smart-customer-service-edit-form-flex-1"
+  >
     <FormLabel
       display={'flex'}
       alignItems={'center'}
       fontSize={'12px'}
       fontWeight={'500'}
       minW={minWidth}
+      data-testid="app-detail-smart-customer-service-edit-form-form-label-1"
     >
       {label}
-      {tooltip && <QuestionTip ml={1} label={tooltip} />}
+      {tooltip && (
+        <QuestionTip
+          ml={1}
+          label={tooltip}
+          data-testid="app-detail-smart-customer-service-edit-form-question-tip-1"
+        />
+      )}
     </FormLabel>
     {children}
   </Flex>
@@ -253,6 +264,7 @@ const EditForm = ({
               }
             }));
           }}
+          data-testid="app-detail-smart-customer-service-edit-form-optimizerpopover"
         />
       );
     },
@@ -355,26 +367,55 @@ const EditForm = ({
   return (
     <>
       {/* dataset */}
-      <Box {...BOX_STYLES}>
-        <Flex h={'32px'} mb={4} alignItems={'center'}>
-          <Flex alignItems={'center'} flex={1}>
-            <FormLabel color={'myWhite.1000'} fontWeight="600">
+      <Box {...BOX_STYLES} data-testid="app-detail-smart-customer-service-edit-form-box-1">
+        <Flex
+          h={'32px'}
+          mb={4}
+          alignItems={'center'}
+          data-testid="app-detail-smart-customer-service-edit-form-flex-2"
+        >
+          <Flex
+            alignItems={'center'}
+            flex={1}
+            data-testid="app-detail-smart-customer-service-edit-form-flex-3"
+          >
+            <FormLabel
+              color={'myWhite.1000'}
+              fontWeight="600"
+              data-testid="app-detail-smart-customer-service-edit-form-form-label-2"
+            >
               {t('common:core.dataset.Choose Dataset')}
             </FormLabel>
           </Flex>
           <Button
             variant={'transparentBase'}
-            leftIcon={<MyIcon name="core/chat/sendLight" w={'14px'} transform="rotate(-135deg)" />}
+            leftIcon={
+              <MyIcon
+                name="core/chat/sendLight"
+                w={'14px'}
+                transform="rotate(-135deg)"
+                data-testid="app-detail-smart-customer-service-edit-form-corechatsend-lig"
+              />
+            }
             size={'sm'}
             fontSize={'sm'}
             onClick={onOpenKbSelect}
+            data-testid="app-detail-smart-customer-service-edit-form-open-kb-select-b"
           >
             {t('common:Choose')}
           </Button>
         </Flex>
-        <Grid gridTemplateColumns={GRID_COLUMNS.DATASET} gridGap={[2, 2]}>
+        <Grid
+          gridTemplateColumns={GRID_COLUMNS.DATASET}
+          gridGap={[2, 2]}
+          data-testid="app-detail-smart-customer-service-edit-form-grid-1"
+        >
           {selectDatasets.map((item) => (
-            <MyTooltip key={item.datasetId} label={t('common:core.dataset.Read Dataset')}>
+            <MyTooltip
+              key={item.datasetId}
+              label={t('common:core.dataset.Read Dataset')}
+              data-testid="app-detail-smart-customer-service-edit-form-tooltip-1"
+            >
               <Flex
                 overflow={'hidden'}
                 alignItems={'center'}
@@ -393,8 +434,14 @@ const EditForm = ({
                     }
                   })
                 }
+                data-testid="app-detail-smart-customer-service-edit-form-flex-4"
               >
-                <Avatar src={item.avatar} w={4} h={4} />
+                <Avatar
+                  src={item.avatar}
+                  w={4}
+                  h={4}
+                  data-testid="app-detail-smart-customer-service-edit-form-avatar-1"
+                />
                 <Box
                   ml={2}
                   flex={'1 0 0'}
@@ -403,6 +450,7 @@ const EditForm = ({
                   fontSize={'sm'}
                   color={'myGray.900'}
                   lineHeight={'20px'}
+                  data-testid="app-detail-smart-customer-service-edit-form-box-2"
                 >
                   {item.name}
                 </Box>
@@ -412,22 +460,32 @@ const EditForm = ({
         </Grid>
       </Box>
       {/* 检索配置 */}
-      <Box {...BOX_STYLES}>
-        <AccordionSection title={t('app:retrieval_config')} nested defaultIndex={[]}>
+      <Box {...BOX_STYLES} data-testid="app-detail-smart-customer-service-edit-form-box-3">
+        <AccordionSection
+          title={t('app:retrieval_config')}
+          nested
+          defaultIndex={[]}
+          data-testid="app-detail-smart-customer-service-edit-form-accordionsection"
+        >
           <FormItem
             label={t('app:retrieval_mode')}
             tooltip={
-              <Box lineHeight={'24px'} fontSize={'12px'}>
-                <Box>
+              <Box
+                lineHeight={'24px'}
+                fontSize={'12px'}
+                data-testid="app-detail-smart-customer-service-edit-form-box-4"
+              >
+                <Box data-testid="app-detail-smart-customer-service-edit-form-box-5">
                   <span style={{ fontWeight: 600 }}>{t('app:retrieval_mode_single_title')}</span>
                   <span>{t('app:retrieval_mode_single_desc')}</span>
                 </Box>
-                <Box>
+                <Box data-testid="app-detail-smart-customer-service-edit-form-box-6">
                   <span style={{ fontWeight: 600 }}>{t('app:retrieval_mode_multiple_title')}</span>
                   <span>{t('app:retrieval_mode_multiple_desc')}</span>
                 </Box>
               </Box>
             }
+            data-testid="app-detail-smart-customer-service-edit-form-form-item-1"
           >
             <SfRadio
               flex={1}
@@ -448,6 +506,7 @@ const EditForm = ({
                   }
                 }));
               }}
+              data-testid="app-detail-smart-customer-service-edit-form-sfradio-el-1"
             />
           </FormItem>
           {/* 向量模型 & 重排模型 / 参数配置 */}
@@ -457,8 +516,9 @@ const EditForm = ({
               <FormItem
                 label={t('app:smart_customer_service_embedding_model')}
                 tooltip={t('app:smart_customer_service_embedding_model_tip')}
+                data-testid="app-detail-smart-customer-service-edit-form-form-item-2"
               >
-                <Box flex={1}>
+                <Box flex={1} data-testid="app-detail-smart-customer-service-edit-form-box-7">
                   <AIModelSelector
                     h={'32px'}
                     value={appForm.dataset.embeddingModelId}
@@ -472,11 +532,15 @@ const EditForm = ({
                         }
                       }));
                     }}
+                    data-testid="app-detail-smart-customer-service-edit-form-model-selector-1"
                   />
                 </Box>
               </FormItem>
-              <FormItem label={t('app:smart_customer_service_rerank_model')}>
-                <Box flex={1}>
+              <FormItem
+                label={t('app:smart_customer_service_rerank_model')}
+                data-testid="app-detail-smart-customer-service-edit-form-form-item-3"
+              >
+                <Box flex={1} data-testid="app-detail-smart-customer-service-edit-form-box-8">
                   <AIModelSelector
                     h={'32px'}
                     value={appForm.dataset.rerankModelId || defaultModels.rerank?.id}
@@ -493,19 +557,29 @@ const EditForm = ({
                         }
                       }));
                     }}
+                    data-testid="app-detail-smart-customer-service-edit-form-model-selector-2"
                   />
                 </Box>
               </FormItem>
             </>
           ) : (
             /* 标准检索 + 开关开启: 参数配置入口 */
-            <FormItem label={t('app:Params_config')}>
-              <Box flex={1} display="flex" alignItems="center">
+            <FormItem
+              label={t('app:Params_config')}
+              data-testid="app-detail-smart-customer-service-edit-form-form-item-4"
+            >
+              <Box
+                flex={1}
+                display="flex"
+                alignItems="center"
+                data-testid="app-detail-smart-customer-service-edit-form-box-9"
+              >
                 <MyIcon
                   name="common/settingLight"
                   w="16px"
                   cursor="pointer"
                   onClick={onOpenDatasetParamsModal}
+                  data-testid="app-detail-smart-customer-service-edit-form-commonsetting-li"
                 />
               </Box>
             </FormItem>
@@ -515,6 +589,7 @@ const EditForm = ({
               <FormItem
                 label={t('common:core.module.template.Query extension')}
                 tooltip={t('common:core.dataset.Query extension intro')}
+                data-testid="app-detail-smart-customer-service-edit-form-form-item-5"
               >
                 <Switch
                   isChecked={appForm.dataset.datasetSearchUsingExtensionQuery ?? true}
@@ -527,6 +602,7 @@ const EditForm = ({
                       }
                     }))
                   }
+                  data-testid="app-detail-smart-customer-service-edit-form-switch-1"
                 />
               </FormItem>
             )}
@@ -534,6 +610,7 @@ const EditForm = ({
             <FormItem
               label={t('app:retrieval_output_thinking')}
               tooltip={t('app:retrieval_output_thinking_tooltip')}
+              data-testid="app-detail-smart-customer-service-edit-form-form-item-6"
             >
               <Switch
                 isChecked={appForm.dataset.agenticSearchReasoning ?? true}
@@ -546,13 +623,14 @@ const EditForm = ({
                     }
                   }));
                 }}
+                data-testid="app-detail-smart-customer-service-edit-form-switch-2"
               />
             </FormItem>
           )}
         </AccordionSection>
       </Box>
       {/* 检索过滤 */}
-      <Box {...BOX_STYLES}>
+      <Box {...BOX_STYLES} data-testid="app-detail-smart-customer-service-edit-form-box-10">
         <TagFilterSection
           datasets={selectDatasets}
           value={appForm.dataset.collectionFilterMatch}
@@ -569,27 +647,31 @@ const EditForm = ({
               dataset: { ...state.dataset, authTmbId: v }
             }))
           }
+          data-testid="app-detail-smart-customer-service-edit-form-tagfiltersection"
         />
       </Box>
-      <Box>
+      <Box data-testid="app-detail-smart-customer-service-edit-form-box-11">
         {/* 问答配置 */}
-        <Box {...BOX_STYLES}>
+        <Box {...BOX_STYLES} data-testid="app-detail-smart-customer-service-edit-form-box-12">
           <AccordionSection
             title={t('app:smart_customer_service_qa_config')}
             nested
             defaultIndex={[]}
+            data-testid="app-detail-smart-customer-service-edit-form-accordionse-2"
           >
             {/* 猜你想问 */}
-            <Box>
+            <Box data-testid="app-detail-smart-customer-service-edit-form-box-13">
               <QGConfig
                 value={appForm.chatConfig.questionGuide}
                 onChange={(questionGuide) => updateChatConfig({ questionGuide })}
+                data-testid="app-detail-smart-customer-service-edit-form-qgconfig-el-1"
               />
             </Box>
 
             <FormItem
               label={t('app:smart_customer_service_faq_answer_mode')}
               tooltip={t('app:smart_customer_service_faq_answer_mode_tooltip')}
+              data-testid="app-detail-smart-customer-service-edit-form-form-item-7"
             >
               <SfLeftRadio<string>
                 list={FAQ_OPTIONS}
@@ -600,20 +682,25 @@ const EditForm = ({
               />
             </FormItem>
 
-            <FormItem label={t('app:smart_customer_service_welcome_text')}>
+            <FormItem
+              label={t('app:smart_customer_service_welcome_text')}
+              data-testid="app-detail-smart-customer-service-edit-form-form-item-8"
+            >
               <Input
                 value={appForm.chatConfig.welcomeText || ''}
                 onChange={(e) => updateChatConfig({ welcomeText: e.target.value })}
                 placeholder={t(DEFAULT_VALUES.WELCOME_TEXT)}
+                data-testid="app-detail-smart-customer-service-edit-form-input-1"
               />
             </FormItem>
 
             {/* 兜底回复配置 */}
-            <Box>
+            <Box data-testid="app-detail-smart-customer-service-edit-form-box-14">
               {/* 兜底回复单选按钮 */}
               <FormItem
                 label={t('app:smart_customer_service_fallback_reply')}
                 tooltip={t('app:smart_customer_service_fallback_reply_tooltip')}
+                data-testid="app-detail-smart-customer-service-edit-form-form-item-9"
               >
                 <SfLeftRadio<string>
                   list={FALLBACK_REPLY_OPTIONS}
@@ -626,13 +713,21 @@ const EditForm = ({
 
               {/* 兜底回复文本框 */}
               {appForm.chatConfig.enableFallbackReply !== 'llmReply' && (
-                <Flex alignItems={'start'} mt={3}>
-                  <Box minW={SIZES.FORM_LABEL_MIN_WIDTH.MEDIUM} />
+                <Flex
+                  alignItems={'start'}
+                  mt={3}
+                  data-testid="app-detail-smart-customer-service-edit-form-flex-5"
+                >
+                  <Box
+                    minW={SIZES.FORM_LABEL_MIN_WIDTH.MEDIUM}
+                    data-testid="app-detail-smart-customer-service-edit-form-box-15"
+                  />
                   <MyTextarea
                     value={appForm.chatConfig.fallbackReply}
                     rows={3}
                     onChange={(e) => updateVariableValue('fallbackReply', e.target.value)}
                     flex={1}
+                    data-testid="app-detail-smart-customer-service-edit-form-mytextarea-el-1"
                   />
                 </Flex>
               )}
@@ -641,17 +736,19 @@ const EditForm = ({
         </Box>
 
         {/* AI 配置 */}
-        <Box {...BOX_STYLES}>
+        <Box {...BOX_STYLES} data-testid="app-detail-smart-customer-service-edit-form-box-16">
           <AccordionSection
             title={t('app:smart_customer_service_ai_config')}
             nested
             defaultIndex={[]}
+            data-testid="app-detail-smart-customer-service-edit-form-accordionse-3"
           >
             <FormItem
               label={t('app:smart_customer_service_ai_model')}
               minWidth={SIZES.FORM_LABEL_MIN_WIDTH.SMALL}
+              data-testid="app-detail-smart-customer-service-edit-form-form-item-10"
             >
-              <Box flex={1}>
+              <Box flex={1} data-testid="app-detail-smart-customer-service-edit-form-box-17">
                 <AIModelSelector
                   h={'32px'}
                   value={appForm.aiSettings.modelId || defaultModels.llm?.id}
@@ -660,6 +757,7 @@ const EditForm = ({
                     label: item.name
                   }))}
                   onChange={(modelId) => updateAISettings({ modelId })}
+                  data-testid="app-detail-smart-customer-service-edit-form-model-selector-3"
                 />
               </Box>
             </FormItem>
@@ -667,17 +765,25 @@ const EditForm = ({
             {/* <FormItem
               label={t('app:smart_customer_service_deep_thinking')}
               minWidth={SIZES.FORM_LABEL_MIN_WIDTH.SMALL}
-            >
-              <MyTooltip label={!isReasoningSupported ? t('app:model_not_support_reasoning') : ''}>
+             data-testid="app-detail-smart-customer-service-edit-form-form-item-11">
+              <MyTooltip label={!isReasoningSupported ? t('app:model_not_support_reasoning') : ''} data-testid="app-detail-smart-customer-service-edit-form-tooltip-2">
                 <Switch
                   isChecked={appForm.aiSettings.aiChatReasoning ?? false}
                   onChange={(e) => updateAISettings({ aiChatReasoning: e.target.checked })}
                   isDisabled={!isReasoningSupported}
-                />
+                 data-testid="app-detail-smart-customer-service-edit-form-switch-3"/>
               </MyTooltip>
             </FormItem> */}
-            <Flex flexDirection={'column'}>
-              <FormLabel fontSize={'12px'} fontWeight={'500'} mb={3}>
+            <Flex
+              flexDirection={'column'}
+              data-testid="app-detail-smart-customer-service-edit-form-flex-6"
+            >
+              <FormLabel
+                fontSize={'12px'}
+                fontWeight={'500'}
+                mb={3}
+                data-testid="app-detail-smart-customer-service-edit-form-form-label-3"
+              >
                 {t('app:smart_customer_service_prompt_config')}
               </FormLabel>
               <PromptEditor
@@ -693,6 +799,7 @@ const EditForm = ({
                 variables={formatVariables}
                 placeholder=""
                 resizable={true}
+                data-testid="app-detail-smart-customer-service-edit-form-prompteditor-edi"
               />
             </Flex>
           </AccordionSection>
@@ -719,6 +826,7 @@ const EditForm = ({
               }
             }));
           }}
+          data-testid="app-detail-smart-customer-service-edit-form-sfdatasetselectm"
         />
       )}
       {/* 标准检索参数配置弹窗 */}
@@ -741,6 +849,7 @@ const EditForm = ({
               dataset: { ...state.dataset, ...e }
             }));
           }}
+          data-testid="app-detail-smart-customer-service-edit-form-datasetparamsmod"
         />
       )}
     </>

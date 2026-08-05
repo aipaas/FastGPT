@@ -41,8 +41,21 @@ const ChatSliderHeader = ({ title }: Props) => {
   const isFavouriteAppPane = pane === ChatSidebarPaneEnum.FAVORITE_APPS;
 
   return isPc ? (
-    <Flex alignItems={'center'} fontSize={'16px'} p={'8px'} m={['16px', '12px']}>
-      {!title && <Avatar src={appAvatar} borderRadius={'md'} w={'24px'} />}
+    <Flex
+      alignItems={'center'}
+      fontSize={'16px'}
+      p={'8px'}
+      m={['16px', '12px']}
+      data-testid="chat-slider-chat-slider-header-flex-1"
+    >
+      {!title && (
+        <Avatar
+          src={appAvatar}
+          borderRadius={'md'}
+          w={'24px'}
+          data-testid="chat-slider-chat-slider-header-avatar-1"
+        />
+      )}
 
       <Box
         flex={'1 0 0'}
@@ -51,30 +64,62 @@ const ChatSliderHeader = ({ title }: Props) => {
         fontWeight={'600'}
         fontSize={title ? '16px' : 'inherit'}
         className={'textEllipsis'}
+        data-testid="chat-slider-chat-slider-header-box-1"
       >
-        <MyTooltip label={title || appName} shouldWrapChildren={false}>
-          <Box className="textEllipsis">{title || appName}</Box>
+        <MyTooltip
+          label={title || appName}
+          shouldWrapChildren={false}
+          data-testid="chat-slider-chat-slider-header-tooltip-1"
+        >
+          <Box className="textEllipsis" data-testid="chat-slider-chat-slider-header-box-2">
+            {title || appName}
+          </Box>
         </MyTooltip>
       </Box>
     </Flex>
   ) : (
     <>
-      <Flex align={'center'} justify={'flex-start'} p={2}>
+      <Flex
+        align={'center'}
+        justify={'flex-start'}
+        p={2}
+        data-testid="chat-slider-chat-slider-header-flex-2"
+      >
         <MyImage
           src={feConfigs?.systemLogo || LOGO_ICON}
           alt="logo"
           w="32px"
           h="32px"
           borderRadius="8px"
+          data-testid="chat-slider-chat-slider-header-image-1"
         />
-        <Text ml="8px" fontSize="18px" fontWeight={600} color="myGray.900" whiteSpace="nowrap">
+        <Text
+          ml="8px"
+          fontSize="18px"
+          fontWeight={600}
+          color="myGray.900"
+          whiteSpace="nowrap"
+          data-testid="chat-slider-chat-slider-header-text-1"
+        >
           {feConfigs?.systemShortName || DEFAULT_SYSTEM_SHORT_NAME}
         </Text>
       </Flex>
 
-      <MyDivider h="0.5px" bg="myGray.100" my={2} mx={2} w="calc(100% - 16px)" />
+      <MyDivider
+        h="0.5px"
+        bg="myGray.100"
+        my={2}
+        mx={2}
+        w="calc(100% - 16px)"
+        data-testid="chat-slider-chat-slider-header-divider-1"
+      />
 
-      <Grid templateRows="repeat(1, 1fr)" rowGap={2} py={2}>
+      <Grid
+        templateRows="repeat(1, 1fr)"
+        rowGap={2}
+        py={2}
+        data-testid="chat-slider-chat-slider-header-grid-1"
+      >
         {enableHome && (
           <GridItem
             onClick={() => {
@@ -82,6 +127,7 @@ const ChatSliderHeader = ({ title }: Props) => {
               onCloseSlider();
               setChatId();
             }}
+            data-testid="chat-slider-chat-slider-header-grid-item-1"
           >
             <Flex
               p={2}
@@ -96,9 +142,21 @@ const ChatSliderHeader = ({ title }: Props) => {
                 bg: 'primary.100',
                 color: 'primary.600'
               }}
+              data-testid="chat-slider-chat-slider-header-flex-3"
             >
-              <MyIcon name="core/chat/sidebar/home" w="20px" h="20px" />
-              <Box fontSize="sm" fontWeight={500} flexShrink={0} whiteSpace="nowrap">
+              <MyIcon
+                name="core/chat/sidebar/home"
+                w="20px"
+                h="20px"
+                data-testid="chat-slider-chat-slider-header-corechatsidebarho-icon"
+              />
+              <Box
+                fontSize="sm"
+                fontWeight={500}
+                flexShrink={0}
+                whiteSpace="nowrap"
+                data-testid="chat-slider-chat-slider-header-box-3"
+              >
                 {t('chat:sidebar.home')}
               </Box>
             </Flex>
@@ -111,6 +169,7 @@ const ChatSliderHeader = ({ title }: Props) => {
             onCloseSlider();
             setChatId();
           }}
+          data-testid="chat-slider-chat-slider-header-grid-item-2"
         >
           <Flex
             p={2}
@@ -125,9 +184,21 @@ const ChatSliderHeader = ({ title }: Props) => {
               bg: 'primary.100',
               color: 'primary.600'
             }}
+            data-testid="chat-slider-chat-slider-header-flex-4"
           >
-            <MyIcon name="core/chat/sidebar/star" w="20px" h="20px" />
-            <Box fontSize="sm" fontWeight={500} flexShrink={0} whiteSpace="nowrap">
+            <MyIcon
+              name="core/chat/sidebar/star"
+              w="20px"
+              h="20px"
+              data-testid="chat-slider-chat-slider-header-corechatsidebarst-icon"
+            />
+            <Box
+              fontSize="sm"
+              fontWeight={500}
+              flexShrink={0}
+              whiteSpace="nowrap"
+              data-testid="chat-slider-chat-slider-header-box-4"
+            >
               {t('chat:sidebar.favourite_apps')}
             </Box>
           </Flex>
@@ -138,6 +209,7 @@ const ChatSliderHeader = ({ title }: Props) => {
             handlePaneChange(ChatSidebarPaneEnum.TEAM_APPS);
             onCloseSlider();
           }}
+          data-testid="chat-slider-chat-slider-header-grid-item-3"
         >
           <Flex
             p={2}
@@ -152,9 +224,21 @@ const ChatSliderHeader = ({ title }: Props) => {
               bg: 'primary.100',
               color: 'primary.600'
             }}
+            data-testid="chat-slider-chat-slider-header-flex-5"
           >
-            <MyIcon name="common/app" w="20px" h="20px" />
-            <Box fontSize="sm" fontWeight={500} flexShrink={0} whiteSpace="nowrap">
+            <MyIcon
+              name="common/app"
+              w="20px"
+              h="20px"
+              data-testid="chat-slider-chat-slider-header-commonapp-icon"
+            />
+            <Box
+              fontSize="sm"
+              fontWeight={500}
+              flexShrink={0}
+              whiteSpace="nowrap"
+              data-testid="chat-slider-chat-slider-header-box-5"
+            >
               {t('chat:sidebar.team_apps')}
             </Box>
           </Flex>

@@ -233,12 +233,21 @@ const ConfigParamsModal = ({
       maxW={['90vw', '600px']}
       isCentered
       isLoading={loadingData}
+      data-testid="dashboard-evaluation-task-detail-config-params-modal-1"
     >
-      <ModalBody>
-        <VStack spacing={6} align="stretch">
+      <ModalBody data-testid="dashboard-evaluation-task-detail-config-params-modal-body-1">
+        <VStack
+          spacing={6}
+          align="stretch"
+          data-testid="dashboard-evaluation-task-detail-config-params-vstack-1"
+        >
           {/* 分数聚合方式 */}
-          <Box>
-            <FormLabel required mb={2}>
+          <Box data-testid="dashboard-evaluation-task-detail-config-params-box-1">
+            <FormLabel
+              required
+              mb={2}
+              data-testid="dashboard-evaluation-task-detail-config-params-form-label-1"
+            >
               {t('dashboard_evaluation:score_aggregation_method')}
             </FormLabel>
             <Controller
@@ -253,57 +262,92 @@ const ConfigParamsModal = ({
                     aggregationOptions.find((opt) => opt.value === field.value)?.label || ''
                   }
                   onChange={(value) => field.onChange(value)}
+                  data-testid="dashboard-evaluation-task-detail-config-params-select-1"
                 />
               )}
             />
           </Box>
 
           {/* 评测维度 */}
-          <Box>
-            <FormLabel required mb={3}>
+          <Box data-testid="dashboard-evaluation-task-detail-config-params-box-2">
+            <FormLabel
+              required
+              mb={3}
+              data-testid="dashboard-evaluation-task-detail-config-params-form-label-2"
+            >
               {t('dashboard_evaluation:evaluation_dimensions')}
             </FormLabel>
 
-            <TableContainer>
-              <Table>
-                <Thead>
-                  <Tr>
-                    <Th>{t('dashboard_evaluation:dimension')}</Th>
-                    <Th>
-                      <Flex alignItems="center" justifyContent="center">
+            <TableContainer data-testid="dashboard-evaluation-task-detail-config-params-table-contain">
+              <Table data-testid="dashboard-evaluation-task-detail-config-params-table-1">
+                <Thead data-testid="dashboard-evaluation-task-detail-config-params-thead-1">
+                  <Tr data-testid="dashboard-evaluation-task-detail-config-params-tr-1">
+                    <Th data-testid="dashboard-evaluation-task-detail-config-params-th-1">
+                      {t('dashboard_evaluation:dimension')}
+                    </Th>
+                    <Th data-testid="dashboard-evaluation-task-detail-config-params-th-2">
+                      <Flex
+                        alignItems="center"
+                        justifyContent="center"
+                        data-testid="dashboard-evaluation-task-detail-config-params-flex-1"
+                      >
                         {t('dashboard_evaluation:judgment_threshold')}
                         <QuestionTip
                           label={t('dashboard_evaluation:judgment_threshold_tip')}
                           ml={1}
+                          data-testid="dashboard-evaluation-task-detail-config-params-question-tip-"
                         />
                       </Flex>
                     </Th>
                     {showWeightColumn && (
-                      <Th>
-                        <Flex alignItems="center" justifyContent="center">
+                      <Th data-testid="dashboard-evaluation-task-detail-config-params-th-3">
+                        <Flex
+                          alignItems="center"
+                          justifyContent="center"
+                          data-testid="dashboard-evaluation-task-detail-config-params-flex-2"
+                        >
                           {t('dashboard_evaluation:comprehensive_score_weight')}
                           <QuestionTip
                             label={t('dashboard_evaluation:comprehensive_score_weight_tip')}
                             ml={1}
+                            data-testid="dashboard-evaluation-task-detail-config-params-question-2"
                           />
                         </Flex>
                       </Th>
                     )}
                   </Tr>
                 </Thead>
-                <Tbody>
+                <Tbody data-testid="dashboard-evaluation-task-detail-config-params-tbody-1">
                   {watchedDimensions.map((dimension, index) => (
-                    <Tr key={dimension.metricId}>
-                      <Td>
-                        <Flex alignItems="center">
-                          <Text fontWeight="500" color="myGray.900" fontSize="14px">
+                    <Tr
+                      key={dimension.metricId}
+                      data-testid="dashboard-evaluation-task-detail-config-params-tr-2"
+                    >
+                      <Td data-testid="dashboard-evaluation-task-detail-config-params-td-1">
+                        <Flex
+                          alignItems="center"
+                          data-testid="dashboard-evaluation-task-detail-config-params-flex-3"
+                        >
+                          <Text
+                            fontWeight="500"
+                            color="myGray.900"
+                            fontSize="14px"
+                            data-testid="dashboard-evaluation-task-detail-config-params-text-1"
+                          >
                             {dimension.name}
                           </Text>
-                          <QuestionTip label={dimension.description} ml={1} />
+                          <QuestionTip
+                            label={dimension.description}
+                            ml={1}
+                            data-testid="dashboard-evaluation-task-detail-config-params-question-3"
+                          />
                         </Flex>
                       </Td>
-                      <Td>
-                        <Flex justifyContent="center">
+                      <Td data-testid="dashboard-evaluation-task-detail-config-params-td-2">
+                        <Flex
+                          justifyContent="center"
+                          data-testid="dashboard-evaluation-task-detail-config-params-flex-4"
+                        >
                           <MyNumberInput
                             value={dimension.threshold}
                             onChange={(value) =>
@@ -337,12 +381,17 @@ const ConfigParamsModal = ({
                                 }
                               }
                             }}
+                            data-testid="dashboard-evaluation-task-detail-config-params-num-input-1"
                           />
                         </Flex>
                       </Td>
                       {showWeightColumn && (
-                        <Td>
-                          <Flex justifyContent="center" alignItems="center">
+                        <Td data-testid="dashboard-evaluation-task-detail-config-params-td-3">
+                          <Flex
+                            justifyContent="center"
+                            alignItems="center"
+                            data-testid="dashboard-evaluation-task-detail-config-params-flex-5"
+                          >
                             <MyNumberInput
                               value={dimension.weight}
                               onChange={(value) => handleWeightChange(index, value || 0)}
@@ -375,8 +424,14 @@ const ConfigParamsModal = ({
                                   }
                                 }
                               }}
+                              data-testid="dashboard-evaluation-task-detail-config-params-num-input-2"
                             />
-                            <Text ml={1}>%</Text>
+                            <Text
+                              ml={1}
+                              data-testid="dashboard-evaluation-task-detail-config-params-text-2"
+                            >
+                              %
+                            </Text>
                           </Flex>
                         </Td>
                       )}
@@ -389,16 +444,31 @@ const ConfigParamsModal = ({
         </VStack>
       </ModalBody>
 
-      <ModalFooter>
+      <ModalFooter data-testid="dashboard-evaluation-task-detail-config-params-modal-footer-">
         {showWeightColumn && (
-          <Text fontSize="sm" color="myGray.600" fontWeight="500" mr={4}>
+          <Text
+            fontSize="sm"
+            color="myGray.600"
+            fontWeight="500"
+            mr={4}
+            data-testid="dashboard-evaluation-task-detail-config-params-text-3"
+          >
             {t('dashboard_evaluation:comprehensive_score_weight_sum')}{' '}
-            <Text as="span" color={isWeightValid ? 'myGray.600' : 'red.500'}>
+            <Text
+              as="span"
+              color={isWeightValid ? 'myGray.600' : 'red.500'}
+              data-testid="dashboard-evaluation-task-detail-config-params-text-4"
+            >
               {totalWeight}%
             </Text>
           </Text>
         )}
-        <Button variant="whiteBase" mr={4} onClick={onClose}>
+        <Button
+          variant="whiteBase"
+          mr={4}
+          onClick={onClose}
+          data-testid="dashboard-evaluation-task-detail-config-params-close-btn"
+        >
           {t('common:Cancel')}
         </Button>
         <Button
@@ -406,6 +476,7 @@ const ConfigParamsModal = ({
           isDisabled={showWeightColumn ? !isWeightValid : false}
           isLoading={submitting}
           onClick={handleSubmit((data) => handleFormSubmit(data))}
+          data-testid="dashboard-evaluation-task-detail-config-params-submit-btn"
         >
           {t('common:Confirm')}
         </Button>

@@ -127,20 +127,34 @@ const EvaluationCreating = () => {
   };
 
   return (
-    <DashboardContainer>
+    <DashboardContainer data-testid="dashboard-evaluation-create-dashboardcontainer-container-">
       {() => (
-        <MyBox h={'100%'} px={6} py={4} bg={'white'} overflow={'auto'}>
+        <MyBox
+          h={'100%'}
+          px={6}
+          py={4}
+          bg={'white'}
+          overflow={'auto'}
+          data-testid="dashboard-evaluation-create-box-1"
+        >
           <Button
             onClick={() => {
               router.push('/dashboard/evaluation');
             }}
             variant={'whitePrimary'}
-            leftIcon={<MyIcon name={'common/backFill'} w={4} />}
+            leftIcon={
+              <MyIcon
+                name={'common/backFill'}
+                w={4}
+                data-testid="dashboard-evaluation-create-icon-1"
+              />
+            }
+            data-testid="dashboard-evaluation-create-btn-1"
           >
             {t('dashboard_evaluation:back')}
           </Button>
-          <VStack py={8} gap={4}>
-            <Flex gap={20}>
+          <VStack py={8} gap={4} data-testid="dashboard-evaluation-create-vstack-1">
+            <Flex gap={20} data-testid="dashboard-evaluation-create-flex-1">
               <FormLabel
                 w={'80px'}
                 h={10}
@@ -149,6 +163,7 @@ const EvaluationCreating = () => {
                 color={'myGray.900'}
                 fontSize={'14px'}
                 fontWeight={'medium'}
+                data-testid="dashboard-evaluation-create-form-label-1"
               >
                 {t('dashboard_evaluation:Task_name')}
               </FormLabel>
@@ -161,9 +176,10 @@ const EvaluationCreating = () => {
                 {...register('name', {
                   required: true
                 })}
+                data-testid="dashboard-evaluation-create-input-el-1"
               />
             </Flex>
-            <Flex gap={20}>
+            <Flex gap={20} data-testid="dashboard-evaluation-create-flex-2">
               <FormLabel
                 w={'80px'}
                 h={10}
@@ -172,6 +188,7 @@ const EvaluationCreating = () => {
                 color={'myGray.900'}
                 fontSize={'14px'}
                 fontWeight={'medium'}
+                data-testid="dashboard-evaluation-create-form-label-2"
               >
                 {t('dashboard_evaluation:Evaluation_model')}
               </FormLabel>
@@ -186,9 +203,10 @@ const EvaluationCreating = () => {
                 onChange={(e) => {
                   setValue('evalModel', e);
                 }}
+                data-testid="dashboard-evaluation-create-model-selector-1"
               />
             </Flex>
-            <Flex gap={20}>
+            <Flex gap={20} data-testid="dashboard-evaluation-create-flex-3">
               <FormLabel
                 w={'80px'}
                 h={10}
@@ -197,6 +215,7 @@ const EvaluationCreating = () => {
                 color={'myGray.900'}
                 fontSize={'14px'}
                 fontWeight={'medium'}
+                data-testid="dashboard-evaluation-create-form-label-3"
               >
                 {t('dashboard_evaluation:Evaluation_app')}
                 <QuestionTip
@@ -204,14 +223,20 @@ const EvaluationCreating = () => {
                   ml={1}
                   w={'18px'}
                   h={'18px'}
+                  data-testid="dashboard-evaluation-create-question-tip-1"
                 />
               </FormLabel>
-              <Flex w={'406px'} flexDirection={'column'}>
+              <Flex
+                w={'406px'}
+                flexDirection={'column'}
+                data-testid="dashboard-evaluation-create-flex-4"
+              >
                 <AppSelect
                   value={appId}
                   onSelect={(id) => {
                     setValue('appId', id);
                   }}
+                  data-testid="dashboard-evaluation-create-appselect-select-1"
                 />
                 {appId && (
                   <Button
@@ -220,16 +245,23 @@ const EvaluationCreating = () => {
                     w={'232px'}
                     h={9}
                     mt={2}
-                    leftIcon={<MyIcon name={'common/download'} w={4} />}
+                    leftIcon={
+                      <MyIcon
+                        name={'common/download'}
+                        w={4}
+                        data-testid="dashboard-evaluation-create-icon-2"
+                      />
+                    }
                     onClick={handleDownloadTemplate}
                     isLoading={isLoadingAppDetail}
+                    data-testid="dashboard-evaluation-create-download-template-btn"
                   >
                     {t('dashboard_evaluation:click_to_download_template')}
                   </Button>
                 )}
               </Flex>
             </Flex>
-            <Flex gap={20}>
+            <Flex gap={20} data-testid="dashboard-evaluation-create-flex-5">
               <FormLabel
                 w={'80px'}
                 h={10}
@@ -238,11 +270,16 @@ const EvaluationCreating = () => {
                 color={'myGray.900'}
                 fontSize={'14px'}
                 fontWeight={'medium'}
+                data-testid="dashboard-evaluation-create-form-label-4"
               >
                 {t('dashboard_evaluation:Evaluation_file')}
               </FormLabel>
               {appId ? (
-                <Flex w={'406px'} flexDirection={'column'}>
+                <Flex
+                  w={'406px'}
+                  flexDirection={'column'}
+                  data-testid="dashboard-evaluation-create-flex-6"
+                >
                   <FileSelector
                     w={'full'}
                     maxCount={1}
@@ -252,21 +289,28 @@ const EvaluationCreating = () => {
                       setValue('evaluationFiles', e);
                     }}
                     FileTypeNode={
-                      <Box fontSize={'xs'}>
+                      <Box fontSize={'xs'} data-testid="dashboard-evaluation-create-box-1-1">
                         <Trans
                           i18nKey="dashboard_evaluation:template_csv_file_select_tip"
                           values={{
                             fileType: '.csv'
                           }}
                           components={{
-                            highlight: <Box as="span" color="primary.600" fontWeight="medium" />
+                            highlight: (
+                              <Box
+                                as="span"
+                                color="primary.600"
+                                fontWeight="medium"
+                                data-testid="dashboard-evaluation-create-box-2"
+                              />
+                            )
                           }}
                         />
                       </Box>
                     }
                   />
                   {evaluationFiles && evaluationFiles.length > 0 && (
-                    <VStack mt={4} gap={2}>
+                    <VStack mt={4} gap={2} data-testid="dashboard-evaluation-create-vstack-2">
                       {evaluationFiles.map((item, index) => (
                         <Flex
                           key={index}
@@ -277,8 +321,14 @@ const EvaluationCreating = () => {
                           p={2}
                           borderRadius={'md'}
                           alignItems={'center'}
+                          data-testid="dashboard-evaluation-create-flex-7"
                         >
-                          <MyIcon name={item.icon as any} w={'1rem'} mr={2} />
+                          <MyIcon
+                            name={item.icon as any}
+                            w={'1rem'}
+                            mr={2}
+                            data-testid="dashboard-evaluation-create-icon-3"
+                          />
                           <Box
                             color={'myGray.900'}
                             flex={1}
@@ -286,6 +336,7 @@ const EvaluationCreating = () => {
                             textOverflow={'ellipsis'}
                             overflow={'hidden'}
                             fontSize={'14px'}
+                            data-testid="dashboard-evaluation-create-box-3"
                           >
                             {item.name}
                           </Box>
@@ -302,15 +353,25 @@ const EvaluationCreating = () => {
 
                               setError(undefined);
                             }}
+                            data-testid="dashboard-evaluation-create-close-icon-btn"
                           />
                         </Flex>
                       ))}
                     </VStack>
                   )}
                   {error && (
-                    <Box mt={4}>
-                      <Flex alignItems={'center'} mb={2}>
-                        <Box fontSize={14} mr={3} color={'myGray.900'}>
+                    <Box mt={4} data-testid="dashboard-evaluation-create-box-4">
+                      <Flex
+                        alignItems={'center'}
+                        mb={2}
+                        data-testid="dashboard-evaluation-create-flex-8"
+                      >
+                        <Box
+                          fontSize={14}
+                          mr={3}
+                          color={'myGray.900'}
+                          data-testid="dashboard-evaluation-create-box-5"
+                        >
                           {t('dashboard_evaluation:check_format')}
                         </Box>
                         <Box
@@ -321,21 +382,35 @@ const EvaluationCreating = () => {
                           bg={'red.50'}
                           borderRadius={'sm'}
                           color={'red.500'}
+                          data-testid="dashboard-evaluation-create-box-6"
                         >
                           {t('dashboard_evaluation:check_error')}
                         </Box>
                       </Flex>
-                      <Markdown source={t('dashboard_evaluation:check_error_tip')} />
+                      <Markdown
+                        source={t('dashboard_evaluation:check_error_tip')}
+                        data-testid="dashboard-evaluation-create-markdown-1"
+                      />
                     </Box>
                   )}
                 </Flex>
               ) : (
-                <Flex w={'406px'} fontSize={14} color={'myGray.500'} alignItems={'center'}>
+                <Flex
+                  w={'406px'}
+                  fontSize={14}
+                  color={'myGray.500'}
+                  alignItems={'center'}
+                  data-testid="dashboard-evaluation-create-flex-9"
+                >
                   {t('dashboard_evaluation:app_required')}
                 </Flex>
               )}
             </Flex>
-            <Flex w={'566px'} justifyContent={'flex-end'}>
+            <Flex
+              w={'566px'}
+              justifyContent={'flex-end'}
+              data-testid="dashboard-evaluation-create-flex-10"
+            >
               <Button
                 h={9}
                 mt={12}
@@ -344,6 +419,7 @@ const EvaluationCreating = () => {
                 isDisabled={
                   !!error || !name || !evalModel || !appId || evaluationFiles.length === 0
                 }
+                data-testid="dashboard-evaluation-create-submit-btn"
               >
                 {isCreating
                   ? percent === 100

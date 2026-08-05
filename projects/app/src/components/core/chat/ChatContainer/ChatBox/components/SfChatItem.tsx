@@ -62,7 +62,14 @@ type Props = BasicProps & {
 
 const RenderQuestionGuide = ({ questionGuides }: { questionGuides: string[] }) => {
   return (
-    <Flex flexDirection="column" alignItems="flex-start" gap={2} mt={4} ml={4}>
+    <Flex
+      flexDirection="column"
+      alignItems="flex-start"
+      gap={2}
+      mt={4}
+      ml={4}
+      data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-fl"
+    >
       {questionGuides.map((text) => (
         <Flex
           key={text}
@@ -76,6 +83,7 @@ const RenderQuestionGuide = ({ questionGuides }: { questionGuides: string[] }) =
           color={'myGray.500'}
           cursor="pointer"
           onClick={() => eventBus.emit(EventNameEnum.sendQuestion, { text })}
+          data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-2"
         >
           {text}
         </Flex>
@@ -109,25 +117,54 @@ const HumanContentCard = React.memo(
     const displayText = hasCompression && showOriginal ? originalContent : text;
 
     return (
-      <Flex flexDirection={'column'} gap={4}>
-        {files.length > 0 && <FilesBlock files={files} />}
+      <Flex
+        flexDirection={'column'}
+        gap={4}
+        data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-3"
+      >
+        {files.length > 0 && (
+          <FilesBlock
+            files={files}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-fi"
+          />
+        )}
         {isChatLog && hasCompression && (
-          <Flex alignItems={'center'} gap={2}>
-            <MyTag colorSchema="orange">{t('chat:input_compressed')}</MyTag>
+          <Flex
+            alignItems={'center'}
+            gap={2}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-4"
+          >
+            <MyTag
+              colorSchema="orange"
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-ta"
+            >
+              {t('chat:input_compressed')}
+            </MyTag>
             <Button
               size={'xs'}
               variant={'link'}
               color={'primary.700'}
               fontSize={'xs'}
               onClick={() => setShowOriginal(!showOriginal)}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-bt"
             >
               {showOriginal ? t('chat:show_compressed') : t('chat:show_original')}
             </Button>
           </Flex>
         )}
         {isChatLog
-          ? displayText && <Markdown source={displayText} />
-          : (originalContent || text) && <Markdown source={originalContent || text} />}
+          ? displayText && (
+              <Markdown
+                source={displayText}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-ma"
+              />
+            )
+          : (originalContent || text) && (
+              <Markdown
+                source={originalContent || text}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-14"
+              />
+            )}
       </Flex>
     );
   },
@@ -165,7 +202,11 @@ const AIContentCard = React.memo(function AIContentCard({
     !!statusBoxData?.status && statusBoxData && isLastChild && showRunningStatus && debuggerMode;
 
   return (
-    <Flex flexDirection={'column'} gap={3}>
+    <Flex
+      flexDirection={'column'}
+      gap={3}
+      data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-5"
+    >
       {chatValue.map((value, i) => {
         const key = `${dataId}-ai-${i}`;
         const isLastValue = isLastChild && i === chatValue.length - 1;
@@ -183,10 +224,22 @@ const AIContentCard = React.memo(function AIContentCard({
           !value.skills?.length
         ) {
           return (
-            <Flex key={key} alignItems={'center'} gap={2}>
-              <BuildingAnimation size={12} />
+            <Flex
+              key={key}
+              alignItems={'center'}
+              gap={2}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-6"
+            >
+              <BuildingAnimation
+                size={12}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-bu"
+              />
               {showStatusTag && (
-                <Box color={'myGray.600'} fontSize={'12px'}>
+                <Box
+                  color={'myGray.600'}
+                  fontSize={'12px'}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-bo"
+                >
                   {statusBoxData.name}
                 </Box>
               )}
@@ -207,6 +260,7 @@ const AIContentCard = React.memo(function AIContentCard({
             hideCiteIcon={hideCiteIcon}
             durationSeconds={durationSeconds}
             citeSourceMap={citeSourceMap}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-ai"
           />
         );
       })}
@@ -407,6 +461,7 @@ const ChatItem = (props: Props) => {
           display: 'block'
         }
       }}
+      data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-15"
     >
       {/* User Feedback Content: Admin log show */}
       {isChatLog &&
@@ -420,17 +475,28 @@ const ChatItem = (props: Props) => {
             borderColor={'myGray.250'}
             borderRadius={'md'}
             p={3}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-23"
           >
-            <Box fontSize={'sm'} color={'myGray.900'} whiteSpace={'pre-wrap'}>
+            <Box
+              fontSize={'sm'}
+              color={'myGray.900'}
+              whiteSpace={'pre-wrap'}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-28"
+            >
               {chat.userBadFeedback || chat.userGoodFeedback}
             </Box>
-            <Flex justifyContent={'flex-end'} mt={2}>
+            <Flex
+              justifyContent={'flex-end'}
+              mt={2}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-7"
+            >
               <Button
                 size={'xs'}
                 variant={'grayGhost'}
                 fontSize={'xs'}
                 onClick={() => setShowFeedbackContent(false)}
                 color={'primary.600'}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-16"
               >
                 {t('chat:log.feedback.hide_feedback')}
               </Button>
@@ -450,6 +516,7 @@ const ChatItem = (props: Props) => {
               display: 'block'
             }
           }}
+          data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-30"
         >
           <Card
             {...MessageCardStyle}
@@ -459,9 +526,14 @@ const ChatItem = (props: Props) => {
             textAlign={'left'}
             pb={0}
             {...(type === ChatRoleEnum.AI && { display: 'block', w: '100%', maxW: '100%', pr: 0 })}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-ca"
           >
             {type === ChatRoleEnum.Human && (
-              <HumanContentCard chatValue={value} isChatLog={isChatLog} />
+              <HumanContentCard
+                chatValue={value}
+                isChatLog={isChatLog}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-hu"
+              />
             )}
             {type === ChatRoleEnum.AI && (
               <>
@@ -477,6 +549,7 @@ const ChatItem = (props: Props) => {
                   citeSourceMap={citeSourceMap}
                   statusBoxData={statusBoxData}
                   debuggerMode={props.debuggerMode}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-17"
                 />
                 {i === splitAiResponseResults.length - 1 && (
                   <ResponseTags
@@ -484,6 +557,7 @@ const ChatItem = (props: Props) => {
                     historyItem={chat}
                     onOpenCiteModal={onOpenCiteModal}
                     datasetReadPerMap={datasetReadPerMap}
+                    data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-re"
                   />
                 )}
               </>
@@ -493,9 +567,20 @@ const ChatItem = (props: Props) => {
               <>
                 {/* error message */}
                 {!!chat.errorMsg && (
-                  <Box mt={2}>
-                    <ChatBoxDivider icon={'common/errorFill'} text={t('chat:error_message')} />
-                    <Box fontSize={'xs'} color={'myGray.500'}>
+                  <Box
+                    mt={2}
+                    data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-31"
+                  >
+                    <ChatBoxDivider
+                      icon={'common/errorFill'}
+                      text={t('chat:error_message')}
+                      data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-ch"
+                    />
+                    <Box
+                      fontSize={'xs'}
+                      color={'myGray.500'}
+                      data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-32"
+                    >
                       {chat.errorMsg}
                     </Box>
                   </Box>
@@ -521,21 +606,33 @@ const ChatItem = (props: Props) => {
             borderRight="2px solid"
             borderColor="myGray.200"
             pr={'10px'}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-8"
           >
             {t('app:chat_item_rewrite')}：{chat.rewriteStandardizedQuery}
           </Box>
         )}
 
-      <Flex alignItems={'center'} mt={2}>
+      <Flex
+        alignItems={'center'}
+        mt={2}
+        data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-33"
+      >
         <Flex
           w={'100%'}
           alignItems={'center'}
           gap={2}
           justifyContent={styleMap.justifyContent}
           ml={type === ChatRoleEnum.AI ? 4 : 0}
+          data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-9"
         >
           {isChatting && type === ChatRoleEnum.AI && isLastChild ? null : (
-            <Flex order={styleMap.order} ml={styleMap.ml} align={'center'} gap={'0.62rem'}>
+            <Flex
+              order={styleMap.order}
+              ml={styleMap.ml}
+              align={'center'}
+              gap={'0.62rem'}
+              data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-10"
+            >
               {chat.time && (isPc || isChatLog) && (
                 <Box
                   order={type === ChatRoleEnum.AI ? 2 : 0}
@@ -544,6 +641,7 @@ const ChatItem = (props: Props) => {
                   color={styleMap.color}
                   fontWeight={styleMap.fontWeight}
                   display={isChatLog ? 'block' : 'none'}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-34"
                 >
                   {t(formatTimeToChatItemTime(chat.time) as any, {
                     time: dayjs(chat.time).format('HH:mm')
@@ -555,26 +653,60 @@ const ChatItem = (props: Props) => {
                 isLastChild={isLastChild}
                 showFeedbackContent={showFeedbackContent}
                 onToggleFeedbackContent={() => setShowFeedbackContent(!showFeedbackContent)}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-18"
               />
             </Flex>
           )}
         </Flex>
         {/* 反馈标签区域：好评、差评、未命中知识库 */}
         {showExtraInfo && chat.obj === ChatRoleEnum.AI && (
-          <Flex ml={'auto'} gap={1}>
+          <Flex
+            ml={'auto'}
+            gap={1}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-11"
+          >
             {!!chat.userGoodFeedback && (
-              <MyTag colorSchema="green">
-                <MyIcon name="core/chat/feedback/goodLight" w="14px" h="14px" mr={1} />
-                <Text fontSize="xs" fontWeight={500}>
+              <MyTag
+                colorSchema="green"
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-19"
+              >
+                <MyIcon
+                  name="core/chat/feedback/goodLight"
+                  w="14px"
+                  h="14px"
+                  mr={1}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-co"
+                />
+                <Text
+                  fontSize="xs"
+                  fontWeight={500}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-te"
+                >
                   {t('app:chat_item_liked')}
                 </Text>
               </MyTag>
             )}
             {!!chat.userBadFeedback && (
-              <MyTooltip label={chat.userBadFeedback}>
-                <MyTag colorSchema="yellow">
-                  <MyIcon name="core/chat/feedback/badLight" w="14px" h="14px" mr={1} />
-                  <Text fontSize="xs" fontWeight={500}>
+              <MyTooltip
+                label={chat.userBadFeedback}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-to"
+              >
+                <MyTag
+                  colorSchema="yellow"
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-24"
+                >
+                  <MyIcon
+                    name="core/chat/feedback/badLight"
+                    w="14px"
+                    h="14px"
+                    mr={1}
+                    data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-20"
+                  />
+                  <Text
+                    fontSize="xs"
+                    fontWeight={500}
+                    data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-21"
+                  >
                     {chat.userBadFeedback.length > 20
                       ? chat.userBadFeedback.substring(0, 20) + '...'
                       : chat.userBadFeedback}
@@ -583,10 +715,26 @@ const ChatItem = (props: Props) => {
               </MyTooltip>
             )}
             {isAssistantType && chat.quoteList && chat.quoteList.length === 0 && (
-              <MyTag colorSchema="pink" showDot={false}>
-                <Flex alignItems={'center'}>
-                  <MyIcon w={'14px'} name="common/info" mr={1} />
-                  <Text fontSize="xs" fontWeight={500}>
+              <MyTag
+                colorSchema="pink"
+                showDot={false}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-29"
+              >
+                <Flex
+                  alignItems={'center'}
+                  data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-12"
+                >
+                  <MyIcon
+                    w={'14px'}
+                    name="common/info"
+                    mr={1}
+                    data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-25"
+                  />
+                  <Text
+                    fontSize="xs"
+                    fontWeight={500}
+                    data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-26"
+                  >
                     {t('app:logs_filter_not_found_knowledge')}
                   </Text>
                 </Flex>
@@ -596,12 +744,21 @@ const ChatItem = (props: Props) => {
         )}
       </Flex>
       {isLastChild && questionGuides.length > 0 && (
-        <RenderQuestionGuide questionGuides={questionGuides} />
+        <RenderQuestionGuide
+          questionGuides={questionGuides}
+          data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-22"
+        />
       )}
       {hasPlanCheck && isLastChild && (
-        <Flex mt={3}>
+        <Flex mt={3} data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-13">
           <Button
-            leftIcon={<MyIcon name={'common/check'} w={'16px'} />}
+            leftIcon={
+              <MyIcon
+                name={'common/check'}
+                w={'16px'}
+                data-testid="core-chat-chat-container-chat-box-components-sf-chat-item-ic"
+              />
+            }
             variant={'primaryOutline'}
             onClick={() => {
               eventBus.emit(EventNameEnum.sendQuestion, {
@@ -609,6 +766,7 @@ const ChatItem = (props: Props) => {
                 focus: true
               });
             }}
+            data-testid="core-chat-chat-container-chat-box-components-sf-chat-it-27"
           >
             {t('chat:confirm_plan')}
           </Button>

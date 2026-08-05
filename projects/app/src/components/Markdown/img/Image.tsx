@@ -16,15 +16,15 @@ const MdImage = ({
   const [renderSrc, setRenderSrc] = useState(src);
 
   if (src?.includes('base64') && !src.startsWith('data:image')) {
-    return <Box>Invalid base64 image</Box>;
+    return <Box data-testid="markdown-img-image-box-1">Invalid base64 image</Box>;
   }
 
   if (props.alt?.startsWith('OFFIACCOUNT_MEDIA')) {
-    return <Box>{t('common:not_support_wechat_image')}</Box>;
+    return <Box data-testid="markdown-img-image-box-2">{t('common:not_support_wechat_image')}</Box>;
   }
 
   return (
-    <Skeleton isLoaded={isLoaded}>
+    <Skeleton isLoaded={isLoaded} data-testid="markdown-img-image-skeleton-el-1">
       <MyPhotoView
         borderRadius={'md'}
         src={renderSrc}
@@ -49,6 +49,7 @@ const MdImage = ({
           setTrue();
         }}
         {...props}
+        data-testid="markdown-img-image-myphotoview-el-1"
       />
     </Skeleton>
   );

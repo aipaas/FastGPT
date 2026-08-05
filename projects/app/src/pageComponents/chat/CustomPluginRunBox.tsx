@@ -23,15 +23,39 @@ const CustomPluginRunBox = (props: PluginRunBoxProps) => {
   }, [isPc, setTab, tab]);
 
   return isPc ? (
-    <Grid gridTemplateColumns={'450px 1fr'} h={'100%'}>
-      <Box px={3} py={4} borderRight={'base'} h={'100%'} overflowY={'auto'} w={'100%'}>
-        <Box color={'myGray.900'} mb={5}>
+    <Grid
+      gridTemplateColumns={'450px 1fr'}
+      h={'100%'}
+      data-testid="chat-custom-plugin-run-box-grid-1"
+    >
+      <Box
+        px={3}
+        py={4}
+        borderRight={'base'}
+        h={'100%'}
+        overflowY={'auto'}
+        w={'100%'}
+        data-testid="chat-custom-plugin-run-box-box-1"
+      >
+        <Box color={'myGray.900'} mb={5} data-testid="chat-custom-plugin-run-box-box-2">
           {t('common:Input')}
         </Box>
-        <PluginRunBox {...props} showTab={PluginRunBoxTabEnum.input} />
+        <PluginRunBox
+          {...props}
+          showTab={PluginRunBoxTabEnum.input}
+          data-testid="chat-custom-plugin-run-box-pluginrunbox-box-1"
+        />
       </Box>
-      <Stack px={3} py={4} h={'100%'} alignItems={'flex-start'} w={'100%'} overflow={'auto'}>
-        <Box display={'inline-block'}>
+      <Stack
+        px={3}
+        py={4}
+        h={'100%'}
+        alignItems={'flex-start'}
+        w={'100%'}
+        overflow={'auto'}
+        data-testid="chat-custom-plugin-run-box-stack-1"
+      >
+        <Box display={'inline-block'} data-testid="chat-custom-plugin-run-box-box-3">
           <LightRowTabs<PluginRunBoxTabEnum>
             list={[
               { label: t('common:Output'), value: PluginRunBoxTabEnum.output },
@@ -45,13 +69,18 @@ const CustomPluginRunBox = (props: PluginRunBoxProps) => {
             fontSize={'sm'}
           />
         </Box>
-        <Box flex={'1 0 0'} overflow={'auto'} w={'100%'}>
-          <PluginRunBox {...props} />
+        <Box
+          flex={'1 0 0'}
+          overflow={'auto'}
+          w={'100%'}
+          data-testid="chat-custom-plugin-run-box-box-4"
+        >
+          <PluginRunBox {...props} data-testid="chat-custom-plugin-run-box-pluginrunbox-box-2" />
         </Box>
       </Stack>
     </Grid>
   ) : (
-    <Stack py={2} px={4} h={'100%'}>
+    <Stack py={2} px={4} h={'100%'} data-testid="chat-custom-plugin-run-box-stack-2">
       <LightRowTabs<PluginRunBoxTabEnum>
         list={[
           { label: t('common:Input'), value: PluginRunBoxTabEnum.input },
@@ -65,8 +94,8 @@ const CustomPluginRunBox = (props: PluginRunBoxProps) => {
         py={0}
         fontSize={'sm'}
       />
-      <Box flex={'1 0 0'} w={'100%'}>
-        <PluginRunBox {...props} />
+      <Box flex={'1 0 0'} w={'100%'} data-testid="chat-custom-plugin-run-box-box-5">
+        <PluginRunBox {...props} data-testid="chat-custom-plugin-run-box-pluginrunbox-box-3" />
       </Box>
     </Stack>
   );

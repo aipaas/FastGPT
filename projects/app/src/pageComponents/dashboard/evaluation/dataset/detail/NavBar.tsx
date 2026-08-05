@@ -21,6 +21,7 @@ const NavBar = () => {
       borderBottom={theme.borders.base}
       borderColor={'myGray.200'}
       position={'relative'}
+      data-testid="dashboard-evaluation-dataset-detail-nav-bar-flex-1"
     >
       <FolderPath
         paths={paths}
@@ -28,6 +29,7 @@ const NavBar = () => {
         onClick={() => {
           router.push(`/dashboard/evaluation?evaluationTab=datasets`);
         }}
+        data-testid="dashboard-evaluation-dataset-detail-nav-bar-folder-path-1"
       />
     </Flex>
   );

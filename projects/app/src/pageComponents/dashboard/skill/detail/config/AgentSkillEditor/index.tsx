@@ -137,16 +137,26 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
           align={'center'}
           justify={'space-between'}
           flexShrink={0}
+          data-testid="dashboard-skill-detail-config-agent-skill-editor-index-hstac"
         >
-          <HStack spacing={2} align={'center'}>
+          <HStack
+            spacing={2}
+            align={'center'}
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-index--2"
+          >
             <MyIcon
               name={'common/info' as any}
               w={'16px'}
               flexShrink={0}
               color={'yellow.700'}
               mt={'1px'}
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-index-icon-"
             />
-            <Box fontSize={'12px'} color={'yellow.700'}>
+            <Box
+              fontSize={'12px'}
+              color={'yellow.700'}
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-index-box-1"
+            >
               {t('skill:editor_stale_detected')}
             </Box>
           </HStack>
@@ -163,6 +173,7 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
               await tree.reloadRoot();
               ops.refreshOpenedFiles();
             }}
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-index-async"
           >
             {t('common:refresh')}
           </Button>
@@ -177,6 +188,7 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
         overflow={'hidden'}
         display="flex"
         flexDirection="column"
+        data-testid="dashboard-skill-detail-config-agent-skill-editor-index-box-2"
       >
         <MyBox
           isLoading={tree.loadingRoot && tree.fileTree.length === 0}
@@ -185,11 +197,23 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
           minH={0}
           w="full"
           overflow="hidden"
+          data-testid="dashboard-skill-detail-config-agent-skill-editor-index--11"
         >
           {tree.fileTree.length === 0 && !tree.loadingRoot ? (
-            <Center h="full" w="full">
-              <VStack spacing={3}>
-                <EmptyTip text={t('skill:editor_no_file')} mt={0} />
+            <Center
+              h="full"
+              w="full"
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-index-cente"
+            >
+              <VStack
+                spacing={3}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-index-vstac"
+              >
+                <EmptyTip
+                  text={t('skill:editor_no_file')}
+                  mt={0}
+                  data-testid="dashboard-skill-detail-config-agent-skill-editor-index-empty"
+                />
               </VStack>
             </Center>
           ) : (
@@ -201,6 +225,7 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
                 flexShrink={0}
                 overflow="visible"
                 minH={0}
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-index-box-3"
               >
                 {isFileTreeVisible && (
                   <FileTree
@@ -218,6 +243,7 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
                     onUploadFiles={ops.handleUploadFiles}
                     onRename={ops.handleRename}
                     onDelete={ops.handleDelete}
+                    data-testid="dashboard-skill-detail-config-agent-skill-editor-index-filet"
                   />
                 )}
                 <Center
@@ -233,6 +259,7 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
                   cursor="pointer"
                   zIndex={2}
                   onClick={() => setIsFileTreeVisible((v) => !v)}
+                  data-testid="dashboard-skill-detail-config-agent-skill-editor-index--3"
                 >
                   <MyIcon
                     name={'core/chat/chevronRight' as any}
@@ -241,6 +268,7 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
                     color="#485264"
                     transform={isFileTreeVisible ? 'rotate(180deg)' : undefined}
                     transition="transform 0.2s"
+                    data-testid="dashboard-skill-detail-config-agent-skill-editor-index--4"
                   />
                 </Center>
               </Box>
@@ -251,6 +279,7 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
                 w={0}
                 minH={0}
                 flexDirection="column"
+                data-testid="dashboard-skill-detail-config-agent-skill-editor-index--5"
               >
                 {ops.openedFiles.length > 0 ? (
                   <>
@@ -259,6 +288,7 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
                       activeFilePath={ops.activeFilePath}
                       setActiveFilePath={ops.setActiveFilePath}
                       closeFile={ops.closeFile}
+                      data-testid="dashboard-skill-detail-config-agent-skill-editor-index--6"
                     />
                     <EditorContent
                       activeFile={ops.activeFile}
@@ -268,13 +298,24 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
                       isUpdatingRef={isUpdatingRef}
                       canWrite={canWrite}
                       scheduleAutoSave={scheduleAutoSave}
+                      data-testid="dashboard-skill-detail-config-agent-skill-editor-index-edito"
                     />
                   </>
                 ) : (
                   tree.filteredTree.length > 0 && (
-                    <Center h="full">
-                      <VStack spacing={3}>
-                        <EmptyTip text={t('skill:editor_select_file_edit')} mt={0} />
+                    <Center
+                      h="full"
+                      data-testid="dashboard-skill-detail-config-agent-skill-editor-index--12"
+                    >
+                      <VStack
+                        spacing={3}
+                        data-testid="dashboard-skill-detail-config-agent-skill-editor-index--7"
+                      >
+                        <EmptyTip
+                          text={t('skill:editor_select_file_edit')}
+                          mt={0}
+                          data-testid="dashboard-skill-detail-config-agent-skill-editor-index--8"
+                        />
                       </VStack>
                     </Center>
                   )
@@ -290,9 +331,10 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
         onClose={ops.handleNameCancel}
         title={ops.nameModalState.current.title}
         maxW={['90vw', '400px']}
+        data-testid="dashboard-skill-detail-config-agent-skill-editor-index-modal"
       >
-        <ModalBody pt={5}>
-          <FormControl>
+        <ModalBody pt={5} data-testid="dashboard-skill-detail-config-agent-skill-editor-index--9">
+          <FormControl data-testid="dashboard-skill-detail-config-agent-skill-editor-index-form-">
             <Input
               value={ops.nameInputValue}
               autoFocus
@@ -301,14 +343,28 @@ const AgentSkillEditor = ({ skillId, canWrite }: Props) => {
                 if (e.key === 'Enter') ops.handleNameConfirm();
               }}
               placeholder={ops.nameModalState.current.defaultValue || ''}
+              data-testid="dashboard-skill-detail-config-agent-skill-editor-index-input"
             />
           </FormControl>
         </ModalBody>
-        <ModalFooter>
-          <Button size={'sm'} variant={'whiteBase'} onClick={ops.handleNameCancel} px={5}>
+        <ModalFooter data-testid="dashboard-skill-detail-config-agent-skill-editor-index--13">
+          <Button
+            size={'sm'}
+            variant={'whiteBase'}
+            onClick={ops.handleNameCancel}
+            px={5}
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-index-ops-b"
+          >
             {t('common:Cancel')}
           </Button>
-          <Button size={'sm'} variant={'primary'} ml={3} onClick={ops.handleNameConfirm} px={5}>
+          <Button
+            size={'sm'}
+            variant={'primary'}
+            ml={3}
+            onClick={ops.handleNameConfirm}
+            px={5}
+            data-testid="dashboard-skill-detail-config-agent-skill-editor-index--10"
+          >
             {t('common:Confirm')}
           </Button>
         </ModalFooter>
