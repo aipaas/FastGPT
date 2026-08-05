@@ -26,6 +26,7 @@ import { getLogger, LogCategories } from '../../../../../../common/logger';
 import { env } from '../../../../../../env';
 import type { DispatchAgentModuleProps } from '..';
 import { resolveDatasetParams } from '../resolveDatasetParams';
+import { filterAnswerTextResponses } from '../utils';
 import { SANDBOX_SYSTEM_PROMPT } from '@fastgpt/global/core/ai/sandbox/constants';
 import { hashStr, getNanoid } from '@fastgpt/global/common/string/tools';
 import { getLLMModelById } from '../../../../../ai/model';
@@ -65,7 +66,8 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
       skills: skillIds = [],
       useAgentSandbox = false,
       aiChatVision,
-      aiChatReasoning = true
+      aiChatReasoning = true,
+      isResponseAnswerText = true
     }
   } = props;
   // Dataset search: resolve from composite or individual fields
@@ -407,10 +409,12 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
                     assistantResponses.push(currentTextItem);
                   }
                   currentTextItem.text!.content += safeText;
-                  workflowStreamResponse?.({
-                    event: SseResponseEventEnum.answer,
-                    data: textAdaptGptResponse({ text: safeText })
-                  });
+                  if (isResponseAnswerText) {
+                    workflowStreamResponse?.({
+                      event: SseResponseEventEnum.answer,
+                      data: textAdaptGptResponse({ text: safeText })
+                    });
+                  }
                 }
                 thinkTagBuffer = thinkTagBuffer.substring(thinkTagBuffer.length - i);
                 partialMatch = true;
@@ -426,10 +430,12 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
                   assistantResponses.push(currentTextItem);
                 }
                 currentTextItem.text!.content += thinkTagBuffer;
-                workflowStreamResponse?.({
-                  event: SseResponseEventEnum.answer,
-                  data: textAdaptGptResponse({ text: thinkTagBuffer })
-                });
+                if (isResponseAnswerText) {
+                  workflowStreamResponse?.({
+                    event: SseResponseEventEnum.answer,
+                    data: textAdaptGptResponse({ text: thinkTagBuffer })
+                  });
+                }
                 thinkTagBuffer = '';
               }
             }
@@ -447,10 +453,12 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
                 assistantResponses.push(currentTextItem);
               }
               currentTextItem.text!.content += textBefore;
-              workflowStreamResponse?.({
-                event: SseResponseEventEnum.answer,
-                data: textAdaptGptResponse({ text: textBefore })
-              });
+              if (isResponseAnswerText) {
+                workflowStreamResponse?.({
+                  event: SseResponseEventEnum.answer,
+                  data: textAdaptGptResponse({ text: textBefore })
+                });
+              }
             }
             // Reset text item so text after </think> starts fresh
             currentTextItem = null;
@@ -525,10 +533,12 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
               assistantResponses.push(currentTextItem);
             }
             currentTextItem.text!.content += thinkTagBuffer;
-            workflowStreamResponse?.({
-              event: SseResponseEventEnum.answer,
-              data: textAdaptGptResponse({ text: thinkTagBuffer })
-            });
+            if (isResponseAnswerText) {
+              workflowStreamResponse?.({
+                event: SseResponseEventEnum.answer,
+                data: textAdaptGptResponse({ text: thinkTagBuffer })
+              });
+            }
           }
         }
         thinkTagBuffer = '';
@@ -665,7 +675,10 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
       [DispatchNodeResponseKeyEnum.memories]: {
         [piMessagesKey]: agent.state.messages
       },
-      [DispatchNodeResponseKeyEnum.assistantResponses]: assistantResponses,
+      [DispatchNodeResponseKeyEnum.assistantResponses]: filterAnswerTextResponses(
+        assistantResponses,
+        isResponseAnswerText
+      ),
       [DispatchNodeResponseKeyEnum.nodeResponses]: nodeResponses
     };
   } catch (error) {
