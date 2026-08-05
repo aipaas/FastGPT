@@ -64,7 +64,8 @@ import { MongoDataset } from '../schema';
 import { MongoResourcePermission } from '../../../support/permission/schema';
 import {
   getResourceOwnedClbs,
-  getDatasetEffectiveClbs
+  getDatasetEffectiveClbs,
+  deleteResourceClbsBatch
 } from '../../../support/permission/controller';
 import { pickCollaboratorIdFields } from '../../../support/permission/utils';
 import type { AnyBulkWriteOperation } from '../../../common/mongo';
@@ -704,6 +705,13 @@ export async function delCollection({
         datasetIds,
         collectionIds,
         tableName: DBDatasetValueVectorTableName
+      }),
+      // Delete collection permissions
+      deleteResourceClbsBatch({
+        resourceType: PerResourceTypeEnum.collection,
+        teamId,
+        resourceIds: collectionIds,
+        session
       })
     ]);
 

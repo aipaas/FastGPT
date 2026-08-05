@@ -5,9 +5,12 @@ import { MongoDatasetCollectionTags } from '../tag/schema';
 import { removeDatasetSyncJobScheduler } from '../datasetSync';
 import { mongoSessionRun } from '../../../common/mongo/sessionRun';
 import { MongoDataset } from '../schema';
+import { MongoDatasetCollection } from '../collection/schema';
 import { removeImageByPath } from '../../../common/file/image/controller';
 import { MongoDatasetTraining } from '../training/schema';
 import { getLogger, LogCategories } from '../../../common/logger';
+import { PerResourceTypeEnum } from '@fastgpt/global/support/permission/constant';
+import { deleteResourceClbsBatch } from '../../../support/permission/controller';
 
 const logger = getLogger(LogCategories.MODULE.DATASET.COLLECTION);
 
@@ -72,7 +75,7 @@ export const deleteTeamAllDatasets = async (teamId: string) => {
 };
 
 // 批量删除函数
-const deleteDatasets = async ({
+export const deleteDatasets = async ({
   teamId,
   datasets
 }: {
@@ -92,6 +95,16 @@ const deleteDatasets = async ({
     await removeImageByPath(dataset.avatar);
   }
 
+  // 先查出待删除的 collection ids，用于后续清理 resource_permissions
+  const collections = await MongoDatasetCollection.find(
+    {
+      teamId,
+      datasetId: { $in: datasetIds }
+    },
+    '_id'
+  ).lean();
+  const collectionIds = collections.map((c) => String(c._id));
+
   // delete all dataset.data and pg data
   await mongoSessionRun(async (session) => {
     // delete dataset data
@@ -99,11 +112,30 @@ const deleteDatasets = async ({
       datasets,
       session
     });
-  });
 
-  // delete dataset
-  await MongoDataset.deleteMany({
-    _id: { $in: datasetIds }
+    // delete dataset and collection permissions
+    await deleteResourceClbsBatch({
+      resourceType: PerResourceTypeEnum.dataset,
+      teamId,
+      resourceIds: datasetIds,
+      session
+    });
+    if (collectionIds.length > 0) {
+      await deleteResourceClbsBatch({
+        resourceType: PerResourceTypeEnum.collection,
+        teamId,
+        resourceIds: collectionIds,
+        session
+      });
+    }
+
+    // delete dataset
+    await MongoDataset.deleteMany(
+      {
+        _id: { $in: datasetIds }
+      },
+      { session }
+    );
   });
 };
 
