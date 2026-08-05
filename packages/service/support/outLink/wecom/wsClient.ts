@@ -26,6 +26,8 @@ export type WecomWsClientOptions = {
   botId: string;
   secret: string;
   lock: MongoDistributedLock;
+  /** 认证失败最大重试次数（默认 5）。verify 场景可设低以加速反馈。 */
+  maxAuthFailureAttempts?: number;
   /** 收到 aibot_msg_callback 时外部处理 */
   onMessage: (params: {
     reqId: string;
@@ -82,6 +84,7 @@ export class WecomWsClient {
       secret: this.options.secret,
       reconnectInterval: 1000,
       maxReconnectAttempts: -1, // 无限重连，由 closed/kicked 控制停止
+      maxAuthFailureAttempts: this.options.maxAuthFailureAttempts,
       heartbeatInterval: 25_000,
       logger: {
         debug: () => {},

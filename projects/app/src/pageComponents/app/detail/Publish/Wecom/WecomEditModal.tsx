@@ -24,7 +24,7 @@ import MyIcon from '@fastgpt/web/components/common/Icon';
 import FormLabel from '@fastgpt/web/components/common/MyBox/FormLabel';
 import { useMyStep } from '@fastgpt/web/hooks/useStep';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
-import { formatTime2YMDHM } from '@fastgpt/global/common/string/time';
+import DateTimePicker from '@fastgpt/web/components/common/DateTimePicker';
 import MyRadio from '@/components/common/MyRadio';
 import { useToast } from '@fastgpt/web/hooks/useToast';
 
@@ -51,7 +51,8 @@ const WecomEditModal = ({
     control,
     getValues
   } = useForm({
-    defaultValues: defaultData
+    defaultValues: defaultData,
+    shouldFocusError: false
   });
 
   const { toast } = useToast();
@@ -99,8 +100,9 @@ const WecomEditModal = ({
   const isWebsocketMode = mode === 'websocket';
 
   const { feConfigs } = useSystemStore();
-  // steps 固定为两步：长连接模式在第 1 步保存后直接关闭；URL 回调模式进入第 2 步显示回调地址。
-  const { MyStep, activeStep, goToNext, goToPrevious } = useMyStep({
+  // 流程固定为两步：长连接模式在第 1 步保存后直接关闭；URL 回调模式进入第 2 步显示回调地址。
+  // 不渲染步骤条（设计稿要求），仅用 activeStep/goToNext/goToPrevious 控制流程。
+  const { activeStep, goToNext, goToPrevious } = useMyStep({
     steps: [
       {
         title: t('publish:wecom.create_modal.step.1')
@@ -132,7 +134,12 @@ const WecomEditModal = ({
     [t]
   );
 
+  const isSubmitting = creating || updating;
+
   const onSubmitStep = submitShareChat((data) => {
+    // 提交开始时移除焦点，避免按钮进入 loading/disabled 后焦点被浏览器恢复到输入框
+    (document.activeElement as HTMLElement | null)?.blur?.();
+
     const submitAction = isEditMode ? onclickUpdate(data) : onclickCreate(data);
     return submitAction.then(() => {
       if (isWebsocketMode) {
@@ -158,7 +165,6 @@ const WecomEditModal = ({
         p={8}
         data-testid="app-detail-publish-wecom-wecom-edit-modal-modal-body-1"
       >
-        <MyStep data-testid="app-detail-publish-wecom-wecom-edit-modal-mystep-el-1" />
         {activeStep === 0 && (
           <>
             <Grid
@@ -194,6 +200,7 @@ const WecomEditModal = ({
                   <Input
                     placeholder={t('publish:publish_name')}
                     maxLength={100}
+                    disabled={isSubmitting}
                     {...register('name', {
                       required: t('common:name_is_empty')
                     })}
@@ -215,6 +222,7 @@ const WecomEditModal = ({
                   </FormLabel>
                   <Input
                     max={1000}
+                    disabled={isSubmitting}
                     {...register('limit.QPM', {
                       min: 0,
                       max: 1000,
@@ -238,6 +246,7 @@ const WecomEditModal = ({
                     ></QuestionTip>
                   </FormLabel>
                   <Input
+                    disabled={isSubmitting}
                     {...register('limit.maxUsagePoints', {
                       min: -1,
                       max: 10000000,
@@ -255,15 +264,15 @@ const WecomEditModal = ({
                   <FormLabel data-testid="app-detail-publish-wecom-wecom-edit-modal-form-label-4">
                     {t('common:expired_time')}
                   </FormLabel>
-                  <Input
-                    type="datetime-local"
-                    defaultValue={
+                  <DateTimePicker
+                    value={
                       defaultData.limit?.expiredTime
-                        ? formatTime2YMDHM(defaultData.limit?.expiredTime)
-                        : ''
+                        ? new Date(defaultData.limit.expiredTime)
+                        : null
                     }
-                    onChange={(e) => {
-                      setValue('limit.expiredTime', new Date(e.target.value));
+                    disabled={isSubmitting}
+                    onChange={(date) => {
+                      setValue('limit.expiredTime', date || undefined);
                     }}
                     data-testid="app-detail-publish-wecom-wecom-edit-modal-input-1"
                   />
@@ -331,6 +340,8 @@ const WecomEditModal = ({
                     gridTemplateColumns={['repeat(1,1fr)', 'repeat(2,1fr)']}
                     list={modeList}
                     value={mode}
+                    pointerEvents={isSubmitting ? 'none' : 'auto'}
+                    opacity={isSubmitting ? 0.6 : 1}
                     onChange={(value) => {
                       setValue('app.mode', value);
                     }}
@@ -353,6 +364,7 @@ const WecomEditModal = ({
                       </FormLabel>
                       <Input
                         placeholder="Bot ID"
+                        disabled={isSubmitting}
                         {...register('app.botId', {
                           required: true
                         })}
@@ -373,6 +385,7 @@ const WecomEditModal = ({
                       <Input
                         placeholder="Secret"
                         type="password"
+                        disabled={isSubmitting}
                         {...register('app.secret', { required: true })}
                         data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-5"
                       />
@@ -393,6 +406,7 @@ const WecomEditModal = ({
                       </FormLabel>
                       <Input
                         placeholder="Token"
+                        disabled={isSubmitting}
                         {...register('app.CallbackToken', {
                           required: true
                         })}
@@ -412,6 +426,7 @@ const WecomEditModal = ({
                       </FormLabel>
                       <Input
                         placeholder="AES key"
+                        disabled={isSubmitting}
                         {...register('app.CallbackEncodingAesKey', { required: true })}
                         data-testid="app-detail-publish-wecom-wecom-edit-modal-input-el-7"
                       />
