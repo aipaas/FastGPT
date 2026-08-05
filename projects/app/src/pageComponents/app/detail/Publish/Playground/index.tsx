@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Box, Flex, Switch } from '@chakra-ui/react';
+import { Box, Flex, Grid, Switch } from '@chakra-ui/react';
 import { useTranslation } from 'next-i18next';
 import { useForm } from 'react-hook-form';
 import FormLabel from '@fastgpt/web/components/common/MyBox/FormLabel';
@@ -150,11 +150,16 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
         mt={4}
         data-testid="app-detail-publish-playground-index-flex-3"
       >
-        <Flex gap={4} flexWrap={'wrap'} data-testid="app-detail-publish-playground-index-flex-4">
-          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-5">
+        <Flex
+          gap={4}
+          flexWrap={'wrap'}
+          alignItems={'flex-start'}
+          data-testid="app-detail-publish-playground-index-flex-4"
+        >
+          {/* 左列:3 个开关(label 列宽由本列最宽词条决定,Switch 严格对齐) */}
+          <Grid templateColumns={'max-content auto'} columnGap={4} rowGap={4} alignItems={'center'}>
             <FormLabel
               fontSize={'12px'}
-              flex={'0 0 127px'}
               data-testid="app-detail-publish-playground-index-form-label-1"
             >
               {t('publish:show_node')}
@@ -166,40 +171,10 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
               isChecked={showRunningStatus}
               data-testid="app-detail-publish-playground-index-switch-1"
             />
-          </Flex>
-          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-6">
+
             <Flex
               alignItems={'center'}
-              flex={'0 0 127px'}
-              data-testid="app-detail-publish-playground-index-flex-7"
-            >
-              <FormLabel
-                fontSize={'12px'}
-                data-testid="app-detail-publish-playground-index-form-label-2"
-              >
-                {t('common:core.chat.response.Read complete response')}
-              </FormLabel>
-              <QuestionTip
-                ml={1}
-                label={t('common:core.chat.response.Read complete response tips')}
-                data-testid="app-detail-publish-playground-index-question-tip-1"
-              />
-            </Flex>
-            <Switch
-              {...register('showWholeResponse', {
-                onChange: autoSave
-              })}
-              isChecked={showWholeResponse}
-              data-testid="app-detail-publish-playground-index-switch-2"
-            />
-          </Flex>
-        </Flex>
-        <Flex gap={4} flexWrap={'wrap'} data-testid="app-detail-publish-playground-index-flex-8">
-          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-9">
-            <Flex
-              alignItems={'center'}
-              flex={'0 0 127px'}
-              data-testid="app-detail-publish-playground-index-flex-10"
+              data-testid="app-detail-publish-playground-index-flex-9"
             >
               <FormLabel
                 fontSize={'12px'}
@@ -228,33 +203,66 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
               isChecked={showCite}
               data-testid="app-detail-publish-playground-index-switch-3"
             />
-          </Flex>
-          {/*
-          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-11">
-            <Flex alignItems={'center'} flex={'0 0 127px'} data-testid="app-detail-publish-playground-index-flex-12">
-              <FormLabel fontSize={'12px'} data-testid="app-detail-publish-playground-index-form-label-4">{t('common:core.app.share.Show full text')}</FormLabel>
-              <QuestionTip ml={1} label={t('common:support.outlink.share.Show full text tips')}  data-testid="app-detail-publish-playground-index-question-tip-3"/>
+
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-publish-playground-index-flex-16"
+            >
+              <FormLabel
+                fontSize={'12px'}
+                data-testid="app-detail-publish-playground-index-form-label-6"
+              >
+                {t('publish:show_skill_reference')}
+              </FormLabel>
+              <QuestionTip
+                ml={1}
+                label={t('publish:show_skill_reference_tips')}
+                data-testid="app-detail-publish-playground-index-question-tip-5"
+              />
             </Flex>
             <Switch
-              {...register('showFullText', {
+              {...register('showSkillReferences', {
                 onChange(e) {
-                  if (!e.target.checked) {
-                    setValue('canDownloadSource', false);
-                  } else {
-                    setValue('showCite', true);
+                  if (e.target.checked) {
+                    setValue('showRunningStatus', true);
                   }
                   autoSave();
                 }
               })}
-              isChecked={showFullText}
-             data-testid="app-detail-publish-playground-index-switch-4"/>
-          </Flex>
-          */}
-          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-13">
+              isChecked={showSkillReferences}
+              data-testid="app-detail-publish-playground-index-switch-6"
+            />
+          </Grid>
+
+          {/* 右列:2 个开关 */}
+          <Grid templateColumns={'max-content auto'} columnGap={4} rowGap={4} alignItems={'center'}>
             <Flex
               alignItems={'center'}
-              flex={'0 0 127px'}
-              data-testid="app-detail-publish-playground-index-flex-14"
+              data-testid="app-detail-publish-playground-index-flex-6"
+            >
+              <FormLabel
+                fontSize={'12px'}
+                data-testid="app-detail-publish-playground-index-form-label-2"
+              >
+                {t('common:core.chat.response.Read complete response')}
+              </FormLabel>
+              <QuestionTip
+                ml={1}
+                label={t('common:core.chat.response.Read complete response tips')}
+                data-testid="app-detail-publish-playground-index-question-tip-1"
+              />
+            </Flex>
+            <Switch
+              {...register('showWholeResponse', {
+                onChange: autoSave
+              })}
+              isChecked={showWholeResponse}
+              data-testid="app-detail-publish-playground-index-switch-2"
+            />
+
+            <Flex
+              alignItems={'center'}
+              data-testid="app-detail-publish-playground-index-flex-13"
             >
               <FormLabel
                 fontSize={'12px'}
@@ -282,41 +290,30 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
               isChecked={canDownloadSource}
               data-testid="app-detail-publish-playground-index-switch-5"
             />
-          </Flex>
+          </Grid>
         </Flex>
-        <Flex gap={4} flexWrap={'wrap'} data-testid="app-detail-publish-playground-index-flex-15">
-          <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-16">
-            <Flex
-              alignItems={'center'}
-              flex={'0 0 127px'}
-              data-testid="app-detail-publish-playground-index-flex-17"
-            >
-              <FormLabel
-                fontSize={'12px'}
-                data-testid="app-detail-publish-playground-index-form-label-6"
-              >
-                {t('publish:show_skill_reference')}
-              </FormLabel>
-              <QuestionTip
-                ml={1}
-                label={t('publish:show_skill_reference_tips')}
-                data-testid="app-detail-publish-playground-index-question-tip-5"
-              />
-            </Flex>
-            <Switch
-              {...register('showSkillReferences', {
-                onChange(e) {
-                  if (e.target.checked) {
-                    setValue('showRunningStatus', true);
-                  }
-                  autoSave();
+        {/*
+        <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-11">
+          <Flex alignItems={'center'} flex={'0 0 127px'} data-testid="app-detail-publish-playground-index-flex-12">
+            <FormLabel fontSize={'12px'} data-testid="app-detail-publish-playground-index-form-label-4">{t('common:core.app.share.Show full text')}</FormLabel>
+            <QuestionTip ml={1} label={t('common:support.outlink.share.Show full text tips')} data-testid="app-detail-publish-playground-index-question-tip-3" />
+          </Flex>
+          <Switch
+            {...register('showFullText', {
+              onChange(e) {
+                if (!e.target.checked) {
+                  setValue('canDownloadSource', false);
+                } else {
+                  setValue('showCite', true);
                 }
-              })}
-              isChecked={showSkillReferences}
-              data-testid="app-detail-publish-playground-index-switch-6"
-            />
-          </Flex>
+                autoSave();
+              }
+            })}
+            isChecked={showFullText}
+            data-testid="app-detail-publish-playground-index-switch-4"
+          />
         </Flex>
+        */}
       </Flex>
     </Flex>
   );
