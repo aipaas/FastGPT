@@ -157,10 +157,11 @@ const DatasetCard = React.memo(function DatasetCard({
           <Box fontSize={'xs'} color={'myGray.500'} data-testid="dataset-list-dataset-card-box-1">
             {dataset.type === DatasetTypeEnum.folder
               ? t('common:open_folder')
-              : t('common:f data-testid="dataset-list-dataset-card-tooltip-1"older.open_dataset')}
+              : t('common:folder.open_dataset')}
           </Box>
         </Flex>
       }
+      data-testid="dataset-list-dataset-card-tooltip-1"
     >
       <MyBox
         display={'flex'}
