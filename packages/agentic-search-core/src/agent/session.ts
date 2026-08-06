@@ -87,6 +87,13 @@ export class RequestSession {
   lastSearchQueries: string[] = [];
   consecutiveIrrelevantSearches: number = 0;
 
+  // ── Pre-retrieval KB samples (top-K raw chunks, no rerank) ──
+  // Fetched by preRetrieve() before classifier. Injected into classifier +
+  // roleplay prompts as GROUND TRUTH for domain inference. Avoids classifier
+  // hallucinating vendors in analysis that the KB does not actually contain.
+  // See .claude/design/agentic_search_preretrieve_dynamic_domain_design.md
+  preRetrievalChunks: ChunkItem[] = [];
+
   // ── Soft filter: core (high-quality) vs fallback (marginal but not trash) ──
   coreChunks: ChunkItem[] = [];
   fallbackChunks: ChunkItem[] = [];
@@ -199,6 +206,17 @@ export class RequestSession {
 
   // ── Classifier output (separate from rewrite) ───────────
   classificationQueries: string[] = [];
+  /** Semicolon-separated HIGH-RECALL keywords from classifier LLM.
+   *  Consumed by @search as boostKeywords. */
+  classifierKeywords: string = '';
+  /** Key constraints (version strings, condition words) from classifier LLM.
+   *  Consumed by @search as boostKeywords. */
+  classifierConstraints: string[] = [];
+  /** Focused retrieval anchor from classifier LLM — primary input to the reranker.
+   *  More focused than resolvedQuery; injects product/entity names from
+   *  Prior Context. Reranker anchor priority:
+   *  classifierRewrittenQuery || resolvedQuery || originalQuery. */
+  classifierRewrittenQuery: string = '';
 
   // ── Execution tracking ─────────────────────────────────
   executionPath: string[] = [];
@@ -484,7 +502,12 @@ export class RequestSession {
       reflectionReason: this.reflectionReason || undefined,
       refuse: this.refuse,
       reasoningText: '',
-      nodeHist: []
+      nodeHist: [],
+      // ── Expose classifier outputs for verify path diagnostics ──
+      // mode2 (internal roleplayRefine) writes these; verify_badcase.ts reads
+      // them to fill result.rewritten_query / result.keywords in jsonl output.
+      classifierRewrittenQuery: this.classifierRewrittenQuery || undefined,
+      classifierKeywords: this.classifierKeywords || undefined
     };
   }
 }

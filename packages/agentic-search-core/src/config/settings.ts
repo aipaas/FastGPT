@@ -192,3 +192,18 @@ export const RETRIEVE_LIMIT = () => parseInt(process.env.AGENTIC_RETRIEVE_LIMIT 
  *  默认 true（G5 路径，hit@1=51）。设 false 回退到默认 Path B（服务端 rerank 主导）。 */
 export const SKIP_INTERNAL_RERANK = () =>
   process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK !== 'false';
+
+/** bge rerank 锚点 query 模式（pre-E4' 默认，A2/A4 路径）。
+ *  - "rewritten"（默认）：rewrittenQuery || resolvedQuery || originalQuery
+ *  - "resolved"：resolvedQuery || originalQuery（D 方案下 resolvedQuery = rpResult.rewrittenQuery）
+ *  - "original"：originalQuery
+ *  E4' 验证：resolved 单一 anchor + 关 kwSuffix 让 Hit@1 从 G34_D 45.9% 退到 42.9%，
+ *  丢失了 D 方案的 bge 回收能力，故默认回退 rewritten */
+export const RERANK_QUERY_ANCHOR = () =>
+  process.env.AGENTIC_SEARCH_RERANK_QUERY_ANCHOR || 'rewritten';
+
+/** 是否把 classifierKeywords 拼进 bge rerank anchor 字符串（A4 kwSuffix）。
+ *  默认 true（开启 kwSuffix，A4 行为，pre-E4' 默认）。
+ *  设 false 关闭（E4' 验证让 cross-attention 集中单一锚点会退化，见上注释）。 */
+export const RERANK_ANCHOR_KEYWORDS = () =>
+  process.env.AGENTIC_SEARCH_RERANK_ANCHOR_KEYWORDS !== 'false';

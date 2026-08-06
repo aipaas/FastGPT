@@ -266,3 +266,26 @@ export function standardizeDocText(text: string, dict: SynonymDict): string {
   }
   return result;
 }
+
+/**
+ * Query-level synonym standardization using a pre-built synonymDict.
+ *
+ * Production path: `agenticSearch.ts` injects synonymDict via `agent.stream({synonymDict})`
+ * → session.synonymDict is populated in runner.ts. This function reuses that dict
+ * directly (no HTTP fetch), making it the canonical implementation for production.
+ *
+ * On empty dict or no matches, returns the original query unchanged.
+ */
+export function standardizeQueryWithDict(
+  query: string,
+  dict: SynonymDict,
+  logger?: import('../ports/logger').Logger
+): { standardized: string; matched: Record<string, string> } {
+  if (!query) return { standardized: query, matched: {} };
+  if (!dict || Object.keys(dict).length === 0) return { standardized: query, matched: {} };
+  const { resp, matched } = replaceSynonymToStandard(query, dict);
+  if (Object.keys(matched).length === 0) {
+    logger?.debug?.('[standardize] no alias matched in dict, query unchanged');
+  }
+  return { standardized: resp, matched };
+}

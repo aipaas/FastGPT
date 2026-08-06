@@ -26,6 +26,9 @@ export interface SkillBundle {
   rewriteSkill: QueryRewriteSkill;
   rerankSkill: RerankSkill;
   chunkSelectorSkill: ChunkSelectorSkill;
+  /** Exposed for preRetrieve (pre-classifier KB samples).
+   *  See .claude/design/agentic_search_preretrieve_dynamic_domain_design.md */
+  retrieveSkill: RetrieveSkill;
 }
 
 export function createSkills(providers: AgenticSearchProviders): SkillBundle {
@@ -52,7 +55,7 @@ export function createSkills(providers: AgenticSearchProviders): SkillBundle {
   const rewriteSkill = new QueryRewriteSkill();
   rewriteSkill.initialize(llm);
 
-  return { searchSkill, answerSkill, rewriteSkill, rerankSkill, chunkSelectorSkill };
+  return { searchSkill, answerSkill, rewriteSkill, rerankSkill, chunkSelectorSkill, retrieveSkill };
 }
 
 export function buildRequiredConfig(config?: AgenticSearchConfig): Required<AgenticSearchConfig> {

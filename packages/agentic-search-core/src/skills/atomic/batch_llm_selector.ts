@@ -131,9 +131,8 @@ export class BatchLlmSelector {
       const rankedIds = this.parseRankedIds(content, candidates);
 
       if (rankedIds.length === 0) {
-        // 解析失败时打印 LLM 原始输出前 200 字（截断，避免刷屏）
         getLogger()?.warn(
-          `[batch_llm] event=listwise_parse_failed rawFirst200="${content.slice(0, 200).replace(/\n/g, ' ')}" chunks=${candidates.length} elapsed=${_llmElapsed}ms`
+          `[batch_llm] event=listwise_parse_failed raw="${content.replace(/\n/g, ' ')}" chunks=${candidates.length} elapsed=${_llmElapsed}ms`
         );
         return {
           rankedChunks: candidates,
@@ -177,7 +176,7 @@ export class BatchLlmSelector {
           return `${i + 1}:${c.id.slice(-8)}(ls=${ls.toFixed(3)},rr=${rr.toFixed(3)})`;
         });
         getLogger()?.info(
-          `[combo-probe] event=listwise_score_detail q="${query.slice(0, 40)}" top10=${topDump.join(' | ')}`
+          `[combo-probe] event=listwise_score_detail q="${query}" top10=${topDump.join(' | ')}`
         );
       }
 
@@ -185,7 +184,7 @@ export class BatchLlmSelector {
     } catch (e) {
       const _llmElapsed = Date.now() - _llmStart;
       getLogger()?.warn(
-        `[batch_llm] event=listwise_error error="${(e instanceof Error ? e.message : String(e)).slice(0, 100)}" chunks=${candidates.length} elapsed=${_llmElapsed}ms`
+        `[batch_llm] event=listwise_error error="${e instanceof Error ? e.message : String(e)}" chunks=${candidates.length} elapsed=${_llmElapsed}ms`
       );
       return {
         rankedChunks: chunks,

@@ -219,7 +219,7 @@ export function createStreamFn(options: StreamFnOptions) {
         const _elapsed = Date.now() - _t0;
         const _tcNames =
           chatResult.toolCalls
-            ?.map((tc) => `${tc.function.name}(${tc.function.arguments?.slice(0, 80) || ''})`)
+            ?.map((tc) => `${tc.function.name}(${tc.function.arguments || ''})`)
             .join('|') || '';
         logger?.debug(
           `[stream_fn] event=llm_done elapsed=${_elapsed}ms finishReason=${chatResult.finishReason} hasTC=${!!chatResult.toolCalls?.length} tcCount=${chatResult.toolCalls?.length || 0} textLen=${chatResult.content?.length || 0} outTokens=${chatResult.usage?.outputTokens || 0} inTokens=${chatResult.usage?.inputTokens || 0} reasoningLen=${(chatResult as any).reasoning?.length || 0} tc=[${_tcNames}]`
@@ -239,7 +239,7 @@ export function createStreamFn(options: StreamFnOptions) {
         }
 
         logger?.debug(
-          `[stream_fn] chat done: contentLen=${chatResult.content?.length || 0} nativeTC=${chatResult.toolCalls?.length || 0} finishReason=${chatResult.finishReason || 'N/A'} text_preview="${(chatResult.content || '').slice(0, 200)}"`
+          `[stream_fn] chat done: contentLen=${chatResult.content?.length || 0} nativeTC=${chatResult.toolCalls?.length || 0} finishReason=${chatResult.finishReason || 'N/A'} text_full="${chatResult.content || ''}"`
         );
 
         // Priority 1: Native tool calls
@@ -311,7 +311,7 @@ export function createStreamFn(options: StreamFnOptions) {
         stream.push({ type: 'done', message: endMsg });
       } catch (e) {
         logger?.error(
-          `[stream_fn] error: ${e instanceof Error ? e.message : String(e)} stack: ${e instanceof Error ? e.stack?.slice(0, 200) : 'N/A'}`
+          `[stream_fn] error: ${e instanceof Error ? e.message : String(e)} stack: ${e instanceof Error ? e.stack : 'N/A'}`
         );
         const errMsg: InternalAssistMsg = {
           role: 'assistant',

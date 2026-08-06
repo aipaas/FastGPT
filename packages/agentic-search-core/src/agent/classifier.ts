@@ -9,6 +9,7 @@ import { buildClassifierPrompt } from '../utils/prompt_loader';
 import { extractChatHistoryInfo } from '../utils/compression';
 import { parseJSON } from '../utils/json_parser';
 import { buildLanguageConfig } from '../utils/lang_directive';
+import { buildSynonymDictSummary } from './roleplay_rewriter';
 import type { RequestSession } from './session';
 
 export interface ClassifierResult {
@@ -19,6 +20,15 @@ export interface ClassifierResult {
   queriesLang: string;
   method: 'llm' | 'rule';
   resolvedQuery?: string;
+  /** Short snake_case label for the inferred domain (≤ 30 chars).
+   *  Examples: "sxf_security", "education_primary", "general_it".
+   *  Serves as a primer for the downstream RolePlay refiner. */
+  domain?: string;
+  /** Concise domain background description (≤ 100 tokens) serving as a primer
+   *  for downstream RolePlay refinement. Includes (1) domain name, (2) key
+   *  products/concepts/terms inferred from question + prior context + chat
+   *  history, (3) typical retrieval surfaces authoritative documents use. */
+  domainContext?: string;
 }
 
 // ── Rule-based routing (simplified, full version in router.ts) ──
@@ -76,7 +86,9 @@ function tryFastPath(session: RequestSession): ClassifierResult | null {
     queries: [question],
     queriesLang,
     method: 'rule',
-    resolvedQuery: question
+    resolvedQuery: question,
+    domain: '',
+    domainContext: ''
   };
 }
 
@@ -93,6 +105,13 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
   // queriesLang should target KB document language for max recall, not user language
   const { trackerConfig } = buildLanguageConfig(session.initialLanguageStats, lang);
   const queriesLang = trackerConfig.defaultLang;
+  // crossLang: user question language differs from KB dominant language.
+  // In this case resolvedQuery is expected to be translated to queriesLang by the
+  // classifier (see prompt rule "Cross-language normalization"), and should be
+  // used as the retrieval anchor instead of the original-language session.question,
+  // otherwise the first retrieval query stays in user language and recalls 0
+  // from the dominant-language KB.
+  const crossLang = lang !== queriesLang;
 
   // Extract chat history summary for classifier
   const historySummary = chatHistory.length > 0 ? extractChatHistoryInfo(chatHistory) : null;
@@ -103,12 +122,32 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
   }
 
   try {
+    // Build KB language stats for prompt (only when initialLanguageStats has data)
+    const stats = session.initialLanguageStats;
+    let kbLangStats: { confidence: string; breakdown: string } | undefined;
+    if (stats && Object.keys(stats).length > 0) {
+      const total = Object.values(stats).reduce((s, c) => s + c, 0);
+      if (total > 0) {
+        kbLangStats = {
+          confidence: trackerConfig.confidence,
+          breakdown: Object.entries(stats)
+            .filter(([, c]) => c > 0)
+            .sort((a, b) => b[1] - a[1])
+            .map(([l, c]) => `${Math.round((c / total) * 100)}% ${l}`)
+            .join(', ')
+        };
+      }
+    }
+
     const prompt = buildClassifierPrompt({
       question,
       lang,
       queriesLang,
       summary: historySummary,
       priorContext: priorContext || '',
+      kbLangStats,
+      preRetrievalChunks: session.preRetrievalChunks,
+      synonymDictSummary: buildSynonymDictSummary(session.synonymDict || {}),
       playbookDescriptions: getAllPlaybookNames()
         .map((n) => PLAYBOOKS[n]?.description || n)
         .join('\n')
@@ -122,11 +161,11 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
     const _elapsed = Date.now() - _t0;
     session.logger?.info(
       `[classifier] event=llm_done elapsed=${_elapsed}ms ` +
-        `question="${question.slice(0, 100)}" lang=${lang} queriesLang=${queriesLang} ` +
+        `question="${question}" lang=${lang} queriesLang=${queriesLang} ` +
         `priorContext=${!!priorContext} chatHistory=${chatHistory.length} ` +
-        `promptLen=${prompt.length} prompt="${prompt.slice(0, 300).replace(/\n/g, '↵')}" ` +
-        `response="${response.content.slice(0, 300)}"`
+        `promptLen=${prompt.length} responseLen=${response.content.length}`
     );
+    session.logger?.debug(`[classifier] event=response_full\n${response.content}`);
 
     const parsed = parseJSON(response.content);
     if (!parsed) throw new Error('Empty classifier response');
@@ -140,6 +179,8 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
     const playbook = data.playbook as string;
     const llmQueries = (data.queries as string[]) || [];
     const resolvedQuery = (data.resolvedQuery as string) || question;
+    const domain = (data.domain as string) || '';
+    const domainContext = (data.domain_context as string) || (data.domainContext as string) || '';
 
     // L4.2: For followup_query, only prepend resolvedQuery when the LLM
     // actually resolved pronouns (resolvedQuery differs from the original
@@ -154,9 +195,23 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
     //
     // For non-followup playbooks, keep the original session.question as
     // the anchor (preserves terminology standardization from priorContext).
+    //
+    // EXCEPTION: when crossLang (user language differs from KB dominant
+    // language), the prompt instructs the LLM to translate resolvedQuery
+    // into queriesLang (see prompt rule "Cross-language normalization").
+    // In that case, use resolvedQuery as the retrieval anchor so the first
+    // query is in the KB dominant language and can actually recall KB chunks.
+    // Falling back to session.question would leave the first query in user
+    // language and recall 0 from the dominant-language KB.
     const isFollowupResolved =
       playbook === 'followup_query' && resolvedQuery !== question && llmQueries.length > 0;
-    const anchorQuestion = isFollowupResolved ? resolvedQuery : session.question;
+    const useResolvedAsAnchor =
+      crossLang && !isFollowupResolved && resolvedQuery && resolvedQuery !== question;
+    const anchorQuestion = useResolvedAsAnchor
+      ? resolvedQuery
+      : isFollowupResolved
+        ? resolvedQuery
+        : session.question;
     const shouldPrepend = !playbook || playbook !== 'followup_query' || isFollowupResolved;
 
     return {
@@ -166,7 +221,9 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
       queries: shouldPrepend ? [anchorQuestion, ...llmQueries] : llmQueries,
       queriesLang: (data.queries_lang as string) || queriesLang,
       method: 'llm',
-      resolvedQuery
+      resolvedQuery,
+      domain,
+      domainContext
     };
   } catch (e) {
     session.logger?.warn(`[classifier] LLM failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -177,7 +234,9 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
       reason: 'Rule-based fallback',
       queries: [session.question],
       queriesLang,
-      method: 'rule'
+      method: 'rule',
+      domain: '',
+      domainContext: ''
     };
   }
 }

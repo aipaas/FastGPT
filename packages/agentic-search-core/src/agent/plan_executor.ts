@@ -67,6 +67,12 @@ export async function executePlan(
         retrieveLimit: config.retrieveLimit,
         originalQuery: session.question,
         resolvedQuery: session.resolvedQuery || undefined,
+        rewrittenQuery: session.classifierRewrittenQuery || undefined,
+        classifierKeywords:
+          (session.classifierKeywords || '')
+            .split(';')
+            .map((s) => s.trim())
+            .filter(Boolean) || undefined,
         synonymDict: session.synonymDict || undefined,
         searchCount: session.searchCount
       });

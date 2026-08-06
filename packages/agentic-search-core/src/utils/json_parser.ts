@@ -104,7 +104,7 @@ export function parseJSON<T = unknown>(text: string): T | null {
 
   // 全部失败
   getLogger()?.warn(
-    `[parseJSON] Failed to parse LLM response as JSON (all strategies exhausted): ${original.slice(0, 500)}`
+    `[parseJSON] Failed to parse LLM response as JSON (all strategies exhausted): ${original}`
   );
   return null;
 }

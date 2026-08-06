@@ -125,6 +125,14 @@ export function createSearchTool(
         session.logger?.info(`[@search] boostKeywords=[${boostKeywords.join(', ')}]`);
       }
 
+      // A4: classifier keywords 不再走 boostKeywords (×1.3 加权放大噪声 chunk)，
+      // 改为透传给 SearchSkill 拼进 rerank anchor 字符串，对齐 G5_clean 机制
+      // （G5_clean 把 keywords 拼进 originalQuery，reranker cross-attention 自然处理）。
+      const classifierKeywords = (session.classifierKeywords || '')
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
       // Execute search
       session.logger?.info(`[@search] queries=${JSON.stringify(finalQueries)}`);
 
@@ -138,6 +146,8 @@ export function createSearchTool(
         retrieveLimit: session.config.retrieveLimit,
         originalQuery: session.question,
         resolvedQuery: session.resolvedQuery || undefined,
+        rewrittenQuery: session.classifierRewrittenQuery || undefined,
+        classifierKeywords: classifierKeywords.length > 0 ? classifierKeywords : undefined,
         synonymDict: session.synonymDict || undefined,
         searchCount: session.searchCount,
         ...(boostKeywords ? { boostKeywords } : {})

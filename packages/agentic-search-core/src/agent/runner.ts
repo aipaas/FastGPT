@@ -6,6 +6,13 @@ import type { LLMMessage } from '../types/message';
 import { buildRequiredConfig, createSkills } from './skills';
 import { RequestSession } from './session';
 import { classify } from './classifier';
+import {
+  roleplayRefine,
+  buildSynonymDictSummary,
+  type RolePlayClassifierContext,
+  type RolePlayEnvironmentContext
+} from './roleplay_rewriter';
+import { preRetrieve } from './pre_retrieve';
 import { buildSystemPrompt } from './system_prompt';
 import { executePlan } from './plan_executor';
 import {
@@ -18,6 +25,7 @@ import {
 import { createHooks } from './playbooks/hooks_factory';
 import { detectLang } from '../utils/lang';
 import { buildLanguageConfig } from '../utils/lang_directive';
+import { standardizeQueryWithDict } from '../utils/synonym_standardize';
 import { createStreamFn } from './stream_fn';
 import { AGENT_EVENTS } from './stream';
 import { ASSESS_PLAYBOOKS } from './constants';
@@ -108,6 +116,9 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     query: string;
     datasetIds: string[];
     history?: Array<{ role: string; content: string }>;
+    /** 调用方预计算的 query 变体，预填 rewriteQueries 作为软提示，让 Agent 优先直接检索而非重新改写。
+     *  对齐 diting-rag-ts:314 行为：长度 > 0 时预填，被 classifier 在 followup 或 cls.queries.length >= 2 场景覆盖 */
+    initialQueries?: string[];
     priorContext?: string;
     /** KB 同义词映射表（标准化词 → 变体列表）。注入到系统提示词以便 agent 用标准术语搜索 */
     synonymDict?: Record<string, string[]>;
@@ -118,6 +129,7 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
       query,
       datasetIds,
       history = [],
+      initialQueries,
       priorContext,
       synonymDict,
       initialLanguageStats
@@ -134,6 +146,16 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     session.synonymDict = synonymDict || {};
     session.startTime = st;
     if (initialLanguageStats != null) session.initialLanguageStats = initialLanguageStats;
+    // 软提示：外部预计算的 query 变体预填 rewriteQueries。
+    // 对齐 diting-rag-ts:314 设计：Plan 区展示这些查询，引导 Agent 优先直接检索而非重新改写。
+    // runner.ts:284 在 classify 后仅当 followup 或 cls.queries.length >= 2 时覆盖；
+    // simple_query 单 query 场景保留 initialQueries 作为软提示。
+    if (initialQueries && initialQueries.length > 0) {
+      session.rewriteQueries = [...initialQueries];
+      session.logger?.info(
+        `[runner] initialQueries pre-filled: ${initialQueries.length} queries → rewriteQueries (soft hint)`
+      );
+    }
 
     // ── Sequential: classifier first, then decide whether to pre-search ──
     // classifier 的输出（playbook + queries）本身就是预检索决策的依据，且
@@ -148,6 +170,55 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     //
     // 预检索用原始字面 query 跳过近义词标准化，保留版本号、产品型号等字面锚点
     // 详见 doc/agentic_search_vs_baseline_analysis_20260720.md §10 B1
+    //
+    // ── Pre-classifier synonym standardization ──
+    // 通用化版 classifier 取代 RolePlayRewriter 后，classifier 拿到的是原始口语化 query。
+    // 在 classify 之前对 session.question 做近义词标准化（字符串替换，非 LLM 调用），
+    // 让 classifier 看到的是 KB-canonical 术语。
+    //
+    // 数据来源：session.synonymDict
+    //   - 生产路径：agenticSearch.ts:243-251 从 MongoDB getSynonymMappings 拿 dict，
+    //     通过 agent.stream({synonymDict}) 注入 → runner.ts:147 写入 session.synonymDict
+    //   - verify 路径：verify_badcase.ts:1212-1225 用 HTTP fetcher 构造 stdDict 后
+    //     通过 agent.stream({synonymDict}) 注入（同一条路径）
+    //   - 失败/未启用 → session.synonymDict 为空，standardizeQueryWithDict 返回原 query
+    // 详见 .claude/design/agentic_search_roleplay_rewriter_generalization_e2e_probe_result.md 根因 1
+    if (process.env.AGENTIC_USE_SYNONYM_STANDARDIZE === 'true' && session.question) {
+      try {
+        const stdResult = standardizeQueryWithDict(
+          session.question,
+          session.synonymDict || {},
+          session.logger
+        );
+        if (stdResult.standardized && stdResult.standardized !== session.question) {
+          session.logger?.info(
+            `[runner] standardize: "${session.question}" → "${stdResult.standardized}"`
+          );
+          session.question = stdResult.standardized;
+        }
+      } catch (e) {
+        session.logger?.warn(
+          `[runner] standardize failed (skip): ${e instanceof Error ? e.message : String(e)}`
+        );
+      }
+    }
+
+    // X4 已回退：classifier 已含 RolePlay 强约束（prompt_loader.ts L300-312），并发再跑 RolePlay 是重复。
+    // 详见 .claude/design/agentic_search_X4_design.md 失败回退章节
+    //
+    // ── Pre-classifier KB samples ──
+    // 串行 preRetrieve（HTTP retrieve, no rerank）拿 top-K raw chunks，
+    // 注入 classifier + roleplay prompt 作 GROUND TRUTH：
+    //   - classifier: chunks 让 analysis 反映 KB 真实 surface，不会推断错厂商
+    //   - roleplay: chunks OVERRIDE primer，让 refined_domain/rewritten_query 用 KB canonical 术语
+    // 失败/未启用 → session.preRetrievalChunks 保持 []，classifier fallback 到内化知识。
+    // 详见 .claude/design/agentic_search_preretrieve_dynamic_domain_design.md
+    if (process.env.AGENTIC_USE_PRERETRIEVE_DOMAIN === 'true') {
+      session.preRetrievalChunks = await preRetrieve(session, skills, {
+        topK: 5,
+        retrieveLimit: 10
+      });
+    }
     const cls = await classify(session);
 
     session.playbook = cls.playbook;
@@ -158,6 +229,100 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     // 存分类器 LLM 重写的简洁问题，供 listwise 等 LLM 语义判断使用
     // 详见 .claude/design/agentic_search_listwise_query_semantic_fix.md
     session.resolvedQuery = cls.resolvedQuery || '';
+    // 两阶段推断：classifier 8 字段（playbook/domain/domain_context/resolvedQuery/queries/
+    // queries_lang/analysis/reason）；roleplay 独占 6 字段
+    // （refined_domain/refined_context/rewritten_query/keywords/constraints/bridgeTerms）
+    // 详见 .claude/design/agentic_search_domain_aware_roleplay_design.md
+    session.classifierKeywords = '';
+    session.classifierConstraints = [];
+    session.classifierRewrittenQuery = '';
+
+    // ── Stage 2: RolePlay Refiner（通用版） ──
+    // 在 classifier 引子（domain + domain_context + analysis + reason + resolvedQuery）上
+    // refine 领域 + 独占产出 keywords/constraints/bridgeTerms/rewritten_query。
+    // 失败/未启用时保持空字段，让下游 reranker fallback 到 session.question / session.resolvedQuery。
+    // env: AGENTIC_USE_DOMAIN_AWARE_ROLEPLAY=true 启用（默认禁用）
+    if (process.env.AGENTIC_USE_DOMAIN_AWARE_ROLEPLAY === 'true') {
+      try {
+        const userLang = detectLang(query);
+        const classifierContext: RolePlayClassifierContext = {
+          playbook: cls.playbook,
+          domain: cls.domain || '',
+          domainContext: cls.domainContext || '',
+          resolvedQuery: cls.resolvedQuery || '',
+          analysis: cls.analysis || '',
+          reason: cls.reason || ''
+        };
+        const envContext: RolePlayEnvironmentContext = {
+          previousTopics: session.previousTopics || [],
+          keyEntities: session.chatEntities || [],
+          previousPlaybooks: session.previousPlaybooks || [],
+          kbLangStats: (() => {
+            const stats = session.initialLanguageStats;
+            if (!stats || Object.keys(stats).length === 0) return undefined;
+            const total = Object.values(stats).reduce((s, c) => s + c, 0);
+            if (total <= 0) return undefined;
+            const { trackerConfig: tc } = buildLanguageConfig(stats, userLang);
+            return {
+              confidence: tc.confidence,
+              breakdown: Object.entries(stats)
+                .filter(([, c]) => c > 0)
+                .sort((a, b) => b[1] - a[1])
+                .map(([l, c]) => `${Math.round((c / total) * 100)}% ${l}`)
+                .join(', ')
+            };
+          })(),
+          queriesLang: (() => {
+            const { trackerConfig: tc } = buildLanguageConfig(
+              session.initialLanguageStats ?? null,
+              userLang
+            );
+            return tc.defaultLang;
+          })(),
+          userLang,
+          crossLang: (() => {
+            const { trackerConfig: tc } = buildLanguageConfig(
+              session.initialLanguageStats ?? null,
+              userLang
+            );
+            return userLang !== tc.defaultLang;
+          })(),
+          synonymDictSummary: buildSynonymDictSummary(session.synonymDict || {}),
+          preRetrievalChunks: session.preRetrievalChunks
+        };
+        const rpResult = await roleplayRefine(
+          session.question,
+          classifierContext,
+          envContext,
+          providers.llm,
+          session.logger
+        );
+        if (!rpResult.parseError) {
+          session.classifierKeywords = rpResult.keywords || '';
+          session.classifierConstraints = rpResult.constraints || [];
+          session.classifierRewrittenQuery = rpResult.rewrittenQuery || '';
+          // D: roleplayRefine refined 产物流入 listwise LLM anchor
+          // batch_llm_selector_prompts.ts 第 26 行 listwise LLM anchor = `resolvedQuery || query`，
+          // chunk_selector 调用时传 `resolvedQuery: session.resolvedQuery`（第 573/642 行）。
+          // 原mode2 路径下 session.resolvedQuery 在第 229 行只从 classifier 设置，
+          // roleplayRefine 的 refined 没流到 listwise LLM，导致 LLM rank 阶段拿不到 refined anchor。
+          // 这里让 roleplayRefine 的 rewrittenQuery 覆盖 session.resolvedQuery，
+          // 使 listwise LLM anchor 与 bge rerank anchor（search.ts 第 257-262 行）一致。
+          // 详见 .claude/design/agentic_search_G33_vs_G5_clean_topN_analysis.md §14
+          if (rpResult.rewrittenQuery) {
+            session.resolvedQuery = rpResult.rewrittenQuery;
+          }
+        } else {
+          session.logger?.warn(
+            `[runner] roleplayRefine parseError=${rpResult.parseError}, fallback to empty keywords/constraints/rewrittenQuery`
+          );
+        }
+      } catch (e) {
+        session.logger?.warn(
+          `[runner] roleplayRefine failed (skip): ${e instanceof Error ? e.message : String(e)}`
+        );
+      }
+    }
     if (cls.playbook === 'followup_query' || cls.queries.length >= 2) {
       session.rewriteQueries = cls.queries;
     }
@@ -169,12 +334,30 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
 
     const isFollowup = cls.playbook === 'followup_query';
     if (!isFollowup) {
+      // P0: 第一轮召回改用 rewritten_query（roleplayRefine 输出），代替原 query。
+      // 优势：rewritten_query 已做术语归一化 + 复述，召回 KB-canonical chunks 概率更高。
+      // 兼容性：env 开关 AGENTIC_FIRST_ROUND_USE_REWRITTEN=false 时回退到 'original_query'。
+      //        classifierRewrittenQuery 为空（G5_clean verify 路径）时 fallback 到 cls.queries[0] / resolvedQuery / query。
+      const useRewritten = process.env.AGENTIC_FIRST_ROUND_USE_REWRITTEN !== 'false';
+      const firstRoundQuery =
+        session.classifierRewrittenQuery || cls.resolvedQuery || cls.queries[0] || query;
+      const firstRoundQueries = useRewritten
+        ? cls.queries.length > 0
+          ? cls.queries
+          : [firstRoundQuery]
+        : [query];
+      const firstRoundStrategy = useRewritten ? 'rewritten_query' : 'original_query';
+      session.logger?.info(
+        `[runner] first_round strategy=${firstRoundStrategy} queries=${firstRoundQueries.length} ` +
+          `rewritten="${session.classifierRewrittenQuery || '(none)'}" ` +
+          `resolved="${cls.resolvedQuery || '(none)'}" clsQueries=${cls.queries.length}`
+      );
       await executePlan(
         [
           {
             step: 1,
-            strategy: 'original_query',
-            queries: [query],
+            strategy: firstRoundStrategy,
+            queries: firstRoundQueries,
             parallel: true,
             executed: false,
             failed: false
@@ -186,7 +369,9 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
         cfg
       );
       session.markAnchorChunks();
-      session.executionPath.push(`plan_executor(original_query) → ${session.allChunks.length}c`);
+      session.executionPath.push(
+        `plan_executor(${firstRoundStrategy}) → ${session.allChunks.length}c`
+      );
     }
 
     // Emit events (classifier output + search status)

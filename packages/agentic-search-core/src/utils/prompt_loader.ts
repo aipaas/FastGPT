@@ -10,6 +10,7 @@ import {
 } from '../prompts/playbooks/index';
 import { rewriteStrategies, rewriteStrategyPrompts } from '../prompts/query_rewrite/index';
 import { type ChatHistorySummary } from './compression';
+import type { ChunkItem } from '../types/chunk';
 
 /**
  * 加载 playbook 定义
@@ -82,14 +83,84 @@ export type BuildClassifierPromptOptions = {
   question: string;
   lang: string;
   queriesLang: string;
+  /** KB language distribution hint, injected into Context section.
+   *  - confidence: 'authoritative' | 'tentative' | 'fallback' (from buildLanguageConfig)
+   *  - breakdown: e.g. "70% en, 20% zh, 10% ja" */
+  kbLangStats?: { confidence: string; breakdown: string };
+  /** Pre-retrieved top-K raw chunks (no rerank) — KB ground truth for domain
+   *  inference. When non-empty, injected as a §Pre-retrieval KB Samples section
+   *  so the classifier builds domain/analysis from actual KB content, not
+   *  internalized knowledge. See
+   *  .claude/design/agentic_search_preretrieve_dynamic_domain_design.md */
+  preRetrievalChunks?: ChunkItem[];
+  /** Synonym dictionary summary (alias→canonical pairs, ≤ 20 entries).
+   *  Injected as a §Synonym Dictionary section so the classifier can use
+   *  alias→canonical mappings to REFINE domain inference (e.g. alias "AF" →
+   *  canonical "NGAF" tells the classifier the domain is sxf_security, not
+   *  generic IT). Strictly limited to domain REFERENCE — must NOT be
+   *  output verbatim as queries / resolvedQuery / analysis tokens. */
+  synonymDictSummary?: string;
 };
+
+/** Format preRetrievalChunks into a prompt section. Empty when no chunks. */
+function formatPreRetrievalChunks(chunks: ChunkItem[] | undefined): string {
+  if (!chunks || chunks.length === 0) return '';
+  const lines = chunks.map((c, i) => {
+    const score = typeof c.score === 'number' ? c.score.toFixed(3) : 'n/a';
+    const content = (c.content || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    return `[${i + 1}] score=${score} id=${c.id}\ncontent: "${content}"`;
+  });
+  return `\n## Pre-retrieval KB Samples (top-${chunks.length} by retrieval score, NOT reranked)
+
+The following chunks were retrieved from the KB using the user's question. They represent the KB's actual content surface for this query — use them as GROUND TRUTH for domain inference.
+
+${lines.join('\n\n')}
+
+Use these chunks to:
+1. Infer "domain" / build "domain_context" from the chunks' ACTUAL content (chunks OVERRIDE your internalized knowledge when they conflict).
+2. Build "resolvedQuery" using KB-canonical terminology drawn from the chunks.
+3. Generate "analysis" that reflects the KB's actual surface — do NOT infer products/vendors that the chunks do not support. When a chunk names a specific product, describe retrieval action for THAT product, not a different vendor the LLM guessed.
+4. If the chunks are empty or irrelevant, fall back to your internalized knowledge as before.
+
+CRITICAL: chunks OVERRIDE your internalized knowledge. Do NOT use a vendor/product name in "analysis" or "domain_context" unless it appears in the chunks, Prior Context, or Chat History.
+
+`;
+}
+
+/** Format synonymDictSummary into a prompt section. Empty when no synonyms. */
+function formatSynonymDictSummary(summary: string | undefined): string {
+  if (!summary || summary.trim().length === 0) return '';
+  return `\n## Synonym Dictionary (alias → canonical, for domain REFERENCE only)
+
+The following alias→canonical mappings were retrieved from the KB's synonym dictionary for this query. Use them SOLELY to REFINE your domain inference — when a user question contains an alias (e.g. "AF"), look up its canonical form (e.g. "NGAF") to infer the domain is "sxf_security", not generic IT. The canonical form also tells you which KB-canonical term should appear in resolvedQuery / queries to maximize recall.
+
+${summary}
+
+CRITICAL:
+1. Use this dictionary ONLY to (a) REFINE the inferred domain, (b) identify KB-canonical terms that resolvedQuery/queries should contain.
+2. DO NOT output dict entries verbatim as queries, resolvedQuery, or analysis tokens. Write canonical terms only when they genuinely match the user's intent.
+3. When the user question contains an alias, prefer its canonical form in resolvedQuery/queries so retrieval can match KB chunks.
+4. When no alias matches, ignore this dictionary — fall back to your internalized knowledge.
+
+`;
+}
 
 /**
  * 构建分类器 prompt
  * 合并了 Decision Guidelines（精准指导）+ few-shot examples（分类示例）+ 语言要求
  */
 export function buildClassifierPrompt(options: BuildClassifierPromptOptions): string {
-  const { playbookDescriptions, priorContext, summary, question, lang, queriesLang } = options;
+  const {
+    playbookDescriptions,
+    priorContext,
+    summary,
+    question,
+    lang,
+    queriesLang,
+    kbLangStats,
+    preRetrievalChunks,
+    synonymDictSummary
+  } = options;
 
   const summaryStr = summary ? summary.summary : 'No additional chat_history';
 
@@ -112,7 +183,7 @@ The examples below demonstrate this pattern across 5 languages.
 
 **Example 1** (Chinese - zh)
 Question: "A方案和B方案在成本、性能方面有什么区别？"
-Classification: {"playbook": "comparative_analysis", "analysis": "我需要分别检索方案A和方案B在成本、性能、扩展性、维护需求等维度的信息，然后逐项对比差异。", "queries": ["方案A 价格 授权 成本", "方案B 定价 许可 费用", "方案A 性能 吞吐量 延迟", "方案B 性能 基准测试"], "queries_lang": "zh", "reason": "包含关键词'区别'"}
+Classification: {"playbook": "comparative_analysis", "analysis": "我需要分别检索方案A和方案B在成本、性能、扩展性、维护需求等维度的信息，然后逐项对比差异。", "queries": ["方案A 价格 授权 成本", "方案B 定价 许可 费用", "方案A 性能 吞吐量 延迟", "方案B 性能 基准测试"], "queries_lang": "zh", "reason": "包含关键词'区别'"
 → Each query targets a DISTINCT dimension (A-cost, B-cost, A-perf, B-perf) with minimal keyword overlap.
 
 **Example 2** (English - en)
@@ -143,19 +214,19 @@ Classification: {"playbook": "followup_query", "resolvedQuery": "Besides <prior 
 → CRITICAL: queries MUST be 2-4 for substantive followup. resolvedQuery replaces pronouns with the actual entity.
 
 **Example 8** (non-followup, terminology normalization + colloquialism removal):
-Question: "AF怎么实现主备"
-Classification: {"playbook": "deep_research", "resolvedQuery": "AF high availability active-standby configuration", "analysis": "Retrieve AF high availability active-standby deployment steps, configuration parameters, and failover mechanism.", "queries": ["AF HA active-standby deployment", "AF high availability configuration", "AF failover mechanism setup"], "queries_lang": "en", "reason": "Complete configuration procedure with multiple steps"}
-→ "AF" preserved as-is (KB-canonical), "怎么实现" → "configuration", "主备" → "active-standby". resolvedQuery is a concise declarative sentence close to KB terminology.
+Question: "<colloquial question about <entity E> using alias <A> for KB-canonical concept <K>>"
+Classification: {"playbook": "<inferred>", "resolvedQuery": "<canonical rephrasing: <E> <K> ...>", "analysis": "<retrieval action>", "queries": ["<query 1>", "<query 2>", "<query 3>"], "queries_lang": "<lang>", "reason": "<reason>"}
+→ "<A>" normalized to "<K>" (KB-canonical). <E> preserved as literal anchor. Conversational phrasing rewritten into concise declarative form.
 
 **Example 9** (non-followup, ALREADY canonical — preserve literal tokens, do NOT over-normalize):
-Question: "maximal concurrent user of ssl vpn of ngaf 5200?"
-Classification: {"playbook": "simple_query", "resolvedQuery": "maximal concurrent user of ssl vpn of ngaf 5200", "analysis": "Retrieve NGAF 5200 SSL VPN maximal concurrent user count from product specifications or configuration guide.", "queries": ["NGAF 5200 SSL VPN max concurrent user", "NGAF 5200 VPN user capacity"], "queries_lang": "en", "reason": "Single factual spec lookup"}
-→ Original question is ALREADY a concise technical question. "NGAF 5200", "SSL VPN" are KB-canonical literal tokens — preserved as-is. Only removed the trailing "?", no terminology normalization, no rephrasing. The reranker uses these literal tokens as anchors into KB chunks.
+Question: "<concise technical question already using KB-canonical literal tokens>"
+Classification: {"playbook": "simple_query", "resolvedQuery": "<same as question, only removed punctuation>", "analysis": "<retrieval action>", "queries": ["<query 1>", "<query 2>"], "queries_lang": "<lang>", "reason": "<reason>"}
+→ Question is ALREADY concise and canonical. Literal tokens (model identifiers, version strings, protocol names) preserved as-is. No terminology normalization, no rephrasing.
 
-**Example 10** (non-followup, mixed — normalize alias but preserve model/version):
-Question: "How to configure virtual SAN on AF 1050 firmware 8.0.107"
-Classification: {"playbook": "simple_query", "resolvedQuery": "How to configure virtual SAN on AF 1050 firmware 8.0.107", "analysis": "Retrieve AF 1050 firmware 8.0.107 virtual SAN configuration steps from admin guide.", "queries": ["AF 1050 virtual SAN configuration", "AF 8.0.107 vSAN setup"], "queries_lang": "en", "reason": "Single focused configuration question"}
-→ "virtual SAN" is KB-canonical — preserved (do NOT rewrite to "vSAN" unless KB uses that). "AF 1050", "8.0.107" are literal anchors — preserved. Question is already concise — no rephrasing.
+**Example 10** (non-followup, mixed — normalize alias but preserve literal anchors):
+Question: "<question mixing alias <A> and literal anchors <L1>, <L2>>"
+Classification: {"playbook": "simple_query", "resolvedQuery": "<canonical: normalize <A> to <K>, preserve <L1>, <L2> as-is>", "analysis": "<retrieval action>", "queries": ["<query 1>", "<query 2>"], "queries_lang": "<lang>", "reason": "<reason>"}
+→ <A> normalized to <K>. <L1>, <L2> (model/version/protocol) preserved as literal anchors.
 
 **Negative Example** (DO NOT follow — analysis describes the question instead of retrieval action)
 Question: "Xの初期設定値は？"
@@ -169,19 +240,43 @@ Corrected: {"playbook": "simple_query", "analysis": "Xの公式文書または�
   // 召回差的问题。保留 v27-A 设计意图（queriesLang 跟 KB 主语言最大化召回），同时加 userLang
   // 备用 query 防止单语言 case 全 miss。
   const crossLang = lang !== queriesLang;
+  // KB 语言集合（从 kbLangStats.breakdown 解析，如 "60% zh, 40% en" → ["zh","en"]）。
+  // 用于让所有检索字段按 KB 比例分配语言，禁止 KB 之外的语言。
+  const kbLangCodes = kbLangStats
+    ? (kbLangStats.breakdown.match(/(?:\d+%\s*)([a-z]{2})/g) || []).map(
+        (m) => m.match(/[a-z]{2}$/)![0]
+      )
+    : [];
+  // 拼接 KB 语言列表用于规则措辞，例如 "zh, en"
+  const kbLangList = kbLangCodes.length > 0 ? kbLangCodes.join(', ') : queriesLang;
+  const langNotInKb = crossLang && !kbLangCodes.includes(lang);
   const queriesRule = crossLang
-    ? `For all other playbooks: 3-5 technical search queries. Write the FIRST 2-3 queries in ${queriesLang} (KB dominant language, max recall). Include AT LEAST 1 query in ${lang} (user language) as a fallback — directly rephrasing the user's intent in ${lang}, covering the same technical concept from a ${lang}-documentation angle. This ${lang} fallback prevents zero recall when ${queriesLang} KB has no matching chunks. CRITICAL: each query must target a DISTINCT aspect or method — do NOT rephrase the same concept. Minimize shared keywords between queries. Use generic technical terms — do NOT prefix every query with product names from Prior Context.`
+    ? `For all other playbooks: 3-5 technical search queries. Distribute queries across KB languages PROPORTIONALLY to the KB Language Distribution shown in Context (use the breakdown percentages as the allocation ratio — e.g. for 5 queries with 60% zh / 40% en, write ~3 in zh and ~2 in en).${langNotInKb ? ` The user's language (${lang}) is NOT present in the KB — DO NOT write any query in ${lang} (it would recall 0). Only use the KB languages: ${kbLangList}.` : ` Only use the KB languages: ${kbLangList}.`} CRITICAL: each query must target a DISTINCT aspect or method — do NOT rephrase the same concept. Minimize shared keywords between queries. Use generic technical terms — do NOT prefix every query with product names from Prior Context.`
     : `For all other playbooks: 2-4 technical search queries written in ${queriesLang}. CRITICAL: each query must target a DISTINCT aspect or method — do NOT rephrase the same concept. Minimize shared keywords between queries. Cover complementary angles, not overlapping ones. Use generic technical terms — do NOT prefix every query with product names from Prior Context.`;
   const queriesLangRule = crossLang
     ? `"queries_lang": "mixed" (when queries contain multiple languages) or the dominant language code.`
     : `"queries_lang": the ISO 639-1 code of the language you wrote queries in (e.g., "en", "zh").`;
+  const kbLangSection = kbLangStats
+    ? `## KB Language Distribution:
+${queriesLang} (${kbLangStats.confidence}, ${kbLangStats.breakdown})`
+    : `## KB Language Distribution:
+No KB language data (fallback to user language)`;
   return `You are a question classifier. Analyze the user's intent and select the most appropriate playbook with reason.
+
+## Domain Inference
+You are a question classifier operating across diverse domains (IT, education, healthcare, utilities, finance, legal, etc.). You are NOT pre-assigned to any specific domain. Infer the domain from the User Question, Prior Context, and Chat History, then apply domain-appropriate terminology and retrieval conventions:
+- Infer the domain from explicit domain cues (product names, technical terms, regulatory references, pedagogical terms) and from Prior Context.
+- Use the inferred domain's canonical terminology (the terms authoritative documents in that domain use).
+- Generate retrieval surfaces appropriate to the inferred domain (e.g. authoritative references, standards documents, procedural manuals, reference tables, tutorials — the specific surface types depend on the domain).
+Do NOT hardcode any single domain's terminology. Adapt based on the inferred domain. When the domain is ambiguous, use "general_<broad_category>" as the domain label and list multiple plausible retrieval surfaces in domain_context (the downstream refiner will narrow it).
 
 ## Available Playbooks:
 ${playbookDescriptions}
 
 ## Context (optional hints for Search):
 ${priorContext || 'No additional context'}
+
+${kbLangSection}
 
 ## Chat History Context:
 ${summaryStr}
@@ -192,7 +287,7 @@ ${previousTopicsSection}
 
 ${entitiesSection}
 
-## User Question:
+${formatPreRetrievalChunks(preRetrievalChunks)}${formatSynonymDictSummary(synonymDictSummary)}## User Question:
 ${question}
 
 ## Decision Guidelines:
@@ -233,14 +328,21 @@ ${fewShotExamples}
 
 ## Output Format (JSON, one line, no extra text):
 
-{"playbook": "...", "resolvedQuery": "...", "analysis": "...", "queries": ["q1", "q2"] or [], "queries_lang": "en or zh", "reason": "..."}
+{"playbook": "...", "domain": "...", "domain_context": "...", "resolvedQuery": "...", "queries": ["q1", "q2"] or [], "queries_lang": "en or zh", "analysis": "...", "reason": "..."}
 
 CRITICAL RULES:
-- "resolvedQuery": a standard declarative sentence close to KB terminology, derived from the user's question by THREE transformations:
+- "domain": a short snake_case label for the inferred domain (≤ 30 chars). Infer it freely from explicit domain cues (product names, technical terms, regulatory references, pedagogical terms) in User Question, Prior Context, and Chat History. You are NOT limited to any preset domain label list — generate the snake_case label that best describes the inferred domain. When no specific domain is identifiable, use "general_<broad_category>" and let downstream refinement narrow it.
+- "domain_context": a concise domain background description (≤ 100 tokens) serving as a primer for downstream refinement. Must include: (1) the inferred domain name, (2) key products/concepts/terms in this domain inferred from the question + prior context + chat history (list concrete names, not generic categories), (3) typical retrieval surfaces authoritative documents in this domain use. This is a PRIMER, not a final answer — the downstream refiner will build on it. Do NOT enumerate concrete surface names by domain category — describe the surfaces appropriate to the domain you inferred.
+- "resolvedQuery": a standard declarative sentence close to KB terminology, derived from the user's question by ${crossLang ? 'FOUR' : 'THREE'} transformations:
   1. Pronoun resolution: replace pronouns ("它", "this", "那个") with the actual entity from Previous Topics / Key Entities.
-  2. Terminology normalization: convert colloquial/product ALIASES to canonical KB terms (e.g. "超融合默认密码" → "HCI default password"; "bcm default user password" → "HCI default user password"; "AF主备" → "AF high availability active-standby"). CRITICAL — only normalize ALIASES; PRESERVE LITERAL TOKENS that already match KB terminology: product model numbers (e.g. "NGAF 5200", "NGAF 1050"), firmware/version strings (e.g. "8.0.107"), protocol names (e.g. "SSL VPN", "iSCSI"), SKU/feature names. Do NOT shorten, expand, or "canonicalize" these — they are the reranker's literal anchors into KB chunks.
-  3. Colloquialism removal: rewrite conversational phrasing ("怎么实现" → "implementation"; "如何配置" → "configuration"; "How do I check" → "How to check") into a concise declarative or standard how-to question. CRITICAL — only rewrite CONVERSATIONAL phrasing; if the original question is already a concise technical question (e.g. "maximal concurrent user of ssl vpn of ngaf 5200?", "how to export report for migration jobs in scmt tool"), keep it as-is — do NOT rephrase, do NOT change voice (active/passive), do NOT drop technical tokens.
-  For followup_query: apply all three transformations. For non-followup: apply 2 and 3 (no pronouns to resolve unless chat history reveals context that changes meaning).
+  2. Terminology normalization: convert colloquial/product ALIASES to canonical KB terms. The transformation is domain-agnostic — normalize ALIASES (non-standard phrasings) to KB-canonical terms based on the inferred domain. CRITICAL — only normalize ALIASES; PRESERVE LITERAL TOKENS that already match KB terminology: product/model identifiers, version strings, protocol names, standard codes, grade levels. Do NOT shorten, expand, or "canonicalize" these — they are the reranker's literal anchors into KB chunks.
+  3. Colloquialism removal: rewrite conversational phrasing into a concise declarative or standard how-to question. CRITICAL — only rewrite CONVERSATIONAL phrasing; if the original question is already a concise technical question, keep it as-is — do NOT rephrase, do NOT change voice, do NOT drop technical tokens.${
+    crossLang
+      ? `
+  4. Cross-language normalization: the user's language (lang=${lang}) DIFFERS from the KB dominant language (queriesLang=${queriesLang}). TRANSLATE the resolvedQuery into ${queriesLang} so it can recall KB chunks in the dominant language. ALWAYS preserve literal anchors (product names, version strings, standard codes) in their ORIGINAL language — do NOT translate them. Example: a Turkish question "clusterdaki nodelar arasında otomatik vm taşıma" with queriesLang=zh should resolve to a Chinese query like "集群节点之间自动迁移虚拟机操作" (preserving any product name like "NGAF" as-is if present).`
+      : ''
+  }
+  For followup_query: apply all ${crossLang ? 'four' : 'three'} transformations. For non-followup: apply 2 and 3${crossLang ? ' and 4' : ''} (no pronouns to resolve unless chat history reveals context that changes meaning).
   Keep it concise (≤ 30 tokens), preserve the user's intent, and prefer KB-canonical terms over user's original phrasing.
   GUARDRAIL: when in doubt whether a token is "alias" vs "already canonical", PRESERVE it as-is. Over-normalization (e.g. dropping model numbers, version strings, or product names) breaks reranker literal matching and degrades Hit@1.
 - "analysis": MUST be written in ${lang}. Describe retrieval action. DO NOT introduce vendor names unless in question or Prior Context.

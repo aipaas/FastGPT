@@ -8,7 +8,11 @@ import type { RerankSkill } from '../atomic/rerank';
 import type { ChunkItem } from '../../types/chunk';
 import { DEFAULT_SEARCH_CONFIG } from '../../utils/constants';
 import { standardizeDocText } from '../../utils/synonym_standardize';
-import { SKIP_INTERNAL_RERANK as AGENTIC_SEARCH_SKIP_INTERNAL_RERANK } from '../../config/settings';
+import {
+  SKIP_INTERNAL_RERANK as AGENTIC_SEARCH_SKIP_INTERNAL_RERANK,
+  RERANK_QUERY_ANCHOR,
+  RERANK_ANCHOR_KEYWORDS
+} from '../../config/settings';
 
 /**
  * Search 选项
@@ -25,6 +29,15 @@ export interface SearchOptions {
    *  classifier LLM 产出，比 originalQuery 更贴 KB 术语，rerank 时优先于 originalQuery。
    *  生产路径由 classifier.ts 产出，verify_badcase 路径不传则 fallback 到 originalQuery。 */
   resolvedQuery?: string;
+  /** 方案 A2：classifier LLM 显式输出的聚焦检索锚点。比 resolvedQuery 更聚焦，
+   *  包含 Prior Context 中的产品/实体名（如 NGFW、NGAF、HCI），作为 reranker 的主 anchor。
+   *  Rerank anchor 优先级：rewrittenQuery || resolvedQuery || originalQuery || allRerankQueries[0]。 */
+  rewrittenQuery?: string;
+  /** 方案 A4：classifier LLM 产出的分号分隔关键词数组（KB 规范术语 + 实体名）。
+   *  不走 boostKeywords（×1.3 加权放大噪声 chunk），改为拼进 rerank anchor 字符串，
+   *  让 reranker 通过 cross-attention 自然处理，对齐 G5_clean 的"keywords 拼进 originalQuery"机制。
+   *  拼接位置：rewrittenQuery 后追加 "; kw1; kw2; ..."，仅用于 rerank anchor，不影响检索 query。 */
+  classifierKeywords?: string[];
   /** KB 同义词表（standardTerm → [alias1, alias2, ...]）。
    *  在 reranker 阶段对 chunk 内容做标准化（替换 alias → standardTerm），
    *  让 query 和 chunk 在同一标准化空间对齐（双向标准化）。
@@ -78,6 +91,8 @@ export class SearchSkill extends BaseSkill {
       retrieveLimit = DEFAULT_SEARCH_CONFIG.RETRIEVE_LIMIT,
       originalQuery,
       resolvedQuery,
+      rewrittenQuery,
+      classifierKeywords,
       synonymDict,
       boostKeywords,
       searchCount = 0
@@ -223,21 +238,45 @@ export class SearchSkill extends BaseSkill {
           (q, i, arr) => arr.indexOf(q) === i
         );
 
-        // 单 query rerank 模式（生产默认开启）：用 resolvedQuery（贴近 KB 术语的标准陈述句）作为 rerank anchor
-        // 优先级：resolvedQuery（指代消解+术语归一+去口语化）> originalQuery（口语化、长）> 第一个 query
-        // 根因：穿刺报告 7/10 case 在 reranker 阶段 raw_pos>10，reranker 在 originalQuery 上拿不到高分；
-        //       resolvedQuery 由 classifier LLM 产出，已做术语归一+去口语化，更贴 KB 术语，reranker 拿高分概率提升。
+        // 单 query rerank 模式（生产默认开启）：用 rewrittenQuery（聚焦检索锚点，含 Prior Context
+        // 实体名）作为 rerank anchor，优先级最高。
+        // 优先级：rewrittenQuery（方案 A2，含实体名）> resolvedQuery（指代消解+术语归一+去口语化）> originalQuery（口语化、长）> 第一个 query
+        // 根因：通用化版 classifier 拿原始口语化 query，resolvedQuery 缺 Prior Context 实体名（如 NGFW），
+        //       reranker 在没有实体名的情况下对 expected chunk 评分偏低，Hit@1 退化 -23.5pp。
+        //       rewrittenQuery 显式注入实体名，让 reranker 在 query 与 chunk 在同一术语空间下打分。
+        //       详见 .claude/design/agentic_search_roleplay_rewriter_generalization_e2e_probe_result.md
         // 设 AGENTIC_SEARCH_SINGLE_QUERY_RERANK=false 可回退到多 query rerank 路径
         //
         // 穿刺开关 AGENTIC_SEARCH_RERANK_QUERY_ANCHOR：
-        //   - "resolved"（默认，v30）：resolvedQuery || originalQuery || allRerankQueries[0]
-        //   - "original"（v29i 回退）：originalQuery || allRerankQueries[0]（跳过 resolvedQuery）
+        //   - "rewritten"（方案 A2/A4 默认）：rewrittenQuery || resolvedQuery || originalQuery || allRerankQueries[0]
+        //   - "resolved"（v30）：resolvedQuery || originalQuery || allRerankQueries[0]（跳过 rewrittenQuery）
+        //   - "original"（v29i 回退）：originalQuery || allRerankQueries[0]（跳过 rewritten/resolved）
+        //
+        // 方案 A4：当 classifierKeywords 非空时，把 keywords 拼进 rerank anchor 字符串
+        // （anchor + "; kw1; kw2; ..."），让 reranker 通过 cross-attention 自然处理 keywords，
+        // 对齐 G5_clean 的"keywords 拼进 originalQuery"机制。不用 boostKeywords ×1.3 加权
+        // （×1.3 会放大噪声 chunk：含 5 个 keywords 的噪声 chunk ×2.5 顶下含 3 个 keywords 的 expected ×1.9）。
         const singleQueryRerank = process.env.AGENTIC_SEARCH_SINGLE_QUERY_RERANK !== 'false';
-        const rerankAnchorMode = process.env.AGENTIC_SEARCH_RERANK_QUERY_ANCHOR || 'resolved';
-        const rerankAnchor =
+        const rerankAnchorMode = RERANK_QUERY_ANCHOR();
+        const baseAnchor =
           rerankAnchorMode === 'original'
             ? originalQuery || allRerankQueries[0]
-            : resolvedQuery || originalQuery || allRerankQueries[0];
+            : rerankAnchorMode === 'resolved'
+              ? resolvedQuery || originalQuery || allRerankQueries[0]
+              : rewrittenQuery || resolvedQuery || originalQuery || allRerankQueries[0];
+        // A4: 拼接 classifierKeywords 进 anchor 字符串（仅 rerank 用，不影响检索 query）
+        // E4' 开关 AGENTIC_SEARCH_RERANK_ANCHOR_KEYWORDS=false 时关闭 kwSuffix，回退到 G5_clean 极简 anchor
+        const anchorKwEnabled = RERANK_ANCHOR_KEYWORDS();
+        const kwSuffix =
+          anchorKwEnabled && classifierKeywords && classifierKeywords.length > 0
+            ? '; ' + classifierKeywords.join('; ')
+            : '';
+        const rerankAnchor = baseAnchor ? baseAnchor + kwSuffix : allRerankQueries[0] || '';
+        if (kwSuffix && rerankAnchor) {
+          this.logger?.info(
+            `[search] A4 rerankAnchor += keywords (${classifierKeywords!.length} kws)`
+          );
+        }
         const rerankQueries = singleQueryRerank ? [rerankAnchor].filter(Boolean) : allRerankQueries;
 
         // 并发 rerank：所有 queries 并发调用 reranker，取每个 chunk 的最高得分

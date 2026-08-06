@@ -116,13 +116,11 @@ export function createTransformContext(session: RequestSession) {
     );
     if (systemUpdate) {
       session.logger?.debug(
-        `[transformContext] sysUpdate preview: "${systemUpdate.substring(0, 400).replace(/\n/g, '↵')}"`
+        `[transformContext] sysUpdate full: "${systemUpdate.replace(/\n/g, '↵')}"`
       );
     }
     if (guidance) {
-      session.logger?.debug(
-        `[transformContext] guidance preview: "${guidance.substring(0, 400).replace(/\n/g, '↵')}"`
-      );
+      session.logger?.debug(`[transformContext] guidance full: "${guidance.replace(/\n/g, '↵')}"`);
     }
 
     // Inject language guidance if LanguageTracker says so

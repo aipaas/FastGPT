@@ -295,7 +295,7 @@ export class ChunkSelectorSkill extends BaseSkill {
     // 打印每个 chunk 的分数以便诊断
     chunks.slice(0, 5).forEach((c, i) => {
       this.logger?.debug(
-        `  chunk[${i}] id=${c.id} vectorScore=${c.vectorScore?.toFixed(4)} llm_score=${c.llm_sub_query_score?.toFixed(4)} score=${c.score?.toFixed(4)} rerankScore=${c.rerankScore?.toFixed(4)} content="${c.content.substring(0, 60).replace(/\n/g, ' ')}"`
+        `  chunk[${i}] id=${c.id} vectorScore=${c.vectorScore?.toFixed(4)} llm_score=${c.llm_sub_query_score?.toFixed(4)} score=${c.score?.toFixed(4)} rerankScore=${c.rerankScore?.toFixed(4)} content="${c.content.replace(/\n/g, ' ')}"`
       );
     });
     // 全部不相关：直接返回空，不走任何保底逻辑
@@ -1260,7 +1260,7 @@ export async function subQueryFilter(
         }
         if (isNaN(dimScore)) {
           getLogger()?.debug(
-            `[subQueryFilter:dim] LLM returned non-numeric: raw="${raw.substring(0, 60)}" chunkId=${chunk.id} → fallback to 0.5`
+            `[subQueryFilter:dim] LLM returned non-numeric: raw="${raw}" chunkId=${chunk.id} → fallback to 0.5`
           );
           dimScore = 0.5;
         }
@@ -1281,7 +1281,7 @@ export async function subQueryFilter(
           c.coveredDimensions.add(dimension!.name);
         }
         getLogger()?.debug(
-          `[chunk_selector] event=score_dim dim="${dimension!.name.slice(0, 40)}" chunkId="${chunk.id}" score=${dimScore} coveredDims=${c.coveredDimensions?.size ?? 0} elapsed=${_scoreElapsed}ms`
+          `[chunk_selector] event=score_dim dim="${dimension!.name}" chunkId="${chunk.id}" score=${dimScore} coveredDims=${c.coveredDimensions?.size ?? 0} elapsed=${_scoreElapsed}ms`
         );
         return dimScore;
       }
@@ -1306,7 +1306,7 @@ export async function subQueryFilter(
       }
       if (isNaN(score)) {
         getLogger()?.debug(
-          `[chunk_selector] event=score_parse_failed raw="${raw.substring(0, 100)}" chunkId=${chunk.id} fallback=5`
+          `[chunk_selector] event=score_parse_failed raw="${raw}" chunkId=${chunk.id} fallback=5`
         );
         return 5;
       }
@@ -1314,11 +1314,11 @@ export async function subQueryFilter(
       // （这些可从 event=score 上下文和 chunk 内容追溯，避免 SCORE_TRACE 行 ~1000 字符刷屏）
       if (score <= 2) {
         getLogger()?.debug(
-          `[chunk_selector] event=score_trace score=${score} chunkId=${chunk.id} llmRaw="${raw.slice(0, 50)}"`
+          `[chunk_selector] event=score_trace score=${score} chunkId=${chunk.id} llmRaw="${raw}"`
         );
       }
       getLogger()?.debug(
-        `[chunk_selector] event=score subQuery="${subQuery.slice(0, 50)}" chunk="${docContent.slice(0, 100).replace(/\n/g, ' ')}" chunkId=${chunk.id} score=${score} elapsed=${_scoreElapsed}ms`
+        `[chunk_selector] event=score subQuery="${subQuery}" chunk="${docContent.replace(/\n/g, ' ')}" chunkId=${chunk.id} score=${score} elapsed=${_scoreElapsed}ms`
       );
       return Math.max(0, Math.min(10, score));
     } catch (e) {
