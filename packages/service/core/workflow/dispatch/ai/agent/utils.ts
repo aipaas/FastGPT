@@ -7,6 +7,15 @@ import { readFileTool } from './sub/file/utils';
 import { PlanAgentTool } from './sub/plan/constants';
 import { datasetSearchTool } from './sub/dataset/utils';
 import { SANDBOX_TOOLS } from '@fastgpt/global/core/ai/sandbox/constants';
+import type { AIChatItemValueItemType } from '@fastgpt/global/core/chat/type';
+
+/* 流输出关闭时：隐藏文本回答，不进聊天记录（与 AI 对话节点一致）；
+   节点输出 answerText 仍保留，供下游节点二次处理 */
+export const filterAnswerTextResponses = (
+  responses: AIChatItemValueItemType[],
+  isResponseAnswerText: boolean
+): AIChatItemValueItemType[] =>
+  isResponseAnswerText ? responses : responses.filter((item) => !item.text?.content);
 
 export const getSubapps = async ({
   tmbId,

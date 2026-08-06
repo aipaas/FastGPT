@@ -119,7 +119,9 @@ export const masterCall = async ({
       useAgentSandbox = false,
       aiChatVision,
       // Deep thinking (reasoning)
-      aiChatReasoning = true
+      aiChatReasoning = true,
+      // 流输出（与 AI 对话节点一致）
+      isResponseAnswerText = true
     }
   } = props;
 
@@ -267,6 +269,7 @@ export const masterCall = async ({
       });
     },
     onStreaming({ text }) {
+      if (!isResponseAnswerText) return;
       stepStreamResponse?.({
         event: SseResponseEventEnum.answer,
         data: textAdaptGptResponse({

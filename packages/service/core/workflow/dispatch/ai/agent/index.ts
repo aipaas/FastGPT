@@ -38,7 +38,7 @@ import {
   normalizeSkillIds,
   type SelectedAgentSkillItemType
 } from '@fastgpt/global/core/app/formEdit/type';
-import { getSubapps } from './utils';
+import { getSubapps, filterAnswerTextResponses } from './utils';
 import type { AgentCapability } from './capability/type';
 import { createCapabilityToolCallHandler } from './capability/type';
 import { createSandboxSkillsCapability } from './capability/sandboxSkills';
@@ -71,6 +71,8 @@ export type DispatchAgentModuleProps = ModuleDispatchProps<{
   [NodeInputKeyEnum.useAgentSandbox]?: boolean;
   // Deep thinking (reasoning)
   [NodeInputKeyEnum.aiChatReasoning]?: boolean;
+  // 流输出（与 AI 对话节点一致）
+  [NodeInputKeyEnum.aiChatIsResponseText]?: boolean;
 }>;
 
 type Response = DispatchNodeResultType<{
@@ -116,7 +118,9 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
       agent_selectedTools: selectedTools = [],
       skills: skillIds = [],
       // Sandbox (Computer Use)
-      useAgentSandbox = false
+      useAgentSandbox = false,
+      // 流输出（与 AI 对话节点一致）
+      isResponseAnswerText = true
     }
   } = props;
   // Dataset search: resolve from composite or individual fields
@@ -405,7 +409,10 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
 
       if (askInteractive) {
         return {
-          [DispatchNodeResponseKeyEnum.assistantResponses]: assistantResponses,
+          [DispatchNodeResponseKeyEnum.assistantResponses]: filterAnswerTextResponses(
+            assistantResponses,
+            isResponseAnswerText
+          ),
           [DispatchNodeResponseKeyEnum.memories]: {
             [masterMessagesKey]: masterMessages,
             [planMessagesKey]: filterMemoryMessages(completeMessages),
@@ -702,7 +709,10 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
           // 收集用户信息，结束调用，等待用户反馈
           if (askInteractive) {
             return {
-              [DispatchNodeResponseKeyEnum.assistantResponses]: assistantResponses,
+              [DispatchNodeResponseKeyEnum.assistantResponses]: filterAnswerTextResponses(
+                assistantResponses,
+                isResponseAnswerText
+              ),
               [DispatchNodeResponseKeyEnum.memories]: {
                 [masterMessagesKey]: masterMessages,
                 [planMessagesKey]: filterMemoryMessages(completeMessages),
@@ -743,7 +753,10 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
         [planMessagesKey]: undefined,
         [planBufferKey]: undefined
       },
-      [DispatchNodeResponseKeyEnum.assistantResponses]: assistantResponses,
+      [DispatchNodeResponseKeyEnum.assistantResponses]: filterAnswerTextResponses(
+        assistantResponses,
+        isResponseAnswerText
+      ),
       [DispatchNodeResponseKeyEnum.nodeResponses]: nodeResponses
     };
   } catch (error) {

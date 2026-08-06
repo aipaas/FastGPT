@@ -147,6 +147,20 @@ const CustomInputLabel = React.memo(function CustomInputLabel({
   );
 });
 
+// AI 设置弹窗读取的模型参数（节点正文中均为 hidden，需随 modelId 一起传给
+// SettingLLMModel，弹窗才能读取到流输出、温度、maxToken 等配置，与 AI 对话节点一致）
+const AiSettingKeys = new Set<string>([
+  NodeInputKeyEnum.aiChatTemperature,
+  NodeInputKeyEnum.aiChatMaxToken,
+  NodeInputKeyEnum.aiChatIsResponseText,
+  NodeInputKeyEnum.aiChatVision,
+  NodeInputKeyEnum.aiChatReasoning,
+  NodeInputKeyEnum.aiChatTopP,
+  NodeInputKeyEnum.aiChatStopSign,
+  NodeInputKeyEnum.aiChatResponseFormat,
+  NodeInputKeyEnum.aiChatJsonSchema
+]);
+
 // TODO: 待优化，不一定需要重写，用模板渲染也可以
 const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   const { nodeId, catchError, inputs, outputs } = data;
@@ -271,7 +285,10 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
     []
   );
   const modelInputs = useMemo(
-    () => commonInputs.filter((i) => i.key === NodeInputKeyEnum.aiModelId),
+    () =>
+      commonInputs.filter(
+        (i) => i.key === NodeInputKeyEnum.aiModelId || AiSettingKeys.has(i.key)
+      ),
     [commonInputs]
   );
   // Inputs rendered before skills/tools (fileLink, userChatInput)
