@@ -148,6 +148,7 @@ export default function Editor({
   const [focus, setFocus] = useState(false);
   const [scrollHeight, setScrollHeight] = useState(0);
   const editorOutputRef = useRef(value);
+  const pendingSkillsRef = useRef<Map<string, SkillLabelItemType>>(new Map());
 
   const initialConfig = {
     namespace: isRichText ? 'richPromptEditor' : 'promptEditor',
@@ -166,10 +167,12 @@ export default function Editor({
     }
   };
 
+  // 技能菜单和标签状态由插件内部同步；不能因 selectedSkills 变化重建编辑器，
+  // 否则 @ 插入瞬间会销毁 SkillNode，并误触发工具移除监听。
   useDeepCompareEffect(() => {
     if (focus && value === editorOutputRef.current) return;
     setKey(getNanoid(6));
-  }, [value, variables, variableLabels, skillOption, selectedSkills]);
+  }, [value, variables, variableLabels]);
 
   const showFullScreenIcon = useMemo(() => {
     return showOpenModal && scrollHeight > maxH;
@@ -295,8 +298,13 @@ export default function Editor({
                 selectedSkills={selectedSkills}
                 onClickSkill={onClickSkill}
                 onRemoveSkill={onRemoveSkill}
+                pendingSkillsRef={pendingSkillsRef}
               />
-              <SkillPickerPlugin skillOption={skillOption} isFocus={focus} />
+              <SkillPickerPlugin
+                skillOption={skillOption}
+                isFocus={focus}
+                pendingSkillsRef={pendingSkillsRef}
+              />
             </>
           )}
 

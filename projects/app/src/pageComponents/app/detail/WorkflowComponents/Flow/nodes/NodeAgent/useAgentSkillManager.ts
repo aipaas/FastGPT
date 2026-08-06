@@ -4,11 +4,14 @@ import { WorkflowActionsContext } from '../../../context/workflowActionsContext'
 import { useSkillManager } from '@/pageComponents/app/detail/Edit/ChatAgent/hooks/useSkillManager';
 import { NodeInputKeyEnum } from '@fastgpt/global/core/workflow/constants';
 import type { FlowNodeInputItemType } from '@fastgpt/global/core/workflow/type/io';
-import type { SelectedToolItemType } from '@fastgpt/global/core/app/formEdit/type';
+import type {
+  SelectedAgentSkillItemType,
+  SelectedToolItemType
+} from '@fastgpt/global/core/app/formEdit/type';
 
 /**
  * Adapts the ChatAgent's useSkillManager to work in the workflow node context.
- * Reads/writes selectedTools from/to the node's input via onChangeNode.
+ * Reads/writes selectedTools and skills from/to the node's input via onChangeNode.
  */
 export const useAgentSkillManager = ({
   nodeId,
@@ -26,6 +29,12 @@ export const useAgentSkillManager = ({
   const selectedTools: SelectedToolItemType[] = useMemo(
     () => (Array.isArray(toolsInput?.value) ? toolsInput!.value : []),
     [toolsInput?.value]
+  );
+
+  const skillsInput = useMemo(() => inputs.find((i) => i.key === NodeInputKeyEnum.skills), [inputs]);
+  const selectedAgentSkills: SelectedAgentSkillItemType[] = useMemo(
+    () => (Array.isArray(skillsInput?.value) ? skillsInput!.value : []),
+    [skillsInput?.value]
   );
 
   const fileLinkInput = useMemo(() => inputs.find((i) => i.key === 'fileLink'), [inputs]);
@@ -82,10 +91,29 @@ export const useAgentSkillManager = ({
     [selectedTools, toolsInput, nodeId, onChangeNode]
   );
 
+  const onAddAgentSkill = useCallback(
+    (skill: SelectedAgentSkillItemType) => {
+      if (!skillsInput) return false;
+      onChangeNode({
+        nodeId,
+        key: NodeInputKeyEnum.skills,
+        type: 'updateInput',
+        value: {
+          ...skillsInput,
+          value: [skill, ...selectedAgentSkills]
+        }
+      });
+      return true;
+    },
+    [selectedAgentSkills, skillsInput, nodeId, onChangeNode]
+  );
+
   const { skillOption, selectedSkills, onClickSkill, onRemoveSkill, SkillModal } = useSkillManager({
     selectedTools,
+    selectedAgentSkills,
     onUpdateOrAddTool,
     onDeleteTool,
+    onAddAgentSkill,
     canUploadFile,
     hasSelectedDataset,
     useAgentSandbox
