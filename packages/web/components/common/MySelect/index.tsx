@@ -139,7 +139,7 @@ const MySelect = <T = any,>(
       return list;
     }
     return list.filter((item) => {
-      const text = `${item.label?.toString()}${item.alias}${item.value}`;
+      const text = [item.label?.toString(), item.alias, item.value].filter(Boolean).join('');
       const regx = new RegExp(search, 'gi');
       return regx.test(text);
     });
