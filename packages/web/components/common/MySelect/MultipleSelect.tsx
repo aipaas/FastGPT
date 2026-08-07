@@ -121,6 +121,9 @@ const MultipleSelect = <T = any,>({
 
   // 内部搜索状态
   const [internalSearchKey, setInternalSearchKey] = useState('');
+
+  // 面板向上展开 + 面板内搜索时，记录面板初始高度并作为 min-height，避免输入过滤导致面板收缩、顶边（搜索框）下移
+  const [panelHeight, setPanelHeight] = useState<number | undefined>();
   const searchKey = searchable ? internalSearchKey : inputValue ?? '';
   const setSearchKey = searchable
     ? (val: string) => {
@@ -379,6 +382,19 @@ const MultipleSelect = <T = any,>({
   };
 
   const dropdownPos = isOpen ? getDropdownPosition() : null;
+  const isOpenAbove = dropdownPos?.bottom !== undefined;
+
+  // 向上展开 + 面板内搜索：面板首次渲染（搜索已重置为空、完整列表已显示）后记录面板高度作为 min-height，
+  // 使搜索过滤时面板不再收缩、搜索框位置稳定（min-height 只阻止收缩，不影响 ScrollData 分页加载继续长高）
+  useEffect(() => {
+    if (!isOpen) {
+      setPanelHeight(undefined);
+      return;
+    }
+    if (!searchable || !isOpenAbove || searchKey !== '' || !DropdownRef.current) return;
+
+    setPanelHeight(DropdownRef.current.offsetHeight);
+  }, [isOpen, searchable, isOpenAbove, searchKey]);
 
   const ListRender = useMemo(() => {
     return (
@@ -562,12 +578,19 @@ const MultipleSelect = <T = any,>({
               '0px 4px 10px 0px rgba(19, 51, 107, 0.10), 0px 0px 1px 0px rgba(19, 51, 107, 0.10);'
             }
             maxH={'40vh'}
+            minH={isOpenAbove && searchable ? panelHeight : undefined}
             overflowY={'auto'}
             bg={'white'}
             borderRadius={'md'}
             onMouseLeave={() => {
-              if (document.activeElement instanceof HTMLElement) {
-                document.activeElement.blur();
+              const active = document.activeElement;
+              // 聚焦元素在面板内（如面板内搜索框）时不 blur，避免打断输入
+              if (
+                active instanceof HTMLElement &&
+                DropdownRef.current &&
+                !DropdownRef.current.contains(active)
+              ) {
+                active.blur();
               }
             }}
           >
