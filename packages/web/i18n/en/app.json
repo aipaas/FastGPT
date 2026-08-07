@@ -742,6 +742,7 @@
   "learning_status_cancelled": "Canceled",
   "logs_error_only": "Errors only",
   "my_agents": "My agents",
+  "agent_prompt_select_tip": "@Select tool/Skill, etc.",
   "operation_failed": "Operation failed.",
   "operation_success": "Operation successful",
   "retry": "Retry",

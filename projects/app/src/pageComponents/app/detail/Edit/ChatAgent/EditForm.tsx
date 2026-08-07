@@ -254,7 +254,15 @@ const EditForm = ({
       appForm.chatConfig.fileSelectConfig?.canSelectCustomFileExtension
     ),
     hasSelectedDataset: (appForm.dataset.datasets?.length || 0) > 0,
-    useAgentSandbox: !!appForm.aiSettings.useAgentSandbox
+    useAgentSandbox: !!appForm.aiSettings.useAgentSandbox,
+    selectedAgentSkills: appForm.selectedAgentSkills || [],
+    onAddAgentSkill: (skill) => {
+      setAppForm((state) => ({
+        ...state,
+        selectedAgentSkills: [skill, ...(state.selectedAgentSkills || [])]
+      }));
+      return true;
+    }
   });
 
   // ===== 文件上传 =====
@@ -367,14 +375,28 @@ const EditForm = ({
 
           {/* 提示词 */}
           <Box data-testid="app-detail-edit-chat-agent-edit-form-box-3">
-            <FormLabel
-              fontSize={'12px'}
-              fontWeight={'500'}
+            <Flex
+              alignItems={'center'}
               mb={2}
-              data-testid="app-detail-edit-chat-agent-edit-form-form-label-2"
+              data-testid="app-detail-edit-chat-agent-edit-form-flex-8"
             >
-              {t('common:core.ai.Prompt')}
-            </FormLabel>
+              <FormLabel
+                fontSize={'12px'}
+                fontWeight={'500'}
+                mb={0}
+                data-testid="app-detail-edit-chat-agent-edit-form-form-label-2"
+              >
+                {t('common:core.ai.Prompt')}
+              </FormLabel>
+              <Box
+                fontSize={'11px'}
+                color={'myGray.500'}
+                ml={2}
+                data-testid="app-detail-edit-chat-agent-edit-form-box-21"
+              >
+                {t('app:agent_prompt_select_tip')}
+              </Box>
+            </Flex>
             <PromptEditor
               minH={160}
               title={t('common:core.ai.Prompt')}

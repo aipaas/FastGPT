@@ -346,6 +346,7 @@
   "move_app": "移动应用",
   "mrr_before_after": "MRR@5（学习前/学习后）",
   "my_agents": "我的 agents",
+  "agent_prompt_select_tip": "@选择工具/Skill 等",
   "no_mcp_tools_list": "暂无数据，需先解析 MCP 地址",
   "node_not_intro": "这个节点没有介绍",
   "not_json_file": "请选择JSON文件",

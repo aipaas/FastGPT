@@ -711,6 +711,7 @@
   "logs_error_only": "僅看報錯",
   "logs_search_placeholder": "搜尋標題/會話ID",
   "my_agents": "我的 agents",
+  "agent_prompt_select_tip": "@選擇工具/Skill 等",
   "raw_params": "原始參數",
   "sandbox_free_not_support": "套餐不支援該功能",
   "sandbox_free_not_support_tip": "點擊升級套餐",
