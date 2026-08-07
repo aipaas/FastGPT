@@ -35,10 +35,12 @@ export interface RolePlayEnvironmentContext {
    *  严格限领域推断，禁止用于 keywords/bridgeTerms/rewritten_query/constraints 产出。
    *  详见设计文档 §synonymDictSummary 严格隔离章节 */
   synonymDictSummary: string;
-  /** Pre-retrieved top-K raw chunks (no rerank) — KB ground truth. Chunks
-   *  OVERRIDE the classifier primer when they conflict. When non-empty,
+  /** Pre-retrieved top-K raw chunks (no rerank) — KB reference samples. Chunks
+   *  inform KB-canonical terminology (e.g. matching an alias to a specific product
+   *  name) but do NOT override the user's question intent. When non-empty,
    *  injected as a §Pre-retrieval KB Samples section so refined_domain /
-   *  rewritten_query use KB-canonical terminology from the actual chunks.
+   *  rewritten_query use KB-canonical terminology, while preserving the user's
+   *  literal action verbs and semantic direction.
    *  See .claude/design/agentic_search_preretrieve_dynamic_domain_design.md */
   preRetrievalChunks?: ChunkItem[];
 }
@@ -85,7 +87,7 @@ The synonym dictionary summary is provided SOLELY to help you REFINE the domain 
 ## Your Tasks
 
 ### 1. Refine the domain (refined_domain, refined_context)
-Build on the upstream primer. **When pre-retrieval chunks are provided, they OVERRIDE the primer — chunks are PRIMARY, primer is REFERENCE.** Narrow the domain if the question + chat history + chunks give sharper cues. Broaden it only if the primer was clearly wrong AND the chunks support the broader hypothesis. refined_domain: short snake_case label (≤30 chars). refined_context: concise (≤80 tokens) — include (1) refined domain name, (2) concrete products/concepts/terms drawn FROM THE CHUNKS when available (these are the reranker's literal anchors), else from the primer's anchoring scope (NOT generic categories, NOT products from outside the primer/chunks), (3) specific KB retrieval surfaces authoritative documents in this domain use.
+Build on the upstream primer. **When pre-retrieval chunks are provided, use them as REFERENCE for KB-canonical terminology — the user's question remains the PRIMARY anchor for intent.** Narrow the domain if the question + chat history + chunks give sharper cues. Broaden it only if the primer was clearly wrong AND the chunks support the broader hypothesis. refined_domain: short snake_case label (≤30 chars). refined_context: concise (≤80 tokens) — include (1) refined domain name, (2) concrete products/concepts/terms drawn FROM THE CHUNKS when available (these are the reranker's literal anchors), else from the primer's anchoring scope (NOT generic categories, NOT products from outside the primer/chunks), (3) specific KB retrieval surfaces authoritative documents in this domain use.
 
 ### 2. Produce a focused retrieval anchor (rewritten_query)
 A single declarative sentence (≤30 tokens) that fully captures the user's intent in KB-canonical terminology for the refined domain. MUST include product/entity names from the primer's anchoring scope (Prior Context or Chat History keyEntities or primer domain_context) when available (these are the reranker's literal anchors). PRESERVE literal tokens (model identifiers, version strings, standard codes) in their ORIGINAL language — do NOT translate them.{{CROSS_LANG_HINT}}
@@ -135,18 +137,21 @@ function formatPreRetrievalChunksForRoleplay(chunks: ChunkItem[] | undefined): s
   });
   return `\n## Pre-retrieval KB Samples (top-${chunks.length} by retrieval score, NOT reranked)
 
-The following chunks were retrieved from the KB using the user's question. They are GROUND TRUTH for the KB's actual content surface — chunks OVERRIDE the upstream primer when they conflict. Use them as PRIMARY input for refined_domain / rewritten_query / keywords.
+The following chunks were retrieved from the KB using the user's question. They are REFERENCE SAMPLES of the KB's content surface — use them to learn KB-canonical terminology and the kinds of documents the KB actually holds. They are NOT ground truth for the user's intent.
 
 ${lines.join('\n\n')}
 
 Use these chunks to:
-1. Refine "refined_domain" / "refined_context" from the chunks' ACTUAL content. When a chunk names a specific product/vendor, that vendor IS the domain (do NOT infer a different vendor from the primer).
-2. Build "rewritten_query" using KB-canonical terminology drawn FROM the chunks. Preserve literal tokens (product names, version strings) in their original language.
-3. Generate "keywords" covering retrieval surfaces the chunks actually expose (e.g. if chunks are configuration manuals, keywords target "configuration" / "manual" surfaces, not generic standards docs the KB does not have).
+1. Learn KB-canonical terminology for "refined_domain" / "refined_context" — when a chunk names a specific product/vendor that matches the user's question, that vendor IS the domain. Do NOT infer a different vendor from the primer alone.
+2. Build "rewritten_query" by translating the user's INTENT into KB-canonical terminology. You MAY expand / refine non-action tokens with KB-canonical synonyms when chunks confirm them. You MAY also expand an action verb into its KB-canonical compound form when the KB documents the action under a more specific name. But do NOT swap the user's action to a DIFFERENT action surface that happens to co-occur in retrieval and does not match the user's intent — when chunks use a different action verb, distinguish whether that verb is the KB-canonical NAME for the SAME action (adopt it) or a DIFFERENT action that merely co-occurs (keep the user's verb; treat the chunk's verb as a candidate bridgeTerm / keyword only if it expands recall, not as a replacement for the user's intent).
+3. Generate "keywords" covering retrieval surfaces the chunks actually expose (e.g. if chunks are configuration manuals, keywords target "configuration" / "manual" surfaces).
 4. Generate "bridgeTerms" only when the user used a colloquial alias AND the chunks expose the KB-canonical term.
-5. If chunks are empty or irrelevant, fall back to the upstream primer + your internalized knowledge as before.
+5. If chunks are empty, irrelevant, or seem to drift away from the user's question, fall back to the upstream primer + the user's literal question as the primary anchor.
 
-CRITICAL: chunks OVERRIDE primer. Do NOT use a vendor/product name in refined_domain / refined_context / rewritten_query / keywords unless it appears in the chunks, Prior Context, Chat History, or the upstream primer's domain_context.
+CRITICAL — chunks are REFERENCE, not OVERRIDE:
+- The user's question is the PRIMARY anchor for intent. Chunks inform TERMINOLOGY and surface the KB's actual document categories, but they do NOT redefine what the user is asking for.
+- Do NOT use a vendor/product name in refined_domain / refined_context / rewritten_query / keywords unless it appears in the user's question, Prior Context, Chat History, the upstream primer's domain_context, OR the chunks.
+- When chunks use a different action verb than the user, decide: (a) the chunk's verb is the KB-canonical NAME for the SAME action — adopt it; (b) the chunk's verb is a DIFFERENT action surface that merely co-occurs in retrieval — keep the user's verb and treat the chunk's verb as a candidate bridgeTerm / keyword only if it expands recall, never as a replacement for the user's intent.
 `;
 }
 

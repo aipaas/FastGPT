@@ -116,9 +116,21 @@ The following chunks were retrieved from the KB using the user's question. They 
 
 ${lines.join('\n\n')}
 
+Before using these chunks, reason internally about whether they actually answer the user's question:
+
+1. Extract the user's core action and object from the question (e.g. "how to reset the firewall using usb stick" → action=reset, object=firewall, tool=USB stick).
+
+2. For each chunk, ask: does this chunk actually answer the user's question? Distinguish two cases:
+   - RELEVANT: the chunk's core action and object match the user's. These chunks are answer-direction signals. Use their KB-canonical terminology to standardize the query.
+   - SEMANTICALLY ADJACENT NOISE: the chunk shares surface terms with the question (e.g. same tool, same verb) but its core object differs. Such chunks reflect the KB's content distribution in this semantic neighborhood, NOT the answer to THIS specific question. They got retrieved because embedding put them near the question, not because they answer it.
+
+3. Build "resolvedQuery" accordingly:
+   - If chunks are RELEVANT: use their KB-canonical terminology to standardize the query (e.g. colloquial "usb stick" → KB-canonical "USB stick").
+   - If chunks are SEMANTICALLY ADJACENT NOISE: PRESERVE the user's original intent. Only standardize colloquial terms (e.g. "usb stick" → "USB stick"). DO NOT import the chunks' content words into resolvedQuery (e.g. if chunks talk about "admin password" but the user asked about "firewall reset", do NOT add "admin password" to resolvedQuery).
+
 Use these chunks to:
 1. Infer "domain" / build "domain_context" from the chunks' ACTUAL content (chunks OVERRIDE your internalized knowledge when they conflict).
-2. Build "resolvedQuery" using KB-canonical terminology drawn from the chunks.
+2. Build "resolvedQuery" using KB-canonical terminology drawn from the chunks — but only when chunks are RELEVANT to the question. When chunks are SEMANTICALLY ADJACENT NOISE, preserve the user's original intent and only standardize colloquial terms.
 3. Generate "analysis" that reflects the KB's actual surface — do NOT infer products/vendors that the chunks do not support. When a chunk names a specific product, describe retrieval action for THAT product, not a different vendor the LLM guessed.
 4. If the chunks are empty or irrelevant, fall back to your internalized knowledge as before.
 

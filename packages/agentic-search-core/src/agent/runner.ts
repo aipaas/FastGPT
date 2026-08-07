@@ -26,6 +26,7 @@ import { createHooks } from './playbooks/hooks_factory';
 import { detectLang } from '../utils/lang';
 import { buildLanguageConfig } from '../utils/lang_directive';
 import { standardizeQueryWithDict } from '../utils/synonym_standardize';
+import { checkQueryIntent, isIntentCheckEnabled } from '../utils/query_intent_check';
 import { createStreamFn } from './stream_fn';
 import { AGENT_EVENTS } from './stream';
 import { ASSESS_PLAYBOOKS } from './constants';
@@ -321,6 +322,32 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
         session.logger?.warn(
           `[runner] roleplayRefine failed (skip): ${e instanceof Error ? e.message : String(e)}`
         );
+      }
+    }
+    // ── Intent preservation fallback (algorithmic) ──
+    // 当 roleplayRefine 后的 session.resolvedQuery 丢失了 user query 的核心内容词时,
+    // 说明 chunks 内容词污染了 query 改写 (drift), 回退到 user question 仅保留原意。
+    // 校验对象优先 session.classifierRewrittenQuery (第一轮召回用它), 否则 session.resolvedQuery。
+    // env: AGENTIC_USE_INTENT_CHECK=true 启用 (默认 disabled)
+    // 详见 .claude/design/agentic_search_G32_vs_G5c_root_cause_llm_inference_accuracy.md 方向 V+算法兜底
+    if (isIntentCheckEnabled() && session.question) {
+      const candidate = session.classifierRewrittenQuery || session.resolvedQuery || '';
+      if (candidate && candidate !== session.question) {
+        const checkResult = checkQueryIntent(session.question, candidate, {
+          logger: session.logger
+        });
+        if (!checkResult.passed) {
+          session.logger?.info(
+            `[runner] intent-check FALLBACK: coverage=${checkResult.coverage.toFixed(2)} missing=[${checkResult.missingUserTokens.join(',')}] -> revert to original query`
+          );
+          // 回退: 第一轮召回与 listwise anchor 都用原 query, 不让 drift 改写进入检索
+          session.classifierRewrittenQuery = '';
+          session.resolvedQuery = session.question;
+        } else {
+          session.logger?.debug?.(
+            `[runner] intent-check PASS: coverage=${checkResult.coverage.toFixed(2)} matched=[${checkResult.matchedUserTokens.join(',')}]`
+          );
+        }
       }
     }
     if (cls.playbook === 'followup_query' || cls.queries.length >= 2) {

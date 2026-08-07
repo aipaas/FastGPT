@@ -775,7 +775,7 @@ export function createFastGPTMixedSearchProvider(
           queries: [query],
           model: config.embedModel,
           limit: options.limit || 10,
-          embeddingWeight: options.vectorWeight ?? 0.5,
+          embeddingWeight: options.vectorWeight ?? 0.65,
           usingReRank: enableRerank && !!rerankModelData,
           rerankModel: rerankModelData,
           rerankMethod: rerankMethod as any,
