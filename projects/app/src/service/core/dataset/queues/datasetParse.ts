@@ -139,6 +139,26 @@ const runParseQueue = async ({
   incrementQueue();
   const timeout = global.systemEnv.customPdfParse?.timeout || 10;
 
+  // 心跳续租：处理中的 parse 任务定期刷新 lockTime，防止 timeout 误配导致对仍在处理的任务并发重取
+  // （并发处理同一任务会各自持有超大 markdown buffer，可能 OOM）。心跳只刷新 lockTime、不递减 retryCount；
+  // 进程崩溃后心跳停止，lockTime 超过 timeout 后被 cron 重取（retryCount 递减），崩溃恢复保留。
+  const heartbeatInterval = Math.min(Math.max((timeout * 60 * 1000) / 2, 30 * 1000), 5 * 60 * 1000);
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  const stopHeartbeat = () => {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+  };
+  const startHeartbeat = (trainingId: string) => {
+    stopHeartbeat();
+    heartbeatTimer = setInterval(() => {
+      MongoDatasetTraining.updateOne({ _id: trainingId }, { $set: { lockTime: new Date() } }).catch(
+        (error) => logger.warn(`[${queueName}] heartbeat refresh failed`, { trainingId, error })
+      );
+    }, heartbeatInterval);
+  };
+
   try {
     while (true) {
       const startTime = Date.now();
@@ -200,10 +220,13 @@ const runParseQueue = async ({
         await delay(500);
         continue;
       }
+      // 任务已锁定，启动心跳续租，避免处理期间被其他 worker 并发重取
+      startHeartbeat(String(data._id));
       // Check team points and lock(No mistakes will be thrown here)
       // NOTE: findOneAndUpdate has already locked this record. If balance check
       // fails, set retryCount to 0 and record the error so the user sees it.
       if (!(await checkTeamAiPointsAndLock(data.teamId))) {
+        stopHeartbeat();
         await MongoDatasetTraining.updateOne(
           { _id: data._id },
           { $set: { retryCount: 0, errorMsg: getErrText(DatasetErrEnum.insufficientQuota) } }
@@ -220,6 +243,7 @@ const runParseQueue = async ({
       const collection = data.collection;
 
       if (!dataset || !collection) {
+        stopHeartbeat();
         logger.warn(`[${queueName}] task skipped: dataset or collection missing`, {
           datasetId: data.datasetId,
           collectionId: data.collectionId,
@@ -321,6 +345,7 @@ const runParseQueue = async ({
           })();
 
           if (!sourceReadType) {
+            stopHeartbeat();
             logger.warn(`[${queueName}] task skipped: source read type resolved to null`, {
               trainingId: data._id,
               datasetId: data.datasetId,
@@ -551,6 +576,7 @@ const runParseQueue = async ({
 
         // 7. Delete parse task (standalone, no transaction needed)
         await MongoDatasetTraining.deleteOne({ _id: data._id });
+        stopHeartbeat();
 
         // Write parse phase trace on each newly created Data record (batch bulkWrite)
         const createdDataIds = draftResults.map((r) => String(r._id));
@@ -580,6 +606,7 @@ const runParseQueue = async ({
           collectionId: data.collectionId
         });
       } catch (err) {
+        stopHeartbeat();
         if (err === TeamErrEnum.datasetSizeNotEnough) {
           logger.info(`[${queueName}] dataset limit exceeded, locking task`, {
             trainingId: data._id,
@@ -633,6 +660,8 @@ const runParseQueue = async ({
     }
   } catch (error) {
     logger.error(`[${queueName}] loop failed`, { error });
+  } finally {
+    stopHeartbeat();
   }
 
   if (decrementQueue()) {

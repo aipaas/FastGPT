@@ -52,11 +52,15 @@ export function getFileStatus(item: {
   if (!item.statsUpdatedAt) {
     return CollectionStatusEnum.queued;
   }
-  // 只有全部数据都出错时，状态才为 error（errorCount 存在且等于 dataAmount）
+  // 只有全部数据都出错时，状态才为 error。
+  // errorCount >= trainingAmount：所有 training 记录均为终态（retryCount<=0），
+  // 无任何活跃任务仍在处理（覆盖 parse 崩溃前已建成部分 Data 的卡死场景，避免永远"解析中"）。
   if (
     item.errorCount != null &&
     item.errorCount > 0 &&
-    (item.errorCount === item.dataAmount || item.dataAmount === 0)
+    (item.errorCount === item.dataAmount ||
+      item.dataAmount === 0 ||
+      item.errorCount >= item.trainingAmount)
   ) {
     return CollectionStatusEnum.error;
   }
@@ -101,7 +105,6 @@ export async function getErrorCountMap(
           collectionId: {
             $in: collectionIds.map((id) => new Types.ObjectId(id))
           },
-          errorMsg: { $exists: true },
           retryCount: { $lte: 0 }
         }
       },
@@ -139,9 +142,7 @@ function computeCollectionPermissions(
     const roles = rolesByResourceId.get(resourceId) ?? [];
     const tmbRole = roles.find((item) => !!item.tmbId)?.permission;
     const groupAndOrgRole = sumPer(
-      ...roles
-        .filter((item) => !!item.groupId || !!item.orgId)
-        .map((item) => item.permission)
+      ...roles.filter((item) => !!item.groupId || !!item.orgId).map((item) => item.permission)
     );
     return new DatasetPermission({
       role: tmbRole ?? groupAndOrgRole,
@@ -698,9 +699,7 @@ async function handleDataAmountSortOrStatusFilter({
   }
 
   // 无状态筛选时，直接从 collection 字段读取预计算的 stats（无需 $lookup 聚合）
-  const readableMatch = !isTeamOwner
-    ? { ...match, _id: { $in: Array.from(readableIds) } }
-    : match;
+  const readableMatch = !isTeamOwner ? { ...match, _id: { $in: Array.from(readableIds) } } : match;
   const basePipeline: any[] = [{ $match: readableMatch }];
 
   // 排序
@@ -826,9 +825,7 @@ async function handleStatusFilterWithMemoryPagination({
   const datasetIdObj = new Types.ObjectId(datasetId);
 
   // 非所有者先用 _id $in 缩小范围，再内存计算状态
-  const readableMatch = !isTeamOwner
-    ? { ...match, _id: { $in: Array.from(readableIds) } }
-    : match;
+  const readableMatch = !isTeamOwner ? { ...match, _id: { $in: Array.from(readableIds) } } : match;
 
   // 获取所有匹配的 collection
   const allCollections = await MongoDatasetCollection.find(readableMatch, undefined, {
