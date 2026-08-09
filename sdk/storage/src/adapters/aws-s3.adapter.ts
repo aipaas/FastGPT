@@ -44,6 +44,7 @@ import { EmptyObjectError } from '../errors';
 import type { Readable } from 'node:stream';
 import { camelCase, chunk, isNotNil, kebabCase, trim } from 'es-toolkit';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { DEFAULT_PRESIGNED_URL_EXPIRED_SECONDS } from '../constants';
 
 export class AwsS3StorageAdapter implements IStorage {
@@ -63,7 +64,16 @@ export class AwsS3StorageAdapter implements IStorage {
       credentials: options.credentials,
       endpoint: options.endpoint,
       forcePathStyle: options.forcePathStyle,
-      maxAttempts: options.maxRetries
+      maxAttempts: options.maxRetries,
+      requestHandler: new NodeHttpHandler({
+        // S3 客户端默认不设置任何超时，卡住的请求会永久占用连接池 socket，
+        // 50 个占满后所有 S3 请求全部排队（socket usage at capacity）。加上超时兜底，
+        // 让卡住的请求（建连 / 等响应 / 读 body）最终被销毁并归还 socket。
+        connectionTimeout: 10_000, // 建连超时，防止 connect/DNS 阶段卡死占用 socket
+        requestTimeout: 120_000, // 等待响应头超时，防止"发出去没回包"的请求永久占坑
+        socketTimeout: 60_000, // socket 空闲超时，防止响应体读取卡住时占用 socket
+        throwOnRequestTimeout: true // 关键：超时后真正销毁请求释放 socket（默认只告警不释放）
+      })
     });
   }
 
