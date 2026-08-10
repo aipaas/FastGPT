@@ -351,8 +351,11 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                   <Th
                     borderLeftRadius="6px"
                     bgColor="myGray.100"
-                    data-testid="account-team-member-table-th-1"
+                    data-testid="account-team-member-table-th-nickname"
                   >
+                    {t('account_team:nickname')}
+                  </Th>
+                  <Th bgColor="myGray.100" data-testid="account-team-member-table-th-1">
                     {t('account_team:user_name')}
                   </Th>
                   <Th bgColor="myGray.100" data-testid="account-team-member-table-th-2">
@@ -380,7 +383,7 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                     overflow={'unset'}
                     data-testid="account-team-member-table-tr-2"
                   >
-                    <Td data-testid="account-team-member-table-td-1">
+                    <Td data-testid="account-team-member-table-td-nickname">
                       <HStack data-testid="account-team-member-table-hstack-2">
                         <Avatar
                           src={member.avatar}
@@ -408,6 +411,14 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                           )}
                         </Box>
                       </HStack>
+                    </Td>
+                    <Td data-testid="account-team-member-table-td-1">
+                      <Box
+                        className={'textEllipsis'}
+                        data-testid="account-team-member-table-box-username"
+                      >
+                        {member.username || '-'}
+                      </Box>
                     </Td>
                     <Td maxW={'300px'} data-testid="account-team-member-table-td-2">
                       {member.contact || '-'}

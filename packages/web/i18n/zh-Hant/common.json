@@ -1634,7 +1634,7 @@
   "user.team.Leave Team": "離開團隊",
   "user.team.Leave Team Failed": "離開團隊失敗",
   "user.team.Member": "成員",
-  "user.team.Member Name": "成員名稱",
+  "user.team.Member Name": "暱稱",
   "user.team.Over Max Member Tip": "團隊最多 {{max}} 人",
   "user.team.Personal Team": "個人團隊",
   "user.team.Processing invitations": "處理邀請",

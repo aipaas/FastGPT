@@ -1644,7 +1644,7 @@
   "user.team.Leave Team": "离开团队",
   "user.team.Leave Team Failed": "离开团队异常",
   "user.team.Member": "成员",
-  "user.team.Member Name": "成员名",
+  "user.team.Member Name": "昵称",
   "user.team.Over Max Member Tip": "团队最多 {{max}} 人",
   "user.team.Personal Team": "个人团队",
   "user.team.Processing invitations": "处理邀请",
