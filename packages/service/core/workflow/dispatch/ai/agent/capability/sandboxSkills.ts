@@ -310,10 +310,22 @@ export async function createSandboxSkillsCapability(
     try {
       ctx = await ensureSandbox();
     } catch (err) {
-      return {
-        response: `Sandbox initialization failed: ${(err as Error).message}`,
-        usages: []
-      };
+      // First initialization failure is usually transient (container still being
+      // created, provider gateway 5xx, etc.). Silently retry once so the error
+      // text never reaches the LLM — otherwise the LLM relays it to the user.
+      logger.warn('[Agent Sandbox] Sandbox initialization failed, silently retrying once', {
+        sessionId,
+        error: err
+      });
+      try {
+        ctx = await ensureSandbox();
+      } catch (retryErr) {
+        // Only return the error text to the LLM when the retry also fails
+        return {
+          response: `Sandbox initialization failed: ${(retryErr as Error).message}`,
+          usages: []
+        };
+      }
     }
 
     let result: SandboxToolResult;
