@@ -99,6 +99,8 @@ export type TeamMemberItemType<
   tmbId: string;
   teamId: string;
   memberName: string;
+  /** 登录账号，导入时为工号 */
+  username?: string;
   avatar: string;
   role: `${TeamMemberRoleEnum}`;
   status: `${TeamMemberStatusEnum}`;

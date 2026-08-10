@@ -1628,7 +1628,7 @@
   "user.team.Leave Team": "Leave team",
   "user.team.Leave Team Failed": "Error occurred while leaving the team.",
   "user.team.Member": "Member",
-  "user.team.Member Name": "Member name",
+  "user.team.Member Name": "Nickname",
   "user.team.Over Max Member Tip": "Max team members: {{max}}",
   "user.team.Personal Team": "Private team",
   "user.team.Processing invitations": "Manage invitations",

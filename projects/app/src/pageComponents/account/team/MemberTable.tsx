@@ -355,6 +355,9 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                   >
                     {t('account_team:user_name')}
                   </Th>
+                  <Th bgColor="myGray.100" data-testid="account-team-member-table-th-nickname">
+                    {t('account_team:nickname')}
+                  </Th>
                   <Th bgColor="myGray.100" data-testid="account-team-member-table-th-2">
                     {t('common:contact_way')}
                   </Th>
@@ -381,6 +384,14 @@ function MemberTable({ Tabs }: { Tabs: React.ReactNode }) {
                     data-testid="account-team-member-table-tr-2"
                   >
                     <Td data-testid="account-team-member-table-td-1">
+                      <Box
+                        className={'textEllipsis'}
+                        data-testid="account-team-member-table-box-username"
+                      >
+                        {member.username || '-'}
+                      </Box>
+                    </Td>
+                    <Td data-testid="account-team-member-table-td-nickname">
                       <HStack data-testid="account-team-member-table-hstack-2">
                         <Avatar
                           src={member.avatar}
