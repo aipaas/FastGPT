@@ -582,6 +582,7 @@
   "upload_file_exists_filtered": "Duplicate files have been automatically filtered out.",
   "upload_file_extension_type_canSelectCustomFileExtension": "Custom file extension type",
   "upload_file_extension_type_canSelectCustomFileExtension_placeholder": "File extension",
+  "upload_file_extension_type_canSelectCustomFileExtension_tip": "Add a corresponding parsing tool for the defined file types",
   "upload_file_extension_types": "Supported file types",
   "upload_file_extension_type_canSelectAudio": "Audio",
   "upload_file_extension_type_canSelectFile": "Document",

@@ -79,8 +79,11 @@ export const FileTypeSelectorPanel = ({
               isChecked={value.canSelectCustomFileExtension ?? false}
               onChange={(e) => handleTypeChange(type as FileExtensionKeyType, e.target.checked)}
             >
-              <Box color={'myGray.900'} lineHeight={1} mb={2}>
+              <Box color={'myGray.900'} lineHeight={1} mb={1}>
                 {t('app:upload_file_extension_type_canSelectCustomFileExtension')}
+              </Box>
+              <Box mb={2} fontSize={'xs'} color={'myGray.500'} wordBreak={'break-word'} w="full">
+                {t('app:upload_file_extension_type_canSelectCustomFileExtension_tip')}
               </Box>
               <Flex gap={1} alignItems={'center'} flexWrap={'wrap'}>
                 {(value.customFileExtensionList || []).map((ext) => (
@@ -210,3 +213,4 @@ export const FileTypeSelectorPanel = ({
     </VStack>
   );
 };
+
