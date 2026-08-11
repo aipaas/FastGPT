@@ -962,7 +962,20 @@ export class WorkflowQueue {
           try {
             // 特殊处理：assistant 应用选择 llmReply 且检索为空时，不传入 systemPrompt 和 quoteQA
             if (node.flowNodeType === FlowNodeTypeEnum.chatNode) {
-              const enableFallbackReply = this.data.chatConfig?.enableFallbackReply;
+              // enableFallbackReply 无法从 chatConfig 直接读取（chatConfigType schema 未定义该字段，
+              // 保存到 Mongo 时会被 Mongoose strict 模式丢弃）。与 getFaqAnswerMode 保持一致，
+              // 改为从 chatConfig.variables 变量定义（label 匹配）查找 key，再从运行时变量值中读取；
+              // 读取不到时默认使用 useFallbackReply（与模板/前端表单默认值一致）。
+              const enableFallbackReply = (() => {
+                const variableDefinitions = this.data.chatConfig?.variables;
+                if (!variableDefinitions) return 'useFallbackReply';
+
+                const varDef = variableDefinitions.find((v) => v.label === 'enableFallbackReply');
+                if (!varDef) return 'useFallbackReply';
+
+                const value = this.data.variables?.[varDef.key];
+                return value === 'llmReply' ? 'llmReply' : 'useFallbackReply';
+              })();
               const quoteQA = params[NodeInputKeyEnum.aiChatDatasetQuote];
 
               // 判断条件：
