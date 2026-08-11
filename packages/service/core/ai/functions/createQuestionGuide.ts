@@ -39,7 +39,6 @@ export async function createQuestionGuide({
     body: {
       modelId,
       temperature: 0.1,
-      max_tokens: 200,
       messages: concatMessages,
       stream: true
     }
