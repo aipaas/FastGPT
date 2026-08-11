@@ -335,10 +335,10 @@ const runParseQueue = async ({
 
           // Build parse config from dataset settings
           const parseConfig: Record<string, any> = {};
-          if (dataset.keep_header_footer) parseConfig.keep_header_footer = true;
-          if (dataset.keep_appendix) parseConfig.keep_appendix = true;
-          if (dataset.image_analysis) parseConfig.image_analysis = true;
-          if (dataset.chart_analysis) parseConfig.chart_analysis = true;
+          parseConfig.keep_header_footer = dataset.keep_header_footer ?? false;
+          parseConfig.keep_appendix = dataset.keep_appendix ?? true;
+          parseConfig.image_analysis = dataset.image_analysis ?? false;
+          parseConfig.chart_analysis = dataset.chart_analysis ?? false;
 
           logger.info('parseConfig built from dataset', {
             trainingId: data._id,
