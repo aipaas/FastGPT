@@ -4,11 +4,14 @@ import { useToast } from './useToast';
 import { getErrText } from '@fastgpt/global/common/error/utils';
 import {
   useBoolean,
+  useDebounceFn,
   useLockFn,
   useMemoizedFn,
   useScroll,
-  useVirtualList,
-  useThrottleEffect
+  useThrottleEffect,
+  useThrottleFn,
+  useUpdateEffect,
+  useVirtualList
 } from 'ahooks';
 import MyBox from '../components/common/MyBox';
 import { useTranslation } from 'next-i18next';
@@ -192,7 +195,9 @@ export function useScrollPagination<
     disabled = false,
     pollingInterval,
     showNoMore = true,
-    ...props
+    refreshDeps,
+    throttleWait,
+    debounceWait
   }: {
     scrollLoadType?: 'top' | 'bottom';
 
@@ -371,33 +376,52 @@ export function useScrollPagination<
     }
   );
 
-  // Reload data
-  useRequest(
-    async () => {
+  // ===== 列表重新加载（单入口、双路径互斥，避免同一请求被触发两次）=====
+
+  // 1. 挂载时立即加载一次（不走防抖，保证首屏不延迟）
+  useEffect(() => {
+    if (disabled) return;
+    loadData({ init: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 2. params / refreshDeps 变化时，防抖后加载一次（跳过挂载，与上面互斥）
+  const reload = useMemoizedFn(() => loadData({ init: true }));
+  const debouncedReload = useDebounceFn(reload, { wait: debounceWait || 0 });
+  const throttledReload = useThrottleFn(debouncedReload.run, { wait: throttleWait || 0 });
+
+  const paramsKey = useMemo(() => (params ? JSON.stringify(params) : ''), [params]);
+  useUpdateEffect(
+    () => {
       if (disabled) return;
-      // 有轮询间隔且已有数据时，使用静默加载
-      const silent = !!pollingInterval && data.length > 0;
-      loadData({ init: true, silent });
+      if (throttleWait) {
+        throttledReload.run();
+      } else if (debounceWait) {
+        debouncedReload.run();
+      } else {
+        reload();
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     },
-    {
-      manual: false,
-      pollingInterval: pollingInterval,
-      pollingWhenHidden: false,
-      pollingErrorRetryCount: 0,
-      ...props
-    }
+    [paramsKey, ...(refreshDeps || [])]
   );
+
+  // 3. 轮询兜底（当前无调用方使用；静默加载避免数据闪烁）
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  useEffect(() => {
+    if (!pollingInterval) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      loadData({ init: true, silent: dataRef.current.length > 0 });
+    }, pollingInterval);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pollingInterval]);
 
   const refreshList = useMemoizedFn((options?: { silent?: boolean }) => {
     loadData({ init: true, silent: options?.silent });
   });
-
-  // params 变化时自动重新加载（init: true）
-  const paramsKey = useMemo(() => JSON.stringify(params), [params]);
-  useEffect(() => {
-    loadData({ init: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramsKey]);
 
   return {
     ScrollData,
