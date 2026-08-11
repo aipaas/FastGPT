@@ -75,11 +75,13 @@ export const formatFileInput = ({
       .map((url) => {
         try {
           // Check is system upload file
-          if (url.startsWith('/') || (requestOrigin && url.startsWith(requestOrigin))) {
-            //  Remove the origin(Make intranet requests directly)
-            if (requestOrigin && url.startsWith(requestOrigin)) {
-              url = url.replace(requestOrigin, '');
-            }
+          // 仅当 URL 的 origin（含端口）与请求 origin 完全一致时才剥离，让内网直接请求。
+          // 不能用 url.startsWith(requestOrigin) 前缀匹配：预签名 URL 与 FastGPT 共享同一 host
+          // 但端口不同（如 STORAGE_EXTERNAL_ENDPOINT=https://host:39443 vs 浏览器 origin=https://host），
+          // 前缀匹配会误剥离出残缺 URL（如 ":39443/..."），导致后续下载 404。
+          const parsedURL = new URL(url, requestOrigin || 'http://localhost:3000');
+          if (requestOrigin && parsedURL.origin === requestOrigin) {
+            url = url.replace(requestOrigin, '');
           }
 
           return url;

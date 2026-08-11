@@ -18,6 +18,7 @@ import type {
 import axios from 'axios';
 import https from 'https';
 import { serverRequestBaseUrl } from '../../../../../../../common/api/serverRequest';
+import { getLogger, LogCategories } from '../../../../../../../common/logger';
 import path from 'path';
 
 type DispatchResult = {
@@ -25,6 +26,8 @@ type DispatchResult = {
   usages: [];
   files?: Array<{ path: string; content: string }>;
 };
+
+const logger = getLogger(LogCategories.MODULE.AI.AGENT);
 
 /**
  * Read files from sandbox
@@ -205,6 +208,15 @@ export async function dispatchSandboxFetchUserFile(
   }
 
   try {
+    logger.debug('[Agent Sandbox] Fetch user file request', {
+      file_index: params.file_index,
+      name: fileEntry.name,
+      type: fileEntry.type,
+      url: fileEntry.url,
+      baseURL: serverRequestBaseUrl,
+      resolvedPath
+    });
+
     const response = await axios.get(fileEntry.url, {
       baseURL: serverRequestBaseUrl,
       responseType: 'arraybuffer',
@@ -220,6 +232,24 @@ export async function dispatchSandboxFetchUserFile(
       usages: []
     };
   } catch (error) {
+    const axiosError = error as {
+      response?: { status?: number; statusText?: string; data?: any };
+      request?: any;
+      cause?: any;
+    };
+    logger.error('[Agent Sandbox] Failed to fetch user file', {
+      file_index: params.file_index,
+      name: fileEntry.name,
+      type: fileEntry.type,
+      url: fileEntry.url,
+      resolvedPath,
+      status: axiosError?.response?.status,
+      statusText: axiosError?.response?.statusText,
+      responseBody: axiosError?.response?.data,
+      cause: axiosError?.cause?.message,
+      error
+    });
+
     return {
       response: `Failed to fetch user file: ${error instanceof Error ? error.message : String(error)}`,
       usages: []
