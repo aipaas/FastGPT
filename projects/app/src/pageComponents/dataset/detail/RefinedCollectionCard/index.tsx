@@ -885,7 +885,8 @@ const CollectionCard = () => {
                               </MyTooltip>
                             ) : (
                               <MyTooltip
-                                label={t('common:click_drag_tip')}
+                                label={collection.name}
+                                showOnlyWhenOverflow
                                 shouldWrapChildren={false}
                                 data-testid="dataset-detail-refined-collection-card-index-tooltip-3"
                               >
