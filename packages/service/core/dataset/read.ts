@@ -393,6 +393,12 @@ export const rawText2Chunks = async ({
     return parseDatasetBackup2Chunks(rawText, imageIdList).chunks;
   }
 
+  // 空文本不产生任何 chunk（否则会产出 1 条空 Data，training 在 pushDataListToTrainingQueue 中被过滤，
+  // 该 Data 永远不会被 generateVector 消费、永远没有 indexingCompleteTime，列表状态卡在「排队中」）
+  if (!rawText.trim()) {
+    return [];
+  }
+
   // Chunk condition
   // 1. 选择最大值条件，只有超过了最大值(默认为模型的最大值*0.7），才会触发分块
   if (chunkTriggerType === ChunkTriggerConfigTypeEnum.maxSize) {
