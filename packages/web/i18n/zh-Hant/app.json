@@ -559,6 +559,7 @@
   "upload_file_extension_type_canSelectAudio": "音頻",
   "upload_file_extension_type_canSelectCustomFileExtension": "自定義文件擴展類型",
   "upload_file_extension_type_canSelectCustomFileExtension_placeholder": "文件擴展名",
+  "upload_file_extension_type_canSelectCustomFileExtension_tip": "需根據定義的文件類型添加對應解析工具",
   "upload_file_extension_type_canSelectFile": "文檔",
   "upload_file_extension_type_canSelectImg": "圖片",
   "upload_file_extension_type_canSelectVideo": "視頻",
