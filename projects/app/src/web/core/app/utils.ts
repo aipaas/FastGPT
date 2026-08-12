@@ -1461,7 +1461,9 @@ export function getEmbeddingModelSelectList(
   }[],
   datasetVectorModelId: string | undefined
 ): { value: string; label: string }[] {
-  if (!datasetVectorModelId) return [];
+  if (!datasetVectorModelId) {
+    return embeddingModelList.map((item) => ({ value: item.id, label: item.name }));
+  }
   return embeddingModelList
     .filter((item) => {
       if (item.id === datasetVectorModelId) return true;
