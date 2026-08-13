@@ -56,7 +56,7 @@
   "wecom.status.connecting": "Connecting",
   "wecom.status.offline": "Offline",
   "wecom.status.error": "Error",
-  "wecom.refresh_status": "Refresh status",
+  "wecom.refresh_status": "Refresh",
   "dingtalk.bot": "DingTalk bot",
   "dingtalk.bot_desc": "Connect to DingTalk bot via API.",
   "dingtalk.create_modal_title": "Create DingTalk bot",
