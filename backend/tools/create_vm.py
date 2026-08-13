@@ -1,0 +1,1335 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Standalone script to create VM on HCI platform from VMA package.
+
+Usage:
+    python create_vm.py \
+        --hci_ip 10.103.66.180 \
+        --hci_username admin \
+        --hci_password "Admin@123." \
+        --file_path http://example.com/package.vma \
+        --ip 10.103.66.126
+
+Requirements:
+    pip install requests pycryptodome paramiko
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import tempfile
+
+import requests
+import urllib3
+from Crypto.PublicKey import RSA
+from Crypto.Cipher import PKCS1_v1_5
+from binascii import a2b_hex, b2a_hex
+from Crypto.Util.number import bytes_to_long
+
+# Optional SSH support
+try:
+    import paramiko
+    HAS_PARAMIKO = True
+except ImportError:
+    HAS_PARAMIKO = False
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+
+class HCIClient:
+    """HCI REST API Client for VM operations."""
+
+    def __init__(self, cluster_ip, username, password, port=443):
+        self.cluster_ip = cluster_ip
+        self.port = port
+        self.base_url = f"https://{cluster_ip}:{port}"
+        self.username = username
+        self.password = password
+
+        self.session = requests.Session()
+        self.session.verify = False
+
+        # Auth state
+        self.csrf_token = ""
+        self.cookie = ""
+        self.api_version = ""
+
+        # SSH (lazy init)
+        self._ssh = None
+        self._ssh_password = password + "sangfornetwork"
+
+        self._login()
+
+    # ======================== Auth ========================
+
+    def _get_rsa_modulus(self):
+        """Extract RSA public key modulus from HCI login page."""
+        resp = self.session.get(f"{self.base_url}/login", timeout=30, verify=False)
+        match = re.search(
+            r"""RSAModulus\s*:\s*['"]([0-9a-f]{512})['"]""", resp.text, re.I
+        )
+        if not match:
+            raise RuntimeError("Failed to get RSA modulus from login page")
+        return match.group(1)
+
+    def _encrypt_password(self, password, modulus_hex):
+        """Encrypt password using RSA with the given public key modulus."""
+        e = 0x10001
+        n = bytes_to_long(a2b_hex(modulus_hex))
+        key = RSA.construct((n, e))
+        cipher = PKCS1_v1_5.new(key)
+        encrypted = cipher.encrypt(password.encode("utf-8"))
+        return b2a_hex(encrypted).decode("utf-8")
+
+    def _login(self):
+        """Authenticate with HCI and store session credentials."""
+        # 1. Get RSA modulus from login page
+        modulus = self._get_rsa_modulus()
+
+        # 2. Get secret token
+        resp = self.session.get(
+            f"{self.base_url}/vapi/json/access/secret", timeout=30, verify=False
+        )
+        secret = resp.json().get("data", {}).get("secret", "")
+
+        # 3. Encrypt password
+        encrypted_pwd = self._encrypt_password(self.password, modulus)
+
+        # 4. POST login
+        resp = self.session.post(
+            f"{self.base_url}/vapi/extjs/access/ticket",
+            data={
+                "username": self.username,
+                "password": encrypted_pwd,
+                "secret": secret,
+                "hardware": "",
+                "certinfo": "",
+            },
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=30,
+            verify=False,
+        )
+        resp_json = resp.json()
+        if resp_json is None or not isinstance(resp_json, dict):
+            raise RuntimeError(f"Login failed: unexpected response: {resp.text[:300]}")
+        data = resp_json.get("data") or {}
+
+        self.csrf_token = data.get("CSRFPreventionToken", "")
+        self.cookie = resp.headers.get("Set-Cookie", "")
+
+        # 5. Get API version for X-HCI-REQUIRED header (admin only)
+        try:
+            ver = self._api_get("/vapi/extjs/cluster/api_version")
+            if ver:
+                self.api_version = ver.get("api_version", "").replace("_", ".")
+        except Exception:
+            pass
+
+    @property
+    def _auth_headers(self):
+        """Build auth headers for API requests."""
+        h = {
+            "CSRFPreventionToken": self.csrf_token,
+            "Cookie": self.cookie,
+            "Accept-Language": "zh_CN",
+        }
+        if self.api_version:
+            h["X-HCI-REQUIRED"] = self.api_version
+        return h
+
+    # ======================== Generic Request ========================
+
+    def _api_request(self, method, url, json_params=None, data=None,
+                     params=None, headers=None, timeout=(30, 7200), retry=3):
+        """Send authenticated API request to HCI."""
+        full_url = f"{self.base_url}{url}"
+        req_headers = dict(self._auth_headers)
+        if headers:
+            req_headers.update(headers)
+
+        while retry > 0:
+            resp = self.session.request(
+                method, full_url,
+                json=json_params, data=data,
+                headers=req_headers, params=params,
+                verify=False, timeout=timeout,
+            )
+
+            if resp.status_code in (200, 201):
+                try:
+                    result = resp.json()
+                except ValueError:
+                    return resp.text
+
+                code = result.get("code", -1)
+                if code == 401:
+                    self._login()
+                    req_headers = dict(self._auth_headers)
+                    if headers:
+                        req_headers.update(headers)
+                    retry -= 1
+                    continue
+                if code == 0:
+                    return result.get("data")
+                if result.get("success") == 1:
+                    return result.get("data")
+                raise RuntimeError(f"API error: {result.get('message', result)}")
+
+            elif resp.status_code == 401:
+                self._login()
+                req_headers = dict(self._auth_headers)
+                if headers:
+                    req_headers.update(headers)
+                retry -= 1
+                continue
+            else:
+                try:
+                    msg = resp.json().get("message", resp.text)
+                except Exception:
+                    msg = resp.text
+                raise RuntimeError(f"HTTP {resp.status_code}: {msg}")
+
+        raise RuntimeError(f"Request failed after retries: {method} {url}")
+
+    def _api_get(self, url, **kwargs):
+        return self._api_request("GET", url, **kwargs)
+
+    def _api_post(self, url, **kwargs):
+        return self._api_request("POST", url, **kwargs)
+
+    def _api_put(self, url, **kwargs):
+        return self._api_request("PUT", url, **kwargs)
+
+    def _api_delete(self, url, **kwargs):
+        return self._api_request("DELETE", url, **kwargs)
+
+    def _api_post_form(self, url, data=None, **kwargs):
+        """POST with form-encoded data (for HCI VAPI endpoints)."""
+        kwargs.pop("json_params", None)
+        return self._api_request("POST", url, data=data, **kwargs)
+
+    # ======================== Environment Discovery ========================
+
+    def get_online_host_ids(self):
+        """Get list of online host node IDs."""
+        hosts = self._api_get("/vapi/json/cluster/hosts")
+        result = []
+        for h in hosts:
+            if h.get("status") == 1:
+                result.append(h["nodeid"])
+                print(f"    host: {h['nodeid']}")
+        return result
+
+    def get_network_ids(self):
+        """Get available EVS network interface IDs."""
+        resp = self._api_get(
+            "/vapi/extjs/network/v1.0/assembly-line/vm-iface?node_id=cluster"
+        )
+        vm_ifaces = resp.get("vm_links", [])
+        ids = []
+        for iface in vm_ifaces:
+            if (iface.get("type") == "evs"
+                    and iface.get("conn_status") == 1
+                    and len(iface.get("connect", [])) > 0):
+                conn = iface["connect"][0]
+                nid = f"{conn['evs_id']}:{conn['id']}"
+                ids.append(nid)
+                print(f"    network: {nid}")
+        return ids
+
+    def try_get_storage_id(self):
+        """Attempt to auto-discover storage ID via REST API."""
+        for ep in [
+            "/vapi/extjs/cluster/storage",
+            "/vapi/json/cluster/storage",
+            "/hci/vt/api/v1/datastores",
+        ]:
+            try:
+                result = self._api_get(ep)
+                if isinstance(result, list) and len(result) > 0:
+                    sid = result[0].get("id", "")
+                    if sid:
+                        return sid
+                elif isinstance(result, dict):
+                    items = result if "id" in result else result.get("data", [])
+                    if isinstance(items, list) and len(items) > 0:
+                        sid = items[0].get("id", "")
+                        if sid:
+                            return sid
+            except Exception:
+                continue
+        return None
+
+    # ======================== SSH Direct Import ========================
+
+    @property
+    def ssh(self):
+        """Lazy-init SSH connection to HCI backend."""
+        if not HAS_PARAMIKO:
+            raise RuntimeError("paramiko is required for SSH. Run: pip install paramiko")
+        if self._ssh is None:
+            client = paramiko.SSHClient()
+            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            client.connect(
+                self.cluster_ip,
+                port=22,
+                username="root",
+                password=self._ssh_password,
+                timeout=15,
+            )
+            self._ssh = client
+        return self._ssh
+
+    def _ssh_exec(self, cmd, timeout=600):
+        """Execute command via SSH and return stdout."""
+        _, stdout, stderr = self.ssh.exec_command(cmd, timeout=timeout)
+        exit_code = stdout.channel.recv_exit_status()
+        out = stdout.read().decode("utf-8", errors="replace").strip()
+        err = stderr.read().decode("utf-8", errors="replace").strip()
+        if exit_code != 0:
+            raise RuntimeError(f"SSH cmd failed (rc={exit_code}): {err or out}")
+        return out
+
+    def ssh_download_and_upload(self, vma_url, storage_id, host_id, storage_policy=None):
+        """Download VMA via SSH on HCI backend, then upload locally. Returns file_id."""
+        filename = re.sub(
+            r'[%\\/:\?\"<>\|`;&\$\(\) ]', '_',
+            os.path.basename(vma_url.split("?")[0]) or f"image_{int(time.time())}.vma"
+        )
+        remote_path = f"/tmp/{filename}"
+
+        # 1. Download VMA directly on HCI backend
+        print(f"  SSH: downloading VMA on HCI backend ...")
+        print(f"    URL  -> {vma_url}")
+        print(f"    Path -> {remote_path}")
+        self._ssh_exec(f'wget -q --show-progress -O "{remote_path}" "{vma_url}"', timeout=3600)
+
+        # 2. Verify file
+        size_out = self._ssh_exec(f'stat -c "%s" "{remote_path}" 2>/dev/null || echo 0')
+        file_size = int(size_out.strip('"'))
+        print(f"  SSH: download complete ({file_size / (1024*1024):.1f} MB)")
+
+        if file_size == 0:
+            raise RuntimeError("Downloaded VMA file is empty")
+
+        # 3. Upload via local curl on HCI (skip network round-trip)
+        print(f"  SSH: uploading to HCI storage via localhost ...")
+        init_resp = self._api_get("/hci/vt/api/v1/file/uploadinit")
+        task_id = init_resp.get("id")
+
+        upload_params = (
+            f"taskID={task_id}"
+            f"&storageID={storage_id}"
+            f"&fileName={filename}"
+            f"&filePath=/{storage_id}/vm_import/Unpack_{host_id}/{int(time.time()*1000)}/Skyops"
+            f"&fileSize={file_size}"
+            f"&uploadType=VMIMPORT"
+        )
+        if storage_policy:
+            upload_params += f"&storagePolicy={storage_policy}"
+
+        curl_cmd = (
+            f'curl -sS -k -X POST'
+            f'  -H "CSRFPreventionToken: {self.csrf_token}"'
+            f'  -H "Cookie: {self.cookie}"'
+            f'  -H "Accept-Language: zh_CN"'
+            f'  -F "=@{remote_path}"'
+            f'  "https://127.0.0.1:{self.port}/hci/vt/api/v1/file/upload?{upload_params}"'
+        )
+        result_str = self._ssh_exec(curl_cmd, timeout=7200)
+        result = json.loads(result_str)
+
+        # 4. Cleanup remote temp file
+        try:
+            self._ssh_exec(f'rm -f "{remote_path}"')
+            print("  SSH: cleaned up remote temp file.")
+        except Exception:
+            pass
+
+        if result.get("code") == 0:
+            file_id = result.get("data", {}).get("id")
+            print(f"  Upload complete. File ID: {file_id}")
+            return file_id
+        raise RuntimeError(f"SSH upload failed: {result}")
+
+    # ======================== VM Operations ========================
+
+    def upload_image(self, image_path, storage_id, host_id, storage_policy=None):
+        """Upload VMA image file to HCI storage."""
+        filename = re.sub(
+            r'[%\\/:\?\"<>\|`;&\$\(\) ]', '_',
+            os.path.basename(image_path)
+        )
+        file_size = os.path.getsize(image_path)
+        print(f"  Uploading {filename} ({file_size / (1024 * 1024):.1f} MB) ...")
+
+        # Get upload task ID
+        init_resp = self._api_get("/hci/vt/api/v1/file/uploadinit")
+        task_id = init_resp.get("id")
+
+        params = {
+            "taskID": task_id,
+            "storageID": storage_id,
+            "fileName": filename,
+            "filePath": f"/{storage_id}/vm_import/Unpack_{host_id}"
+                        f"/{int(time.time() * 1000)}/Skyops",
+            "fileSize": str(file_size),
+            "uploadType": "VMIMPORT",
+        }
+        if storage_policy:
+            params["storagePolicy"] = storage_policy
+
+        with open(image_path, "rb") as f:
+            resp = self.session.post(
+                f"{self.base_url}/hci/vt/api/v1/file/upload",
+                files={"": (filename, f, "application/octet-stream")},
+                params=params,
+                headers=self._auth_headers,
+                verify=False,
+                timeout=(300, 7200),
+            )
+
+        if resp.status_code in (200, 201):
+            result = resp.json()
+            if result.get("code") == 0:
+                file_id = result.get("data", {}).get("id")
+                print(f"  Upload complete. File ID: {file_id}")
+                return file_id
+            raise RuntimeError(f"Upload API error: {result}")
+        raise RuntimeError(
+            f"Upload HTTP error: {resp.status_code} {resp.text[:500]}"
+        )
+
+    def import_vm(self, host_id, storage_id, file_id, sync=True):
+        """Import VM from uploaded VMA image."""
+        print(f"  Importing VM (file: {file_id}) ...")
+        res = self._api_post(
+            "/hci/vt/api/v1/vms/actions/import",
+            json_params={
+                "hostID": host_id,
+                "datastoreID": storage_id,
+                "fileID": file_id,
+            },
+        )
+        task_id = res.get("taskID")
+        vm_id = None
+        if task_id:
+            if sync:
+                print(f"  Waiting for import task {task_id} ...")
+                self.wait_task(task_id, timeout=7200, poll_interval=20)
+            vm_id = self._vm_id_from_upid(task_id)
+        print(f"  VM imported. VM ID: {vm_id}")
+        return vm_id, task_id
+
+    @staticmethod
+    def _vm_id_from_upid(upid):
+        """Extract VM ID from UPID string."""
+        m = re.search(
+            r"^UPID:(.+):(.+):(.+):(.+):(.+):(\w*):(.+):$"
+            r"|^(host-[0-9a-z]{12}):(.+):(.+):(.+)$",
+            upid,
+        )
+        if m:
+            return m.group(6)
+        raise RuntimeError(f"Cannot extract VM ID from UPID: {upid}")
+
+    def wait_task(self, task_id, timeout=600, poll_interval=20):
+        """Poll task progress until 100% or timeout."""
+        start = time.time()
+        time.sleep(10)
+        while True:
+            elapsed = time.time() - start
+            if elapsed > timeout:
+                raise RuntimeError(f"Task {task_id} timed out ({timeout}s)")
+            try:
+                data = self._api_get(
+                    f"/vapi/json/log/process?upid={task_id}&noerr=1"
+                )
+                progress = data.get("process", 0)
+                # Some HCI versions use -1 or 100 for completed tasks
+                # Also check status/endtime for completion
+                status = data.get("status", "")
+                endtime = data.get("endtime", "")
+
+                if progress == 100 or progress < 0 or status == "completed" or endtime:
+                    print(f"    Task {task_id}: done (progress={progress}, status={status})")
+                    time.sleep(3)
+                    return
+                print(f"    Task {task_id}: {progress}%")
+            except Exception as e:
+                print(f"    Task check error: {e}")
+            time.sleep(poll_interval)
+
+    def set_vm_cpu_memory(self, vm_id, cpu, memory_gb):
+        """Set VM CPU and memory configuration via Perl API."""
+        print(f"  Setting CPU={cpu}, Memory={memory_gb}GB ...")
+        import requests as _req
+        config = self._api_get(f"/vapi/json/cluster/vm/{vm_id}/config")
+        url = f"{self.base_url}/vapi/json/cluster/vm/{vm_id}/edit"
+        headers = {"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie}
+        data = {
+            "vmid": vm_id,
+            "name": config["name"],
+            "memory": memory_gb * 1024,
+            "cores": 1,
+            "sockets": cpu,
+            "cpu": config.get("cpu", "core2duo"),
+            "host": config.get("host", "cluster"),
+            "cfgstorage": config.get("cfgstorage"),
+        }
+        if config.get("ostype"):
+            data["ostype"] = config["ostype"]
+        # Preserve existing disk and NIC config
+        for k, v in config.items():
+            if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
+                data[k] = v
+        resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
+        if not resp.ok:
+            print(f"  Warning: CPU/memory set failed: HTTP {resp.status_code}")
+            return
+        result = resp.json()
+        task_id = result.get("data") if result.get("success") else None
+        if task_id:
+            self.wait_task(task_id, timeout=300)
+        print("  CPU/Memory configured.")
+
+    def configure_vm(self, vm_id, network_id, cpu, memory_gb, ostype="l2664", nic_index=0, vm_name=None):
+        """Configure VM in a single Perl API call: ostype, NIC, CPU, memory, and optionally rename."""
+        parts = network_id.split(":")
+        if len(parts) < 2:
+            raise RuntimeError(f"Invalid network_id format: {network_id}")
+        evs_node_id = parts[0]
+        vlan_group_id = parts[1]
+
+        import requests as _req
+        config = self._api_get(f"/vapi/json/cluster/vm/{vm_id}/config")
+        url = f"{self.base_url}/vapi/json/cluster/vm/{vm_id}/edit"
+        headers = {"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie}
+
+        # Use provided name or keep original
+        name = vm_name if vm_name else config["name"]
+        data = {
+            "vmid": vm_id,
+            "name": name,
+            "memory": memory_gb * 1024,
+            "cores": 1,
+            "sockets": cpu,
+            "cpu": config.get("cpu", "core2duo"),
+            "host": config.get("host", "cluster"),
+            "cfgstorage": config.get("cfgstorage"),
+            "ostype": ostype,
+        }
+        # Preserve existing disks; replace target NIC
+        for k, v in config.items():
+            if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
+                if k != f"net{nic_index}":
+                    data[k] = v
+        data[f"net{nic_index}"] = f"virtio,peer_device_type=evs,peer_device_id={evs_node_id},peer_vlan_group_id={vlan_group_id}"
+
+        resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
+        if not resp.ok:
+            raise RuntimeError(f"VM configure failed: HTTP {resp.status_code}: {resp.text[:200]}")
+        result = resp.json()
+        task_id = result.get("data") if result.get("success") else None
+        if task_id:
+            self.wait_task(task_id, timeout=300)
+        print(f"  OS type={ostype}, NIC {nic_index}, CPU={cpu}, Memory={memory_gb}GB, Name={name} configured.")
+
+
+    def set_vm_ostype(self, vm_id, ostype="l2664"):
+        """Set VM OS type via Perl API."""
+        print(f"  Setting OS type to {ostype} ...")
+        import requests as _req
+        config = self._api_get(f"/vapi/json/cluster/vm/{vm_id}/config")
+        url = f"{self.base_url}/vapi/json/cluster/vm/{vm_id}/edit"
+        headers = {"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie}
+        data = {
+            "vmid": vm_id,
+            "name": config["name"],
+            "memory": config["memory"],
+            "cores": config.get("cores", 1),
+            "sockets": config.get("sockets", 1),
+            "cpu": config.get("cpu", "core2duo"),
+            "host": config.get("host", "cluster"),
+            "cfgstorage": config.get("cfgstorage"),
+            "ostype": ostype,
+        }
+        # Preserve existing disk and NIC config
+        for k, v in config.items():
+            if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
+                data[k] = v
+        resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
+        if not resp.ok:
+            print(f"  Warning: OS type set failed: HTTP {resp.status_code}")
+            return
+        result = resp.json()
+        task_id = result.get("data") if result.get("success") else None
+        if task_id:
+            self.wait_task(task_id, timeout=300)
+        print("  OS type configured.")
+
+    def start_vm(self, vm_id):
+        """Start VM (skip if already running)."""
+        try:
+            info = self._api_get(f"/hci/vt/api/v1/vms/{vm_id}")
+            if info.get("powerState") == "POWERED_ON":
+                print(f"  VM {vm_id} is already running.")
+                return
+        except Exception:
+            pass
+
+        print(f"  Starting VM {vm_id} ...")
+        self._api_post(
+            f"/hci/vt/api/v1/vms/{vm_id}/actions/start",
+            json_params={"id": vm_id},
+        )
+        # Start VM task uses different progress tracking, poll powerState instead
+        print("  Waiting for VM to power on ...")
+        start_time = time.time()
+        while time.time() - start_time < 600:
+            time.sleep(15)
+            try:
+                info = self._api_get(f"/hci/vt/api/v1/vms/{vm_id}")
+                state = info.get("powerState", "")
+                if state == "POWERED_ON":
+                    print(f"  VM {vm_id} started successfully.")
+                    return
+            except Exception:
+                pass
+        print(f"  Warning: VM {vm_id} start timed out, check manually.")
+
+    def start_vm_async(self, vm_id):
+        """Trigger VM start without waiting (caller handles timing via retries)."""
+        try:
+            info = self._api_get(f"/hci/vt/api/v1/vms/{vm_id}")
+            if info.get("powerState") == "POWERED_ON":
+                print(f"  VM {vm_id} is already running.")
+                return
+        except Exception:
+            pass
+        print(f"  Starting VM {vm_id} ...")
+        self._api_post(
+            f"/hci/vt/api/v1/vms/{vm_id}/actions/start",
+            json_params={"id": vm_id},
+        )
+
+    def stop_vm(self, vm_id):
+        """Hard stop a VM."""
+        self._api_post(
+            f"/hci/vt/api/v1/vms/{vm_id}/actions/stop",
+            json_params={"id": vm_id, "kill": "HARD"},
+        )
+
+    def delete_vm(self, vm_id):
+        """Delete a VM."""
+        self._api_delete(f"/hci/vt/api/v1/vms/{vm_id}")
+
+    # ======================== Disk Configuration ========================
+
+    def add_vm_disks(self, vm_id, disk_sizes_gb, storage_id=None):
+        """
+        Add additional disks to a VM.
+
+        NOTE: The VM must be STOPPED before adding disks.
+        Disk hot-plug is not supported on all HCI versions.
+
+        Args:
+            vm_id: VM ID
+            disk_sizes_gb: List of disk sizes in GB, e.g., [50, 100, 300]
+            storage_id: Storage ID (uses VM's default storage if not provided)
+
+        Returns:
+            List of disk slots that were configured
+        """
+        if not disk_sizes_gb:
+            return []
+
+        print(f"  Adding {len(disk_sizes_gb)} disk(s): {disk_sizes_gb} GB each...")
+
+        # Get current VM config
+        config = self._api_get(f"/vapi/json/cluster/vm/{vm_id}/config")
+        if not storage_id:
+            storage_id = config.get("cfgstorage")
+
+        if not storage_id:
+            raise RuntimeError("Cannot determine storage_id for disk creation")
+
+        # Find available disk slots (ide0=boot, ide2=cdrom, use ide1/ide3/ide4/ide5...)
+        used_slots = set()
+        for key in config.keys():
+            if key.startswith(("ide", "scsi", "virtio", "sata")):
+                used_slots.add(key)
+
+        available_slots = []
+        for prefix in ["ide1", "ide3", "ide4", "ide5", "ide6", "ide7"]:
+            if prefix not in used_slots:
+                available_slots.append(prefix)
+
+        if len(available_slots) < len(disk_sizes_gb):
+            raise RuntimeError(
+                f"Not enough disk slots. Need {len(disk_sizes_gb)}, have {len(available_slots)}"
+            )
+
+        import requests as _req
+        url = f"{self.base_url}/vapi/json/cluster/vm/{vm_id}/edit"
+        headers = {
+            "CSRFPreventionToken": self.csrf_token,
+            "Cookie": self.cookie,
+        }
+        data = {
+            "vmid": vm_id,
+            "name": config["name"],
+            "memory": config["memory"],
+            "cores": config.get("cores", 1),
+            "sockets": config.get("sockets", 1),
+            "cpu": config.get("cpu", "core2duo"),
+            "host": config.get("host", "cluster"),
+            "cfgstorage": storage_id,
+        }
+        if config.get("ostype"):
+            data["ostype"] = config["ostype"]
+        # Preserve ALL existing disk and NIC config to avoid overwriting them
+        for k, v in config.items():
+            if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
+                data[k] = v
+
+        # Queue all new disks in a single PUT call
+        new_slots = []
+        for i, size_gb in enumerate(disk_sizes_gb):
+            slot = available_slots[i]
+            print(f"    Queuing {slot}: {size_gb}GB")
+            data[slot] = f"{storage_id}:{size_gb}"
+            new_slots.append(slot)
+
+        resp = _req.put(url, headers=headers, data=data, verify=False, timeout=180)
+        if not resp.ok:
+            raise RuntimeError(f"Failed to add disks: HTTP {resp.status_code}: {resp.text[:200]}")
+
+        result = resp.json()
+        task_id = result.get("data") if result.get("success") else None
+        if task_id:
+            print(f"    Task {task_id}")
+            self.wait_task(task_id, timeout=300)
+
+        # Verify all disks were added
+        time.sleep(3)
+        new_config = self._api_get(f"/vapi/json/cluster/vm/{vm_id}/config")
+        configured_slots = []
+        for slot in new_slots:
+            if new_config.get(slot):
+                print(f"    {slot} added successfully")
+                configured_slots.append(slot)
+            else:
+                print(f"    WARNING: {slot} not found in config after add")
+
+        return configured_slots
+
+    # ======================== IP Configuration ========================
+
+    def set_vm_ip(self, vm_id, ip_address, netmask="255.255.255.0", gateway=None,
+                  nic_index=0, dns=None):
+        """
+        Configure VM IP address via HCI REST API (edit network adapter).
+
+        Args:
+            vm_id: VM ID
+            ip_address: IP address to configure
+            netmask: Subnet mask (default: 255.255.255.0)
+            gateway: Gateway IP (optional)
+            nic_index: Network interface index (default: 0)
+            dns: DNS server IP (optional)
+
+        Returns:
+            API response
+        """
+        prefix = self._netmask_to_prefix(netmask)
+        print(f"  Configuring IP {ip_address}/{prefix} on NIC {nic_index}...")
+
+        # Strategy: connect NIC first (sets connect=on in VTP), then set IP via hci API
+        import requests as _req
+
+        adapter_id = f"{vm_id}:net{nic_index}"
+
+        # Step 1: Ensure NIC is connected via Perl edit API (connect=off -> connect=on)
+        config = self._api_get(f"/vapi/json/cluster/vm/{vm_id}/config")
+        net_key = f"net{nic_index}"
+        net_config = str(config.get(net_key, ""))
+        if not net_config or net_config == "None":
+            print(f"  WARNING: NIC {nic_index} not found in VM config, skipping IP config")
+            return None
+
+        if "connect=off" in net_config:
+            new_net = net_config.replace("connect=off", "connect=on")
+            url = f"{self.base_url}/vapi/json/cluster/vm/{vm_id}/edit"
+            headers = {"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie}
+            data = {
+                "vmid": vm_id,
+                "name": config["name"],
+                "memory": config["memory"],
+                "cores": config.get("cores", 1),
+                "sockets": config.get("sockets", 1),
+                "cpu": config.get("cpu", "core2duo"),
+                "host": config.get("host", "cluster"),
+                "cfgstorage": config.get("cfgstorage"),
+                net_key: new_net,
+            }
+            if config.get("ostype"):
+                data["ostype"] = config["ostype"]
+            for k, v in config.items():
+                if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
+                    if k != net_key:
+                        data[k] = v
+            resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
+            if resp.ok and resp.json().get("success") and resp.json().get("data"):
+                self.wait_task(resp.json()["data"], timeout=120)
+            time.sleep(3)
+
+        # Step 2: Set IP via hci API (works only when NIC is connected)
+        ipv4 = {"address": ip_address, "prefixLength": prefix}
+        if gateway:
+            ipv4["gateway"] = gateway
+        if dns:
+            ipv4["dns"] = [dns]
+
+        try:
+            resp = _req.put(
+                f"{self.base_url}/hci/vt/api/v1/vmnetworkadapters/{adapter_id}",
+                headers={"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie},
+                json={"id": adapter_id, "ipv4": ipv4},
+                verify=False, timeout=60,
+            )
+            print(f"  IP set HTTP {resp.status_code}: {resp.text[:300]}")
+            if resp.status_code == 404:
+                raise RuntimeError(f"NIC adapter {adapter_id} not found (VM may not be running)")
+            r = resp.json()
+            if r.get("code", 0) != 0:
+                raise RuntimeError(f"IP set failed: {r.get('message', r)}")
+            task_id = r.get("data", {}).get("taskID") if isinstance(r.get("data"), dict) else None
+            if task_id:
+                print(f"  Waiting for IP task {task_id} ...")
+                self.wait_task(task_id, timeout=300)
+            print(f"  IP configured: {ip_address}/{prefix}")
+            return r
+        except Exception as e:
+            raise RuntimeError(str(e))
+
+    @staticmethod
+    def _netmask_to_prefix(netmask):
+        """Convert netmask to prefix length (e.g., 255.255.255.0 -> 24)"""
+        try:
+            return sum(bin(int(x)).count('1') for x in netmask.split('.'))
+        except Exception:
+            return 24  # Default to /24
+
+    # ======================== VM Group Operations ========================
+
+    def list_vm_groups(self):
+        """List all VM groups. Returns list of group dicts."""
+        try:
+            result = self._api_get("/hci/vt/api/v1/vmgroups")
+            if isinstance(result, list):
+                return result
+        except Exception:
+            pass
+        return []
+
+    def find_group_by_name(self, name):
+        """Find a VM group by name. Returns group_id or None."""
+        groups = self.list_vm_groups()
+        print(f"  Available groups: {groups}")
+        for g in groups:
+            if g.get("name") == name:
+                # Try multiple possible id field names
+                gid = g.get("id") or g.get("dirId") or g.get("dir_id") or g.get("groupId") or g.get("group_id")
+                if gid:
+                    return str(gid)
+        return None
+
+    def create_group(self, name, parent_dir=None):
+        """Create a new VM group. Returns group_id."""
+        print(f"  Creating group '{name}' ...")
+        data = {
+            "name": name,
+            "is_async": 0,
+        }
+        if parent_dir:
+            data["parent_dir"] = parent_dir
+
+        group_id = self._api_post_form(
+            "/vapi/extjs/cluster/add_group",
+            data=data,
+        )
+        print(f"  Group created: {group_id}")
+        return group_id
+
+    def get_vm_group(self, vm_id):
+        """Get current group ID of a VM. Returns group_id or None."""
+        try:
+            config = self._api_get(f"/vapi/json/cluster/vm/{vm_id}/config")
+            return config.get("dir_id") or config.get("dirId") or config.get("group_id")
+        except Exception:
+            return None
+
+    def move_vm_to_group(self, vm_id, group_id):
+        """Move a VM to the specified group."""
+        current_group = self.get_vm_group(vm_id)
+        if current_group and str(current_group) == str(group_id):
+            print(f"  VM {vm_id} is already in group {group_id}, skipping move.")
+            return
+
+        print(f"  Moving VM {vm_id} to group {group_id} ...")
+        import requests as _req
+        url = f"{self.base_url}/vapi/extjs/cluster/move_vms_to_group"
+        headers = {"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie}
+        resp = _req.post(url, headers=headers, data={"vms": vm_id, "target_dir": group_id}, verify=False, timeout=60)
+        print(f"  Move to group: HTTP {resp.status_code}")
+        try:
+            r = resp.json()
+            print(f"  Move to group response: {r}")
+            if not (r.get("success") or r.get("code") == 0):
+                raise RuntimeError(f"Move to group failed: {r.get('message', r)}")
+        except Exception:
+            if not resp.ok:
+                raise RuntimeError(f"Move to group HTTP error {resp.status_code}: {resp.text[:300]}")
+            raise
+        print(f"  VM moved to group {group_id}.")
+
+    def get_or_create_group(self, group_id=None, group_name=None, parent_dir=None):
+        """Get group_id by ID or name, creating if needed.
+
+        Args:
+            group_id: Direct group ID.
+            group_name: Group name to find or create.
+            parent_dir: Parent directory for new group creation.
+
+        Returns:
+            group_id string, or None if no group specified.
+        """
+        if group_id:
+            return group_id
+        if not group_name:
+            return None
+        # Try to find existing group by name
+        existing = self.find_group_by_name(group_name)
+        if existing:
+            print(f"  Found existing group '{group_name}': {existing}")
+            return existing
+        # Create new group
+        return self.create_group(group_name, parent_dir)
+
+
+# ======================== Download Helper ========================
+
+def download_file(url, local_path):
+    """Download file from URL with progress display."""
+    print(f"  Downloading: {url}")
+    resp = requests.get(url, stream=True, verify=False, timeout=600)
+    resp.raise_for_status()
+    total = int(resp.headers.get("content-length", 0))
+    downloaded = 0
+    with open(local_path, "wb") as f:
+        for chunk in resp.iter_content(chunk_size=8 * 1024 * 1024):
+            f.write(chunk)
+            downloaded += len(chunk)
+            if total:
+                pct = downloaded / total * 100
+                mb_done = downloaded / (1024 * 1024)
+                mb_total = total / (1024 * 1024)
+                print(
+                    f"\r  Progress: {pct:.1f}% "
+                    f"({mb_done:.0f}/{mb_total:.0f} MB)",
+                    end="",
+                )
+    print()
+    return local_path
+
+
+def _local_download_and_upload(client, file_path, storage_id, host_id, storage_policy):
+    """Download VMA locally (if URL) then upload to HCI. Returns file_id."""
+    cleanup_file = None
+    if file_path.startswith(("http://", "https://")):
+        temp_dir = tempfile.mkdtemp(prefix="vma_download_", dir="/var/tmp")
+        url_name = (
+            os.path.basename(file_path.split("?")[0])
+            or f"image_{int(time.time())}.vma"
+        )
+        local_path = os.path.join(temp_dir, url_name)
+        download_file(file_path, local_path)
+        image_path = local_path
+        cleanup_file = temp_dir
+    else:
+        image_path = file_path
+        if not os.path.isfile(image_path):
+            raise FileNotFoundError(f"VMA file not found: {image_path}")
+
+    print(f"  => File: {image_path}")
+    file_id = client.upload_image(image_path, storage_id, host_id, storage_policy)
+
+    # Cleanup local download
+    if cleanup_file:
+        import shutil
+        try:
+            shutil.rmtree(cleanup_file, ignore_errors=True)
+            print(f"  Cleaned up temp: {cleanup_file}")
+        except Exception:
+            pass
+
+    print("  Waiting for file to settle (30s) ...")
+    time.sleep(30)
+    return file_id
+
+
+# ======================== Main Workflow ========================
+
+def create_vm(params):
+    """
+    Create a VM on HCI from a VMA package.
+
+    Required params:
+        hci_ip, hci_username, hci_password, file_path
+    Optional params:
+        ip, cpu (12), mem_gb (24), storage_id, host_id,
+        network_id, storage_policy, group_id, group_name, parent_dir,
+        disks (list of disk sizes in GB), netmask, gateway, dns
+    """
+    hci_ip = params["hci_ip"]
+    hci_username = params["hci_username"]
+    hci_password = params["hci_password"]
+    file_path = params["file_path"]
+    vm_ip = params.get("ip")
+    cpu = params.get("cpu", 12)
+    mem_gb = params.get("mem_gb", 24)
+    storage_id = params.get("storage_id")
+    host_id = params.get("host_id")
+    network_id = params.get("network_id")
+    storage_policy = params.get("storage_policy")
+    group_id = params.get("group_id")
+    group_name = params.get("group_name")
+    parent_dir = params.get("parent_dir")
+
+    # Disk configuration
+    disks = params.get("disks", [])  # List of disk sizes in GB
+    netmask = params.get("netmask", "255.255.255.0")
+    gateway = params.get("gateway")
+
+    total_steps = 7 if (group_id or group_name) else 6
+    if disks:
+        total_steps += 1  # Add step for disk configuration
+    if vm_ip:
+        total_steps += 1  # Add step for IP configuration + connectivity
+        total_steps += 1  # Add step for post-boot image pull + deployment
+
+    print("=" * 60)
+    print("  HCI VM Creation Tool")
+    print("=" * 60)
+
+    # Step 1: Login
+    print(f"\n[1/{total_steps}] Logging in to HCI ...")
+    client = HCIClient(hci_ip, hci_username, hci_password)
+    print("  Login successful.")
+
+    # Step 2: Discover environment
+    print(f"\n[2/{total_steps}] Discovering environment ...")
+    if not host_id:
+        host_ids = client.get_online_host_ids()
+        if not host_ids:
+            raise RuntimeError("No online hosts found on HCI")
+        host_id = host_ids[0]
+    print(f"  => Host ID: {host_id}")
+
+    if not storage_id:
+        storage_id = client.try_get_storage_id()
+        if not storage_id:
+            raise RuntimeError(
+                "Cannot auto-discover storage_id. "
+                "Please provide --storage_id parameter. "
+                "You can find it in HCI web console under Storage management."
+            )
+    print(f"  => Storage ID: {storage_id}")
+
+    if not network_id:
+        network_ids = client.get_network_ids()
+        if not network_ids:
+            raise RuntimeError("No available network interfaces found")
+        network_id = network_ids[0]
+    print(f"  => Network ID: {network_id}")
+
+    # Step 3: Download & Upload VMA
+    is_url = file_path.startswith(("http://", "https://"))
+    if is_url and HAS_PARAMIKO:
+        # SSH direct: download on HCI backend, upload locally on HCI
+        print(f"\n[3/{total_steps}] Downloading VMA via SSH on HCI backend ...")
+        try:
+            file_id = client.ssh_download_and_upload(
+                file_path, storage_id, host_id, storage_policy
+            )
+            print("  Waiting for file to settle (30s) ...")
+            time.sleep(30)
+        except Exception as e:
+            print(f"  SSH direct failed: {e}")
+            print("  Falling back to local download + upload ...")
+            file_id = _local_download_and_upload(
+                client, file_path, storage_id, host_id, storage_policy
+            )
+    else:
+        # Fallback: local download + upload
+        label = "Downloading & uploading VMA" if is_url else "Uploading VMA"
+        print(f"\n[3/{total_steps}] {label} ...")
+        file_id = _local_download_and_upload(
+            client, file_path, storage_id, host_id, storage_policy
+        )
+
+    # Step 4: Import VM
+    print(f"\n[4/{total_steps}] Importing VM from VMA ...")
+    vm_id, _ = client.import_vm(host_id, storage_id, file_id)
+    if not vm_id:
+        raise RuntimeError("Failed to get VM ID after import")
+
+    # Step 5: Configure VM (ostype + NIC + CPU/Memory in one Perl API call)
+    print(f"\n[5/{total_steps}] Configuring VM ...")
+    # Generate unique VM name with timestamp to avoid conflicts
+    ts = time.strftime("%m%d%H%M%S")
+    vm_name = params.get("vm_name") or f"platform-pack_{ts}"
+    try:
+        client.configure_vm(vm_id, network_id, cpu, mem_gb, vm_name=vm_name)
+    except Exception as e:
+        print(f"  Warning: VM configuration failed: {e}")
+
+    current_step = 6
+
+    # Step 6: Add disks (if specified, VM must be stopped)
+    if disks:
+        print(f"\n[{current_step}/{total_steps}] Adding disks {disks} GB ...")
+        # Stop VM before adding disks (required for disk hot-plug)
+        print("  Stopping VM for disk configuration...")
+        try:
+            client.stop_vm(vm_id)
+            time.sleep(10)  # Wait for VM to stop
+        except Exception as e:
+            print(f"  Warning: Stop VM failed: {e}")
+
+        try:
+            configured = client.add_vm_disks(vm_id, disks, storage_id)
+            print(f"  Configured disks: {configured}")
+        except Exception as e:
+            print(f"  Warning: Disk configuration failed: {e}")
+            print("  You may need to add disks manually via HCI web console")
+        current_step += 1
+
+    # Step 7: Move to group (if specified)
+    if group_id or group_name:
+        print(f"\n[{current_step}/{total_steps}] Setting VM group ...")
+        try:
+            resolved_group = client.get_or_create_group(group_id, group_name, parent_dir)
+            if resolved_group:
+                client.move_vm_to_group(vm_id, resolved_group)
+            else:
+                print("  No group specified, skipping.")
+        except Exception as e:
+            print(f"  Warning: Group assignment failed: {e} (VM created, configure group manually)")
+        current_step += 1
+
+    # Start VM (fire and forget - no waiting, IP config + connectivity check handle timing)
+    print(f"\n[{current_step}/{total_steps}] Starting VM ...")
+    client.start_vm_async(vm_id)
+    current_step += 1
+
+    # Configure IP then verify connectivity - retry handles VM boot timing
+    dns = params.get("dns")
+    vm_password = params.get("vm_password", "adminsangfornetwork")
+    vm_ssh_port = params.get("vm_ssh_port", 22345)
+    if vm_ip:
+        print(f"\n[{current_step}/{total_steps}] Configuring IP and verifying connectivity ...")
+        ip_ok = False
+        reachable = False
+        # Up to 20 attempts x 30s = 10 min total
+        for attempt in range(1, 21):
+            # Try to set IP if not yet succeeded
+            if not ip_ok:
+                try:
+                    client.set_vm_ip(vm_id, vm_ip, netmask, gateway, nic_index=0, dns=dns)
+                    ip_ok = True
+                    print(f"  IP configured: {vm_ip}")
+                except Exception as e:
+                    print(f"  IP config attempt {attempt}: {e}")
+
+            # Check connectivity via SSH
+            try:
+                import paramiko as _pm
+                _c = _pm.SSHClient()
+                _c.set_missing_host_key_policy(_pm.AutoAddPolicy())
+                _c.connect(vm_ip, port=vm_ssh_port, username="root", password=vm_password, timeout=10)
+                _c.close()
+                reachable = True
+                print(f"  => VM SSH reachable at {vm_ip}:{vm_ssh_port} (attempt {attempt})")
+                break
+            except Exception:
+                pass
+
+            if attempt < 20:
+                print(f"  Waiting for VM to boot ... ({attempt}/20)")
+                time.sleep(30)
+
+        if not ip_ok:
+            print(f"  Warning: IP configuration failed, configure manually in VM")
+        if not reachable:
+            print(f"  Warning: {vm_ip}:{vm_ssh_port} not reachable after 10 min (VM may still be booting)")
+        current_step += 1
+
+    # Post-boot: pull images and run deployment script via SSH into VM
+    if vm_ip and reachable:
+        print(f"\n[{current_step}/{total_steps}] Pulling images and running deployment ...")
+        try:
+            import paramiko as _pm
+            vm_ssh = _pm.SSHClient()
+            vm_ssh.set_missing_host_key_policy(_pm.AutoAddPolicy())
+            vm_ssh.connect(vm_ip, port=vm_ssh_port, username="root", password=vm_password, timeout=30)
+
+            def _exec(cmd, timeout=300):
+                print(f"  $ {cmd}")
+                _, stdout, stderr = vm_ssh.exec_command(cmd, timeout=timeout)
+                rc = stdout.channel.recv_exit_status()
+                out = stdout.read().decode("utf-8", errors="replace").strip()
+                err = stderr.read().decode("utf-8", errors="replace").strip()
+                if out:
+                    print(f"    {out[:500]}")
+                if err:
+                    print(f"    stderr: {err[:200]}")
+                return rc, out
+
+            # Pull and tag mongo image
+            rc, _ = _exec("nerdctl -n k8s.io pull mirrors.sangfor.com/mongo:4.4.30", timeout=300)
+            if rc != 0:
+                print(f"  Warning: mongo pull failed (rc={rc}), continuing...")
+            _exec("nerdctl -n k8s.io tag mirrors.sangfor.com/mongo:4.4.30 mongo:4.4.30", timeout=60)
+
+            # Run deployment script in background
+            _exec("nohup /sf/deployment/init_k8s_cluster.sh --mode install > /sf/log/today/init_k8s_cluster_nohup.log 2>&1 &", timeout=30)
+            print(f"  Deployment script started. Log: /sf/log/today/init_k8s_cluster_nohup.log")
+
+            vm_ssh.close()
+        except Exception as e:
+            print(f"  Warning: Post-boot setup failed: {e}")
+        current_step += 1
+
+    # Summary
+    print("\n" + "=" * 60)
+    print("  VM created successfully!")
+    print(f"  VM ID:      {vm_id}")
+    print(f"  Host:       {host_id}")
+    print(f"  CPU:        {cpu} cores")
+    print(f"  Memory:     {mem_gb} GB")
+    print(f"  Network:    {network_id}")
+    if disks:
+        print(f"  Disks:      {disks} GB (additional)")
+    if vm_ip:
+        print(f"  Target IP:  {vm_ip}")
+    if group_id or group_name:
+        print(f"  Group:      {resolved_group}")
+    print("=" * 60)
+
+    return {"vm_id": vm_id, "status": "success"}
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Create VM on HCI platform from VMA package",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  # With VMA URL:
+  python create_vm.py \
+    --hci_ip 10.109.96.120 \
+    --hci_username admin \
+    --hci_password "Test@123" \
+    --file_path "http://10.72.10.203/products/platform-pack/aipaas-develop-1.2.0/x86_64-20260401020035900-2146ab50-c1170b53/platform-pack2.1.0_X86(20260401024747).vma" \
+    --ip 10.109.96.138 \
+    --netmask 255.255.224.0 \
+    --gateway 10.109.96.1 \
+    --group_name "胡龙丰" 2>&1
+        """,
+    )
+
+    # Required
+    parser.add_argument("--hci_ip", required=True,
+                        help="HCI cluster IP address")
+    parser.add_argument("--hci_username", required=True,
+                        help="HCI username")
+    parser.add_argument("--hci_password", required=True,
+                        help="HCI password")
+    parser.add_argument("--file_path", required=True,
+                        help="VMA file path or download URL")
+
+    # Optional with defaults
+    parser.add_argument("--ip", default=None,
+                        help="Target VM IP address")
+    parser.add_argument("--cpu", type=int, default=12,
+                        help="CPU cores (default: 12)")
+    parser.add_argument("--mem_gb", type=int, default=24,
+                        help="Memory in GB (default: 24)")
+
+    # Disk configuration
+    parser.add_argument("--disks", type=str, default="50,100,300",
+                        help="Additional disk sizes in GB, comma-separated "
+                             "(e.g., '50,100,300'). Note: VM will be stopped to add disks.")
+
+    # IP configuration
+    parser.add_argument("--netmask", default="255.255.255.0",
+                        help="Subnet mask for IP configuration (default: 255.255.255.0)")
+    parser.add_argument("--gateway", default=None,
+                        help="Gateway IP for IP configuration")
+    parser.add_argument("--dns", default=None,
+                        help="DNS server IP for IP configuration")
+
+    # Auto-discovered if not provided
+    parser.add_argument("--storage_id", default=None,
+                        help="Storage ID (auto-discovered if omitted)")
+    parser.add_argument("--host_id", default=None,
+                        help="Host ID (auto-discovered if omitted)")
+    parser.add_argument("--network_id", default=None,
+                        help="Network interface ID (auto-discovered if omitted)")
+    parser.add_argument("--storage_policy", default=None,
+                        help="Storage policy ID")
+
+    # VM Group
+    parser.add_argument("--group_id", default=None,
+                        help="Target VM group ID to move the VM into")
+    parser.add_argument("--group_name", default=None,
+                        help="VM group name (find existing or create new)")
+    parser.add_argument("--parent_dir", default=None,
+                        help="Parent directory ID for new group creation")
+    parser.add_argument("--vm_password", default="adminsangfornetwork",
+                        help="VM root SSH password for post-boot setup (default: adminsangfornetwork)")
+    parser.add_argument("--vm_ssh_port", type=int, default=22345,
+                        help="VM SSH port for connectivity check and post-boot setup (default: 22345)")
+
+    args = parser.parse_args()
+
+    # Parse disk sizes
+    disks = []
+    if args.disks:
+        try:
+            disks = [int(x.strip()) for x in args.disks.split(",") if x.strip()]
+        except ValueError:
+            print("Error: --disks must be comma-separated integers (e.g., '50,100,300')",
+                  file=sys.stderr)
+            sys.exit(1)
+
+    # Build params dict
+    params = vars(args)
+    params["disks"] = disks
+
+    try:
+        result = create_vm(params)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    except Exception as e:
+        print(f"\nERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

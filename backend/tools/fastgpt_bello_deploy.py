@@ -18,15 +18,10 @@ import urllib3
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-# 导入 create_vm.py 中的 HCIClient
-_workspace_dir = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), '..', '..', '..')
-)
-if _workspace_dir not in sys.path:
-    sys.path.insert(0, _workspace_dir)
-
+# 导入 backend/tools/create_vm.py 中的 HCIClient
+# 该文件已纳入版本控制（此前依赖仓库根目录/上一级的 create_vm.py，易因分发漂移而缺失）
 try:
-    from create_vm import HCIClient as _HCIBase, _local_download_and_upload
+    from tools.create_vm import HCIClient as _HCIBase, _local_download_and_upload
     _HCI_AVAILABLE = True
 except ImportError as _e:
     _HCIBase = None  # type: ignore[assignment,misc]
