@@ -131,15 +131,13 @@ const FolderPath = (props: {
       }
     };
 
-    const shouldTruncate = !isLast && item.parentName.length > 10;
-    const displayName = shouldTruncate ? `${item.parentName.slice(0, 10)}...` : item.parentName;
-
     const pathBox = (
       <Box
         fontSize={['xs', fontSize || 'sm']}
         py={0.5}
         px={1.5}
         borderRadius={'sm'}
+        maxW={['45vw', '250px']}
         className={'textEllipsis'}
         {...(isSxfDesign
           ? {
@@ -167,10 +165,10 @@ const FolderPath = (props: {
               flexShrink={0}
               data-testid="common-folder-path-icon-3"
             />
-            <Box data-testid="common-folder-path-box-4">{displayName}</Box>
+            <Box data-testid="common-folder-path-box-4">{item.parentName}</Box>
           </Flex>
         ) : (
-          displayName
+          item.parentName
         )}
       </Box>
     );
@@ -182,13 +180,9 @@ const FolderPath = (props: {
         {...(isLast ? { flex: 1, minW: 0, overflow: 'hidden' } : { flexShrink: 0 })}
         data-testid="common-folder-path-flex-3"
       >
-        {shouldTruncate ? (
-          <MyTooltip label={item.parentName} data-testid="common-folder-path-tooltip-1">
-            {pathBox}
-          </MyTooltip>
-        ) : (
-          pathBox
-        )}
+        <MyTooltip label={item.parentName} showOnlyWhenOverflow>
+          {pathBox}
+        </MyTooltip>
         {!isLast && (
           <MyIcon
             name={'common/line'}
