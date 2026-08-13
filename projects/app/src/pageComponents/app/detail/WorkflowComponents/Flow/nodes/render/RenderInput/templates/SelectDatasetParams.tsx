@@ -209,8 +209,33 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
 
   // 知识库变更时同步 embeddingModelId：清空则清空；切换则更新为新的向量模型
   const prevDatasetVectorModelRef = React.useRef<string | undefined>(undefined);
+  const prevShowAllEmbeddingModelRef = React.useRef(false);
   useEffect(() => {
     const datasetVectorModelId = knowledgeTypeConfig.datasetVectorModelId;
+    const showAllEmbeddingModel = knowledgeTypeConfig.showAllEmbeddingModel;
+
+    // 从「变量引用展示全部」切换回手动选择时，清空已选向量模型（或联动为手动知识库的向量模型）
+    const showAllJustLost = prevShowAllEmbeddingModelRef.current && !showAllEmbeddingModel;
+    prevShowAllEmbeddingModelRef.current = showAllEmbeddingModel;
+    if (showAllJustLost) {
+      prevDatasetVectorModelRef.current = datasetVectorModelId;
+      const nextEmbeddingModelId = datasetVectorModelId || '';
+      setData((prev) => ({ ...prev, embeddingModelId: nextEmbeddingModelId }));
+      setAgenticSearchConfig((prev) => ({ ...prev, embeddingModelId: nextEmbeddingModelId }));
+      const embeddingModelInput = inputs.find(
+        (input) => input.key === NodeInputKeyEnum.datasetSearchEmbeddingModelId
+      );
+      if (embeddingModelInput) {
+        onChangeNode({
+          nodeId,
+          type: 'updateInput',
+          key: NodeInputKeyEnum.datasetSearchEmbeddingModelId,
+          value: { ...embeddingModelInput, value: nextEmbeddingModelId }
+        });
+      }
+      return;
+    }
+
     if (datasetVectorModelId === prevDatasetVectorModelRef.current) return;
 
     const prev = prevDatasetVectorModelRef.current;
@@ -258,6 +283,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
     }
   }, [
     knowledgeTypeConfig.datasetVectorModelId,
+    knowledgeTypeConfig.showAllEmbeddingModel,
     data.embeddingModelId,
     inputs,
     nodeId,
@@ -692,6 +718,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
           }
           maxTokens={tokenLimit}
           datasetVectorModelId={knowledgeTypeConfig.datasetVectorModelId}
+          showAllEmbeddingModel={knowledgeTypeConfig.showAllEmbeddingModel}
           hasDatabaseKnowledge={knowledgeTypeConfig.hasDatabaseKnowledge}
           hasOtherKnowledge={knowledgeTypeConfig.hasOtherKnowledge}
           onClose={onCloseDatasetParamsModal}
