@@ -9,6 +9,7 @@ import {
 } from '@fastgpt/global/core/dataset/constants';
 import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import { NodeInputKeyEnum } from '@fastgpt/global/core/workflow/constants';
+import { isValidReferenceValueFormat } from '@fastgpt/global/core/workflow/utils';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
 import FormLabel from '@fastgpt/web/components/common/MyBox/FormLabel';
@@ -72,10 +73,25 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
       .flat()
       .filter((v) => v);
 
+    const isVariableRef = datasetList.some((v) => v.selectedTypeIndex == 1);
+    // 变量引用场景下是否确实引用了变量（引用值形如 ['nodeId','outputId'] 或 [['nodeId','outputId'], ...]）
+    const showAllEmbeddingModel =
+      isVariableRef &&
+      datasetList.some((dataset) => {
+        const value = dataset.value;
+        if (isValidReferenceValueFormat(value)) return true;
+        return (
+          Array.isArray(value) &&
+          value.length > 0 &&
+          value.every((item) => isValidReferenceValueFormat(item))
+        );
+      });
+
     // 引用变量场景展示全部
-    if (datasetList.some((v) => v.selectedTypeIndex == 1)) {
+    if (isVariableRef) {
       return {
         isVariableRef: true,
+        showAllEmbeddingModel,
         hasDatabaseKnowledge: true,
         hasOtherKnowledge: true,
         datasetVectorModelId: undefined
@@ -84,6 +100,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
 
     return {
       isVariableRef: false,
+      showAllEmbeddingModel: false,
       hasDatabaseKnowledge: knowledgeInfoList.some(
         (item) => item.datasetType && isDatabaseDataset(item.datasetType)
       ),
@@ -248,8 +265,17 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
   ]);
 
   const embeddingModelSelectList = useMemo(
-    () => getEmbeddingModelSelectList(embeddingModelList, knowledgeTypeConfig.datasetVectorModelId),
-    [embeddingModelList, knowledgeTypeConfig.datasetVectorModelId]
+    () =>
+      getEmbeddingModelSelectList(
+        embeddingModelList,
+        knowledgeTypeConfig.datasetVectorModelId,
+        knowledgeTypeConfig.showAllEmbeddingModel
+      ),
+    [
+      embeddingModelList,
+      knowledgeTypeConfig.datasetVectorModelId,
+      knowledgeTypeConfig.showAllEmbeddingModel
+    ]
   );
 
   const updateNodeInput = useCallback(

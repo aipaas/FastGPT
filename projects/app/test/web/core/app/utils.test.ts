@@ -373,4 +373,16 @@ describe('getEmbeddingModelSelectList', () => {
     });
     expect(result).not.toContainEqual({ value: 'tuned-empty-ids', label: 'tuned-empty-ids' });
   });
+
+  it('should return all models when showAllEmbeddingModel is true and datasetVectorModelId is undefined', () => {
+    const result = getEmbeddingModelSelectList(modelList, undefined, true);
+    expect(result).toHaveLength(modelList.length);
+    expect(result).toContainEqual({ value: 'text-embedding-ada-002', label: 'text-embedding-ada-002' });
+    expect(result).toContainEqual({ value: 'tuned-other', label: 'tuned-other' });
+  });
+
+  it('should return all models when showAllEmbeddingModel is true even if datasetVectorModelId is set', () => {
+    const result = getEmbeddingModelSelectList(modelList, 'text-embedding-ada-002', true);
+    expect(result).toHaveLength(modelList.length);
+  });
 });
