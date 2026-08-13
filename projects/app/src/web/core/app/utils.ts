@@ -1459,9 +1459,16 @@ export function getEmbeddingModelSelectList(
     isTuned?: boolean;
     trainTaskSummary?: { baseModelIds?: string[] };
   }[],
-  datasetVectorModelId: string | undefined
+  datasetVectorModelId: string | undefined,
+  // 变量引用知识库时无法确定向量模型，需展示全部选项
+  showAllEmbeddingModel = false
 ): { value: string; label: string }[] {
-  if (!datasetVectorModelId) return [];
+  if (showAllEmbeddingModel) {
+    return embeddingModelList.map((item) => ({ value: item.id, label: item.name }));
+  }
+  if (!datasetVectorModelId) {
+    return [];
+  }
   return embeddingModelList
     .filter((item) => {
       if (item.id === datasetVectorModelId) return true;

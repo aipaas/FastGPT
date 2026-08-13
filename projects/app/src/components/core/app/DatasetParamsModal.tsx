@@ -59,11 +59,13 @@ const DatasetParamsModal = ({
   hasOtherKnowledge = true,
   generateSqlModelId = '',
   datasetVectorModelId,
+  showAllEmbeddingModel = false,
   onClose,
   onSuccess
 }: AppDatasetSearchParamsType & {
   maxTokens?: number; // limit max tokens
   datasetVectorModelId?: string;
+  showAllEmbeddingModel?: boolean;
   onClose: () => void;
   onSuccess: (e: AppDatasetSearchParamsType) => void;
   hasDatabaseKnowledge?: boolean;
@@ -92,8 +94,8 @@ const DatasetParamsModal = ({
   );
 
   const embeddingModelSelectList = useMemo(
-    () => getEmbeddingModelSelectList(embeddingModelList, datasetVectorModelId),
-    [embeddingModelList, datasetVectorModelId]
+    () => getEmbeddingModelSelectList(embeddingModelList, datasetVectorModelId, showAllEmbeddingModel),
+    [embeddingModelList, datasetVectorModelId, showAllEmbeddingModel]
   );
 
   const { register, setValue, getValues, handleSubmit, watch } =
@@ -160,6 +162,8 @@ const DatasetParamsModal = ({
   ]);
 
   useEffect(() => {
+    // 变量引用场景展示全部：不做清空/联动，保留用户已选值
+    if (showAllEmbeddingModel) return;
     if (!datasetVectorModelId) {
       setValue(NodeInputKeyEnum.datasetSearchEmbeddingModelId, '');
       return;
@@ -178,7 +182,7 @@ const DatasetParamsModal = ({
     if (!validIds.has(current)) {
       setValue(NodeInputKeyEnum.datasetSearchEmbeddingModelId, datasetVectorModelId);
     }
-  }, [datasetVectorModelId, embeddingModelSelectList, getValues, setValue]);
+  }, [datasetVectorModelId, embeddingModelSelectList, getValues, setValue, showAllEmbeddingModel]);
 
   // 保证只有 80 左右个刻度。
   const maxTokenStep = useMemo(() => {
@@ -315,7 +319,7 @@ const DatasetParamsModal = ({
             value={embeddingModelWatch}
             list={embeddingModelSelectList}
             placeholder={
-              !datasetVectorModelId
+              !datasetVectorModelId && !showAllEmbeddingModel
                 ? t('app:smart_customer_service_embedding_model_placeholder')
                 : undefined
             }
@@ -327,7 +331,7 @@ const DatasetParamsModal = ({
         </Box>
       </HStack>
     ),
-    [datasetVectorModelId, embeddingModelWatch, embeddingModelSelectList, setValue, t]
+    [datasetVectorModelId, embeddingModelWatch, embeddingModelSelectList, setValue, t, showAllEmbeddingModel]
   );
 
   return (

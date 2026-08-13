@@ -9,6 +9,7 @@ import {
 } from '@fastgpt/global/core/dataset/constants';
 import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import { NodeInputKeyEnum } from '@fastgpt/global/core/workflow/constants';
+import { isValidReferenceValueFormat } from '@fastgpt/global/core/workflow/utils';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
 import FormLabel from '@fastgpt/web/components/common/MyBox/FormLabel';
@@ -72,10 +73,25 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
       .flat()
       .filter((v) => v);
 
+    const isVariableRef = datasetList.some((v) => v.selectedTypeIndex == 1);
+    // 变量引用场景下是否确实引用了变量（引用值形如 ['nodeId','outputId'] 或 [['nodeId','outputId'], ...]）
+    const showAllEmbeddingModel =
+      isVariableRef &&
+      datasetList.some((dataset) => {
+        const value = dataset.value;
+        if (isValidReferenceValueFormat(value)) return true;
+        return (
+          Array.isArray(value) &&
+          value.length > 0 &&
+          value.every((item) => isValidReferenceValueFormat(item))
+        );
+      });
+
     // 引用变量场景展示全部
-    if (datasetList.some((v) => v.selectedTypeIndex == 1)) {
+    if (isVariableRef) {
       return {
         isVariableRef: true,
+        showAllEmbeddingModel,
         hasDatabaseKnowledge: true,
         hasOtherKnowledge: true,
         datasetVectorModelId: undefined
@@ -84,6 +100,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
 
     return {
       isVariableRef: false,
+      showAllEmbeddingModel: false,
       hasDatabaseKnowledge: knowledgeInfoList.some(
         (item) => item.datasetType && isDatabaseDataset(item.datasetType)
       ),
@@ -192,8 +209,33 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
 
   // 知识库变更时同步 embeddingModelId：清空则清空；切换则更新为新的向量模型
   const prevDatasetVectorModelRef = React.useRef<string | undefined>(undefined);
+  const prevShowAllEmbeddingModelRef = React.useRef(false);
   useEffect(() => {
     const datasetVectorModelId = knowledgeTypeConfig.datasetVectorModelId;
+    const showAllEmbeddingModel = knowledgeTypeConfig.showAllEmbeddingModel;
+
+    // 从「变量引用展示全部」切换回手动选择时，清空已选向量模型（或联动为手动知识库的向量模型）
+    const showAllJustLost = prevShowAllEmbeddingModelRef.current && !showAllEmbeddingModel;
+    prevShowAllEmbeddingModelRef.current = showAllEmbeddingModel;
+    if (showAllJustLost) {
+      prevDatasetVectorModelRef.current = datasetVectorModelId;
+      const nextEmbeddingModelId = datasetVectorModelId || '';
+      setData((prev) => ({ ...prev, embeddingModelId: nextEmbeddingModelId }));
+      setAgenticSearchConfig((prev) => ({ ...prev, embeddingModelId: nextEmbeddingModelId }));
+      const embeddingModelInput = inputs.find(
+        (input) => input.key === NodeInputKeyEnum.datasetSearchEmbeddingModelId
+      );
+      if (embeddingModelInput) {
+        onChangeNode({
+          nodeId,
+          type: 'updateInput',
+          key: NodeInputKeyEnum.datasetSearchEmbeddingModelId,
+          value: { ...embeddingModelInput, value: nextEmbeddingModelId }
+        });
+      }
+      return;
+    }
+
     if (datasetVectorModelId === prevDatasetVectorModelRef.current) return;
 
     const prev = prevDatasetVectorModelRef.current;
@@ -241,6 +283,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
     }
   }, [
     knowledgeTypeConfig.datasetVectorModelId,
+    knowledgeTypeConfig.showAllEmbeddingModel,
     data.embeddingModelId,
     inputs,
     nodeId,
@@ -248,8 +291,17 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
   ]);
 
   const embeddingModelSelectList = useMemo(
-    () => getEmbeddingModelSelectList(embeddingModelList, knowledgeTypeConfig.datasetVectorModelId),
-    [embeddingModelList, knowledgeTypeConfig.datasetVectorModelId]
+    () =>
+      getEmbeddingModelSelectList(
+        embeddingModelList,
+        knowledgeTypeConfig.datasetVectorModelId,
+        knowledgeTypeConfig.showAllEmbeddingModel
+      ),
+    [
+      embeddingModelList,
+      knowledgeTypeConfig.datasetVectorModelId,
+      knowledgeTypeConfig.showAllEmbeddingModel
+    ]
   );
 
   const updateNodeInput = useCallback(
@@ -666,6 +718,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
           }
           maxTokens={tokenLimit}
           datasetVectorModelId={knowledgeTypeConfig.datasetVectorModelId}
+          showAllEmbeddingModel={knowledgeTypeConfig.showAllEmbeddingModel}
           hasDatabaseKnowledge={knowledgeTypeConfig.hasDatabaseKnowledge}
           hasOtherKnowledge={knowledgeTypeConfig.hasOtherKnowledge}
           onClose={onCloseDatasetParamsModal}
