@@ -120,13 +120,13 @@ const LabelAndFormRender = ({
               data-testid="core-app-form-render-label-and-form-form-control-1"
             >
               <InputRender
+                {...props}
                 inputType={inputType}
                 isRichText={false}
                 value={value}
                 onChange={isUnChange ? undefined : onChange}
                 placeholder={placeholder}
                 isInvalid={!!error}
-                {...props}
                 data-testid="core-app-form-render-label-and-form-inputrender-input-1"
               />
               {error && (

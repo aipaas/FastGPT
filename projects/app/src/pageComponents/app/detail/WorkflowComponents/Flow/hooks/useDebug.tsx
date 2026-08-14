@@ -178,8 +178,12 @@ export const useDebug = () => {
         nodeVariables: renderInputs.reduce((acc: Record<string, any>, input) => {
           const isReference = checkInputIsReference(input);
           if (isReference) {
-            // 文件 URL 列表从空数组开始，避免显示引用格式数据
-            acc[input.key] = input.key === NodeInputKeyEnum.fileUrlList ? [] : undefined;
+            // 仅文档解析节点调试时文件 URL 列表从空数组开始，其余节点按引用处理不填充默认值
+            acc[input.key] =
+              input.key === NodeInputKeyEnum.fileUrlList &&
+              runtimeNode.flowNodeType === FlowNodeTypeEnum.readFiles
+                ? []
+                : undefined;
           } else if (typeof input.value === 'object') {
             acc[input.key] = JSON.stringify(input.value, null, 2);
           } else {
@@ -210,8 +214,11 @@ export const useDebug = () => {
                 inputs: runtimeNode.inputs.map((input) => {
                   let parseValue = (() => {
                     try {
-                      // 文件列表：表单直接存储 string[] URL，无需转换
-                      if (input.key === NodeInputKeyEnum.fileUrlList) {
+                      // 文档解析节点调试：表单直接存储 string[] URL，无需转换
+                      if (
+                        input.key === NodeInputKeyEnum.fileUrlList &&
+                        runtimeNode.flowNodeType === FlowNodeTypeEnum.readFiles
+                      ) {
                         const value = data.nodeVariables[input.key];
                         return Array.isArray(value) ? value : [];
                       }
@@ -303,7 +310,11 @@ export const useDebug = () => {
             data-testid="app-detail-workflow-components-flow-hooks-use-debug-box-2"
           >
             {renderInputs.map((item) => {
-              if (item.key === NodeInputKeyEnum.fileUrlList) {
+              // 文件上传组件仅文档解析节点（readFiles）调试时展示，其余节点回退到普通表单渲染
+              if (
+                item.key === NodeInputKeyEnum.fileUrlList &&
+                runtimeNode.flowNodeType === FlowNodeTypeEnum.readFiles
+              ) {
                 return (
                   <DebugFileUrlInput
                     key={item.key}
