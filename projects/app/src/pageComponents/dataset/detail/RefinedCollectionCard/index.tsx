@@ -39,6 +39,7 @@ import MyModal from '@fastgpt/web/components/common/MyModal';
 import { useEditTitle } from '@/web/common/hooks/useEditTitle';
 import {
   DatasetCollectionTypeEnum,
+  DatasetCollectionDataProcessModeEnum,
   DatasetStatusEnum,
   DatasetCollectionSyncResultMap,
   DatasetTypeEnum,
@@ -1475,7 +1476,10 @@ const CollectionCard = () => {
                               {
                                 children: [
                                   sourceItem,
-                                  ...(isDataset && collection.type === DatasetCollectionTypeEnum.file
+                                  ...(isDataset &&
+                                  collection.type === DatasetCollectionTypeEnum.file &&
+                                  collection.trainingType !==
+                                    DatasetCollectionDataProcessModeEnum.template
                                     ? [chunkSettingItem]
                                     : []),
                                   ...(isStructureDocument ? [] : [moveItem, renameItem]),
