@@ -218,6 +218,9 @@ export function replaceSynonymToStandard(text: string, synonyms: SynonymDict): S
 
   // 消除相邻重复的标准词（如 "redundancy redundancy" → "redundancy"）
   // 对齐 python: rf"\b{...}\b\s*\b{...}\b" → 取第一个
+  // BUGFIX 2026-08-13：python 原版无条件保留第一个词，会把"不同标准词相邻"误删
+  // （如 "check restore the factory configuration" → "check"），导致替换结果丢失标准词。
+  // 只有 p1===p2（真重复）时才取第一个；不同词则保留两者。
   const stdNames = Object.keys(synonyms).filter((s) => s.length > 0);
   if (stdNames.length > 0) {
     const pattern = new RegExp(
@@ -226,7 +229,9 @@ export function replaceSynonymToStandard(text: string, synonyms: SynonymDict): S
         .join('|')})\\b`,
       'g'
     );
-    result = result.replace(pattern, (_m, p1) => p1 as string);
+    result = result.replace(pattern, (_m, p1: string, p2: string) =>
+      p1 === p2 ? p1 : `${p1} ${p2}`
+    );
   }
 
   return { resp: result, matched };
@@ -284,6 +289,116 @@ export function standardizeQueryWithDict(
   if (!query) return { standardized: query, matched: {} };
   if (!dict || Object.keys(dict).length === 0) return { standardized: query, matched: {} };
   const { resp, matched } = replaceSynonymToStandard(query, dict);
+  if (Object.keys(matched).length === 0) {
+    logger?.debug?.('[standardize] no alias matched in dict, query unchanged');
+  }
+  return { standardized: resp, matched };
+}
+
+/**
+ * R-8e P1: V2 standardize — preserve original alias + append standard term in parentheses.
+ *
+ * R-8d 报告 §7 case 025 退化根因：replaceSynonymToStandard 把 "firewall" 直接替换为 "NGFW"，
+ * 丢失用户原词 BM25 锚点。V2 改为 "<alias> (<standard>)" 形式，让 BM25 同时命中 user 原词与
+ * KB-canonical 标准词。例：query="reset the firewall" alias=firewall standard=NGFW
+ *   v1: "reset the NGFW"
+ *   v2: "reset the firewall (NGFW)"
+ *
+ * 不修改 chunk 侧（standardizeDocText）：chunk 没有"用户原词"概念，全部替换为标准词即可。
+ * env: AGENTIC_R8E_STANDARDISE_V2=true 启用 V2；默认 v1（保持向后兼容）。
+ */
+export function replaceSynonymToStandardV2(text: string, synonyms: SynonymDict): StandardizeResult {
+  const matched: Record<string, string> = {};
+  if (!text || !synonyms) return { resp: text, matched };
+
+  text = text.replace(/\s+/g, ' ');
+
+  // 收集所有匹配（与 v1 相同的边界检查逻辑）
+  const allMatches: Array<{
+    start: number;
+    end: number;
+    alias: string;
+    std_name: string;
+    length: number;
+    matched_text: string;
+  }> = [];
+
+  for (const [stdName, aliasList] of Object.entries(synonyms)) {
+    for (const alias of aliasList) {
+      if (!alias) continue;
+      // 别名等于标准词时无需并列（v2 形式会变成 "NGFW (NGFW)" 噪音）
+      if (alias.toLowerCase() === stdName.toLowerCase()) continue;
+      const pattern = new RegExp(`(?<!\\w)${escapeRegExp(alias)}`, 'gi');
+      let m: RegExpExecArray | null;
+      while ((m = pattern.exec(text)) !== null) {
+        const start = m.index;
+        const end = start + m[0].length;
+        const beforeChar = start > 0 ? text[start - 1] : ' ';
+        const afterChar = end < text.length ? text[end] : ' ';
+        const afterChars = end < text.length ? text.slice(end, end + 12) : ' ';
+        const isFollowVersion = /^[v]?\d{1,3}(\.\d{0,3}){0,2}/.test(afterChars);
+        const validBefore = !isAlpha(beforeChar);
+        const validAfter = !isAlpha(afterChar) || isFollowVersion;
+        if (validBefore && validAfter) {
+          allMatches.push({
+            start,
+            end,
+            alias,
+            std_name: stdName,
+            length: m[0].length,
+            matched_text: m[0]
+          });
+        }
+        if (m[0].length === 0) pattern.lastIndex++;
+      }
+    }
+  }
+
+  if (allMatches.length === 0) return { resp: text, matched };
+
+  // 智能去重（与 v1 一致）：长匹配优先，重叠区间只保留一个
+  allMatches.sort((a, b) => b.length - a.length);
+  const finalMatches: typeof allMatches = [];
+  const occupiedRanges: Array<[number, number]> = [];
+  for (const match of allMatches) {
+    const { start, end } = match;
+    const hasOverlap = occupiedRanges.some(([os, oe]) => !(end <= os || start >= oe));
+    if (!hasOverlap) {
+      finalMatches.push(match);
+      occupiedRanges.push([start, end]);
+    }
+  }
+
+  // 从后往前替换，避免位置错位
+  finalMatches.sort((a, b) => b.start - a.start);
+
+  let result = text;
+  for (const match of finalMatches) {
+    // v2 关键差异：保留 alias + 并列 standard，形式 "alias (standard)"
+    const replacement = `${match.matched_text} (${match.std_name})`;
+    result = result.slice(0, match.start) + replacement + result.slice(match.end);
+    matched[match.std_name] = (synonyms[match.std_name] ?? []).join(',');
+  }
+
+  return { resp: result, matched };
+}
+
+/**
+ * V2 版本的 standardizeQueryWithDict：通过 env 开关切换。
+ * env AGENTIC_R8E_STANDARDISE_V2=true 时使用 V2（保留原词 + 标准词并列），
+ * 默认 v1（直接替换）。
+ */
+export function standardizeQueryWithDictV2(
+  query: string,
+  dict: SynonymDict,
+  logger?: import('../ports/logger').Logger
+): { standardized: string; matched: Record<string, string> } {
+  if (!query) return { standardized: query, matched: {} };
+  if (!dict || Object.keys(dict).length === 0) return { standardized: query, matched: {} };
+  const useV2 = process.env.AGENTIC_R8E_STANDARDISE_V2 === 'true';
+  const { resp, matched } = useV2
+    ? replaceSynonymToStandardV2(query, dict)
+    : replaceSynonymToStandard(query, dict);
   if (Object.keys(matched).length === 0) {
     logger?.debug?.('[standardize] no alias matched in dict, query unchanged');
   }

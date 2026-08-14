@@ -20,15 +20,6 @@ export interface ClassifierResult {
   queriesLang: string;
   method: 'llm' | 'rule';
   resolvedQuery?: string;
-  /** Short snake_case label for the inferred domain (≤ 30 chars).
-   *  Examples: "sxf_security", "education_primary", "general_it".
-   *  Serves as a primer for the downstream RolePlay refiner. */
-  domain?: string;
-  /** Concise domain background description (≤ 100 tokens) serving as a primer
-   *  for downstream RolePlay refinement. Includes (1) domain name, (2) key
-   *  products/concepts/terms inferred from question + prior context + chat
-   *  history, (3) typical retrieval surfaces authoritative documents use. */
-  domainContext?: string;
 }
 
 // ── Rule-based routing (simplified, full version in router.ts) ──
@@ -86,9 +77,7 @@ function tryFastPath(session: RequestSession): ClassifierResult | null {
     queries: [question],
     queriesLang,
     method: 'rule',
-    resolvedQuery: question,
-    domain: '',
-    domainContext: ''
+    resolvedQuery: question
   };
 }
 
@@ -148,6 +137,7 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
       kbLangStats,
       preRetrievalChunks: session.preRetrievalChunks,
       synonymDictSummary: buildSynonymDictSummary(session.synonymDict || {}),
+      userDomainContext: session.domainContext,
       playbookDescriptions: getAllPlaybookNames()
         .map((n) => PLAYBOOKS[n]?.description || n)
         .join('\n')
@@ -179,8 +169,6 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
     const playbook = data.playbook as string;
     const llmQueries = (data.queries as string[]) || [];
     const resolvedQuery = (data.resolvedQuery as string) || question;
-    const domain = (data.domain as string) || '';
-    const domainContext = (data.domain_context as string) || (data.domainContext as string) || '';
 
     // L4.2: For followup_query, only prepend resolvedQuery when the LLM
     // actually resolved pronouns (resolvedQuery differs from the original
@@ -221,9 +209,7 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
       queries: shouldPrepend ? [anchorQuestion, ...llmQueries] : llmQueries,
       queriesLang: (data.queries_lang as string) || queriesLang,
       method: 'llm',
-      resolvedQuery,
-      domain,
-      domainContext
+      resolvedQuery
     };
   } catch (e) {
     session.logger?.warn(`[classifier] LLM failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -234,9 +220,7 @@ export async function classify(session: RequestSession): Promise<ClassifierResul
       reason: 'Rule-based fallback',
       queries: [session.question],
       queriesLang,
-      method: 'rule',
-      domain: '',
-      domainContext: ''
+      method: 'rule'
     };
   }
 }

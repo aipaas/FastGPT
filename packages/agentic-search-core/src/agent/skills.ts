@@ -68,10 +68,13 @@ export function buildRequiredConfig(config?: AgenticSearchConfig): Required<Agen
     searchMode: config?.searchMode ?? dft.SEARCH_MODE,
     maxSearchRounds: config?.maxSearchRounds ?? MAX_SEARCH_ROUNDS(),
     maxToolCalls: config?.maxToolCalls ?? MAX_TOOL_CALLS(),
-    // D3: maxSearchCalls 默认 5（多轮检索召回广度优先，避免砍轮次导致 Hit@50 下降）
-    // 第 1 轮跑全部 query；若 gap_status.hard_remaining=true 才跑第 2 轮（B1 已实现）
-    // 第 3+ 轮兜底。环境变量 AGENTIC_MAX_SEARCH_CALLS 可覆盖。
-    maxSearchCalls: config?.maxSearchCalls ?? Number(process.env.AGENTIC_MAX_SEARCH_CALLS ?? 5),
+    // D3: maxSearchCalls 默认 12（多轮检索召回广度优先，避免砍轮次导致 Hit@50 下降）
+    // 第 1 轮跑全部 query（改写前置时序下 first_round 可到 8 条：
+    //   rawQuestion + rewritten + keywords + bridgeTerms + cls.queries×4），
+    // 5 的默认预算会把 first_round 截断（0429-idx-076 实证 8→5，R7 拼接串丢失）。
+    // 放大到 12：first_round 全量 + 第 2 轮兜底余量。
+    // 环境变量 AGENTIC_MAX_SEARCH_CALLS 可覆盖。
+    maxSearchCalls: config?.maxSearchCalls ?? Number(process.env.AGENTIC_MAX_SEARCH_CALLS ?? 12),
     maxIterations: config?.maxIterations ?? 20,
     tokenBudget: config?.tokenBudget ?? Number(process.env.AGENTIC_TOKEN_BUDGET ?? 12000),
     embeddingWeight: config?.embeddingWeight ?? EMBEDDING_WEIGHT(),

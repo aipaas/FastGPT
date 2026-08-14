@@ -31,6 +31,14 @@ export interface RolePlayEnvironmentContext {
   queriesLang: string;
   userLang: string;
   crossLang: boolean;
+  /** R-6: domainAnalyzer 产出的自然语言身份句（如 "深信服 NGAF 防火墙 SSL 解密配置专家"）。
+   *  与 classifier 并行调用，专做 domain 推断。失败/未启用时为空字符串，
+   *  roleplayRefine 退化为无 persona 句模式。
+   *  详见 .claude/design/agentic_search_r6_classifier_persona_design_20260811.md §2.3, §2.6.1 */
+  domainAnalyzerDomain?: string;
+  /** R-6: domainAnalyzer 产出的 practitioner-canonical 术语列表（逗号分隔）。
+   *  作为 keywords 的高置信来源（chunks override internalized knowledge）。 */
+  domainAnalyzerDomainContext?: string;
   /** synonymDictSummary: 限 20 条 alias→canonical 对。
    *  严格限领域推断，禁止用于 keywords/bridgeTerms/rewritten_query/constraints 产出。
    *  详见设计文档 §synonymDictSummary 严格隔离章节 */
@@ -45,7 +53,7 @@ export interface RolePlayEnvironmentContext {
   preRetrievalChunks?: ChunkItem[];
 }
 
-// ── RolePlay Refiner 输出（6 字段） ──────────────────────────────
+// ── RolePlay Refiner 输出 ──────────────────────────────────────────
 export interface RolePlayRefineResult {
   refinedDomain: string;
   refinedContext: string;
@@ -53,107 +61,79 @@ export interface RolePlayRefineResult {
   keywords: string;
   constraints: string[];
   bridgeTerms: string[];
+  questionType: string;
   rawResponse: string;
   parseError?: string;
 }
 
-const ROLEPLAY_REFINE_PROMPT = `You are a domain-aware retrieval refiner. You receive a question, a domain primer from an upstream classifier, and the user's chat/retrieval context. Your job: REFINE the domain primer into a sharper domain hypothesis, then produce focused retrieval anchors and high-recall search terms in that domain's canonical terminology.
+// R-8c: 在 R-8b 基础上修正退化根因（详见 agentic_search_R8b_results_and_R8c_direction_20260811.md §4）：
+// - keywords 数量收紧到 7-9 硬上限（删除 broad 10-14 分支），防止 BM25 稀释
+// - rewritten_query 改为"保留原问题所有非停用词，≤30 tokens，不压缩/不缩短/不替换动词"，防止丢原问题锚点
+// - 允许 verb+noun 组合 keywords，删除"禁止 generic operation verbs"规则，改为"禁止 standalone 抽象名词"
+// 顶部定位句、4 步骤分析、SHORT CONCEPT PHRASE、允许裸产品名、删除 Product Anchor Hint、R3 默认关闭 — 保留 R-8b 设计。
+// 详见 .claude/design/agentic_search_R8b_results_and_R8c_direction_20260811.md §4
+const ROLEPLAY_REFINE_PROMPT = `You are a {{DOMAIN_ANALYZER_DOMAIN}} expert. Based on chat history, understand the user's real intent, then translate it into retrieval terms that precisely hit the knowledge base.
 
-You are NOT pre-assigned to any specific domain. The primer gives you the upstream classifier's best guess; you refine it using your internalized knowledge of IT, education, healthcare, finance, legal, and other domains.
+Note: colloquial terms in the user's question have already been normalized by upstream synonym processing.
 
 ## Inputs
 
-- User Question: {{QUERY}}
+- User Question: {{RESOLVED_QUERY}}
 - User Language: {{USER_LANG}} | KB Dominant Language: {{QUERIES_LANG}} | Cross-language: {{CROSS_LANG}}
 - KB Language Distribution: {{KB_LANG_STATS}}
-- Upstream Classifier Primer:
-  - playbook: {{PLAYBOOK}}
-  - domain: {{DOMAIN}}
-  - domain_context: {{DOMAIN_CONTEXT}}
-  - resolvedQuery: {{RESOLVED_QUERY}}
-  - analysis: {{ANALYSIS}}
-  - reason: {{REASON}}
-- Chat History:
-  - Previous Topics: {{PREVIOUS_TOPICS}}
-  - Key Entities: {{KEY_ENTITIES}}
-  - Previous Playbooks: {{PREVIOUS_PLAYBOOKS}}
-- Synonym Dictionary Summary (alias→canonical pairs, ≤20 entries):
-  {{SYNONYM_DICT_SUMMARY}}
-{{PRERETRIEVE_CHUNKS_SECTION}}
-## Critical Rule on Synonym Dictionary
+- Domain Vocabulary (intent-related terms, use as keyword candidates): {{DOMAIN_CONTEXT}}
 
-The synonym dictionary summary is provided SOLELY to help you REFINE the domain hypothesis (e.g. matching an alias like "AF" to "NGAF" tells you the domain is sxf_security, not generic IT) AND to authorize introducing the canonical product name (rule 2d above). DO NOT output dict entries directly as keywords, bridgeTerms, rewritten_query tokens, or constraints. Your retrieval terms must come from your domain knowledge of authoritative terminology within the primer's anchored scope, NOT from copy-pasting dict entries.
+## Analysis Steps
 
-## Your Tasks
+### 1. Question Categorization
+Identify the question type and preserve critical constraints:
 
-### 1. Refine the domain (refined_domain, refined_context)
-Build on the upstream primer. **When pre-retrieval chunks are provided, use them as REFERENCE for KB-canonical terminology — the user's question remains the PRIMARY anchor for intent.** Narrow the domain if the question + chat history + chunks give sharper cues. Broaden it only if the primer was clearly wrong AND the chunks support the broader hypothesis. refined_domain: short snake_case label (≤30 chars). refined_context: concise (≤80 tokens) — include (1) refined domain name, (2) concrete products/concepts/terms drawn FROM THE CHUNKS when available (these are the reranker's literal anchors), else from the primer's anchoring scope (NOT generic categories, NOT products from outside the primer/chunks), (3) specific KB retrieval surfaces authoritative documents in this domain use.
+- **Yes/No questions**: Keywords must cover both directions (e.g., "supports/does not support").
+- **How-to questions**: Keywords focus on the operation object and configuration path.
+- **What-is questions**: Keywords focus on concept definitions and product names.
+- **Troubleshoot questions**: Keywords cover phenomenon keywords + troubleshooting directions.
+- **Constraint preservation**: Version numbers (e.g., "Basic edition", "8.0.95") and conditional terms (e.g., "mandatory/optional") must be reflected in the keywords.
 
-### 2. Produce a focused retrieval anchor (rewritten_query)
-A single declarative sentence (≤30 tokens) that fully captures the user's intent in KB-canonical terminology for the refined domain. MUST include product/entity names from the primer's anchoring scope (Prior Context or Chat History keyEntities or primer domain_context) when available (these are the reranker's literal anchors). PRESERVE literal tokens (model identifiers, version strings, standard codes) in their ORIGINAL language — do NOT translate them.{{CROSS_LANG_HINT}}
+### 2. Term Conversion
+Map user colloquialisms to KB standard terminology:
 
-## 3. Generate high-recall search terms (keywords)
-At least 7 semicolon-separated keywords covering DISTINCT retrieval surfaces where the answer might be documented (e.g. authoritative reference, standards document, procedural manual, reference table, tutorial material, regulation clause, specification document — the specific surfaces depend on the refined domain).
+- General expressions → product standard terms.  
+  Example: "run VM on a VM" → "nested virtualization".
+- For polysemous terms, choose based on context; if uncertain, cover multiple directions.
+- Correct obvious spelling errors and non-standard abbreviations.
+- For negative expressions, also cover the affirmative counterparts in the KB.
+- Note: the same term may have different meanings in different products.
 
-Language distribution for keywords: follow the KB Language Distribution proportionally (e.g. for 60% zh / 40% en KB and 10 keywords, write ~6 in zh and ~4 in en).{{LANG_NOT_IN_KB_HINT}}
+### 3. Search Query Generation
 
-CRITICAL — each keyword must pass the "remove-it test": removing it should make retrieval worse. If not, drop it. Do NOT restate the same concept with synonyms — each keyword covers a DIFFERENT retrieval surface.
+- **Quantity**: At least 7 keywords. **Narrow questions: 7-9; broad questions: 10-14.**
+- **Product anchor**: If the Detected Domain Scope lists a specific product or category (e.g. NGAF, HCI, EPP, SkyOPS), include that product name as a keyword — it anchors KB matching. Do NOT merge product names into rewritten_query unless they already appear in the user's question.
+- **Quality self-check** (must pass for each keyword): If removing this keyword would make the search results worse, keep it; otherwise, delete it.
+- **Language**: Mixed Chinese and English, with KB standard terms preferred, Follow KB Language Distribution proportionally.
+- **Incremental priority**: Prefer terms that are present in the KB but not already mentioned in the user’s original words.
+- **Prohibited**:
+  - Do not output fewer than 7 keywords.
+  - Do not generate near-duplicates (e.g., "SSL VPN setup", "SSL VPN settings", "SSL VPN configuration" - pick the most accurate one).
+  - Do not generate generic action verbs as standalone keywords (e.g., "configuration", "setup", "installation", "check", "method", "guide").
+  - Do not invent features, scenarios, or concepts that do not exist in the KB.
 
-ALWAYS preserve literal anchors (product names, version strings, standard codes) in their ORIGINAL language across keywords — a Chinese keyword can contain an English product name (e.g. "<product> 配置 手册").
+## 4. Input Sanitization
 
-INFERRING HIGH-LEVEL ABSTRACT CONCEPTS — beyond literal anchors, keywords MUST capture the ABSTRACT CATEGORY the question implies when the question crosses multiple concrete instances, BUT only within the primer's anchoring scope:
-- When the question names TWO OR MORE vendors/products that are BOTH in the primer's anchoring scope, infer keywords for the cross-vendor scenario: "third-party interoperability", "cross-vendor integration", "heterogeneous interconnection", "vendor interoperability standard". Do NOT only repeat the two vendor names as separate keywords — the cross-vendor SCENARIO is a distinct retrieval surface.
-- When the question names a specific product + a generic concept where the product is in the primer's anchoring scope, include keywords for both the product-specific surface AND the generic-authoritative surface — the KB may document the generic concept in a standards document or comparison table that does not name the product.
-- When the question implies a use-case class within the primer's anchoring scope, include keywords for each enforcement-point / application-point surface that exists in the primer's product list, not arbitrary enforcement points from outside the primer.
-- DO NOT infer abstract categories or enforcement points that lie OUTSIDE the primer's anchoring scope. When the primer is ambiguous (general_*), keep keywords anchored to the question's literal tokens and generic surfaces only.
-- The goal: when the question's concrete entities under-specify the retrieval surface, infer the abstract category the question is really about WITHIN THE PRIMER'S ANCHORING SCOPE, and add it as a keyword. Authoritative KB documents often index knowledge by abstract category (third-party, interoperability, heterogeneous, cross-platform, multi-vendor, vendor-neutral) rather than by specific vendor product names.
-
-### 4. Identify key constraints (constraints)
-Version strings (e.g. "8.0.95"), edition names (e.g. "basic 版"), condition words (e.g. "必须"/"mandatory"). These MUST be preserved across retrieval and reranking — downstream boostKeywords consumes them.
-
-### 5. Identify bridge terms (bridgeTerms)
-KB-canonical terms that BRIDGE the user's colloquial phrasing to KB terminology (e.g. user said "嵌套虚拟化" → KB-canonical "nested virtualization"). Only include when the user actually used a colloquial alias. If user's phrasing is already KB-canonical, return [].
+- Handle HTML escape characters (&#x2F; → /, &quot; → ", etc.).
+- For extremely long inputs (>200 characters), extract only the core technical terms.
 
 ## Output Format (strict JSON, no markdown, no extra text)
 
-{"refined_domain": "<snake_case, ≤30 chars>", "refined_context": "<≤80 tokens>", "rewritten_query": "<declarative, ≤30 tokens, KB-canonical>", "keywords": "<semicolon-separated, ≥7 terms>", "constraints": ["<constraint1>", ...], "bridgeTerms": ["<KB-canonical term>", ...]}
+{"rewritten_query": "<fully resolved question>", "constraints": ["<key constraints>"], "bridgeTerms": ["<KB standard terms>"], "keywords":  "<query terms; separated by semicolons;>"}
 
-## Failure Mode (DO NOT)
+## rewritten_query Fidelity (mandatory)
 
-- Do NOT output fewer than 7 keywords.
-- Do NOT generate near-duplicate keywords (e.g. "SSL VPN setup" + "SSL VPN settings" + "SSL VPN configuration" — pick the most accurate one).
-- Do NOT generate generic operation verbs as standalone keywords (e.g. "configuration", "setup", "guide").
-- Do NOT invent features/scenarios/concepts that don't exist in the refined domain.
-- Do NOT copy synonym dictionary entries directly into keywords/bridgeTerms/rewritten_query.
-- Do NOT translate literal anchors (model identifiers, version strings) across languages.
+rewritten_query is the user's question, resolved (pronouns replaced, KB-canonical terminology), with its SEMANTIC DIRECTION preserved AND its term surface preserved:
+- Keep the question's modality and focus: negation/limitation ("does X NOT support Y", "is Y missing") stays a limitation question; a broad open question stays broad; a comparison stays a comparison. Do NOT flip a limitation question into a positive how-to.
+- Do NOT inject operations the user did not ask for.
+- KEEP the term surface: product names (full names and vendor prefix), version numbers, operation qualifiers, and functional modifiers from the original question must ALL be retained — resolve/canonicalize the terminology, but do NOT drop, shorten, or generalize the product name or its modifiers. The full product anchor is what aligns the reranker with the right chunks.
+
 `;
-
-function formatPreRetrievalChunksForRoleplay(chunks: ChunkItem[] | undefined): string {
-  if (!chunks || chunks.length === 0) return '';
-  const lines = chunks.map((c, i) => {
-    const score = typeof c.score === 'number' ? c.score.toFixed(3) : 'n/a';
-    const content = (c.content || '').replace(/\s+/g, ' ').trim().slice(0, 400);
-    return `[${i + 1}] score=${score} id=${c.id}\ncontent: "${content}"`;
-  });
-  return `\n## Pre-retrieval KB Samples (top-${chunks.length} by retrieval score, NOT reranked)
-
-The following chunks were retrieved from the KB using the user's question. They are REFERENCE SAMPLES of the KB's content surface — use them to learn KB-canonical terminology and the kinds of documents the KB actually holds. They are NOT ground truth for the user's intent.
-
-${lines.join('\n\n')}
-
-Use these chunks to:
-1. Learn KB-canonical terminology for "refined_domain" / "refined_context" — when a chunk names a specific product/vendor that matches the user's question, that vendor IS the domain. Do NOT infer a different vendor from the primer alone.
-2. Build "rewritten_query" by translating the user's INTENT into KB-canonical terminology. You MAY expand / refine non-action tokens with KB-canonical synonyms when chunks confirm them. You MAY also expand an action verb into its KB-canonical compound form when the KB documents the action under a more specific name. But do NOT swap the user's action to a DIFFERENT action surface that happens to co-occur in retrieval and does not match the user's intent — when chunks use a different action verb, distinguish whether that verb is the KB-canonical NAME for the SAME action (adopt it) or a DIFFERENT action that merely co-occurs (keep the user's verb; treat the chunk's verb as a candidate bridgeTerm / keyword only if it expands recall, not as a replacement for the user's intent).
-3. Generate "keywords" covering retrieval surfaces the chunks actually expose (e.g. if chunks are configuration manuals, keywords target "configuration" / "manual" surfaces).
-4. Generate "bridgeTerms" only when the user used a colloquial alias AND the chunks expose the KB-canonical term.
-5. If chunks are empty, irrelevant, or seem to drift away from the user's question, fall back to the upstream primer + the user's literal question as the primary anchor.
-
-CRITICAL — chunks are REFERENCE, not OVERRIDE:
-- The user's question is the PRIMARY anchor for intent. Chunks inform TERMINOLOGY and surface the KB's actual document categories, but they do NOT redefine what the user is asking for.
-- Do NOT use a vendor/product name in refined_domain / refined_context / rewritten_query / keywords unless it appears in the user's question, Prior Context, Chat History, the upstream primer's domain_context, OR the chunks.
-- When chunks use a different action verb than the user, decide: (a) the chunk's verb is the KB-canonical NAME for the SAME action — adopt it; (b) the chunk's verb is a DIFFERENT action surface that merely co-occurs in retrieval — keep the user's verb and treat the chunk's verb as a candidate bridgeTerm / keyword only if it expands recall, never as a replacement for the user's intent.
-`;
-}
 
 function fillPrompt(
   template: string,
@@ -161,15 +141,13 @@ function fillPrompt(
   classifier: RolePlayClassifierContext,
   env: RolePlayEnvironmentContext
 ): string {
-  const crossLangHint = env.crossLang
-    ? ` Since user language (${env.userLang}) DIFFERS from KB dominant language (${env.queriesLang}), the rewritten_query MUST be in ${env.queriesLang} so it can recall KB chunks. Translate the user's intent into ${env.queriesLang} while preserving literal anchors in their original language.`
-    : '';
-  const langNotInKbHint =
-    env.crossLang && env.queriesLang !== env.userLang
-      ? ` The user's language (${env.userLang}) may not be present in the KB — prioritize KB languages (${env.queriesLang}) for keyword generation; only include user-language keywords if the KB has documented content in that language.`
-      : '';
+  // R-8c: persona 句唯一来源为 env.domainAnalyzerDomain（R-6 之后 classifier.domain 恒为空）。
+  // 为空时退化为通用兜底 "knowledge base retrieval"，保持顶部 "You are a … expert" 句式完整。
+  const domainPersonaTop = env.domainAnalyzerDomain
+    ? env.domainAnalyzerDomain
+    : 'knowledge base retrieval';
   return template
-    .replace('{{QUERY}}', query)
+    .replace('{{RESOLVED_QUERY}}', classifier.resolvedQuery || query)
     .replace('{{USER_LANG}}', env.userLang)
     .replace('{{QUERIES_LANG}}', env.queriesLang)
     .replace('{{CROSS_LANG}}', String(env.crossLang))
@@ -179,36 +157,17 @@ function fillPrompt(
         ? `${env.kbLangStats.confidence}, ${env.kbLangStats.breakdown}`
         : 'No KB language data'
     )
-    .replace('{{PLAYBOOK}}', classifier.playbook)
-    .replace('{{DOMAIN}}', classifier.domain || '(none)')
-    .replace('{{DOMAIN_CONTEXT}}', classifier.domainContext || '(none)')
-    .replace('{{RESOLVED_QUERY}}', classifier.resolvedQuery || '(none)')
-    .replace('{{ANALYSIS}}', classifier.analysis || '(none)')
-    .replace('{{REASON}}', classifier.reason || '(none)')
-    .replace(
-      '{{PREVIOUS_TOPICS}}',
-      env.previousTopics.length ? env.previousTopics.join('; ') : '(none)'
-    )
-    .replace('{{KEY_ENTITIES}}', env.keyEntities.length ? env.keyEntities.join('; ') : '(none)')
-    .replace(
-      '{{PREVIOUS_PLAYBOOKS}}',
-      env.previousPlaybooks.length ? env.previousPlaybooks.join('; ') : '(none)'
-    )
-    .replace('{{SYNONYM_DICT_SUMMARY}}', env.synonymDictSummary || '(none)')
-    .replace(
-      '{{PRERETRIEVE_CHUNKS_SECTION}}',
-      formatPreRetrievalChunksForRoleplay(env.preRetrievalChunks)
-    )
-    .replace('{{CROSS_LANG_HINT}}', crossLangHint)
-    .replace('{{LANG_NOT_IN_KB_HINT}}', langNotInKbHint);
+    .replace('{{DOMAIN_CONTEXT}}', env.domainAnalyzerDomainContext || 'None')
+    .replace('{{DOMAIN_ANALYZER_DOMAIN}}', domainPersonaTop);
 }
 
 /**
- * 解析 LLM 返回的 JSON，提取 6 字段
+ * 解析 LLM 返回的 JSON，提取 7 字段（含 question_type）
  */
 function parseRefineResponse(text: string): {
   refined_domain: string;
   refined_context: string;
+  question_type: string;
   rewritten_query: string;
   keywords: string;
   constraints: string[];
@@ -219,6 +178,7 @@ function parseRefineResponse(text: string): {
     return {
       refined_domain: '',
       refined_context: '',
+      question_type: '',
       rewritten_query: '',
       keywords: '',
       constraints: [],
@@ -231,6 +191,7 @@ function parseRefineResponse(text: string): {
     return {
       refined_domain: '',
       refined_context: '',
+      question_type: '',
       rewritten_query: '',
       keywords: '',
       constraints: [],
@@ -241,6 +202,7 @@ function parseRefineResponse(text: string): {
   const obj = parsed as Record<string, unknown>;
   const refined_domain = typeof obj.refined_domain === 'string' ? obj.refined_domain.trim() : '';
   const refined_context = typeof obj.refined_context === 'string' ? obj.refined_context.trim() : '';
+  const question_type = typeof obj.question_type === 'string' ? obj.question_type.trim() : '';
   const rewritten_query = typeof obj.rewritten_query === 'string' ? obj.rewritten_query.trim() : '';
   const keywords = typeof obj.keywords === 'string' ? obj.keywords.trim() : '';
   const constraints = Array.isArray(obj.constraints)
@@ -257,6 +219,7 @@ function parseRefineResponse(text: string): {
   return {
     refined_domain,
     refined_context,
+    question_type,
     rewritten_query,
     keywords,
     constraints,
@@ -273,6 +236,11 @@ function parseRefineResponse(text: string): {
  *   AGENTIC_USE_DOMAIN_AWARE_ROLEPLAY=true  enable (default: disabled)
  *   AGENTIC_VERIFY_ROLEPLAY_THINKING=true   enable thinking (default: disabled)
  *   AGENTIC_DEBUG_ROLEPLAY=true            log raw response (default: disabled)
+ *   AGENTIC_R3_PRESERVE_TERMS=true         inject R3 term-preservation rule (default: disabled)
+ *   AGENTIC_ROLEPLAY_SHORT_CONCEPT_KW=true inject G-2 short-concept-keywords rule (default: disabled)
+ *   AGENTIC_ROLEPLAY_ALLOW_SYNONYM_EXPANSION=true  inject G-3 near-duplicate allow rule (default: disabled)
+ *   AGENTIC_ROLEPLAY_TERM_NORMALIZATION=true  inject G-4 term-normalization rule (default: disabled)
+ *   AGENTIC_ROLEPLAY_REFINE_TEMPERATURE    sampling temperature (default: 0.1)
  */
 export async function roleplayRefine(
   query: string,
@@ -289,6 +257,7 @@ export async function roleplayRefine(
       keywords: '',
       constraints: [],
       bridgeTerms: [],
+      questionType: '',
       rawResponse: '',
       parseError: 'empty query'
     };
@@ -303,8 +272,12 @@ export async function roleplayRefine(
   let rawResponse = '';
   try {
     const enableThinking = process.env.AGENTIC_VERIFY_ROLEPLAY_THINKING === 'true';
+    // 温度 0.1：roleplayRefine 是确定性改写任务，需要降低采样方差避免术语漂移
+    // （详见 .claude/design/agentic_search_mode2_roleplay_refine_degradation_root_cause_20260808.md §3.1 P0）
+    // 0.1 保留少量多样性，避免完全固化导致 keywords 重复
+    const roleplayTemp = parseFloat(process.env.AGENTIC_ROLEPLAY_REFINE_TEMPERATURE || '0.1');
     const resp = await llm.chat(messages, {
-      temperature: 0.3,
+      temperature: roleplayTemp,
       enableThinking,
       extra: {
         chat_template_kwargs: { enable_thinking: enableThinking },
@@ -320,6 +293,7 @@ export async function roleplayRefine(
       keywords: '',
       constraints: [],
       bridgeTerms: [],
+      questionType: '',
       rawResponse: '',
       parseError: `LLM call failed: ${(e as Error).message}`
     };
@@ -328,7 +302,7 @@ export async function roleplayRefine(
   const parsed = parseRefineResponse(rawResponse);
 
   logger?.debug(
-    `[RolePlayRefiner] query="${query}" domain="${parsed.refined_domain}" rewritten="${parsed.rewritten_query}" keywords="${parsed.keywords}" constraints=${JSON.stringify(parsed.constraints)} bridgeTerms=${JSON.stringify(parsed.bridgeTerms)}${parsed.parseError ? ` parseError=${parsed.parseError}` : ''}`
+    `[RolePlayRefiner] query="${query}" domainPersona="${environmentContext.domainAnalyzerDomain ?? ''}" questionType="${parsed.question_type}" rewritten="${parsed.rewritten_query}" keywords="${parsed.keywords}" constraints=${JSON.stringify(parsed.constraints)} bridgeTerms=${JSON.stringify(parsed.bridgeTerms)}${parsed.parseError ? ` parseError=${parsed.parseError}` : ''}`
   );
 
   return {
@@ -338,6 +312,7 @@ export async function roleplayRefine(
     keywords: parsed.keywords,
     constraints: parsed.constraints,
     bridgeTerms: parsed.bridgeTerms,
+    questionType: parsed.question_type,
     rawResponse,
     parseError: parsed.parseError
   };

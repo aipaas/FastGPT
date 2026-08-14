@@ -26,7 +26,6 @@ export function buildBatchListwisePrompt(args: {
   const userQuestion = resolvedQuery || query;
   // analysis 截断到 300 字符（防止 prompt 过长，分类器偶尔输出长描述）
   const intentAnalysis = analysis ? analysis.substring(0, 300) : '';
-
   const analysisSection = intentAnalysis ? `\n## User Intent Analysis\n${intentAnalysis}\n` : '\n';
 
   // v29k: 按 effective query 长度分治——短 query 走实体匹配 prompt，长 query 走语义匹配 prompt

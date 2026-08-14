@@ -11,7 +11,8 @@ import { standardizeDocText } from '../../utils/synonym_standardize';
 import {
   SKIP_INTERNAL_RERANK as AGENTIC_SEARCH_SKIP_INTERNAL_RERANK,
   RERANK_QUERY_ANCHOR,
-  RERANK_ANCHOR_KEYWORDS
+  RERANK_ANCHOR_KEYWORDS,
+  RERANK_ANCHOR_PREPEND_QUERY
 } from '../../config/settings';
 
 /**
@@ -181,12 +182,14 @@ export class SearchSkill extends BaseSkill {
       // 启用 mixedSearch 内部 rerank 时，deduped 已带 rerankScore。
       // 按 rerankScore 降序排序后再 per-dataset cap，让高分 chunk 优先保留，
       // 避免 capped 中混入低分 chunk 占着 perDatasetCap 配额。
-      const alreadyRerankedPre = deduped.some(
-        (c) => typeof c.rerankScore === 'number' && c.rerankScore > 0
-      );
-      const sortedForCap = alreadyRerankedPre
-        ? deduped.slice().sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0))
-        : deduped;
+      // 第一性原理修正：未 rerank 时（生产默认 skipInternalRerank=true）也必须按
+      // 质量排序——RRF 分数在【库内】可比（同库排名基数相同），cap 保留每库质量
+      // 最高的 chunk，而不是"query 执行顺序"先到先得。否则后到的高分 expected 被
+      // 先到的噪声 chunk 占掉 cap 名额挤出（0429-idx-076 实证：按 query 顺序
+      // expected 排 29 被 cap=19 挤出；按 score 排序后排 15 保留）。
+      const sortedForCap = deduped
+        .slice()
+        .sort((a, b) => (b.rerankScore ?? b.score ?? 0) - (a.rerankScore ?? a.score ?? 0));
 
       const cappedByDs = new Map<string, ChunkItem[]>();
       for (const c of sortedForCap) {
@@ -271,7 +274,12 @@ export class SearchSkill extends BaseSkill {
           anchorKwEnabled && classifierKeywords && classifierKeywords.length > 0
             ? '; ' + classifierKeywords.join('; ')
             : '';
-        const rerankAnchor = baseAnchor ? baseAnchor + kwSuffix : allRerankQueries[0] || '';
+        // 实验 B-1：在 anchor 头部 prepend originalQuery，对齐 G5c 三段拼接形态
+        // 详见 .claude/design/agentic_search_g5c_advantage_decomposition_design_v2.md §5
+        const prependQuery = RERANK_ANCHOR_PREPEND_QUERY();
+        const anchorBase = baseAnchor ? baseAnchor + kwSuffix : allRerankQueries[0] || '';
+        const rerankAnchor =
+          prependQuery && originalQuery ? originalQuery + '; ' + anchorBase : anchorBase;
         if (kwSuffix && rerankAnchor) {
           this.logger?.info(
             `[search] A4 rerankAnchor += keywords (${classifierKeywords!.length} kws)`

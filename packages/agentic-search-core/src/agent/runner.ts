@@ -5,7 +5,8 @@ import { wrapProviderWithDefaults } from '../ports/llm';
 import type { LLMMessage } from '../types/message';
 import { buildRequiredConfig, createSkills } from './skills';
 import { RequestSession } from './session';
-import { classify } from './classifier';
+import { classify, type ClassifierResult } from './classifier';
+import { analyzeDomain } from './domain_analyzer';
 import {
   roleplayRefine,
   buildSynonymDictSummary,
@@ -25,7 +26,7 @@ import {
 import { createHooks } from './playbooks/hooks_factory';
 import { detectLang } from '../utils/lang';
 import { buildLanguageConfig } from '../utils/lang_directive';
-import { standardizeQueryWithDict } from '../utils/synonym_standardize';
+import { standardizeQueryWithDictV2 } from '../utils/synonym_standardize';
 import { checkQueryIntent, isIntentCheckEnabled } from '../utils/query_intent_check';
 import { createStreamFn } from './stream_fn';
 import { AGENT_EVENTS } from './stream';
@@ -124,6 +125,11 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     /** KB 同义词映射表（标准化词 → 变体列表）。注入到系统提示词以便 agent 用标准术语搜索 */
     synonymDict?: Record<string, string[]>;
     initialLanguageStats?: Record<string, number> | null;
+    /** 方向 D：用户在外部注入的领域知识（alias→canonical 术语映射 + 概念映射）。
+     *  由 classifier 阶段读取，注入 §User Domain Knowledge 到 classifier prompt。
+     *  框架保持通用化——内容由用户提供，框架不硬编码任何领域知识。
+     *  详见 .claude/design/agentic_search_user_domain_context_design.md */
+    domainContext?: string;
   }) {
     const st = Date.now();
     const {
@@ -133,7 +139,8 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
       initialQueries,
       priorContext,
       synonymDict,
-      initialLanguageStats
+      initialLanguageStats,
+      domainContext
     } = params;
     yield { step: AGENT_EVENTS.STARTED, detail: query, timestamp: st };
 
@@ -147,6 +154,7 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     session.synonymDict = synonymDict || {};
     session.startTime = st;
     if (initialLanguageStats != null) session.initialLanguageStats = initialLanguageStats;
+    if (domainContext) session.domainContext = domainContext;
     // 软提示：外部预计算的 query 变体预填 rewriteQueries。
     // 对齐 diting-rag-ts:314 设计：Plan 区展示这些查询，引导 Agent 优先直接检索而非重新改写。
     // runner.ts:284 在 classify 后仅当 followup 或 cls.queries.length >= 2 时覆盖；
@@ -186,7 +194,7 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
     // 详见 .claude/design/agentic_search_roleplay_rewriter_generalization_e2e_probe_result.md 根因 1
     if (process.env.AGENTIC_USE_SYNONYM_STANDARDIZE === 'true' && session.question) {
       try {
-        const stdResult = standardizeQueryWithDict(
+        const stdResult = standardizeQueryWithDictV2(
           session.question,
           session.synonymDict || {},
           session.logger
@@ -220,44 +228,48 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
         retrieveLimit: 10
       });
     }
-    const cls = await classify(session);
+    // ── 改写时序优化：domainAnalyzer → roleplayRefine → classifier ──
+    // 对标 G5_clean 时序（外部改写前置 + 拼接串进 classifier）：改写发生在 classifier 之前，
+    // classifier 消费"已经想清楚的 query"（拼接串，含 keywords 词面），cls.queries 质量对齐
+    // G5_clean 量级，且 resolvedQuery 自然含 keywords 词面 → rerank anchor 词面覆盖。
+    // 通用化：domainAnalyzer 先行识别 domain，roleplayRefine 以正确 persona 改写。
+    // 时延代价：串行段 2 → 3（domainAnalyzer ~700ms，仅 AGENTIC_USE_DOMAIN_ANALYZER=true 时付出）。
+    // 详见 .claude/design/agentic_search_rewrite_timing_optimization_design_20260813.md
+    const useDomainAnalyzer = process.env.AGENTIC_USE_DOMAIN_ANALYZER === 'true';
+    // ③ domainAnalyzer：先识别 domain（通用化场景必须先行，roleplay persona 依赖其产物）
+    const domainResult = useDomainAnalyzer
+      ? await analyzeDomain(session)
+      : { domain: '', domainContext: '', domainAnalysis: '' };
+    session.domainAnalyzerDomain = domainResult.domain;
+    session.domainAnalyzerDomainContext = domainResult.domainContext;
 
-    session.playbook = cls.playbook;
-    session.analysis = cls.analysis;
-    session.reason = cls.reason;
-    session.classificationQueries = cls.queries;
-    session.classificationMethod = cls.method;
-    // 存分类器 LLM 重写的简洁问题，供 listwise 等 LLM 语义判断使用
-    // 详见 .claude/design/agentic_search_listwise_query_semantic_fix.md
-    session.resolvedQuery = cls.resolvedQuery || '';
-    // 两阶段推断：classifier 8 字段（playbook/domain/domain_context/resolvedQuery/queries/
-    // queries_lang/analysis/reason）；roleplay 独占 6 字段
-    // （refined_domain/refined_context/rewritten_query/keywords/constraints/bridgeTerms）
-    // 详见 .claude/design/agentic_search_domain_aware_roleplay_design.md
+    // ④ roleplayRefine：消费 domain persona（{{DOMAIN_ANALYZER_DOMAIN}}）+
+    //    domainContext（{{DOMAIN_CONTEXT}}），输出改写产物。
+    // 前置后不再依赖 classifier 产物（playbook/resolvedQuery 等为空，向后兼容接口）。
+    // 失败/未启用时保持空字段，classifier 退化为直接吃原始 question。
+    // env: AGENTIC_USE_DOMAIN_AWARE_ROLEPLAY=true 启用（默认禁用）
     session.classifierKeywords = '';
     session.classifierConstraints = [];
     session.classifierRewrittenQuery = '';
-
-    // ── Stage 2: RolePlay Refiner（通用版） ──
-    // 在 classifier 引子（domain + domain_context + analysis + reason + resolvedQuery）上
-    // refine 领域 + 独占产出 keywords/constraints/bridgeTerms/rewritten_query。
-    // 失败/未启用时保持空字段，让下游 reranker fallback 到 session.question / session.resolvedQuery。
-    // env: AGENTIC_USE_DOMAIN_AWARE_ROLEPLAY=true 启用（默认禁用）
     if (process.env.AGENTIC_USE_DOMAIN_AWARE_ROLEPLAY === 'true') {
       try {
         const userLang = detectLang(query);
+        // 前置后 classifier 未跑，classifierContext 全空（roleplay 用 query 本身作输入）
         const classifierContext: RolePlayClassifierContext = {
-          playbook: cls.playbook,
-          domain: cls.domain || '',
-          domainContext: cls.domainContext || '',
-          resolvedQuery: cls.resolvedQuery || '',
-          analysis: cls.analysis || '',
-          reason: cls.reason || ''
+          playbook: '',
+          domain: '',
+          domainContext: '',
+          resolvedQuery: '',
+          analysis: '',
+          reason: ''
         };
         const envContext: RolePlayEnvironmentContext = {
           previousTopics: session.previousTopics || [],
           keyEntities: session.chatEntities || [],
           previousPlaybooks: session.previousPlaybooks || [],
+          // R-时序优化：domainAnalyzer 已先行产出，注入 roleplay persona + KB-canonical 术语
+          domainAnalyzerDomain: session.domainAnalyzerDomain,
+          domainAnalyzerDomainContext: session.domainAnalyzerDomainContext,
           kbLangStats: (() => {
             const stats = session.initialLanguageStats;
             if (!stats || Object.keys(stats).length === 0) return undefined;
@@ -302,17 +314,14 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
           session.classifierKeywords = rpResult.keywords || '';
           session.classifierConstraints = rpResult.constraints || [];
           session.classifierRewrittenQuery = rpResult.rewrittenQuery || '';
-          // D: roleplayRefine refined 产物流入 listwise LLM anchor
-          // batch_llm_selector_prompts.ts 第 26 行 listwise LLM anchor = `resolvedQuery || query`，
-          // chunk_selector 调用时传 `resolvedQuery: session.resolvedQuery`（第 573/642 行）。
-          // 原mode2 路径下 session.resolvedQuery 在第 229 行只从 classifier 设置，
-          // roleplayRefine 的 refined 没流到 listwise LLM，导致 LLM rank 阶段拿不到 refined anchor。
-          // 这里让 roleplayRefine 的 rewrittenQuery 覆盖 session.resolvedQuery，
-          // 使 listwise LLM anchor 与 bge rerank anchor（search.ts 第 257-262 行）一致。
-          // 详见 .claude/design/agentic_search_G33_vs_G5_clean_topN_analysis.md §14
-          if (rpResult.rewrittenQuery) {
-            session.resolvedQuery = rpResult.rewrittenQuery;
-          }
+          session.classifierBridgeTerms = Array.isArray(rpResult.bridgeTerms)
+            ? rpResult.bridgeTerms
+                .filter((t) => typeof t === 'string' && t.trim())
+                .map((t) => t.trim())
+            : [];
+          // D3：删除"roleplay rewrittenQuery 覆盖 resolvedQuery"——前置后 classifier 的
+          // resolvedQuery 基于拼接串生成（对标 G5_clean 实证：原样复制拼接串 →
+          // rerank anchor 自动含 keywords 词面），覆盖反而破坏词面覆盖。
         } else {
           session.logger?.warn(
             `[runner] roleplayRefine parseError=${rpResult.parseError}, fallback to empty keywords/constraints/rewrittenQuery`
@@ -322,6 +331,55 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
         session.logger?.warn(
           `[runner] roleplayRefine failed (skip): ${e instanceof Error ? e.message : String(e)}`
         );
+      }
+    }
+
+    // ⑤ classifier：输入 = 改写产物拼接串 "question; rewrittenQuery; keywords"
+    // 对标 G5_clean verify_badcase.ts L786-792 实证形式。临时覆盖 session.question 跑
+    // classify，跑完恢复——后续 LLM 消费点（intent-check / chunk_selector / answerSkill /
+    // followup fallback）必须用原始问题，不能用拼接串。
+    const questionForClassifier = session.question;
+    const classifierInputParts = [
+      session.question,
+      session.classifierRewrittenQuery,
+      session.classifierKeywords
+    ]
+      .map((s) => s?.trim())
+      .filter((s): s is string => !!s && s.length > 0);
+    if (classifierInputParts.length > 1) {
+      session.question = classifierInputParts.join('; ');
+    }
+    let cls: ClassifierResult;
+    try {
+      cls = await classify(session);
+    } finally {
+      session.question = questionForClassifier; // 恢复原始问题
+    }
+
+    session.playbook = cls.playbook;
+    session.analysis = cls.analysis;
+    session.reason = cls.reason;
+    session.classificationQueries = cls.queries;
+    session.classificationMethod = cls.method;
+    // 存分类器 LLM 重写的简洁问题，供 listwise 等 LLM 语义判断使用
+    // 详见 .claude/design/agentic_search_listwise_query_semantic_fix.md
+    session.resolvedQuery = cls.resolvedQuery || '';
+    // (2) anchor 词面拼接：resolvedQuery + roleplay keywords + bridgeTerms。
+    // G5_clean 实证：classifier 原样复制拼接串为 resolvedQuery（9-12 keywords 词面全保留），
+    // listwise/rerank anchor 词面覆盖大 → expected chunk 命中任一 keyword 词面即高分。
+    // 新时序 classifier 会把拼接串压缩改写（丢词面），故代码层显式拼接 keywords +
+    // bridgeTerms 补齐词面。参见
+    // .claude/design/agentic_search_timing_experiment_result_20260813.md §4
+    {
+      const anchorParts = [
+        session.resolvedQuery,
+        (session.classifierKeywords || '').trim(),
+        (session.classifierBridgeTerms || []).join('; ')
+      ]
+        .map((s) => (s || '').trim())
+        .filter((s) => s.length > 0);
+      if (anchorParts.length > 1) {
+        session.resolvedQuery = anchorParts.join('; ');
       }
     }
     // ── Intent preservation fallback (algorithmic) ──
@@ -368,16 +426,86 @@ export function createAgenticSearch(options: CreateAgenticSearchOptions) {
       const useRewritten = process.env.AGENTIC_FIRST_ROUND_USE_REWRITTEN !== 'false';
       const firstRoundQuery =
         session.classifierRewrittenQuery || cls.resolvedQuery || cls.queries[0] || query;
-      const firstRoundQueries = useRewritten
+      // R-7: 用 roleplayRefiner constraints 修正 cls.queries 的产品锚
+      // 详见 .claude/design/agentic_search_R7_design_20260811.md
+      const r7Enabled = process.env.AGENTIC_R7_INJECT_PRODUCT_ANCHOR !== 'false';
+      const r7UseV1 = process.env.AGENTIC_R7_V1 === 'true';
+      const baseQueries = useRewritten
         ? cls.queries.length > 0
           ? cls.queries
           : [firstRoundQuery]
         : [query];
+      const r7Result = r7Enabled
+        ? r7UseV1
+          ? injectProductAnchor(baseQueries, session.classifierConstraints || [])
+          : injectProductAnchorV2(baseQueries, session.domainAnalyzerDomain || '')
+        : {
+            queries: baseQueries,
+            anchoredCount: 0,
+            unchangedCount: baseQueries.length,
+            anchor: ''
+          };
+      // r7Result.queries = R-7 产品锚注入后的 cls.queries（anchored classifier queries）
+      const anchoredClsQueries = r7Result.queries.length > 0 ? r7Result.queries : [firstRoundQuery];
       const firstRoundStrategy = useRewritten ? 'rewritten_query' : 'original_query';
+
+      // R-8e R3: 4 路召回并行送入 BM25，rerank anchor 统一为 resolvedQuery。
+      //   路 A: roleplayRefine.rewritten_query（1 条）
+      //   路 B: classifier.queries（多条，保留 R-7 anchor 注入）
+      //   路 C: classifier.keywords 用 ; 分隔拼成 1 条
+      //   路 D: roleplayRefine.bridgeTerms 拼成 1 条（KB-canonical 术语，召回别名命中失败的 chunks）
+      // rerank anchor 改由 RERANK_QUERY_ANCHOR='resolved' 默认（settings.ts）。
+      // 不再加 R8e 开关，直接生效。
+      const roleplayExtraQueries: string[] = [];
+      const rewritten = (session.classifierRewrittenQuery || '').trim();
+      if (rewritten) roleplayExtraQueries.push(rewritten);
+      const keywordsQuery = (session.classifierKeywords || '')
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join(' ');
+      if (keywordsQuery) roleplayExtraQueries.push(keywordsQuery);
+      const bridgeTermsQuery = (session.classifierBridgeTerms || [])
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join(' ');
+      if (bridgeTermsQuery) roleplayExtraQueries.push(bridgeTermsQuery);
+      // 原始 question 路（对齐 G5 拼接串首段）：G5 的检索 query 拼接串以原始 question
+      // 开头（"question; rewritten; keywords"），BM25/embedding 对原始字面命中 expected
+      // 排第 1（0429-idx-076 实证：原始 question 检索 expected_pos=1，而 rewritten/keywords
+      // 各路均 miss）。新时序 preRetrieve 用原始 question 但结果只注入 prompt 不进检索池，
+      // first_round 需补回原始 question 路。R-8e R4 曾有原始 question 路，被重构移除。
+      // 仅当 rewritten 与 question 不同且 question 非空时补（避免重复检索）。
+      const rawQuestion = (session.originalQuestion || '').trim();
+      if (
+        rawQuestion &&
+        rewritten &&
+        rawQuestion.toLowerCase() !== rewritten.toLowerCase() &&
+        !roleplayExtraQueries.some((q) => q.toLowerCase() === rawQuestion.toLowerCase())
+      ) {
+        roleplayExtraQueries.unshift(rawQuestion);
+      }
+      // first_round query 预算编排：cls.queries（anchoredClsQueries）优先放前 —— G5 实证 4 条
+      // cls.queries 即可覆盖召回（expected 主要靠原始 question + cls.queries 命中）；
+      // roleplay 产物（rewritten/keywords/bridgeTerms/rawQuestion）放后作补充。
+      // maxSearchCalls 预算下截断时先丢 roleplay 冗余，保住 cls.queries 质量。
+      // （0429-idx-076 实证：8 条 query 被截到 5，R7 拼接串丢失；cls.queries 靠前
+      //   避免高质量 query 被截）
+      const firstRoundQueries =
+        roleplayExtraQueries.length > 0
+          ? [...anchoredClsQueries, ...roleplayExtraQueries]
+          : anchoredClsQueries;
       session.logger?.info(
         `[runner] first_round strategy=${firstRoundStrategy} queries=${firstRoundQueries.length} ` +
           `rewritten="${session.classifierRewrittenQuery || '(none)'}" ` +
-          `resolved="${cls.resolvedQuery || '(none)'}" clsQueries=${cls.queries.length}`
+          `resolved="${cls.resolvedQuery || '(none)'}" clsQueries=${cls.queries.length}` +
+          ` roleplayExtra=${roleplayExtraQueries.length}` +
+          ` bridgeTerms=[${(session.classifierBridgeTerms || []).join(',')}]` +
+          (r7Enabled
+            ? r7UseV1
+              ? ` R7v1=on anchored=${r7Result.anchoredCount} unchanged=${r7Result.unchangedCount} constraints=[${(session.classifierConstraints || []).join(',')}]`
+              : ` R7v2=on anchored=${r7Result.anchoredCount} unchanged=${r7Result.unchangedCount} anchor="${(r7Result as { anchor?: string }).anchor || ''}" domain="${session.domainAnalyzerDomain || ''}"`
+            : ' R7=off')
       );
       await executePlan(
         [
@@ -729,4 +857,107 @@ function injectSynonymHints(p: string, dict: Record<string, string[]>): string {
   if (entries.length === 0) return p;
   const lines = entries.map(([std, aliases]) => `  "${std}" ← ${aliases.join(', ')}`);
   return `${p}\n\n## KB Synonym Dictionary\nUse these STANDARDIZED terms in @search queries (the KB uses the term on the LEFT):\n${lines.join('\n')}\n`;
+}
+
+// R-7 v2: 用 domainAnalyzer.domain（身份句）抽取产品锚修正 cls.queries
+// 修复 R-7 v1 退化：v1 用 roleplayRefiner.constraints（语义为版本/edition/条件词，给 rerank boost 用）
+// 作锚源，长度排序后选出的 frequently 是操作描述（如 "factory support enabled"）或子模块全名，
+// 导致 first_round BM25 被错误锚定。v2 改用 domainAnalyzer.domain 身份句作锚源（经抽象词黑名单
+// + 出现性校验 + vendor dedup，语义干净）。
+// 详见 .claude/design/agentic_search_R7_degradation_root_cause_20260811.md §3
+// env: AGENTIC_R7_INJECT_PRODUCT_ANCHOR=false 时禁用，回退到原 cls.queries（A/B 对比）
+// env: AGENTIC_R7_V1=true 时启用 v1 算法（用 classifierConstraints），便于 A/B 对比
+
+function extractProductAnchorFromDomain(domain: string): string {
+  if (!domain || domain.trim().length === 0) return '';
+  // 身份句格式："<vendor> <product> <sub-domain> {specialist|engineer|专家}" (中英)
+  // 例："Sangfor Network Secure (NGAF) Application Control specialist"
+  // 例："Sangfor NGFW VPN engineer"
+  // 例："深信服 NGAF 防火墙 SSL 解密配置专家"
+  // 只去掉尾部 specialist/engineer/专家，保留完整身份句前缀作为锚。
+  // 不做抽象词过滤：身份句已通过 domain_analyzer 抽象词黑名单校验，
+  // "Network Secure (NGAF)" / "Application Control" 是 product / sub_module 名，不应被分词剔除。
+  const cleaned = domain
+    .replace(/\s*specialist\s*$/i, '')
+    .replace(/\s*engineer\s*$/i, '')
+    .replace(/\s*专家\s*$/, '')
+    .trim();
+  // 防御：若清理后为空（domain 本身仅是 "specialist"/"engineer"，LLM 退化），
+  // 返回空，injectProductAnchorV2 会跳过注入，回退到原 cls.queries。
+  return cleaned;
+}
+
+function injectProductAnchorV2(
+  queries: string[],
+  domain: string
+): {
+  queries: string[];
+  anchoredCount: number;
+  unchangedCount: number;
+  anchor: string;
+} {
+  if (!queries || queries.length === 0) {
+    return { queries, anchoredCount: 0, unchangedCount: 0, anchor: '' };
+  }
+  const anchor = extractProductAnchorFromDomain(domain);
+  if (!anchor) {
+    return { queries, anchoredCount: 0, unchangedCount: queries.length, anchor: '' };
+  }
+  // 已含锚判定：query 含完整 anchor，或含 anchor 中任一 ≥3 字符 token（子串匹配，大小写不敏感）
+  // ≥3 字符避免 "AF"/"HA" 等过短 token 误触发
+  const anchorLower = anchor.toLowerCase();
+  const anchorTokens = anchor
+    .split(/\s+/)
+    .filter((t) => t.length >= 3)
+    .map((t) => t.toLowerCase());
+  let anchoredCount = 0;
+  let unchangedCount = 0;
+  const result = queries.map((q) => {
+    const qLower = q.toLowerCase();
+    const hasAnchor = qLower.includes(anchorLower) || anchorTokens.some((t) => qLower.includes(t));
+    if (hasAnchor) {
+      unchangedCount++;
+      return q;
+    }
+    anchoredCount++;
+    return `${anchor} ${q}`;
+  });
+  return { queries: result, anchoredCount, unchangedCount, anchor };
+}
+
+// R-7 v1: 用 roleplayRefiner constraints（版本/edition/条件词）修正 cls.queries
+// 已废弃：constraints 语义非产品锚，长度排序后选错锚。保留供 AGENTIC_R7_V1=true A/B 对比
+// 详见 .claude/design/agentic_search_R7_design_20260811.md
+function injectProductAnchor(
+  queries: string[],
+  constraints: string[]
+): {
+  queries: string[];
+  anchoredCount: number;
+  unchangedCount: number;
+} {
+  if (!queries || queries.length === 0) return { queries, anchoredCount: 0, unchangedCount: 0 };
+  if (!constraints || constraints.length === 0) {
+    return { queries, anchoredCount: 0, unchangedCount: queries.length };
+  }
+  // 取最长的 constraint 作为产品锚（"Network Secure (NGAF)" 比 "NGAF" 更具体）
+  const sortedConstraints = [...constraints]
+    .filter((c) => c && c.trim().length > 0)
+    .sort((a, b) => b.length - a.length);
+  if (sortedConstraints.length === 0) {
+    return { queries, anchoredCount: 0, unchangedCount: queries.length };
+  }
+  let anchoredCount = 0;
+  let unchangedCount = 0;
+  const result = queries.map((q) => {
+    const qLower = q.toLowerCase();
+    const hasAnchor = sortedConstraints.some((c) => qLower.includes(c.toLowerCase()));
+    if (hasAnchor) {
+      unchangedCount++;
+      return q;
+    }
+    anchoredCount++;
+    return `${sortedConstraints[0]} ${q}`;
+  });
+  return { queries: result, anchoredCount, unchangedCount };
 }

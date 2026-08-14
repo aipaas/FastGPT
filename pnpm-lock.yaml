@@ -118,6 +118,12 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12
     devDependencies:
+      '@fastgpt/global':
+        specifier: workspace:*
+        version: link:../global
+      '@fastgpt/service':
+        specifier: workspace:*
+        version: link:../service
       '@types/js-yaml':
         specifier: ^4.0.9
         version: 4.0.9
@@ -136,6 +142,9 @@ importers:
       eslint:
         specifier: ^8.56.0
         version: 8.57.1
+      json5:
+        specifier: ^2.2.0
+        version: 2.2.3
       prettier:
         specifier: ^3.2.0
         version: 3.2.4

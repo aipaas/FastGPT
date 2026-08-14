@@ -194,7 +194,7 @@ Output ONLY a single integer 0-10. No words, just the number:
 ### Example 7: Type C — Low Score (2) — Wrong domain
 Query: can tool T work even though license expire
 Document:
-How to activate NGFW license. Navigate to System > License Management and enter your activation code...
+How to activate <product> license. Navigate to System > License Management and enter your activation code...
 
 Output ONLY a single integer 0-10. No words, just the number:
 2

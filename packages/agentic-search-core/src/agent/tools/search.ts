@@ -31,8 +31,8 @@ export function createSearchTool(
       'Use newline-separated queries for parallel search: @search({"query": "Q1\\nQ2"}). ' +
       'Use text_filter to scope results to documents containing specific keywords ' +
       '(e.g. product names, error codes, version numbers). ' +
-      'The KB uses standard terminology — put the KB term (NGFW) in text_filter even if the user said "firewall". ' +
-      'Multiple keywords: use spaces, e.g. text_filter="NGFW 8.0.85". ' +
+      'The KB uses standard terminology — put the KB-canonical term in text_filter even if the user used a colloquial alias. ' +
+      'Multiple keywords: use spaces, e.g. text_filter="<product> <version>". ' +
       'text_filter uses SOFT weighting — matching chunks get score boost but non-matching chunks still appear via semantic search.',
     parameters: SearchParams,
     execute: async (_toolCallId: string, params: any) => {

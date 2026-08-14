@@ -194,16 +194,24 @@ export const SKIP_INTERNAL_RERANK = () =>
   process.env.AGENTIC_SEARCH_SKIP_INTERNAL_RERANK !== 'false';
 
 /** bge rerank 锚点 query 模式（pre-E4' 默认，A2/A4 路径）。
- *  - "rewritten"（默认）：rewrittenQuery || resolvedQuery || originalQuery
- *  - "resolved"：resolvedQuery || originalQuery（D 方案下 resolvedQuery = rpResult.rewrittenQuery）
+ *  - "rewritten"：rewrittenQuery || resolvedQuery || originalQuery
+ *  - "resolved"（R-8e R3 默认）：resolvedQuery || originalQuery
  *  - "original"：originalQuery
- *  E4' 验证：resolved 单一 anchor + 关 kwSuffix 让 Hit@1 从 G34_D 45.9% 退到 42.9%，
- *  丢失了 D 方案的 bge 回收能力，故默认回退 rewritten */
+ *  R-8e R3: 改默认为 resolved，配合 3 路召回（rewritten/cls.queries/keywords）共用单一 resolved 锚点。
+ *  原 'rewritten' 默认会跟 rewrittenQuery 串扰，rewrittenQuery 已通过首段召回路径送入 BM25，
+ *  作为 anchor 反而稀释 rerank 精度。 */
 export const RERANK_QUERY_ANCHOR = () =>
-  process.env.AGENTIC_SEARCH_RERANK_QUERY_ANCHOR || 'rewritten';
+  process.env.AGENTIC_SEARCH_RERANK_QUERY_ANCHOR || 'resolved';
 
 /** 是否把 classifierKeywords 拼进 bge rerank anchor 字符串（A4 kwSuffix）。
  *  默认 true（开启 kwSuffix，A4 行为，pre-E4' 默认）。
  *  设 false 关闭（E4' 验证让 cross-attention 集中单一锚点会退化，见上注释）。 */
 export const RERANK_ANCHOR_KEYWORDS = () =>
   process.env.AGENTIC_SEARCH_RERANK_ANCHOR_KEYWORDS !== 'false';
+
+/** 实验 B-1：在 rerank anchor 头部 prepend originalQuery，对齐 G5c 的 `{query}; {rewritten}; {keywords}` 三段拼接。
+ *  默认 false（mode2 baseline 形态 = `{rewritten}; {keywords}` 两段）。
+ *  设 true 时 anchor = `${originalQuery}; ${baseAnchor}${kwSuffix}`。
+ *  详见 .claude/design/agentic_search_g5c_advantage_decomposition_design_v2.md §5 */
+export const RERANK_ANCHOR_PREPEND_QUERY = () =>
+  process.env.AGENTIC_SEARCH_RERANK_ANCHOR_PREPEND_QUERY === 'true';

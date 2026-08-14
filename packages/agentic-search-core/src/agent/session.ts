@@ -68,6 +68,11 @@ export class RequestSession {
   synonymDict: Record<string, string[]> = {};
   startTime: number = Date.now();
   initialLanguageStats: Record<string, number> | null = null;
+  /** 方向 D：用户在外部注入的领域知识（alias→canonical 术语映射 + 概念映射）。
+   *  由 runner.stream() 入参写入，classifier 阶段读取后注入 §User Domain Knowledge
+   *  到 classifier prompt，让 LLM 产出含用户知识的 domain_context + queries。
+   *  详见 .claude/design/agentic_search_user_domain_context_design.md */
+  domainContext: string = '';
 
   // ── Classifier output ──────────────────────────────────
   playbook: string = 'general';
@@ -77,6 +82,16 @@ export class RequestSession {
   // LLM 重写的简洁自然语言问题（用于 listwise 等 LLM 语义判断场景）
   // 详见 .claude/design/agentic_search_listwise_query_semantic_fix.md
   resolvedQuery: string = '';
+
+  // ── Domain analyzer output (R-6: 与 classifier 并行的 domain 推断) ──
+  // R-6：从 classifier 中拆出 domain 推断，由独立的 domainAnalyzer LLM 调用产出。
+  // domainAnalyzerDomain 是自然语言身份句（如 "深信服 NGAF 防火墙 SSL 解密配置专家"），
+  // domainAnalyzerDomainContext 是 practitioner-canonical 术语列表（逗号分隔）。
+  // 两者均注入 roleplayRefine prompt 头部 {{DOMAIN_PERSONA_HEADER}} 占位符。
+  // 失败/未启用时为空字符串，roleplayRefine 退化为无 persona 句模式。
+  // 详见 .claude/design/agentic_search_r6_classifier_persona_design_20260811.md §2.3, §2.5
+  domainAnalyzerDomain: string = '';
+  domainAnalyzerDomainContext: string = '';
 
   // ── Search results ─────────────────────────────────────
   allChunks: ChunkItem[] = [];
@@ -217,6 +232,10 @@ export class RequestSession {
    *  Prior Context. Reranker anchor priority:
    *  classifierRewrittenQuery || resolvedQuery || originalQuery. */
   classifierRewrittenQuery: string = '';
+  /** KB-canonical bridge terms from roleplayRefine LLM (e.g. "NGFW" for "firewall").
+   *  Used as independent BM25 queries to recall KB-canonical chunks that
+   *  alias-laden user queries may miss. */
+  classifierBridgeTerms: string[] = [];
 
   // ── Execution tracking ─────────────────────────────────
   executionPath: string[] = [];
