@@ -79,6 +79,7 @@ import {
 import { ReadRoleVal } from '@fastgpt/global/support/permission/constant';
 import type { DatasetCollectionsListItemType } from '@fastgpt/global/core/dataset/type';
 import ConfigPerModal from '@/components/support/permission/ConfigPerModal';
+import ChunkSettingModal from './ChunkSettingModal';
 
 const EmptyCollectionTip = dynamic(() => import('../CollectionCard/EmptyCollectionTip'));
 const DatabaseListTable = dynamic(() => import('../CollectionCard/DatabaseListTable'));
@@ -109,6 +110,8 @@ const CollectionCard = () => {
     DatasetCollectionsListItemType | undefined
   >();
   const [syncAutoSync, setSyncAutoSync] = useState(false);
+  const [chunkSettingCollection, setChunkSettingCollection] =
+    useState<DatasetCollectionsListItemType>();
 
   // Track if current getData call is from polling (to suppress loading state)
   const isPollingRef = useRef(false);
@@ -1369,6 +1372,30 @@ const CollectionCard = () => {
                               onClick: () => handleReadSource(collection._id)
                             };
 
+                            const chunkSettingItem = {
+                              label: (
+                                <Flex
+                                  alignItems={'center'}
+                                  opacity={collection.permission.hasWritePer ? 1 : 0.4}
+                                  data-testid="dataset-detail-refined-collection-card-index-flex-chunk-setting"
+                                >
+                                  <MyIcon
+                                    name={'common/settingLight'}
+                                    w={'0.9rem'}
+                                    mr={2}
+                                    data-testid="dataset-detail-refined-collection-card-index-icon-chunk-setting"
+                                  />
+                                  {t('dataset:chunk_setting')}
+                                </Flex>
+                              ),
+                              onClick: collection.permission.hasWritePer
+                                ? () => setChunkSettingCollection(collection)
+                                : undefined,
+                              menuItemStyles: collection.permission.hasWritePer
+                                ? undefined
+                                : { cursor: 'not-allowed' }
+                            };
+
                             if (isFolder) {
                               return [
                                 { children: [permissionItem] },
@@ -1426,7 +1453,15 @@ const CollectionCard = () => {
                                     permissionItem
                                   ]
                                 },
-                                { children: [sourceItem, moveItem, renameItem, deleteItem] }
+                                {
+                                  children: [
+                                    sourceItem,
+                                    chunkSettingItem,
+                                    moveItem,
+                                    renameItem,
+                                    deleteItem
+                                  ]
+                                }
                               ];
                             }
 
@@ -1438,6 +1473,9 @@ const CollectionCard = () => {
                               {
                                 children: [
                                   sourceItem,
+                                  ...(collection.type === DatasetCollectionTypeEnum.file
+                                    ? [chunkSettingItem]
+                                    : []),
                                   ...(isStructureDocument ? [] : [moveItem, renameItem]),
                                   deleteItem
                                 ]
@@ -1857,6 +1895,17 @@ const CollectionCard = () => {
               </Button>
             </ModalFooter>
           </MyModal>
+        )}
+
+        {chunkSettingCollection && (
+          <ChunkSettingModal
+            isOpen={!!chunkSettingCollection}
+            onClose={() => setChunkSettingCollection(undefined)}
+            datasetId={datasetDetail._id}
+            collectionId={chunkSettingCollection._id}
+            onSuccess={() => getData(pageNum)}
+            data-testid="dataset-detail-refined-collection-card-index-chunk-setting-modal"
+          />
         )}
       </Flex>
     </MyBox>

@@ -31,7 +31,17 @@ import {
 import type { CreateDatasetBody } from '@fastgpt/global/openapi/core/dataset/api';
 import type { CreateDatasetParams } from '@/global/core/dataset/api.d';
 import { useTranslation } from 'next-i18next';
-import { DatasetTypeEnum, DatasetTypeMap } from '@fastgpt/global/core/dataset/constants';
+import {
+  DatasetTypeEnum,
+  DatasetTypeMap,
+  ChunkSettingModeEnum,
+  DataChunkSplitModeEnum,
+  ParagraphChunkAIModeEnum
+} from '@fastgpt/global/core/dataset/constants';
+import ChunkSettingFields, {
+  type ChunkSettingFieldsValue
+} from '@/pageComponents/dataset/detail/RefinedCollectionCard/ChunkSettingFields';
+import { chunkAutoChunkSize, getAutoIndexSize } from '@fastgpt/global/core/dataset/training/utils';
 import AIModelSelector from '@/components/Select/AIModelSelector';
 import { useSystem } from '@fastgpt/web/hooks/useSystem';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
@@ -155,6 +165,20 @@ const CreateModal = ({
           image_analysis: data.image_analysis || false,
           chart_analysis: data.chart_analysis || false
         });
+        // 回填整库级分块配置（编辑 Web 站点/第三方知识库时）
+        if (data.chunkSettings) {
+          setChunkSettingValue({
+            chunkSettingMode: data.chunkSettings.chunkSettingMode || ChunkSettingModeEnum.auto,
+            chunkSplitMode: data.chunkSettings.chunkSplitMode || DataChunkSplitModeEnum.paragraph,
+            paragraphChunkAIMode:
+              data.chunkSettings.paragraphChunkAIMode || ParagraphChunkAIModeEnum.forbid,
+            paragraphChunkDeep: data.chunkSettings.paragraphChunkDeep || 5,
+            paragraphChunkMinSize: data.chunkSettings.paragraphChunkMinSize || 100,
+            chunkSize: data.chunkSettings.chunkSize || chunkAutoChunkSize,
+            chunkSplitter: data.chunkSettings.chunkSplitter || '',
+            indexSize: data.chunkSettings.indexSize || getAutoIndexSize(defaultModels.embedding)
+          });
+        }
       }
     }
   );
@@ -186,8 +210,35 @@ const CreateModal = ({
     type === DatasetTypeEnum.apiDataset ||
     type === DatasetTypeEnum.feishu ||
     type === DatasetTypeEnum.yuque;
+  // 分块方式配置：Web 站点同步 + 第三方知识库（API 文件库/飞书/语雀），新建和编辑均展示
+  const hasChunkSetting =
+    type === DatasetTypeEnum.websiteDataset ||
+    type === DatasetTypeEnum.apiDataset ||
+    type === DatasetTypeEnum.feishu ||
+    type === DatasetTypeEnum.yuque;
 
   const [knowledgeProcessOpen, setKnowledgeProcessOpen] = useState(false);
+  const [chunkSettingOpen, setChunkSettingOpen] = useState(false);
+  const [chunkSettingValue, setChunkSettingValue] = useState<ChunkSettingFieldsValue>({
+    chunkSettingMode: ChunkSettingModeEnum.auto,
+    chunkSplitMode: DataChunkSplitModeEnum.paragraph,
+    paragraphChunkAIMode: ParagraphChunkAIModeEnum.forbid,
+    paragraphChunkDeep: 5,
+    paragraphChunkMinSize: 100,
+    chunkSize: chunkAutoChunkSize,
+    chunkSplitter: '',
+    indexSize: getAutoIndexSize(defaultModels.embedding)
+  });
+
+  // 分块方式组件需要完整的模型对象（新建场景无 DatasetPageContext，从默认模型/列表派生）
+  const chunkSettingAgentModel = useMemo(
+    () => defaultModels.datasetTextLLM || llmModelList[0],
+    [defaultModels.datasetTextLLM, llmModelList]
+  );
+  const chunkSettingVectorModel = useMemo(
+    () => defaultModels.embedding || embeddingModelList[0],
+    [defaultModels.embedding, embeddingModelList]
+  );
 
   const { runAsync: onclickCreate, loading: creating } = useRequest(
     async (data: CreateDatasetParams) => {
@@ -198,6 +249,16 @@ const CreateModal = ({
             image_analysis: data.image_analysis,
             chart_analysis: data.chart_analysis
           }
+        : {};
+      // 分块配置提交：
+      // - 编辑模式：无论智能/自定义都传，后端合并更新（智能分块回退为 auto 默认，自定义走用户配置）
+      // - 新建模式：仅自定义传 chunkSettings（智能分块不传，后端走 importMode 默认逻辑）
+      const chunkSettingsData = hasChunkSetting
+        ? isEditMode
+          ? { chunkSettings: chunkSettingValue }
+          : chunkSettingValue.chunkSettingMode === ChunkSettingModeEnum.custom
+            ? { chunkSettings: chunkSettingValue }
+            : {}
         : {};
 
       if (isEditMode) {
@@ -219,7 +280,8 @@ const CreateModal = ({
           apiDatasetServer: data.apiDatasetServer,
           ...(isWebsite && { websiteConfig: data.websiteConfig }),
           ...(hasAutoSync && { autoSync: data.autoSync }),
-          ...knowledgeProcessData
+          ...knowledgeProcessData,
+          ...chunkSettingsData
         };
         await putDatasetById(updateData);
 
@@ -249,7 +311,8 @@ const CreateModal = ({
         apiDatasetServer: data.apiDatasetServer,
         ...(isWebsite && { websiteConfig: data.websiteConfig }),
         ...(hasAutoSync && { autoSync: data.autoSync }),
-        ...knowledgeProcessData
+        ...knowledgeProcessData,
+        ...chunkSettingsData
       };
 
       const submitData: CreateDatasetBody = isStructureDocument
@@ -792,6 +855,97 @@ const CreateModal = ({
                         data-testid="dataset-list-create-modal-box-18"
                       >
                         {t('dataset:knowledge_process_edit_tip')}
+                      </Box>
+                    </HStack>
+                  )}
+                </Box>
+              </Collapse>
+            </Box>
+          )}
+
+          {/* 分块方式（Web 站点同步 + 第三方知识库：API 文件库/飞书/语雀） */}
+          {hasChunkSetting && (
+            <Box mt={6} data-testid="dataset-list-create-modal-box-19">
+              <Flex
+                h={'32px'}
+                alignItems={'center'}
+                cursor={'pointer'}
+                userSelect={'none'}
+                onClick={() => setChunkSettingOpen((v) => !v)}
+                data-testid="dataset-list-create-modal-flex-16"
+              >
+                <FormLabel
+                  flexShrink={0}
+                  h="32px"
+                  data-testid="dataset-list-create-modal-chunk-setting-label"
+                >
+                  {t('dataset:chunk_setting_mode')}
+                </FormLabel>
+                {chunkSettingOpen ? (
+                  <ChevronUpIcon
+                    w={'16px'}
+                    h={'16px'}
+                    mx={'8px'}
+                    flexShrink={0}
+                    color={'#333'}
+                    data-testid="dataset-list-create-modal-chevron-up-icon-2"
+                  />
+                ) : (
+                  <ChevronDownIcon
+                    w={'16px'}
+                    h={'16px'}
+                    mx={'8px'}
+                    flexShrink={0}
+                    color={'#333'}
+                    data-testid="dataset-list-create-modal-chevron-down-icon-2"
+                  />
+                )}
+                <Box
+                  flex={1}
+                  h={'1px'}
+                  bg={'myGray.150'}
+                  data-testid="dataset-list-create-modal-box-20"
+                />
+              </Flex>
+              <Collapse
+                in={chunkSettingOpen}
+                animateOpacity
+                data-testid="dataset-list-create-modal-collapse-col-2"
+              >
+                <Box mt={2} data-testid="dataset-list-create-modal-chunk-setting-box">
+                  <ChunkSettingFields
+                    value={chunkSettingValue}
+                    onChange={setChunkSettingValue}
+                    agentModel={chunkSettingAgentModel}
+                    vectorModel={chunkSettingVectorModel}
+                    data-testid="dataset-list-create-modal-chunk-setting-fields"
+                  />
+                  {/* 编辑模式提示：更改分块方式会重新处理知识库所有内容 */}
+                  {isEditMode && (
+                    <HStack
+                      mt={3}
+                      px={3}
+                      py={2}
+                      bg={'#F5F9FF'}
+                      borderRadius={'md'}
+                      spacing={2}
+                      align={'center'}
+                      data-testid="dataset-list-create-modal-chunk-setting-warning"
+                    >
+                      <MyIcon
+                        name={'common/info'}
+                        w={'16px'}
+                        flexShrink={0}
+                        color={'#1464CC'}
+                        mt={'1px'}
+                        data-testid="dataset-list-create-modal-chunk-setting-warning-icon"
+                      />
+                      <Box
+                        fontSize={'12px'}
+                        color={'#1464CC'}
+                        data-testid="dataset-list-create-modal-chunk-setting-warning-text"
+                      >
+                        {t('dataset:chunk_setting_warning')}
                       </Box>
                     </HStack>
                   )}

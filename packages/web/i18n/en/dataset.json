@@ -1,4 +1,10 @@
 {
+  "chunk_setting_mode": "Chunk method",
+  "smart_chunk": "Smart chunking",
+  "smart_chunk_desc": "Comprehensive processing based on document structure, heading levels, paragraph semantics, table forms, image captions, model window and other factors, preserving semantics, structure and context as completely as possible",
+  "chunk_setting": "Chunk Settings",
+  "chunk_setting_reconfirm": "Reprocessing the chunks of this file will replace existing chunk data. Continue?",
+  "chunk_setting_warning": "Changing the chunk method will reprocess all content in the dataset.",
   "creator_tooltip": "Creator: {{creator}}",
   "update_time_tooltip": "Update time: {{updateTime}}",
   "Enable": "Enable",

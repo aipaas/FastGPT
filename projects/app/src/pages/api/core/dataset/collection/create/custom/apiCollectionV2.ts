@@ -37,6 +37,8 @@ import {
   adaptiveAdjustConfig,
   logAdaptiveAdjustments
 } from '@fastgpt/service/core/dataset/collection/adaptiveConfig';
+import { computedCollectionChunkSettings } from '@fastgpt/global/core/dataset/training/utils';
+import { getLLMModelById, getEmbeddingModelById } from '@fastgpt/service/core/ai/model';
 import type { CustomFileImportModeType } from '@fastgpt/global/common/system/types';
 import { addLog } from '@fastgpt/service/common/system/log';
 
@@ -188,6 +190,21 @@ export const createApiDatasetCollection = async ({
     imageIndexPrompt: importMode.promptConfig?.imageIndexPrompt || '',
     qaPrompt: importMode.promptConfig?.qaPrompt || ''
   };
+
+  // 若知识库配置了自定义分块(dataset.chunkSettings.chunkSettingMode === 'custom')，
+  // 用已归一化的用户配置覆盖 importMode 硬编码的分块字段，使第三方知识库导入时自定义分块生效。
+  // 增强配置(imageIndex/autoIndexes 等)保留 importMode 的 adaptiveAdjustConfig 结果。
+  const createCollectionParams =
+    dataset.chunkSettings?.chunkSettingMode === ChunkSettingModeEnum.custom
+      ? {
+          ...baseCreateParams,
+          ...computedCollectionChunkSettings({
+            ...(dataset.chunkSettings as any),
+            llmModel: getLLMModelById(dataset.agentModelId),
+            vectorModel: getEmbeddingModelById(dataset.vectorModelId)
+          })
+        }
+      : baseCreateParams;
   // Get existing collections with apiFileId and parentId for tree building
   const existCollections = await MongoDatasetCollection.find(
     {
@@ -319,7 +336,7 @@ export const createApiDatasetCollection = async ({
               dataset,
               ...(isImage ? { imageIds: [file.id] } : {}),
               createCollectionParams: {
-                ...baseCreateParams,
+                ...createCollectionParams,
                 datasetId,
                 teamId,
                 tmbId,

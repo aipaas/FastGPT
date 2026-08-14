@@ -39,6 +39,7 @@ import { DatasetDataIndexTypeEnum } from '@fastgpt/global/core/dataset/data/cons
 import MyTag from '@fastgpt/web/components/common/Tag/index';
 import MyTooltip from '@fastgpt/web/components/common/MyTooltip';
 import ExceptionInfoModal from '../RefinedCollectionCard/ExceptionInfoModal';
+import ChunkSettingModal from '../RefinedCollectionCard/ChunkSettingModal';
 import BuildingAnimation from '../components/BuildingAnimation';
 
 const RefinedDataCard = () => {
@@ -69,6 +70,7 @@ const RefinedDataCard = () => {
   const [hasProcessedActiveId, setHasProcessedActiveId] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [showExceptionModal, setShowExceptionModal] = useState(false);
+  const [showChunkSetting, setShowChunkSetting] = useState(false);
   const prevActiveTrainingStatusRef = useRef<string | undefined>(undefined);
 
   const canWrite = useMemo(() => datasetDetail.permission.hasWritePer, [datasetDetail]);
@@ -601,6 +603,18 @@ const RefinedDataCard = () => {
                   setSearchText(e.target.value);
                 }}
               />
+              {canWrite &&
+                collection?.trainingType !== DatasetCollectionDataProcessModeEnum.imageParse && (
+                  <Button
+                    ml={2}
+                    variant={'whiteBase'}
+                    size={'md'}
+                    onClick={() => setShowChunkSetting(true)}
+                    data-testid="dataset-detail-refined-data-card-index-btn-chunk-setting"
+                  >
+                    {t('dataset:chunk_setting')}
+                  </Button>
+                )}
               {canWrite &&
                 collection?.trainingType !== DatasetCollectionDataProcessModeEnum.imageParse && (
                   <Button
@@ -1141,6 +1155,21 @@ const RefinedDataCard = () => {
             fetchData(1);
           }}
           data-testid="dataset-detail-refined-data-card-index-exceptioninfomodal-"
+        />
+      )}
+
+      {/* Chunk Setting Modal */}
+      {collection && (
+        <ChunkSettingModal
+          isOpen={showChunkSetting}
+          onClose={() => setShowChunkSetting(false)}
+          datasetId={datasetId}
+          collectionId={collection._id}
+          onSuccess={() => {
+            // 重训会生成新 collectionId，回到文件列表刷新
+            router.replace({ query: { datasetId } });
+          }}
+          data-testid="dataset-detail-refined-data-card-index-chunk-setting-modal"
         />
       )}
     </MyBox>

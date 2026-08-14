@@ -10,6 +10,7 @@ import {
 import {
   CreateDatasetBodySchema,
   CreateDatasetResponseSchema,
+  type CreateDatasetBody,
   type CreateDatasetResponse
 } from '@fastgpt/global/openapi/core/dataset/api';
 import {
@@ -32,6 +33,7 @@ import {
   getEmbeddingModelById,
   getLLMModelById
 } from '@fastgpt/service/core/ai/model';
+import { computedCollectionChunkSettings } from '@fastgpt/global/core/dataset/training/utils';
 import { ModelTypeEnum } from '@fastgpt/global/core/ai/constants';
 import { MongoDataset } from '@fastgpt/service/core/dataset/schema';
 import { authDataset } from '@fastgpt/service/support/permission/dataset/auth';
@@ -65,7 +67,8 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
     keep_header_footer,
     keep_appendix,
     image_analysis,
-    chart_analysis
+    chart_analysis,
+    chunkSettings: inputChunkSettings
   } = CreateDatasetBodySchema.parse(req.body);
 
   // vlmModelId: null=不使用, undefined=取默认值, string=指定模型
@@ -139,7 +142,10 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
   // check limit
   await checkTeamDatasetLimit(teamId);
 
-  // Compute chunkSettings from systemEnv for website and API datasets
+  // Compute chunkSettings for website and API datasets
+  // 先按 importMode 生成基础配置（含 imageIndex/autoIndexes 等增强配置）；
+  // 若前端选择自定义分块，再用用户的分块参数覆盖基础配置中的分块字段，最后经 computedCollectionChunkSettings 归一化。
+  // 智能分块/未传时保持现有逻辑，完全走 importMode。
   let chunkSettings: Record<string, any> | undefined;
 
   if (type === DatasetTypeEnum.websiteDataset || apiDatasetServer) {
@@ -175,6 +181,22 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
         autoIndexesPrompt: importMode?.promptConfig?.autoIndexesPrompt || '',
         hypeIndexPrompt: importMode?.promptConfig?.hypeIndexPrompt || ''
       };
+
+      // 自定义分块：用户参数覆盖基础配置中的分块字段，增强配置保留 importMode 值
+      if (
+        inputChunkSettings?.chunkSettingMode === ChunkSettingModeEnum.custom &&
+        inputChunkSettings
+      ) {
+        const custom = computedCollectionChunkSettings({
+          ...inputChunkSettings,
+          llmModel: getLLMModelById(agentModelId),
+          vectorModel: getEmbeddingModelById(vectorModelId)
+        });
+        chunkSettings = {
+          ...chunkSettings,
+          ...custom
+        };
+      }
     }
   }
 

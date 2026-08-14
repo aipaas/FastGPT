@@ -128,8 +128,11 @@ async function handler(req: ApiRequestProps<UpdateDatasetBody>) {
 
   let targetName = '';
 
+  // 合并旧 chunkSettings（增强配置 imageIndex/autoIndexes 等保留）与新传入的分块字段，
+  // 避免整库级编辑分块方式时丢失增强配置导致误判配置变更。
   chunkSettings = chunkSettings
     ? computedCollectionChunkSettings({
+        ...dataset.chunkSettings,
         ...chunkSettings,
         llmModel: getLLMModelById(dataset.agentModelId),
         vectorModel: getEmbeddingModelById(dataset.vectorModelId)
@@ -179,7 +182,10 @@ async function handler(req: ApiRequestProps<UpdateDatasetBody>) {
   const onUpdate = async (session: ClientSession) => {
     // Website dataset update chunkSettings, need to clean up dataset
     if (
-      dataset.type === DatasetTypeEnum.websiteDataset &&
+      (dataset.type === DatasetTypeEnum.websiteDataset ||
+        dataset.type === DatasetTypeEnum.apiDataset ||
+        dataset.type === DatasetTypeEnum.feishu ||
+        dataset.type === DatasetTypeEnum.yuque) &&
       chunkSettings &&
       dataset.chunkSettings &&
       !isEqual(

@@ -6,13 +6,20 @@ import {
 } from '@fastgpt/service/support/permission/dataset/auth';
 import { getS3DatasetSource } from '@fastgpt/service/common/s3/sources/dataset';
 import { createCollectionAndInsertData } from '@fastgpt/service/core/dataset/collection/controller';
+import { getEmbeddingModelById } from '@fastgpt/service/core/ai/model';
 import {
-  DatasetCollectionTypeEnum,
-  DatasetCollectionDataProcessModeEnum,
-  ChunkTriggerConfigTypeEnum,
+  resolveCustomChunkConfig,
+  type CustomChunkConfigBody
+} from '@fastgpt/service/core/dataset/collection/resolveCustomChunkConfig';
+import type {
   ChunkSettingModeEnum,
   DataChunkSplitModeEnum,
   ParagraphChunkAIModeEnum
+} from '@fastgpt/global/core/dataset/constants';
+import {
+  DatasetCollectionTypeEnum,
+  DatasetCollectionDataProcessModeEnum,
+  ChunkTriggerConfigTypeEnum
 } from '@fastgpt/global/core/dataset/constants';
 import { WritePermissionVal } from '@fastgpt/global/support/permission/constant';
 import { CommonErrEnum } from '@fastgpt/global/common/error/code/common';
@@ -43,6 +50,16 @@ export type CustomFileIdImportBody = {
   overwriteDuplicate?: boolean; // Optional: Whether to overwrite duplicate files (default false)
   enableEnhance?: boolean; // Optional: Whether to enable enhance config (default true)
   fileMd5?: string; // Optional: File content MD5 (computed by frontend via SparkMD5) for dedup
+
+  // 自定义分块配置（可选，入口 1 选择「自定义」时传入）
+  chunkSettingMode?: ChunkSettingModeEnum;
+  chunkSplitMode?: DataChunkSplitModeEnum;
+  paragraphChunkAIMode?: ParagraphChunkAIModeEnum;
+  paragraphChunkDeep?: number;
+  paragraphChunkMinSize?: number;
+  chunkSize?: number;
+  chunkSplitter?: string;
+  indexSize?: number;
 };
 
 // Response type
@@ -349,20 +366,13 @@ async function handler(
         (importMode.chunkConfig?.chunkTriggerType as ChunkTriggerConfigTypeEnum) ||
         ChunkTriggerConfigTypeEnum.minSize,
       chunkTriggerMinSize: importMode.chunkConfig?.chunkTriggerMinSize || 1000,
-      chunkSettingMode:
-        (importMode.chunkConfig?.chunkSettingMode as ChunkSettingModeEnum) ||
-        ChunkSettingModeEnum.auto,
-      chunkSplitMode:
-        (importMode.chunkConfig?.chunkSplitMode as DataChunkSplitModeEnum) ||
-        DataChunkSplitModeEnum.paragraph,
-      paragraphChunkAIMode:
-        (importMode.chunkConfig?.paragraphChunkAIMode as ParagraphChunkAIModeEnum) ||
-        ParagraphChunkAIModeEnum.forbid,
-      paragraphChunkDeep: importMode.chunkConfig?.paragraphChunkDeep || 5,
-      paragraphChunkMinSize: importMode.chunkConfig?.paragraphChunkMinSize || 100,
-      chunkSize: importMode.chunkConfig?.chunkSize || 1000,
-      chunkSplitter: importMode.chunkConfig?.chunkSplitter || '',
-      indexSize: importMode.chunkConfig?.indexSize || 1024,
+
+      // 自定义分块配置：合并前端自定义参数与系统 importMode 默认配置
+      ...resolveCustomChunkConfig({
+        body: req.body as CustomChunkConfigBody,
+        modeChunkConfig: (importMode.chunkConfig ?? {}) as CustomChunkConfigBody,
+        vectorModel: getEmbeddingModelById(dataset.vectorModelId)
+      }),
 
       // Enhance config (with adaptive adjustment)
       dataEnhanceCollectionName: finalEnhanceConfig.dataEnhanceCollectionName ?? false,

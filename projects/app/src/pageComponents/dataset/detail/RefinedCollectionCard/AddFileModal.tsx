@@ -10,8 +10,10 @@ import {
   Switch,
   HStack,
   VStack,
-  Text
+  Text,
+  Collapse
 } from '@chakra-ui/react';
+import { ChevronDownIcon, ChevronUpIcon } from '@chakra-ui/icons';
 import { useTranslation, Trans } from 'next-i18next';
 import MyModal from '@fastgpt/web/components/common/MyModal';
 import MyIcon from '@fastgpt/web/components/common/Icon';
@@ -51,6 +53,15 @@ import ExcelJS from 'exceljs';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
 import TagManageModal from './TagManageModal';
 import SparkMD5 from 'spark-md5';
+import { useContextSelector } from 'use-context-selector';
+import { DatasetPageContext } from '@/web/core/dataset/context/datasetPageContext';
+import {
+  ChunkSettingModeEnum,
+  DataChunkSplitModeEnum,
+  ParagraphChunkAIModeEnum
+} from '@fastgpt/global/core/dataset/constants';
+import { chunkAutoChunkSize, getAutoIndexSize } from '@fastgpt/global/core/dataset/training/utils';
+import ChunkSettingFields, { type ChunkSettingFieldsValue } from './ChunkSettingFields';
 
 // ─── 类型定义 ────────────────────────────────────────────────────────────────
 
@@ -111,6 +122,19 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
   onFinish
 }) => {
   const { t } = useTranslation();
+  const datasetDetail = useContextSelector(DatasetPageContext, (v) => v.datasetDetail);
+  const [chunkSettingValue, setChunkSettingValue] = useState<ChunkSettingFieldsValue>({
+    chunkSettingMode: ChunkSettingModeEnum.auto,
+    chunkSplitMode: DataChunkSplitModeEnum.paragraph,
+    paragraphChunkAIMode: ParagraphChunkAIModeEnum.forbid,
+    paragraphChunkDeep: 5,
+    paragraphChunkMinSize: 100,
+    chunkSize: chunkAutoChunkSize,
+    chunkSplitter: '',
+    indexSize: getAutoIndexSize(datasetDetail?.vectorModel)
+  });
+  // 分块方式展开/折叠（默认折叠，参考 CreateModal 知识处理配置）
+  const [chunkSettingOpen, setChunkSettingOpen] = useState(false);
   const { feConfigs } = useSystemStore();
 
   // ── 顶层状态 ─────────────────────────────
@@ -384,7 +408,8 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
                 overwriteDuplicate: false,
                 enableEnhance: true,
                 tags,
-                fileMd5: md5Map.get(file.sourceName)
+                fileMd5: md5Map.get(file.sourceName),
+                ...chunkSettingValue
               })
             ),
           ...finalFiles
@@ -476,7 +501,8 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
           parentId,
           urls,
           autoSync: webAutoSync,
-          tags
+          tags,
+          ...chunkSettingValue
         });
       }
 
@@ -497,6 +523,7 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
     faqSelectFiles,
     webUrl,
     webAutoSync,
+    chunkSettingValue,
     onFinish,
     onClose,
     toast
@@ -545,7 +572,8 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
               overwriteDuplicate: false,
               enableEnhance: true,
               tags,
-              fileMd5: md5MapRef.current.get(file.sourceName)
+              fileMd5: md5MapRef.current.get(file.sourceName),
+              ...chunkSettingValue
             })
           ),
           ...finalImg
@@ -625,6 +653,7 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
     datasetId,
     parentId,
     tagRows,
+    chunkSettingValue,
     onFinish,
     onClose,
     t,
@@ -650,7 +679,8 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
             name: f.sourceName,
             overwriteDuplicate: false,
             enableEnhance: true,
-            tags
+            tags,
+            ...chunkSettingValue
           })
         ),
         ...toUploadImg
@@ -698,6 +728,7 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
     imageSuccessFiles,
     faqSelectFiles,
     duplicateFiles,
+    chunkSettingValue,
     onFinish,
     onClose,
     t,
@@ -716,7 +747,8 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
             name: f.sourceName,
             overwriteDuplicate: true,
             enableEnhance: true,
-            tags
+            tags,
+            ...chunkSettingValue
           })
         ),
         ...imageSuccessFiles
@@ -757,6 +789,7 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
     docSuccessFiles,
     imageSuccessFiles,
     faqSelectFiles,
+    chunkSettingValue,
     onFinish,
     onClose
   ]);
@@ -773,7 +806,8 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
             name: f.sourceName,
             overwriteDuplicate: false,
             enableEnhance: true,
-            tags
+            tags,
+            ...chunkSettingValue
           })
         ),
         ...imageSuccessFiles
@@ -814,6 +848,7 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
     docSuccessFiles,
     imageSuccessFiles,
     faqSelectFiles,
+    chunkSettingValue,
     onFinish,
     onClose
   ]);
@@ -993,6 +1028,67 @@ const AddFileModal: React.FC<AddFileModalProps> = ({
               t={t}
               data-testid="dataset-detail-refined-collection-card-add-file-modal-webfie"
             />
+          )}
+          {(addMode === 'file' || addMode === 'web') && (
+            <Box
+              mt={4}
+              data-testid="dataset-detail-refined-collection-card-add-file-modal-chunk-setting"
+            >
+              {/* 标题行：点击展开/折叠，参考 CreateModal 知识处理配置 */}
+              <Flex
+                alignItems="center"
+                cursor={'pointer'}
+                userSelect={'none'}
+                onClick={() => setChunkSettingOpen((v) => !v)}
+                data-testid="dataset-detail-refined-collection-card-add-file-modal-chunk-setting-header"
+              >
+                <FormLabel
+                  flexShrink={0}
+                  h="32px"
+                  data-testid="dataset-detail-refined-collection-card-add-file-modal-chunk-setting-label"
+                >
+                  {t('dataset:chunk_setting_mode')}
+                </FormLabel>
+                {chunkSettingOpen ? (
+                  <ChevronUpIcon
+                    w={'16px'}
+                    h={'16px'}
+                    mx={'8px'}
+                    flexShrink={0}
+                    color={'myGray.500'}
+                    data-testid="dataset-detail-refined-collection-card-add-file-modal-chunk-setting-chevron-up"
+                  />
+                ) : (
+                  <ChevronDownIcon
+                    w={'16px'}
+                    h={'16px'}
+                    mx={'8px'}
+                    flexShrink={0}
+                    color={'myGray.500'}
+                    data-testid="dataset-detail-refined-collection-card-add-file-modal-chunk-setting-chevron-down"
+                  />
+                )}
+                <Box
+                  flex={1}
+                  h={'1px'}
+                  bg={'myGray.150'}
+                  data-testid="dataset-detail-refined-collection-card-add-file-modal-chunk-setting-divider"
+                />
+              </Flex>
+              <Collapse
+                in={chunkSettingOpen}
+                animateOpacity
+                data-testid="dataset-detail-refined-collection-card-add-file-modal-chunk-setting-collapse"
+              >
+                <Box
+                  mt={2}
+                  flex={1}
+                  data-testid="dataset-detail-refined-collection-card-add-file-modal-chunk-setting-box"
+                >
+                  <ChunkSettingFields value={chunkSettingValue} onChange={setChunkSettingValue} />
+                </Box>
+              </Collapse>
+            </Box>
           )}
         </ModalBody>
 
