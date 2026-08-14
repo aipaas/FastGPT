@@ -38,6 +38,29 @@ type FileParseContext = {
   parseConfig?: Record<string, any>;
 };
 
+// Map pdf2text diagnosisCode -> FG statusText, so the error can be localized
+// on the client (zh-CN / en / zh-Hant) by the existing i18n error pipeline.
+const PDF_PARSE_DIAGNOSIS_CODE_MAP: Record<string, CommonErrEnum> = {
+  '0x0000000000FF0007': CommonErrEnum.pdfParseFailed,
+  '0x0000000000FF0008': CommonErrEnum.unsupportedParseFileType,
+  '0x0000000000FF0009': CommonErrEnum.invalidParseFile,
+  '0x0000000000FF000A': CommonErrEnum.officeConversionFailed,
+  '0x0000000000FF000B': CommonErrEnum.docxParseInvalid,
+  '0x0000000000FF000C': CommonErrEnum.docxConversionFailed
+};
+
+const toCustomParseError = (err: any): Error => {
+  const data = err?.response?.data ?? (typeof err === 'object' && err !== null ? err : null);
+  const diagnosisCode = data?.diagnosisCode;
+  if (diagnosisCode && PDF_PARSE_DIAGNOSIS_CODE_MAP[diagnosisCode]) {
+    return new UserError(PDF_PARSE_DIAGNOSIS_CODE_MAP[diagnosisCode]);
+  }
+  const rawMessage = data?.message ?? (typeof err === 'string' ? err : err?.message);
+  return new UserError(
+    typeof rawMessage === 'string' && rawMessage ? rawMessage : 'Document parsing failed'
+  );
+};
+
 const parseByCustomService = async ({
   teamId,
   tmbId,
@@ -114,11 +137,7 @@ const parseByCustomService = async ({
 
     if (response.error) {
       addLog.warn('Custom PDF parse service returned error', { error: response.error });
-      return Promise.reject(
-        new Error(
-          typeof response.error === 'string' ? response.error : JSON.stringify(response.error)
-        )
-      );
+      return Promise.reject(toCustomParseError(response.error));
     }
 
     if (typeof response.pages !== 'number' || response.pages < 0) {
@@ -152,7 +171,7 @@ const parseByCustomService = async ({
       errorCode: (error as any).code,
       errorStack: error instanceof Error ? error.stack : undefined
     });
-    throw error;
+    throw toCustomParseError(error);
   }
 };
 
