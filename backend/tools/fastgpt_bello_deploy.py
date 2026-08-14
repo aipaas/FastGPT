@@ -160,51 +160,50 @@ def bello_deploy_fastgpt(
         except Exception as e:
             yield {"level": "INFO", "message": f"  配置警告 (继续): {e}"}
 
-        # ── Step 6: 添加磁盘 ─────────────────────────────────────────────
-        yield {"level": "INFO", "message": f"[6/11] 停机并添加磁盘 {DEPLOY_DISKS} GB..."}
+        # ── Step 6: 停机 → 移入分组 → 添加磁盘 ─────────────────────────
+        # 分组移动必须在 VM 关机状态下进行（HCI 要求），且移动是异步任务，
+        # 需要等待真正完成。故在停机后立即移动分组，再执行加盘，
+        # 避免 Step8 启动时与移动任务竞争导致移入失败。
+        yield {"level": "INFO", "message": f"[6/11] 停机、移入分组、添加磁盘 {DEPLOY_DISKS} GB..."}
+
         try:
             client.stop_vm(vm_id)
             yield {"level": "INFO", "message": "  VM 已停止"}
             time.sleep(10)
+        except Exception as e:
+            yield {"level": "WARN", "message": f"  停机警告 (继续): {e}"}
+
+        # 移入分组（VM 关闭时执行，等待移动任务真正完成）
+        if group_name:
+            try:
+                resolved_group = client.get_or_create_group(group_name=group_name)
+                if resolved_group:
+                    client.move_vm_to_group(vm_id, resolved_group)
+                    yield {"level": "INFO", "message": f"  已移入分组 '{group_name}'"}
+                else:
+                    yield {"level": "WARN", "message": "  分组获取失败，跳过"}
+            except Exception as e:
+                yield {"level": "WARN", "message": f"  分组移入警告 (继续): {e}"}
+        else:
+            yield {"level": "INFO", "message": "  未指定分组，跳过分组移动"}
+
+        # 添加磁盘
+        try:
             client.add_vm_disks(vm_id, DEPLOY_DISKS, storage_id)
             yield {"level": "INFO", "message": "  磁盘添加完成"}
         except Exception as e:
             yield {"level": "INFO", "message": f"  磁盘配置警告 (继续): {e}"}
 
-        # ── Step 7: 移入分组 ─────────────────────────────────────────────
-        if group_name:
-            yield {"level": "INFO", "message": f"[7/11] 移入分组 '{group_name}'..."}
-            try:
-                resolved_group = client.get_or_create_group(group_name=group_name)
-                if resolved_group:
-                    client.move_vm_to_group(vm_id, resolved_group)
-                    yield {"level": "INFO", "message": "  移入指令已发送，等待 120s 后验证..."}
-                    for _r in range(120, 0, -10):
-                        yield {"level": "INFO", "message": f"  分组移入等待中，剩余 {_r}s..."}
-                        time.sleep(10)
-                    # 回查确认是否真正移入
-                    actual_group = client.get_vm_group(vm_id)
-                    if actual_group and str(actual_group) == str(resolved_group):
-                        yield {"level": "INFO", "message": f"  已移入分组: {group_name}"}
-                    else:
-                        yield {"level": "WARN", "message": f"  分组移入验证失败（API返回成功但回查不符），继续..."}
-                else:
-                    yield {"level": "INFO", "message": "  分组获取失败，跳过"}
-            except Exception as e:
-                yield {"level": "WARN", "message": f"  分组移入警告 (继续): {e}"}
-        else:
-            yield {"level": "INFO", "message": "[7/11] 未指定分组，跳过"}
-
-        # ── Step 8: 启动 VM ──────────────────────────────────────────────
-        yield {"level": "INFO", "message": "[8/11] 启动虚拟机..."}
+        # ── Step 7: 启动 VM ──────────────────────────────────────────────
+        yield {"level": "INFO", "message": "[7/11] 启动虚拟机..."}
         try:
             client.start_vm_async(vm_id)
             yield {"level": "INFO", "message": "  启动指令已发送"}
         except Exception as e:
             yield {"level": "INFO", "message": f"  启动警告 (继续): {e}"}
 
-        # ── Step 9: 配置IP + 等待SSH就绪 ─────────────────────────────────
-        yield {"level": "INFO", "message": "[9/11] 配置IP、等待VM就绪..."}
+        # ── Step 8: 配置IP + 等待SSH就绪 ─────────────────────────────────
+        yield {"level": "INFO", "message": "[8/11] 配置IP、等待VM就绪..."}
         ip_ok = False
         reachable = False
 
@@ -250,8 +249,8 @@ def bello_deploy_fastgpt(
             time.sleep(10)
         yield {"level": "INFO", "message": "  系统就绪等待完成"}
 
-        # ── Step 10: 拉取 MongoDB 镜像 ────────────────────────────────────
-        yield {"level": "INFO", "message": "[10/11] 拉取 MongoDB 镜像..."}
+        # ── Step 9: 拉取 MongoDB 镜像 ────────────────────────────────────
+        yield {"level": "INFO", "message": "[9/11] 拉取 MongoDB 镜像..."}
         try:
             import paramiko as _pm
             _mongo_ssh = _pm.SSHClient()
@@ -299,8 +298,8 @@ def bello_deploy_fastgpt(
             yield {"level": "END", "message": "部署失败", "code": 1}
             return
 
-        # ── Step 11: 初始化 ───────────────────────────────────────────────
-        yield {"level": "INFO", "message": "[11/11] 执行初始化..."}
+        # ── Step 10: 初始化 ───────────────────────────────────────────────
+        yield {"level": "INFO", "message": "[10/11] 执行初始化..."}
         try:
             import paramiko as _pm
             vm_ssh = _pm.SSHClient()

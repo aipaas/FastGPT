@@ -438,7 +438,12 @@ class HCIClient:
         raise RuntimeError(f"Cannot extract VM ID from UPID: {upid}")
 
     def wait_task(self, task_id, timeout=600, poll_interval=20):
-        """Poll task progress until 100% or timeout."""
+        """Poll task progress until 100% or timeout.
+
+        注意：`process=-1` 表示任务失败/异常（如移动分组时"批量修改分组失败"、
+        "获取文件锁失败"），**不是**完成。真正的完成标志是 progress=100 或
+        endtime 有值。看到 -1 时抛出异常，避免调用方误以为成功。
+        """
         start = time.time()
         time.sleep(10)
         while True:
@@ -450,16 +455,22 @@ class HCIClient:
                     f"/vapi/json/log/process?upid={task_id}&noerr=1"
                 )
                 progress = data.get("process", 0)
-                # Some HCI versions use -1 or 100 for completed tasks
-                # Also check status/endtime for completion
                 status = data.get("status", "")
                 endtime = data.get("endtime", "")
+                message = (data.get("message") or "").strip()
 
-                if progress == 100 or progress < 0 or status == "completed" or endtime:
+                if endtime or progress == 100 or status == "completed":
                     print(f"    Task {task_id}: done (progress={progress}, status={status})")
                     time.sleep(3)
                     return
+                if progress == -1 or status == "failed" or status == "error":
+                    # process=-1 是失败标志，不是完成
+                    raise RuntimeError(
+                        f"Task {task_id} failed (progress={progress}): {message or 'unknown error'}"
+                    )
                 print(f"    Task {task_id}: {progress}%")
+            except RuntimeError:
+                raise
             except Exception as e:
                 print(f"    Task check error: {e}")
             time.sleep(poll_interval)
@@ -487,6 +498,8 @@ class HCIClient:
         for k, v in config.items():
             if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
                 data[k] = v
+        # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
+        self._apply_boot_and_hp(data, config)
         resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
         if not resp.ok:
             print(f"  Warning: CPU/memory set failed: HTTP {resp.status_code}")
@@ -530,6 +543,9 @@ class HCIClient:
                     data[k] = v
         data[f"net{nic_index}"] = f"virtio,peer_device_type=evs,peer_device_id={evs_node_id},peer_vlan_group_id={vlan_group_id}"
 
+        # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
+        self._apply_boot_and_hp(data, config)
+
         resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
         if not resp.ok:
             raise RuntimeError(f"VM configure failed: HTTP {resp.status_code}: {resp.text[:200]}")
@@ -562,6 +578,8 @@ class HCIClient:
         for k, v in config.items():
             if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
                 data[k] = v
+        # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
+        self._apply_boot_and_hp(data, config)
         resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
         if not resp.ok:
             print(f"  Warning: OS type set failed: HTTP {resp.status_code}")
@@ -658,7 +676,10 @@ class HCIClient:
         if not storage_id:
             raise RuntimeError("Cannot determine storage_id for disk creation")
 
-        # Find available disk slots (ide0=boot, ide2=cdrom, use ide1/ide3/ide4/ide5...)
+        # Find available data-disk slots.
+        # VMA 导入的系统盘固定在 ide0（boot），ide2 为 cdrom。
+        # 数据盘继续挂到 ide 通道（本 HCI 集群仅支持 IDE 总线），
+        # 但必须保证 bootdisk 指向系统盘——见下方 data["bootdisk"]。
         used_slots = set()
         for key in config.keys():
             if key.startswith(("ide", "scsi", "virtio", "sata")):
@@ -697,6 +718,15 @@ class HCIClient:
             if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
                 data[k] = v
 
+        # 显式锁定启动盘为系统盘。HCI 的 /edit 在提交完整配置时若缺失
+        # boot/bootdisk 会清空引导配置，导致新增的 IDE 数据盘（ide1 等）
+        # 被 HCI 标记为 high_performance_disks 并从第一个数据盘引导，
+        # 使初始化脚本找不到系统盘而失败。
+        bootdisk = self._detect_bootdisk(config)
+        if bootdisk:
+            data["bootdisk"] = bootdisk
+            data["boot"] = "c" if bootdisk.startswith(("scsi", "virtio")) else "cd"
+
         # Queue all new disks in a single PUT call
         new_slots = []
         for i, size_gb in enumerate(disk_sizes_gb):
@@ -704,6 +734,11 @@ class HCIClient:
             print(f"    Queuing {slot}: {size_gb}GB")
             data[slot] = f"{storage_id}:{size_gb}"
             new_slots.append(slot)
+
+        # 统一维护 high_performance_disks（高性能盘列表），必须包含系统盘 + 全部数据盘。
+        # 实测：HCI 的 /edit 若提交的 data 缺失该字段，会把它整体清空（置 None），
+        # 导致系统盘 ide0 丢失"高性能盘"标记，引导时被跳过而落到第一个数据盘(ide1=50G)。
+        self._apply_boot_and_hp(data, config, extra_disk_slots=new_slots)
 
         resp = _req.put(url, headers=headers, data=data, verify=False, timeout=180)
         if not resp.ok:
@@ -727,6 +762,78 @@ class HCIClient:
                 print(f"    WARNING: {slot} not found in config after add")
 
         return configured_slots
+
+    @staticmethod
+    def _detect_bootdisk(config):
+        """从 VM config 探测系统盘（启动盘）槽位。
+
+        优先级:
+        1. ide0 —— VMA 导入时系统盘恒挂 ide0（40 台 platform-pack 实机验证）。
+           当 config 里 bootdisk 被污染成数据盘（如 ide1）时，这里强制纠正回 ide0。
+        2. config 中已有的 bootdisk（兼容非标准布局，如手动建的 VM）。
+        3. 第一个非 cdrom 的 ide/scsi/virtio/sata 磁盘槽位。
+
+        Returns:
+            str or None: 启动盘槽位，如 'ide0'；无法确定时返回 None。
+        """
+        # 优先：ide0 是真实磁盘（VMA 导入的系统盘）时锁定它。
+        # 实测 platform-pack VM 中 ide0 恒为 vm-disk-1 系统盘，
+        # 而 bootdisk 可能被 HCI 误写为 ide1(数据盘) 或清空。
+        ide0 = str(config.get("ide0") or "")
+        if ide0 and ide0.lower() != "none" and "media=cdrom" not in ide0:
+            return "ide0"
+        # 其次：已有 bootdisk（仅当 ide0 非系统盘时，避免盲信污染值）
+        existing = config.get("bootdisk")
+        if existing and str(existing).lower() not in ("none", ""):
+            return existing
+        # 兜底：按总线优先级找第一个真实磁盘（media != cdrom）
+        for prefix in ("ide", "scsi", "virtio", "sata"):
+            for idx in range(8):
+                slot = f"{prefix}{idx}"
+                val = str(config.get(slot) or "")
+                if val and val.lower() != "none" and "media=cdrom" not in val:
+                    return slot
+        return None
+
+    def _apply_boot_and_hp(self, data, config, extra_disk_slots=None):
+        """统一维护 bootdisk / boot / high_performance_disks，供所有 /edit 方法调用。
+
+        实测 HCI 行为：
+        - /edit 提交的 data 若缺失 bootdisk/boot → 引导配置被清空。
+        - /edit 提交的 data 若缺失 high_performance_disks → 该字段被整体清空(置 None)，
+          系统盘 ide0 丢失"高性能盘"标记，引导时被跳过而落到第一个数据盘(ide1=50G)。
+
+        因此每次 /edit 都必须显式携带这三个字段。本方法统一计算并写入 data。
+
+        Args:
+            data: 即将提交给 /edit 的参数字典（就地修改）。
+            config: VM 当前 config（用于探测系统盘与现有磁盘槽位）。
+            extra_disk_slots: 本次调用新增的磁盘槽位列表（如 add_vm_disks 新加的盘）。
+        """
+        bootdisk = self._detect_bootdisk(config)
+        if bootdisk:
+            data["bootdisk"] = bootdisk
+            data["boot"] = "c" if bootdisk.startswith(("scsi", "virtio")) else "cd"
+        # 收集全部真实磁盘槽位（系统盘 + 现有数据盘 + 本次新增），排除 cdrom
+        slots = []
+        if bootdisk:
+            slots.append(bootdisk)
+        for k, v in config.items():
+            if k.startswith(("ide", "scsi", "virtio", "sata")) and v \
+                    and str(v).lower() not in ("none", "") and "media=cdrom" not in str(v):
+                if k not in slots:
+                    slots.append(k)
+        if extra_disk_slots:
+            for s in extra_disk_slots:
+                if s not in slots:
+                    slots.append(s)
+
+        def _sort_key(slot):
+            prefix = slot.rstrip("0123456789")
+            idx = int(slot[len(prefix):]) if slot[len(prefix):].isdigit() else 99
+            return (prefix, idx)
+
+        data["high_performance_disks"] = ",".join(sorted(slots, key=_sort_key))
 
     # ======================== IP Configuration ========================
 
@@ -783,6 +890,8 @@ class HCIClient:
                 if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
                     if k != net_key:
                         data[k] = v
+            # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
+            self._apply_boot_and_hp(data, config)
             resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
             if resp.ok and resp.json().get("success") and resp.json().get("data"):
                 self.wait_task(resp.json()["data"], timeout=120)
@@ -867,36 +976,67 @@ class HCIClient:
         return group_id
 
     def get_vm_group(self, vm_id):
-        """Get current group ID of a VM. Returns group_id or None."""
+        """Get current group ID of a VM. Returns group_id or None.
+
+        实测：分组位置在 config.dir 字段（嵌套分组时为 'parent/child' 路径）。
+        读 dir 的最后一个路径段即当前分组；config 里没有 dir_id/group_id。
+        """
         try:
             config = self._api_get(f"/vapi/json/cluster/vm/{vm_id}/config")
-            return config.get("dir_id") or config.get("dirId") or config.get("group_id")
+            dir_val = config.get("dir") or ""
+            if not dir_val or str(dir_val).lower() == "none":
+                return None
+            # 嵌套路径 'a/b/c' -> 取最后一段为当前分组
+            return str(dir_val).rstrip("/").split("/")[-1]
         except Exception:
             return None
 
-    def move_vm_to_group(self, vm_id, group_id):
-        """Move a VM to the specified group."""
+    def move_vm_to_group(self, vm_id, group_id, wait_timeout=180):
+        """Move a VM to the specified group, waiting for the task to truly finish.
+
+        实测坑点（HCI 6.x）：
+        - 移动是异步任务，POST 后必须等 endtime 出现才算真正完成。
+        - process=-1 是"失败/获取文件锁失败"，不是完成。wait_task 已修正为对 -1 抛异常。
+        - 移动要求 VM 处于关机状态；本方法假设调用方已 stop_vm。
+        - 参数 vms 用逗号分隔字符串（不是列表）。
+        """
         current_group = self.get_vm_group(vm_id)
         if current_group and str(current_group) == str(group_id):
             print(f"  VM {vm_id} is already in group {group_id}, skipping move.")
-            return
+            return True
 
         print(f"  Moving VM {vm_id} to group {group_id} ...")
         import requests as _req
         url = f"{self.base_url}/vapi/extjs/cluster/move_vms_to_group"
         headers = {"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie}
-        resp = _req.post(url, headers=headers, data={"vms": vm_id, "target_dir": group_id}, verify=False, timeout=60)
-        print(f"  Move to group: HTTP {resp.status_code}")
-        try:
-            r = resp.json()
-            print(f"  Move to group response: {r}")
-            if not (r.get("success") or r.get("code") == 0):
-                raise RuntimeError(f"Move to group failed: {r.get('message', r)}")
-        except Exception:
-            if not resp.ok:
-                raise RuntimeError(f"Move to group HTTP error {resp.status_code}: {resp.text[:300]}")
-            raise
-        print(f"  VM moved to group {group_id}.")
+        resp = _req.post(
+            url, headers=headers,
+            data={"vms": str(vm_id), "target_dir": str(group_id)},
+            verify=False, timeout=60,
+        )
+        if not resp.ok:
+            raise RuntimeError(f"Move to group HTTP error {resp.status_code}: {resp.text[:300]}")
+        r = resp.json()
+        print(f"  Move to group response: success={r.get('success')}")
+        if not (r.get("success") or r.get("code") == 0):
+            raise RuntimeError(f"Move to group failed: {r.get('message', r)}")
+
+        upid = r.get("data")
+        if upid:
+            # 严格等待：endtime 出现才算完成，process=-1 会由 wait_task 抛异常
+            self.wait_task(upid, timeout=wait_timeout, poll_interval=10)
+
+        # 验证移动结果：轮询 dir 字段直到变为目标分组（嵌套路径末段）
+        import time as _time
+        deadline = _time.time() + 30
+        while _time.time() < deadline:
+            if self.get_vm_group(vm_id) == str(group_id):
+                print(f"  VM {vm_id} verified in group {group_id}.")
+                return True
+            _time.sleep(3)
+        # 未验证到也返回（task 已成功，仅回查超时），由调用方决定是否告警
+        print(f"  WARNING: 未能回查确认 VM {vm_id} 已在分组 {group_id}（任务已结束）")
+        return True
 
     def get_or_create_group(self, group_id=None, group_name=None, parent_dir=None):
         """Get group_id by ID or name, creating if needed.

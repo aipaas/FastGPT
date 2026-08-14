@@ -383,11 +383,8 @@ class FastGPTAutoUpdater:
         logger.info(f"[{env_ip}] 开始自动更新任务")
 
         try:
-            # 1. 查询当天最新的成功构建
-            today = datetime.now().strftime("%Y-%m-%d")
-            tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
-
-            logger.info(f"[{env_ip}] 查询 Bello 构建记录: {today}")
+            # 1. 查询最新的成功构建（不限制日期，凌晨可能当天无构建）
+            logger.info(f"[{env_ip}] 查询 Bello 最新成功构建...")
 
             build = await asyncio.get_event_loop().run_in_executor(
                 None,
@@ -397,13 +394,11 @@ class FastGPTAutoUpdater:
                     project_space_id=project_config.get("project_space_id", "7"),
                     project_version_id=project_config.get("project_version_id", "0"),
                     branch=project_config.get("branch"),
-                    start_time=today,
-                    end_time=tomorrow,
                 )
             )
 
             if not build:
-                logger.warning(f"[{env_ip}] 未找到当天的成功构建记录，跳过更新")
+                logger.warning(f"[{env_ip}] 未找到任何成功构建记录，跳过更新")
                 return
 
             platform_pack_build_id = build.get("id")

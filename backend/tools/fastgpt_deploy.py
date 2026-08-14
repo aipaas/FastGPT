@@ -153,7 +153,7 @@ def run_ssh_command(client: paramiko.SSHClient, command: str, timeout: int = 300
 
 def download_artifacts_gen(client: paramiko.SSHClient, artifacts: List[Tuple[str, str]]) -> Generator[dict, None, None]:
     download_dir = "/tmp/fastgpt-artifacts"
-    run_ssh_command(client, f"mkdir -p {download_dir}")
+    run_ssh_command(client, f"rm -rf {download_dir} && mkdir -p {download_dir}")
 
     yield {"level": "INFO", "message": "=" * 50}
     yield {"level": "INFO", "message": "开始下载制品"}

@@ -171,84 +171,163 @@ async def _get_fastgpt_token(ip: str) -> tuple[str, Optional[str]]:
         return '', out[:200]
 
 
-async def _config_model(ip: str, token: str, model: m.Model, model_type: str) -> Optional[str]:
-    """Config embedding/rerank/LLM via PUT model update + POST create channel."""
-    name = model.model_name
-    api = model.api or ''
+# FastGPT 新版(develop-1.4.0)模型接口适配:
+# 模型体系重构后,自定义模型以扁平字段存储,通过 requestUrl/requestAuth 直连 API,
+# 不再需要 metadata 嵌套结构和 aiproxy 渠道。配置流程:先查询已存在,不存在则创建,存在则按需更新。
+
+# 前端传入的 model_type_key 大小写与 FastGPT 的 type enum 不一致
+# (前端用 "LLM",FastGPT 用 "llm"),统一在此归一化。
+_FASTGPT_TYPE_MAP = {
+    'LLM': 'llm',
+    'embedding': 'embedding',
+    'rerank': 'rerank',
+}
+
+
+def _build_model_fields(model: m.Model, model_type: str) -> dict:
+    """Build flattened FastGPT model fields from AI_Builder_ENV Model row."""
+    name = model.model_name or ''
+    api = (model.api or '').rstrip('/')
     key = model.key or ''
-    base = f"https://{ip}:19443"
 
+    base = {
+        "model": name,
+        "name": name,
+        "provider": "SangforAICP",
+        "isActive": True,
+        "isCustom": True,
+        "isShared": True,
+        "requestUrl": "",
+        "requestAuth": key,
+    }
     if model_type == 'embedding':
-        metadata = {
-            "provider": "SangforAICP", "model": name, "name": name,
-            "type": "embedding", "defaultToken": 1000, "maxToken": 8192,
-            "charsPointsPrice": 0, "inputPrice": "", "outputPrice": "",
-            "isActive": True, "isDefault": False,
-            "isDefaultDatasetTextModel": False, "isDefaultDatasetImageModel": False,
-            "requestUrl": "", "requestAuth": "", "normalization": False,
-            "batchSize": 1, "avatar": "", "isCustom": False,
-        }
+        base.update({
+            "type": "embedding",
+            "requestUrl": f"{api}/embeddings",
+            "batchSize": 10,
+            "defaultToken": 1000,
+            "maxToken": 8192,
+            "normalization": False,
+        })
     elif model_type == 'rerank':
-        metadata = {
-            "provider": "SangforAICP", "model": name, "name": name,
-            "type": "rerank", "charsPointsPrice": 0, "inputPrice": "", "outputPrice": "",
-            "isActive": True, "isDefault": False,
-            "isDefaultDatasetTextModel": False, "isDefaultDatasetImageModel": False,
-            "requestUrl": "", "requestAuth": "", "avatar": "model/huggingface", "isCustom": True,
-        }
-    else:  # LLM
-        metadata = {
-            "model": name, "name": name, "charsPointsPrice": 0,
-            "inputPrice": "", "outputPrice": "", "isActive": True, "isDefault": False,
-            "isDefaultDatasetTextModel": False, "isDefaultDatasetImageModel": False,
-            "type": "llm", "requestUrl": "", "requestAuth": "",
-            "showTopP": False, "showStopSign": False, "toolChoice": True, "vision": False,
-            "reasoning": True, "censor": True, "datasetProcess": True,
-            "usedInClassify": True, "usedInExtractFields": True, "usedInToolCall": True,
-            "useInEvaluation": True, "defaultSystemChatPrompt": "",
-            "maxContext": 16384, "quoteMaxToken": 16384, "maxResponse": 16384,
-            "maxTemperature": "", "provider": "SangforAICP", "isCustom": True,
-        }
+        base.update({
+            "type": "rerank",
+            "requestUrl": f"{api}/rerank",
+            "maxToken": 3000,
+        })
+    else:  # llm
+        base.update({
+            "type": "llm",
+            "requestUrl": f"{api}/chat/completions",
+            "maxContext": 16384,
+            "maxResponse": 16384,
+            "quoteMaxToken": 16384,
+        })
+    return base
 
-    # Call 1: PUT model update
-    _, out1 = await _run_curl(
+
+async def _list_models(ip: str, token: str) -> tuple[list, Optional[str]]:
+    """POST /api/core/ai/model/list -> (models, error)."""
+    base = f"https://{ip}:19443"
+    _, out = await _run_curl(
+        'curl', '-k', '-s', '--max-time', '15',
+        '-X', 'POST', f'{base}/api/core/ai/model/list',
+        '-H', 'Content-Type: application/json',
+        '-H', f'Cookie: fastgpt_token={token}',
+        '-d', json.dumps({}),
+    )
+    if not out.strip():
+        return [], '模型列表接口无响应'
+    try:
+        data = json.loads(out)
+        # 成功响应: {code:200, data: [...]}; 分页时 data: {list, total}
+        payload = data.get('data') if isinstance(data, dict) else data
+        if isinstance(payload, list):
+            return payload, None
+        if isinstance(payload, dict) and isinstance(payload.get('list'), list):
+            return payload['list'], None
+        msg = data.get('message', out[:200]) if isinstance(data, dict) else out[:200]
+        return [], f"获取模型列表失败: {msg}"
+    except json.JSONDecodeError:
+        return [], out[:200]
+
+
+async def _create_model(ip: str, token: str, fields: dict) -> Optional[str]:
+    """POST /api/core/ai/model/create -> error or None."""
+    base = f"https://{ip}:19443"
+    _, out = await _run_curl(
+        'curl', '-k', '-s', '--max-time', '15',
+        '-X', 'POST', f'{base}/api/core/ai/model/create',
+        '-H', 'Content-Type: application/json',
+        '-H', f'Cookie: fastgpt_token={token}',
+        '-d', json.dumps(fields),
+    )
+    if not out.strip():
+        return "模型创建接口无响应"
+    try:
+        data = json.loads(out)
+        payload = data.get('data') if isinstance(data, dict) else None
+        if isinstance(payload, dict) and payload.get('id'):
+            return None
+        msg = data.get('message', out[:200]) if isinstance(data, dict) else out[:200]
+        return f"模型创建失败: {msg}"
+    except json.JSONDecodeError:
+        return out[:200]
+
+
+async def _update_model(ip: str, token: str, model_id: str, patch: dict) -> Optional[str]:
+    """PUT /api/core/ai/model/update -> error or None."""
+    base = f"https://{ip}:19443"
+    body = {"id": model_id, **patch}
+    _, out = await _run_curl(
         'curl', '-k', '-s', '--max-time', '15',
         '-X', 'PUT', f'{base}/api/core/ai/model/update',
         '-H', 'Content-Type: application/json',
         '-H', f'Cookie: fastgpt_token={token}',
-        '-d', json.dumps({"model": name, "metadata": metadata}),
+        '-d', json.dumps(body),
     )
-    if not out1.strip():
+    if not out.strip():
         return "模型更新接口无响应"
     try:
-        r1 = json.loads(out1)
-        if r1.get('code') not in (200, None) and r1.get('code') is not None:
-            return f"模型更新失败: code={r1.get('code')} msg={r1.get('message', out1[:200])}"
+        data = json.loads(out)
+        # FastGPT jsonRes 成功响应恒为 code=200;失败返回 409(引用冲突)/500 等
+        code = data.get('code') if isinstance(data, dict) else None
+        if code != 200:
+            msg = data.get('message', out[:200]) if isinstance(data, dict) else out[:200]
+            return f"模型更新失败: code={code} msg={msg}"
+        return None
     except json.JSONDecodeError:
-        pass
+        return out[:200]
 
-    # Call 2: POST create channel
-    channel_body = {
-        "type": 50, "name": name, "base_url": api,
-        "models": [name], "model_mapping": {}, "key": key, "priority": 1,
-    }
-    _, out2 = await _run_curl(
-        'curl', '-k', '-s', '--max-time', '15',
-        '-X', 'POST', f'{base}/api/aiproxy/api/createChannel',
-        '-H', 'Content-Type: application/json',
-        '-H', f'Cookie: fastgpt_token={token}',
-        '-d', json.dumps(channel_body),
+
+async def _config_model(ip: str, token: str, model: m.Model, model_type: str) -> Optional[str]:
+    """Config embedding/rerank/LLM: ensure model exists via requestUrl/requestAuth direct-call.
+
+    新版 FastGPT 模型以 _id 为标识、字段扁平化。这里先查询列表做幂等:
+    无同 model 名 -> 创建; 有 -> 每次幂等更新 requestUrl/requestAuth(列表接口不返回这两个字段,
+    无法判断是否已配置,统一重写保证一致;update 为幂等操作,重复调用无副作用)。
+    """
+    model_type = _FASTGPT_TYPE_MAP.get(model_type, model_type)
+    fields = _build_model_fields(model, model_type)
+
+    models, err = await _list_models(ip, token)
+    if err:
+        return err
+
+    existing = next(
+        (m for m in models
+         if m.get('type') == model_type and m.get('model') == fields['model']),
+        None
     )
-    if not out2.strip():
-        return "渠道创建接口无响应"
-    try:
-        r2 = json.loads(out2)
-        if r2.get('success') is False or (r2.get('code') not in (200, None) and r2.get('code') is not None):
-            return f"渠道创建失败: {r2.get('message', out2[:300])}"
-    except json.JSONDecodeError:
-        pass
 
-    return None
+    if existing is None:
+        return await _create_model(ip, token, fields)
+
+    # 已存在:列表不含 requestUrl/requestAuth,无法比对,直接幂等更新确保与本次配置一致
+    return await _update_model(ip, token, existing['id'], {
+        'requestUrl': fields['requestUrl'],
+        'requestAuth': fields['requestAuth'],
+    })
 
 
 async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
