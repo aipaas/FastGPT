@@ -97,5 +97,5 @@
   "wecom.status.connecting": "連線中",
   "wecom.status.offline": "離線",
   "wecom.status.error": "錯誤",
-  "wecom.refresh_status": "重新整理狀態"
+  "wecom.refresh_status": "刷新"
 }
