@@ -29,7 +29,7 @@ import {
   removeDatasetSyncJobScheduler,
   upsertDatasetSyncJobScheduler
 } from '@fastgpt/service/core/dataset/datasetSync';
-import { delDatasetRelevantData } from '@fastgpt/service/core/dataset/controller';
+import { addDatasetReChunkJob } from '@fastgpt/service/core/dataset/collection/reChunk';
 import { isEqual } from 'lodash';
 import { addAuditLog } from '@fastgpt/service/support/user/audit/util';
 import { AuditEventEnum } from '@fastgpt/global/support/user/audit/constants';
@@ -128,6 +128,9 @@ async function handler(req: ApiRequestProps<UpdateDatasetBody>) {
 
   let targetName = '';
 
+  // 分块方式是否发生变化（用于触发整库重训）
+  let shouldReChunk = false;
+
   // 合并旧 chunkSettings（增强配置 imageIndex/autoIndexes 等保留）与新传入的分块字段，
   // 避免整库级编辑分块方式时丢失增强配置导致误判配置变更。
   chunkSettings = chunkSettings
@@ -199,6 +202,11 @@ async function handler(req: ApiRequestProps<UpdateDatasetBody>) {
           trainingType: dataset.chunkSettings.trainingType,
           chunkSettingMode: dataset.chunkSettings.chunkSettingMode,
           chunkSplitMode: dataset.chunkSettings.chunkSplitMode,
+          chunkTriggerType: dataset.chunkSettings.chunkTriggerType,
+          chunkTriggerMinSize: dataset.chunkSettings.chunkTriggerMinSize,
+          paragraphChunkAIMode: dataset.chunkSettings.paragraphChunkAIMode,
+          paragraphChunkDeep: dataset.chunkSettings.paragraphChunkDeep,
+          paragraphChunkMinSize: dataset.chunkSettings.paragraphChunkMinSize,
           chunkSize: dataset.chunkSettings.chunkSize,
           chunkSplitter: dataset.chunkSettings.chunkSplitter,
           indexSize: dataset.chunkSettings.indexSize,
@@ -207,13 +215,18 @@ async function handler(req: ApiRequestProps<UpdateDatasetBody>) {
         {
           imageIndex: chunkSettings.imageIndex,
           autoIndexes: chunkSettings.autoIndexes,
-          hypeIndexes: dataset.chunkSettings.hypeIndexes,
-          hypeIndexPrompt: dataset.chunkSettings.hypeIndexPrompt,
-          autoIndexesPrompt: dataset.chunkSettings.autoIndexesPrompt,
-          imageIndexPrompt: dataset.chunkSettings.imageIndexPrompt,
+          hypeIndexes: chunkSettings.hypeIndexes,
+          hypeIndexPrompt: chunkSettings.hypeIndexPrompt,
+          autoIndexesPrompt: chunkSettings.autoIndexesPrompt,
+          imageIndexPrompt: chunkSettings.imageIndexPrompt,
           trainingType: chunkSettings.trainingType,
           chunkSettingMode: chunkSettings.chunkSettingMode,
           chunkSplitMode: chunkSettings.chunkSplitMode,
+          chunkTriggerType: chunkSettings.chunkTriggerType,
+          chunkTriggerMinSize: chunkSettings.chunkTriggerMinSize,
+          paragraphChunkAIMode: chunkSettings.paragraphChunkAIMode,
+          paragraphChunkDeep: chunkSettings.paragraphChunkDeep,
+          paragraphChunkMinSize: chunkSettings.paragraphChunkMinSize,
           chunkSize: chunkSettings.chunkSize,
           chunkSplitter: chunkSettings.chunkSplitter,
           indexSize: chunkSettings.indexSize,
@@ -221,7 +234,8 @@ async function handler(req: ApiRequestProps<UpdateDatasetBody>) {
         }
       )
     ) {
-      await delDatasetRelevantData({ datasets: [dataset], session });
+      // 分块方式变化：标记整库重训（保留文件列表，只重新分块），在事务完成后异步触发
+      shouldReChunk = true;
     }
     if (dataset.type === DatasetTypeEnum.database && databaseConfig) {
       await checkDatabaseConnection(databaseConfig);
@@ -343,6 +357,14 @@ async function handler(req: ApiRequestProps<UpdateDatasetBody>) {
       return onUpdate(session);
     }
   });
+
+  // 分块方式变化：异步触发整库重训（保留文件列表，只重新分块）
+  if (shouldReChunk && chunkSettings) {
+    await addDatasetReChunkJob({
+      datasetId: id,
+      chunkSettings
+    });
+  }
 }
 export default NextAPI(handler);
 

@@ -5,6 +5,7 @@ import { initCollectionDeleteWorker } from '@fastgpt/service/core/dataset/collec
 import { initAppDeleteWorker } from '@fastgpt/service/core/app/delete';
 import { initTeamDeleteWorker } from '@fastgpt/service/support/user/team/delete';
 import { initCollectionUpdateWorker } from '@fastgpt/service/core/dataset/collection/mq';
+import { initDatasetReChunkWorker } from '@fastgpt/service/core/dataset/collection/reChunk';
 import { initWechatPollWorker } from '@fastgpt/service/support/outLink/wechat/mq';
 
 const logger = getLogger(LogCategories.INFRA.QUEUE);
@@ -18,6 +19,7 @@ export const initBullMQWorkers = () => {
     initAppDeleteWorker(),
     initTeamDeleteWorker(),
     initCollectionUpdateWorker(),
+    initDatasetReChunkWorker(),
     initWechatPollWorker()
   ]);
 };

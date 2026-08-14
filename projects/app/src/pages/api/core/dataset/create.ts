@@ -3,9 +3,7 @@ import { parseParentIdInMongo } from '@fastgpt/global/common/parentFolder/utils'
 import {
   DatasetTypeEnum,
   DatasetCollectionDataProcessModeEnum,
-  ChunkTriggerConfigTypeEnum,
-  ChunkSettingModeEnum,
-  DataChunkSplitModeEnum
+  ChunkTriggerConfigTypeEnum
 } from '@fastgpt/global/core/dataset/constants';
 import {
   CreateDatasetBodySchema,
@@ -33,7 +31,7 @@ import {
   getEmbeddingModelById,
   getLLMModelById
 } from '@fastgpt/service/core/ai/model';
-import { computedCollectionChunkSettings } from '@fastgpt/global/core/dataset/training/utils';
+import { resolveCustomChunkConfig } from '@fastgpt/service/core/dataset/collection/resolveCustomChunkConfig';
 import { ModelTypeEnum } from '@fastgpt/global/core/ai/constants';
 import { MongoDataset } from '@fastgpt/service/core/dataset/schema';
 import { authDataset } from '@fastgpt/service/support/permission/dataset/auth';
@@ -143,15 +141,18 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
   await checkTeamDatasetLimit(teamId);
 
   // Compute chunkSettings for website and API datasets
-  // 先按 importMode 生成基础配置（含 imageIndex/autoIndexes 等增强配置）；
-  // 若前端选择自定义分块，再用用户的分块参数覆盖基础配置中的分块字段，最后经 computedCollectionChunkSettings 归一化。
-  // 智能分块/未传时保持现有逻辑，完全走 importMode。
+  // websiteDataset 用 customLinkImport（链接配置），第三方知识库(apiDatasetServer) 用 customFileImport（文件配置）。
+  // 分块字段通过 resolveCustomChunkConfig 合并前端自定义与 importMode 默认值（含段落分块字段），
+  // 增强配置(imageIndex/autoIndexes 等)保留 importMode 的 adaptiveAdjustConfig 结果。
   let chunkSettings: Record<string, any> | undefined;
 
   if (type === DatasetTypeEnum.websiteDataset || apiDatasetServer) {
-    const linkImportConfig = global.systemEnv?.customLinkImport;
-    const targetMode = linkImportConfig?.defaultActivateMode || 'default';
-    const importMode = linkImportConfig?.modes?.find(
+    const importConfig =
+      type === DatasetTypeEnum.websiteDataset
+        ? global.systemEnv?.customLinkImport
+        : global.systemEnv?.customFileImport;
+    const targetMode = importConfig?.defaultActivateMode || 'default';
+    const importMode = importConfig?.modes?.find(
       (m: any) => m.name === targetMode && m.enabled !== false
     );
 
@@ -163,9 +164,12 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
       logAdaptiveAdjustments('new_dataset', adjustments);
 
       chunkSettings = {
+        // Enhance config (with adaptive adjustment)
         imageIndex: adjustedEnhanceConfig.imageIndex ?? false,
         autoIndexes: adjustedEnhanceConfig.autoIndexes ?? true,
         hypeIndexes: adjustedEnhanceConfig.hypeIndexes ?? false,
+
+        // Training type / chunk trigger
         trainingType:
           importMode?.chunkConfig?.trainingType === 'qa'
             ? DatasetCollectionDataProcessModeEnum.qa
@@ -173,30 +177,18 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
         chunkTriggerType:
           importMode?.chunkConfig?.chunkTriggerType || ChunkTriggerConfigTypeEnum.minSize,
         chunkTriggerMinSize: importMode?.chunkConfig?.chunkTriggerMinSize ?? 1000,
-        chunkSettingMode: importMode?.chunkConfig?.chunkSettingMode || ChunkSettingModeEnum.auto,
-        chunkSplitMode: importMode?.chunkConfig?.chunkSplitMode || DataChunkSplitModeEnum.size,
-        chunkSize: importMode?.chunkConfig?.chunkSize ?? 1024,
-        indexSize: importMode?.chunkConfig?.indexSize ?? 512,
-        chunkSplitter: importMode?.chunkConfig?.chunkSplitter || undefined,
+
+        // 分块字段（含段落分块字段）：合并前端自定义与 importMode 默认值
+        ...resolveCustomChunkConfig({
+          body: inputChunkSettings,
+          modeChunkConfig: importMode.chunkConfig ?? {},
+          vectorModel: getEmbeddingModelById(vectorModelId)
+        }),
+
+        // Prompt config
         autoIndexesPrompt: importMode?.promptConfig?.autoIndexesPrompt || '',
         hypeIndexPrompt: importMode?.promptConfig?.hypeIndexPrompt || ''
       };
-
-      // 自定义分块：用户参数覆盖基础配置中的分块字段，增强配置保留 importMode 值
-      if (
-        inputChunkSettings?.chunkSettingMode === ChunkSettingModeEnum.custom &&
-        inputChunkSettings
-      ) {
-        const custom = computedCollectionChunkSettings({
-          ...inputChunkSettings,
-          llmModel: getLLMModelById(agentModelId),
-          vectorModel: getEmbeddingModelById(vectorModelId)
-        });
-        chunkSettings = {
-          ...chunkSettings,
-          ...custom
-        };
-      }
     }
   }
 
