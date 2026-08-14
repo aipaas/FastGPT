@@ -5,6 +5,7 @@
   "chunk_setting": "分塊設定",
   "chunk_setting_reconfirm": "將重新處理該文件分塊，已有分塊資料將被替換，是否繼續？",
   "chunk_setting_warning": "更改分塊方式將重新處理知識庫中所有內容。",
+  "chunk_setting_file_tip": "修改後將對文件進行重新分塊處理",
   "creator_tooltip": "創建人：{{creator}}",
   "update_time_tooltip": "更新時間：{{updateTime}}",
   "Enable": "啟用",

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, ModalBody, ModalFooter } from '@chakra-ui/react';
+import { Box, Button, HStack, ModalBody, ModalFooter } from '@chakra-ui/react';
 import { useTranslation } from 'next-i18next';
 import MyModal from '@fastgpt/web/components/common/MyModal';
+import MyIcon from '@fastgpt/web/components/common/Icon';
 import { useConfirm } from '@fastgpt/web/hooks/useConfirm';
 import { useToast } from '@fastgpt/web/hooks/useToast';
 import { getErrText } from '@fastgpt/global/common/error/utils';
@@ -119,6 +120,32 @@ const ChunkSettingModal = ({
           data-testid="dataset-detail-refined-collection-card-chunk-setting-modal-body"
         >
           <ChunkSettingFields value={value} onChange={setValue} />
+          <HStack
+            mt={3}
+            px={3}
+            py={2}
+            bg={'#F5F9FF'}
+            borderRadius={'md'}
+            spacing={2}
+            align={'center'}
+            data-testid="dataset-detail-refined-collection-card-chunk-setting-modal-tip"
+          >
+            <MyIcon
+              name={'common/info'}
+              w={'16px'}
+              flexShrink={0}
+              color={'#1464CC'}
+              mt={'1px'}
+              data-testid="dataset-detail-refined-collection-card-chunk-setting-modal-tip-icon"
+            />
+            <Box
+              fontSize={'12px'}
+              color={'#1464CC'}
+              data-testid="dataset-detail-refined-collection-card-chunk-setting-modal-tip-text"
+            >
+              {t('dataset:chunk_setting_file_tip')}
+            </Box>
+          </HStack>
         </ModalBody>
         <ModalFooter data-testid="dataset-detail-refined-collection-card-chunk-setting-modal-footer">
           <Button

@@ -328,6 +328,8 @@ const CollectionCard = () => {
   const isDatabase = datasetDetail?.type === DatasetTypeEnum.database;
   const isStructureDocument = datasetDetail?.type === DatasetTypeEnum.structureDocument;
   const isApiDataset = !!(datasetDetail?.type && ApiDatasetTypeMap[datasetDetail.type]);
+  // 通用知识库（分块设置仅对通用知识库中 AddFileModal 上传文件/读取网页的文件显示）
+  const isDataset = datasetDetail?.type === DatasetTypeEnum.dataset;
 
   // Handler for reading/downloading collection source
   const handleReadSource = useCallback(
@@ -1456,7 +1458,7 @@ const CollectionCard = () => {
                                 {
                                   children: [
                                     sourceItem,
-                                    chunkSettingItem,
+                                    ...(isDataset ? [chunkSettingItem] : []),
                                     moveItem,
                                     renameItem,
                                     deleteItem
@@ -1473,7 +1475,7 @@ const CollectionCard = () => {
                               {
                                 children: [
                                   sourceItem,
-                                  ...(collection.type === DatasetCollectionTypeEnum.file
+                                  ...(isDataset && collection.type === DatasetCollectionTypeEnum.file
                                     ? [chunkSettingItem]
                                     : []),
                                   ...(isStructureDocument ? [] : [moveItem, renameItem]),

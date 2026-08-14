@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Box, Button, Flex, Grid } from '@chakra-ui/react';
 import { useRouter } from 'next/router';
@@ -14,6 +14,7 @@ import { isDatabaseDataset } from '@/pageComponents/dataset/utils/index';
 import {
   DatasetTypeEnum,
   DatasetCollectionTypeEnum,
+  DatasetCollectionDataProcessModeEnum,
   ApiDatasetTypeMap
 } from '@fastgpt/global/core/dataset/constants';
 import { getDatasetCollectionPathById, getDatasetCollectionById } from '@/web/core/dataset/api';
@@ -21,6 +22,7 @@ import { getCollectionSource } from '@/web/core/dataset/api/collection';
 import { useRequest } from '@fastgpt/web/hooks/useRequest';
 import dynamic from 'next/dynamic';
 import { CollectionPageContext } from './CollectionCard/Context';
+import ChunkSettingModal from '@/pageComponents/dataset/detail/RefinedCollectionCard/ChunkSettingModal';
 
 const CollectionNavActions = dynamic(
   () => import('@/pageComponents/dataset/detail/RefinedCollectionCard/CollectionNavActions')
@@ -100,6 +102,16 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
     manual: false,
     ready: isDataCardTab
   });
+
+  const [showChunkSetting, setShowChunkSetting] = useState(false);
+  const canWrite = datasetDetail.permission.hasWritePer;
+  // 分块设置仅对通用知识库中 AddFileModal 上传文件(file)/读取网页(link)的文件显示
+  const canShowChunkSetting =
+    datasetDetail.type === DatasetTypeEnum.dataset &&
+    (collection?.type === DatasetCollectionTypeEnum.file ||
+      collection?.type === DatasetCollectionTypeEnum.link) &&
+    canWrite &&
+    collection?.trainingType !== DatasetCollectionDataProcessModeEnum.imageParse;
 
   const isApiDataset = !!(datasetDetail?.type && ApiDatasetTypeMap[datasetDetail.type]);
   const isLink = collection?.type === DatasetCollectionTypeEnum.link;
@@ -293,7 +305,8 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
             justifyContent={'flex-end'}
             alignItems={'center'}
             visibility={
-              currentTab === TabEnum.collectionCard || (isDataCardTab && collection && sourceLabel)
+              currentTab === TabEnum.collectionCard ||
+              (isDataCardTab && collection && (sourceLabel || canShowChunkSetting))
                 ? 'visible'
                 : 'hidden'
             }
@@ -301,23 +314,38 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
           >
             {currentTab === TabEnum.collectionCard ? (
               <CollectionNavActions data-testid="dataset-detail-nav-bar-collectionnavactions-col-1" />
-            ) : isDataCardTab && collection && sourceLabel ? (
-              <Button
-                variant={'whiteBase'}
-                size={'sm'}
-                flexShrink={0}
-                leftIcon={
-                  <MyIcon
-                    name={isLink ? 'common/routePushLight' : 'common/download'}
-                    w={'14px'}
-                    data-testid="dataset-detail-nav-bar-icon-1"
-                  />
-                }
-                onClick={handleReadSource}
-                data-testid="dataset-detail-nav-bar-read-source-btn"
-              >
-                {sourceLabel}
-              </Button>
+            ) : isDataCardTab && collection ? (
+              <Flex alignItems={'center'} gap={'8px'}>
+                {canShowChunkSetting && (
+                  <Button
+                    variant={'whiteBase'}
+                    size={'sm'}
+                    flexShrink={0}
+                    onClick={() => setShowChunkSetting(true)}
+                    data-testid="dataset-detail-nav-bar-chunk-setting-btn"
+                  >
+                    {t('dataset:chunk_setting')}
+                  </Button>
+                )}
+                {sourceLabel && (
+                  <Button
+                    variant={'whiteBase'}
+                    size={'sm'}
+                    flexShrink={0}
+                    leftIcon={
+                      <MyIcon
+                        name={isLink ? 'common/routePushLight' : 'common/download'}
+                        w={'14px'}
+                        data-testid="dataset-detail-nav-bar-icon-1"
+                      />
+                    }
+                    onClick={handleReadSource}
+                    data-testid="dataset-detail-nav-bar-read-source-btn"
+                  >
+                    {sourceLabel}
+                  </Button>
+                )}
+              </Flex>
             ) : null}
           </Flex>
         </Grid>
@@ -332,6 +360,20 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
             onChange={setCurrentTab}
           />
         </Box>
+      )}
+
+      {collection && (
+        <ChunkSettingModal
+          isOpen={showChunkSetting}
+          onClose={() => setShowChunkSetting(false)}
+          datasetId={datasetDetail._id}
+          collectionId={collection._id}
+          onSuccess={() => {
+            // 重训会生成新 collectionId，回到文件列表刷新
+            router.replace({ query: { datasetId: datasetDetail._id } });
+          }}
+          data-testid="dataset-detail-nav-bar-chunk-setting-modal"
+        />
       )}
     </>
   );

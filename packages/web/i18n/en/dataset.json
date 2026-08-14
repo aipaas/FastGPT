@@ -5,6 +5,7 @@
   "chunk_setting": "Chunk Settings",
   "chunk_setting_reconfirm": "Reprocessing the chunks of this file will replace existing chunk data. Continue?",
   "chunk_setting_warning": "Changing the chunk method will reprocess all content in the dataset.",
+  "chunk_setting_file_tip": "The file will be re-chunked after modification",
   "creator_tooltip": "Creator: {{creator}}",
   "update_time_tooltip": "Update time: {{updateTime}}",
   "Enable": "Enable",

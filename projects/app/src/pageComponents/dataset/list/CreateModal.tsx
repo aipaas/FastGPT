@@ -874,13 +874,15 @@ const CreateModal = ({
                 onClick={() => setChunkSettingOpen((v) => !v)}
                 data-testid="dataset-list-create-modal-flex-16"
               >
-                <FormLabel
+                <Box
+                  fontSize={'12px'}
+                  fontWeight={600}
+                  color={'#333'}
                   flexShrink={0}
-                  h="32px"
                   data-testid="dataset-list-create-modal-chunk-setting-label"
                 >
                   {t('dataset:chunk_setting_mode')}
-                </FormLabel>
+                </Box>
                 {chunkSettingOpen ? (
                   <ChevronUpIcon
                     w={'16px'}
