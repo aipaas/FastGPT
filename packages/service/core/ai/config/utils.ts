@@ -434,15 +434,18 @@ export const getSystemModelConfig = async (modelId: string): Promise<SystemModel
   if (modelData.isCustom) return Promise.reject('Custom model not data');
 
   // Read file - use modelData.model (OpenAI name) to match against plugin models
-  const modelDefaulConfig = await pluginClient
+  const modelDefaultConfig = await pluginClient
     .listModels()
-    .then((models) => models.find((item) => item.model === modelData.model) as SystemModelItemType);
+    .then((models) => models.find((item) => item.model === modelData.model));
+
+  if (!modelDefaultConfig) return Promise.reject('Model default config is not found');
 
   return {
-    ...modelDefaulConfig,
+    ...normalizeSystemModel(modelDefaultConfig),
+    id: modelData.id,
     provider: modelData.provider,
     isCustom: false
-  };
+  } as SystemModelItemType;
 };
 
 export const watchSystemModelUpdate = () => {
