@@ -25,7 +25,7 @@ export const getSystemModelDetail = (id: string) =>
   GET<GetModelDetailResponse>('/core/ai/model/detail', { id });
 
 export const getSystemModelDefaultConfig = (modelId: string) =>
-  GET<GetDefaultConfigResponse>('/core/ai/model/getDefaultConfig', { modelId });
+  GET<GetDefaultConfigResponse>('/core/ai/model/getDefaultConfig', { id: modelId });
 
 export const putSystemModel = (data: UpdateModelBody) => PUT('/core/ai/model/update', data);
 

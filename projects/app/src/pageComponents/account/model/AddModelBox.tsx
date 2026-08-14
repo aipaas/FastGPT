@@ -1012,7 +1012,7 @@ export const ModelEditModal = ({
     }
   );
 
-  const [key, setKey] = useState(0);
+  const [formRenderKey, setFormRenderKey] = useState(0);
   const { runAsync: loadDefaultConfig, loading: loadingDefaultConfig } = useRequest(
     getSystemModelDefaultConfig,
     {
@@ -1020,10 +1020,11 @@ export const ModelEditModal = ({
         reset({
           ...getValues(),
           ...res,
-          id: modelData.id || ''
-        });
+          id: modelData.id || '',
+          maxTemperature: (res as any).maxTemperature
+        } as GetModelDetailResponse);
         setTimeout(() => {
-          setKey((prev) => prev + 1);
+          setFormRenderKey((prev) => prev + 1);
         }, 0);
       }
     }
@@ -1108,7 +1109,12 @@ export const ModelEditModal = ({
         headerPx={'32px'}
         data-testid="account-model-add-model-box-modal-1"
       >
-        <ModalBody px={'32px'} py={0} data-testid="account-model-add-model-box-modal-body-1">
+        <ModalBody
+          key={formRenderKey}
+          px={'32px'}
+          py={0}
+          data-testid="account-model-add-model-box-modal-body-1"
+        >
           <Section
             title={t('account:model.basic_config_section')}
             data-testid="account-model-add-model-box-section-el-1"
@@ -1478,7 +1484,6 @@ export const ModelEditModal = ({
               )}
               {(isLLMModel || isEmbeddingModel) && (
                 <DefaultConfigField
-                  key={key}
                   control={control}
                   setValue={setValue}
                   label={

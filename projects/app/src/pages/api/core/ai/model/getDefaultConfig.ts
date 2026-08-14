@@ -17,7 +17,7 @@ async function handler(
 
   const { id } = GetDefaultConfigQuerySchema.parse(req.query);
 
-  return GetDefaultConfigResponseSchema.parse(getSystemModelConfig(id));
+  return GetDefaultConfigResponseSchema.parse(await getSystemModelConfig(id));
 }
 
 export default NextAPI(handler);
