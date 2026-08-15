@@ -18,6 +18,16 @@ import type { PaginationType, PaginationResponseType } from '@fastgpt/global/ope
 type ItemHeight<T> = (index: number, data: T) => number;
 const thresholdVal = 100;
 
+type AutoLoadScrollPaginationProps = {
+  disabled: boolean;
+  loadData: (props: { init: true }) => void;
+};
+
+export const autoLoadScrollPagination = ({ disabled, loadData }: AutoLoadScrollPaginationProps) => {
+  if (disabled) return;
+  loadData({ init: true });
+};
+
 export type ScrollListType = ({
   children,
   EmptyChildren,
@@ -395,9 +405,9 @@ export function useScrollPagination<
   // params 变化时自动重新加载（init: true）
   const paramsKey = useMemo(() => JSON.stringify(params), [params]);
   useEffect(() => {
-    loadData({ init: true });
+    autoLoadScrollPagination({ disabled, loadData });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramsKey]);
+  }, [paramsKey, disabled]);
 
   return {
     ScrollData,

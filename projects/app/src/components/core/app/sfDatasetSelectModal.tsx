@@ -52,7 +52,7 @@ export const SfDatasetSelectModal = ({
     datasets,
     isFetching,
     loadDatasets
-  } = useDatasetSelect();
+  } = useDatasetSelect({ scene, formatResData });
 
   const {
     isOpen: isQuickCreateOpen,
