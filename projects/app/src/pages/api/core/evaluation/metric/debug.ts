@@ -2,6 +2,8 @@ import type { ApiRequestProps, ApiResponseType } from '@fastgpt/service/type/nex
 import type { DebugMetricBody } from '@fastgpt/global/core/evaluation/metric/api';
 import { NextAPI } from '@/service/middleware/entry';
 import { DitingEvaluator } from '@fastgpt/service/core/evaluation/evaluator';
+import { getEvaluationModelById } from '@fastgpt/service/core/ai/model';
+import { getModelEndpointConfig } from '@fastgpt/service/core/ai/config';
 import { authUserPer } from '@fastgpt/service/support/permission/user/auth';
 import { TeamEvaluationCreatePermissionVal } from '@fastgpt/global/support/permission/user/constant';
 import { addAuditLog } from '@fastgpt/service/support/user/audit/util';
@@ -119,6 +121,18 @@ async function handler(req: ApiRequestProps<DebugMetricBody, {}>, res: ApiRespon
     return Promise.reject(EvaluationErrEnum.evalLLmModelNameRequired);
   }
 
+  const evaluationModel = getEvaluationModelById(llmConfig.modelId);
+  if (!evaluationModel) {
+    return Promise.reject(EvaluationErrEnum.evaluatorLLmModelNotFound);
+  }
+  const endpoint = getModelEndpointConfig(evaluationModel);
+  const resolvedLlmConfig = {
+    ...llmConfig,
+    name: endpoint.name,
+    baseUrl: endpoint.baseUrl,
+    apiKey: endpoint.apiKey
+  };
+
   await checkTeamAIPoints(teamId);
 
   const ditingEvaluator = new DitingEvaluator(
@@ -127,7 +141,7 @@ async function handler(req: ApiRequestProps<DebugMetricBody, {}>, res: ApiRespon
       metricType: metricConfig.metricType,
       prompt: metricConfig.prompt
     },
-    llmConfig
+    resolvedLlmConfig
   );
 
   try {

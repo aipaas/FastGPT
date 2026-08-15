@@ -11,6 +11,10 @@ export type EvalModelConfigType = {
   parameters?: Record<string, any>;
 };
 
+export type DitingModelConfigType = Omit<EvalModelConfigType, 'modelId' | 'name'> & {
+  name: string;
+};
+
 export type EvalCase = {
   [EvalDatasetDataKeyEnum.UserInput]?: string;
   [EvalDatasetDataKeyEnum.ExpectedOutput]?: string;
@@ -68,8 +72,8 @@ export type MetricConfig = {
 export type EvaluationRequest = {
   evalCase: EvalCase;
   metricConfig: MetricConfig;
-  embeddingConfig?: EvalModelConfigType | null;
-  llmConfig?: EvalModelConfigType | null;
+  embeddingConfig?: DitingModelConfigType | null;
+  llmConfig?: DitingModelConfigType | null;
 };
 
 export type EvaluationResult = {
@@ -155,8 +159,8 @@ export type SynthesisMetadata = {
 
 export type DatasetSynthesisRequest = {
   metadata?: SynthesisMetadata;
-  llmConfig: EvalModelConfigType;
-  embeddingConfig?: EvalModelConfigType;
+  llmConfig: DitingModelConfigType;
+  embeddingConfig?: DitingModelConfigType;
   synthesizerConfig: SynthesizerConfig;
   inputData: {
     context?: string[];

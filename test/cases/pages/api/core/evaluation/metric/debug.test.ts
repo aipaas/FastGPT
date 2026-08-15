@@ -5,6 +5,8 @@ import { DitingEvaluator } from '@fastgpt/service/core/evaluation/evaluator';
 import { checkTeamAIPoints } from '@fastgpt/service/support/permission/teamLimit';
 import { createUsage } from '@fastgpt/service/support/wallet/usage/controller';
 import { createEvaluationMetricDebugUsage } from '@fastgpt/service/support/wallet/usage/controller';
+import { getEvaluationModelById } from '@fastgpt/service/core/ai/model';
+import { getModelEndpointConfig } from '@fastgpt/service/core/ai/config';
 import type { DebugMetricBody } from '@fastgpt/global/core/evaluation/metric/api';
 import { TeamErrEnum } from '@fastgpt/global/common/error/code/team';
 import { EvaluationErrEnum } from '@fastgpt/global/common/error/code/evaluation';
@@ -16,6 +18,14 @@ vi.mock('@fastgpt/service/support/permission/user/auth', () => ({
 
 vi.mock('@fastgpt/service/core/evaluation/evaluator', () => ({
   DitingEvaluator: vi.fn()
+}));
+
+vi.mock('@fastgpt/service/core/ai/model', () => ({
+  getEvaluationModelById: vi.fn()
+}));
+
+vi.mock('@fastgpt/service/core/ai/config', () => ({
+  getModelEndpointConfig: vi.fn()
 }));
 
 vi.mock('@fastgpt/service/support/permission/teamLimit', () => ({
@@ -37,6 +47,14 @@ describe('/api/core/evaluation/metric/debug', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getEvaluationModelById).mockReturnValue({
+      model: 'gpt-3.5-turbo'
+    } as any);
+    vi.mocked(getModelEndpointConfig).mockReturnValue({
+      name: 'gpt-3.5-turbo',
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'resolved-key'
+    });
   });
 
   it('should debug metric successfully', async () => {
@@ -118,7 +136,9 @@ describe('/api/core/evaluation/metric/debug', () => {
     // Verify AI points check was called
     expect(checkTeamAIPoints).toHaveBeenCalledWith(mockTeamId);
 
-    // Verify DitingEvaluator was created and called
+    // Verify DitingEvaluator was created with the resolved DiTing endpoint config
+    expect(getEvaluationModelById).toHaveBeenCalledWith('gpt-3.5-turbo');
+    expect(getModelEndpointConfig).toHaveBeenCalled();
     expect(DitingEvaluator).toHaveBeenCalledWith(
       {
         metricName: 'Test Metric',
@@ -127,8 +147,9 @@ describe('/api/core/evaluation/metric/debug', () => {
       },
       {
         modelId: 'gpt-3.5-turbo',
+        name: 'gpt-3.5-turbo',
         baseUrl: 'https://api.openai.com/v1',
-        apiKey: 'test-key'
+        apiKey: 'resolved-key'
       }
     );
 
