@@ -1102,6 +1102,9 @@ export async function searchDatasetData(
       // 这里假设向量 ID 和 dataId 的对应关系存在（需要根据实际情况调整）
       MongoDatasetData.find(
         {
+          teamId,
+          datasetId: { $in: datasetIds },
+          collectionId: { $in: collectionIds },
           'indexes.dataId': { $in: vectorIds }
         },
         datasetDataSelectField,
@@ -1416,6 +1419,8 @@ export async function searchDatasetData(
       };
     }
 
+    // 获取知识库的全部同义词作为自定义词表
+    const synonymWords = await getAllDatasetsSynonymWords(teamId, datasetIds);
     const [{ tokens, embeddingRecallResults }, { fullTextRecallResults }] = await Promise.all([
       embeddingRecallLocal({
         queries,
@@ -1424,8 +1429,6 @@ export async function searchDatasetData(
         filterCollectionIdList
       }),
       (async () => {
-        // 获取知识库的全部同义词作为自定义词表
-        const synonymWords = await getAllDatasetsSynonymWords(teamId, datasetIds);
         return await fullTextRecallLocal({
           queries,
           limit: fullTextLimit,
@@ -1564,9 +1567,7 @@ export async function searchDatasetData(
 
   // 计算重排耗时
   const rerankTime =
-    rerankStartTime !== undefined
-      ? +((Date.now() - rerankStartTime) / 1000).toFixed(2)
-      : undefined;
+    rerankStartTime !== undefined ? +((Date.now() - rerankStartTime) / 1000).toFixed(2) : undefined;
 
   const rrfSearchResult = datasetSearchResultConcat([
     { weight: embeddingWeight, list: embeddingRecallResults },
@@ -1681,9 +1682,7 @@ export const defaultSearchDatasetData = async ({
     preComputedQueryExtension ??
     (await datasetSearchQueryExtension({
       query,
-      llmModelId: datasetSearchUsingExtensionQuery
-        ? datasetSearchExtensionModelId
-        : undefined,
+      llmModelId: datasetSearchUsingExtensionQuery ? datasetSearchExtensionModelId : undefined,
       embeddingModelId: props.modelId,
       extensionBg: datasetSearchExtensionBg,
       histories,

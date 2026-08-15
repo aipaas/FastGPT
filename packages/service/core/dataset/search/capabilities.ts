@@ -225,9 +225,13 @@ export async function embeddingRecall(options: RecallOptions): Promise<RecallRes
         );
         return map;
       }),
-    MongoDatasetCollection.find({ _id: { $in: collectionIdList }, deleteTime: null }, datasetCollectionSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetCollection.find(
+      { _id: { $in: collectionIdList }, deleteTime: null },
+      datasetCollectionSelectField,
+      {
+        ...readFromSecondary
+      }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -360,9 +364,13 @@ export async function embeddingRecallPerQuery(
         });
         return map;
       }),
-    MongoDatasetCollection.find({ _id: { $in: collectionIdList }, deleteTime: null }, datasetCollectionSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetCollection.find(
+      { _id: { $in: collectionIdList }, deleteTime: null },
+      datasetCollectionSelectField,
+      {
+        ...readFromSecondary
+      }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -519,9 +527,13 @@ export async function fullTextRecall(options: RecallOptions): Promise<RecallResu
         });
         return map;
       }),
-    MongoDatasetCollection.find({ _id: { $in: collectionIds }, deleteTime: null }, datasetCollectionSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetCollection.find(
+      { _id: { $in: collectionIds }, deleteTime: null },
+      datasetCollectionSelectField,
+      {
+        ...readFromSecondary
+      }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -618,9 +630,16 @@ export async function fullTextRecallFromMilvus(options: {
   );
 
   const [dataMap, collectionMaps] = await Promise.all([
-    MongoDatasetData.find({ 'indexes.dataId': { $in: vectorIds } }, datasetDataSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetData.find(
+      {
+        teamId,
+        datasetId: { $in: datasetIds },
+        collectionId: { $in: collectionIds },
+        'indexes.dataId': { $in: vectorIds }
+      },
+      datasetDataSelectField,
+      { ...readFromSecondary }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetDataSchemaType>();
@@ -770,9 +789,13 @@ export async function fullTextRecallFromMongo(options: {
         res.forEach((item) => map.set(String(item._id), item));
         return map;
       }),
-    MongoDatasetCollection.find({ _id: { $in: collectionIds }, deleteTime: null }, datasetCollectionSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetCollection.find(
+      { _id: { $in: collectionIds }, deleteTime: null },
+      datasetCollectionSelectField,
+      {
+        ...readFromSecondary
+      }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -935,9 +958,16 @@ export async function milvusHybridRecall(options: {
   );
 
   const [dataMap, collectionMaps] = await Promise.all([
-    MongoDatasetData.find({ 'indexes.dataId': { $in: vectorIds } }, datasetDataSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetData.find(
+      {
+        teamId,
+        datasetId: { $in: datasetIds },
+        collectionId: { $in: collectionIds },
+        'indexes.dataId': { $in: vectorIds }
+      },
+      datasetDataSelectField,
+      { ...readFromSecondary }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetDataSchemaType>();
