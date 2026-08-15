@@ -20,6 +20,7 @@ export enum SseResponseEventEnum {
   // Agent
   plan = 'plan', // plan response
   stepTitle = 'stepTitle', // step title response
+  reasoningDuration = 'reasoningDuration', // per-segment reasoning duration
 
   // Sandbox lifecycle
   sandboxStatus = 'sandboxStatus', // sandbox lifecycle phase notification

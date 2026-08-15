@@ -94,7 +94,8 @@ const DatasetParamsModal = ({
   );
 
   const embeddingModelSelectList = useMemo(
-    () => getEmbeddingModelSelectList(embeddingModelList, datasetVectorModelId, showAllEmbeddingModel),
+    () =>
+      getEmbeddingModelSelectList(embeddingModelList, datasetVectorModelId, showAllEmbeddingModel),
     [embeddingModelList, datasetVectorModelId, showAllEmbeddingModel]
   );
 
@@ -331,7 +332,14 @@ const DatasetParamsModal = ({
         </Box>
       </HStack>
     ),
-    [datasetVectorModelId, embeddingModelWatch, embeddingModelSelectList, setValue, t, showAllEmbeddingModel]
+    [
+      datasetVectorModelId,
+      embeddingModelWatch,
+      embeddingModelSelectList,
+      setValue,
+      t,
+      showAllEmbeddingModel
+    ]
   );
 
   return (

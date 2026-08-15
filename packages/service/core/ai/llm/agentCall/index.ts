@@ -19,6 +19,7 @@ import { filterEmptyAssistantMessages } from './utils';
 import { countGptMessagesTokens } from '../../../../common/string/tiktoken/index';
 import { formatModelChars2Points } from '../../../../support/wallet/usage/utils';
 import { i18nT } from '../../../../../global/common/i18n/utils';
+import { getNanoid } from '@fastgpt/global/common/string/tools';
 
 type RunAgentCallProps = {
   maxRunAgentTimes: number;
@@ -81,6 +82,8 @@ type RunAgentResponse = {
   error?: any;
   completeMessages: ChatCompletionMessageParam[]; // Step request complete messages
   assistantMessages: ChatCompletionMessageParam[]; // Step assistant response messages
+  // Per-message reasoning duration (s), aligned by index with assistantMessages.
+  reasoningDurations: (number | undefined)[];
   interactiveResponse?: ToolCallChildrenInteractive;
 
   // Usage
@@ -166,6 +169,28 @@ export const runAgentCall = async ({
   let requestError: any;
   const childrenUsages: ChatNodeUsageType[] = [];
 
+  // Per-message reasoning duration (s), aligned by index with assistantMessages pushes.
+  const reasoningDurations: (number | undefined)[] = [];
+  const pushReasoningDuration = (value: number | undefined) => reasoningDurations.push(value);
+  const pushUndefinedDurations = (messages: unknown[]) =>
+    reasoningDurations.push(...messages.map(() => undefined));
+  // 每轮 LLM 一个思考段(含 length 续写),共享同一段 id。
+  let roundReasoningId = '';
+  let roundReasoningStart: number | undefined;
+  let roundReasoningLast: number | undefined;
+  const wrappedOnReasoning = (e: { text: string }) => {
+    const now = Date.now();
+    if (roundReasoningStart === undefined) {
+      roundReasoningStart = now;
+    }
+    roundReasoningLast = now;
+    onReasoning?.({ text: e.text, id: roundReasoningId });
+  };
+  const getRoundReasoningDuration = () =>
+    roundReasoningStart !== undefined && roundReasoningLast !== undefined
+      ? Math.round((roundReasoningLast - roundReasoningStart) / 1000) || 1
+      : undefined;
+
   // 处理 tool 里的交互
   if (childrenInteractiveParams) {
     const {
@@ -187,7 +212,9 @@ export const runAgentCall = async ({
     );
 
     // 只需要推送本轮产生的 assistantMessages
-    assistantMessages.push(...filterEmptyAssistantMessages(toolAssistantMessages));
+    const filteredToolAssistantMessages = filterEmptyAssistantMessages(toolAssistantMessages);
+    assistantMessages.push(...filteredToolAssistantMessages);
+    pushUndefinedDurations(filteredToolAssistantMessages);
     childrenUsages.push(...usages);
     usagePush?.(usages);
 
@@ -218,6 +245,7 @@ export const runAgentCall = async ({
         childrenUsages,
         completeMessages: requestMessages,
         assistantMessages,
+        reasoningDurations,
         interactiveResponse,
         finish_reason: 'stop'
       };
@@ -233,6 +261,11 @@ export const runAgentCall = async ({
     // TODO: 费用检测
 
     runTimes++;
+
+    // Reset per-round reasoning timing.
+    roundReasoningId = getNanoid();
+    roundReasoningStart = undefined;
+    roundReasoningLast = undefined;
 
     // 1. Compress request messages
     const compressStartTime = Date.now();
@@ -281,7 +314,7 @@ export const runAgentCall = async ({
       },
       userKey,
       isAborted,
-      onReasoning,
+      onReasoning: wrappedOnReasoning,
       onStreaming,
       onToolCall,
       onToolParam
@@ -328,9 +361,11 @@ export const runAgentCall = async ({
 
     // 3. 更新 messages
     const cloneRequestMessages = requestMessages.slice();
+    const roundReasoningDuration = getRoundReasoningDuration();
     // 推送 AI 生成后的 assistantMessages
     if (llmAssistantMessage) {
       assistantMessages.push(llmAssistantMessage);
+      pushReasoningDuration(roundReasoningDuration);
       requestMessages.push(llmAssistantMessage);
     }
 
@@ -383,8 +418,11 @@ export const runAgentCall = async ({
         content: compressed_context
       };
       assistantMessages.push(toolMessage);
+      pushReasoningDuration(undefined);
       requestMessages.push(toolMessage);
-      assistantMessages.push(...filterEmptyAssistantMessages(toolAssistantMessages)); // 因为 toolAssistantMessages 也需要记录成 AI 响应，所以这里需要推送。
+      const filteredToolAssistantMessages = filterEmptyAssistantMessages(toolAssistantMessages); // 因为 toolAssistantMessages 也需要记录成 AI 响应，所以这里需要推送。
+      assistantMessages.push(...filteredToolAssistantMessages);
+      pushUndefinedDurations(filteredToolAssistantMessages);
 
       if (interactive) {
         interactiveResponse = {
@@ -423,6 +461,7 @@ export const runAgentCall = async ({
     childrenUsages,
     completeMessages: requestMessages,
     assistantMessages,
+    reasoningDurations,
     interactiveResponse,
     finish_reason
   };

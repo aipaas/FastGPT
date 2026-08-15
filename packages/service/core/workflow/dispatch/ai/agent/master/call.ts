@@ -59,6 +59,8 @@ type Response = {
   planResponse?: DispatchPlanAgentResponse;
   completeMessages: ChatCompletionMessageParam[];
   assistantMessages: ChatCompletionMessageParam[];
+  /** Reasoning duration (s) aligned by index with assistantMessages (from runAgentCall) */
+  reasoningDurations: (number | undefined)[];
   masterMessages: ChatCompletionMessageParam[];
   capabilityAssistantResponses?: AIChatItemValueItemType[];
   /** Tool calls collected from onToolCall for persisting to chat history */
@@ -231,9 +233,34 @@ export const masterCall = async ({
 
   let planResult: DispatchPlanAgentResponse | undefined;
 
+  // Track the active reasoning segment (id from runAgentCall); close it as soon as
+  // reasoning stops (first text/tool chunk, next id, or agent call finish) so the
+  // frontend shows「已深度思考(用时 xxx 秒)」immediately per segment.
+  let currentReasoningId: string | undefined;
+  let reasoningStart: number | undefined;
+  let reasoningLast: number | undefined;
+  const closeReasoning = () => {
+    if (!currentReasoningId) return;
+    const durationSeconds =
+      reasoningStart !== undefined && reasoningLast !== undefined
+        ? Math.round((reasoningLast - reasoningStart) / 1000) || 1
+        : undefined;
+    if (durationSeconds) {
+      stepStreamResponse?.({
+        id: currentReasoningId,
+        event: SseResponseEventEnum.reasoningDuration,
+        data: { durationSeconds }
+      });
+    }
+    currentReasoningId = undefined;
+    reasoningStart = undefined;
+    reasoningLast = undefined;
+  };
+
   const {
     modelId: agentModelId,
     assistantMessages,
+    reasoningDurations,
     completeMessages,
     inputTokens,
     outputTokens,
@@ -242,511 +269,535 @@ export const masterCall = async ({
     finish_reason,
     requestIds,
     error: agentError
-  } = await runAgentCall({
-    maxRunAgentTimes: 100,
-    body: {
-      messages: requestMessages,
-      modelId: modelId,
-      stream: true,
-      useVision: aiChatVision,
-      tools: isStepCall
-        ? completionTools.filter((item) => item.function.name !== SubAppIds.plan)
-        : completionTools
-    },
+  } = await (async () => {
+    try {
+      return await runAgentCall({
+        maxRunAgentTimes: 100,
+        body: {
+          messages: requestMessages,
+          modelId: modelId,
+          stream: true,
+          useVision: aiChatVision,
+          tools: isStepCall
+            ? completionTools.filter((item) => item.function.name !== SubAppIds.plan)
+            : completionTools
+        },
 
-    userKey: externalProvider.openaiAccount,
-    usagePush,
-    isAborted: checkIsStopping,
-    // childrenInteractiveParams
+        userKey: externalProvider.openaiAccount,
+        usagePush,
+        isAborted: checkIsStopping,
+        // childrenInteractiveParams
 
-    onReasoning({ text }) {
-      if (!aiChatReasoning) return;
-      stepStreamResponse?.({
-        event: SseResponseEventEnum.answer,
-        data: textAdaptGptResponse({
-          reasoning_content: text
-        })
-      });
-    },
-    onStreaming({ text }) {
-      if (!isResponseAnswerText) return;
-      stepStreamResponse?.({
-        event: SseResponseEventEnum.answer,
-        data: textAdaptGptResponse({
-          text
-        })
-      });
-    },
-    onToolCall({ call }) {
-      const subApp = getSubAppInfo(call.function.name);
-
-      if (call.function.name === SubAppIds.plan) {
-        return;
-      }
-
-      // When sandbox_read_file reads SKILL.md, skip the tool display —
-      // completed skill references are emitted by collectSkillReferenceResponses.
-      const toolArgs = parseJsonArgs(call.function.arguments);
-      const skillDisplayName = resolveSkillDisplayName(toolArgs ?? {}, skillPathMap);
-      const isSkillRead = !!skillDisplayName;
-
-      if (isSkillRead) {
-        // Skill display handled by skillCall events from collectSkillReferenceResponses
-      } else {
-        // Non-skill sandbox_read_file: emit normal toolCall
-        const toolName = subApp?.name ?? call.function.name;
-
-        // Persist tool call to chat history (SSE also streams it for real-time display)
-        collectedTools.push({
-          tool: {
-            id: call.id,
-            toolName,
-            toolAvatar: subApp?.avatar || '',
-            functionName: call.function.name,
-            params: call.function.arguments ?? ''
+        onReasoning({ text, id }) {
+          if (!aiChatReasoning) return;
+          if (id !== currentReasoningId) {
+            closeReasoning();
+            currentReasoningId = id;
+            reasoningStart = Date.now();
+            reasoningLast = reasoningStart;
+          } else {
+            reasoningLast = Date.now();
           }
-        });
+          stepStreamResponse?.({
+            id,
+            event: SseResponseEventEnum.answer,
+            data: textAdaptGptResponse({
+              reasoning_content: text
+            })
+          });
+        },
+        onStreaming({ text }) {
+          // 思考结束,立即关闭当前段(length 续写再次 reasoning 时会以同 id 重开)
+          closeReasoning();
+          if (!isResponseAnswerText) return;
+          stepStreamResponse?.({
+            event: SseResponseEventEnum.answer,
+            data: textAdaptGptResponse({
+              text
+            })
+          });
+        },
+        onToolCall({ call }) {
+          // 工具调用开始,思考结束
+          closeReasoning();
+          const subApp = getSubAppInfo(call.function.name);
 
-        stepStreamResponse?.({
-          id: call.id,
-          event: SseResponseEventEnum.toolCall,
-          data: {
-            tool: {
+          if (call.function.name === SubAppIds.plan) {
+            return;
+          }
+
+          // When sandbox_read_file reads SKILL.md, skip the tool display —
+          // completed skill references are emitted by collectSkillReferenceResponses.
+          const toolArgs = parseJsonArgs(call.function.arguments);
+          const skillDisplayName = resolveSkillDisplayName(toolArgs ?? {}, skillPathMap);
+          const isSkillRead = !!skillDisplayName;
+
+          if (isSkillRead) {
+            // Skill display handled by skillCall events from collectSkillReferenceResponses
+          } else {
+            // Non-skill sandbox_read_file: emit normal toolCall
+            const toolName = subApp?.name ?? call.function.name;
+
+            // Persist tool call to chat history (SSE also streams it for real-time display)
+            collectedTools.push({
+              tool: {
+                id: call.id,
+                toolName,
+                toolAvatar: subApp?.avatar || '',
+                functionName: call.function.name,
+                params: call.function.arguments ?? ''
+              }
+            });
+
+            stepStreamResponse?.({
               id: call.id,
-              toolName,
-              toolAvatar: subApp?.avatar || '',
-              functionName: call.function.name,
-              params: call.function.arguments ?? ''
-            }
-          }
-        });
-      }
-    },
-    onToolParam({ tool, params }) {
-      stepStreamResponse?.({
-        id: tool.id,
-        event: SseResponseEventEnum.toolParams,
-        data: {
-          tool: {
-            params
-          }
-        }
-      });
-    },
-    onCompressContext: ({ modelName, inputTokens, outputTokens, totalPoints, seconds }) => {
-      childrenResponses.push({
-        nodeId: getNanoid(6),
-        id: getNanoid(6),
-        moduleType: FlowNodeTypeEnum.emptyNode,
-        moduleName: i18nT('chat:compress_llm_messages'),
-        moduleLogo: 'core/app/agent/child/contextCompress',
-        modelId: modelId,
-        inputTokens,
-        outputTokens,
-        totalPoints,
-        runningTime: seconds
-      });
-    },
-    handleToolResponse: async ({ call, messages }) => {
-      const toolId = call.function.name;
-      const callId = call.id;
-
-      const {
-        response,
-        usages = [],
-        stop = false
-      } = await (async () => {
-        try {
-          if (toolId === SubAppIds.fileRead) {
-            const toolParams = ReadFileToolSchema.safeParse(parseJsonArgs(call.function.arguments));
-            if (!toolParams.success) {
-              return {
-                response: toolParams.error.message,
-                usages: []
-              };
-            }
-            const params = toolParams.data;
-
-            const files = params.file_indexes.map((index) => ({
-              index,
-              url: filesMap[index]
-            }));
-            const result = await dispatchFileRead({
-              files,
-              teamId: runningUserInfo.teamId,
-              tmbId: runningUserInfo.tmbId,
-              customPdfParse: chatConfig?.fileSelectConfig?.customPdfParse,
-              modelId,
-              userKey: externalProvider.openaiAccount
+              event: SseResponseEventEnum.toolCall,
+              data: {
+                tool: {
+                  id: call.id,
+                  toolName,
+                  toolAvatar: subApp?.avatar || '',
+                  functionName: call.function.name,
+                  params: call.function.arguments ?? ''
+                }
+              }
             });
-
-            if (result.nodeResponse) {
-              childrenResponses.push(result.nodeResponse);
-            }
-            return {
-              response: result.response,
-              usages: result.usages
-            };
           }
-          if (toolId === SubAppIds.datasetSearch) {
-            const toolParams = DatasetSearchToolSchema.safeParse(
-              parseJsonArgs(call.function.arguments)
-            );
-            if (!toolParams.success) {
-              return {
-                response: toolParams.error.message,
-                usages: []
-              };
+        },
+        onToolParam({ tool, params }) {
+          stepStreamResponse?.({
+            id: tool.id,
+            event: SseResponseEventEnum.toolParams,
+            data: {
+              tool: {
+                params
+              }
             }
+          });
+        },
+        onCompressContext: ({ modelName, inputTokens, outputTokens, totalPoints, seconds }) => {
+          childrenResponses.push({
+            nodeId: getNanoid(6),
+            id: getNanoid(6),
+            moduleType: FlowNodeTypeEnum.emptyNode,
+            moduleName: i18nT('chat:compress_llm_messages'),
+            moduleLogo: 'core/app/agent/child/contextCompress',
+            modelId: modelId,
+            inputTokens,
+            outputTokens,
+            totalPoints,
+            runningTime: seconds
+          });
+        },
+        handleToolResponse: async ({ call, messages }) => {
+          const toolId = call.function.name;
+          const callId = call.id;
 
-            if (!datasetParams || datasetParams.datasets.length === 0) {
-              return {
-                response: 'No dataset selected',
-                usages: []
-              };
-            }
-
-            const params = toolParams.data;
-
-            const result = await dispatchAgentDatasetSearch({
-              query: params.query,
-              config: {
-                datasets: datasetParams.datasets,
-                similarity: datasetParams.similarity || 0.4,
-                maxTokens: datasetParams.limit || 5000,
-                searchMode: datasetParams.searchMode,
-                embeddingWeight: datasetParams.embeddingWeight,
-                usingReRank: datasetParams.usingReRank ?? false,
-                rerankModelId: datasetParams.rerankModelId,
-                rerankWeight: datasetParams.rerankWeight || 0.5,
-                usingExtensionQuery: datasetParams.datasetSearchUsingExtensionQuery ?? false,
-                extensionModelId: datasetParams.datasetSearchExtensionModelId,
-                extensionBg: datasetParams.datasetSearchExtensionBg,
-                collectionFilterMatch: datasetParams.collectionFilterMatch,
-                authTmbId: datasetParams.authTmbId
-              },
-              teamId: runningUserInfo.teamId,
-              tmbId: runningUserInfo.tmbId,
-              llmModelId: modelId,
-              lang: props.lang
-            });
-
-            if (result.nodeResponse) {
-              childrenResponses.push(result.nodeResponse);
-            }
-
-            return {
-              response: result.response,
-              usages: result.usages
-            };
-          }
-          if (toolId === SANDBOX_TOOL_NAME) {
-            const toolParams = SandboxShellToolSchema.safeParse(
-              parseJsonArgs(call.function.arguments)
-            );
-            if (!toolParams.success) {
-              return {
-                response: toolParams.error.message,
-                usages: []
-              };
-            }
-
-            const result = await dispatchSandboxShell({
-              command: toolParams.data.command,
-              timeout: toolParams.data.timeout,
-              appId: runningAppInfo.id,
-              userId: props.uid,
-              chatId,
-              lang: props.lang
-            });
-
-            childrenResponses.push(result.nodeResponse);
-
-            return {
-              response: result.response,
-              usages: result.usages
-            };
-          }
-          if (toolId === SANDBOX_GET_FILE_URL_TOOL_NAME) {
-            const toolParams = SandboxGetFileUrlToolSchema.safeParse(
-              parseJsonArgs(call.function.arguments)
-            );
-            if (!toolParams.success) {
-              return {
-                response: toolParams.error.message,
-                usages: []
-              };
-            }
-
-            const result = await dispatchSandboxGetFileUrl({
-              paths: toolParams.data.paths,
-              appId: runningAppInfo.id,
-              userId: props.uid,
-              chatId,
-              lang: props.lang
-            });
-
-            childrenResponses.push(result.nodeResponse);
-
-            return {
-              response: result.response,
-              usages: result.usages
-            };
-          }
-          if (toolId === SubAppIds.plan) {
+          const {
+            response,
+            usages = [],
+            stop = false
+          } = await (async () => {
             try {
-              const toolArgs = await PlanAgentParamsSchema.safeParseAsync(
-                parseJsonArgs(call.function.arguments)
-              );
+              if (toolId === SubAppIds.fileRead) {
+                const toolParams = ReadFileToolSchema.safeParse(
+                  parseJsonArgs(call.function.arguments)
+                );
+                if (!toolParams.success) {
+                  return {
+                    response: toolParams.error.message,
+                    usages: []
+                  };
+                }
+                const params = toolParams.data;
 
-              if (!toolArgs.success) {
+                const files = params.file_indexes.map((index) => ({
+                  index,
+                  url: filesMap[index]
+                }));
+                const result = await dispatchFileRead({
+                  files,
+                  teamId: runningUserInfo.teamId,
+                  tmbId: runningUserInfo.tmbId,
+                  customPdfParse: chatConfig?.fileSelectConfig?.customPdfParse,
+                  modelId,
+                  userKey: externalProvider.openaiAccount
+                });
+
+                if (result.nodeResponse) {
+                  childrenResponses.push(result.nodeResponse);
+                }
                 return {
-                  response: 'Tool arguments is not valid',
+                  response: result.response,
+                  usages: result.usages
+                };
+              }
+              if (toolId === SubAppIds.datasetSearch) {
+                const toolParams = DatasetSearchToolSchema.safeParse(
+                  parseJsonArgs(call.function.arguments)
+                );
+                if (!toolParams.success) {
+                  return {
+                    response: toolParams.error.message,
+                    usages: []
+                  };
+                }
+
+                if (!datasetParams || datasetParams.datasets.length === 0) {
+                  return {
+                    response: 'No dataset selected',
+                    usages: []
+                  };
+                }
+
+                const params = toolParams.data;
+
+                const result = await dispatchAgentDatasetSearch({
+                  query: params.query,
+                  config: {
+                    datasets: datasetParams.datasets,
+                    similarity: datasetParams.similarity || 0.4,
+                    maxTokens: datasetParams.limit || 5000,
+                    searchMode: datasetParams.searchMode,
+                    embeddingWeight: datasetParams.embeddingWeight,
+                    usingReRank: datasetParams.usingReRank ?? false,
+                    rerankModelId: datasetParams.rerankModelId,
+                    rerankWeight: datasetParams.rerankWeight || 0.5,
+                    usingExtensionQuery: datasetParams.datasetSearchUsingExtensionQuery ?? false,
+                    extensionModelId: datasetParams.datasetSearchExtensionModelId,
+                    extensionBg: datasetParams.datasetSearchExtensionBg,
+                    collectionFilterMatch: datasetParams.collectionFilterMatch,
+                    authTmbId: datasetParams.authTmbId
+                  },
+                  teamId: runningUserInfo.teamId,
+                  tmbId: runningUserInfo.tmbId,
+                  llmModelId: modelId,
+                  lang: props.lang
+                });
+
+                if (result.nodeResponse) {
+                  childrenResponses.push(result.nodeResponse);
+                }
+
+                return {
+                  response: result.response,
+                  usages: result.usages
+                };
+              }
+              if (toolId === SANDBOX_TOOL_NAME) {
+                const toolParams = SandboxShellToolSchema.safeParse(
+                  parseJsonArgs(call.function.arguments)
+                );
+                if (!toolParams.success) {
+                  return {
+                    response: toolParams.error.message,
+                    usages: []
+                  };
+                }
+
+                const result = await dispatchSandboxShell({
+                  command: toolParams.data.command,
+                  timeout: toolParams.data.timeout,
+                  appId: runningAppInfo.id,
+                  userId: props.uid,
+                  chatId,
+                  lang: props.lang
+                });
+
+                childrenResponses.push(result.nodeResponse);
+
+                return {
+                  response: result.response,
+                  usages: result.usages
+                };
+              }
+              if (toolId === SANDBOX_GET_FILE_URL_TOOL_NAME) {
+                const toolParams = SandboxGetFileUrlToolSchema.safeParse(
+                  parseJsonArgs(call.function.arguments)
+                );
+                if (!toolParams.success) {
+                  return {
+                    response: toolParams.error.message,
+                    usages: []
+                  };
+                }
+
+                const result = await dispatchSandboxGetFileUrl({
+                  paths: toolParams.data.paths,
+                  appId: runningAppInfo.id,
+                  userId: props.uid,
+                  chatId,
+                  lang: props.lang
+                });
+
+                childrenResponses.push(result.nodeResponse);
+
+                return {
+                  response: result.response,
+                  usages: result.usages
+                };
+              }
+              if (toolId === SubAppIds.plan) {
+                try {
+                  const toolArgs = await PlanAgentParamsSchema.safeParseAsync(
+                    parseJsonArgs(call.function.arguments)
+                  );
+
+                  if (!toolArgs.success) {
+                    return {
+                      response: 'Tool arguments is not valid',
+                      usages: []
+                    };
+                  }
+
+                  // plan: 1,3 场景
+                  planResult = await dispatchPlanAgent({
+                    checkIsStopping,
+                    completionTools,
+                    getSubAppInfo,
+                    systemPrompt,
+                    modelId,
+                    stream,
+                    mode: 'initial',
+                    ...toolArgs.data,
+                    planId: call.id
+                  });
+
+                  return {
+                    response: '',
+                    stop: true,
+                    usages: [] // 外部会单独对 plan 计费
+                  };
+                } catch (error) {
+                  getLogger(LogCategories.MODULE.AI.AGENT).error('dispatchPlanAgent error', {
+                    error
+                  });
+                  return {
+                    response: `Plan error: ${getErrText(error)}`,
+                    stop: false
+                  };
+                }
+              }
+
+              // TODO: 所有内置工具，合并成一个 function
+              // Capability tools (e.g. sandbox skills)
+              const capResult = await capabilityToolCallHandler?.(
+                toolId,
+                call.function.arguments ?? '',
+                callId
+              );
+              if (capResult != null) {
+                if (capResult.assistantResponses?.length) {
+                  capabilityAssistantResponses.push(...capResult.assistantResponses);
+                }
+                const subInfo = getSubAppInfo(toolId);
+                childrenResponses.push({
+                  nodeId: callId,
+                  id: callId,
+                  toolId,
+                  moduleType: FlowNodeTypeEnum.tool,
+                  moduleName: subInfo.name,
+                  moduleLogo: subInfo.avatar,
+                  toolInput: parseJsonArgs(call.function.arguments),
+                  toolRes: capResult.response
+                });
+                return {
+                  response: capResult.response,
+                  usages: capResult.usages || []
+                };
+              }
+
+              // User Sub App
+              const tool = getSubApp(toolId);
+              if (!tool) {
+                return {
+                  response: `Can't find the tool ${toolId}`,
+                  usages: []
+                };
+              }
+              const toolCallParams = parseJsonArgs(call.function.arguments);
+
+              if (call.function.arguments && !toolCallParams) {
+                return {
+                  response: 'Params is not object',
                   usages: []
                 };
               }
 
-              // plan: 1,3 场景
-              planResult = await dispatchPlanAgent({
-                checkIsStopping,
-                completionTools,
-                getSubAppInfo,
-                systemPrompt,
-                modelId,
-                stream,
-                mode: 'initial',
-                ...toolArgs.data,
-                planId: call.id
-              });
-
-              return {
-                response: '',
-                stop: true,
-                usages: [] // 外部会单独对 plan 计费
+              // Get params
+              const requestParams = {
+                ...tool.params,
+                ...toolCallParams
               };
+              // Remove sensitive data
+
+              if (tool.type === 'tool') {
+                const { response, usages, runningTime, toolParams, result } = await dispatchTool({
+                  tool: {
+                    name: tool.name,
+                    version: tool.version,
+                    toolConfig: tool.toolConfig
+                  },
+                  params: requestParams,
+                  runningUserInfo,
+                  runningAppInfo,
+                  chatId,
+                  uid,
+                  variables,
+                  workflowStreamResponse: stepStreamResponse
+                });
+
+                childrenResponses.push({
+                  nodeId: callId,
+                  id: callId,
+                  runningTime,
+                  moduleType: FlowNodeTypeEnum.tool,
+                  moduleName: tool.name,
+                  moduleLogo: tool.avatar,
+                  toolInput: toolParams,
+                  toolRes: result || response,
+                  totalPoints: usages?.reduce((sum, item) => sum + item.totalPoints, 0)
+                });
+                return {
+                  response,
+                  usages
+                };
+              } else if (tool.type === 'workflow') {
+                const { userChatInput, ...params } = requestParams;
+
+                const { response, runningTime, usages } = await dispatchApp({
+                  appId: tool.id,
+                  userChatInput: userChatInput,
+                  customAppVariables: params,
+                  checkIsStopping,
+                  lang: props.lang,
+                  requestOrigin: props.requestOrigin,
+                  mode: props.mode,
+                  timezone: props.timezone,
+                  externalProvider: props.externalProvider,
+                  runningAppInfo: props.runningAppInfo,
+                  runningUserInfo: props.runningUserInfo,
+                  retainDatasetCite: props.retainDatasetCite,
+                  maxRunTimes: props.maxRunTimes,
+                  workflowDispatchDeep: props.workflowDispatchDeep,
+                  variables: props.variables
+                });
+
+                childrenResponses.push({
+                  nodeId: callId,
+                  id: callId,
+                  runningTime,
+                  moduleType: FlowNodeTypeEnum.appModule,
+                  moduleName: tool.name,
+                  moduleLogo: tool.avatar,
+                  toolInput: requestParams,
+                  toolRes: response,
+                  totalPoints: usages?.reduce((sum, item) => sum + item.totalPoints, 0)
+                });
+
+                return {
+                  response,
+                  usages,
+                  runningTime
+                };
+              } else if (tool.type === 'toolWorkflow') {
+                const { response, result, runningTime, usages } = await dispatchPlugin({
+                  appId: tool.id,
+                  userChatInput: '',
+                  customAppVariables: requestParams,
+                  checkIsStopping,
+                  lang: props.lang,
+                  requestOrigin: props.requestOrigin,
+                  mode: props.mode,
+                  timezone: props.timezone,
+                  externalProvider: props.externalProvider,
+                  runningAppInfo: props.runningAppInfo,
+                  runningUserInfo: props.runningUserInfo,
+                  retainDatasetCite: props.retainDatasetCite,
+                  maxRunTimes: props.maxRunTimes,
+                  workflowDispatchDeep: props.workflowDispatchDeep,
+                  variables: props.variables
+                });
+
+                childrenResponses.push({
+                  nodeId: callId,
+                  id: callId,
+                  runningTime,
+                  moduleType: FlowNodeTypeEnum.pluginModule,
+                  moduleName: tool.name,
+                  moduleLogo: tool.avatar,
+                  toolInput: requestParams,
+                  toolRes: result,
+                  totalPoints: usages?.reduce((sum, item) => sum + item.totalPoints, 0)
+                });
+
+                return {
+                  response,
+                  usages,
+                  runningTime
+                };
+              } else {
+                return {
+                  response: 'Invalid tool type',
+                  usages: []
+                };
+              }
             } catch (error) {
-              getLogger(LogCategories.MODULE.AI.AGENT).error('dispatchPlanAgent error', { error });
               return {
-                response: `Plan error: ${getErrText(error)}`,
-                stop: false
+                response: `Tool error: ${getErrText(error)}`,
+                usages: []
               };
             }
-          }
+          })();
 
-          // TODO: 所有内置工具，合并成一个 function
-          // Capability tools (e.g. sandbox skills)
-          const capResult = await capabilityToolCallHandler?.(
-            toolId,
-            call.function.arguments ?? '',
-            callId
-          );
-          if (capResult != null) {
-            if (capResult.assistantResponses?.length) {
-              capabilityAssistantResponses.push(...capResult.assistantResponses);
-            }
-            const subInfo = getSubAppInfo(toolId);
-            childrenResponses.push({
-              nodeId: callId,
-              id: callId,
-              toolId,
-              moduleType: FlowNodeTypeEnum.tool,
-              moduleName: subInfo.name,
-              moduleLogo: subInfo.avatar,
-              toolInput: parseJsonArgs(call.function.arguments),
-              toolRes: capResult.response
-            });
-            return {
-              response: capResult.response,
-              usages: capResult.usages || []
-            };
-          }
-
-          // User Sub App
-          const tool = getSubApp(toolId);
-          if (!tool) {
-            return {
-              response: `Can't find the tool ${toolId}`,
-              usages: []
-            };
-          }
-          const toolCallParams = parseJsonArgs(call.function.arguments);
-
-          if (call.function.arguments && !toolCallParams) {
-            return {
-              response: 'Params is not object',
-              usages: []
-            };
-          }
-
-          // Get params
-          const requestParams = {
-            ...tool.params,
-            ...toolCallParams
-          };
-          // Remove sensitive data
-
-          if (tool.type === 'tool') {
-            const { response, usages, runningTime, toolParams, result } = await dispatchTool({
+          // Push stream response
+          stepStreamResponse?.({
+            id: call.id,
+            event: SseResponseEventEnum.toolResponse,
+            data: {
               tool: {
-                name: tool.name,
-                version: tool.version,
-                toolConfig: tool.toolConfig
-              },
-              params: requestParams,
-              runningUserInfo,
-              runningAppInfo,
-              chatId,
-              uid,
-              variables,
-              workflowStreamResponse: stepStreamResponse
-            });
+                response
+              }
+            }
+          });
 
-            childrenResponses.push({
-              nodeId: callId,
-              id: callId,
-              runningTime,
-              moduleType: FlowNodeTypeEnum.tool,
-              moduleName: tool.name,
-              moduleLogo: tool.avatar,
-              toolInput: toolParams,
-              toolRes: result || response,
-              totalPoints: usages?.reduce((sum, item) => sum + item.totalPoints, 0)
-            });
-            return {
-              response,
-              usages
-            };
-          } else if (tool.type === 'workflow') {
-            const { userChatInput, ...params } = requestParams;
-
-            const { response, runningTime, usages } = await dispatchApp({
-              appId: tool.id,
-              userChatInput: userChatInput,
-              customAppVariables: params,
-              checkIsStopping,
-              lang: props.lang,
-              requestOrigin: props.requestOrigin,
-              mode: props.mode,
-              timezone: props.timezone,
-              externalProvider: props.externalProvider,
-              runningAppInfo: props.runningAppInfo,
-              runningUserInfo: props.runningUserInfo,
-              retainDatasetCite: props.retainDatasetCite,
-              maxRunTimes: props.maxRunTimes,
-              workflowDispatchDeep: props.workflowDispatchDeep,
-              variables: props.variables
-            });
-
-            childrenResponses.push({
-              nodeId: callId,
-              id: callId,
-              runningTime,
-              moduleType: FlowNodeTypeEnum.appModule,
-              moduleName: tool.name,
-              moduleLogo: tool.avatar,
-              toolInput: requestParams,
-              toolRes: response,
-              totalPoints: usages?.reduce((sum, item) => sum + item.totalPoints, 0)
-            });
-
-            return {
-              response,
-              usages,
-              runningTime
-            };
-          } else if (tool.type === 'toolWorkflow') {
-            const { response, result, runningTime, usages } = await dispatchPlugin({
-              appId: tool.id,
-              userChatInput: '',
-              customAppVariables: requestParams,
-              checkIsStopping,
-              lang: props.lang,
-              requestOrigin: props.requestOrigin,
-              mode: props.mode,
-              timezone: props.timezone,
-              externalProvider: props.externalProvider,
-              runningAppInfo: props.runningAppInfo,
-              runningUserInfo: props.runningUserInfo,
-              retainDatasetCite: props.retainDatasetCite,
-              maxRunTimes: props.maxRunTimes,
-              workflowDispatchDeep: props.workflowDispatchDeep,
-              variables: props.variables
-            });
-
-            childrenResponses.push({
-              nodeId: callId,
-              id: callId,
-              runningTime,
-              moduleType: FlowNodeTypeEnum.pluginModule,
-              moduleName: tool.name,
-              moduleLogo: tool.avatar,
-              toolInput: requestParams,
-              toolRes: result,
-              totalPoints: usages?.reduce((sum, item) => sum + item.totalPoints, 0)
-            });
-
-            return {
-              response,
-              usages,
-              runningTime
-            };
-          } else {
-            return {
-              response: 'Invalid tool type',
-              usages: []
-            };
+          // Update collected tool item with response so it persists correctly
+          const collectedTool = collectedTools.find((item) => item.tool?.id === call.id);
+          if (collectedTool?.tool) {
+            collectedTool.tool.response = response;
           }
-        } catch (error) {
+
           return {
-            response: `Tool error: ${getErrText(error)}`,
+            response,
+            assistantMessages: [],
+            usages,
+            stop
+          };
+        },
+        onToolCompress: ({ call, response, usage }) => {
+          const callId = call.id;
+          const nodeResponse = childrenResponses.findLast((item) => item.id === callId);
+          if (nodeResponse) {
+            nodeResponse.compressTextAgent = usage;
+            nodeResponse.totalPoints = nodeResponse.totalPoints
+              ? nodeResponse.totalPoints + usage.totalPoints
+              : usage.totalPoints;
+            nodeResponse.toolRes = response;
+          }
+        },
+        handleInteractiveTool: async ({ toolParams }) => {
+          return {
+            response: 'Interactive tool not supported',
+            assistantMessages: [], // TODO
             usages: []
           };
         }
-      })();
-
-      // Push stream response
-      stepStreamResponse?.({
-        id: call.id,
-        event: SseResponseEventEnum.toolResponse,
-        data: {
-          tool: {
-            response
-          }
-        }
       });
-
-      // Update collected tool item with response so it persists correctly
-      const collectedTool = collectedTools.find((item) => item.tool?.id === call.id);
-      if (collectedTool?.tool) {
-        collectedTool.tool.response = response;
-      }
-
-      return {
-        response,
-        assistantMessages: [],
-        usages,
-        stop
-      };
-    },
-    onToolCompress: ({ call, response, usage }) => {
-      const callId = call.id;
-      const nodeResponse = childrenResponses.findLast((item) => item.id === callId);
-      if (nodeResponse) {
-        nodeResponse.compressTextAgent = usage;
-        nodeResponse.totalPoints = nodeResponse.totalPoints
-          ? nodeResponse.totalPoints + usage.totalPoints
-          : usage.totalPoints;
-        nodeResponse.toolRes = response;
-      }
-    },
-    handleInteractiveTool: async ({ toolParams }) => {
-      return {
-        response: 'Interactive tool not supported',
-        assistantMessages: [], // TODO
-        usages: []
-      };
+    } finally {
+      // 兜底:关闭未闭合的思考段(正常结束或异常路径)
+      closeReasoning();
     }
-  });
+  })();
 
   // llmTotalPoints 是 runAgentCall 内每次 LLM 调用单独计价后的累计值，保证梯度计费正确
   const llmUsage = {
@@ -821,6 +872,7 @@ export const masterCall = async ({
       },
       completeMessages,
       assistantMessages,
+      reasoningDurations,
       nodeResponse,
       masterMessages: masterMessages.concat(assistantMessages),
       capabilityAssistantResponses,
@@ -834,6 +886,7 @@ export const masterCall = async ({
     planResponse: planResult,
     completeMessages,
     assistantMessages,
+    reasoningDurations,
     nodeResponse,
     masterMessages: filterMemoryMessages(completeMessages),
     capabilityAssistantResponses,

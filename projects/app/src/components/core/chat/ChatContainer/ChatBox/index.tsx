@@ -41,7 +41,8 @@ import { ChatRoleEnum, ChatStatusEnum } from '@fastgpt/global/core/chat/constant
 import {
   getInteractiveByHistories,
   formatChatValue2InputType,
-  rewriteHistoriesByInteractiveResponse
+  rewriteHistoriesByInteractiveResponse,
+  getReasoningDurationTargetIndex
 } from './utils';
 import { ChatTypeEnum, textareaMinH } from './constants';
 import { SseResponseEventEnum } from '@fastgpt/global/core/workflow/runtime/constants';
@@ -503,7 +504,13 @@ const ChatBox = ({
           }
           if (event === SseResponseEventEnum.answer || event === SseResponseEventEnum.fastAnswer) {
             if (reasoningText) {
-              if (updateValue?.reasoning && updateValue.stepId === stepId) {
+              // 有段 id 时按 id 匹配(每段一个 value 项);无 id 时保留旧逻辑按 stepId 合并。
+              if (
+                updateValue?.reasoning &&
+                (responseValueId
+                  ? updateValue.id === responseValueId
+                  : updateValue.stepId === stepId)
+              ) {
                 updateValue.reasoning.content += reasoningText;
                 return {
                   ...item,
@@ -662,6 +669,26 @@ const ChatBox = ({
                 ? +(item.durationSeconds + durationSeconds).toFixed(2)
                 : durationSeconds
             };
+          }
+
+          if (event === SseResponseEventEnum.reasoningDuration && durationSeconds) {
+            // 每段思考结束时服务端下发耗时:按段 id 补 duration,找不到走保守 fallback。
+            const targetIndex = getReasoningDurationTargetIndex(item.value, responseValueId);
+            if (targetIndex !== -1) {
+              const updateValue = cloneDeep(item.value[targetIndex]);
+              if (updateValue.reasoning) {
+                updateValue.reasoning.duration = durationSeconds;
+                return {
+                  ...item,
+                  value: [
+                    ...item.value.slice(0, targetIndex),
+                    updateValue,
+                    ...item.value.slice(targetIndex + 1)
+                  ]
+                };
+              }
+            }
+            return item;
           }
 
           return item;

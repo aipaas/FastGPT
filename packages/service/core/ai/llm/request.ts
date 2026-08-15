@@ -60,7 +60,8 @@ const logger = getLogger(LogCategories.MODULE.AI.LLM);
 
 export type ResponseEvents = {
   onStreaming?: (e: { text: string }) => void;
-  onReasoning?: (e: { text: string }) => void;
+  // id: segment id from runAgentCall, correlates streamed chunks with reasoningDuration events
+  onReasoning?: (e: { text: string; id?: string }) => void;
   onToolCall?: (e: { call: ChatCompletionMessageToolCall }) => void;
   onToolParam?: (e: { tool: ChatCompletionMessageToolCall; params: string }) => void;
 };
