@@ -22,7 +22,11 @@ import {
 import type { McpToolDataType } from '@fastgpt/global/core/app/tool/mcpTool/type';
 import type { HttpToolConfigType } from '@fastgpt/global/core/app/tool/httpTool/type';
 import type { SubAppInitType } from '../type';
-import { getToolConfigStatus } from '@fastgpt/global/core/app/formEdit/utils';
+import {
+  getToolConfigStatus,
+  isValidAgentToolEntry,
+  normalizeToolConfig
+} from '@fastgpt/global/core/app/formEdit/utils';
 import { getLogger, LogCategories } from '../../../../../../../common/logger';
 
 export const getAgentRuntimeTools = async ({
@@ -110,6 +114,17 @@ export const getAgentRuntimeTools = async ({
   return Promise.all(
     tools.map<Promise<SubAppInitType[]>>(async (tool) => {
       try {
+        // Skip entries without a valid id (e.g. reference-mode `{ toolId }`)
+        if (!isValidAgentToolEntry(tool)) {
+          getLogger(LogCategories.MODULE.AI.AGENT).warn(`[Agent] tool id invalid`, {
+            toolId: tool?.id
+          });
+          return [];
+        }
+
+        // Support both `{ id, config }` and full tool template shapes
+        const toolConfig = normalizeToolConfig(tool as any);
+
         const { pluginId, authAppId } = splitCombineToolId(tool.id);
 
         const [toolNode] = await Promise.all([
@@ -131,7 +146,7 @@ export const getAgentRuntimeTools = async ({
         // Check if tool configuration is complete
         // 1. Add config value to toolNode.inputs
         toolNode.inputs.forEach((input) => {
-          const value = tool.config[input.key];
+          const value = toolConfig[input.key];
           if (value) {
             input.value = value;
           }
@@ -180,7 +195,7 @@ export const getAgentRuntimeTools = async ({
               avatar: child.avatar,
               version: child.version,
               toolConfig: child.toolConfig,
-              params: tool.config,
+              params: toolConfig,
               requestSchema: formatSchema({
                 toolId: child.nodeId,
                 inputs: child.inputs,
@@ -215,7 +230,7 @@ export const getAgentRuntimeTools = async ({
                 avatar: child.avatar,
                 version: child.version,
                 toolConfig: child.toolConfig,
-                params: tool.config,
+                params: toolConfig,
                 requestSchema: formatSchema({
                   toolId: child.nodeId,
                   inputs: child.inputs,
@@ -246,7 +261,7 @@ export const getAgentRuntimeTools = async ({
                 avatar: child.avatar,
                 version: child.version,
                 toolConfig: child.toolConfig,
-                params: tool.config,
+                params: toolConfig,
                 requestSchema: formatSchema({
                   toolId: child.nodeId,
                   inputs: child.inputs,
@@ -271,7 +286,7 @@ export const getAgentRuntimeTools = async ({
               avatar: toolNode.avatar,
               version: toolNode.version,
               toolConfig: toolNode.toolConfig,
-              params: tool.config,
+              params: toolConfig,
               requestSchema: formatSchema({
                 toolId: cleanedPluginId,
                 inputs: toolNode.inputs,

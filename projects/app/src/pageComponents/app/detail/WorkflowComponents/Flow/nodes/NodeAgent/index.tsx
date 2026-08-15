@@ -9,6 +9,7 @@ import { NodeInputKeyEnum } from '@fastgpt/global/core/workflow/constants';
 import { FlowNodeInputTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import dynamic from 'next/dynamic';
 import MyIcon from '@fastgpt/web/components/common/Icon';
+import MyTag from '@fastgpt/web/components/common/Tag/index';
 import FormLabel from '@fastgpt/web/components/common/MyBox/FormLabel';
 import NodeInputSelect from '@fastgpt/web/components/core/workflow/NodeInputSelect';
 import Avatar from '@fastgpt/web/components/common/Avatar';
@@ -38,6 +39,7 @@ import { useAgentSkillManager } from './useAgentSkillManager';
 import OptimizerPopover from '@/components/common/PromptEditor/OptimizerPopover';
 
 import type { SelectedAgentSkillItemType } from '@fastgpt/global/core/app/formEdit/type';
+import { formatToolError } from '@fastgpt/global/core/app/utils';
 import { DatasetSearchModeEnum } from '@fastgpt/global/core/dataset/constants';
 import type { AppDatasetSearchParamsType } from '@fastgpt/global/core/app/type';
 import { isDatabaseDataset } from '@/pageComponents/dataset/utils/index';
@@ -286,9 +288,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
   const modelInputs = useMemo(
     () =>
-      commonInputs.filter(
-        (i) => i.key === NodeInputKeyEnum.aiModelId || AiSettingKeys.has(i.key)
-      ),
+      commonInputs.filter((i) => i.key === NodeInputKeyEnum.aiModelId || AiSettingKeys.has(i.key)),
     [commonInputs]
   );
   // Inputs rendered before skills/tools (fileLink, userChatInput)
@@ -748,62 +748,90 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                     >
                       {t('common:Choose')}
                     </Button>
-                    {selectedTools.map((item) => (
-                      <MyTooltip
-                        key={item.id}
-                        label={item.intro}
-                        data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-35"
-                      >
-                        <Flex
-                          alignItems={'center'}
-                          h={10}
-                          boxShadow={'sm'}
-                          bg={'white'}
-                          border={'base'}
-                          px={2}
-                          borderRadius={'md'}
-                          _hover={{
-                            borderColor: 'primary.300',
-                            '& .delete-btn': { display: 'flex' }
-                          }}
-                          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-49"
+                    {selectedTools.map((item) => {
+                      const toolError = formatToolError(item.pluginData?.error);
+
+                      return (
+                        <MyTooltip
+                          key={item.id}
+                          label={item.intro}
+                          data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-35"
                         >
-                          <Avatar
-                            src={item.avatar}
-                            w={'18px'}
-                            borderRadius={'xs'}
-                            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-27"
-                          />
-                          <Box
-                            ml={1.5}
-                            flex={'1 0 0'}
-                            w={0}
-                            className="textEllipsis"
-                            fontWeight={'bold'}
-                            fontSize={['sm', 'sm']}
-                            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-12"
+                          <Flex
+                            alignItems={'center'}
+                            h={10}
+                            boxShadow={'sm'}
+                            bg={'white'}
+                            border={'base'}
+                            borderColor={toolError ? 'red.600' : ''}
+                            px={2}
+                            borderRadius={'md'}
+                            _hover={{
+                              borderColor: toolError ? 'red.600' : 'primary.300',
+                              '& .delete-btn': { display: 'flex' }
+                            }}
+                            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-49"
                           >
-                            {item.name}
-                          </Box>
-                          <Box
-                            className="delete-btn"
-                            display={'none'}
-                            data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-13"
-                          >
-                            <MyIconButton
-                              icon="delete"
-                              hoverBg="red.50"
-                              hoverColor="red.600"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDeleteTool(item.pluginId!);
-                              }}
-                              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-28"
+                            <Avatar
+                              src={item.avatar}
+                              w={'18px'}
+                              borderRadius={'xs'}
+                              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-27"
                             />
-                          </Box>
-                        </Flex>
-                      </MyTooltip>
-                    ))}
+                            <Box
+                              ml={1.5}
+                              flex={'1 0 0'}
+                              w={0}
+                              className="textEllipsis"
+                              fontWeight={'bold'}
+                              fontSize={['sm', 'sm']}
+                              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-12"
+                            >
+                              {item.name}
+                            </Box>
+                            {toolError && (
+                              <MyTag
+                                colorSchema="red"
+                                type="fill"
+                                mr={1.5}
+                                data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-55"
+                              >
+                                <MyIcon
+                                  name={'common/error'}
+                                  w={'14px'}
+                                  mr={1}
+                                  data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-56"
+                                />
+                                <Box
+                                  color={'red.600'}
+                                  maxW={'120px'}
+                                  className="textEllipsis"
+                                  data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-57"
+                                >
+                                  {t(toolError as any)}
+                                </Box>
+                              </MyTag>
+                            )}
+                            <Box
+                              className="delete-btn"
+                              display={'none'}
+                              data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-13"
+                            >
+                              <MyIconButton
+                                icon="delete"
+                                hoverBg="red.50"
+                                hoverColor="red.600"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteTool(item.pluginId ?? item.id);
+                                }}
+                                data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-28"
+                              />
+                            </Box>
+                          </Flex>
+                        </MyTooltip>
+                      );
+                    })}
                   </Grid>
                   {isOpenToolSelect && (
                     <ToolSelectModal

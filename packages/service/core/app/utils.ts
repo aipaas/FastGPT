@@ -9,6 +9,12 @@ import { authAppByTmbId } from '../../support/permission/app/auth';
 import { ReadPermissionVal } from '@fastgpt/global/support/permission/constant';
 import { getErrText } from '@fastgpt/global/common/error/utils';
 import { splitCombineToolId } from '@fastgpt/global/core/app/tool/utils';
+import {
+  getToolConfigStatus,
+  isValidAgentToolEntry,
+  mergeToolConfigToInputs,
+  normalizeToolConfig
+} from '@fastgpt/global/core/app/formEdit/utils';
 import type { localeType } from '@fastgpt/global/common/i18n/type';
 import type { SkillToolType } from '@fastgpt/global/core/ai/skill/type';
 
@@ -142,25 +148,30 @@ export async function rewriteAppWorkflowToDetail({
           ?.value || []) as SkillToolType[];
         const nodes = await Promise.all(
           tools.map(async (tool) => {
+            // Skip entries without a valid id (reference-mode `{ toolId }` values pass through)
+            if (!isValidAgentToolEntry(tool)) {
+              return tool;
+            }
+
             const result = await loadToolNode({ id: tool.id });
             if (result.success) {
               const data = result.data!;
+              // Support both `{ id, config }` and full tool template shapes
+              const toolConfig = normalizeToolConfig(tool as any);
               // Merge saved config back into inputs
-              const mergedInputs = data.inputs.map((input) => ({
-                ...input,
-                value:
-                  tool.config && tool.config[input.key] !== undefined
-                    ? tool.config[input.key] // Use saved config value
-                    : input.value // Keep default value
-              }));
+              const mergedInputs = mergeToolConfigToInputs(data.inputs, toolConfig);
 
               return {
                 ...data,
-                inputs: mergedInputs
+                id: tool.id,
+                pluginId: (tool as any).pluginId ?? tool.id,
+                inputs: mergedInputs,
+                configStatus: getToolConfigStatus({ tool: { inputs: mergedInputs } }).status
               };
             } else {
               return {
                 id: tool.id,
+                pluginId: tool.id,
                 templateType: 'personalTool' as const,
                 flowNodeType: FlowNodeTypeEnum.tool,
                 name: 'Invalid',

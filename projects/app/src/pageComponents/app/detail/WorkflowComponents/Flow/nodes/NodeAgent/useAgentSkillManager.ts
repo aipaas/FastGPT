@@ -31,7 +31,10 @@ export const useAgentSkillManager = ({
     [toolsInput?.value]
   );
 
-  const skillsInput = useMemo(() => inputs.find((i) => i.key === NodeInputKeyEnum.skills), [inputs]);
+  const skillsInput = useMemo(
+    () => inputs.find((i) => i.key === NodeInputKeyEnum.skills),
+    [inputs]
+  );
   const selectedAgentSkills: SelectedAgentSkillItemType[] = useMemo(
     () => (Array.isArray(skillsInput?.value) ? skillsInput!.value : []),
     [skillsInput?.value]
@@ -53,9 +56,11 @@ export const useAgentSkillManager = ({
 
   const onUpdateOrAddTool = useCallback(
     (tool: SelectedToolItemType) => {
-      const exists = selectedTools.find((t) => t.pluginId === tool.pluginId);
+      // Fallback to id when pluginId is missing
+      const getToolKey = (t: SelectedToolItemType) => t.pluginId ?? t.id;
+      const exists = selectedTools.find((t) => getToolKey(t) === getToolKey(tool));
       const newTools = exists
-        ? selectedTools.map((t) => (t.pluginId === tool.pluginId ? tool : t))
+        ? selectedTools.map((t) => (getToolKey(t) === getToolKey(tool) ? tool : t))
         : [...selectedTools, tool];
 
       if (toolsInput) {
@@ -75,7 +80,8 @@ export const useAgentSkillManager = ({
 
   const onDeleteTool = useCallback(
     (id: string) => {
-      const newTools = selectedTools.filter((t) => t.pluginId !== id);
+      // Fallback to id when pluginId is missing
+      const newTools = selectedTools.filter((t) => (t.pluginId ?? t.id) !== id);
       if (toolsInput) {
         onChangeNode({
           nodeId,
