@@ -328,6 +328,24 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
     let xmlReasoningStartTime: number | null = null;
     let deltaReasoningStartTime: number | null = null;
 
+    // 关闭当前思考段：算时长、发 reasoningDuration 事件、清空状态。幂等。
+    const closeReasoningSegment = () => {
+      if (!currentReasoningItem) return;
+      const timer = deltaReasoningStartTime ?? xmlReasoningStartTime;
+      if (timer) {
+        const durationSeconds = Math.round((Date.now() - timer) / 1000) || 1;
+        currentReasoningItem.reasoning!.duration = durationSeconds;
+        workflowStreamResponse?.({
+          id: currentReasoningItem.id ?? undefined,
+          event: SseResponseEventEnum.reasoningDuration,
+          data: { durationSeconds }
+        });
+      }
+      deltaReasoningStartTime = null;
+      xmlReasoningStartTime = null;
+      currentReasoningItem = null;
+    };
+
     // Streaming parser for <think>...</think> tags in text content
     // Some models (e.g. MiniMax) emit thinking content as XML tags within the text stream
     // rather than using the standard reasoning_content / thinking delta API.
@@ -353,13 +371,14 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
               thinkTagBuffer = '';
               if (aiChatReasoning) {
                 if (!currentReasoningItem) {
-                  currentReasoningItem = { reasoning: { content: '' } };
+                  currentReasoningItem = { id: getNanoid(), reasoning: { content: '' } };
                   assistantResponses.push(currentReasoningItem);
                 }
                 currentReasoningItem.reasoning!.content += reasoningText;
                 // Also accumulate in answerText for backward compatibility
                 answerText += reasoningText;
                 workflowStreamResponse?.({
+                  id: currentReasoningItem.id ?? undefined,
                   event: SseResponseEventEnum.answer,
                   data: textAdaptGptResponse({ reasoning_content: reasoningText })
                 });
@@ -373,24 +392,22 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
             inThinkTag = false;
             if (aiChatReasoning && reasoningText.length > 0) {
               if (!currentReasoningItem) {
-                currentReasoningItem = { reasoning: { content: '' } };
+                currentReasoningItem = { id: getNanoid(), reasoning: { content: '' } };
                 assistantResponses.push(currentReasoningItem);
               }
               currentReasoningItem.reasoning!.content += reasoningText;
               // Also accumulate in answerText for backward compatibility
               answerText += reasoningText;
               workflowStreamResponse?.({
+                id: currentReasoningItem.id ?? undefined,
                 event: SseResponseEventEnum.answer,
                 data: textAdaptGptResponse({ reasoning_content: reasoningText })
               });
             }
             // Record duration and reset reasoning item so next reasoning starts fresh
             if (currentReasoningItem && xmlReasoningStartTime) {
-              currentReasoningItem.reasoning!.duration =
-                Math.round((Date.now() - xmlReasoningStartTime) / 1000) || 1;
-              xmlReasoningStartTime = null;
+              closeReasoningSegment();
             }
-            currentReasoningItem = null;
           }
         } else {
           const openIdx = thinkTagBuffer.indexOf('<think>');
@@ -471,12 +488,16 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
       if (event.type === 'message_update') {
         const e = event.assistantMessageEvent;
         if (e.type === 'text_delta') {
+          // 正文开始 = 思考结束，先关闭段再解析（XML 路径在 </think> 处关闭）
+          if (deltaReasoningStartTime !== null) {
+            closeReasoningSegment();
+          }
           processTextChunk(e.delta);
         } else if (e.type === 'thinking_delta') {
           // Send reasoning/thinking content as reasoning_content in answer events
           if (!aiChatReasoning) return;
           if (!currentReasoningItem) {
-            currentReasoningItem = { reasoning: { content: '' } };
+            currentReasoningItem = { id: getNanoid(), reasoning: { content: '' } };
             assistantResponses.push(currentReasoningItem);
             deltaReasoningStartTime = Date.now();
           }
@@ -486,45 +507,52 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
           // directly rather than reconstructing it from assistantResponses.
           answerText += e.delta;
           workflowStreamResponse?.({
+            id: currentReasoningItem.id ?? undefined,
             event: SseResponseEventEnum.answer,
             data: textAdaptGptResponse({ reasoning_content: e.delta })
           });
         }
+      } else if (event.type === 'message_end') {
+        // 消息结束（先于工具执行）：关闭未结束的思考段，计时不含工具执行时间
+        closeReasoningSegment();
       } else if (event.type === 'turn_end') {
         // Reset text item tracker at turn boundary; next text_delta starts a new item.
         // Tool items have already been pushed to assistantResponses by buildAgentTools
         // during tool execution between turns, so they appear in the correct position.
         currentTextItem = null;
-        // Close reasoning item with duration if one is active.
-        // Use whichever timer was set — the two reasoning paths are mutually
-        // exclusive within a single turn, so at most one timer is non-null.
-        if (currentReasoningItem) {
-          const timer = deltaReasoningStartTime ?? xmlReasoningStartTime;
-          if (timer) {
-            currentReasoningItem.reasoning!.duration = Math.round((Date.now() - timer) / 1000) || 1;
-          }
-        }
-        deltaReasoningStartTime = null;
-        xmlReasoningStartTime = null;
-        currentReasoningItem = null;
+        // 兜底关闭（异常流）；先捕获计时器供下方 drain 复用
+        const activeReasoningTimer = deltaReasoningStartTime ?? xmlReasoningStartTime;
+        closeReasoningSegment();
         // Drain residual thinkTagBuffer at turn boundary.
         // Two cases:
         // - !inThinkTag: partial <think> tag prefix in buffer → flush as text
         // - inThinkTag: reasoning content without closing </think> → flush as reasoning
         if (thinkTagBuffer.length > 0) {
           if (inThinkTag) {
-            // Buffer has reasoning content whose closing </think> tag never arrived
+            // 未闭合 </think> 的残余内容：作为新段补发
             if (aiChatReasoning) {
               if (!currentReasoningItem) {
-                currentReasoningItem = { reasoning: { content: '' } };
+                currentReasoningItem = { id: getNanoid(), reasoning: { content: '' } };
                 assistantResponses.push(currentReasoningItem);
               }
               currentReasoningItem.reasoning!.content += thinkTagBuffer;
+              if (activeReasoningTimer) {
+                currentReasoningItem.reasoning!.duration =
+                  Math.round((Date.now() - activeReasoningTimer) / 1000) || 1;
+              }
               answerText += thinkTagBuffer;
               workflowStreamResponse?.({
+                id: currentReasoningItem.id ?? undefined,
                 event: SseResponseEventEnum.answer,
                 data: textAdaptGptResponse({ reasoning_content: thinkTagBuffer })
               });
+              if (currentReasoningItem.reasoning?.duration) {
+                workflowStreamResponse?.({
+                  id: currentReasoningItem.id ?? undefined,
+                  event: SseResponseEventEnum.reasoningDuration,
+                  data: { durationSeconds: currentReasoningItem.reasoning.duration }
+                });
+              }
             }
           } else {
             answerText += thinkTagBuffer;

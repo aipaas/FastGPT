@@ -105,6 +105,10 @@ type ResponseQueueItemType = CommonResponseType &
         event: SseResponseEventEnum.skillCall;
         skill: SkillModuleResponseItemType;
       }
+    | {
+        event: SseResponseEventEnum.reasoningDuration;
+        durationSeconds: number;
+      }
   );
 
 type HandleEventSourceDataParams = {
@@ -200,6 +204,11 @@ function handleEventSourceData(params: HandleEventSourceDataParams) {
 
       case SseResponseEventEnum.workflowDuration: {
         onmessage({ event, ...obj });
+        break;
+      }
+
+      case SseResponseEventEnum.reasoningDuration: {
+        onmessage({ event, responseValueId, durationSeconds: obj.durationSeconds });
         break;
       }
 

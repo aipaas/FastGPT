@@ -88,7 +88,8 @@ const RenderResoningContent = React.memo(function RenderResoningContent({
   defaultExpanded?: boolean;
 }) {
   const { t } = useTranslation();
-  const showAnimation = isChatting && isLastResponseValue;
+  // 段收到自身耗时后立即显示「已深度思考(用时 xxx 秒)」,即使整轮还在进行
+  const showAnimation = isChatting && isLastResponseValue && reasoningDuration === undefined;
   const isDone = !showAnimation;
   const effectiveDuration = reasoningDuration ?? durationSeconds;
 

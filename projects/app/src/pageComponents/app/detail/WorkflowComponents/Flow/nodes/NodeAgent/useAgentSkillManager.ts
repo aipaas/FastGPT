@@ -31,7 +31,10 @@ export const useAgentSkillManager = ({
     [toolsInput?.value]
   );
 
-  const skillsInput = useMemo(() => inputs.find((i) => i.key === NodeInputKeyEnum.skills), [inputs]);
+  const skillsInput = useMemo(
+    () => inputs.find((i) => i.key === NodeInputKeyEnum.skills),
+    [inputs]
+  );
   const selectedAgentSkills: SelectedAgentSkillItemType[] = useMemo(
     () => (Array.isArray(skillsInput?.value) ? skillsInput!.value : []),
     [skillsInput?.value]

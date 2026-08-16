@@ -8,6 +8,7 @@ import { PlanAgentTool } from './sub/plan/constants';
 import { datasetSearchTool } from './sub/dataset/utils';
 import { SANDBOX_TOOLS } from '@fastgpt/global/core/ai/sandbox/constants';
 import type { AIChatItemValueItemType } from '@fastgpt/global/core/chat/type';
+import type { ChatCompletionMessageParam } from '@fastgpt/global/core/ai/llm/type';
 
 /* 流输出关闭时：隐藏文本回答，不进聊天记录（与 AI 对话节点一致）；
    节点输出 answerText 仍保留，供下游节点二次处理 */
@@ -16,6 +17,43 @@ export const filterAnswerTextResponses = (
   isResponseAnswerText: boolean
 ): AIChatItemValueItemType[] =>
   isResponseAnswerText ? responses : responses.filter((item) => !item.text?.content);
+
+/* 把 reasoningDurations（与 assistantMessages 索引对齐）补进转换后的 reasoning 项。
+   前提：GPTMessages2Chats 转换时 reserveReason=true（每个带 reasoning_content 的消息
+   恰好生成一个 reasoning 项），游标按消息顺序一一对应。 */
+export const patchReasoningDuration = ({
+  valueItems,
+  messages,
+  reasoningDurations
+}: {
+  valueItems: AIChatItemValueItemType[];
+  messages: ChatCompletionMessageParam[];
+  reasoningDurations: (number | undefined)[];
+}): AIChatItemValueItemType[] => {
+  let cursor = 0;
+  for (let index = 0; index < messages.length; index++) {
+    const message = messages[index];
+    const hasReasoning =
+      typeof message.reasoning_content === 'string' && message.reasoning_content.length > 0;
+    if (!hasReasoning) continue;
+
+    while (cursor < valueItems.length && !valueItems[cursor].reasoning) {
+      cursor++;
+    }
+    // 防御：reasoning 项被过滤（如未来传了 reserveReason=false）时游标耗尽，停止避免错位
+    if (cursor >= valueItems.length) break;
+
+    const duration = reasoningDurations[index];
+    if (duration !== undefined && valueItems[cursor].reasoning) {
+      valueItems[cursor].reasoning = {
+        ...valueItems[cursor].reasoning!,
+        duration
+      };
+    }
+    cursor++;
+  }
+  return valueItems;
+};
 
 export const getSubapps = async ({
   tmbId,

@@ -38,7 +38,7 @@ import {
   normalizeSkillIds,
   type SelectedAgentSkillItemType
 } from '@fastgpt/global/core/app/formEdit/type';
-import { getSubapps, filterAnswerTextResponses } from './utils';
+import { getSubapps, filterAnswerTextResponses, patchReasoningDuration } from './utils';
 import type { AgentCapability } from './capability/type';
 import { createCapabilityToolCallHandler } from './capability/type';
 import { createSandboxSkillsCapability } from './capability/sandboxSkills';
@@ -534,18 +534,23 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
             nodeResponses.push(result.nodeResponse);
 
             // Merge response
-            const assistantResponse = GPTMessages2Chats({
+            const assistantResponse = patchReasoningDuration({
+              valueItems: GPTMessages2Chats({
+                messages: result.assistantMessages,
+                reserveTool: true,
+                // 与 patchReasoningDuration 的对齐前提：reasoning 项必须保留
+                reserveReason: true,
+                getToolInfo: getSubAppInfo
+              })
+                .map((item) => item.value as AIChatItemValueItemType[])
+                .flat(),
               messages: result.assistantMessages,
-              reserveTool: true,
-              getToolInfo: getSubAppInfo
-            })
-              .map((item) => item.value)
-              .flat()
-              .map((item) => ({
-                ...item,
-                planId: agentPlan!.planId,
-                stepId: step.id
-              }));
+              reasoningDurations: result.reasoningDurations
+            }).map((item) => ({
+              ...item,
+              planId: agentPlan!.planId,
+              stepId: step.id
+            }));
 
             // Interleave skill items into chronological position by matching
             // skill.skills[0].id ↔ tool.id, then stamp stepId.
@@ -658,13 +663,19 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
         masterMessages = result.masterMessages;
 
         // Merge assistant responses
-        const assistantResponse = GPTMessages2Chats({
+        const assistantResponse = patchReasoningDuration({
+          valueItems: GPTMessages2Chats({
+            messages: result.assistantMessages,
+            reserveTool: true,
+            // 与 patchReasoningDuration 的对齐前提：reasoning 项必须保留
+            reserveReason: true,
+            getToolInfo: getSubAppInfo
+          })
+            .map((item) => item.value as AIChatItemValueItemType[])
+            .flat(),
           messages: result.assistantMessages,
-          reserveTool: true,
-          getToolInfo: getSubAppInfo
-        })
-          .map((item) => item.value as AIChatItemValueItemType[])
-          .flat();
+          reasoningDurations: result.reasoningDurations
+        });
 
         // Interleave skill items into chronological position by matching
         // skill.skills[0].id ↔ tool.id from GPTMessages2Chats output.

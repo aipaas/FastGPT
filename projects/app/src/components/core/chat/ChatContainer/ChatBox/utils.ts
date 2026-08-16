@@ -1,4 +1,7 @@
-import { type ChatItemValueItemType } from '@fastgpt/global/core/chat/type';
+import {
+  type ChatItemValueItemType,
+  type AIChatItemValueItemType
+} from '@fastgpt/global/core/chat/type';
 import type { ChatSiteItemType } from './type';
 import { type ChatBoxInputType, type UserInputFileItemType } from './type';
 import { getFileIcon } from '@fastgpt/global/common/file/icon';
@@ -45,6 +48,41 @@ export const formatChatValue2InputType = (value?: ChatItemValueItemType[]): Chat
     text,
     files
   };
+};
+
+/**
+ * 定位 reasoningDuration 事件要补 duration 的 value 项:优先按 responseValueId 精确匹配;
+ * 否则仅当"无 duration 的 reasoning 项唯一且为末位"时命中(detail=false 时 id 被剥离的
+ * 兜底),其余返回 -1 丢弃事件,避免并行分支误伤。
+ */
+export const getReasoningDurationTargetIndex = (
+  value: ChatItemValueItemType[],
+  responseValueId?: string
+): number => {
+  type ReasoningValueItemType = AIChatItemValueItemType & {
+    reasoning: NonNullable<AIChatItemValueItemType['reasoning']>;
+  };
+  const isReasoningItem = (item: ChatItemValueItemType): item is ReasoningValueItemType =>
+    'reasoning' in item && !!item.reasoning;
+
+  if (responseValueId) {
+    // 先 'id' in item 收窄到 AI 成员(User/System 无 id 字段)
+    const index = value.findIndex(
+      (item) => 'id' in item && item.id === responseValueId && isReasoningItem(item)
+    );
+    if (index !== -1) return index;
+  }
+
+  const unsetIndexes: number[] = [];
+  value.forEach((item, index) => {
+    if (isReasoningItem(item) && item.reasoning.duration === undefined) {
+      unsetIndexes.push(index);
+    }
+  });
+  if (unsetIndexes.length === 1 && unsetIndexes[0] === value.length - 1) {
+    return unsetIndexes[0];
+  }
+  return -1;
 };
 
 // 用于判断当前对话框状态。所以，如果是 child 的 interactive，需要递归去找到最后一个。

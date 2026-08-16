@@ -172,10 +172,7 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
               data-testid="app-detail-publish-playground-index-switch-1"
             />
 
-            <Flex
-              alignItems={'center'}
-              data-testid="app-detail-publish-playground-index-flex-9"
-            >
+            <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-9">
               <FormLabel
                 fontSize={'12px'}
                 data-testid="app-detail-publish-playground-index-form-label-3"
@@ -204,10 +201,7 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
               data-testid="app-detail-publish-playground-index-switch-3"
             />
 
-            <Flex
-              alignItems={'center'}
-              data-testid="app-detail-publish-playground-index-flex-16"
-            >
+            <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-16">
               <FormLabel
                 fontSize={'12px'}
                 data-testid="app-detail-publish-playground-index-form-label-6"
@@ -236,10 +230,7 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
 
           {/* 右列:2 个开关 */}
           <Grid templateColumns={'max-content auto'} columnGap={4} rowGap={4} alignItems={'center'}>
-            <Flex
-              alignItems={'center'}
-              data-testid="app-detail-publish-playground-index-flex-6"
-            >
+            <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-6">
               <FormLabel
                 fontSize={'12px'}
                 data-testid="app-detail-publish-playground-index-form-label-2"
@@ -260,10 +251,7 @@ const PlaygroundVisibilityConfig = ({ appId }: { appId: string }) => {
               data-testid="app-detail-publish-playground-index-switch-2"
             />
 
-            <Flex
-              alignItems={'center'}
-              data-testid="app-detail-publish-playground-index-flex-13"
-            >
+            <Flex alignItems={'center'} data-testid="app-detail-publish-playground-index-flex-13">
               <FormLabel
                 fontSize={'12px'}
                 fontWeight={'medium'}

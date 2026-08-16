@@ -286,9 +286,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
   const modelInputs = useMemo(
     () =>
-      commonInputs.filter(
-        (i) => i.key === NodeInputKeyEnum.aiModelId || AiSettingKeys.has(i.key)
-      ),
+      commonInputs.filter((i) => i.key === NodeInputKeyEnum.aiModelId || AiSettingKeys.has(i.key)),
     [commonInputs]
   );
   // Inputs rendered before skills/tools (fileLink, userChatInput)

@@ -162,7 +162,8 @@ export const getWorkflowResponseWrite = ({
     // Forbid show detail
     const notDetailEvent: Record<string, 1> = {
       [SseResponseEventEnum.answer]: 1,
-      [SseResponseEventEnum.fastAnswer]: 1
+      [SseResponseEventEnum.fastAnswer]: 1,
+      [SseResponseEventEnum.reasoningDuration]: 1
     };
     if (!detail && !notDetailEvent[event]) return;
 
