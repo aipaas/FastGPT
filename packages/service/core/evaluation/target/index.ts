@@ -33,6 +33,7 @@ import type {
 import { WORKFLOW_MAX_RUN_TIMES } from '../../workflow/constants';
 import { getRunningUserInfoByTmbId } from '../../../support/user/team/utils';
 import { removeDatasetCiteText } from '@fastgpt/global/core/ai/llm/utils';
+import { getFlatAppResponses } from '@fastgpt/global/core/chat/utils';
 import { pushChatRecords as saveChat } from '../../chat/saveChat';
 import { MongoChatItem } from '../../chat/chatItemSchema';
 import { getChatTitleFromChatMessage } from '@fastgpt/global/core/chat/utils';
@@ -43,27 +44,13 @@ import { EvaluationErrEnum } from '@fastgpt/global/common/error/code/evaluation'
 
 // Helper function to extract retrieval context from workflow results
 function extractRetrievalContext(flowResponses: ChatHistoryItemResType[]): string[] {
-  const retrievalContext: string[] = [];
-
-  // Find all datasetSearchNode responses
-  const datasetSearchResponses = flowResponses.filter(
-    (response) => response.moduleType === FlowNodeTypeEnum.datasetSearchNode
-  );
-
-  // Extract quoteList from each datasetSearchNode response
-  for (const response of datasetSearchResponses) {
-    if (response.quoteList && Array.isArray(response.quoteList)) {
-      for (const quote of response.quoteList) {
-        // Extract the content from q and a fields and combine them
-        const content = [quote.q, quote.a].filter(Boolean).join('\n').trim();
-        if (content) {
-          retrievalContext.push(content);
-        }
-      }
-    }
-  }
-
-  return retrievalContext;
+  return getFlatAppResponses(flowResponses)
+    .filter((response) => response.moduleType === FlowNodeTypeEnum.datasetSearchNode)
+    .flatMap((response) =>
+      (response.quoteList || [])
+        .map((quote) => [quote.q, quote.a].filter(Boolean).join(String.fromCharCode(10)).trim())
+        .filter(Boolean)
+    );
 }
 
 // Evaluation target base class
@@ -178,6 +165,8 @@ export class WorkflowTarget extends EvaluationTarget {
       [DispatchNodeResponseKeyEnum.nodeResponse]: flowResponses
     };
 
+    const retrievalContext = extractRetrievalContext(flowResponses);
+
     // Save chat record
     await saveChat({
       chatId,
@@ -211,7 +200,7 @@ export class WorkflowTarget extends EvaluationTarget {
 
     return {
       actualOutput: response,
-      retrievalContext: extractRetrievalContext(flowResponses),
+      retrievalContext,
       usage: flowUsages,
       responseTime: durationSeconds,
       chatId,
