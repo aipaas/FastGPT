@@ -97,9 +97,7 @@ const IntelligentGeneration = ({
   const { llmModelList } = useSystemStore();
   const [collectionId, setCollectionId] = useState<string>(defaultValues?.collectionId || '');
 
-  const evalModelList = useMemo(() => {
-    return llmModelList.filter((item) => item.useInEvaluation);
-  }, [llmModelList]);
+  const evalModelList = useMemo(() => llmModelList, [llmModelList]);
 
   useEffect(() => {
     defaultValues?.collectionId && setCollectionId(defaultValues?.collectionId);

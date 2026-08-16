@@ -61,7 +61,8 @@ export function getRerankModelById(id?: string): RerankModelItemType {
   return global.reRankModelIdMap?.get(id)!;
 }
 
-export const getDefaultEvaluationModel = () => global?.systemDefaultModel.evaluation;
+export const getDefaultEvaluationModel = () =>
+  global?.systemDefaultModel.evaluation || getDefaultLLMModel();
 export function getEvaluationModelById(id?: string) {
   if (!id) return getDefaultEvaluationModel();
   return global.llmModelIdMap?.get(id)!;

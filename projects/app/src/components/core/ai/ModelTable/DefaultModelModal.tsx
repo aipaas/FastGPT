@@ -265,7 +265,7 @@ const DefaultModelModal = ({
                 bg="myGray.50"
                 value={defaultData.evaluation?.id}
                 list={llmModelList
-                  .filter((item) => item.useInEvaluation && item.isShared)
+                  .filter((item) => item.isShared)
                   .map((item) => ({
                     value: item.id,
                     label: item.name

@@ -372,7 +372,7 @@ export const loadSystemModels = async (init = false, language = 'en') => {
         _systemDefaultModel.datasetImageLLM = undefined;
       }
       if (!_systemDefaultModel.evaluation) {
-        _systemDefaultModel.evaluation = publicLLMList.find((item) => item.useInEvaluation);
+        _systemDefaultModel.evaluation = _systemDefaultModel.llm || publicLLMList[0];
       }
       if (!_systemDefaultModel.helperBotLLM) {
         _systemDefaultModel.helperBotLLM = publicLLMList[0];

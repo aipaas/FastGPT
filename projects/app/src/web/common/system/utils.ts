@@ -92,13 +92,13 @@ export const getWebDefaultEmbeddingModel = (embeddingList: EmbeddingModelItemTyp
     : list[0];
 };
 
-export const getWebDefaultEvaluationModel = (llmList: any[] = []) => {
+export const getWebDefaultEvaluationModel = (llmList: LLMModelItemType[] = []) => {
   const list = llmList.length > 0 ? llmList : useSystemStore.getState().llmModelList;
   const defaultModels = useSystemStore.getState().defaultModels;
-  const evalModelList = list.filter((item) => item.useInEvaluation);
 
-  return defaultModels.evaluation &&
-    evalModelList.find((item) => item.id === defaultModels.evaluation?.id)
+  return defaultModels.evaluation && list.find((item) => item.id === defaultModels.evaluation?.id)
     ? defaultModels.evaluation
-    : evalModelList[0];
+    : defaultModels.llm && list.find((item) => item.id === defaultModels.llm?.id)
+      ? defaultModels.llm
+      : list[0];
 };
