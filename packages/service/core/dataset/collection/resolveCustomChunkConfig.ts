@@ -42,7 +42,9 @@ export const resolveCustomChunkConfig = ({
   vectorModel?: { defaultToken?: number };
 }): CustomChunkConfigBody => {
   const isCustom = body.chunkSettingMode === ChunkSettingModeEnum.custom;
-  const pick = (customVal: unknown, modeVal: unknown, fallback: unknown) => {
+  // 泛型 pick：number/string 字段类型可由 TS 自动推断，无需 as 断言；
+  // 枚举字段因 modeChunkConfig 来自系统配置(string 字面量)，仅在调用处做一次 as 收窄。
+  const pick = <T,>(customVal: T | undefined, modeVal: T | undefined, fallback: T): T => {
     const val = isCustom ? customVal : modeVal;
     return val === undefined || val === null ? fallback : val;
   };
@@ -53,30 +55,26 @@ export const resolveCustomChunkConfig = ({
       : (modeChunkConfig.chunkSettingMode as ChunkSettingModeEnum) || ChunkSettingModeEnum.auto,
     chunkSplitMode: pick(
       body.chunkSplitMode,
-      modeChunkConfig.chunkSplitMode,
+      modeChunkConfig.chunkSplitMode as DataChunkSplitModeEnum,
       DataChunkSplitModeEnum.paragraph
-    ) as DataChunkSplitModeEnum,
+    ),
     paragraphChunkAIMode: pick(
       body.paragraphChunkAIMode,
-      modeChunkConfig.paragraphChunkAIMode,
+      modeChunkConfig.paragraphChunkAIMode as ParagraphChunkAIModeEnum,
       ParagraphChunkAIModeEnum.forbid
-    ) as ParagraphChunkAIModeEnum,
-    paragraphChunkDeep: pick(
-      body.paragraphChunkDeep,
-      modeChunkConfig.paragraphChunkDeep,
-      5
-    ) as number,
+    ),
+    paragraphChunkDeep: pick(body.paragraphChunkDeep, modeChunkConfig.paragraphChunkDeep, 5),
     paragraphChunkMinSize: pick(
       body.paragraphChunkMinSize,
       modeChunkConfig.paragraphChunkMinSize,
       100
-    ) as number,
-    chunkSize: pick(body.chunkSize, modeChunkConfig.chunkSize, chunkAutoChunkSize) as number,
-    chunkSplitter: pick(body.chunkSplitter, modeChunkConfig.chunkSplitter, '') as string,
+    ),
+    chunkSize: pick(body.chunkSize, modeChunkConfig.chunkSize, chunkAutoChunkSize),
+    chunkSplitter: pick(body.chunkSplitter, modeChunkConfig.chunkSplitter, ''),
     indexSize: pick(
       body.indexSize,
       modeChunkConfig.indexSize,
       getAutoIndexSize(vectorModel as EmbeddingModelItemType)
-    ) as number
+    )
   };
 };

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Box, Flex, HStack, Input } from '@chakra-ui/react';
 import { useTranslation } from 'next-i18next';
 import { useContextSelector } from 'use-context-selector';
@@ -86,6 +86,17 @@ const ChunkSettingFields = ({
       ? value.chunkSplitter
       : 'Other'
   );
+
+  // 外部（如 ChunkSettingModal 异步回显）更新 value.chunkSplitter 时，同步本地下拉选中值
+  useEffect(() => {
+    setCustomListSelectValue(
+      customSplitList.some((item) => item.value === value.chunkSplitter)
+        ? value.chunkSplitter
+        : 'Other'
+    );
+    // customSplitList 由固定的选项列表构成，仅在 t 变化时更新，这里只需监听 chunkSplitter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value.chunkSplitter]);
 
   return (
     <Box data-testid="dataset-detail-refined-collection-card-chunk-setting-fields-box-1">
