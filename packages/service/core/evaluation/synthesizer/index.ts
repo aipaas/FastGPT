@@ -8,6 +8,7 @@ import type {
 import { getLLMModelById, getEmbeddingModelById } from '../../ai/model';
 import { getModelEndpointConfig } from '../../ai/config';
 import { createDitingSynthesisClient } from './ditingSynthesisClient';
+import { toDitingModelConfig } from '../modelConfig';
 
 export abstract class Synthesizer {
   protected synthesizerConfig: SynthesizerConfig;
@@ -46,8 +47,8 @@ export class DitingSynthesizer extends Synthesizer {
         themes: synthesisCase.themes
       },
       synthesizerConfig: this.synthesizerConfig,
-      llmConfig: this.llmConfig!,
-      embeddingConfig: this.embeddingConfig
+      llmConfig: toDitingModelConfig(this.llmConfig)!,
+      embeddingConfig: toDitingModelConfig(this.embeddingConfig)
     });
 
     if (response.status === 'success' && response.data) {
@@ -95,6 +96,7 @@ export function createSynthesizerInstance(
       const endpoint = getModelEndpointConfig(embedding);
       embeddingConfig = {
         ...embeddingConfig,
+        name: endpoint.name,
         baseUrl: endpoint.baseUrl,
         apiKey: endpoint.apiKey
       };

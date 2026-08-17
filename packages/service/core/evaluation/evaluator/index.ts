@@ -15,6 +15,7 @@ import {
 import { getEvaluationModelById, getEmbeddingModelById } from '../../ai/model';
 import { getModelEndpointConfig } from '../../ai/config';
 import { createDitingClient } from './ditingClient';
+import { toDitingModelConfig } from '../modelConfig';
 import { formatModelChars2Points } from '../../../support/wallet/usage/utils';
 import { ModelTypeEnum } from '@fastgpt/global/core/ai/model';
 import { EvaluationErrEnum } from '@fastgpt/global/common/error/code/evaluation';
@@ -168,8 +169,8 @@ export class DitingEvaluator extends Evaluator {
     const response: EvaluationResponse = await this.client.runEvaluation({
       evalCase: evalCase,
       metricConfig: this.metricConfig,
-      embeddingConfig: this.embeddingConfig,
-      llmConfig: this.llmConfig
+      embeddingConfig: toDitingModelConfig(this.embeddingConfig),
+      llmConfig: toDitingModelConfig(this.llmConfig)
     });
 
     // Calculate total points from usages

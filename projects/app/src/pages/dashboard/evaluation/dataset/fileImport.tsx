@@ -67,9 +67,7 @@ const FileImport = () => {
   const collectionName = router.query.collectionName as string;
   const scene = router.query.scene as string;
 
-  const evalModelList = useMemo(() => {
-    return llmModelList.filter((item) => item.useInEvaluation);
-  }, [llmModelList]);
+  const evalModelList = useMemo(() => llmModelList, [llmModelList]);
 
   const { register, setValue, watch, handleSubmit } = useForm<FileImportFormType>({
     defaultValues: {

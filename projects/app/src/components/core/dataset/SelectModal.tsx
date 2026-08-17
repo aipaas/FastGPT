@@ -10,6 +10,26 @@ import type {
   ParentIdType,
   ParentTreePathItemType
 } from '@fastgpt/global/common/parentFolder/type';
+import type { DatasetListItemType } from '@fastgpt/global/core/dataset/type';
+
+export const buildDatasetSelectRequest = ({
+  parentId,
+  searchKey,
+  scene
+}: {
+  parentId: ParentIdType;
+  searchKey: string;
+  scene?: string;
+}) => ({
+  parentId,
+  searchKey,
+  ...(scene !== undefined && { scene })
+});
+
+export const formatDatasetSelectData = (
+  datasets: DatasetListItemType[],
+  formatResData?: (datasetList: DatasetListItemType[]) => DatasetListItemType[]
+) => (formatResData ? formatResData(datasets) : datasets);
 
 const DatasetSelectContainer = ({
   isOpen,
@@ -73,7 +93,13 @@ const DatasetSelectContainer = ({
   );
 };
 
-export function useDatasetSelect() {
+export function useDatasetSelect({
+  scene,
+  formatResData
+}: {
+  scene?: string;
+  formatResData?: (datasetList: DatasetListItemType[]) => DatasetListItemType[];
+} = {}) {
   const [parentId, setParentId] = useState<ParentIdType>('');
   const [searchKey, setSearchKey] = useState('');
 
@@ -87,20 +113,20 @@ export function useDatasetSelect() {
   } = useRequest(
     async () => {
       const result = await Promise.all([
-        getDatasets({ parentId, searchKey }),
+        getDatasets(buildDatasetSelectRequest({ parentId, searchKey, scene })),
         // Only get paths when not searching
         searchKey.trim()
           ? Promise.resolve([])
           : getDatasetPaths({ sourceId: parentId, type: 'current' })
       ]);
       return {
-        datasets: result[0],
+        datasets: formatDatasetSelectData(result[0], formatResData),
         paths: result[1]
       };
     },
     {
       manual: false,
-      refreshDeps: [parentId, searchKey]
+      refreshDeps: [parentId, searchKey, scene, formatResData]
     }
   );
 

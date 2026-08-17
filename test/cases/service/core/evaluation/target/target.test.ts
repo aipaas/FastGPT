@@ -60,6 +60,7 @@ import { dispatchWorkFlow } from '@fastgpt/service/core/workflow/dispatch';
 import { getAppVersionById } from '@fastgpt/service/core/app/version/controller';
 import { getRunningUserInfoByTmbId } from '@fastgpt/service/support/user/team/utils';
 import { EvaluationErrEnum } from '@fastgpt/global/common/error/code/evaluation';
+import { pushChatRecords as saveChat } from '@fastgpt/service/core/chat/saveChat';
 
 describe('WorkflowTarget - Workflow Only Support', () => {
   let workflowTarget: WorkflowTarget;
@@ -106,6 +107,33 @@ describe('WorkflowTarget - Workflow Only Support', () => {
       flowResponses: [],
       system_memories: [],
       durationSeconds: 1.5
+    });
+  });
+
+  test('preserves retrieval context when saveChat mutates quote details', async () => {
+    const quoteList = [{ q: 'Context question', a: 'Context answer' }];
+    (dispatchWorkFlow as any).mockResolvedValue({
+      assistantResponses: [{ text: { content: 'Answer' } }],
+      flowUsages: [],
+      flowResponses: [
+        {
+          nodeId: 'search-1',
+          id: 'search-1',
+          moduleType: 'datasetSearchNode',
+          moduleName: 'Search',
+          quoteList
+        }
+      ],
+      system_memories: [],
+      durationSeconds: 1
+    });
+    vi.mocked(saveChat).mockImplementationOnce(async ({ aiContent }: any) => {
+      const response = aiContent.responseData[0];
+      response.quoteList = response.quoteList.map(() => ({ id: 'quote-id' }));
+    });
+
+    await expect(workflowTarget.execute(testInput)).resolves.toMatchObject({
+      retrievalContext: ['Context question\nContext answer']
     });
   });
 

@@ -126,8 +126,7 @@ const CreateModal = ({ isOpen, onClose, onSubmit }: CreateModalProps) => {
   const getRecommendedDimensions = useCallback(
     (hasDatasetSearch: boolean, hasChatNode: boolean): Dimension[] => {
       const defaultEmbeddingModel = getWebDefaultEmbeddingModel(embeddingModelList)?.id || '';
-      const defaultEvaluationModel =
-        getWebDefaultEvaluationModel(llmModelList.filter((item) => item.useInEvaluation))?.id || '';
+      const defaultEvaluationModel = getWebDefaultEvaluationModel(llmModelList)?.id || '';
 
       const recommendedDimensions: Dimension[] = [];
 

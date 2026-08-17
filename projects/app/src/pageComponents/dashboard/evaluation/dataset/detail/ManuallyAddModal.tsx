@@ -55,9 +55,7 @@ const ManuallyAddModal = ({
   const { t } = useTranslation();
   const { llmModelList } = useSystemStore();
 
-  const evalModelList = useMemo(() => {
-    return llmModelList.filter((item) => item.useInEvaluation);
-  }, [llmModelList]);
+  const evalModelList = useMemo(() => llmModelList, [llmModelList]);
 
   const {
     register,

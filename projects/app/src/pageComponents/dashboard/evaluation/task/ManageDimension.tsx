@@ -261,9 +261,7 @@ const ManageDimension = ({
   // 最大选择数量限制
   const MAX_SELECTION_COUNT = 10;
 
-  const evalModelList = useMemo(() => {
-    return llmModelList.filter((item) => item.useInEvaluation);
-  }, [llmModelList]);
+  const evalModelList = useMemo(() => llmModelList, [llmModelList]);
 
   const filterNotHiddenVectorModelList = useMemo(() => {
     return embeddingModelList.filter((item) => !item.hidden);

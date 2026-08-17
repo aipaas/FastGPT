@@ -87,9 +87,7 @@ const DataListModals: React.FC<DataListModalsProps> = ({ total, refreshList }) =
     }
   );
   const { llmModelList } = useSystemStore();
-  const evalModelList = useMemo(() => {
-    return llmModelList.filter((item) => item.useInEvaluation);
-  }, [llmModelList]);
+  const evalModelList = useMemo(() => llmModelList, [llmModelList]);
   const [evaluationModel, setEvaluationModel] = useState<string>('');
 
   // 获取数据集详情
