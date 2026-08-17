@@ -141,16 +141,12 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
   await checkTeamDatasetLimit(teamId);
 
   // Compute chunkSettings for website and API datasets
-  // websiteDataset 用 customLinkImport（链接配置），第三方知识库(apiDatasetServer) 用 customFileImport（文件配置）。
-  // 分块字段通过 resolveCustomChunkConfig 合并前端自定义与 importMode 默认值（含段落分块字段），
-  // 增强配置(imageIndex/autoIndexes 等)保留 importMode 的 adaptiveAdjustConfig 结果。
+  // 仅 Web 站点同步知识库(websiteDataset)支持整库级分块配置。
+  // 第三方知识库改为文件级分块（APIFileSelectModal 选择文件时配置）。
   let chunkSettings: Record<string, any> | undefined;
 
-  if (type === DatasetTypeEnum.websiteDataset || apiDatasetServer) {
-    const importConfig =
-      type === DatasetTypeEnum.websiteDataset
-        ? global.systemEnv?.customLinkImport
-        : global.systemEnv?.customFileImport;
+  if (type === DatasetTypeEnum.websiteDataset) {
+    const importConfig = global.systemEnv?.customLinkImport;
     const targetMode = importConfig?.defaultActivateMode || 'default';
     const importMode = importConfig?.modes?.find(
       (m: any) => m.name === targetMode && m.enabled !== false

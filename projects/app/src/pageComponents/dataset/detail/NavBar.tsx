@@ -105,11 +105,16 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
 
   const [showChunkSetting, setShowChunkSetting] = useState(false);
   const canWrite = datasetDetail.permission.hasWritePer;
-  // 分块设置仅对通用知识库中 AddFileModal 上传文件(file)/读取网页(link)的文件显示（排除 FAQ/template 与图片）
+  // 分块设置显示条件：
+  // - 通用知识库 AddFileModal 上传文件(file)/读取网页(link)
+  // - 第三方知识库(apiDataset/feishu/yuque)的 apiFile
+  // 均排除 FAQ/template 与图片
   const canShowChunkSetting =
-    datasetDetail.type === DatasetTypeEnum.dataset &&
-    (collection?.type === DatasetCollectionTypeEnum.file ||
-      collection?.type === DatasetCollectionTypeEnum.link) &&
+    ((datasetDetail.type === DatasetTypeEnum.dataset &&
+      (collection?.type === DatasetCollectionTypeEnum.file ||
+        collection?.type === DatasetCollectionTypeEnum.link)) ||
+      (!!ApiDatasetTypeMap[datasetDetail.type] &&
+        collection?.type === DatasetCollectionTypeEnum.apiFile)) &&
     canWrite &&
     collection?.trainingType !== DatasetCollectionDataProcessModeEnum.imageParse &&
     collection?.trainingType !== DatasetCollectionDataProcessModeEnum.template;

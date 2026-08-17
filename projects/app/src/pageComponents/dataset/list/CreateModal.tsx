@@ -210,12 +210,8 @@ const CreateModal = ({
     type === DatasetTypeEnum.apiDataset ||
     type === DatasetTypeEnum.feishu ||
     type === DatasetTypeEnum.yuque;
-  // 分块方式配置：Web 站点同步 + 第三方知识库（API 文件库/飞书/语雀），新建和编辑均展示
-  const hasChunkSetting =
-    type === DatasetTypeEnum.websiteDataset ||
-    type === DatasetTypeEnum.apiDataset ||
-    type === DatasetTypeEnum.feishu ||
-    type === DatasetTypeEnum.yuque;
+  // 分块方式配置：仅 Web 站点同步知识库支持整库级分块（第三方知识库改为文件级分块，见 APIFileSelectModal）
+  const hasChunkSetting = type === DatasetTypeEnum.websiteDataset;
 
   const [knowledgeProcessOpen, setKnowledgeProcessOpen] = useState(false);
   const [chunkSettingOpen, setChunkSettingOpen] = useState(false);

@@ -183,12 +183,9 @@ async function handler(req: ApiRequestProps<UpdateDatasetBody>) {
   });
 
   const onUpdate = async (session: ClientSession) => {
-    // Website dataset update chunkSettings, need to clean up dataset
+    // Website dataset update chunkSettings, need to re-chunk dataset
     if (
-      (dataset.type === DatasetTypeEnum.websiteDataset ||
-        dataset.type === DatasetTypeEnum.apiDataset ||
-        dataset.type === DatasetTypeEnum.feishu ||
-        dataset.type === DatasetTypeEnum.yuque) &&
+      dataset.type === DatasetTypeEnum.websiteDataset &&
       chunkSettings &&
       dataset.chunkSettings &&
       !isEqual(

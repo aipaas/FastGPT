@@ -1476,10 +1476,12 @@ const CollectionCard = () => {
                               {
                                 children: [
                                   sourceItem,
-                                  ...(isDataset &&
-                                  collection.type === DatasetCollectionTypeEnum.file &&
-                                  collection.trainingType !==
-                                    DatasetCollectionDataProcessModeEnum.template
+                                  ...(((isDataset &&
+                                    collection.type === DatasetCollectionTypeEnum.file &&
+                                    collection.trainingType !==
+                                      DatasetCollectionDataProcessModeEnum.template) ||
+                                    (isApiDataset &&
+                                      collection.type === DatasetCollectionTypeEnum.apiFile))
                                     ? [chunkSettingItem]
                                     : []),
                                   ...(isStructureDocument ? [] : [moveItem, renameItem]),
