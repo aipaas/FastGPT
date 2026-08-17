@@ -230,21 +230,28 @@ const MySelect = <T = any,>(
                   e.stopPropagation();
                   if (!item.isDisabled && value !== item.value) {
                     onClickChange(item.value);
+                  }
+                  // 点击当前已选项时也收起面板，与原生下拉交互保持一致
+                  if (!item.isDisabled) {
                     onClose();
                   }
                 }}
               >
-                <Flex alignItems={'center'} minW={0} overflow={'hidden'}>
+                <Flex alignItems="center" minW={0} overflow={'hidden'}>
                   {item.icon && (
                     <Avatar mr={2} src={item.icon as any} w={item.iconSize ?? '1rem'} />
                   )}
-                  {item.label}
-                </Flex>
-                {item.description && (
-                  <Box color={'myGray.500'} fontSize={'xs'}>
-                    {item.description}
+                  <Box flex="1" minW={0}>
+                    <Box noOfLines={1}>
+                      {item.label}
+                    </Box>
+                    {item.description && (
+                      <Box color={'myGray.500'} fontSize={'xs'} fontWeight={'normal'}>
+                        {item.description}
+                      </Box>
+                    )}
                   </Box>
-                )}
+                </Flex>
               </MenuItem>
               {item.showBorder && <MyDivider my={2} />}
             </Box>

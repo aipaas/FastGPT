@@ -5,12 +5,20 @@ import {
   authDatasetCollection
 } from '@fastgpt/service/support/permission/dataset/auth';
 import { createCollectionAndInsertData } from '@fastgpt/service/core/dataset/collection/controller';
+import { getEmbeddingModelById } from '@fastgpt/service/core/ai/model';
+import {
+  resolveCustomChunkConfig,
+  type CustomChunkConfigBody
+} from '@fastgpt/service/core/dataset/collection/resolveCustomChunkConfig';
+import type {
+  ChunkSettingModeEnum,
+  DataChunkSplitModeEnum,
+  ParagraphChunkAIModeEnum
+} from '@fastgpt/global/core/dataset/constants';
 import {
   DatasetCollectionTypeEnum,
   DatasetCollectionDataProcessModeEnum,
-  ChunkTriggerConfigTypeEnum,
-  ChunkSettingModeEnum,
-  DataChunkSplitModeEnum
+  ChunkTriggerConfigTypeEnum
 } from '@fastgpt/global/core/dataset/constants';
 import { WritePermissionVal } from '@fastgpt/global/support/permission/constant';
 import {
@@ -28,6 +36,16 @@ export type CustomWebsiteImportBody = {
   urls: string[];
   autoSync?: boolean;
   tags?: CollectionTagValueType[];
+
+  // 自定义分块配置（可选，入口 1 选择「自定义」时传入）
+  chunkSettingMode?: ChunkSettingModeEnum;
+  chunkSplitMode?: DataChunkSplitModeEnum;
+  paragraphChunkAIMode?: ParagraphChunkAIModeEnum;
+  paragraphChunkDeep?: number;
+  paragraphChunkMinSize?: number;
+  chunkSize?: number;
+  chunkSplitter?: string;
+  indexSize?: number;
 };
 
 export type CustomWebsiteImportResponse = {
@@ -141,14 +159,13 @@ async function handler(
               (importMode.chunkConfig?.chunkTriggerType as ChunkTriggerConfigTypeEnum) ||
               ChunkTriggerConfigTypeEnum.minSize,
             chunkTriggerMinSize: importMode.chunkConfig?.chunkTriggerMinSize || 1000,
-            chunkSettingMode:
-              (importMode.chunkConfig?.chunkSettingMode as ChunkSettingModeEnum) ||
-              ChunkSettingModeEnum.auto,
-            chunkSplitMode:
-              (importMode.chunkConfig?.chunkSplitMode as DataChunkSplitModeEnum) ||
-              DataChunkSplitModeEnum.paragraph,
-            chunkSize: importMode.chunkConfig?.chunkSize || 1000,
-            indexSize: importMode.chunkConfig?.indexSize || 1024,
+
+            // 自定义分块配置：合并前端自定义参数与系统 importMode 默认配置
+            ...resolveCustomChunkConfig({
+              body: req.body as CustomChunkConfigBody,
+              modeChunkConfig: (importMode.chunkConfig ?? {}) as CustomChunkConfigBody,
+              vectorModel: getEmbeddingModelById(dataset.vectorModelId)
+            }),
             autoIndexes: adjustedEnhanceConfig.autoIndexes ?? false,
             hypeIndexes: adjustedEnhanceConfig.hypeIndexes ?? false,
             imageIndex: adjustedEnhanceConfig.imageIndex ?? false,

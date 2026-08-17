@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Box, Button, Checkbox, Flex, SimpleGrid, Text, VStack } from '@chakra-ui/react';
+import { Box, Button, Checkbox, Collapse, Flex, SimpleGrid, Text, VStack } from '@chakra-ui/react';
+import { ChevronDownIcon, ChevronUpIcon } from '@chakra-ui/icons';
 import { useContextSelector } from 'use-context-selector';
 import { DatasetPageContext } from '@/web/core/dataset/context/datasetPageContext';
 import { useRequest } from '@fastgpt/web/hooks/useRequest';
@@ -14,6 +15,7 @@ import { type ParentTreePathItemType } from '@fastgpt/global/common/parentFolder
 import FolderPath from '@/components/common/folder/Path';
 import { getSourceNameIcon } from '@fastgpt/global/core/dataset/utils';
 import MyBox from '@fastgpt/web/components/common/MyBox';
+import FormLabel from '@fastgpt/web/components/common/MyBox/FormLabel';
 import MyModal from '@fastgpt/web/components/common/MyModal';
 import { RootCollectionId } from '@fastgpt/global/core/dataset/collection/constants';
 import { type APIFileItemType } from '@fastgpt/global/core/dataset/apiDataset/type';
@@ -21,6 +23,15 @@ import SearchInput from '@fastgpt/web/components/common/Input/SearchInput';
 import { useToast } from '@fastgpt/web/hooks/useToast';
 import { defaultFormData } from '../Import/Context';
 import { FileSelectMode, type FileSelectModeType } from '../constants';
+import ChunkSettingFields, {
+  type ChunkSettingFieldsValue
+} from './ChunkSettingFields';
+import {
+  ChunkSettingModeEnum,
+  DataChunkSplitModeEnum,
+  ParagraphChunkAIModeEnum
+} from '@fastgpt/global/core/dataset/constants';
+import { chunkAutoChunkSize, getAutoIndexSize } from '@fastgpt/global/core/dataset/training/utils';
 
 type Props = {
   isOpen: boolean;
@@ -43,6 +54,19 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
   });
   const [paths, setPaths] = useState<ParentTreePathItemType[]>([]);
   const [searchKey, setSearchKey] = useState('');
+
+  // 分块方式配置（文件级，交互同 AddFileModal，默认收起）
+  const [chunkSettingOpen, setChunkSettingOpen] = useState(false);
+  const [chunkSettingValue, setChunkSettingValue] = useState<ChunkSettingFieldsValue>({
+    chunkSettingMode: ChunkSettingModeEnum.auto,
+    chunkSplitMode: DataChunkSplitModeEnum.paragraph,
+    paragraphChunkAIMode: ParagraphChunkAIModeEnum.forbid,
+    paragraphChunkDeep: 5,
+    paragraphChunkMinSize: 100,
+    chunkSize: chunkAutoChunkSize,
+    chunkSplitter: '',
+    indexSize: getAutoIndexSize(datasetDetail?.vectorModel)
+  });
 
   const { data: fileList = [], loading } = useRequest(
     async () => {
@@ -93,6 +117,7 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
 
       await postCreateDatasetApiDatasetCollectionV2({
         ...defaultFormData,
+        ...chunkSettingValue,
         parentId,
         datasetId: datasetDetail._id,
         apiFiles: finalSelectedFiles
@@ -268,7 +293,8 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
 
               <Box
                 overflowY="auto"
-                flex={'1 1 0'}
+                h={'350px'}
+                flexShrink={0}
                 mb={4}
                 userSelect={'none'}
                 data-testid="dataset-detail-refined-collection-card-apifile-select-m-17"
@@ -396,6 +422,65 @@ const APIFileSelectModal = ({ isOpen, onClose, parentId, onSuccess }: Props) => 
               </Box>
             </>
           )}
+
+          {/* 分块方式配置（文件级，交互同 AddFileModal，默认收起） */}
+          <Box mt={4} flexShrink={0}>
+            <Flex
+              alignItems="center"
+              cursor={'pointer'}
+              userSelect={'none'}
+              onClick={() => setChunkSettingOpen((v) => !v)}
+              data-testid="dataset-detail-refined-collection-card-apifile-select-chunk-setting-header"
+            >
+              <FormLabel
+                flexShrink={0}
+                h="32px"
+                data-testid="dataset-detail-refined-collection-card-apifile-select-chunk-setting-label"
+              >
+                {t('dataset:chunk_setting_mode')}
+              </FormLabel>
+              {chunkSettingOpen ? (
+                <ChevronUpIcon
+                  w={'16px'}
+                  h={'16px'}
+                  mx={'8px'}
+                  flexShrink={0}
+                  color={'myGray.500'}
+                  data-testid="dataset-detail-refined-collection-card-apifile-select-chunk-setting-chevron-up"
+                />
+              ) : (
+                <ChevronDownIcon
+                  w={'16px'}
+                  h={'16px'}
+                  mx={'8px'}
+                  flexShrink={0}
+                  color={'myGray.500'}
+                  data-testid="dataset-detail-refined-collection-card-apifile-select-chunk-setting-chevron-down"
+                />
+              )}
+              <Box
+                flex={1}
+                h={'1px'}
+                bg={'myGray.150'}
+                data-testid="dataset-detail-refined-collection-card-apifile-select-chunk-setting-divider"
+              />
+            </Flex>
+            <Collapse
+              in={chunkSettingOpen}
+              animateOpacity
+              data-testid="dataset-detail-refined-collection-card-apifile-select-chunk-setting-collapse"
+            >
+              <Box mt={2} data-testid="dataset-detail-refined-collection-card-apifile-select-chunk-setting-box">
+                <ChunkSettingFields
+                  value={chunkSettingValue}
+                  onChange={setChunkSettingValue}
+                  agentModel={datasetDetail?.agentModel}
+                  vectorModel={datasetDetail?.vectorModel}
+                  data-testid="dataset-detail-refined-collection-card-apifile-select-chunk-setting-fields"
+                />
+              </Box>
+            </Collapse>
+          </Box>
 
           <Box
             display={'flex'}

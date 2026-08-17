@@ -80,6 +80,9 @@ export const CreateDatasetBodySchema = z.object({
   }),
   chart_analysis: z.boolean().optional().meta({
     description: '统计图转表格'
+  }),
+  chunkSettings: ChunkSettingsSchema.optional().meta({
+    description: '分块配置（前端自定义分块时传入）'
   })
 });
 

@@ -1,4 +1,11 @@
 {
+  "chunk_setting_mode": "分块方式",
+  "smart_chunk": "智能分块",
+  "smart_chunk_desc": "根据文档结构、标题层级、段落语义、表格形态、图片说明、模型窗口等因素综合处理，保障语义、结构、上下文尽量完整",
+  "chunk_setting": "分块设置",
+  "chunk_setting_reconfirm": "将重新处理该文件分块，已有分块数据会被替换，是否继续？",
+  "chunk_setting_warning": "更改分块方式将重新处理知识库中所有内容。",
+  "chunk_setting_file_tip": "修改后将对文件进行重新分块处理",
   "creator_tooltip": "创建人：{{creator}}",
   "update_time_tooltip": "更新时间：{{updateTime}}",
   "Enable": "启用",

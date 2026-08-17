@@ -37,13 +37,26 @@ import {
   adaptiveAdjustConfig,
   logAdaptiveAdjustments
 } from '@fastgpt/service/core/dataset/collection/adaptiveConfig';
+import {
+  resolveCustomChunkConfig,
+  type CustomChunkConfigBody
+} from '@fastgpt/service/core/dataset/collection/resolveCustomChunkConfig';
+import { getEmbeddingModelById } from '@fastgpt/service/core/ai/model';
 import type { CustomFileImportModeType } from '@fastgpt/global/common/system/types';
 import { addLog } from '@fastgpt/service/common/system/log';
 
-// Minimal request body - only datasetId and apiFiles, all training config is hardcoded
+// Request body - datasetId + apiFiles + 文件级分块配置（可选，选择自定义分块时传入）
 type CustomApiCollectionV2Body = {
   datasetId: string;
   apiFiles: APIFileItemType[];
+  chunkSettingMode?: ChunkSettingModeEnum;
+  chunkSplitMode?: DataChunkSplitModeEnum;
+  paragraphChunkAIMode?: ParagraphChunkAIModeEnum;
+  paragraphChunkDeep?: number;
+  paragraphChunkMinSize?: number;
+  chunkSize?: number;
+  chunkSplitter?: string;
+  indexSize?: number;
 };
 
 /**
@@ -77,7 +90,7 @@ function getImportMode(): CustomFileImportModeType {
 }
 
 async function handler(req: ApiRequestProps<CustomApiCollectionV2Body>) {
-  const { datasetId, apiFiles } = req.body;
+  const { datasetId, apiFiles, ...chunkConfig } = req.body;
 
   if (!datasetId) {
     return Promise.reject(new Error('datasetId is required'));
@@ -105,7 +118,8 @@ async function handler(req: ApiRequestProps<CustomApiCollectionV2Body>) {
     apiFiles,
     teamId,
     tmbId,
-    dataset
+    dataset,
+    chunkConfig
   });
 }
 
@@ -121,10 +135,12 @@ const isImageFile = (fileName: string): boolean => {
 export const createApiDatasetCollection = async ({
   datasetId,
   apiFiles,
+  chunkConfig,
   teamId,
   tmbId,
   dataset
 }: CustomApiCollectionV2Body & {
+  chunkConfig?: CustomChunkConfigBody;
   teamId: string;
   tmbId: string;
   dataset: DatasetSchemaType & {
@@ -187,6 +203,17 @@ export const createApiDatasetCollection = async ({
     hypeIndexPrompt: importMode.promptConfig?.hypeIndexPrompt || '',
     imageIndexPrompt: importMode.promptConfig?.imageIndexPrompt || '',
     qaPrompt: importMode.promptConfig?.qaPrompt || ''
+  };
+
+  // 文件级分块：合并前端分块配置(chunkConfig)与 importMode 默认值。
+  // 自定义分块(chunkSettingMode === 'custom')时用前端值，智能分块/未传时用 importMode 默认值。
+  const createCollectionParams = {
+    ...baseCreateParams,
+    ...resolveCustomChunkConfig({
+      body: chunkConfig,
+      modeChunkConfig: importMode.chunkConfig ?? {},
+      vectorModel: getEmbeddingModelById(dataset.vectorModelId)
+    })
   };
   // Get existing collections with apiFileId and parentId for tree building
   const existCollections = await MongoDatasetCollection.find(
@@ -319,7 +346,7 @@ export const createApiDatasetCollection = async ({
               dataset,
               ...(isImage ? { imageIds: [file.id] } : {}),
               createCollectionParams: {
-                ...baseCreateParams,
+                ...createCollectionParams,
                 datasetId,
                 teamId,
                 tmbId,

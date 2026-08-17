@@ -3,13 +3,12 @@ import { parseParentIdInMongo } from '@fastgpt/global/common/parentFolder/utils'
 import {
   DatasetTypeEnum,
   DatasetCollectionDataProcessModeEnum,
-  ChunkTriggerConfigTypeEnum,
-  ChunkSettingModeEnum,
-  DataChunkSplitModeEnum
+  ChunkTriggerConfigTypeEnum
 } from '@fastgpt/global/core/dataset/constants';
 import {
   CreateDatasetBodySchema,
   CreateDatasetResponseSchema,
+  type CreateDatasetBody,
   type CreateDatasetResponse
 } from '@fastgpt/global/openapi/core/dataset/api';
 import {
@@ -32,6 +31,7 @@ import {
   getEmbeddingModelById,
   getLLMModelById
 } from '@fastgpt/service/core/ai/model';
+import { resolveCustomChunkConfig } from '@fastgpt/service/core/dataset/collection/resolveCustomChunkConfig';
 import { ModelTypeEnum } from '@fastgpt/global/core/ai/constants';
 import { MongoDataset } from '@fastgpt/service/core/dataset/schema';
 import { authDataset } from '@fastgpt/service/support/permission/dataset/auth';
@@ -65,7 +65,8 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
     keep_header_footer,
     keep_appendix,
     image_analysis,
-    chart_analysis
+    chart_analysis,
+    chunkSettings: inputChunkSettings
   } = CreateDatasetBodySchema.parse(req.body);
 
   // vlmModelId: null=不使用, undefined=取默认值, string=指定模型
@@ -139,13 +140,15 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
   // check limit
   await checkTeamDatasetLimit(teamId);
 
-  // Compute chunkSettings from systemEnv for website and API datasets
+  // Compute chunkSettings for website and API datasets
+  // 仅 Web 站点同步知识库(websiteDataset)支持整库级分块配置。
+  // 第三方知识库改为文件级分块（APIFileSelectModal 选择文件时配置）。
   let chunkSettings: Record<string, any> | undefined;
 
-  if (type === DatasetTypeEnum.websiteDataset || apiDatasetServer) {
-    const linkImportConfig = global.systemEnv?.customLinkImport;
-    const targetMode = linkImportConfig?.defaultActivateMode || 'default';
-    const importMode = linkImportConfig?.modes?.find(
+  if (type === DatasetTypeEnum.websiteDataset) {
+    const importConfig = global.systemEnv?.customLinkImport;
+    const targetMode = importConfig?.defaultActivateMode || 'default';
+    const importMode = importConfig?.modes?.find(
       (m: any) => m.name === targetMode && m.enabled !== false
     );
 
@@ -157,9 +160,12 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
       logAdaptiveAdjustments('new_dataset', adjustments);
 
       chunkSettings = {
+        // Enhance config (with adaptive adjustment)
         imageIndex: adjustedEnhanceConfig.imageIndex ?? false,
         autoIndexes: adjustedEnhanceConfig.autoIndexes ?? true,
         hypeIndexes: adjustedEnhanceConfig.hypeIndexes ?? false,
+
+        // Training type / chunk trigger
         trainingType:
           importMode?.chunkConfig?.trainingType === 'qa'
             ? DatasetCollectionDataProcessModeEnum.qa
@@ -167,11 +173,15 @@ async function handler(req: ApiRequestProps): Promise<CreateDatasetResponse> {
         chunkTriggerType:
           importMode?.chunkConfig?.chunkTriggerType || ChunkTriggerConfigTypeEnum.minSize,
         chunkTriggerMinSize: importMode?.chunkConfig?.chunkTriggerMinSize ?? 1000,
-        chunkSettingMode: importMode?.chunkConfig?.chunkSettingMode || ChunkSettingModeEnum.auto,
-        chunkSplitMode: importMode?.chunkConfig?.chunkSplitMode || DataChunkSplitModeEnum.size,
-        chunkSize: importMode?.chunkConfig?.chunkSize ?? 1024,
-        indexSize: importMode?.chunkConfig?.indexSize ?? 512,
-        chunkSplitter: importMode?.chunkConfig?.chunkSplitter || undefined,
+
+        // 分块字段（含段落分块字段）：合并前端自定义与 importMode 默认值
+        ...resolveCustomChunkConfig({
+          body: inputChunkSettings,
+          modeChunkConfig: importMode.chunkConfig ?? {},
+          vectorModel: getEmbeddingModelById(vectorModelId)
+        }),
+
+        // Prompt config
         autoIndexesPrompt: importMode?.promptConfig?.autoIndexesPrompt || '',
         hypeIndexPrompt: importMode?.promptConfig?.hypeIndexPrompt || ''
       };

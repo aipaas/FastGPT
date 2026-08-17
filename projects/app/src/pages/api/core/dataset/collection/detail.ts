@@ -64,7 +64,7 @@ async function handler(req: ApiRequestProps): Promise<GetCollectionDetailRespons
         (id: any) => id?.toString?.() ?? id
       )
     },
-    indexAmount: indexAmount ?? 0,
+    indexAmount: Number.isFinite(indexAmount) ? indexAmount : 0,
     ...getCollectionSourceData(collection),
     tags: await collectionTagsToTagLabel({
       datasetId: collection.datasetId,

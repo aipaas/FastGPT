@@ -596,7 +596,10 @@ export class MilvusCtrl implements VectorControllerType {
 
     const total = result.data?.[0]?.['count(*)'];
 
-    return Number(total);
+    // count(*) 为空（如 collection 尚无向量数据）时 total 为 undefined，Number(undefined) 会得到 NaN，
+    // 而 zod 的 z.number() 会拒绝 NaN 导致接口 400。这里对非有限值统一兜底为 0。
+    const count = Number(total);
+    return Number.isFinite(count) ? count : 0;
   };
 
   getVectorDataByTime: VectorControllerType['getVectorDataByTime'] = async (start, end) => {

@@ -39,6 +39,9 @@ export enum QueueNames {
   s3FileDelete = 's3FileDelete',
   collectionUpdate = 'collectionUpdate',
 
+  // Re-chunk dataset collections (整库重训)
+  datasetReChunk = 'datasetReChunk',
+
   // Delete Queue
   datasetDelete = 'datasetDelete',
   collectionDelete = 'collectionDelete',
