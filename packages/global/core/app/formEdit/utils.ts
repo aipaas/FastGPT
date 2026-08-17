@@ -1,6 +1,7 @@
 import { NodeInputKeyEnum, WorkflowIOValueTypeEnum } from '../../workflow/constants';
 import { FlowNodeInputTypeEnum } from '../../workflow/node/constant';
 import type { FlowNodeTemplateType } from '../../workflow/type/node';
+import type { FlowNodeInputItemType } from '../../workflow/type/io';
 import type { SelectedToolItemType } from './type';
 
 /* Invalid tool check
@@ -154,3 +155,35 @@ export const getToolConfigStatus = ({
     status: allConfigured ? 'configured' : 'waitingForConfig'
   };
 };
+
+// Whether a tool entry has a valid id (reference-mode `{ toolId }` entries don't)
+export const isValidAgentToolEntry = (tool: any): boolean =>
+  !!tool && typeof tool.id === 'string' && tool.id.length > 0;
+
+// Flatten tool config from `{ id, config }` or full tool template (inputs) shapes
+export const normalizeToolConfig = (tool: {
+  config?: Record<string, any>;
+  inputs?: FlowNodeInputItemType[];
+}): Record<string, any> => {
+  if (tool.config) {
+    return tool.config;
+  }
+  if (Array.isArray(tool.inputs)) {
+    return Object.fromEntries(
+      tool.inputs
+        .filter((input) => input.value !== undefined)
+        .map((input) => [input.key, input.value])
+    );
+  }
+  return {};
+};
+
+// Merge flat config back into tool inputs (config value wins when defined)
+export const mergeToolConfigToInputs = (
+  inputs: FlowNodeInputItemType[],
+  config: Record<string, any> | undefined
+): FlowNodeInputItemType[] =>
+  inputs.map((input) => ({
+    ...input,
+    value: config && config[input.key] !== undefined ? config[input.key] : input.value
+  }));

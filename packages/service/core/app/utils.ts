@@ -1,6 +1,6 @@
 import { MongoDataset } from '../dataset/schema';
 import { getEmbeddingModelById } from '../ai/model';
-import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
+import { FlowNodeInputTypeEnum, FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import { NodeInputKeyEnum } from '@fastgpt/global/core/workflow/constants';
 import type { DatasetTypeEnum } from '@fastgpt/global/core/dataset/constants';
 import type { StoreNodeItemType } from '@fastgpt/global/core/workflow/type/node';
@@ -9,6 +9,12 @@ import { authAppByTmbId } from '../../support/permission/app/auth';
 import { ReadPermissionVal } from '@fastgpt/global/support/permission/constant';
 import { getErrText } from '@fastgpt/global/common/error/utils';
 import { splitCombineToolId } from '@fastgpt/global/core/app/tool/utils';
+import {
+  getToolConfigStatus,
+  isValidAgentToolEntry,
+  mergeToolConfigToInputs,
+  normalizeToolConfig
+} from '@fastgpt/global/core/app/formEdit/utils';
 import type { localeType } from '@fastgpt/global/common/i18n/type';
 import type { SkillToolType } from '@fastgpt/global/core/ai/skill/type';
 
@@ -138,29 +144,57 @@ export async function rewriteAppWorkflowToDetail({
       }
       // Agent, parse subapp
       if (node.flowNodeType === FlowNodeTypeEnum.agent) {
-        const tools = (node.inputs.find((item) => item.key === NodeInputKeyEnum.selectedTools)
-          ?.value || []) as SkillToolType[];
+        const toolsInput = node.inputs.find((item) => item.key === NodeInputKeyEnum.selectedTools);
+        // Reference-mode value is a variable reference, not tool objects, skip rewrite
+        if (
+          !toolsInput ||
+          toolsInput.renderTypeList?.[toolsInput.selectedTypeIndex || 0] ===
+            FlowNodeInputTypeEnum.reference
+        ) {
+          return;
+        }
+
+        const tools = (toolsInput.value || []) as SkillToolType[];
         const nodes = await Promise.all(
-          tools.map(async (tool) => {
+          tools.map(async (tool, index) => {
+            // Invalid entries (e.g. reference-mode `{ toolId }` data): keep a renderable placeholder
+            if (!isValidAgentToolEntry(tool)) {
+              return {
+                id: `invalid-${index}`,
+                templateType: 'personalTool' as const,
+                flowNodeType: FlowNodeTypeEnum.tool,
+                name: 'Invalid',
+                avatar: '',
+                intro: '',
+                showStatus: false,
+                weight: 0,
+                isTool: true,
+                version: 'v1',
+                inputs: [],
+                outputs: [],
+                configStatus: 'invalid' as const
+              };
+            }
+
             const result = await loadToolNode({ id: tool.id });
             if (result.success) {
               const data = result.data!;
+              // Support both `{ id, config }` and full tool template shapes
+              const toolConfig = normalizeToolConfig(tool as any);
               // Merge saved config back into inputs
-              const mergedInputs = data.inputs.map((input) => ({
-                ...input,
-                value:
-                  tool.config && tool.config[input.key] !== undefined
-                    ? tool.config[input.key] // Use saved config value
-                    : input.value // Keep default value
-              }));
+              const mergedInputs = mergeToolConfigToInputs(data.inputs, toolConfig);
 
               return {
                 ...data,
-                inputs: mergedInputs
+                id: tool.id,
+                pluginId: (tool as any).pluginId ?? tool.id,
+                inputs: mergedInputs,
+                configStatus: getToolConfigStatus({ tool: { inputs: mergedInputs } }).status
               };
             } else {
               return {
                 id: tool.id,
+                pluginId: tool.id,
                 templateType: 'personalTool' as const,
                 flowNodeType: FlowNodeTypeEnum.tool,
                 name: 'Invalid',
