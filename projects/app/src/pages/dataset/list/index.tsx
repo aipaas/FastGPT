@@ -203,7 +203,7 @@ const Dataset = () => {
                             description: t('dataset:website_dataset_desc'),
                             onClick: () => onSelectDatasetType(DatasetTypeEnum.websiteDataset)
                           },
-                          ...(feConfigs?.show_direct_database === true
+                          /* ...(feConfigs?.show_direct_database === true
                             ? [
                                 {
                                   icon: 'core/dataset/datasetDb',
@@ -239,7 +239,7 @@ const Dataset = () => {
                                   onClick: () =>
                                     onSelectDatasetType(DatasetTypeEnum.structureDocument)
                                 }
-                              ]),
+                              ]), */
                           {
                             icon: 'core/dataset/otherDataset',
                             label: t('dataset:other_dataset'),
