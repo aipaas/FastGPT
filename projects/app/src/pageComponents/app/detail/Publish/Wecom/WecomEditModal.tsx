@@ -117,22 +117,25 @@ const WecomEditModal = ({
       data-testid="app-detail-publish-wecom-wecom-edit-modal-modal-1"
     >
       <ModalBody
+        flex={'1 1 auto'}
+        minH={0}
+        overflowY={'auto'}
         fontSize={'14px'}
-        p={8}
+        px={6}
+        py={3}
         data-testid="app-detail-publish-wecom-wecom-edit-modal-modal-body-1"
       >
         <Grid
           gridTemplateColumns={['1fr', 'minmax(0, 0.8fr) minmax(0, 1.2fr)']}
-          gap={6}
-          mt="4"
+          gap={5}
           data-testid="app-detail-publish-wecom-wecom-edit-modal-grid-1"
         >
           {/* 左栏：基本信息 */}
           <Flex
             flexDir={'column'}
-            gap="4"
+            gap="3"
             borderRight={['none', 'base']}
-            pr={[0, 6]}
+            pr={[0, 5]}
             data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-1"
           >
             <Box
@@ -236,7 +239,7 @@ const WecomEditModal = ({
           {/* 右栏：企微接口 */}
           <Flex
             flexDir={'column'}
-            gap="4"
+            gap="3"
             data-testid="app-detail-publish-wecom-wecom-edit-modal-flex-6"
           >
             <Flex
@@ -412,7 +415,11 @@ const WecomEditModal = ({
           </Flex>
         </Grid>
       </ModalBody>
-      <ModalFooter data-testid="app-detail-publish-wecom-wecom-edit-modal-modal-footer-1">
+      <ModalFooter
+        flexShrink={0}
+        py={3}
+        data-testid="app-detail-publish-wecom-wecom-edit-modal-modal-footer-1"
+      >
         <Button
           variant={'whitePrimary'}
           isDisabled={isSubmitting}
