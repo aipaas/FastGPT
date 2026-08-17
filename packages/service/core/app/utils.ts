@@ -1,6 +1,6 @@
 import { MongoDataset } from '../dataset/schema';
 import { getEmbeddingModelById } from '../ai/model';
-import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
+import { FlowNodeInputTypeEnum, FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import { NodeInputKeyEnum } from '@fastgpt/global/core/workflow/constants';
 import type { DatasetTypeEnum } from '@fastgpt/global/core/dataset/constants';
 import type { StoreNodeItemType } from '@fastgpt/global/core/workflow/type/node';
@@ -144,13 +144,36 @@ export async function rewriteAppWorkflowToDetail({
       }
       // Agent, parse subapp
       if (node.flowNodeType === FlowNodeTypeEnum.agent) {
-        const tools = (node.inputs.find((item) => item.key === NodeInputKeyEnum.selectedTools)
-          ?.value || []) as SkillToolType[];
+        const toolsInput = node.inputs.find((item) => item.key === NodeInputKeyEnum.selectedTools);
+        // Reference-mode value is a variable reference, not tool objects, skip rewrite
+        if (
+          !toolsInput ||
+          toolsInput.renderTypeList?.[toolsInput.selectedTypeIndex || 0] ===
+            FlowNodeInputTypeEnum.reference
+        ) {
+          return;
+        }
+
+        const tools = (toolsInput.value || []) as SkillToolType[];
         const nodes = await Promise.all(
-          tools.map(async (tool) => {
-            // Skip entries without a valid id (reference-mode `{ toolId }` values pass through)
+          tools.map(async (tool, index) => {
+            // Invalid entries (e.g. reference-mode `{ toolId }` data): keep a renderable placeholder
             if (!isValidAgentToolEntry(tool)) {
-              return tool;
+              return {
+                id: `invalid-${index}`,
+                templateType: 'personalTool' as const,
+                flowNodeType: FlowNodeTypeEnum.tool,
+                name: 'Invalid',
+                avatar: '',
+                intro: '',
+                showStatus: false,
+                weight: 0,
+                isTool: true,
+                version: 'v1',
+                inputs: [],
+                outputs: [],
+                configStatus: 'invalid' as const
+              };
             }
 
             const result = await loadToolNode({ id: tool.id });

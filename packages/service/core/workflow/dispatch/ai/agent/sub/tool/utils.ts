@@ -147,7 +147,7 @@ export const getAgentRuntimeTools = async ({
         // 1. Add config value to toolNode.inputs
         toolNode.inputs.forEach((input) => {
           const value = toolConfig[input.key];
-          if (value) {
+          if (value !== undefined) {
             input.value = value;
           }
         });
