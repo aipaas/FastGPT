@@ -92,7 +92,8 @@ export const useSkillManager = ({
   onAddAgentSkill,
   canUploadFile,
   hasSelectedDataset,
-  useAgentSandbox
+  useAgentSandbox,
+  onOpenDatasetSelect
 }: {
   selectedTools: SelectedToolItemType[];
   selectedAgentSkills?: SelectedAgentSkillItemType[];
@@ -102,6 +103,7 @@ export const useSkillManager = ({
   canUploadFile: boolean;
   hasSelectedDataset: boolean;
   useAgentSandbox: boolean;
+  onOpenDatasetSelect?: () => void;
 }) => {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
@@ -174,7 +176,8 @@ export const useSkillManager = ({
   );
   const onLoadSystemTool = useCallback(
     async ({}: { searchKey?: string }) => {
-      return systemTools;
+      // 虚拟机工具不支持在 @ 面板中选择，直接过滤
+      return systemTools.filter((tool) => tool.id !== SubAppIds.sandboxTool);
     },
     [systemTools]
   );
@@ -321,10 +324,17 @@ export const useSkillManager = ({
 
         const configStatus: SkillLabelItemType['configStatus'] = (() => {
           if (toolId === SubAppIds.datasetSearch) {
-            return hasSelectedDataset ? 'configured' : 'invalid';
+            // 知识库检索：未配置知识库时仍可正常显示（waitingForConfig），点击可打开知识库选择弹窗
+            return hasSelectedDataset ? 'configured' : 'waitingForConfig';
           }
 
           if (toolId === SubAppIds.fileRead) {
+            if (!canUploadFile) {
+              toast({
+                title: t('common:error.please_enable_file_upload'),
+                status: 'warning'
+              });
+            }
             return canUploadFile ? 'configured' : 'invalid';
           }
 
@@ -481,7 +491,7 @@ export const useSkillManager = ({
           return canUploadFile ? 'configured' : 'invalid';
         }
         if (tool.pluginId === SubAppIds.datasetSearch) {
-          return hasSelectedDataset ? 'configured' : 'invalid';
+          return hasSelectedDataset ? 'configured' : 'waitingForConfig';
         }
         return tool.configStatus || 'waitingForConfig';
       })();
@@ -524,7 +534,7 @@ export const useSkillManager = ({
         templateType: FlowNodeTemplateTypeEnum.tools,
         inputs: [],
         outputs: [],
-        configStatus: hasSelectedDataset ? 'configured' : 'invalid'
+        configStatus: hasSelectedDataset ? 'configured' : 'waitingForConfig'
       });
     }
 
@@ -563,6 +573,12 @@ export const useSkillManager = ({
         return;
       }
 
+      // 知识库检索工具：直接打开知识库选择弹窗（无论是否已配置知识库）
+      if (id === SubAppIds.datasetSearch) {
+        onOpenDatasetSelect?.();
+        return;
+      }
+
       const tool = selectedTools.find((tool) => tool.pluginId === id);
       if (!tool) return;
 
@@ -575,7 +591,7 @@ export const useSkillManager = ({
         setConfigTool(tool);
       }
     },
-    [selectedAgentSkills, selectedTools]
+    [selectedAgentSkills, selectedTools, onOpenDatasetSelect]
   );
   const onRemoveSkill = useCallback(() => {}, []);
 
