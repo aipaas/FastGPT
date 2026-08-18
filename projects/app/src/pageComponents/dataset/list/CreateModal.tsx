@@ -380,6 +380,7 @@ const CreateModal = ({
       <MyBox
         isLoading={loadingDataset}
         flex={1}
+        minH={0}
         display={'flex'}
         flexDirection={'column'}
         data-testid="dataset-list-create-modal-box-1"
