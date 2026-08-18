@@ -10,11 +10,82 @@ export interface ColumnDef {
 }
 
 export type TableName = 'bare_metals' | 'models' | 'hci' | 'fastgpt_envs' | 'databases'
+export type TabKey = TableName | 'desktops' | 'providers'
 
 export interface TabItem {
-  key: TableName
+  key: TabKey
   label: string
   icon: string
+}
+
+// ---------- 桌面 ----------
+
+export interface DesktopProviderOption {
+  id: number
+  name: string
+  kind: string
+}
+
+export interface DesktopProvider {
+  id: number
+  name: string
+  kind: string
+  host: string
+  ssh_port: number
+  ssh_user: string
+  ssh_key_path: string
+  docker_bin: string
+  compose_bin: string
+  data_dir: string
+  host_ip: string
+  port_scan_start: number | null
+  port_scan_end: number | null
+  reserved_bases: string
+  remark: string
+  creator: string
+  created_at: string
+}
+
+export interface DesktopItem {
+  id: number
+  name: string
+  provider_id: number
+  provider_name: string
+  provider_kind: string
+  base_port: number
+  ports: { http: number; https: number; ws: number }
+  urls: { http: string; https: string }
+  status: string
+  auto_start: boolean
+  image: string
+  puid: number
+  pgid: number
+  tz: string
+  shm_size: string
+  owner: string
+  created_at: string
+  yaml?: string
+}
+
+export interface ExecStartResult {
+  run_id: string
+  status: string
+}
+
+export interface SshKeyEntry {
+  name: string
+  mode: string
+  size: number
+  is_dir: boolean
+}
+
+export interface ExecTemplate {
+  id: number
+  name: string
+  description: string
+  command: string
+  owner: string
+  created_at: string
 }
 
 export interface BareMetalOption {

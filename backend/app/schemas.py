@@ -1,5 +1,5 @@
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # ---------- helpers ----------
@@ -124,3 +124,94 @@ class BelloDeployRequest(BaseModel):
     memory: int = 24
     vma_url: str
     bello_code: str
+
+
+# ---------- 桌面提供方 ----------
+
+class DesktopProviderCreate(BaseModel):
+    name: str
+    kind: str = "local"  # 'local' | 'ssh'
+    host: str = ""
+    ssh_port: int = 22
+    ssh_user: str = "root"
+    ssh_password: str = ""
+    ssh_key_path: str = ""
+    docker_bin: str = ""
+    compose_bin: str = ""
+    data_dir: str = ""
+    host_ip: str = ""
+    port_scan_start: Optional[int] = None
+    port_scan_end: Optional[int] = None
+    reserved_bases: str = ""
+    remark: str = ""
+
+
+class DesktopProviderUpdate(DesktopProviderCreate):
+    """更新时可覆盖全部字段；password 为空串表示保持不变（写入时处理）。"""
+
+
+class DesktopProviderResponse(BaseModel):
+    """响应永不返回 ssh_password（敏感凭据仅写入时接受）。"""
+
+    id: int
+    name: str
+    kind: str
+    host: str
+    ssh_port: int
+    ssh_user: str
+    ssh_key_path: str
+    docker_bin: str
+    compose_bin: str
+    data_dir: str
+    host_ip: str
+    port_scan_start: Optional[int]
+    port_scan_end: Optional[int]
+    reserved_bases: str
+    remark: str
+    creator: str
+    created_at: str
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DesktopProviderOption(BaseModel):
+    id: int
+    name: str
+    kind: str
+
+
+class ProviderTestResult(BaseModel):
+    ok: bool
+    detail: str = ""
+
+
+# ---------- 桌面 ----------
+
+class DesktopCreate(BaseModel):
+    name: str
+    provider_id: int
+    base_port: Optional[int] = None  # 空 → 自动分配
+    auto_start: bool = True
+    image: Optional[str] = None
+    puid: Optional[int] = None
+    pgid: Optional[int] = None
+    tz: Optional[str] = None
+    shm_size: Optional[str] = None
+
+
+class ExecBody(BaseModel):
+    cmd: str
+    user: str = "abc"  # abc / root
+    stream: bool = True  # true=启动会话返回 run_id；false=一次性等待完成
+    timeout_sec: int = Field(300, ge=1, le=3600)
+
+
+class SshKeysImportBody(BaseModel):
+    private_key: str = ""  # 二选一：私钥（导入时用 ssh-keygen 推导公钥）
+    public_key: str = ""
+    filename: str = ""  # 自定义私钥文件名（默认 id_ed25519 等）
+
+
+class TemplateBody(BaseModel):
+    name: str
+    description: str = ""
+    command: str
