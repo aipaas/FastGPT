@@ -7,6 +7,7 @@ import type { NodeKey } from 'lexical';
 import type { SkillLabelNodeBasicType } from '../node';
 import { useMemoEnhance } from '../../../../../../../hooks/useMemoEnhance';
 import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
+import { SubAppIds } from '@fastgpt/global/core/workflow/node/agent/constants';
 
 type SkillLabelProps = SkillLabelNodeBasicType & {
   nodeKey: NodeKey;
@@ -59,6 +60,10 @@ export default function SkillLabel({
 
   const tipText = useMemo(() => {
     if (isInvalid) {
+      // 文档解析工具失效（未开启文件上传）时，提示用户先开启文件上传
+      if (id === SubAppIds.fileRead) {
+        return t('common:tool_invalid_file_upload_tip');
+      }
       return t('common:tool_invalid_click_delete_tip');
     }
     if (isUnconfigured) {
@@ -67,7 +72,7 @@ export default function SkillLabel({
     if (isConfigured) {
       return t('common:Skill_Label_Click_To_Configure');
     }
-  }, [isInvalid, isUnconfigured, isConfigured, t]);
+  }, [isInvalid, isUnconfigured, isConfigured, t, id]);
 
   return (
     <Box

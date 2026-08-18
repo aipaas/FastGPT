@@ -188,16 +188,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
   );
 
   // Skill manager (for PromptEditor @ integration)
-  const {
-    selectedTools,
-    skillOption,
-    selectedSkills,
-    onClickSkill,
-    onRemoveSkill,
-    onUpdateOrAddTool,
-    onDeleteTool,
-    SkillModal
-  } = useAgentSkillManager({ nodeId, inputs });
+  // 注：useAgentSkillManager 调用在下方 dataset select useDisclosure 声明之后（依赖 onOpenDatasetSelect）
 
   // Editor variables for PromptEditor
   const editorVariables = useMemoEnhance(
@@ -248,6 +239,35 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
     onOpen: onOpenDatasetSelect,
     onClose: onCloseDatasetSelect
   } = useDisclosure();
+
+  // 按系统配置节点（appDetail.chatConfig 由系统配置节点写入）的文件上传配置判定（A 判定）
+  const canUploadFile = useMemo(() => {
+    const fileSelectConfig = appDetail.chatConfig?.fileSelectConfig;
+    return !!(
+      fileSelectConfig?.canSelectFile ||
+      fileSelectConfig?.canSelectImg ||
+      fileSelectConfig?.canSelectVideo ||
+      fileSelectConfig?.canSelectAudio ||
+      fileSelectConfig?.canSelectCustomFileExtension
+    );
+  }, [appDetail.chatConfig]);
+
+  // Skill manager (for PromptEditor @ integration)
+  const {
+    selectedTools,
+    skillOption,
+    selectedSkills,
+    onClickSkill,
+    onRemoveSkill,
+    onUpdateOrAddTool,
+    onDeleteTool,
+    SkillModal
+  } = useAgentSkillManager({
+    nodeId,
+    inputs,
+    canUploadFile,
+    onOpenDatasetSelect
+  });
 
   useEffect(() => {
     inputs.forEach((input) => {
@@ -991,6 +1011,7 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
                         });
                       }}
                       onClose={onCloseDatasetSelect}
+                      allowEmpty
                       data-testid="app-detail-workflow-components-flow-nodes-node-agent-in-39"
                     />
                   )}

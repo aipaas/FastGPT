@@ -255,6 +255,7 @@ const EditForm = ({
     ),
     hasSelectedDataset: (appForm.dataset.datasets?.length || 0) > 0,
     useAgentSandbox: !!appForm.aiSettings.useAgentSandbox,
+    onOpenDatasetSelect: onOpenKbSelect,
     selectedAgentSkills: appForm.selectedAgentSkills || [],
     onAddAgentSkill: (skill) => {
       setAppForm((state) => ({
@@ -1095,6 +1096,7 @@ const EditForm = ({
             datasetType: item.datasetType
           }))}
           onClose={onCloseKbSelect}
+          allowEmpty
           onChange={(e) =>
             setAppForm((state) => ({
               ...state,

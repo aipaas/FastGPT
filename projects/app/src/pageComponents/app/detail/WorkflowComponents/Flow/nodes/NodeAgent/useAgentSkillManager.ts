@@ -15,10 +15,14 @@ import type {
  */
 export const useAgentSkillManager = ({
   nodeId,
-  inputs
+  inputs,
+  canUploadFile,
+  onOpenDatasetSelect
 }: {
   nodeId: string;
   inputs: FlowNodeInputItemType[];
+  canUploadFile: boolean;
+  onOpenDatasetSelect?: () => void;
 }) => {
   const onChangeNode = useContextSelector(WorkflowActionsContext, (v) => v.onChangeNode);
 
@@ -39,9 +43,6 @@ export const useAgentSkillManager = ({
     () => (Array.isArray(skillsInput?.value) ? skillsInput!.value : []),
     [skillsInput?.value]
   );
-
-  const fileLinkInput = useMemo(() => inputs.find((i) => i.key === 'fileLink'), [inputs]);
-  const canUploadFile = !!fileLinkInput?.value;
 
   const datasetInput = useMemo(
     () => inputs.find((i) => i.key === NodeInputKeyEnum.datasetSelectList),
@@ -122,7 +123,8 @@ export const useAgentSkillManager = ({
     onAddAgentSkill,
     canUploadFile,
     hasSelectedDataset,
-    useAgentSandbox
+    useAgentSandbox,
+    onOpenDatasetSelect
   });
 
   return {

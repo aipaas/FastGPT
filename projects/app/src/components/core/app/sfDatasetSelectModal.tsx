@@ -26,7 +26,8 @@ export const SfDatasetSelectModal = ({
   onChange,
   onClose,
   scene = '',
-  formatResData
+  formatResData,
+  allowEmpty = false
 }: {
   isOpen?: boolean;
   defaultSelectedDatasets: SelectedDatasetType[];
@@ -34,6 +35,7 @@ export const SfDatasetSelectModal = ({
   onChange: (e: SelectedDatasetType[]) => void;
   onClose: () => void;
   formatResData?: (datasetList: DatasetListItemType[]) => DatasetListItemType[];
+  allowEmpty?: boolean;
 }) => {
   const { t } = useTranslation();
   const { userInfo } = useUserStore();
@@ -147,12 +149,12 @@ export const SfDatasetSelectModal = ({
               </Button>
               <MyTooltip
                 label={t('app:files_cascader_select_first')}
-                isDisabled={selectedDatasets.length > 0}
+                isDisabled={allowEmpty || selectedDatasets.length > 0}
                 data-testid="core-app-sf-dataset-select-modal-tooltip-1"
               >
                 <Button
                   colorScheme="blue"
-                  isDisabled={selectedDatasets.length === 0}
+                  isDisabled={!allowEmpty && selectedDatasets.length === 0}
                   onClick={() => {
                     // Close modal and return selected datasets
                     onClose();
