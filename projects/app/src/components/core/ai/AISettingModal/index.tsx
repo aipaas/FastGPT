@@ -130,6 +130,8 @@ const AIChatSettingsModal = ({
       // auto-disable reasoning when switching to a model that doesn't support it
       if (!modelData.reasoning) {
         setValue(NodeInputKeyEnum.aiChatReasoning, false);
+      } else {
+        setValue(NodeInputKeyEnum.aiChatReasoning, true);
       }
     }
 

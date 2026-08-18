@@ -206,7 +206,8 @@ const EditForm = ({
     [appForm.chatConfig.variables, t]
   );
 
-  const selectedModel = getWebLLMModel(appForm.aiSettings.modelId);
+  // modelId 为空（如新建应用未选模型）时回退到系统默认模型，避免 isReasoningSupported 误判
+  const selectedModel = getWebLLMModel(appForm.aiSettings.modelId) ?? defaultModels.llm;
   const tokenLimit = useMemo(() => {
     return selectedModel?.quoteMaxToken || DEFAULT_VALUES.TOKEN_LIMIT;
   }, [selectedModel?.quoteMaxToken]);
@@ -236,17 +237,19 @@ const EditForm = ({
     }
   }, [selectedModel, setAppForm]);
 
-  // Force close deep thinking when model not support reasoning
+  // 深度思考开关已隐藏，aiChatReasoning 完全由模型能力决定：
+  // 模型支持 reasoning 时强制开启（修复历史数据遗留的 false），不支持时强制关闭
   useEffect(() => {
-    if (!isReasoningSupported) {
-      setAppForm((state) => ({
+    setAppForm((state) => {
+      if (state.aiSettings.aiChatReasoning === isReasoningSupported) return state;
+      return {
         ...state,
         aiSettings: {
           ...state.aiSettings,
-          aiChatReasoning: false
+          aiChatReasoning: isReasoningSupported
         }
-      }));
-    }
+      };
+    });
   }, [isReasoningSupported, setAppForm]);
 
   const OptimizerPopverComponent = useCallback(
@@ -756,7 +759,15 @@ const EditForm = ({
                     value: item.id,
                     label: item.name
                   }))}
-                  onChange={(modelId) => updateAISettings({ modelId })}
+                  onChange={(modelId) => {
+                    // 同步切换模型后的推理能力：模型支持深度思考则开启，否则关闭
+                    // （深度思考开关已隐藏，该值需跟随模型能力联动，避免历史遗留 false 无法恢复）
+                    const nextModel = getWebLLMModel(modelId);
+                    updateAISettings({
+                      modelId,
+                      ...(nextModel ? { aiChatReasoning: nextModel.reasoning ?? false } : {})
+                    });
+                  }}
                   data-testid="app-detail-smart-customer-service-edit-form-model-selector-3"
                 />
               </Box>
