@@ -1218,7 +1218,7 @@ const FileFields: React.FC<{
                         overflow="hidden"
                         textOverflow="ellipsis"
                         whiteSpace="nowrap"
-                        maxW="380px"
+                        maxW="290px"
                         data-testid="dataset-detail-refined-collection-card-add-file-modal-box-4"
                       >
                         {item.sourceName}
@@ -1233,14 +1233,25 @@ const FileFields: React.FC<{
                       {item.sourceSize}
                     </Box>
                     {item.errorMsg ? (
-                      <Box
-                        fontSize="xs"
-                        color="red.500"
-                        flexShrink={0}
-                        data-testid="dataset-detail-refined-collection-card-add-file-modal-box-6"
+                      <MyTooltip
+                        label={item.errorMsg}
+                        showOnlyWhenOverflow
+                        maxW="500px"
+                        data-testid="dataset-detail-refined-collection-card-add-file-modal-error-tip"
                       >
-                        {item.errorMsg}
-                      </Box>
+                        <Box
+                          fontSize="xs"
+                          color="red.500"
+                          flexShrink={0}
+                          overflow="hidden"
+                          textOverflow="ellipsis"
+                          whiteSpace="nowrap"
+                          maxW="170px"
+                          data-testid="dataset-detail-refined-collection-card-add-file-modal-box-6"
+                        >
+                          {item.errorMsg}
+                        </Box>
+                      </MyTooltip>
                     ) : item.isUploading ? (
                       <Box
                         fontSize="xs"
@@ -1252,7 +1263,7 @@ const FileFields: React.FC<{
                       </Box>
                     ) : null}
                   </HStack>
-                  {!item.errorMsg && !item.isUploading && (
+                  {!item.isUploading && (
                     <MyIconButton
                       icon="delete"
                       hoverColor="red.500"
