@@ -12,6 +12,7 @@ import type {
 } from '@fastgpt/global/openapi/core/ai/model/api';
 import { parsePaginationRequest } from '@fastgpt/service/common/api/pagination';
 import { getModelProvider } from '@fastgpt/service/core/app/provider/controller';
+import { ModelTypeEnum } from '@fastgpt/global/core/ai/constants';
 
 async function handler(
   req: ApiRequestProps<ListModelsBody, any>,
@@ -64,9 +65,13 @@ async function handler(
       isTuned: model.isTuned ?? false,
 
       contextToken:
-        'maxContext' in model ? model.maxContext : 'maxToken' in model ? model.maxToken : undefined,
+        model.type === ModelTypeEnum.llm
+          ? model.maxContext
+          : model.type === ModelTypeEnum.embedding || model.type === ModelTypeEnum.rerank
+            ? model.maxToken
+            : undefined,
       vision: 'vision' in model ? model.vision : undefined,
-      toolChoice: 'toolChoice' in model ? model.toolChoice : undefined,
+      toolChoice: model.type === ModelTypeEnum.llm ? model.toolChoice : undefined,
 
       tmbId: model.tmbId ? String(model.tmbId) : undefined,
       isShared: model.isShared ?? false,

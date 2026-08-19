@@ -81,7 +81,14 @@ const normalizeSystemModel = (model: any): any => {
   if (!schema) return cleaned;
 
   const result = schema.safeParse(cleaned);
-  return result.success ? result.data : cleaned;
+  if (result.success) return result.data;
+
+  // safeParse 失败（如缺必填字段）时，不再原样返回 uncleaned，
+  // 否则会保留其他模型类型的专属字段（如 embedding 带上 LLM 的 maxContext/toolChoice）。
+  // 回退为只保留当前类型 schema 已知的字段，避免脏字段进入内存/DB。
+  // schemaByType 均 omit 了 id，这里显式补回 id，避免回退时丢失模型标识。
+  const knownKeys = new Set([...Object.keys(schema.shape), 'id']);
+  return Object.fromEntries(Object.entries(cleaned).filter(([key]) => knownKeys.has(key)));
 };
 
 const getRootMemberForSystemModelOwner = async () => {
