@@ -399,6 +399,7 @@ const runParseQueue = async ({
           maxSize: getLLMMaxChunkSize(getLLMModelById(dataset.agentModelId)),
           overlapRatio:
             collection.trainingType === DatasetCollectionDataProcessModeEnum.chunk ? 0.2 : 0,
+          chunkSettingMode: collection.chunkSettingMode,
           customReg: collection.chunkSplitter ? [collection.chunkSplitter] : [],
           backupParse: isBackupMode
         });

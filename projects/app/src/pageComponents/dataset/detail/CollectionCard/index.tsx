@@ -117,7 +117,8 @@ const CollectionCard = () => {
           }
           if (collection.status === 'parsing') {
             return {
-              statusText: `${t('common:core.dataset.collection.status.parsing')}(${collection.processedCount ?? 0}/${collection.dataAmount ?? 0})`,
+              // 解析中不展示计数：解析阶段数据量尚未统计，展示 (0/0) 无意义
+              statusText: t('common:core.dataset.collection.status.parsing'),
               colorSchema: 'gray',
               statusKey: 'parsing'
             };

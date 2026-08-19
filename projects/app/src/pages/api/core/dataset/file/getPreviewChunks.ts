@@ -91,6 +91,7 @@ async function handler(
     paragraphChunkMinSize: formatChunkSettings.paragraphChunkMinSize,
     maxSize: getLLMMaxChunkSize(getLLMModelById(dataset.agentModelId)),
     overlapRatio,
+    chunkSettingMode: formatChunkSettings.chunkSettingMode,
     customReg: formatChunkSettings.chunkSplitter ? [formatChunkSettings.chunkSplitter] : []
   });
 

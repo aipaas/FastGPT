@@ -249,6 +249,7 @@ export const createCollectionAndInsertData = async ({
         paragraphChunkMinSize: formatCreateCollectionParams.paragraphChunkMinSize,
         maxSize: getLLMMaxChunkSize(getLLMModelById(dataset.agentModelId)),
         overlapRatio: trainingType === DatasetCollectionDataProcessModeEnum.chunk ? 0.2 : 0,
+        chunkSettingMode: formatCreateCollectionParams.chunkSettingMode,
         customReg: formatCreateCollectionParams.chunkSplitter
           ? [formatCreateCollectionParams.chunkSplitter]
           : [],

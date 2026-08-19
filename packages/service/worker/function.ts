@@ -3,6 +3,7 @@ import {
   type SplitResponse,
   splitText2Chunks
 } from '@fastgpt/global/common/string/textSplitter';
+import { ChunkSettingModeEnum } from '@fastgpt/global/core/dataset/constants';
 import { runWorker, WorkerNameEnum } from './utils';
 import type { ReadFileResponse } from './readFile/type';
 import { isTestEnv } from '@fastgpt/global/common/system/constants';
@@ -12,7 +13,9 @@ export const text2Chunks = async (props: SplitProps): Promise<SplitResponse> => 
   const { url: pdfParseUrl, key: token, chunkTimeout } = global.systemEnv?.customPdfParse ?? {};
   const url = pdfParseUrl?.replace(/\/pdfparse$/, '/chunk');
 
-  if (!url) {
+  // 自定义分块（chunkSettingMode=custom）一律走本地代码，避免外部服务忽略分隔符导致自定义分块不生效。
+  // 仅自动分块（auto/未显式指定）且配置了外部服务时才请求外部接口。
+  if (!url || props.chunkSettingMode === ChunkSettingModeEnum.custom) {
     if (isTestEnv) {
       return splitText2Chunks(props);
     }
@@ -20,16 +23,20 @@ export const text2Chunks = async (props: SplitProps): Promise<SplitResponse> => 
   }
 
   try {
-    const res = await axios.post(url, {
-      markdown: props.text,
-      chunk_sizes: { text: props.chunkSize }
-    }, {
-      timeout: (chunkTimeout ?? 60) * 60 * 1000,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
+    const res = await axios.post(
+      url,
+      {
+        markdown: props.text,
+        chunk_sizes: { text: props.chunkSize }
+      },
+      {
+        timeout: (chunkTimeout ?? 60) * 60 * 1000,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
       }
-    });
+    );
 
     const chunks: string[] = res.data.chunks.map((c: { text: string }) => c.text);
     const chars: number = chunks.reduce((sum, c) => sum + c.length, 0);

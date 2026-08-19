@@ -192,8 +192,9 @@ const CollectionCard = () => {
               };
             }
             if (collection.status === CollectionStatusEnum.parsing) {
+              // 解析中不展示计数：解析阶段数据量尚未统计，展示 (0/0) 无意义
               return {
-                statusText: `${t('common:core.dataset.collection.status.parsing')}(${collection.processedCount ?? 0}/${collection.dataAmount ?? 0})`,
+                statusText: t('common:core.dataset.collection.status.parsing'),
                 colorSchema: 'blue',
                 statusKey: 'parsing'
               };
@@ -1477,12 +1478,12 @@ const CollectionCard = () => {
                               {
                                 children: [
                                   sourceItem,
-                                  ...(((isDataset &&
+                                  ...((isDataset &&
                                     collection.type === DatasetCollectionTypeEnum.file &&
                                     collection.trainingType !==
                                       DatasetCollectionDataProcessModeEnum.template) ||
-                                    (isApiDataset &&
-                                      collection.type === DatasetCollectionTypeEnum.apiFile))
+                                  (isApiDataset &&
+                                    collection.type === DatasetCollectionTypeEnum.apiFile)
                                     ? [chunkSettingItem]
                                     : []),
                                   ...(isStructureDocument ? [] : [moveItem, renameItem]),

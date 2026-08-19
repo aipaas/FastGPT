@@ -30,7 +30,11 @@ dsgsgfsgs22
 dsgsgfsgs22sddddddd
 `,
     result: [
-      `# A\n\naf da da fda a a\n\n## B\n\n阿凡撒发生的都是发大水\n\n## B\n### c\n\ndsgsgfsgs22\n\n#### D\n\ndsgsgfsgs22\n\n## B\n### c\n#### D\n##### E\n\ndsgsgfsgs22sddddddd`
+      `# A\n\naf da da fda a a`,
+      `# A\n## B\n\n阿凡撒发生的都是发大水`,
+      `# A\n## B\n### c\n\ndsgsgfsgs22`,
+      `# A\n## B\n### c\n#### D\n\ndsgsgfsgs22`,
+      `# A\n## B\n### c\n#### D\n##### E\n\ndsgsgfsgs22sddddddd`
     ]
   };
 
@@ -41,14 +45,12 @@ it(`Test splitText2Chunks 2`, () => {
   const mock = {
     text: `# A
 
-af da da fda a a 
+af da da fda a a
 
 ### D
 
 dsgsgfsgs22`,
-    result: [
-      `# A\n\naf da da fda a a\n\n### D\n\ndsgsgfsgs22`
-    ]
+    result: [`# A\n\naf da da fda a a`, `# A\n### D\n\ndsgsgfsgs22`]
   };
 
   const { chunks } = splitText2Chunks({ text: mock.text, chunkSize: 2000 });
@@ -244,9 +246,7 @@ it(`Test splitText2Chunks 5`, () => {
 ----
 这是测试文本 4
 ----`,
-    result: [
-      `这是测试文本 1\n\n这是测试文本 2,\n---\n\n这是测试文本 3\n\n这是测试文本 4`
-    ]
+    result: [`这是测试文本 1`, `这是测试文本 2,\n---`, `这是测试文本 3`, `这是测试文本 4`]
   };
 
   const { chunks } = splitText2Chunks({ text: mock.text, chunkSize: 500, customReg: ['----'] });
@@ -262,7 +262,9 @@ it(`Test splitText2Chunks 6`, () => {
 这是测试文本 2,长的。
 FastGPT是一款基于大语言模型（LLM）的智能问答系统，专为提供高效、准确的知识库问答服务而设计。它支持多种数据导入方式，包括手动输入、PDF、WORD、Markdown和CSV等格式，能够自动进行数据预处理、向量化和QA分割，大幅提升数据处理效率。FastGPT的可视化界面设计简洁直观，用户可以通过Flow模块进行工作流编排，轻松实现复杂的问答场景。此外，FastGPT支持多种LLM模型，如GPT、Claude、文心一言等，未来还将支持自定义的向量模型。其强大的API集成能力使得用户可以轻松将其接入现有的GPT应用或其他平台，如企业微信、公众号、飞书等。FastGPT的开源项目遵循Apache License 2.0协议，用户可以进行二次开发和发布。其独特的QA结构设计提高了在大量数据场景中的问答准确性，而可视化工作流则展示了从问题输入到模型输出的完整流程，便于调试和设计复杂流程。FastGPT还提供了多种调试途径，如搜索测试、引用修改和完整对话预览等，方便用户进行调试。其知识库核心流程包括AI相关参数配置说明，如返回AI内容、最大上下文、函数调用、温度、回复上限、系统提示词、引用模板和引用提示词等。通过这些配置，用户可以更好地控制和优化AI模型的表现。FastGPT的引用模板和提示词设计使得用户可以根据具体需求进行灵活配置，从而提高问答的准确性和效率。总之，FastGPT是一款功能强大、易于使用的智能问答系统，适用于各种应用场景，帮助用户实现高效、准确的知识库问答服务。FastGPT的设计理念是通过先进的技术手段简化用户的操作流程，使得即便是没有技术背景的用户也能轻松上手。其多样化的数据导入方式确保了用户可以根据自身需求选择最合适的方式进行数据输入，而自动化的数据预处理功能则大大减少了用户的工作量。通过对数据的向量化处理，FastGPT能够更好地理解和分析用户的问题，从而提供更为精准的回答。`,
     result: [
-      '这是测试文本 1，短的\n\n这是测试文本 2,长的。\nFastGPT是一款基于大语言模型（LLM）的智能问答系统，专为提供高效、准确的知识库问答服务而设计。它支持多种数据导入方式，包括手动输入、PDF、WORD、Markdown和CSV等格式，能够自动进行数据预处理、向量化和QA分割，大幅提升数据处理效率。FastGPT的可视化界面设计简洁直观，用户可以通过Flow模块进行工作流编排，轻松实现复杂的问答场景。此外，FastGPT支持多种LLM模型，如GPT、Claude、文心一言等，未来还将支持自定义的向量模型。其强大的API集成能力使得用户可以轻松将其接入现有的GPT应用或其他平台，如企业微信、公众号、飞书等。FastGPT的开源项目遵循Apache License 2.0协议，用户可以进行二次开发和发布。其独特的QA结构设计提高了在大量数据场景中的问答准确性，而可视化工作流则展示了从问题输入到模型输出的完整流程，便于调试和设计复杂流程。FastGPT还提供了多种调试途径，如搜索测试、引用修改和完整对话预览等，方便用户进行调试。其知识库核心流程包括AI相关参数配置说明，如返回AI内容、最大上下文、函数调用、温度、回复上限、系统提示词、引用模板和引用提示词等。通过这些配置，用户可以更好地控制和优化AI模型的表现。FastGPT的引用模板和提示词设计使得用户可以根据具体需求进行灵活配置，从而提高问答的准确性和效率。总之，FastGPT是一款功能强大、易于使用的智能问答系统，适用于各种应用场景，帮助用户实现高效、准确的知识库问答服务。FastGPT的设计理念是通过先进的技术手段简化用户的操作流程，使得即便是没有技术背景的用户也能轻松上手。其多样化的数据导入方式确保了用户可以根据自身需求选择最合适的方式进行数据输入，而自动化的数据预处理功能则大大减少了用户的工作量。通过对数据的向量化处理，FastGPT能够更好地理解和分析用户的问题，从而提供更为精准的回答。'
+      '这是测试文本 1，短的',
+      '这是测试文本 2,长的。\nFastGPT是一款基于大语言模型（LLM）的智能问答系统，专为提供高效、准确的知识库问答服务而设计。它支持多种数据导入方式，包括手动输入、PDF、WORD、Markdown和CSV等格式，能够自动进行数据预处理、向量化和QA分割，大幅提升数据处理效率。FastGPT的可视化界面设计简洁直观，用户可以通过Flow模块进行工作流编排，轻松实现复杂的问答场景。此外，FastGPT支持多种LLM模型，如GPT、Claude、文心一言等，未来还将支持自定义的向量模型。其强大的API集成能力使得用户可以轻松将其接入现有的GPT应用或其他平台，如企业微信、公众号、飞书等。FastGPT的开源项目遵循Apache License 2.0协议，用户可以进行二次开发和发布。其独特的QA结构设计提高了在大量数据场景中的问答准确性，而可视化工作流则展示了从问题输入到模型输出的完整流程，便于调试和设计复杂流程。FastGPT还提供了多种调试途径，如搜索测试、引用修改和完整对话预览等，方便用户进行调试。其知识库核心流程包括AI相关参数配置说明，如返回AI内容、最大上下文、函数调用、温度、回复上限、系统提示词、引用模板和引用提示词等。',
+      'FastGPT还提供了多种调试途径，如搜索测试、引用修改和完整对话预览等，方便用户进行调试。其知识库核心流程包括AI相关参数配置说明，如返回AI内容、最大上下文、函数调用、温度、回复上限、系统提示词、引用模板和引用提示词等。通过这些配置，用户可以更好地控制和优化AI模型的表现。FastGPT的引用模板和提示词设计使得用户可以根据具体需求进行灵活配置，从而提高问答的准确性和效率。总之，FastGPT是一款功能强大、易于使用的智能问答系统，适用于各种应用场景，帮助用户实现高效、准确的知识库问答服务。FastGPT的设计理念是通过先进的技术手段简化用户的操作流程，使得即便是没有技术背景的用户也能轻松上手。其多样化的数据导入方式确保了用户可以根据自身需求选择最合适的方式进行数据输入，而自动化的数据预处理功能则大大减少了用户的工作量。通过对数据的向量化处理，FastGPT能够更好地理解和分析用户的问题，从而提供更为精准的回答。'
     ]
   };
 
@@ -278,9 +280,7 @@ it(`Test splitText2Chunks 7`, () => {
 222
 
 333`,
-    result: [
-      `111\n222\n\n333`
-    ]
+    result: [`111\n222`, `333`]
   };
 
   const { chunks } = splitText2Chunks({ customReg: ['\\n\\n'], text: mock.text, chunkSize: 2000 });
@@ -305,8 +305,8 @@ it(`Test splitText2Chunks 7.5 - Custom separator uses maxSize for splitting`, ()
     customReg: ['----']
   });
 
-  // 应该分成 1 个块(post-processing 合并了小块)
-  expect(chunks.length).toBe(1);
+  // 自定义分隔符切出 2 个独立块(无 post-processing 合并)
+  expect(chunks.length).toBe(2);
 
   // 验证块大于 chunkSize(200),说明使用的是 maxSize
   expect(chunks[0].length).toBeGreaterThan(mock.chunkSize);
@@ -314,8 +314,8 @@ it(`Test splitText2Chunks 7.5 - Custom separator uses maxSize for splitting`, ()
   // 验证包含完整内容(去除分隔符和空白后)
   expect(chunks[0]).toContain('第一段内容');
   expect(chunks[0]).toContain('FastGPT 是一个基于 LLM 大语言模型');
-  expect(chunks[0]).toContain('第二段内容');
-  expect(chunks[0]).toContain('FastGPT 支持多种 LLM 模型');
+  expect(chunks[1]).toContain('第二段内容');
+  expect(chunks[1]).toContain('FastGPT 支持多种 LLM 模型');
 });
 
 // 长代码块分割
@@ -714,9 +714,7 @@ af da da fda a a
 段落 3
 ## E
 段落 4`,
-    result: [
-      `# A\naf da da fda a a\n\n## B\n段落 2\n### D\n段落 3\n\n## E\n段落 4`
-    ]
+    result: [`# A\naf da da fda a a`, `# A\n## B\n段落 2\n### D\n段落 3`, `# A\n## E\n段落 4`]
   };
 
   const { chunks } = splitText2Chunks({ text: mock.text, chunkSize: 2000, paragraphChunkDeep: 2 });
@@ -850,4 +848,145 @@ it(`Test splitText2Chunks 14 - lastText not lost when strategies exhausted`, () 
   chunks.forEach((chunk) => {
     expect(chunk.length).toBeGreaterThan(0);
   });
+});
+
+// ============ 自定义分隔符切分（customReg） ============
+
+// 基本切分：分隔符切出独立块，分隔符不进入 chunk
+it(`Test char mode 1 - 分隔符切分(commonSplit)`, () => {
+  const text = ['第一部分内容', '=====', '第二部分内容', '=====', '第三部分内容'].join('\n');
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 512,
+    overlapRatio: 0.2,
+    customReg: ['=====']
+  });
+
+  // 应切成 3 块，分隔符不进入任何 chunk
+  expect(chunks.length).toBe(3);
+  expect(chunks.every((c) => !c.includes('====='))).toBe(true);
+  expect(chunks[0]).toContain('第一部分内容');
+  expect(chunks[1]).toContain('第二部分内容');
+  expect(chunks[2]).toContain('第三部分内容');
+});
+
+// 关键回归：char 模式小块(<400字)不合并
+it(`Test char mode 2 - 小块不合并（修复点回归）`, () => {
+  const text = ['甲', '====', '乙', '====', '丙'].join('\n');
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 1000,
+    overlapRatio: 0.2,
+    customReg: ['====']
+  });
+
+  // 每块都 < 400，但严格按分隔符独立成块，不做 post-processing 合并
+  expect(chunks.length).toBe(3);
+});
+
+// \n 转义分隔符生效
+it(`Test char mode 3 - \\n 转义分隔符`, () => {
+  const text = ['行一内容', '行二内容', '行三内容'].join('\n');
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 512,
+    overlapRatio: 0.2,
+    customReg: ['\\n']
+  });
+
+  // 每行独立成块
+  expect(chunks.length).toBe(3);
+  expect(chunks[0]).toContain('行一内容');
+  expect(chunks[2]).toContain('行三内容');
+});
+
+// 多分隔符（'|' 语法）
+it(`Test char mode 4 - 多分隔符`, () => {
+  const text = '句子一。句子二。句子三。句子四。';
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 512,
+    overlapRatio: 0.2,
+    customReg: ['.|。']
+  });
+
+  // '。' 和 '.' 都是分隔符，切出 4 块
+  expect(chunks.length).toBe(4);
+  expect(chunks[0]).toContain('句子一');
+  expect(chunks[3]).toContain('句子四');
+});
+
+// 超长块兜底：超过 maxSize 时按 chunkSize 硬切，总长守恒
+it(`Test char mode 5 - 超长块智能切分守恒`, () => {
+  const text = `${'A'.repeat(600)}====${'B'.repeat(300)}`;
+  const chunkSize = 300;
+  const maxSize = 500; // 超过 500 字才硬切
+
+  const { chunks, chars } = splitText2Chunks({
+    text,
+    chunkSize,
+    overlapRatio: 0,
+    customReg: ['===='],
+    maxSize
+  });
+
+  // 'A' 块 600 字 > maxSize，被硬切为 2 块（300+300）；'B' 块 300 字 < maxSize 独立成块
+  expect(chunks.length).toBe(3);
+
+  // 总长守恒（不含分隔符）
+  expect(chars).toBe(900);
+});
+
+// 空块过滤
+it(`Test char mode 6 - 空块过滤`, () => {
+  const text = '===第一部分内容===\n====\n===第二部分内容===';
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 512,
+    overlapRatio: 0.2,
+    customReg: ['===']
+  });
+
+  // 不产生空块
+  expect(chunks.every((c) => c.length > 0)).toBe(true);
+});
+
+// 无分隔符时的退化行为
+it(`Test char mode 7 - 无分隔符退化`, () => {
+  const text = '这是一段没有分隔符的文本内容。';
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 512,
+    overlapRatio: 0.2,
+    customReg: ['=====']
+  });
+
+  // 文本中没有分隔符，整体作为一个块
+  expect(chunks.length).toBe(1);
+  expect(chunks[0]).toContain('这是一段没有分隔符的文本内容');
+});
+
+// 回归：customReg 作为最高优先级规则切分分隔符，小块不被合并
+it(`Test char mode 8 - customReg 分隔符切分回归`, () => {
+  const text = ['甲', '====', '乙', '====', '丙'].join('\n');
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 1000,
+    overlapRatio: 0.2,
+    customReg: ['====']
+  });
+
+  // commonSplit 中 customReg 是最高优先级切分规则，
+  // 小块不再被 post-processing 合并，`====` 分隔符切出独立块
+  expect(chunks.length).toBe(3);
+  expect(chunks[0]).toContain('甲');
+  expect(chunks[1]).toContain('乙');
+  expect(chunks[2]).toContain('丙');
 });
