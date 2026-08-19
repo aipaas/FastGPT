@@ -31,6 +31,7 @@ import type {
 } from '@fastgpt/global/core/agentSkills/type';
 import type { AgentSandboxContext, DeployedSkillInfo } from './types';
 import { getLogger, LogCategories } from '../../../../../../../common/logger';
+import { env } from '../../../../../../../env';
 import type { SandboxStatusItemType } from '@fastgpt/global/core/chat/type';
 
 type CreateAgentSandboxParams = {
@@ -186,6 +187,21 @@ export async function createAgentSandbox(
   const defaults = getSandboxDefaults();
   validateSandboxConfig(providerConfig);
 
+  // Shared by cold-create and warm-reuse; reuse may also cold-create when
+  // the provider container was reclaimed while the DB reservation remains.
+  const baseCreateConfig = {
+    image: image ?? defaults.defaultImage,
+    entrypoint: [entrypoint ?? defaults.entrypoint],
+    env: buildBaseContainerEnv(sessionId, defaults.workDirectory, false),
+    // Cold start (image pull + sidecar) often exceeds SDK's 30s default
+    readyTimeoutSeconds: env.AGENT_SANDBOX_OPENSANDBOX_READY_TIMEOUT,
+    metadata: {
+      teamId,
+      tmbId,
+      sessionId
+    }
+  };
+
   // Step 1: Atomically reserve or find an existing sandbox by (chatId, appId).
   // Uses unique partial index on (appId, chatId) so only one replica can claim the slot.
   // The reservation is created with status=stopped so that ensureAvailable() Path 2
@@ -216,7 +232,10 @@ export async function createAgentSandbox(
     // getSandboxClient internally calls ensureAvailable():
     //   - updates DB status=running, lastActiveAt
     //   - calls provider.ensureRunning() to ensure container is running (handles stopped→running)
-    const client = await getSandboxClient({ sandboxId: reservation.sandboxId });
+    const client = await getSandboxClient(
+      { sandboxId: reservation.sandboxId },
+      { createConfig: baseCreateConfig }
+    );
 
     // Fetch skills for current skillIds and discover what's deployed
     const { skills, versionMap } = await fetchSkillsWithVersionMap(skillIds, teamId);
@@ -371,17 +390,7 @@ export async function createAgentSandbox(
     const client = await getSandboxClient(
       { sandboxId: sessionId },
       {
-        createConfig: {
-          image: image ?? defaults.defaultImage,
-          entrypoint: [entrypoint ?? defaults.entrypoint],
-          env: buildBaseContainerEnv(sessionId, defaults.workDirectory, false),
-          // volumes: handled internally by getSandboxClient via getVolumeManagerConfig
-          metadata: {
-            teamId,
-            tmbId,
-            sessionId
-          }
-        }
+        createConfig: baseCreateConfig
       }
     );
     sandboxClient = client;
