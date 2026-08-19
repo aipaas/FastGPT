@@ -87,13 +87,16 @@ const ChunkSettingFields = ({
       : 'Other'
   );
 
-  // 外部（如 ChunkSettingModal 异步回显）更新 value.chunkSplitter 时，同步本地下拉选中值
+  // 外部（如 ChunkSettingModal 异步回显）更新 value.chunkSplitter 时，同步本地下拉选中值。
+  // 注意：'' 同时代表「不设置」与「自定义(尚未输入)」，不能仅凭 chunkSplitter === '' 反推下拉态，
+  // 否则点击「自定义」清空后会被回推成「不设置」。因此仅当 chunkSplitter 命中某个非空预设项时才同步。
   useEffect(() => {
-    setCustomListSelectValue(
-      customSplitList.some((item) => item.value === value.chunkSplitter)
-        ? value.chunkSplitter
-        : 'Other'
+    const matched = customSplitList.some(
+      (item) => item.value === value.chunkSplitter && item.value !== ''
     );
+    if (matched) {
+      setCustomListSelectValue(value.chunkSplitter);
+    }
     // customSplitList 由固定的选项列表构成，仅在 t 变化时更新，这里只需监听 chunkSplitter
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value.chunkSplitter]);
