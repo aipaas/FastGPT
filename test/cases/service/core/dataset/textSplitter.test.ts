@@ -97,21 +97,23 @@ dsgsgfsgs22sddddddd`,
     result: [
       `# A
 
-af da da fda a a
-
+af da da fda a a`,
+      `# A
 ## B
 
-阿凡撒发生的都是发大水
-
+阿凡撒发生的都是发大水`,
+      `# A
 ## B
 ### c
 
-dsgsgfsgs22
-
+dsgsgfsgs22`,
+      `# A
+## B
+### c
 #### D
 
-dsgsgfsgs22
-
+dsgsgfsgs22`,
+      `# A
 ## B
 ### c
 #### D
@@ -214,21 +216,23 @@ dsgsgfsgs22sddddddd`,
     result: [
       `# A
 
-af da da fda a a
-
+af da da fda a a`,
+      `# A
 ## B
 
-阿凡撒发生的都是发大水
-
+阿凡撒发生的都是发大水`,
+      `# A
 ## B
 ### c
 
-dsgsgfsgs22
-
+dsgsgfsgs22`,
+      `# A
+## B
+### c
 #### D
 
-dsgsgfsgs22
-
+dsgsgfsgs22`,
+      `# A
 ## B
 ### c
 #### D
@@ -275,21 +279,23 @@ dsgsgfsgs22sddddddd`,
     result: [
       `# A
 
-af da da fda a a
-
+af da da fda a a`,
+      `# A
 ## B
 
-阿凡撒发生的都是发大水
-
+阿凡撒发生的都是发大水`,
+      `# A
 ## B
 ### c
 
-dsgsgfsgs22
-
+dsgsgfsgs22`,
+      `# A
+## B
+### c
 #### D
 
-dsgsgfsgs22
-
+dsgsgfsgs22`,
+      `# A
 ## B
 ### c
 #### D
@@ -336,21 +342,23 @@ dsgsgfsgs22sddddddd`,
     result: [
       `# A
 
-af da da fda a a
-
+af da da fda a a`,
+      `# A
 ## B
 
-阿凡撒发生的都是发大水
-
+阿凡撒发生的都是发大水`,
+      `# A
 ## B
 ### c
 
-dsgsgfsgs22
-
+dsgsgfsgs22`,
+      `# A
+## B
+### c
 #### D
 
-dsgsgfsgs22
-
+dsgsgfsgs22`,
+      `# A
 ## B
 ### c
 #### D
