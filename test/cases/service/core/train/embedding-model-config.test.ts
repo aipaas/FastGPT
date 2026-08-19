@@ -100,7 +100,7 @@ describe('Embedding Model Config Controller', () => {
         maxToken: 512,
         weight: 0,
         normalization: undefined,
-        batchSize: undefined,
+        batchSize: 10,
         defaultConfig: undefined,
         instruction: undefined,
         tmbId: 'tmb_test',

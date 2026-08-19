@@ -21,8 +21,32 @@ import { mongoSessionRun } from '@fastgpt/service/common/mongo/sessionRun';
 import { findReferencingResources } from '@fastgpt/service/support/permission/model/reference';
 import { jsonRes } from '@fastgpt/service/common/response';
 import { i18nT } from '@fastgpt/global/common/i18n/utils';
+import { ModelTypeEnum } from '@fastgpt/global/core/ai/constants';
+import {
+  LLMModelItemSchema,
+  EmbeddingModelItemSchema,
+  TTSModelItemSchema,
+  STTModelItemSchema,
+  RerankModelItemSchema
+} from '@fastgpt/global/core/ai/model.schema';
 
-const buildModelUpdate = ({
+/**
+ * 各模型类型允许写入的字段集合（含公共字段 + 该类型专属字段）。
+ * 从对应 schema 的 shape 提取，避免 embedding/rerank 模型被写入 LLM 专属字段
+ * （如 maxContext/toolChoice），导致脏字段固化到 DB。
+ */
+const allowedFieldsByType: Record<string, Set<string>> = (() => {
+  const buildSet = (schema: any) => new Set<string>(Object.keys(schema.shape));
+  return {
+    [ModelTypeEnum.llm]: buildSet(LLMModelItemSchema),
+    [ModelTypeEnum.embedding]: buildSet(EmbeddingModelItemSchema),
+    [ModelTypeEnum.tts]: buildSet(TTSModelItemSchema),
+    [ModelTypeEnum.stt]: buildSet(STTModelItemSchema),
+    [ModelTypeEnum.rerank]: buildSet(RerankModelItemSchema)
+  };
+})();
+
+export const buildModelUpdate = ({
   fields,
   modelItem
 }: {
@@ -41,10 +65,13 @@ const buildModelUpdate = ({
   }
 
   const usePriceTiers = modelItem.type === 'llm' && Array.isArray(fields.priceTiers);
+  const allowedFields = allowedFieldsByType[modelItem.type];
 
   for (const [key, rawValue] of Object.entries(fields)) {
-    if (['id', 'model', 'isCustom', 'tmbId', 'teamId'].includes(key)) continue;
+    if (['id', 'model', 'type', 'isCustom', 'tmbId', 'teamId'].includes(key)) continue;
     if (usePriceTiers && ['charsPointsPrice', 'inputPrice', 'outputPrice'].includes(key)) continue;
+    // 过滤不属于当前模型类型的字段，防止 embedding/rerank 写入 LLM 专属字段
+    if (allowedFields && !allowedFields.has(key)) continue;
 
     const value = key === 'name' && typeof rawValue === 'string' ? rawValue.trim() : rawValue;
 
