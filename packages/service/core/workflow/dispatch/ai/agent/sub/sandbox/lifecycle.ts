@@ -31,6 +31,7 @@ import type {
 } from '@fastgpt/global/core/agentSkills/type';
 import type { AgentSandboxContext, DeployedSkillInfo } from './types';
 import { getLogger, LogCategories } from '../../../../../../../common/logger';
+import { env } from '../../../../../../../env';
 import type { SandboxStatusItemType } from '@fastgpt/global/core/chat/type';
 
 type CreateAgentSandboxParams = {
@@ -375,6 +376,9 @@ export async function createAgentSandbox(
           image: image ?? defaults.defaultImage,
           entrypoint: [entrypoint ?? defaults.entrypoint],
           env: buildBaseContainerEnv(sessionId, defaults.workDirectory, false),
+          // Cold start (image pull + sidecar startup) often exceeds the SDK
+          // default 30s readiness timeout; make it configurable (default 60s).
+          readyTimeoutSeconds: env.AGENT_SANDBOX_OPENSANDBOX_READY_TIMEOUT,
           // volumes: handled internally by getSandboxClient via getVolumeManagerConfig
           metadata: {
             teamId,
