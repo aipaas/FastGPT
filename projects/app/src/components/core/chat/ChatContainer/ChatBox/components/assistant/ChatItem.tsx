@@ -25,6 +25,7 @@ import ChatBoxDivider from '../../../../Divider';
 import { getSourceNameIcon, isDatabaseSource } from '@fastgpt/global/core/dataset/utils';
 import type { ChatSiteItemType } from '../../type';
 import { isCorrectionRecord } from '@/global/core/chat/utils';
+import { buildFileLinkMap } from '../../../../components/SandboxFilesPreview';
 
 const colorMap = {
   [ChatStatusEnum.loading]: {
@@ -311,6 +312,9 @@ const AIContentCard = React.memo(function AIContentCard({
   isLastChild: boolean;
   isChatting: boolean;
 }) {
+  // 本条消息内 sandbox_get_file_url 返回的文件映射,用于把文本中提到的文件名渲染为可点击下载链接
+  const fileLinkMap = useMemo(() => buildFileLinkMap(chatValue), [chatValue]);
+
   return (
     <Flex
       flexDirection={'column'}
@@ -325,6 +329,7 @@ const AIContentCard = React.memo(function AIContentCard({
             chatItemDataId={dataId}
             key={key}
             value={value}
+            fileLinkMap={fileLinkMap}
             isLastResponseValue={isLastChild && i === chatValue.length - 1}
             isLastChild={isLastChild}
             isChatting={isChatting}

@@ -16,7 +16,8 @@ import {
   CodeClassNameEnum,
   mdTextFormat,
   convertMdImagesToHtml,
-  resolveImgStreamPlaceholder
+  resolveImgStreamPlaceholder,
+  linkifyFileMentions
 } from './utils';
 import { useCreation } from 'ahooks';
 import type { AProps } from './A';
@@ -46,6 +47,8 @@ type Props = {
   citeStyle?: 'icon' | 'index';
   chatType?: ChatTypeEnum;
   isShowFullText?: boolean;
+  /** 本消息沙箱文件 filename→fileUrl 映射,文本中出现的文件名将被替换为可点击下载链接 */
+  fileLinkMap?: Map<string, string>;
 } & AProps;
 
 const Markdown = (props: Props) => {
@@ -74,7 +77,8 @@ const MarkdownRender = ({
   onOpenCiteModal,
   citeSourceMap,
   chatType,
-  isShowFullText
+  isShowFullText,
+  fileLinkMap
 }: Props) => {
   const citeIndexMap = useMemo(() => {
     if (citeStyle !== 'index') return undefined;
@@ -150,9 +154,10 @@ const MarkdownRender = ({
 
   const formatSource = useMemo(() => {
     const text = showAnimation || forbidZhFormat ? source : mdTextFormat(source);
-    const resolved = resolveImgStreamPlaceholder(text, !!showAnimation);
+    const linked = linkifyFileMentions(text, fileLinkMap);
+    const resolved = resolveImgStreamPlaceholder(linked, !!showAnimation);
     return convertMdImagesToHtml(resolved);
-  }, [forbidZhFormat, showAnimation, source]);
+  }, [forbidZhFormat, showAnimation, source, fileLinkMap]);
 
   const urlTransform = useCallback((val: string) => {
     return val;
