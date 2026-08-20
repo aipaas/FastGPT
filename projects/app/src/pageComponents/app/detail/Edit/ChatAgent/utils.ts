@@ -37,6 +37,7 @@ import {
   validateToolConfiguration
 } from '@fastgpt/global/core/app/formEdit/utils';
 import { getToolPreviewNode } from '@/web/core/app/api/tool';
+import { useSystemStore } from '@/web/common/system/useSystemStore';
 import type { AppFileSelectConfigType } from '@fastgpt/global/core/app/type/config.schema';
 import { DatasetSearchModeEnum } from '@fastgpt/global/core/dataset/constants';
 
@@ -265,7 +266,8 @@ export function agentForm2AppWorkflow(
                 datasetSearchUsingExtensionQuery: data.dataset.datasetSearchUsingExtensionQuery,
                 datasetSearchExtensionModelId: data.dataset.datasetSearchExtensionModelId,
                 datasetSearchExtensionBg: data.dataset.datasetSearchExtensionBg,
-                generateSqlModelId: data.dataset.generateSqlModelId,
+                generateSqlModelId:
+                  data.aiSettings.modelId || useSystemStore.getState().defaultModels.llm?.id || '',
                 collectionFilterMatch: data.dataset.collectionFilterMatch,
                 authTmbId: data.dataset.authTmbId,
                 retrievalMode: data.dataset.retrievalMode,
