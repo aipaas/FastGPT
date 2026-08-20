@@ -137,7 +137,7 @@ try {
     datasetId: 1,
     collectionId: 1,
     chunkIndex: 1,
-    updateTime: -1
+    _id: -1
   });
   // Recall vectors after data matching
   DatasetDataSchema.index({ teamId: 1, datasetId: 1, collectionId: 1, 'indexes.dataId': 1 });
