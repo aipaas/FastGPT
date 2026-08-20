@@ -353,8 +353,9 @@ const commonSplit = (props: SplitProps): SplitResponse => {
     const result = splitTexts
       .map((text) => {
         const matchTitle = isMarkdownSplit ? text.match(reg)?.[0] || '' : '';
-        // 如果一个分块没有匹配到，则使用默认块大小，否则使用最大块大小
-        const chunkMaxSize = text.match(reg) === null ? chunkSize : maxLen;
+        // 自定义分隔符块不参与 match（reg 是字符串，text.match 会把它当正则构造，'?' 等量词会抛错），
+        // 直接使用最大块大小；其余规则块按是否命中分隔符决定块大小。
+        const chunkMaxSize = isCustomStep ? maxLen : text.match(reg) === null ? chunkSize : maxLen;
 
         return {
           text: isMarkdownSplit ? text.replace(matchTitle, '') : text,

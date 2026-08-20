@@ -920,6 +920,39 @@ it(`Test char mode 4 - 多分隔符`, () => {
   expect(chunks[3]).toContain('句子四');
 });
 
+// 回归：customReg 含正则量词特殊字符（如 '?'）时不抛 "Invalid regular expression: /?|？/: Nothing to repeat"
+// 根因：getSplitTexts 中 text.match(reg) 把字符串 customReg 当正则构造，'?' 是量词且前面无内容可重复
+it(`Test char mode 4-1 - 问号分隔符(?|？)不抛正则错误`, () => {
+  const text = '问题一？答案。问题二？答案二。';
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 512,
+    overlapRatio: 0.2,
+    customReg: ['?|？']
+  });
+
+  // '?' 和 '？' 都是分隔符，切出 3 块，不抛异常
+  expect(chunks.length).toBe(3);
+  expect(chunks[0]).toContain('问题一');
+  expect(chunks[2]).toContain('答案二');
+});
+
+// 回归：customReg 含其他正则特殊字符（'*'、'+'、'(' 等）同样不抛错
+it(`Test char mode 4-2 - 特殊字符分隔符不抛正则错误`, () => {
+  const text = 'A*B+C(D';
+
+  const { chunks } = splitText2Chunks({
+    text,
+    chunkSize: 512,
+    overlapRatio: 0.2,
+    customReg: ['*|+']
+  });
+
+  // 不抛异常，按 '*' 和 '+' 字面切分
+  expect(chunks.length).toBeGreaterThanOrEqual(1);
+});
+
 // 超长块兜底：超过 maxSize 时按 chunkSize 硬切，总长守恒
 it(`Test char mode 5 - 超长块智能切分守恒`, () => {
   const text = `${'A'.repeat(600)}====${'B'.repeat(300)}`;
