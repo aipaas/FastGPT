@@ -125,7 +125,13 @@ export const getMcpServerTools = async (key: string): Promise<Tool[]> => {
     {
       _id: { $in: mcp.apps.map((app) => app.appId) },
       type: {
-        $in: [AppTypeEnum.simple, AppTypeEnum.workflow, AppTypeEnum.workflowTool]
+        $in: [
+          AppTypeEnum.simple,
+          AppTypeEnum.workflow,
+          AppTypeEnum.workflowTool,
+          AppTypeEnum.chatAgent,
+          AppTypeEnum.assistant
+        ]
       }
     },
     { name: 1, intro: 1 }
@@ -305,7 +311,13 @@ export const callMcpServerTool = async ({ key, toolName, inputs }: toolCallProps
   const appList = await MongoApp.find({
     _id: { $in: mcp.apps.map((app) => app.appId) },
     type: {
-      $in: [AppTypeEnum.simple, AppTypeEnum.workflow, AppTypeEnum.workflowTool]
+      $in: [
+        AppTypeEnum.simple,
+        AppTypeEnum.workflow,
+        AppTypeEnum.workflowTool,
+        AppTypeEnum.chatAgent,
+        AppTypeEnum.assistant
+      ]
     }
   }).lean();
 
