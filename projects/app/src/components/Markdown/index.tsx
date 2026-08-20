@@ -16,7 +16,8 @@ import {
   CodeClassNameEnum,
   mdTextFormat,
   convertMdImagesToHtml,
-  resolveImgStreamPlaceholder
+  resolveImgStreamPlaceholder,
+  deduplicateAdjacentCites
 } from './utils';
 import { useCreation } from 'ahooks';
 import type { AProps } from './A';
@@ -151,8 +152,9 @@ const MarkdownRender = ({
   const formatSource = useMemo(() => {
     const text = showAnimation || forbidZhFormat ? source : mdTextFormat(source);
     const resolved = resolveImgStreamPlaceholder(text, !!showAnimation);
-    return convertMdImagesToHtml(resolved);
-  }, [forbidZhFormat, showAnimation, source]);
+    const deduplicated = deduplicateAdjacentCites(resolved, citeSourceMap);
+    return convertMdImagesToHtml(deduplicated);
+  }, [citeSourceMap, forbidZhFormat, showAnimation, source]);
 
   const urlTransform = useCallback((val: string) => {
     return val;

@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { mdTextFormat, CodeClassNameEnum } from '@/components/Markdown/utils';
+import {
+  mdTextFormat,
+  CodeClassNameEnum,
+  deduplicateAdjacentCites
+} from '@/components/Markdown/utils';
 
 describe('Markdown utils', () => {
   describe('mdTextFormat', () => {
@@ -37,6 +41,44 @@ describe('Markdown utils', () => {
       const expected =
         'Math $$x^2$$ with link https://test.com ，and quote [123456789012345678901234](CITE)';
       expect(mdTextFormat(input)).toBe(expected);
+    });
+  });
+
+  describe('deduplicateAdjacentCites', () => {
+    const quoteA = '123456789012345678901234';
+    const quoteB = 'abcdefabcdefabcdefabcdef';
+    const quoteC = 'fedcbafedcbafedcbafedcba';
+    const citeA = `[${quoteA}](CITE)`;
+    const citeB = `[${quoteB}](QUOTE)`;
+    const citeC = `[${quoteC}](CITE)`;
+    const citeSourceMap = new Map([
+      [quoteA, { collectionId: 'collection-1' }],
+      [quoteB, { collectionId: 'collection-1' }],
+      [quoteC, { collectionId: 'collection-2' }]
+    ]);
+
+    it('should remove adjacent citations with the same quote id', () => {
+      expect(deduplicateAdjacentCites(`${citeA}${citeA}`, citeSourceMap)).toBe(citeA);
+    });
+
+    it('should remove whitespace-separated citations from the same collection', () => {
+      expect(deduplicateAdjacentCites(`${citeA} \n${citeB}`, citeSourceMap)).toBe(citeA);
+    });
+
+    it('should keep non-adjacent citations from the same collection', () => {
+      const input = `${citeA} some text ${citeB}`;
+      expect(deduplicateAdjacentCites(input, citeSourceMap)).toBe(input);
+    });
+
+    it('should keep adjacent citations from different collections', () => {
+      const input = `${citeA}${citeC}`;
+      expect(deduplicateAdjacentCites(input, citeSourceMap)).toBe(input);
+    });
+
+    it('should keep citations missing from the source map', () => {
+      const unknownCite = '[000000000000000000000000](CITE)';
+      const input = `${unknownCite}${unknownCite}`;
+      expect(deduplicateAdjacentCites(input, citeSourceMap)).toBe(input);
     });
   });
 

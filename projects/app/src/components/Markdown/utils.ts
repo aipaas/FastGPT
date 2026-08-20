@@ -62,6 +62,43 @@ export const mdTextFormat = (text: string) => {
   return text;
 };
 
+const CITE_LINK_REGEX = /[\[【]([a-f0-9]{24})[\]】]\((?:CITE|QUOTE)[^)]*\)/g;
+
+/** Remove repeated citations only when adjacent citations point to the same collection. */
+export const deduplicateAdjacentCites = (
+  text: string,
+  citeSourceMap?: ReadonlyMap<string, { collectionId: string }>
+): string => {
+  if (!citeSourceMap?.size) return text;
+
+  let result = '';
+  let cursor = 0;
+  let previousCollectionId: string | undefined;
+  let hasPreviousCite = false;
+
+  for (const match of text.matchAll(CITE_LINK_REGEX)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    const separator = text.slice(cursor, start);
+    const collectionId = citeSourceMap.get(match[1])?.collectionId;
+    const isAdjacentDuplicate =
+      hasPreviousCite &&
+      !!collectionId &&
+      /^\s*$/.test(separator) &&
+      collectionId === previousCollectionId;
+
+    if (!isAdjacentDuplicate) {
+      result += separator + match[0];
+    }
+
+    cursor = end;
+    hasPreviousCite = true;
+    previousCollectionId = collectionId;
+  }
+
+  return result + text.slice(cursor);
+};
+
 /**
  * 将 Markdown 图片语法转换为 HTML img 标签
  * 修复图片在 HTML 块（如 <table>、<div>）内无法渲染的问题：
