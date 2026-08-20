@@ -13,9 +13,10 @@ export const text2Chunks = async (props: SplitProps): Promise<SplitResponse> => 
   const { url: pdfParseUrl, key: token, chunkTimeout } = global.systemEnv?.customPdfParse ?? {};
   const url = pdfParseUrl?.replace(/\/pdfparse$/, '/chunk');
 
-  // 自定义分块（chunkSettingMode=custom）一律走本地代码，避免外部服务忽略分隔符导致自定义分块不生效。
-  // 仅自动分块（auto/未显式指定）且配置了外部服务时才请求外部接口。
-  if (!url || props.chunkSettingMode === ChunkSettingModeEnum.custom) {
+  // 仅当显式开启 useExternalChunk 且非 custom 模式且配置了外部服务时才走 URL。
+  // 文档解析主流程(datasetParse)是唯一传 useExternalChunk:true 的调用方;
+  // 其他调用方(预览/QA/small2big/rerank/index 切分)一律走本地代码。
+  if (!props.useExternalChunk || !url || props.chunkSettingMode === ChunkSettingModeEnum.custom) {
     if (isTestEnv) {
       return splitText2Chunks(props);
     }
