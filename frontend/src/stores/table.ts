@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { fetchRows as apiFetchRows, createRow, updateRow, deleteRow as apiDeleteRow, fetchOptions as apiFetchOptions } from '../api/crud'
-import type { TableName, ColumnDef, BareMetalOption, HCIOption, FastGPTEnvOption } from '../types'
+import type { TabKey, ColumnDef, BareMetalOption, HCIOption, FastGPTEnvOption } from '../types'
 
-const columnsMap: Record<TableName, ColumnDef[]> = {
+const columnsMap: Record<TabKey, ColumnDef[]> = {
   bare_metals: [
     { key: 'ip_address', label: 'IP地址', nowrap: true },
     { key: 'key', label: 'Key' },
@@ -48,10 +48,12 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'maintainer', label: '维护人', autoFill: 'maintainer' },
     { key: 'remark', label: '备注' },
   ],
+  desktops: [],  // 桌面 tab 使用专用 DesktopsPanel，不走通用 CRUD
+  providers: [],  // 提供方 tab 使用专用 ProvidersPanel，不走通用 CRUD
 }
 
 export const useTableStore = defineStore('table', () => {
-  const activeTab = ref<TableName>('bare_metals')
+  const activeTab = ref<TabKey>('bare_metals')
   const rows = ref<Record<string, any>[]>([])
   const modelTypeFilter = ref('')
   const currentPage = ref(1)
@@ -61,11 +63,12 @@ export const useTableStore = defineStore('table', () => {
   const hciOptions = ref<HCIOption[]>([])
   const fastgptEnvOptions = ref<FastGPTEnvOption[]>([])
 
-  const currentColumns = computed(() => columnsMap[activeTab.value] || [])
+  const currentColumns = computed(() => (activeTab.value === 'desktops' || activeTab.value === 'providers'
+    ? [] : (columnsMap[activeTab.value] || [])))
   const currentTabLabel = computed(() => {
-    const labels: Record<TableName, string> = {
+    const labels: Record<string, string> = {
       bare_metals: '裸金属', models: '模型', hci: 'HCI',
-      fastgpt_envs: 'FastGPT', databases: '数据库',
+      fastgpt_envs: 'FastGPT', databases: '数据库', desktops: '桌面', providers: '提供方',
     }
     return labels[activeTab.value] || ''
   })
@@ -86,6 +89,7 @@ export const useTableStore = defineStore('table', () => {
   watch([activeTab, modelTypeFilter], () => { currentPage.value = 1 })
 
   async function fetchRows() {
+    if (activeTab.value === 'desktops') return
     try {
       rows.value = await apiFetchRows(activeTab.value)
     } catch {
@@ -102,11 +106,13 @@ export const useTableStore = defineStore('table', () => {
     } catch { /* ignore */ }
   }
 
-  function switchTab(key: TableName) {
+  function switchTab(key: TabKey) {
     activeTab.value = key
     modelTypeFilter.value = ''
-    fetchRows()
-    loadOptions()
+    if (key !== 'desktops' && key !== 'providers') {
+      fetchRows()
+      loadOptions()
+    }
   }
 
   async function saveForm(form: Record<string, any>, editingId: number | null): Promise<boolean> {

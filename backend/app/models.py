@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Text, ForeignKey
+from sqlalchemy import Column, Integer, Text, ForeignKey, Boolean, UniqueConstraint
 from .database import Base
 
 
@@ -72,3 +72,67 @@ class Database(Base):
     login_info = Column(Text, default="")
     maintainer = Column(Text, default="")
     remark = Column(Text, default="")
+
+
+class DesktopProvider(Base):
+    """桌面提供方：本地（subprocess 直接执行 docker）或 SSH（paramiko 远程执行）。"""
+
+    __tablename__ = "desktop_providers"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, unique=True, nullable=False)
+    kind = Column(Text, nullable=False)  # 'local' | 'ssh'
+    host = Column(Text, default="")          # ssh 目标主机（local 忽略）
+    ssh_port = Column(Integer, default=22)
+    ssh_user = Column(Text, default="root")
+    ssh_password = Column(Text, default="")  # 明文存储（与 hci_key 惯例一致）；响应永不返回
+    ssh_key_path = Column(Text, default="")  # 可选私钥路径，优先于密码
+    docker_bin = Column(Text, default="")    # 空 → settings 默认
+    compose_bin = Column(Text, default="")   # 空 → settings 默认
+    data_dir = Column(Text, default="")      # compose 目录；local 默认 ./data/compose，ssh 默认 /opt/webtop-compose
+    host_ip = Column(Text, default="")       # 访问 URL 用 IP 覆盖（NAT/反代场景）
+    port_scan_start = Column(Integer, nullable=True)   # 覆盖全局扫描起点
+    port_scan_end = Column(Integer, nullable=True)     # 覆盖全局扫描终点
+    reserved_bases = Column(Text, default="")          # 逗号分隔保留块起点（空 → settings）
+    remark = Column(Text, default="")
+    creator = Column(Text, default="")
+    created_at = Column(Text, default="")
+
+
+class Desktop(Base):
+    """webtop 桌面：provider 上的一个容器（21 端口块：base=HTTP、base+1=HTTPS、base+2=WS）。
+
+    容器名/端口是宿主本地的，故 (provider_id, name) 与 (provider_id, base_port) 联合唯一，
+    跨 provider 允许重名/同端口。compose 文件不落库：render() 为纯函数，随时可再生成。
+    """
+
+    __tablename__ = "desktops"
+    __table_args__ = (
+        UniqueConstraint("provider_id", "name", name="uq_desktop_provider_name"),
+        UniqueConstraint("provider_id", "base_port", name="uq_desktop_provider_base_port"),
+    )
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, nullable=False)  # 校验 ^[a-z0-9][a-z0-9-]{0,31}$
+    provider_id = Column(
+        Integer, ForeignKey("desktop_providers.id", ondelete="RESTRICT"), nullable=False
+    )
+    base_port = Column(Integer, nullable=False)
+    image = Column(Text, default="")
+    puid = Column(Integer, default=1005)
+    pgid = Column(Integer, default=1001)
+    tz = Column(Text, default="Etc/Shanghai")
+    shm_size = Column(Text, default="1gb")
+    auto_start = Column(Boolean, default=True)
+    owner = Column(Text, default="")  # 归属人 user['name']（与现有 5 表 owner 模式一致）
+    created_at = Column(Text, default="")
+
+
+class ExecTemplate(Base):
+    """执行命令模板：name 唯一；owner="" 为全局（root/admin 维护，所有人可见）。"""
+
+    __tablename__ = "exec_templates"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, unique=True, nullable=False)
+    description = Column(Text, default="")
+    command = Column(Text, nullable=False)
+    owner = Column(Text, default="")  # "" = 全局；否则为创建者 user['name']
+    created_at = Column(Text, default="")
