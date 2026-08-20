@@ -32,7 +32,7 @@ export type ChunkSettingModalProps = {
   onClose: () => void;
   datasetId: string;
   collectionId: string;
-  onSuccess: () => void;
+  onSuccess: (collectionId: string) => void | Promise<void>;
 };
 
 const ChunkSettingModal = ({
@@ -86,13 +86,13 @@ const ChunkSettingModal = ({
       onConfirm: async () => {
         setLoading(true);
         try {
-          await postReTrainingDatasetFileCollection({
+          const { collectionId: newCollectionId } = await postReTrainingDatasetFileCollection({
             datasetId,
             collectionId,
             ...value
           });
           toast({ title: t('common:Success'), status: 'success' });
-          onSuccess();
+          await onSuccess(newCollectionId);
           onClose();
         } catch (error) {
           toast({ title: getErrText(error), status: 'error' });
