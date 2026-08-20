@@ -49,6 +49,7 @@ async function handler(req: ApiRequestProps): Promise<GetDatasetDataListResponse
       .sort({ chunkIndex: 1, _id: -1 })
       .skip(offset)
       .limit(pageSize)
+      .allowDiskUse(true)
       .lean(),
     MongoDatasetData.countDocuments(match)
   ]);
