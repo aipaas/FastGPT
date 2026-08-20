@@ -31,6 +31,8 @@ export const env = createEnv({
     AGENT_SANDBOX_OPENSANDBOX_IMAGE_TAG: z.string().default('latest'),
     AGENT_SANDBOX_OPENSANDBOX_REQUEST_TIMEOUT: z.number().default(60),
     AGENT_SANDBOX_OPENSANDBOX_READY_TIMEOUT: NumSchema.default(60),
+    // 容器入口命令：单路径或 JSON 数组（如 ["/bin/sh","-c","sleep infinity"]，镜像无 entrypoint 时保活）
+    AGENT_SANDBOX_OPENSANDBOX_ENTRYPOINT: z.string().optional(),
     AGENT_SANDBOX_ENABLE_VOLUME: BoolSchema.default(false),
     AGENT_SANDBOX_VOLUME_MANAGER_URL: z.string().url().optional(),
     AGENT_SANDBOX_VOLUME_MANAGER_TOKEN: z.string().optional(),

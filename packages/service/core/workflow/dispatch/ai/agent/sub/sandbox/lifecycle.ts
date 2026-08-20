@@ -51,6 +51,24 @@ const logger = getLogger(LogCategories.MODULE.AI.AGENT);
 
 // --- Private helpers ---
 
+/** Resolve entrypoint to a command array; accepts a single path or a JSON array (e.g. ["/bin/sh","-c","sleep infinity"]). */
+function resolveEntrypoint(entrypoint?: string, fallback?: string): string[] {
+  const raw = entrypoint ?? fallback;
+  if (!raw) return [];
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed) && parsed.every((x) => typeof x === 'string')) {
+        return parsed;
+      }
+    } catch {
+      // fallthrough to single-element
+    }
+  }
+  return [raw];
+}
+
 type SkillDoc = HydratedDocument<AgentSkillSchemaType>;
 type VersionDoc = HydratedDocument<AgentSkillsVersionSchemaType>;
 /** Query skills and their active versions, returning a map keyed by skillId string. */
@@ -191,7 +209,7 @@ export async function createAgentSandbox(
   // the provider container was reclaimed while the DB reservation remains.
   const baseCreateConfig = {
     image: image ?? defaults.defaultImage,
-    entrypoint: [entrypoint ?? defaults.entrypoint],
+    entrypoint: resolveEntrypoint(entrypoint, defaults.entrypoint),
     env: buildBaseContainerEnv(sessionId, defaults.workDirectory, false),
     // Cold start (image pull + sidecar) often exceeds SDK's 30s default
     readyTimeoutSeconds: env.AGENT_SANDBOX_OPENSANDBOX_READY_TIMEOUT,
