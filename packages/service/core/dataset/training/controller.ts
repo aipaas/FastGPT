@@ -263,7 +263,11 @@ export const pushDatasetToParseQueue = async ({
         collectionId,
         billId,
         mode: TrainingModeEnum.parse,
-        useGpuQueue: !!useGpuQueue
+        useGpuQueue: !!useGpuQueue,
+        // 解析失败一次即显示错误（worker 拉取时 $inc -1 变成 0，errorMsg 写入后
+        // errorMsg + retryCount<=0 立即成立，现有统计逻辑无需改动）。
+        // 代价：解析失败后不再自动重试，需用户在界面上手动重试。
+        retryCount: 1
       }
     ],
     { session, ordered: true }
