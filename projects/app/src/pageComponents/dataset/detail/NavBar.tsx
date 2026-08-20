@@ -170,6 +170,8 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
   }, [collectionId, isApiDataset, datasetDetail?.apiDatasetServer?.apiServer?.baseUrl, t, toast]);
 
   const total = useContextSelector(CollectionPageContext, (v) => v.total);
+  const refreshCollectionList = useContextSelector(CollectionPageContext, (v) => v.getData);
+  const collectionListPageNum = useContextSelector(CollectionPageContext, (v) => v.pageNum);
 
   const collectionTabLabel = useMemo(() => {
     if (datasetDetail.type === DatasetTypeEnum.websiteDataset) {
@@ -374,9 +376,14 @@ const NavBar = ({ currentTab }: { currentTab: TabEnum }) => {
           onClose={() => setShowChunkSetting(false)}
           datasetId={datasetDetail._id}
           collectionId={collection._id}
-          onSuccess={() => {
-            // 重训会生成新 collectionId，回到文件列表刷新
-            router.replace({ query: { datasetId: datasetDetail._id } });
+          onSuccess={async () => {
+            // 切回文件列表后显式刷新，共享的列表上下文不会因 tab 变化自动请求。
+            await router.replace({
+              query: {
+                datasetId: datasetDetail._id
+              }
+            });
+            await refreshCollectionList(collectionListPageNum);
           }}
           data-testid="dataset-detail-nav-bar-chunk-setting-modal"
         />
