@@ -11,6 +11,9 @@ export type SplitProps = {
   chunkSize: number;
 
   chunkSettingMode?: ChunkSettingModeEnum; // auto: 可走外部服务智能分块；custom: 一律走本地代码
+  // 仅文档解析主流程(datasetParse)传 true,显式开启外部 URL 切分;
+  // 其他调用方(预览/QA/small2big/rerank/index 切分)默认 undefined → 一律走本地代码
+  useExternalChunk?: boolean;
   paragraphChunkDeep?: number; // Paragraph deep
   paragraphChunkMinSize?: number; // Paragraph min size, if too small, it will merge
 

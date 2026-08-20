@@ -401,7 +401,8 @@ const runParseQueue = async ({
             collection.trainingType === DatasetCollectionDataProcessModeEnum.chunk ? 0.2 : 0,
           chunkSettingMode: collection.chunkSettingMode,
           customReg: collection.chunkSplitter ? [collection.chunkSplitter] : [],
-          backupParse: isBackupMode
+          backupParse: isBackupMode,
+          useExternalChunk: true
         });
 
         // Check dataset limit
