@@ -197,4 +197,62 @@ describe('getMcpServerTools', () => {
 
     await expect(getMcpServerTools('invalid-key')).rejects.toBe(CommonErrEnum.invalidResource);
   });
+
+  it('should include chatAgent and assistant in app type whitelist', async () => {
+    const mockMcp = {
+      tmbId: 'test-tmb',
+      apps: [
+        {
+          appId: 'chat-agent-app',
+          toolName: 'chat-agent-tool',
+          description: 'chat agent description'
+        },
+        {
+          appId: 'assistant-app',
+          toolName: 'assistant-tool',
+          description: 'assistant description'
+        }
+      ]
+    };
+
+    vi.mocked(MongoMcpKey.findOne).mockReturnValue({
+      lean: () => mockMcp
+    });
+
+    // Mock MongoApp.find to capture the query filter
+    const findSpy = vi.mocked(MongoApp.find);
+    findSpy.mockReturnValue({
+      lean: () => [
+        {
+          _id: 'chat-agent-app',
+          name: 'Chat Agent App',
+          type: AppTypeEnum.chatAgent
+        },
+        {
+          _id: 'assistant-app',
+          name: 'Assistant App',
+          type: AppTypeEnum.assistant
+        }
+      ]
+    });
+
+    vi.mocked(authAppByTmbId).mockResolvedValue(undefined);
+
+    vi.mocked(getAppLatestVersion).mockResolvedValue({
+      nodes: [],
+      edges: [],
+      chatConfig: {}
+    });
+
+    const tools = await getMcpServerTools('test-key');
+
+    // Verify the query includes chatAgent and assistant in the type whitelist
+    const queryFilter = findSpy.mock.calls[0][0] as any;
+    expect(queryFilter.type.$in).toContain(AppTypeEnum.chatAgent);
+    expect(queryFilter.type.$in).toContain(AppTypeEnum.assistant);
+
+    // Both tools should be returned
+    expect(tools).toHaveLength(2);
+    expect(tools.map((tool) => tool.name)).toEqual(['chat-agent-tool', 'assistant-tool']);
+  });
 });
