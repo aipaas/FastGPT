@@ -62,6 +62,34 @@ export const mdTextFormat = (text: string) => {
   return text;
 };
 
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * 将文本中出现的、与本条消息沙箱文件( sandbox_get_file_url )匹配的文件名替换为可点击下载链接。
+ * 跳过代码块、行内代码、已有链接/图片语法;长文件名优先,避免短名命中长名一部分。
+ */
+export const linkifyFileMentions = (text: string, fileLinkMap?: Map<string, string>): string => {
+  if (!fileLinkMap || fileLinkMap.size === 0 || !text) return text;
+
+  const entries = [...fileLinkMap.entries()].sort((a, b) => b[0].length - a[0].length);
+
+  for (const [filename, url] of entries) {
+    if (!filename.trim()) continue;
+    const re = new RegExp(
+      '(```[\\s\\S]*?```|`[^`\\n]*`|\\[[^\\]]*\\]\\([^)]*\\)|!\\[[^\\]]*\\]\\([^)]*\\)' +
+        '|https?:\\/\\/[^\\s"\'<>“‘”’，。！？；：、\\[\\]()]*|www\\.[^\\s"\'<>“‘”’，。！？；：、\\[\\]()]*)' +
+        `|((?<=^|[^\\w.\\\\-])((?:[\\w.\\/-]*\\/)?${escapeRegExp(filename)})(?![.\\w-]))`,
+      'g'
+    );
+    text = text.replace(re, (full, skipRegion, token) => {
+      if (skipRegion) return full;
+      return `[${token}](<${url}>)`;
+    });
+  }
+
+  return text;
+};
+
 /**
  * 将 Markdown 图片语法转换为 HTML img 标签
  * 修复图片在 HTML 块（如 <table>、<div>）内无法渲染的问题：

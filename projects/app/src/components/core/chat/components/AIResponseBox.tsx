@@ -43,8 +43,10 @@ import { ChatRecordContext } from '@/web/core/chat/context/chatRecordContext';
 import Icon from '@fastgpt/web/components/common/Icon';
 import { ChatRoleEnum } from '@fastgpt/global/core/chat/constants';
 import type { CiteSourceInfo } from '@/components/Markdown/A';
-import { SANDBOX_GET_FILE_URL_TOOL_NAME } from '@fastgpt/global/core/ai/sandbox/constants';
-import SandboxFilesPreview, { type SandboxFileItem } from './SandboxFilesPreview';
+import SandboxFilesPreview, {
+  type SandboxFileItem,
+  parseSandboxFilesFromTool
+} from './SandboxFilesPreview';
 
 const accordionButtonStyle = {
   w: 'auto',
@@ -177,7 +179,8 @@ const RenderText = React.memo(function RenderText({
   onOpenCiteModal,
   hideCiteIcon,
   isDisabled,
-  citeSourceMap
+  citeSourceMap,
+  fileLinkMap
 }: {
   showAnimation: boolean;
   hideCursor?: boolean;
@@ -187,6 +190,7 @@ const RenderText = React.memo(function RenderText({
   hideCiteIcon?: boolean;
   isDisabled?: boolean;
   citeSourceMap?: Map<string, CiteSourceInfo>;
+  fileLinkMap?: Map<string, string>;
 }) {
   const appId = useContextSelector(WorkflowRuntimeContext, (v) => v.appId);
   const chatId = useContextSelector(WorkflowRuntimeContext, (v) => v.chatId);
@@ -221,6 +225,7 @@ const RenderText = React.memo(function RenderText({
       citeSourceMap={citeSourceMap}
       chatType={chatType}
       isShowFullText={isShowFullText}
+      fileLinkMap={fileLinkMap}
       data-testid="core-chat-components-airesponse-box-markdown-2"
     />
   );
@@ -244,24 +249,9 @@ const RenderTool = React.memo(
     }, []);
     const params = useMemo(() => formatJson(tool.params), [formatJson, tool.params]);
     const response = useMemo(() => formatJson(tool.response || ''), [formatJson, tool.response]);
-    const sandboxFiles = useMemo<SandboxFileItem[] | null>(() => {
-      if (tool.functionName !== SANDBOX_GET_FILE_URL_TOOL_NAME || !tool.response) return null;
-      try {
-        const parsed = JSON.parse(tool.response);
-        if (
-          Array.isArray(parsed) &&
-          parsed.length > 0 &&
-          parsed.every(
-            (f) => f && typeof f.fileUrl === 'string' && typeof f.filename === 'string' && f.fileUrl
-          )
-        ) {
-          return parsed as SandboxFileItem[];
-        }
-      } catch (error) {
-        console.warn('Failed to parse sandbox file response', error);
-      }
-      return null;
-    }, [tool.functionName, tool.response]);
+    const sandboxFiles = useMemo<SandboxFileItem[]>(() => {
+      return parseSandboxFilesFromTool(tool);
+    }, [tool]);
 
     return (
       <Accordion allowToggle data-testid="core-chat-components-airesponse-box-accordion-2">
@@ -327,7 +317,7 @@ ${params}`}
                 />
               </Box>
             )}
-            {sandboxFiles ? (
+            {sandboxFiles.length > 0 ? (
               <SandboxFilesPreview
                 files={sandboxFiles}
                 data-testid="core-chat-components-airesponse-box-sandboxfilespreview-box-"
@@ -739,7 +729,8 @@ const AIResponseBox = ({
   hideCursor,
   durationSeconds,
   citeSourceMap,
-  reasoningDefaultExpanded
+  reasoningDefaultExpanded,
+  fileLinkMap
 }: {
   chatItemDataId: string;
   value: AIChatItemValueItemType;
@@ -752,6 +743,7 @@ const AIResponseBox = ({
   durationSeconds?: number;
   citeSourceMap?: Map<string, CiteSourceInfo>;
   reasoningDefaultExpanded?: boolean;
+  fileLinkMap?: Map<string, string>;
 }) => {
   const showRunningStatus = useContextSelector(ChatItemContext, (v) => v.showRunningStatus);
   const showSkillReferences = useContextSelector(ChatItemContext, (v) => v.showSkillReferences);
@@ -770,6 +762,7 @@ const AIResponseBox = ({
         hideCiteIcon={hideCiteIcon}
         isDisabled={disableStreamingInteraction}
         citeSourceMap={citeSourceMap}
+        fileLinkMap={fileLinkMap}
         data-testid="core-chat-components-airesponse-box-rendertext-el-1"
       />
     );
