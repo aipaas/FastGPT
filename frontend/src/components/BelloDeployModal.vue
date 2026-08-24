@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { useTableStore } from '../stores/table'
 import { pingIP } from '../api/deploy'
 import type { LogEvent, BelloDeployForm } from '../types'
+import ProbeIcon from './ProbeIcon.vue'
 
 const props = defineProps<{
   show: boolean
@@ -27,7 +28,6 @@ const canStart = computed(() =>
   props.deployForm.hciId &&
   props.deployForm.targetIp &&
   props.deployForm.vmaUrl &&
-  props.deployForm.belloCode &&
   props.deployForm.cpu > 0 &&
   props.deployForm.memory > 0
 )
@@ -57,7 +57,7 @@ async function handlePing() {
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show" @click.self="emit('close')">
+  <div class="modal-overlay" v-if="show">
     <div class="modal" style="width: 560px">
       <h3>FastGPT 部署</h3>
       <template v-if="!deploying">
@@ -72,8 +72,9 @@ async function handlePing() {
           <label>目标 FastGPT IP <span style="color:var(--danger)">*</span></label>
           <div class="input-with-btn">
             <input v-model="deployForm.targetIp" placeholder="如 10.103.66.126">
-            <button class="btn btn-sm btn-outline" @click="handlePing" :disabled="pinging || !deployForm.targetIp.trim()">
-              {{ pinging ? '探测中...' : '探测' }}
+            <button class="btn btn-sm btn-outline btn-probe-ip" @click="handlePing" :disabled="pinging || !deployForm.targetIp.trim()" title="探测IP">
+              <span v-if="pinging" class="probe-spin">⟳</span>
+              <ProbeIcon v-else :size="15" />
             </button>
           </div>
           <div v-if="pingResult !== null" class="ping-result" :class="pingResult ? 'ping-occupied' : 'ping-available'">
@@ -97,10 +98,6 @@ async function handlePing() {
           <label>VMA 制品链接 <span style="color:var(--danger)">*</span></label>
           <input v-model="deployForm.vmaUrl" placeholder="http://.../*.vma">
         </div>
-        <div class="form-group">
-          <label>Bello 访问令牌 <span style="color:var(--danger)">*</span></label>
-          <input v-model="deployForm.belloCode" placeholder="在 Bello 平台获取访问令牌">
-        </div>
         <div class="modal-actions">
           <button class="btn btn-outline" @click="emit('close')">取消</button>
           <button class="btn btn-primary" @click="emit('start')" :disabled="!canStart">开始部署</button>
@@ -113,7 +110,7 @@ async function handlePing() {
           </div>
         </div>
         <div class="modal-actions">
-          <button class="btn btn-outline" @click="emit('close')" :disabled="!deployDone">关闭</button>
+          <button class="btn btn-outline" @click="emit('close')">关闭</button>
         </div>
       </template>
     </div>
@@ -121,6 +118,19 @@ async function handlePing() {
 </template>
 
 <style scoped>
+.btn-probe-ip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+}
+.probe-spin {
+  display: inline-block;
+  animation: spin 0.8s linear infinite;
+  font-size: 14px;
+  line-height: 1;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 .input-with-btn {
   display: flex;
   gap: 8px;

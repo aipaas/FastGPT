@@ -3,13 +3,15 @@ export interface ColumnDef {
   label: string
   nowrap?: boolean
   required?: boolean
-  type?: 'fk_bare_metal' | 'fk_hci'
+  type?: 'fk_bare_metal' | 'fk_hci' | 'fk_fastgpt_env' | 'cron_time' | 'branch_select'
   options?: string[]
   link?: string
   autoFill?: 'creator' | 'maintainer'
+  hideInCreate?: boolean  // 新增时不显示
+  hideInEdit?: boolean    // 编辑时不显示
 }
 
-export type TableName = 'bare_metals' | 'models' | 'hci' | 'fastgpt_envs' | 'databases'
+export type TableName = 'bare_metals' | 'models' | 'hci' | 'fastgpt_envs' | 'databases' | 'mock_models'
 export type TabKey = TableName | 'desktops' | 'providers'
 
 export interface TabItem {
@@ -128,7 +130,14 @@ export interface BelloDeployForm {
   cpu: number
   memory: number
   vmaUrl: string
-  belloCode: string
+}
+
+export interface AutoUpdateForm {
+  host: string
+  branch: string
+  port?: string
+  user?: string
+  password?: string
 }
 
 export interface MonitorDeployForm {

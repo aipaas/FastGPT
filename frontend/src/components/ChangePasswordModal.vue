@@ -49,7 +49,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show" @click.self="close">
+  <div class="modal-overlay" v-if="show">
     <div class="modal" style="max-width: 380px">
       <h3>修改密码</h3>
       <div class="form-group">

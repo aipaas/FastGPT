@@ -3,7 +3,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { useAuthStore } from './stores/auth'
 import { useThemeStore } from './stores/theme'
 import { useTableStore } from './stores/table'
-import { startDeploy as apiStartDeploy, startBelloDeploy as apiStartBelloDeploy } from './api/deploy'
+import { startDeploy as apiStartDeploy, startBelloDeploy as apiStartBelloDeploy, startAutoUpdate as apiStartAutoUpdate } from './api/deploy'
 import type { LogEvent, TodoItem, BelloDeployForm } from './types'
 import AppHeader from './components/AppHeader.vue'
 import ToolsPanel from './components/ToolsPanel.vue'
@@ -20,6 +20,9 @@ import BelloDeployModal from './components/BelloDeployModal.vue'
 import MonitorDeployModal from './components/MonitorDeployModal.vue'
 import TodoModal from './components/TodoModal.vue'
 import ChangePasswordModal from './components/ChangePasswordModal.vue'
+import ModelConfigModal from './components/ModelConfigModal.vue'
+import ScheduledTasksModal from './components/ScheduledTasksModal.vue'
+import MockLLMModal from './components/MockLLMModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -33,6 +36,9 @@ const showDeploy = ref(false)
 const showBelloDeploy = ref(false)
 const showMonitorDeploy = ref(false)
 const showChangePassword = ref(false)
+const showModelConfig = ref(false)
+const showMockLLM = ref(false)
+const showScheduledTasks = ref(false)
 const editingId = ref<number | null>(null)
 const form = reactive<Record<string, any>>({})
 
@@ -48,17 +54,26 @@ const deployForm = reactive({
   password: 'adminsangfornetwork',
 })
 
+// Auto update form (for DeployModal auto mode)
+const autoUpdateForm = reactive({
+  host: '',
+  branch: 'aipaas-develop-1.3.0',
+  port: '22345',
+  user: 'root',
+  password: 'adminsangfornetwork',
+})
+
 // Bello deploy state
 const belloDeploying = ref(false)
 const belloDeployDone = ref(false)
 const belloDeployLogs = ref<LogEvent[]>([])
+const belloDeployAbortController = ref<AbortController | null>(null)
 const belloDeployForm = reactive<BelloDeployForm>({
   hciId: null,
   targetIp: '',
   cpu: 12,
   memory: 24,
   vmaUrl: '',
-  belloCode: '',
 })
 
 // Todo state
@@ -142,6 +157,23 @@ async function handleStartDeploy() {
   }
 }
 
+async function handleStartAutoUpdate() {
+  // 从 DeployModal 获取自动更新表单数据
+  deploying.value = true
+  deployDone.value = false
+  deployLogs.value = [{ level: 'INFO', message: '正在启动自动更新...' }]
+  try {
+    await apiStartAutoUpdate(
+      autoUpdateForm,
+      (event) => { deployLogs.value.push(event) },
+      () => { deployDone.value = true },
+    )
+  } catch {
+    deployLogs.value.push({ level: 'ERROR', message: '网络错误，无法连接服务器' })
+    deployDone.value = true
+  }
+}
+
 // Bello deploy actions
 function openBelloDeploy() {
   if (!auth.loggedIn) { alert('请先登录'); return }
@@ -153,29 +185,38 @@ function openBelloDeploy() {
   belloDeployForm.cpu = 12
   belloDeployForm.memory = 24
   belloDeployForm.vmaUrl = ''
-  belloDeployForm.belloCode = ''
   table.loadOptions()
   showBelloDeploy.value = true
 }
 
 function closeBelloDeploy() {
-  if (belloDeploying.value && !belloDeployDone.value) return
+  if (belloDeploying.value && !belloDeployDone.value) {
+    alert('部署正在进行中，请前往 HCI 控制台手动删除已创建的虚拟机。')
+    belloDeployAbortController.value?.abort()
+  }
   showBelloDeploy.value = false
 }
 
 async function handleStartBelloDeploy() {
   belloDeploying.value = true
   belloDeployDone.value = false
-  belloDeployLogs.value = [{ level: 'INFO', message: '正在启动 Bello 部署...' }]
+  belloDeployLogs.value = [{ level: 'INFO', message: '正在启动部署...' }]
+  belloDeployAbortController.value = new AbortController()
   try {
     await apiStartBelloDeploy(
       belloDeployForm,
       (event) => { belloDeployLogs.value.push(event) },
       () => { belloDeployDone.value = true },
+      () => {
+        table.switchTab('fastgpt_envs')
+      },
+      belloDeployAbortController.value.signal,
     )
   } catch (e: any) {
-    const errMsg = e?.message || e?.toString() || '网络错误，无法连接服务器'
-    belloDeployLogs.value.push({ level: 'ERROR', message: `错误: ${errMsg}` })
+    if (e?.name !== 'AbortError') {
+      const errMsg = e?.message || e?.toString() || '网络错误，无法连接服务器'
+      belloDeployLogs.value.push({ level: 'ERROR', message: `错误: ${errMsg}` })
+    }
     belloDeployDone.value = true
   }
 }
@@ -200,7 +241,31 @@ onMounted(() => {
     @show-change-password="showChangePassword = true"
   />
 
-  <ToolsPanel @open-deploy="openDeploy" @open-bello-deploy="openBelloDeploy" @open-monitor-deploy="openMonitorDeploy" />
+  <ToolsPanel
+    @open-deploy="openDeploy"
+    @open-bello-deploy="openBelloDeploy"
+    @open-monitor-deploy="openMonitorDeploy"
+    @open-model-config="showModelConfig = true"
+    @open-scheduled-tasks="showScheduledTasks = true"
+    @open-mock-llm="showMockLLM = true"
+  />
+
+  <section class="tools-panel">
+    <h2 class="tools-title">环境测试</h2>
+    <div class="tools-grid">
+      <button class="tool-card" disabled title="解析测试（开发中）">
+        <span class="tool-icon">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <circle cx="11" cy="15" r="2.5"/>
+            <path d="M13 17l2.5 2.5"/>
+          </svg>
+        </span>
+        <span class="tool-label">解析测试</span>
+      </button>
+    </div>
+  </section>
 
   <section class="tools-panel">
     <h2 class="tools-title">环境信息</h2>
@@ -233,7 +298,9 @@ onMounted(() => {
     :deploy-done="deployDone"
     :deploy-logs="deployLogs"
     :deploy-form="deployForm"
+    :auto-form="autoUpdateForm"
     @start="handleStartDeploy"
+    @start-auto="handleStartAutoUpdate"
     @close="closeDeploy"
   />
 
@@ -260,4 +327,10 @@ onMounted(() => {
   />
 
   <ChangePasswordModal v-model:show="showChangePassword" />
+
+  <ModelConfigModal v-model:show="showModelConfig" />
+
+  <ScheduledTasksModal v-model:show="showScheduledTasks" />
+
+  <MockLLMModal v-model:show="showMockLLM" />
 </template>

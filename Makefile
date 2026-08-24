@@ -2,7 +2,7 @@
 
 # Development
 dev-backend:
-	cd backend && ../backend/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 21554 --reload
+	backend/venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 21554 --reload
 
 dev-frontend:
 	cd frontend && npm run dev

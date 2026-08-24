@@ -3,14 +3,18 @@
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
 当前版本：**v0.3.0**
+当前版本：**v0.2.4.10**
 
 ## 功能特性
 
 - **资源管理**：裸金属服务器、AI 模型、HCI 环境、FastGPT 环境、数据库的增删改查
+- **模型探测**：模型表每行可一键探测 OpenAI 兼容接口可达性（embedding/rerank/p2t/LLM）
+- **FastGPT 模型配置**：自动将 embedding/rerank/p2t/LLM 模型配置到指定 FastGPT 环境
 - **权限控制**：3 级角色（root / admin / user），基于 JWT 的认证体系
-- **一键部署**：通过 SSH 远程部署 FastGPT，支持 Bello 平台部署，SSE 实时日志输出
+- **一键部署**：直接调用 HCI REST API 全流程部署 FastGPT 环境虚拟机，SSE 实时日志输出
 - **IP 探活**：部署前验证目标主机可达性
 - **远程桌面**：webtop 桌面容器管理（创建/启停/删除/执行命令/SSH 密钥导入），支持多提供方（本地 docker / SSH 远程主机），创建桌面时选择提供方
+- **定时自动更新**：配置定时任务，每天自动查询 Bello 获取最新构建包并更新指定 FastGPT 环境
 
 ## 技术栈
 
@@ -30,21 +34,24 @@ AI_Builder_ENV/
 │   ├── app/
 │   │   ├── main.py          # FastAPI 入口
 │   │   ├── auth.py          # JWT 认证
-│   │   ├── models.py        # ORM 模型（6 张表）
+│   │   ├── models.py        # ORM 模型（7 张表）
 │   │   ├── schemas.py       # Pydantic 数据模型
 │   │   ├── database.py      # 数据库连接与初始化
 │   │   └── routers/
 │   │       ├── auth.py      # 认证路由
 │   │       ├── crud.py      # CRUD 路由
-│   │       └── deploy.py    # 部署路由（SSE）
+│   │       ├── deploy.py    # 部署路由（SSE）
+│   │       ├── model_config.py  # 模型探测与配置路由
+│   │       └── auto_update.py  # 定时自动更新路由
 │   └── tools/
-│       ├── fastgpt_deploy.py          # FastGPT SSH 部署工具
-│       └── fastgpt_bello_deploy.py    # Bello 平台部署工具
+│       ├── fastgpt_deploy.py          # FastGPT SSH 更新工具
+│       ├── fastgpt_bello_deploy.py    # HCI 环境部署工具（直调 HCI API）
+│       └── scheduler.py               # 定时任务调度器
 ├── frontend/
 │   └── src/
-│       ├── api/             # axios 封装（auth/crud/deploy）
+│       ├── api/             # axios 封装（auth/crud/deploy/model_config）
 │       ├── stores/          # Pinia 状态（auth/table/theme）
-│       ├── components/      # Vue 组件（13 个）
+│       ├── components/      # Vue 组件
 │       └── types/           # TypeScript 类型定义
 ├── data/                    # SQLite 数据库文件
 ├── changelogs/              # 详细版本记录
@@ -171,8 +178,13 @@ make dev-frontend  # http://localhost:5173（代理到 21554）
 | 认证 | `POST /api/auth/change-password` | 修改密码 |
 | CRUD | `GET/POST /api/<table>` | 查询列表 / 新增记录 |
 | CRUD | `PUT/DELETE /api/<table>/<id>` | 编辑 / 删除记录 |
-| 部署 | `POST /api/fastgpt-deploy` | FastGPT 部署（SSE 流） |
-| 部署 | `POST /api/fastgpt-bello-deploy` | Bello 平台部署（SSE 流） |
+| 部署 | `POST /api/fastgpt-deploy` | FastGPT 更新（SSH，SSE 流） |
+| 部署 | `POST /api/fastgpt-bello-deploy` | HCI 环境部署（SSE 流） |
+| 模型 | `POST /api/model-probe` | 模型接口探测（curl） |
+| 模型 | `POST /api/fastgpt-model-config` | 将模型配置到 FastGPT 环境 |
+| 自动更新 | `POST /api/fastgpt_auto_update_configs/{id}/toggle` | 启用/禁用定时任务 |
+| 自动更新 | `POST /api/fastgpt_auto_update_configs/{id}/run-now` | 手动触发立即更新 |
+| 自动更新 | `GET /api/fastgpt_auto_update_configs/jobs` | 查询调度器任务列表 |
 | 工具 | `GET /api/ping/<ip>` | IP 探活检测 |
 | 提供方 | `GET/POST /api/desktop-providers` | 提供方列表 / 新建（admin） |
 | 提供方 | `PUT/DELETE /api/desktop-providers/<id>` | 编辑 / 删除（admin） |
@@ -188,6 +200,9 @@ make dev-frontend  # http://localhost:5173（代理到 21554）
 | 桌面 | `GET/POST /api/desktops/<id>/ssh-keys` | SSH 密钥列表 / 导入 |
 
 数据表：`bare_metals` / `models` / `hci` / `fastgpt_envs` / `databases` / `users` / `desktop_providers` / `desktops`
+| 工具 | `GET /api/models/options` | 模型列表（按类型分组） |
+
+数据表：`bare_metals` / `models` / `hci` / `fastgpt_envs` / `databases` / `users` / `fastgpt_auto_update_configs`
 
 ## 权限说明
 
@@ -203,8 +218,22 @@ make dev-frontend  # http://localhost:5173（代理到 21554）
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
-| [0.2.2.1](changelogs/v0.2.2.1.md) | 2026-03-31 | HCI 链接超链接 + 样式优化 + Bello 部署优化 |
-| [0.2.2](changelogs/v0.2.2.md) | 2026-03-31 | FastGPT Bello 部署 + 用户列表更新 |
+| [0.2.4.10](changelogs/v0.2.4.10.md) | 2026-04-29 | FastGPT定时自动更新：每天自动查询Bello获取最新构建包并更新指定环境 |
+| [0.2.4.9](changelogs/v0.2.4.9.md) | 2026-04-28 | VMA下载目录从内存改为磁盘 + 部署后自动清理残留文件 |
+| [0.2.4.8](changelogs/v0.2.4.8.md) | 2026-04-20 | FastGPT模型配置工具：下拉选项中备注模型创建人 |
+| [0.2.4.7](changelogs/v0.2.4.7.md) | 2026-04-09 | FastGPT更新工具修复：HTTP下载镜像tar后自动import到containerd，导入失败阻断helm upgrade |
+| [0.2.4.6](changelogs/v0.2.4.6.md) | 2026-04-08 | 初始化进程稳定性修复：setsid隔离 + k8s就绪检测 + 镜像导入等待后自动重试 |
+| [0.2.4.5](changelogs/v0.2.4.5.md) | 2026-04-08 | 等待倒计时动态显示 + 分组等待120s + 去掉初始化日志 + 部署成功自动写入环境信息表 |
+| [0.2.4.4](changelogs/v0.2.4.4.md) | 2026-04-07 | 等待时间300s + 初始化后执行ssh-acl.sh及清理Completed Pod + 关闭弹窗不再询问直接提示手动删VM |
+| [0.2.4.3](changelogs/v0.2.4.3.md) | 2026-04-07 | MongoDB镜像预拉取 + SSH可达后60s等待 + 还原nohup命令 + 部署中断清理VM + 弹窗支持中途关闭 |
+| [0.2.4.2](changelogs/v0.2.4.2.md) | 2026-04-07 | FastGPT表维护人筛选 + Bello部署成功后自动写入并刷新环境信息表 |
+| [0.2.4.1](changelogs/v0.2.4.1.md) | 2026-04-03 | 部署流程优化：磁盘规格调整、初始化改nohup后台+tail实时日志、CRD修复 |
+| [0.2.4](changelogs/v0.2.4.md) | 2026-04-03 | 环境部署重构：移除Bello依赖，直接调HCI API，新增网关/子网掩码字段 |
+| [0.2.3.1](changelogs/v0.2.3.1.md) | 2026-04-02 | 模型配置 Token 鉴权修复 + 后端重构 |
+| [0.2.3](changelogs/v0.2.3.md) | 2026-04-02 | 模型探测 + FastGPT 模型配置 + 弹窗关闭行为优化 |
+| [0.2.2.4](changelogs/v0.2.2.4.md) | 2026-04-01 | 工具图标替换 + 图标尺寸统一 |
+| [0.2.2.1](changelogs/v0.2.2.1.md) | 2026-03-31 | HCI 链接超链接 + 样式优化 + 部署优化 |
+| [0.2.2](changelogs/v0.2.2.md) | 2026-03-31 | FastGPT 环境部署 + 用户列表更新 |
 | [0.2.1](changelogs/v0.2.1.md) | 2026-03-31 | 用户权限系统 + 字段调整 |
 | [0.2.0](changelogs/v0.2.0.md) | 2026-03-31 | 架构重构：前后端分离 |
 

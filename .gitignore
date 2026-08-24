@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# SQLite WAL 模式临时文件
+*.db-shm
+*.db-wal
+
+# 环境变量（含敏感信息）
+.env
+
+# 前端构建产物
+frontend/dist/
+frontend/node_modules/
+
+# 编辑器
+.DS_Store
+*.swp

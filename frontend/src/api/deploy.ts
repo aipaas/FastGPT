@@ -1,4 +1,4 @@
-import type { DeployForm, BelloDeployForm, LogEvent, MonitorDeployForm, MonitorUrls } from '../types'
+import type { DeployForm, BelloDeployForm, AutoUpdateForm, LogEvent, MonitorDeployForm, MonitorUrls } from '../types'
 import client from './client'
 
 export async function startDeploy(
@@ -50,37 +50,26 @@ export async function startDeploy(
   }
 }
 
-export async function pingIP(ip: string): Promise<{ reachable: boolean }> {
-  const resp = await client.get(`/ping/${encodeURIComponent(ip)}`)
-  return resp.data
-}
-
-export async function startBelloDeploy(
-  form: BelloDeployForm,
+export async function startAutoUpdate(
+  form: AutoUpdateForm,
   onLog: (event: LogEvent) => void,
   onDone: () => void,
 ) {
   const token = localStorage.getItem('token')
-  const response = await fetch('/api/fastgpt-bello-deploy', {
+  const response = await fetch('/api/fastgpt-auto-update', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({
-      hci_id: form.hciId,
-      target_ip: form.targetIp,
-      cpu: form.cpu,
-      memory: form.memory,
-      vma_url: form.vmaUrl,
-      bello_code: form.belloCode,
+      host: form.host,
+      branch: form.branch || 'aipaas-develop-1.3.0',
+      port: form.port || '22345',
+      user: form.user || 'root',
+      password: form.password || 'adminsangfornetwork',
     }),
   })
-
-  if (!response.ok) {
-    const text = await response.text()
-    throw new Error(`HTTP ${response.status}: ${text}`)
-  }
 
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
@@ -166,6 +155,69 @@ export async function startMonitorDeploy(
           }
           if (data.level === 'END') {
             finish()
+          }
+        } catch { /* ignore parse errors */ }
+      }
+    }
+  }
+}
+
+export async function pingIP(ip: string): Promise<{ reachable: boolean }> {
+  const resp = await client.get(`/ping/${encodeURIComponent(ip)}`)
+  return resp.data
+}
+
+export async function startBelloDeploy(
+  form: BelloDeployForm,
+  onLog: (event: LogEvent) => void,
+  onDone: () => void,
+  onSuccess?: () => void,
+  signal?: AbortSignal,
+) {
+  const token = localStorage.getItem('token')
+  const response = await fetch('/api/fastgpt-bello-deploy', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      hci_id: form.hciId,
+      target_ip: form.targetIp,
+      cpu: form.cpu,
+      memory: form.memory,
+      vma_url: form.vmaUrl,
+    }),
+    signal,
+  })
+
+  if (!response.ok) {
+    const text = await response.text()
+    throw new Error(`HTTP ${response.status}: ${text}`)
+  }
+
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) {
+      onDone()
+      break
+    }
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop()!
+    for (const part of parts) {
+      const match = part.match(/^data:\s*(.+)$/m)
+      if (match) {
+        try {
+          const data: LogEvent = JSON.parse(match[1])
+          onLog(data)
+          if (data.level === 'END') {
+            if (data.code === 0) onSuccess?.()
+            onDone()
           }
         } catch { /* ignore parse errors */ }
       }

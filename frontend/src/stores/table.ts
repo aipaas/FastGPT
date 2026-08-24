@@ -27,6 +27,8 @@ const columnsMap: Record<TabKey, ColumnDef[]> = {
     { key: 'architecture', label: '架构', options: ['x86', 'c86', 'arm', 'vmware'] },
     { key: 'hci_username', label: 'HCI用户名', required: true },
     { key: 'hci_key', label: '登录Key', required: true },
+    { key: 'gateway', label: '网关' },
+    { key: 'netmask', label: '子网掩码' },
     { key: 'maintainer', label: '维护人', autoFill: 'maintainer' },
     { key: 'restriction', label: '限制' },
     { key: 'remark', label: '备注' },
@@ -50,12 +52,20 @@ const columnsMap: Record<TabKey, ColumnDef[]> = {
   ],
   desktops: [],  // 桌面 tab 使用专用 DesktopsPanel，不走通用 CRUD
   providers: [],  // 提供方 tab 使用专用 ProvidersPanel，不走通用 CRUD
+  mock_models: [
+    { key: 'name', label: '名称', required: true },
+    { key: 'host', label: 'IP 地址' },
+    { key: 'port', label: '端口' },
+    { key: 'description', label: '备注' },
+    { key: 'creator', label: '创建人', autoFill: 'creator' },
+  ],
 }
 
 export const useTableStore = defineStore('table', () => {
   const activeTab = ref<TabKey>('bare_metals')
   const rows = ref<Record<string, any>[]>([])
   const modelTypeFilter = ref('')
+  const fastgptMaintainerFilter = ref('')
   const currentPage = ref(1)
   const pageSize = 5
 
@@ -68,14 +78,23 @@ export const useTableStore = defineStore('table', () => {
   const currentTabLabel = computed(() => {
     const labels: Record<string, string> = {
       bare_metals: '裸金属', models: '模型', hci: 'HCI',
-      fastgpt_envs: 'FastGPT', databases: '数据库', desktops: '桌面', providers: '提供方',
+      fastgpt_envs: 'FastGPT', databases: '数据库', mock_models: 'Mock模型', desktops: '桌面', providers: '提供方',
     }
     return labels[activeTab.value] || ''
+  })
+
+  const fastgptMaintainers = computed(() => {
+    if (activeTab.value !== 'fastgpt_envs') return []
+    const set = new Set(rows.value.map((r) => r.maintainer).filter(Boolean))
+    return Array.from(set) as string[]
   })
 
   const filteredRows = computed(() => {
     if (activeTab.value === 'models' && modelTypeFilter.value) {
       return rows.value.filter((r) => r.model_type === modelTypeFilter.value)
+    }
+    if (activeTab.value === 'fastgpt_envs' && fastgptMaintainerFilter.value) {
+      return rows.value.filter((r) => r.maintainer === fastgptMaintainerFilter.value)
     }
     return rows.value
   })
@@ -86,7 +105,7 @@ export const useTableStore = defineStore('table', () => {
     return filteredRows.value.slice(start, start + pageSize)
   })
 
-  watch([activeTab, modelTypeFilter], () => { currentPage.value = 1 })
+  watch([activeTab, modelTypeFilter, fastgptMaintainerFilter], () => { currentPage.value = 1 })
 
   async function fetchRows() {
     if (activeTab.value === 'desktops') return
@@ -109,6 +128,7 @@ export const useTableStore = defineStore('table', () => {
   function switchTab(key: TabKey) {
     activeTab.value = key
     modelTypeFilter.value = ''
+    fastgptMaintainerFilter.value = ''
     if (key !== 'desktops' && key !== 'providers') {
       fetchRows()
       loadOptions()
@@ -148,7 +168,9 @@ export const useTableStore = defineStore('table', () => {
 
   async function removeRow(id: number) {
     if (!confirm('确认删除此条记录？')) return
+
     await apiDeleteRow(activeTab.value, id)
+
     await fetchRows()
     await loadOptions()
   }
@@ -166,9 +188,10 @@ export const useTableStore = defineStore('table', () => {
   }
 
   return {
-    activeTab, rows, modelTypeFilter, currentPage, pageSize,
+    activeTab, rows, modelTypeFilter, fastgptMaintainerFilter, currentPage, pageSize,
     bareMetalOptions, hciOptions, fastgptEnvOptions,
     currentColumns, currentTabLabel, filteredRows, totalPages, pagedRows,
+    fastgptMaintainers,
     fetchRows, loadOptions, switchTab, saveForm, removeRow,
     getBareMetalLabel, getHciLabel, columnsMap,
   }

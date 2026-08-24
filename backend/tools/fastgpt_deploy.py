@@ -27,7 +27,6 @@ BELLO_TOKEN = "65a0652b78fd3e8605556deb1710320e"
 
 UPGRADE_CHARTS = ["fastgpt-chart", "fastgpt-sso", "sft-bridge"]
 
-
 BELLO_USER_ID = "w66334"
 
 
@@ -43,28 +42,8 @@ def get_bello_token() -> str:
         raise Exception(f"获取 bello token 失败: {resp_json}")
 
 
-def fetch_artifacts_from_bello(bello_url: str) -> List[Tuple[str, str]]:
-    """从 Bello API 动态获取制品列表"""
-    token = get_bello_token()
-
-    match = re.search(r'detail/(\d+)', bello_url)
-    if not match:
-        raise Exception("无法从 URL 中提取构建 ID")
-    build_id = match.group(1)
-
-    api_url = f"http://bello.sangfor.com/build/v1/canning/scheduler/build/item/{build_id}"
-    headers = {"Content-Type": "application/json", "authorization": token}
-    resp = requests.get(api_url, headers=headers, verify=False, timeout=30)
-
-    content_type = resp.headers.get('Content-Type', '')
-    if 'application/json' not in content_type and 'text/json' not in content_type:
-        raise Exception(f"Bello API 返回非 JSON 数据，Content-Type: {content_type}")
-
-    resp_json = resp.json()
-    packages = resp_json.get("data", {}).get("packages", [])
-    if not packages:
-        raise Exception("构建信息中无制品数据")
-
+def parse_packages(packages: list) -> List[Tuple[str, str]]:
+    """解析 packages 列表，去除 name 中的大小信息（如 ' 646.54MB'）"""
     artifacts = []
     for pkg in packages:
         name = pkg.get("name", "")
@@ -72,6 +51,76 @@ def fetch_artifacts_from_bello(bello_url: str) -> List[Tuple[str, str]]:
         clean_name = name.rsplit(' ', 1)[0] if ' ' in name else name
         if clean_name and url:
             artifacts.append((clean_name, url))
+    return artifacts
+
+
+def fetch_requires_artifacts(build_id: str, headers: dict) -> List[Tuple[str, str]]:
+    """从 /requires 接口获取依赖构建的所有制品（包含镜像）"""
+    artifacts = []
+    start = 0
+    limit = 50
+
+    while True:
+        url = (f"http://bello.sangfor.com/build/v1/canning/scheduler/build/item"
+               f"/{build_id}/requires?start={start}&limit={limit}&project_name=&dependee=")
+        resp = requests.get(url, headers=headers, verify=False, timeout=30)
+        resp_json = resp.json()
+
+        data = resp_json.get("data", []) or []
+        total = resp_json.get("total", 0)
+
+        for build_item in data:
+            for art in parse_packages(build_item.get("packages", [])):
+                artifacts.append(art)
+
+        start += limit
+        if start >= total:
+            break
+
+    return artifacts
+
+
+def fetch_artifacts_from_bello(url_or_json: str) -> List[Tuple[str, str]]:
+    """从 bello 获取制品列表（主构建 + 依赖构建镜像）
+
+    支持两种方式：
+    1. 传入前端页面 URL 或 API URL
+    2. 传入前端获取到的 packages JSON 数据（字符串格式）
+    """
+    token = get_bello_token()
+    headers = {"Content-Type": "application/json", "authorization": token}
+
+    main_packages = []
+    build_id = None
+
+    if url_or_json.strip().startswith('['):
+        # 直接是 packages JSON 数据
+        main_packages = json.loads(url_or_json)
+    else:
+        api_url = url_or_json
+
+        # 检测前端页面 URL，提取 build id 并构造 API URL
+        match = re.search(r'detail/(\d+)', url_or_json)
+        if match:
+            build_id = match.group(1)
+            api_url = f"http://bello.sangfor.com/build/v1/canning/scheduler/build/item/{build_id}"
+
+        resp = requests.get(api_url, headers=headers, verify=False, timeout=30)
+
+        content_type = resp.headers.get('Content-Type', '')
+        if 'application/json' not in content_type and 'text/json' not in content_type:
+            raise Exception(f"Bello API 返回非 JSON 数据，Content-Type: {content_type}")
+
+        resp_json = resp.json()
+        main_packages = resp_json.get("data", {}).get("packages", [])
+
+    artifacts = parse_packages(main_packages)
+
+    # 从 /requires 获取依赖构建的镜像
+    if build_id:
+        requires_artifacts = fetch_requires_artifacts(build_id, headers)
+        artifacts.extend(requires_artifacts)
+
     return artifacts
 
 
@@ -104,28 +153,34 @@ def run_ssh_command(client: paramiko.SSHClient, command: str, timeout: int = 300
 
 def download_artifacts_gen(client: paramiko.SSHClient, artifacts: List[Tuple[str, str]]) -> Generator[dict, None, None]:
     download_dir = "/tmp/fastgpt-artifacts"
-    run_ssh_command(client, f"mkdir -p {download_dir}")
+    run_ssh_command(client, f"rm -rf {download_dir} && mkdir -p {download_dir}")
 
     yield {"level": "INFO", "message": "=" * 50}
     yield {"level": "INFO", "message": "开始下载制品"}
     yield {"level": "INFO", "message": "=" * 50}
 
     total = len(artifacts)
+    failed = []
     for i, (name, url) in enumerate(artifacts):
         yield {"level": "INFO", "message": f"[{i+1}/{total}] 处理: {name}"}
 
         if url.startswith('http://') or url.startswith('https://'):
             cmd = f"wget -q --show-progress -O {download_dir}/{name} '{url}' || curl -o {download_dir}/{name} '{url}'"
         else:
+            # 镜像，使用 ctr pull（不要加 http:// 前缀）
             cmd = f"ctr -n k8s.io image pull --plain-http {url}"
 
         yield {"level": "INFO", "message": f"执行: {cmd[:100]}..."}
-        exit_code, output, error = run_ssh_command(client, cmd, timeout=600)
+        exit_code, output, error = run_ssh_command(client, cmd, timeout=3600)
 
         if exit_code == 0:
             yield {"level": "INFO", "message": f"[{i+1}/{total}] 成功: {name}"}
         else:
             yield {"level": "ERROR", "message": f"[{i+1}/{total}] 失败: {name} - {error[:200]}"}
+            failed.append(name)
+
+    if failed:
+        raise RuntimeError(f"以下制品下载/拉取失败，中止升级以防止部署损坏: {', '.join(failed)}")
 
 
 def upgrade_charts_gen(client: paramiko.SSHClient) -> Generator[dict, None, None]:
@@ -189,13 +244,6 @@ def deploy_fastgpt(
     yield {"level": "INFO", "message": f"  目标服务器: {host}:{port}"}
     yield {"level": "INFO", "message": f"  SSH 用户: {user}"}
     yield {"level": "INFO", "message": f"  升级 Charts: {', '.join(UPGRADE_CHARTS)}"}
-
-    build_id = extract_build_id(bello_url)
-    if not build_id:
-        yield {"level": "ERROR", "message": "无法从 URL 中提取构建 ID"}
-        yield {"level": "END", "message": "部署失败", "code": 1}
-        return
-    yield {"level": "INFO", "message": f"构建 ID: {build_id}"}
 
     yield {"level": "INFO", "message": "正在从 Bello 获取制品列表..."}
     try:

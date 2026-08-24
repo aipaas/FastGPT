@@ -18,6 +18,19 @@ export const useAuthStore = defineStore('auth', () => {
     return row.creator === name.value || row.maintainer === name.value
   }
 
+  function canEditStyle(row: Record<string, any>): { disabled: boolean; title: string } {
+    if (!loggedIn.value) {
+      return { disabled: true, title: '请先登录' }
+    }
+    if (role.value === 'root' || role.value === 'admin') {
+      return { disabled: false, title: '' }
+    }
+    if (row.creator === name.value || row.maintainer === name.value) {
+      return { disabled: false, title: '' }
+    }
+    return { disabled: true, title: '无权编辑此记录' }
+  }
+
   async function checkAuth() {
     try {
       const data = await getAuthStatus()
@@ -68,5 +81,5 @@ export const useAuthStore = defineStore('auth', () => {
     role.value = ''
   }
 
-  return { loggedIn, loginError, username, name, role, isRoot, isAdmin, canEdit, checkAuth, login, logout }
+  return { loggedIn, loginError, username, name, role, isRoot, isAdmin, canEdit, canEditStyle, checkAuth, login, logout }
 })

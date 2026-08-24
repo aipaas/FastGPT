@@ -43,6 +43,20 @@ TABLE_CONFIG = {
         "fields": ["db_type", "db_version", "link", "login_info", "maintainer", "remark"],
         "owner_field": "maintainer",
     },
+    "fastgpt_auto_update_configs": {
+        "model": m.FastGPTAutoUpdateConfig,
+        "create_schema": s.FastGPTAutoUpdateConfigCreate,
+        "response_schema": s.FastGPTAutoUpdateConfigResponse,
+        "fields": ["env_ip", "enabled", "cron_hour", "cron_minute", "branch", "last_run_time", "last_run_status", "creator", "created_at", "remark"],
+        "owner_field": "creator",
+    },
+    "mock_models": {
+        "model": m.MockModel,
+        "create_schema": s.MockModelCreate,
+        "response_schema": s.MockModelResponse,
+        "fields": ["name", "host", "port", "description", "creator"],
+        "owner_field": "creator",
+    },
 }
 
 # ---- FK options endpoints (registered first to avoid path conflicts) ----
@@ -62,6 +76,30 @@ def hci_options(db: Session = Depends(get_db)):
 @router.get("/fastgpt_envs/options")
 def fastgpt_env_options(db: Session = Depends(get_db)):
     rows = db.query(m.FastGPTEnv.id, m.FastGPTEnv.env_ip).all()
+    return [{"id": r.id, "env_ip": r.env_ip} for r in rows]
+
+
+@router.get("/models/options")
+def model_options(db: Session = Depends(get_db)):
+    rows = db.query(m.Model).all()
+    result: dict = {}
+    for row in rows:
+        t = row.model_type or ''
+        if t not in result:
+            result[t] = []
+        result[t].append({
+            "id": row.id,
+            "model_name": row.model_name or '',
+            "api": row.api or '',
+            "key": row.key or '',
+            "creator": row.creator or '',
+        })
+    return result
+
+
+@router.get("/fastgpt_auto_update_configs/options")
+def fastgpt_auto_update_config_options(db: Session = Depends(get_db)):
+    rows = db.query(m.FastGPTAutoUpdateConfig.id, m.FastGPTAutoUpdateConfig.env_ip).all()
     return [{"id": r.id, "env_ip": r.env_ip} for r in rows]
 
 
@@ -142,11 +180,34 @@ def _make_update(table_name, config):
                 raise HTTPException(status_code=404, detail="记录不存在")
             if not _can_modify(user, row, owner_field):
                 raise HTTPException(status_code=403, detail="无权编辑此记录")
+
+            # 记录旧的调度信息（仅针对 fastgpt_auto_update_configs）
+            old_cron = None
+            if table_name == "fastgpt_auto_update_configs":
+                old_cron = (row.cron_hour, row.cron_minute, row.enabled)
+
             for key, val in body.model_dump().items():
                 # Non-root users cannot change the owner field
                 if key == owner_field and user["role"] != "root":
                     continue
                 setattr(row, key, val)
+
+            # 同步调度器（仅当触发时间或启用状态有变动时）
+            if table_name == "fastgpt_auto_update_configs":
+                new_cron = (row.cron_hour, row.cron_minute, row.enabled)
+                if old_cron != new_cron:
+                    from tools.scheduler import get_updater
+                    scheduler = get_updater()
+                    scheduler.remove_job(f"fastgpt_auto_update_{item_id}")
+                    if row.enabled:
+                        scheduler.add_job(
+                            job_id=f"fastgpt_auto_update_{item_id}",
+                            env_ip=row.env_ip,
+                            branch=row.branch,
+                            cron_hour=row.cron_hour,
+                            cron_minute=row.cron_minute,
+                        )
+
             db.commit()
             db.refresh(row)
             return row
@@ -180,6 +241,13 @@ def _make_delete(table_name, config):
             return {"success": True}
         if not _can_modify(user, row, owner_field):
             raise HTTPException(status_code=403, detail="无权删除此记录")
+
+        # 同步调度器（仅针对 fastgpt_auto_update_configs）
+        if table_name == "fastgpt_auto_update_configs":
+            from tools.scheduler import get_updater
+            scheduler = get_updater()
+            scheduler.remove_job(f"fastgpt_auto_update_{item_id}")
+
         db.delete(row)
         db.commit()
         return {"success": True}

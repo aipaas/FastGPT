@@ -52,6 +52,8 @@ class HCICreate(BaseModel):
     architecture: str = ""
     hci_username: str = ""
     hci_key: str = ""
+    gateway: str = ""
+    netmask: str = ""
     maintainer: str = ""
     restriction: str = ""
     remark: str = ""
@@ -98,6 +100,45 @@ class DatabaseResponse(DatabaseCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ---------- FastGPTAutoUpdateConfig ----------
+class FastGPTAutoUpdateConfigCreate(BaseModel):
+    env_ip: str = ""
+    cron_hour: int = 3
+    cron_minute: int = 0
+    branch: str = "aipaas-develop-1.3.0"
+    creator: str = ""  # 自动填充当前用户
+    remark: str = ""
+
+
+class FastGPTAutoUpdateConfigResponse(BaseModel):
+    id: int
+    env_ip: str = ""
+    enabled: int = 0
+    cron_hour: int = 3
+    cron_minute: int = 0
+    branch: str = "aipaas-develop-1.3.0"
+    last_run_time: str = ""
+    last_run_status: str = ""
+    creator: str = ""
+    created_at: str = ""
+    remark: str = ""
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- MockModel ----------
+class MockModelCreate(BaseModel):
+    name: str = ""
+    host: str = "0.0.0.0"
+    port: int = 8080
+    description: str = ""
+    creator: str = ""
+
+
+class MockModelResponse(MockModelCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ---------- Auth ----------
 class LoginRequest(BaseModel):
     username: str
@@ -112,6 +153,14 @@ class ChangePasswordRequest(BaseModel):
 class DeployRequest(BaseModel):
     belloUrl: str
     host: str
+    port: str = "22345"
+    user: str = "root"
+    password: str = "adminsangfornetwork"
+
+
+class AutoUpdateRequest(BaseModel):
+    host: str
+    branch: str = "aipaas-develop-1.3.0"
     port: str = "22345"
     user: str = "root"
     password: str = "adminsangfornetwork"

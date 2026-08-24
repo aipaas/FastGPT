@@ -44,6 +44,8 @@ class HCI(Base):
     architecture = Column(Text, default="")
     hci_username = Column(Text, default="")
     hci_key = Column(Text, default="")
+    gateway = Column(Text, default="")
+    netmask = Column(Text, default="")
     maintainer = Column(Text, default="")
     restriction = Column(Text, default="")
     remark = Column(Text, default="")
@@ -136,3 +138,28 @@ class ExecTemplate(Base):
     command = Column(Text, nullable=False)
     owner = Column(Text, default="")  # "" = 全局；否则为创建者 user['name']
     created_at = Column(Text, default="")
+class FastGPTAutoUpdateConfig(Base):
+    """FastGPT 定时自动更新配置"""
+    __tablename__ = "fastgpt_auto_update_configs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    env_ip = Column(Text, default="", nullable=False)
+    enabled = Column(Integer, default=1)  # 0=禁用, 1=启用，新增默认启用
+    cron_hour = Column(Integer, default=3)  # 定时小时，默认凌晨3点
+    cron_minute = Column(Integer, default=0)  # 定时分钟
+    branch = Column(Text, default="aipaas-develop-1.3.0")  # 升级包分支
+    last_run_time = Column(Text, default="")  # 上次执行时间
+    last_run_status = Column(Text, default="")  # 上次执行状态
+    creator = Column(Text, default="")
+    created_at = Column(Text, default="")
+    remark = Column(Text, default="")
+
+
+class MockModel(Base):
+    """Mock LLM Server 配置"""
+    __tablename__ = "mock_models"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")            # 配置名称
+    host = Column(Text, default="0.0.0.0")    # 绑定 IP
+    port = Column(Integer, default=8080)       # 端口
+    description = Column(Text, default="")     # 备注
+    creator = Column(Text, default="")
