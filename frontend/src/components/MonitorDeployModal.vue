@@ -9,7 +9,7 @@ const emit = defineEmits<{ 'update:show': [value: boolean] }>()
 const HISTORY_KEY = 'k8s_monitor_history'
 
 // ---------- 视图状态 ----------
-const view = ref<'form' | 'log' | 'result'>('form')
+const view = ref<'list' | 'form' | 'log' | 'result'>('list')
 const deploying = ref(false)
 const deployDone = ref(false)
 const deploySuccess = ref(false)
@@ -27,12 +27,19 @@ const form = reactive({
 
 // ---------- 历史记录（localStorage，密码脱敏不存明文） ----------
 const history = ref<MonitorHistoryItem[]>([])
-const showHistory = ref(false)
 const viewingHistory = ref<MonitorHistoryItem | null>(null)
 
 function loadHistory() {
   try {
-    history.value = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')
+    const list: MonitorHistoryItem[] = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')
+    // 去重：修复早期版本 END 事件重复回调产生的同刻重复记录
+    const seen = new Set<string>()
+    history.value = list.filter((h) => {
+      const key = `${h.ip}|${h.port}|${h.time}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
   } catch {
     history.value = []
   }
@@ -55,7 +62,6 @@ function resetForm() {
   form.port = '22345'
   form.user = 'root'
   form.password = 'adminsangfornetwork'
-  view.value = 'form'
   deploying.value = false
   deployDone.value = false
   deploySuccess.value = false
@@ -63,9 +69,17 @@ function resetForm() {
   urls.value = {}
 }
 
+// 列表页左上角「新增配置」：清空表单进入表单页
 function openNew() {
   resetForm()
-  emit('update:show', true)
+  view.value = 'form'
+}
+
+// 返回列表页
+function backToList() {
+  if (deploying.value && !deployDone.value) return
+  viewingHistory.value = null
+  view.value = 'list'
 }
 
 // 编辑历史记录：填入表单（密码脱敏，需重新输入）
@@ -75,9 +89,7 @@ function editHistory(item: MonitorHistoryItem) {
   form.user = item.user
   form.password = ''
   viewingHistory.value = null
-  showHistory.value = false
   view.value = 'form'
-  emit('update:show', true)
 }
 
 function removeHistory(item: MonitorHistoryItem) {
@@ -111,6 +123,7 @@ async function handleStart() {
       (event) => { logs.value.push(event) },
       (result) => { urls.value = result },
       () => {
+        if (deployDone.value) return // 防重复回调（END 事件 + 流结束）
         deployDone.value = true
         const ok = logs.value.some((l) => l.level === 'END' && (l.code ?? 1) === 0)
         deploySuccess.value = ok
@@ -164,9 +177,13 @@ watch(() => logs.value.length, () => {
   })
 })
 
-// 打开时加载历史
+// 打开时加载历史并回到列表页
 watch(() => props.show, (v) => {
-  if (v) loadHistory()
+  if (v) {
+    loadHistory()
+    view.value = 'list'
+    viewingHistory.value = null
+  }
 })
 
 onMounted(loadHistory)
@@ -181,122 +198,127 @@ function close() {
 <template>
   <div class="modal-overlay" v-if="show" @click.self="close">
     <div class="modal monitor-modal">
-      <h3>注入环境监控</h3>
-
-      <!-- 历史记录列表 -->
-      <div v-if="history.length" class="monitor-history">
-        <div class="monitor-history-head">
-          <span>历史注入记录</span>
-          <button class="btn btn-outline btn-sm" @click="showHistory = !showHistory">
-            {{ showHistory ? '收起' : '展开' }}
-          </button>
-        </div>
-        <div v-if="showHistory" class="monitor-history-list">
-          <div v-for="item in history" :key="item.id" class="monitor-history-item">
-            <div class="monitor-history-info">
-              <span class="monitor-history-ip">{{ item.ip }}:{{ item.port }}</span>
-              <span class="monitor-history-meta">{{ item.user }} · {{ item.time }}</span>
-              <span v-if="item.success" class="badge-success">成功</span>
-              <span v-else class="badge-fail">失败</span>
-            </div>
-            <div class="monitor-history-actions">
-              <button class="btn btn-outline btn-sm" :disabled="!item.urls" @click="viewUrls(item)">地址</button>
-              <button class="btn btn-outline btn-sm" @click="editHistory(item)">编辑</button>
-              <button class="btn btn-outline btn-sm btn-danger-text" @click="removeHistory(item)">删除</button>
-            </div>
-          </div>
-        </div>
+      <div class="monitor-head">
+        <h3>注入环境监控</h3>
+        <button v-if="view === 'list' && !viewingHistory" class="btn btn-primary btn-sm" @click="openNew">＋ 新增配置</button>
       </div>
 
-      <!-- 查看已保存地址 -->
-      <div v-if="viewingHistory" class="monitor-result monitor-result-view">
-        <div class="monitor-result-title">已保存地址（{{ viewingHistory.ip }}）</div>
-        <div class="monitor-result-row">
-          <span class="monitor-result-label">AI 监控助手</span>
-          <a v-if="viewingHistory.urls?.ai" :href="viewingHistory.urls.ai" target="_blank">{{ viewingHistory.urls.ai }}</a>
-          <span v-else class="text-muted">未获取</span>
-        </div>
-        <div class="monitor-result-row">
-          <span class="monitor-result-label">Grafana</span>
-          <a v-if="viewingHistory.urls?.grafana" :href="viewingHistory.urls.grafana" target="_blank">{{ viewingHistory.urls.grafana }}</a>
-          <span v-else class="text-muted">未获取</span>
-        </div>
-        <div class="monitor-result-row">
-          <span class="monitor-result-label">Prometheus</span>
-          <a v-if="viewingHistory.urls?.prometheus" :href="viewingHistory.urls.prometheus" target="_blank">{{ viewingHistory.urls.prometheus }}</a>
-          <span v-else class="text-muted">未获取</span>
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-outline" @click="viewingHistory = null">关闭</button>
-        </div>
+      <div class="monitor-body">
+        <!-- 查看已保存地址（优先判断：列表页内点「地址」进入） -->
+        <template v-if="viewingHistory">
+          <div class="monitor-result monitor-result-view">
+            <div class="monitor-result-title">已保存地址（{{ viewingHistory.ip }}）</div>
+            <div class="monitor-result-row">
+              <span class="monitor-result-label">AI 监控助手</span>
+              <a v-if="viewingHistory.urls?.ai" :href="viewingHistory.urls.ai" target="_blank">{{ viewingHistory.urls.ai }}</a>
+              <span v-else class="text-muted">未获取</span>
+            </div>
+            <div class="monitor-result-row">
+              <span class="monitor-result-label">Grafana</span>
+              <a v-if="viewingHistory.urls?.grafana" :href="viewingHistory.urls.grafana" target="_blank">{{ viewingHistory.urls.grafana }}</a>
+              <span v-else class="text-muted">未获取</span>
+            </div>
+            <div class="monitor-result-row">
+              <span class="monitor-result-label">Prometheus</span>
+              <a v-if="viewingHistory.urls?.prometheus" :href="viewingHistory.urls.prometheus" target="_blank">{{ viewingHistory.urls.prometheus }}</a>
+              <span v-else class="text-muted">未获取</span>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn-outline" @click="viewingHistory = null">关闭</button>
+          </div>
+        </template>
+
+        <!-- 历史注入记录列表（默认视图） -->
+        <template v-else-if="view === 'list'">
+          <div v-if="history.length" class="monitor-history-list">
+            <div v-for="item in history" :key="item.id" class="monitor-history-item">
+              <div class="monitor-history-info">
+                <span class="monitor-history-ip">{{ item.ip }}:{{ item.port }}</span>
+                <span class="monitor-history-meta">{{ item.user }} · {{ item.time }}</span>
+                <span v-if="item.success" class="badge-success">成功</span>
+                <span v-else class="badge-fail">失败</span>
+              </div>
+              <div class="monitor-history-actions">
+                <button class="btn btn-outline btn-sm" :disabled="!item.urls" @click="viewUrls(item)">地址</button>
+                <button class="btn btn-outline btn-sm" @click="editHistory(item)">编辑</button>
+                <button class="btn btn-outline btn-sm btn-danger-text" @click="removeHistory(item)">删除</button>
+              </div>
+            </div>
+          </div>
+          <div v-else class="monitor-empty">
+            暂无历史注入记录<br>
+            点击左上角「＋ 新增配置」开始
+          </div>
+        </template>
+
+        <!-- 配置表单 -->
+        <template v-else-if="view === 'form'">
+          <div class="form-group">
+            <label>环境 IP <span style="color:var(--danger)">*</span></label>
+            <input v-model="form.host" placeholder="10.109.96.194" @keyup.enter="handleStart">
+          </div>
+          <div class="form-group">
+            <label>SSH 端口</label>
+            <input v-model="form.port" placeholder="22345">
+          </div>
+          <div class="form-group">
+            <label>SSH 登录用户名</label>
+            <input v-model="form.user" placeholder="root">
+          </div>
+          <div class="form-group">
+            <label>SSH 连接密码</label>
+            <input v-model="form.password" type="password" :placeholder="form.password ? '' : '请输入密码（历史记录不保存明文）'" @keyup.enter="handleStart">
+          </div>
+          <div class="monitor-form-tip">部署内容：Prometheus + Grafana + kube-state-metrics + AI 监控助手，完成后自动回显访问地址。</div>
+          <div class="modal-actions">
+            <button class="btn btn-outline" @click="backToList">返回</button>
+            <button class="btn btn-primary" @click="handleStart" :disabled="!form.host.trim() || !form.password">注入</button>
+          </div>
+        </template>
+
+        <!-- 部署日志回显 -->
+        <template v-else-if="view === 'log'">
+          <div class="deploy-log monitor-log" ref="logRef">
+            <div v-for="(log, i) in logs" :key="i" :class="['log-line', 'log-' + log.level.toLowerCase()]">
+              {{ log.message }}
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn-outline" @click="injectAgain" :disabled="!deployDone">再次注入</button>
+            <button class="btn btn-primary" @click="backToList" :disabled="!deployDone">返回列表</button>
+          </div>
+        </template>
+
+        <!-- 注入结果 -->
+        <template v-else-if="view === 'result'">
+          <div class="monitor-result">
+            <div class="monitor-result-title">
+              <span class="result-ok">✔</span> 监控注入完成
+            </div>
+            <div class="monitor-result-row">
+              <span class="monitor-result-label">AI 监控助手</span>
+              <a v-if="urls.ai" :href="urls.ai" target="_blank">{{ urls.ai }}</a>
+              <span v-else class="text-muted">未获取</span>
+            </div>
+            <div class="monitor-result-row">
+              <span class="monitor-result-label">Grafana</span>
+              <a v-if="urls.grafana" :href="urls.grafana" target="_blank">{{ urls.grafana }}</a>
+              <span v-else class="text-muted">未获取</span>
+            </div>
+            <div class="monitor-result-row">
+              <span class="monitor-result-label">Prometheus</span>
+              <a v-if="urls.prometheus" :href="urls.prometheus" target="_blank">{{ urls.prometheus }}</a>
+              <span v-else class="text-muted">未获取</span>
+            </div>
+            <div class="monitor-result-note">Grafana 默认账号 admin / admin123；地址已保存到历史记录（密码不保存）。</div>
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn-outline" @click="injectAgain">再次注入</button>
+            <button class="btn btn-primary" @click="backToList">完成</button>
+          </div>
+        </template>
       </div>
-
-      <!-- 配置表单 -->
-      <template v-else-if="view === 'form'">
-        <div class="form-group">
-          <label>环境 IP <span style="color:var(--danger)">*</span></label>
-          <input v-model="form.host" placeholder="10.109.96.194" @keyup.enter="handleStart">
-        </div>
-        <div class="form-group">
-          <label>SSH 端口</label>
-          <input v-model="form.port" placeholder="22345">
-        </div>
-        <div class="form-group">
-          <label>登录用户名</label>
-          <input v-model="form.user" placeholder="root">
-        </div>
-        <div class="form-group">
-          <label>登录密码</label>
-          <input v-model="form.password" type="password" :placeholder="form.password ? '' : '请输入密码（历史记录不保存明文）'" @keyup.enter="handleStart">
-        </div>
-        <div class="monitor-form-tip">部署内容：Prometheus + Grafana + kube-state-metrics + AI 监控助手，完成后自动回显访问地址。</div>
-        <div class="modal-actions">
-          <button class="btn btn-outline" @click="openNew">重置表单</button>
-          <button class="btn btn-primary" @click="handleStart" :disabled="!form.host.trim() || !form.password">注入</button>
-        </div>
-      </template>
-
-      <!-- 部署日志回显 -->
-      <template v-else-if="view === 'log'">
-        <div class="deploy-log monitor-log" ref="logRef">
-          <div v-for="(log, i) in logs" :key="i" :class="['log-line', 'log-' + log.level.toLowerCase()]">
-            {{ log.message }}
-          </div>
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-outline" @click="injectAgain" :disabled="!deployDone">再次注入</button>
-          <button class="btn btn-primary" @click="close" :disabled="!deployDone">关闭</button>
-        </div>
-      </template>
-
-      <!-- 注入结果 -->
-      <template v-else-if="view === 'result'">
-        <div class="monitor-result">
-          <div class="monitor-result-title">
-            <span class="result-ok">✔</span> 监控注入完成
-          </div>
-          <div class="monitor-result-row">
-            <span class="monitor-result-label">AI 监控助手</span>
-            <a v-if="urls.ai" :href="urls.ai" target="_blank">{{ urls.ai }}</a>
-            <span v-else class="text-muted">未获取</span>
-          </div>
-          <div class="monitor-result-row">
-            <span class="monitor-result-label">Grafana</span>
-            <a v-if="urls.grafana" :href="urls.grafana" target="_blank">{{ urls.grafana }}</a>
-            <span v-else class="text-muted">未获取</span>
-          </div>
-          <div class="monitor-result-row">
-            <span class="monitor-result-label">Prometheus</span>
-            <a v-if="urls.prometheus" :href="urls.prometheus" target="_blank">{{ urls.prometheus }}</a>
-            <span v-else class="text-muted">未获取</span>
-          </div>
-          <div class="monitor-result-note">Grafana 默认账号 admin / admin123；地址已保存到历史记录（密码不保存）。</div>
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-outline" @click="injectAgain">再次注入</button>
-          <button class="btn btn-primary" @click="close">完成</button>
-        </div>
-      </template>
     </div>
   </div>
 </template>
@@ -305,30 +327,45 @@ function close() {
 .monitor-modal {
   width: 640px;
   max-width: 94vw;
+  max-height: 88vh; /* 弹窗总高不超过视口 88%，防止弹窗过高 */
+  display: flex;
+  flex-direction: column;
 }
 
-/* 历史记录 */
-.monitor-history {
-  margin-bottom: 16px;
+/* 头部：标题在上，左上角「新增配置」 */
+.monitor-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.monitor-head h3 {
+  margin: 0;
+}
+
+/* 内容区：超高时内部滚动 */
+.monitor-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* 空状态 */
+.monitor-empty {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+/* 历史记录列表 */
+.monitor-history-list {
+  max-height: 180px; /* 最多约 4 条，超出内部滚动 */
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg-card);
-  overflow: hidden;
-}
-.monitor-history-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: var(--input-bg);
-}
-.monitor-history-list {
-  max-height: 180px;
-  overflow-y: auto;
-  border-top: 1px solid var(--border);
 }
 .monitor-history-item {
   display: flex;

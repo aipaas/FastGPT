@@ -139,11 +139,17 @@ export async function startMonitorDeploy(
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
+  let finished = false
+  const finish = () => {
+    if (finished) return
+    finished = true
+    onDone()
+  }
 
   while (true) {
     const { done, value } = await reader.read()
     if (done) {
-      onDone()
+      finish()
       break
     }
     buffer += decoder.decode(value, { stream: true })
@@ -159,7 +165,7 @@ export async function startMonitorDeploy(
             onResult(data.urls)
           }
           if (data.level === 'END') {
-            onDone()
+            finish()
           }
         } catch { /* ignore parse errors */ }
       }
