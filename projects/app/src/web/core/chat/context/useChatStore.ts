@@ -19,6 +19,7 @@ type State = {
 
   lastPane: ChatSidebarPaneEnum;
   setLastPane: (e: ChatSidebarPaneEnum) => any;
+  setNavigationState: (e: { appId: string; pane: ChatSidebarPaneEnum }) => any;
 
   outLinkAuthData: OutLinkChatAuthProps;
   setOutLinkAuthData: (e: OutLinkChatAuthProps) => any;
@@ -120,6 +121,15 @@ export const useChatStore = create<State>()(
         setLastPane(e) {
           set((state) => {
             state.lastPane = e;
+          });
+        },
+        setNavigationState({ appId, pane }) {
+          set((state) => {
+            state.appId = appId;
+            state.lastPane = pane;
+            if (appId) {
+              state.lastChatAppId = appId;
+            }
           });
         },
         outLinkAuthData: {},

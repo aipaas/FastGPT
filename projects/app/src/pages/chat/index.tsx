@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import NextHead from '@/components/common/NextHead';
 import { Box, Flex } from '@chakra-ui/react';
 import { useChatStore } from '@/web/core/chat/context/useChatStore';
@@ -31,8 +31,8 @@ import { MongoApp } from '@fastgpt/service/core/app/schema';
 import { getLogger, LogCategories } from '@fastgpt/service/common/logger';
 import { PublishChannelEnum } from '@fastgpt/global/support/outLink/constant';
 import type { LoginSuccessResponseType } from '@fastgpt/global/openapi/support/user/account/login/api';
-import { useRouter } from 'next/router';
-import { getChatRuntimeAppId } from '@/web/core/chat/context/chatRoute';
+import { normalizeChatNavigation } from '@/web/core/chat/context/chatRoute';
+import type { ChatSettingTabOptionEnum } from '@/pageComponents/chat/constants';
 
 const logger = getLogger(LogCategories.MODULE.CHAT.ITEM);
 
@@ -46,6 +46,8 @@ const Chat = () => {
   const collapse = useContextSelector(ChatPageContext, (v) => v.collapse);
   const appId = useContextSelector(ChatPageContext, (v) => v.appId);
   const pane = useContextSelector(ChatPageContext, (v) => v.pane);
+  const mountedPanes = useRef(new Set<ChatSidebarPaneEnum>([pane]));
+  mountedPanes.current.add(pane);
 
   const [referencePanelWidth, setReferencePanelWidth] = useState(580);
   const [sidebarWidth, setSidebarWidth] = useState(226);
@@ -104,14 +106,27 @@ const Chat = () => {
             <HomeChatWindow data-testid="chat-index-homechatwindow-el-1" />
           )}
 
-          {/* favourite apps */}
-          {pane === ChatSidebarPaneEnum.FAVORITE_APPS && (
-            <ChatFavouriteApp data-testid="chat-index-chatfavouriteapp-el-1" />
+          {/* Keep list panes mounted after their first visit so filters, data and scroll position survive. */}
+          {mountedPanes.current.has(ChatSidebarPaneEnum.FAVORITE_APPS) && (
+            <Box
+              key="favorite-apps-pane"
+              display={pane === ChatSidebarPaneEnum.FAVORITE_APPS ? 'block' : 'none'}
+              h="full"
+              data-testid="chat-index-favourite-pane"
+            >
+              <ChatFavouriteApp data-testid="chat-index-chatfavouriteapp-el-1" />
+            </Box>
           )}
 
-          {/* team apps */}
-          {pane === ChatSidebarPaneEnum.TEAM_APPS && (
-            <ChatTeamApp data-testid="chat-index-chatteamapp-el-1" />
+          {mountedPanes.current.has(ChatSidebarPaneEnum.TEAM_APPS) && (
+            <Box
+              key="team-apps-pane"
+              display={pane === ChatSidebarPaneEnum.TEAM_APPS ? 'block' : 'none'}
+              h="full"
+              data-testid="chat-index-team-pane"
+            >
+              <ChatTeamApp data-testid="chat-index-chatteamapp-el-1" />
+            </Box>
           )}
 
           {/* recently used apps chat window */}
@@ -205,6 +220,9 @@ const Chat = () => {
 
 type ChatPageProps = {
   appId: string;
+  initialPane?: ChatSidebarPaneEnum | null;
+  initialTab?: ChatSettingTabOptionEnum | null;
+  initialParentId?: string;
   teamId: string;
   isStandalone?: string;
   fromPublish?: string;
@@ -217,13 +235,14 @@ type ChatPageProps = {
 };
 
 const ChatContent = (props: ChatPageProps) => {
-  const { appId, isStandalone, teamId, fromPublish } = props;
+  const { isStandalone, teamId, fromPublish } = props;
   const { chatId } = useChatStore();
   const { setUserInfo } = useUserStore();
   const { feConfigs } = useSystemStore();
 
   const isInitedUser = useContextSelector(ChatPageContext, (v) => v.isInitedUser);
   const userInfo = useContextSelector(ChatPageContext, (v) => v.userInfo);
+  const appId = useContextSelector(ChatPageContext, (v) => v.appId);
 
   const chatHistoryProviderParams = useMemo(
     () => ({ appId, source: ChatSourceEnum.online }),
@@ -271,9 +290,7 @@ const ChatContent = (props: ChatPageProps) => {
 
   // show main chat interface
   return (
-    // Isolate app-scoped requests so a late response from the previous app cannot update this tree.
     <ChatContextProvider
-      key={appId || 'chat-without-app'}
       params={chatHistoryProviderParams}
       data-testid="chat-index-chatcontextprovider-provider-1"
     >
@@ -300,19 +317,16 @@ const ChatContent = (props: ChatPageProps) => {
 };
 
 const Render = (props: ChatPageProps) => {
-  const router = useRouter();
-  const routeAppId = getChatRuntimeAppId({
-    queryAppId: router.query.appId,
-    initialAppId: props.appId
-  });
-  const runtimeProps = { ...props, appId: routeAppId };
-
   return (
     <ChatPageContextProvider
-      appId={routeAppId}
+      appId={props.appId}
+      initialPane={props.initialPane}
+      initialTab={props.initialTab}
+      initialParentId={props.initialParentId}
+      fromPublish={props.fromPublish}
       data-testid="chat-index-chatpagecontextprovider-provider-1"
     >
-      <ChatContent {...runtimeProps} data-testid="chat-index-chatcontent-el-1" />
+      <ChatContent {...props} data-testid="chat-index-chatcontent-el-1" />
     </ChatPageContextProvider>
   );
 };
@@ -322,6 +336,12 @@ export default Render;
 export async function getServerSideProps(context: any) {
   const appId = context?.query?.appId || '';
   const fromPublish = context?.query?.fromPublish || '';
+  const initialNavigation = normalizeChatNavigation({
+    appId,
+    pane: context?.query?.pane,
+    tab: context?.query?.tab,
+    parentId: context?.query?.parentId
+  });
 
   const chatQuoteReaderConfig = await (async () => {
     try {
@@ -358,6 +378,9 @@ export async function getServerSideProps(context: any) {
   return {
     props: {
       appId,
+      initialPane: context?.query?.pane ? initialNavigation.pane : null,
+      initialTab: initialNavigation.tab,
+      initialParentId: initialNavigation.parentId,
       teamId,
       fromPublish,
       showRunningStatus: fromPublish ? chatQuoteReaderConfig?.showRunningStatus ?? true : true,

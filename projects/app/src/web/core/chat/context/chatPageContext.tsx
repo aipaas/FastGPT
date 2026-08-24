@@ -1,41 +1,43 @@
 import { useSystemStore } from '@/web/common/system/useSystemStore';
-import type { ChatSettingTabOptionEnum } from '@/pageComponents/chat/constants';
 import {
+  ChatSettingTabOptionEnum,
   ChatSidebarPaneEnum,
   defaultCollapseStatus,
   type CollapseStatusType
 } from '@/pageComponents/chat/constants';
-import { getChatSetting } from '@/web/core/chat/api';
+import { getChatSetting, getRecentlyUsedApps } from '@/web/core/chat/api';
 import { useChatStore } from '@/web/core/chat/context/useChatStore';
 import type { ChatSettingType } from '@fastgpt/global/core/chat/setting/type';
 import { useRequest } from '@fastgpt/web/hooks/useRequest';
-import { useRouter } from 'next/router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createContext } from 'use-context-selector';
 import { useMemoEnhance } from '@fastgpt/web/hooks/useMemoEnhance';
-import { getRecentlyUsedApps } from '@/web/core/chat/api';
 import { useUserStore } from '@/web/support/user/useUserStore';
-import { useLatest, useMount } from 'ahooks';
+import { useMemoizedFn, useMount } from 'ahooks';
 import type { GetRecentlyUsedAppsResponseType } from '@fastgpt/global/openapi/core/chat/api';
 import type { UserType } from '@fastgpt/global/support/user/type';
-import { canShallowRouteInChat, getChatRouteQuery } from './chatRoute';
+import {
+  getChatNavigationFromSearch,
+  getChatNavigationUrl,
+  normalizeChatNavigation,
+  type ChatNavigationState
+} from './chatRoute';
 
 export type ChatPageContextValue = {
-  // Pane & collapse
   appId: string;
   pane: ChatSidebarPaneEnum;
+  settingTab: ChatSettingTabOptionEnum;
+  teamParentId: string;
   handlePaneChange: (
     pane: ChatSidebarPaneEnum,
     _id?: string,
     _tab?: ChatSettingTabOptionEnum
   ) => void;
+  handleTeamParentChange: (parentId?: string | null) => void;
   collapse: CollapseStatusType;
   onTriggerCollapse: () => void;
-  // Chat settings
   chatSettings: ChatSettingType | undefined;
   refreshChatSetting: () => Promise<ChatSettingType | undefined>;
-
-  // User & apps
   isInitedUser: boolean;
   userInfo: UserType | null;
   myApps: GetRecentlyUsedAppsResponseType;
@@ -45,7 +47,10 @@ export type ChatPageContextValue = {
 export const ChatPageContext = createContext<ChatPageContextValue>({
   appId: '',
   pane: ChatSidebarPaneEnum.HOME,
+  settingTab: ChatSettingTabOptionEnum.HOME,
+  teamParentId: '',
   handlePaneChange: () => {},
+  handleTeamParentChange: () => {},
   collapse: defaultCollapseStatus,
   onTriggerCollapse: () => {},
   chatSettings: undefined,
@@ -58,26 +63,92 @@ export const ChatPageContext = createContext<ChatPageContextValue>({
   refreshRecentlyUsed: () => {}
 });
 
-export const ChatPageContextProvider = ({
-  appId: routeAppId,
-  children
-}: {
+type ChatPageContextProviderProps = {
   appId: string;
+  initialPane?: ChatSidebarPaneEnum | null;
+  initialTab?: ChatSettingTabOptionEnum | null;
+  initialParentId?: string;
+  fromPublish?: string;
   children: React.ReactNode;
-}) => {
-  const router = useRouter();
+};
+
+export const ChatPageContextProvider = ({
+  appId: initialAppId,
+  initialPane,
+  initialTab,
+  initialParentId,
+  fromPublish,
+  children
+}: ChatPageContextProviderProps) => {
   const { feConfigs } = useSystemStore();
-  const { setSource, setAppId, setLastPane, setLastChatAppId, lastPane } = useChatStore();
+  const { setSource, setAppId, setNavigationState, lastPane } = useChatStore();
   const { userInfo, initUserInfo } = useUserStore();
 
-  const { pane = lastPane || ChatSidebarPaneEnum.HOME } = router.query as {
-    pane: ChatSidebarPaneEnum;
-  };
-
+  const [navigation, setNavigation] = useState<ChatNavigationState>(() =>
+    normalizeChatNavigation({
+      appId: initialAppId,
+      pane: initialPane,
+      tab: initialTab,
+      parentId: initialParentId,
+      fallbackPane: lastPane || ChatSidebarPaneEnum.HOME
+    })
+  );
   const [collapse, setCollapse] = useState<CollapseStatusType>(defaultCollapseStatus);
   const [isInitedUser, setIsInitedUser] = useState(false);
+  const navigationRef = useRef(navigation);
+  navigationRef.current = navigation;
 
-  // Get recently used apps
+  const syncBrowserUrl = useMemoizedFn(
+    (nextNavigation: ChatNavigationState, mode: 'push' | 'replace' = 'replace') => {
+      if (typeof window === 'undefined') return;
+
+      const url = getChatNavigationUrl({
+        currentUrl: window.location.href,
+        navigation: nextNavigation
+      });
+
+      // Published chats have app-specific server configuration and retain full navigation semantics.
+      if (fromPublish) {
+        window.location.assign(url);
+        return;
+      }
+
+      const currentHistoryState = window.history.state || {};
+      const nextRouterUrl = getChatNavigationUrl({
+        currentUrl: currentHistoryState.url || url,
+        navigation: nextNavigation
+      });
+      window.history[`${mode}State`](
+        {
+          ...currentHistoryState,
+          url: nextRouterUrl,
+          as: url,
+          options: { ...currentHistoryState.options, shallow: true }
+        },
+        '',
+        url
+      );
+    }
+  );
+
+  const commitNavigation = useMemoizedFn(
+    (nextNavigation: ChatNavigationState, mode: 'push' | 'replace' = 'replace') => {
+      const current = navigationRef.current;
+      if (
+        current.appId === nextNavigation.appId &&
+        current.pane === nextNavigation.pane &&
+        current.tab === nextNavigation.tab &&
+        current.parentId === nextNavigation.parentId
+      ) {
+        return;
+      }
+
+      setNavigation(nextNavigation);
+      setNavigationState({ appId: nextNavigation.appId, pane: nextNavigation.pane });
+      syncBrowserUrl(nextNavigation, mode);
+    }
+  );
+
   const { data: myApps = [], refresh: refreshRecentlyUsed } = useRequest(
     () => getRecentlyUsedApps(),
     {
@@ -85,29 +156,22 @@ export const ChatPageContextProvider = ({
       errorToast: '',
       refreshDeps: [userInfo?.team?.tmbId],
       pollingInterval: 30000,
-      throttleWait: 500 // 500ms throttle
+      throttleWait: 500
     }
   );
 
-  // Initialize user info
   useMount(async () => {
-    setAppId(routeAppId);
+    setAppId(initialAppId);
     try {
       await initUserInfo();
     } catch (error) {
       console.log('User not logged in:', error);
     } finally {
       setSource('online');
-      // setSource may restore the last app. The route remains authoritative on /chat.
-      setAppId(routeAppId);
+      setAppId(initialAppId);
       setIsInitedUser(true);
     }
   });
-
-  // Sync appId to store as route/appId changes
-  useEffect(() => {
-    setAppId(routeAppId);
-  }, [routeAppId, setAppId]);
 
   const { data: chatSettings, runAsync: refreshChatSetting } = useRequest(
     async () => {
@@ -120,15 +184,16 @@ export const ChatPageContextProvider = ({
       onSuccess: (data) => {
         if (!data) return;
 
-        if (!data.enableHome && pane === ChatSidebarPaneEnum.HOME) {
+        const current = navigationRef.current;
+        if (!data.enableHome && current.pane === ChatSidebarPaneEnum.HOME) {
           handlePaneChange(ChatSidebarPaneEnum.TEAM_APPS);
           return;
         }
 
         if (
-          pane === ChatSidebarPaneEnum.HOME &&
-          routeAppId !== data.appId &&
-          data.quickAppList.every((q) => q._id !== routeAppId)
+          current.pane === ChatSidebarPaneEnum.HOME &&
+          current.appId !== data.appId &&
+          data.quickAppList.every((q) => q._id !== current.appId)
         ) {
           handlePaneChange(ChatSidebarPaneEnum.HOME, data.appId);
         }
@@ -136,67 +201,61 @@ export const ChatPageContextProvider = ({
     }
   );
 
-  const lastestPane = useLatest(pane);
-  const handlePaneChange = useCallback(
-    async (newPane: ChatSidebarPaneEnum, id?: string, tab?: ChatSettingTabOptionEnum) => {
-      if (newPane === lastestPane.current && !id && !tab) return;
+  const handlePaneChange = useMemoizedFn(
+    (newPane: ChatSidebarPaneEnum, id?: string, tab?: ChatSettingTabOptionEnum) => {
+      const current = navigationRef.current;
+      const nextAppId =
+        id ||
+        (newPane === ChatSidebarPaneEnum.HOME && chatSettings?.appId
+          ? chatSettings.appId
+          : current.appId);
 
-      const _id = (() => {
-        if (id) return id;
-
-        const hiddenAppId = chatSettings?.appId;
-        if (newPane === ChatSidebarPaneEnum.HOME && hiddenAppId) {
-          return hiddenAppId;
-        }
-
-        return '';
-      })();
-
-      setAppId(_id);
-      setLastPane(newPane);
-      setLastChatAppId(_id);
-
-      const query = getChatRouteQuery({
-        currentQuery: router.query,
-        appId: _id,
+      commitNavigation({
+        ...current,
+        appId: nextAppId,
         pane: newPane,
-        tab
+        tab: tab || current.tab
       });
-
-      await router.replace(
-        {
-          pathname: router.pathname,
-          query
-        },
-        undefined,
-        {
-          // Published chats depend on app-specific server props and retain full routing.
-          shallow: canShallowRouteInChat({
-            pathname: router.pathname,
-            fromPublish: router.query.fromPublish
-          }),
-          scroll: false
-        }
-      );
-    },
-    [lastestPane, router, setAppId, setLastPane, setLastChatAppId, chatSettings?.appId]
+    }
   );
 
+  const handleTeamParentChange = useMemoizedFn((parentId?: string | null) => {
+    commitNavigation(
+      {
+        ...navigationRef.current,
+        pane: ChatSidebarPaneEnum.TEAM_APPS,
+        parentId: parentId || ''
+      },
+      'push'
+    );
+  });
+
   useEffect(() => {
-    if (!Object.values(ChatSidebarPaneEnum).includes(pane)) {
-      handlePaneChange(ChatSidebarPaneEnum.HOME);
-    }
-  }, [pane, handlePaneChange]);
+    const handlePopState = () => {
+      const nextNavigation = getChatNavigationFromSearch({
+        search: window.location.search,
+        fallback: navigationRef.current
+      });
+      setNavigation(nextNavigation);
+      setNavigationState({ appId: nextNavigation.appId, pane: nextNavigation.pane });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [setNavigationState]);
 
   const onTriggerCollapse = useCallback(() => {
-    setCollapse(collapse === 0 ? 1 : 0);
-  }, [collapse]);
+    setCollapse((value) => (value === 0 ? 1 : 0));
+  }, []);
 
   const value: ChatPageContextValue = useMemoEnhance(
     () => ({
-      appId: routeAppId,
-      pane,
+      appId: navigation.appId,
+      pane: navigation.pane,
+      settingTab: navigation.tab,
+      teamParentId: navigation.parentId,
       handlePaneChange,
+      handleTeamParentChange,
       collapse,
       onTriggerCollapse,
       chatSettings,
@@ -207,9 +266,9 @@ export const ChatPageContextProvider = ({
       refreshRecentlyUsed
     }),
     [
-      routeAppId,
-      pane,
+      navigation,
       handlePaneChange,
+      handleTeamParentChange,
       collapse,
       onTriggerCollapse,
       chatSettings,

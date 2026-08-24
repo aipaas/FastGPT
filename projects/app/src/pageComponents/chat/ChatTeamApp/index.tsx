@@ -4,7 +4,6 @@ import { useTranslation } from 'next-i18next';
 import { useContextSelector } from 'use-context-selector';
 import AppListContextProvider, { AppListContext } from '@/pageComponents/dashboard/agent/context';
 import FolderPath from '@/components/common/folder/Path';
-import { useRouter } from 'next/router';
 import { AppTypeEnum } from '@fastgpt/global/core/app/constants';
 import MyBox from '@fastgpt/web/components/common/MyBox';
 import { DEFAULT_SYSTEM_TITLE } from '@fastgpt/global/common/system/constants';
@@ -16,10 +15,10 @@ import { ChatContext } from '@/web/core/chat/context/chatContext';
 import NextHead from '@/components/common/NextHead';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 import ChatSliderMobileDrawer from '@/pageComponents/chat/slider/ChatSliderMobileDrawer';
+import { ChatPageContext } from '@/web/core/chat/context/chatPageContext';
 
 const MyApps = () => {
   const { t } = useTranslation();
-  const router = useRouter();
   const { isPc } = useSystem();
   const { feConfigs } = useSystemStore();
 
@@ -29,6 +28,10 @@ const MyApps = () => {
   );
 
   const onOpenSlider = useContextSelector(ChatContext, (v) => v.onOpenSlider);
+  const handleTeamParentChange = useContextSelector(
+    ChatPageContext,
+    (v) => v.handleTeamParentChange
+  );
 
   const map = useMemo(
     () => ({
@@ -106,19 +109,7 @@ const MyApps = () => {
             paths={paths}
             hoverStyle={{ bg: 'myGray.200' }}
             forbidLastClick
-            onClick={(parentId) => {
-              router.push(
-                {
-                  pathname: router.pathname,
-                  query: {
-                    ...router.query,
-                    parentId
-                  }
-                },
-                undefined,
-                { shallow: true, scroll: false }
-              );
-            }}
+            onClick={handleTeamParentChange}
             data-testid="chat-chat-team-app-index-folder-path-1"
           />
         </Box>
@@ -195,8 +186,13 @@ const MyApps = () => {
 };
 
 function ContextRender() {
+  const teamParentId = useContextSelector(ChatPageContext, (v) => v.teamParentId);
+
   return (
-    <AppListContextProvider data-testid="chat-chat-team-app-index-applistcontextprovider-list-1">
+    <AppListContextProvider
+      routeParams={{ parentId: teamParentId || null, type: 'all' }}
+      data-testid="chat-chat-team-app-index-applistcontextprovider-list-1"
+    >
       <MyApps data-testid="chat-chat-team-app-index-myapps-el-1" />
     </AppListContextProvider>
   );

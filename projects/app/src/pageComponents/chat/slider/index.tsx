@@ -106,7 +106,7 @@ const AnimatedSection: React.FC<
       {show && (
         <MotionBox
           variants={getVariants()}
-          initial="hide"
+          initial={false}
           animate="show"
           exit="hide"
           layout={false}
@@ -133,7 +133,7 @@ const AnimatedText: React.FC<AnimatedTextProps> = ({ show, children, className, 
     {show && (
       <MotionBox
         variants={textVariants}
-        initial="hide"
+        initial={false}
         animate="show"
         exit="hide"
         className={className}

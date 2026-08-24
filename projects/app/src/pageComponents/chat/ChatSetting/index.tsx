@@ -1,4 +1,4 @@
-import { type PropsWithChildren, useCallback, useMemo } from 'react';
+import { type PropsWithChildren, useCallback } from 'react';
 import { ChatSettingTabOptionEnum, ChatSidebarPaneEnum } from '@/pageComponents/chat/constants';
 import dynamic from 'next/dynamic';
 import SettingTabs from '@/pageComponents/chat/ChatSetting/SettingTabs';
@@ -14,7 +14,6 @@ import ChatSliderMobileDrawer from '@/pageComponents/chat/slider/ChatSliderMobil
 import { useTranslation } from 'react-i18next';
 import { useMount } from 'ahooks';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
-import { useRouter } from 'next/router';
 import { useUserStore } from '@/web/support/user/useUserStore';
 
 const HomepageSetting = dynamic(() => import('@/pageComponents/chat/ChatSetting/HomepageSetting'));
@@ -25,20 +24,12 @@ const FavouriteAppSetting = dynamic(
 );
 
 const ChatSetting = () => {
-  const router = useRouter();
   const { isPc } = useSystem();
   const { t } = useTranslation();
   const { feConfigs } = useSystemStore();
   const { userInfo } = useUserStore();
 
-  const { tab: tabQuery } = router.query as { tab: ChatSettingTabOptionEnum };
-  const tab = useMemo(
-    () =>
-      Object.values(ChatSettingTabOptionEnum).includes(tabQuery)
-        ? tabQuery
-        : ChatSettingTabOptionEnum.HOME,
-    [tabQuery]
-  );
+  const tab = useContextSelector(ChatPageContext, (v) => v.settingTab);
   const onOpenSlider = useContextSelector(ChatContext, (v) => v.onOpenSlider);
 
   const chatSettings = useContextSelector(ChatPageContext, (v) => v.chatSettings);

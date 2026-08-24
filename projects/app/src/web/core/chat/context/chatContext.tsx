@@ -1,7 +1,6 @@
 import { useRequest } from '@fastgpt/web/hooks/useRequest';
-import { useRouter } from 'next/router';
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
-import { createContext } from 'use-context-selector';
+import { createContext, useContextSelector } from 'use-context-selector';
 import {
   delClearChatHistories,
   delChatHistoryById,
@@ -16,7 +15,8 @@ import { getNanoid } from '@fastgpt/global/common/string/tools';
 import { useScrollPagination } from '@fastgpt/web/hooks/useScrollPagination';
 import type { UpdateHistoryBodyType } from '@fastgpt/global/openapi/core/chat/history/api';
 import { ChatGenerateStatusEnum } from '@fastgpt/global/core/chat/constants';
-import { canShallowRouteInChat } from './chatRoute';
+import { ChatPageContext } from './chatPageContext';
+import { ChatSidebarPaneEnum } from '@/pageComponents/chat/constants';
 
 type UpdateHistoryParams = Pick<UpdateHistoryBodyType, 'chatId' | 'customTitle' | 'top'>;
 
@@ -83,12 +83,11 @@ const ChatContextProvider = ({
   children,
   params
 }: ChatContextValueType & { children: ReactNode }) => {
-  const router = useRouter();
-
   const forbidLoadChat = useRef(false);
   const forbidLoadChatMap = useRef<Map<string, boolean>>(new Map());
-  const { chatId, setAppId, setChatId, outLinkAuthData } = useChatStore();
+  const { chatId, setChatId, outLinkAuthData } = useChatStore();
   const appId = typeof params.appId === 'string' ? params.appId : '';
+  const handlePaneChange = useContextSelector(ChatPageContext, (v) => v.handlePaneChange);
 
   const { isOpen: isOpenSlider, onClose: onCloseSlider, onOpen: onOpenSlider } = useDisclosure();
 
@@ -131,27 +130,10 @@ const ChatContextProvider = ({
 
   const onChangeAppId = useCallback(
     (appId: string) => {
-      setAppId(appId);
-      router.replace(
-        {
-          pathname: router.pathname,
-          query: {
-            ...router.query,
-            appId
-          }
-        },
-        undefined,
-        {
-          shallow: canShallowRouteInChat({
-            pathname: router.pathname,
-            fromPublish: router.query.fromPublish
-          }),
-          scroll: false
-        }
-      );
+      handlePaneChange(ChatSidebarPaneEnum.RECENTLY_USED_APPS, appId);
       onCloseSlider();
     },
-    [onCloseSlider, router, setAppId]
+    [handlePaneChange, onCloseSlider]
   );
 
   const { runAsync: onUpdateHistory } = useRequest(

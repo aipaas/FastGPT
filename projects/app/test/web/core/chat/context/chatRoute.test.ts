@@ -1,42 +1,66 @@
 import { describe, expect, it } from 'vitest';
 import { ChatSettingTabOptionEnum, ChatSidebarPaneEnum } from '@/pageComponents/chat/constants';
 import {
-  canShallowRouteInChat,
-  getChatRouteQuery,
-  getChatRuntimeAppId
+  getChatNavigationFromSearch,
+  getChatNavigationUrl,
+  normalizeChatNavigation
 } from '@/web/core/chat/context/chatRoute';
 
-describe('chat route helpers', () => {
-  it('uses the query appId as runtime state, including an empty appId', () => {
-    expect(getChatRuntimeAppId({ queryAppId: 'query-app', initialAppId: 'initial-app' })).toBe(
-      'query-app'
-    );
-    expect(getChatRuntimeAppId({ queryAppId: '', initialAppId: 'initial-app' })).toBe('');
+describe('chat navigation helpers', () => {
+  const fallback = normalizeChatNavigation({
+    appId: 'app-1',
+    pane: ChatSidebarPaneEnum.HOME,
+    tab: ChatSettingTabOptionEnum.HOME
   });
 
-  it('falls back to the server appId before the query is ready', () => {
-    expect(getChatRuntimeAppId({ queryAppId: undefined, initialAppId: 'initial-app' })).toBe(
-      'initial-app'
-    );
-  });
-
-  it('builds pane query and removes a stale setting tab', () => {
-    expect(
-      getChatRouteQuery({
-        currentQuery: { tab: ChatSettingTabOptionEnum.HOME, parentId: 'folder-id' },
-        appId: '',
-        pane: ChatSidebarPaneEnum.TEAM_APPS
-      })
-    ).toEqual({
-      parentId: 'folder-id',
+  it('normalizes invalid pane and setting tab values', () => {
+    expect(normalizeChatNavigation({ pane: 'invalid' as ChatSidebarPaneEnum })).toEqual({
       appId: '',
-      pane: ChatSidebarPaneEnum.TEAM_APPS
+      pane: ChatSidebarPaneEnum.HOME,
+      tab: ChatSettingTabOptionEnum.HOME,
+      parentId: ''
     });
   });
 
-  it('only enables shallow routing for the internal chat page', () => {
-    expect(canShallowRouteInChat({ pathname: '/chat', fromPublish: undefined })).toBe(true);
-    expect(canShallowRouteInChat({ pathname: '/chat', fromPublish: '1' })).toBe(false);
-    expect(canShallowRouteInChat({ pathname: '/chat/share', fromPublish: undefined })).toBe(false);
+  it('reads chat navigation from the browser search string', () => {
+    expect(
+      getChatNavigationFromSearch({
+        search: '?appId=app-2&pane=ta&parentId=folder-1',
+        fallback
+      })
+    ).toEqual({
+      appId: 'app-2',
+      pane: ChatSidebarPaneEnum.TEAM_APPS,
+      tab: ChatSettingTabOptionEnum.HOME,
+      parentId: 'folder-1'
+    });
+  });
+
+  it('updates only chat-owned query fields and keeps unrelated query and hash values', () => {
+    expect(
+      getChatNavigationUrl({
+        currentUrl: 'https://fastgpt.local/en/chat?fromPublish=1&tab=d&parentId=old#answer',
+        navigation: {
+          appId: 'app-2',
+          pane: ChatSidebarPaneEnum.FAVORITE_APPS,
+          tab: ChatSettingTabOptionEnum.DATA_DASHBOARD,
+          parentId: 'folder-1'
+        }
+      })
+    ).toBe('/en/chat?fromPublish=1&appId=app-2&pane=fa#answer');
+  });
+
+  it('writes setting tab and team folder only for their owning panes', () => {
+    expect(
+      getChatNavigationUrl({
+        currentUrl: '/chat?foo=bar',
+        navigation: {
+          appId: '',
+          pane: ChatSidebarPaneEnum.SETTING,
+          tab: ChatSettingTabOptionEnum.LOG_DETAILS,
+          parentId: 'folder-1'
+        }
+      })
+    ).toBe('/chat?foo=bar&appId=&pane=s&tab=l');
   });
 });

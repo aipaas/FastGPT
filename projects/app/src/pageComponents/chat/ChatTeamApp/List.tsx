@@ -1,6 +1,5 @@
 import React from 'react';
 import { Box, Flex, Grid, HStack, Spinner } from '@chakra-ui/react';
-import { useRouter } from 'next/router';
 import MyIcon from '@fastgpt/web/components/common/Icon';
 import Avatar from '@fastgpt/web/components/common/Avatar';
 import EmptyTip from '@fastgpt/web/components/common/EmptyTip';
@@ -20,7 +19,6 @@ import { ChatSidebarPaneEnum } from '@/pageComponents/chat/constants';
 
 const List = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
   const { t } = useTranslation();
-  const router = useRouter();
   const { isPc } = useSystem();
 
   const myApps = useContextSelector(AppListContext, (v) =>
@@ -37,6 +35,10 @@ const List = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
   const isFetchingApps = useContextSelector(AppListContext, (v) => v.isFetchingApps);
   const sentinelCallbackRef = useContextSelector(AppListContext, (v) => v.sentinelCallbackRef);
   const handlePaneChange = useContextSelector(ChatPageContext, (v) => v.handlePaneChange);
+  const handleTeamParentChange = useContextSelector(
+    ChatPageContext,
+    (v) => v.handleTeamParentChange
+  );
 
   return (
     <>
@@ -89,17 +91,7 @@ const List = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
                 }}
                 onClick={() => {
                   if (app.type === AppTypeEnum.folder) {
-                    router.push(
-                      {
-                        pathname: router.pathname,
-                        query: {
-                          ...router.query,
-                          parentId: app._id
-                        }
-                      },
-                      undefined,
-                      { shallow: true, scroll: false }
-                    );
+                    handleTeamParentChange(app._id);
                   } else {
                     handlePaneChange(ChatSidebarPaneEnum.RECENTLY_USED_APPS, app._id);
                   }

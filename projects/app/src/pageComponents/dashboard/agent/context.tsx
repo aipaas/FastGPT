@@ -68,13 +68,21 @@ export const AppListContext = createContext<AppListContextType>({
   }
 });
 
-const AppListContextProvider = ({ children }: { children: ReactNode }) => {
+const AppListContextProvider = ({
+  children,
+  routeParams
+}: {
+  children: ReactNode;
+  routeParams?: { parentId: string | null; type: AppTypeEnum | 'all' };
+}) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const { parentId = null, type = 'all' } = router.query as {
+  const { parentId: routeParentId = null, type: routeType = 'all' } = router.query as {
     parentId?: string | null;
     type: AppTypeEnum;
   };
+  const parentId = routeParams ? routeParams.parentId : routeParentId;
+  const type = routeParams ? routeParams.type : routeType;
   const [searchKey, setSearchKey] = useState('');
   // 对搜索词防抖，避免输入时频繁请求
   const debouncedSearchKey = useDebounce(searchKey, { wait: 500 });

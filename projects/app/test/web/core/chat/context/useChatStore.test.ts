@@ -67,6 +67,19 @@ describe('useChatStore', () => {
     expect(useChatStore.getState().lastPane).toBe(ChatSidebarPaneEnum.HOME);
   });
 
+  it('should update appId and pane in one navigation state change', () => {
+    const store = useChatStore.getState();
+    store.setNavigationState({
+      appId: 'next-app-id',
+      pane: ChatSidebarPaneEnum.RECENTLY_USED_APPS
+    });
+
+    const newState = useChatStore.getState();
+    expect(newState.appId).toBe('next-app-id');
+    expect(newState.lastChatAppId).toBe('next-app-id');
+    expect(newState.lastPane).toBe(ChatSidebarPaneEnum.RECENTLY_USED_APPS);
+  });
+
   it('should set and get outLinkAuthData', () => {
     const store = useChatStore.getState();
     const authData = { appId: 'test-app', apiKey: 'test-key' };
