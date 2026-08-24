@@ -1,0 +1,461 @@
+<script setup lang="ts">
+import { ref, reactive, watch, nextTick, onMounted } from 'vue'
+import { startMonitorDeploy } from '../api/deploy'
+import type { LogEvent, MonitorUrls, MonitorHistoryItem } from '../types'
+
+const props = defineProps<{ show: boolean }>()
+const emit = defineEmits<{ 'update:show': [value: boolean] }>()
+
+const HISTORY_KEY = 'k8s_monitor_history'
+
+// ---------- 视图状态 ----------
+const view = ref<'form' | 'log' | 'result'>('form')
+const deploying = ref(false)
+const deployDone = ref(false)
+const deploySuccess = ref(false)
+const logs = ref<LogEvent[]>([])
+const urls = ref<MonitorUrls>({})
+const logRef = ref<HTMLElement | null>(null)
+
+// ---------- 配置表单 ----------
+const form = reactive({
+  host: '',
+  port: '22345',
+  user: 'root',
+  password: 'adminsangfornetwork',
+})
+
+// ---------- 历史记录（localStorage，密码脱敏不存明文） ----------
+const history = ref<MonitorHistoryItem[]>([])
+const showHistory = ref(false)
+const viewingHistory = ref<MonitorHistoryItem | null>(null)
+
+function loadHistory() {
+  try {
+    history.value = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')
+  } catch {
+    history.value = []
+  }
+}
+
+function saveHistory() {
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history.value))
+}
+
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+}
+
+function newId() {
+  return `${form.host}:${form.port}`.replace(/[^0-9a-zA-Z:]/g, '_') + '_' + genId()
+}
+
+function resetForm() {
+  form.host = ''
+  form.port = '22345'
+  form.user = 'root'
+  form.password = 'adminsangfornetwork'
+  view.value = 'form'
+  deploying.value = false
+  deployDone.value = false
+  deploySuccess.value = false
+  logs.value = []
+  urls.value = {}
+}
+
+function openNew() {
+  resetForm()
+  emit('update:show', true)
+}
+
+// 编辑历史记录：填入表单（密码脱敏，需重新输入）
+function editHistory(item: MonitorHistoryItem) {
+  form.host = item.ip
+  form.port = item.port
+  form.user = item.user
+  form.password = ''
+  viewingHistory.value = null
+  showHistory.value = false
+  view.value = 'form'
+  emit('update:show', true)
+}
+
+function removeHistory(item: MonitorHistoryItem) {
+  history.value = history.value.filter((h) => h.id !== item.id)
+  saveHistory()
+  if (viewingHistory.value?.id === item.id) viewingHistory.value = null
+}
+
+function viewUrls(item: MonitorHistoryItem) {
+  viewingHistory.value = item
+}
+
+// ---------- 注入执行 ----------
+async function handleStart() {
+  if (!form.host.trim()) {
+    alert('请填写环境 IP')
+    return
+  }
+  if (!form.password) {
+    alert('请填写登录密码')
+    return
+  }
+  deploying.value = true
+  deployDone.value = false
+  deploySuccess.value = false
+  logs.value = [{ level: 'INFO', message: '正在启动监控注入...' }]
+  view.value = 'log'
+  try {
+    await startMonitorDeploy(
+      { ...form, password: form.password },
+      (event) => { logs.value.push(event) },
+      (result) => { urls.value = result },
+      () => {
+        deployDone.value = true
+        const ok = logs.value.some((l) => l.level === 'END' && (l.code ?? 1) === 0)
+        deploySuccess.value = ok
+        if (ok) {
+          view.value = 'result'
+          saveHistoryRecord(ok)
+        } else {
+          view.value = 'log'
+        }
+      },
+    )
+  } catch (e: any) {
+    const errMsg = e?.message || e?.toString() || '网络错误，无法连接服务器'
+    logs.value.push({ level: 'ERROR', message: `错误: ${errMsg}` })
+    deployDone.value = true
+    deploySuccess.value = false
+  }
+}
+
+function saveHistoryRecord(ok: boolean) {
+  const item: MonitorHistoryItem = {
+    id: newId(),
+    ip: form.host.trim(),
+    port: form.port || '22345',
+    user: form.user || 'root',
+    passwordMasked: true,
+    time: new Date().toLocaleString('zh-CN', { hour12: false }),
+    urls: ok && Object.keys(urls.value).length ? { ...urls.value } : null,
+    success: ok,
+  }
+  history.value = [item, ...history.value].slice(0, 20)
+  saveHistory()
+}
+
+// 再次注入（沿用当前表单）
+function injectAgain() {
+  view.value = 'form'
+  deploying.value = false
+  deployDone.value = false
+  deploySuccess.value = false
+  logs.value = []
+  urls.value = {}
+}
+
+// 日志自动滚动
+watch(() => logs.value.length, () => {
+  nextTick(() => {
+    if (logRef.value) {
+      logRef.value.scrollTop = logRef.value.scrollHeight
+    }
+  })
+})
+
+// 打开时加载历史
+watch(() => props.show, (v) => {
+  if (v) loadHistory()
+})
+
+onMounted(loadHistory)
+
+function close() {
+  if (deploying.value && !deployDone.value) return
+  emit('update:show', false)
+  viewingHistory.value = null
+}
+</script>
+
+<template>
+  <div class="modal-overlay" v-if="show" @click.self="close">
+    <div class="modal monitor-modal">
+      <h3>注入环境监控</h3>
+
+      <!-- 历史记录列表 -->
+      <div v-if="history.length" class="monitor-history">
+        <div class="monitor-history-head">
+          <span>历史注入记录</span>
+          <button class="btn btn-outline btn-sm" @click="showHistory = !showHistory">
+            {{ showHistory ? '收起' : '展开' }}
+          </button>
+        </div>
+        <div v-if="showHistory" class="monitor-history-list">
+          <div v-for="item in history" :key="item.id" class="monitor-history-item">
+            <div class="monitor-history-info">
+              <span class="monitor-history-ip">{{ item.ip }}:{{ item.port }}</span>
+              <span class="monitor-history-meta">{{ item.user }} · {{ item.time }}</span>
+              <span v-if="item.success" class="badge-success">成功</span>
+              <span v-else class="badge-fail">失败</span>
+            </div>
+            <div class="monitor-history-actions">
+              <button class="btn btn-outline btn-sm" :disabled="!item.urls" @click="viewUrls(item)">地址</button>
+              <button class="btn btn-outline btn-sm" @click="editHistory(item)">编辑</button>
+              <button class="btn btn-outline btn-sm btn-danger-text" @click="removeHistory(item)">删除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 查看已保存地址 -->
+      <div v-if="viewingHistory" class="monitor-result monitor-result-view">
+        <div class="monitor-result-title">已保存地址（{{ viewingHistory.ip }}）</div>
+        <div class="monitor-result-row">
+          <span class="monitor-result-label">AI 监控助手</span>
+          <a v-if="viewingHistory.urls?.ai" :href="viewingHistory.urls.ai" target="_blank">{{ viewingHistory.urls.ai }}</a>
+          <span v-else class="text-muted">未获取</span>
+        </div>
+        <div class="monitor-result-row">
+          <span class="monitor-result-label">Grafana</span>
+          <a v-if="viewingHistory.urls?.grafana" :href="viewingHistory.urls.grafana" target="_blank">{{ viewingHistory.urls.grafana }}</a>
+          <span v-else class="text-muted">未获取</span>
+        </div>
+        <div class="monitor-result-row">
+          <span class="monitor-result-label">Prometheus</span>
+          <a v-if="viewingHistory.urls?.prometheus" :href="viewingHistory.urls.prometheus" target="_blank">{{ viewingHistory.urls.prometheus }}</a>
+          <span v-else class="text-muted">未获取</span>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" @click="viewingHistory = null">关闭</button>
+        </div>
+      </div>
+
+      <!-- 配置表单 -->
+      <template v-else-if="view === 'form'">
+        <div class="form-group">
+          <label>环境 IP <span style="color:var(--danger)">*</span></label>
+          <input v-model="form.host" placeholder="10.109.96.194" @keyup.enter="handleStart">
+        </div>
+        <div class="form-group">
+          <label>SSH 端口</label>
+          <input v-model="form.port" placeholder="22345">
+        </div>
+        <div class="form-group">
+          <label>登录用户名</label>
+          <input v-model="form.user" placeholder="root">
+        </div>
+        <div class="form-group">
+          <label>登录密码</label>
+          <input v-model="form.password" type="password" :placeholder="form.password ? '' : '请输入密码（历史记录不保存明文）'" @keyup.enter="handleStart">
+        </div>
+        <div class="monitor-form-tip">部署内容：Prometheus + Grafana + kube-state-metrics + AI 监控助手，完成后自动回显访问地址。</div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" @click="openNew">重置表单</button>
+          <button class="btn btn-primary" @click="handleStart" :disabled="!form.host.trim() || !form.password">注入</button>
+        </div>
+      </template>
+
+      <!-- 部署日志回显 -->
+      <template v-else-if="view === 'log'">
+        <div class="deploy-log monitor-log" ref="logRef">
+          <div v-for="(log, i) in logs" :key="i" :class="['log-line', 'log-' + log.level.toLowerCase()]">
+            {{ log.message }}
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" @click="injectAgain" :disabled="!deployDone">再次注入</button>
+          <button class="btn btn-primary" @click="close" :disabled="!deployDone">关闭</button>
+        </div>
+      </template>
+
+      <!-- 注入结果 -->
+      <template v-else-if="view === 'result'">
+        <div class="monitor-result">
+          <div class="monitor-result-title">
+            <span class="result-ok">✔</span> 监控注入完成
+          </div>
+          <div class="monitor-result-row">
+            <span class="monitor-result-label">AI 监控助手</span>
+            <a v-if="urls.ai" :href="urls.ai" target="_blank">{{ urls.ai }}</a>
+            <span v-else class="text-muted">未获取</span>
+          </div>
+          <div class="monitor-result-row">
+            <span class="monitor-result-label">Grafana</span>
+            <a v-if="urls.grafana" :href="urls.grafana" target="_blank">{{ urls.grafana }}</a>
+            <span v-else class="text-muted">未获取</span>
+          </div>
+          <div class="monitor-result-row">
+            <span class="monitor-result-label">Prometheus</span>
+            <a v-if="urls.prometheus" :href="urls.prometheus" target="_blank">{{ urls.prometheus }}</a>
+            <span v-else class="text-muted">未获取</span>
+          </div>
+          <div class="monitor-result-note">Grafana 默认账号 admin / admin123；地址已保存到历史记录（密码不保存）。</div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" @click="injectAgain">再次注入</button>
+          <button class="btn btn-primary" @click="close">完成</button>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.monitor-modal {
+  width: 640px;
+  max-width: 94vw;
+}
+
+/* 历史记录 */
+.monitor-history {
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.monitor-history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--input-bg);
+}
+.monitor-history-list {
+  max-height: 180px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+.monitor-history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.monitor-history-item:last-child {
+  border-bottom: none;
+}
+.monitor-history-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.monitor-history-ip {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.monitor-history-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.badge-success {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--success);
+}
+.badge-fail {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.15);
+  color: var(--danger);
+}
+.monitor-history-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.btn-sm {
+  padding: 4px 10px;
+  min-height: 26px;
+  font-size: 12px;
+}
+.btn-danger-text {
+  color: var(--danger);
+}
+.btn-danger-text:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* 表单提示 */
+.monitor-form-tip {
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  margin-bottom: 4px;
+  line-height: 1.6;
+}
+
+/* 日志 */
+.monitor-log {
+  min-height: 260px;
+  max-height: 420px;
+}
+
+/* 结果 */
+.monitor-result {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+  padding: 14px 16px;
+}
+.monitor-result-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+.result-ok {
+  color: var(--success);
+}
+.monitor-result-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.monitor-result-label {
+  width: 96px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+.monitor-result-row a {
+  color: var(--primary);
+  text-decoration: none;
+  word-break: break-all;
+}
+.monitor-result-row a:hover {
+  text-decoration: underline;
+}
+.monitor-result-note {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.monitor-result-view {
+  margin-top: 4px;
+}
+.text-muted {
+  color: var(--text-secondary);
+}
+</style>

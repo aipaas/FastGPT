@@ -1,4 +1,4 @@
-import type { DeployForm, BelloDeployForm, LogEvent } from '../types'
+import type { DeployForm, BelloDeployForm, LogEvent, MonitorDeployForm, MonitorUrls } from '../types'
 import client from './client'
 
 export async function startDeploy(
@@ -101,6 +101,63 @@ export async function startBelloDeploy(
         try {
           const data: LogEvent = JSON.parse(match[1])
           onLog(data)
+          if (data.level === 'END') {
+            onDone()
+          }
+        } catch { /* ignore parse errors */ }
+      }
+    }
+  }
+}
+
+export async function startMonitorDeploy(
+  form: MonitorDeployForm,
+  onLog: (event: LogEvent) => void,
+  onResult: (urls: MonitorUrls) => void,
+  onDone: () => void,
+) {
+  const token = localStorage.getItem('token')
+  const response = await fetch('/api/k8s-monitor-inject', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      host: form.host.trim(),
+      port: form.port || '22345',
+      user: form.user || 'root',
+      password: form.password || 'adminsangfornetwork',
+    }),
+  })
+
+  if (!response.ok) {
+    const text = await response.text()
+    throw new Error(`HTTP ${response.status}: ${text}`)
+  }
+
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) {
+      onDone()
+      break
+    }
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop()!
+    for (const part of parts) {
+      const match = part.match(/^data:\s*(.+)$/m)
+      if (match) {
+        try {
+          const data: LogEvent & { urls?: MonitorUrls } = JSON.parse(match[1])
+          onLog(data)
+          if (data.level === 'RESULT' && data.urls) {
+            onResult(data.urls)
+          }
           if (data.level === 'END') {
             onDone()
           }

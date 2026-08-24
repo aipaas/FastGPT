@@ -126,6 +126,14 @@ class BelloDeployRequest(BaseModel):
     bello_code: str
 
 
+class MonitorDeployRequest(BaseModel):
+    """K8S 监控注入（环境 IP 必填，其余带默认值）"""
+    host: str
+    port: str = "22345"
+    user: str = "root"
+    password: str = "adminsangfornetwork"
+
+
 # ---------- 桌面提供方 ----------
 
 class DesktopProviderCreate(BaseModel):

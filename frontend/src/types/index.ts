@@ -130,3 +130,28 @@ export interface BelloDeployForm {
   vmaUrl: string
   belloCode: string
 }
+
+export interface MonitorDeployForm {
+  host: string
+  port: string
+  user: string
+  password: string
+}
+
+export interface MonitorUrls {
+  ai?: string
+  grafana?: string
+  prometheus?: string
+}
+
+export interface MonitorHistoryItem {
+  id: string
+  ip: string
+  port: string
+  user: string
+  /** 密码已脱敏，历史记录不保存明文；重新注入时需重新输入 */
+  passwordMasked: boolean
+  time: string
+  urls?: MonitorUrls | null
+  success?: boolean
+}

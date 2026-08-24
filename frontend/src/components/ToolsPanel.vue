@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [] }>()
+const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-monitor-deploy': [] }>()
 </script>
 
 <template>
@@ -26,6 +26,14 @@ const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [] }>()
           </svg>
         </span>
         <span class="tool-label">FastGPT 更新</span>
+      </button>
+      <button class="tool-card" @click="emit('open-monitor-deploy')" title="注入环境监控">
+        <span class="tool-icon">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
+        </span>
+        <span class="tool-label">注入环境监控</span>
       </button>
     </div>
   </section>

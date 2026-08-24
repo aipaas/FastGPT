@@ -17,6 +17,7 @@ import LoginModal from './components/LoginModal.vue'
 import FormModal from './components/FormModal.vue'
 import DeployModal from './components/DeployModal.vue'
 import BelloDeployModal from './components/BelloDeployModal.vue'
+import MonitorDeployModal from './components/MonitorDeployModal.vue'
 import TodoModal from './components/TodoModal.vue'
 import ChangePasswordModal from './components/ChangePasswordModal.vue'
 
@@ -30,6 +31,7 @@ const showForm = ref(false)
 const showTodo = ref(false)
 const showDeploy = ref(false)
 const showBelloDeploy = ref(false)
+const showMonitorDeploy = ref(false)
 const showChangePassword = ref(false)
 const editingId = ref<number | null>(null)
 const form = reactive<Record<string, any>>({})
@@ -178,6 +180,12 @@ async function handleStartBelloDeploy() {
   }
 }
 
+// Monitor deploy actions
+function openMonitorDeploy() {
+  if (!auth.loggedIn) { alert('请先登录'); return }
+  showMonitorDeploy.value = true
+}
+
 onMounted(() => {
   auth.checkAuth()
   table.fetchRows()
@@ -192,7 +200,7 @@ onMounted(() => {
     @show-change-password="showChangePassword = true"
   />
 
-  <ToolsPanel @open-deploy="openDeploy" @open-bello-deploy="openBelloDeploy" />
+  <ToolsPanel @open-deploy="openDeploy" @open-bello-deploy="openBelloDeploy" @open-monitor-deploy="openMonitorDeploy" />
 
   <section class="tools-panel">
     <h2 class="tools-title">环境信息</h2>
@@ -238,6 +246,8 @@ onMounted(() => {
     @start="handleStartBelloDeploy"
     @close="closeBelloDeploy"
   />
+
+  <MonitorDeployModal v-model:show="showMonitorDeploy" />
 
   <TodoModal
     v-model:show="showTodo"
