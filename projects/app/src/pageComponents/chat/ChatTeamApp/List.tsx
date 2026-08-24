@@ -89,12 +89,17 @@ const List = ({ appType }: { appType: AppTypeEnum | 'all' }) => {
                 }}
                 onClick={() => {
                   if (app.type === AppTypeEnum.folder) {
-                    router.push({
-                      query: {
-                        ...router.query,
-                        parentId: app._id
-                      }
-                    });
+                    router.push(
+                      {
+                        pathname: router.pathname,
+                        query: {
+                          ...router.query,
+                          parentId: app._id
+                        }
+                      },
+                      undefined,
+                      { shallow: true, scroll: false }
+                    );
                   } else {
                     handlePaneChange(ChatSidebarPaneEnum.RECENTLY_USED_APPS, app._id);
                   }

@@ -6,9 +6,15 @@ import NProgress from 'nprogress'; //nprogress module
 
 import 'nprogress/nprogress.css';
 
-Router.events.on('routeChangeStart', () => NProgress.start());
-Router.events.on('routeChangeComplete', () => NProgress.done());
-Router.events.on('routeChangeError', () => NProgress.done());
+Router.events.on('routeChangeStart', (_url, { shallow }) => {
+  if (!shallow) NProgress.start();
+});
+Router.events.on('routeChangeComplete', (_url, { shallow }) => {
+  if (!shallow) NProgress.done();
+});
+Router.events.on('routeChangeError', (_error, _url, { shallow }) => {
+  if (!shallow) NProgress.done();
+});
 
 export const ChakraUIContext = ({ children }: { children: ReactNode }) => {
   return (

@@ -31,19 +31,20 @@ import { MongoApp } from '@fastgpt/service/core/app/schema';
 import { getLogger, LogCategories } from '@fastgpt/service/common/logger';
 import { PublishChannelEnum } from '@fastgpt/global/support/outLink/constant';
 import type { LoginSuccessResponseType } from '@fastgpt/global/openapi/support/user/account/login/api';
+import { useRouter } from 'next/router';
+import { getChatRuntimeAppId } from '@/web/core/chat/context/chatRoute';
 
 const logger = getLogger(LogCategories.MODULE.CHAT.ITEM);
 
 const Chat = () => {
   const { isPc } = useSystem();
 
-  const { appId } = useChatStore();
-
   const datasetCiteData = useContextSelector(ChatItemContext, (v) => v.datasetCiteData);
   const setCiteModalData = useContextSelector(ChatItemContext, (v) => v.setCiteModalData);
   const chatType = useContextSelector(ChatItemContext, (v) => v.chatType);
 
   const collapse = useContextSelector(ChatPageContext, (v) => v.collapse);
+  const appId = useContextSelector(ChatPageContext, (v) => v.appId);
   const pane = useContextSelector(ChatPageContext, (v) => v.pane);
 
   const [referencePanelWidth, setReferencePanelWidth] = useState(580);
@@ -270,7 +271,9 @@ const ChatContent = (props: ChatPageProps) => {
 
   // show main chat interface
   return (
+    // Isolate app-scoped requests so a late response from the previous app cannot update this tree.
     <ChatContextProvider
+      key={appId || 'chat-without-app'}
       params={chatHistoryProviderParams}
       data-testid="chat-index-chatcontextprovider-provider-1"
     >
@@ -297,12 +300,19 @@ const ChatContent = (props: ChatPageProps) => {
 };
 
 const Render = (props: ChatPageProps) => {
+  const router = useRouter();
+  const routeAppId = getChatRuntimeAppId({
+    queryAppId: router.query.appId,
+    initialAppId: props.appId
+  });
+  const runtimeProps = { ...props, appId: routeAppId };
+
   return (
     <ChatPageContextProvider
-      appId={props.appId}
+      appId={routeAppId}
       data-testid="chat-index-chatpagecontextprovider-provider-1"
     >
-      <ChatContent {...props} data-testid="chat-index-chatcontent-el-1" />
+      <ChatContent {...runtimeProps} data-testid="chat-index-chatcontent-el-1" />
     </ChatPageContextProvider>
   );
 };

@@ -134,11 +134,12 @@ describe('useChatStore', () => {
     expect(newState.chatId).not.toBe(oldChatId);
   });
 
-  it('should not set appId if empty string provided', () => {
+  it('should clear appId without clearing lastChatAppId', () => {
     const store = useChatStore.getState();
-    const initialState = useChatStore.getState();
+    store.setAppId('last-app-id');
     store.setAppId('');
-    expect(useChatStore.getState()).toEqual(initialState);
+    expect(useChatStore.getState().appId).toBe('');
+    expect(useChatStore.getState().lastChatAppId).toBe('last-app-id');
   });
 
   it('should set lastChatAppId', () => {

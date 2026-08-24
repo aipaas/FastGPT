@@ -68,7 +68,7 @@ const HomeChatWindow = () => {
 
   const { userInfo } = useUserStore();
   const { llmModelList, defaultModels, feConfigs } = useSystemStore();
-  const { chatId, appId, outLinkAuthData } = useChatStore();
+  const { chatId, outLinkAuthData } = useChatStore();
 
   const forbidLoadChat = useContextSelector(ChatContext, (v) => v.forbidLoadChat);
   const onUpdateHistoryTitle = useContextSelector(ChatContext, (v) => v.onUpdateHistoryTitle);
@@ -82,6 +82,7 @@ const HomeChatWindow = () => {
   const showSkillReferences = useContextSelector(ChatItemContext, (v) => v.showSkillReferences);
 
   const pane = useContextSelector(ChatPageContext, (v) => v.pane);
+  const appId = useContextSelector(ChatPageContext, (v) => v.appId);
   const chatSettings = useContextSelector(ChatPageContext, (v) => v.chatSettings);
   const handlePaneChange = useContextSelector(ChatPageContext, (v) => v.handlePaneChange);
   const homeAppId = useContextSelector(ChatPageContext, (v) => v.chatSettings?.appId || '');

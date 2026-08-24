@@ -32,7 +32,7 @@ const CustomPluginRunBox = dynamic(() => import('@/pageComponents/chat/CustomPlu
 
 const AppChatWindow = () => {
   const { userInfo } = useUserStore();
-  const { chatId, appId, outLinkAuthData } = useChatStore();
+  const { chatId, outLinkAuthData } = useChatStore();
 
   const { t } = useTranslation();
   const { isPc } = useSystem();
@@ -54,6 +54,7 @@ const AppChatWindow = () => {
   const totalRecordsCount = useContextSelector(ChatRecordContext, (v) => v.totalRecordsCount);
 
   const pane = useContextSelector(ChatPageContext, (v) => v.pane);
+  const appId = useContextSelector(ChatPageContext, (v) => v.appId);
   const chatSettings = useContextSelector(ChatPageContext, (v) => v.chatSettings);
   const handlePaneChange = useContextSelector(ChatPageContext, (v) => v.handlePaneChange);
   const refreshRecentlyUsed = useContextSelector(ChatPageContext, (v) => v.refreshRecentlyUsed);

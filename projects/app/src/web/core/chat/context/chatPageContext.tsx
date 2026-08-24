@@ -18,9 +18,11 @@ import { useUserStore } from '@/web/support/user/useUserStore';
 import { useLatest, useMount } from 'ahooks';
 import type { GetRecentlyUsedAppsResponseType } from '@fastgpt/global/openapi/core/chat/api';
 import type { UserType } from '@fastgpt/global/support/user/type';
+import { canShallowRouteInChat, getChatRouteQuery } from './chatRoute';
 
 export type ChatPageContextValue = {
   // Pane & collapse
+  appId: string;
   pane: ChatSidebarPaneEnum;
   handlePaneChange: (
     pane: ChatSidebarPaneEnum,
@@ -41,6 +43,7 @@ export type ChatPageContextValue = {
 };
 
 export const ChatPageContext = createContext<ChatPageContextValue>({
+  appId: '',
   pane: ChatSidebarPaneEnum.HOME,
   handlePaneChange: () => {},
   collapse: defaultCollapseStatus,
@@ -88,22 +91,22 @@ export const ChatPageContextProvider = ({
 
   // Initialize user info
   useMount(async () => {
-    if (routeAppId) setAppId(routeAppId);
+    setAppId(routeAppId);
     try {
       await initUserInfo();
     } catch (error) {
       console.log('User not logged in:', error);
     } finally {
       setSource('online');
+      // setSource may restore the last app. The route remains authoritative on /chat.
+      setAppId(routeAppId);
       setIsInitedUser(true);
     }
   });
 
   // Sync appId to store as route/appId changes
   useEffect(() => {
-    if (routeAppId) {
-      setAppId(routeAppId);
-    }
+    setAppId(routeAppId);
   }, [routeAppId, setAppId]);
 
   const { data: chatSettings, runAsync: refreshChatSetting } = useRequest(
@@ -149,26 +152,41 @@ export const ChatPageContextProvider = ({
         return '';
       })();
 
-      await router.replace({
-        query: {
-          ...router.query,
-          appId: _id,
-          pane: newPane,
-          tab
-        }
-      });
-
+      setAppId(_id);
       setLastPane(newPane);
       setLastChatAppId(_id);
+
+      const query = getChatRouteQuery({
+        currentQuery: router.query,
+        appId: _id,
+        pane: newPane,
+        tab
+      });
+
+      await router.replace(
+        {
+          pathname: router.pathname,
+          query
+        },
+        undefined,
+        {
+          // Published chats depend on app-specific server props and retain full routing.
+          shallow: canShallowRouteInChat({
+            pathname: router.pathname,
+            fromPublish: router.query.fromPublish
+          }),
+          scroll: false
+        }
+      );
     },
-    [lastestPane, router, setLastPane, setLastChatAppId, chatSettings?.appId]
+    [lastestPane, router, setAppId, setLastPane, setLastChatAppId, chatSettings?.appId]
   );
 
   useEffect(() => {
     if (!Object.values(ChatSidebarPaneEnum).includes(pane)) {
       handlePaneChange(ChatSidebarPaneEnum.HOME);
     }
-  }, [pane]);
+  }, [pane, handlePaneChange]);
 
   const onTriggerCollapse = useCallback(() => {
     setCollapse(collapse === 0 ? 1 : 0);
@@ -176,6 +194,7 @@ export const ChatPageContextProvider = ({
 
   const value: ChatPageContextValue = useMemoEnhance(
     () => ({
+      appId: routeAppId,
       pane,
       handlePaneChange,
       collapse,
@@ -188,6 +207,7 @@ export const ChatPageContextProvider = ({
       refreshRecentlyUsed
     }),
     [
+      routeAppId,
       pane,
       handlePaneChange,
       collapse,

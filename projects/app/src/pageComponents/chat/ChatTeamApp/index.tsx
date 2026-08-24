@@ -107,12 +107,17 @@ const MyApps = () => {
             hoverStyle={{ bg: 'myGray.200' }}
             forbidLastClick
             onClick={(parentId) => {
-              router.push({
-                query: {
-                  ...router.query,
-                  parentId
-                }
-              });
+              router.push(
+                {
+                  pathname: router.pathname,
+                  query: {
+                    ...router.query,
+                    parentId
+                  }
+                },
+                undefined,
+                { shallow: true, scroll: false }
+              );
             }}
             data-testid="chat-chat-team-app-index-folder-path-1"
           />

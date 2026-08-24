@@ -16,6 +16,7 @@ import { getNanoid } from '@fastgpt/global/common/string/tools';
 import { useScrollPagination } from '@fastgpt/web/hooks/useScrollPagination';
 import type { UpdateHistoryBodyType } from '@fastgpt/global/openapi/core/chat/history/api';
 import { ChatGenerateStatusEnum } from '@fastgpt/global/core/chat/constants';
+import { canShallowRouteInChat } from './chatRoute';
 
 type UpdateHistoryParams = Pick<UpdateHistoryBodyType, 'chatId' | 'customTitle' | 'top'>;
 
@@ -86,7 +87,8 @@ const ChatContextProvider = ({
 
   const forbidLoadChat = useRef(false);
   const forbidLoadChatMap = useRef<Map<string, boolean>>(new Map());
-  const { chatId, appId, setChatId, outLinkAuthData } = useChatStore();
+  const { chatId, setAppId, setChatId, outLinkAuthData } = useChatStore();
+  const appId = typeof params.appId === 'string' ? params.appId : '';
 
   const { isOpen: isOpenSlider, onClose: onCloseSlider, onOpen: onOpenSlider } = useDisclosure();
 
@@ -129,15 +131,27 @@ const ChatContextProvider = ({
 
   const onChangeAppId = useCallback(
     (appId: string) => {
-      router.replace({
-        query: {
-          ...router.query,
-          appId
+      setAppId(appId);
+      router.replace(
+        {
+          pathname: router.pathname,
+          query: {
+            ...router.query,
+            appId
+          }
+        },
+        undefined,
+        {
+          shallow: canShallowRouteInChat({
+            pathname: router.pathname,
+            fromPublish: router.query.fromPublish
+          }),
+          scroll: false
         }
-      });
+      );
       onCloseSlider();
     },
-    [onCloseSlider, router]
+    [onCloseSlider, router, setAppId]
   );
 
   const { runAsync: onUpdateHistory } = useRequest(
