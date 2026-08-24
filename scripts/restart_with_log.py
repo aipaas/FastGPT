@@ -29,8 +29,14 @@ stdin, stdout, stderr = ssh.exec_command(f"mkdir -p {REMOTE_DIR}/logs")
 stdout.read()
 
 # 3. 启动后端（带日志）
+# 注意：必须加 "< /dev/null"，否则后台进程会持有 SSH 通道的 stdin fd，
+# 导致 stdout.read() 永远等不到 EOF 而阻塞（paramiko + nohup 经典问题）
 print(">>> 启动后端服务（带日志）...", flush=True)
-stdin, stdout, stderr = ssh.exec_command(f"cd {REMOTE_DIR} && nohup backend/venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 21554 --reload > logs/backend.log 2>&1 &")
+stdin, stdout, stderr = ssh.exec_command(
+    f"cd {REMOTE_DIR} && nohup backend/venv/bin/uvicorn backend.app.main:app "
+    f"--host 0.0.0.0 --port 21554 --reload > logs/backend.log 2>&1 < /dev/null &",
+    timeout=30,
+)
 stdout.read()
 
 # 4. 等待启动并检查

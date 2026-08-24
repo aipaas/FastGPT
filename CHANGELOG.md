@@ -1,9 +1,10 @@
 # 版本变更记录
 
-当前版本: **0.2.4.12**
+当前版本: **0.2.4.13**
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| [0.2.4.13](changelogs/v0.2.4.13.md) | 2026-08-21 | FastGPT 模型配置 Token 改为管理员登录获取(复用 login_info,不加字段),修复 403 + 天然规避 token 过期 |
 | [0.2.4.12](changelogs/v0.2.4.12.md) | 2026-08-14 | FastGPT 模型配置适配 develop-1.4.0 模型接口重构（requestUrl/requestAuth 直连 + create/list/update 幂等配置） |
 | [0.2.4.11](changelogs/v0.2.4.11.md) | 2026-05-12 | Mock 大模型服务：OpenAI 兼容本地 Mock Server + 平台一键启动/停止管理 |
 | [0.2.4.10](changelogs/v0.2.4.10.md) | 2026-04-29 | FastGPT定时自动更新：每天自动查询Bello获取最新构建包并更新指定环境 |

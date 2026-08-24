@@ -8,7 +8,8 @@
       "Bash(node -e \":*)",
       "Bash(curl -sL --connect-timeout 10 --resolve \"hammer.aicp.sangfor.com:80:10.57.2.144\" \"http://hammer.aicp.sangfor.com/assets/index-Dr9aTDqP.css\" -o /tmp/jenny_style.css)",
       "Bash(grep -o \"#[0-9a-fA-F]\\\\{3,6\\\\}\" /tmp/jenny_app.js)",
-      "Bash(python3 -c \"import paramiko; print\\(''paramiko ok''\\)\")"
+      "Bash(python3 -c \"import paramiko; print\\(''paramiko ok''\\)\")",
+      "WebSearch"
     ]
   }
 }

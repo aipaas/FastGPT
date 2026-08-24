@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
@@ -108,8 +109,25 @@ async def fastgpt_model_config(
     results = []
     errors = []
 
-    # Obtain token once; all subsequent calls reuse it
-    token, token_err = await _get_fastgpt_token(ip)
+    # 用 FastGPT 管理员(root/密码)登录换取 token,密码取环境记录的「登录信息」,
+    # 无需 rootkey,各环境只需保证 login_info 填写真实的管理员密码。
+    env = db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == ip).first()
+    if not env:
+        raise HTTPException(
+            status_code=400,
+            detail=f"FastGPT 环境 {ip} 不存在,请先在环境信息中添加该环境",
+        )
+    password = env.login_info or ""
+    if not password:
+        raise HTTPException(
+            status_code=400,
+            detail=f"FastGPT 环境 {ip} 未填写登录信息(管理员密码),请先在环境信息中补充",
+        )
+
+    # 每次配置动作都重新登录获取新 token,即时用于本请求内的所有模型操作。
+    # 刻意不做跨请求缓存 —— token 无存活窗口,天然规避会话过期问题;
+    # 且模型配置属于低频手动操作,单请求登录 1 次远低于 FastGPT 登录频率限制。
+    token, token_err = await _get_fastgpt_token(ip, password)
     if token_err:
         raise HTTPException(status_code=500, detail=f"获取FastGPT Token失败: {token_err}")
 
@@ -152,22 +170,54 @@ async def fastgpt_model_config(
     return {"ok": True, "results": results, "errors": errors}
 
 
-async def _get_fastgpt_token(ip: str) -> tuple[str, Optional[str]]:
-    """Obtain fastgpt_token via adminGenerateToken. Returns (token, error)."""
+async def _get_fastgpt_token(ip: str, password: str) -> tuple[str, Optional[str]]:
+    """Obtain fastgpt_token via FastGPT 管理员登录 (preLogin + loginByPassword).
+
+    FastGPT 前端登录会把密码 sha256 后再发送(develop-1.1.0~1.4.0 均如此),
+    服务端存的是 sha256 后的值,因此这里同样发送 sha256(password)。
+    密码来自 fastgpt_envs.login_info(即 FastGPT root 管理员密码)。
+    返回 (token, error)。
+    """
     base = f"https://{ip}:19443"
+
+    # 1. preLogin 获取一次性验证码(无需短信/邮箱,接口直接返回 code)
     _, out = await _run_curl(
         'curl', '-k', '-s', '--max-time', '15',
-        '-X', 'POST', f'{base}/api/support/user/account/adminGenerateToken',
-        '-H', 'Content-Type: application/json',
-        '-H', 'rootkey: sk-fastgpt-7d2f8e4a1b9c3f5d6e0a2b4c8d1f3e5a',
-        '-d', json.dumps({"username": "root"}),
+        f'{base}/api/support/user/account/preLogin?username=root',
     )
     if not out.strip():
-        return '', '接口无响应'
+        return '', 'preLogin 接口无响应'
     try:
-        token = json.loads(out)['data']['token']
-        return token, None
-    except Exception:
+        code = json.loads(out).get('data', {}).get('code')
+    except (json.JSONDecodeError, AttributeError):
+        return '', f'preLogin 获取验证码失败: {out[:200]}'
+    if not code:
+        return '', f'preLogin 未返回验证码: {out[:200]}'
+
+    # 2. loginByPassword(密码与前端一致 sha256 后发送)
+    hashed = hashlib.sha256(password.encode()).hexdigest()
+    _, out = await _run_curl(
+        'curl', '-k', '-s', '--max-time', '15',
+        '-X', 'POST', f'{base}/api/support/user/account/loginByPassword',
+        '-H', 'Content-Type: application/json',
+        '-d', json.dumps({"username": "root", "password": hashed, "code": code}),
+    )
+    if not out.strip():
+        return '', '登录接口无响应'
+    try:
+        data = json.loads(out)
+        code = data.get('code')
+        if code != 200:
+            status_text = data.get('statusText') or ''
+            if 'account_psw_error' in status_text:
+                return '', (
+                    f"FastGPT 管理员登录失败(账号或密码错误)。"
+                    f"请在环境信息中为该环境更新「登录信息」"
+                    f"(FastGPT root 管理员密码,默认 Admin@123)"
+                )
+            return '', f"FastGPT 登录失败: {data.get('message') or out[:200]}"
+        return data['data']['token'], None
+    except (json.JSONDecodeError, KeyError, TypeError):
         return '', out[:200]
 
 
@@ -331,7 +381,11 @@ async def _config_model(ip: str, token: str, model: m.Model, model_type: str) ->
 
 
 async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
-    """Config p2t: update customPdfParse url/key via updateConfig."""
+    """Config p2t: update customPdfParse url/key via the 29443 admin service's updateConfig.
+
+    注:该端口/路由属于部署环境的独立 Admin 服务(不在 FastGPT 开源仓库 develop-1.5.0 中),
+    使用 fastgpt_token Cookie 鉴权。此处校验响应,避免静默成功。
+    """
     api = model.api or ''
     key = model.key or ''
 
@@ -344,9 +398,19 @@ async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
         '-d', json.dumps(config_body),
     )
     if not out_cfg.strip():
-        return "配置更新接口无响应"
+        return "p2t 配置更新接口无响应"
 
-    return None
+    try:
+        data = json.loads(out_cfg)
+        code = data.get('code') if isinstance(data, dict) else None
+        if code is not None and code != 200:
+            return (
+                f"p2t 配置更新失败: code={code} "
+                f"{data.get('message') or data.get('error') or out_cfg[:200]}"
+            )
+        return None
+    except json.JSONDecodeError:
+        return f"p2t 配置更新返回异常: {out_cfg[:200]}"
 
 
 def _build_p2t_config(pdf_url: str, pdf_key: str) -> dict:
