@@ -172,7 +172,6 @@ class BelloDeployRequest(BaseModel):
     cpu: int = 12
     memory: int = 24
     vma_url: str
-    bello_code: str
 
 
 class MonitorDeployRequest(BaseModel):
