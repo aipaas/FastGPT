@@ -133,6 +133,9 @@ export const ChatPageContextProvider = ({
 
   const commitNavigation = useMemoizedFn(
     (nextNavigation: ChatNavigationState, mode: 'push' | 'replace' = 'replace') => {
+      // 发布渠道仅展示单个应用的对话，不参与子页面导航
+      if (fromPublish) return;
+
       const current = navigationRef.current;
       if (
         current.appId === nextNavigation.appId &&
@@ -204,11 +207,12 @@ export const ChatPageContextProvider = ({
   const handlePaneChange = useMemoizedFn(
     (newPane: ChatSidebarPaneEnum, id?: string, tab?: ChatSettingTabOptionEnum) => {
       const current = navigationRef.current;
+      // 仅聊天类 pane（HOME/RECENTLY_USED_APPS）需要保留 appId；列表/设置类 pane 切走时清空，避免在列表页持有无关应用上下文
       const nextAppId =
         id ||
         (newPane === ChatSidebarPaneEnum.HOME && chatSettings?.appId
           ? chatSettings.appId
-          : current.appId);
+          : '');
 
       commitNavigation({
         ...current,

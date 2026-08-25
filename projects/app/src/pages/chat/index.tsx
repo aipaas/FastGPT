@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import NextHead from '@/components/common/NextHead';
 import { Box, Flex } from '@chakra-ui/react';
 import { useChatStore } from '@/web/core/chat/context/useChatStore';
@@ -46,8 +46,6 @@ const Chat = () => {
   const collapse = useContextSelector(ChatPageContext, (v) => v.collapse);
   const appId = useContextSelector(ChatPageContext, (v) => v.appId);
   const pane = useContextSelector(ChatPageContext, (v) => v.pane);
-  const mountedPanes = useRef(new Set<ChatSidebarPaneEnum>([pane]));
-  mountedPanes.current.add(pane);
 
   const [referencePanelWidth, setReferencePanelWidth] = useState(580);
   const [sidebarWidth, setSidebarWidth] = useState(226);
@@ -63,8 +61,8 @@ const Chat = () => {
       background={'linear-gradient(180deg, #F2F8FF 0%, #F5F8FC 10%)'}
       data-testid="chat-index-flex-1"
     >
-      {/* Side bar */}
-      {isPc && (
+      {/* Side bar（发布渠道仅展示单个应用，不显示侧边栏） */}
+      {isPc && !isFromPublish && (
         <>
           <Box
             flexGrow={0}
@@ -106,27 +104,14 @@ const Chat = () => {
             <HomeChatWindow data-testid="chat-index-homechatwindow-el-1" />
           )}
 
-          {/* Keep list panes mounted after their first visit so filters, data and scroll position survive. */}
-          {mountedPanes.current.has(ChatSidebarPaneEnum.FAVORITE_APPS) && (
-            <Box
-              key="favorite-apps-pane"
-              display={pane === ChatSidebarPaneEnum.FAVORITE_APPS ? 'block' : 'none'}
-              h="full"
-              data-testid="chat-index-favourite-pane"
-            >
-              <ChatFavouriteApp data-testid="chat-index-chatfavouriteapp-el-1" />
-            </Box>
+          {/* favourite apps */}
+          {pane === ChatSidebarPaneEnum.FAVORITE_APPS && (
+            <ChatFavouriteApp data-testid="chat-index-chatfavouriteapp-el-1" />
           )}
 
-          {mountedPanes.current.has(ChatSidebarPaneEnum.TEAM_APPS) && (
-            <Box
-              key="team-apps-pane"
-              display={pane === ChatSidebarPaneEnum.TEAM_APPS ? 'block' : 'none'}
-              h="full"
-              data-testid="chat-index-team-pane"
-            >
-              <ChatTeamApp data-testid="chat-index-chatteamapp-el-1" />
-            </Box>
+          {/* team apps */}
+          {pane === ChatSidebarPaneEnum.TEAM_APPS && (
+            <ChatTeamApp data-testid="chat-index-chatteamapp-el-1" />
           )}
 
           {/* recently used apps chat window */}
