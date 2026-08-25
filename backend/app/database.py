@@ -134,10 +134,6 @@ def seed_users():
         db.close()
 
 
-from . import models  # noqa: F401 — ensure all tables are registered before create_all
-init_db()
-
-
 def _seed_desktop_templates():
     """幂等写入命令模板种子（webtop 迁移的全局模板）；失败静默，不阻塞启动。"""
     try:
@@ -153,7 +149,4 @@ def _seed_desktop_templates():
         print(f"[seed] 命令模板种子跳过: {e}")
 
 
-_seed_desktop_templates()
-seed_users()
-# 不在模块加载时初始化，改为在 main.py startup_event 中调用
-# init_db()
+# 不在模块加载时初始化（避免 scheduler 循环导入），由 main.py startup_event 调用 init_db 与模板种子

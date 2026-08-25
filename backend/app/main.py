@@ -40,8 +40,9 @@ app.include_router(mock_llm.router, prefix="/api", tags=["mock_llm"])
 @app.on_event("startup")
 async def startup_event():
     # 初始化数据库（创建表、迁移、种子用户）
-    from .database import init_db
+    from .database import init_db, _seed_desktop_templates
     init_db()
+    _seed_desktop_templates()
 
     # 初始化调度器并从数据库加载任务
     from .database import get_db
