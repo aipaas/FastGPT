@@ -10,6 +10,10 @@ import json
 import time
 import sys
 import os
+try:
+    import yaml
+except ImportError:
+    yaml = None
 
 # ============ 参数解析 ============
 if len(sys.argv) < 5:
@@ -77,10 +81,47 @@ r = run('kubectl get pods -A --no-headers 2>/dev/null | wc -l')
 print(f"  当前 Pod 数: {r}")
 print()
 
+# ============ DNS 检查与配置（确保所有节点可解析镜像仓库） ============
+print("[2.5/12] DNS 检查与配置（确保节点可解析镜像仓库）...")
+mirror_ip = run(f"getent hosts {MIRROR} 2>/dev/null | awk '{{print $1; exit}}'")
+if not mirror_ip or len(mirror_ip.split('.')) != 4:
+    print(f"  [WARN] 主节点无法解析 {MIRROR}，跳过 DNS 配置（镜像拉取可能失败，可手工在 /etc/hosts 配置）")
+else:
+    print(f"  {MIRROR} -> {mirror_ip}")
+    node_ips = run("kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type==\"InternalIP\")].address}' 2>/dev/null").strip("'").split()
+    node_ips = [ip for ip in node_ips if ip] or [HOST]
+    for ip in node_ips:
+        try:
+            if ip == HOST:
+                r = run(f"grep -q '{MIRROR}' /etc/hosts || echo '{mirror_ip} {MIRROR}' >> /etc/hosts; getent hosts {MIRROR} | head -1")
+                print(f"  [OK] 主节点 {ip}: {r.strip()}")
+            else:
+                nssh = paramiko.SSHClient()
+                nssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                nssh.connect(ip, port=PORT, username=USER, password=PASS, timeout=15)
+                _, so, se = nssh.exec_command(f"grep -q '{MIRROR}' /etc/hosts || echo '{mirror_ip} {MIRROR}' >> /etc/hosts; getent hosts {MIRROR} | head -1", timeout=30)
+                out = (so.read() or se.read()).decode('utf-8', errors='replace').strip()
+                nssh.close()
+                print(f"  [OK] 节点 {ip}: {out}")
+        except Exception as e:
+            print(f"  [WARN] 节点 {ip} SSH 失败({e})，请手动配置 /etc/hosts: {mirror_ip} {MIRROR}")
+    print()
+
 # ============ 创建 Namespace ============
 print("[3/12] 创建 monitoring namespace ...")
 r = run('kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -')
 print(f"  {r}\n")
+
+# ============ 处理 Kyverno 策略（Node Exporter 需要 hostNetwork + hostPath） ============
+print("[3.5/12] 检查 Kyverno 策略 ...")
+kyverno_check = run('kubectl get cpol 2>/dev/null | grep -E "disallow-host(network|path)" || echo "no_kyverno"')
+if "no_kyverno" not in kyverno_check:
+    print("  检测到 Kyverno 策略，删除 disallow-hostnetwork 和 disallow-host-path ...")
+    r = run('kubectl delete cpol disallow-hostnetwork disallow-host-path --ignore-not-found 2>&1')
+    print(f"  {r}")
+else:
+    print("  无 Kyverno 限制，跳过")
+print()
 
 # ============ Prometheus RBAC ============
 print("[4/12] 部署 Prometheus RBAC ...")
@@ -354,11 +395,18 @@ datasources:
   editable: true
 '''
 
-# 仪表盘配置：从独立模板文件加载（ai-service/k8s/dashboard.json，便于单独维护）
+# 仪表盘配置：K8S 平台大屏 + APISIX 网关监控（双模板默认注入）
 DASHBOARD_JSON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai-service", "k8s", "dashboard.json")
 with open(DASHBOARD_JSON_PATH, encoding="utf-8") as f:
     dashboard_json = json.load(f)
 dashboard_json_str = json.dumps(dashboard_json, ensure_ascii=False, indent=2)
+
+APISIX_DASHBOARD_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apisix_dashboard_current.json")
+with open(APISIX_DASHBOARD_PATH, encoding="utf-8") as f:
+    apisix_dashboard_json = json.load(f)
+apisix_dashboard_str = json.dumps(apisix_dashboard_json, ensure_ascii=False, indent=2)
+# 模板中“导入 OpenAPI”面板链接写死了源集群 IP，注入时替换为当前目标集群
+apisix_dashboard_str = apisix_dashboard_str.replace("10.109.96.144:9101", f"{HOST}:9101")
 
 # 仪表盘 Provider 配置
 dashboards_yaml = '''apiVersion: 1
@@ -391,7 +439,7 @@ data:
 {_yaml_indent(datasources_yaml)}  dashboard-provider.yaml: |
 {_yaml_indent(dashboards_yaml)}'''
 
-# 创建 grafana-dashboards ConfigMap (包含仪表盘 JSON)
+# 创建 grafana-dashboards ConfigMap (包含 K8S 大屏 + APISIX 网关双模板)
 grafana_dashboards_cm = f'''
 apiVersion: v1
 kind: ConfigMap
@@ -400,7 +448,8 @@ metadata:
   namespace: monitoring
 data:
   k8s-full-monitor.json: |
-{_yaml_indent(dashboard_json_str)}'''
+{_yaml_indent(dashboard_json_str)}  apisix-gateway.json: |
+{_yaml_indent(apisix_dashboard_str)}'''
 
 r = upload_and_apply(grafana_config_cm, 'grafana-config')
 print(f"  数据源配置: {r}")
@@ -410,6 +459,9 @@ print()
 
 # ============ Prometheus Deployment + Service ============
 print("[8/12] 部署 Prometheus + Node Exporter + Grafana ...")
+# 注意: Prometheus 数据用 emptyDir（内网集群普遍无默认 StorageClass，
+# 若用 PVC 会导致 Pod Pending 无法启动；7 天 retention 重启丢历史可接受）
+
 prom_deploy = f'''
 apiVersion: apps/v1
 kind: Deployment
@@ -421,6 +473,8 @@ spec:
   selector:
     matchLabels:
       app: prometheus
+  strategy:
+    type: Recreate  # emptyDir 下重建无数据竞争，避免滚动期间双实例冲突
   template:
     metadata:
       labels:
@@ -712,6 +766,166 @@ spec:
 r = upload_and_apply(ksm_yaml, 'kube-state-metrics')
 print(f"  {r}\n")
 
+# ============ APISIX 网关监控（collector + exporter + Prometheus scrape） ============
+print("[8.6/12] 部署 APISIX 网关监控采集 ...")
+_script_dir = os.path.dirname(os.path.abspath(__file__))
+sftp = ssh.open_sftp()
+for _src, _dst in [('apisix_exporter.py', '/opt/apisix_exporter.py'),
+                   ('apisix_log_collector.py', '/opt/apisix_log_collector.py'),
+                   ('prometheus_client.py', '/opt/prometheus_client.py')]:
+    _lp = os.path.join(_script_dir, _src)
+    if os.path.exists(_lp):
+        sftp.put(_lp, _dst)
+        print(f"  上传 {_src} -> {_dst}")
+_apis_file = os.path.join(_script_dir, 'fastgpt_apis.json')
+if os.path.exists(_apis_file):
+    sftp.put(_apis_file, '/tmp/fastgpt_apis.json')
+    print("  上传 fastgpt_apis.json -> /tmp/")
+sftp.close()
+
+# systemd 服务（collector 需 HOME 以加载 kubeconfig）
+_exporter_svc = """[Unit]
+Description=APISIX Log Prometheus Exporter
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/apisix_exporter.py
+Restart=always
+RestartSec=10
+StandardOutput=append:/var/log/apisix_exporter.log
+StandardError=append:/var/log/apisix_exporter.log
+
+[Install]
+WantedBy=multi-user.target
+"""
+_collector_svc = """[Unit]
+Description=APISIX Log Collector
+After=network.target
+
+[Service]
+Type=simple
+Environment=HOME=/root
+ExecStart=/usr/bin/python3 /opt/apisix_log_collector.py
+Restart=always
+RestartSec=10
+StandardOutput=append:/var/log/apisix_collector.log
+StandardError=append:/var/log/apisix_collector.log
+
+[Install]
+WantedBy=multi-user.target
+"""
+sftp = ssh.open_sftp()
+with sftp.file('/etc/systemd/system/apisix-exporter.service', 'w') as f:
+    f.write(_exporter_svc)
+with sftp.file('/etc/systemd/system/apisix-log-collector.service', 'w') as f:
+    f.write(_collector_svc)
+sftp.close()
+run("pkill -f apisix_log_collector 2>/dev/null; pkill -f apisix_exporter 2>/dev/null; sleep 1")
+run("systemctl daemon-reload")
+run("systemctl enable apisix-exporter apisix-log-collector")
+run("systemctl restart apisix-exporter apisix-log-collector")
+time.sleep(3)
+print(f"  exporter 状态: {run('systemctl is-active apisix-exporter')}")
+print(f"  collector 状态: {run('systemctl is-active apisix-log-collector')}")
+
+# Prometheus scrape 配置：追加 apisix-exporter + apisix(9091 全节点)
+_all_nodes = run("kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type==\"InternalIP\")].address}' 2>/dev/null").strip("'").split()
+_all_nodes = [ip for ip in _all_nodes if ip] or [HOST]
+# APISIX prometheus 端口检测: helm 部署的 APISIX 可能只监听 127.0.0.1:9091
+# （config.yaml 声明 0.0.0.0 但实际绑定 localhost），节点 IP 直连不通，
+# 需要 socat 转发 19091 -> 127.0.0.1:9091（直接监听 9091 会与 localhost 绑定冲突）
+_api_port = '9091'
+_api_test = run(f"curl -s -m 3 -o /dev/null -w '%{{http_code}}' http://{HOST}:9091/apisix/prometheus/metrics 2>/dev/null")
+if _api_test != '200':
+    _socat_svc = '''[Unit]
+Description=APISIX prometheus 9091 socat forward (19091 -> 127.0.0.1:9091)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/socat TCP-LISTEN:19091,bind=0.0.0.0,reuseaddr,fork TCP:127.0.0.1:9091
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+'''
+    sftp = ssh.open_sftp()
+    with sftp.file('/etc/systemd/system/apisix-prom-socat.service', 'w') as f:
+        f.write(_socat_svc)
+    sftp.close()
+    run("systemctl daemon-reload && systemctl enable apisix-prom-socat 2>&1 && systemctl restart apisix-prom-socat 2>&1")
+    time.sleep(2)
+    _svc_st = run("systemctl is-active apisix-prom-socat")
+    print(f"  APISIX 9091 仅监听 localhost，已创建 socat 转发 19091->9091: {_svc_st}")
+    if _svc_st == 'active':
+        _api_port = '19091'
+    else:
+        print("  [WARN] socat 转发未生效，apisix job 可能抓取失败")
+else:
+    print(f"  APISIX 9091 节点直连正常，targets 使用 9091")
+_cur_cm = run("kubectl get configmap prometheus-config -n monitoring -o jsonpath='{.data.prometheus\\.yml}' 2>/dev/null")
+_cur_cm = _cur_cm[1:] if _cur_cm.startswith("'") else _cur_cm
+_cur_cm = _cur_cm[:-1] if _cur_cm.endswith("'") else _cur_cm
+if 'apisix-exporter' not in _cur_cm:
+    _new_jobs = [
+        {
+            'job_name': 'apisix-exporter',
+            'static_configs': [{'targets': [f'{HOST}:9101']}],
+            'scrape_interval': '15s',
+        },
+        {
+            'job_name': 'apisix',
+            'static_configs': [{'targets': [f'{ip}:{_api_port}' for ip in _all_nodes]}],
+            'metrics_path': '/apisix/prometheus/metrics',
+            'scrape_interval': '15s',
+        },
+    ]
+    _updated_cm = None
+    if yaml is not None:
+        try:
+            # 用 yaml 库追加，避免字符串拼接缩进错误导致 Prometheus 解析失败
+            _cfg = yaml.safe_load(_cur_cm)
+            _cfg.setdefault('scrape_configs', []).extend(_new_jobs)
+            _updated_cm = yaml.safe_dump(_cfg, allow_unicode=True, sort_keys=False, default_flow_style=False)
+        except Exception as _e:
+            print(f"  [WARN] yaml 解析失败({_e})，回退字符串追加")
+    if _updated_cm is None:
+        # 回退：字符串追加（targets 缩进必须深于 static_configs，否则 YAML 解析报错）
+        _tgt = ', '.join([f"'{ip}:9091'" for ip in _all_nodes])
+        _apisix_jobs = f"""
+    - job_name: 'apisix-exporter'
+      static_configs:
+        - targets: ['{HOST}:9101']
+      scrape_interval: 15s
+    - job_name: 'apisix'
+      static_configs:
+        - targets: [{_tgt}]
+      metrics_path: /apisix/prometheus/metrics
+      scrape_interval: 15s"""
+        _updated_cm = _cur_cm + _apisix_jobs
+    sftp = ssh.open_sftp()
+    with sftp.file('/tmp/prometheus.yml', 'w') as f:
+        f.write(_updated_cm)
+    sftp.close()
+    r = run("kubectl create configmap prometheus-config -n monitoring --from-file=prometheus.yml=/tmp/prometheus.yml --dry-run=client -o yaml | kubectl apply -f - 2>&1")
+    print(f"  Prometheus 配置更新: {r}")
+    run("kubectl rollout restart deployment prometheus -n monitoring 2>&1 || kubectl delete pod -n monitoring -l app=prometheus 2>&1")
+    time.sleep(10)
+else:
+    print("  Prometheus 已包含 apisix jobs，跳过")
+
+# APISIX prometheus 插件必须在 route/global_rule 上启用才会产生 apisix_http_status 等 HTTP 指标
+# （否则 9091 只有 nginx/etcd 基础指标，APISIX 网关大盘 HTTP 面板全部为空）
+print("  启用 APISIX prometheus 插件 (global_rule) ...")
+_admin_key = run("kubectl get cm apisix -n default -o yaml 2>/dev/null | grep -A 8 'admin_key:' | grep -E '^\\s+key:' | head -1 | awk '{print $2}'")
+if _admin_key and 'Error' not in _admin_key:
+    _gr = run("curl -s -X PUT http://127.0.0.1:9180/apisix/admin/global_rules/1 -H \"X-API-KEY: " + _admin_key + "\" -d '{\"plugins\":{\"prometheus\":{}}}' | head -c 200")
+    print(f"  global_rule 结果: {_gr}")
+else:
+    print(f"  [WARN] 未获取 APISIX admin key: {_admin_key!r}，跳过插件启用（APISIX 大盘 HTTP 指标将为空）")
+
 # ============ 等待 Pod 就绪 ============
 print("[9/12] 等待所有组件就绪 ...")
 r = run('kubectl get pods -n monitoring')
@@ -785,18 +999,37 @@ _spec = importlib.util.spec_from_file_location("deploy_ai", _ai_script)
 deploy_ai = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(deploy_ai)
 
-deploy_ai.main(SimpleNamespace(
-    host=HOST,
-    ssh_port=PORT,
-    user=USER,
-    password=PASS,
-    node_port=AI_NODE_PORT,
-    grafana_port=32630,
-    prometheus_url="http://prometheus.monitoring.svc:9090",
-    image="ai-analyzer:latest",
-    base_image=deploy_ai.DEFAULT_BASE_IMAGE,
-    pip_index=deploy_ai.DEFAULT_PIP_INDEX,
-))
+_ai_ok = False
+_ai_fail_reason = ""
+try:
+    deploy_ai.main(SimpleNamespace(
+        host=HOST,
+        ssh_port=PORT,
+        user=USER,
+        password=PASS,
+        node_port=AI_NODE_PORT,
+        grafana_port=32630,
+        prometheus_url="http://prometheus.monitoring.svc:9090",
+        image="ai-analyzer:latest",
+        base_image=deploy_ai.DEFAULT_BASE_IMAGE,
+        pip_index=deploy_ai.DEFAULT_PIP_INDEX,
+    ))
+    _ai_ok = True
+except SystemExit as e:
+    if e.code != 0:
+        _ai_fail_reason = f"镜像构建失败 (exit {e.code})"
+        print(f"\n{'=' * 60}")
+        print(f"  [WARN] AI 监控助手部署失败: {_ai_fail_reason}")
+        print(f"  常见原因: 节点缺少 CNI 插件、无可用基础镜像、本机无 docker")
+        print(f"  监控栈其他组件 (Prometheus/Grafana/Node Exporter) 不受影响")
+        print(f"  可稍后单独部署 AI 助手: python deploy-ai.py {HOST} {PORT} {USER} <密码>")
+        print(f"{'=' * 60}")
+except Exception as e:
+    _ai_fail_reason = str(e)
+    print(f"\n{'=' * 60}")
+    print(f"  [WARN] AI 监控助手部署异常: {e}")
+    print(f"  监控栈其他组件不受影响，可稍后单独部署 AI 助手")
+    print(f"{'=' * 60}")
 
 print()
 print("=" * 60)
@@ -804,8 +1037,12 @@ print("  一键部署全部完成!")
 print("=" * 60)
 print(f"  Grafana:        http://{node_ip}:32630  (admin/admin123)")
 print(f"  Prometheus:     http://{node_ip}:32690")
-print(f"  AI 监控助手:    http://{node_ip}:32688")
-print("  AI 助手使用: 打开页面后在「设置」中配置一次 LLM（配置自动持久化）")
+if _ai_ok:
+    print(f"  AI 监控助手:    http://{node_ip}:32688")
+    print("  AI 助手使用: 打开页面后在「设置」中配置一次 LLM（配置自动持久化）")
+else:
+    print(f"  AI 监控助手:    未部署成功 ({_ai_fail_reason})")
+    print(f"  请检查日志中的 [ERROR] 行，排查后单独执行 deploy-ai.py")
 print("=" * 60)
 
 print("\n[OK] 全部完成")

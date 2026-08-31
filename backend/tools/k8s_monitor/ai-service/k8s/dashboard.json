@@ -1,320 +1,2317 @@
 {
   "uid": "k8s-full-monitor",
-  "title": "K8S 全量监控 - 基座 + Pod",
-  "tags": ["k8s", "monitoring"],
+  "title": "平台监控大屏",
+  "tags": [
+    "k8s",
+    "monitoring"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 100,
   "refresh": "30s",
-  "time": {"from": "now-1h", "to": "now"},
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "namespace",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": "label_values(kube_pod_info, namespace)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1
+      },
+      {
+        "name": "pod",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": "label_values(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\"}, pod)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1
+      },
+      {
+        "name": "node",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": "label_values(node_uname_info, nodename)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
       "type": "stat",
       "title": "节点 CPU 使用率",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
-      "targets": [{"expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "CPU", "refId": "A"}],
-      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "textTransform": "none", "wideLayout": true},
-      "fieldConfig": {"defaults": {"unit": "percent", "decimals": 1, "min": 0, "max": 100, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 70}, {"color": "red", "value": 85}]}, "mappings": []}, "overrides": []}
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "(100 - (avg by (instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "legendFormat": "{{nodename}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "textTransform": "none",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 2,
       "type": "stat",
       "title": "节点内存使用率",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
-      "targets": [{"expr": "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100", "legendFormat": "内存", "refId": "A"}],
-      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "textTransform": "none", "wideLayout": true},
-      "fieldConfig": {"defaults": {"unit": "percent", "decimals": 1, "min": 0, "max": 100, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 70}, {"color": "red", "value": 85}]}, "mappings": []}, "overrides": []}
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "legendFormat": "{{nodename}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "textTransform": "none",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 3,
       "type": "stat",
-      "title": "根磁盘使用率",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
-      "targets": [{"expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) * 100", "legendFormat": "磁盘", "refId": "A"}],
-      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "textTransform": "none", "wideLayout": true},
-      "fieldConfig": {"defaults": {"unit": "percent", "decimals": 1, "min": 0, "max": 100, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 70}, {"color": "red", "value": 85}]}, "mappings": []}, "overrides": []}
+      "title": "关键分区磁盘使用率",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "max by (instance)((100 - node_filesystem_avail_bytes{mountpoint=~\"/|/container_data|/etcd_data\"} / node_filesystem_size_bytes{mountpoint=~\"/|/container_data|/etcd_data\"} * 100)) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "legendFormat": "{{nodename}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "textTransform": "none",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "运行 Pod 数量",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 6, "w": 6, "x": 18, "y": 0},
-      "targets": [{"expr": "count(count by (pod, namespace)(container_cpu_usage_seconds_total{container!=\"\"}))", "legendFormat": "Pods", "refId": "A"}],
-      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "textTransform": "none", "wideLayout": true},
-      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]}, "mappings": []}, "overrides": []}
+      "title": "节点在线率",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "100 * count by (instance)(up{job=\"kubernetes-nodes\", instance=~\"$node\"} == 1) / count by (instance)(up{job=\"kubernetes-nodes\", instance=~\"$node\"})",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "textTransform": "none",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 100
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 5,
       "type": "stat",
-      "title": "Pod 异常 (Pending/Failed)",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 6},
-      "targets": [{"expr": "count(kube_pod_status_phase{phase=~\"Pending|Failed\"} == 1)", "legendFormat": "异常", "refId": "A"}],
-      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "textTransform": "none", "wideLayout": true},
-      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}, "mappings": []}, "overrides": []}
+      "title": "运行 Pod 数量 (按节点)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 6
+      },
+      "targets": [
+        {
+          "expr": "label_replace(count by (node)(kube_pod_info{node=~\"$node\"}), \"node\", \"未调度\", \"node\", \"\")",
+          "legendFormat": "{{node}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "textTransform": "none",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 6,
       "type": "stat",
-      "title": "Pod 重启总次数",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 6},
-      "targets": [{"expr": "sum(max by (namespace, pod) (kube_pod_container_status_restarts_total))", "legendFormat": "重启", "refId": "A"}],
-      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "textTransform": "none", "wideLayout": true},
-      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 5}]}, "mappings": []}, "overrides": []}
+      "title": "Pod 异常 (Pending/Failed, 按节点)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 6
+      },
+      "targets": [
+        {
+          "expr": "label_replace(sum by (node)((kube_pod_status_phase{phase=~\"Pending|Failed\"} == 1) * on(pod) group_left(node) kube_pod_info{node=~\"$node\"}), \"node\", \"未调度\", \"node\", \"\")",
+          "legendFormat": "{{node}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "textTransform": "none",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 7,
       "type": "stat",
-      "title": "活跃告警数",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 6, "w": 6, "x": 12, "y": 6},
-      "targets": [{"expr": "count(ALERTS{alertstate=\"firing\"})", "legendFormat": "告警", "refId": "A"}],
-      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "textTransform": "none", "wideLayout": true},
-      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}, "mappings": []}, "overrides": []}
-    },
-    {
-      "id": 8,
-      "type": "stat",
-      "title": "节点在线率",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 6, "w": 6, "x": 18, "y": 6},
-      "targets": [{"expr": "100 * count(up{job=\"kubernetes-nodes\"} == 1) / count(up{job=\"kubernetes-nodes\"})", "legendFormat": "在线率", "refId": "A"}],
-      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "textTransform": "none", "wideLayout": true},
-      "fieldConfig": {"defaults": {"unit": "percent", "decimals": 1, "min": 0, "max": 100, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 100}]}, "mappings": []}, "overrides": []}
-    },
-    {
-      "id": 9,
-      "type": "row",
-      "title": "趋势分析",
-      "collapsed": false,
-      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 12},
-      "panels": []
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "节点 CPU 使用率趋势",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 13},
-      "targets": [{"expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "CPU %", "refId": "A"}],
-      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "gradientMode": "opacity", "pointSize": 5, "showPoints": "never", "lineInterpolation": "smooth", "spanNulls": false, "axisPlacement": "auto", "axisLabel": "使用率", "axisWidth": 60, "thresholdsStyle": {"mode": "line", "thresholds": [{"color": "yellow", "value": 70}, {"color": "red", "value": 85}]}, "barAlignment": 0, "stacking": {"mode": "none", "group": "A"}}}, "overrides": []},
-      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true, "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
-    },
-    {
-      "id": 11,
-      "type": "timeseries",
-      "title": "节点内存使用详情",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 13},
+      "title": "Pod 重启总次数 (按节点)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 6
+      },
       "targets": [
-        {"expr": "node_memory_MemTotal_bytes", "legendFormat": "Total", "refId": "A"},
-        {"expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes", "legendFormat": "Used", "refId": "B"},
-        {"expr": "node_memory_MemAvailable_bytes", "legendFormat": "Available", "refId": "C"}
+        {
+          "expr": "label_replace(sum by (node)(kube_pod_container_status_restarts_total * on(pod) group_left(node) kube_pod_info{node=~\"$node\"}), \"node\", \"未调度\", \"node\", \"\")",
+          "legendFormat": "{{node}}",
+          "refId": "A"
+        }
       ],
-      "fieldConfig": {"defaults": {"unit": "bytes", "decimals": 2, "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 8, "gradientMode": "none", "pointSize": 5, "showPoints": "never", "lineInterpolation": "smooth", "spanNulls": false, "axisPlacement": "auto", "axisLabel": "内存", "axisWidth": 80, "stacking": {"mode": "none", "group": "A"}}}, "overrides": [{"matcher": {"id": "byName", "options": "Used"}, "properties": [{"id": "custom.transform", "value": "negative-Y"}]}]},
-      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true, "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "textTransform": "none",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 12,
-      "type": "timeseries",
-      "title": "磁盘空间使用",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 21},
-      "targets": [{"expr": "(1 - node_filesystem_avail_bytes / node_filesystem_size_bytes) * 100", "legendFormat": "{{mountpoint}}", "refId": "A"}],
-      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "gradientMode": "opacity", "pointSize": 5, "showPoints": "never", "lineInterpolation": "smooth", "spanNulls": false, "axisPlacement": "auto", "axisLabel": "使用率", "axisWidth": 60, "thresholdsStyle": {"mode": "line", "thresholds": [{"color": "yellow", "value": 70}, {"color": "red", "value": 85}]}, "stacking": {"mode": "none", "group": "A"}}}, "overrides": []},
-      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true, "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+      "type": "stat",
+      "title": "集群节点数",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 18,
+        "y": 6
+      },
+      "targets": [
+        {
+          "expr": "count(up{job=\"kubernetes-nodes\"})",
+          "legendFormat": "节点",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "textTransform": "none",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 13,
-      "type": "timeseries",
-      "title": "网络流量 (接收/发送)",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 21},
-      "targets": [
-        {"expr": "sum(rate(node_network_receive_bytes_total{device!~\"lo|veth.*|docker.*|br-.*\"}[5m]))", "legendFormat": "接收", "refId": "A"},
-        {"expr": "sum(rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|docker.*|br-.*\"}[5m]))", "legendFormat": "发送", "refId": "B"}
-      ],
-      "fieldConfig": {"defaults": {"unit": "Bps", "decimals": 2, "custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 8, "gradientMode": "none", "pointSize": 5, "showPoints": "never", "lineInterpolation": "smooth", "spanNulls": false, "axisPlacement": "auto", "axisLabel": "速率", "axisWidth": 80, "stacking": {"mode": "none", "group": "A"}}}, "overrides": []},
-      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true, "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+      "type": "row",
+      "title": "趋势分析",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "panels": []
     },
     {
       "id": 14,
-      "type": "row",
-      "title": "Pod 资源排行",
-      "collapsed": false,
-      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 29},
-      "panels": []
+      "type": "timeseries",
+      "title": "节点 CPU 使用率趋势（全节点叠加）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 13
+      },
+      "targets": [
+        {
+          "expr": "(100 - (avg by (instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "legendFormat": "{{nodename}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "pointSize": 5,
+            "showPoints": "never",
+            "lineInterpolation": "smooth",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "使用率",
+            "axisWidth": 60,
+            "thresholdsStyle": {
+              "mode": "line",
+              "thresholds": [
+                {
+                  "color": "yellow",
+                  "value": 70
+                },
+                {
+                  "color": "red",
+                  "value": 85
+                }
+              ]
+            },
+            "barAlignment": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
     },
     {
       "id": 15,
-      "type": "bargauge",
-      "title": "Pod CPU 使用率 TOP 15",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 10, "w": 12, "x": 0, "y": 30},
-      "targets": [{"expr": "topk(15, sum(rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\"}[5m])) by (pod, namespace))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A"}],
-      "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": true, "minVizHeight": 10, "minVizWidth": 0, "text": {"titleSize": 12, "valueSize": 12}},
-      "fieldConfig": {"defaults": {"unit": "short", "decimals": 4, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 0.5}, {"color": "red", "value": 1}]}, "mappings": []}, "overrides": []}
+      "type": "timeseries",
+      "title": "节点内存使用率趋势（全节点叠加）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 13
+      },
+      "targets": [
+        {
+          "expr": "((1 - avg by (instance)(node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "legendFormat": "{{nodename}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "pointSize": 5,
+            "showPoints": "never",
+            "lineInterpolation": "smooth",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "使用率",
+            "axisWidth": 60,
+            "thresholdsStyle": {
+              "mode": "line",
+              "thresholds": [
+                {
+                  "color": "yellow",
+                  "value": 70
+                },
+                {
+                  "color": "red",
+                  "value": 85
+                }
+              ]
+            },
+            "barAlignment": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
     },
     {
       "id": 16,
-      "type": "bargauge",
-      "title": "Pod 内存使用 TOP 15",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 10, "w": 12, "x": 12, "y": 30},
-      "targets": [{"expr": "topk(15, sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\"}) by (pod, namespace))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A"}],
-      "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": true, "minVizHeight": 10, "minVizWidth": 0, "text": {"titleSize": 12, "valueSize": 12}},
-      "fieldConfig": {"defaults": {"unit": "bytes", "decimals": 2, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1073741824}, {"color": "red", "value": 2147483648}]}, "mappings": []}, "overrides": []}
+      "type": "timeseries",
+      "title": "关键分区磁盘使用率趋势（全节点叠加）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 13
+      },
+      "targets": [
+        {
+          "expr": "max by (instance)((100 - node_filesystem_avail_bytes{mountpoint=~\"/|/container_data|/etcd_data\"} / node_filesystem_size_bytes{mountpoint=~\"/|/container_data|/etcd_data\"} * 100)) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "legendFormat": "{{nodename}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "pointSize": 5,
+            "showPoints": "never",
+            "lineInterpolation": "smooth",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "使用率",
+            "axisWidth": 60,
+            "thresholdsStyle": {
+              "mode": "line",
+              "thresholds": [
+                {
+                  "color": "yellow",
+                  "value": 70
+                },
+                {
+                  "color": "red",
+                  "value": 85
+                }
+              ]
+            },
+            "barAlignment": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
     },
     {
       "id": 17,
-      "type": "bargauge",
-      "title": "Pod 磁盘读写速率 TOP 15",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 10, "w": 12, "x": 0, "y": 40},
+      "type": "timeseries",
+      "title": "网络流量 接收/发送（全节点叠加）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
       "targets": [
-        {"expr": "topk(15, sum(rate(container_fs_reads_bytes_total{pod!=\"\"}[5m])) by (pod, namespace))", "legendFormat": "读 {{namespace}}/{{pod}}", "refId": "A"},
-        {"expr": "topk(15, sum(rate(container_fs_writes_bytes_total{pod!=\"\"}[5m])) by (pod, namespace))", "legendFormat": "写 {{namespace}}/{{pod}}", "refId": "B"}
+        {
+          "expr": "sum by (instance)(rate(node_network_receive_bytes_total{device!~\"lo|veth.*|docker.*|br-.*\"}[5m])) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "legendFormat": "接收 {{nodename}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (instance)(rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|docker.*|br-.*\"}[5m])) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "legendFormat": "发送 {{nodename}}",
+          "refId": "B"
+        }
       ],
-      "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": true, "minVizHeight": 10, "minVizWidth": 0, "text": {"titleSize": 12, "valueSize": 12}},
-      "fieldConfig": {"defaults": {"unit": "Bps", "decimals": 2, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1048576}, {"color": "red", "value": 10485760}]}, "mappings": []}, "overrides": []}
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "decimals": 2,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "pointSize": 5,
+            "showPoints": "never",
+            "lineInterpolation": "smooth",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "速率",
+            "axisWidth": 80,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
     },
     {
-      "id": 18,
-      "type": "bargauge",
-      "title": "Pod 网络流量 TOP 15 (接收/发送)",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 10, "w": 12, "x": 12, "y": 40},
-      "targets": [
-        {"expr": "topk(15, sum(rate(container_network_receive_bytes_total{pod!=\"\"}[5m])) by (pod, namespace))", "legendFormat": "收 {{namespace}}/{{pod}}", "refId": "A"},
-        {"expr": "topk(15, sum(rate(container_network_transmit_bytes_total{pod!=\"\"}[5m])) by (pod, namespace))", "legendFormat": "发 {{namespace}}/{{pod}}", "refId": "B"}
-      ],
-      "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": true, "minVizHeight": 10, "minVizWidth": 0, "text": {"titleSize": 12, "valueSize": 12}},
-      "fieldConfig": {"defaults": {"unit": "Bps", "decimals": 2, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1048576}, {"color": "red", "value": 10485760}]}, "mappings": []}, "overrides": []}
-    },
-    {
-      "id": 19,
+      "id": 28,
       "type": "row",
-      "title": "详情与告警",
+      "title": "容器与网络趋势",
       "collapsed": false,
-      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 50},
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
       "panels": []
     },
     {
-      "id": 20,
-      "type": "table",
-      "title": "所有 Pod 资源使用详情",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 14, "w": 12, "x": 0, "y": 51},
+      "id": 29,
+      "type": "timeseries",
+      "title": "容器 CPU 使用率趋势 (占节点 %)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 30
+      },
       "targets": [
-        {"expr": "sum(rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\"}[5m])) by (pod, namespace)", "format": "table", "instant": true, "refId": "A"},
-        {"expr": "sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\"}) by (pod, namespace)", "format": "table", "instant": true, "refId": "B"}
+        {
+          "expr": "100 * sum(rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, node) / on(node) group_left() kube_node_status_allocatable{resource=\"cpu\", node=~\"$node\"}",
+          "legendFormat": "{{pod}} ({{node}})",
+          "refId": "A"
+        }
       ],
-      "transformations": [
-        {"id": "merge", "options": {}},
-        {"id": "organize", "options": {"excludeByName": {"Time": true}, "indexByName": {"namespace": 0, "pod": 1, "Value #A": 2, "Value #B": 3}, "renameByName": {"namespace": "Namespace", "pod": "Pod", "Value #A": "CPU Usage", "Value #B": "Memory"}}}
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 5,
+            "gradientMode": "opacity",
+            "pointSize": 5,
+            "showPoints": "never",
+            "lineInterpolation": "smooth",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "占节点 CPU %",
+            "axisWidth": 60,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "容器内存使用趋势",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 30
+      },
+      "targets": [
+        {
+          "expr": "sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}) by (pod, node)",
+          "legendFormat": "{{pod}} ({{node}})",
+          "refId": "A"
+        }
       ],
-      "options": {"showHeader": true, "sortBy": [{"displayName": "CPU Usage", "desc": true}], "footer": {"show": false, "countRows": false, "fields": "", "reducer": ["sum"]}},
-      "fieldConfig": {"defaults": {"custom": {"cellOptions": {"type": "auto"}, "align": "auto", "filterable": true, "inspect": true}}, "overrides": [
-        {"matcher": {"id": "byName", "options": "Namespace"}, "properties": [{"id": "custom.width", "value": 140}, {"id": "custom.cellOptions", "value": {"type": "auto"}}]},
-        {"matcher": {"id": "byName", "options": "Pod"}, "properties": [{"id": "custom.width", "value": 220}, {"id": "custom.cellOptions", "value": {"type": "auto"}}]},
-        {"matcher": {"id": "byName", "options": "CPU Usage"}, "properties": [{"id": "custom.width", "value": 110}, {"id": "unit", "value": "short"}, {"id": "decimals", "value": 4}]},
-        {"matcher": {"id": "byName", "options": "Memory"}, "properties": [{"id": "custom.width", "value": 130}, {"id": "unit", "value": "bytes"}, {"id": "decimals", "value": 2}]}
-      ]}
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 2,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 5,
+            "gradientMode": "opacity",
+            "pointSize": 5,
+            "showPoints": "never",
+            "lineInterpolation": "smooth",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "内存",
+            "axisWidth": 80,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Pod 网络流量趋势",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 38
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(container_network_receive_bytes_total{pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, node)",
+          "legendFormat": "收 {{pod}} ({{node}})",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(container_network_transmit_bytes_total{pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, node)",
+          "legendFormat": "发 {{pod}} ({{node}})",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "decimals": 2,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 5,
+            "gradientMode": "opacity",
+            "pointSize": 5,
+            "showPoints": "never",
+            "lineInterpolation": "smooth",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "速率",
+            "axisWidth": 80,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "Pod 资源排行",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "bargauge",
+      "title": "Pod CPU 使用率 TOP 15",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 47
+      },
+      "targets": [
+        {
+          "expr": "topk(15, sum(rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, namespace))",
+          "legendFormat": "{{namespace}}/{{pod}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 12
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 4,
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 20,
+      "type": "bargauge",
+      "title": "Pod 内存使用 TOP 15",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 47
+      },
+      "targets": [
+        {
+          "expr": "topk(15, sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}) by (pod, namespace))",
+          "legendFormat": "{{namespace}}/{{pod}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 12
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1073741824
+              },
+              {
+                "color": "red",
+                "value": 2147483648
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 21,
-      "type": "table",
-      "title": "活跃告警列表",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 14, "w": 12, "x": 12, "y": 51},
+      "type": "bargauge",
+      "title": "Pod 磁盘读写速率 TOP 15",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 57
+      },
       "targets": [
-        {"expr": "ALERTS{alertstate=~\"firing|pending\"}", "format": "table", "instant": true, "refId": "A"}
+        {
+          "expr": "topk(15, sum(rate(container_fs_reads_bytes_total{pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, namespace))",
+          "legendFormat": "读 {{namespace}}/{{pod}}",
+          "refId": "A"
+        },
+        {
+          "expr": "topk(15, sum(rate(container_fs_writes_bytes_total{pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, namespace))",
+          "legendFormat": "写 {{namespace}}/{{pod}}",
+          "refId": "B"
+        }
       ],
-      "transformations": [
-        {"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true, "job": true, "instance": true}, "indexByName": {"alertname": 0, "severity": 1, "alertstate": 2}, "renameByName": {"alertname": "告警名称", "severity": "级别", "alertstate": "状态"}}}
-      ],
-      "options": {"showHeader": true, "sortBy": [{"displayName": "状态", "desc": true}]},
-      "fieldConfig": {"defaults": {"custom": {"cellOptions": {"type": "auto"}, "align": "auto", "filterable": true, "inspect": true}}, "overrides": [
-        {"matcher": {"id": "byName", "options": "告警名称"}, "properties": [{"id": "custom.width", "value": 200}, {"id": "custom.cellOptions", "value": {"type": "auto"}}]},
-        {"matcher": {"id": "byName", "options": "级别"}, "properties": [{"id": "custom.width", "value": 90}, {"id": "mappings", "value": [{"type": "value", "options": {"critical": {"index": 0, "text": "严重", "color": "red"}, "warning": {"index": 1, "text": "警告", "color": "yellow"}, "info": {"index": 2, "text": "信息", "color": "blue"}}}]}]},
-        {"matcher": {"id": "byName", "options": "状态"}, "properties": [{"id": "custom.width", "value": 90}, {"id": "mappings", "value": [{"type": "value", "options": {"firing": {"index": 0, "text": "触发中", "color": "red"}, "pending": {"index": 1, "text": "待确认", "color": "yellow"}}}]}]}
-      ]}
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 12
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1048576
+              },
+              {
+                "color": "red",
+                "value": 10485760
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 22,
       "type": "bargauge",
-      "title": "Pod 重启次数 TOP 10",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 10, "w": 12, "x": 0, "y": 65},
-      "targets": [{"expr": "topk(10, max by (namespace, pod) (kube_pod_container_status_restarts_total))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A"}],
-      "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": true, "minVizHeight": 10, "minVizWidth": 0, "text": {"titleSize": 12, "valueSize": 12}},
-      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 5}]}, "mappings": []}, "overrides": []}
+      "title": "Pod 网络流量 TOP 15 (接收/发送)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 57
+      },
+      "targets": [
+        {
+          "expr": "topk(15, sum(rate(container_network_receive_bytes_total{pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, namespace))",
+          "legendFormat": "收 {{namespace}}/{{pod}}",
+          "refId": "A"
+        },
+        {
+          "expr": "topk(15, sum(rate(container_network_transmit_bytes_total{pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, namespace))",
+          "legendFormat": "发 {{namespace}}/{{pod}}",
+          "refId": "B"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 12
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1048576
+              },
+              {
+                "color": "red",
+                "value": 10485760
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 23,
-      "type": "stat",
-      "title": "Pod 状态分布",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 10, "w": 12, "x": 12, "y": 65},
-      "targets": [
-        {"expr": "count(kube_pod_status_phase{phase=\"Running\"} == 1)", "legendFormat": "Running", "refId": "A"},
-        {"expr": "count(kube_pod_status_phase{phase=\"Pending\"} == 1)", "legendFormat": "Pending", "refId": "B"},
-        {"expr": "count(kube_pod_status_phase{phase=\"Failed\"} == 1)", "legendFormat": "Failed", "refId": "C"},
-        {"expr": "count(kube_pod_status_phase{phase=\"Succeeded\"} == 1)", "legendFormat": "Succeeded", "refId": "D"}
-      ],
-      "options": {"colorMode": "background", "graphMode": "none", "justifyMode": "center", "orientation": "horizontal", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "textTransform": "none", "wideLayout": true},
-      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}, "mappings": []}, "overrides": [
-        {"matcher": {"id": "byName", "options": "Pending"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "yellow"}}]},
-        {"matcher": {"id": "byName", "options": "Failed"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]},
-        {"matcher": {"id": "byName", "options": "Succeeded"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "gray"}}]}
-      ]}
-    },
-    {
-      "id": 24,
       "type": "row",
-      "title": "容器与网络趋势",
+      "title": "详情与告警",
       "collapsed": false,
-      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 75},
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 67
+      },
       "panels": []
     },
     {
+      "id": 24,
+      "type": "table",
+      "title": "Pod 资源使用详情",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 12,
+        "x": 0,
+        "y": 68
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, namespace, node)",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        },
+        {
+          "expr": "sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}) by (pod, namespace, node)",
+          "format": "table",
+          "instant": true,
+          "refId": "B"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "node": 0,
+              "namespace": 1,
+              "pod": 2,
+              "Value #A": 3,
+              "Value #B": 4
+            },
+            "renameByName": {
+              "node": "节点",
+              "namespace": "命名空间",
+              "pod": "Pod",
+              "Value #A": "CPU 使用率",
+              "Value #B": "内存使用"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "CPU 使用率",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false,
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "cellOptions": {
+              "type": "auto"
+            },
+            "align": "auto",
+            "filterable": true,
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "节点"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "命名空间"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pod"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU 使用率"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 4
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "内存使用"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": 25,
-      "type": "timeseries",
-      "title": "容器 CPU 使用率趋势",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 76},
-      "targets": [{"expr": "sum(rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\"}[5m])) by (pod)", "legendFormat": "{{pod}}", "refId": "A"}],
-      "fieldConfig": {"defaults": {"unit": "short", "decimals": 3, "custom": {"drawStyle": "line", "lineWidth": 1, "fillOpacity": 5, "gradientMode": "opacity", "pointSize": 5, "showPoints": "never", "lineInterpolation": "smooth", "spanNulls": false, "axisPlacement": "auto", "axisLabel": "CPU 核", "axisWidth": 60, "stacking": {"mode": "none", "group": "A"}}}, "overrides": []},
-      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true, "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+      "type": "table",
+      "title": "活跃告警列表",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 12,
+        "x": 12,
+        "y": 68
+      },
+      "targets": [
+        {
+          "expr": "ALERTS{alertstate=~\"firing|pending\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "job": true,
+              "instance": true,
+              "beta_kubernetes_io_arch": true,
+              "beta_kubernetes_io_os": true,
+              "container": true,
+              "id": true,
+              "image": true,
+              "kubernetes_io_arch": true,
+              "kubernetes_io_hostname": true,
+              "kubernetes_io_os": true,
+              "name": true,
+              "uid": true,
+              "app": true,
+              "kubernetes_name": true,
+              "kubernetes_namespace": true,
+              "phase": true
+            },
+            "indexByName": {
+              "alertname": 0,
+              "severity": 1,
+              "alertstate": 2,
+              "node": 3,
+              "namespace": 4,
+              "pod": 5
+            },
+            "renameByName": {
+              "alertname": "告警名称",
+              "severity": "级别",
+              "alertstate": "状态",
+              "node": "节点",
+              "namespace": "命名空间",
+              "pod": "Pod"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "状态",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "cellOptions": {
+              "type": "auto"
+            },
+            "align": "auto",
+            "filterable": true,
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "告警名称"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "级别"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "index": 0,
+                        "text": "严重",
+                        "color": "red"
+                      },
+                      "warning": {
+                        "index": 1,
+                        "text": "警告",
+                        "color": "yellow"
+                      },
+                      "info": {
+                        "index": 2,
+                        "text": "信息",
+                        "color": "blue"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "状态"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "firing": {
+                        "index": 0,
+                        "text": "触发中",
+                        "color": "red"
+                      },
+                      "pending": {
+                        "index": 1,
+                        "text": "待确认",
+                        "color": "yellow"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "节点"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "命名空间"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pod"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 26,
-      "type": "timeseries",
-      "title": "容器内存使用趋势",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 76},
-      "targets": [{"expr": "sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\"}) by (pod)", "legendFormat": "{{pod}}", "refId": "A"}],
-      "fieldConfig": {"defaults": {"unit": "bytes", "decimals": 2, "custom": {"drawStyle": "line", "lineWidth": 1, "fillOpacity": 5, "gradientMode": "opacity", "pointSize": 5, "showPoints": "never", "lineInterpolation": "smooth", "spanNulls": false, "axisPlacement": "auto", "axisLabel": "内存", "axisWidth": 80, "stacking": {"mode": "none", "group": "A"}}}, "overrides": []},
-      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true, "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+      "type": "bargauge",
+      "title": "Pod 重启次数 TOP 10",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 82
+      },
+      "targets": [
+        {
+          "expr": "topk(10, max by (namespace, pod, node)(kube_pod_container_status_restarts_total{pod=~\"$pod\", namespace=~\"$namespace\"} * on(pod) group_left(node) kube_pod_info{node=~\"$node\"}))",
+          "legendFormat": "{{namespace}}/{{pod}} ({{node}})",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 12
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      }
     },
     {
       "id": 27,
-      "type": "timeseries",
-      "title": "Pod 网络流量趋势",
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 84},
+      "type": "stat",
+      "title": "Pod 状态分布",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 82
+      },
       "targets": [
-        {"expr": "sum(rate(container_network_receive_bytes_total{pod!=\"\"}[5m])) by (pod)", "legendFormat": "收 {{pod}}", "refId": "A"},
-        {"expr": "sum(rate(container_network_transmit_bytes_total{pod!=\"\"}[5m])) by (pod)", "legendFormat": "发 {{pod}}", "refId": "B"}
+        {
+          "expr": "sum((kube_pod_status_phase{phase=\"Running\", pod=~\"$pod\", namespace=~\"$namespace\"} == 1) * on(pod) group_left(node) kube_pod_info{node=~\"$node\"})",
+          "legendFormat": "Running",
+          "refId": "A"
+        },
+        {
+          "expr": "sum((kube_pod_status_phase{phase=\"Pending\", pod=~\"$pod\", namespace=~\"$namespace\"} == 1) * on(pod) group_left(node) kube_pod_info{node=~\"$node\"})",
+          "legendFormat": "Pending",
+          "refId": "B"
+        },
+        {
+          "expr": "sum((kube_pod_status_phase{phase=\"Failed\", pod=~\"$pod\", namespace=~\"$namespace\"} == 1) * on(pod) group_left(node) kube_pod_info{node=~\"$node\"})",
+          "legendFormat": "Failed",
+          "refId": "C"
+        },
+        {
+          "expr": "sum((kube_pod_status_phase{phase=\"Succeeded\", pod=~\"$pod\", namespace=~\"$namespace\"} == 1) * on(pod) group_left(node) kube_pod_info{node=~\"$node\"})",
+          "legendFormat": "Succeeded",
+          "refId": "D"
+        }
       ],
-      "fieldConfig": {"defaults": {"unit": "Bps", "decimals": 2, "custom": {"drawStyle": "line", "lineWidth": 1, "fillOpacity": 5, "gradientMode": "opacity", "pointSize": 5, "showPoints": "never", "lineInterpolation": "smooth", "spanNulls": false, "axisPlacement": "auto", "axisLabel": "速率", "axisWidth": 80, "stacking": {"mode": "none", "group": "A"}}}, "overrides": []},
-      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true, "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "textTransform": "none",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pending"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Succeeded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "gray"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 32,
+      "type": "row",
+      "title": "节点资源对比",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 92
+      },
+      "panels": []
+    },
+    {
+      "id": 33,
+      "type": "table",
+      "title": "节点资源使用一览",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 93
+      },
+      "targets": [
+        {
+          "expr": "(100 - (avg by (instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        },
+        {
+          "expr": "((1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "B"
+        },
+        {
+          "expr": "max by (instance)((100 - node_filesystem_avail_bytes{mountpoint=~\"/|/container_data|/etcd_data\"} / node_filesystem_size_bytes{mountpoint=~\"/|/container_data|/etcd_data\"} * 100)) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "C"
+        },
+        {
+          "expr": "label_replace(count by (node)(kube_pod_info{node=~\"$node\"}), \"nodename\", \"$1\", \"node\", \"(.*)\")",
+          "format": "table",
+          "instant": true,
+          "refId": "D"
+        },
+        {
+          "expr": "label_replace(100 * count by (instance)(up{job=\"kubernetes-nodes\", instance=~\"$node\"} == 1) / count by (instance)(up{job=\"kubernetes-nodes\", instance=~\"$node\"}), \"nodename\", \"$1\", \"instance\", \"(.*)\")",
+          "format": "table",
+          "instant": true,
+          "refId": "E"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "job": true,
+              "__name__": true,
+              "instance": true,
+              "node": true
+            },
+            "indexByName": {
+              "nodename": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4,
+              "Value #E": 5
+            },
+            "renameByName": {
+              "nodename": "节点",
+              "Value #A": "CPU %",
+              "Value #B": "内存 %",
+              "Value #C": "磁盘 %",
+              "Value #D": "Pod 数",
+              "Value #E": "在线 %"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "CPU %",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "cellOptions": {
+              "type": "auto"
+            },
+            "align": "auto",
+            "filterable": true,
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "节点"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU %"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 70
+                    },
+                    {
+                      "color": "red",
+                      "value": 85
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "内存 %"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 70
+                    },
+                    {
+                      "color": "red",
+                      "value": 85
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "磁盘 %"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 70
+                    },
+                    {
+                      "color": "red",
+                      "value": 85
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pod 数"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "在线 %"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 100
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -159,14 +159,18 @@ async def call_llm(prompt: str, context: str = "") -> str:
 async def get_detailed_context() -> str:
     """获取详细的集群上下文用于 AI 分析"""
     queries = {
-        "节点CPU使用率": '100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)',
-        "节点内存使用率": '(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100',
-        "根磁盘使用率": '(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100',
-        "运行Pod数量": 'count(count by (pod, namespace)(container_cpu_usage_seconds_total{container!=""}))',
+        # ── 基座（节点）指标：来自 Node Exporter ──
+        "基座CPU使用率": '100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)',
+        "基座内存使用率": '(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100',
+        "基座根磁盘使用率": '(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100',
+        "基座网络接收": 'sum(rate(node_network_receive_bytes_total{device!~"lo|veth.*|docker.*|br.*|flannel.*|cali.*|cilium.*"}[5m]))',
+        "基座网络发送": 'sum(rate(node_network_transmit_bytes_total{device!~"lo|veth.*|docker.*|br.*|flannel.*|cali.*|cilium.*"}[5m]))',
+        # ── Pod 指标：来自 cadvisor / kube-state-metrics ──
+        "运行Pod数量": 'count(kube_pod_status_phase{phase="Running"})',
         "CPU最高的Pod": 'topk(5, sum(rate(container_cpu_usage_seconds_total{container!="", container!="POD"}[5m])) by (pod, namespace))',
         "内存最高的Pod": 'topk(5, sum(container_memory_working_set_bytes{container!="", container!="POD"}) by (pod, namespace))',
-        "网络接收速率": 'sum(rate(container_network_receive_bytes_total{pod!=""}[5m]))',
-        "网络发送速率": 'sum(rate(container_network_transmit_bytes_total{pod!=""}[5m]))',
+        "网络接收最高的Pod": 'topk(5, sum(rate(container_network_receive_bytes_total{pod!="", container=""}[5m])) by (pod, namespace))',
+        "磁盘使用最高的Pod": 'topk(5, sum(rate(container_fs_writes_bytes_total{container!="", container!="POD"}[5m])) by (pod, namespace))',
     }
     
     context = []
@@ -178,17 +182,21 @@ async def get_detailed_context() -> str:
                 val = results[0]["value"][1]
                 if "使用率" in name:
                     context.append(f"- {name}: {float(val):.1f}%")
+                elif "网络" in name:
+                    val_mb = float(val) / 1e6
+                    context.append(f"- {name}: {val_mb:.2f} MB/s")
                 elif "Pod" in name and "topk" in query:
                     pods = [f"{r['metric'].get('namespace','')}/{r['metric'].get('pod','')}({float(r['value'][1]):.4f})" for r in results]
                     context.append(f"- {name}: {', '.join(pods)}")
-                elif "网络" in name:
-                    val_gb = float(val) / 1e9
-                    context.append(f"- {name}: {val_gb:.2f} GB/s")
                 else:
                     context.append(f"- {name}: {val}")
             else:
-                vals = [f"{r['metric'].get('pod', r['metric'].get('namespace', '?'))}({float(r['value'][1]):.4f})" for r in results[:3]]
-                context.append(f"- {name}: {', '.join(vals)}")
+                if "topk" in query:
+                    pods = [f"{r['metric'].get('namespace','')}/{r['metric'].get('pod','')}({float(r['value'][1]):.4f})" for r in results[:5]]
+                    context.append(f"- {name}: {', '.join(pods)}")
+                else:
+                    vals = [f"{r['metric'].get('pod', r['metric'].get('namespace', '?'))}({float(r['value'][1]):.4f})" for r in results[:3]]
+                    context.append(f"- {name}: {', '.join(vals)}")
     
     return "\n".join(context)
 
@@ -413,12 +421,16 @@ async def query_prometheus(query: str) -> dict:
 
 
 async def get_cluster_context() -> str:
-    """Get current cluster metrics for AI context"""
+    """获取集群概览指标（基座 + Pod 数量）"""
     queries = {
-        "cpu_usage": 'sum(rate(container_cpu_usage_seconds_total{pod!=""}[5m])) * 100',
-        "memory_usage": 'sum(container_memory_working_set_bytes{pod!=""})',
-        "disk_usage": "(1 - node_filesystem_avail_bytes{mountpoint='/'} / node_filesystem_size_bytes{mountpoint='/'}) * 100",
-        "pod_count": 'count(container_cpu_usage_seconds_total{pod!=""})',
+        # ── 基座（节点）指标 ──
+        "基座CPU使用率": '100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)',
+        "基座内存使用率": '(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100',
+        "基座根磁盘使用率": "(1 - node_filesystem_avail_bytes{mountpoint='/'} / node_filesystem_size_bytes{mountpoint='/'}) * 100",
+        "基座网络接收MBs": 'sum(rate(node_network_receive_bytes_total{device!~"lo|veth.*|docker.*|br.*|flannel.*|cali.*|cilium.*"}[5m])) / 1e6',
+        "基座网络发送MBs": 'sum(rate(node_network_transmit_bytes_total{device!~"lo|veth.*|docker.*|br.*|flannel.*|cali.*|cilium.*"}[5m])) / 1e6',
+        # ── Pod 统计 ──
+        "运行Pod数量": 'count(kube_pod_status_phase{phase="Running"})',
     }
     
     context = []
@@ -665,35 +677,33 @@ async def proxy_range_query(q: str, start: float = None, end: float = None, step
 
 @app.get("/api/pods")
 async def get_pod_details(namespace: str = None):
-    """Get all pod resource details (CPU + Memory)"""
+    """Get all pod resource details: CPU + Memory + Network + Disk"""
     ns_filter = f', namespace=~"{namespace}"' if namespace and namespace != "all" else ""
-    cpu_q = f'sum(rate(container_cpu_usage_seconds_total{{container!="", container!="POD"{ns_filter}}}[5m])) by (pod, namespace)'
-    mem_q = f'sum(container_memory_working_set_bytes{{container!="", container!="POD"{ns_filter}}}) by (pod, namespace)'
-    
-    cpu_result = await query_prometheus(cpu_q)
-    mem_result = await query_prometheus(mem_q)
+    queries = {
+        # Pod CPU (核数)
+        "cpu": f'sum(rate(container_cpu_usage_seconds_total{{container!="", container!="POD"{ns_filter}}}[5m])) by (pod, namespace)',
+        # Pod 内存 (bytes)
+        "memory": f'sum(container_memory_working_set_bytes{{container!="", container!="POD"{ns_filter}}}) by (pod, namespace)',
+        # Pod 网络接收 (bytes/s)
+        "net_rx": f'sum(rate(container_network_receive_bytes_total{{pod!="", container=""{ns_filter}}}[5m])) by (pod, namespace)',
+        # Pod 网络发送 (bytes/s)
+        "net_tx": f'sum(rate(container_network_transmit_bytes_total{{pod!="", container=""{ns_filter}}}[5m])) by (pod, namespace)',
+        # Pod 磁盘写入 (bytes/s)
+        "disk_write": f'sum(rate(container_fs_writes_bytes_total{{container!="", container!="POD"{ns_filter}}}[5m])) by (pod, namespace)',
+    }
     
     pods = {}
-    if cpu_result.get("status") == "success":
-        for r in cpu_result["data"]["result"]:
-            key = f"{r['metric'].get('namespace','')}/{r['metric'].get('pod','')}"
-            pods[key] = {
-                "pod": r["metric"].get("pod", ""),
-                "namespace": r["metric"].get("namespace", ""),
-                "cpu": float(r["value"][1])
-            }
-    if mem_result.get("status") == "success":
-        for r in mem_result["data"]["result"]:
-            key = f"{r['metric'].get('namespace','')}/{r['metric'].get('pod','')}"
-            if key in pods:
-                pods[key]["memory"] = float(r["value"][1])
-            else:
-                pods[key] = {
-                    "pod": r["metric"].get("pod", ""),
-                    "namespace": r["metric"].get("namespace", ""),
-                    "cpu": 0,
-                    "memory": float(r["value"][1])
-                }
+    for metric_name, q in queries.items():
+        result = await query_prometheus(q)
+        if result.get("status") == "success":
+            for r in result["data"]["result"]:
+                key = f"{r['metric'].get('namespace','')}/{r['metric'].get('pod','')}"
+                if key not in pods:
+                    pods[key] = {
+                        "pod": r["metric"].get("pod", ""),
+                        "namespace": r["metric"].get("namespace", ""),
+                    }
+                pods[key][metric_name] = float(r["value"][1])
     
     pod_list = sorted(pods.values(), key=lambda x: x.get("cpu", 0), reverse=True)
     return {"pods": pod_list}
@@ -701,8 +711,8 @@ async def get_pod_details(namespace: str = None):
 
 @app.get("/api/namespaces")
 async def get_namespaces():
-    """Get list of all namespaces with pods"""
-    q = 'count(container_cpu_usage_seconds_total{container!=""}) by (namespace)'
+    """Get list of all namespaces with running pods"""
+    q = 'count(kube_pod_status_phase{phase="Running"}) by (namespace)'
     result = await query_prometheus(q)
     namespaces = ["all"]
     if result.get("status") == "success":
@@ -715,12 +725,17 @@ async def get_namespaces():
 
 @app.get("/api/node/overview")
 async def get_node_overview():
-    """Get node overview metrics (matching Grafana dashboard)"""
+    """Get node (基座) overview metrics"""
     queries = {
+        # ── 基座 CPU / 内存 / 磁盘 ──
         "cpu": '100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)',
         "memory": '(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100',
         "disk": '(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100',
-        "pod_count": 'count(count by (pod, namespace)(container_cpu_usage_seconds_total{container!=""}))',
+        # ── 基座网络 (bytes/s) ──
+        "net_rx": 'sum(rate(node_network_receive_bytes_total{device!~"lo|veth.*|docker.*|br.*|flannel.*|cali.*|cilium.*"}[5m]))',
+        "net_tx": 'sum(rate(node_network_transmit_bytes_total{device!~"lo|veth.*|docker.*|br.*|flannel.*|cali.*|cilium.*"}[5m]))',
+        # ── Pod 统计 ──
+        "pod_count": 'count(kube_pod_status_phase{phase="Running"})',
         "mem_total": 'node_memory_MemTotal_bytes',
         "mem_used": 'node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes',
         "mem_avail": 'node_memory_MemAvailable_bytes',
@@ -758,7 +773,7 @@ async def get_overview():
         "cpu": '100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)',
         "memory": '(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100',
         "disk": '(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100',
-        "pod_count": 'count(count by (pod, namespace)(container_cpu_usage_seconds_total{container!=""}))',
+        "pod_count": 'count(kube_pod_status_phase{phase="Running"})',
         "pod_restarts": 'sum(max by (namespace, pod) (kube_pod_container_status_restarts_total))',
         "pod_abnormal": 'count(kube_pod_status_phase{phase=~"Pending|Failed"} == 1)',
         "active_alerts": 'count(ALERTS{alertstate="firing"})',

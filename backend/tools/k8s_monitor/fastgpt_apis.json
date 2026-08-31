@@ -1,0 +1,2318 @@
+[
+  {
+    "tag": "应用基础管理",
+    "method": "POST",
+    "path": "/core/app/list",
+    "summary": "获取应用列表"
+  },
+  {
+    "tag": "应用基础管理",
+    "method": "POST",
+    "path": "/core/app/create",
+    "summary": "创建应用"
+  },
+  {
+    "tag": "应用基础管理",
+    "method": "GET",
+    "path": "/core/app/detail",
+    "summary": "获取应用详情"
+  },
+  {
+    "tag": "应用基础管理",
+    "method": "PUT",
+    "path": "/core/app/update",
+    "summary": "更新应用"
+  },
+  {
+    "tag": "应用基础管理",
+    "method": "DELETE",
+    "path": "/core/app/del",
+    "summary": "删除应用"
+  },
+  {
+    "tag": "应用基础管理",
+    "method": "POST",
+    "path": "/core/app/copy",
+    "summary": "复制应用"
+  },
+  {
+    "tag": "应用基础管理",
+    "method": "POST",
+    "path": "/core/app/getBasicInfo",
+    "summary": "批量获取应用基础信息"
+  },
+  {
+    "tag": "应用基础管理",
+    "method": "POST",
+    "path": "/core/app/transitionWorkflow",
+    "summary": "转换为工作流应用"
+  },
+  {
+    "tag": "文件夹管理",
+    "method": "POST",
+    "path": "/core/app/folder/create",
+    "summary": "创建应用文件夹"
+  },
+  {
+    "tag": "文件夹管理",
+    "method": "GET",
+    "path": "/core/app/folder/path",
+    "summary": "获取应用文件夹路径"
+  },
+  {
+    "tag": "应用权限管理",
+    "method": "GET",
+    "path": "/core/app/getPermission",
+    "summary": "获取应用权限"
+  },
+  {
+    "tag": "应用权限管理",
+    "method": "PUT",
+    "path": "/core/app/resumeInheritPermission",
+    "summary": "恢复继承权限"
+  },
+  {
+    "tag": "应用权限管理",
+    "method": "POST",
+    "path": "/proApi/core/app/changeOwner",
+    "summary": "转让应用所有权"
+  },
+  {
+    "tag": "应用权限管理",
+    "method": "GET",
+    "path": "/proApi/core/app/collaborator/list",
+    "summary": "获取应用协作者列表"
+  },
+  {
+    "tag": "应用权限管理",
+    "method": "POST",
+    "path": "/proApi/core/app/collaborator/update",
+    "summary": "更新应用协作者"
+  },
+  {
+    "tag": "资源权限",
+    "method": "POST",
+    "path": "/proApi/core/app/changeOwner",
+    "summary": "转让应用所有权"
+  },
+  {
+    "tag": "资源权限",
+    "method": "POST",
+    "path": "/proApi/core/dataset/changeOwner",
+    "summary": "转让知识库所有权"
+  },
+  {
+    "tag": "资源权限",
+    "method": "POST",
+    "path": "/proApi/core/ai/skill/changeOwner",
+    "summary": "转让技能所有权"
+  },
+  {
+    "tag": "应用版本管理",
+    "method": "POST",
+    "path": "/core/app/version/publish",
+    "summary": "发布或保存应用版本"
+  },
+  {
+    "tag": "应用版本管理",
+    "method": "POST",
+    "path": "/core/app/version/list",
+    "summary": "获取应用版本列表"
+  },
+  {
+    "tag": "应用版本管理",
+    "method": "GET",
+    "path": "/core/app/version/detail",
+    "summary": "获取应用版本详情"
+  },
+  {
+    "tag": "应用版本管理",
+    "method": "GET",
+    "path": "/core/app/version/latest",
+    "summary": "获取应用最新版本"
+  },
+  {
+    "tag": "应用版本管理",
+    "method": "PUT",
+    "path": "/core/app/version/update",
+    "summary": "更新应用版本名称"
+  },
+  {
+    "tag": "模板管理",
+    "method": "GET",
+    "path": "/core/app/template/list",
+    "summary": "获取应用模板列表"
+  },
+  {
+    "tag": "模板管理",
+    "method": "GET",
+    "path": "/core/app/template/detail",
+    "summary": "获取应用模板详情"
+  },
+  {
+    "tag": "模板管理",
+    "method": "GET",
+    "path": "/proApi/core/app/template/getTemplateTypes",
+    "summary": "获取应用模板类型"
+  },
+  {
+    "tag": "应用评测",
+    "method": "POST",
+    "path": "/proApi/core/app/evaluation/create",
+    "summary": "创建应用评测"
+  },
+  {
+    "tag": "应用评测",
+    "method": "DELETE",
+    "path": "/proApi/core/app/evaluation/delete",
+    "summary": "删除应用评测"
+  },
+  {
+    "tag": "应用评测",
+    "method": "DELETE",
+    "path": "/proApi/core/app/evaluation/deleteItem",
+    "summary": "删除应用评测项"
+  },
+  {
+    "tag": "应用评测",
+    "method": "POST",
+    "path": "/proApi/core/app/evaluation/exportItems",
+    "summary": "导出应用评测项"
+  },
+  {
+    "tag": "应用评测",
+    "method": "POST",
+    "path": "/proApi/core/app/evaluation/list",
+    "summary": "获取应用评测列表"
+  },
+  {
+    "tag": "应用评测",
+    "method": "POST",
+    "path": "/proApi/core/app/evaluation/listItems",
+    "summary": "获取应用评测项列表"
+  },
+  {
+    "tag": "应用评测",
+    "method": "POST",
+    "path": "/proApi/core/app/evaluation/retryItem",
+    "summary": "重试应用评测项"
+  },
+  {
+    "tag": "应用评测",
+    "method": "POST",
+    "path": "/proApi/core/app/evaluation/updateItem",
+    "summary": "更新应用评测项"
+  },
+  {
+    "tag": "日志管理",
+    "method": "GET",
+    "path": "/core/app/logs/getLogKeys",
+    "summary": "获取应用日志键"
+  },
+  {
+    "tag": "日志管理",
+    "method": "PUT",
+    "path": "/core/app/logs/updateLogKeys",
+    "summary": "更新应用日志键"
+  },
+  {
+    "tag": "日志管理",
+    "method": "POST",
+    "path": "/core/app/logs/list",
+    "summary": "获取应用日志列表"
+  },
+  {
+    "tag": "日志管理",
+    "method": "POST",
+    "path": "/core/app/logs/exportLogs",
+    "summary": "导出应用日志"
+  },
+  {
+    "tag": "日志管理",
+    "method": "GET",
+    "path": "/proApi/core/app/logs/getTotalData",
+    "summary": "获取应用总体数据统计"
+  },
+  {
+    "tag": "日志管理",
+    "method": "POST",
+    "path": "/proApi/core/app/logs/getChartData",
+    "summary": "获取应用图表数据"
+  },
+  {
+    "tag": "日志管理",
+    "method": "POST",
+    "path": "/core/app/logs/getUsers",
+    "summary": "获取日志用户列表"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "GET",
+    "path": "/support/outLink/playground/config",
+    "summary": "获取门户配置"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "PUT",
+    "path": "/support/outLink/playground/update",
+    "summary": "更新门户配置"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "GET",
+    "path": "/support/outLink/count",
+    "summary": "获取应用的发布渠道连接数量"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "GET",
+    "path": "/support/outLink/list",
+    "summary": "获取应用的发布渠道列表"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "POST",
+    "path": "/support/outLink/create",
+    "summary": "创建发布渠道"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "PUT",
+    "path": "/support/outLink/update",
+    "summary": "更新发布渠道"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "DELETE",
+    "path": "/support/outLink/delete",
+    "summary": "删除发布渠道"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "POST",
+    "path": "/support/outLink/wechat/qrcode/generate",
+    "summary": "生成微信发布渠道登录二维码"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "GET",
+    "path": "/support/outLink/wechat/qrcode/status",
+    "summary": "查询微信发布渠道登录二维码状态"
+  },
+  {
+    "tag": "发布渠道",
+    "method": "POST",
+    "path": "/support/outLink/wechat/logout",
+    "summary": "登出微信发布渠道"
+  },
+  {
+    "tag": "MCP 工具管理",
+    "method": "POST",
+    "path": "/core/app/mcpTools/getTools",
+    "summary": "解析 MCP 工具列表"
+  },
+  {
+    "tag": "MCP 工具管理",
+    "method": "POST",
+    "path": "/core/app/mcpTools/runTool",
+    "summary": "运行 MCP 工具"
+  },
+  {
+    "tag": "MCP 工具管理",
+    "method": "POST",
+    "path": "/core/app/mcpTools/create",
+    "summary": "创建 MCP 工具集"
+  },
+  {
+    "tag": "MCP 工具管理",
+    "method": "PUT",
+    "path": "/core/app/mcpTools/update",
+    "summary": "更新 MCP 工具集"
+  },
+  {
+    "tag": "MCP 工具管理",
+    "method": "GET",
+    "path": "/core/app/mcpTools/getChildren",
+    "summary": "获取 MCP 工具列表"
+  },
+  {
+    "tag": "HTTP 工具管理",
+    "method": "POST",
+    "path": "/core/app/httpTools/create",
+    "summary": "创建 HTTP 工具集"
+  },
+  {
+    "tag": "HTTP 工具管理",
+    "method": "PUT",
+    "path": "/core/app/httpTools/update",
+    "summary": "更新 HTTP 工具集"
+  },
+  {
+    "tag": "HTTP 工具管理",
+    "method": "POST",
+    "path": "/core/app/httpTools/getApiSchemaByUrl",
+    "summary": "通过 URL 解析 OpenAPI Schema"
+  },
+  {
+    "tag": "HTTP 工具管理",
+    "method": "POST",
+    "path": "/core/app/httpTools/runTool",
+    "summary": "运行 HTTP 工具"
+  },
+  {
+    "tag": "系统工具",
+    "method": "POST",
+    "path": "/core/app/tool/getSystemToolTemplates",
+    "summary": "获取系统工具模板列表"
+  },
+  {
+    "tag": "系统工具",
+    "method": "GET",
+    "path": "/core/app/tool/path",
+    "summary": "获取工具路径"
+  },
+  {
+    "tag": "工具节点预览",
+    "method": "GET",
+    "path": "/core/app/tool/getPreviewNode",
+    "summary": "获取工具节点信息"
+  },
+  {
+    "tag": "对话反馈",
+    "method": "POST",
+    "path": "/core/chat/feedback/updateUserFeedback",
+    "summary": "添加/更新用户反馈"
+  },
+  {
+    "tag": "对话反馈",
+    "method": "POST",
+    "path": "/core/chat/feedback/getFeedbackRecordIds",
+    "summary": "获取反馈记录ID列表"
+  },
+  {
+    "tag": "对话反馈",
+    "method": "POST",
+    "path": "/core/chat/feedback/updateFeedbackReadStatus",
+    "summary": "更新反馈阅读状态"
+  },
+  {
+    "tag": "对话反馈",
+    "method": "POST",
+    "path": "/core/chat/feedback/adminUpdate",
+    "summary": "标注反馈"
+  },
+  {
+    "tag": "对话反馈",
+    "method": "POST",
+    "path": "/core/chat/feedback/closeCustom",
+    "summary": "关闭自定义反馈"
+  },
+  {
+    "tag": "文件操作",
+    "method": "POST",
+    "path": "/core/chat/file/presignChatFilePostUrl",
+    "summary": "获取文件上传 URL"
+  },
+  {
+    "tag": "文件操作",
+    "method": "POST",
+    "path": "/core/chat/file/presignDraftChatFilePostUrl",
+    "summary": "获取草稿聊天文件上传 URL"
+  },
+  {
+    "tag": "文件操作",
+    "method": "POST",
+    "path": "/core/chat/file/presignChatFileGetUrl",
+    "summary": "获取文件预览地址"
+  },
+  {
+    "tag": "门户页配置",
+    "method": "GET",
+    "path": "/proApi/core/chat/setting/detail",
+    "summary": "获取门户页设置"
+  },
+  {
+    "tag": "门户页配置",
+    "method": "POST",
+    "path": "/proApi/core/chat/setting/update",
+    "summary": "更新门户页设置"
+  },
+  {
+    "tag": "门户页配置",
+    "method": "GET",
+    "path": "/proApi/core/chat/setting/favourite/list",
+    "summary": "获取精选应用列表"
+  },
+  {
+    "tag": "门户页配置",
+    "method": "POST",
+    "path": "/proApi/core/chat/setting/favourite/update",
+    "summary": "更新精选应用"
+  },
+  {
+    "tag": "门户页配置",
+    "method": "PUT",
+    "path": "/proApi/core/chat/setting/favourite/order",
+    "summary": "更新精选应用排序"
+  },
+  {
+    "tag": "门户页配置",
+    "method": "PUT",
+    "path": "/proApi/core/chat/setting/favourite/tags",
+    "summary": "更新精选应用标签"
+  },
+  {
+    "tag": "门户页配置",
+    "method": "DELETE",
+    "path": "/proApi/core/chat/setting/favourite/delete",
+    "summary": "删除精选应用"
+  },
+  {
+    "tag": "会话管理",
+    "method": "POST",
+    "path": "/core/chat/history/getHistories",
+    "summary": "获取会话列表"
+  },
+  {
+    "tag": "会话管理",
+    "method": "POST",
+    "path": "/core/chat/history/getHistoryStatus",
+    "summary": "批量获取会话状态（生成中/已读）"
+  },
+  {
+    "tag": "会话管理",
+    "method": "POST",
+    "path": "/core/chat/history/markRead",
+    "summary": "标记会话已读"
+  },
+  {
+    "tag": "会话管理",
+    "method": "PUT",
+    "path": "/core/chat/history/updateHistory",
+    "summary": "修改会话"
+  },
+  {
+    "tag": "会话管理",
+    "method": "DELETE",
+    "path": "/core/chat/history/delHistory",
+    "summary": "删除单个会话"
+  },
+  {
+    "tag": "会话管理",
+    "method": "DELETE",
+    "path": "/core/chat/history/clearHistories",
+    "summary": "清空会话"
+  },
+  {
+    "tag": "会话管理",
+    "method": "POST",
+    "path": "/core/chat/history/batchDelete",
+    "summary": "批量删除会话"
+  },
+  {
+    "tag": "会话管理",
+    "method": "GET",
+    "path": "/core/chat/init",
+    "summary": "获取会话框基本信息"
+  },
+  {
+    "tag": "会话操作",
+    "method": "POST",
+    "path": "/v2/chat/stop",
+    "summary": "停止会话"
+  },
+  {
+    "tag": "会话操作",
+    "method": "POST",
+    "path": "/v1/chat/completions",
+    "summary": "发起会话v1"
+  },
+  {
+    "tag": "会话操作",
+    "method": "POST",
+    "path": "/v2/chat/completions",
+    "summary": "发起对话 v2"
+  },
+  {
+    "tag": "会话操作",
+    "method": "POST",
+    "path": "/core/chat/chatTest",
+    "summary": "测试对话（调试）"
+  },
+  {
+    "tag": "会话操作",
+    "method": "POST",
+    "path": "/proApi/core/chat/chatHome",
+    "summary": "应用聊天及工作流执行"
+  },
+  {
+    "tag": "会话操作",
+    "method": "GET",
+    "path": "/core/chat/resume",
+    "summary": "恢复流式响应"
+  },
+  {
+    "tag": "AI 辅助生成",
+    "method": "POST",
+    "path": "/proApi/core/chat/chatAgentHelper/completions",
+    "summary": "Chat Agent 辅助生成"
+  },
+  {
+    "tag": "AI 辅助生成",
+    "method": "POST",
+    "path": "/core/ai/optimizePrompt",
+    "summary": "优化 Prompt"
+  },
+  {
+    "tag": "对话输入引导",
+    "method": "POST",
+    "path": "/core/chat/inputGuide/list",
+    "summary": "获取对话输入引导列表"
+  },
+  {
+    "tag": "对话输入引导",
+    "method": "GET",
+    "path": "/core/chat/inputGuide/countTotal",
+    "summary": "统计对话输入引导总数"
+  },
+  {
+    "tag": "对话输入引导",
+    "method": "POST",
+    "path": "/core/chat/inputGuide/create",
+    "summary": "创建对话输入引导"
+  },
+  {
+    "tag": "对话输入引导",
+    "method": "POST",
+    "path": "/core/chat/inputGuide/delete",
+    "summary": "删除对话输入引导"
+  },
+  {
+    "tag": "对话输入引导",
+    "method": "POST",
+    "path": "/core/chat/inputGuide/deleteAll",
+    "summary": "删除所有对话输入引导"
+  },
+  {
+    "tag": "对话输入引导",
+    "method": "POST",
+    "path": "/core/chat/inputGuide/query",
+    "summary": "查询对话输入引导（公开接口）"
+  },
+  {
+    "tag": "对话输入引导",
+    "method": "PUT",
+    "path": "/core/chat/inputGuide/update",
+    "summary": "更新对话输入引导"
+  },
+  {
+    "tag": "对话页面配置",
+    "method": "GET",
+    "path": "/core/chat/outLink/init",
+    "summary": "初始化外链会话"
+  },
+  {
+    "tag": "对话页面配置",
+    "method": "GET",
+    "path": "/core/chat/recentlyUsed",
+    "summary": "获取最近使用的应用"
+  },
+  {
+    "tag": "对话管理",
+    "method": "POST",
+    "path": "/core/chat/record/getPaginationRecords",
+    "summary": "分页获取对话"
+  },
+  {
+    "tag": "对话管理",
+    "method": "POST",
+    "path": "/core/chat/record/getRecords_v2",
+    "summary": "根据锚点获取对话"
+  },
+  {
+    "tag": "对话管理",
+    "method": "GET",
+    "path": "/core/chat/record/getResData",
+    "summary": "获取对话响应详细数据"
+  },
+  {
+    "tag": "对话管理",
+    "method": "POST",
+    "path": "/core/chat/record/getQuote",
+    "summary": "获取对话引用数据"
+  },
+  {
+    "tag": "对话管理",
+    "method": "POST",
+    "path": "/core/chat/record/getCollectionQuote",
+    "summary": "获取集合分页引用数据"
+  },
+  {
+    "tag": "对话管理",
+    "method": "DELETE",
+    "path": "/core/chat/record/delete",
+    "summary": "删除对话"
+  },
+  {
+    "tag": "对话管理",
+    "method": "POST",
+    "path": "/core/chat/record/getSpeech",
+    "summary": "获取语音合成"
+  },
+  {
+    "tag": "对话管理",
+    "method": "POST",
+    "path": "/v1/audio/transcriptions",
+    "summary": "语音转文字"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "POST",
+    "path": "/core/dataset/create",
+    "summary": "创建知识库"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "POST",
+    "path": "/core/dataset/createWithFiles",
+    "summary": "创建知识库并上传文件"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "POST",
+    "path": "/core/dataset/folder/create",
+    "summary": "创建知识库文件夹"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "POST",
+    "path": "/core/dataset/list",
+    "summary": "获取知识库列表"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "GET",
+    "path": "/core/dataset/paths",
+    "summary": "获取知识库路径"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "GET",
+    "path": "/core/dataset/detail",
+    "summary": "获取知识库详情"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "POST",
+    "path": "/proApi/core/dataset/datasetSync",
+    "summary": "同步知识库数据"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "DELETE",
+    "path": "/core/dataset/delete",
+    "summary": "删除知识库"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "PUT",
+    "path": "/core/dataset/update",
+    "summary": "更新知识库"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "PUT",
+    "path": "/core/dataset/resumeInheritPermission",
+    "summary": "恢复知识库继承权限"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "POST",
+    "path": "/core/dataset/searchTest",
+    "summary": "搜索测试"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "GET",
+    "path": "/core/dataset/exportAll",
+    "summary": "导出知识库全部数据"
+  },
+  {
+    "tag": "知识库管理",
+    "method": "GET",
+    "path": "/core/dataset/getPermission",
+    "summary": "获取知识库引用权限"
+  },
+  {
+    "tag": "知识库权限管理",
+    "method": "POST",
+    "path": "/proApi/core/dataset/changeOwner",
+    "summary": "转让知识库所有权"
+  },
+  {
+    "tag": "知识库权限管理",
+    "method": "GET",
+    "path": "/proApi/core/dataset/collaborator/list",
+    "summary": "获取知识库协作者列表"
+  },
+  {
+    "tag": "知识库权限管理",
+    "method": "POST",
+    "path": "/proApi/core/dataset/collaborator/update",
+    "summary": "更新知识库协作者"
+  },
+  {
+    "tag": "协作者管理",
+    "method": "GET",
+    "path": "/proApi/core/dataset/collaborator/list",
+    "summary": "获取知识库协作者列表"
+  },
+  {
+    "tag": "协作者管理",
+    "method": "POST",
+    "path": "/proApi/core/dataset/collaborator/update",
+    "summary": "更新知识库协作者"
+  },
+  {
+    "tag": "协作者管理",
+    "method": "GET",
+    "path": "/proApi/core/app/collaborator/list",
+    "summary": "获取应用协作者列表"
+  },
+  {
+    "tag": "协作者管理",
+    "method": "POST",
+    "path": "/proApi/core/app/collaborator/update",
+    "summary": "更新应用协作者"
+  },
+  {
+    "tag": "协作者管理",
+    "method": "GET",
+    "path": "/proApi/core/ai/skill/collaborator/list",
+    "summary": "获取技能协作者列表"
+  },
+  {
+    "tag": "协作者管理",
+    "method": "POST",
+    "path": "/proApi/core/ai/skill/collaborator/update",
+    "summary": "更新技能协作者"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create",
+    "summary": "创建空集合/目录"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/reTrainingCollection",
+    "summary": "重新训练集合"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/fileId",
+    "summary": "通过文件 ID 创建集合"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/localFile",
+    "summary": "上传本地文件创建集合"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/link",
+    "summary": "通过链接创建集合"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/text",
+    "summary": "通过文本创建集合"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/apiCollection",
+    "summary": "通过 API 数据集创建集合（V1）"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/apiCollectionV2",
+    "summary": "通过 API 数据集批量创建集合（V2）"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/images",
+    "summary": "上传图片集创建集合"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/backup",
+    "summary": "导入备份文件创建集合"
+  },
+  {
+    "tag": "知识库集合创建",
+    "method": "POST",
+    "path": "/core/dataset/collection/create/template",
+    "summary": "导入模板文件创建集合"
+  },
+  {
+    "tag": "集合管理",
+    "method": "POST",
+    "path": "/core/dataset/collection/delete",
+    "summary": "删除集合"
+  },
+  {
+    "tag": "集合管理",
+    "method": "GET",
+    "path": "/core/dataset/collection/detail",
+    "summary": "获取集合详情"
+  },
+  {
+    "tag": "集合管理",
+    "method": "POST",
+    "path": "/core/dataset/collection/listV2",
+    "summary": "获取集合列表（分页）"
+  },
+  {
+    "tag": "集合管理",
+    "method": "POST",
+    "path": "/core/dataset/collection/scrollList",
+    "summary": "获取数据集集合列表（滚动分页）"
+  },
+  {
+    "tag": "集合管理",
+    "method": "POST",
+    "path": "/core/dataset/collection/update",
+    "summary": "更新数据集集合信息"
+  },
+  {
+    "tag": "集合管理",
+    "method": "GET",
+    "path": "/core/dataset/collection/paths",
+    "summary": "获取集合面包屑路径"
+  },
+  {
+    "tag": "集合管理",
+    "method": "POST",
+    "path": "/core/dataset/collection/read",
+    "summary": "获取集合资源 URL"
+  },
+  {
+    "tag": "集合管理",
+    "method": "POST",
+    "path": "/core/dataset/collection/sync",
+    "summary": "同步集合"
+  },
+  {
+    "tag": "集合管理",
+    "method": "POST",
+    "path": "/core/dataset/collection/export",
+    "summary": "下载集合的所有数据块"
+  },
+  {
+    "tag": "集合管理",
+    "method": "GET",
+    "path": "/core/dataset/collection/trainingDetail",
+    "summary": "获取集合训练详情"
+  },
+  {
+    "tag": "数据管理",
+    "method": "POST",
+    "path": "/core/dataset/data/v2/list",
+    "summary": "获取数据列表"
+  },
+  {
+    "tag": "数据管理",
+    "method": "GET",
+    "path": "/core/dataset/data/detail",
+    "summary": "获取数据详情"
+  },
+  {
+    "tag": "数据管理",
+    "method": "PUT",
+    "path": "/core/dataset/data/update",
+    "summary": "更新数据"
+  },
+  {
+    "tag": "数据管理",
+    "method": "POST",
+    "path": "/core/dataset/data/index/create",
+    "summary": "新增数据索引"
+  },
+  {
+    "tag": "数据管理",
+    "method": "POST",
+    "path": "/core/dataset/data/index/update",
+    "summary": "更新数据索引"
+  },
+  {
+    "tag": "数据管理",
+    "method": "POST",
+    "path": "/core/dataset/data/index/delete",
+    "summary": "删除数据索引"
+  },
+  {
+    "tag": "数据管理",
+    "method": "DELETE",
+    "path": "/core/dataset/data/delete",
+    "summary": "删除数据"
+  },
+  {
+    "tag": "数据管理",
+    "method": "POST",
+    "path": "/core/dataset/data/getQuoteData",
+    "summary": "获取引用数据"
+  },
+  {
+    "tag": "数据管理",
+    "method": "POST",
+    "path": "/core/dataset/data/insertData",
+    "summary": "插入单条数据"
+  },
+  {
+    "tag": "数据管理",
+    "method": "POST",
+    "path": "/core/dataset/data/insertImages",
+    "summary": "插入图片"
+  },
+  {
+    "tag": "数据管理",
+    "method": "POST",
+    "path": "/core/dataset/data/pushData",
+    "summary": "推送数据到训练队列"
+  },
+  {
+    "tag": "API 数据集管理",
+    "method": "POST",
+    "path": "/core/dataset/apiDataset/getCatalog",
+    "summary": "获取第三方知识库目录"
+  },
+  {
+    "tag": "API 数据集管理",
+    "method": "POST",
+    "path": "/core/dataset/apiDataset/getPathNames",
+    "summary": "获取第三方知识库节点路径"
+  },
+  {
+    "tag": "API 数据集管理",
+    "method": "POST",
+    "path": "/core/dataset/apiDataset/list",
+    "summary": "获取第三方知识库文件列表"
+  },
+  {
+    "tag": "API 数据集管理",
+    "method": "GET",
+    "path": "/core/dataset/apiDataset/listExistId",
+    "summary": "获取已导入的第三方文件 ID 列表"
+  },
+  {
+    "tag": "知识库文件管理",
+    "method": "POST",
+    "path": "/core/dataset/file/getPreviewChunks",
+    "summary": "预览文件分块"
+  },
+  {
+    "tag": "知识库文件管理",
+    "method": "POST",
+    "path": "/core/dataset/file/getRawTextPreviewChunks",
+    "summary": "预览原始文本分块"
+  },
+  {
+    "tag": "知识库文件管理",
+    "method": "POST",
+    "path": "/core/dataset/file/presignDatasetFilePostUrl",
+    "summary": "获取知识库文件上传预签名 URL"
+  },
+  {
+    "tag": "知识库文件管理",
+    "method": "PUT",
+    "path": "/system/file/u/{token}",
+    "summary": "上传知识库文件 Multipart 分片"
+  },
+  {
+    "tag": "知识库文件管理",
+    "method": "POST",
+    "path": "/system/file/u/{token}/complete",
+    "summary": "完成知识库文件 Multipart 上传"
+  },
+  {
+    "tag": "知识库文件管理",
+    "method": "POST",
+    "path": "/system/file/u/{token}/abort",
+    "summary": "取消知识库文件 Multipart 上传"
+  },
+  {
+    "tag": "知识库文件管理",
+    "method": "POST",
+    "path": "/core/dataset/file/presignSearchTestImage",
+    "summary": "获取搜索测试图片上传预签名 URL"
+  },
+  {
+    "tag": "知识库文件管理",
+    "method": "POST",
+    "path": "/core/dataset/file/getSearchTestImagePreviewUrls",
+    "summary": "获取搜索测试图片预览 URL"
+  },
+  {
+    "tag": "训练管理",
+    "method": "PUT",
+    "path": "/core/dataset/training/updateTrainingData",
+    "summary": "更新训练数据或重试训练异常"
+  },
+  {
+    "tag": "训练管理",
+    "method": "POST",
+    "path": "/core/dataset/training/rebuildEmbedding",
+    "summary": "重建数据集向量索引"
+  },
+  {
+    "tag": "训练管理",
+    "method": "POST",
+    "path": "/core/dataset/training/deleteTrainingData",
+    "summary": "删除训练数据"
+  },
+  {
+    "tag": "训练管理",
+    "method": "POST",
+    "path": "/core/dataset/training/getTrainingDataDetail",
+    "summary": "获取训练数据详情"
+  },
+  {
+    "tag": "训练管理",
+    "method": "POST",
+    "path": "/core/dataset/training/getTrainingError",
+    "summary": "获取集合训练错误列表"
+  },
+  {
+    "tag": "训练管理",
+    "method": "POST",
+    "path": "/core/dataset/training/getDatasetTrainingError",
+    "summary": "获取知识库训练错误列表"
+  },
+  {
+    "tag": "训练管理",
+    "method": "GET",
+    "path": "/core/dataset/training/hasDatasetTrainingError",
+    "summary": "检查知识库是否存在训练错误"
+  },
+  {
+    "tag": "训练管理",
+    "method": "GET",
+    "path": "/core/dataset/training/getDatasetTrainingQueue",
+    "summary": "获取训练队列状态"
+  },
+  {
+    "tag": "插件市场-系统工具",
+    "method": "POST",
+    "path": "/marketplace/api/tool/list",
+    "summary": "获取工具列表"
+  },
+  {
+    "tag": "插件市场-系统工具",
+    "method": "GET",
+    "path": "/marketplace/api/tool/detail",
+    "summary": "获取工具详情"
+  },
+  {
+    "tag": "插件市场-系统工具",
+    "method": "GET",
+    "path": "/marketplace/api/tool/getDownloadUrl",
+    "summary": "获取单个工具下载地址"
+  },
+  {
+    "tag": "插件市场-系统工具",
+    "method": "POST",
+    "path": "/marketplace/api/tool/getDownloadUrl",
+    "summary": "批量获取工具下载地址"
+  },
+  {
+    "tag": "插件市场-系统工具",
+    "method": "GET",
+    "path": "/marketplace/api/tool/tags",
+    "summary": "获取市场工具标签"
+  },
+  {
+    "tag": "插件市场-系统工具",
+    "method": "GET",
+    "path": "/marketplace/api/tool/versions",
+    "summary": "获取工具版本列表"
+  },
+  {
+    "tag": "工具标签",
+    "method": "GET",
+    "path": "/core/plugin/toolTag/list",
+    "summary": "获取工具标签列表"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "GET",
+    "path": "/core/plugin/admin/tool/list",
+    "summary": "获取系统工具列表"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "GET",
+    "path": "/core/plugin/admin/tool/detail",
+    "summary": "获取系统工具详情"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "GET",
+    "path": "/core/plugin/admin/tool/versions",
+    "summary": "获取系统工具版本列表"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "PUT",
+    "path": "/core/plugin/admin/tool/update",
+    "summary": "更新系统工具"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "PUT",
+    "path": "/core/plugin/admin/tool/updateOrder",
+    "summary": "更新系统工具顺序"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "PUT",
+    "path": "/core/plugin/admin/tool/runtimeConfig/update",
+    "summary": "更新工具运行时配置"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "GET",
+    "path": "/core/plugin/admin/tool/runtimeConfig/detail",
+    "summary": "获取工具运行时配置"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "POST",
+    "path": "/core/plugin/admin/tool/runtimeConfig/reset",
+    "summary": "重置工具运行时配置"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "DELETE",
+    "path": "/core/plugin/admin/tool/delete",
+    "summary": "删除系统工具"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "POST",
+    "path": "/core/plugin/admin/tool/app/systemApps",
+    "summary": "获取所有系统工具类型应用"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "POST",
+    "path": "/core/plugin/admin/tool/app/create",
+    "summary": "将系统应用设置成系统工具"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "PUT",
+    "path": "/core/plugin/admin/tool/app/update",
+    "summary": "更新工作流工具"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "POST",
+    "path": "/core/plugin/admin/tool/tag/create",
+    "summary": "创建工具标签"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "DELETE",
+    "path": "/core/plugin/admin/tool/tag/delete",
+    "summary": "删除工具标签"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "PUT",
+    "path": "/core/plugin/admin/tool/tag/update",
+    "summary": "更新工具标签"
+  },
+  {
+    "tag": "管理员系统工具管理",
+    "method": "PUT",
+    "path": "/core/plugin/admin/tool/tag/updateOrder",
+    "summary": "更新工具标签顺序"
+  },
+  {
+    "tag": "管理员插件管理",
+    "method": "POST",
+    "path": "/core/plugin/admin/pkg/upload",
+    "summary": "批量上传系统插件包"
+  },
+  {
+    "tag": "管理员插件管理",
+    "method": "POST",
+    "path": "/core/plugin/admin/pkg/confirm",
+    "summary": "确认上传系统插件包"
+  },
+  {
+    "tag": "管理员插件管理",
+    "method": "POST",
+    "path": "/core/plugin/admin/installWithUrl",
+    "summary": "从URL安装插件"
+  },
+  {
+    "tag": "团队插件管理",
+    "method": "GET",
+    "path": "/core/plugin/team/tool/list",
+    "summary": "获取团队插件列表"
+  },
+  {
+    "tag": "团队插件管理",
+    "method": "GET",
+    "path": "/core/plugin/team/tool/detail",
+    "summary": "获取工具卡片详情"
+  },
+  {
+    "tag": "团队插件管理",
+    "method": "GET",
+    "path": "/core/plugin/team/tool/versions",
+    "summary": "获取团队工具版本列表"
+  },
+  {
+    "tag": "团队插件管理",
+    "method": "POST",
+    "path": "/core/plugin/team/tool/delete",
+    "summary": "删除团队插件"
+  },
+  {
+    "tag": "团队插件管理",
+    "method": "POST",
+    "path": "/core/plugin/team/pkg/upload",
+    "summary": "上传团队插件包"
+  },
+  {
+    "tag": "团队插件管理",
+    "method": "POST",
+    "path": "/core/plugin/team/pkg/confirm",
+    "summary": "确认团队上传插件安装"
+  },
+  {
+    "tag": "团队插件管理",
+    "method": "POST",
+    "path": "/core/plugin/team/pkg/installWithUrl",
+    "summary": "从 URL 安装团队插件"
+  },
+  {
+    "tag": "插件调试",
+    "method": "POST",
+    "path": "/plugin/debug-channel/enable",
+    "summary": "开启插件调试通道"
+  },
+  {
+    "tag": "插件调试",
+    "method": "POST",
+    "path": "/plugin/debug-channel/key/refresh",
+    "summary": "刷新插件调试连接密钥"
+  },
+  {
+    "tag": "插件调试",
+    "method": "GET",
+    "path": "/plugin/debug-channel",
+    "summary": "获取插件调试通道状态"
+  },
+  {
+    "tag": "插件调试",
+    "method": "POST",
+    "path": "/plugin/debug-channel/revoke",
+    "summary": "关闭插件调试通道"
+  },
+  {
+    "tag": "插件调试",
+    "method": "GET",
+    "path": "/plugin/debug-channel/connection-key/exchange",
+    "summary": "通过连接链接兑换插件调试连接信息"
+  },
+  {
+    "tag": "插件调试",
+    "method": "POST",
+    "path": "/plugin/debug-channel/connection-key/exchange",
+    "summary": "兑换插件调试连接信息"
+  },
+  {
+    "tag": "工作流调试",
+    "method": "POST",
+    "path": "/core/workflow/debug",
+    "summary": "调试工作流"
+  },
+  {
+    "tag": "其他",
+    "method": "GET",
+    "path": "/core/workflow/getSandboxPackages",
+    "summary": "获取代码沙盒可用依赖"
+  },
+  {
+    "tag": "工作流辅助生成",
+    "method": "POST",
+    "path": "/core/workflow/optimizeCode",
+    "summary": "生成或优化代码节点代码"
+  },
+  {
+    "tag": "用户通知",
+    "method": "POST",
+    "path": "/proApi/support/user/inform/list",
+    "summary": "获取用户通知列表"
+  },
+  {
+    "tag": "用户通知",
+    "method": "GET",
+    "path": "/proApi/support/user/inform/countUnread",
+    "summary": "获取未读通知数量"
+  },
+  {
+    "tag": "用户通知",
+    "method": "GET",
+    "path": "/proApi/support/user/inform/read",
+    "summary": "标记通知已读"
+  },
+  {
+    "tag": "用户通知",
+    "method": "POST",
+    "path": "/proApi/support/user/inform/sendAuthCode",
+    "summary": "发送验证码"
+  },
+  {
+    "tag": "用户通知",
+    "method": "GET",
+    "path": "/proApi/support/user/inform/getSystemMsgModal",
+    "summary": "获取系统弹窗内容"
+  },
+  {
+    "tag": "用户通知",
+    "method": "GET",
+    "path": "/proApi/support/user/inform/getOperationalAd",
+    "summary": "获取运营广告"
+  },
+  {
+    "tag": "用户通知",
+    "method": "GET",
+    "path": "/proApi/support/user/inform/getActivityAd",
+    "summary": "获取活动广告"
+  },
+  {
+    "tag": "用户账号",
+    "method": "GET",
+    "path": "/support/user/account/tokenLogin",
+    "summary": "Token 登录"
+  },
+  {
+    "tag": "用户账号",
+    "method": "GET",
+    "path": "/support/user/account/preLogin",
+    "summary": "预登录获取验证码"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/support/user/account/loginByPassword",
+    "summary": "用户密码登录"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/proApi/support/user/account/login/oauth",
+    "summary": "OAuth 登录"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/proApi/support/user/account/login/getAuthURL",
+    "summary": "获取 SSO 授权地址"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/proApi/support/user/account/login/wecom/getRedirectUrl",
+    "summary": "获取企业微信登录跳转地址"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/proApi/support/user/account/login/fastLogin",
+    "summary": "快捷登录"
+  },
+  {
+    "tag": "用户账号",
+    "method": "GET",
+    "path": "/proApi/support/user/account/login/wx/getQR",
+    "summary": "获取微信登录二维码"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/proApi/support/user/account/login/wx/getResult",
+    "summary": "获取微信登录结果"
+  },
+  {
+    "tag": "用户账号",
+    "method": "GET",
+    "path": "/support/user/account/loginout",
+    "summary": "退出登录"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/support/user/account/loginout",
+    "summary": "退出登录"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/proApi/support/user/account/register/emailAndPhone",
+    "summary": "邮箱/手机号注册"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/support/user/account/updatePasswordByOld",
+    "summary": "通过旧密码修改密码"
+  },
+  {
+    "tag": "用户账号",
+    "method": "GET",
+    "path": "/support/user/account/checkPswExpired",
+    "summary": "检查密码是否过期"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/support/user/account/resetExpiredPsw",
+    "summary": "重置过期密码"
+  },
+  {
+    "tag": "用户账号",
+    "method": "POST",
+    "path": "/proApi/support/user/account/password/updateByCode",
+    "summary": "通过验证码找回/修改密码"
+  },
+  {
+    "tag": "用户账号",
+    "method": "GET",
+    "path": "/proApi/support/user/account/captcha/getImgCaptcha",
+    "summary": "获取图片验证码"
+  },
+  {
+    "tag": "用户账号",
+    "method": "PUT",
+    "path": "/support/user/account/update",
+    "summary": "更新用户账号信息"
+  },
+  {
+    "tag": "用户账号",
+    "method": "PUT",
+    "path": "/proApi/support/user/account/updateContact",
+    "summary": "更新账号联系方式"
+  },
+  {
+    "tag": "团队管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/audit/list",
+    "summary": "获取团队操作日志"
+  },
+  {
+    "tag": "团队管理",
+    "method": "GET",
+    "path": "/proApi/support/user/team/searchMembersOrgsGroups",
+    "summary": "聚合搜索团队成员、组织和用户组"
+  },
+  {
+    "tag": "团队管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/sync",
+    "summary": "同步用户和组织"
+  },
+  {
+    "tag": "团队管理",
+    "method": "GET",
+    "path": "/proApi/support/user/team/list",
+    "summary": "获取团队列表"
+  },
+  {
+    "tag": "团队管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/switch",
+    "summary": "切换当前团队"
+  },
+  {
+    "tag": "团队管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/updateNotificationAccount",
+    "summary": "更新团队通知账号"
+  },
+  {
+    "tag": "团队管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/changeOwner",
+    "summary": "转让团队所有权"
+  },
+  {
+    "tag": "团队管理",
+    "method": "PUT",
+    "path": "/support/user/team/update",
+    "summary": "更新团队信息"
+  },
+  {
+    "tag": "团队权限管理",
+    "method": "DELETE",
+    "path": "/proApi/support/user/team/collaborator/delete",
+    "summary": "删除团队协作者权限"
+  },
+  {
+    "tag": "团队权限管理",
+    "method": "GET",
+    "path": "/proApi/support/user/team/collaborator/list",
+    "summary": "获取团队协作者列表"
+  },
+  {
+    "tag": "团队权限管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/collaborator/update",
+    "summary": "更新团队协作者权限"
+  },
+  {
+    "tag": "团队权限管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/collaborator/updateOne",
+    "summary": "更新单个团队协作者权限"
+  },
+  {
+    "tag": "邀请链接管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/invitationLink/accept",
+    "summary": "接受团队邀请链接"
+  },
+  {
+    "tag": "邀请链接管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/invitationLink/create",
+    "summary": "创建团队邀请链接"
+  },
+  {
+    "tag": "邀请链接管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/invitationLink/forbid",
+    "summary": "禁用团队邀请链接"
+  },
+  {
+    "tag": "邀请链接管理",
+    "method": "GET",
+    "path": "/proApi/support/user/team/invitationLink/info",
+    "summary": "获取团队邀请链接信息"
+  },
+  {
+    "tag": "邀请链接管理",
+    "method": "GET",
+    "path": "/proApi/support/user/team/invitationLink/list",
+    "summary": "获取团队邀请链接列表"
+  },
+  {
+    "tag": "成员管理",
+    "method": "GET",
+    "path": "/proApi/support/user/team/member/count",
+    "summary": "获取团队成员数量"
+  },
+  {
+    "tag": "成员管理",
+    "method": "DELETE",
+    "path": "/proApi/support/user/team/member/delete",
+    "summary": "删除团队成员"
+  },
+  {
+    "tag": "成员管理",
+    "method": "GET",
+    "path": "/proApi/support/user/team/member/export",
+    "summary": "导出团队成员"
+  },
+  {
+    "tag": "成员管理",
+    "method": "DELETE",
+    "path": "/proApi/support/user/team/member/leave",
+    "summary": "离开团队"
+  },
+  {
+    "tag": "成员管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/member/list",
+    "summary": "获取团队成员列表"
+  },
+  {
+    "tag": "成员管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/member/restore",
+    "summary": "恢复团队成员"
+  },
+  {
+    "tag": "成员管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/member/updateInvite",
+    "summary": "更新团队成员邀请状态"
+  },
+  {
+    "tag": "成员管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/member/updateName",
+    "summary": "更新当前用户成员名称"
+  },
+  {
+    "tag": "成员管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/member/updateNameByManager",
+    "summary": "管理员更新团队成员名称"
+  },
+  {
+    "tag": "部门管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/org/create",
+    "summary": "创建部门"
+  },
+  {
+    "tag": "部门管理",
+    "method": "DELETE",
+    "path": "/proApi/support/user/team/org/delete",
+    "summary": "删除部门"
+  },
+  {
+    "tag": "部门管理",
+    "method": "DELETE",
+    "path": "/proApi/support/user/team/org/deleteMember",
+    "summary": "删除部门成员"
+  },
+  {
+    "tag": "部门管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/org/list",
+    "summary": "获取部门列表"
+  },
+  {
+    "tag": "部门管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/org/move",
+    "summary": "移动部门"
+  },
+  {
+    "tag": "部门管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/org/update",
+    "summary": "更新部门"
+  },
+  {
+    "tag": "部门管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/org/updateMembers",
+    "summary": "更新部门成员"
+  },
+  {
+    "tag": "群组管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/group/changeOwner",
+    "summary": "转让群组所有权"
+  },
+  {
+    "tag": "群组管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/group/create",
+    "summary": "创建群组"
+  },
+  {
+    "tag": "群组管理",
+    "method": "DELETE",
+    "path": "/proApi/support/user/team/group/delete",
+    "summary": "删除群组"
+  },
+  {
+    "tag": "群组管理",
+    "method": "POST",
+    "path": "/proApi/support/user/team/group/list",
+    "summary": "获取群组列表"
+  },
+  {
+    "tag": "群组管理",
+    "method": "PUT",
+    "path": "/proApi/support/user/team/group/update",
+    "summary": "更新群组"
+  },
+  {
+    "tag": "企业认证",
+    "method": "GET",
+    "path": "/proApi/support/user/team/enterpriseAuth/status",
+    "summary": "获取企业认证状态"
+  },
+  {
+    "tag": "企业认证",
+    "method": "GET",
+    "path": "/proApi/support/user/team/enterpriseAuth/currentTaskDetail",
+    "summary": "获取当前企业认证任务详情"
+  },
+  {
+    "tag": "企业认证",
+    "method": "GET",
+    "path": "/proApi/support/user/team/enterpriseAuth/banks",
+    "summary": "获取企业认证银行列表"
+  },
+  {
+    "tag": "企业认证",
+    "method": "POST",
+    "path": "/proApi/support/user/team/enterpriseAuth/start",
+    "summary": "发起企业认证"
+  },
+  {
+    "tag": "企业认证",
+    "method": "POST",
+    "path": "/proApi/support/user/team/enterpriseAuth/verifyAmount",
+    "summary": "验证企业认证打款金额"
+  },
+  {
+    "tag": "企业认证",
+    "method": "POST",
+    "path": "/proApi/support/user/team/enterpriseAuth/reset",
+    "summary": "取消当前企业认证任务并重新填写"
+  },
+  {
+    "tag": "限流检查",
+    "method": "GET",
+    "path": "/support/user/team/limit/datasetSizeLimit",
+    "summary": "检查团队知识库容量限制"
+  },
+  {
+    "tag": "限流检查",
+    "method": "GET",
+    "path": "/support/user/team/limit/exportDatasetLimit",
+    "summary": "检查团队知识库导出频率限制"
+  },
+  {
+    "tag": "限流检查",
+    "method": "GET",
+    "path": "/support/user/team/limit/webSyncLimit",
+    "summary": "检查团队站点同步频率限制"
+  },
+  {
+    "tag": "订阅管理",
+    "method": "GET",
+    "path": "/support/user/team/plan/getTeamPlanStatus",
+    "summary": "获取团队套餐状态"
+  },
+  {
+    "tag": "订阅管理",
+    "method": "GET",
+    "path": "/proApi/support/user/team/plan/getTeamPlans",
+    "summary": "获取团队套餐列表"
+  },
+  {
+    "tag": "订单",
+    "method": "GET",
+    "path": "/proApi/support/wallet/bill/balanceConversion",
+    "summary": "转换账户余额"
+  },
+  {
+    "tag": "订单",
+    "method": "POST",
+    "path": "/proApi/support/wallet/bill/create",
+    "summary": "创建订单"
+  },
+  {
+    "tag": "订单",
+    "method": "PUT",
+    "path": "/proApi/support/wallet/bill/pay/updatePayment",
+    "summary": "更新支付方式"
+  },
+  {
+    "tag": "订单",
+    "method": "GET",
+    "path": "/proApi/support/wallet/bill/pay/checkPayResult",
+    "summary": "检查支付结果"
+  },
+  {
+    "tag": "订单",
+    "method": "GET",
+    "path": "/proApi/support/wallet/bill/detail",
+    "summary": "获取订单详情"
+  },
+  {
+    "tag": "订单",
+    "method": "POST",
+    "path": "/proApi/support/wallet/bill/list",
+    "summary": "获取订单列表"
+  },
+  {
+    "tag": "订单",
+    "method": "POST",
+    "path": "/proApi/support/wallet/bill/cancel",
+    "summary": "取消订单"
+  },
+  {
+    "tag": "发票管理",
+    "method": "GET",
+    "path": "/proApi/support/wallet/bill/invoice/account/getTeamHeader",
+    "summary": "获取团队发票抬头"
+  },
+  {
+    "tag": "发票管理",
+    "method": "POST",
+    "path": "/proApi/support/wallet/bill/invoice/account/updateHeader",
+    "summary": "更新团队发票抬头"
+  },
+  {
+    "tag": "发票管理",
+    "method": "GET",
+    "path": "/proApi/support/wallet/bill/invoice/downloadFile",
+    "summary": "下载发票文件"
+  },
+  {
+    "tag": "发票管理",
+    "method": "POST",
+    "path": "/proApi/support/wallet/bill/invoice/records",
+    "summary": "获取发票记录"
+  },
+  {
+    "tag": "发票管理",
+    "method": "POST",
+    "path": "/proApi/support/wallet/bill/invoice/submit",
+    "summary": "提交开票申请"
+  },
+  {
+    "tag": "发票管理",
+    "method": "GET",
+    "path": "/proApi/support/wallet/bill/invoice/unInvoiceList",
+    "summary": "获取待开票订单"
+  },
+  {
+    "tag": "优惠券",
+    "method": "GET",
+    "path": "/proApi/support/wallet/discountCoupon/list",
+    "summary": "获取优惠券列表"
+  },
+  {
+    "tag": "优惠券",
+    "method": "GET",
+    "path": "/proApi/support/wallet/coupon/redeem",
+    "summary": "兑换兑换码"
+  },
+  {
+    "tag": "使用记录",
+    "method": "POST",
+    "path": "/proApi/support/wallet/usage/exportUsage",
+    "summary": "导出使用记录"
+  },
+  {
+    "tag": "使用记录",
+    "method": "POST",
+    "path": "/proApi/support/wallet/usage/getDashboardData",
+    "summary": "获取使用趋势数据"
+  },
+  {
+    "tag": "使用记录",
+    "method": "POST",
+    "path": "/proApi/support/wallet/usage/getUsage",
+    "summary": "获取使用记录"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "POST",
+    "path": "/support/openapi/create",
+    "summary": "创建 API Key"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "GET",
+    "path": "/support/openapi/list",
+    "summary": "获取 API Key 列表"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "PUT",
+    "path": "/support/openapi/update",
+    "summary": "更新 API Key"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "DELETE",
+    "path": "/support/openapi/delete",
+    "summary": "删除 API Key"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "POST",
+    "path": "/support/openapi/copy",
+    "summary": "复制 API Key"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "GET",
+    "path": "/support/openapi/health",
+    "summary": "检查 API Key 是否健康"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "GET",
+    "path": "/support/openapi/tag/list",
+    "summary": "获取 API Key 标签列表"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "POST",
+    "path": "/support/openapi/tag/create",
+    "summary": "创建 API Key 标签"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "PUT",
+    "path": "/support/openapi/tag/update",
+    "summary": "更新 API Key 标签"
+  },
+  {
+    "tag": "API Key 管理",
+    "method": "DELETE",
+    "path": "/support/openapi/tag/delete",
+    "summary": "删除 API Key 标签"
+  },
+  {
+    "tag": "自定义域名",
+    "method": "POST",
+    "path": "/proApi/support/customDomain/create",
+    "summary": "创建自定义域名"
+  },
+  {
+    "tag": "自定义域名",
+    "method": "GET",
+    "path": "/proApi/support/customDomain/list",
+    "summary": "获取自定义域名列表"
+  },
+  {
+    "tag": "自定义域名",
+    "method": "DELETE",
+    "path": "/proApi/support/customDomain/delete",
+    "summary": "删除自定义域名"
+  },
+  {
+    "tag": "自定义域名",
+    "method": "POST",
+    "path": "/proApi/support/customDomain/checkDNSResolve",
+    "summary": "检查 DNS 解析"
+  },
+  {
+    "tag": "自定义域名",
+    "method": "POST",
+    "path": "/proApi/support/customDomain/active",
+    "summary": "激活自定义域名"
+  },
+  {
+    "tag": "自定义域名",
+    "method": "POST",
+    "path": "/proApi/support/customDomain/updateVerifyFile",
+    "summary": "更新域名验证文件"
+  },
+  {
+    "tag": "MCP 发布管理",
+    "method": "GET",
+    "path": "/support/mcp/list",
+    "summary": "获取 MCP Server 列表"
+  },
+  {
+    "tag": "MCP 发布管理",
+    "method": "POST",
+    "path": "/support/mcp/create",
+    "summary": "创建 MCP Server"
+  },
+  {
+    "tag": "MCP 发布管理",
+    "method": "PUT",
+    "path": "/support/mcp/update",
+    "summary": "更新 MCP Server"
+  },
+  {
+    "tag": "MCP 发布管理",
+    "method": "DELETE",
+    "path": "/support/mcp/delete",
+    "summary": "删除 MCP Server"
+  },
+  {
+    "tag": "MCP 发布管理",
+    "method": "GET",
+    "path": "/support/mcp/server/toolList",
+    "summary": "获取 MCP Server 工具列表"
+  },
+  {
+    "tag": "MCP 发布管理",
+    "method": "POST",
+    "path": "/support/mcp/server/toolCall",
+    "summary": "调用 MCP Server 工具"
+  },
+  {
+    "tag": "文件管理",
+    "method": "POST",
+    "path": "/common/file/presignAvatarPostUrl",
+    "summary": "获取头像上传预签名 URL"
+  },
+  {
+    "tag": "文件管理",
+    "method": "POST",
+    "path": "/common/file/presignTempFilePostUrl",
+    "summary": "获取临时文件上传预签名 URL"
+  },
+  {
+    "tag": "文件管理",
+    "method": "GET",
+    "path": "/common/file/read/{filename}",
+    "summary": "读取文件"
+  },
+  {
+    "tag": "系统接口",
+    "method": "GET",
+    "path": "/common/system/getInitData",
+    "summary": "获取系统初始化数据"
+  },
+  {
+    "tag": "系统接口",
+    "method": "GET",
+    "path": "/common/system/unlockTask",
+    "summary": "唤醒训练队列"
+  },
+  {
+    "tag": "基础功能其他",
+    "method": "POST",
+    "path": "/support/marketing/fetchWorkflow",
+    "summary": "获取远程工作流配置"
+  },
+  {
+    "tag": "基础功能其他",
+    "method": "POST",
+    "path": "/common/tracks/push",
+    "summary": "上报行为埋点"
+  },
+  {
+    "tag": "基础功能其他",
+    "method": "GET",
+    "path": "/support/user/team/thirtdParty/checkUsage",
+    "summary": "查询第三方工作流用量"
+  },
+  {
+    "tag": "插件",
+    "method": "POST",
+    "path": "/invoke/fileUpload",
+    "summary": "上传反向调用文件"
+  },
+  {
+    "tag": "插件",
+    "method": "POST",
+    "path": "/invoke/userInfo",
+    "summary": "获取反向调用用户信息"
+  },
+  {
+    "tag": "沙盒",
+    "method": "POST",
+    "path": "/core/ai/sandbox/keepalive",
+    "summary": "刷新沙盒会话活跃时间"
+  },
+  {
+    "tag": "沙盒",
+    "method": "GET",
+    "path": "/core/ai/sandbox/verifyTicket",
+    "summary": "校验沙盒访问凭证"
+  },
+  {
+    "tag": "AI 沙盒",
+    "method": "POST",
+    "path": "/core/ai/sandbox/download",
+    "summary": "下载沙盒文件或目录"
+  },
+  {
+    "tag": "AI 沙盒",
+    "method": "POST",
+    "path": "/core/ai/sandbox/upload",
+    "summary": "上传文件到沙盒"
+  },
+  {
+    "tag": "AI 沙盒",
+    "method": "POST",
+    "path": "/core/ai/sandbox/getHtmlPreviewLink",
+    "summary": "获取 HTML 文件预览链接"
+  },
+  {
+    "tag": "AI 沙盒",
+    "method": "POST",
+    "path": "/core/ai/sandbox/checkExist",
+    "summary": "检查沙盒是否存在"
+  },
+  {
+    "tag": "AI 沙盒",
+    "method": "POST",
+    "path": "/core/ai/sandbox/getTicket",
+    "summary": "获取沙盒 WebSocket 临时凭证"
+  },
+  {
+    "tag": "AI 通用接口",
+    "method": "POST",
+    "path": "/core/ai/agent/createQuestionGuide",
+    "summary": "创建问题引导"
+  },
+  {
+    "tag": "AI 通用接口",
+    "method": "POST",
+    "path": "/core/ai/agent/v2/createQuestionGuide",
+    "summary": "创建会话问题引导"
+  },
+  {
+    "tag": "AI 通用接口",
+    "method": "GET",
+    "path": "/core/ai/record/getRecord",
+    "summary": "获取 LLM 请求追踪记录"
+  },
+  {
+    "tag": "基础管理",
+    "method": "POST",
+    "path": "/core/ai/skill/list",
+    "summary": "获取技能列表"
+  },
+  {
+    "tag": "基础管理",
+    "method": "GET",
+    "path": "/core/ai/skill/detail",
+    "summary": "获取技能详情"
+  },
+  {
+    "tag": "基础管理",
+    "method": "POST",
+    "path": "/core/ai/skill/create",
+    "summary": "创建技能"
+  },
+  {
+    "tag": "基础管理",
+    "method": "POST",
+    "path": "/core/ai/skill/update",
+    "summary": "更新技能"
+  },
+  {
+    "tag": "基础管理",
+    "method": "POST",
+    "path": "/core/ai/skill/copy",
+    "summary": "复制技能"
+  },
+  {
+    "tag": "基础管理",
+    "method": "DELETE",
+    "path": "/core/ai/skill/delete",
+    "summary": "删除技能"
+  },
+  {
+    "tag": "基础管理",
+    "method": "POST",
+    "path": "/core/ai/skill/import",
+    "summary": "导入技能"
+  },
+  {
+    "tag": "基础管理",
+    "method": "GET",
+    "path": "/core/ai/skill/export",
+    "summary": "导出技能编辑区"
+  },
+  {
+    "tag": "基础管理",
+    "method": "GET",
+    "path": "/core/ai/skill/apps",
+    "summary": "查询引用技能的应用"
+  },
+  {
+    "tag": "基础管理",
+    "method": "POST",
+    "path": "/core/ai/skill/folder/create",
+    "summary": "创建技能文件夹"
+  },
+  {
+    "tag": "基础管理",
+    "method": "GET",
+    "path": "/core/ai/skill/folder/path",
+    "summary": "获取技能文件夹路径"
+  },
+  {
+    "tag": "权限管理",
+    "method": "GET",
+    "path": "/core/ai/skill/resumeInheritPermission",
+    "summary": "恢复技能继承权限"
+  },
+  {
+    "tag": "权限管理",
+    "method": "POST",
+    "path": "/proApi/core/ai/skill/changeOwner",
+    "summary": "转让技能所有权"
+  },
+  {
+    "tag": "权限管理",
+    "method": "GET",
+    "path": "/proApi/core/ai/skill/collaborator/list",
+    "summary": "获取技能协作者列表"
+  },
+  {
+    "tag": "权限管理",
+    "method": "POST",
+    "path": "/proApi/core/ai/skill/collaborator/update",
+    "summary": "更新技能协作者"
+  },
+  {
+    "tag": "编辑管理",
+    "method": "POST",
+    "path": "/core/ai/skill/runtime/getStatus",
+    "summary": "获取技能编辑沙盒 runtime 状态"
+  },
+  {
+    "tag": "编辑管理",
+    "method": "POST",
+    "path": "/core/ai/skill/runtime/upgrade",
+    "summary": "触发技能编辑沙盒 runtime 升级"
+  },
+  {
+    "tag": "编辑管理",
+    "method": "POST",
+    "path": "/core/ai/skill/runtime/init",
+    "summary": "初始化技能编辑沙盒 runtime"
+  },
+  {
+    "tag": "编辑管理",
+    "method": "POST",
+    "path": "/core/ai/skill/save-deploy",
+    "summary": "保存并发布技能"
+  },
+  {
+    "tag": "技能调试",
+    "method": "POST",
+    "path": "/core/ai/skill/debugChat",
+    "summary": "技能调试对话"
+  },
+  {
+    "tag": "技能调试",
+    "method": "POST",
+    "path": "/proApi/core/ai/skill/debugChat",
+    "summary": "技能调试对话（Pro）"
+  },
+  {
+    "tag": "版本管理",
+    "method": "POST",
+    "path": "/core/ai/skill/version/list",
+    "summary": "获取技能版本列表"
+  },
+  {
+    "tag": "版本管理",
+    "method": "POST",
+    "path": "/core/ai/skill/version/update",
+    "summary": "更新技能版本名称"
+  },
+  {
+    "tag": "版本管理",
+    "method": "POST",
+    "path": "/core/ai/skill/version/switch",
+    "summary": "切换技能当前版本"
+  }
+]

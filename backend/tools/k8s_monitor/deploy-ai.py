@@ -144,11 +144,36 @@ def build_with_nerdctl(ssh, args):
             return False
 
     print(f"  [1] 启动构建容器 (基于 {base_short}) ...")
-    r = run(ssh, f"nerdctl -n k8s.io rm -f ai-build 2>/dev/null; "
-                 f"nerdctl -n k8s.io run -d --name ai-build --entrypoint sleep {args.base_image} infinity")
-    if not r or r.startswith("FATA") or "Error" in r:
-        print(f"  [ERROR] 启动构建容器失败: {r}")
-        return False
+    run_out = run(ssh, f"nerdctl -n k8s.io rm -f ai-build 2>/dev/null; "
+                       f"nerdctl -n k8s.io run -d --name ai-build --entrypoint sleep {args.base_image} infinity")
+    # 等待容器真正就绪（nerdctl run -d 后 containerd 可能需要几秒初始化）
+    container_ready = False
+    for wait_i in range(6):
+        inspect = run(ssh, "nerdctl -n k8s.io inspect ai-build >/dev/null 2>&1 && echo OK || echo FAIL")
+        if "OK" in inspect:
+            container_ready = True
+            break
+        if wait_i == 0 and ("FATA" in (run_out or "") or "Error" in (run_out or "")):
+            # 首次就明确失败（如镜像不存在），不再等待
+            break
+        print(f"    等待容器就绪 ... ({wait_i + 1}/6)")
+        time.sleep(3)
+    if not container_ready:
+        # CNI bridge 插件缺失时，回退到 --network=host（不需要 CNI）
+        if run_out and "CNI" in run_out:
+            print("  [INFO] 检测到 CNI 插件缺失，尝试 --network=host 模式 ...")
+            run_out = run(ssh, f"nerdctl -n k8s.io rm -f ai-build 2>/dev/null; "
+                               f"nerdctl -n k8s.io run -d --network host --name ai-build --entrypoint sleep {args.base_image} infinity")
+            for wait_i in range(6):
+                inspect = run(ssh, "nerdctl -n k8s.io inspect ai-build >/dev/null 2>&1 && echo OK || echo FAIL")
+                if "OK" in inspect:
+                    container_ready = True
+                    break
+                print(f"    等待容器就绪 (host 模式) ... ({wait_i + 1}/6)")
+                time.sleep(3)
+        if not container_ready:
+            print(f"  [ERROR] 启动构建容器失败，容器未创建: {run_out[:300] if run_out else '(无输出)'}")
+            return False
 
     print("  [2] 写入源码到容器 ...")
     for f in ("app.py", "dashboard.html", "requirements.txt"):
@@ -210,11 +235,17 @@ def build_image(ssh, args):
         print("  服务器无 docker，使用 nerdctl 构建 ...")
         if build_with_nerdctl(ssh, args):
             return True
-    local_docker = subprocess.run(["docker", "version"], capture_output=True, text=True)
-    if local_docker.returncode == 0:
-        print("  服务器无 docker/nerdctl，使用本机 docker 构建 ...")
-        if build_with_local_docker(ssh, args):
-            return True
+    # 检查本机是否有 docker（Windows 可能未安装，直接调用会 FileNotFoundError）
+    try:
+        local_docker = subprocess.run(["docker", "version"], capture_output=True, text=True)
+        if local_docker.returncode == 0:
+            print("  服务器无 docker/nerdctl，使用本机 docker 构建 ...")
+            if build_with_local_docker(ssh, args):
+                return True
+    except FileNotFoundError:
+        print("  本机未安装 docker，跳过本机构建")
+    except Exception as e:
+        print(f"  本机 docker 检查异常: {e}")
     print("  [ERROR] 服务器无 docker/nerdctl，本机也无 docker，无法构建镜像。")
     return False
 
