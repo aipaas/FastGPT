@@ -29,4 +29,6 @@ export type DeletePermissionQuery = CollaboratorIdType;
 export type CollaboratorListType = {
   clbs: CollaboratorItemDetailType[];
   parentClbs?: CollaboratorItemDetailType[];
+  /** 协作者总数，用于分页（部分资源返回） */
+  total?: number;
 };

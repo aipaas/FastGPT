@@ -28,7 +28,9 @@ const MemberModal = dynamic(() => import('./MemberModal'));
 export type MemberManagerInputPropsType = {
   permission: Permission;
   defaultRole: RoleValueType;
-  onGetCollaboratorList: () => Promise<CollaboratorListType>;
+  onGetCollaboratorList: (
+    props?: { pageNum?: number; pageSize: number }
+  ) => Promise<CollaboratorListType>;
   roleList?: RoleListType;
   onUpdateCollaborators: (props: UpdateClbPermissionProps) => Promise<any>;
   onDelOneCollaborator?: (
@@ -45,6 +47,8 @@ export type CollaboratorContextType = MemberManagerInputPropsType & {
   isFetchingCollaborator: boolean;
   getRoleLabelList: (role: RoleValueType) => string[];
   isInheritPermission?: boolean;
+  /** 协作者总数（分页模式），无分页时 undefined */
+  total?: number;
 };
 
 export type ChildrenProps = {
@@ -77,7 +81,8 @@ export const CollaboratorContext = createContext<CollaboratorContextType>({
   },
   isFetchingCollaborator: false,
   permission: new Permission(),
-  isInheritPermission: false
+  isInheritPermission: false,
+  total: undefined
 });
 
 const CollaboratorContextProvider = ({
@@ -117,6 +122,11 @@ const CollaboratorContextProvider = ({
 
   const { feConfigs } = useSystemStore();
 
+  // 协作者列表：为「管理权限」弹窗提供完整协作列表（勾选态、已选列表、权限变更都需要全量数据）。
+  // 权限 tab 页自身的滚动分页由 PermissionManage 用 useScrollPagination 独立处理，不依赖此处列表。
+  // 团队接口不传分页参数时返回全量；app/dataset 等小资源接口本就返回全量。
+  const [total, setTotal] = useState<number>();
+
   const {
     data: { clbs: collaboratorList = [], parentClbs: parentClbList = [] } = {
       clbs: [],
@@ -127,7 +137,11 @@ const CollaboratorContextProvider = ({
   } = useRequest(
     async () => {
       if (feConfigs.isPlus) {
-        const { clbs, parentClbs = [] } = await onGetCollaboratorList();
+        const { clbs, parentClbs = [], total: resTotal } = await onGetCollaboratorList();
+        // 接口返回 total 表示支持分页；小资源不返回则保持全量、不分页
+        if (resTotal !== undefined) {
+          setTotal(resTotal);
+        }
         return {
           clbs: clbs.map((clb) => ({
             ...clb,
@@ -215,7 +229,8 @@ const CollaboratorContextProvider = ({
     defaultRole,
     parentClbList,
     myRole,
-    isInheritPermission
+    isInheritPermission,
+    total
   };
 
   return (

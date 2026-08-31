@@ -85,8 +85,12 @@ export const putForbidInvitationLink = (linkId: string) =>
   PUT<string>(`/proApi/support/user/team/invitationLink/forbid`, { linkId });
 
 /* -------------- team collaborator -------------------- */
-export const getTeamClbs = () =>
-  GET<CollaboratorListType>(`/proApi/support/user/team/collaborator/list`);
+export const getTeamClbs = (data?: {
+  type?: 'member' | 'org' | 'group';
+  offset?: number;
+  pageNum?: number;
+  pageSize?: number;
+}) => GET<CollaboratorListType>(`/proApi/support/user/team/collaborator/list`, data);
 export const updateMemberPermission = (data: UpdateClbPermissionProps) =>
   POST('/proApi/support/user/team/collaborator/update', data);
 export const updateOneMemberPermission = (data: {
