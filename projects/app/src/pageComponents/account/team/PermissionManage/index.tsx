@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Checkbox,
@@ -77,6 +77,9 @@ function PermissionManage({
     CollaboratorContext,
     (state) => state.collaboratorList
   );
+  const total = useContextSelector(CollaboratorContext, (state) => state.total);
+  const pageNum = useContextSelector(CollaboratorContext, (state) => state.pageNum);
+  const setPageNum = useContextSelector(CollaboratorContext, (state) => state.setPageNum);
   const onDelOneCollaborator = useContextSelector(
     CollaboratorContext,
     (state) => state.onDelOneCollaborator
@@ -91,6 +94,11 @@ function PermissionManage({
   const [isExpandOrg, setExpandOrg] = useToggle(true);
 
   const [searchKey, setSearchKey] = useState('');
+
+  // 搜索条件变化时回到第一页（分页由 CollaboratorContext 管理）
+  useEffect(() => {
+    setPageNum(1);
+  }, [searchKey, setPageNum]);
 
   const { data: searchResult } = useRequest(() => GetSearchUserGroupOrg(searchKey), {
     manual: false,
@@ -695,6 +703,37 @@ function PermissionManage({
             </Tbody>
           </Table>
         </TableContainer>
+        {isExpandMember && total !== undefined && Math.ceil(total / 50) > 1 && (
+          <Flex
+            alignItems={'center'}
+            justifyContent={'center'}
+            gap={2}
+            py={2}
+            data-testid="account-team-permission-manage-index-member-pagination"
+          >
+            <Button
+              size={'sm'}
+              variant={'ghost'}
+              isDisabled={pageNum <= 1}
+              onClick={() => setPageNum(pageNum - 1)}
+              data-testid="account-team-permission-manage-index-member-prev-btn"
+            >
+              <MyIcon name={'common/leftArrowLight'} w={'12px'} color={'myGray.900'} />
+            </Button>
+            <Text fontSize={'sm'} color={'myGray.500'}>
+              {pageNum} / {Math.max(1, Math.ceil(total / 50))}
+            </Text>
+            <Button
+              size={'sm'}
+              variant={'ghost'}
+              isDisabled={pageNum >= Math.max(1, Math.ceil(total / 50))}
+              onClick={() => setPageNum(pageNum + 1)}
+              data-testid="account-team-permission-manage-index-member-next-btn"
+            >
+              <MyIcon name={'common/rightArrow'} w={'12px'} color={'myGray.900'} />
+            </Button>
+          </Flex>
+        )}
       </MyBox>
     </>
   );

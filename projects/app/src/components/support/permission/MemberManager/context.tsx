@@ -28,7 +28,9 @@ const MemberModal = dynamic(() => import('./MemberModal'));
 export type MemberManagerInputPropsType = {
   permission: Permission;
   defaultRole: RoleValueType;
-  onGetCollaboratorList: () => Promise<CollaboratorListType>;
+  onGetCollaboratorList: (
+    props?: { pageNum: number; pageSize: number }
+  ) => Promise<CollaboratorListType>;
   roleList?: RoleListType;
   onUpdateCollaborators: (props: UpdateClbPermissionProps) => Promise<any>;
   onDelOneCollaborator?: (
@@ -45,6 +47,10 @@ export type CollaboratorContextType = MemberManagerInputPropsType & {
   isFetchingCollaborator: boolean;
   getRoleLabelList: (role: RoleValueType) => string[];
   isInheritPermission?: boolean;
+  /** 协作者总数（分页模式），无分页时 undefined */
+  total?: number;
+  pageNum: number;
+  setPageNum: (pageNum: number) => void;
 };
 
 export type ChildrenProps = {
@@ -77,7 +83,12 @@ export const CollaboratorContext = createContext<CollaboratorContextType>({
   },
   isFetchingCollaborator: false,
   permission: new Permission(),
-  isInheritPermission: false
+  isInheritPermission: false,
+  total: undefined,
+  pageNum: 1,
+  setPageNum: (): void => {
+    throw new Error('Function not implemented.');
+  }
 });
 
 const CollaboratorContextProvider = ({
@@ -117,6 +128,11 @@ const CollaboratorContextProvider = ({
 
   const { feConfigs } = useSystemStore();
 
+  // 协作者列表分页：团队协作成员可能达万级，按页拉取避免全量返回拖垮浏览器
+  const COLLABORATOR_PAGE_SIZE = 50;
+  const [pageNum, setPageNum] = useState(1);
+  const [total, setTotal] = useState<number>();
+
   const {
     data: { clbs: collaboratorList = [], parentClbs: parentClbList = [] } = {
       clbs: [],
@@ -127,7 +143,14 @@ const CollaboratorContextProvider = ({
   } = useRequest(
     async () => {
       if (feConfigs.isPlus) {
-        const { clbs, parentClbs = [] } = await onGetCollaboratorList();
+        const { clbs, parentClbs = [], total: resTotal } = await onGetCollaboratorList({
+          pageNum,
+          pageSize: COLLABORATOR_PAGE_SIZE
+        });
+        // 接口返回 total 表示支持分页；小资源不返回则保持全量、不分页
+        if (resTotal !== undefined) {
+          setTotal(resTotal);
+        }
         return {
           clbs: clbs.map((clb) => ({
             ...clb,
@@ -146,7 +169,7 @@ const CollaboratorContextProvider = ({
     },
     {
       manual: false,
-      refreshDeps: refreshDeps
+      refreshDeps: [pageNum, ...refreshDeps]
     }
   );
 
@@ -215,7 +238,10 @@ const CollaboratorContextProvider = ({
     defaultRole,
     parentClbList,
     myRole,
-    isInheritPermission
+    isInheritPermission,
+    total,
+    pageNum,
+    setPageNum
   };
 
   return (

@@ -162,9 +162,15 @@ export const getClbsInfo = async ({
   }
 
   const [tmbInfos, orgInfos, groupInfos] = await Promise.all([
-    MongoTeamMember.find({ _id: { $in: tmbIds }, teamId }, '_id name avatar userId').lean(),
-    MongoOrgModel.find({ _id: { $in: orgIds }, teamId }, '_id name avatar').lean(),
-    MongoMemberGroupModel.find({ _id: { $in: groupIds }, teamId }, '_id name avatar').lean()
+    tmbIds.length > 0
+      ? MongoTeamMember.find({ _id: { $in: tmbIds }, teamId }, '_id name avatar userId').lean()
+      : [],
+    orgIds.length > 0
+      ? MongoOrgModel.find({ _id: { $in: orgIds }, teamId }, '_id name avatar').lean()
+      : [],
+    groupIds.length > 0
+      ? MongoMemberGroupModel.find({ _id: { $in: groupIds }, teamId }, '_id name avatar').lean()
+      : []
   ]);
 
   const infos = [...tmbInfos, ...orgInfos, ...groupInfos];
@@ -176,11 +182,16 @@ export const getClbsInfo = async ({
       : [];
   const userIdToUsername = new Map(users.map((u) => [u._id.toString(), u.username ?? undefined]));
 
-  const tmbInfoMap = new Map(tmbInfos.map((t) => [t._id, t]));
+  // Key both maps by toString(): a second read of the same value yields a different ObjectId
+  // instance, so `===` / ObjectId-instance Map keys never match (name/avatar/username lost).
+  // String keys + string lookup also replace the O(N²) infos.find linear scan with O(N).
+  const tmbInfoMap = new Map(tmbInfos.map((t) => [t._id.toString(), t]));
+  const infoMap = new Map(infos.map((info) => [info._id.toString(), info]));
 
   return clbs.map((clb) => {
-    const info = infos.find((info) => info._id === getCollaboratorId(clb));
-    const tmbInfo = tmbInfoMap.get(getCollaboratorId(clb));
+    const clbIdStr = getCollaboratorId(clb)?.toString();
+    const info = clbIdStr ? infoMap.get(clbIdStr) : undefined;
+    const tmbInfo = clbIdStr ? tmbInfoMap.get(clbIdStr) : undefined;
 
     return {
       ...clb,
@@ -348,4 +359,3 @@ export const createResourceDefaultCollaborators = async ({
 
   await MongoResourcePermission.bulkWrite(ops, { session });
 };
-
