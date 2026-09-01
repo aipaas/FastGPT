@@ -117,6 +117,7 @@ export async function startMonitorDeploy(
       port: form.port || '22345',
       user: form.user || 'root',
       password: form.password || 'adminsangfornetwork',
+      llm_model_id: form.llmModelId || null,
     }),
   })
 

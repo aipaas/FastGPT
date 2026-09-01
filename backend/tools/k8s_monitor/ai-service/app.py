@@ -12,6 +12,7 @@ from typing import Optional
 import httpx
 import json
 import time
+import asyncio
 import re
 import os
 
@@ -83,14 +84,20 @@ def build_llm_url(endpoint: str, api_path: str) -> str:
 
 async def call_llm(prompt: str, context: str = "") -> str:
     """调用远端 LLM 进行分析"""
-    full_prompt = f"""你是一个 K8S 集群监控专家。请根据以下 Prometheus 指标数据回答用户问题。
+    full_prompt = f"""你是一个 K8S 集群监控专家。请根据以下 Prometheus 查询结果回答用户问题。
 
-当前集群状态：
-{context}
+注意：
+- 每条数据都是已执行的 PromQL 查询的真实结果
+- "已查询，当前值为 0" 表示该指标存在但值为 0（例如重启次数为 0）
+- "查询无结果" 表示该指标在 Prometheus 中不存在或无采集数据
+- 请基于具体数值给出分析，不要说"未提供数据"
+
+查询结果：
+{context if context else "（无查询结果）"}
 
 用户问题：{prompt}
 
-请用中文简洁回答，包含具体数值和建议。"""
+请用中文简洁回答，必须包含具体数值。如果值为 0 就直接说 0。"""
     
     if not LLM_CONFIG["endpoint"] or not LLM_CONFIG["model"]:
         return "请先在配置中设置 LLM 的 API 端点和模型名称。"
@@ -199,6 +206,337 @@ async def get_detailed_context() -> str:
                     context.append(f"- {name}: {', '.join(vals)}")
     
     return "\n".join(context)
+
+
+# ============================================================
+# Metrics Catalog - 从 Grafana 仪表盘自动提取指标查询模板
+# ============================================================
+
+def _replace_grafana_vars(expr: str) -> str:
+    """将 Grafana 模板变量替换为通配值，使查询可在后端直接执行"""
+    expr = re.sub(r'\$node', '.*', expr)
+    expr = re.sub(r'\$namespace', '.*', expr)
+    expr = re.sub(r'\$pod', '.*', expr)
+    expr = re.sub(r'\$__range', '1h', expr)
+    expr = re.sub(r'\$__rate_interval', '5m', expr)
+    return expr
+
+
+def build_metrics_catalog():
+    """从 Grafana 仪表盘 JSON 中提取所有 PromQL 查询，构建结构化指标目录"""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    dashboard_files = [
+        (os.path.join(base_dir, "k8s", "dashboard.json"), "K8S 平台监控"),
+        (os.path.join(base_dir, "apisix_dashboard_current.json"), "APISIX 网关监控"),
+    ]
+    catalog = []
+    idx = 0
+    for fpath, category in dashboard_files:
+        try:
+            with open(fpath, "r", encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception as e:
+            print(f"[catalog] 加载 {fpath} 失败: {e}")
+            continue
+        seen = set()
+        for p in d.get("panels", []):
+            _extract_panel_queries(p, category, seen, catalog, idx)
+            # row 面板可能包含子面板
+            if p.get("type") == "row" and p.get("panels"):
+                for sp in p["panels"]:
+                    _extract_panel_queries(sp, category, seen, catalog, idx)
+    print(f"[catalog] 构建完成: {len(catalog)} 条指标查询")
+    return catalog
+
+
+def _extract_panel_queries(panel, category, seen, catalog, idx_start):
+    """从单个面板中提取查询模板"""
+    title = panel.get("title", "")
+    for t in panel.get("targets", []):
+        expr = t.get("expr", "")
+        if not expr or expr in seen:
+            continue
+        seen.add(expr)
+        expr = _replace_grafana_vars(expr)
+        catalog.append({
+            "id": idx_start + len(catalog),
+            "category": category,
+            "panel": title,
+            "expr": expr,
+            "description": f"{category} - {title}",
+        })
+
+
+# 全局指标目录（启动时构建一次）
+METRICS_CATALOG = build_metrics_catalog()
+
+
+# ============================================================
+# Agent: LLM 智能选择查询 + 执行 + 分析
+# ============================================================
+
+# 关键词 → 面板标题/分类 匹配规则（LLM 解析失败时的 fallback）
+# 每条规则: (关键词列表, 面板标题包含的关键词, 分类包含的关键词)
+# 动态匹配，不依赖硬编码 ID
+KEYWORD_RULES = [
+    # (触发关键词, 面板标题匹配词, 分类匹配词)
+    (["cpu", "处理器"], ["CPU"], []),
+    (["内存", "memory"], ["内存"], []),
+    (["磁盘", "disk", "存储"], ["磁盘", "文件系"], []),
+    (["网络", "network", "带宽"], ["网络", "带宽"], []),
+    (["节点", "node"], ["节点"], []),
+    (["pod", "容器"], ["Pod"], []),
+    (["top", "最高", "最多"], ["TOP", "top"], []),
+    (["重启", "restart"], ["重启"], []),
+    (["异常", "crash", "crashloop"], ["异常", "CrashLoop"], []),
+    (["告警", "alert"], ["告警", "ALERT"], []),
+    (["状态", "健康", "概览"], ["状态", "健康"], []),
+    (["版本", "镜像", "image"], ["版本", "镜像"], []),
+    (["apisix", "网关", "qps"], [], ["APISIX"]),
+    (["延迟", "latency", "响应"], ["延迟", "latency", "P50", "P99"], []),
+    (["错误", "error", "4xx", "5xx"], ["错误"], []),
+    (["接口", "api", "路径"], ["接口", "API", "路径"], []),
+    (["路由", "route"], ["路由"], []),
+    (["优化", "资源"], ["资源", "TOP", "使用"], []),
+]
+
+# 默认概览查询的面板标题关键词
+DEFAULT_PANEL_KEYWORDS = ["CPU 使用率", "内存使用率", "磁盘", "节点数", "Pod 数量", "Pod 状态"]
+
+
+def _match_entry(entry, trigger_keywords, panel_keywords, category_keywords):
+    """检查一个 catalog entry 是否匹配规则"""
+    title = entry.get("panel", "")
+    desc = entry.get("description", "")
+    cat = entry.get("category", "")
+    # 分类匹配
+    if category_keywords:
+        if not any(ck in cat for ck in category_keywords):
+            return False
+        if not panel_keywords:
+            return True
+    # 面板标题匹配
+    if panel_keywords:
+        return any(pk in title or pk in desc for pk in panel_keywords)
+    return False
+
+
+def _select_queries_by_keywords(question: str, catalog, max_queries: int = 10):
+    """根据关键词匹配选择相关查询（fallback 方案）"""
+    q_lower = question.lower()
+    matched_ids = set()
+    for trigger_kw, panel_kw, cat_kw in KEYWORD_RULES:
+        if any(kw in q_lower for kw in trigger_kw):
+            for entry in catalog:
+                if _match_entry(entry, trigger_kw, panel_kw, cat_kw):
+                    matched_ids.add(entry["id"])
+    if not matched_ids:
+        # 无关键词命中时，返回基础概览查询
+        for entry in catalog:
+            if any(dk in entry.get("panel", "") for dk in DEFAULT_PANEL_KEYWORDS):
+                matched_ids.add(entry["id"])
+                if len(matched_ids) >= 6:
+                    break
+    selected = []
+    for entry in catalog:
+        if entry["id"] in matched_ids:
+            selected.append(entry)
+            if len(selected) >= max_queries:
+                break
+    return selected
+
+
+def _build_catalog_summary(catalog) -> str:
+    """构建指标目录摘要文本，供 LLM 参考"""
+    lines = ["可用监控指标目录:"]
+    for e in catalog:
+        lines.append(f"  [{e['id']}] {e['category']} | {e['panel']}: {e['description']}")
+    return "\n".join(lines)
+
+
+async def call_llm_agent_select(question: str, catalog):
+    """调用 LLM 根据用户问题选择相关监控查询
+
+    Returns: {"query_ids": [...], "reasoning": "..."}
+    """
+    catalog_summary = _build_catalog_summary(catalog)
+    system_prompt = """你是一个 K8S 监控 Agent。根据用户的问题，从指标目录中选择最相关的查询。
+请严格返回 JSON 格式：{"query_ids": [0, 1, 2], "reasoning": "选择这些查询的原因"}
+注意：
+- query_ids 是指标编号列表
+- 选择 3-10 个最相关的查询
+- reasoning 简要说明分析思路"""
+    user_prompt = f"{catalog_summary}\n\n用户问题：{question}\n\n请选择相关查询并返回 JSON。"
+    if not LLM_CONFIG["endpoint"] or not LLM_CONFIG["model"]:
+        selected = _select_queries_by_keywords(question, catalog)
+        return {"query_ids": [e["id"] for e in selected], "reasoning": "（未配置 LLM，使用关键词匹配）"}
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            if LLM_CONFIG["provider"] == "anthropic":
+                headers = {
+                    "Content-Type": "application/json",
+                    "x-api-key": LLM_CONFIG["api_key"],
+                    "anthropic-version": "2023-06-01",
+                }
+                resp = await client.post(
+                    build_llm_url(LLM_CONFIG["endpoint"], "messages"),
+                    headers=headers,
+                    json={
+                        "model": LLM_CONFIG["model"],
+                        "max_tokens": 500,
+                        "temperature": 0.3,
+                        "system": system_prompt,
+                        "messages": [{"role": "user", "content": user_prompt}],
+                    },
+                )
+            else:
+                headers = {"Content-Type": "application/json"}
+                if LLM_CONFIG["api_key"]:
+                    headers["Authorization"] = f"Bearer {LLM_CONFIG['api_key']}"
+                resp = await client.post(
+                    build_llm_url(LLM_CONFIG["endpoint"], "chat/completions"),
+                    headers=headers,
+                    json={
+                        "model": LLM_CONFIG["model"],
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        "temperature": 0.3,
+                        "max_tokens": 500,
+                    },
+                )
+            if resp.status_code != 200:
+                selected = _select_queries_by_keywords(question, catalog)
+                return {"query_ids": [e["id"] for e in selected], "reasoning": f"LLM 选择失败(HTTP {resp.status_code})，使用关键词匹配"}
+            result = resp.json()
+            if LLM_CONFIG["provider"] == "anthropic":
+                text = result.get("content", [{}])[0].get("text", "")
+            else:
+                text = result["choices"][0]["message"]["content"]
+            # 解析 JSON 响应
+            text = text.strip()
+            if text.startswith("```"):
+                text = re.sub(r"```(?:json)?\s*", "", text).rstrip("`").strip()
+            # 提取 JSON 对象
+            match = re.search(r'\{.*\}', text, re.DOTALL)
+            if match:
+                parsed = json.loads(match.group())
+                if "query_ids" in parsed:
+                    return parsed
+            # JSON 解析失败，fallback 到关键词匹配
+            selected = _select_queries_by_keywords(question, catalog)
+            return {"query_ids": [e["id"] for e in selected], "reasoning": "（LLM 返回解析失败，使用关键词匹配）"}
+    except Exception as e:
+        selected = _select_queries_by_keywords(question, catalog)
+        return {"query_ids": [e["id"] for e in selected], "reasoning": f"LLM 调用异常({str(e)[:50]})，使用关键词匹配"}
+
+
+def _format_query_result(name: str, result: dict) -> str:
+    """将单个 Prometheus 查询结果格式化为可读文本"""
+    if result.get("status") != "success":
+        return f"  {name}: 查询失败"
+    data = result.get("data", {})
+    rtype = data.get("resultType", "")
+    results = data.get("result", [])
+    if not results:
+        return f"  {name}: 已查询，当前值为 0"
+    if rtype == "scalar":
+        return f"  {name}: {results[1]}"
+    if rtype == "vector":
+        if len(results) == 1:
+            val = float(results[0]["value"][1])
+            return f"  {name}: {_fmt_metric_val(name, val)}"
+        items = []
+        for r in results[:10]:
+            m = r.get("metric", {})
+            label = m.get("pod", m.get("nodename", m.get("namespace", str(m))))
+            val = float(r["value"][1])
+            items.append(f"{label}={_fmt_metric_val(name, val)}")
+        suffix = f" ... 等{len(results)}条" if len(results) > 10 else ""
+        return f"  {name}: {', '.join(items)}{suffix}"
+    return f"  {name}: {len(results)} 条结果"
+
+
+def _fmt_metric_val(name: str, val: float) -> str:
+    """根据指标名称智能格式化数值（自动添加单位）"""
+    nl = name.lower()
+    if "使用率" in nl or "rate" in nl and "%" in nl:
+        return f"{val:.1f}%"
+    if "bytes" in nl or "内存" in nl:
+        if val > 1e9:
+            return f"{val/1e9:.2f}GB"
+        if val > 1e6:
+            return f"{val/1e6:.1f}MB"
+    if "network" in nl or "网络" in nl or "bandwidth" in nl:
+        if val > 1e6:
+            return f"{val/1e6:.2f}MB/s"
+        if val > 1e3:
+            return f"{val/1e3:.1f}KB/s"
+    if "latency" in nl or "延迟" in nl:
+        if val > 1000:
+            return f"{val/1000:.2f}s"
+        return f"{val:.1f}ms"
+    if val > 1e6:
+        return f"{val/1e6:.2f}M"
+    if val > 1e3:
+        return f"{val/1e3:.1f}K"
+    return f"{val:.2f}"
+
+
+class AgentQueryRequest(BaseModel):
+    question: str
+    use_ai: bool = True
+
+
+@app.post("/api/agent/query")
+async def agent_query(req: AgentQueryRequest):
+    """Agent 智能查询：LLM 选择指标 → 执行查询 → LLM 分析结果
+
+    三步流程：
+    1. LLM 根据用户问题从指标目录中选择相关查询
+    2. 后端并发执行选定的 PromQL 查询
+    3. LLM 基于真实数据分析并生成回答
+    """
+    catalog = METRICS_CATALOG
+    # Step 1: LLM 选择相关查询
+    selection = await call_llm_agent_select(req.question, catalog)
+    query_ids = selection.get("query_ids", [])
+    reasoning = selection.get("reasoning", "")
+    # 获取选中的查询
+    selected = []
+    id_set = set(query_ids)
+    for entry in catalog:
+        if entry["id"] in id_set:
+            selected.append(entry)
+    if not selected:
+        selected = _select_queries_by_keywords(req.question, catalog)
+        reasoning += "\n（已使用关键词匹配补充查询）"
+    # Step 2: 并发执行查询
+    tasks = [query_prometheus(q["expr"]) for q in selected]
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    # 格式化查询结果
+    query_details = []
+    context_parts = []
+    for i, q in enumerate(selected):
+        r = results[i] if i < len(results) and not isinstance(results[i], Exception) else {"status": "error"}
+        detail = _format_query_result(q["panel"], r)
+        query_details.append({"panel": q["panel"], "category": q["category"], "expr": q["expr"], "result_summary": detail})
+        context_parts.append(detail)
+    metrics_context = "\n".join(context_parts)
+    # Step 3: LLM 基于真实数据分析
+    if req.use_ai:
+        analysis = await call_llm(req.question, metrics_context)
+    else:
+        analysis = mock_llm_query(req.question, metrics_context)
+    return {
+        "analysis": analysis,
+        "reasoning": reasoning,
+        "selected_queries": query_details,
+        "query_count": len(selected),
+        "model": LLM_CONFIG["model"],
+        "timestamp": time.time(),
+    }
 
 
 # ============================================================
@@ -793,6 +1131,66 @@ async def get_overview():
         if cur is not None:
             overview[name] = {"value": round(cur, 2), "prev": round(old, 2) if old is not None else None}
     return overview
+
+
+@app.get("/api/pod-versions")
+async def get_pod_versions():
+    """获取所有 Pod 的版本信息（容器镜像）及所在节点
+    
+    数据来源：kube-state-metrics（通过 Prometheus 查询）
+    等效 kubectl 命令:
+      kubectl get pods -o json | jq -r '.items[] | .metadata.namespace as $ns |
+        .metadata.name as $pod | .spec.nodeName as $node |
+        .spec.containers[] | [$ns, $pod, .name, .image, $node] | @tsv'
+    """
+    # 1) Pod 容器镜像信息（来自 kube-state-metrics）
+    q_image = 'kube_pod_container_info{container!=""}'
+    # 2) Pod 所在节点信息
+    q_node = 'kube_pod_info'
+
+    img_result, node_result = await asyncio.gather(
+        query_prometheus(q_image),
+        query_prometheus(q_node),
+    )
+
+    # 构建 node 映射: (namespace, pod) -> node_name
+    node_map: dict[tuple[str, str], str] = {}
+    if node_result.get("status") == "success":
+        for r in node_result["data"].get("result", []):
+            ns = r["metric"].get("namespace", "")
+            pod = r["metric"].get("pod", "")
+            node = r["metric"].get("node", "")
+            if ns and pod:
+                node_map[(ns, pod)] = node
+
+    # 组装结果
+    pods: dict[str, dict] = {}  # key: "ns/pod" -> 聚合记录
+    if img_result.get("status") == "success":
+        for r in img_result["data"].get("result", []):
+            ns = r["metric"].get("namespace", "")
+            pod = r["metric"].get("pod", "")
+            container = r["metric"].get("container", "")
+            image = r["metric"].get("image", "")
+            node = node_map.get((ns, pod), "")
+            key = f"{ns}/{pod}"
+            if key not in pods:
+                pods[key] = {
+                    "namespace": ns,
+                    "pod": pod,
+                    "node": node,
+                    "containers": [],
+                }
+            pods[key]["containers"].append({
+                "container": container,
+                "image": image,
+            })
+
+    pod_list = sorted(pods.values(), key=lambda x: (x["node"], x["namespace"], x["pod"]))
+
+    # 提取去重节点列表（供前端筛选）
+    nodes = sorted({p["node"] for p in pod_list if p["node"]})
+
+    return {"pods": pod_list, "nodes": nodes}
 
 
 if __name__ == "__main__":

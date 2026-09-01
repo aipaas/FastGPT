@@ -179,6 +179,17 @@ def build_with_nerdctl(ssh, args):
     for f in ("app.py", "dashboard.html", "requirements.txt"):
         r = put_into_container(ssh, os.path.join(AI_SERVICE_DIR, f), f"/app/{f}")
         print(f"    {f}: {'OK' if not r else r[:200]}")
+    
+    # 上传 Grafana 仪表盘 JSON（用于构建指标目录）
+    print("  [2.1] 写入 Grafana 仪表盘配置 ...")
+    # 创建 k8s 子目录
+    run(ssh, "nerdctl -n k8s.io exec ai-build mkdir -p /app/k8s")
+    # 上传 k8s/dashboard.json
+    r = put_into_container(ssh, os.path.join(AI_SERVICE_DIR, "k8s", "dashboard.json"), "/app/k8s/dashboard.json")
+    print(f"    k8s/dashboard.json: {'OK' if not r else r[:200]}")
+    # 上传 apisix_dashboard_current.json（在上级目录）
+    r = put_into_container(ssh, os.path.join(BASE_DIR, "apisix_dashboard_current.json"), "/app/apisix_dashboard_current.json")
+    print(f"    apisix_dashboard_current.json: {'OK' if not r else r[:200]}")
 
     print(f"  [3] 容器内安装 Python 依赖 (源: {args.pip_index}) ...")
     r = run(ssh, f"nerdctl -n k8s.io exec ai-build pip3 install --no-cache-dir -r /app/requirements.txt "
@@ -311,6 +322,12 @@ def main(args=None):
         f.write(yaml_content)
     sftp.close()
     r = run(ssh, f"kubectl apply -f {REMOTE_DIR}/deployment.yaml")
+    print(f"  {r}")
+
+    # 强制重启 Pod 以加载新镜像（imagePullPolicy=IfNotPresent 下，
+    # 即使镜像内容已更新，tag 不变时 K8S 不会自动重启 Pod）
+    print("  强制重启 AI 助手 Pod ...")
+    r = run(ssh, "kubectl rollout restart deployment/ai-analyzer -n monitoring")
     print(f"  {r}")
 
     print("[7/8] 等待服务就绪 ...")

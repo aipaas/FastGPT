@@ -455,6 +455,11 @@ r = upload_and_apply(grafana_config_cm, 'grafana-config')
 print(f"  数据源配置: {r}")
 r = upload_and_apply(grafana_dashboards_cm, 'grafana-dashboards')
 print(f"  仪表盘配置: {r}")
+
+# 重启 Grafana Pod 以确保新仪表盘立即生效
+print("  重启 Grafana Pod ...")
+r = run('kubectl rollout restart deployment grafana -n monitoring')
+print(f"  {r}")
 print()
 
 # ============ Prometheus Deployment + Service ============

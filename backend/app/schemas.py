@@ -180,6 +180,7 @@ class MonitorDeployRequest(BaseModel):
     port: str = "22345"
     user: str = "root"
     password: str = "adminsangfornetwork"
+    llm_model_id: Optional[int] = None  # 关联 models 表中 LLM 类型记录的 id
 
 
 # ---------- 桌面提供方 ----------

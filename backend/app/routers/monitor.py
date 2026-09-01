@@ -2,7 +2,10 @@ import asyncio
 import json
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 from ..auth import get_current_user
+from ..database import get_db
+from .. import models as m
 from ..schemas import MonitorDeployRequest
 
 router = APIRouter()
@@ -15,9 +18,21 @@ async def k8s_monitor_inject(
     request: Request,
     body: MonitorDeployRequest,
     user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     if not body.host.strip():
         raise HTTPException(status_code=400, detail="环境 IP 为必填项")
+
+    # 查询关联的 LLM 模型配置
+    llm_config = None
+    if body.llm_model_id:
+        model = db.query(m.Model).filter(m.Model.id == body.llm_model_id).first()
+        if model:
+            llm_config = {
+                "endpoint": (model.api or "").rstrip("/"),
+                "model": model.model_name or "",
+                "api_key": model.key or "",
+            }
 
     async def event_stream():
         import sys
@@ -33,6 +48,7 @@ async def k8s_monitor_inject(
             body.port or "22345",
             body.user or "root",
             body.password or "adminsangfornetwork",
+            llm_config=llm_config,
         )
 
         def _next():

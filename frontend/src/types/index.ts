@@ -145,6 +145,7 @@ export interface MonitorDeployForm {
   port: string
   user: string
   password: string
+  llmModelId: number | null  // 关联的 LLM 模型 ID
 }
 
 export interface MonitorUrls {

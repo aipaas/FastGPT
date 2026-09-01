@@ -11,12 +11,13 @@ K8S 监控注入工具（复用 k8s-monitor-deploy 的 deploy_all.py / deploy-ai
   {"level": "END", "code": 0|1, "message": "部署完成|部署失败"}
 """
 
+import json
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Generator
+from typing import Generator, Optional
 
 TOOL_DIR = Path(__file__).parent / "k8s_monitor"
 SCRIPT = TOOL_DIR / "deploy_all.py"
@@ -31,6 +32,37 @@ _URL_HINTS = (
     ("grafana", ("grafana",)),
     ("prometheus", ("prometheus",)),
 )
+
+
+def _inject_llm_config(ai_url: str, llm_config: dict) -> Optional[str]:
+    """部署完成后调用 AI 助手的 /api/config/llm 接口注入 LLM 配置。
+
+    返回成功描述或 None（失败）。
+    """
+    import urllib.request
+    import urllib.error
+
+    url = ai_url.rstrip("/") + "/api/config/llm"
+    payload = {
+        "provider": "openai",
+        "endpoint": llm_config.get("endpoint", ""),
+        "model": llm_config.get("model", ""),
+        "api_key": llm_config.get("api_key", ""),
+        "temperature": 0.7,
+    }
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = resp.read().decode("utf-8", errors="replace")
+            return f"模型={llm_config.get('model', '')} 端点={llm_config.get('endpoint', '')}"
+    except Exception as e:
+        print(f"  [WARN] LLM 配置注入失败: {e}")
+        return None
 
 
 def _classify(line: str) -> str:
@@ -54,8 +86,13 @@ def deploy_k8s_monitor(
     port: str = "22345",
     user: str = "root",
     password: str = "adminsangfornetwork",
+    llm_config: Optional[dict] = None,
 ) -> Generator[dict, None, None]:
-    """主部署生成器：subprocess 运行 deploy_all.py，逐行流式输出日志事件。"""
+    """主部署生成器：subprocess 运行 deploy_all.py，逐行流式输出日志事件。
+
+    llm_config: 可选 LLM 配置 {"endpoint": ..., "model": ..., "api_key": ...}
+                部署完成后自动注入到 AI 助手。
+    """
     yield {"level": "INFO", "message": "=" * 50}
     yield {"level": "INFO", "message": "  K8S 监控注入工具（监控栈 + AI 助手）"}
     yield {"level": "INFO", "message": "=" * 50}
@@ -111,6 +148,16 @@ def deploy_k8s_monitor(
     ok = proc.returncode == 0
     if urls:
         yield {"level": "RESULT", "urls": urls}
+
+    # 部署成功后注入 LLM 配置到 AI 助手
+    if ok and llm_config and urls.get("ai"):
+        yield {"level": "INFO", "message": "正在注入 LLM 配置到 AI 助手 ..."}
+        inject_result = _inject_llm_config(urls["ai"], llm_config)
+        if inject_result:
+            yield {"level": "INFO", "message": f"  [OK] LLM 配置已注入: {inject_result}"}
+        else:
+            yield {"level": "WARN", "message": "  [WARN] LLM 配置注入失败，可稍后在 AI 助手「设置」中手动配置"}
+
     yield {"level": "INFO", "message": "=" * 50}
     if ok:
         yield {"level": "DONE", "message": "监控注入完成"}

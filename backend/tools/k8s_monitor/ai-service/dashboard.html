@@ -115,6 +115,12 @@
         .msg-row.user .msg-bubble{background:var(--primary);color:#fff;border-bottom-right-radius:4px}
         .msg-row.ai .msg-bubble{background:var(--card);color:var(--text);border:1px solid var(--border);border-bottom-left-radius:4px;box-shadow:var(--shadow)}
         .msg-row.ai .msg-bubble strong{color:var(--primary)}
+        .msg-agent-info{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:12px;color:var(--text-muted)}
+        .msg-agent-reasoning{margin-bottom:6px;line-height:1.5}
+        .msg-agent-queries{cursor:pointer;color:var(--primary);font-weight:500}
+        .msg-agent-queries:hover{text-decoration:underline}
+        .msg-agent-detail{display:none;margin-top:6px;padding:8px;background:var(--bg);border-radius:6px;font-family:monospace;font-size:11px;line-height:1.6;max-height:200px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+        .msg-agent-detail.show{display:block}
         .msg-time{font-size:10px;color:var(--text-muted);margin-top:4px;padding:0 2px}
         .msg-row.user .msg-time{text-align:right}
         @keyframes msgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -153,8 +159,64 @@
         .modal-btns .btn-save{background:var(--primary);color:#fff}
         .modal-btns .btn-save:hover{background:var(--primary-dark)}
 
+        /* ===== Pod Version Panel ===== */
+        .pv-panel{flex-shrink:0;background:var(--card);border-top:1px solid var(--border);transition:max-height .3s ease}
+        .pv-header{display:flex;align-items:center;justify-content:space-between;padding:10px 24px;cursor:pointer;user-select:none}
+        .pv-header:hover{background:#f8faff}
+        .pv-title{font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px}
+        .pv-title .pv-badge{background:var(--primary-light);color:var(--primary);font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600}
+        .pv-toggle{width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);transition:transform .3s}
+        .pv-toggle.open{transform:rotate(180deg)}
+        .pv-body{display:none;padding:0 24px 12px;max-height:50vh;overflow-y:auto}
+        .pv-body::-webkit-scrollbar{width:5px}
+        .pv-body::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:3px}
+        .pv-body.show{display:block}
+        .pv-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+        .pv-search{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 12px;font-size:12px;color:var(--text);outline:none;width:200px;transition:border-color .2s}
+        .pv-search:focus{border-color:var(--primary)}
+        .pv-select{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 10px;font-size:12px;color:var(--text);outline:none;cursor:pointer;min-width:140px}
+        .pv-select:focus{border-color:var(--primary)}
+        .pv-refresh{background:none;border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 10px;cursor:pointer;color:var(--text-secondary);font-size:12px;display:flex;align-items:center;gap:4px;transition:all .15s}
+        .pv-refresh:hover{border-color:var(--primary);color:var(--primary)}
+        .pv-refresh svg{width:13px;height:13px}
+        .pv-table{width:100%;border-collapse:collapse;font-size:12px}
+        .pv-table th{text-align:left;padding:8px 10px;background:var(--bg);color:var(--text-secondary);font-weight:600;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1;white-space:nowrap}
+        .pv-table td{padding:7px 10px;border-bottom:1px solid #f3f4f6;color:var(--text);vertical-top;line-height:1.6}
+        .pv-table tr:hover td{background:#f8faff}
+        .pv-table .pv-ns{color:var(--text-secondary);font-weight:500;white-space:nowrap}
+        .pv-table .pv-pod{font-weight:600;color:var(--text);white-space:nowrap}
+        .pv-table .pv-node{color:var(--text-secondary);white-space:nowrap}
+        .pv-img{font-family:'SF Mono',Consolas,monospace;font-size:11px;color:#6366f1;word-break:break-all;max-width:400px}
+        .pv-ctr{color:var(--text-secondary);font-size:11px;white-space:nowrap}
+        .pv-container-row td{padding-top:2px;padding-bottom:2px;border-bottom:1px solid #f9fafb}
+        .pv-container-row td:first-child{padding-left:24px;color:var(--text-muted);font-size:11px}
+        .pv-empty{text-align:center;padding:32px;color:var(--text-muted);font-size:13px}
+        .pv-loading{text-align:center;padding:24px;color:var(--text-muted)}
+        .pv-loading .typing{justify-content:center}
+
+        /* ===== View Toggle ===== */
+        .pv-view-toggle{display:flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;margin-left:auto}
+        .pv-view-btn{padding:5px 12px;font-size:12px;cursor:pointer;background:var(--card);color:var(--text-secondary);border:none;border-right:1px solid var(--border);display:flex;align-items:center;gap:4px;transition:all .15s;font-weight:500}
+        .pv-view-btn:last-child{border-right:none}
+        .pv-view-btn:hover{background:var(--primary-light);color:var(--primary)}
+        .pv-view-btn.active{background:var(--primary);color:#fff}
+        .pv-view-btn svg{width:13px;height:13px}
+
+        /* ===== Grouped Node View ===== */
+        .pv-node-section{margin-bottom:12px;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
+        .pv-node-header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(135deg,#f8faff 0%,#fff 60%);cursor:pointer;user-select:none;border-bottom:1px solid var(--border);transition:background .15s}
+        .pv-node-header:hover{background:var(--primary-light)}
+        .pv-node-arrow{width:16px;height:16px;color:var(--text-muted);transition:transform .2s;flex-shrink:0}
+        .pv-node-arrow.collapsed{transform:rotate(-90deg)}
+        .pv-node-name{font-size:13px;font-weight:600;color:var(--text)}
+        .pv-node-badge{font-size:11px;color:var(--primary);background:var(--primary-light);padding:1px 8px;border-radius:10px;font-weight:600}
+        .pv-node-body{max-height:600px;overflow-y:auto;transition:max-height .3s ease}
+        .pv-node-body.collapsed{max-height:0;overflow:hidden}
+        .pv-node-body .pv-table{margin:0}
+        .pv-node-body .pv-table th{background:#f0f2ff;font-size:11px}
+
         @media(max-width:1100px){.metric-bar{grid-template-columns:repeat(2,1fr)}.cluster-status{gap:18px}}
-        @media(max-width:640px){.quick-grid{grid-template-columns:1fr}.msg-row{max-width:92%}.welcome{padding:24px 16px 16px}.welcome-title{font-size:20px}.topbar{padding:0 16px}.metric-bar{padding:10px 16px;gap:8px}.metric-value{font-size:18px}.cluster-status{padding:8px 16px 10px;gap:12px}}
+        @media(max-width:640px){.quick-grid{grid-template-columns:1fr}.msg-row{max-width:92%}.welcome{padding:24px 16px 16px}.welcome-title{font-size:20px}.topbar{padding:0 16px}.metric-bar{padding:10px 16px;gap:8px}.metric-value{font-size:18px}.cluster-status{padding:8px 16px 10px;gap:12px}.pv-header{padding:10px 16px}.pv-body{padding:0 16px 12px}.pv-search{width:100%}}
         @media(max-width:420px){.metric-bar{grid-template-columns:1fr}}
     </style>
 </head>
@@ -254,8 +316,53 @@
                     <div class="qc-icon c8">🔄</div>
                     <div class="qc-text"><div class="qc-title">异常 Pod 检测</div><div class="qc-desc">是否有异常重启或 CrashLoopBackOff 的 Pod？</div></div>
                 </div>
+                <div class="quick-card" onclick="quickAsk('APISIX 网关的 QPS 和错误率如何？哪些接口延迟最高？')">
+                    <div class="qc-icon c1">🚀</div>
+                    <div class="qc-text"><div class="qc-title">API 网关分析</div><div class="qc-desc">APISIX 网关 QPS、错误率、接口延迟</div></div>
+                </div>
+                <div class="quick-card" onclick="quickAsk('对比各节点资源使用情况，哪个节点负载最高？')">
+                    <div class="qc-icon c3">⚖️</div>
+                    <div class="qc-text"><div class="qc-title">节点资源对比</div><div class="qc-desc">对比各节点资源使用，找出负载最高的节点</div></div>
+                </div>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Pod Version Panel -->
+<div class="pv-panel" id="pv-panel">
+    <div class="pv-header" onclick="togglePvPanel()">
+        <div class="pv-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--primary)"><path d="M21 16.5c0 .38-.21.71-.53.88l-7.9 4.44c-.36.2-.8.2-1.14 0l-7.9-4.44C3.21 17.21 3 16.88 3 16.5v-9c0-.38.21-.71.53-.88l7.9-4.44c.36-.2.8-.2 1.14 0l7.9 4.44c.32.17.53.5.53.88v9z"/></svg>
+            Pod 版本信息
+            <span class="pv-badge" id="pv-count">--</span>
+        </div>
+        <div class="pv-toggle" id="pv-toggle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+        </div>
+    </div>
+    <div class="pv-body" id="pv-body">
+        <div class="pv-toolbar">
+            <select class="pv-select" id="pv-node-filter" onchange="renderPvTable()">
+                <option value="all">全部节点</option>
+            </select>
+            <input class="pv-search" id="pv-search" placeholder="搜索 Pod / Namespace / Container / Image..." oninput="renderPvTable()">
+            <button class="pv-refresh" onclick="loadPodVersions(event)">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                刷新
+            </button>
+            <div class="pv-view-toggle">
+                <button class="pv-view-btn active" id="pv-btn-flat" onclick="setPvView('flat')">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+                    平铺
+                </button>
+                <button class="pv-view-btn" id="pv-btn-grouped" onclick="setPvView('grouped')">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                    按节点分组
+                </button>
+            </div>
+        </div>
+        <div id="pv-content"><div class="pv-loading"><div class="typing"><span></span><span></span><span></span></div></div></div>
     </div>
 </div>
 
@@ -380,13 +487,13 @@ function goChat(){
     if(!chatting){chatting=true;document.getElementById('welcome').style.display='none';document.getElementById('input-bottom').style.display='block'}
 }
 
-function addMsg(role,text){
+function addMsg(role,text,extra){
     goChat();
     const area=document.getElementById('chat-area');
     const div=document.createElement('div');
     div.className='msg-row '+role;
     const av=role==='user'?'我':'AI';
-    div.innerHTML=`<div class="msg-avatar">${av}</div><div><div class="msg-bubble">${text}</div><div class="msg-time">${fmtTime()}</div></div>`;
+    div.innerHTML=`<div class="msg-avatar">${av}</div><div><div class="msg-bubble">${text}${extra||''}</div><div class="msg-time">${fmtTime()}</div></div>`;
     area.appendChild(div);area.scrollTop=area.scrollHeight;
 }
 
@@ -409,9 +516,21 @@ async function send(q,input,btn){
     addMsg('user',q.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>'));
     addLoading();
     try{
-        const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+        const r=await fetch('/api/agent/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
         const d=await r.json();rmLoading();
-        addMsg('ai',fmt(d.analysis||'未获取到分析结果'));
+        var extra='';
+        if(d.reasoning||d.selected_queries){
+            extra='<div class="msg-agent-info">';
+            if(d.reasoning)extra+='<div class="msg-agent-reasoning">💡 '+esc(d.reasoning)+'</div>';
+            if(d.selected_queries&&d.selected_queries.length){
+                var qd=d.selected_queries.map(function(q){return '['+q.category+'] '+q.panel}).join('、');
+                var sid='aq-'+Date.now();
+                extra+='<div class="msg-agent-queries" onclick="var e=document.getElementById(\''+sid+'\');e.classList.toggle(\'show\')">📊 查询了 '+d.query_count+' 个指标 (点击展开)</div>';
+                extra+='<div class="msg-agent-detail" id="'+sid+'">'+esc(qd)+'</div>';
+            }
+            extra+='</div>';
+        }
+        addMsg('ai',fmt(d.analysis||'未获取到分析结果'),extra);
     }catch(e){rmLoading();addMsg('ai','<span style="color:#ef4444">请求失败: '+e.message+'</span>')}
     finally{busy=false;btn.disabled=false;input.focus()}
 }
@@ -451,6 +570,147 @@ async function saveConfig(){
     localStorage.setItem('grafanaPort',document.getElementById('cfg-grafana-port').value||'32630');
     try{await fetch('/api/config/llm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:document.getElementById('cfg-provider').value,endpoint:document.getElementById('cfg-endpoint').value,model:document.getElementById('cfg-model').value,api_key:document.getElementById('cfg-apikey').value,temperature:parseFloat(document.getElementById('cfg-temp').value)})});closeConfig()}catch(e){alert('保存失败: '+e.message)}
 }
+
+// ===== Pod 版本信息面板 =====
+let __pvData=null,__pvOpen=false,__pvView='flat';
+
+function togglePvPanel(){
+    __pvOpen=!__pvOpen;
+    document.getElementById('pv-body').classList.toggle('show',__pvOpen);
+    document.getElementById('pv-toggle').classList.toggle('open',__pvOpen);
+    if(__pvOpen&&!__pvData)loadPodVersions();
+}
+
+function setPvView(mode){
+    __pvView=mode;
+    document.getElementById('pv-btn-flat').classList.toggle('active',mode==='flat');
+    document.getElementById('pv-btn-grouped').classList.toggle('active',mode==='grouped');
+    renderPvTable();
+}
+
+async function loadPodVersions(e){
+    if(e)e.stopPropagation();
+    const el=document.getElementById('pv-content');
+    el.innerHTML='<div class="pv-loading"><div class="typing"><span></span><span></span><span></span></div></div>';
+    try{
+        const r=await fetch('/api/pod-versions');
+        const d=await r.json();
+        __pvData=d;
+        const sel=document.getElementById('pv-node-filter');
+        const cur=sel.value;
+        sel.innerHTML='<option value="all">全部节点 ('+d.pods.length+')</option>';
+        (d.nodes||[]).forEach(function(n){
+            const cnt=d.pods.filter(function(p){return p.node===n}).length;
+            const o=document.createElement('option');
+            o.value=n;o.textContent=n+' ('+cnt+')';
+            sel.appendChild(o);
+        });
+        if(cur!=='all'&&d.nodes.indexOf(cur)>=0)sel.value=cur;
+        document.getElementById('pv-count').textContent=d.pods.length+' Pods';
+        renderPvTable();
+    }catch(err){
+        el.innerHTML='<div class="pv-empty">加载失败: '+err.message+'</div>';
+    }
+}
+
+function _pvFilter(pods){
+    var nodeFilter=document.getElementById('pv-node-filter').value;
+    var search=document.getElementById('pv-search').value.trim().toLowerCase();
+    if(nodeFilter!=='all')pods=pods.filter(function(p){return p.node===nodeFilter});
+    if(search)pods=pods.filter(function(p){
+        if(p.pod.toLowerCase().indexOf(search)>=0)return true;
+        if(p.namespace.toLowerCase().indexOf(search)>=0)return true;
+        if(p.node.toLowerCase().indexOf(search)>=0)return true;
+        for(var i=0;i<p.containers.length;i++){
+            if(p.containers[i].image.toLowerCase().indexOf(search)>=0)return true;
+            if(p.containers[i].container.toLowerCase().indexOf(search)>=0)return true;
+        }
+        return false;
+    });
+    return pods;
+}
+
+function renderPvTable(){
+    if(!__pvData)return;
+    var el=document.getElementById('pv-content');
+    var pods=_pvFilter(__pvData.pods.slice());
+    if(!pods.length){el.innerHTML='<div class="pv-empty">无匹配的 Pod 数据</div>';return;}
+    if(__pvView==='grouped')renderPvGrouped(el,pods);
+    else renderPvFlat(el,pods);
+}
+
+function renderPvFlat(el,pods){
+    var h='<table class="pv-table"><thead><tr><th>Namespace</th><th>Pod 名称</th><th>节点</th><th>容器名称</th><th>镜像版本</th></tr></thead><tbody>';
+    pods.forEach(function(p){
+        var nc=p.containers.length;
+        p.containers.forEach(function(c,idx){
+            if(idx===0){
+                h+='<tr><td class="pv-ns" rowspan="'+nc+'">'+esc(p.namespace)+'</td>';
+                h+='<td class="pv-pod" rowspan="'+nc+'">'+esc(p.pod)+'</td>';
+                h+='<td class="pv-node" rowspan="'+nc+'">'+esc(p.node||'--')+'</td>';
+                h+='<td class="pv-ctr">'+esc(c.container)+'</td>';
+                h+='<td class="pv-img">'+esc(c.image)+'</td></tr>';
+            }else{
+                h+='<tr class="pv-container-row"><td class="pv-ctr">'+esc(c.container)+'</td>';
+                h+='<td class="pv-img">'+esc(c.image)+'</td></tr>';
+            }
+        });
+    });
+    h+='</tbody></table>';
+    el.innerHTML=h;
+}
+
+function renderPvGrouped(el,pods){
+    var groups={};
+    pods.forEach(function(p){
+        var n=p.node||'Unknown';
+        if(!groups[n])groups[n]=[];
+        groups[n].push(p);
+    });
+    var nodeNames=Object.keys(groups).sort();
+    var h='';
+    nodeNames.forEach(function(node){
+        var np=groups[node];
+        var sid='pv-sec-'+node.replace(/[^a-zA-Z0-9]/g,'-');
+        h+='<div class="pv-node-section">';
+        h+='<div class="pv-node-header" onclick="toggleNodeSection(\''+sid+'\')">';
+        h+='<svg class="pv-node-arrow" id="'+sid+'-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>';
+        h+='<span class="pv-node-name">'+esc(node)+'</span>';
+        h+='<span class="pv-node-badge">'+np.length+' Pods</span>';
+        h+='</div>';
+        h+='<div class="pv-node-body" id="'+sid+'">';
+        h+='<table class="pv-table"><thead><tr><th>Namespace</th><th>Pod 名称</th><th>容器名称</th><th>镜像版本</th></tr></thead><tbody>';
+        np.forEach(function(p){
+            var nc=p.containers.length;
+            p.containers.forEach(function(c,idx){
+                if(idx===0){
+                    h+='<tr><td class="pv-ns" rowspan="'+nc+'">'+esc(p.namespace)+'</td>';
+                    h+='<td class="pv-pod" rowspan="'+nc+'">'+esc(p.pod)+'</td>';
+                    h+='<td class="pv-ctr">'+esc(c.container)+'</td>';
+                    h+='<td class="pv-img">'+esc(c.image)+'</td></tr>';
+                }else{
+                    h+='<tr class="pv-container-row"><td class="pv-ctr">'+esc(c.container)+'</td>';
+                    h+='<td class="pv-img">'+esc(c.image)+'</td></tr>';
+                }
+            });
+        });
+        h+='</tbody></table></div></div>';
+    });
+    el.innerHTML=h;
+}
+
+function toggleNodeSection(sid){
+    var body=document.getElementById(sid);
+    var arrow=document.getElementById(sid+'-arrow');
+    if(body){body.classList.toggle('collapsed')}
+    if(arrow){arrow.classList.toggle('collapsed')}
+}
+
+function esc(s){if(!s)return'';var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+// 页面加载后自动获取 Pod 版本数据
+loadPodVersions();
+setInterval(loadPodVersions,120000);
 </script>
 </body>
 </html>

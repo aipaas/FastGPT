@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, watch, nextTick, onMounted } from 'vue'
 import { startMonitorDeploy } from '../api/deploy'
+import { fetchModelOptions, probeModel, type ModelOption } from '../api/model_config'
 import type { LogEvent, MonitorUrls, MonitorHistoryItem } from '../types'
 
 const props = defineProps<{ show: boolean }>()
@@ -23,7 +24,53 @@ const form = reactive({
   port: '22345',
   user: 'root',
   password: 'adminsangfornetwork',
+  llmModelId: null as number | null,
 })
+
+// ---------- LLM 模型选项 ----------
+const llmModels = ref<ModelOption[]>([])
+
+async function loadLLMOptions() {
+  try {
+    const options = await fetchModelOptions()
+    llmModels.value = options.LLM || []
+  } catch {
+    llmModels.value = []
+  }
+}
+
+// ---------- LLM 探测 ----------
+const probeLoading = ref(false)
+const probeResult = ref<{ ok: boolean; msg: string } | null>(null)
+
+function getSelectedLLM(): ModelOption | null {
+  if (!form.llmModelId) return null
+  return llmModels.value.find(m => m.id === form.llmModelId) || null
+}
+
+watch(() => form.llmModelId, () => {
+  probeResult.value = null
+})
+
+async function handleProbeLLM() {
+  const model = getSelectedLLM()
+  if (!model) return
+  probeLoading.value = true
+  probeResult.value = null
+  try {
+    const res = await probeModel({
+      api: model.api,
+      key: model.key,
+      model_name: model.model_name,
+      model_type: 'LLM',
+    })
+    probeResult.value = { ok: res.ok, msg: res.message }
+  } catch (e: any) {
+    probeResult.value = { ok: false, msg: e?.response?.data?.detail || '请求失败' }
+  } finally {
+    probeLoading.value = false
+  }
+}
 
 // ---------- 历史记录（localStorage，密码脱敏不存明文） ----------
 const history = ref<MonitorHistoryItem[]>([])
@@ -62,6 +109,7 @@ function resetForm() {
   form.port = '22345'
   form.user = 'root'
   form.password = 'adminsangfornetwork'
+  form.llmModelId = null
   deploying.value = false
   deployDone.value = false
   deploySuccess.value = false
@@ -181,12 +229,16 @@ watch(() => logs.value.length, () => {
 watch(() => props.show, (v) => {
   if (v) {
     loadHistory()
+    loadLLMOptions()
     view.value = 'list'
     viewingHistory.value = null
   }
 })
 
-onMounted(loadHistory)
+onMounted(() => {
+  loadHistory()
+  loadLLMOptions()
+})
 
 function close() {
   if (deploying.value && !deployDone.value) return
@@ -270,7 +322,28 @@ function close() {
             <label>SSH 连接密码</label>
             <input v-model="form.password" type="password" :placeholder="form.password ? '' : '请输入密码（历史记录不保存明文）'" @keyup.enter="handleStart">
           </div>
-          <div class="monitor-form-tip">部署内容：Prometheus + Grafana + kube-state-metrics + AI 监控助手，完成后自动回显访问地址。</div>
+          <div class="form-group">
+            <label>大模型配置 <span class="label-optional">（可选）</span></label>
+            <div class="llm-select-row">
+              <select v-model="form.llmModelId">
+                <option :value="null">不配置（部署后手动设置）</option>
+                <option v-for="m in llmModels" :key="m.id" :value="m.id">
+                  {{ m.model_name }} — {{ m.api }}
+                </option>
+              </select>
+              <button
+                class="btn btn-outline btn-sm btn-probe"
+                :disabled="!form.llmModelId || probeLoading"
+                @click="handleProbeLLM"
+              >
+                {{ probeLoading ? '探测中...' : '探测' }}
+              </button>
+            </div>
+            <div v-if="probeResult" :class="['llm-probe-result', probeResult.ok ? 'probe-ok' : 'probe-fail']">
+              {{ probeResult.ok ? '✔' : '✘' }} {{ probeResult.msg }}
+            </div>
+          </div>
+          <div class="monitor-form-tip">部署内容：Prometheus + Grafana + kube-state-metrics + AI 监控助手，完成后自动回显访问地址。<br>选择大模型后，部署完成将自动为 AI 助手配置 LLM，无需手动设置。</div>
           <div class="modal-actions">
             <button class="btn btn-outline" @click="backToList">返回</button>
             <button class="btn btn-primary" @click="handleStart" :disabled="!form.host.trim() || !form.password">注入</button>
@@ -494,5 +567,52 @@ function close() {
 }
 .text-muted {
   color: var(--text-secondary);
+}
+.label-optional {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+.llm-select-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.llm-select-row select {
+  flex: 1;
+  min-width: 0;
+}
+.btn-probe {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.llm-probe-result {
+  font-size: 12px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  line-height: 1.5;
+}
+.probe-ok {
+  color: var(--success);
+  background: rgba(16, 185, 129, 0.1);
+}
+.probe-fail {
+  color: var(--danger);
+  background: rgba(239, 68, 68, 0.1);
 }
 </style>
