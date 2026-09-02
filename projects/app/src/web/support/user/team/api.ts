@@ -1,5 +1,6 @@
 import { GET, POST, PUT, DELETE } from '@/web/common/api/request';
 import type {
+  CollaboratorItemDetailType,
   CollaboratorListType,
   DeletePermissionQuery,
   UpdateClbPermissionProps
@@ -87,6 +88,19 @@ export const putForbidInvitationLink = (linkId: string) =>
 /* -------------- team collaborator -------------------- */
 export const getTeamClbs = () =>
   GET<CollaboratorListType>(`/proApi/support/user/team/collaborator/list`);
+export type TeamCollaboratorType = 'member' | 'org' | 'group';
+export const getTeamClbsByType = (data: { type: TeamCollaboratorType; searchKey?: string }) =>
+  GET<CollaboratorListType>(`/proApi/support/user/team/collaborator/list`, data);
+export const getTeamClbsPagination = (
+  data: PaginationProps<{
+    type: TeamCollaboratorType;
+    searchKey?: string;
+  }>
+) =>
+  GET<PaginationResponse<CollaboratorItemDetailType>>(
+    `/proApi/support/user/team/collaborator/list`,
+    data
+  );
 export const updateMemberPermission = (data: UpdateClbPermissionProps) =>
   POST('/proApi/support/user/team/collaborator/update', data);
 export const updateOneMemberPermission = (data: {

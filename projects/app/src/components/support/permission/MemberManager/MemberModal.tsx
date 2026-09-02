@@ -42,10 +42,12 @@ const HoverBoxStyle = {
 
 function MemberModal({
   onClose,
-  SelectedTip
+  SelectedTip,
+  addPermissionOnly = false
 }: {
   onClose: () => void;
   SelectedTip?: React.ReactNode;
+  addPermissionOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const { userInfo } = useUserStore();
@@ -63,7 +65,11 @@ function MemberModal({
     searchKey,
     setSearchKey,
     debouncedSearchKey
-  } = useOrg({ withPermission: false });
+  } = useOrg({
+    withPermission: false,
+    disabled: filterClass !== 'org',
+    loadMembers: filterClass === 'org'
+  });
 
   const { data: members, ScrollData: TeamMemberScrollData } = useScrollPagination(getTeamMembers, {
     pageSize: 15,
@@ -73,12 +79,15 @@ function MemberModal({
       status: 'active',
       searchKey: debouncedSearchKey
     },
-    refreshDeps: [debouncedSearchKey]
+    refreshDeps: [debouncedSearchKey],
+    disabled: filterClass !== 'member' && !debouncedSearchKey
   });
 
   const { data: groups = [], loading: loadingGroupsAndOrgs } = useRequest(
     async () => {
-      if (!userInfo?.team?.teamId) return [];
+      if (!userInfo?.team?.teamId || (filterClass !== 'group' && !debouncedSearchKey)) {
+        return [];
+      }
       return getGroupList<false>({
         withMembers: false,
         searchKey: debouncedSearchKey
@@ -86,15 +95,15 @@ function MemberModal({
     },
     {
       manual: false,
-      refreshDeps: [userInfo?.team?.teamId, debouncedSearchKey]
+      refreshDeps: [userInfo?.team?.teamId, debouncedSearchKey, filterClass]
     }
   );
 
   const [editCollaborators, setCollaboratorList] = useState<CollaboratorItemDetailType[]>([]);
 
   useEffect(() => {
-    setCollaboratorList(collaboratorDetailList);
-  }, [collaboratorDetailList]);
+    setCollaboratorList(addPermissionOnly ? [] : collaboratorDetailList);
+  }, [addPermissionOnly, collaboratorDetailList]);
 
   const onUpdateCollaborators = useContextSelector(
     CollaboratorContext,
@@ -346,7 +355,6 @@ function MemberModal({
                         flexDirection={'column'}
                         gap={1}
                         userSelect={'none'}
-                        height={'fit-content'}
                         px={2}
                         data-testid="support-permission-member-manager-member-modal-teammemberscr"
                       >

@@ -91,7 +91,9 @@ const CollaboratorContextProvider = ({
   refreshDeps = [],
   defaultRole,
   isInheritPermission,
-  selectedHint
+  selectedHint,
+  loadOnOpen = false,
+  addPermissionOnly = false
 }: MemberManagerInputPropsType & {
   children: (props: ChildrenProps) => ReactNode;
   refetchResource?: () => void;
@@ -99,6 +101,7 @@ const CollaboratorContextProvider = ({
   hasParent?: boolean;
   addPermissionOnly?: boolean;
   selectedHint?: string;
+  loadOnOpen?: boolean;
 }) => {
   const { t } = useTranslation();
   const onUpdateCollaboratorsThen = async (props: UpdateClbPermissionProps) => {
@@ -126,6 +129,12 @@ const CollaboratorContextProvider = ({
     loading: isFetchingCollaborator
   } = useRequest(
     async () => {
+      if (addPermissionOnly) {
+        return {
+          clbs: [],
+          parentClbs: []
+        };
+      }
       if (feConfigs.isPlus) {
         const { clbs, parentClbs = [] } = await onGetCollaboratorList();
         return {
@@ -145,7 +154,7 @@ const CollaboratorContextProvider = ({
       };
     },
     {
-      manual: false,
+      manual: loadOnOpen || addPermissionOnly,
       refreshDeps: refreshDeps
     }
   );
@@ -178,7 +187,7 @@ const CollaboratorContextProvider = ({
 
       return labels;
     },
-    [roleList]
+    [roleList, t]
   );
 
   const {
@@ -188,9 +197,11 @@ const CollaboratorContextProvider = ({
   } = useDisclosure();
 
   const handleOpenManageModal = useCallback(() => {
-    refetchCollaboratorList();
+    if (!addPermissionOnly) {
+      refetchCollaboratorList();
+    }
     onOpenManageModal();
-  }, [refetchCollaboratorList, onOpenManageModal]);
+  }, [addPermissionOnly, refetchCollaboratorList, onOpenManageModal]);
 
   const { userInfo } = useUserStore();
   const myRole = useMemo(() => {
@@ -228,6 +239,7 @@ const CollaboratorContextProvider = ({
       })}
       {isOpenManageModal && (
         <MemberModal
+          addPermissionOnly={addPermissionOnly}
           onClose={() => {
             onCloseManageModal();
           }}
@@ -254,30 +266,44 @@ export const LazyCollaboratorProvider = ({
   children: (params: { onOpenManageModal: () => void }) => React.ReactNode;
 } & React.ComponentProps<typeof CollaboratorContextProvider>) => {
   const [isProviderMounted, setIsProviderMounted] = useState(false);
+  const [openVersion, setOpenVersion] = useState(0);
 
   const handleOpen = useCallback(() => {
     setIsProviderMounted(true);
+    setOpenVersion((version) => version + 1);
   }, []);
 
-  // 如果还未挂载 Provider，只渲染触发按钮
-  if (!isProviderMounted) {
-    return <>{children({ onOpenManageModal: handleOpen })}</>;
-  }
-
-  // Provider 已挂载，渲染完整的协作者管理功能
   return (
-    <CollaboratorContextProvider
-      {...props}
-      data-testid="support-permission-member-manager-context-collaboratorconte"
-    >
-      {({ onOpenManageModal }) => {
-        // 组件挂载后自动打开模态框
-        useEffect(() => {
-          onOpenManageModal();
-        }, [onOpenManageModal]);
-
-        return <>{children({ onOpenManageModal })}</>;
-      }}
-    </CollaboratorContextProvider>
+    <>
+      {children({ onOpenManageModal: handleOpen })}
+      {isProviderMounted && (
+        <CollaboratorContextProvider
+          {...props}
+          loadOnOpen
+          data-testid="support-permission-member-manager-context-collaboratorconte"
+        >
+          {({ onOpenManageModal }) => (
+            <OpenManageModalOnChange
+              openVersion={openVersion}
+              onOpenManageModal={onOpenManageModal}
+            />
+          )}
+        </CollaboratorContextProvider>
+      )}
+    </>
   );
+};
+
+const OpenManageModalOnChange = ({
+  openVersion,
+  onOpenManageModal
+}: {
+  openVersion: number;
+  onOpenManageModal: () => void;
+}) => {
+  useEffect(() => {
+    onOpenManageModal();
+  }, [onOpenManageModal, openVersion]);
+
+  return null;
 };

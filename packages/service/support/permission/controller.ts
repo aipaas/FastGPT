@@ -176,11 +176,13 @@ export const getClbsInfo = async ({
       : [];
   const userIdToUsername = new Map(users.map((u) => [u._id.toString(), u.username ?? undefined]));
 
-  const tmbInfoMap = new Map(tmbInfos.map((t) => [t._id, t]));
+  const infoMap = new Map(infos.map((info) => [String(info._id), info]));
+  const tmbInfoMap = new Map(tmbInfos.map((t) => [String(t._id), t]));
 
   return clbs.map((clb) => {
-    const info = infos.find((info) => info._id === getCollaboratorId(clb));
-    const tmbInfo = tmbInfoMap.get(getCollaboratorId(clb));
+    const collaboratorId = String(getCollaboratorId(clb));
+    const info = infoMap.get(collaboratorId);
+    const tmbInfo = tmbInfoMap.get(collaboratorId);
 
     return {
       ...clb,
@@ -348,4 +350,3 @@ export const createResourceDefaultCollaborators = async ({
 
   await MongoResourcePermission.bulkWrite(ops, { session });
 };
-

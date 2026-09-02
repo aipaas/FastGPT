@@ -13,11 +13,16 @@ import { getTeamMembers } from '../../api';
 import _ from 'lodash';
 import { useDebounce } from 'ahooks';
 
-function useOrg({ withPermission = true }: { withPermission?: boolean } = {}) {
+function useOrg({
+  withPermission = true,
+  disabled = false,
+  loadMembers = true
+}: { withPermission?: boolean; disabled?: boolean; loadMembers?: boolean } = {}) {
   const [orgStack, setOrgStack] = useState<OrgListItemType[]>([]);
   const [searchKey, setSearchKey] = useState('');
   // 使用防抖确保搜索使用最新的关键词，避免中文输入法导致的状态不一致
   const debouncedSearchKey = useDebounce(searchKey, { wait: 300 });
+  const isDisabled = disabled && !debouncedSearchKey;
 
   const { userInfo } = useUserStore();
 
@@ -44,15 +49,17 @@ function useOrg({ withPermission = true }: { withPermission?: boolean } = {}) {
     loading: isLoadingOrgs,
     refresh: refetchOrgs
   } = useRequest(
-    () =>
-      getOrgList({
+    () => {
+      if (isDisabled) return Promise.resolve([]);
+      return getOrgList({
         orgId: currentOrg._id,
         withPermission: withPermission,
         searchKey: debouncedSearchKey
-      }),
+      });
+    },
     {
       manual: false,
-      refreshDeps: [userInfo?.team?.teamId, path, currentOrg._id, debouncedSearchKey]
+      refreshDeps: [userInfo?.team?.teamId, path, currentOrg._id, debouncedSearchKey, isDisabled]
     }
   );
 
@@ -90,7 +97,8 @@ function useOrg({ withPermission = true }: { withPermission?: boolean } = {}) {
       withPermission: true,
       status: 'active'
     },
-    refreshDeps: [path]
+    refreshDeps: [path],
+    disabled: isDisabled || !loadMembers || !!debouncedSearchKey
   });
 
   const onPathClick = (path: ParentIdType) => {
