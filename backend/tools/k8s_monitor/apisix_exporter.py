@@ -84,6 +84,22 @@ BANDWIDTH_TOTAL = Counter(
     ['direction'], registry=REGISTRY
 )
 
+# ── 统一错误明细指标（合并 HTTP 错误 + nginx error log）──
+UNIFIED_ERROR_DETAIL = Gauge(
+    'apisix_unified_error_detail',
+    'Unified error table: interface, status code, error message, count',
+    ['path', 'status', 'error_msg', 'is_expected'], registry=REGISTRY
+)
+UNIFIED_ERROR_LAST_TIME = Gauge(
+    'apisix_unified_error_last_time',
+    'Last error timestamp per error type (unix epoch)',
+    ['path', 'status', 'error_msg', 'is_expected'], registry=REGISTRY
+)
+UNIFIED_ERROR_SUMMARY = Gauge(
+    'apisix_unified_error_summary', 'Unified error summary statistics',
+    ['type'], registry=REGISTRY
+)
+
 log("[INIT] Prometheus metrics defined")
 
 # ============================================================
@@ -157,6 +173,53 @@ class DataStore:
         return rate
 
 store = DataStore()
+
+# ============================================================
+# URL -> 接口定义匹配（支持 {param} 路径参数）
+# ============================================================
+def _api_display_path(method, url_path):
+    """将实际访问路径匹配到接口定义模板路径，支持 {param} 参数段
+
+    匹配规则（针对 FastGPT 接口文档：定义无 /api 前缀，访问 URL 带 /api）：
+    - 先对 URL 做 normalize（去掉 /api 前缀）再与同 method 的定义做段级比较
+    - 定义中 {xxx} 段匹配 URL 任意一段（等长匹配）
+    - 静态段数最多（最具体）的定义优先；未匹配返回原路径
+    - 展示统一保留 /api 前缀风格，如 /api/core/dataset/{id}/detail
+    """
+    try:
+        if not store.api_definitions:
+            return url_path
+        norm_url = store.normalize_path(url_path)
+        url_segs = [s for s in norm_url.split('/') if s]
+        best = None
+        best_score = -1
+        for api in store.api_definitions:
+            if api['method'] != method:
+                continue
+            def_path = api['path']
+            def_segs = [s for s in store.normalize_path(def_path).split('/') if s]
+            if len(def_segs) != len(url_segs):
+                continue
+            score = 0
+            matched = True
+            for ds, us in zip(def_segs, url_segs):
+                if ds.startswith('{') and ds.endswith('}'):
+                    continue  # {param} 通配一段
+                if ds != us:
+                    matched = False
+                    break
+                score += 1
+            if matched and score > best_score:
+                best_score = score
+                best = def_path
+        if best is None:
+            return url_path
+        # 展示时保留 /api 前缀（定义本身通常不带，如 /core/xxx -> /api/core/xxx）
+        if best.startswith('/api'):
+            return best
+        return '/api' + best if best.startswith('/') else best
+    except Exception:
+        return url_path
 
 # ============================================================
 # REST API 数据查询函数
@@ -328,7 +391,7 @@ def get_recent_requests(limit=100):
             result.append({
                 'time': dt,
                 'method': method,
-                'path': url.split('?')[0],
+                'path': _api_display_path(method, url.split('?')[0]),
                 'status': str(status),
                 'response_time_ms': f"{rt:.1f}"
             })
@@ -375,8 +438,11 @@ def update_metrics():
         rows = c.fetchall()
 
         path_stats = {}
+        req_counter = {}  # (method, path, status) -> 累计请求数（归一后同接口多 URL 需合并）
+        err_counter = {}
         for method, url, status, cnt, avg_rt, last_ts, total_bytes in rows:
-            path = url.split('?')[0]
+            # 将带路径参数的 URL 归一为接口定义模板（如 /api/core/dataset/xxx -> /api/core/dataset/{id}）
+            path = _api_display_path(method, url.split('?')[0])
             key = (method, path)
             if key not in path_stats:
                 path_stats[key] = {'count': 0, 'rt_sum': 0, 'rt_cnt': 0, 'last_ts': 0, 'bytes': 0, 'status_dist': {}}
@@ -389,9 +455,16 @@ def update_metrics():
             status_group = f"{status // 100}xx"
             ps['status_dist'][status_group] = ps['status_dist'].get(status_group, 0) + cnt
 
-            REQUESTS_TOTAL.labels(method=method, path=path, status=str(status))._value.set(cnt)
+            rc_key = (method, path, str(status))
+            req_counter[rc_key] = req_counter.get(rc_key, 0) + cnt
             if status >= 400:
-                ERRORS_TOTAL.labels(method=method, path=path, status=str(status))._value.set(cnt)
+                err_counter[rc_key] = err_counter.get(rc_key, 0) + cnt
+
+        # 归一合并后统一设置请求/错误计数（不能逐行 set，否则同 series 会互相覆盖）
+        for (method, path, status), cnt in req_counter.items():
+            REQUESTS_TOTAL.labels(method=method, path=path, status=status)._value.set(cnt)
+        for (method, path, status), cnt in err_counter.items():
+            ERRORS_TOTAL.labels(method=method, path=path, status=status)._value.set(cnt)
 
         for (method, path), ps in path_stats.items():
             API_VISITS.labels(method=method, path=path).set(ps['count'])
@@ -412,7 +485,7 @@ def update_metrics():
         for rowid, ts, method, url, status, rt in c.fetchall():
             if _now - ts > 86400:
                 continue
-            req_path = url.split('?')[0]
+            req_path = _api_display_path(method, url.split('?')[0])
             req_time = datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S')
             RECENT_REQUEST_DETAIL.labels(
                 seq=str(rowid), req_time=req_time, method=method,
@@ -428,12 +501,180 @@ def update_metrics():
         if row and row[0]:
             BANDWIDTH_TOTAL.labels(direction='in')._value.set(row[0] * 500)
 
+        # ── 统一错误明细指标（合并 HTTP 错误 + nginx error log）──
+        _update_unified_error_metrics(c)
+
         conn.close()
         log(f"[UPDATE] Metrics updated: {len(path_stats)} API paths")
     except Exception as e:
         log(f"[UPDATE] Error: {e}")
         import traceback
         log(traceback.format_exc())
+
+
+def _extract_path_from_request(request_str):
+    """从 error log 的 request 字段提取路径，如 'GET /api/v1/chat HTTP/1.1' -> '/api/v1/chat'"""
+    if not request_str:
+        return '(unknown)'
+    parts = request_str.split()
+    if len(parts) >= 2:
+        return parts[1].split('?')[0]  # 去掉查询参数
+    return request_str.split('?')[0]
+
+
+def _truncate_msg(msg, max_len=80):
+    """截断错误消息以控制 Prometheus label 基数"""
+    msg = msg.strip().replace('"', "'")
+    if len(msg) <= max_len:
+        return msg
+    return msg[:max_len] + '...'
+
+
+def _update_unified_error_metrics(c):
+    """统一错误明细：从 error_records 表读取，按 path+status+error_message 分组"""
+    try:
+        # 检查表是否存在
+        c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='error_records'")
+        if not c.fetchone():
+            return
+
+        # 检查 error_message 字段是否存在
+        c.execute("PRAGMA table_info(error_records)")
+        columns = [row[1] for row in c.fetchall()]
+        has_error_message = 'error_message' in columns
+
+        # 查询 HTTP 错误记录（细分组，Python 端再按接口模板收敛合并）
+        if has_error_message:
+            c.execute('''
+                SELECT method, url, status, is_expected, MAX(timestamp) as last_ts, 
+                       COALESCE(NULLIF(error_message, ''), 'HTTP ' || status) as err_msg,
+                       COUNT(*) as cnt
+                FROM error_records
+                GROUP BY method, url, status, is_expected, err_msg
+                ORDER BY cnt DESC
+                LIMIT 500
+            ''')
+        else:
+            c.execute('''
+                SELECT method, url, status, is_expected, MAX(timestamp) as last_ts, 
+                       'HTTP ' || status as err_msg,
+                       COUNT(*) as cnt
+                FROM error_records
+                GROUP BY url, status, is_expected
+                ORDER BY cnt DESC
+                LIMIT 500
+            ''')
+        rows = c.fetchall()
+
+        # 收敛合并：path 归一为接口模板，同接口同状态合并为一行（动态 message 不再拆行），
+        # error_msg 取最近一次错误的原因
+        # key: (path, status, expected_label) -> {count, last_ts, err_msg}
+        stats = {}
+        for method, url, status, is_expected, last_ts, error_msg, cnt in rows:
+            path = _api_display_path(method, url.split('?')[0])
+            error_msg = _truncate_msg(error_msg or f'HTTP {status}')
+            expected_label = 'expected' if is_expected else 'real'
+            stats_key = (path, str(status), expected_label)
+            if stats_key not in stats:
+                stats[stats_key] = {'count': 0, 'last_ts': 0, 'err_msg': ''}
+            v = stats[stats_key]
+            v['count'] += cnt
+            if (last_ts or 0) >= v['last_ts']:
+                v['last_ts'] = last_ts or 0
+                v['err_msg'] = error_msg
+
+        # 更新 Prometheus 指标
+        UNIFIED_ERROR_DETAIL.clear()
+        UNIFIED_ERROR_LAST_TIME.clear()
+        for (path, status, is_expected), v in stats.items():
+            UNIFIED_ERROR_DETAIL.labels(
+                path=path, status=status, error_msg=v['err_msg'], is_expected=is_expected
+            ).set(v['count'])
+            UNIFIED_ERROR_LAST_TIME.labels(
+                path=path, status=status, error_msg=v['err_msg'], is_expected=is_expected
+            ).set(v['last_ts'])
+
+        # 汇总
+        total = sum(v['count'] for v in stats.values())
+        UNIFIED_ERROR_SUMMARY.labels(type='total').set(total)
+
+        log(f"[UPDATE] Unified error metrics: {len(stats)} groups, {total} total")
+    except Exception as e:
+        log(f"[UPDATE] Unified error metrics failed: {e}")
+
+
+def get_unified_error_detail():
+    """REST API: 返回统一错误明细 JSON（含最近报错时间）"""
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        c = conn.cursor()
+
+        c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='error_records'")
+        if not c.fetchone():
+            conn.close()
+            return []
+
+        # 检查 error_message 字段是否存在
+        c.execute("PRAGMA table_info(error_records)")
+        columns = [row[1] for row in c.fetchall()]
+        has_error_message = 'error_message' in columns
+
+        if has_error_message:
+            c.execute('''
+                SELECT method, url, status, is_expected, MAX(timestamp) as last_ts, 
+                       COALESCE(NULLIF(error_message, ''), 'HTTP ' || status) as err_msg,
+                       COUNT(*) as cnt
+                FROM error_records
+                GROUP BY method, url, status, is_expected, err_msg
+                ORDER BY cnt DESC
+                LIMIT 500
+            ''')
+        else:
+            c.execute('''
+                SELECT method, url, status, is_expected, MAX(timestamp) as last_ts, 
+                       'HTTP ' || status as err_msg,
+                       COUNT(*) as cnt
+                FROM error_records
+                GROUP BY method, url, status, is_expected
+                ORDER BY cnt DESC
+                LIMIT 500
+            ''')
+        rows = c.fetchall()
+        conn.close()
+
+        # 收敛合并：path 归一为接口模板，同接口同状态合并，err_msg 取最近一次
+        merged = {}
+        for method, url, status, is_expected, last_ts, error_msg, cnt in rows:
+            path = _api_display_path(method, url.split('?')[0])
+            expected = 'expected' if is_expected else 'real'
+            key = (method, path, str(status), expected)
+            if key not in merged:
+                merged[key] = {'count': 0, 'last_ts': last_ts or 0, 'error_msg': error_msg or f'HTTP {status}'}
+            m = merged[key]
+            m['count'] += cnt
+            if (last_ts or 0) >= m['last_ts']:
+                m['last_ts'] = last_ts or 0
+                m['error_msg'] = error_msg or f'HTTP {status}'
+
+        result = []
+        for (method, path, status, expected), m in merged.items():
+            last_time_str = ''
+            if m['last_ts']:
+                last_time_str = datetime.fromtimestamp(m['last_ts']).strftime('%Y-%m-%d %H:%M:%S')
+
+            result.append({
+                'path': path,
+                'method': method,
+                'status': status,
+                'error_msg': m['error_msg'],
+                'is_expected': expected,
+                'count': m['count'],
+                'last_time': last_time_str,
+            })
+        return result
+    except Exception as e:
+        log(f"[API] get_unified_error_detail error: {e}")
+        return []
 
 # ============================================================
 # HTTP Server
@@ -600,6 +841,17 @@ class MetricsHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_error(500, str(e))
 
+        elif self.path == '/api/error-detail':
+            try:
+                data = get_unified_error_detail()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                self.wfile.write(json.dumps(data, ensure_ascii=False).encode('utf-8'))
+            except Exception as e:
+                self.send_error(500, str(e))
+
         else:
             self.send_error(404)
 
@@ -643,6 +895,7 @@ def main():
     log(f"  - /api/coverage         Coverage stats")
     log(f"  - /api/uncovered-apis   Uncovered APIs (JSON)")
     log(f"  - /api/recent-requests  Recent requests (JSON)")
+    log(f"  - /api/error-detail     Unified error detail (JSON)")
     log(f"  GET /upload              OpenAPI 导入页")
     log(f"  POST /api/import-openapi  Import OpenAPI yaml/json (multipart file 字段)")
     log("=" * 60)
