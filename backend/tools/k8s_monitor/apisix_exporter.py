@@ -138,31 +138,58 @@ class DataStore:
         return path
 
     def compute_coverage(self):
+        """计算接口覆盖率：访问命中的接口写入 api_covered 表持久化标记
+
+        此前覆盖判断依赖 access_logs 滚动表（10000 行上限，旧记录会被清理），
+        URL 滚出窗口后对应接口即被算作未覆盖，导致覆盖率出现“先增后减”。
+        改为永久标记后，覆盖率随历史访问持续累积，不再随日志清理回退。
+        """
+        conn = sqlite3.connect(DB_PATH)
+        c = conn.cursor()
+        try:
+            c.execute('CREATE TABLE IF NOT EXISTS api_covered ('
+                      'method TEXT NOT NULL, path TEXT NOT NULL, first_seen REAL, '
+                      'PRIMARY KEY (method, path))')
+            # 1) 当前窗口内访问命中的定义 -> 幂等标记（精确或 {param} 段匹配）
+            for api in self.api_definitions:
+                api_path = api['path']
+                api_method = api['method']
+                hit = False
+                for url in self.visited_urls:
+                    norm_url = self.normalize_path(url)
+                    if norm_url == api_path:
+                        hit = True
+                        break
+                    api_parts = api_path.split('/')
+                    url_parts = norm_url.split('/')
+                    if len(url_parts) >= len(api_parts):
+                        all_match = True
+                        for i, ap in enumerate(api_parts):
+                            if ap.startswith('{') and ap.endswith('}'):
+                                continue
+                            if i >= len(url_parts) or ap != url_parts[i]:
+                                all_match = False
+                                break
+                        if all_match:
+                            hit = True
+                            break
+                if hit:
+                    c.execute(
+                        'INSERT OR IGNORE INTO api_covered (method, path, first_seen) VALUES (?, ?, ?)',
+                        (api_method, api_path, time.time())
+                    )
+            conn.commit()
+            # 2) covered = 已标记 ∩ 当前定义；uncovered = 从未访问
+            c.execute('SELECT method, path FROM api_covered')
+            marked = set(c.fetchall())
+        finally:
+            conn.close()
+
         self.covered_apis = set()
         self.uncovered_apis = []
         for api in self.api_definitions:
-            api_path = api['path']
-            matched = False
-            for url in self.visited_urls:
-                norm_url = self.normalize_path(url)
-                if norm_url == api_path:
-                    matched = True
-                    break
-                api_parts = api_path.split('/')
-                url_parts = norm_url.split('/')
-                if len(url_parts) >= len(api_parts):
-                    all_match = True
-                    for i, ap in enumerate(api_parts):
-                        if ap.startswith('{') and ap.endswith('}'):
-                            continue
-                        if i >= len(url_parts) or ap != url_parts[i]:
-                            all_match = False
-                            break
-                    if all_match:
-                        matched = True
-                        break
-            if matched:
-                self.covered_apis.add(api_path)
+            if (api['method'], api['path']) in marked:
+                self.covered_apis.add(api['path'])
             else:
                 self.uncovered_apis.append(api)
         self.uncovered_apis.sort(key=lambda x: x['path'])
