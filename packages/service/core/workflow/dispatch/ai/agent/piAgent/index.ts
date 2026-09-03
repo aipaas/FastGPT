@@ -41,6 +41,22 @@ type Response = DispatchNodeResultType<{
   [NodeOutputKeyEnum.answerText]: string;
 }>;
 
+// pi-ai drops empty `arguments` from toolCall blocks when persisting agent state
+// across turns. Some OpenAI-compatible upstreams (e.g. Sangfor AICP) reject
+// tool_calls entries whose function object lacks `arguments` with HTTP 400
+// ("Can only get item pairs from a mapping."), which breaks every follow-up
+// turn in the same chat. Re-add the default so replay serializes `arguments: "{}"`.
+const normalizeToolCallArguments = (messages: any[]) => {
+  for (const msg of messages) {
+    if (msg?.role !== 'assistant' || !Array.isArray(msg.content)) continue;
+    for (const block of msg.content) {
+      if (block?.type === 'toolCall' && block.arguments === undefined) {
+        block.arguments = {};
+      }
+    }
+  }
+};
+
 export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<Response> => {
   const {
     checkIsStopping,
@@ -288,6 +304,7 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
         }
       }
     }
+    normalizeToolCallArguments(restoredMessages);
 
     /* ===== Create & run Agent ===== */
     const { Agent } = await import('@mariozechner/pi-agent-core');
@@ -592,6 +609,8 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
     await agent.prompt(formatUserChatInput);
     clearInterval(stopPoller);
     getLogger(LogCategories.MODULE.AI.AGENT).debug(`[piAgent] Agent completed`);
+    // Keep persisted toolCall blocks replayable on the next turn.
+    normalizeToolCallArguments(agent.state.messages as any[]);
 
     // Record LLM usage from pi-agent-core assistant messages.
     // pi-agent-core manages the LLM loop internally, so we extract token usage
