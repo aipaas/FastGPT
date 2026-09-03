@@ -1054,7 +1054,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "错误数量"
+              "options": "错误数"
             },
             "properties": [
               {
@@ -1091,26 +1091,25 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(10, (sum by (norm_path) (label_replace(label_replace(label_replace(increase(apisix_log_errors_total{path=~\"/api/.*\"}[$__range]), \"norm_path\", \"$1\", \"path\", \"(.*)\"), \"norm_path\", \"/api/system/file/upload/*\", \"path\", \"/api/system/file/upload/.*\"), \"norm_path\", \"/api/system/file/download/*\", \"path\", \"/api/system/file/download/.*\"))) > 0)",
+          "expr": "topk(10, sum by (norm_path) (label_replace(apisix_unified_error_detail and on(path,status,error_msg,is_expected) (max_over_time(apisix_unified_error_last_time[$__range]) > (time() - $__range)), \"norm_path\", \"$1\", \"path\", \"(.*)\")))",
           "format": "table",
           "instant": true,
-          "legendFormat": "{{path}}",
+          "legendFormat": "{{norm_path}}",
           "refId": "A"
         }
       ],
-      "title": "接口错误量 Top 10",
+      "title": "接口错误量Top 10",
       "transformations": [
         {
           "id": "organize",
           "options": {
             "excludeByName": {
               "Time": true,
-              "__name__": true,
-              "path": true
+              "__name__": true
             },
             "indexByName": {},
             "renameByName": {
-              "Value": "错误数量",
+              "Value": "错误数",
               "norm_path": "业务 URL"
             }
           }
@@ -1122,7 +1121,7 @@
             "sort": [
               {
                 "desc": true,
-                "field": "错误数量"
+                "field": "错误数"
               }
             ]
           }
@@ -2269,7 +2268,7 @@
       "pluginVersion": "11.2.0",
       "targets": [
         {
-          "expr": "sum(clamp_min(round(delta(apisix_unified_error_detail[$__range])), 0))",
+          "expr": "sum(apisix_unified_error_detail and on(path,status,error_msg,is_expected) (max_over_time(apisix_unified_error_last_time[$__range]) > (time() - $__range)))",
           "legendFormat": "错误总数",
           "refId": "A"
         }
@@ -2396,14 +2395,14 @@
       "pluginVersion": "11.2.0",
       "targets": [
         {
-          "expr": "round(delta(apisix_unified_error_detail[$__range])) > 0",
+          "expr": "(apisix_unified_error_detail and on(path,status,error_msg,is_expected) ((max_over_time(apisix_unified_error_last_time[$__range]) > (time() - $__range)))) > 0",
           "format": "table",
           "instant": true,
           "legendFormat": "",
           "refId": "A"
         },
         {
-          "expr": "(max_over_time(apisix_unified_error_last_time[$__range]) * 1000) and (round(delta(apisix_unified_error_detail[$__range])) > 0)",
+          "expr": "(max_over_time(apisix_unified_error_last_time[$__range]) * 1000) and on(path,status,error_msg,is_expected) ((max_over_time(apisix_unified_error_last_time[$__range]) > (time() - $__range)))",
           "format": "table",
           "instant": true,
           "legendFormat": "",
