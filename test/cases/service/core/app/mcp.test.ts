@@ -434,6 +434,11 @@ describe('MCPClient', () => {
 
       const result = await (mcpClient as any).getConnection();
       expect(client.connect).toHaveBeenCalledTimes(1);
+      const transport = client.connect.mock.calls[0][0] as any;
+      expect(transport._requestInit.headers).toEqual({
+        ...config.headers,
+        connection: 'close'
+      });
       expect(result).toBe(client);
     });
   });
