@@ -29,8 +29,13 @@ const handlePost = async (req: ApiRequestProps<mcpBody, mcpQuery>, res: ApiRespo
       }
     }
   );
+  // stateless(无会话) + JSON 单响应模式:
+  // 长耗时 tools/call 若走 SSE 流式并保持连接,经 APISIX 等网关缓冲时结果可能迟迟
+  // 无法到达客户端(表现为调用一直转圈但应用已完成);enableJsonResponse 让每个请求
+  // 返回一个完整 JSON body,客户端(SDK)原生支持,更稳健。
   const transport: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true
   });
   res.on('close', () => {
     logger.debug('[MCP server] Close connection');
