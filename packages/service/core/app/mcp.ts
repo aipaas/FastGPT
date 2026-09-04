@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
 import type { AppSchemaType } from '@fastgpt/global/core/app/type';
 import { type McpToolConfigType } from '@fastgpt/global/core/app/tool/mcpTool/type';
 import { retryFn } from '@fastgpt/global/common/system/utils';
@@ -12,6 +13,24 @@ import $RefParser from '@apidevtools/json-schema-ref-parser';
 import { getLogger, LogCategories } from '../../common/logger';
 
 const logger = getLogger(LogCategories.MODULE.APP.MCP_TOOLS);
+
+// 忽略 https 证书校验的 undici dispatcher(兼容自签名证书的 MCP 服务器)。
+// 与 packages/service/common/file/image/utils.ts 中 axios 使用 rejectUnauthorized:false 的处理保持一致;
+// 复用 EnvHttpProxyAgent 以便同时保留 HTTP(S)_PROXY / NO_PROXY 的代理行为。
+const mcpInsecureDispatcher = new EnvHttpProxyAgent({
+  connect: { rejectUnauthorized: false }, // 直连时的目标 TLS 校验关闭
+  requestTls: { rejectUnauthorized: false } // 经代理转发时的目标 TLS 校验关闭
+});
+
+// MCP SDK transport 内部默认使用全局 fetch,无法按请求注入 dispatcher;
+// 改用项目依赖的 undici v7 fetch 显式注入 dispatcher,保证在任意 Node 版本下都生效。
+// undici 的 RequestInit/Response 类型与 DOM/全局类型存在重复定义差异,在此做一次类型收敛。
+type UndiciFetch = typeof undiciFetch;
+const mcpFetch = (url: string | URL, init?: RequestInit): Promise<Response> =>
+  undiciFetch(url, {
+    ...init,
+    dispatcher: mcpInsecureDispatcher
+  } as Parameters<UndiciFetch>[1]) as unknown as Promise<Response>;
 
 export class MCPClient {
   private client: Client;
@@ -51,7 +70,8 @@ export class MCPClient {
       const transport = new StreamableHTTPClientTransport(new URL(this.url), {
         requestInit: {
           headers: this.headers
-        }
+        },
+        fetch: mcpFetch
       });
       await this.client.connect(transport);
     } catch (error) {
@@ -60,6 +80,7 @@ export class MCPClient {
           requestInit: {
             headers: this.headers
           },
+          fetch: mcpFetch,
           eventSourceInit: {
             fetch: (url, init) => {
               const mergedHeaders: Record<string, string> = {
@@ -76,7 +97,7 @@ export class MCPClient {
                 }
               }
 
-              return fetch(url, {
+              return mcpFetch(url, {
                 ...init,
                 headers: mergedHeaders
               });
