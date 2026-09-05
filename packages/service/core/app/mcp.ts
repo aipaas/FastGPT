@@ -69,7 +69,12 @@ export class MCPClient {
     try {
       const transport = new StreamableHTTPClientTransport(new URL(this.url), {
         requestInit: {
-          headers: this.headers
+          // The SDK cancels its GET/SSE probe when a stateless server returns 405.
+          // Do not reuse that connection for the following tools/call through a gateway.
+          headers: {
+            ...this.headers,
+            connection: 'close'
+          }
         },
         fetch: mcpFetch
       });
