@@ -22,3 +22,5 @@ dist/
 # 编辑器
 .DS_Store
 *.swp
+data/runtime/
+data/logs/

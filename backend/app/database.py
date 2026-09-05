@@ -1,5 +1,5 @@
 import hashlib
-from sqlalchemy import create_engine, event, inspect
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from .config import settings
 
@@ -99,6 +99,24 @@ def init_db():
                     "ALTER TABLE fastgpt_auto_update_configs ADD COLUMN branch TEXT DEFAULT 'aipaas-develop-1.3.0'"
                 ))
                 conn.commit()
+    except Exception:
+        pass
+
+    # 迁移 mock_models：keep_running 自愈开关 + (host, port) 唯一
+    try:
+        mock_cols = [c["name"] for c in insp.get_columns("mock_models")]
+        if "keep_running" not in mock_cols:
+            with engine.connect() as conn:
+                conn.execute(text(
+                    "ALTER TABLE mock_models ADD COLUMN keep_running BOOLEAN DEFAULT 0"
+                ))
+                conn.commit()
+        with engine.connect() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_mock_models_host_port "
+                "ON mock_models(host, port)"
+            ))
+            conn.commit()
     except Exception:
         pass
 

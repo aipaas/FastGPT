@@ -54,7 +54,7 @@ TABLE_CONFIG = {
         "model": m.MockModel,
         "create_schema": s.MockModelCreate,
         "response_schema": s.MockModelResponse,
-        "fields": ["name", "host", "port", "description", "creator"],
+        "fields": ["name", "host", "port", "description", "keep_running", "creator"],
         "owner_field": "creator",
     },
 }
@@ -145,6 +145,17 @@ def _make_create(table_name, config):
             if owner_field in data:
                 if user["role"] != "root" or not data[owner_field]:
                     data[owner_field] = user["name"]
+            # Mock 配置：同 (host, port) 不允许重复
+            if table_name == "mock_models":
+                dup = db.query(Model).filter(
+                    Model.host == data.get("host", ""),
+                    Model.port == data.get("port"),
+                ).first()
+                if dup:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"已存在相同 IP:端口 的 Mock 配置（id={dup.id}：{dup.name}）",
+                    )
             row = Model(**data)
             db.add(row)
             db.commit()
@@ -180,6 +191,22 @@ def _make_update(table_name, config):
                 raise HTTPException(status_code=404, detail="记录不存在")
             if not _can_modify(user, row, owner_field):
                 raise HTTPException(status_code=403, detail="无权编辑此记录")
+
+            # Mock 配置：改 host/port 时不允许撞其它配置
+            if table_name == "mock_models":
+                chk = body.model_dump()
+                new_host = chk.get("host", row.host)
+                new_port = chk.get("port", row.port)
+                dup = db.query(Model).filter(
+                    Model.id != item_id,
+                    Model.host == new_host,
+                    Model.port == new_port,
+                ).first()
+                if dup:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"已存在相同 IP:端口 的 Mock 配置（id={dup.id}：{dup.name}）",
+                    )
 
             # 记录旧的调度信息（仅针对 fastgpt_auto_update_configs）
             old_cron = None
