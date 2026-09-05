@@ -162,4 +162,5 @@ class MockModel(Base):
     host = Column(Text, default="0.0.0.0")    # 绑定 IP
     port = Column(Integer, default=8080)       # 端口
     description = Column(Text, default="")     # 备注
+    keep_running = Column(Boolean, default=False)  # 崩溃自愈：=1 时由主管自动拉起
     creator = Column(Text, default="")

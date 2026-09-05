@@ -50,6 +50,11 @@ async def startup_event():
     try:
         init_scheduler_from_db(db)
         get_updater().start()
+
+        # 收养并同步 Mock Server 运行实况（孤儿/pidfile/keep_running 自愈）
+        from .mock_manager import reconcile_mock_servers
+        summary = reconcile_mock_servers(db)
+        print(f"[mock] reconcile 完成: {summary}")
     finally:
         db.close()
 

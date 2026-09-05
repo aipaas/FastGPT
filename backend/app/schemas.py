@@ -131,6 +131,7 @@ class MockModelCreate(BaseModel):
     host: str = "0.0.0.0"
     port: int = 8080
     description: str = ""
+    keep_running: bool = False
     creator: str = ""
 
 
