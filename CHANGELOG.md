@@ -4,8 +4,8 @@
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
-| [0.3.0.1](changelogs/202609/v0.3.0.1.md) | 2026-09-05 | 补丁版：Mock P2T 对齐真实 MinerU（真实页数 + 多页拼排 + 422 语义）并全量上线到 8080/8082/18081 |
-| [0.3.0.0](changelogs/202609/v0.3.0.0.md) | 2026-09-05 | 里程碑：版本进入 0.3 系列。Mock 模型模块第一性原则重构（pidfile+收养+就绪校验）、服务 systemd 正式托管、DB 抢救/治理、changelog 目录改版 |
+| [0.3.0.1](changelogs/202609/20260905-P2T-mock对齐真实MinerU服务.md) | 2026-09-05 | 补丁版：Mock P2T 对齐真实 MinerU（真实页数 + 多页拼排 + 422 语义）并全量上线到 8080/8082/18081 |
+| [0.3.0.0](changelogs/202609/20260905-Mock模型模块重构方案.md) | 2026-09-05 | 里程碑：版本进入 0.3 系列。Mock 模型模块第一性原则重构（pidfile+收养+就绪校验）、服务 systemd 正式托管、DB 抢救/治理、changelog 目录改版 |
 | [0.2.4.13](changelogs/histories/v0.2.4.13.md) | 2026-08-21 | FastGPT 模型配置 Token 改为管理员登录获取(复用 login_info,不加字段),修复 403 + 天然规避 token 过期 |
 | [0.2.4.12](changelogs/histories/v0.2.4.12.md) | 2026-08-14 | FastGPT 模型配置适配 develop-1.4.0 模型接口重构（requestUrl/requestAuth 直连 + create/list/update 幂等配置） |
 | [0.2.4.11](changelogs/histories/v0.2.4.11.md) | 2026-05-12 | Mock 大模型服务：OpenAI 兼容本地 Mock Server + 平台一键启动/停止管理 |
@@ -41,6 +41,5 @@
 
 | 日期 | 文档 | 说明 |
 |------|------|------|
-| 2026-09-05 | [v0.3.0.1](changelogs/202609/v0.3.0.1.md) | 补丁发布说明（Mock P2T 对齐真实 MinerU，全量上线）|
-| 2026-09-05 | [v0.3.0.0](changelogs/202609/v0.3.0.0.md) | 里程碑发布说明（Mock 重构 + 服务托管 + DB 治理）|
-| 2026-09-05 | [Mock 模型模块重构方案](changelogs/202609/20260905-Mock模型模块重构方案.md) | 第一性原则重构 Mock 管理层：进程身份落盘 + 实况探测 + 启动收养 reconcile，mock server 本体与前端零改动 |
+| 2026-09-05 | [P2T Mock 对齐真实 MinerU](changelogs/202609/20260905-P2T-mock对齐真实MinerU服务.md) | v0.3.0.1：真实页数 + 多页拼排 + 422 语义，已全量上线 8080/8082/18081 |
+| 2026-09-05 | [Mock 模型模块重构方案](changelogs/202609/20260905-Mock模型模块重构方案.md) | v0.3.0.0：第一性原则重构 Mock 管理层：进程身份落盘 + 实况探测 + 启动收养 reconcile，mock server 本体与前端零改动 |
