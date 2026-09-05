@@ -1,22 +1,22 @@
 import client from './client'
-import type { TabKey, BareMetalOption, HCIOption, FastGPTEnvOption } from '../types'
+import type { TableName, BareMetalOption, HCIOption, FastGPTEnvOption } from '../types'
 
-export async function fetchRows(table: TabKey) {
+export async function fetchRows(table: TableName) {
   const { data } = await client.get(`/${table}`)
   return data as Record<string, any>[]
 }
 
-export async function createRow(table: TabKey, body: Record<string, any>) {
+export async function createRow(table: TableName, body: Record<string, any>) {
   const { data } = await client.post(`/${table}`, body)
   return data
 }
 
-export async function updateRow(table: TabKey, id: number, body: Record<string, any>) {
+export async function updateRow(table: TableName, id: number, body: Record<string, any>) {
   const { data } = await client.put(`/${table}/${id}`, body)
   return data
 }
 
-export async function deleteRow(table: TabKey, id: number) {
+export async function deleteRow(table: TableName, id: number) {
   await client.delete(`/${table}/${id}`)
 }
 

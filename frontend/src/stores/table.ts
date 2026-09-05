@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { fetchRows as apiFetchRows, createRow, updateRow, deleteRow as apiDeleteRow, fetchOptions as apiFetchOptions } from '../api/crud'
-import type { TabKey, ColumnDef, BareMetalOption, HCIOption, FastGPTEnvOption } from '../types'
+import type { TableName, ColumnDef, BareMetalOption, HCIOption, FastGPTEnvOption } from '../types'
 
-const columnsMap: Record<TabKey, ColumnDef[]> = {
+const columnsMap: Record<TableName, ColumnDef[]> = {
   bare_metals: [
     { key: 'ip_address', label: 'IP地址', nowrap: true },
     { key: 'key', label: 'Key' },
@@ -50,8 +50,6 @@ const columnsMap: Record<TabKey, ColumnDef[]> = {
     { key: 'maintainer', label: '维护人', autoFill: 'maintainer' },
     { key: 'remark', label: '备注' },
   ],
-  desktops: [],  // 桌面 tab 使用专用 DesktopsPanel，不走通用 CRUD
-  providers: [],  // 提供方 tab 使用专用 ProvidersPanel，不走通用 CRUD
   mock_models: [
     { key: 'name', label: '名称', required: true },
     { key: 'host', label: 'IP 地址' },
@@ -62,7 +60,7 @@ const columnsMap: Record<TabKey, ColumnDef[]> = {
 }
 
 export const useTableStore = defineStore('table', () => {
-  const activeTab = ref<TabKey>('bare_metals')
+  const activeTab = ref<TableName>('bare_metals')
   const rows = ref<Record<string, any>[]>([])
   const modelTypeFilter = ref('')
   const fastgptMaintainerFilter = ref('')
@@ -73,12 +71,11 @@ export const useTableStore = defineStore('table', () => {
   const hciOptions = ref<HCIOption[]>([])
   const fastgptEnvOptions = ref<FastGPTEnvOption[]>([])
 
-  const currentColumns = computed(() => (activeTab.value === 'desktops' || activeTab.value === 'providers'
-    ? [] : (columnsMap[activeTab.value] || [])))
+  const currentColumns = computed(() => columnsMap[activeTab.value] || [])
   const currentTabLabel = computed(() => {
-    const labels: Record<string, string> = {
+    const labels: Record<TableName, string> = {
       bare_metals: '裸金属', models: '模型', hci: 'HCI',
-      fastgpt_envs: 'FastGPT', databases: '数据库', mock_models: 'Mock模型', desktops: '桌面', providers: '提供方',
+      fastgpt_envs: 'FastGPT', databases: '数据库', mock_models: 'Mock模型',
     }
     return labels[activeTab.value] || ''
   })
@@ -108,7 +105,6 @@ export const useTableStore = defineStore('table', () => {
   watch([activeTab, modelTypeFilter, fastgptMaintainerFilter], () => { currentPage.value = 1 })
 
   async function fetchRows() {
-    if (activeTab.value === 'desktops') return
     try {
       rows.value = await apiFetchRows(activeTab.value)
     } catch {
@@ -125,14 +121,12 @@ export const useTableStore = defineStore('table', () => {
     } catch { /* ignore */ }
   }
 
-  function switchTab(key: TabKey) {
+  function switchTab(key: TableName) {
     activeTab.value = key
     modelTypeFilter.value = ''
     fastgptMaintainerFilter.value = ''
-    if (key !== 'desktops' && key !== 'providers') {
-      fetchRows()
-      loadOptions()
-    }
+    fetchRows()
+    loadOptions()
   }
 
   async function saveForm(form: Record<string, any>, editingId: number | null): Promise<boolean> {

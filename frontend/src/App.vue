@@ -11,8 +11,6 @@ import TabNav from './components/TabNav.vue'
 import FilterBar from './components/FilterBar.vue'
 import DataTable from './components/DataTable.vue'
 import PaginationBar from './components/PaginationBar.vue'
-import DesktopsPanel from './components/DesktopsPanel.vue'
-import ProvidersPanel from './components/ProvidersPanel.vue'
 import LoginModal from './components/LoginModal.vue'
 import FormModal from './components/FormModal.vue'
 import DeployModal from './components/DeployModal.vue'
@@ -274,13 +272,9 @@ onMounted(() => {
   <TabNav />
 
   <main class="main">
-    <ProvidersPanel v-if="table.activeTab === 'providers'" />
-    <DesktopsPanel v-else-if="table.activeTab === 'desktops'" />
-    <template v-else>
-      <FilterBar @open-add="openAdd" />
-      <DataTable @edit="openEdit" />
-      <PaginationBar />
-    </template>
+    <FilterBar @open-add="openAdd" />
+    <DataTable @edit="openEdit" />
+    <PaginationBar />
   </main>
 
   <LoginModal v-model:show="showLogin" />

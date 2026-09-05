@@ -166,14 +166,6 @@ body {
   outline-offset: 2px;
 }
 
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  pointer-events: none;
-  filter: grayscale(0.4);
-  box-shadow: none;
-}
-
 .btn-primary {
   background: var(--primary);
   color: #fff;
