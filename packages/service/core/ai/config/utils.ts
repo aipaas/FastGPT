@@ -456,7 +456,10 @@ export const watchSystemModelUpdate = () => {
         await loadSystemModels(true);
         // All node reaload buffer
         await reloadFastGPTConfigBuffer();
-      } catch (error) {}
+      } catch (error) {
+        const logger = getLogger(LogCategories.MODULE.AI.CONFIG);
+        logger.error('System model refresh from MongoDB change stream failed', { error });
+      }
     }, 500)
   );
 };
@@ -473,10 +476,15 @@ export const updatedReloadSystemModel = async () => {
 };
 export const cronRefreshModels = async () => {
   setCron('*/5 * * * *', async () => {
-    // 1. 更新模型（所有节点都会触发）
-    await loadSystemModels(true);
-    // 2. 更新缓存（仅主节点触发）
-    await updateFastGPTConfigBuffer();
+    try {
+      // 1. 更新模型（所有节点都会触发）
+      await loadSystemModels(true);
+      // 2. 更新缓存（仅主节点触发）
+      await updateFastGPTConfigBuffer();
+    } catch (error) {
+      const logger = getLogger(LogCategories.MODULE.AI.CONFIG);
+      logger.error('Scheduled system model refresh failed', { error });
+    }
   });
 };
 
@@ -597,3 +605,4 @@ export class ProPromptLoader implements PromptLoader {
     );
   }
 }
+
