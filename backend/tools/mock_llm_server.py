@@ -30,7 +30,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import JSONResponse, StreamingResponse
 
 app = FastAPI(title="FastGPT Mock LLM Server", version="1.0.0")
@@ -62,6 +62,8 @@ _config: dict[str, Any] = {
     "tool_call_enabled": True,   # True = 有 tools 时返回 tool_call；False = 始终返回文本
     "stream_delay_ms": 10,       # 流式输出每块的延迟（毫秒）
     "embedding_dim": 1536,       # 向量维度（与 FastGPT formatVectors 期望一致）
+    "pdf_pages": None,           # P2T 页数覆盖：None=自动探测 PDF 真实页数
+    "pdf_sample_markdown": None, # P2T markdown 整体覆盖：None=内置真实风格样例
 }
 
 _MOCK_MODELS = [
@@ -484,41 +486,77 @@ async def health():
     return {"status": "ok", "service": "FastGPT Mock LLM Server"}
 
 
-# ─── /parse/file  (customPdfParse 服务 Mock) ──────────────────────────────────
+# ─── /parse/file  (customPdfParse 服务 Mock，对齐真实 MinerU P2T) ─────────────
+
+# 内联占位图（1×1 灰阶 JPEG，真实服务以 data:image 内联图片）
+_P2T_SAMPLE_JPEG = (
+    "data:image/jpeg;base64,"
+    "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/"
+    "wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="
+)
+
+
+def _pdf_page_count(data: bytes) -> int:
+    """轻量统计 PDF 页数：数 `/Type /Page` 对象个数（排除 `/Type /Pages` 节点）。
+
+    不依赖任何 PDF 库；对象流/压缩的 PDF 可能不精确，此时可用 /mock/config 的 pdf_pages 覆盖。
+    """
+    if not data:
+        return 0
+    n = data.count(b"/Type /Page") - data.count(b"/Type /Pages")
+    return n if n > 0 else 0
+
+
+def _pdf_sample_markdown(filename: str, pages: int) -> str:
+    """生成与真实 MinerU 返回格式一致的 markdown：正文 + 内联图 + $$ 公式 $$。
+
+    多页时把同一"样例页"按页循环拼 N 份，对齐真实返回"整份一份、多页连续拼排"。
+    """
+    page_md = (
+        "# 解析样例文档\n\n"
+        "这是 MinerU 风格样例正文段落（文本识别结果）。\n\n"
+        "![figure](" + _P2T_SAMPLE_JPEG + ")\n\n"
+        "内联图片下方为公式区：\n\n"
+        "$$\nE = m c ^ 2\n$$\n\n"
+        "（样例 source: " + filename + "）"
+    )
+    if pages <= 1:
+        return page_md
+    return "\n\n".join(page_md for _ in range(pages))
+
 
 async def _handle_parse_file(request: Request):
-    """PDF/文件解析 Mock 核心逻辑，被两个路径共用"""
+    """PDF 解析 Mock（对齐真实 /v1/pdfparse 语义）：multipart file → {pages, markdown, error}"""
     form = await request.form()
     uploaded = form.get("file")
 
     filename = "unknown"
     file_bytes = b""
     if uploaded is not None:
-        filename = getattr(uploaded, "filename", "file")
+        filename = getattr(uploaded, "filename", "file") or "file"
         file_bytes = await uploaded.read()
 
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "file"
+    # 对齐真实：缺/空 file → 422（真实服务对缺失 file 返回 pydantic 语义的 422）
+    if not file_bytes:
+        raise HTTPException(
+            status_code=422,
+            detail=[{"type": "missing", "loc": ["body", "file"], "msg": "Field required", "input": None}],
+        )
 
-    # 用文件名做随机种子，保证同一文件多次解析结果一致
-    import random as _random
-    rng = _random.Random(hashlib.md5(filename.encode()).hexdigest())
+    # pages：优先运行期配置，其次轻量探测 PDF 真实页数；至少为 1
+    pages = _config.get("pdf_pages")
+    if pages is None:
+        pages = _pdf_page_count(file_bytes)
+    else:
+        pages = int(pages)
+    pages = max(1, pages)
 
-    # 随机生成 3~8 个大小各异的段落（50~500 字）
-    section_count = rng.randint(3, 8)
-    sections = []
-    for i in range(1, section_count + 1):
-        word_count = rng.randint(50, 500)
-        # 用确定性伪内容填充，模拟真实文档段落长度分布
-        sentences = []
-        while sum(len(s) for s in sentences) < word_count * 2:
-            length = rng.randint(20, 60)
-            sentences.append(f"[Mock 内容 {filename} 第{i}节 段落{len(sentences)+1}] " + "模拟文档内容占位文字。" * (length // 10))
-        sections.append(f"## 第 {i} 节\n\n" + "\n\n".join(sentences))
+    # markdown：可用 /mock/config 的 pdf_sample_markdown 整体覆盖；否则生成真实风格样例（多页拼排）
+    md = _config.get("pdf_sample_markdown")
+    if not md:
+        md = _pdf_sample_markdown(filename, pages)
 
-    pages = max(1, len(file_bytes) // 3000)
-    mock_markdown = f"# [Mock] {filename}\n\n> 文件类型: {ext}，大小: {len(file_bytes)} bytes，页数: {pages}\n\n" + "\n\n".join(sections)
-
-    return JSONResponse({"pages": pages, "markdown": mock_markdown, "error": None})
+    return JSONResponse({"pages": pages, "markdown": md, "error": None})
 
 
 @app.post("/parse/file")
@@ -529,7 +567,7 @@ async def parse_file(request: Request):
 
 @app.post("/v1/pdfparse")
 async def pdfparse_v1(request: Request):
-    """兼容旧路径：url = http://172.23.12.100:8080/v1/pdfparse（迁移零改动）"""
+    """与真实 MinerU P2T 一致的路径：url = http://<host>:<port>/v1/pdfparse"""
     return await _handle_parse_file(request)
 
 
