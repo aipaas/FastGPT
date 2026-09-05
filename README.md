@@ -2,8 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**v0.3.0**
-当前版本：**v0.2.4.10**
+当前版本：**0.3.0.0**（2026-09-05，v0.3 系列里程碑）
 
 ## 功能特性
 
@@ -15,6 +14,7 @@ AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金�
 - **IP 探活**：部署前验证目标主机可达性
 - **远程桌面**：webtop 桌面容器管理（创建/启停/删除/执行命令/SSH 密钥导入），支持多提供方（本地 docker / SSH 远程主机），创建桌面时选择提供方
 - **定时自动更新**：配置定时任务，每天自动查询 Bello 获取最新构建包并更新指定 FastGPT 环境
+- **Mock 模型管理**：一键启动/停止 OpenAI 兼容本地 Mock Server，供 FastGPT 脱离真实模型测试（`backend/tools/mock_llm_server.py`，管理详见 [Mock 模型模块重构方案](changelogs/202609/20260905-Mock模型模块重构方案.md)）
 
 ## 技术栈
 
@@ -112,6 +112,14 @@ sudo cp deploy/ai-builder-env.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now ai-builder-env
 ```
+
+> 当前 10.109.96.128 实例使用 **systemd --user** 服务 `ai-builder-env.service`
+> （单元文件 `~/.config/systemd/user/ai-builder-env.service`，已 `enable-linger` 开机自启）：
+> ```bash
+> systemctl --user status ai-builder-env.service     # 状态
+> systemctl --user restart ai-builder-env.service    # 重启
+> journalctl --user -u ai-builder-env.service -f     # 实时日志
+> ```
 
 访问 `http://<host>:21554`。
 
@@ -218,23 +226,25 @@ make dev-frontend  # http://localhost:5173（代理到 21554）
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
-| [0.2.4.10](changelogs/v0.2.4.10.md) | 2026-04-29 | FastGPT定时自动更新：每天自动查询Bello获取最新构建包并更新指定环境 |
-| [0.2.4.9](changelogs/v0.2.4.9.md) | 2026-04-28 | VMA下载目录从内存改为磁盘 + 部署后自动清理残留文件 |
-| [0.2.4.8](changelogs/v0.2.4.8.md) | 2026-04-20 | FastGPT模型配置工具：下拉选项中备注模型创建人 |
-| [0.2.4.7](changelogs/v0.2.4.7.md) | 2026-04-09 | FastGPT更新工具修复：HTTP下载镜像tar后自动import到containerd，导入失败阻断helm upgrade |
-| [0.2.4.6](changelogs/v0.2.4.6.md) | 2026-04-08 | 初始化进程稳定性修复：setsid隔离 + k8s就绪检测 + 镜像导入等待后自动重试 |
-| [0.2.4.5](changelogs/v0.2.4.5.md) | 2026-04-08 | 等待倒计时动态显示 + 分组等待120s + 去掉初始化日志 + 部署成功自动写入环境信息表 |
-| [0.2.4.4](changelogs/v0.2.4.4.md) | 2026-04-07 | 等待时间300s + 初始化后执行ssh-acl.sh及清理Completed Pod + 关闭弹窗不再询问直接提示手动删VM |
-| [0.2.4.3](changelogs/v0.2.4.3.md) | 2026-04-07 | MongoDB镜像预拉取 + SSH可达后60s等待 + 还原nohup命令 + 部署中断清理VM + 弹窗支持中途关闭 |
-| [0.2.4.2](changelogs/v0.2.4.2.md) | 2026-04-07 | FastGPT表维护人筛选 + Bello部署成功后自动写入并刷新环境信息表 |
-| [0.2.4.1](changelogs/v0.2.4.1.md) | 2026-04-03 | 部署流程优化：磁盘规格调整、初始化改nohup后台+tail实时日志、CRD修复 |
-| [0.2.4](changelogs/v0.2.4.md) | 2026-04-03 | 环境部署重构：移除Bello依赖，直接调HCI API，新增网关/子网掩码字段 |
-| [0.2.3.1](changelogs/v0.2.3.1.md) | 2026-04-02 | 模型配置 Token 鉴权修复 + 后端重构 |
-| [0.2.3](changelogs/v0.2.3.md) | 2026-04-02 | 模型探测 + FastGPT 模型配置 + 弹窗关闭行为优化 |
-| [0.2.2.4](changelogs/v0.2.2.4.md) | 2026-04-01 | 工具图标替换 + 图标尺寸统一 |
-| [0.2.2.1](changelogs/v0.2.2.1.md) | 2026-03-31 | HCI 链接超链接 + 样式优化 + 部署优化 |
-| [0.2.2](changelogs/v0.2.2.md) | 2026-03-31 | FastGPT 环境部署 + 用户列表更新 |
-| [0.2.1](changelogs/v0.2.1.md) | 2026-03-31 | 用户权限系统 + 字段调整 |
-| [0.2.0](changelogs/v0.2.0.md) | 2026-03-31 | 架构重构：前后端分离 |
+| [0.3.0.0](changelogs/202609/v0.3.0.0.md) | 2026-09-05 | 里程碑：版本进入 0.3 系列（Mock 重构 + 服务托管 + DB 治理）|
+| [0.2.4.11](changelogs/histories/v0.2.4.11.md) | 2026-05-12 | Mock 大模型服务：OpenAI 兼容本地 Mock Server + 平台一键启动/停止管理 |
+| [0.2.4.10](changelogs/histories/v0.2.4.10.md) | 2026-04-29 | FastGPT定时自动更新：每天自动查询Bello获取最新构建包并更新指定环境 |
+| [0.2.4.9](changelogs/histories/v0.2.4.9.md) | 2026-04-28 | VMA下载目录从内存改为磁盘 + 部署后自动清理残留文件 |
+| [0.2.4.8](changelogs/histories/v0.2.4.8.md) | 2026-04-20 | FastGPT模型配置工具：下拉选项中备注模型创建人 |
+| [0.2.4.7](changelogs/histories/v0.2.4.7.md) | 2026-04-09 | FastGPT更新工具修复：HTTP下载镜像tar后自动import到containerd，导入失败阻断helm upgrade |
+| [0.2.4.6](changelogs/histories/v0.2.4.6.md) | 2026-04-08 | 初始化进程稳定性修复：setsid隔离 + k8s就绪检测 + 镜像导入等待后自动重试 |
+| [0.2.4.5](changelogs/histories/v0.2.4.5.md) | 2026-04-08 | 等待倒计时动态显示 + 分组等待120s + 去掉初始化日志 + 部署成功自动写入环境信息表 |
+| [0.2.4.4](changelogs/histories/v0.2.4.4.md) | 2026-04-07 | 等待时间300s + 初始化后执行ssh-acl.sh及清理Completed Pod + 关闭弹窗不再询问直接提示手动删VM |
+| [0.2.4.3](changelogs/histories/v0.2.4.3.md) | 2026-04-07 | MongoDB镜像预拉取 + SSH可达后60s等待 + 还原nohup命令 + 部署中断清理VM + 弹窗支持中途关闭 |
+| [0.2.4.2](changelogs/histories/v0.2.4.2.md) | 2026-04-07 | FastGPT表维护人筛选 + Bello部署成功后自动写入并刷新环境信息表 |
+| [0.2.4.1](changelogs/histories/v0.2.4.1.md) | 2026-04-03 | 部署流程优化：磁盘规格调整、初始化改nohup后台+tail实时日志、CRD修复 |
+| [0.2.4](changelogs/histories/v0.2.4.md) | 2026-04-03 | 环境部署重构：移除Bello依赖，直接调HCI API，新增网关/子网掩码字段 |
+| [0.2.3.1](changelogs/histories/v0.2.3.1.md) | 2026-04-02 | 模型配置 Token 鉴权修复 + 后端重构 |
+| [0.2.3](changelogs/histories/v0.2.3.md) | 2026-04-02 | 模型探测 + FastGPT 模型配置 + 弹窗关闭行为优化 |
+| [0.2.2.4](changelogs/histories/v0.2.2.4.md) | 2026-04-01 | 工具图标替换 + 图标尺寸统一 |
+| [0.2.2.1](changelogs/histories/v0.2.2.1.md) | 2026-03-31 | HCI 链接超链接 + 样式优化 + 部署优化 |
+| [0.2.2](changelogs/histories/v0.2.2.md) | 2026-03-31 | FastGPT 环境部署 + 用户列表更新 |
+| [0.2.1](changelogs/histories/v0.2.1.md) | 2026-03-31 | 用户权限系统 + 字段调整 |
+| [0.2.0](changelogs/histories/v0.2.0.md) | 2026-03-31 | 架构重构：前后端分离 |
 
 完整记录见 [CHANGELOG.md](CHANGELOG.md)。
