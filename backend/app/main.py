@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
-from .routers import auth, crud, deploy, desktops, providers, monitor
+from .routers import auth, crud, deploy, monitor
 from .routers import auth, crud, deploy, model_config, auto_update, mock_llm
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
@@ -30,8 +30,6 @@ app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(crud.router, prefix="/api", tags=["crud"])
 app.include_router(auto_update.router, prefix="/api", tags=["auto_update"])
 app.include_router(deploy.router, prefix="/api", tags=["deploy"])
-app.include_router(desktops.router, prefix="/api", tags=["desktops"])
-app.include_router(providers.router, prefix="/api", tags=["desktop-providers"])
 app.include_router(monitor.router, prefix="/api", tags=["k8s-monitor"])
 app.include_router(model_config.router, prefix="/api", tags=["model_config"])
 app.include_router(mock_llm.router, prefix="/api", tags=["mock_llm"])
@@ -40,9 +38,8 @@ app.include_router(mock_llm.router, prefix="/api", tags=["mock_llm"])
 @app.on_event("startup")
 async def startup_event():
     # 初始化数据库（创建表、迁移、种子用户）
-    from .database import init_db, _seed_desktop_templates
+    from .database import init_db
     init_db()
-    _seed_desktop_templates()
 
     # 初始化调度器并从数据库加载任务
     from .database import get_db

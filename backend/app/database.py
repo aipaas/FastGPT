@@ -138,8 +138,6 @@ def seed_users():
             if existing:
                 existing.name = name
                 existing.role = role
-                # 确保密码恒为工号（存量库可能残留旧哈希导致登录失败）
-                existing.password_hash = _hash_password(username)
             else:
                 db.add(User(
                     username=username,
@@ -152,19 +150,4 @@ def seed_users():
         db.close()
 
 
-def _seed_desktop_templates():
-    """幂等写入命令模板种子（webtop 迁移的全局模板）；失败静默，不阻塞启动。"""
-    try:
-        from .desktops.service import seed_templates
-        db = SessionLocal()
-        try:
-            n = seed_templates(db)
-            if n:
-                print(f"[seed] 已导入 {n} 个命令模板")
-        finally:
-            db.close()
-    except Exception as e:
-        print(f"[seed] 命令模板种子跳过: {e}")
-
-
-# 不在模块加载时初始化（避免 scheduler 循环导入），由 main.py startup_event 调用 init_db 与模板种子
+# 不在模块加载时初始化（避免 scheduler 循环导入），由 main.py startup_event 调用 init_db
