@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-monitor-deploy': [], 'open-model-config': [], 'open-scheduled-tasks': [], 'open-mock-llm': [] }>()
+const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-monitor-deploy': [], 'open-model-config': [], 'open-scheduled-tasks': [], 'open-mock-llm': [], 'open-mock-tools': [] }>()
 </script>
 
 <template>
@@ -52,6 +52,14 @@ const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-mon
           </svg>
         </span>
         <span class="tool-label">Mock 模型</span>
+      </button>
+      <button class="tool-card" @click="emit('open-mock-tools')" title="Mock 工具（HTTP/MCP 调用验证）">
+        <span class="tool-icon">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+        </span>
+        <span class="tool-label">Mock 工具</span>
       </button>
       <button class="tool-card" @click="emit('open-monitor-deploy')" title="注入环境监控">
         <span class="tool-icon">

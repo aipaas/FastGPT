@@ -140,6 +140,23 @@ class MockModelResponse(MockModelCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ---------- MockTool ----------
+class MockToolCreate(BaseModel):
+    name: str = ""
+    host: str = "0.0.0.0"
+    port: int = 19001
+    description: str = ""
+    keep_running: bool = False
+    enable_mcp: bool = True
+    enable_http: bool = True
+    creator: str = ""
+
+
+class MockToolResponse(MockToolCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ---------- Auth ----------
 class LoginRequest(BaseModel):
     username: str

@@ -1,4 +1,4 @@
-"""Mock Server 进程托管（Mock 模型模块重构核心）。
+"""Mock Server 进程托管（Mock 模型模块重构核心，泛化支持 Mock 工具模块）。
 
 第一性原则：Mock Server 是"跨重启、独立存活"的系统资源，其运行真相必须
 可落盘、可反查、可与实况对账，而不能只存在后端进程的内存里。
@@ -10,8 +10,14 @@
   - start 就绪校验（/health），失败如实报错并保留日志；撞端口直接拒绝；
   - stop 通过 pidfile/扫描拿到真实 pid 发信号，不再依赖"内存里有没有它"。
 
-对外只暴露薄函数：start_mock / stop_mock / status_mock / reconcile_mock_servers。
-本模块不 import FastAPI 与 models，避免循环依赖；cfg 为鸭子类型（有 id/host/port/keep_running）。
+kind 泛化：llm（mock_llm_server.py，旧行为完全保留）与 tools（mock_tool_server.py）。
+两表独立，pidfile/日志用不同前缀（mock- / mktool-），argv 识别串不同，互不误收养；
+同 (host, port) 在不同 kind 下各自可用，真撞端口由 start 的 TCP 探测按 409 拒绝。
+
+对外暴露薄函数（llm 语义与旧版一致）：
+  start_mock / stop_mock / status_mock / start_tool / stop_tool / status_tool / reconcile_mock_servers
+本模块不 import FastAPI 与 models，避免循环依赖；cfg 为鸭子类型（有 id/host/port/keep_running；
+tools 额外有 enable_mcp/enable_http）。
 """
 
 from __future__ import annotations
@@ -33,6 +39,13 @@ _BACKEND_DIR = _APP_DIR.parent                       # backend
 _REPO_ROOT = _BACKEND_DIR.parent                     # 项目根
 
 MOCK_SCRIPT = _BACKEND_DIR / "tools" / "mock_llm_server.py"
+TOOL_SCRIPT = _BACKEND_DIR / "tools" / "mock_tool_server.py"
+
+# 托管进程按 kind 区分：脚本路径 / argv 识别串 / pidfile·日志前缀
+_KIND_INFO: dict[str, dict] = {
+    "llm":   {"script": str(MOCK_SCRIPT), "tag": "mock_llm_server.py",  "pfx": "mock"},
+    "tools": {"script": str(TOOL_SCRIPT), "tag": "mock_tool_server.py", "pfx": "mktool"},
+}
 
 # 运行目录可用环境变量覆盖（默认 data/runtime/mock，与数据库文件同层级但独立）
 _RUNTIME_DIR = Path(
@@ -57,59 +70,71 @@ class MockError(Exception):
         self.status = status
 
 
+def _kind_info(kind: str) -> dict:
+    try:
+        return _KIND_INFO[kind]
+    except KeyError:
+        raise MockError(f"未知 mock kind: {kind}", 500)
+
+
 # ---------- 运行时目录与 pidfile ----------
 
 def runtime_dir() -> Path:
     return _RUNTIME_DIR
 
 
-def _pidfile(cfg) -> Path:
-    return runtime_dir() / f"mock-{cfg.id}.json"
+def _pfx(kind: str) -> str:
+    return _kind_info(kind)["pfx"]
 
 
-def _logfile(cfg) -> Path:
-    return runtime_dir() / f"mock-{cfg.id}.log"
+def _pidfile(cfg, kind: str) -> Path:
+    return runtime_dir() / f"{_pfx(kind)}-{cfg.id}.json"
+
+
+def _logfile(cfg, kind: str) -> Path:
+    return runtime_dir() / f"{_pfx(kind)}-{cfg.id}.log"
 
 
 def _ensure_runtime_dir() -> None:
     runtime_dir().mkdir(parents=True, exist_ok=True)
 
 
-def _write_pidfile(cfg, pid: int) -> None:
+def _write_pidfile(cfg, pid: int, kind: str) -> None:
     _ensure_runtime_dir()
     payload = {
         "pid": pid,
         "host": cfg.host,
         "port": int(cfg.port),
-        "script": str(MOCK_SCRIPT),
+        "kind": kind,
+        "script": _kind_info(kind)["script"],
         "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
-    tmp = _pidfile(cfg).with_suffix(".tmp")
+    tmp = _pidfile(cfg, kind).with_suffix(".tmp")
     tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, _pidfile(cfg))  # 原子替换，避免读到半截
+    os.replace(tmp, _pidfile(cfg, kind))  # 原子替换，避免读到半截
 
 
-def _remove_pidfile(cfg) -> None:
+def _remove_pidfile(cfg, kind: str) -> None:
     try:
-        _pidfile(cfg).unlink()
+        _pidfile(cfg, kind).unlink()
     except FileNotFoundError:
         pass
 
 
-def _read_pidfile(cfg) -> int | None:
+def _read_pidfile(cfg, kind: str) -> int | None:
     """读 pidfile；进程已死则顺手清理并返回 None。"""
-    pf = _pidfile(cfg)
+    pf = _pidfile(cfg, kind)
     if not pf.exists():
         return None
     try:
         data = json.loads(pf.read_text(encoding="utf-8"))
         pid = int(data["pid"])
     except Exception:
-        _remove_pidfile(cfg)
+        _remove_pidfile(cfg, kind)
         return None
     if _pid_alive(pid):
         return pid
-    _remove_pidfile(cfg)
+    _remove_pidfile(cfg, kind)
     return None
 
 
@@ -149,8 +174,9 @@ def _health_ok(host: str, port: int, timeout: float = 0.8) -> bool:
         return False
 
 
-def _parse_mock_argv(pid: int) -> tuple[str, int] | None:
-    """读取进程 argv；若是本 mock 脚本则返回 (host, port)，否则 None。"""
+def _parse_mock_argv(pid: int, kind: str) -> tuple[str, int] | None:
+    """读取进程 argv；若是本 kind 的 mock 脚本则返回 (host, port)，否则 None。"""
+    info = _kind_info(kind)
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as f:
             raw = f.read()
@@ -160,8 +186,8 @@ def _parse_mock_argv(pid: int) -> tuple[str, int] | None:
     if len(args) < 2:
         return None
     argv = [a.decode("utf-8", "replace") for a in args if a]
-    # 确认是本 mock 脚本
-    if not any(a == str(MOCK_SCRIPT) or a.endswith("mock_llm_server.py") for a in argv):
+    # 确认是本 kind 的 mock 脚本（tools/llm 识别串不同 → 跨表同端口不会互认）
+    if not any(a == info["script"] or a.endswith(info["tag"]) for a in argv):
         return None
     host = port = None
     for i, a in enumerate(argv):
@@ -177,8 +203,8 @@ def _parse_mock_argv(pid: int) -> tuple[str, int] | None:
     return host, port
 
 
-def _scan_mock(host: str, port: int) -> int | None:
-    """扫描 /proc 找与配置 (host, port) 精确匹配的 mock 进程（用于收养孤儿/停止/状态）。"""
+def _scan_mock(host: str, port: int, kind: str) -> int | None:
+    """扫描 /proc 找与配置 (host, port) 精确匹配的本 kind mock 进程（收养孤儿/停止/状态）。"""
     try:
         entries = os.listdir("/proc")
     except Exception:
@@ -188,7 +214,7 @@ def _scan_mock(host: str, port: int) -> int | None:
             continue
         pid = int(ent)
         try:
-            parsed = _parse_mock_argv(pid)
+            parsed = _parse_mock_argv(pid, kind)
         except Exception:
             continue
         if parsed is None:
@@ -231,20 +257,30 @@ def _tail(path: Path, n: int = 12) -> str:
         return "(无日志)"
 
 
-def _log_tail(cfg) -> str:
-    return _tail(_logfile(cfg))
+def _log_tail(cfg, kind: str) -> str:
+    return _tail(_logfile(cfg, kind))
 
 
 # ---------- 对外：状态 ----------
 
 def status_mock(cfg) -> dict:
+    """Mock LLM 真实状态（kind=llm）。"""
+    return _status(cfg, "llm")
+
+
+def status_tool(cfg) -> dict:
+    """Mock 工具真实状态（kind=tools）。"""
+    return _status(cfg, "tools")
+
+
+def _status(cfg, kind: str) -> dict:
     """真实状态：pidfile 优先，其次扫描收养；两者皆无则 stopped。"""
-    pid = _read_pidfile(cfg)
+    pid = _read_pidfile(cfg, kind)
     if pid is not None:
         return {"running": True, "pid": pid}
-    orphan = _scan_mock(cfg.host, int(cfg.port))
+    orphan = _scan_mock(cfg.host, int(cfg.port), kind)
     if orphan is not None:
-        _write_pidfile(cfg, orphan)  # 补一份身份，便于后续 stop
+        _write_pidfile(cfg, orphan, kind)  # 补一份身份，便于后续 stop
         return {"running": True, "pid": orphan}
     return {"running": False}
 
@@ -252,36 +288,55 @@ def status_mock(cfg) -> dict:
 # ---------- 对外：启动 ----------
 
 def start_mock(cfg) -> dict:
+    """启动 Mock LLM Server（kind=llm，语义与旧版完全一致）。"""
     lock = _locks[int(cfg.id)]
     with lock:
-        return _start_mock_locked(cfg)
+        return _start_locked(cfg, "llm")
 
 
-def _start_mock_locked(cfg) -> dict:
+def start_tool(cfg) -> dict:
+    """启动 Mock 工具 Server（kind=tools）；enable_mcp/enable_http 透传为 argv。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _start_locked(cfg, "tools")
+
+
+def _start_locked(cfg, kind: str) -> dict:
     host = cfg.host or "0.0.0.0"
     port = int(cfg.port)
-    if not MOCK_SCRIPT.exists():
-        raise MockError(f"Mock 脚本缺失: {MOCK_SCRIPT}", 500)
+    info = _kind_info(kind)
+    script = Path(info["script"])
+    if not script.exists():
+        raise MockError(f"Mock 脚本缺失: {script}", 500)
 
     # 已在运行（含可收养孤儿）→ 幂等返回
-    pid = _read_pidfile(cfg)
+    pid = _read_pidfile(cfg, kind)
     if pid is not None:
         return {"status": "running", "pid": pid, "host": host, "port": port}
-    orphan = _scan_mock(host, port)
+    orphan = _scan_mock(host, port, kind)
     if orphan is not None:
-        _write_pidfile(cfg, orphan)
+        _write_pidfile(cfg, orphan, kind)
         return {"status": "started", "pid": orphan, "host": host, "port": port}
 
     # 端口被"非本项目"进程占用 → 直接拒绝，不做无谓 spawn
     if _tcp_open(host, port):
         raise MockError(f"端口 {host}:{port} 已被其他进程占用，无法启动", 409)
 
+    # tools 形态开关透传；两开关全关在 crud 层已拦截，这里再兜底
+    extra_argv: list[str] = []
+    if kind == "tools":
+        mcp_en = bool(getattr(cfg, "enable_mcp", True))
+        http_en = bool(getattr(cfg, "enable_http", True))
+        if not mcp_en and not http_en:
+            raise MockError("enable_mcp 与 enable_http 至少开启一个才能启动", 400)
+        extra_argv = ["--enable-mcp", str(int(mcp_en)), "--enable-http", str(int(http_en))]
+
     _ensure_runtime_dir()
-    log_fh = open(_logfile(cfg), "ab")
+    log_fh = open(_logfile(cfg, kind), "ab")
     try:
         proc = subprocess.Popen(
-            [sys.executable, str(MOCK_SCRIPT), "--host", host, "--port", str(port)],
-            cwd=str(MOCK_SCRIPT.parent),
+            [sys.executable, info["script"], "--host", host, "--port", str(port), *extra_argv],
+            cwd=str(Path(info["script"]).parent),
             stdout=log_fh,
             stderr=log_fh,
             start_new_session=True,
@@ -296,7 +351,7 @@ def _start_mock_locked(cfg) -> dict:
         if proc.poll() is not None:
             break
         if _health_ok(host, port):
-            _write_pidfile(cfg, proc.pid)
+            _write_pidfile(cfg, proc.pid, kind)
             return {"status": "started", "pid": proc.pid, "host": host, "port": port}
         time.sleep(_START_POLL_S)
 
@@ -306,7 +361,7 @@ def _start_mock_locked(cfg) -> dict:
             os.kill(proc.pid, 9)
         except Exception:
             pass
-    tail = _log_tail(cfg)
+    tail = _log_tail(cfg, kind)
     log_fh.close()
     raise MockError(f"启动失败：Mock Server 未在 {_START_DEADLINE_S:.0f}s 内就绪。日志尾部:\n{tail}", 500)
 
@@ -314,27 +369,35 @@ def _start_mock_locked(cfg) -> dict:
 # ---------- 对外：停止 ----------
 
 def stop_mock(cfg) -> dict:
+    """停止 Mock LLM Server（kind=llm）。"""
     lock = _locks[int(cfg.id)]
     with lock:
-        return _stop_mock_locked(cfg)
+        return _stop_locked(cfg, "llm")
 
 
-def _stop_mock_locked(cfg) -> dict:
+def stop_tool(cfg) -> dict:
+    """停止 Mock 工具 Server（kind=tools）。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _stop_locked(cfg, "tools")
+
+
+def _stop_locked(cfg, kind: str) -> dict:
     port = int(cfg.port)
-    pid = _read_pidfile(cfg)
+    pid = _read_pidfile(cfg, kind)
     if pid is None:
-        pid = _scan_mock(cfg.host or "0.0.0.0", port)  # 收养后再停
+        pid = _scan_mock(cfg.host or "0.0.0.0", port, kind)  # 收养后再停
     if pid is None:
         return {"status": "not_running"}
     _terminate_pid(pid)
-    _remove_pidfile(cfg)
+    _remove_pidfile(cfg, kind)
     return {"status": "stopped", "pid": pid}
 
 
 # ---------- 对外：启动收养 / 对账 ----------
 
 def reconcile_mock_servers(db=None) -> dict:
-    """启动时调用：对账 mock_models 与真实进程。
+    """启动时调用：对账 mock_models（llm）与 mock_tools（tools，若模型已建）与真实进程。
 
     - pidfile 指向的进程已死 → 清理 pidfile；
     - 端口上有本模块孤儿 → 补写 pidfile 收养；
@@ -348,28 +411,35 @@ def reconcile_mock_servers(db=None) -> dict:
         own_session = False
 
     from . import models as m  # 延迟导入避免循环
+    # 每个 kind 对应一张表；MockTool 尚未建模时不遍历（中间态安全）
+    targets = [("llm", m.MockModel)]
+    if hasattr(m, "MockTool"):
+        targets.append(("tools", m.MockTool))
+
     summary = {"total": 0, "running": 0, "adopted": 0, "started": 0, "errors": []}
     try:
-        for cfg in db.query(m.MockModel).all():
-            summary["total"] += 1
-            pid = _read_pidfile(cfg)
-            if pid is not None:
-                summary["running"] += 1
-                continue
-            orphan = _scan_mock(cfg.host or "0.0.0.0", int(cfg.port))
-            if orphan is not None:
-                _write_pidfile(cfg, orphan)
-                summary["running"] += 1
-                summary["adopted"] += 1
-                continue
-            # keep_running=1 的自愈：未运行则拉起
-            if bool(getattr(cfg, "keep_running", 0)):
-                try:
-                    start_mock(cfg)
+        for kind, Model in targets:
+            start_fn = start_tool if kind == "tools" else start_mock
+            for cfg in db.query(Model).all():
+                summary["total"] += 1
+                pid = _read_pidfile(cfg, kind)
+                if pid is not None:
                     summary["running"] += 1
-                    summary["started"] += 1
-                except MockError as e:
-                    summary["errors"].append(f"mock-{cfg.id}: {e.message}")
+                    continue
+                orphan = _scan_mock(cfg.host or "0.0.0.0", int(cfg.port), kind)
+                if orphan is not None:
+                    _write_pidfile(cfg, orphan, kind)
+                    summary["running"] += 1
+                    summary["adopted"] += 1
+                    continue
+                # keep_running=1 的自愈：未运行则拉起
+                if bool(getattr(cfg, "keep_running", 0)):
+                    try:
+                        start_fn(cfg)
+                        summary["running"] += 1
+                        summary["started"] += 1
+                    except MockError as e:
+                        summary["errors"].append(f"{kind}-{cfg.id}: {e.message}")
     finally:
         if own_session:
             db.close()

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Text, ForeignKey, Boolean
+from sqlalchemy import Column, Integer, Text, ForeignKey, Boolean, UniqueConstraint
 from .database import Base
 
 
@@ -101,4 +101,25 @@ class MockModel(Base):
     port = Column(Integer, default=8080)       # 端口
     description = Column(Text, default="")     # 备注
     keep_running = Column(Boolean, default=False)  # 崩溃自愈：=1 时由主管自动拉起
+    creator = Column(Text, default="")
+
+
+class MockTool(Base):
+    """Mock 工具 Server 配置（HTTP / MCP 工具调用验证）
+
+    与 MockModel 同构 + 形态开关：
+      enable_mcp / enable_http 各默认 True；保存时两者至少开一个（crud 层校验）。
+    """
+    __tablename__ = "mock_tools"
+    __table_args__ = (
+        UniqueConstraint("host", "port", name="uq_mock_tools_host_port"),
+    )
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")           # 配置名称
+    host = Column(Text, default="0.0.0.0")    # 绑定 IP
+    port = Column(Integer, default=19001)     # 端口（默认 19001）
+    description = Column(Text, default="")    # 备注
+    keep_running = Column(Boolean, default=False)  # 崩溃自愈：=1 时由主管自动拉起
+    enable_mcp = Column(Boolean, default=True)     # 是否挂载 MCP 形态（/mcp）
+    enable_http = Column(Boolean, default=True)    # 是否挂载 HTTP 工具形态（/http/... 与 /openapi.json）
     creator = Column(Text, default="")

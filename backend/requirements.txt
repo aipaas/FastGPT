@@ -9,3 +9,4 @@ pycryptodome>=3.19
 python-dotenv>=1.0
 PyYAML>=6.0
 APScheduler>=3.10
+mcp>=1.2.0
