@@ -57,7 +57,27 @@ TABLE_CONFIG = {
         "fields": ["name", "host", "port", "description", "keep_running", "creator"],
         "owner_field": "creator",
     },
+    "mock_tools": {
+        "model": m.MockTool,
+        "create_schema": s.MockToolCreate,
+        "response_schema": s.MockToolResponse,
+        "fields": ["name", "host", "port", "description", "keep_running", "enable_mcp", "enable_http", "creator"],
+        "owner_field": "creator",
+    },
 }
+
+# 参与 (host, port) 唯一防重的 Mock 表（两种 mock 分表各自唯一，不跨表）
+_MOCK_HOSTPORT_TABLES = {"mock_models", "mock_tools"}
+
+
+def _validate_mock_flags(table_name: str, data: dict) -> None:
+    """Mock 工具形态开关校验：enable_mcp 与 enable_http 至少开一个，否则 400。"""
+    if table_name == "mock_tools":
+        if not (data.get("enable_mcp") or data.get("enable_http")):
+            raise HTTPException(
+                status_code=400,
+                detail="enable_mcp 与 enable_http 至少开启一个（MCP/HTTP 形态不能同时全关）",
+            )
 
 # ---- FK options endpoints (registered first to avoid path conflicts) ----
 
@@ -145,8 +165,10 @@ def _make_create(table_name, config):
             if owner_field in data:
                 if user["role"] != "root" or not data[owner_field]:
                     data[owner_field] = user["name"]
-            # Mock 配置：同 (host, port) 不允许重复
-            if table_name == "mock_models":
+            # Mock 工具：形态开关至少开一个
+            _validate_mock_flags(table_name, data)
+            # Mock 配置：同 (host, port) 不允许重复（分表各自唯一）
+            if table_name in _MOCK_HOSTPORT_TABLES:
                 dup = db.query(Model).filter(
                     Model.host == data.get("host", ""),
                     Model.port == data.get("port"),
@@ -192,9 +214,19 @@ def _make_update(table_name, config):
             if not _can_modify(user, row, owner_field):
                 raise HTTPException(status_code=403, detail="无权编辑此记录")
 
-            # Mock 配置：改 host/port 时不允许撞其它配置
-            if table_name == "mock_models":
-                chk = body.model_dump()
+            # Mock 工具：形态开关至少开一个（按更新后的最终形态判定）
+            chk = body.model_dump()
+            if table_name == "mock_tools":
+                eff_mcp = chk.get("enable_mcp", getattr(row, "enable_mcp", True))
+                eff_http = chk.get("enable_http", getattr(row, "enable_http", True))
+                if not (eff_mcp or eff_http):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="enable_mcp 与 enable_http 至少开启一个（MCP/HTTP 形态不能同时全关）",
+                    )
+
+            # Mock 配置：改 host/port 时不允许撞其它配置（分表各自唯一）
+            if table_name in _MOCK_HOSTPORT_TABLES:
                 new_host = chk.get("host", row.host)
                 new_port = chk.get("port", row.port)
                 dup = db.query(Model).filter(

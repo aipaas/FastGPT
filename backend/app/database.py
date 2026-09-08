@@ -120,6 +120,17 @@ def init_db():
     except Exception:
         pass
 
+    # 迁移 mock_tools：(host, port) 唯一（表由 create_all 自动建，模型自带唯一约束；此处幂等兜底）
+    try:
+        with engine.connect() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_mock_tools_host_port "
+                "ON mock_tools(host, port)"
+            ))
+            conn.commit()
+    except Exception:
+        pass
+
     seed_users()
 
 

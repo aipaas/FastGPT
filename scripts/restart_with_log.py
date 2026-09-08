@@ -32,9 +32,12 @@ stdout.read()
 # 注意：必须加 "< /dev/null"，否则后台进程会持有 SSH 通道的 stdin fd，
 # 导致 stdout.read() 永远等不到 EOF 而阻塞（paramiko + nohup 经典问题）
 print(">>> 启动后端服务（带日志）...", flush=True)
+# 注意：必须在括号子 shell 中后台执行 nohup，否则 `cd X && nohup ... &` 会把
+# 整个列表放到后台，子 shell 仍在前台等待 uvicorn 退出，SSH 通道收不到 EOF，
+# stdout.read() 会一直阻塞到超时（paramiko 经典问题）。
 stdin, stdout, stderr = ssh.exec_command(
-    f"cd {REMOTE_DIR} && nohup backend/venv/bin/uvicorn backend.app.main:app "
-    f"--host 0.0.0.0 --port 21554 --reload > logs/backend.log 2>&1 < /dev/null &",
+    f"cd {REMOTE_DIR} && (nohup backend/venv/bin/uvicorn backend.app.main:app "
+    f"--host 0.0.0.0 --port 21554 --reload > logs/backend.log 2>&1 < /dev/null &)",
     timeout=30,
 )
 stdout.read()
