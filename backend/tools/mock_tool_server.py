@@ -101,9 +101,14 @@ def _make_mcp_handler(name: str):
     避免 dict 在新旧版本中序列化形态不一；FastGPT 把 CallToolResult 原样回给 LLM。
     """
     async def handler(args=None):
+        import os as _os
+        if _os.environ.get("MKT_DEBUG"):
+            print(f"[MCP-DEBUG] tool={name} delivered={args!r}", flush=True)
         args_map = {}
         if args is not None and hasattr(args, "model_dump"):
             args_map = args.model_dump()
+        elif isinstance(args, dict):
+            args_map = args
         try:
             result = run_tool(name, args_map)
         except ToolInputError as e:
@@ -116,21 +121,76 @@ def _make_mcp_handler(name: str):
     return handler
 
 
-def _build_fastmcp_sub() -> Any:
-    """构建 FastMCP 服务并返回其可挂载的 ASGI 子应用（streamable HTTP）。
+def _build_mcp_tool_fn(tool: dict, handler) -> Any:
+    """用 exec 为单个工具生成「逐参数签名」的 async 函数，供 FastMCP/MCPServer 注册。
 
-    mcp 未安装时抛出带安装指引的 RuntimeError。
+    为何逐参数而非单个 pydantic 模型参数：mcp 1.x / 2.x 都按函数签名把每个参数
+    展开成 inputSchema 的独立 object 属性；但 2.x（2.2.0 实测）不会展开「单个
+    pydantic 模型参数」，会退化成单个 string 参数导致带参工具无法调用。故改为生成：
+      async def echo(content: str = Field(description=...)):
+          return await _h({'content': content})
+    无参工具生成 async def xxx(): return await _h({})。
+    可选参数声明为 <type> | None = None：FastGPT 不传时 dict 值为 None。
     """
+    name = tool["name"]
+    params = tool["params"]
+    ns: dict = {"_h": handler}
+    if params:
+        sig_parts: list[str] = []
+        dict_parts: list[str] = []
+        for p in params:
+            pname = p["name"]
+            py_type = "int" if p["type"] == "integer" else "str"
+            desc = json.dumps(p.get("description", ""), ensure_ascii=False)
+            if p.get("required", False):
+                sig_parts.append(f"{pname}: {py_type} = Field(description={desc})")
+            else:
+                sig_parts.append(f"{pname}: {py_type} | None = Field(default=None, description={desc})")
+            dict_parts.append(f"{json.dumps(pname)}: {pname}")
+        src = (
+            "from pydantic import Field\n"
+            f"async def {name}(\n        " + ",\n        ".join(sig_parts) + "\n    ):\n"
+            f"    return await _h({{" + ", ".join(dict_parts) + "})\n"
+        )
+    else:
+        src = f"async def {name}():\n    return await _h({{}})\n"
+    exec(compile(src, f"<mcp_tool_{name}>", "exec"), ns)
+    fn = ns[name]
+    fn.__name__ = name
+    return fn
+
+
+def _build_fastmcp_sub() -> Any:
+    """构建 MCP Server 并返回其可挂载的 ASGI 子应用（streamable HTTP）。
+
+    兼容 mcp SDK 两个大版本：
+      - mcp 1.x：FastMCP 在 mcp.server.fastmcp
+      - mcp 2.x：FastMCP 改名 MCPServer，位于 mcp.server.mcpserver
+    （2.x 仍提供 name/instructions 构造、add_tool、streamable_http_app，胶水可直接复用。）
+    两个版本都装不上时抛出带安装指引的 RuntimeError。
+    """
+    cls = None
     try:
-        from mcp.server.fastmcp import FastMCP
-    except ModuleNotFoundError as e:
+        from mcp.server.fastmcp import FastMCP  # mcp 1.x
+        cls = FastMCP
+    except ModuleNotFoundError:
+        pass
+    if cls is None:
+        try:
+            from mcp.server.mcpserver import MCPServer  # mcp 2.x
+            cls = MCPServer
+        except ModuleNotFoundError:
+            pass
+    if cls is None:
         raise RuntimeError(
-            "MCP 形态需要 mcp SDK，但当前环境未安装（" + str(e) + "）。"
-            "请在部署环境执行：pip install -r requirements.txt（含 mcp>=1.2.0），"
+            "MCP 形态需要 mcp SDK（1.x 或 2.x 均可），但当前环境未安装。"
+            "请在部署环境执行：pip install -r backend/requirements.txt（含 mcp>=1.2.0），"
             "或先关闭该实例的 enable_mcp、仅用 HTTP 形态。"
         )
+    FastMCP = cls
+
     try:
-        from pydantic import BaseModel, Field, create_model
+        from pydantic import Field
     except ImportError:  # pragma: no cover
         raise RuntimeError("MCP 形态需要 pydantic v2（当前项目已依赖），请核对环境。")
 
@@ -140,57 +200,58 @@ def _build_fastmcp_sub() -> Any:
                      "内置工具：get_server_time / echo / add。",
     )
 
-    # 按元数据为每个工具动态构造「单个 pydantic 模型参数」的函数（FastMCP 支持
-    # pydantic 模型参数并将其展开为 inputSchema 的 object properties）。
+    # 逐参数签名注册（为什么不用 create_model 单参数式见 _build_mcp_tool_fn 说明）
     for t in TOOLS:
-        name = t["name"]
-        fields: dict[str, Any] = {}
-        for p in t["params"]:
-            py_type = int if p["type"] == "integer" else str
-            desc = p.get("description", "")
-            if p.get("required", False):
-                fields[p["name"]] = (py_type, Field(description=desc))
-            else:
-                fields[p["name"]] = (py_type, Field(default=None, description=desc))
-        if fields:
-            args_model = create_model(f"Args_{name}", **fields)
-        else:
-            args_model = None  # 无参工具：handler 的 args 保持 None
+        fn = _build_mcp_tool_fn(t, _make_mcp_handler(t["name"]))
+        _register_mcp_tool(server, fn, t["name"], t["description"])
 
-        def _make_fn(name=name, args_model=args_model):
-            async def fn(args=args_model):
-                return await _make_mcp_handler(name)(args)
-            fn.__name__ = name
-            return fn
-
-        fn = _make_fn()
-        _register_mcp_tool(server, fn, name, t["description"])
-
-    # 取可挂载的 ASGI 子应用（streamable HTTP）。不同版本 API 名称/参数有差异：
-    #   FastMCP.streamable_http_app()                （较新，推荐）
-    #   FastMCP.http_app(transport="streamable-http")（旧/替代名）
+    # 取可挂载的 ASGI 子应用 + 应挂载的前缀（保证外网 /mcp 直接命中、无 307 重定向）。
+    # 版本差异（已在 mcp 2.2.0 实测）：
+    #   - 2.x：MCPServer.streamable_http_app() 生成的路由自带 /mcp 前缀
+    #         （route == '/mcp'）。故须把它 root 挂载：FastAPI 自带路由(/health、/http、
+    #         /openapi.json 等)先注册、Mount('/') 兜底，外网 /mcp → 子应用路径 /mcp 精确命中。
+    #         若像 1.x 那样挂到 '/mcp'，前缀叠加会要求外网 /mcp/mcp（404），或子应用路由 '/'
+    #         会对外网 /mcp 回 307→/mcp/。
+    #   - 1.x：FastMCP.streamable_http_app() 生成根路由 '/'，应挂 app.mount('/mcp', sub)；
+    #         更老的 http_app(transport=...) 亦兼容。
+    is_v2 = getattr(FastMCP, "__name__", "") == "MCPServer"
     sub = None
-    for getter_name in ("streamable_http_app", "http_app"):
-        getter = getattr(server, getter_name, None)
-        if getter is None:
-            continue
+    if is_v2:
         try:
-            sub = getter()
-            break
+            sub = server.streamable_http_app()   # 2.x 默认 streamable_http_path='/mcp'
         except TypeError:
+            for _getter_name in ("streamable_http_app", "http_app"):
+                _g = getattr(server, _getter_name, None)
+                if _g is None:
+                    continue
+                try:
+                    sub = _g()
+                    break
+                except Exception:
+                    continue
+    else:
+        # mcp 1.x
+        for getter_name in ("streamable_http_app", "http_app"):
+            getter = getattr(server, getter_name, None)
+            if getter is None:
+                continue
             try:
-                sub = getter(transport="streamable-http")
+                sub = getter()
                 break
+            except TypeError:
+                try:
+                    sub = getter(transport="streamable-http")
+                    break
+                except Exception:
+                    continue
             except Exception:
                 continue
-        except Exception:
-            continue
     if sub is None:
         raise RuntimeError(
             "无法从当前 mcp SDK 生成 Streamable HTTP ASGI 应用：未找到可用 API "
             "(streamable_http_app/http_app)。请核对已安装的 mcp 版本并据此调整本处。"
         )
-    return sub
+    return sub, ("/" if is_v2 else "/mcp")
 
 
 def _register_mcp_tool(server, fn, name: str, description: str) -> None:
@@ -229,9 +290,10 @@ def _extract_lifespan(sub: Any):
 def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> FastAPI:
     # 先构建 mcp 子应用（可能在未装 SDK 时抛错 → 启动即失败，日志可见）
     mcp_sub = None
+    mcp_mount = None  # 子应用挂载前缀（2.x='/'、1.x='/mcp'，见 _build_fastmcp_sub）
     mcp_lifespan = None
     if enable_mcp:
-        mcp_sub = _build_fastmcp_sub()
+        mcp_sub, mcp_mount = _build_fastmcp_sub()
         mcp_lifespan = _extract_lifespan(mcp_sub)
 
     @asynccontextmanager
@@ -293,7 +355,9 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> Fas
             return JSONResponse(build_http_openapi())
 
     if mcp_sub is not None:
-        app.mount("/mcp", mcp_sub)
+        # 注意顺序：上面 /health /config /log /http/* /openapi.json 等自带路由都已先注册，
+        # 这里 mcp 子应用最后挂载；2.x 走根挂载(' / '兜底)，其余路径已先命中自带路由。
+        app.mount(mcp_mount, mcp_sub)
 
     return app
 
