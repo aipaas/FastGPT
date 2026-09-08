@@ -261,6 +261,22 @@ function exampleBase(): string {
   return exampleRow.value ? baseUrl(exampleRow.value) : ''
 }
 
+/** HTTP 工具集接入方式：FastGPT 是「新建 HTTP 工具集 → 逐条 curl 导入」。
+ *  5 条 curl 覆盖测试因子：GET/POST/PUT/DELETE × query/JSON/urlencoded × 无/Bearer/Basic 鉴权。
+ *  curl 里带的 `Authorization` 头，FastGPT 导入时会自动识别成该工具的「鉴权配置」；
+ *  后端校验端点要求：缺/错鉴权 → 401，对了才 200 回显。凭证与后端 HTTP_BEARER_TOKEN/BASIC 保持一致。 */
+function toolCurls(): { name: string; kind: string; curl: string }[] {
+  const base = exampleBase()
+  if (!base) return []
+  return [
+    { name: 'get_server_time', kind: 'GET · query · 无鉴权', curl: `curl "${base}/http/get_server_time"` },
+    { name: 'json_echo', kind: 'POST · JSON · 无鉴权', curl: `curl -X POST -H "Content-Type: application/json" -d '{"note":"hi"}' "${base}/http/json_echo"` },
+    { name: 'form_echo', kind: 'POST · urlencoded · Bearer', curl: `curl -X POST -H "Content-Type: application/x-www-form-urlencoded" -H "Authorization: Bearer fastgpt-test-token" -d 'a=1&b=hello' "${base}/http/form_echo"` },
+    { name: 'put_echo', kind: 'PUT · JSON · Basic', curl: `curl -X PUT -H "Content-Type: application/json" -H "Authorization: Basic bW9ja3VzZXI6bW9ja3Bhc3M=" -d '{"x":1}' "${base}/http/put_echo"` },
+    { name: 'delete_echo', kind: 'DELETE · query · Bearer', curl: `curl -X DELETE -H "Authorization: Bearer fastgpt-test-token" "${base}/http/delete_echo?id=7"` },
+  ]
+}
+
 function truncate(s: string | undefined, n = 60): string {
   if (!s) return '-'
   return s.length > n ? s.slice(0, n) + '…' : s
@@ -383,10 +399,14 @@ function truncate(s: string | undefined, n = 60): string {
           <div class="form-group">
             <label>启用的形态 <span style="color:var(--danger)">*</span></label>
             <label class="chk-line">
-              <input type="checkbox" v-model="form.enable_mcp" /> 开启 <strong>MCP</strong> 形态（FastGPT 填 …/mcp 地址拉取工具）
+              <input type="checkbox" v-model="form.enable_mcp" class="chk-input" />
+              <span class="chk-box" aria-hidden="true"></span>
+              <span>开启 <strong>MCP</strong> 形态（FastGPT 填 …/mcp 地址拉取工具）</span>
             </label>
             <label class="chk-line">
-              <input type="checkbox" v-model="form.enable_http" /> 开启 <strong>HTTP 工具</strong> 形态（FastGPT HTTP 工具集接入）
+              <input type="checkbox" v-model="form.enable_http" class="chk-input" />
+              <span class="chk-box" aria-hidden="true"></span>
+              <span>开启 <strong>HTTP 工具</strong> 形态（FastGPT HTTP 工具集接入）</span>
             </label>
             <small :style="{ color: form.enable_mcp || form.enable_http ? 'transparent' : 'var(--danger)' }">
               至少开启一种形态才能保存。
@@ -407,22 +427,41 @@ function truncate(s: string | undefined, n = 60): string {
       <div class="modal-overlay" v-if="showExample && exampleRow" @click.self="closeExample">
         <div class="modal" style="width: 900px">
           <h3>{{ exampleRow.name }} — 连接地址与调用留痕</h3>
-          <p class="subtitle">在 FastGPT 里把这些地址填进去即可拉取/调用内置工具（get_server_time / echo / add）。</p>
+          <p class="subtitle">MCP 覆盖「入参因子」：参数类型 × 数量 × 混合（见左侧）；HTTP 提供 5 条 curl，覆盖 GET/POST/PUT/DELETE × query/JSON/urlencoded × 无/Bearer/Basic 鉴权。</p>
 
           <div v-if="exampleBase()" class="addr-grid">
             <div class="addr-card" v-if="exampleRow.enable_mcp">
-              <div class="addr-title">MCP 工具</div>
+              <div class="addr-title">MCP 工具 · 入参因子</div>
               <div class="addr-value mono">{{ exampleBase() }}/mcp</div>
               <button class="btn btn-outline btn-sm" @click="copyText(exampleBase() + '/mcp')">复制</button>
-              <div class="addr-note">FastGPT → 工具 → MCP 服务器：填入此 URL，连接后会自动拉出 3 个工具。</div>
+              <div class="addr-note">
+                FastGPT → 工具 → MCP 服务器：填入此 URL，连接后自动拉出全部工具。
+                工具按「入参因子」排布：<br>
+                0 参：<code class="mono">get_server_time</code><br>
+                1 参：<code class="mono">echo</code>(string) · <code class="mono">echo_int</code>(integer) ·
+                <code class="mono">echo_number</code>(number) · <code class="mono">echo_bool</code>(boolean) ·
+                <code class="mono">echo_array</code>(array)<br>
+                2 参：<code class="mono">add</code>(int,int) · <code class="mono">echo_mixed</code>(string+integer)<br>
+                3 参：<code class="mono">echo_multi</code>(string+integer+array)<br>
+                工具会把收到的参数与<strong>解码类型 value_types</strong> 原样回显，用于核对 AI 是否按正确类型/数量/结构传参。
+              </div>
             </div>
             <div class="addr-card" v-if="exampleRow.enable_http">
-              <div class="addr-title">HTTP 工具集 · baseUrl</div>
-              <div class="addr-value mono">{{ exampleBase() }}</div>
-              <button class="btn btn-outline btn-sm" @click="copyText(exampleBase())">复制</button>
+              <div class="addr-title">HTTP 工具集 · 逐条 curl 导入</div>
+              <div class="curl-item" v-for="t in toolCurls()" :key="t.name">
+                <div class="curl-name">{{ t.name }}<span class="curl-kind">{{ t.kind }}</span></div>
+                <div class="addr-value mono">{{ t.curl }}</div>
+                <button class="btn btn-outline btn-sm" @click="copyText(t.curl)">复制 curl</button>
+              </div>
               <div class="addr-note">
-                FastGPT → 工具 → HTTP 工具集：baseUrl 填此根地址，再导入
-                <code class="mono">{{ exampleBase() }}/openapi.json</code> 生成工具。
+                FastGPT → 工具 → 新建 <strong>HTTP 工具集</strong>（baseUrl 填
+                <code class="mono">{{ exampleBase() }}</code>），再在工具集里逐个
+                <strong>「curl 导入」</strong>，粘贴上方对应 curl 生成工具。
+                每条 curl 的 <strong>Authorization 头</strong>导入时会被 FastGPT 自动识别成该工具的
+                「鉴权配置」；无/Bearer/Basic 三种形态已分布在下方不同 URL（带鉴权的端点缺/错凭证会返回
+                401）。也可在工具里手工改「鉴权配置」：Bearer 填 <code class="mono">fastgpt-test-token</code>，
+                Basic 填账号 <code class="mono">mockuser</code> / 密码 <code class="mono">mockpass</code>。
+                需核对「AI 传参类型/数量是否正确」请用上方 MCP 形态（工具自动回显收到参数与解码类型）。
               </div>
             </div>
           </div>
@@ -551,9 +590,51 @@ function truncate(s: string | undefined, n = 60): string {
 .chk-line {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin: 4px 0;
   font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+  line-height: 1.4;
+}
+.chk-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+.chk-box {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: background 0.15s, border-color 0.15s;
+}
+.chk-line:hover .chk-box {
+  border-color: #2563eb;
+}
+.chk-input:focus-visible + .chk-box {
+  outline: 2px solid rgba(37, 99, 235, 0.5);
+  outline-offset: 1px;
+}
+.chk-input:checked + .chk-box {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+.chk-input:checked + .chk-box::after {
+  content: '';
+  width: 7px;
+  height: 4px;
+  border-left: 1.8px solid #fff;
+  border-bottom: 1.8px solid #fff;
+  transform: rotate(-45deg) translate(1px, -1px);
 }
 .addr-grid {
   display: grid;
@@ -578,6 +659,35 @@ function truncate(s: string | undefined, n = 60): string {
   border-radius: 4px;
   margin-bottom: 6px;
   word-break: break-all;
+}
+.curl-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.curl-name {
+  flex: none;
+  width: 150px;
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7c3aed;
+  line-height: 1.3;
+}
+.curl-kind {
+  display: block;
+  font-weight: normal;
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: normal;
+}
+.curl-item .addr-value {
+  flex: 1;
+  margin-bottom: 0;
+}
+.curl-item .btn {
+  flex: none;
 }
 .addr-note {
   font-size: 12px;

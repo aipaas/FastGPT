@@ -14,7 +14,10 @@ FastGPT Mock 工具 Server —— HTTP 工具 / MCP 工具 调用验证服务（
 
 调用方式（人工填给 FastGPT，地址用平台探测出的内网 IP）：
   MCP 服务器 URL = http://<IP>:<port>/mcp
-  HTTP 工具集     baseUrl = http://<IP>:<port>，再导入 /openapi.json
+                  MCP 工具覆盖「入参因子」：0/1/多参 × string/int/number/bool/array × 混合类型，清单见 /config。
+  HTTP 工具集     新建 HTTP 工具集，baseUrl = http://<IP>:<port>，再逐条「curl 导入」即可。
+                  HTTP 回显端点覆盖 GET/POST/PUT/DELETE × JSON/urlencoded/query × 无/Bearer/Basic 鉴权，
+                  鉴权缺/错返回 401。端点与凭证见 /config、/openapi.json。
 
 依赖说明：mcp SDK 仅在 --enable-mcp 时 import；未安装会在此处报出明确错误，
 不会影响 HTTP-only 形态。HTTP 形态不依赖任何第三方。
@@ -33,7 +36,10 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from mock_tool_defs import TOOLS, run_tool, ToolInputError, tool_spec, build_http_openapi
+from mock_tool_defs import (
+    TOOLS, MCP_TOOLS, run_tool, ToolInputError, tool_spec, build_http_openapi,
+    HTTP_ONLY_ENDPOINTS, build_reflect_payload, check_auth, auth_kind,
+)
 
 _SERVICE = "FastGPT Mock 工具 Server"
 _VERSION = "1.0.0"
@@ -70,9 +76,11 @@ def _log_snapshot() -> dict:
 # ─── HTTP 形态：按工具元数据循环挂 GET 路由 ──────────────────────────────────
 
 def _register_http_routes(app: FastAPI) -> None:
+    # 1) 标量工具：GET + query（工具元数据的 http_method）
     for t in TOOLS:
         name = t["name"]
         path = t["http_path"]
+        method = t.get("http_method", "GET")
 
         async def endpoint(request: Request, _name: str = name, _path: str = path):
             params = dict(request.query_params)
@@ -85,8 +93,49 @@ def _register_http_routes(app: FastAPI) -> None:
             _log_call("http", _name, params, 200, preview)
             return JSONResponse(result)
 
-        app.add_api_route(path, endpoint, methods=["GET"], include_in_schema=False)
+        app.add_api_route(path, endpoint, methods=[method], include_in_schema=False)
         _req_counter[path] = _req_counter.get(path, 0)  # 预置路径便于观测 0 访问
+
+    # 2) HTTP 形态请求回显端点：覆盖 POST/PUT/DELETE + JSON/form/urlencoded/raw 等形态，
+    #    并按端点声明的鉴权形态（无/Bearer/Basic）做校验，统一回显 method/query/headers/content-type/body。
+    #    鉴权缺/错 → 401（仍带回显体，方便直接看出漏了哪个头）；对了 → 200。
+    for spec in HTTP_ONLY_ENDPOINTS:
+        rp = spec["http_path"]
+        rm = spec["http_method"]
+
+        async def ref_endpoint(request: Request, _spec=spec):
+            query = dict(request.query_params)
+            raw = (await request.body()).decode("utf-8", "replace")
+            payload = build_reflect_payload(
+                method=_spec["http_method"],
+                path=request.url.path,
+                query=query,
+                headers={k: v for k, v in request.headers.items()},
+                content_type=request.headers.get("content-type", ""),
+                raw_text=raw,
+            )
+            verdict = check_auth(_spec.get("auth"), request.headers.get("authorization", ""))
+            payload["auth"] = verdict
+            if not verdict["ok"]:
+                _log_call(
+                    "http", _spec["name"],
+                    {"auth_failed": verdict["reason"],
+                     "body_kind": payload["body_kind"],
+                     "body_preview": payload["raw_body"][:300]},
+                    401, json.dumps(payload, ensure_ascii=False)[:500],
+                )
+                return JSONResponse(payload, status_code=401)
+            _log_call(
+                "http", _spec["name"],
+                {"query": query, "auth": verdict.get("required"),
+                 "body_kind": payload["body_kind"],
+                 "body_preview": payload["raw_body"][:300]},
+                200, json.dumps(payload, ensure_ascii=False)[:500],
+            )
+            return JSONResponse(payload)
+
+        app.add_api_route(rp, ref_endpoint, methods=[rm], include_in_schema=False)
+        _req_counter[rp] = _req_counter.get(rp, 0)
 
 
 # ─── MCP 形态：官方 mcp SDK（仅在 --enable-mcp 时 import）───────────────────
@@ -135,12 +184,21 @@ def _build_mcp_tool_fn(tool: dict, handler) -> Any:
     name = tool["name"]
     params = tool["params"]
     ns: dict = {"_h": handler}
+    # MCP 入参类型 → Python 类型标注（FastMCP/MCPServer 据此展开 inputSchema）
+    _PY_TYPES = {
+        "string": "str",
+        "integer": "int",
+        "number": "float",
+        "boolean": "bool",
+        "array": "list",
+        "object": "dict",
+    }
     if params:
         sig_parts: list[str] = []
         dict_parts: list[str] = []
         for p in params:
             pname = p["name"]
-            py_type = "int" if p["type"] == "integer" else "str"
+            py_type = _PY_TYPES.get(p["type"], "str")
             desc = json.dumps(p.get("description", ""), ensure_ascii=False)
             if p.get("required", False):
                 sig_parts.append(f"{pname}: {py_type} = Field(description={desc})")
@@ -160,8 +218,8 @@ def _build_mcp_tool_fn(tool: dict, handler) -> Any:
     return fn
 
 
-def _build_fastmcp_sub() -> Any:
-    """构建 MCP Server 并返回其可挂载的 ASGI 子应用（streamable HTTP）。
+def _build_fastmcp_sub(host: str) -> Any:
+    """构建 MCP Server 并返回 (可挂载子应用, 挂载前缀)。
 
     兼容 mcp SDK 两个大版本：
       - mcp 1.x：FastMCP 在 mcp.server.fastmcp
@@ -197,11 +255,15 @@ def _build_fastmcp_sub() -> Any:
     server = FastMCP(
         "fastgpt-mock-tools",
         instructions="AI Builder ENV 的 Mock 工具 Server：用于 FastGPT MCP 工具调用验证。"
-                     "内置工具：get_server_time / echo / add。",
+                     "入参因子覆盖：0 参 get_server_time；1 参 string/int/number/bool/array"
+                     "（echo、echo_int、echo_number、echo_bool、echo_array）；2 参 add(int,int)、"
+                     "echo_mixed(string+integer)；3 参 echo_multi(string+integer+array)。"
+                     "工具会把收到的参数与解码类型(value_types)回显，供核对 AI 是否按正确类型/数量传参。",
     )
 
-    # 逐参数签名注册（为什么不用 create_model 单参数式见 _build_mcp_tool_fn 说明）
-    for t in TOOLS:
+    # 逐参数签名注册全量 MCP 目录（HTTP 标量 + MCP 入参演示工具）
+    # （为什么不用 create_model 单参数式见 _build_mcp_tool_fn 说明）
+    for t in MCP_TOOLS:
         fn = _build_mcp_tool_fn(t, _make_mcp_handler(t["name"]))
         _register_mcp_tool(server, fn, t["name"], t["description"])
 
@@ -214,11 +276,15 @@ def _build_fastmcp_sub() -> Any:
     #         会对外网 /mcp 回 307→/mcp/。
     #   - 1.x：FastMCP.streamable_http_app() 生成根路由 '/'，应挂 app.mount('/mcp', sub)；
     #         更老的 http_app(transport=...) 亦兼容。
+    #   host 参数：mcp 2.x 默认 host='127.0.0.1' 属回环 → 自动启用 DNS 重绑定防护，只放行
+    #         127.0.0.1/localhost 等 Host，FastGPT 从外部带内网 IP Host 会收到 421
+    #         'Invalid Host header'（"解析 MCP 地址失败"）。须把实例绑定 host 传入
+    #         （0.0.0.0/内网 IP 等非回环 → 不自动启用防护 → 任意 Host 放行）。
     is_v2 = getattr(FastMCP, "__name__", "") == "MCPServer"
     sub = None
     if is_v2:
         try:
-            sub = server.streamable_http_app()   # 2.x 默认 streamable_http_path='/mcp'
+            sub = server.streamable_http_app(host=host or "0.0.0.0")  # 2.x 默认 streamable_http_path='/mcp'
         except TypeError:
             for _getter_name in ("streamable_http_app", "http_app"):
                 _g = getattr(server, _getter_name, None)
@@ -293,7 +359,9 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> Fas
     mcp_mount = None  # 子应用挂载前缀（2.x='/'、1.x='/mcp'，见 _build_fastmcp_sub）
     mcp_lifespan = None
     if enable_mcp:
-        mcp_sub, mcp_mount = _build_fastmcp_sub()
+        # 传入绑定 host：mcp 2.x 默认 host='127.0.0.1' 会触发 DNS 重绑定防护，
+        # 拒绝外部 Host（421 Invalid Host header）→ FastGPT "解析 MCP 地址失败"。
+        mcp_sub, mcp_mount = _build_fastmcp_sub(host)
         mcp_lifespan = _extract_lifespan(mcp_sub)
 
     @asynccontextmanager
@@ -341,6 +409,16 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> Fas
             "enable_mcp": enable_mcp,
             "enable_http": enable_http,
             "tools": [{k: t[k] for k in ("name", "description", "http_path", "http_method", "params")} for t in TOOLS],
+            "mcp_tools": [
+                {"name": t["name"], "description": t["description"],
+                 "params": [{k: p[k] for k in ("name", "type", "required", "description")} for p in t["params"]]}
+                for t in MCP_TOOLS
+            ],
+            "http_only": [
+                {"name": e["name"], "description": e["description"], "http_path": e["http_path"],
+                 "http_method": e["http_method"], "auth": auth_kind(e)}
+                for e in HTTP_ONLY_ENDPOINTS
+            ],
         }
 
     @app.get("/log")
