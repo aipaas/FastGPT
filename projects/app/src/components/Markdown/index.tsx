@@ -17,7 +17,8 @@ import {
   mdTextFormat,
   convertMdImagesToHtml,
   resolveImgStreamPlaceholder,
-  linkifyFileMentions
+  linkifyFileMentions,
+  repairSandboxFileUrls
 } from './utils';
 import { useCreation } from 'ahooks';
 import type { AProps } from './A';
@@ -155,7 +156,10 @@ const MarkdownRender = ({
   const formatSource = useMemo(() => {
     const text = showAnimation || forbidZhFormat ? source : mdTextFormat(source);
     const linked = linkifyFileMentions(text, fileLinkMap);
-    const resolved = resolveImgStreamPlaceholder(linked, !!showAnimation);
+    // 流式期间跳过修复:URL token 可能停在 signature 中部,payload 已可解码,提前替换会把
+    // 权威 URL 前缀粘进流式文本,残尾成为永久残渣;文本稳定(showAnimation=false)后一次性修复,历史消息打开时同路径自愈。
+    const repaired = !showAnimation ? repairSandboxFileUrls(linked, fileLinkMap) : linked;
+    const resolved = resolveImgStreamPlaceholder(repaired, !!showAnimation);
     return convertMdImagesToHtml(resolved);
   }, [forbidZhFormat, showAnimation, source, fileLinkMap]);
 

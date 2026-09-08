@@ -509,9 +509,11 @@ function buildGetFileUrlPromptSection(): string {
     '  - Batch multiple files into one call when they belong to the same deliverable.',
     '  - Call it AFTER the file is fully written/closed by the producing tool.',
     'AFTER the call:',
-    '  - The tool returns `[{ fileUrl, filename }, ...]`. The frontend automatically renders these as preview / download cards; you do NOT need to paste raw URLs in your reply.',
+    '  - The tool returns `[{ fileUrl, filename }, ...]`. The frontend automatically renders these as preview / download cards.',
+    '  - NEVER paste, quote or rewrite any `fileUrl` into your reply text, including inside markdown links, code fences or quotes — the signed URL is very long (~200 chars) and copying it character-by-character is error-prone: a single wrong character breaks the link. Files are referenced by their `filename` only, and the frontend renders the clickable download link and file card for you.',
     '  - Briefly mention the file by name (and what it contains) in natural language so the user knows what to look for.',
     'IMPORTANT:',
+    '  - `fileUrl` values are returned for the frontend to use as links/cards; never repeat them verbatim in your answer, never build your own markdown links pointing at `/api/system/file/` URLs — always refer to files by `filename`.',
     '  - URLs are signed and expire after 1 day; regenerate them if the user comes back later.',
     '  - Never expose internal sandbox absolute paths to the user — only filenames.',
     '</file_delivery>'

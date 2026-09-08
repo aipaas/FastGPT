@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { mdTextFormat, CodeClassNameEnum, linkifyFileMentions } from '@/components/Markdown/utils';
+import {
+  mdTextFormat,
+  CodeClassNameEnum,
+  linkifyFileMentions,
+  decodeObjectKeyFromJwt,
+  repairSandboxFileUrls
+} from '@/components/Markdown/utils';
 
 describe('Markdown utils', () => {
   describe('mdTextFormat', () => {
@@ -161,6 +167,177 @@ describe('Markdown utils', () => {
       const input = '版本 foo.md.txt 更新了 foo.md';
       const expected = '版本 foo.md.txt 更新了 [foo.md](<https://x.com/foo.md>)';
       expect(linkifyFileMentions(input, map({ 'foo.md': 'https://x.com/foo.md' }))).toBe(expected);
+    });
+  });
+
+  describe('decodeObjectKeyFromJwt', () => {
+    const b64url = (s: string) => Buffer.from(s, 'utf-8').toString('base64url');
+    const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const objectKey = 'chat/appId/userId/chatId/周报[2026]_AbCdEf.pdf';
+    const payload = b64url(JSON.stringify({ objectKey }));
+    const signature = b64url('0123456789abcdef0123456789abcdef');
+
+    it('should decode objectKey from a valid token with CJK filename', () => {
+      expect(decodeObjectKeyFromJwt(`${header}.${payload}.${signature}`)).toBe(objectKey);
+    });
+
+    it('should return undefined for garbage / missing segments', () => {
+      expect(decodeObjectKeyFromJwt('not-a-jwt')).toBeUndefined();
+      expect(decodeObjectKeyFromJwt('a.b')).toBeUndefined();
+      expect(decodeObjectKeyFromJwt(`${header}.`)).toBeUndefined();
+    });
+
+    it('should return undefined when payload segment contains invalid chars', () => {
+      const badPayload = `${payload.slice(0, 4)}中文${payload.slice(4)}`;
+      expect(decodeObjectKeyFromJwt(`${header}.${badPayload}.${signature}`)).toBeUndefined();
+      expect(decodeObjectKeyFromJwt(`${header}.abc*def.${signature}`)).toBeUndefined();
+    });
+
+    it('should return undefined when payload is not a valid objectKey token', () => {
+      const noKey = b64url(JSON.stringify({ foo: 'bar' }));
+      const emptyKey = b64url(JSON.stringify({ objectKey: '' }));
+      const wrongType = b64url(JSON.stringify({ objectKey, type: 'download' }));
+      expect(decodeObjectKeyFromJwt(`${header}.${noKey}.${signature}`)).toBeUndefined();
+      expect(decodeObjectKeyFromJwt(`${header}.${emptyKey}.${signature}`)).toBeUndefined();
+      expect(decodeObjectKeyFromJwt(`${header}.${wrongType}.${signature}`)).toBeUndefined();
+    });
+
+    it('should decode payload when token is truncated to 2 segments (no signature)', () => {
+      expect(decodeObjectKeyFromJwt(`${header}.${payload}`)).toBe(objectKey);
+    });
+  });
+
+  describe('repairSandboxFileUrls', () => {
+    const b64url = (s: string) => Buffer.from(s, 'utf-8').toString('base64url');
+    const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const signature = b64url('0123456789abcdef0123456789abcdef');
+    const ENDPOINT = 'https://example.com/api/system/file/';
+    // 展示名 ≠ objectKey 尾段:map key 为 周报(2026).pdf,objectKey 尾段为 S3 改写后的 周报[2026]_AbCdEf.pdf
+    const objectKey = 'chat/appId/userId/chatId/周报[2026]_AbCdEf.pdf';
+    const authorityUrl = `${ENDPOINT}${header}.${b64url(JSON.stringify({ objectKey }))}.${signature}`;
+    const map = () => new Map([['周报(2026).pdf', authorityUrl]]);
+
+    const buildBrokenUrl = ({
+      corruptHeader = false,
+      corruptSignature = false,
+      brokenPayload
+    }: {
+      corruptHeader?: boolean;
+      corruptSignature?: boolean;
+      brokenPayload?: string;
+    } = {}) => {
+      let h = header;
+      let s = signature;
+      if (corruptHeader) {
+        h = `${h.slice(0, 6)}${h[6] === 'Z' ? 'Y' : 'Z'}${h.slice(7)}`;
+      }
+      if (corruptSignature) {
+        s = `${s.slice(0, 5)}${s[5] === 'Z' ? 'Y' : 'Z'}${s.slice(6)}`;
+      }
+      const payload = brokenPayload ?? b64url(JSON.stringify({ objectKey }));
+      return `${ENDPOINT}${h}.${payload}.${s}`;
+    };
+
+    it('should leave an authoritative URL untouched (idempotent short-circuit)', () => {
+      const text = `文件在这里:${authorityUrl} 请查收`;
+      expect(repairSandboxFileUrls(text, map())).toBe(text);
+    });
+
+    it('should repair URL whose header has 1 char corrupted (reported case)', () => {
+      const broken = buildBrokenUrl({ corruptHeader: true });
+      const text = `下载链接:${broken}`;
+      expect(repairSandboxFileUrls(text, map())).toBe(`下载链接:${authorityUrl}`);
+    });
+
+    it('should repair URL whose signature has 1 char corrupted', () => {
+      const broken = buildBrokenUrl({ corruptSignature: true });
+      const text = `下载链接:${broken}`;
+      expect(repairSandboxFileUrls(text, map())).toBe(`下载链接:${authorityUrl}`);
+    });
+
+    it('should repair URL followed by Chinese punctuation / glued tail', () => {
+      const broken = buildBrokenUrl({ corruptSignature: true });
+      // 中文标点(URL 字符集天然排除)与粘连英文句号
+      expect(repairSandboxFileUrls(`文件:${broken}。`, map())).toBe(`文件:${authorityUrl}。`);
+      expect(repairSandboxFileUrls(`文件:${broken}.`, map())).toBe(`文件:${authorityUrl}.`);
+      expect(repairSandboxFileUrls(`文件:${broken}.请下载`, map())).toBe(
+        `文件:${authorityUrl}.请下载`
+      );
+      // 中文直接粘连(无空格无标点):截断于首个非 base64url 字符,正文保留
+      expect(repairSandboxFileUrls(`文件:${broken}请查收`, map())).toBe(
+        `文件:${authorityUrl}请查收`
+      );
+    });
+
+    it('should repair multiple broken URLs and be idempotent', () => {
+      const brokenA = buildBrokenUrl({ corruptHeader: true });
+      const brokenB = buildBrokenUrl({ corruptSignature: true });
+      const text = `链接A:${brokenA}\n链接B:${brokenB}`;
+      const once = repairSandboxFileUrls(text, map());
+      expect(once).toBe(`链接A:${authorityUrl}\n链接B:${authorityUrl}`);
+      expect(repairSandboxFileUrls(once, map())).toBe(once);
+    });
+
+    it('should repair payload with ≤2 char corruption, keep longer corruption as-is', () => {
+      const dist1Key = objectKey.replace('Ef.pdf', 'Ed.pdf'); // 1 字符
+      const dist2Key = objectKey.replace('Ef.pdf', 'Dd.pdf'); // 2 字符
+      const dist3Key = objectKey.replace('AbCd', 'zyxw'); // 4 字符
+      const url1 = `${ENDPOINT}${header}.${b64url(JSON.stringify({ objectKey: dist1Key }))}.${signature}`;
+      const url2 = `${ENDPOINT}${header}.${b64url(JSON.stringify({ objectKey: dist2Key }))}.${signature}`;
+      const url3 = `${ENDPOINT}${header}.${b64url(JSON.stringify({ objectKey: dist3Key }))}.${signature}`;
+      expect(repairSandboxFileUrls(`文件:${url1}`, map())).toBe(`文件:${authorityUrl}`);
+      expect(repairSandboxFileUrls(`文件:${url2}`, map())).toBe(`文件:${authorityUrl}`);
+      // 距离超限 → 原样保留
+      expect(repairSandboxFileUrls(`文件:${url3}`, map())).toBe(`文件:${url3}`);
+    });
+
+    it('should repair href of markdown link and autolink while keeping label', () => {
+      const broken = buildBrokenUrl({ corruptSignature: true });
+      const labelBroken = buildBrokenUrl({ corruptSignature: true });
+      expect(repairSandboxFileUrls(`[下载](<${broken}>)`, map())).toBe(`[下载](<${authorityUrl}>)`);
+      expect(repairSandboxFileUrls(`见 <${broken}> 下载`, map())).toBe(`见 <${authorityUrl}> 下载`);
+      // payload 完全抄坏 + label 唯一命中 map key → 仅换 href
+      const garbled = `${ENDPOINT}${header}.xxxxxxxxxxxx.${signature}`;
+      expect(repairSandboxFileUrls(`[周报(2026).pdf](<${garbled}>)`, map())).toBe(
+        `[周报(2026).pdf](<${authorityUrl}>)`
+      );
+    });
+
+    it('should skip damaged URLs inside code fences and inline code', () => {
+      const broken = buildBrokenUrl({ corruptHeader: true });
+      const fence = '```\n' + broken + '\n```';
+      const inline = '`' + broken + '`';
+      expect(repairSandboxFileUrls(fence, map())).toBe(fence);
+      expect(repairSandboxFileUrls(inline, map())).toBe(inline);
+      expect(repairSandboxFileUrls(`text ${broken} ${inline} end`, map())).toBe(
+        `text ${authorityUrl} ${inline} end`
+      );
+    });
+
+    it('should return input unchanged when map or text is empty', () => {
+      const broken = buildBrokenUrl({ corruptHeader: true });
+      expect(repairSandboxFileUrls(broken)).toBe(broken);
+      expect(repairSandboxFileUrls(broken, new Map())).toBe(broken);
+      expect(repairSandboxFileUrls('', map())).toBe('');
+    });
+
+    it('should keep external file URLs untouched while repairing chat ones', () => {
+      const datasetUrl = `${ENDPOINT}${header}.${b64url(
+        JSON.stringify({ objectKey: 'dataset/xxx/parsed/周报.pdf' })
+      )}.${signature}`;
+      const otherUrl = 'https://other.com/api/system/file/abc';
+      const broken = buildBrokenUrl({ corruptHeader: true });
+      const text = `外部:${datasetUrl} ${otherUrl} 沙箱:${broken}`;
+      expect(repairSandboxFileUrls(text, map())).toBe(
+        `外部:${datasetUrl} ${otherUrl} 沙箱:${authorityUrl}`
+      );
+    });
+
+    it('should match by decoded objectKey rather than by filename', () => {
+      // map key 周报(2026).pdf 展示名 ≠ objectKey 尾段 周报[2026]_AbCdEf.pdf,仍按 objectKey 全串命中修复
+      const broken = buildBrokenUrl({ corruptHeader: true });
+      const text = `文件:${broken}`;
+      expect(repairSandboxFileUrls(text, map())).toBe(`文件:${authorityUrl}`);
     });
   });
 

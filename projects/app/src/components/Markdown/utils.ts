@@ -90,6 +90,175 @@ export const linkifyFileMentions = (text: string, fileLinkMap?: Map<string, stri
   return text;
 };
 
+/* ==================== 沙箱文件 URL 损坏修复(渲染层兜底) ==================== */
+/* LLM 把 sandbox_get_file_url 返回的长 fileUrl 抄进回复正文时可能错 1 字符,导致签名校验失败。
+   本条消息的工具输出(fileLinkMap)是权威来源:通过解码损坏 URL 的 payload(仅读 payload 段,免疫 header/signature 错字),
+   与权威 objectKey 全串比对后整体替换为权威 URL。 */
+
+const FILE_URL_MARKER = '/api/system/file/';
+
+const BASE64URL_CHARS = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * 解码 JWT 的 payload 段,返回 objectKey。不校验 header/signature 与签名(渲染层无密钥),
+ * 因此天然容忍 header/signature 转录错误;payload 段被抄坏或结构非法时返回 undefined(fail-closed)。
+ */
+export function decodeObjectKeyFromJwt(token: string): string | undefined {
+  const parts = token.split('.');
+  const payloadPart = parts[1];
+  if (!payloadPart || !BASE64URL_CHARS.test(payloadPart)) return undefined;
+
+  try {
+    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const payload = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+    const isValid = (val: unknown): val is { objectKey: string } =>
+      !!val &&
+      typeof val === 'object' &&
+      !Array.isArray(val) &&
+      typeof (val as { objectKey?: unknown }).objectKey === 'string' &&
+      (val as { objectKey: string }).objectKey.length > 0 &&
+      (val as { type?: unknown }).type === undefined;
+    if (isValid(payload)) {
+      return payload.objectKey;
+    }
+  } catch (error) {
+    return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * JWT 由 header.payload.signature 三段组成(仅 2 个内部 dot,每段只含 base64url 字符);
+ * 其后若粘连正文(英文句号/单词、中文、查询串等)无法在 URL 捕获中区分时,
+ * 以第 3 个 dot 或首个非 base64url 字符为 JWT 边界,剩余部分作为 tail 保留,避免替换时误删正文。
+ */
+const extractJwtTail = (raw: string): { jwt: string; tail: string } => {
+  let dotCount = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '.') {
+      dotCount++;
+      if (dotCount === 3) return { jwt: raw.slice(0, i), tail: raw.slice(i) };
+    } else if (!BASE64URL_CHARS.test(ch)) {
+      // 非 base64url 字符(中文、通配符等)视为 URL 结束后的粘连正文,从该处截断
+      return { jwt: raw.slice(0, i), tail: raw.slice(i) };
+    }
+  }
+  return { jwt: raw, tail: '' };
+};
+
+const levenshteinAtMost2 = (a: string, b: string): boolean => {
+  // 长度差 >2 时编辑距离必 >2
+  if (Math.abs(a.length - b.length) > 2) return false;
+  if (a === b) return true;
+  let prev: number[] = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length] <= 2;
+};
+
+type AuthorityFileUrl = { url: string; objectKey: string };
+
+/**
+ * 把正文中转录损坏的沙箱文件 URL(权威比对见下方阶梯)替换为 fileLinkMap 中的权威 URL。
+ * 只处理解码出的 objectKey 以 chat/ 开头的本类文件 URL;代码块/行内代码内不修;
+ * 无法与权威比对(解码失败且无文件名兜底等)一律原样保留。
+ */
+export const repairSandboxFileUrls = (text: string, fileLinkMap?: Map<string, string>): string => {
+  if (!text || !fileLinkMap || fileLinkMap.size === 0) return text;
+
+  const authorities: AuthorityFileUrl[] = [];
+  for (const url of fileLinkMap.values()) {
+    const markerIdx = url.lastIndexOf(FILE_URL_MARKER);
+    if (markerIdx === -1) continue;
+    const objectKey = decodeObjectKeyFromJwt(url.slice(markerIdx + FILE_URL_MARKER.length));
+    if (objectKey?.startsWith('chat/')) {
+      authorities.push({ url, objectKey });
+    }
+  }
+  if (authorities.length === 0) return text;
+
+  // 跳过代码块/行内代码,其余 URL 均扫描(不跳过 [...](url) 与 <url>,以便修复链接目标)
+  const scanRe = /(```[\s\S]*?```|`[^\n]*`)|https?:\/\/[^\s"'<>“‘”’，。！？；：、\[\]()]*/g;
+
+  const edits: { start: number; end: number; replacement: string }[] = [];
+  let match: RegExpExecArray | null;
+
+  while ((match = scanRe.exec(text)) !== null) {
+    const [full, codeRegion] = match;
+    if (codeRegion) continue; // 代码块/行内代码内不修
+
+    const url = full;
+    const start = match.index;
+    const captureEnd = match.index + full.length;
+    const markerIdx = url.lastIndexOf(FILE_URL_MARKER);
+    if (markerIdx === -1) continue; // 非 /api/system/file/ 形态 URL 不动
+    const raw = url.slice(markerIdx + FILE_URL_MARKER.length);
+    const { jwt } = extractJwtTail(raw);
+    const jwtEnd = start + markerIdx + FILE_URL_MARKER.length + jwt.length;
+    const decodedObjectKey = decodeObjectKeyFromJwt(jwt);
+
+    let edit: { start: number; end: number; replacement: string } | undefined;
+
+    // 阶梯1:URL 与权威 URL 逐字符相等 → 不动(幂等短路,也覆盖 linkify 已产出的权威链接)
+    const authorityEqual = authorities.find((a) => a.url === url);
+
+    if (!authorityEqual && decodedObjectKey) {
+      // 阶梯2:objectKey 全串相等 → 整体替换
+      const exact = authorities.find((a) => a.objectKey === decodedObjectKey);
+      if (exact) {
+        // 替换区间只到 JWT 结束,粘连的尾巴(英文句号/单词)留在区间外原样保留
+        edit = { start, end: jwtEnd, replacement: exact.url };
+      } else if (decodedObjectKey.startsWith('chat/')) {
+        // 阶梯3:payload 段少量错抄(编辑距离 ≤2)且唯一命中 → 替换
+        const candidates = authorities.filter((a) =>
+          levenshteinAtMost2(decodedObjectKey, a.objectKey)
+        );
+        if (candidates.length === 1) {
+          edit = { start, end: jwtEnd, replacement: candidates[0].url };
+        }
+      }
+    }
+
+    // 阶梯4:payload 整体抄坏(解码失败/结构非法)+ 位于 [...](label) markdown 链接内且 label 唯一命中 map key
+    // → 无法定位 JWT 边界,整体替换 URL 捕获区间(捕获以 ) / > / 空白 / 标点等为界)
+    if (!edit && !decodedObjectKey) {
+      const labelMatch = /\[([^\]\n]*)\]\s*\(\s*<?$/.exec(text.slice(0, start));
+      const label = labelMatch?.[1];
+      if (label && fileLinkMap.has(label)) {
+        edit = { start, end: captureEnd, replacement: fileLinkMap.get(label)! };
+      }
+    }
+
+    // 替换内容与原文一致时跳过(幂等短路,保持原字符串引用)
+    if (edit && text.slice(edit.start, edit.end) !== edit.replacement) {
+      edits.push(edit);
+    }
+  }
+
+  if (edits.length === 0) return text;
+
+  let result = '';
+  let cursor = 0;
+  for (const edit of edits) {
+    result += text.slice(cursor, edit.start);
+    result += edit.replacement;
+    cursor = edit.end;
+  }
+  return result + text.slice(cursor);
+};
+
 /**
  * 将 Markdown 图片语法转换为 HTML img 标签
  * 修复图片在 HTML 块（如 <table>、<div>）内无法渲染的问题：
