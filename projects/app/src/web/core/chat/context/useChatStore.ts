@@ -17,6 +17,15 @@ type State = {
   chatId: string;
   setChatId: (e?: string) => any;
 
+  shareChatScope: string;
+  lastShareChatIds: Record<string, string>;
+  initShareChat: (params: {
+    appId: string;
+    shareId: string;
+    outLinkUid: string;
+    scope: string;
+  }) => void;
+
   lastPane: ChatSidebarPaneEnum;
   setLastPane: (e: ChatSidebarPaneEnum) => any;
 
@@ -24,9 +33,9 @@ type State = {
   setOutLinkAuthData: (e: OutLinkChatAuthProps) => any;
 };
 
-const createCustomStorage = () => {
-  const sessionKeys = ['source', 'chatId', 'appId'];
+const sessionKeys = ['source', 'chatId', 'appId', 'shareChatScope'];
 
+const createCustomStorage = () => {
   return {
     getItem: (name: string) => {
       const sessionData = JSON.parse(sessionStorage.getItem(name) || '{}');
@@ -56,6 +65,16 @@ const createCustomStorage = () => {
         sessionStorage.setItem(name, JSON.stringify({ state: sessionData, version: 0 }));
       }
       if (Object.keys(localData).length > 0) {
+        if (localData.lastShareChatIds) {
+          const previousData = JSON.parse(localStorage.getItem(name) || '{}');
+          const lastShareChatIds = localData.lastShareChatIds as Record<string, string>;
+          const scope = sessionData.shareChatScope as string;
+          localData.lastShareChatIds = {
+            ...lastShareChatIds,
+            ...previousData.state?.lastShareChatIds,
+            ...(scope && lastShareChatIds[scope] ? { [scope]: lastShareChatIds[scope] } : {})
+          };
+        }
         localStorage.setItem(name, JSON.stringify({ state: localData, version: 0 }));
       }
     },
@@ -90,6 +109,9 @@ export const useChatStore = create<State>()(
             }
 
             state.source = e;
+            if (e !== 'share') {
+              state.shareChatScope = '';
+            }
           });
         },
         appId: '',
@@ -108,6 +130,30 @@ export const useChatStore = create<State>()(
           set((state) => {
             state.chatId = id;
             state.lastChatId = `${state.source}-${id}`;
+            if (state.source === 'share' && state.shareChatScope) {
+              state.lastShareChatIds[state.shareChatScope] = id;
+            }
+          });
+        },
+        shareChatScope: '',
+        lastShareChatIds: {},
+        initShareChat({ appId, shareId, outLinkUid, scope }) {
+          if (!appId || !shareId || !outLinkUid || !scope) return;
+
+          set((state) => {
+            const chatId =
+              state.source === 'share' && state.shareChatScope === scope && state.chatId
+                ? state.chatId
+                : state.lastShareChatIds[scope] || getNanoid(24);
+
+            state.source = 'share';
+            state.appId = appId;
+            state.lastChatAppId = appId;
+            state.shareChatScope = scope;
+            state.chatId = chatId;
+            state.lastChatId = `share-${chatId}`;
+            state.lastShareChatIds[scope] = chatId;
+            state.outLinkAuthData = { shareId, outLinkUid };
           });
         },
         lastChatAppId: '',
@@ -136,6 +182,8 @@ export const useChatStore = create<State>()(
           source: state.source,
           chatId: state.chatId,
           appId: state.appId,
+          shareChatScope: state.shareChatScope,
+          lastShareChatIds: state.lastShareChatIds,
           lastChatId: state.lastChatId,
           lastChatAppId: state.lastChatAppId,
           lastPane: state.lastPane
@@ -154,11 +202,21 @@ const createStorageListener = (store: any) => {
         const currentState = store.getState();
 
         // 只同步 localStorage 中的数据（非 session 数据）
-        const sessionKeys = ['source', 'chatId', 'appId'];
         const updatedState: Partial<State> = {};
         let hasChanges = false;
 
         Object.entries(newData.state || {}).forEach(([key, value]) => {
+          if (key === 'lastShareChatIds') {
+            const merged = {
+              ...currentState.lastShareChatIds,
+              ...(value as Record<string, string>)
+            };
+            if (JSON.stringify(merged) !== JSON.stringify(currentState.lastShareChatIds)) {
+              updatedState.lastShareChatIds = merged;
+              hasChanges = true;
+            }
+            return;
+          }
           if (!sessionKeys.includes(key) && currentState[key] !== value) {
             (updatedState as any)[key] = value;
             hasChanges = true;

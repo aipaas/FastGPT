@@ -1,8 +1,9 @@
 import { create, devtools, persist, immer } from '@fastgpt/web/common/zustand';
+import { getNanoid } from '@fastgpt/global/common/string/tools';
 
 type State = {
   localUId?: string;
-  setLocalUId: (localUId: string) => void;
+  initLocalUId: () => void;
   loaded: boolean;
 };
 
@@ -11,8 +12,9 @@ export const useShareChatStore = create<State>()(
     persist(
       immer((set, get) => ({
         localUId: undefined,
-        setLocalUId(localUId: string) {
-          set({ localUId });
+        initLocalUId() {
+          if (!get().loaded || get().localUId?.startsWith('shareChat-')) return;
+          set({ localUId: `shareChat-${Date.now()}-${getNanoid(24)}` });
         },
         loaded: false
       })),

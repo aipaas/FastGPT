@@ -33,6 +33,8 @@ describe('useChatStore', () => {
       lastChatAppId: '',
       lastChatId: '',
       chatId: '',
+      shareChatScope: '',
+      lastShareChatIds: {},
       lastPane: undefined,
       outLinkAuthData: {}
     });

@@ -60,9 +60,14 @@ export async function getRunningUserInfoByTmbId(tmbId: string) {
 
     if (!tmb) return Promise.reject(TeamErrEnum.notUser);
 
+    // admin「删除用户」(deleteUser) 会硬删 MongoUser 但保留 team_members 记录，
+    // 此时 populate 的 user 为 null。若直接读取 user.username 会抛
+    // Cannot read properties of null，导致聊天/调试/评估等运行链路崩溃。
+    if (!tmb.user) return Promise.reject(TeamErrEnum.notUser);
+
     return {
       username: tmb.user.username,
-      teamName: tmb.team.name,
+      teamName: tmb.team?.name ?? '',
       memberName: tmb.name,
       contact: tmb.user.contact || '',
       teamId: tmb.teamId,
@@ -88,6 +93,9 @@ export async function getUserChatInfo(tmbId: string) {
     .lean();
 
   if (!tmb) return Promise.reject(TeamErrEnum.notUser);
+
+  // 同 getRunningUserInfoByTmbId：user 被硬删时 populate 为 null，需空值保护
+  if (!tmb.user) return Promise.reject(TeamErrEnum.notUser);
 
   return {
     timezone: tmb.user.timezone,
