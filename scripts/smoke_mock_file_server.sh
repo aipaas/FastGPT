@@ -156,8 +156,11 @@ check "未知 parentId → 空数组" "[]" "$(curl -s -X POST "$BASE/v1/file/lis
 echo "decoy-outside-root" > "$DATA_DIR_WIN/sentinel-outside.txt"
 check "路径穿越不泄漏根外文件" "True" \
   "$(curl -s --path-as-is -o /dev/null -w '%{http_code}' "$BASE/api/v1/raw/../sentinel-outside.txt" -H "$AUTH" | grep -qE '^(403|404)$' && echo True || echo False)"
-check "搜索过滤 test" "True" \
-  "$(curl -s -X POST "$BASE/v1/file/list" -H "$AUTH" -H 'Content-Type: application/json' -d '{"searchKey":"test"}' | jq_get "all('test' in x['name'].lower() for x in d['data'])")"
+# 断言精确集合，而不是 all('test' in name)：all 对空序列恒为真，于是「搜索返回空集」和
+# 「把子串匹配误写成相等匹配」两种改法都能拿到 23/23 全绿（实测均如此）。精确集合同时钉住
+# 设计文档 ET-009 的两条语义：仅返回名称含 test 的条目、不区分大小写。
+check "搜索过滤 test" "['test-file-permission']" \
+  "$(curl -s -X POST "$BASE/v1/file/list" -H "$AUTH" -H 'Content-Type: application/json' -d '{"searchKey":"test"}' | jq_get "sorted(x['name'] for x in d['data'])")"
 
 echo "留痕与内省"
 check "留痕有记录" "True" "$(curl -s "$BASE/log" | jq_get "len(d['entries'])>0")"
