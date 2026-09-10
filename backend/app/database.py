@@ -141,6 +141,27 @@ def init_db():
     except Exception:
         pass
 
+    # 迁移 mock_files：(host, port) 唯一（表由 create_all 自动建，模型自带唯一约束；此处幂等兜底）
+    try:
+        mf_cols = [c["name"] for c in insp.get_columns("mock_files")]
+        with engine.connect() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_mock_files_host_port "
+                "ON mock_files(host, port)"
+            ))
+            # 旧表补列兜底（新增字段时同步在此追加）
+            if "auth_token" not in mf_cols:
+                conn.execute(text("ALTER TABLE mock_files ADD COLUMN auth_token TEXT DEFAULT 'test123'"))
+            if "base_path" not in mf_cols:
+                conn.execute(text("ALTER TABLE mock_files ADD COLUMN base_path TEXT DEFAULT ''"))
+            if "preview_url_base" not in mf_cols:
+                conn.execute(text(
+                    "ALTER TABLE mock_files ADD COLUMN preview_url_base TEXT DEFAULT 'http://10.57.1.91:9998'"
+                ))
+            conn.commit()
+    except Exception:
+        pass
+
     seed_users()
 
 
