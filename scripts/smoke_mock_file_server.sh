@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 # Mock 文件库 Server 契约冒烟：起服务 → 打全部端点 → 断言 → 停服务。
-# 用法: bash scripts/smoke_mock_file_server.sh [PORT]   （默认 19097）
+# 用法: bash scripts/smoke_mock_file_server.sh [PORT]   （省略 PORT 时自动取一个空闲端口）
 set -uo pipefail
 
-PORT="${1:-19097}"
-TOKEN="test123"
+# 默认取空闲端口而不写死：写死端口是「孤儿实例冒充本次服务」的主因——任何一次异常退出
+# 留下的孤儿都会长期占着那个端口。显式传 PORT 仍以其为准（便于复现某个端口上的行为）。
+PORT="${1:-$(python -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1]);s.close()")}"
+# 每次运行一个唯一 token：就绪判定靠它证明「应答者确实是本次拉起的进程」。
+# 详见下方 /config 身份校验处的说明——单靠 kill -0 证明不了这一点。
+TOKEN="test123-$$-${RANDOM}"
 BASE="http://127.0.0.1:${PORT}"
 AUTH="Authorization: Bearer ${TOKEN}"
 # 公司代理环境下 curl 会把 127.0.0.1 也送去代理，导致 23 项全部无端失败
 export no_proxy="127.0.0.1,localhost" NO_PROXY="127.0.0.1,localhost"
+# 探活类 curl 必须带超时：被探测方可能是「accept 了但永不回应」的进程
+# （裸 TCP listener 就是这样），没有超时会让整个脚本永远挂住。
+PROBE_CURL="curl -sf --connect-timeout 2 --max-time 3"
 # 临时目录必须取 Windows 形式再交给 python：Git Bash 的 `mktemp -d` 给出 /tmp/tmp.XXXX，
 # 而 bash 的 /tmp 是 C:/Users/<u>/AppData/Local/Temp、Windows python 的 /tmp 是 D:\tmp ——
 # 两边指向不同物理目录，脚本会「断言全绿」却在 D:\tmp 下每次运行泄漏一棵 125 文件的目录树
@@ -39,11 +46,11 @@ check() { # check <名称> <期望> <实际>
 }
 
 echo "启动 Mock 文件库 Server @ ${BASE} ..."
-# 端口预检：本脚本端口是固定的，任何一次异常退出（SIGKILL、关终端、中断的 CI/agent 会话）
-# 都可能留下孤儿实例。不预检的话，下面 23 项会全部打在孤儿身上并报「全绿」，而本次拉起的
-# 进程其实早已因端口占用退出——即用别人的进程换来一次假的 PASS。
-curl -sf "$BASE/health" >/dev/null 2>&1 && {
-  echo "❌ ${BASE} 已有服务在应答（端口被占），本次冒烟结果不可信；请先释放该端口或换 PORT"; exit 1; }
+# 端口预检：显式指定端口时，该端口上可能还留着上次异常退出（SIGKILL、关终端、中断的会话）
+# 留下的孤儿。不预检的话，下面 23 项会全部打在孤儿身上并报「全绿」，而本次拉起的进程其实
+# 早已因端口占用退出——即用别人的进程换来一次假的 PASS。
+$PROBE_CURL "$BASE/health" >/dev/null 2>&1 && {
+  echo "❌ ${BASE} 已有服务在应答（端口被占），本次冒烟结果不可信；请先释放该端口或省略 PORT"; exit 1; }
 
 python "$ROOT/backend/tools/mock_file_server.py" \
   --host 127.0.0.1 --port "$PORT" --auth-token "$TOKEN" \
@@ -51,17 +58,29 @@ python "$ROOT/backend/tools/mock_file_server.py" \
   --data-dir "$DATA_DIR_WIN/files" > "$DATA_DIR/server.log" 2>&1 &
 SRV_PID=$!
 
+# 就绪 = 身份校验，而不是计时侥幸。
+# 只看「端口上有人应答 /health」无法区分本次拉起的进程与抢占同端口者：实测首次应答到达时
+# 我们的进程可能尚未走到 bind，稍后才死于 10048，而那一刻 kill -0 仍返回成功——于是 23 项
+# 全部打在别人身上却报全绿。/config 无鉴权且回显 auth_token（见设计文档），
+# 故用本次运行唯一的 token 证明应答者身份：身份不对就永远不算就绪。
+probe_auth_token() {
+  $PROBE_CURL "$BASE/config" 2>/dev/null \
+    | python -c "import sys,json;print(json.load(sys.stdin).get('auth_token',''))" 2>/dev/null
+}
+
+# 用墙钟而不是迭代次数限定等待：探活被 --max-time 3 封顶，若被探测方「accept 了却不回应」
+# （裸 TCP listener 便是如此），30 次迭代会拖到约 100s，长于下面报错文案声称的 12s。
 READY=0
-for _ in $(seq 1 30); do
-  curl -sf "$BASE/health" >/dev/null 2>&1 && { READY=1; break; }
+DEADLINE=$((SECONDS + 12))
+while [ "$SECONDS" -lt "$DEADLINE" ]; do
+  [ "$(probe_auth_token)" = "$TOKEN" ] && { READY=1; break; }
   sleep 0.4
 done
 # 就绪失败必须在此处显式报错：否则下面 23 项会各报一次「期望 X 实际 []」，
 # 把真正的根因（启动失败/端口被占）埋进噪声里；而 server.log 会被 cleanup 删掉。
-# kill -0 一起判：预检到起服务之间仍有 TOCTOU 窗口，若端口在该窗口被他人抢占，
-# 应答 /health 的是别人、READY 仍会为 1，但我们的进程已因 bind 失败退出。
+# kill -0 作为补充：本次进程已退出则无论 READY 如何都不可信。
 if [ "$READY" -ne 1 ] || ! kill -0 "$SRV_PID" 2>/dev/null; then
-  echo "❌ 服务未在 12s 内就绪（启动失败或端口被占），服务端日志："
+  echo "❌ 服务未在 12s 内就绪（启动失败，或端口被他人抢占），服务端日志："
   cat "$DATA_DIR/server.log"
   exit 1
 fi
@@ -146,5 +165,12 @@ check "留痕含 401 条目" "True" "$(curl -s "$BASE/log" | jq_get "any(str(e['
 check "/config 文件数" "125" "$(curl -s "$BASE/config" | jq_get "d['file_count']")"
 
 echo
+# 收尾再确认一次身份与存活：断言期间本次进程若已退出，PASS 同样不可信——那只能说明
+# 中途有别的进程在应答（就绪判断只覆盖了启动那一刻）。
+if ! kill -0 "$SRV_PID" 2>/dev/null; then
+  echo "❌ 冒烟期间本次服务进程已退出，结果不可信，服务端日志："
+  cat "$DATA_DIR/server.log"
+  exit 1
+fi
 echo "════ 通过 $PASS 项，失败 $FAIL 项 ════"
 [ "$FAIL" -eq 0 ] || { echo "服务端日志尾部："; tail -20 "$DATA_DIR/server.log"; exit 1; }
