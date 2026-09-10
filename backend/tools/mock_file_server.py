@@ -35,6 +35,7 @@ import argparse
 import hashlib
 import json
 import os
+import random
 import secrets
 import shutil
 import threading
@@ -177,15 +178,21 @@ _all_paths_cache: Optional[list[str]] = None
 
 
 def _all_paths() -> list[str]:
-    """数据根下全部相对路径（含顶级目录）。带缓存，供 id 反查。"""
+    """数据根下全部相对路径（含顶级目录）。带缓存，供 id 反查。
+
+    一律用 POSIX 分隔符（as_posix）：id 与 FILE_PERMISSIONS 的键都写死为 '/'，
+    若跟随平台分隔符，Windows 上文件级权限查表会全部落空并静默降级为目录级。
+    """
     global _all_paths_cache
     if _all_paths_cache is None:
         paths: list[str] = []
         for item in _DATA_ROOT.rglob("*"):
             if item.is_file() or item.is_dir():
-                paths.append(str(item.relative_to(_DATA_ROOT)))
+                paths.append(item.relative_to(_DATA_ROOT).as_posix())
+        # rglob 已含顶级目录；这里只兜底「树尚未生成」的空目录场景，故去重
         for d in DIRS:
-            paths.append(d)
+            if d not in paths:
+                paths.append(d)
         _all_paths_cache = paths
     return _all_paths_cache
 
@@ -207,8 +214,11 @@ def resolve_path(rel: str) -> Path:
     """安全拼接路径，防止目录穿越。越过数据根一律 403。"""
     if rel in ("", "/", "."):
         return _DATA_ROOT
+    root = _DATA_ROOT.resolve()
     full = (_DATA_ROOT / Path(rel)).resolve()
-    if not str(full).startswith(str(_DATA_ROOT.resolve())):
+    # 必须用路径包含判断，不能用字符串前缀：后者可被「同级同前缀」目录绕过，
+    # 例如 root=/x/files 时 /x/files_evil/secret.txt 的字符串前缀同样成立。
+    if not full.is_relative_to(root):
         raise HTTPException(status_code=403, detail="Forbidden")
     return full
 
@@ -218,10 +228,11 @@ def count_files(root: Path) -> int:
 
 
 def _write_file(fpath: Path) -> None:
-    """用确定性内容写入文件（同路径 → 同内容、同 mtime，便于反复重启核对）。"""
+    """写入演示文件：文件「大小」与 mtime 由路径 md5 播种，跨重启复现；
+    正文用随机 hex 拼体积（每次重建不同——无消费方比对内容，仅供 FastGPT 解析）。"""
     fpath.parent.mkdir(parents=True, exist_ok=True)
     seed = int(hashlib.md5(str(fpath).encode()).hexdigest()[:8], 16)
-    rng = __import__("random").Random(seed)
+    rng = random.Random(seed)
     size = rng.randint(512, 4096)
     ext = fpath.suffix.lower()
 
@@ -247,8 +258,9 @@ def _write_file(fpath: Path) -> None:
         content = secrets.token_bytes(size)
 
     fpath.write_bytes(content)
-    # 确定性时间戳（约 2023-11 之后），使 createTime/updateTime 可复现
-    mtime = seed % 1_700_000_000 + 1_700_000_000
+    # mtime 由 seed 派生，落在约 2023-11 起的一年内，使 updateTime 看起来合理且可复现。
+    # 注意 createTime 用 st_ctime，Linux 上受 os.utime 影响、Windows 上是重建时刻，故不可复现。
+    mtime = 1_700_000_000 + seed % 100_000_000
     os.utime(fpath, (mtime, mtime))
 
 
@@ -270,7 +282,7 @@ def _create_files(base: Path, spec: dict) -> None:
 
 
 def build_demo_tree() -> None:
-    """清空并重建演示文件树（每次启动重建，保证内容确定可复现）。"""
+    """清空并重建演示文件树（每次启动重建：目录结构、文件数与文件大小/mtime 确定，正文随机）。"""
     root = _DATA_ROOT
     if root.exists():
         shutil.rmtree(root)
@@ -313,10 +325,11 @@ def _get_permissions_for(rel: str) -> list[dict]:
 
 def _file_to_item(fpath: Path, username: str) -> dict:
     """文件/目录 → FastGPT APIFileItem。"""
-    rel = str(fpath.relative_to(_DATA_ROOT))
+    # rel / parent_rel 统一 POSIX 分隔符，与 _all_paths() 的 id 口径一致（同 _all_paths 注释）
+    rel = fpath.relative_to(_DATA_ROOT).as_posix()
     stat = fpath.stat()
     is_dir = fpath.is_dir()
-    parent_rel = str(Path(rel).parent)
+    parent_rel = Path(rel).parent.as_posix()
     return {
         "id": path_to_id(rel),
         "parentId": (path_to_id(parent_rel)
