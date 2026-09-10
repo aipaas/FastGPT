@@ -2,7 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**0.3.0.1**（2026-09-05，补丁：Mock P2T 对齐真实 MinerU）
+当前版本：**0.3.1.0**（2026-09-10，新增：Mock 文件库 Server）
 
 ## 功能特性
 
@@ -14,6 +14,8 @@ AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金�
 - **IP 探活**：部署前验证目标主机可达性
 - **定时自动更新**：配置定时任务，每天自动查询 Bello 获取最新构建包并更新指定 FastGPT 环境
 - **Mock 模型管理**：一键启动/停止 OpenAI 兼容本地 Mock Server，供 FastGPT 脱离真实模型测试（`backend/tools/mock_llm_server.py`，管理详见 [Mock 模型模块重构方案](changelogs/202609/20260905-Mock模型模块重构方案.md)）
+- **Mock 工具管理**：一键启动/停止 Mock 工具服务，供 FastGPT 脱离真实 HTTP/MCP 工具验证调用链路
+- **Mock 文件库管理**：一键启动/停止实现 FastGPT「API 知识库（自定义 API）」契约的本地 Mock 服务，供 FastGPT 脱离真实文件服务器验证目录拉取、内容获取与权限同步（`backend/tools/mock_file_server.py`，设计见 [Mock 文件库 Server 设计](changelogs/202609/20260910-Mock文件库Server设计.md)）
 
 ## 技术栈
 
