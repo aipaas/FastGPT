@@ -65,10 +65,18 @@ TABLE_CONFIG = {
                    "enable_mcp", "enable_http", "enable_https", "mcp_auth", "creator"],
         "owner_field": "creator",
     },
+    "mock_files": {
+        "model": m.MockFile,
+        "create_schema": s.MockFileCreate,
+        "response_schema": s.MockFileResponse,
+        "fields": ["name", "host", "port", "description", "keep_running",
+                   "auth_token", "base_path", "preview_url_base", "creator"],
+        "owner_field": "creator",
+    },
 }
 
-# 参与 (host, port) 唯一防重的 Mock 表（两种 mock 分表各自唯一，不跨表）
-_MOCK_HOSTPORT_TABLES = {"mock_models", "mock_tools"}
+# 参与 (host, port) 唯一防重的 Mock 表（三种 mock 分表各自唯一，不跨表）
+_MOCK_HOSTPORT_TABLES = {"mock_models", "mock_tools", "mock_files"}
 
 
 def _validate_mock_flags(table_name: str, data: dict) -> None:
