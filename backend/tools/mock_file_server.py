@@ -341,3 +341,141 @@ def _file_to_item(fpath: Path, username: str) -> dict:
         "hasChild": is_dir and any(fpath.iterdir()),
         "permissions": _get_permissions_for(rel),
     }
+
+
+# ══════════════════════════════════════════════════════════════════════
+# FastAPI 应用
+# ══════════════════════════════════════════════════════════════════════
+
+
+class ListFilesBody(BaseModel):
+    searchKey: Optional[str] = None
+    parentId: Optional[str] = None
+
+
+def create_app(data_dir: str,
+               auth_token: str,
+               base_path: str = "",
+               preview_url_base: str = "http://10.57.1.91:9998") -> FastAPI:
+    """构建应用。全局状态在此注入，故 uvicorn 必须传 app 对象而非字符串引用
+    （规避「__main__ 与模块名两份全局态」问题，同 mock_tool_server.py）。"""
+    global _DATA_ROOT, _AUTH_TOKEN, _BASE_PATH, _PREVIEW_URL_BASE
+    _DATA_ROOT = Path(data_dir).resolve()
+    _AUTH_TOKEN = auth_token
+    _BASE_PATH = base_path
+    _PREVIEW_URL_BASE = preview_url_base
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        build_demo_tree()
+        yield
+
+    app = FastAPI(title=_SERVICE, version=_VERSION, lifespan=lifespan)
+
+    # ── 就绪/兼容健康检查（不走鉴权，mock_manager 与运维用） ──
+    @app.get("/health")
+    async def health():
+        return {"status": "ok", "service": _SERVICE, "base_path": _BASE_PATH}
+
+    @app.get("/api/health")
+    async def api_health():
+        return {"status": "ok", "file_count": count_files(_DATA_ROOT)}
+
+    # ══ POST /v1/file/list —— 列出目录内容 ══
+    @app.post("/v1/file/list")
+    def api_list_files(body: ListFilesBody, request: Request):
+        get_username(request)
+        parent_id = body.parentId
+
+        # 首屏：不传 parentId，或传的正是 basePath → 看数据根
+        if not parent_id or parent_id == _BASE_PATH:
+            target_dir = _DATA_ROOT
+        else:
+            rel = id_to_rel(parent_id)
+            if not rel:
+                return {"success": True, "message": "ok", "data": []}
+            target_dir = resolve_path(rel)
+            if not target_dir.exists() or not target_dir.is_dir():
+                return {"success": True, "message": "ok", "data": []}
+
+        items = []
+        for entry in sorted(target_dir.iterdir(),
+                            key=lambda e: (not e.is_dir(), e.name.lower())):
+            rel = entry.relative_to(_DATA_ROOT).as_posix()
+            top = Path(rel).parts[0]
+            # 调用方无该顶级目录权限 → 不列出
+            if PERM_MATRIX.get(AUTH_USER, {}).get(top, 0) == 0:
+                continue
+            if body.searchKey and body.searchKey.lower() not in entry.name.lower():
+                continue
+            items.append(_file_to_item(entry, AUTH_USER))
+
+        return {"success": True, "message": "ok", "data": items}
+
+    # ══ GET /v1/file/detail —— 文件/文件夹详情 ══
+    @app.get("/v1/file/detail")
+    def api_file_detail(request: Request, id: str = Query(...)):
+        get_username(request)
+        rel = id_to_rel(id)
+        if not rel:
+            return {"success": False, "message": "File not found", "data": None}
+        fpath = resolve_path(rel)
+        if not fpath.exists():
+            return {"success": False, "message": "File not found", "data": None}
+        item = _file_to_item(fpath, AUTH_USER)
+        item["rawId"] = item["id"]
+        return {"success": True, "message": "ok", "data": item}
+
+    # ══ GET /v1/file/content —— 文件内容（或 previewUrl） ══
+    @app.get("/v1/file/content")
+    def api_file_content(request: Request, id: str = Query(...)):
+        get_username(request)
+        rel = id_to_rel(id)
+        if not rel:
+            return {"success": False, "message": "File not found", "data": None}
+        fpath = resolve_path(rel)
+        if not fpath.exists() or not fpath.is_file():
+            return {"success": False, "message": "File not found", "data": None}
+
+        # previewURL 目录：不返回文本，返回外部 previewUrl
+        if Path(rel).parts[0] == "previewURL":
+            return {"success": True, "message": "ok",
+                    "data": {"title": fpath.name, "previewUrl": preview_url_for(fpath.name)}}
+
+        try:
+            raw = fpath.read_bytes()
+            try:
+                content = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                content = raw.decode("latin-1")
+        except Exception:
+            return {"success": False, "message": "Failed to read file", "data": None}
+
+        return {"success": True, "message": "ok",
+                "data": {"title": fpath.name, "content": content}}
+
+    # ══ GET /v1/file/read —— 文件下载 URL（相对路径） ══
+    @app.get("/v1/file/read")
+    def api_file_read(request: Request, id: str = Query(...)):
+        get_username(request)
+        rel = id_to_rel(id)
+        if not rel:
+            return {"success": False, "message": "File not found", "data": None}
+        fpath = resolve_path(rel)
+        if not fpath.exists() or not fpath.is_file():
+            return {"success": False, "message": "File not found", "data": None}
+        # 返回相对路径即可：FastGPT 侧会把非绝对 URL 解析到 apiServer.baseUrl 上
+        # （见 FastGPT packages/service/.../apiDataset/custom/api.ts 的 getFilePreviewUrl
+        #   消费方 projects/app/src/pages/api/core/dataset/collection/read.ts）
+        return {"success": True, "message": "ok", "data": {"url": f"/api/v1/raw/{rel}"}}
+
+    # ══ GET /api/v1/raw/{path} —— 原始文件下载（二进制，不包 JSON） ══
+    @app.get("/api/v1/raw/{path:path}")
+    def raw_download(path: str, request: Request):
+        get_username(request)
+        fpath = resolve_path(path)
+        if not fpath.exists() or not fpath.is_file():
+            raise HTTPException(status_code=404)
+        return FileResponse(fpath, filename=fpath.name)
+
+    return app
