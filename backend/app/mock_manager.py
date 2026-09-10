@@ -10,14 +10,16 @@
   - start 就绪校验（/health），失败如实报错并保留日志；撞端口直接拒绝；
   - stop 通过 pidfile/扫描拿到真实 pid 发信号，不再依赖"内存里有没有它"。
 
-kind 泛化：llm（mock_llm_server.py，旧行为完全保留）与 tools（mock_tool_server.py）。
-两表独立，pidfile/日志用不同前缀（mock- / mktool-），argv 识别串不同，互不误收养；
+kind 泛化：llm（mock_llm_server.py）、tools（mock_tool_server.py）、
+files（mock_file_server.py，FastGPT API 知识库验证）。三表独立，pidfile/日志用不同
+前缀（mock- / mktool- / mkfile-），argv 识别串不同，互不误收养；
 同 (host, port) 在不同 kind 下各自可用，真撞端口由 start 的 TCP 探测按 409 拒绝。
 
 对外暴露薄函数（llm 语义与旧版一致）：
-  start_mock / stop_mock / status_mock / start_tool / stop_tool / status_tool / reconcile_mock_servers
+  start_mock / stop_mock / status_mock / start_tool / stop_tool / status_tool /
+  start_file / stop_file / status_file / reconcile_mock_servers
 本模块不 import FastAPI 与 models，避免循环依赖；cfg 为鸭子类型（有 id/host/port/keep_running；
-tools 额外有 enable_mcp/enable_http）。
+tools 额外有 enable_mcp/enable_http；files 额外有 auth_token/base_path/preview_url_base）。
 """
 
 from __future__ import annotations
@@ -40,17 +42,30 @@ _REPO_ROOT = _BACKEND_DIR.parent                     # 项目根
 
 MOCK_SCRIPT = _BACKEND_DIR / "tools" / "mock_llm_server.py"
 TOOL_SCRIPT = _BACKEND_DIR / "tools" / "mock_tool_server.py"
+FILE_SCRIPT = _BACKEND_DIR / "tools" / "mock_file_server.py"
 
 # 托管进程按 kind 区分：脚本路径 / argv 识别串 / pidfile·日志前缀
 _KIND_INFO: dict[str, dict] = {
     "llm":   {"script": str(MOCK_SCRIPT), "tag": "mock_llm_server.py",  "pfx": "mock"},
     "tools": {"script": str(TOOL_SCRIPT), "tag": "mock_tool_server.py", "pfx": "mktool"},
+    "files": {"script": str(FILE_SCRIPT), "tag": "mock_file_server.py", "pfx": "mkfile"},
 }
 
 # 运行目录可用环境变量覆盖（默认 data/runtime/mock，与数据库文件同层级但独立）
 _RUNTIME_DIR = Path(
     os.environ.get("MOCK_RUNTIME_DIR", str(_REPO_ROOT / "data" / "runtime" / "mock"))
 )
+
+# Mock 文件库演示文件树根目录（每个实例独占一份，启动时清空重建）
+_FILES_DIR = Path(
+    os.environ.get("MOCK_FILES_DIR", str(_REPO_ROOT / "data" / "runtime" / "mockfiles"))
+)
+
+
+def files_dir(cfg) -> Path:
+    """该实例的数据目录。由平台拼好（含实例 id）后经 --data-dir 传给服务端，
+    服务端不感知实例 id，故各实例的 rmtree 只清自己的目录。"""
+    return _FILES_DIR / str(cfg.id) / "files"
 
 # uvicorn 启动后 mock server /health 就绪的最大等待
 _START_DEADLINE_S = 12.0
@@ -281,6 +296,11 @@ def status_tool(cfg) -> dict:
     return _status(cfg, "tools")
 
 
+def status_file(cfg) -> dict:
+    """Mock 文件库 Server 真实状态（kind=files）。"""
+    return _status(cfg, "files")
+
+
 def _status(cfg, kind: str) -> dict:
     """真实状态：pidfile 优先，其次扫描收养；两者皆无则 stopped。"""
     pid = _read_pidfile(cfg, kind)
@@ -307,6 +327,13 @@ def start_tool(cfg) -> dict:
     lock = _locks[int(cfg.id)]
     with lock:
         return _start_locked(cfg, "tools")
+
+
+def start_file(cfg) -> dict:
+    """启动 Mock 文件库 Server（kind=files）；auth_token/base_path/preview_url_base/data-dir 透传为 argv。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _start_locked(cfg, "files")
 
 
 def _start_locked(cfg, kind: str) -> dict:
@@ -344,6 +371,13 @@ def _start_locked(cfg, kind: str) -> dict:
         scheme = "https" if https_en else "http"
         extra_argv = ["--enable-mcp", str(int(mcp_en)), "--enable-http", str(int(http_en)),
                       "--mcp-auth", mcp_auth, "--enable-https", str(int(https_en))]
+    elif kind == "files":
+        extra_argv = [
+            "--auth-token", str(getattr(cfg, "auth_token", "test123") or ""),
+            "--base-path", str(getattr(cfg, "base_path", "") or ""),
+            "--preview-url-base", str(getattr(cfg, "preview_url_base", "") or ""),
+            "--data-dir", str(files_dir(cfg)),
+        ]
 
     _ensure_runtime_dir()
     log_fh = open(_logfile(cfg, kind), "ab")
@@ -396,6 +430,13 @@ def stop_tool(cfg) -> dict:
         return _stop_locked(cfg, "tools")
 
 
+def stop_file(cfg) -> dict:
+    """停止 Mock 文件库 Server（kind=files）。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _stop_locked(cfg, "files")
+
+
 def _stop_locked(cfg, kind: str) -> dict:
     port = int(cfg.port)
     pid = _read_pidfile(cfg, kind)
@@ -410,8 +451,12 @@ def _stop_locked(cfg, kind: str) -> dict:
 
 # ---------- 对外：启动收养 / 对账 ----------
 
+# kind → 启动函数（新增 kind 时必须同步登记，否则 reconcile 会把该 kind 误分发给别的启动函数）
+_START_FN = {"llm": start_mock, "tools": start_tool, "files": start_file}
+
+
 def reconcile_mock_servers(db=None) -> dict:
-    """启动时调用：对账 mock_models（llm）与 mock_tools（tools，若模型已建）与真实进程。
+    """启动时调用：对账 mock_models（llm）/ mock_tools（tools）/ mock_files（files）与真实进程。
 
     - pidfile 指向的进程已死 → 清理 pidfile；
     - 端口上有本模块孤儿 → 补写 pidfile 收养；
@@ -429,11 +474,13 @@ def reconcile_mock_servers(db=None) -> dict:
     targets = [("llm", m.MockModel)]
     if hasattr(m, "MockTool"):
         targets.append(("tools", m.MockTool))
+    if hasattr(m, "MockFile"):
+        targets.append(("files", m.MockFile))
 
     summary = {"total": 0, "running": 0, "adopted": 0, "started": 0, "errors": []}
     try:
         for kind, Model in targets:
-            start_fn = start_tool if kind == "tools" else start_mock
+            start_fn = _START_FN[kind]
             for cfg in db.query(Model).all():
                 summary["total"] += 1
                 pid = _read_pidfile(cfg, kind)
