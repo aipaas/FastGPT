@@ -22,5 +22,9 @@ dist/
 # 编辑器
 .DS_Store
 *.swp
+
+# 运行时产物
 data/runtime/
 data/logs/
+# Mock 文件库服务端 --data-dir 缺省回退目录（每次启动清空重建）
+backend/tools/.data/

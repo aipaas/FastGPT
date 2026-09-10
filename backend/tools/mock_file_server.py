@@ -502,9 +502,11 @@ def create_app(data_dir: str,
         username = get_username(request)
         rel = id_to_rel(id)
         if not rel:
+            _log_call("GET /v1/file/detail", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         fpath = resolve_path(rel)
         if not fpath.exists():
+            _log_call("GET /v1/file/detail", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         item = _file_to_item(fpath, username)
         item["rawId"] = item["id"]
@@ -517,9 +519,11 @@ def create_app(data_dir: str,
         get_username(request)   # 本端点只校验，不消费调用方身份（permissions 由 detail 透出）
         rel = id_to_rel(id)
         if not rel:
+            _log_call("GET /v1/file/content", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         fpath = resolve_path(rel)
         if not fpath.exists() or not fpath.is_file():
+            _log_call("GET /v1/file/content", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
 
         # previewURL 目录：不返回文本，返回外部 previewUrl
@@ -538,6 +542,7 @@ def create_app(data_dir: str,
             # 不吞原因：权限不足、以及 exists() 与 read_bytes() 之间文件被删（TOCTOU）
             # 都落到这里；客户端只看到笼统 message，服务端不留痕就无从定位。
             print(f"[mock-file] content 读取失败 {rel}: {e!r}", flush=True)
+            _log_call("GET /v1/file/content", {"id": id}, 500, f"读取失败: {e!r}")
             return {"success": False, "message": "Failed to read file", "data": None}
 
         _log_call("GET /v1/file/content", {"id": id}, 200, fpath.name)
@@ -550,9 +555,11 @@ def create_app(data_dir: str,
         get_username(request)
         rel = id_to_rel(id)
         if not rel:
+            _log_call("GET /v1/file/read", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         fpath = resolve_path(rel)
         if not fpath.exists() or not fpath.is_file():
+            _log_call("GET /v1/file/read", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         # 返回相对路径即可：FastGPT 侧会把非绝对 URL 解析到 apiServer.baseUrl 上
         # （见 FastGPT packages/service/.../apiDataset/custom/api.ts 的 getFilePreviewUrl
@@ -566,6 +573,7 @@ def create_app(data_dir: str,
         get_username(request)
         fpath = resolve_path(path)
         if not fpath.exists() or not fpath.is_file():
+            _log_call("GET /api/v1/raw", {"path": path}, 404, "File not found")
             raise HTTPException(status_code=404)
         _log_call("GET /api/v1/raw", {"path": path}, 200, fpath.name)
         return FileResponse(fpath, filename=fpath.name)
