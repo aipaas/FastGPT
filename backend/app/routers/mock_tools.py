@@ -49,14 +49,21 @@ def _loopback_host(cfg) -> str:
     return "127.0.0.1" if host in ("0.0.0.0", "::") else host
 
 
+def _instance_scheme(cfg) -> str:
+    return "https" if bool(getattr(cfg, "enable_https", False)) else "http"
+
+
 def _decorate(st: dict, cfg) -> dict:
     """运行中补充分发地址所需字段：绑定 host/port + 探测内网 IP + 形态开关。"""
     if st.get("running"):
         st["host"] = cfg.host
         st["port"] = int(cfg.port)
         st["ip"] = get_host_ip()
+        st["scheme"] = _instance_scheme(cfg)
         st["enable_mcp"] = bool(getattr(cfg, "enable_mcp", True))
         st["enable_http"] = bool(getattr(cfg, "enable_http", True))
+        st["enable_https"] = bool(getattr(cfg, "enable_https", False))
+        st["mcp_auth"] = str(getattr(cfg, "mcp_auth", "none") or "none")
     return st
 
 
@@ -103,8 +110,11 @@ def start_tool(
         raise HTTPException(status_code=e.status, detail=e.message)
     # start 已确认 running；补上探测内网 IP 供前端拼 URL
     result["ip"] = get_host_ip()
+    result["scheme"] = _instance_scheme(cfg)
     result["enable_mcp"] = bool(cfg.enable_mcp)
     result["enable_http"] = bool(cfg.enable_http)
+    result["enable_https"] = bool(getattr(cfg, "enable_https", False))
+    result["mcp_auth"] = str(getattr(cfg, "mcp_auth", "none") or "none")
     return result
 
 
@@ -137,10 +147,16 @@ def get_log(
     st = mm.status_tool(cfg)
     if not st["running"]:
         return {"running": False, "message": "实例未运行，无日志", "entries": [], "counts": {}}
-    url = f"http://{_loopback_host(cfg)}:{int(cfg.port)}/log"
+    url = f"{_instance_scheme(cfg)}://{_loopback_host(cfg)}:{int(cfg.port)}/log"
     try:
-        with urllib.request.urlopen(url, timeout=3) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        if _instance_scheme(cfg) == "https":
+            # 实例 https 用自签证书：日志代理关闭校验
+            import ssl
+            with urllib.request.urlopen(url, timeout=3, context=ssl._create_unverified_context()) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        else:
+            with urllib.request.urlopen(url, timeout=3) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
     except Exception as e:
         return {"running": True, "message": f"读取日志失败: {e}", "entries": [], "counts": {}}
     return {"running": True, **data}

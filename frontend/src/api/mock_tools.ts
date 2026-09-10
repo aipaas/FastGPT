@@ -7,8 +7,11 @@ export interface ToolStatus {
   port?: number
   /** 探测到的具体内网 IP（运行中返回），供前端拼接可复制给 FastGPT 的地址 */
   ip?: string
+  scheme?: 'http' | 'https'
   enable_mcp?: boolean
   enable_http?: boolean
+  enable_https?: boolean
+  mcp_auth?: string
 }
 
 export async function startToolServer(configId: number) {

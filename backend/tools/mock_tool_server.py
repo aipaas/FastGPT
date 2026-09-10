@@ -3,30 +3,43 @@
 FastGPT Mock 工具 Server —— HTTP 工具 / MCP 工具 调用验证服务（Mock LLM 的孪生兄弟）
 
 单进程、独立 uvicorn，按启动开关选择性挂载两种形态（默认都开）：
-  --enable-mcp   挂载 MCP 端点 /mcp  （官方 python mcp SDK，Streamable HTTP）
-  --enable-http  挂载 HTTP 工具路由 /http/... 与 OpenAPI 物料 /openapi.json
-  --host/--port  绑定地址与端口（默认 0.0.0.0:19001）
+  --enable-mcp       挂载 MCP 端点 /mcp  （官方 python mcp SDK，Streamable HTTP）
+  --enable-http      挂载 HTTP 工具路由 /http/... 与 OpenAPI 物料 /openapi.json
+  --mcp-auth         本实例 MCP 端点的鉴权形态：none / bearer / basic（默认 none）。
+                     bearer/basic 时，/mcp 下所有请求（initialize/SSE/message 全路径）都要求
+                     Authorization 头正确，否则 401 —— 用于核对 FastGPT MCP 工具里配置的鉴权头是否真实送达。
+                     demo 凭证固定见 mock_tool_defs（HTTP_BEARER_TOKEN / HTTP_BASIC_B64）。
+  --enable-https     0/1 是否用 HTTPS 服务（默认 0）。自签 TLS，证书/私钥从本文件同目录 certs/
+                     读取（backend/tools/certs/{cert.pem,key.pem}），缺失则启动即报明确错误。
+                     FastGPT 侧连接自签 https 需 NODE_TLS_REJECT_UNAUTHORIZED=0，或先信任该 CA；
+                     本地可用 curl -k 验证。
+  --host/--port      绑定地址与端口（默认 0.0.0.0:19001）
 
 恒有端点（托管与观测，不随开关消失）：
   GET /health       就绪探测（mock_manager 据此判定启动成功）
   GET /log          最近调用留痕（仅平台后端回环读取，经 /api/mock-tools/{id}/log 代理）
-  GET /config       当前工具清单 / 运行配置 / 形态开关
+  GET /config       当前工具清单 / 运行配置 / 形态与鉴权开关
 
-调用方式（人工填给 FastGPT，地址用平台探测出的内网 IP）：
-  MCP 服务器 URL = http://<IP>:<port>/mcp
-                  MCP 工具覆盖「入参因子」：0/1/多参 × string/int/number/bool/array × 混合类型，清单见 /config。
-  HTTP 工具集     新建 HTTP 工具集，baseUrl = http://<IP>:<port>，再逐条「curl 导入」即可。
-                  HTTP 回显端点覆盖 GET/POST/PUT/DELETE × JSON/urlencoded/query × 无/Bearer/Basic 鉴权，
-                  鉴权缺/错返回 401。端点与凭证见 /config、/openapi.json。
+调用方式（人工填给 FastGPT，地址用平台探测出的内网 IP；scheme 随 enable_https 为 http/https）：
+  MCP 服务器 URL = <scheme>://<IP>:<port>/mcp
+                  MCP 工具覆盖「入参因子」独立目录：0/1/2/3 参 × string/int/number/bool/array/object/可空null
+                  × 混合类型，清单见 /config。mcp_auth 非 none 时在此配 FastGPT 侧 Bearer/Basic 鉴权。
+  HTTP 工具集     新建 HTTP 工具集，baseUrl = <scheme>://<IP>:<port>，可「OpenAPI Schema 批量导入」
+                  /openapi.json（FastGPT 自动以 servers[0].url 作 baseUrl，逐端点建工具），
+                  也可逐条「curl 导入」。HTTP 回显端点覆盖 GET/POST/PUT/PATCH/DELETE ×
+                  json/form-data/x-www-form-urlencoded/xml/raw-text/none body × 无/Bearer/Basic 鉴权，
+                  鉴权缺/错返回 401。端点、凭证与各端点应配的 body 类型见 /config、/openapi.json。
 
 依赖说明：mcp SDK 仅在 --enable-mcp 时 import；未安装会在此处报出明确错误，
-不会影响 HTTP-only 形态。HTTP 形态不依赖任何第三方。
+不会影响 HTTP-only 形态。HTTP 形态不依赖任何第三方。HTTPS 证书为自签（本仓库自带生成脚本/产物），
+不新增 pip 依赖。
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import threading
 import time
 from collections import defaultdict, deque
@@ -39,10 +52,23 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from mock_tool_defs import (
     TOOLS, MCP_TOOLS, run_tool, ToolInputError, tool_spec, build_http_openapi,
     HTTP_ONLY_ENDPOINTS, build_reflect_payload, check_auth, auth_kind,
+    HTTP_BEARER_TOKEN, HTTP_BASIC_USER, HTTP_BASIC_PASS,
+    mcp_py_annotation, mcp_field_extra,
 )
 
 _SERVICE = "FastGPT Mock 工具 Server"
-_VERSION = "1.0.0"
+_VERSION = "1.1.0"
+
+# MCP 鉴权要求快照：按实例 --mcp-auth 形态展开为 check_auth 需要的 required dict
+_MCP_AUTH_KINDS = {"none", "bearer", "basic"}
+
+
+def _mcp_auth_required(kind: str) -> dict | None:
+    if kind == "bearer":
+        return {"type": "bearer", "token": HTTP_BEARER_TOKEN}
+    if kind == "basic":
+        return {"type": "basic", "username": HTTP_BASIC_USER, "password": HTTP_BASIC_PASS}
+    return None
 
 # ─── 留痕：进程内环形缓冲（最近 N 条）+ 路径计数 ─────────────────────────────
 _RING_MAX = 200
@@ -184,26 +210,34 @@ def _build_mcp_tool_fn(tool: dict, handler) -> Any:
     name = tool["name"]
     params = tool["params"]
     ns: dict = {"_h": handler}
-    # MCP 入参类型 → Python 类型标注（FastMCP/MCPServer 据此展开 inputSchema）
-    _PY_TYPES = {
-        "string": "str",
-        "integer": "int",
-        "number": "float",
-        "boolean": "bool",
-        "array": "list",
-        "object": "dict",
-    }
     if params:
         sig_parts: list[str] = []
         dict_parts: list[str] = []
-        for p in params:
+        for idx, p in enumerate(params):
             pname = p["name"]
-            py_type = _PY_TYPES.get(p["type"], "str")
+            # 标注文本由 defs 统一给出（数组带 items 时 list[int] 等；基类型保持简单标注）
+            py_type = mcp_py_annotation(p)
             desc = json.dumps(p.get("description", ""), ensure_ascii=False)
-            if p.get("required", False):
-                sig_parts.append(f"{pname}: {py_type} = Field(description={desc})")
+            # enum / object 结构经 Field(json_schema_extra=...) 落入 inputSchema。
+            # extra 对象先放进 exec 命名空间再按名引用，避免把 JSON 文本(true/false/null)
+            # 直接嵌进 Python 源码导致 NameError。
+            extra = mcp_field_extra(p)
+            ex_ref = ""
+            if extra:
+                key = f"_ex_{idx}"
+                ns[key] = extra
+                ex_ref = f", json_schema_extra={key}"
+            required = bool(p.get("required", False))
+            nullable = bool(p.get("nullable", False))
+            if required and not nullable:
+                # 必填 + 非空：参数无默认值 → inputSchema required=true，类型即 py_type
+                sig_parts.append(f"{pname}: {py_type} = Field(description={desc}{ex_ref})")
+            elif required and nullable:
+                # 必填 + 可空(null 因子)：无默认值 → 仍 required=true，但类型为 py_type|None，
+                # AI 传 null 时解码为 None 且不算缺参（run_tool 对 nullable 放宽必填检查）
+                sig_parts.append(f"{pname}: {py_type} | None = Field(description={desc}{ex_ref})")
             else:
-                sig_parts.append(f"{pname}: {py_type} | None = Field(default=None, description={desc})")
+                sig_parts.append(f"{pname}: {py_type} | None = Field(default=None, description={desc}{ex_ref})")
             dict_parts.append(f"{json.dumps(pname)}: {pname}")
         src = (
             "from pydantic import Field\n"
@@ -255,10 +289,15 @@ def _build_fastmcp_sub(host: str) -> Any:
     server = FastMCP(
         "fastgpt-mock-tools",
         instructions="AI Builder ENV 的 Mock 工具 Server：用于 FastGPT MCP 工具调用验证。"
-                     "入参因子覆盖：0 参 get_server_time；1 参 string/int/number/bool/array"
-                     "（echo、echo_int、echo_number、echo_bool、echo_array）；2 参 add(int,int)、"
-                     "echo_mixed(string+integer)；3 参 echo_multi(string+integer+array)。"
-                     "工具会把收到的参数与解码类型(value_types)回显，供核对 AI 是否按正确类型/数量传参。",
+                     "入参因子独立目录（每种类型一个，去重）——0 参 get_server_time；"
+                     "1 参 string/int/number/bool/array/object echo_string、echo_int、echo_number、"
+                     "echo_bool、echo_array、echo_object；显式 null 因子 echo_nullable(string|可空)；"
+                     "2 参 echo_mixed(string+integer)；3 参 echo_multi(string+integer+array)；"
+                     "枚举限定 echo_enum_string(red/green/blue)、echo_enum_int(1/2/3，须选给定值)；"
+                     "带元素类型数组 echo_array_int(array<integer>)、echo_array_str(array<string>)、"
+                     "echo_array_obj(array<object>)；结构化对象 echo_obj_struct(profile 固定类型字段，"
+                     "含嵌套对象 contact 与数组 tags)。工具会把收到的参数与解码类型(value_types/"
+                     "element_types)回显，供核对 AI 是否按正确类型/数量/结构/枚举取值传参。",
     )
 
     # 逐参数签名注册全量 MCP 目录（HTTP 标量 + MCP 入参演示工具）
@@ -353,7 +392,15 @@ def _extract_lifespan(sub: Any):
 
 # ─── App 构造 ────────────────────────────────────────────────────────────────
 
-def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> FastAPI:
+def _certs_dir() -> str:
+    """本文件同目录 certs/（自签 TLS 证书所在）。"""
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "certs")
+
+
+def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
+               mcp_auth: str = "none", enable_https: bool = False) -> FastAPI:
+    if mcp_auth not in _MCP_AUTH_KINDS:
+        raise RuntimeError(f"--mcp-auth 非法值 {mcp_auth!r}（可选 none/bearer/basic）")
     # 先构建 mcp 子应用（可能在未装 SDK 时抛错 → 启动即失败，日志可见）
     mcp_sub = None
     mcp_mount = None  # 子应用挂载前缀（2.x='/'、1.x='/mcp'，见 _build_fastmcp_sub）
@@ -363,6 +410,17 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> Fas
         # 拒绝外部 Host（421 Invalid Host header）→ FastGPT "解析 MCP 地址失败"。
         mcp_sub, mcp_mount = _build_fastmcp_sub(host)
         mcp_lifespan = _extract_lifespan(mcp_sub)
+    if enable_https:
+        cert = os.path.join(_certs_dir(), "cert.pem")
+        key = os.path.join(_certs_dir(), "key.pem")
+        if not (os.path.exists(cert) and os.path.exists(key)):
+            raise RuntimeError(
+                "enable_https=1 但缺少自签证书：请在部署环境生成 " + _certs_dir() +
+                "/{cert.pem,key.pem}（仓库附生成脚本 scripts/gen_mock_certs.sh / .ps1）。"
+            )
+
+    scheme = "https" if enable_https else "http"
+    mcp_auth_required = _mcp_auth_required(mcp_auth)  # none → None → 中间件不校验
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -386,6 +444,17 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> Fas
     async def _access_log(request: Request, call_next):
         path = request.url.path
         _req_counter[path] = _req_counter.get(path, 0) + 1
+        # MCP 实例级鉴权：非 none 时，/mcp 下所有请求（initialize/SSE 订阅/消息回传等
+        # 1.x '/mcp...' 或 2.x 子应用根挂载下的 '/mcp...' 全路径）都要求 Authorization 头正确。
+        # 统一在宿主中间件校验，覆盖两种挂载结构，免去对子应用内部的侵入。
+        if mcp_auth_required and (path == "/mcp" or path.startswith("/mcp")):
+            verdict = check_auth(mcp_auth_required, request.headers.get("authorization", ""))
+            if not verdict["ok"]:
+                msg = f"MCP 鉴权失败({verdict['required']})：{verdict['reason']}"
+                print(f"{request.method} {path} 401 MCP-AUTH - {verdict['reason']}", flush=True)
+                _log_call("mcp", "(auth)", {"auth": mcp_auth, "reason": verdict["reason"]},
+                          "401", msg)
+                return JSONResponse({"detail": msg}, status_code=401)
         start = time.monotonic()
         try:
             response = await call_next(request)
@@ -398,7 +467,9 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> Fas
 
     @app.get("/health")
     async def health():
-        return {"status": "ok", "service": _SERVICE, "mcp": enable_mcp, "http": enable_http}
+        return {"status": "ok", "service": _SERVICE, "scheme": scheme,
+                "mcp": enable_mcp, "http": enable_http,
+                "mcp_auth": mcp_auth}
 
     @app.get("/config")
     async def config():
@@ -406,17 +477,22 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> Fas
             "service": _SERVICE,
             "host": host,
             "port": port,
+            "scheme": scheme,
             "enable_mcp": enable_mcp,
             "enable_http": enable_http,
+            "mcp_auth": mcp_auth,
+            "mcp_demo_bearer_token": HTTP_BEARER_TOKEN if mcp_auth == "bearer" else None,
+            "mcp_demo_basic_username": (HTTP_BASIC_USER if mcp_auth == "basic" else None),
             "tools": [{k: t[k] for k in ("name", "description", "http_path", "http_method", "params")} for t in TOOLS],
             "mcp_tools": [
                 {"name": t["name"], "description": t["description"],
-                 "params": [{k: p[k] for k in ("name", "type", "required", "description")} for p in t["params"]]}
+                 "params": [{k: p.get(k) for k in ("name", "type", "required", "nullable", "enum", "items", "properties", "description")} for p in t["params"]]}
                 for t in MCP_TOOLS
             ],
             "http_only": [
                 {"name": e["name"], "description": e["description"], "http_path": e["http_path"],
-                 "http_method": e["http_method"], "auth": auth_kind(e)}
+                 "http_method": e["http_method"], "auth": auth_kind(e),
+                 "body_kind": e.get("body_kind", "none")}
                 for e in HTTP_ONLY_ENDPOINTS
             ],
         }
@@ -429,8 +505,11 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool) -> Fas
         _register_http_routes(app)
 
         @app.get("/openapi.json")
-        async def openapi_spec():
-            return JSONResponse(build_http_openapi())
+        async def openapi_spec(request: Request):
+            # FastGPT 批量导入把 servers[0].url 当 baseUrl：按「当前请求的 scheme + Host」动态拼，
+            # 保证 https 实例 / 反代 Host 场景下 FastGPT 也能拿到可达根地址。
+            base = f"{scheme}://{request.headers.get('host') or f'{host}:{port}'}"
+            return JSONResponse(build_http_openapi(base))
 
     if mcp_sub is not None:
         # 注意顺序：上面 /health /config /log /http/* /openapi.json 等自带路由都已先注册，
@@ -446,6 +525,10 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=19001)
     parser.add_argument("--enable-mcp", type=int, default=1, help="0/1 是否挂载 MCP 形态")
     parser.add_argument("--enable-http", type=int, default=1, help="0/1 是否挂载 HTTP 工具形态")
+    parser.add_argument("--mcp-auth", default="none", choices=["none", "bearer", "basic"],
+                        help="本实例 MCP 端点鉴权形态：none/bearer/basic（demo 凭证固定见 mock_tool_defs）")
+    parser.add_argument("--enable-https", type=int, default=0,
+                        help="0/1 是否以 HTTPS 服务（自签证书读自本文件同目录 certs/，缺失报错退出）")
     args = parser.parse_args()
 
     enable_mcp = bool(args.enable_mcp)
@@ -454,19 +537,18 @@ def main() -> None:
         print("启动失败：enable_mcp 与 enable_http 至少开启一个。", flush=True)
         raise SystemExit(1)
 
-    print(f"正在构建 {_SERVICE} v{_VERSION} @ {args.host}:{args.port} "
-          f"(mcp={enable_mcp}, http={enable_http})", flush=True)
+    print(f"正在构建 {_SERVICE} v{_VERSION} @ {'https' if args.enable_https else 'http'}://{args.host}:{args.port} "
+          f"(mcp={enable_mcp}, mcp_auth={args.mcp_auth}, http={enable_http})", flush=True)
     try:
-        app = create_app(args.host, args.port, enable_mcp, enable_http)
+        app = create_app(args.host, args.port, enable_mcp, enable_http,
+                         mcp_auth=args.mcp_auth, enable_https=bool(args.enable_https))
     except RuntimeError as e:
         print(f"\n启动失败：{e}\n", flush=True)
         raise SystemExit(1)
 
     import uvicorn
-    # 直接传 app 对象（不用字符串引用）：形态开关已在 create_app 时确定，
-    # 规避「__main__ 与模块名两份全局态」问题。
-    uvicorn.run(
-        app,
+    kwargs: dict[str, Any] = dict(
+        app=app,
         host=args.host,
         port=args.port,
         workers=1,
@@ -474,6 +556,12 @@ def main() -> None:
         timeout_keep_alive=30,
         backlog=256,
     )
+    if args.enable_https:
+        kwargs["ssl_certfile"] = os.path.join(_certs_dir(), "cert.pem")
+        kwargs["ssl_keyfile"] = os.path.join(_certs_dir(), "key.pem")
+    # 直接传 app 对象（不用字符串引用）：形态开关已在 create_app 时确定，
+    # 规避「__main__ 与模块名两份全局态」问题。
+    uvicorn.run(**kwargs)
 
 
 if __name__ == "__main__":

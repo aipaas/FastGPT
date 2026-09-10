@@ -61,7 +61,8 @@ TABLE_CONFIG = {
         "model": m.MockTool,
         "create_schema": s.MockToolCreate,
         "response_schema": s.MockToolResponse,
-        "fields": ["name", "host", "port", "description", "keep_running", "enable_mcp", "enable_http", "creator"],
+        "fields": ["name", "host", "port", "description", "keep_running",
+                   "enable_mcp", "enable_http", "enable_https", "mcp_auth", "creator"],
         "owner_field": "creator",
     },
 }
@@ -71,12 +72,19 @@ _MOCK_HOSTPORT_TABLES = {"mock_models", "mock_tools"}
 
 
 def _validate_mock_flags(table_name: str, data: dict) -> None:
-    """Mock 工具形态开关校验：enable_mcp 与 enable_http 至少开一个，否则 400。"""
+    """Mock 工具形态开关校验：enable_mcp 与 enable_http 至少开一个，否则 400。
+    另校验 mcp_auth 取值 ∈ {none,bearer,basic}。"""
     if table_name == "mock_tools":
         if not (data.get("enable_mcp") or data.get("enable_http")):
             raise HTTPException(
                 status_code=400,
                 detail="enable_mcp 与 enable_http 至少开启一个（MCP/HTTP 形态不能同时全关）",
+            )
+        mcp_auth = data.get("mcp_auth")
+        if mcp_auth is not None and mcp_auth not in ("none", "bearer", "basic"):
+            raise HTTPException(
+                status_code=400,
+                detail="mcp_auth 仅支持 none / bearer / basic",
             )
 
 # ---- FK options endpoints (registered first to avoid path conflicts) ----
@@ -223,6 +231,12 @@ def _make_update(table_name, config):
                     raise HTTPException(
                         status_code=400,
                         detail="enable_mcp 与 enable_http 至少开启一个（MCP/HTTP 形态不能同时全关）",
+                    )
+                eff_auth = chk.get("mcp_auth", getattr(row, "mcp_auth", "none"))
+                if eff_auth not in ("none", "bearer", "basic"):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="mcp_auth 仅支持 none / bearer / basic",
                     )
 
             # Mock 配置：改 host/port 时不允许撞其它配置（分表各自唯一）
