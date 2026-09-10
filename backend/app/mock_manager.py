@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -137,7 +138,14 @@ def _remove_pidfile(cfg, kind: str) -> None:
 
 
 def _read_pidfile(cfg, kind: str) -> int | None:
-    """读 pidfile；进程已死则顺手清理并返回 None。"""
+    """读 pidfile；进程已死则顺手清理并返回 None。
+
+    除 pid 外还要比对 pidfile 里记的 (kind, host, port) 与当前配置是否一致：
+    SQLite 的 Integer 主键会**复用 id**，删掉配置后残留的 `mkfile-<id>.json`
+    会被新建的同 id 配置读到，于是新配置误报 running、`start` 又幂等短路，
+    形成「界面显示在跑、实际没起进程、FastGPT 连不上」的静默失败。
+    不一致即视为脏文件清理掉。老 pidfile 缺某字段时不判该字段。
+    """
     pf = _pidfile(cfg, kind)
     if not pf.exists():
         return None
@@ -145,6 +153,14 @@ def _read_pidfile(cfg, kind: str) -> int | None:
         data = json.loads(pf.read_text(encoding="utf-8"))
         pid = int(data["pid"])
     except Exception:
+        _remove_pidfile(cfg, kind)
+        return None
+    stale = (
+        data.get("kind") not in (None, kind)
+        or ("host" in data and str(data["host"] or "") != str(cfg.host or ""))
+        or ("port" in data and int(data["port"] or 0) != int(cfg.port))
+    )
+    if stale:
         _remove_pidfile(cfg, kind)
         return None
     if _pid_alive(pid):
@@ -473,6 +489,31 @@ def _stop_locked(cfg, kind: str) -> dict:
 
 # kind → 启动函数（新增 kind 时必须同步登记，否则 reconcile 会把该 kind 误分发给别的启动函数）
 _START_FN = {"llm": start_mock, "tools": start_tool, "files": start_file}
+
+# kind → 停止函数（与 _START_FN 对称；通用 CRUD 删除配置前要用它按 kind 停实例）
+_STOP_FN = {"llm": stop_mock, "tools": stop_tool, "files": stop_file}
+
+
+def teardown_kind(cfg, kind: str) -> dict:
+    """删除配置前调用：停掉实例 + 清 pidfile/日志/实例数据目录。
+
+    不能只 `db.delete(row)` 了事——实例进程会变成**无人认领的孤儿**
+    （配置行没了，reconcile 也匹配不到它），永久占着端口；而 SQLite 会复用 id，
+    残留的 pidfile 又会被新建的同 id 配置继承（见 `_read_pidfile`）。
+    停止失败（如无权限）如实抛出 MockError，不静默吞掉。
+    """
+    _kind_info(kind)  # 未知 kind 直接报错，避免静默漏清理
+    result = _STOP_FN[kind](cfg)
+    _remove_pidfile(cfg, kind)
+    for path in (_logfile(cfg, kind),):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+    if kind == "files":
+        # 实例独占的演示文件树目录 data/runtime/mockfiles/<id>，删除时一并清掉
+        shutil.rmtree(_FILES_DIR / str(cfg.id), ignore_errors=True)
+    return result
 
 
 def reconcile_mock_servers(db=None) -> dict:

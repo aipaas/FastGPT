@@ -112,6 +112,18 @@ sudo systemctl enable --now ai-builder-env
 > journalctl --user -u ai-builder-env.service -f     # 实时日志
 > ```
 
+> ⚠️ 该单元需配 **`KillMode=process`**（`~/.config/systemd/user/ai-builder-env.service.d/killmode.conf`，
+> 改完 `systemctl --user daemon-reload`）。平台托管的 Mock 实例（模型 / 工具 / 文件库）都是后端
+> `subprocess.Popen` 的孩子，与后端同属该单元的 cgroup；systemd 默认的 `KillMode=control-group`
+> 会在重启时向整个 cgroup 发 SIGTERM，**每次重启后端就把所有 Mock 实例一并杀掉**，
+> 而 `keep_running` 默认 0、界面上也没有这一项，起不回来。Mock 实例按设计要跨重启独立存活
+> （由 `reconcile_mock_servers` 收养），故只杀主进程：
+> ```bash
+> mkdir -p ~/.config/systemd/user/ai-builder-env.service.d
+> printf '[Service]\nKillMode=process\n' > ~/.config/systemd/user/ai-builder-env.service.d/killmode.conf
+> systemctl --user daemon-reload && systemctl --user restart ai-builder-env.service
+> ```
+
 访问 `http://<host>:21554`。
 
 ### Docker 部署（备选）

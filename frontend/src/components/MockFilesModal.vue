@@ -120,6 +120,12 @@ async function handleSave() {
   if (!form.value.name.trim()) { alert('请填写名称'); return }
   if (!form.value.host.trim()) { alert('请填写 IP 地址'); return }
   if (!form.value.auth_token.trim()) { alert('请填写 Bearer Token（对应 FastGPT 的 authorization）'); return }
+  // 此项留空会让 previewURL 退化成 "/xxx.xlsx" 被 FastGPT 解析到 baseUrl 根上 → 404，
+  // 即 previewURL 场景静默失效；后端也有同样的 400 校验，这里同步挡一道。
+  if (!/^https?:\/\/.+/.test(form.value.preview_url_base.trim())) {
+    alert('previewURL 前缀必须以 http:// 或 https:// 开头（留空会让 previewURL 场景静默失效）')
+    return
+  }
 
   const editing = editingId.value
   const prev = editing != null ? configs.value.find(c => c.id === editing) : null
