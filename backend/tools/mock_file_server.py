@@ -169,6 +169,38 @@ _PREVIEW_URL_BASE: str = DEFAULT_PREVIEW_URL_BASE
 
 AUTH_USER = "default"               # 持 token 的调用方身份；给所有目录只读权限
 
+# ══════════════════════════════════════════════════════════════════════
+# 调用留痕：进程内环形缓冲（最近 200 条）+ 路径计数
+# ══════════════════════════════════════════════════════════════════════
+
+_RING_MAX = 200
+_ring: deque[dict] = deque(maxlen=_RING_MAX)
+_ring_lock = threading.Lock()
+_req_counter: dict[str, int] = defaultdict(int)
+
+
+def _log_call(endpoint: str, params: Any, status: Any, resp_preview: str = "") -> None:
+    """记一条调用留痕。任何序列化异常都降级，绝不因留痕失败影响请求。"""
+    try:
+        p = json.dumps(params, ensure_ascii=False)[:500]
+    except Exception:
+        p = str(params)[:500]
+    with _ring_lock:
+        _ring.append({
+            "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "src": "file",
+            "endpoint": endpoint,
+            "params": p,
+            "status": status,
+            "resp_preview": (resp_preview or "")[:300],
+        })
+
+
+def _log_snapshot() -> dict:
+    with _ring_lock:
+        entries = list(_ring)
+    return {"entries": entries, "counts": dict(_req_counter), "total": sum(_req_counter.values())}
+
 
 def path_to_id(rel: str) -> str:
     """路径 → 24 位 hex ID（匹配 FastGPT ParentIdSchema /^([0-9a-fA-F]{24})?$/）。"""
@@ -306,10 +338,11 @@ PERM_MATRIX[AUTH_USER] = {d: 1 for d in DIRS}
 
 
 def get_username(request: Request) -> str:
-    """校验 Authorization: Bearer <token>。缺/错一律 401。"""
+    """校验 Authorization: Bearer <token>。缺/错一律 401（并留痕便于排查）。"""
     auth = request.headers.get("Authorization", "")
     if auth == f"Bearer {_AUTH_TOKEN}":
         return AUTH_USER
+    _log_call(request.url.path, {}, 401, "无/错 Authorization")
     raise HTTPException(status_code=401, detail="Unauthorized")
 
 
@@ -381,6 +414,20 @@ def create_app(data_dir: str,
 
     app = FastAPI(title=_SERVICE, version=_VERSION, lifespan=lifespan)
 
+    @app.middleware("http")
+    async def _access_log(request: Request, call_next):
+        path = request.url.path
+        _req_counter[path] = _req_counter.get(path, 0) + 1
+        start = time.monotonic()
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            print(f"[ERROR] {request.method} {path} - {exc}", flush=True)
+            raise
+        elapsed = int((time.monotonic() - start) * 1000)
+        print(f"{request.method} {path} {response.status_code} {elapsed}ms", flush=True)
+        return response
+
     # ── 就绪/兼容健康检查（不走鉴权，mock_manager 与运维用） ──
     @app.get("/health")
     async def health():
@@ -389,6 +436,28 @@ def create_app(data_dir: str,
     @app.get("/api/health")
     async def api_health():
         return {"status": "ok", "file_count": count_files(_DATA_ROOT)}
+
+    @app.get("/log")
+    async def log():
+        return _log_snapshot()
+
+    @app.get("/config")
+    async def config():
+        return {
+            "service": _SERVICE,
+            "version": _VERSION,
+            "base_path": _BASE_PATH,
+            "auth_token": _AUTH_TOKEN,
+            "preview_url_base": _PREVIEW_URL_BASE,
+            "file_count": count_files(_DATA_ROOT),
+            "endpoints": [
+                "POST /v1/file/list",
+                "GET  /v1/file/detail?id=",
+                "GET  /v1/file/content?id=",
+                "GET  /v1/file/read?id=",
+                "GET  /api/v1/raw/{path}",
+            ],
+        }
 
     # ══ POST /v1/file/list —— 列出目录内容 ══
     @app.post("/v1/file/list")
@@ -402,12 +471,14 @@ def create_app(data_dir: str,
         else:
             rel = id_to_rel(parent_id)
             if not rel:
+                _log_call("POST /v1/file/list", {"parentId": parent_id, "searchKey": body.searchKey}, 200, "0 items")
                 return {"success": True, "message": "ok", "data": []}
             target_dir = resolve_path(rel)
 
         # 两个分支共用同一道守卫：数据根被外部删掉时首屏也不该 500，
         # 应和「parentId 指向不存在的目录」表现一致（返回空列表）。
         if not target_dir.exists() or not target_dir.is_dir():
+            _log_call("POST /v1/file/list", {"parentId": parent_id, "searchKey": body.searchKey}, 200, "0 items")
             return {"success": True, "message": "ok", "data": []}
 
         items = []
@@ -422,6 +493,7 @@ def create_app(data_dir: str,
                 continue
             items.append(_file_to_item(entry, username))
 
+        _log_call("POST /v1/file/list", {"parentId": parent_id, "searchKey": body.searchKey}, 200, f"{len(items)} items")
         return {"success": True, "message": "ok", "data": items}
 
     # ══ GET /v1/file/detail —— 文件/文件夹详情 ══
@@ -436,6 +508,7 @@ def create_app(data_dir: str,
             return {"success": False, "message": "File not found", "data": None}
         item = _file_to_item(fpath, username)
         item["rawId"] = item["id"]
+        _log_call("GET /v1/file/detail", {"id": id}, 200, fpath.name)
         return {"success": True, "message": "ok", "data": item}
 
     # ══ GET /v1/file/content —— 文件内容（或 previewUrl） ══
@@ -451,6 +524,7 @@ def create_app(data_dir: str,
 
         # previewURL 目录：不返回文本，返回外部 previewUrl
         if Path(rel).parts[0] == "previewURL":
+            _log_call("GET /v1/file/content", {"id": id}, 200, "previewUrl:" + fpath.name)
             return {"success": True, "message": "ok",
                     "data": {"title": fpath.name, "previewUrl": preview_url_for(fpath.name)}}
 
@@ -466,6 +540,7 @@ def create_app(data_dir: str,
             print(f"[mock-file] content 读取失败 {rel}: {e!r}", flush=True)
             return {"success": False, "message": "Failed to read file", "data": None}
 
+        _log_call("GET /v1/file/content", {"id": id}, 200, fpath.name)
         return {"success": True, "message": "ok",
                 "data": {"title": fpath.name, "content": content}}
 
@@ -482,6 +557,7 @@ def create_app(data_dir: str,
         # 返回相对路径即可：FastGPT 侧会把非绝对 URL 解析到 apiServer.baseUrl 上
         # （见 FastGPT packages/service/.../apiDataset/custom/api.ts 的 getFilePreviewUrl
         #   消费方 projects/app/src/pages/api/core/dataset/collection/read.ts）
+        _log_call("GET /v1/file/read", {"id": id}, 200, rel)
         return {"success": True, "message": "ok", "data": {"url": f"/api/v1/raw/{rel}"}}
 
     # ══ GET /api/v1/raw/{path} —— 原始文件下载（二进制，不包 JSON） ══
@@ -491,6 +567,48 @@ def create_app(data_dir: str,
         fpath = resolve_path(path)
         if not fpath.exists() or not fpath.is_file():
             raise HTTPException(status_code=404)
+        _log_call("GET /api/v1/raw", {"path": path}, 200, fpath.name)
         return FileResponse(fpath, filename=fpath.name)
 
     return app
+
+
+# ══════════════════════════════════════════════════════════════════════
+# 入口
+# ══════════════════════════════════════════════════════════════════════
+
+DEFAULT_PORT = 19002
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=_SERVICE)
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--auth-token", default="test123",
+                        help="FastGPT API 知识库的 authorization（Bearer）")
+    parser.add_argument("--base-path", default="",
+                        help="FastGPT API 知识库的 basePath（目录树顶层挂载点）")
+    parser.add_argument("--preview-url-base", default=DEFAULT_PREVIEW_URL_BASE,
+                        help="previewURL 目录下文件指向的外部地址前缀")
+    parser.add_argument("--data-dir", default="",
+                        help="演示文件树根目录（平台按实例 id 传入；每次启动清空重建）")
+    args = parser.parse_args()
+
+    # 缺省回退到服务脚本同级的 .data/files（不依赖 cwd：平台以 cwd=backend/tools 拉起进程）
+    data_dir = args.data_dir or str(Path(__file__).resolve().parent / ".data" / "files")
+
+    print(f"正在启动 {_SERVICE} v{_VERSION} @ http://{args.host}:{args.port} "
+          f"(base_path={args.base_path!r}, data_dir={data_dir})", flush=True)
+    app = create_app(data_dir=data_dir, auth_token=args.auth_token,
+                     base_path=args.base_path, preview_url_base=args.preview_url_base)
+
+    import uvicorn
+    # 直接传 app 对象（不用字符串引用）：全局状态已在 create_app 时确定。
+    # workers 必须保持 1：全局态与路径缓存都是进程内的，多 worker 会各建一份文件树互相覆盖。
+    uvicorn.run(app=app, host=args.host, port=args.port, workers=1,
+                log_level="warning",   # uvicorn 自身日志降噪，访问日志由 middleware 输出
+                timeout_keep_alive=30, backlog=256)
+
+
+if __name__ == "__main__":
+    main()
