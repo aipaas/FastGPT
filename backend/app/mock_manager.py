@@ -154,6 +154,17 @@ def _read_pidfile(cfg, kind: str) -> int | None:
 
 
 def _pid_alive(pid: int) -> bool:
+    # 僵尸进程（已退出、只剩进程表项等父进程收尸）os.kill(pid, 0) 仍返回成功，
+    # 会把「已经跑挂的 mock」误判成「活着」：/status 一直显示 running，
+    # keep_running 自愈也不会触发。故先看 /proc/<pid>/stat 的状态位（第 3 字段，'Z'=僵尸）。
+    # comm 里可能带空格和括号，从最后一个 ')' 之后取字段。
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as fh:
+            rest = fh.read().rsplit(b")", 1)[-1].split()
+        if rest and rest[0] == b"Z":
+            return False
+    except (OSError, IndexError):
+        pass  # 非 Linux 或读不到该进程，退回 os.kill 判定
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
