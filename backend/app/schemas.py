@@ -159,6 +159,24 @@ class MockToolResponse(MockToolCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ---------- MockFile ----------
+class MockFileCreate(BaseModel):
+    name: str = ""
+    host: str = "0.0.0.0"
+    port: int = 19002
+    description: str = ""
+    keep_running: bool = False
+    auth_token: str = "test123"
+    base_path: str = ""
+    preview_url_base: str = "http://10.57.1.91:9998"
+    creator: str = ""
+
+
+class MockFileResponse(MockFileCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ---------- Auth ----------
 class LoginRequest(BaseModel):
     username: str
