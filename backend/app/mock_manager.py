@@ -254,7 +254,13 @@ def _scan_mock(host: str, port: int, kind: str) -> int | None:
         if parsed is None:
             continue
         phost, pport = parsed
-        if int(pport) == int(port) and (phost == host or host in ("0.0.0.0", "::")):
+        # 通配符判定必须看「进程绑的地址」(phost)，不能看「查询方的 host」：
+        # 写反了的话，查 host=0.0.0.0 的配置会命中同端口上任何别的实例（比如另一份
+        # 配置绑的 10.109.96.128）——(host, port) 唯一索引只管元组，这两种 host 能共存，
+        # 于是 A 的 status 会误报 running 并把 B 的 pid 写进 A 的 pidfile，
+        # 接着点 A 的「停止」就把 B 的进程杀了。看 phost 则语义正确：进程绑通配地址
+        # 才算「覆盖」查询地址。
+        if int(pport) == int(port) and (phost == host or phost in ("0.0.0.0", "::")):
             return pid
     return None
 
@@ -317,7 +323,10 @@ def _status(cfg, kind: str) -> dict:
     pid = _read_pidfile(cfg, kind)
     if pid is not None:
         return {"running": True, "pid": pid}
-    orphan = _scan_mock(cfg.host, int(cfg.port), kind)
+    # host 兜底要和 _start_locked(:351)/_stop_locked(:455)/reconcile(:501) 一致：
+    # 这三处都写 `cfg.host or "0.0.0.0"`，只有这里漏了，导致 host 为空串的配置
+    # （API 直调可写出）「起得来、停得掉，但状态永远扫不出来」。
+    orphan = _scan_mock(cfg.host or "0.0.0.0", int(cfg.port), kind)
     if orphan is not None:
         _write_pidfile(cfg, orphan, kind)  # 补一份身份，便于后续 stop
         return {"running": True, "pid": orphan}
