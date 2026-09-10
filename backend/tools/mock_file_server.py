@@ -164,7 +164,8 @@ STRUCTURE: dict = {
 _DATA_ROOT: Path = Path(".")        # 演示文件树根目录（--data-dir）
 _AUTH_TOKEN: str = "test123"        # Bearer token（--auth-token）
 _BASE_PATH: str = ""                # FastGPT basePath（--base-path）
-_PREVIEW_URL_BASE: str = "http://10.57.1.91:9998"   # previewURL 外部地址前缀
+DEFAULT_PREVIEW_URL_BASE = "http://10.57.1.91:9998"  # previewURL 外部地址前缀（单一默认值）
+_PREVIEW_URL_BASE: str = DEFAULT_PREVIEW_URL_BASE
 
 AUTH_USER = "default"               # 持 token 的调用方身份；给所有目录只读权限
 
@@ -356,14 +357,22 @@ class ListFilesBody(BaseModel):
 def create_app(data_dir: str,
                auth_token: str,
                base_path: str = "",
-               preview_url_base: str = "http://10.57.1.91:9998") -> FastAPI:
+               preview_url_base: str = DEFAULT_PREVIEW_URL_BASE) -> FastAPI:
     """构建应用。全局状态在此注入，故 uvicorn 必须传 app 对象而非字符串引用
     （规避「__main__ 与模块名两份全局态」问题，同 mock_tool_server.py）。"""
     global _DATA_ROOT, _AUTH_TOKEN, _BASE_PATH, _PREVIEW_URL_BASE
+    # data_dir 为空会让 resolve() 落到 cwd，而 build_demo_tree 会 rmtree 它——
+    # 即「清空并重建」会删掉整个工作目录。宁可直接拒绝。
+    if not str(data_dir).strip():
+        raise RuntimeError("data_dir 不能为空")
     _DATA_ROOT = Path(data_dir).resolve()
     _AUTH_TOKEN = auth_token
     _BASE_PATH = base_path
     _PREVIEW_URL_BASE = preview_url_base
+    # 路径缓存是 _DATA_ROOT 的函数：换根就必须失效，不能依赖「lifespan 稍后会重建」
+    # 这个调用顺序。否则未走 lifespan 的调用方（TestClient 不 with、调试脚本、同进程第二
+    # 个 app）会拿着旧根的缓存查 id。
+    invalidate_cache()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -384,7 +393,7 @@ def create_app(data_dir: str,
     # ══ POST /v1/file/list —— 列出目录内容 ══
     @app.post("/v1/file/list")
     def api_list_files(body: ListFilesBody, request: Request):
-        get_username(request)
+        username = get_username(request)
         parent_id = body.parentId
 
         # 首屏：不传 parentId，或传的正是 basePath → 看数据根
@@ -395,8 +404,11 @@ def create_app(data_dir: str,
             if not rel:
                 return {"success": True, "message": "ok", "data": []}
             target_dir = resolve_path(rel)
-            if not target_dir.exists() or not target_dir.is_dir():
-                return {"success": True, "message": "ok", "data": []}
+
+        # 两个分支共用同一道守卫：数据根被外部删掉时首屏也不该 500，
+        # 应和「parentId 指向不存在的目录」表现一致（返回空列表）。
+        if not target_dir.exists() or not target_dir.is_dir():
+            return {"success": True, "message": "ok", "data": []}
 
         items = []
         for entry in sorted(target_dir.iterdir(),
@@ -404,32 +416,32 @@ def create_app(data_dir: str,
             rel = entry.relative_to(_DATA_ROOT).as_posix()
             top = Path(rel).parts[0]
             # 调用方无该顶级目录权限 → 不列出
-            if PERM_MATRIX.get(AUTH_USER, {}).get(top, 0) == 0:
+            if PERM_MATRIX.get(username, {}).get(top, 0) == 0:
                 continue
             if body.searchKey and body.searchKey.lower() not in entry.name.lower():
                 continue
-            items.append(_file_to_item(entry, AUTH_USER))
+            items.append(_file_to_item(entry, username))
 
         return {"success": True, "message": "ok", "data": items}
 
     # ══ GET /v1/file/detail —— 文件/文件夹详情 ══
     @app.get("/v1/file/detail")
     def api_file_detail(request: Request, id: str = Query(...)):
-        get_username(request)
+        username = get_username(request)
         rel = id_to_rel(id)
         if not rel:
             return {"success": False, "message": "File not found", "data": None}
         fpath = resolve_path(rel)
         if not fpath.exists():
             return {"success": False, "message": "File not found", "data": None}
-        item = _file_to_item(fpath, AUTH_USER)
+        item = _file_to_item(fpath, username)
         item["rawId"] = item["id"]
         return {"success": True, "message": "ok", "data": item}
 
     # ══ GET /v1/file/content —— 文件内容（或 previewUrl） ══
     @app.get("/v1/file/content")
     def api_file_content(request: Request, id: str = Query(...)):
-        get_username(request)
+        get_username(request)   # 本端点只校验，不消费调用方身份（permissions 由 detail 透出）
         rel = id_to_rel(id)
         if not rel:
             return {"success": False, "message": "File not found", "data": None}
@@ -448,7 +460,10 @@ def create_app(data_dir: str,
                 content = raw.decode("utf-8")
             except UnicodeDecodeError:
                 content = raw.decode("latin-1")
-        except Exception:
+        except Exception as e:
+            # 不吞原因：权限不足、以及 exists() 与 read_bytes() 之间文件被删（TOCTOU）
+            # 都落到这里；客户端只看到笼统 message，服务端不留痕就无从定位。
+            print(f"[mock-file] content 读取失败 {rel}: {e!r}", flush=True)
             return {"success": False, "message": "Failed to read file", "data": None}
 
         return {"success": True, "message": "ok",
