@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..auth import get_current_user
+from .. import mock_manager as mm
 from .. import models as m, schemas as s
 
 router = APIRouter()
@@ -65,26 +66,55 @@ TABLE_CONFIG = {
                    "enable_mcp", "enable_http", "enable_https", "mcp_auth", "creator"],
         "owner_field": "creator",
     },
+    "mock_files": {
+        "model": m.MockFile,
+        "create_schema": s.MockFileCreate,
+        "response_schema": s.MockFileResponse,
+        "fields": ["name", "host", "port", "description", "keep_running",
+                   "auth_token", "base_path", "preview_url_base", "creator"],
+        "owner_field": "creator",
+    },
 }
 
-# 参与 (host, port) 唯一防重的 Mock 表（两种 mock 分表各自唯一，不跨表）
-_MOCK_HOSTPORT_TABLES = {"mock_models", "mock_tools"}
+# 参与 (host, port) 唯一防重的 Mock 表（三种 mock 分表各自唯一，不跨表）
+# 值是对应的 mock_manager kind：删除配置时要按它停掉托管的实例进程。
+_MOCK_HOSTPORT_TABLES = {"mock_models": "llm", "mock_tools": "tools", "mock_files": "files"}
 
 
-def _validate_mock_flags(table_name: str, data: dict) -> None:
-    """Mock 工具形态开关校验：enable_mcp 与 enable_http 至少开一个，否则 400。
-    另校验 mcp_auth 取值 ∈ {none,bearer,basic}。"""
+def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
+    """Mock 配置字段校验。row=None 为新建；更新时传被改的行，按「最终取值」判定
+    （body 里给了就用 body 的，没给则回落到行上的现值）。"""
+    def eff(key, default=None):
+        if row is not None:
+            return data.get(key, getattr(row, key, default))
+        return data.get(key, default)
+
     if table_name == "mock_tools":
-        if not (data.get("enable_mcp") or data.get("enable_http")):
+        if not (eff("enable_mcp", True) or eff("enable_http", True)):
             raise HTTPException(
                 status_code=400,
                 detail="enable_mcp 与 enable_http 至少开启一个（MCP/HTTP 形态不能同时全关）",
             )
-        mcp_auth = data.get("mcp_auth")
-        if mcp_auth is not None and mcp_auth not in ("none", "bearer", "basic"):
+        if eff("mcp_auth", "none") not in ("none", "bearer", "basic"):
             raise HTTPException(
                 status_code=400,
                 detail="mcp_auth 仅支持 none / bearer / basic",
+            )
+
+    if table_name == "mock_files":
+        # 空 token 会让服务端只剩「Bearer + 尾随空格」这一个有效凭证（h11 会裁掉空格），
+        # 实例等于永远 401 的死配置，而界面上只显示「留空」。
+        if not str(eff("auth_token", "") or "").strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Bearer Token 不能为空（对应 FastGPT API 知识库的 authorization）",
+            )
+        # 空前缀会让 previewURL 退化成 "/xxx.xlsx"，FastGPT 会把它解析到 baseUrl 根上 → 404，
+        # 即 previewURL 场景静默失效，而这一项界面上看不到配错了。
+        if not str(eff("preview_url_base", "") or "").strip().startswith(("http://", "https://")):
+            raise HTTPException(
+                status_code=400,
+                detail="previewURL 前缀必须以 http:// 或 https:// 开头（留空会让 previewURL 场景静默失效）",
             )
 
 # ---- FK options endpoints (registered first to avoid path conflicts) ----
@@ -173,8 +203,8 @@ def _make_create(table_name, config):
             if owner_field in data:
                 if user["role"] != "root" or not data[owner_field]:
                     data[owner_field] = user["name"]
-            # Mock 工具：形态开关至少开一个
-            _validate_mock_flags(table_name, data)
+            # Mock 配置：形态开关/字段取值校验
+            _validate_mock_fields(table_name, data)
             # Mock 配置：同 (host, port) 不允许重复（分表各自唯一）
             if table_name in _MOCK_HOSTPORT_TABLES:
                 dup = db.query(Model).filter(
@@ -222,22 +252,9 @@ def _make_update(table_name, config):
             if not _can_modify(user, row, owner_field):
                 raise HTTPException(status_code=403, detail="无权编辑此记录")
 
-            # Mock 工具：形态开关至少开一个（按更新后的最终形态判定）
+            # Mock 配置：字段取值校验（按更新后的最终取值判定）
             chk = body.model_dump()
-            if table_name == "mock_tools":
-                eff_mcp = chk.get("enable_mcp", getattr(row, "enable_mcp", True))
-                eff_http = chk.get("enable_http", getattr(row, "enable_http", True))
-                if not (eff_mcp or eff_http):
-                    raise HTTPException(
-                        status_code=400,
-                        detail="enable_mcp 与 enable_http 至少开启一个（MCP/HTTP 形态不能同时全关）",
-                    )
-                eff_auth = chk.get("mcp_auth", getattr(row, "mcp_auth", "none"))
-                if eff_auth not in ("none", "bearer", "basic"):
-                    raise HTTPException(
-                        status_code=400,
-                        detail="mcp_auth 仅支持 none / bearer / basic",
-                    )
+            _validate_mock_fields(table_name, chk, row)
 
             # Mock 配置：改 host/port 时不允许撞其它配置（分表各自唯一）
             if table_name in _MOCK_HOSTPORT_TABLES:
@@ -320,6 +337,15 @@ def _make_delete(table_name, config):
             from tools.scheduler import get_updater
             scheduler = get_updater()
             scheduler.remove_job(f"fastgpt_auto_update_{item_id}")
+
+        # Mock 配置：必须先停掉托管实例再删行。
+        # 只删行的话进程会变成无人认领的孤儿（配置没了，reconcile 也匹配不到），
+        # 永久占着端口；且 SQLite 复用 id，残留 pidfile 会被新建的同 id 配置继承。
+        if table_name in _MOCK_HOSTPORT_TABLES:
+            try:
+                mm.teardown_kind(row, _MOCK_HOSTPORT_TABLES[table_name])
+            except mm.MockError as e:
+                raise HTTPException(status_code=e.status, detail=e.message)
 
         db.delete(row)
         db.commit()

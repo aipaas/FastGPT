@@ -126,3 +126,27 @@ class MockTool(Base):
     enable_https = Column(Boolean, default=False)  # 是否以 HTTPS 服务（自签证书，同端口）
     mcp_auth = Column(Text, default="none")        # 本实例 MCP 端点鉴权形态: none/bearer/basic
     creator = Column(Text, default="")
+
+
+class MockFile(Base):
+    """Mock 文件库 Server 配置（FastGPT API 知识库「自定义 API」调用验证）
+
+    与 MockTool 同构，去掉 MCP/HTTP 形态开关，改为文件库专属字段：
+      auth_token        —— 对应 FastGPT API 知识库的 authorization（作为 Bearer token 校验）
+      base_path         —— 对应 FastGPT API 知识库的 basePath（目录树顶层挂载点）
+      preview_url_base  —— previewURL 目录下文件指向的外部地址前缀
+    """
+    __tablename__ = "mock_files"
+    __table_args__ = (
+        UniqueConstraint("host", "port", name="uq_mock_files_host_port"),
+    )
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")                 # 配置名称
+    host = Column(Text, default="0.0.0.0")          # 绑定 IP
+    port = Column(Integer, default=19002)           # 端口（沿用 Mock 工具 190xx 段）
+    description = Column(Text, default="")          # 备注
+    keep_running = Column(Boolean, default=False)   # 崩溃自愈：=1 时由 reconcile 拉起
+    auth_token = Column(Text, default="test123")    # FastGPT authorization（Bearer）
+    base_path = Column(Text, default="")            # FastGPT basePath
+    preview_url_base = Column(Text, default="http://10.57.1.91:9998")  # previewURL 前缀
+    creator = Column(Text, default="")

@@ -10,20 +10,23 @@
   - start 就绪校验（/health），失败如实报错并保留日志；撞端口直接拒绝；
   - stop 通过 pidfile/扫描拿到真实 pid 发信号，不再依赖"内存里有没有它"。
 
-kind 泛化：llm（mock_llm_server.py，旧行为完全保留）与 tools（mock_tool_server.py）。
-两表独立，pidfile/日志用不同前缀（mock- / mktool-），argv 识别串不同，互不误收养；
+kind 泛化：llm（mock_llm_server.py）、tools（mock_tool_server.py）、
+files（mock_file_server.py，FastGPT API 知识库验证）。三表独立，pidfile/日志用不同
+前缀（mock- / mktool- / mkfile-），argv 识别串不同，互不误收养；
 同 (host, port) 在不同 kind 下各自可用，真撞端口由 start 的 TCP 探测按 409 拒绝。
 
 对外暴露薄函数（llm 语义与旧版一致）：
-  start_mock / stop_mock / status_mock / start_tool / stop_tool / status_tool / reconcile_mock_servers
+  start_mock / stop_mock / status_mock / start_tool / stop_tool / status_tool /
+  start_file / stop_file / status_file / reconcile_mock_servers
 本模块不 import FastAPI 与 models，避免循环依赖；cfg 为鸭子类型（有 id/host/port/keep_running；
-tools 额外有 enable_mcp/enable_http）。
+tools 额外有 enable_mcp/enable_http；files 额外有 auth_token/base_path/preview_url_base）。
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -40,17 +43,30 @@ _REPO_ROOT = _BACKEND_DIR.parent                     # 项目根
 
 MOCK_SCRIPT = _BACKEND_DIR / "tools" / "mock_llm_server.py"
 TOOL_SCRIPT = _BACKEND_DIR / "tools" / "mock_tool_server.py"
+FILE_SCRIPT = _BACKEND_DIR / "tools" / "mock_file_server.py"
 
 # 托管进程按 kind 区分：脚本路径 / argv 识别串 / pidfile·日志前缀
 _KIND_INFO: dict[str, dict] = {
     "llm":   {"script": str(MOCK_SCRIPT), "tag": "mock_llm_server.py",  "pfx": "mock"},
     "tools": {"script": str(TOOL_SCRIPT), "tag": "mock_tool_server.py", "pfx": "mktool"},
+    "files": {"script": str(FILE_SCRIPT), "tag": "mock_file_server.py", "pfx": "mkfile"},
 }
 
 # 运行目录可用环境变量覆盖（默认 data/runtime/mock，与数据库文件同层级但独立）
 _RUNTIME_DIR = Path(
     os.environ.get("MOCK_RUNTIME_DIR", str(_REPO_ROOT / "data" / "runtime" / "mock"))
 )
+
+# Mock 文件库演示文件树根目录（每个实例独占一份，启动时清空重建）
+_FILES_DIR = Path(
+    os.environ.get("MOCK_FILES_DIR", str(_REPO_ROOT / "data" / "runtime" / "mockfiles"))
+)
+
+
+def files_dir(cfg) -> Path:
+    """该实例的数据目录。由平台拼好（含实例 id）后经 --data-dir 传给服务端，
+    服务端不感知实例 id，故各实例的 rmtree 只清自己的目录。"""
+    return _FILES_DIR / str(cfg.id) / "files"
 
 # uvicorn 启动后 mock server /health 就绪的最大等待
 _START_DEADLINE_S = 12.0
@@ -122,7 +138,14 @@ def _remove_pidfile(cfg, kind: str) -> None:
 
 
 def _read_pidfile(cfg, kind: str) -> int | None:
-    """读 pidfile；进程已死则顺手清理并返回 None。"""
+    """读 pidfile；进程已死则顺手清理并返回 None。
+
+    除 pid 外还要比对 pidfile 里记的 (kind, host, port) 与当前配置是否一致：
+    SQLite 的 Integer 主键会**复用 id**，删掉配置后残留的 `mkfile-<id>.json`
+    会被新建的同 id 配置读到，于是新配置误报 running、`start` 又幂等短路，
+    形成「界面显示在跑、实际没起进程、FastGPT 连不上」的静默失败。
+    不一致即视为脏文件清理掉。老 pidfile 缺某字段时不判该字段。
+    """
     pf = _pidfile(cfg, kind)
     if not pf.exists():
         return None
@@ -132,6 +155,14 @@ def _read_pidfile(cfg, kind: str) -> int | None:
     except Exception:
         _remove_pidfile(cfg, kind)
         return None
+    stale = (
+        data.get("kind") not in (None, kind)
+        or ("host" in data and str(data["host"] or "") != str(cfg.host or ""))
+        or ("port" in data and int(data["port"] or 0) != int(cfg.port))
+    )
+    if stale:
+        _remove_pidfile(cfg, kind)
+        return None
     if _pid_alive(pid):
         return pid
     _remove_pidfile(cfg, kind)
@@ -139,6 +170,17 @@ def _read_pidfile(cfg, kind: str) -> int | None:
 
 
 def _pid_alive(pid: int) -> bool:
+    # 僵尸进程（已退出、只剩进程表项等父进程收尸）os.kill(pid, 0) 仍返回成功，
+    # 会把「已经跑挂的 mock」误判成「活着」：/status 一直显示 running，
+    # keep_running 自愈也不会触发。故先看 /proc/<pid>/stat 的状态位（第 3 字段，'Z'=僵尸）。
+    # comm 里可能带空格和括号，从最后一个 ')' 之后取字段。
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as fh:
+            rest = fh.read().rsplit(b")", 1)[-1].split()
+        if rest and rest[0] == b"Z":
+            return False
+    except (OSError, IndexError):
+        pass  # 非 Linux 或读不到该进程，退回 os.kill 判定
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -228,7 +270,13 @@ def _scan_mock(host: str, port: int, kind: str) -> int | None:
         if parsed is None:
             continue
         phost, pport = parsed
-        if int(pport) == int(port) and (phost == host or host in ("0.0.0.0", "::")):
+        # 通配符判定必须看「进程绑的地址」(phost)，不能看「查询方的 host」：
+        # 写反了的话，查 host=0.0.0.0 的配置会命中同端口上任何别的实例（比如另一份
+        # 配置绑的 10.109.96.128）——(host, port) 唯一索引只管元组，这两种 host 能共存，
+        # 于是 A 的 status 会误报 running 并把 B 的 pid 写进 A 的 pidfile，
+        # 接着点 A 的「停止」就把 B 的进程杀了。看 phost 则语义正确：进程绑通配地址
+        # 才算「覆盖」查询地址。
+        if int(pport) == int(port) and (phost == host or phost in ("0.0.0.0", "::")):
             return pid
     return None
 
@@ -281,12 +329,20 @@ def status_tool(cfg) -> dict:
     return _status(cfg, "tools")
 
 
+def status_file(cfg) -> dict:
+    """Mock 文件库 Server 真实状态（kind=files）。"""
+    return _status(cfg, "files")
+
+
 def _status(cfg, kind: str) -> dict:
     """真实状态：pidfile 优先，其次扫描收养；两者皆无则 stopped。"""
     pid = _read_pidfile(cfg, kind)
     if pid is not None:
         return {"running": True, "pid": pid}
-    orphan = _scan_mock(cfg.host, int(cfg.port), kind)
+    # host 兜底要和 _start_locked(:351)/_stop_locked(:455)/reconcile(:501) 一致：
+    # 这三处都写 `cfg.host or "0.0.0.0"`，只有这里漏了，导致 host 为空串的配置
+    # （API 直调可写出）「起得来、停得掉，但状态永远扫不出来」。
+    orphan = _scan_mock(cfg.host or "0.0.0.0", int(cfg.port), kind)
     if orphan is not None:
         _write_pidfile(cfg, orphan, kind)  # 补一份身份，便于后续 stop
         return {"running": True, "pid": orphan}
@@ -307,6 +363,13 @@ def start_tool(cfg) -> dict:
     lock = _locks[int(cfg.id)]
     with lock:
         return _start_locked(cfg, "tools")
+
+
+def start_file(cfg) -> dict:
+    """启动 Mock 文件库 Server（kind=files）；auth_token/base_path/preview_url_base/data-dir 透传为 argv。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _start_locked(cfg, "files")
 
 
 def _start_locked(cfg, kind: str) -> dict:
@@ -344,6 +407,13 @@ def _start_locked(cfg, kind: str) -> dict:
         scheme = "https" if https_en else "http"
         extra_argv = ["--enable-mcp", str(int(mcp_en)), "--enable-http", str(int(http_en)),
                       "--mcp-auth", mcp_auth, "--enable-https", str(int(https_en))]
+    elif kind == "files":
+        extra_argv = [
+            "--auth-token", str(getattr(cfg, "auth_token", "test123") or ""),
+            "--base-path", str(getattr(cfg, "base_path", "") or ""),
+            "--preview-url-base", str(getattr(cfg, "preview_url_base", "") or ""),
+            "--data-dir", str(files_dir(cfg)),
+        ]
 
     _ensure_runtime_dir()
     log_fh = open(_logfile(cfg, kind), "ab")
@@ -396,6 +466,13 @@ def stop_tool(cfg) -> dict:
         return _stop_locked(cfg, "tools")
 
 
+def stop_file(cfg) -> dict:
+    """停止 Mock 文件库 Server（kind=files）。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _stop_locked(cfg, "files")
+
+
 def _stop_locked(cfg, kind: str) -> dict:
     port = int(cfg.port)
     pid = _read_pidfile(cfg, kind)
@@ -410,8 +487,37 @@ def _stop_locked(cfg, kind: str) -> dict:
 
 # ---------- 对外：启动收养 / 对账 ----------
 
+# kind → 启动函数（新增 kind 时必须同步登记，否则 reconcile 会把该 kind 误分发给别的启动函数）
+_START_FN = {"llm": start_mock, "tools": start_tool, "files": start_file}
+
+# kind → 停止函数（与 _START_FN 对称；通用 CRUD 删除配置前要用它按 kind 停实例）
+_STOP_FN = {"llm": stop_mock, "tools": stop_tool, "files": stop_file}
+
+
+def teardown_kind(cfg, kind: str) -> dict:
+    """删除配置前调用：停掉实例 + 清 pidfile/日志/实例数据目录。
+
+    不能只 `db.delete(row)` 了事——实例进程会变成**无人认领的孤儿**
+    （配置行没了，reconcile 也匹配不到它），永久占着端口；而 SQLite 会复用 id，
+    残留的 pidfile 又会被新建的同 id 配置继承（见 `_read_pidfile`）。
+    停止失败（如无权限）如实抛出 MockError，不静默吞掉。
+    """
+    _kind_info(kind)  # 未知 kind 直接报错，避免静默漏清理
+    result = _STOP_FN[kind](cfg)
+    _remove_pidfile(cfg, kind)
+    for path in (_logfile(cfg, kind),):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+    if kind == "files":
+        # 实例独占的演示文件树目录 data/runtime/mockfiles/<id>，删除时一并清掉
+        shutil.rmtree(_FILES_DIR / str(cfg.id), ignore_errors=True)
+    return result
+
+
 def reconcile_mock_servers(db=None) -> dict:
-    """启动时调用：对账 mock_models（llm）与 mock_tools（tools，若模型已建）与真实进程。
+    """启动时调用：对账 mock_models（llm）/ mock_tools（tools）/ mock_files（files）与真实进程。
 
     - pidfile 指向的进程已死 → 清理 pidfile；
     - 端口上有本模块孤儿 → 补写 pidfile 收养；
@@ -429,11 +535,13 @@ def reconcile_mock_servers(db=None) -> dict:
     targets = [("llm", m.MockModel)]
     if hasattr(m, "MockTool"):
         targets.append(("tools", m.MockTool))
+    if hasattr(m, "MockFile"):
+        targets.append(("files", m.MockFile))
 
     summary = {"total": 0, "running": 0, "adopted": 0, "started": 0, "errors": []}
     try:
         for kind, Model in targets:
-            start_fn = start_tool if kind == "tools" else start_mock
+            start_fn = _START_FN[kind]
             for cfg in db.query(Model).all():
                 summary["total"] += 1
                 pid = _read_pidfile(cfg, kind)

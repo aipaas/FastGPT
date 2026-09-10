@@ -2,7 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**0.3.0.1**（2026-09-05，补丁：Mock P2T 对齐真实 MinerU）
+当前版本：**0.3.1.0**（2026-09-10，新增：Mock 文件库 Server）
 
 ## 功能特性
 
@@ -14,6 +14,8 @@ AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金�
 - **IP 探活**：部署前验证目标主机可达性
 - **定时自动更新**：配置定时任务，每天自动查询 Bello 获取最新构建包并更新指定 FastGPT 环境
 - **Mock 模型管理**：一键启动/停止 OpenAI 兼容本地 Mock Server，供 FastGPT 脱离真实模型测试（`backend/tools/mock_llm_server.py`，管理详见 [Mock 模型模块重构方案](changelogs/202609/20260905-Mock模型模块重构方案.md)）
+- **Mock 工具管理**：一键启动/停止 Mock 工具服务，供 FastGPT 脱离真实 HTTP/MCP 工具验证调用链路
+- **Mock 文件库管理**：一键启动/停止实现 FastGPT「API 知识库（自定义 API）」契约的本地 Mock 服务，供 FastGPT 脱离真实文件服务器验证目录拉取、内容获取与权限同步（`backend/tools/mock_file_server.py`，设计见 [Mock 文件库 Server 设计](changelogs/202609/20260910-Mock文件库Server设计.md)）
 
 ## 技术栈
 
@@ -108,6 +110,18 @@ sudo systemctl enable --now ai-builder-env
 > systemctl --user status ai-builder-env.service     # 状态
 > systemctl --user restart ai-builder-env.service    # 重启
 > journalctl --user -u ai-builder-env.service -f     # 实时日志
+> ```
+
+> ⚠️ 该单元需配 **`KillMode=process`**（`~/.config/systemd/user/ai-builder-env.service.d/killmode.conf`，
+> 改完 `systemctl --user daemon-reload`）。平台托管的 Mock 实例（模型 / 工具 / 文件库）都是后端
+> `subprocess.Popen` 的孩子，与后端同属该单元的 cgroup；systemd 默认的 `KillMode=control-group`
+> 会在重启时向整个 cgroup 发 SIGTERM，**每次重启后端就把所有 Mock 实例一并杀掉**，
+> 而 `keep_running` 默认 0、界面上也没有这一项，起不回来。Mock 实例按设计要跨重启独立存活
+> （由 `reconcile_mock_servers` 收养），故只杀主进程：
+> ```bash
+> mkdir -p ~/.config/systemd/user/ai-builder-env.service.d
+> printf '[Service]\nKillMode=process\n' > ~/.config/systemd/user/ai-builder-env.service.d/killmode.conf
+> systemctl --user daemon-reload && systemctl --user restart ai-builder-env.service
 > ```
 
 访问 `http://<host>:21554`。

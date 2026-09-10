@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-monitor-deploy': [], 'open-model-config': [], 'open-scheduled-tasks': [], 'open-mock-llm': [], 'open-mock-tools': [] }>()
+const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-monitor-deploy': [], 'open-model-config': [], 'open-scheduled-tasks': [], 'open-mock-llm': [], 'open-mock-tools': [], 'open-mock-files': [] }>()
 </script>
 
 <template>
@@ -60,6 +60,15 @@ const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-mon
           </svg>
         </span>
         <span class="tool-label">Mock 工具</span>
+      </button>
+      <button class="tool-card" @click="emit('open-mock-files')" title="Mock 文件库（FastGPT API 知识库验证）">
+        <span class="tool-icon">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            <path d="M8 13h8M8 16h5"/>
+          </svg>
+        </span>
+        <span class="tool-label">Mock 文件库</span>
       </button>
       <button class="tool-card" @click="emit('open-monitor-deploy')" title="注入环境监控">
         <span class="tool-icon">
