@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .routers import auth, crud, deploy, monitor
-from .routers import auth, crud, deploy, model_config, auto_update, mock_llm, mock_tools
+from .routers import auth, crud, deploy, model_config, auto_update, mock_llm, mock_tools, mock_files
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 
@@ -34,6 +34,7 @@ app.include_router(monitor.router, prefix="/api", tags=["k8s-monitor"])
 app.include_router(model_config.router, prefix="/api", tags=["model_config"])
 app.include_router(mock_llm.router, prefix="/api", tags=["mock_llm"])
 app.include_router(mock_tools.router, prefix="/api", tags=["mock_tools"])
+app.include_router(mock_files.router, prefix="/api", tags=["mock_files"])
 
 
 @app.on_event("startup")
