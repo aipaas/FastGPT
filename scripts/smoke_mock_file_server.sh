@@ -98,8 +98,13 @@ check "无 token → 401" "401" "$(curl -s -o /dev/null -w '%{http_code}' -X POS
 check "错 token → 401" "401" "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/v1/file/detail?id=deadbeefdeadbeefdeadbeef" -H 'Authorization: Bearer wrong')"
 check "未知 id → success=false" "False" "$(curl -s "$BASE/v1/file/detail?id=deadbeefdeadbeefdeadbeef" -H "$AUTH" | jq_get "d['success']")"
 check "未知 parentId → 空数组" "[]" "$(curl -s -X POST "$BASE/v1/file/list" -H "$AUTH" -H 'Content-Type: application/json' -d '{"parentId":"deadbeefdeadbeefdeadbeef"}' | jq_get "d['data']")"
-check "路径穿越 → 403/404" "True" \
-  "$(curl -s --path-as-is -o /dev/null -w '%{http_code}' "$BASE/api/v1/raw/../../etc/passwd" -H "$AUTH" | grep -qE '^(403|404)$' && echo True || echo False)"
+# 路径穿越：只断言 403/404 是弱断言——目标不存在时，即便守卫被删也只会 404（实测如此：
+# 删掉 resolve_path 的 is_relative_to 守卫后，穿越 /etc/passwd 仍返回 404，本行照样通过）。
+# 故先在**数据根之外**放一个哨兵文件，再穿越到它：守卫在则 403 拒绝，守卫失效则会把根外
+# 文件读出（200）——「根外文件不得泄漏」才是这里真正要守的性质。
+echo "decoy-outside-root" > "$DATA_DIR_WIN/sentinel-outside.txt"
+check "路径穿越不泄漏根外文件" "True" \
+  "$(curl -s --path-as-is -o /dev/null -w '%{http_code}' "$BASE/api/v1/raw/../sentinel-outside.txt" -H "$AUTH" | grep -qE '^(403|404)$' && echo True || echo False)"
 check "搜索过滤 test" "True" \
   "$(curl -s -X POST "$BASE/v1/file/list" -H "$AUTH" -H 'Content-Type: application/json' -d '{"searchKey":"test"}' | jq_get "all('test' in x['name'].lower() for x in d['data'])")"
 
