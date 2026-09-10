@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""
+FastGPT Mock 文件库 Server —— FastGPT「API 知识库（自定义 API）」接入验证服务。
+
+单进程、独立 uvicorn。严格遵循 FastGPT apiDataset/custom 契约：
+  POST /v1/file/list      列出目录内容   body {searchKey?, parentId}
+  GET  /v1/file/detail    文件/夹详情     query id
+  GET  /v1/file/content   文件文本内容    query id
+  GET  /v1/file/read      文件下载 URL    query id
+响应统一包裹 {success, message, data}（二进制下载端点 /api/v1/raw 除外）。
+
+恒有端点（托管与观测）：
+  GET /health       就绪探测（mock_manager 据此判定启动成功）
+  GET /api/health   兼容健康检查（返回 status + file_count）
+  GET /log          最近调用留痕（仅平台后端回环读取，经 /api/mock-files/{id}/log 代理）
+  GET /config       当前运行配置（鉴权形态 / base_path / 演示文件数）
+
+入参：
+  --host/--port        绑定地址与端口（默认 0.0.0.0:19002）
+  --auth-token         Bearer token，对应 FastGPT API 知识库的 authorization（默认 test123）
+  --base-path          对应 FastGPT API 知识库的 basePath（默认空）
+  --preview-url-base   previewURL 目录下文件指向的外部地址前缀
+  --data-dir           演示文件树根目录（平台按实例 id 传入；每次启动清空重建）
+
+调用方式（人工填给 FastGPT；地址用平台探测出的内网 IP）：
+  FastGPT → 知识库 → 新建「API 知识库」：
+      baseUrl       = http://<内网IP>:<port>
+      authorization = <--auth-token>
+      basePath      = <--base-path>（可留空）
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import secrets
+import shutil
+import threading
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
+
+_SERVICE = "FastGPT Mock 文件库 Server"
+_VERSION = "1.0.0"
+
+# ══════════════════════════════════════════════════════════════════════
+# 演示数据（单一事实源）：7 个顶级目录 / 125 个文件
+# ══════════════════════════════════════════════════════════════════════
+
+DIRS = ["project_alpha", "project_beta", "shared_lib", "data_science", "devops",
+        "test-file-permission", "previewURL"]
+
+# 权限: 数字权限 (4=read, 2=write, 1=manage)
+PERM_MATRIX: dict[str, dict[str, int]] = {
+    "user1": {"project_alpha": 2, "project_beta": 1, "shared_lib": 1, "data_science": 4, "devops": 0, "test-file-permission": 1, "previewURL": 1},
+    "user2": {"project_alpha": 1, "project_beta": 2, "shared_lib": 1, "data_science": 1, "devops": 0, "test-file-permission": 1, "previewURL": 1},
+    "user3": {"project_alpha": 1, "project_beta": 1, "shared_lib": 2, "data_science": 0, "devops": 0, "test-file-permission": 1, "previewURL": 1},
+    "user4": {"project_alpha": 1, "project_beta": 1, "shared_lib": 1, "data_science": 2, "devops": 0, "test-file-permission": 1, "previewURL": 1},
+    "user5": {"project_alpha": 1, "project_beta": 1, "shared_lib": 1, "data_science": 1, "devops": 2, "test-file-permission": 1, "previewURL": 1},
+}
+
+# 文件级权限覆盖: { 相对路径 → { username: permission } }
+# 用于 test-file-permission 目录，模拟细粒度文件权限场景
+FILE_PERMISSIONS: dict[str, dict[str, int]] = {
+    "test-file-permission/public.txt":       {"user1": 1, "user2": 1, "user3": 1, "user4": 1, "user5": 1},
+    "test-file-permission/user1_only.txt":    {"user1": 1},
+    "test-file-permission/user1_rw.txt":      {"user1": 2},
+    "test-file-permission/user12_shared.txt": {"user1": 1, "user2": 1},
+    "test-file-permission/group_a.txt":       {"user1": 1, "user2": 1, "user3": 1},
+    "test-file-permission/group_b.txt":       {"user3": 1, "user4": 1, "user5": 1},
+    "test-file-permission/nobody.txt":        {},
+    "test-file-permission/admin_only.txt":    {"user5": 2},
+}
+
+# previewURL 目录下的文件不返回 content，而是返回「外部地址前缀 + 文件名」拼成的 previewUrl
+PREVIEW_FILES: list[str] = [
+    "checklist.xlsx",
+    "CAPA计划1.docx",
+    "百度字节阿里数据库简单测评.pdf",
+]
+
+STRUCTURE: dict = {
+    "project_alpha": {
+        "src": {
+            "services": ["user_service.py", "file_service.py", "email_service.py"],
+            "tests": ["test_main.py", "test_auth.py", "test_utils.py", "test_models.py"],
+            "": ["main.py", "utils.py", "config.py", "database.py",
+                 "auth.py", "models.py", "schemas.py", "api_v1.py",
+                 "api_v2.py", "middleware.py", "constants.py", "exceptions.py"],
+        },
+        "docs": {"": ["README.md", "CHANGELOG.md", "ARCHITECTURE.md", "API.md", "DEPLOY.md"]},
+        "config": {"": ["dev.yaml", "prod.yaml", "staging.yaml"]},
+        "scripts": {"": ["deploy.sh", "backup.sh", "migrate.sh"]},
+    },
+    "project_beta": {
+        "frontend": {
+            "components": {
+                "widgets": ["DatePicker.jsx", "Dropdown.jsx", "Tooltip.jsx"],
+                "": ["Header.jsx", "Sidebar.jsx", "Dashboard.jsx", "Settings.jsx",
+                     "Modal.jsx", "Table.jsx", "Form.jsx", "Chart.jsx", "Footer.jsx"],
+            },
+            "pages": ["Login.jsx", "Home.jsx", "Profile.jsx", "NotFound.jsx"],
+            "": ["index.html", "app.js", "styles.css", "package.json"],
+        },
+        "assets": {
+            "images": ["logo.png", "banner.jpg", "favicon.ico", "bg.svg", "icon_set.svg"],
+            "fonts": ["roboto.woff2", "inter.woff2", "mono.ttf"],
+        },
+        "public": {"": ["robots.txt", "sitemap.xml", "manifest.json"]},
+    },
+    "shared_lib": {
+        "common": {"": ["types.ts", "helpers.ts", "validators.ts", "formatters.ts", "constants.ts"]},
+        "hooks": {"": ["useAuth.ts", "useFetch.ts", "useDebounce.ts", "useLocalStorage.ts"]},
+        "i18n": {
+            "legacy": ["en_v1.json", "zh_v1.json"],
+            "": ["en.json", "zh.json", "ja.json", "ko.json", "fr.json", "de.json"],
+        },
+    },
+    "data_science": {
+        "notebooks": {"": ["eda.ipynb", "model_training.ipynb", "evaluation.ipynb", "preprocessing.ipynb"]},
+        "data": {"": ["train.csv", "test.csv", "sample.csv", "features.parquet"]},
+        "models": {"": ["v1.pkl", "v2.onnx", "scaler.pkl", "encoder.pkl"]},
+        "reports": {"": ["q1_report.pdf", "q2_report.pdf", "final_summary.pdf"]},
+        "dashboards": {"": ["metrics.json", "kpi_dashboard.json", "monitoring.json"]},
+    },
+    "devops": {
+        "k8s": {"": ["deployment.yaml", "service.yaml", "ingress.yaml", "configmap.yaml", "hpa.yaml"]},
+        "docker": {"": ["Dockerfile.app", "Dockerfile.worker", "docker-compose.yaml"]},
+        "terraform": {"": ["main.tf", "variables.tf", "outputs.tf", "providers.tf"]},
+        "CI": {"": [".gitlab-ci.yml", "Jenkinsfile", ".github_dependabot.yml"]},
+        "monitoring": {"": ["prometheus.yaml", "grafana_dashboard.json", "alert_rules.yaml"]},
+    },
+    "test-file-permission": {
+        "": [
+            "public.txt",         # 所有用户可读
+            "user1_only.txt",     # 仅 user1 可读
+            "user1_rw.txt",       # 仅 user1 读写
+            "user12_shared.txt",  # user1+user2 可读
+            "group_a.txt",        # user1+user2+user3 可读
+            "group_b.txt",        # user3+user4+user5 可读
+            "nobody.txt",         # 无人可访问
+            "admin_only.txt",     # 仅 user5 读写
+        ],
+    },
+    "previewURL": {
+        "": PREVIEW_FILES,
+    },
+}
+
+# ══════════════════════════════════════════════════════════════════════
+# 运行时全局状态（由 create_app 在启动时注入）
+# ══════════════════════════════════════════════════════════════════════
+
+_DATA_ROOT: Path = Path(".")        # 演示文件树根目录（--data-dir）
+_AUTH_TOKEN: str = "test123"        # Bearer token（--auth-token）
+_BASE_PATH: str = ""                # FastGPT basePath（--base-path）
+_PREVIEW_URL_BASE: str = "http://10.57.1.91:9998"   # previewURL 外部地址前缀
+
+AUTH_USER = "default"               # 持 token 的调用方身份；给所有目录只读权限
+
+
+def path_to_id(rel: str) -> str:
+    """路径 → 24 位 hex ID（匹配 FastGPT ParentIdSchema /^([0-9a-fA-F]{24})?$/）。"""
+    return hashlib.md5(rel.encode()).hexdigest()[:24]
+
+
+_all_paths_cache: Optional[list[str]] = None
+
+
+def _all_paths() -> list[str]:
+    """数据根下全部相对路径（含顶级目录）。带缓存，供 id 反查。"""
+    global _all_paths_cache
+    if _all_paths_cache is None:
+        paths: list[str] = []
+        for item in _DATA_ROOT.rglob("*"):
+            if item.is_file() or item.is_dir():
+                paths.append(str(item.relative_to(_DATA_ROOT)))
+        for d in DIRS:
+            paths.append(d)
+        _all_paths_cache = paths
+    return _all_paths_cache
+
+
+def invalidate_cache() -> None:
+    global _all_paths_cache
+    _all_paths_cache = None
+
+
+def id_to_rel(raw_id: str) -> str:
+    """从 24 位 hex ID 反查相对路径；查不到返回空串。"""
+    for p in _all_paths():
+        if path_to_id(p) == raw_id:
+            return p
+    return ""
+
+
+def resolve_path(rel: str) -> Path:
+    """安全拼接路径，防止目录穿越。越过数据根一律 403。"""
+    if rel in ("", "/", "."):
+        return _DATA_ROOT
+    full = (_DATA_ROOT / Path(rel)).resolve()
+    if not str(full).startswith(str(_DATA_ROOT.resolve())):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    return full
+
+
+def count_files(root: Path) -> int:
+    return sum(1 for f in root.rglob("*") if f.is_file())
+
+
+def _write_file(fpath: Path) -> None:
+    """用确定性内容写入文件（同路径 → 同内容、同 mtime，便于反复重启核对）。"""
+    fpath.parent.mkdir(parents=True, exist_ok=True)
+    seed = int(hashlib.md5(str(fpath).encode()).hexdigest()[:8], 16)
+    rng = __import__("random").Random(seed)
+    size = rng.randint(512, 4096)
+    ext = fpath.suffix.lower()
+
+    if ext in (".py", ".ts", ".tsx", ".js", ".jsx", ".sh", ".tf", ".yaml", ".yml"):
+        lines = [f"# File: {fpath.name}\n"]
+        while len("\n".join(lines)) < size:
+            lines.append(f"# L{len(lines):04d}: {secrets.token_hex(rng.randint(4, 12))}")
+        content = "\n".join(lines).encode()[:size]
+    elif ext == ".json":
+        obj = {f"k_{i}": secrets.token_hex(8) for i in range(min(size // 45, 40))}
+        content = json.dumps(obj, indent=2).encode()[:size]
+    elif ext in (".md", ".txt", ".csv"):
+        lines = [f"# {fpath.stem.replace('_', ' ').title()}\n"]
+        for i in range(min(size // 50, 80)):
+            lines.append(f"L{i+1:04d}: {secrets.token_hex(rng.randint(2, 8))}")
+        content = "\n".join(lines).encode()[:size]
+    elif ext in (".xml", ".svg", ".html"):
+        tag = fpath.stem
+        items = "\n".join(f"  <item id='{i}'>{secrets.token_hex(6)}</item>"
+                          for i in range(min(size // 60, 25)))
+        content = f"<{tag}>\n{items}\n</{tag}>".encode()[:size]
+    else:
+        content = secrets.token_bytes(size)
+
+    fpath.write_bytes(content)
+    # 确定性时间戳（约 2023-11 之后），使 createTime/updateTime 可复现
+    mtime = seed % 1_700_000_000 + 1_700_000_000
+    os.utime(fpath, (mtime, mtime))
+
+
+def _create_files(base: Path, spec: dict) -> None:
+    """按 STRUCTURE 递归创建目录与文件。"""
+    for name, content in spec.items():
+        if name == "":
+            for fname in content:
+                _write_file(base / fname)
+        elif isinstance(content, list):
+            subdir = base / name
+            subdir.mkdir(parents=True, exist_ok=True)
+            for fname in content:
+                _write_file(subdir / fname)
+        elif isinstance(content, dict):
+            subdir = base / name
+            subdir.mkdir(parents=True, exist_ok=True)
+            _create_files(subdir, content)
+
+
+def build_demo_tree() -> None:
+    """清空并重建演示文件树（每次启动重建，保证内容确定可复现）。"""
+    root = _DATA_ROOT
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True, exist_ok=True)
+    _create_files(root, STRUCTURE)
+    invalidate_cache()
+    print(f"[mock-file] 演示文件树就绪：{count_files(root)} 个文件 @ {root}", flush=True)
+
+
+def preview_url_for(name: str) -> str:
+    return f"{_PREVIEW_URL_BASE.rstrip('/')}/{name}"
+
+
+# ══════════════════════════════════════════════════════════════════════
+# 权限与鉴权
+# ══════════════════════════════════════════════════════════════════════
+
+# 持 token 的调用方（default）获得所有目录只读权限
+PERM_MATRIX[AUTH_USER] = {d: 1 for d in DIRS}
+
+
+def get_username(request: Request) -> str:
+    """校验 Authorization: Bearer <token>。缺/错一律 401。"""
+    auth = request.headers.get("Authorization", "")
+    if auth == f"Bearer {_AUTH_TOKEN}":
+        return AUTH_USER
+    raise HTTPException(status_code=401, detail="Unauthorized")
+
+
+def _get_permissions_for(rel: str) -> list[dict]:
+    """取路径的权限列表 [{username, permission}]；文件级优先，回退目录级。"""
+    if rel in FILE_PERMISSIONS:
+        return [{"username": u, "permission": p}
+                for u, p in FILE_PERMISSIONS[rel].items() if p > 0]
+    top = Path(rel).parts[0] if Path(rel).parts else ""
+    return [{"username": u, "permission": matrix.get(top, 0)}
+            for u, matrix in PERM_MATRIX.items()
+            if matrix.get(top, 0) > 0]
+
+
+def _file_to_item(fpath: Path, username: str) -> dict:
+    """文件/目录 → FastGPT APIFileItem。"""
+    rel = str(fpath.relative_to(_DATA_ROOT))
+    stat = fpath.stat()
+    is_dir = fpath.is_dir()
+    parent_rel = str(Path(rel).parent)
+    return {
+        "id": path_to_id(rel),
+        "parentId": (path_to_id(parent_rel)
+                     if parent_rel and parent_rel != "." else (_BASE_PATH or None)),
+        "name": fpath.name,
+        "type": "folder" if is_dir else "file",
+        "updateTime": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+        "createTime": datetime.fromtimestamp(stat.st_ctime, tz=timezone.utc).isoformat(),
+        "hasChild": is_dir and any(fpath.iterdir()),
+        "permissions": _get_permissions_for(rel),
+    }
