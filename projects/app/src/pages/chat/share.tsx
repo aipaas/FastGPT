@@ -28,6 +28,7 @@ import { getNanoid } from '@fastgpt/global/common/string/tools';
 import dynamic from 'next/dynamic';
 import { useSystem } from '@fastgpt/web/hooks/useSystem';
 import { useShareChatStore } from '@/web/core/chat/storeShareChat';
+import { getShareChatOutLinkUid } from '@/web/core/chat/utils';
 import ChatItemContextProvider, { ChatItemContext } from '@/web/core/chat/context/chatItemContext';
 import ChatRecordContextProvider, {
   ChatRecordContext
@@ -487,10 +488,22 @@ const Render = (props: Props) => {
   });
   // localUId 就绪标记：清洗完持久化残留的 tmbId 后才挂载 chat，避免首次渲染短暂使用残留值
   const [localUIdReady, setLocalUIdReady] = useState(false);
+  // 免密登录关闭场景下的登录用户身份（tmbId）。只存内存，不写入 localUId：
+  // localUId 是匿名访客的专属槽位，被 tmbId 覆盖会让匿名访客刷新后丢失已有对话。
+  const [loginUId, setLoginUId] = useState('');
 
   const chatHistoryProviderParams = useMemoEnhance(() => {
-    return { shareId, outLinkUid: authToken || customUid || localUId || '' };
-  }, [authToken, customUid, localUId, shareId]);
+    return {
+      shareId,
+      outLinkUid: getShareChatOutLinkUid({
+        authToken,
+        customUid,
+        allowAnonymous,
+        loginUId,
+        localUId
+      })
+    };
+  }, [authToken, customUid, allowAnonymous, loginUId, localUId, shareId]);
   const chatRecordProviderParams = useMemoEnhance(() => {
     return {
       appId,
@@ -512,9 +525,8 @@ const Render = (props: Props) => {
       if (!localUId) {
         setLocalUId(`shareChat-${Date.now()}-${getNanoid(24)}`);
       } else if (allowAnonymous && !localUId.startsWith('shareChat-')) {
-        // 匿名分享页：清理之前"免密登录关闭"会话持久化的登录用户 tmbId，
-        // 避免配置变更（allowAnonymous false→true）或会话残留后，
-        // 匿名访客的对话被错误归因到已持久化的登录用户
+        // 匿名分享页：清理历史版本（登录身份误写入 localUId 的版本）残留的 tmbId，
+        // 避免匿名访客的对话被错误归因到他人。正常路径下 localUId 只会由本分支写入。
         setLocalUId(`shareChat-${Date.now()}-${getNanoid(24)}`);
       }
       // 清洗完成后再挂载 chat，确保 outLinkUid 不会短暂使用残留的 tmbId
@@ -561,9 +573,10 @@ const Render = (props: Props) => {
         // 2. 登录成功，验证应用权限
         await getInitChatInfo({ appId, chatId: getNanoid() });
 
-        // 3. 免密登录关闭场景：将 outLinkUid 设为登录用户的 tmbId，日志中显示用户名而非 shareChat-xxx
+        // 3. 免密登录关闭场景：outLinkUid 使用登录用户的 tmbId，日志中显示用户名而非 shareChat-xxx。
+        //    仅存内存态（loginUId），绝不写入 localUId —— 那是匿名访客身份的专属槽位。
         if (user?.team?.tmbId) {
-          setLocalUId(user.team.tmbId);
+          setLoginUId(user.team.tmbId);
         }
 
         setIsConfirmed(true);
@@ -586,9 +599,10 @@ const Render = (props: Props) => {
     const handleLoginSuccess = async (e: LoginSuccessResponseType) => {
       try {
         // 免密登录关闭场景：登录成功回调已携带完整用户信息，直接用 tmbId 设置 outLinkUid，
-        // 避免依赖 cookie 时序再次调用 getTokenLogin
+        // 避免依赖 cookie 时序再次调用 getTokenLogin。
+        // 仅存内存态（loginUId），不写入 localUId，避免污染匿名访客身份。
         if (e?.user?.team?.tmbId) {
-          setLocalUId(e.user.team.tmbId);
+          setLoginUId(e.user.team.tmbId);
         }
 
         // 验证应用权限
