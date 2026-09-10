@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 _SERVICE = "FastGPT Mock 文件库 Server"
@@ -176,6 +176,12 @@ AUTH_USER = "default"               # 持 token 的调用方身份；给所有�
 _RING_MAX = 200
 _ring: deque[dict] = deque(maxlen=_RING_MAX)
 _ring_lock = threading.Lock()
+# counts 的键同样必须有界：环缓冲封顶 200 条，计数却按原始请求路径累积。
+# 而 /api/v1/raw/{path:path} 是每个文件一个键、404 扫描是每个路径一个键，
+# 不封顶 /log 响应就无界增长（平台后端以 timeout=3 拉它，会被拖垮）。
+# 超出上限的路径统一计入 _REQ_OTHER_KEY，故 len(_req_counter) <= _REQ_MAX_KEYS。
+_REQ_MAX_KEYS = 100
+_REQ_OTHER_KEY = "(other)"
 _req_counter: dict[str, int] = defaultdict(int)
 
 
@@ -192,7 +198,7 @@ def _log_call(endpoint: str, params: Any, status: Any, resp_preview: str = "") -
             "endpoint": endpoint,
             "params": p,
             "status": status,
-            "resp_preview": (resp_preview or "")[:300],
+            "resp_preview": str(resp_preview or "")[:300],
         })
 
 
@@ -342,7 +348,10 @@ def get_username(request: Request) -> str:
     auth = request.headers.get("Authorization", "")
     if auth == f"Bearer {_AUTH_TOKEN}":
         return AUTH_USER
-    _log_call(request.url.path, {}, 401, "无/错 Authorization")
+    # endpoint 口径必须与各 handler 一致（"METHOD /path"）：否则前端按 endpoint 分组时，
+    # 同一次调用的 401 与后续成功会分进两个桶。params 带上 query —— 401 多半是 id/basePath 配错。
+    _log_call(f"{request.method} {request.url.path}", dict(request.query_params),
+              401, "无/错 Authorization")
     raise HTTPException(status_code=401, detail="Unauthorized")
 
 
@@ -417,7 +426,13 @@ def create_app(data_dir: str,
     @app.middleware("http")
     async def _access_log(request: Request, call_next):
         path = request.url.path
-        _req_counter[path] = _req_counter.get(path, 0) + 1
+        # 已知路径正常累加；未见过的路径只在未达上限时开新键，否则并入 other 桶（见 _REQ_MAX_KEYS）
+        if path in _req_counter:
+            _req_counter[path] += 1
+        elif len(_req_counter) < _REQ_MAX_KEYS - 1:
+            _req_counter[path] = 1
+        else:
+            _req_counter[_REQ_OTHER_KEY] = _req_counter.get(_REQ_OTHER_KEY, 0) + 1
         start = time.monotonic()
         try:
             response = await call_next(request)
