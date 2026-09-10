@@ -58,7 +58,9 @@ for _ in $(seq 1 30); do
 done
 # 就绪失败必须在此处显式报错：否则下面 23 项会各报一次「期望 X 实际 []」，
 # 把真正的根因（启动失败/端口被占）埋进噪声里；而 server.log 会被 cleanup 删掉。
-if [ "$READY" -ne 1 ]; then
+# kill -0 一起判：预检到起服务之间仍有 TOCTOU 窗口，若端口在该窗口被他人抢占，
+# 应答 /health 的是别人、READY 仍会为 1，但我们的进程已因 bind 失败退出。
+if [ "$READY" -ne 1 ] || ! kill -0 "$SRV_PID" 2>/dev/null; then
   echo "❌ 服务未在 12s 内就绪（启动失败或端口被占），服务端日志："
   cat "$DATA_DIR/server.log"
   exit 1
