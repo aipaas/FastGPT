@@ -109,6 +109,7 @@ class MockTool(Base):
 
     与 MockModel 同构 + 形态开关：
       enable_mcp / enable_http 各默认 True；保存时两者至少开一个（crud 层校验）。
+      enable_https：以 HTTPS 服务（自签证书）；mcp_auth：本实例 MCP 端点鉴权 none/bearer/basic。
     """
     __tablename__ = "mock_tools"
     __table_args__ = (
@@ -122,4 +123,6 @@ class MockTool(Base):
     keep_running = Column(Boolean, default=False)  # 崩溃自愈：=1 时由主管自动拉起
     enable_mcp = Column(Boolean, default=True)     # 是否挂载 MCP 形态（/mcp）
     enable_http = Column(Boolean, default=True)    # 是否挂载 HTTP 工具形态（/http/... 与 /openapi.json）
+    enable_https = Column(Boolean, default=False)  # 是否以 HTTPS 服务（自签证书，同端口）
+    mcp_auth = Column(Text, default="none")        # 本实例 MCP 端点鉴权形态: none/bearer/basic
     creator = Column(Text, default="")

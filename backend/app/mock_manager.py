@@ -164,10 +164,18 @@ def _tcp_open(host: str, port: int, timeout: float = 0.6) -> bool:
         return False
 
 
-def _health_ok(host: str, port: int, timeout: float = 0.8) -> bool:
+def _health_ok(host: str, port: int, scheme: str = "http", timeout: float = 0.8) -> bool:
     addr = _probe_addr(host)
-    url = f"http://{addr}:{port}/health"
+    url = f"{scheme}://{addr}:{port}/health"
+    ctx = None
+    if scheme == "https":
+        # 实例启用 https 时用自签证书：探测端关闭校验，只判 /health 可达
+        import ssl
+        ctx = ssl._create_unverified_context()
     try:
+        if ctx is not None:
+            with urllib.request.urlopen(url, timeout=timeout, context=ctx) as resp:
+                return resp.status == 200
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             return resp.status == 200
     except Exception:
@@ -322,14 +330,20 @@ def _start_locked(cfg, kind: str) -> dict:
     if _tcp_open(host, port):
         raise MockError(f"端口 {host}:{port} 已被其他进程占用，无法启动", 409)
 
-    # tools 形态开关透传；两开关全关在 crud 层已拦截，这里再兜底
+    # tools 形态开关透传；两开关全关在 crud 层已拦截，这里再兜底。
+    # tools 额外透传 mcp_auth(MCP 端点鉴权 none/bearer/basic) 与 enable_https(自签 TLS)。
     extra_argv: list[str] = []
+    scheme = "http"
     if kind == "tools":
         mcp_en = bool(getattr(cfg, "enable_mcp", True))
         http_en = bool(getattr(cfg, "enable_http", True))
         if not mcp_en and not http_en:
             raise MockError("enable_mcp 与 enable_http 至少开启一个才能启动", 400)
-        extra_argv = ["--enable-mcp", str(int(mcp_en)), "--enable-http", str(int(http_en))]
+        https_en = bool(getattr(cfg, "enable_https", False))
+        mcp_auth = str(getattr(cfg, "mcp_auth", "none") or "none")
+        scheme = "https" if https_en else "http"
+        extra_argv = ["--enable-mcp", str(int(mcp_en)), "--enable-http", str(int(http_en)),
+                      "--mcp-auth", mcp_auth, "--enable-https", str(int(https_en))]
 
     _ensure_runtime_dir()
     log_fh = open(_logfile(cfg, kind), "ab")
@@ -350,7 +364,7 @@ def _start_locked(cfg, kind: str) -> dict:
     while time.time() < deadline:
         if proc.poll() is not None:
             break
-        if _health_ok(host, port):
+        if _health_ok(host, port, scheme=scheme):
             _write_pidfile(cfg, proc.pid, kind)
             return {"status": "started", "pid": proc.pid, "host": host, "port": port}
         time.sleep(_START_POLL_S)

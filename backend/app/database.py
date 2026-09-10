@@ -122,11 +122,21 @@ def init_db():
 
     # 迁移 mock_tools：(host, port) 唯一（表由 create_all 自动建，模型自带唯一约束；此处幂等兜底）
     try:
+        mt_cols = [c["name"] for c in insp.get_columns("mock_tools")]
         with engine.connect() as conn:
             conn.execute(text(
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_mock_tools_host_port "
                 "ON mock_tools(host, port)"
             ))
+            # 旧表补列：enable_https(HTTPS 服务) + mcp_auth(MCP 端点鉴权形态)
+            if "enable_https" not in mt_cols:
+                conn.execute(text(
+                    "ALTER TABLE mock_tools ADD COLUMN enable_https BOOLEAN DEFAULT 0"
+                ))
+            if "mcp_auth" not in mt_cols:
+                conn.execute(text(
+                    "ALTER TABLE mock_tools ADD COLUMN mcp_auth TEXT DEFAULT 'none'"
+                ))
             conn.commit()
     except Exception:
         pass
