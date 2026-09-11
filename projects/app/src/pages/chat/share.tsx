@@ -515,7 +515,9 @@ const Render = (props: Props) => {
   }, [appId, chatHistoryProviderParams.outLinkUid, chatId, shareId]);
 
   useMount(() => {
-    setSource('share');
+    // 会话作用域按分享链接隔离：不同 shareId 各自维护"上一次会话"，
+    // 避免同浏览器打开多条分享链接时互相恢复对方的 chatId 而鉴权失败
+    setSource('share', `share:${shareId}`);
     setUserDefaultLng(true);
   });
 

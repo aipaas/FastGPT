@@ -6,14 +6,22 @@ import { ChatSidebarPaneEnum } from '@/pageComponents/chat/constants';
 
 type State = {
   source?: `${ChatSourceEnum}`;
-  setSource: (e: `${ChatSourceEnum}`) => any;
+  /**
+   * 设置来源。
+   * @param scopeKey 会话作用域 key，缺省等于 source。分享链接传 `share:${shareId}`，
+   *   让不同分享链接各自维护"上一次会话"，避免互相恢复对方的 chatId。
+   */
+  setSource: (e: `${ChatSourceEnum}`, scopeKey?: string) => any;
 
   appId: string;
   setAppId: (e: string) => any;
   lastChatAppId: string;
   setLastChatAppId: (e: string) => any;
 
-  lastChatId: string;
+  /** 当前标签页所处的会话作用域，与 source 同为 tab 级状态 */
+  chatScopeKey: string;
+  /** 各会话作用域各自的上一次会话：scopeKey -> chatId。全局持久化，跨 tab 共享 */
+  lastChatIdMap: Record<string, string>;
   chatId: string;
   setChatId: (e?: string) => any;
 
@@ -24,9 +32,10 @@ type State = {
   setOutLinkAuthData: (e: OutLinkChatAuthProps) => any;
 };
 
-const createCustomStorage = () => {
-  const sessionKeys = ['source', 'chatId', 'appId'];
+/** 按 tab 隔离的状态：存 sessionStorage，刷新保留、新 tab 为空，且不参与跨 tab 同步 */
+const sessionKeys = ['source', 'chatId', 'appId', 'chatScopeKey'];
 
+const createCustomStorage = () => {
   return {
     getItem: (name: string) => {
       const sessionData = JSON.parse(sessionStorage.getItem(name) || '{}');
@@ -68,22 +77,28 @@ const createCustomStorage = () => {
 
 /*
   appId chatId source 存在当前 tab 中，刷新浏览器不会丢失。
-  lastChatId 和 lastChatAppId 全局存储，切换 tab 或浏览器也不会丢失。用于首次 tab 进入对话时，恢复上一次的 chat。(只恢复相同来源的)
+  lastChatIdMap 和 lastChatAppId 全局存储，切换 tab 或浏览器也不会丢失。
+  用于首次 tab 进入对话时，恢复上一次的 chat（按会话作用域隔离，分享链接之间互不影响）。
 */
 export const useChatStore = create<State>()(
   devtools(
     persist(
-      immer((set, get) => ({
+      immer((set) => ({
         source: undefined,
-        setSource(e) {
+        setSource(e, scopeKey) {
           set((state) => {
-            // 首次进入 chat 页面，如果相同的 source，则恢复上一次的 chatId
-            if (!state.chatId && state.lastChatId && state.lastChatId.startsWith(e)) {
-              state.chatId = state.lastChatId.split('-')[1];
-            } else if (e !== get().source) {
-              // 来源改变，强制重置 chatId
+            // 会话作用域：分享链接传 `share:${shareId}`，其余来源缺省即 source
+            const key = scopeKey ?? e;
+
+            if (!state.chatId) {
+              // 当前 tab 还没有会话：恢复该作用域上一次的会话，没有则新建
+              state.chatId = state.lastChatIdMap[key] ?? getNanoid(24);
+            } else if (state.chatScopeKey !== key) {
+              // 已处于别的会话作用域（来源改变，或同来源下切换分享链接）：强制新建
               state.chatId = getNanoid(24);
             }
+
+            state.chatScopeKey = key;
 
             if (!state.appId && state.lastChatAppId) {
               state.appId = state.lastChatAppId;
@@ -101,13 +116,18 @@ export const useChatStore = create<State>()(
             state.lastChatAppId = e;
           });
         },
-        lastChatId: '',
+        chatScopeKey: '',
+        lastChatIdMap: {},
         chatId: '',
         setChatId(e) {
           const id = e || getNanoid(24);
           set((state) => {
             state.chatId = id;
-            state.lastChatId = `${state.source}-${id}`;
+            // chatScopeKey 由 setSource 写入；兜底用 source，都为空的极早期调用不落库
+            const key = state.chatScopeKey || state.source;
+            if (key) {
+              state.lastChatIdMap[key] = id;
+            }
           });
         },
         lastChatAppId: '',
@@ -136,7 +156,8 @@ export const useChatStore = create<State>()(
           source: state.source,
           chatId: state.chatId,
           appId: state.appId,
-          lastChatId: state.lastChatId,
+          chatScopeKey: state.chatScopeKey,
+          lastChatIdMap: state.lastChatIdMap,
           lastChatAppId: state.lastChatAppId,
           lastPane: state.lastPane
         })
@@ -146,6 +167,15 @@ export const useChatStore = create<State>()(
 );
 
 // Storage 事件监听器，用于跨 tab 同步
+/** 值比较：lastChatIdMap 是对象引用，直接 !== 会每次都判定为已变更 */
+const isSameStateValue = (a: unknown, b: unknown) =>
+  a === b ||
+  (typeof a === 'object' &&
+    a !== null &&
+    typeof b === 'object' &&
+    b !== null &&
+    JSON.stringify(a) === JSON.stringify(b));
+
 const createStorageListener = (store: any) => {
   const handleStorageChange = (e: StorageEvent) => {
     if (e.key === 'chatStore' && e.newValue && e.storageArea === localStorage) {
@@ -154,12 +184,11 @@ const createStorageListener = (store: any) => {
         const currentState = store.getState();
 
         // 只同步 localStorage 中的数据（非 session 数据）
-        const sessionKeys = ['source', 'chatId', 'appId'];
         const updatedState: Partial<State> = {};
         let hasChanges = false;
 
         Object.entries(newData.state || {}).forEach(([key, value]) => {
-          if (!sessionKeys.includes(key) && currentState[key] !== value) {
+          if (!sessionKeys.includes(key) && !isSameStateValue(currentState[key], value)) {
             (updatedState as any)[key] = value;
             hasChanges = true;
           }
