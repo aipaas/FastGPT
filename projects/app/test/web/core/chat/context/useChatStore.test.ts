@@ -33,6 +33,7 @@ describe('useChatStore', () => {
       lastChatAppId: '',
       lastChatId: '',
       chatId: '',
+      shareChatScope: '',
       lastPane: undefined,
       outLinkAuthData: {}
     });
@@ -54,11 +55,11 @@ describe('useChatStore', () => {
 
   it('should set and get chatId', () => {
     const store = useChatStore.getState();
-    store.setSource(ChatSourceEnum.share);
+    store.setSource(ChatSourceEnum.api);
     store.setChatId('test-chat-id');
     const newState = useChatStore.getState();
     expect(newState.chatId).toBe('test-chat-id');
-    expect(newState.lastChatId).toBe(`${ChatSourceEnum.share}-test-chat-id`);
+    expect(newState.lastChatId).toBe(`${ChatSourceEnum.api}-test-chat-id`);
   });
 
   it('should set and get lastPane', () => {
@@ -76,7 +77,7 @@ describe('useChatStore', () => {
 
   it('should restore last chat when setting same source and lastChatId with different id', () => {
     const store = useChatStore.getState();
-    const source = ChatSourceEnum.share;
+    const source = ChatSourceEnum.api;
     const chatId = 'test';
     useChatStore.setState({
       lastChatId: `${source}-${chatId}`,
@@ -91,7 +92,7 @@ describe('useChatStore', () => {
   // The expected value should be 'test', not 'test-generated-id', since lastChatId is '${source}-test'
   it('should restore last chat when setting same source and lastChatId with id that matches getNanoid', () => {
     const store = useChatStore.getState();
-    const source = ChatSourceEnum.share;
+    const source = ChatSourceEnum.api;
     const chatId = 'test';
 
     useChatStore.setState({
@@ -117,6 +118,12 @@ describe('useChatStore', () => {
     });
     store.setSource(source);
     // Should generate a new chatId, which is 'test-generated-id' due to our mock
+    expect(useChatStore.getState().chatId).toBe('test-generated-id');
+  });
+
+  it('should not restore a legacy share chat without knowing its link and identity', () => {
+    useChatStore.setState({ lastChatId: 'share-old-chat', chatId: '' });
+    useChatStore.getState().setSource(ChatSourceEnum.share);
     expect(useChatStore.getState().chatId).toBe('test-generated-id');
   });
 

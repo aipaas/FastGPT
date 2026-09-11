@@ -52,6 +52,7 @@ import { useSystemStore } from '@/web/common/system/useSystemStore';
 import { getTokenLogin } from '@/web/support/user/api';
 import MyBox from '@fastgpt/web/components/common/MyBox';
 import { useMemoEnhance } from '@fastgpt/web/hooks/useMemoEnhance';
+import { getShareChatIdentity } from '@/web/core/chat/utils/shareChat';
 
 const logger = getLogger(LogCategories.MODULE.CHAT.ITEM);
 
@@ -472,25 +473,109 @@ const OutLink = (props: Props) => {
   );
 };
 
+const AutoLoginChecker = ({
+  appId,
+  teamId,
+  onSuccess
+}: {
+  appId: string;
+  teamId: string;
+  onSuccess: (tmbId: string) => void;
+}) => {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const { feConfigs } = useSystemStore();
+  const [isChecking, setIsChecking] = useState(true);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const checkAutoLogin = async () => {
+      try {
+        const user = await getTokenLogin();
+        if (!user?.team?.tmbId) throw new Error('Missing login identity');
+        await getInitChatInfo({ appId, chatId: getNanoid() });
+        if (!cancelled) onSuccess(user.team.tmbId);
+      } catch (error: any) {
+        if (cancelled) return;
+        if (error?.statusText === AppErrEnum.unAuthApp || (error?.code && error.code >= 502000)) {
+          toast({ title: t('chat:no_auth_to_chat'), status: 'error' });
+        }
+        setShowLoginModal(true);
+      } finally {
+        if (!cancelled) setIsChecking(false);
+      }
+    };
+    checkAutoLogin();
+    return () => {
+      cancelled = true;
+    };
+  }, [appId, onSuccess, t, toast]);
+
+  const handleLoginSuccess = async (e: LoginSuccessResponseType) => {
+    try {
+      const tmbId = e?.user?.team?.tmbId;
+      if (!tmbId) throw new Error('Missing login identity');
+      await getInitChatInfo({ appId, chatId: getNanoid() });
+      onSuccess(tmbId);
+      return true;
+    } catch (error: any) {
+      if (error?.statusText === AppErrEnum.unAuthApp || (error?.code && error.code >= 502000)) {
+        toast({ title: t('chat:no_auth_to_chat'), status: 'error' });
+      } else {
+        toast({ title: t('login:login_failed'), status: 'error' });
+      }
+      return false;
+    }
+  };
+
+  return (
+    <>
+      <NextHead title={feConfigs?.systemTitle} data-testid="chat-share-next-head-2" />
+      {isChecking ? (
+        <MyBox
+          display="flex"
+          justifyContent="center"
+          alignItems="center"
+          h="100vh"
+          isLoading
+          data-testid="chat-share-box-1-1"
+        />
+      ) : showLoginModal ? (
+        <LoginModal
+          onSuccess={handleLoginSuccess}
+          teamId={teamId}
+          data-testid="chat-share-loginmodal-modal-1"
+        />
+      ) : null}
+    </>
+  );
+};
+
 const Render = (props: Props) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { shareId, authToken, customUid, appId, allowAnonymous, teamId } = props;
   const { localUId, setLocalUId, loaded } = useShareChatStore();
-  const { source, chatId, setSource, setAppId, setOutLinkAuthData } = useChatStore();
+  const { source, chatId, shareChatScope, initShareChat, outLinkAuthData, setOutLinkAuthData } =
+    useChatStore();
   const { setUserDefaultLng } = useI18nLng();
 
-  // 确认状态管理
-  const [isConfirmed, setIsConfirmed] = useState(() => {
-    // 如果允许匿名访问，默认为已确认
-    return allowAnonymous !== false;
+  // Login identities must never overwrite the browser's persistent anonymous identity.
+  const [loginUId, setLoginUId] = useState('');
+  const { outLinkUid, scope } = getShareChatIdentity({
+    shareId,
+    allowAnonymous,
+    authToken,
+    customUid,
+    localUId: loaded ? localUId : undefined,
+    loginUId
   });
-  // localUId 就绪标记：清洗完持久化残留的 tmbId 后才挂载 chat，避免首次渲染短暂使用残留值
-  const [localUIdReady, setLocalUIdReady] = useState(false);
+  const identityReady = !!outLinkUid && (allowAnonymous !== false || !!loginUId);
 
   const chatHistoryProviderParams = useMemoEnhance(() => {
-    return { shareId, outLinkUid: authToken || customUid || localUId || '' };
-  }, [authToken, customUid, localUId, shareId]);
+    return { shareId, outLinkUid };
+  }, [outLinkUid, shareId]);
   const chatRecordProviderParams = useMemoEnhance(() => {
     return {
       appId,
@@ -502,43 +587,28 @@ const Render = (props: Props) => {
   }, [appId, chatHistoryProviderParams.outLinkUid, chatId, shareId]);
 
   useMount(() => {
-    setSource('share');
     setUserDefaultLng(true);
   });
 
   // Set default localUId
   useEffect(() => {
-    if (loaded) {
-      if (!localUId) {
-        setLocalUId(`shareChat-${Date.now()}-${getNanoid(24)}`);
-      } else if (allowAnonymous && !localUId.startsWith('shareChat-')) {
-        // 匿名分享页：清理之前"免密登录关闭"会话持久化的登录用户 tmbId，
-        // 避免配置变更（allowAnonymous false→true）或会话残留后，
-        // 匿名访客的对话被错误归因到已持久化的登录用户
+    if (loaded && allowAnonymous !== false && !authToken && !customUid) {
+      // Only migrate invalid identities left by older versions; preserve existing anonymous UIDs.
+      if (!localUId?.startsWith('shareChat-')) {
         setLocalUId(`shareChat-${Date.now()}-${getNanoid(24)}`);
       }
-      // 清洗完成后再挂载 chat，确保 outLinkUid 不会短暂使用残留的 tmbId
-      setLocalUIdReady(true);
     }
-  }, [loaded, localUId, setLocalUId, allowAnonymous]);
+  }, [loaded, localUId, setLocalUId, allowAnonymous, authToken, customUid]);
 
-  // Init outLinkAuthData
+  // Restore the chat and publish its identity together before mounting chat providers.
   useEffect(() => {
-    if (localUIdReady && chatHistoryProviderParams.outLinkUid) {
-      setOutLinkAuthData({
-        shareId,
-        outLinkUid: chatHistoryProviderParams.outLinkUid
-      });
+    if (identityReady) {
+      initShareChat({ scope, appId, shareId, outLinkUid });
     }
     return () => {
       setOutLinkAuthData({});
     };
-  }, [localUIdReady, chatHistoryProviderParams.outLinkUid, setOutLinkAuthData, shareId]);
-
-  // Watch appId
-  useEffect(() => {
-    setAppId(appId);
-  }, [appId, setAppId]);
+  }, [identityReady, scope, appId, shareId, outLinkUid, initShareChat, setOutLinkAuthData]);
   useMount(() => {
     if (!appId) {
       toast({
@@ -547,106 +617,18 @@ const Render = (props: Props) => {
       });
     }
   });
-  const { feConfigs } = useSystemStore();
-  // 自动登录检查组件
-  const AutoLoginChecker = () => {
-    const [isChecking, setIsChecking] = useState(true);
-    const [showLoginModal, setShowLoginModal] = useState(false);
-
-    const checkAutoLogin = async () => {
-      try {
-        // 1. 尝试通过 tokenLogin 自动登录
-        const user = await getTokenLogin();
-
-        // 2. 登录成功，验证应用权限
-        await getInitChatInfo({ appId, chatId: getNanoid() });
-
-        // 3. 免密登录关闭场景：将 outLinkUid 设为登录用户的 tmbId，日志中显示用户名而非 shareChat-xxx
-        if (user?.team?.tmbId) {
-          setLocalUId(user.team.tmbId);
-        }
-
-        setIsConfirmed(true);
-      } catch (error: any) {
-        if (error?.statusText === AppErrEnum.unAuthApp || (error?.code && error.code >= 502000)) {
-          // 已登录但无应用权限，显示错误信息
-          toast({ title: t('chat:no_auth_to_chat'), status: 'error' });
-        }
-        // 显示登录页面（允许切换账号或首次登录）
-        setShowLoginModal(true);
-      } finally {
-        setIsChecking(false);
-      }
-    };
-
-    useEffect(() => {
-      checkAutoLogin();
-    }, []);
-
-    const handleLoginSuccess = async (e: LoginSuccessResponseType) => {
-      try {
-        // 免密登录关闭场景：登录成功回调已携带完整用户信息，直接用 tmbId 设置 outLinkUid，
-        // 避免依赖 cookie 时序再次调用 getTokenLogin
-        if (e?.user?.team?.tmbId) {
-          setLocalUId(e.user.team.tmbId);
-        }
-
-        // 验证应用权限
-        await getInitChatInfo({ appId, chatId: getNanoid() });
-
-        setIsConfirmed(true);
-        return true;
-      } catch (e: any) {
-        if (e?.statusText === AppErrEnum.unAuthApp || (e?.code && e.code >= 502000)) {
-          toast({ title: t('chat:no_auth_to_chat'), status: 'error' });
-        } else {
-          toast({ title: t('login:login_failed'), status: 'error' });
-        }
-        return false;
-      }
-    };
-
-    if (isChecking) {
-      return (
-        <>
-          <NextHead title={feConfigs?.systemTitle} data-testid="chat-share-next-head-2" />
-          <MyBox
-            display="flex"
-            justifyContent="center"
-            alignItems="center"
-            h="100vh"
-            isLoading={isChecking}
-            data-testid="chat-share-box-1-1"
-          ></MyBox>
-        </>
-      );
-    }
-
-    if (showLoginModal) {
-      return (
-        <>
-          <NextHead title={feConfigs?.systemTitle} data-testid="chat-share-next-head-3" />
-          <LoginModal
-            onSuccess={handleLoginSuccess}
-            teamId={teamId}
-            data-testid="chat-share-loginmodal-modal-1"
-          />
-        </>
-      );
-    }
-
-    return null;
-  };
-
   // 当不允许匿名访问且未确认时，显示自动登录检查组件
-  if (allowAnonymous === false && !isConfirmed) {
-    return <AutoLoginChecker data-testid="chat-share-autologinchecker-el-1" />;
+  if (allowAnonymous === false && !loginUId) {
+    return <AutoLoginChecker appId={appId} teamId={teamId} onSuccess={setLoginUId} />;
   }
 
   return source === ChatSourceEnum.share &&
-    chatHistoryProviderParams.outLinkUid &&
-    localUIdReady ? (
+    identityReady &&
+    shareChatScope === scope &&
+    outLinkAuthData.shareId === shareId &&
+    outLinkAuthData.outLinkUid === outLinkUid ? (
     <ChatContextProvider
+      key={scope}
       params={chatHistoryProviderParams}
       data-testid="chat-share-chatcontextprovider-provider-1"
     >
@@ -679,7 +661,20 @@ const Render = (props: Props) => {
   );
 };
 
-export default React.memo(Render);
+const SharePage = (props: Props) => (
+  <Render
+    key={JSON.stringify([
+      props.appId,
+      props.shareId,
+      props.allowAnonymous,
+      props.authToken,
+      props.customUid
+    ])}
+    {...props}
+  />
+);
+
+export default React.memo(SharePage);
 
 export async function getServerSideProps(context: any) {
   const shareId = context?.query?.shareId || '';
