@@ -1,9 +1,10 @@
 # 版本变更记录
 
-当前版本: **0.3.1.0**
+当前版本: **0.3.1.1**
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| [0.3.1.1](changelogs/202609/20260911-FastGPT模型配置适配main-V4.17.md) | 2026-09-11 | FastGPT 模型配置适配新版管理端接口（main/V4.17）：接口从 `/api/core/ai/model/*` 迁移到 `/api/admin/settings/model/*`，改为 modelId + config 嵌套 + root 鉴权；已对新版真实环境端到端验证 |
 | [0.3.1.0](changelogs/202609/20260910-Mock文件库Server.md) | 2026-09-10 | Mock 文件库 Server：FastGPT「API 知识库（自定义 API）」接入验证（平台托管 + 一键启停 + 留痕），并修复僵尸 Mock 进程被误判为运行中 |
 | [0.3.0.1](changelogs/202609/20260905-P2T-mock对齐真实MinerU服务.md) | 2026-09-05 | 补丁版：Mock P2T 对齐真实 MinerU（真实页数 + 多页拼排 + 422 语义）并全量上线到 8080/8082/18081 |
 | [0.3.0.0](changelogs/202609/20260905-Mock模型模块重构方案.md) | 2026-09-05 | 里程碑：版本进入 0.3 系列。Mock 模型模块第一性原则重构（pidfile+收养+就绪校验）、服务 systemd 正式托管、DB 抢救/治理、changelog 目录改版 |

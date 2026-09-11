@@ -221,9 +221,12 @@ async def _get_fastgpt_token(ip: str, password: str) -> tuple[str, Optional[str]
         return '', out[:200]
 
 
-# FastGPT 新版(develop-1.4.0)模型接口适配:
-# 模型体系重构后,自定义模型以扁平字段存储,通过 requestUrl/requestAuth 直连 API,
-# 不再需要 metadata 嵌套结构和 aiproxy 渠道。配置流程:先查询已存在,不存在则创建,存在则按需更新。
+# FastGPT main(V4.17)模型接口适配:
+# 模型管理 API 从 /api/core/ai/model/* 整体迁移到 /api/admin/settings/model/*,
+# 契约同时重构:模型以 modelId(ObjectId) 为标识,型号专属参数从顶层扁平字段收进
+# config 嵌套对象(isCustom/isShared 等字段一并取消),且调用方必须是 root。
+# 旧 develop-1.4.0 的 create/list/update 路径与扁平字段在新版已不存在,
+# 详见 changelogs/202609/20260911-FastGPT模型配置适配main-V4.17.md。
 
 # 前端传入的 model_type_key 大小写与 FastGPT 的 type enum 不一致
 # (前端用 "LLM",FastGPT 用 "llm"),统一在此归一化。
@@ -233,151 +236,197 @@ _FASTGPT_TYPE_MAP = {
     'rerank': 'rerank',
 }
 
+# 这几种状态码在新版多指向环境侧问题而非模型配置本身,单独给出可执行的提示,
+# 避免用户拿着 404/403 去排查模型名冲突。
+_ADMIN_HTTP_HINT = {
+    401: "登录态失效,请确认环境「登录信息」填的是该环境真实的 root 密码",
+    403: "无系统管理员权限,新版模型管理要求以 root 账号登录",
+    404: "接口不存在,目标环境可能不是本版本适配的 FastGPT(main/V4.17+)",
+}
 
-def _build_model_fields(model: m.Model, model_type: str) -> dict:
-    """Build flattened FastGPT model fields from AI_Builder_ENV Model row."""
+
+def _build_model_data(model: m.Model, model_type: str) -> dict:
+    """Build a FastGPT system model document (SystemModelDocumentDataSchema) from a Model row.
+
+    模型类型专属参数必须收进 config:新版 LLM 要求 maxContext/maxResponse/quoteMaxToken
+    必填,而 embedding 要求 defaultToken/maxToken 必填,缺失会被 create 接口拒绝。
+    """
     name = model.model_name or ''
     api = (model.api or '').rstrip('/')
     key = model.key or ''
 
     base = {
+        "type": model_type,
+        "provider": "SangforAICP",
         "model": name,
         "name": name,
-        "provider": "SangforAICP",
+        # create 接口不传 isActive 时默认落库为停用,必须显式开启
         "isActive": True,
-        "isCustom": True,
-        "isShared": True,
-        "requestUrl": "",
         "requestAuth": key,
     }
     if model_type == 'embedding':
         base.update({
-            "type": "embedding",
             "requestUrl": f"{api}/embeddings",
-            "batchSize": 10,
-            "defaultToken": 1000,
-            "maxToken": 8192,
-            "normalization": False,
+            "config": {
+                "defaultToken": 1000,
+                "maxToken": 8192,
+                "weight": 0,
+                "normalization": False,
+                "batchSize": 10,
+            },
         })
     elif model_type == 'rerank':
         base.update({
-            "type": "rerank",
             "requestUrl": f"{api}/rerank",
-            "maxToken": 3000,
+            "config": {"maxToken": 3000},
         })
     else:  # llm
         base.update({
-            "type": "llm",
             "requestUrl": f"{api}/chat/completions",
-            "maxContext": 16384,
-            "maxResponse": 16384,
-            "quoteMaxToken": 16384,
+            "config": {
+                "maxContext": 16384,
+                "maxResponse": 16384,
+                "quoteMaxToken": 16384,
+            },
         })
     return base
 
 
-async def _list_models(ip: str, token: str) -> tuple[list, Optional[str]]:
-    """POST /api/core/ai/model/list -> (models, error)."""
-    base = f"https://{ip}:19443"
-    _, out = await _run_curl(
-        'curl', '-k', '-s', '--max-time', '15',
-        '-X', 'POST', f'{base}/api/core/ai/model/list',
+async def _admin_request(
+    ip: str, token: str, method: str, path: str, body: Optional[dict] = None
+) -> tuple[Optional[dict], Optional[str]]:
+    """调用 FastGPT 管理员接口,统一处理 code/statusText 响应信封。
+
+    成功返回 (data, None),失败返回 (None, 错误描述)。
+    """
+    cmd = [
+        'curl', '-k', '-s', '--max-time', '20',
+        # 业务错误与路由缺失都靠状态码区分,单独取出来拼可执行的提示
+        '-w', '\n__HTTP__%{http_code}',
+        '-X', method, f'https://{ip}:19443{path}',
         '-H', 'Content-Type: application/json',
         '-H', f'Cookie: fastgpt_token={token}',
-        '-d', json.dumps({}),
-    )
-    if not out.strip():
-        return [], '模型列表接口无响应'
+    ]
+    if body is not None:
+        cmd += ['-d', json.dumps(body)]
+
+    _, stdout = await _run_curl(*cmd)
+    out, _, status_text = stdout.rpartition('__HTTP__')
+    out = out.strip()
+    status = int(status_text) if status_text.strip().isdigit() else 0
+
+    if not out:
+        return None, f"接口无响应(HTTP {status})"
+
     try:
         data = json.loads(out)
-        # 成功响应: {code:200, data: [...]}; 分页时 data: {list, total}
-        payload = data.get('data') if isinstance(data, dict) else data
-        if isinstance(payload, list):
-            return payload, None
-        if isinstance(payload, dict) and isinstance(payload.get('list'), list):
-            return payload['list'], None
-        msg = data.get('message', out[:200]) if isinstance(data, dict) else out[:200]
-        return [], f"获取模型列表失败: {msg}"
     except json.JSONDecodeError:
-        return [], out[:200]
+        data = None
+
+    if isinstance(data, dict) and data.get('code') == 200:
+        return data.get('data'), None
+
+    if isinstance(data, dict):
+        msg = data.get('message') or data.get('statusText')
+        if not msg and data.get('zodError'):
+            msg = json.dumps(data['zodError'], ensure_ascii=False)[:200]
+        if msg:
+            hint = _ADMIN_HTTP_HINT.get(status)
+            return None, f"{hint}({msg})" if hint else str(msg)
+
+    return None, _ADMIN_HTTP_HINT.get(status, f"HTTP {status}: {out[:200]}")
 
 
-async def _create_model(ip: str, token: str, fields: dict) -> Optional[str]:
-    """POST /api/core/ai/model/create -> error or None."""
-    base = f"https://{ip}:19443"
-    _, out = await _run_curl(
-        'curl', '-k', '-s', '--max-time', '15',
-        '-X', 'POST', f'{base}/api/core/ai/model/create',
-        '-H', 'Content-Type: application/json',
-        '-H', f'Cookie: fastgpt_token={token}',
-        '-d', json.dumps(fields),
+async def _find_model(
+    ip: str, token: str, model_type: str, model_name: str
+) -> tuple[Optional[dict], Optional[str]]:
+    """按 type + model 名查已存在的系统模型,返回 (列表项, None) 或 (None, 错误)。
+
+    未命中时两者皆为 None。注意列表接口会脱敏 requestUrl/requestAuth,该结果只能
+    用于判断存在性与取 modelId,不能回写给 update。
+    """
+    payload, err = await _admin_request(ip, token, 'GET', '/api/admin/settings/model/list')
+    if err:
+        return None, f"获取模型列表失败: {err}"
+
+    models = (payload or {}).get('models')
+    if not isinstance(models, list):
+        return None, "获取模型列表失败: 响应缺少 models 字段"
+
+    return next(
+        (
+            item for item in models
+            if item.get('type') == model_type and item.get('model') == model_name
+        ),
+        None,
+    ), None
+
+
+async def _create_model(ip: str, token: str, model_data: dict) -> Optional[str]:
+    """POST /api/admin/settings/model/create -> error or None."""
+    _, err = await _admin_request(
+        ip, token, 'POST', '/api/admin/settings/model/create',
+        {'modelData': model_data, 'channelIds': []},
     )
-    if not out.strip():
-        return "模型创建接口无响应"
-    try:
-        data = json.loads(out)
-        payload = data.get('data') if isinstance(data, dict) else None
-        if isinstance(payload, dict) and payload.get('id'):
-            return None
-        msg = data.get('message', out[:200]) if isinstance(data, dict) else out[:200]
-        return f"模型创建失败: {msg}"
-    except json.JSONDecodeError:
-        return out[:200]
+    return f"模型创建失败: {err}" if err else None
 
 
-async def _update_model(ip: str, token: str, model_id: str, patch: dict) -> Optional[str]:
-    """PUT /api/core/ai/model/update -> error or None."""
-    base = f"https://{ip}:19443"
-    body = {"id": model_id, **patch}
-    _, out = await _run_curl(
-        'curl', '-k', '-s', '--max-time', '15',
-        '-X', 'PUT', f'{base}/api/core/ai/model/update',
-        '-H', 'Content-Type: application/json',
-        '-H', f'Cookie: fastgpt_token={token}',
-        '-d', json.dumps(body),
+async def _update_model(
+    ip: str, token: str, model_id: str, model_data: dict
+) -> Optional[str]:
+    """PUT /api/admin/settings/model/update -> error or None."""
+    _, err = await _admin_request(
+        ip, token, 'PUT', '/api/admin/settings/model/update',
+        {'modelId': model_id, 'modelData': model_data},
     )
-    if not out.strip():
-        return "模型更新接口无响应"
-    try:
-        data = json.loads(out)
-        # FastGPT jsonRes 成功响应恒为 code=200;失败返回 409(引用冲突)/500 等
-        code = data.get('code') if isinstance(data, dict) else None
-        if code != 200:
-            msg = data.get('message', out[:200]) if isinstance(data, dict) else out[:200]
-            return f"模型更新失败: code={code} msg={msg}"
-        return None
-    except json.JSONDecodeError:
-        return out[:200]
+    return f"模型更新失败: {err}" if err else None
 
 
 async def _config_model(ip: str, token: str, model: m.Model, model_type: str) -> Optional[str]:
-    """Config embedding/rerank/LLM: ensure model exists via requestUrl/requestAuth direct-call.
+    """Config embedding/rerank/LLM: ensure the model exists with requestUrl/requestAuth 直连。
 
-    新版 FastGPT 模型以 _id 为标识、字段扁平化。这里先查询列表做幂等:
-    无同 model 名 -> 创建; 有 -> 每次幂等更新 requestUrl/requestAuth(列表接口不返回这两个字段,
-    无法判断是否已配置,统一重写保证一致;update 为幂等操作,重复调用无副作用)。
+    update 的 modelData 是整个文档:服务端对 config 做整体 $set 替换,未回传的子键会被丢弃
+    (内置 LLM 的 config 有 11 个键,本函数只产出 3 个);同时 requestUrl/requestAuth 等可选
+    字段缺失时会被 $unset 清除。而列表接口把 requestUrl/requestAuth 脱敏成 null,拿列表项
+    回写必然清空直连配置。因此已存在时先取 detail(未脱敏的完整快照)再合并覆盖。
     """
     model_type = _FASTGPT_TYPE_MAP.get(model_type, model_type)
-    fields = _build_model_fields(model, model_type)
+    model_data = _build_model_data(model, model_type)
 
-    models, err = await _list_models(ip, token)
+    existing, err = await _find_model(ip, token, model_type, model_data['model'])
     if err:
         return err
-
-    existing = next(
-        (m for m in models
-         if m.get('type') == model_type and m.get('model') == fields['model']),
-        None
-    )
-
     if existing is None:
-        return await _create_model(ip, token, fields)
+        return await _create_model(ip, token, model_data)
 
-    # 已存在:列表不含 requestUrl/requestAuth,无法比对,直接幂等更新确保与本次配置一致
-    return await _update_model(ip, token, existing['id'], {
-        'requestUrl': fields['requestUrl'],
-        'requestAuth': fields['requestAuth'],
+    model_id = existing.get('modelId')
+    if not model_id:
+        return "模型已存在但列表未返回 modelId,无法更新"
+
+    detail, err = await _admin_request(
+        ip, token, 'GET', f'/api/admin/settings/model/detail?modelId={model_id}'
+    )
+    if err:
+        return f"读取模型详情失败: {err}"
+
+    # detail 的 data 形状随版本而异:一种直接把模型对象放在 data 上,另一种包一层
+    # {model, channels}。模型对象自身也有个叫 model 的字符串字段(模型名),
+    # 所以用「data.model 是否为对象」来区分,避免把模型名当成配置。
+    current = detail if isinstance(detail, dict) else {}
+    if isinstance(current.get('model'), dict):
+        current = current['model']
+
+    if not current.get('type'):
+        return "读取模型详情失败: 响应缺少模型字段"
+
+    # detail 返回的是运行时快照,带 modelId/avatar 两个 update 不接受(strict)的字段
+    merged = {k: v for k, v in current.items() if k not in ('modelId', 'avatar')}
+    merged.update({
+        'requestUrl': model_data['requestUrl'],
+        'requestAuth': model_data['requestAuth'],
+        'isActive': True,
     })
+    return await _update_model(ip, token, model_id, merged)
 
 
 async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
