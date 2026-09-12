@@ -14,7 +14,7 @@ async function handler(
   res: ApiResponseType<any>
 ): Promise<GetModelDetailResponse> {
   const { id } = GetModelDetailQuerySchema.parse(req.query);
-  const { model: modelItem } = await authModel({
+  const { model: modelItem, permission } = await authModel({
     req,
     authToken: true,
     authApiKey: true,
@@ -22,7 +22,13 @@ async function handler(
     per: ReadPermissionVal
   });
 
-  return GetModelDetailResponseSchema.parse(modelItem);
+  // 只有可写用户(创建者、可写/可管理协作者)才下发上游凭证；
+  // 公开模型(isShared)的只读使用者仅需可调用该模型，不应拿到创建者的明文 requestUrl/requestAuth
+  const data = permission.hasWritePer
+    ? modelItem
+    : { ...modelItem, requestUrl: undefined, requestAuth: undefined };
+
+  return GetModelDetailResponseSchema.parse(data);
 }
 
 export default NextAPI(handler);
