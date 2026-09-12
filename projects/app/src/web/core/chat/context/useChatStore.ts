@@ -17,6 +17,14 @@ type State = {
   chatId: string;
   setChatId: (e?: string) => any;
 
+  shareChatScope: string;
+  initShareChat: (params: {
+    scope: string;
+    appId: string;
+    shareId: string;
+    outLinkUid: string;
+  }) => void;
+
   lastPane: ChatSidebarPaneEnum;
   setLastPane: (e: ChatSidebarPaneEnum) => any;
 
@@ -24,9 +32,10 @@ type State = {
   setOutLinkAuthData: (e: OutLinkChatAuthProps) => any;
 };
 
-const createCustomStorage = () => {
-  const sessionKeys = ['source', 'chatId', 'appId'];
+const sessionKeys = ['source', 'chatId', 'appId', 'shareChatScope'];
+const shareLastChatKey = (scope: string) => `shareChat:lastChatId:${scope}`;
 
+const createCustomStorage = () => {
   return {
     getItem: (name: string) => {
       const sessionData = JSON.parse(sessionStorage.getItem(name) || '{}');
@@ -78,7 +87,12 @@ export const useChatStore = create<State>()(
         setSource(e) {
           set((state) => {
             // 首次进入 chat 页面，如果相同的 source，则恢复上一次的 chatId
-            if (!state.chatId && state.lastChatId && state.lastChatId.startsWith(e)) {
+            if (
+              e !== 'share' &&
+              !state.chatId &&
+              state.lastChatId &&
+              state.lastChatId.startsWith(e)
+            ) {
               state.chatId = state.lastChatId.split('-')[1];
             } else if (e !== get().source) {
               // 来源改变，强制重置 chatId
@@ -90,6 +104,7 @@ export const useChatStore = create<State>()(
             }
 
             state.source = e;
+            if (e !== 'share') state.shareChatScope = '';
           });
         },
         appId: '',
@@ -103,12 +118,36 @@ export const useChatStore = create<State>()(
         },
         lastChatId: '',
         chatId: '',
+        shareChatScope: '',
+        initShareChat({ scope, appId, shareId, outLinkUid }) {
+          if (!scope || !appId || !shareId || !outLinkUid) return;
+
+          set((state) => {
+            // Keep this tab's chat only when its saved identity and link still match.
+            if (state.source !== 'share' || state.shareChatScope !== scope || !state.chatId) {
+              state.chatId = localStorage.getItem(shareLastChatKey(scope)) || getNanoid(24);
+            }
+            state.source = 'share';
+            state.appId = appId;
+            state.shareChatScope = scope;
+            state.outLinkAuthData = { shareId, outLinkUid };
+          });
+          // The first message can reuse this ID without calling setChatId again.
+          localStorage.setItem(shareLastChatKey(scope), get().chatId);
+        },
         setChatId(e) {
           const id = e || getNanoid(24);
           set((state) => {
             state.chatId = id;
-            state.lastChatId = `${state.source}-${id}`;
+            if (state.source !== 'share') {
+              state.lastChatId = `${state.source}-${id}`;
+            }
           });
+          const { source, shareChatScope } = get();
+          if (source === 'share' && shareChatScope) {
+            // Separate keys avoid one tab overwriting another link's recent chat.
+            localStorage.setItem(shareLastChatKey(shareChatScope), id);
+          }
         },
         lastChatAppId: '',
         setLastChatAppId(e) {
@@ -135,6 +174,7 @@ export const useChatStore = create<State>()(
         partialize: (state) => ({
           source: state.source,
           chatId: state.chatId,
+          shareChatScope: state.shareChatScope,
           appId: state.appId,
           lastChatId: state.lastChatId,
           lastChatAppId: state.lastChatAppId,
@@ -154,7 +194,6 @@ const createStorageListener = (store: any) => {
         const currentState = store.getState();
 
         // 只同步 localStorage 中的数据（非 session 数据）
-        const sessionKeys = ['source', 'chatId', 'appId'];
         const updatedState: Partial<State> = {};
         let hasChanges = false;
 
