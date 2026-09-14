@@ -20,7 +20,7 @@ TABLE_CONFIG = {
         "model": m.Model,
         "create_schema": s.ModelCreate,
         "response_schema": s.ModelResponse,
-        "fields": ["model_type", "model_name", "api", "key", "bare_metal_id", "creator"],
+        "fields": ["model_type", "model_name", "api", "key", "bare_metal_id", "creator", "remark"],
         "owner_field": "creator",
     },
     "hci": {

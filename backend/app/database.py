@@ -78,6 +78,13 @@ def init_db():
                 )
                 conn.commit()
 
+    # Add 'remark' column to models if missing (migration 2026-09)
+    model_cols = [c["name"] for c in insp.get_columns("models")]
+    if "remark" not in model_cols:
+        with engine.connect() as conn:
+            conn.execute(text("ALTER TABLE models ADD COLUMN remark TEXT DEFAULT ''"))
+            conn.commit()
+
     # Add 'gateway' and 'netmask' columns to hci if missing (migration v0.2.4)
     hci_cols = [c["name"] for c in insp.get_columns("hci")]
     for col in ("gateway", "netmask"):

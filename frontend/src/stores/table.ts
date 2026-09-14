@@ -21,6 +21,7 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'key', label: 'Key' },
     { key: 'bare_metal_id', label: '所属裸金属', type: 'fk_bare_metal' },
     { key: 'creator', label: '创建人', autoFill: 'creator' },
+    { key: 'remark', label: '备注' },
   ],
   hci: [
     { key: 'link', label: '链接', required: true, link: 'https://{value}/' },
