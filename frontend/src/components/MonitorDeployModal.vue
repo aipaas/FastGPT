@@ -2,7 +2,7 @@
 import { ref, reactive, watch, nextTick, onMounted } from 'vue'
 import { startMonitorDeploy } from '../api/deploy'
 import { fetchModelOptions, probeModel, type ModelOption } from '../api/model_config'
-import type { LogEvent, MonitorUrls, MonitorHistoryItem } from '../types'
+import type { LogEvent, MonitorUrls, MonitorHistoryItem, MonitorDeployForm } from '../types'
 
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
@@ -19,13 +19,111 @@ const urls = ref<MonitorUrls>({})
 const logRef = ref<HTMLElement | null>(null)
 
 // ---------- 配置表单 ----------
+type NodeRow = { host: string; port: string; user: string; password: string }
+type DeployMode = 'single' | 'multi'
+
+const DEFAULT_PORT = '22345'
+const DEFAULT_USER = 'root'
+const DEFAULT_PASSWORD = 'adminsangfornetwork'
+
 const form = reactive({
+  mode: 'single' as DeployMode,   // 默认单节点，与旧行为一致
   host: '',
-  port: '22345',
-  user: 'root',
-  password: 'adminsangfornetwork',
+  port: DEFAULT_PORT,
+  user: DEFAULT_USER,
+  password: DEFAULT_PASSWORD,
+  nodes: [] as NodeRow[],         // 多节点模式：每行一个节点，各带自己的端口/用户名/密码
+  accessIp: '',                   // 回显地址用；留空取第一个节点
   llmModelId: null as number | null,
 })
+
+// 批量填充：实际场景常是端口/用户名相同、只有密码不同
+const bulk = reactive({ port: DEFAULT_PORT, user: DEFAULT_USER, password: '' })
+
+function addNodeRow() {
+  form.nodes.push({
+    host: '',
+    port: bulk.port || DEFAULT_PORT,
+    user: bulk.user || DEFAULT_USER,
+    password: bulk.password,
+  })
+}
+
+function removeNodeRow(index: number) {
+  form.nodes.splice(index, 1)
+}
+
+function applyBulkToAll() {
+  for (const n of form.nodes) {
+    n.port = bulk.port || DEFAULT_PORT
+    n.user = bulk.user || DEFAULT_USER
+    if (bulk.password) n.password = bulk.password
+  }
+}
+
+// 切换模式：切到多节点时把单节点已填的值带过来当第一行，少敲一遍
+function switchMode(mode: DeployMode) {
+  if (form.mode === mode) return
+  form.mode = mode
+  if (mode === 'multi' && form.nodes.length === 0) {
+    form.nodes.push({
+      host: form.host.trim(),
+      port: form.port || DEFAULT_PORT,
+      user: form.user || DEFAULT_USER,
+      // 默认密码是内置值而非用户输入，不带到多节点行里（避免误以为是真密码）
+      password: form.password === DEFAULT_PASSWORD ? '' : form.password,
+    })
+    if (bulk.password === '') bulk.password = form.password === DEFAULT_PASSWORD ? '' : form.password
+  }
+}
+
+/** 校验并返回错误信息；通过则返回 null */
+function validateForm(): string | null {
+  if (form.mode === 'multi') {
+    if (form.nodes.length === 0) return '请至少添加一个节点'
+    for (let i = 0; i < form.nodes.length; i++) {
+      const n = form.nodes[i]
+      if (!n.host.trim()) return `第 ${i + 1} 个节点：IP 不能为空`
+      if (!n.password) return `第 ${i + 1} 个节点：密码不能为空`
+    }
+    return null
+  }
+  if (!form.host.trim()) return '请填写环境 IP'
+  if (!form.password) return '请填写登录密码'
+  return null
+}
+
+/** 收集要发给后端的请求体；多节点时 host/port/user/password 取第一个节点（兼容字段） */
+function buildPayload(): MonitorDeployForm {
+  const accessIp = form.accessIp.trim()
+  if (form.mode === 'multi') {
+    const nodes = form.nodes.map((n) => ({
+      host: n.host.trim(),
+      port: n.port || DEFAULT_PORT,
+      user: n.user || DEFAULT_USER,
+      password: n.password,
+    }))
+    const first = nodes[0]
+    return {
+      host: first.host,
+      port: first.port,
+      user: first.user,
+      password: first.password,
+      nodes,
+      accessIp,
+      llmModelId: form.llmModelId,
+    }
+  }
+  return {
+    host: form.host.trim(),
+    port: form.port || DEFAULT_PORT,
+    user: form.user || DEFAULT_USER,
+    password: form.password,
+    nodes: [],
+    accessIp,
+    llmModelId: form.llmModelId,
+  }
+}
 
 // ---------- LLM 模型选项 ----------
 const llmModels = ref<ModelOption[]>([])
@@ -100,16 +198,22 @@ function genId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 }
 
-function newId() {
-  return `${form.host}:${form.port}`.replace(/[^0-9a-zA-Z:]/g, '_') + '_' + genId()
+function newId(ip: string, port: string) {
+  return `${ip}:${port}`.replace(/[^0-9a-zA-Z:]/g, '_') + '_' + genId()
 }
 
 function resetForm() {
+  form.mode = 'single'
   form.host = ''
-  form.port = '22345'
-  form.user = 'root'
-  form.password = 'adminsangfornetwork'
+  form.port = DEFAULT_PORT
+  form.user = DEFAULT_USER
+  form.password = DEFAULT_PASSWORD
+  form.nodes = []
+  form.accessIp = ''
   form.llmModelId = null
+  bulk.port = DEFAULT_PORT
+  bulk.user = DEFAULT_USER
+  bulk.password = ''
   deploying.value = false
   deployDone.value = false
   deploySuccess.value = false
@@ -132,12 +236,38 @@ function backToList() {
 
 // 编辑历史记录：填入表单（密码脱敏，需重新输入）
 function editHistory(item: MonitorHistoryItem) {
-  form.host = item.ip
-  form.port = item.port
-  form.user = item.user
-  form.password = ''
-  viewingHistory.value = null
+  if (item.nodes?.length) {
+    form.mode = 'multi'
+    form.nodes = item.nodes.map((n) => ({
+      host: n.ip, port: n.port || DEFAULT_PORT, user: n.user || DEFAULT_USER, password: '',
+    }))
+    form.accessIp = item.accessIp || ''
+    primeBulkFromNodes()
+  } else {
+    form.mode = 'single'
+    form.host = item.ip
+    form.port = item.port || DEFAULT_PORT
+    form.user = item.user || DEFAULT_USER
+    form.password = ''
+    form.accessIp = item.accessIp || ''
+  }
   view.value = 'form'
+  viewingHistory.value = null
+}
+
+/** 历史列表里一行显示的节点描述 */
+function nodeLabel(item: MonitorHistoryItem): string {
+  const n = item.nodes?.length || 0
+  if (n > 1) return `${item.ip} 等 ${n} 个节点`
+  return `${item.ip}:${item.port}`
+}
+
+/** 编辑历史时把密码一并带进批量填充，省得逐行敲 */
+function primeBulkFromNodes() {
+  const pwd = form.nodes.find((n) => n.password)?.password
+  if (pwd) bulk.password = pwd
+  bulk.port = form.nodes[0]?.port || DEFAULT_PORT
+  bulk.user = form.nodes[0]?.user || DEFAULT_USER
 }
 
 function removeHistory(item: MonitorHistoryItem) {
@@ -152,14 +282,12 @@ function viewUrls(item: MonitorHistoryItem) {
 
 // ---------- 注入执行 ----------
 async function handleStart() {
-  if (!form.host.trim()) {
-    alert('请填写环境 IP')
+  const err = validateForm()
+  if (err) {
+    alert(err)
     return
   }
-  if (!form.password) {
-    alert('请填写登录密码')
-    return
-  }
+  const payload = buildPayload()
   deploying.value = true
   deployDone.value = false
   deploySuccess.value = false
@@ -167,7 +295,7 @@ async function handleStart() {
   view.value = 'log'
   try {
     await startMonitorDeploy(
-      { ...form, password: form.password },
+      payload,
       (event) => { logs.value.push(event) },
       (result) => { urls.value = result },
       () => {
@@ -177,7 +305,7 @@ async function handleStart() {
         deploySuccess.value = ok
         if (ok) {
           view.value = 'result'
-          saveHistoryRecord(ok)
+          saveHistoryRecord(ok, payload)
         } else {
           view.value = 'log'
         }
@@ -191,12 +319,21 @@ async function handleStart() {
   }
 }
 
-function saveHistoryRecord(ok: boolean) {
+function saveHistoryRecord(ok: boolean, payload: MonitorDeployForm) {
+  const isMulti = (payload.nodes?.length || 0) > 1
+  const entryIp = payload.host
+  const entryPort = payload.port || DEFAULT_PORT
   const item: MonitorHistoryItem = {
-    id: newId(),
-    ip: form.host.trim(),
-    port: form.port || '22345',
-    user: form.user || 'root',
+    id: newId(entryIp, entryPort),
+    ip: entryIp,
+    port: entryPort,
+    user: payload.user || DEFAULT_USER,
+    nodes: isMulti
+      ? payload.nodes!.map((n) => ({
+          ip: n.host, port: n.port || DEFAULT_PORT, user: n.user || DEFAULT_USER,
+        }))
+      : undefined,
+    accessIp: payload.accessIp || '',
     passwordMasked: true,
     time: new Date().toLocaleString('zh-CN', { hour12: false }),
     urls: ok && Object.keys(urls.value).length ? { ...urls.value } : null,
@@ -286,7 +423,7 @@ function close() {
           <div v-if="history.length" class="monitor-history-list">
             <div v-for="item in history" :key="item.id" class="monitor-history-item">
               <div class="monitor-history-info">
-                <span class="monitor-history-ip">{{ item.ip }}:{{ item.port }}</span>
+                <span class="monitor-history-ip">{{ nodeLabel(item) }}</span>
                 <span class="monitor-history-meta">{{ item.user }} · {{ item.time }}</span>
                 <span v-if="item.success" class="badge-success">成功</span>
                 <span v-else class="badge-fail">失败</span>
@@ -306,21 +443,86 @@ function close() {
 
         <!-- 配置表单 -->
         <template v-else-if="view === 'form'">
+          <!-- 注入模式：默认单节点，与旧行为一致 -->
           <div class="form-group">
-            <label>环境 IP <span style="color:var(--danger)">*</span></label>
-            <input v-model="form.host" placeholder="10.109.96.194" @keyup.enter="handleStart">
+            <label>注入模式</label>
+            <div class="mode-switch">
+              <button
+                type="button"
+                :class="['mode-btn', { active: form.mode === 'single' }]"
+                @click="switchMode('single')"
+              >单节点</button>
+              <button
+                type="button"
+                :class="['mode-btn', { active: form.mode === 'multi' }]"
+                @click="switchMode('multi')"
+              >多节点</button>
+            </div>
           </div>
+
+          <!-- 单节点模式 -->
+          <template v-if="form.mode === 'single'">
+            <div class="form-group">
+              <label>环境 IP <span style="color:var(--danger)">*</span></label>
+              <input v-model="form.host" placeholder="10.109.96.194" @keyup.enter="handleStart">
+            </div>
+            <div class="form-group">
+              <label>SSH 端口</label>
+              <input v-model="form.port" placeholder="22345">
+            </div>
+            <div class="form-group">
+              <label>SSH 登录用户名</label>
+              <input v-model="form.user" placeholder="root">
+            </div>
+            <div class="form-group">
+              <label>SSH 连接密码</label>
+              <input v-model="form.password" type="password" :placeholder="form.password ? '' : '请输入密码（历史记录不保存明文）'" @keyup.enter="handleStart">
+            </div>
+          </template>
+
+          <!-- 多节点模式：每个节点各带自己的端口 / 用户名 / 密码 -->
+          <template v-else>
+            <div class="form-group">
+              <label>集群节点 <span style="color:var(--danger)">*</span></label>
+              <div class="node-list">
+                <div v-for="(n, i) in form.nodes" :key="i" class="node-row">
+                  <span class="node-idx">{{ i + 1 }}</span>
+                  <input v-model="n.host" class="node-host" placeholder="节点 IP">
+                  <input v-model="n.port" class="node-port" placeholder="22345">
+                  <input v-model="n.user" class="node-user" placeholder="root">
+                  <input v-model="n.password" class="node-pwd" type="password" placeholder="密码">
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm btn-danger-text node-del"
+                    :disabled="form.nodes.length <= 1"
+                    title="删除该节点"
+                    @click="removeNodeRow(i)"
+                  >✕</button>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm node-add" @click="addNodeRow">＋ 添加节点</button>
+              </div>
+              <div class="node-hint">
+                第一行为入口节点（脚本在它上面执行 kubectl），其余节点仅在被需要时单独连接。
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>批量填充 <span class="label-optional">（可选）</span></label>
+              <div class="bulk-row">
+                <input v-model="bulk.port" placeholder="端口">
+                <input v-model="bulk.user" placeholder="用户名">
+                <input v-model="bulk.password" type="password" placeholder="密码">
+                <button type="button" class="btn btn-outline btn-sm" @click="applyBulkToAll">应用到全部</button>
+              </div>
+            </div>
+          </template>
+
           <div class="form-group">
-            <label>SSH 端口</label>
-            <input v-model="form.port" placeholder="22345">
-          </div>
-          <div class="form-group">
-            <label>SSH 登录用户名</label>
-            <input v-model="form.user" placeholder="root">
-          </div>
-          <div class="form-group">
-            <label>SSH 连接密码</label>
-            <input v-model="form.password" type="password" :placeholder="form.password ? '' : '请输入密码（历史记录不保存明文）'" @keyup.enter="handleStart">
+            <label>访问 IP <span class="label-optional">（可选）</span></label>
+            <input v-model="form.accessIp" placeholder="留空则用第一个节点">
+            <div class="node-hint">
+              回显 Grafana / Prometheus / AI 助手地址用。NodePort 在每个节点都监听，填一个从浏览器能访问到的即可。
+            </div>
           </div>
           <div class="form-group">
             <label>大模型配置 <span class="label-optional">（可选）</span></label>
@@ -343,10 +545,20 @@ function close() {
               {{ probeResult.ok ? '✔' : '✘' }} {{ probeResult.msg }}
             </div>
           </div>
-          <div class="monitor-form-tip">部署内容：Prometheus + Grafana + kube-state-metrics + AI 监控助手，完成后自动回显访问地址。<br>选择大模型后，部署完成将自动为 AI 助手配置 LLM，无需手动设置。</div>
+          <div class="monitor-form-tip">
+            部署内容：Prometheus + Grafana + kube-state-metrics + AI 监控助手，完成后自动回显访问地址。<br>
+            选择大模型后，部署完成将自动为 AI 助手配置 LLM，无需手动设置。
+            <template v-if="form.mode === 'multi'">
+              <br>多节点模式：将按 {{ form.nodes.length }} 个节点注入；Node Exporter 是 DaemonSet，会自动铺满集群内全部节点（不限于这里填的节点）。
+            </template>
+          </div>
           <div class="modal-actions">
             <button class="btn btn-outline" @click="backToList">返回</button>
-            <button class="btn btn-primary" @click="handleStart" :disabled="!form.host.trim() || !form.password">注入</button>
+            <button
+              class="btn btn-primary"
+              @click="handleStart"
+              :disabled="form.mode === 'multi' ? form.nodes.length === 0 : (!form.host.trim() || !form.password)"
+            >注入</button>
           </div>
         </template>
 
@@ -591,6 +803,91 @@ select:focus {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+/* ---- 注入模式切换（单节点 / 多节点） ---- */
+.mode-switch {
+  display: inline-flex;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.mode-btn {
+  padding: 6px 16px;
+  border: none;
+  background: var(--input-bg);
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.mode-btn + .mode-btn {
+  border-left: 1px solid var(--border);
+}
+.mode-btn.active {
+  background: var(--primary);
+  color: #fff;
+  font-weight: 500;
+}
+
+/* ---- 多节点编辑器 ---- */
+.node-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.node-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.node-idx {
+  flex: 0 0 18px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+.node-row input {
+  min-width: 0;
+  width: auto;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.node-host { flex: 3 1 130px; }
+.node-port { flex: 1 1 62px; }
+.node-user { flex: 1.4 1 72px; }
+.node-pwd  { flex: 2 1 96px; }
+.node-del {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  line-height: 1;
+}
+.node-add {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.node-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.bulk-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.bulk-row input {
+  min-width: 0;
+  width: auto;
+  flex: 1 1 0;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.bulk-row .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .llm-select-row select {
   flex: 1;

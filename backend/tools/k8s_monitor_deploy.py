@@ -82,22 +82,51 @@ def _extract_url(line: str) -> str | None:
 
 
 def deploy_k8s_monitor(
-    host: str,
+    nodes: list[dict] | str,
+    access_ip: str = "",
+    llm_config: Optional[dict] = None,
     port: str = "22345",
     user: str = "root",
     password: str = "adminsangfornetwork",
-    llm_config: Optional[dict] = None,
 ) -> Generator[dict, None, None]:
     """主部署生成器：subprocess 运行 deploy_all.py，逐行流式输出日志事件。
 
+    nodes:      节点列表 [{"host","port","user","password"}, ...]，第一个为入口节点。
+                也接受单个 IP 字符串（等价于单节点，兼容旧调用）。
+    access_ip:  回显访问地址用的 IP；留空则由 deploy_all.py 取第一个节点。
     llm_config: 可选 LLM 配置 {"endpoint": ..., "model": ..., "api_key": ...}
                 部署完成后自动注入到 AI 助手。
+
+    节点凭据通过 stdin 以 JSON 传给子进程，不再走 argv —— argv 会暴露在后端主机的
+    ps 输出里，多节点下会有多个明文密码。
     """
+    if isinstance(nodes, str):
+        nodes = [{"host": nodes, "port": port, "user": user, "password": password}]
+    nodes = [
+        {
+            "host": str(n.get("host", "")).strip(),
+            "port": str(n.get("port") or "22345"),
+            "user": str(n.get("user") or "root"),
+            "password": str(n.get("password") or ""),
+        }
+        for n in nodes
+    ]
+    nodes = [n for n in nodes if n["host"]]
+    if not nodes:
+        yield {"level": "ERROR", "message": "未提供任何节点 IP"}
+        yield {"level": "END", "code": 1, "message": "部署失败"}
+        return
+    entry = nodes[0]
+
     yield {"level": "INFO", "message": "=" * 50}
     yield {"level": "INFO", "message": "  K8S 监控注入工具（监控栈 + AI 助手）"}
     yield {"level": "INFO", "message": "=" * 50}
-    yield {"level": "INFO", "message": f"目标服务器: {host}:{port}"}
-    yield {"level": "INFO", "message": f"SSH 用户:   {user}"}
+    yield {"level": "INFO", "message": f"目标节点数: {len(nodes)}"}
+    for i, n in enumerate(nodes, 1):
+        tag = "  （入口节点，kubectl 在此执行）" if i == 1 else ""
+        yield {"level": "INFO", "message": f"  节点{i}: {n['host']}:{n['port']}  user={n['user']}{tag}"}
+    if access_ip:
+        yield {"level": "INFO", "message": f"访问 IP:    {access_ip}"}
     yield {"level": "INFO", "message": "部署内容: Prometheus + Node Exporter + Grafana + kube-state-metrics + AI 监控助手"}
 
     if not SCRIPT.exists():
@@ -110,10 +139,12 @@ def deploy_k8s_monitor(
     env = dict(os.environ)
     env.update({"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"})
 
+    payload = json.dumps({"nodes": nodes, "access_ip": access_ip or ""}, ensure_ascii=False)
     try:
         proc = subprocess.Popen(
-            [sys.executable, "-u", str(SCRIPT), host, str(port), user, password],
+            [sys.executable, "-u", str(SCRIPT), "--payload-stdin"],
             cwd=str(TOOL_DIR),
+            stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -122,6 +153,9 @@ def deploy_k8s_monitor(
             env=env,
             bufsize=1,
         )
+        # 载荷很小（< 1KB），直接写入并关闭，不会撑满管道缓冲
+        proc.stdin.write(payload)
+        proc.stdin.close()
     except Exception as e:
         yield {"level": "ERROR", "message": f"启动部署脚本失败: {e}"}
         yield {"level": "END", "code": 1, "message": "部署失败"}
@@ -169,14 +203,35 @@ def deploy_k8s_monitor(
 
 # ==================== CLI 入口 (调试用) ====================
 def main():
-    if len(sys.argv) < 2:
-        print("用法: python3 k8s_monitor_deploy.py <host> [port] [user] [password]", flush=True)
+    argv = sys.argv[1:]
+    if not argv:
+        print(
+            "用法:\n"
+            "  单节点: python3 k8s_monitor_deploy.py <host> [port] [user] [password]\n"
+            "  多节点: python3 k8s_monitor_deploy.py --nodes "
+            "'[{\"host\":\"10.0.0.1\",\"password\":\"p1\"},{\"host\":\"10.0.0.2\",\"password\":\"p2\"}]' "
+            "[--access-ip 10.0.0.1]",
+            flush=True,
+        )
         sys.exit(1)
-    host = sys.argv[1]
-    port = sys.argv[2] if len(sys.argv) > 2 else "22345"
-    user = sys.argv[3] if len(sys.argv) > 3 else "root"
-    password = sys.argv[4] if len(sys.argv) > 4 else "adminsangfornetwork"
-    for event in deploy_k8s_monitor(host, port, user, password):
+
+    if argv[0] == "--nodes":
+        if len(argv) < 2:
+            print("--nodes 需要一个 JSON 数组参数", flush=True)
+            sys.exit(1)
+        nodes = json.loads(argv[1])
+        access_ip = ""
+        if "--access-ip" in argv:
+            access_ip = argv[argv.index("--access-ip") + 1]
+    else:
+        host = argv[0]
+        port = argv[1] if len(argv) > 1 else "22345"
+        user = argv[2] if len(argv) > 2 else "root"
+        password = argv[3] if len(argv) > 3 else "adminsangfornetwork"
+        nodes = [{"host": host, "port": port, "user": user, "password": password}]
+        access_ip = ""
+
+    for event in deploy_k8s_monitor(nodes, access_ip):
         print(event, flush=True)
 
 
