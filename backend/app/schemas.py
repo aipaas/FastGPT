@@ -34,6 +34,7 @@ class ModelCreate(BaseModel):
     key: str = ""
     bare_metal_id: Optional[int] = None
     creator: str = ""
+    remark: str = ""
 
     @field_validator("bare_metal_id", mode="before")
     @classmethod

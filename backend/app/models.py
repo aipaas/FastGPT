@@ -35,6 +35,7 @@ class Model(Base):
         Integer, ForeignKey("bare_metals.id", ondelete="SET NULL"), nullable=True
     )
     creator = Column(Text, default="")
+    remark = Column(Text, default="")
 
 
 class HCI(Base):
