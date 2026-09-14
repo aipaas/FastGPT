@@ -70,11 +70,22 @@ export interface AutoUpdateForm {
   password?: string
 }
 
+export interface MonitorNodeForm {
+  host: string
+  port: string
+  user: string
+  password: string
+}
+
 export interface MonitorDeployForm {
   host: string
   port: string
   user: string
   password: string
+  /** 多节点模式：每个节点各带自己的端口/用户名/密码；非空时后端优先用它 */
+  nodes?: MonitorNodeForm[]
+  /** 回显访问地址用的 IP；留空取第一个节点 */
+  accessIp?: string
   llmModelId: number | null  // 关联的 LLM 模型 ID
 }
 
@@ -84,11 +95,22 @@ export interface MonitorUrls {
   prometheus?: string
 }
 
-export interface MonitorHistoryItem {
-  id: string
+/** 历史记录里保存的节点（不含密码） */
+export interface MonitorHistoryNode {
   ip: string
   port: string
   user: string
+}
+
+export interface MonitorHistoryItem {
+  id: string
+  /** 入口节点 IP（多节点记录时为第一个节点） */
+  ip: string
+  port: string
+  user: string
+  /** 多节点记录才有；旧记录为 undefined，按单节点展示 */
+  nodes?: MonitorHistoryNode[]
+  accessIp?: string
   /** 密码已脱敏，历史记录不保存明文；重新注入时需重新输入 */
   passwordMasked: boolean
   time: string

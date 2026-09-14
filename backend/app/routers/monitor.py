@@ -20,8 +20,11 @@ async def k8s_monitor_inject(
     user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if not body.host.strip():
-        raise HTTPException(status_code=400, detail="环境 IP 为必填项")
+    nodes = body.effective_nodes()
+    if not nodes:
+        raise HTTPException(status_code=400, detail="请至少填写一个节点 IP")
+    if any(not n.password for n in nodes):
+        raise HTTPException(status_code=400, detail="每个节点都需要填写 SSH 密码")
 
     # 查询关联的 LLM 模型配置
     llm_config = None
@@ -44,10 +47,8 @@ async def k8s_monitor_inject(
 
         loop = asyncio.get_event_loop()
         gen = deploy_k8s_monitor(
-            body.host.strip(),
-            body.port or "22345",
-            body.user or "root",
-            body.password or "adminsangfornetwork",
+            [n.model_dump() for n in nodes],
+            access_ip=(body.access_ip or "").strip(),
             llm_config=llm_config,
         )
 

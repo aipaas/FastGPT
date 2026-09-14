@@ -65,6 +65,10 @@ def parse_args():
     p.add_argument("--base-image", default=DEFAULT_BASE_IMAGE,
                    help="nerdctl 构建用的基础镜像（须含 python3+pip）")
     p.add_argument("--pip-index", default=DEFAULT_PIP_INDEX, help="pip 依赖源")
+    p.add_argument("--node-name", default="",
+                   help="把 AI 助手用 nodeSelector 钉在该 k8s 节点名上。"
+                        "镜像只导入了本节点，且 /app/config 是 hostPath 持久化，"
+                        "多节点集群下不钉会在别的节点 ImagePullBackOff + 丢配置")
     return p.parse_args()
 
 
@@ -262,7 +266,7 @@ def build_image(ssh, args):
 
 
 def gen_deployment(args):
-    """基于模板生成部署 yaml（替换 NodePort / Prometheus / Grafana 地址）"""
+    """基于模板生成部署 yaml（替换 NodePort / Prometheus / Grafana 地址，可选钉节点）"""
     with open(DEPLOY_TEMPLATE, encoding="utf-8") as f:
         content = f.read()
     content = re.sub(r"nodePort: \d+", f"nodePort: {args.node_port}", content)
@@ -277,6 +281,21 @@ def gen_deployment(args):
         lambda m: f'{m.group(1)}"{args.grafana_port}"',
         content
     )
+
+    # 钉节点：插在 Pod spec 的 containers 之前（与 containers 同级，缩进 6 空格）
+    # 原因：镜像只 import 到本节点的 containerd，且 /app/config 是 hostPath；
+    # 不钉的话 Pod 可能被调度到别的节点 → ImagePullBackOff + LLM 配置丢失。
+    node_name = getattr(args, "node_name", "") or ""
+    if node_name:
+        nl = "\r\n" if "\r\n" in content else "\n"
+        block = (f"{nl}      nodeSelector:{nl}"
+                 f"        kubernetes.io/hostname: {node_name}")
+        content, n = re.subn(rf"{re.escape(nl)}      containers:", block + rf"{nl}      containers:",
+                             content, count=1)
+        if n:
+            print(f"  [OK] 已为 AI 助手加 nodeSelector: kubernetes.io/hostname={node_name}")
+        else:
+            print("  [WARN] 未找到 containers 锚点，nodeSelector 未注入（模板可能已改动）")
     return content
 
 

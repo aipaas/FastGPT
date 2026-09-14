@@ -1,9 +1,20 @@
 #!/usr/bin/env python3
 """
 K8S 全量监控一键部署脚本（监控栈 + AI 监控助手）
-用法: python deploy_all.py <服务器IP> <SSH端口> <用户名> <密码>
-示例: python deploy_all.py 10.109.96.144 22345 root adminsangfornetwork
-部署内容: Prometheus + Node Exporter + Grafana(17面板) + 告警规则 + AI 监控助手
+
+用法（二选一）:
+  1) 单节点 / 手工调试:
+       python deploy_all.py <服务器IP> <SSH端口> <用户名> <密码>
+     示例: python deploy_all.py 10.109.96.144 22345 root adminsangfornetwork
+
+  2) 多节点（平台调用，凭据走 stdin，避免出现在 ps 里）:
+       python deploy_all.py --payload-stdin
+     stdin 载荷:
+       {"nodes": [{"host","port","user","password"}, ...], "access_ip": ""}
+     第一个节点为入口节点（在其上执行 kubectl），其余节点仅在被需要时单独连接。
+
+可选参数: --ai-node-port <端口>（AI 助手 NodePort，默认 32688，特殊端口减少冲突）
+部署内容: Prometheus + Node Exporter + Grafana + 告警规则 + kube-state-metrics + AI 监控助手
 """
 import paramiko
 import json
@@ -15,16 +26,43 @@ try:
 except ImportError:
     yaml = None
 
-# ============ 参数解析 ============
-if len(sys.argv) < 5:
-    print("用法: python deploy_all.py <服务器IP> <SSH端口> <用户名> <密码>")
-    print("示例: python deploy_all.py 10.109.96.144 22345 root adminsangfornetwork")
-    sys.exit(1)
 
-HOST = sys.argv[1]
-PORT = int(sys.argv[2])
-USER = sys.argv[3]
-PASS = sys.argv[4]
+def _parse_payload():
+    """解析节点清单。返回 (nodes, access_ip)；nodes 为 [{"host","port","user","password"}]。"""
+    argv = sys.argv[1:]
+    if argv and argv[0] == "--payload-stdin":
+        raw = sys.stdin.read()
+        payload = json.loads(raw) if raw.strip() else {}
+        nodes = [
+            {
+                "host": str(n.get("host", "")).strip(),
+                "port": str(n.get("port") or "22345"),
+                "user": str(n.get("user") or "root"),
+                "password": str(n.get("password") or ""),
+            }
+            for n in (payload.get("nodes") or [])
+        ]
+        nodes = [n for n in nodes if n["host"]]
+        if not nodes:
+            print("[ERROR] --payload-stdin 载荷里没有任何有效节点")
+            sys.exit(1)
+        return nodes, str(payload.get("access_ip") or "").strip()
+
+    # 旧用法：<IP> <端口> <用户名> <密码>
+    rest = [a for a in argv if not a.startswith("--")]
+    if len(rest) < 4:
+        print("用法: python deploy_all.py <服务器IP> <SSH端口> <用户名> <密码>")
+        print("      python deploy_all.py --payload-stdin   （凭据从 stdin 读 JSON）")
+        print("示例: python deploy_all.py 10.109.96.144 22345 root adminsangfornetwork")
+        sys.exit(1)
+    return [{
+        "host": rest[0], "port": str(rest[1]),
+        "user": rest[2], "password": rest[3],
+    }], ""
+
+
+# ============ 参数解析 ============
+NODES, ACCESS_IP = _parse_payload()
 
 # 可选参数: --ai-node-port <端口>（AI 助手 NodePort，默认 32688，特殊端口减少冲突）
 AI_NODE_PORT = 32688
@@ -32,8 +70,16 @@ if "--ai-node-port" in sys.argv:
     idx = sys.argv.index("--ai-node-port")
     if idx + 1 < len(sys.argv):
         AI_NODE_PORT = int(sys.argv[idx + 1])
-        sys.argv = sys.argv[:idx] + sys.argv[idx + 2:]
-        HOST, PORT, USER, PASS = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+
+# 入口节点：脚本 SSH 到它执行 kubectl；其余节点只在需要时单独连接
+ENTRY = NODES[0]
+HOST = ENTRY["host"]
+PORT = int(ENTRY["port"])
+USER = ENTRY["user"]
+PASS = ENTRY["password"]
+
+# 节点 IP -> (端口, 用户名, 密码)，供逐节点连接使用
+CREDS = {n["host"]: (n["port"], n["user"], n["password"]) for n in NODES}
 
 # 镜像源 (根据实际环境调整)
 MIRROR = "mirrors.sangfor.com"
@@ -43,6 +89,10 @@ NODE_EXPORTER_IMAGE = f"{MIRROR}/prom/node-exporter:v1.8.2"
 KSM_IMAGE = f"{MIRROR}/kube-state-metrics/kube-state-metrics:v2.13.0"
 
 # ============ SSH 连接 ============
+if len(NODES) > 1:
+    print(f"[0/12] 目标集群共 {len(NODES)} 个节点，入口节点 {HOST}")
+    for _i, _n in enumerate(NODES, 1):
+        print(f"        {_i}. {_n['host']}:{_n['port']}  user={_n['user']}")
 print(f"[1/12] 连接服务器 {USER}@{HOST}:{PORT} ...")
 ssh = paramiko.SSHClient()
 ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
@@ -96,9 +146,15 @@ else:
                 r = run(f"grep -q '{MIRROR}' /etc/hosts || echo '{mirror_ip} {MIRROR}' >> /etc/hosts; getent hosts {MIRROR} | head -1")
                 print(f"  [OK] 主节点 {ip}: {r.strip()}")
             else:
+                # 逐节点取自己的凭据；用户没提供该节点的凭据则跳过（不猜、不复用入口节点密码）
+                cred = CREDS.get(ip)
+                if not cred:
+                    print(f"  [WARN] 节点 {ip} 不在本次填写的节点清单里，跳过（如需配置请把它加进节点列表）")
+                    continue
+                n_port, n_user, n_pass = cred
                 nssh = paramiko.SSHClient()
                 nssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-                nssh.connect(ip, port=PORT, username=USER, password=PASS, timeout=15)
+                nssh.connect(ip, port=int(n_port), username=n_user, password=n_pass, timeout=15)
                 _, so, se = nssh.exec_command(f"grep -q '{MIRROR}' /etc/hosts || echo '{mirror_ip} {MIRROR}' >> /etc/hosts; getent hosts {MIRROR} | head -1", timeout=30)
                 out = (so.read() or se.read()).decode('utf-8', errors='replace').strip()
                 nssh.close()
@@ -106,6 +162,20 @@ else:
         except Exception as e:
             print(f"  [WARN] 节点 {ip} SSH 失败({e})，请手动配置 /etc/hosts: {mirror_ip} {MIRROR}")
     print()
+
+# ============ 解析入口节点在集群里的节点名（给 AI 助手钉调度用） ============
+ENTRY_NODE = ""
+_node_map = run("kubectl get nodes -o custom-columns=NODE:.metadata.name,IP:.status.addresses[0].address --no-headers 2>/dev/null")
+for _line in _node_map.splitlines():
+    _parts = _line.split()
+    if len(_parts) >= 2 and _parts[1] == HOST:
+        ENTRY_NODE = _parts[0]
+        break
+if not ENTRY_NODE:
+    ENTRY_NODE = run("hostname 2>/dev/null").strip()
+print(f"[2.8/12] 入口节点在集群中的名字: {ENTRY_NODE or '(未解析到)'}")
+print("  AI 助手将用 nodeSelector 钉在该节点（镜像只导入了入口节点，且 LLM 配置是 hostPath 持久化）")
+print()
 
 # ============ 创建 Namespace ============
 print("[3/12] 创建 monitoring namespace ...")
@@ -971,7 +1041,10 @@ r = run('curl -s http://localhost:32690/api/v1/targets 2>&1 | python3 -c "import
 print(r)
 
 # ============ 输出结果 ============
-node_ip = run("kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type==\"InternalIP\")].address}' 2>/dev/null").strip("'")
+# 访问地址优先用用户指定的 access_ip（NodePort 每个节点都监听，哪个可达用哪个）
+node_ip = ACCESS_IP.strip()
+if not node_ip:
+    node_ip = run("kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type==\"InternalIP\")].address}' 2>/dev/null").strip("'")
 if not node_ip:
     node_ip = HOST
 
@@ -1012,6 +1085,7 @@ try:
         ssh_port=PORT,
         user=USER,
         password=PASS,
+        node_name=ENTRY_NODE,
         node_port=AI_NODE_PORT,
         grafana_port=32630,
         prometheus_url="http://prometheus.monitoring.svc:9090",

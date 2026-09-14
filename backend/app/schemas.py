@@ -211,10 +211,39 @@ class BelloDeployRequest(BaseModel):
     cpu: int = 12
     memory: int = 24
     vma_url: str
-class MonitorDeployRequest(BaseModel):
-    """K8S 监控注入（环境 IP 必填，其余带默认值）"""
+
+
+class MonitorNode(BaseModel):
+    """监控注入的目标节点（每节点可带独立端口/用户名/密码）"""
     host: str
     port: str = "22345"
     user: str = "root"
+    password: str = ""
+
+
+class MonitorDeployRequest(BaseModel):
+    """K8S 监控注入。
+
+    单节点：填 host/port/user/password（与旧版请求体兼容）。
+    多节点：填 nodes 列表，每个节点各带自己的端口/用户名/密码；填了 nodes 时忽略上面四个字段。
+    """
+    host: str = ""
+    port: str = "22345"
+    user: str = "root"
     password: str = "adminsangfornetwork"
+    nodes: list[MonitorNode] = []       # 多节点模式；非空时优先
+    access_ip: str = ""                 # 回显访问地址用；留空取第一个节点
     llm_model_id: Optional[int] = None  # 关联 models 表中 LLM 类型记录的 id
+
+    def effective_nodes(self) -> list["MonitorNode"]:
+        """归一化成节点列表：多节点优先，否则用单节点三件套。"""
+        if self.nodes:
+            return [n for n in self.nodes if n.host.strip()]
+        if self.host.strip():
+            return [MonitorNode(
+                host=self.host.strip(),
+                port=self.port or "22345",
+                user=self.user or "root",
+                password=self.password,
+            )]
+        return []

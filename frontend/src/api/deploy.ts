@@ -117,6 +117,14 @@ export async function startMonitorDeploy(
       port: form.port || '22345',
       user: form.user || 'root',
       password: form.password || 'adminsangfornetwork',
+      // 多节点模式：后端见 nodes 非空则优先用它，每节点各带自己的凭据
+      nodes: (form.nodes || []).map((n) => ({
+        host: n.host.trim(),
+        port: n.port || '22345',
+        user: n.user || 'root',
+        password: n.password,
+      })),
+      access_ip: (form.accessIp || '').trim(),
       llm_model_id: form.llmModelId || null,
     }),
   })
