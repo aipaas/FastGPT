@@ -284,20 +284,20 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     runningAppId = String(app._id);
     usePreparedRound = !interactive;
 
-    const canStartGenerate = await tryStartGenerateChat({
-      appId: runningAppId,
-      chatId: runningChatId,
-      teamId,
-      tmbId: String(tmbId),
-      source,
-      sourceName: getChatSourceName(source, sourceName || app.name),
-      shareId,
-      outLinkUid: outLinkUserId
-    });
+    // const canStartGenerate = await tryStartGenerateChat({
+    //   appId: runningAppId,
+    //   chatId: runningChatId,
+    //   teamId,
+    //   tmbId: String(tmbId),
+    //   source,
+    //   sourceName: getChatSourceName(source, sourceName || app.name),
+    //   shareId,
+    //   outLinkUid: outLinkUserId
+    // });
 
-    if (!canStartGenerate) {
-      throw ChatErrEnum.chatIsGenerating;
-    }
+    // if (!canStartGenerate) {
+    //   throw ChatErrEnum.chatIsGenerating;
+    // }
     hasAcquiredGenerateSlot = true;
 
     // compute newTitle early so title is visible from the start of conversation

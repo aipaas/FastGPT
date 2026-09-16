@@ -13,6 +13,26 @@ import { milvusVersionManager } from './version';
 export const MILVUS_VECTOR_DIMENSION = 1536;
 export const MILVUS_TEXT_MAX_LENGTH = 65535;
 
+/**
+ * 按 UTF-8 字节截断文本。
+ * Milvus VarChar max_length 按字节计(中文等 3 字节字符),JS 的 String.length 按 UTF-16
+ * 码元计,直接用 slice 截到字符数会超字节上限导致写入失败。这里逐码点累计字节预算,
+ * 返回不超过 maxBytes 的合法前缀(不拆代理对/emoji)。
+ */
+export const truncateFullTextByBytes = (text: string, maxBytes: number): string => {
+  if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text;
+
+  let bytes = 0;
+  let index = 0; // UTF-16 索引(供 slice,代理对占 2 码元)
+  for (const char of text) {
+    const charBytes = Buffer.byteLength(char, 'utf8');
+    if (bytes + charBytes > maxBytes) break;
+    bytes += charBytes;
+    index += char.length;
+  }
+  return text.slice(0, index);
+};
+
 // Milvus 2.6+ 多语言分析器配置
 // 使用 language_identifier 自动识别文本语言并选择合适的分词器
 export const MILVUS_MULTI_LANGUAGE_ANALYZER = {
