@@ -21,6 +21,7 @@ import { customNanoid } from '@fastgpt/global/common/string/tools';
 import {
   getMilvusCollectionDefinitions,
   MILVUS_TEXT_MAX_LENGTH,
+  truncateFullTextByBytes,
   type MilvusCollectionConfig,
   type MilvusInsertRow
 } from './config';
@@ -167,14 +168,13 @@ export class MilvusCtrl implements VectorControllerType {
       // 当 supportsFullText 时必须传 text，否则 BM25 Function 无法生成 non-nullable 的 sparse 字段导致 insert 卡死
       if (milvusVersionManager.supportsFullText()) {
         const rawText = (textContents && textContents[index]) || '';
-        if (rawText.length > MILVUS_TEXT_MAX_LENGTH) {
+        const truncatedText = truncateFullTextByBytes(rawText, MILVUS_TEXT_MAX_LENGTH);
+        if (truncatedText !== rawText) {
           logger.warn(
-            `[Milvus] text field truncated: original length ${rawText.length} exceeds max_length ${MILVUS_TEXT_MAX_LENGTH}, id=${row.id}, collectionId=${collectionId}`
+            `[Milvus] text field truncated: original ${Buffer.byteLength(rawText, 'utf8')} bytes exceeds max_length ${MILVUS_TEXT_MAX_LENGTH} bytes, id=${row.id}, collectionId=${collectionId}`
           );
-          row.text = rawText.slice(0, MILVUS_TEXT_MAX_LENGTH);
-        } else {
-          row.text = rawText;
         }
+        row.text = truncatedText;
       }
       // Milvus 2.6+ 添加元数据
       // Ensure metadata is always a valid object (not null/undefined) to avoid Milvus errors
