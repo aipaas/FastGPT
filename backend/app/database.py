@@ -109,7 +109,7 @@ def init_db():
     except Exception:
         pass
 
-    # 迁移 mock_models：keep_running 自愈开关 + (host, port) 唯一
+    # 迁移 mock_models：keep_running 自愈开关 + 思考形态两列 + (host, port) 唯一
     try:
         mock_cols = [c["name"] for c in insp.get_columns("mock_models")]
         if "keep_running" not in mock_cols:
@@ -118,6 +118,17 @@ def init_db():
                     "ALTER TABLE mock_models ADD COLUMN keep_running BOOLEAN DEFAULT 0"
                 ))
                 conn.commit()
+        # 思考形态：老库补列，默认值与 mock_llm_server._config 的初值一致（none / 自动生成）
+        for col, ddl in (
+            ("reasoning_mode",
+             "ALTER TABLE mock_models ADD COLUMN reasoning_mode TEXT DEFAULT 'none'"),
+            ("reasoning_text",
+             "ALTER TABLE mock_models ADD COLUMN reasoning_text TEXT DEFAULT ''"),
+        ):
+            if col not in mock_cols:
+                with engine.connect() as conn:
+                    conn.execute(text(ddl))
+                    conn.commit()
         with engine.connect() as conn:
             conn.execute(text(
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_mock_models_host_port "

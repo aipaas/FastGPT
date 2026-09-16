@@ -25,6 +25,7 @@ tools 额外有 enable_mcp/enable_http；files 额外有 auth_token/base_path/pr
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import socket
@@ -32,9 +33,12 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # ---- 路径（以本文件位置推导，不依赖 CWD） ----
 _APP_DIR = Path(__file__).resolve().parent          # backend/app
@@ -224,6 +228,67 @@ def _health_ok(host: str, port: int, scheme: str = "http", timeout: float = 0.8)
         return False
 
 
+# ---------- 运行期配置转发 ----------
+
+# 支持的思考段形态。与 backend/tools/mock_llm_server._REASONING_MODES 同值：那边按它
+# 取值，这里按它校验表单（两处一起改）。平台先拒非法值，省得靠 argv 传到实例才回落。
+REASONING_MODES = ("none", "reasoning_content", "reasoning", "think_tag")
+
+_CONFIG_TIMEOUT_S = 3.0
+
+
+def _runtime_url(cfg) -> str:
+    """Mock 实例 `/mock/config` 的地址（地址推断与 `_health_ok` 同一套规则）。"""
+    return f"http://{_probe_addr(cfg.host)}:{cfg.port}/mock/config"
+
+
+def set_reasoning_config(cfg, reasoning_mode: str, reasoning_text: str | None) -> dict:
+    """写入思考段配置。
+
+    非法 `reasoning_mode` 由 Mock 自己拒（400 且整请求拒绝），这里原样透传状态码与原因——
+    平台不复制一份取值范围判断，免得两处校验漂移出「平台放行、Mock 拒绝」的缝。
+    """
+    url = _runtime_url(cfg)
+    payload = json.dumps(
+        {"reasoning_mode": reasoning_mode, "reasoning_text": reasoning_text or None}
+    )
+    req = urllib.request.Request(
+        url,
+        data=payload.encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=_CONFIG_TIMEOUT_S) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        raise MockError(f"Mock 拒绝该配置：{body[:300]}", 400 if e.code == 400 else 502)
+    except Exception as e:
+        raise MockError(f"Mock 实例不可达（{url}）：{e}", 404)
+
+
+def apply_runtime_reasoning(cfg) -> None:
+    """保存配置后，把思考形态推给**正在运行**的本实例。
+
+    实例没跑就什么都不做：下次 start 会用 argv 带上同样的值（见 `_start_locked` 的 llm
+    分支），落库的那份才是唯一依据，这里只是为了省掉「改完还得停一下再起」。
+    推失败只记 warning 不外抛：库里已经存好了，调用方（crud 保存）没有可回滚的动作，
+    抛出去只会让一次正常的保存报错，反而更难理解。
+    """
+    if not _status(cfg, "llm")["running"]:
+        return
+    try:
+        set_reasoning_config(
+            cfg, str(getattr(cfg, "reasoning_mode", "none") or "none"),
+            str(getattr(cfg, "reasoning_text", "") or "") or None,
+        )
+    except Exception as e:
+        # 兜底捕 Exception 而不是 MockError：调用方（crud 保存）此时已经 commit，
+        # 冒泡出去会把一次「其实存好了」的保存报成失败。
+        logger.warning("思考形态热更新失败（配置已落库，重启实例后生效）：%s", e)
+
+
 def _parse_mock_argv(pid: int, kind: str) -> tuple[str, int] | None:
     """读取进程 argv；若是本 kind 的 mock 脚本则返回 (host, port)，否则 None。"""
     info = _kind_info(kind)
@@ -395,6 +460,7 @@ def _start_locked(cfg, kind: str) -> dict:
 
     # tools 形态开关透传；两开关全关在 crud 层已拦截，这里再兜底。
     # tools 额外透传 mcp_auth(MCP 端点鉴权 none/bearer/basic) 与 enable_https(自签 TLS)。
+    # llm 透传思考形态：实例起来就带着库里的形态，`ps` 里也看得见当前跑的是哪种。
     extra_argv: list[str] = []
     scheme = "http"
     if kind == "tools":
@@ -413,6 +479,11 @@ def _start_locked(cfg, kind: str) -> dict:
             "--base-path", str(getattr(cfg, "base_path", "") or ""),
             "--preview-url-base", str(getattr(cfg, "preview_url_base", "") or ""),
             "--data-dir", str(files_dir(cfg)),
+        ]
+    elif kind == "llm":
+        extra_argv = [
+            "--reasoning-mode", str(getattr(cfg, "reasoning_mode", "none") or "none"),
+            "--reasoning-text", str(getattr(cfg, "reasoning_text", "") or ""),
         ]
 
     _ensure_runtime_dir()

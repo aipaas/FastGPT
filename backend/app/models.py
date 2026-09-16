@@ -94,13 +94,20 @@ class FastGPTAutoUpdateConfig(Base):
 
 
 class MockModel(Base):
-    """Mock LLM Server 配置"""
+    """Mock LLM Server 配置
+
+    思考形态（reasoning_mode / reasoning_text）是实例级开关：随配置一起落库，启动时由
+    mock_manager 透传成 argv（与 tools 的 enable_mcp、files 的 auth_token 同一套路），
+    保存时若实例正在运行则再热更新一次（见 mock_manager.apply_runtime_reasoning）。
+    """
     __tablename__ = "mock_models"
     id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(Text, default="")            # 配置名称
     host = Column(Text, default="0.0.0.0")    # 绑定 IP
     port = Column(Integer, default=8080)       # 端口
     description = Column(Text, default="")     # 备注
+    reasoning_mode = Column(Text, default="none")  # 思考段形态：none/reasoning_content/reasoning/think_tag
+    reasoning_text = Column(Text, default="")      # 思考段文本；空 = 按真实用户问题自动生成
     keep_running = Column(Boolean, default=False)  # 崩溃自愈：=1 时由主管自动拉起
     creator = Column(Text, default="")
 

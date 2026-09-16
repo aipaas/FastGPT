@@ -14,6 +14,8 @@ interface MockConfig {
   host: string
   port: number
   description: string
+  reasoning_mode: string
+  reasoning_text: string
   creator: string
 }
 
@@ -25,7 +27,22 @@ const actionLoading = ref<Record<number, boolean>>({})
 // 编辑表单
 const showForm = ref(false)
 const editingId = ref<number | null>(null)
-const form = ref({ name: '', host: '0.0.0.0', port: 8080, description: '' })
+const form = ref({
+  name: '',
+  host: '0.0.0.0',
+  port: 8080,
+  description: '',
+  reasoning_mode: 'none',
+  reasoning_text: ''
+})
+
+// 思考形态：实例级开关，随配置落库。实例在跑时后端保存后热更新，无需重启。
+const REASONING_MODES = [
+  { value: 'none', label: 'none — 不返回思考段（默认）' },
+  { value: 'reasoning_content', label: 'reasoning_content — DeepSeek 系字段' },
+  { value: 'reasoning', label: 'reasoning — 裸 reasoning 字段（部分网关）' },
+  { value: 'think_tag', label: 'think_tag — content 内联 <think>…</think>' }
+]
 
 // 状态轮询定时器
 let pollTimer: ReturnType<typeof setInterval> | null = null
@@ -68,13 +85,27 @@ onUnmounted(stopPolling)
 
 function openAdd() {
   editingId.value = null
-  form.value = { name: '', host: '0.0.0.0', port: 8080, description: '' }
+  form.value = {
+    name: '',
+    host: '0.0.0.0',
+    port: 8080,
+    description: '',
+    reasoning_mode: 'none',
+    reasoning_text: ''
+  }
   showForm.value = true
 }
 
 function openEdit(row: MockConfig) {
   editingId.value = row.id
-  form.value = { name: row.name, host: row.host, port: row.port, description: row.description }
+  form.value = {
+    name: row.name,
+    host: row.host,
+    port: row.port,
+    description: row.description,
+    reasoning_mode: row.reasoning_mode || 'none',
+    reasoning_text: row.reasoning_text || ''
+  }
   showForm.value = true
 }
 
@@ -156,6 +187,11 @@ function openExample(row: MockConfig) {
 function displayHost(row: MockConfig) {
   return row.host === '0.0.0.0' ? '<机器IP>' : row.host
 }
+
+function reasoningLabel(mode: string) {
+  const hit = REASONING_MODES.find(m => m.value === mode)
+  return hit ? hit.label.split(' — ')[0] : mode || 'none'
+}
 </script>
 
 <template>
@@ -177,6 +213,7 @@ function displayHost(row: MockConfig) {
               <th>IP 地址</th>
               <th>端口</th>
               <th>状态</th>
+              <th>思考形态</th>
               <th>备注</th>
               <th>创建人</th>
               <th style="width:200px">操作</th>
@@ -184,7 +221,7 @@ function displayHost(row: MockConfig) {
           </thead>
           <tbody>
             <tr v-if="configs.length === 0">
-              <td colspan="7" class="empty-cell">暂无配置，点击「新增配置」创建</td>
+              <td colspan="8" class="empty-cell">暂无配置，点击「新增配置」创建</td>
             </tr>
             <tr v-for="row in configs" :key="row.id">
               <td><strong>{{ row.name || '-' }}</strong></td>
@@ -195,6 +232,11 @@ function displayHost(row: MockConfig) {
                   运行中 <span class="pid">PID {{ getPid(row.id) }}</span>
                 </span>
                 <span v-else class="badge badge-stopped">已停止</span>
+              </td>
+              <td>
+                <span class="mono shape" :class="{ 'shape-on': row.reasoning_mode !== 'none' }">
+                  {{ reasoningLabel(row.reasoning_mode) }}
+                </span>
               </td>
               <td>{{ row.description || '-' }}</td>
               <td>{{ row.creator || '-' }}</td>
@@ -246,7 +288,7 @@ function displayHost(row: MockConfig) {
 
       <!-- 新增/编辑表单 -->
       <div class="modal-overlay" v-if="showForm" @click.self="showForm = false">
-        <div class="modal" style="width: 420px">
+        <div class="modal" style="width: 480px">
           <h3>{{ editingId ? '编辑 Mock 配置' : '新增 Mock 配置' }}</h3>
           <div class="form-group">
             <label>名称 <span style="color:var(--danger)">*</span></label>
@@ -261,6 +303,24 @@ function displayHost(row: MockConfig) {
             <label>端口</label>
             <input type="number" v-model.number="form.port" min="1024" max="65535" />
           </div>
+          <div class="form-group">
+            <label>思考形态</label>
+            <select v-model="form.reasoning_mode">
+              <option v-for="opt in REASONING_MODES" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </select>
+            <small>
+              实例级开关，会粘住：开了之后该实例的<strong>所有</strong>消费者都会收到思考段，对拍完记得切回 none。
+              实例在运行时保存即生效；未运行时下次启动生效。
+            </small>
+          </div>
+          <div class="form-group">
+            <label>思考文本（可选）</label>
+            <input v-model="form.reasoning_text" placeholder="留空 = 按真实用户问题自动生成" />
+          </div>
+          <p class="tip-note">
+            <code>think_tag</code> 形态需 FastGPT 侧模型配置开 <code>reasoning</code> 开关才会被解析；
+            <code>reasoning</code> 形态是否被消费随 FastGPT 版本而异（详见设计文档附录 C）。
+          </p>
           <div class="form-group">
             <label>备注</label>
             <input v-model="form.description" placeholder="可选说明" />
@@ -367,6 +427,8 @@ function displayHost(row: MockConfig) {
   padding: 24px;
 }
 .mono { font-family: monospace; }
+.shape { color: #888; font-size: 12px; }
+.shape-on { color: #b45309; font-weight: 600; }
 .actions {
   display: flex;
   gap: 6px;
