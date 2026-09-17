@@ -12,7 +12,7 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'ske', label: 'SKE' },
     { key: 'scp', label: 'SCP' },
     { key: 'creator', label: '创建人', autoFill: 'creator' },
-    { key: 'remark', label: '备注' },
+    { key: 'remark', label: '备注', multiline: true },
   ],
   models: [
     { key: 'model_type', label: '模型类型', options: ['embedding', 'rerank', 'p2t', 'LLM'] },
@@ -21,7 +21,7 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'key', label: 'Key' },
     { key: 'bare_metal_id', label: '所属裸金属', type: 'fk_bare_metal' },
     { key: 'creator', label: '创建人', autoFill: 'creator' },
-    { key: 'remark', label: '备注' },
+    { key: 'remark', label: '备注', multiline: true },
   ],
   hci: [
     { key: 'link', label: '链接', required: true, link: 'https://{value}/' },
@@ -32,7 +32,7 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'netmask', label: '子网掩码' },
     { key: 'maintainer', label: '维护人', autoFill: 'maintainer' },
     { key: 'restriction', label: '限制' },
-    { key: 'remark', label: '备注' },
+    { key: 'remark', label: '备注', multiline: true },
   ],
   fastgpt_envs: [
     { key: 'env_ip', label: '环境IP', link: 'https://{value}:19443/', required: true },
@@ -41,7 +41,7 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'sys_architecture', label: '系统架构', options: ['x86', 'c86', 'arm', 'vmware'], required: true },
     { key: 'maintainer', label: '维护人', autoFill: 'maintainer' },
     { key: 'hci_id', label: 'HCI', type: 'fk_hci' },
-    { key: 'remark', label: '备注' },
+    { key: 'remark', label: '备注', multiline: true },
   ],
   databases: [
     { key: 'db_type', label: '数据库类型' },
@@ -49,13 +49,13 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'link', label: '链接' },
     { key: 'login_info', label: '登录信息' },
     { key: 'maintainer', label: '维护人', autoFill: 'maintainer' },
-    { key: 'remark', label: '备注' },
+    { key: 'remark', label: '备注', multiline: true },
   ],
   mock_models: [
     { key: 'name', label: '名称', required: true },
     { key: 'host', label: 'IP 地址' },
     { key: 'port', label: '端口' },
-    { key: 'description', label: '备注' },
+    { key: 'description', label: '备注', multiline: true },
     { key: 'creator', label: '创建人', autoFill: 'creator' },
   ],
 }
