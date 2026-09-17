@@ -87,6 +87,7 @@ initBranch()
         <select v-else-if="col.type === 'branch_select'" v-model="form[col.key]">
           <option v-for="opt in branchOptions" :key="opt" :value="opt">{{ opt }}</option>
         </select>
+        <textarea v-else-if="col.multiline" v-model="form[col.key]" rows="3" :placeholder="'请输入' + col.label" :disabled="isAutoFillDisabled(col)"></textarea>
         <input v-else v-model="form[col.key]" :placeholder="'请输入' + col.label" :disabled="isAutoFillDisabled(col)">
       </div>
       <div class="modal-actions">
