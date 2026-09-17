@@ -17,6 +17,7 @@ import {
   RerankMethodEnum
 } from '@fastgpt/global/core/dataset/constants';
 import type { SelectedDatasetType } from '@fastgpt/global/core/workflow/type/io';
+import { DispatchNodeResponseKeyEnum } from '@fastgpt/global/core/workflow/runtime/constants';
 
 // ─── Mock: 日志（避免噪声输出） ───────────────────────────────────────────
 vi.mock('@fastgpt/service/common/system/log', () => ({
@@ -616,5 +617,144 @@ describe('dispatchDatasetSearch - embeddingModelId 检索模型选择', () => {
     const call = (defaultSearchDatasetData as any).mock.calls[0][0];
     expect(call.datasetIds).toEqual(expect.arrayContaining(['ds1', 'ds2', 'ds3']));
     expect(call.datasetIds).toHaveLength(3);
+  });
+});
+
+// ─── 测试套件 2：向量模型缺失时的空值兜底 ─────────────────────────────────
+/**
+ * 背景：
+ * - 文件数据库（structureDocument）不需要向量模型，只选文件数据库时 searchModel 合法为 undefined，
+ *   节点返回体若写作 `searchModel!.id` 会抛 `Cannot read properties of undefined (reading 'id')`。
+ * - 直连数据库 / 普通知识库引用的向量模型被删除、停用时，`getEmbeddingModelById` 会返回 undefined，
+ *   同样会导致上述报错。此时应跳过对应检索并记录日志，而不是抛 TypeError。
+ */
+describe('dispatchDatasetSearch - 向量模型缺失时不应抛 TypeError', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /** 设置 MongoApp.findById mock */
+  async function setupMongoAppMock() {
+    const { MongoApp } = await import('@fastgpt/service/core/app/schema');
+    (MongoApp.findById as any).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue({ type: 'simple' })
+      })
+    });
+  }
+
+  /**
+   * 设置 MongoDataset.findById mock
+   * @param datasetTypeMap datasetId → DatasetTypeEnum
+   * @param vectorModelMap datasetId → vectorModelId
+   */
+  async function setupMongoDatasetMock(
+    datasetTypeMap: Record<string, `${DatasetTypeEnum}`>,
+    vectorModelMap: Record<string, string> = {}
+  ) {
+    const { MongoDataset } = await import('@fastgpt/service/core/dataset/schema');
+    (MongoDataset.findById as any).mockImplementation((id: string, fields?: string) => {
+      if (fields === 'type databaseConfig') {
+        return {
+          lean: () =>
+            Promise.resolve({
+              _id: id,
+              type: datasetTypeMap[id] || DatasetTypeEnum.dataset,
+              databaseConfig: null
+            })
+        };
+      }
+      if (fields === 'vectorModelId') {
+        return {
+          lean: () => Promise.resolve({ _id: id, vectorModelId: vectorModelMap[id] || '' })
+        };
+      }
+      return { lean: () => Promise.resolve(null) };
+    });
+  }
+
+  // ─── Test 9: 只选文件数据库 → 正常返回（回归用例） ──────────────────────
+  test('只选择文件数据库时应正常返回，不抛 Cannot read properties of undefined', async () => {
+    await setupMongoAppMock();
+    await setupMongoDatasetMock({ 'file-db-1': DatasetTypeEnum.structureDocument });
+
+    const datasets: SelectedDatasetType[] = [
+      {
+        datasetId: 'file-db-1',
+        name: 'File Database',
+        avatar: '',
+        datasetType: DatasetTypeEnum.structureDocument
+      }
+    ];
+
+    const { dispatchDatasetSearch } = await import(
+      '@fastgpt/service/core/workflow/dispatch/dataset/search'
+    );
+    const result: any = await dispatchDatasetSearch(buildProps(datasets) as any);
+
+    // 未走到 catch 分支（catch 会返回 { error }）
+    expect(result.error).toBeUndefined();
+    expect(result.data?.quoteQA).toEqual([]);
+    // 文件数据库没有向量模型，返回体中该字段应为 undefined
+    expect(result[DispatchNodeResponseKeyEnum.nodeResponse]?.embeddingModelId).toBeUndefined();
+  });
+
+  // ─── Test 10: 直连数据库向量模型不可用 → 跳过该知识库 ────────────────────
+  test('直连数据库向量模型不可用时应跳过该知识库而非抛错', async () => {
+    await setupMongoAppMock();
+    await setupMongoDatasetMock({ 'db-1': DatasetTypeEnum.database }, { 'db-1': 'deleted-model' });
+
+    const { getEmbeddingModelById } = await import('@fastgpt/service/core/ai/model');
+    // 模拟向量模型已被删除/停用（id 存在但查不到模型）
+    (getEmbeddingModelById as any).mockImplementationOnce(() => undefined);
+
+    const datasets: SelectedDatasetType[] = [
+      {
+        datasetId: 'db-1',
+        name: 'Direct Database',
+        avatar: '',
+        vectorModel: { id: 'deleted-model' } as any,
+        datasetType: DatasetTypeEnum.database
+      }
+    ];
+
+    const { SearchDatabaseData } = await import('@fastgpt/service/core/dataset/search/controller');
+    const { dispatchDatasetSearch } = await import(
+      '@fastgpt/service/core/workflow/dispatch/dataset/search'
+    );
+    const result: any = await dispatchDatasetSearch(buildProps(datasets) as any);
+
+    expect(result.error).toBeUndefined();
+    expect(SearchDatabaseData).not.toHaveBeenCalled();
+  });
+
+  // ─── Test 11: 普通知识库向量模型不可用 → 跳过常规检索 ────────────────────
+  test('普通知识库向量模型不可用时应跳过往量检索而非抛错', async () => {
+    await setupMongoAppMock();
+    await setupMongoDatasetMock({ ds1: DatasetTypeEnum.dataset }, { ds1: 'deleted-model' });
+
+    const { getEmbeddingModelById } = await import('@fastgpt/service/core/ai/model');
+    (getEmbeddingModelById as any).mockImplementationOnce(() => undefined);
+
+    const datasets: SelectedDatasetType[] = [
+      {
+        datasetId: 'ds1',
+        name: 'Dataset 1',
+        avatar: '',
+        vectorModel: { id: 'deleted-model' } as any,
+        datasetType: DatasetTypeEnum.dataset
+      }
+    ];
+
+    const { defaultSearchDatasetData } = await import(
+      '@fastgpt/service/core/dataset/search/controller'
+    );
+    const { dispatchDatasetSearch } = await import(
+      '@fastgpt/service/core/workflow/dispatch/dataset/search'
+    );
+    const result: any = await dispatchDatasetSearch(buildProps(datasets) as any);
+
+    expect(result.error).toBeUndefined();
+    expect(defaultSearchDatasetData).not.toHaveBeenCalled();
   });
 });

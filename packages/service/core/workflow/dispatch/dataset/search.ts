@@ -369,12 +369,20 @@ export async function dispatchDatasetSearch(
 
           // Handle different dataset types
           if (datasetType === DatasetTypeEnum.database) {
+            // 数据库类型依赖向量模型做 schema 检索；模型被删除/停用时无法检索，跳过该知识库
+            if (!searchModel) {
+              addLog.warn('Dataset Search - Embedding model not available, skip database dataset', {
+                datasetId
+              });
+              return;
+            }
+
             // Database type: vector search + SQL generation
             const singleResult = await SearchDatabaseData({
               histories,
               teamId,
               queries: [userChatInput],
-              modelId: searchModel!.id,
+              modelId: searchModel.id,
               limit: dynamicLimit,
               datasetIds: [datasetId],
               authForbidCollectionIds
@@ -477,7 +485,15 @@ export async function dispatchDatasetSearch(
         addLog.debug('Dataset Search - SQL Retrieval Time', { sqlRetrievalTime });
       }
     }
-    if (commonDatasetIds.length > 0) {
+    // 向量模型不可用（被删除/停用）时 searchModel 为 undefined，无法做向量检索，
+    // 此时跳过常规知识库检索，保留文件数据库 / SQL 检索结果，避免下游 `searchModel.id` 抛 TypeError
+    const canSearchCommonDatasets = commonDatasetIds.length > 0 && !!searchModel;
+    if (commonDatasetIds.length > 0 && !canSearchCommonDatasets) {
+      addLog.warn('Dataset Search - Embedding model not available, skip common dataset search', {
+        commonDatasetIds
+      });
+    }
+    if (canSearchCommonDatasets) {
       // ===== 提前执行指代消解（仅 isAssistant + extensionQuery 场景）=====
       // 目的：
       //   1. 为 FAQ/Correction 提供经过指代消解 + 同义词标准化的 query，提升命中率
@@ -966,7 +982,8 @@ export async function dispatchDatasetSearch(
         totalPoints,
         query: userChatInput,
         retrievalMode: retrievalMode as DatasetRetrievalModeEnum,
-        embeddingModelId: searchModel!.id,
+        // 文件数据库（structureDocument）等场景不需要向量模型，searchModel 可能为 undefined
+        embeddingModelId: searchModel?.id,
         embeddingTokens,
         similarity: usingSimilarityFilter ? similarity : undefined,
         limit,
