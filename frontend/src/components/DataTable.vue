@@ -91,7 +91,7 @@ function copyCell(event: MouseEvent, row: Record<string, any>, col: any) {
           <td :colspan="table.currentColumns.length + (table.activeTab === 'models' ? 1 : 0) + (auth.loggedIn ? 1 : 0)" class="empty-cell">暂无数据</td>
         </tr>
         <tr v-for="row in table.pagedRows" :key="row.id">
-          <td v-for="col in table.currentColumns" :key="col.key" :class="{ 'cell-nowrap': col.nowrap }">
+          <td v-for="col in table.currentColumns" :key="col.key" :class="{ 'cell-nowrap': col.nowrap, 'cell-multiline': col.multiline }">
             <div class="cell-wrap">
               <span class="cell-text">
                 <template v-if="col.type === 'fk_bare_metal'">{{ table.getBareMetalLabel(row[col.key]) || '-' }}</template>

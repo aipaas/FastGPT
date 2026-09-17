@@ -4,7 +4,8 @@
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
-| [0.3.1.4](changelogs/202609/20260916-Mock模型支持思考字段响应设计.md) | 2026-09-16 | Mock 模型支持返回三种思考段形态：`message.reasoning_content`、`message.reasoning`、`content` 内联 `<think>…</think>`，供 FastGPT 分别对拍；形态在平台「Mock 模型管理」的新增/编辑表单里选，落库后随实例启动参数下发、运行中保存即热更新（`POST /mock/config` 仍是实例级底层入口）；尊重 `reasoning_effort="none"` 抑制，非法形态按整请求拒绝。**本文档同时是交付记录（附录 C）** |
+| [0.3.1.5](changelogs/202609/20260916-Mock模型支持思考字段响应设计.md) | 2026-09-16 | Mock 模型支持返回三种思考段形态：`message.reasoning_content`、`message.reasoning`、`content` 内联 `<think>…</think>`，供 FastGPT 分别对拍；形态在平台「Mock 模型管理」的新增/编辑表单里选，落库后随实例启动参数下发、运行中保存即热更新（`POST /mock/config` 仍是实例级底层入口）；尊重 `reasoning_effort="none"` 抑制，非法形态按整请求拒绝。**本文档同时是交付记录（附录 C）** |
+| [0.3.1.4](changelogs/202609/20260917-备注列支持多行显示.md) | 2026-09-17 | 备注列支持多行：新增列级 `multiline` 开关，单元格改 `pre-wrap` 保留换行（长行仍自动折行），表单备注改 `textarea`；覆盖 6 张表 |
 | [0.3.1.3](changelogs/202609/20260914-监控注入支持多节点集群方案.md) | 2026-09-14 | 监控注入支持多节点集群：单/多节点模式（默认单节点）、每节点独立端口/用户名/密码、凭据改经 stdin 不再进 argv、AI 助手用 nodeSelector 钉在入口节点（对齐线上现状） |
 | [0.3.1.2](changelogs/202609/20260914-模型表新增备注列.md) | 2026-09-14 | 模型表新增「备注」列，形态与 HCI 表一致；老库启动时自动幂等补列 |
 | [0.3.1.1](changelogs/202609/20260911-FastGPT模型配置适配main-V4.17.md) | 2026-09-11 | FastGPT 模型配置适配新版管理端接口（main/V4.17）：接口从 `/api/core/ai/model/*` 迁移到 `/api/admin/settings/model/*`，改为 modelId + config 嵌套 + root 鉴权；已对新版真实环境端到端验证 |

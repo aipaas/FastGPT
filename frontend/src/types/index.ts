@@ -2,6 +2,7 @@ export interface ColumnDef {
   key: string
   label: string
   nowrap?: boolean
+  multiline?: boolean  // 保留内容里的换行，表单侧用 textarea
   required?: boolean
   type?: 'fk_bare_metal' | 'fk_hci' | 'fk_fastgpt_env' | 'cron_time' | 'branch_select'
   options?: string[]
