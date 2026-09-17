@@ -306,6 +306,11 @@ async def _admin_request(
         '-X', method, f'https://{ip}:19443{path}',
         '-H', 'Content-Type: application/json',
         '-H', f'Cookie: fastgpt_token={token}',
+        # 新版 CSRF 中间件会拦截「带 fastgpt_token Cookie 且无 rootkey/Authorization」的
+        # GET 请求,直接回 403 csrf_invalid(Missing fastgpt-web-request header)。list/detail
+        # 正好是这个形状,不补标记则模型配置在第一步查列表就失败。
+        # 服务端只校验该头是「非空字符串」,值取 FastGPT 前端同名常量(FASTGPT_WEB_REQUEST_VALUE)。
+        '-H', 'fastgpt-web-request: 1',
     ]
     if body is not None:
         cmd += ['-d', json.dumps(body)]
@@ -419,8 +424,10 @@ async def _config_model(ip: str, token: str, model: m.Model, model_type: str) ->
     if not current.get('type'):
         return "读取模型详情失败: 响应缺少模型字段"
 
-    # detail 返回的是运行时快照,带 modelId/avatar 两个 update 不接受(strict)的字段
-    merged = {k: v for k, v in current.items() if k not in ('modelId', 'avatar')}
+    # detail 返回的是运行时快照,带 modelId/avatar/model 三个 update 不接受(strict)的字段:
+    # update 的 schema 是「各类型文档 omit({model}) 后再 .strict()」,模型名由 modelId 标识,
+    # 多传 model 会被 zod 以 unrecognized_keys 拒掉(400 Data validation error)。
+    merged = {k: v for k, v in current.items() if k not in ('modelId', 'avatar', 'model')}
     merged.update({
         'requestUrl': model_data['requestUrl'],
         'requestAuth': model_data['requestAuth'],
@@ -429,120 +436,61 @@ async def _config_model(ip: str, token: str, model: m.Model, model_type: str) ->
     return await _update_model(ip, token, model_id, merged)
 
 
-async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
-    """Config p2t: update customPdfParse url/key via the 29443 admin service's updateConfig.
+def _merge_p2t_config(current: dict, api: str, key: str) -> Optional[dict]:
+    """把 p2t 的 url/key 合并进 getConfig 读到的整份系统配置。
 
-    注:该端口/路由属于部署环境的独立 Admin 服务(不在 FastGPT 开源仓库 develop-1.5.0 中),
-    使用 fastgpt_token Cookie 鉴权。此处校验响应,避免静默成功。
+    updateConfig 是**整文档覆盖**:写什么就存什么,所以必须原样回传其余字段,
+    只动 fastgpt.systemEnv.customPdfParse 的两个子键。契约变了(两个顶层键都不在)
+    时返回 None 而不是拿空对象去覆盖,避免把整个环境的系统配置冲成空。
     """
-    api = model.api or ''
-    key = model.key or ''
-
-    config_body = _build_p2t_config(api, key)
-    _, out_cfg = await _run_curl(
-        'curl', '-k', '-s', '--max-time', '15',
-        '-X', 'POST', f'https://{ip}:29443/api/admin/routes/settings/updateConfig',
-        '-H', 'Content-Type: application/json',
-        '-H', f'Cookie: fastgpt_token={token}',
-        '-d', json.dumps(config_body),
-    )
-    if not out_cfg.strip():
-        return "p2t 配置更新接口无响应"
-
-    try:
-        data = json.loads(out_cfg)
-        code = data.get('code') if isinstance(data, dict) else None
-        if code is not None and code != 200:
-            return (
-                f"p2t 配置更新失败: code={code} "
-                f"{data.get('message') or data.get('error') or out_cfg[:200]}"
-            )
+    if 'fastgpt' not in current and 'fastgptPro' not in current:
         return None
-    except json.JSONDecodeError:
-        return f"p2t 配置更新返回异常: {out_cfg[:200]}"
+
+    fastgpt = current.get('fastgpt')
+    if not isinstance(fastgpt, dict):
+        fastgpt = {}
+    current['fastgpt'] = fastgpt
+    if not isinstance(current.get('fastgptPro'), dict):
+        current['fastgptPro'] = {}
+
+    system_env = fastgpt.setdefault('systemEnv', {})
+    if not isinstance(system_env, dict):
+        system_env = {}
+        fastgpt['systemEnv'] = system_env
+
+    # 只覆盖 customPdfParse 的 url/key,其余子键(含未识别的)原样保留
+    pdf = system_env.get('customPdfParse')
+    if not isinstance(pdf, dict):
+        pdf = {}
+    pdf['url'] = api
+    pdf['key'] = key
+    system_env['customPdfParse'] = pdf
+    return current
 
 
-def _build_p2t_config(pdf_url: str, pdf_key: str) -> dict:
-    return {
-        "fastgpt": {
-            "feConfigs": {
-                "show_workorder": False, "show_emptyChat": False, "show_team_chat": False,
-                "show_openai_account": False, "show_promotion": False,
-                "show_dataset_feishu": True, "show_dataset_yuque": True,
-                "show_publish_feishu": True, "show_publish_dingtalk": True,
-                "show_publish_wecom": True, "show_publish_offiaccount": True,
-                "favicon": "", "docUrl": "https://doc.fastgpt.io",
-                "submitPluginRequestUrl": "", "openAPIDocUrl": "",
-                "systemTitle": "FastGPT", "systemShortName": "",
-                "systemLogo": "", "systemBackground": "",
-                "showProtocol": True,
-                "serviceProtocol": "https://doc.fastgpt.io/docs/protocol/terms",
-                "privacyProtocol": "https://doc.fastgpt.io/docs/protocol/privacy",
-                "customApiDomain": "", "customSharePageDomain": "",
-                "uploadFileMaxAmount": "50", "uploadFileMaxSize": 150,
-                "appTemplateCourse": "", "show_compliance_copywriting": False,
-                "mcpServerProxyEndpoint": "", "botIframeUrl": "",
-                "oauth": {"github": "", "google": "", "wechat": "", "wecom": True},
-                "payConfig": {"wx": False, "alipay": False, "bank": False},
-                "register_method": [], "login_method": [], "find_password_method": [],
-                "bind_notification_method": [], "externalProviderWorkflowVariables": [],
-                "show_pay": False, "show_git": False, "evalFileMaxLines": 1000,
-                "showWecomConfig": False, "concatMd": "", "scripts": [],
-                "limit": {"exportDatasetLimitMinutes": 20, "websiteSyncLimitMinuted": 60},
-                "navbarItems": [],
-            },
-            "systemEnv": {
-                "openapiPrefix": "openapi", "datasetParseMaxProcess": 4,
-                "vectorMaxProcess": 10, "qaMaxProcess": 10, "hnswEfSearch": 100,
-                "oneapiUrl": "", "chatApiKey": "", "vlmMaxProcess": 5,
-                "tokenWorkers": 1, "datasetSqlResultLimit": 100,
-                "customPdfParse": {
-                    "url": pdf_url, "key": pdf_key,
-                    "timeout": "720", "textinAppId": "", "textinSecretCode": "",
-                    "doc2xKey": "", "price": "",
-                },
-                "fileUrlWhitelist": [], "hypeMaxProcess": "", "hnswMaxScanTuples": None,
-                "hypeParams": {
-                    "similarityThreshold": "", "maxDeltaScore": "", "minDeltaScore": "",
-                    "expectRank": "", "defaultScore": "", "topK": "",
-                    "min_rerank_threshold": "",
-                },
-            },
-            "subPlans": {
-                "planDescriptionUrl": "", "appRegistrationUrl": "",
-                "communitySupportTip": "",
-                "extraDatasetSize": {"price": 0},
-                "extraPoints": {"packages": []},
-            },
-        },
-        "fastgptPro": {
-            "auth": {
-                "email": {"smtp": "", "user": "", "pass": "", "register": False, "port": 465, "secure": True},
-                "phone": {"SNED_PHONE_ACCESSKEYID": "", "SNED_PHONE_ACCESSSECRET": "", "SNED_PHONE_SIGNNAME": ""},
-                "wechat": {"appID": "", "appSecret": ""},
-                "wecom": {
-                    "encodingAESKey": "", "secret": "", "suiteId": "", "token": "",
-                    "advancedVersionId": "", "basicVersionId": "", "buyerUserId": "",
-                    "cropId": "", "paySecret": "", "providerSecret": "",
-                },
-                "github": {"clientId": "", "secret": ""},
-                "google": {"clientId": "", "secret": ""},
-                "microsoft": {"clientId": "", "secret": "", "tenantId": "", "customButton": ""},
-                "sms": {
-                    "REGISTER": "", "RESET_PASSWORD": "", "BIND_NOTIFICATION": "",
-                    "EXPIRE_SOON": "", "EXPIRED": "", "FREE_CLEAN": "",
-                    "BIND_NOTIFICATION_EN": "", "EXPIRED_EN": "", "EXPIRE_SOON_EN": "",
-                    "FREE_CLEAN_EN": "", "LACK_OF_POINTS": "", "LACK_OF_POINTS_EN": "",
-                    "POINTS_TEN_PERCENT_REMAIN": "", "POINTS_TEN_PERCENT_REMAIN_EN": "",
-                    "POINTS_THIRTY_PERCENT_REMAIN": "", "POINTS_THIRTY_PERCENT_REMAIN_EN": "",
-                    "REGISTER_EN": "", "RESET_PASSWORD_EN": "",
-                },
-            },
-            "censor": {
-                "BAIDU_TEXT_CENSOR_CLIENTID": "", "BAIDU_TEXT_CENSOR_CLIENTSECRET": "",
-                "customCensorURL": "",
-            },
-            "fastLogin": {},
-            "pay": {"wx": {}, "alipay": {}, "bank": {}},
-        },
-    }
+async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
+    """Config p2t: 把模型的 url/key 写进系统配置的 systemEnv.customPdfParse。
+
+    版本适配:updateConfig 已从 :29443 的独立 Admin 服务迁到 FastGPT 主端口的
+    /api/admin/routes/settings/{getConfig,updateConfig}(路径不变,只换端口)。
+    但**语义是整文档覆盖**——写什么就存什么:直接回传本地模板会把该环境其余
+    feConfigs/systemEnv 配置一并冲掉。因此必须「先读全量再合并」,
+    与 _config_model 的 detail→合并→update 同理。
+    """
+    current, err = await _admin_request(
+        ip, token, 'GET', '/api/admin/routes/settings/getConfig'
+    )
+    if err:
+        return f"读取系统配置失败: {err}"
+    if not isinstance(current, dict):
+        return "读取系统配置失败: 响应格式异常"
+
+    merged = _merge_p2t_config(current, model.api or '', model.key or '')
+    if merged is None:
+        return "读取系统配置失败: 响应未包含 fastgpt/fastgptPro,接口契约可能已变更"
+
+    _, err = await _admin_request(
+        ip, token, 'POST', '/api/admin/routes/settings/updateConfig', merged
+    )
+    return f"p2t 配置更新失败: {err}" if err else None
+

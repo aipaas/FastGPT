@@ -12,6 +12,25 @@ FastGPT Mock LLM Server — OpenAI 兼容的本地 Mock 服务
   GET  /mock/config
   POST /mock/config  {"chat_response": "...", "tool_call_enabled": true, "stream_delay_ms": 10}
 
+思考段（reasoning）形态模拟：
+  形态有四种来源（后写的覆盖先写的，均落进本模块的 _config）：
+    1) 平台「Mock 模型管理」新增/编辑表单的「思考形态」——落库，下次启动由 argv 带下来；
+       实例正在运行时保存则就地热更新（不重启）；
+    2) 启动参数 --reasoning-mode / --reasoning-text（平台透传用的就是它，见 _seed_reasoning_from_argv）；
+    3) POST /mock/config  {"reasoning_mode": "..."}（进程级、不落库，重启后回到 1) 那份）；
+    4) 模块内默认值 "none"。
+  三种响应形态对应真实上游，供 FastGPT 分别对拍：
+    reasoning_content  message.reasoning_content / delta.reasoning_content（DeepSeek 系，FastGPT 有消费者）
+    reasoning          message.reasoning / delta.reasoning（部分网关。FastGPT 是否读它**随版本而异**：
+                       main HEAD 857f03db9 不读，develop-1.5.0 e671f6ce2 会读且与上一形态表现等价）
+    think_tag          content 内联 <think>…</think>（需 FastGPT 模型配置开 reasoning 开关才会解析）
+  reasoning_text 固定思考段文本；null 或空串 = 按真实用户问题自动生成。
+  请求体带 reasoning_effort="none" 时本响应不返回思考段（模拟上游抑制）。
+  ⚠️ 形态是实例级开关、会粘住该实例的所有消费者，对拍完记得切回 none。
+  ⚠️ 在真实 FastGPT 上对拍前，须在其管理端手工开启模型配置的 reasoning 与 reasoningEffort
+     两个开关——平台自带的「FastGPT 模型配置」不写这两个键（细节见 changelogs/202609/
+     20260916-Mock模型支持思考字段响应设计.md 附录 C）。
+
 FastGPT 环境变量：
   OPENAI_BASE_URL=http://127.0.0.1:8080/v1
   CHAT_API_KEY=mock-key
@@ -25,6 +44,7 @@ import hashlib
 import json
 import math
 import os
+import sys
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -64,6 +84,8 @@ _config: dict[str, Any] = {
     "embedding_dim": 1536,       # 向量维度（与 FastGPT formatVectors 期望一致）
     "pdf_pages": None,           # P2T 页数覆盖：None=自动探测 PDF 真实页数
     "pdf_sample_markdown": None, # P2T markdown 整体覆盖：None=内置真实风格样例
+    "reasoning_mode": "none",    # 思考段形态：none / reasoning_content / reasoning / think_tag
+    "reasoning_text": None,      # 思考段文本：None 或空串 = 按真实用户问题自动生成
 }
 
 _MOCK_MODELS = [
@@ -232,6 +254,145 @@ def _should_tool_call(body: dict) -> bool:
     return True
 
 
+# ─── 思考段（reasoning）支持 ──────────────────────────────────────────────────
+
+# 支持的思考段形态。none 是默认值 = 不返回思考段（对既有行为零影响）。
+# 与 backend/app/mock_manager.REASONING_MODES 同值：平台侧保存时按它校验，这里按它取值。
+_REASONING_MODES = ("none", "reasoning_content", "reasoning", "think_tag")
+
+_MODE_FLAG = "--reasoning-mode"
+_TEXT_FLAG = "--reasoning-text"
+
+
+def _argv_flag_value(flag: str) -> str | None:
+    """取启动参数里的 `--flag 值` 或 `--flag=值`；没给返回 None。"""
+    argv = sys.argv
+    for i, a in enumerate(argv):
+        if a == flag and i + 1 < len(argv):
+            return argv[i + 1]
+        if a.startswith(flag + "="):
+            return a[len(flag) + 1:]
+    return None
+
+
+def _seed_reasoning_from_argv() -> None:
+    """把启动参数里的思考形态灌进 _config（**模块导入期**执行）。
+
+    为什么不在 `__main__` 里改：`uvicorn.run("mock_llm_server:app")` 传的是字符串引用，
+    会把本文件按模块名**再导入一遍**——`__main__` 里改的 _config 和 app 真正使用的不是
+    同一个 dict，改了等于没改。导入期读 sys.argv 则与 uvicorn 的导入方式无关。
+    """
+    mode = _argv_flag_value(_MODE_FLAG)
+    if mode is not None:
+        if mode in _REASONING_MODES:
+            _config["reasoning_mode"] = mode
+        else:
+            # 静默回落会让「启动时带了参数、实例却不按它跑」变成看不见的事
+            print(f"[warn] 忽略非法 {_MODE_FLAG}={mode!r}，可选 {list(_REASONING_MODES)}",
+                  file=sys.stderr)
+    text = _argv_flag_value(_TEXT_FLAG)
+    if text:
+        _config["reasoning_text"] = text
+
+
+_seed_reasoning_from_argv()
+
+# 形态 → 承载通道。"通道"回答的是"思考段放在响应体的哪个位置"：
+#   reasoning_content / reasoning → 独立字段（真实 DeepSeek 与部分网关的形态）
+#   think_tag                      → 与正文共用 content，用 <think> 标签包裹
+_REASONING_FIELD = {
+    "reasoning_content": "reasoning_content",
+    "reasoning": "reasoning",
+    "think_tag": "content",
+}
+
+
+def _reasoning_enabled(body: dict) -> bool:
+    """是否应返回思考段：形态已启用 且 上游没有显式要求抑制。"""
+    mode = _config.get("reasoning_mode")
+    if mode not in _REASONING_MODES or mode == "none":
+        return False
+    # 尊重上游的 reasoning_effort="none"。
+    # `or ""` 不可省：body 里该字段可能是 JSON null，直接 str(None).lower()
+    # 会得到 "none" 而被误判成"上游要求抑制"，把一个未表态的请求变成"不发思考段"。
+    if str(body.get("reasoning_effort") or "").lower() == "none":
+        return False
+    return True
+
+
+def _build_reasoning(messages: list[dict]) -> str:
+    """生成思考段正文。
+
+    reasoning_text 非空时逐字使用；否则按真实用户问题生成一段确定性中文思考过程
+    （确定性 = 同一问题永远同一段文本，便于对拍时逐字比对）。
+    """
+    text = _config.get("reasoning_text")
+    if text:
+        return str(text)
+    query = _extract_real_query(messages) or "当前问题"
+    return (
+        f"用户问的是「{query}」。先把问题拆成关键点，再逐条比对上下文与知识库中的"
+        f"依据，确认无误后组织成一句可直接回复的结论。"
+    )
+
+
+def _reasoning_channel(mode: Any) -> str:
+    """形态 → 承载通道；未知形态返回空串（表示不发送）。"""
+    return _REASONING_FIELD.get(mode, "") if isinstance(mode, str) else ""
+
+
+def _reasoning_payload(body: dict, messages: list[dict], has_answer: bool) -> tuple[str, str]:
+    """算出要发送的思考段与承载通道，返回 (reasoning, channel)。
+
+    reasoning 为空串表示不发送思考段（此时 channel 也是空串）。调用方只需把这一对
+    原样传给 _apply_reasoning（非流式）或两个流式生成器——判定与生成只在这一处发生。
+
+    think_tag 形态下 reasoning 是含 <think></think> 包裹的完整文本；仅当后面真的
+    跟着正文（has_answer=True）时才补尾部分隔符——否则会产出一个只含换行的"正文"。
+
+    ⚠️ 上面这条分隔符的理由**跟版本走**，引用时务必带上版本，否则会在另一个检出里
+    显得是编的（实测过：同一个符号在一个检出里查得到、在另一个里查无此物）。
+    - main HEAD（`new_fastgpt/FastGPT` @ 857f03db9）：`utils.ts:49` 确有
+      `normalizeFirstAnswerAfterReasoning = (answer) => answer.trimStart()`，
+      非流式 `parseReasoningContent`（:56）与流式（:107）都经它 trim 掉思考段后的
+      前导空白——这正是这里补 `\n\n` 的对照物。
+    - develop-1.5.0（`code/FastGPT` @ e671f6ce2）：该符号**已被删除**，
+      `parseReasoningContent` 退到 `:44` 且**不再 trim 正文**。此形态下多出的
+      `\n\n` 会作为正文的前导空白原样留着，需要测试者自行观察。
+    两个检出的差异是既知现象（内网镜像契约早于开源 HEAD），故这里只描述行为、
+    不假设版本。
+    """
+    if not _reasoning_enabled(body):
+        return "", ""
+    mode = _config.get("reasoning_mode")
+    channel = _reasoning_channel(mode)
+    if not channel:
+        return "", ""
+    reasoning = _build_reasoning(messages)
+    if not reasoning:
+        return "", ""
+    if channel == "content":
+        reasoning = f"<think>{reasoning}</think>"
+        if has_answer:
+            reasoning += "\n\n"
+    return reasoning, channel
+
+
+def _apply_reasoning(message: dict, reasoning: str, channel: str) -> None:
+    """把思考段落到非流式响应的 message 上（原地修改）。
+
+    - 独立字段通道：直接赋值 message[channel]
+    - content 通道：**前置拼接**——content 已被正文占用（或为 None），无法用赋值表达
+    """
+    if not reasoning or not channel:
+        return
+    if channel == "content":
+        body = message.get("content")
+        message["content"] = f"{reasoning}{body}" if body else reasoning
+    else:
+        message[channel] = reasoning
+
+
 # ─── /v1/models ──────────────────────────────────────────────────────────────
 
 @app.get("/v1/models")
@@ -253,7 +414,12 @@ async def chat_completions(request: Request):
     created = _now()
     prompt_tokens = sum(_estimate_tokens(m.get("content", "") or "") for m in messages)
 
-    if _should_tool_call(body):
+    # tool_call 分支没有正文，所以 has_answer 直接由它推导。
+    # 判定顺序不可颠倒：_reasoning_payload 里 think_tag 的尾部分隔符取决于 has_answer。
+    tool_call_branch = _should_tool_call(body)
+    reasoning, channel = _reasoning_payload(body, messages, has_answer=not tool_call_branch)
+
+    if tool_call_branch:
         # ── Tool Call 响应 ──────────────────────────────────────────────────
         first_tool = tools[0]["function"]
         tool_call = {
@@ -263,10 +429,19 @@ async def chat_completions(request: Request):
         }
         if stream:
             return StreamingResponse(
-                _stream_tool_call(req_id, created, model, tool_call),
+                _stream_tool_call(req_id, created, model, tool_call, reasoning, channel),
                 media_type="text/event-stream",
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
+        message = {
+            "role": "assistant",
+            "content": None,
+            "refusal": None,
+            "tool_calls": [tool_call],
+        }
+        # 本分支 content 为 None，无正文可前缀，故落盘结果即思考段本身；
+        # has_answer 取 False（见上方 _reasoning_payload 调用）使 think_tag 无尾部分隔符
+        _apply_reasoning(message, reasoning, channel)
         return JSONResponse({
             "id": req_id,
             "object": "chat.completion",
@@ -274,12 +449,7 @@ async def chat_completions(request: Request):
             "model": model,
             "choices": [{
                 "index": 0,
-                "message": {
-                    "role": "assistant",
-                    "content": None,
-                    "refusal": None,
-                    "tool_calls": [tool_call],
-                },
+                "message": message,
                 "finish_reason": "tool_calls",
                 "logprobs": None,
             }],
@@ -292,14 +462,23 @@ async def chat_completions(request: Request):
     else:
         # ── 普通文本响应 ────────────────────────────────────────────────────
         answer = _build_answer(messages)
+        # usage 从**纯正文**算起：思考段不计入 token，保证 reasoning_mode 变化时
+        # 文本分支的 usage 逐字段不变（RT-001）
         completion_tokens = _estimate_tokens(answer)
 
         if stream:
             return StreamingResponse(
-                _stream_text(req_id, created, model, answer),
+                _stream_text(req_id, created, model, answer, reasoning, channel),
                 media_type="text/event-stream",
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
+        message = {
+            "role": "assistant",
+            "content": answer,
+            "refusal": None,
+        }
+        # content 通道是前置拼接：content 已被正文占用，无法用赋值表达
+        _apply_reasoning(message, reasoning, channel)
         return JSONResponse({
             "id": req_id,
             "object": "chat.completion",
@@ -307,11 +486,7 @@ async def chat_completions(request: Request):
             "model": model,
             "choices": [{
                 "index": 0,
-                "message": {
-                    "role": "assistant",
-                    "content": answer,
-                    "refusal": None,
-                },
+                "message": message,
                 "finish_reason": "stop",
                 "logprobs": None,
             }],
@@ -323,8 +498,51 @@ async def chat_completions(request: Request):
         })
 
 
-async def _stream_text(req_id: str, created: int, model: str, text: str):
-    """生成文本流式响应（SSE 格式）"""
+async def _stream_reasoning(req_id: str, created: int, model: str,
+                            reasoning: str, channel: str, delay: float):
+    """把思考段按 4 字符切片、逐片发到 channel 指定的 delta 键上。
+
+    两条流式分支（文本 / tool_call）共用本助手，以保证思考段**同节奏、同信封、
+    先于各自载荷**发出——这条不变式由冒烟脚本对两个分支分别断言（逐片相等 + 顺序），
+    不是可选的风格约定。任一入参为空串即不发（与 _apply_reasoning 的双守卫口径一致：
+    非流式那边同样是"两个都判"）。
+
+    delay 由调用方传入而不是在此重读 _config：与既有"每次请求只读一次配置"的口径一致。
+
+    4 字符是**刻意**的：think_tag 形态下 channel == "content"，该粒度会把 <think> 与
+    </think> 切成两个分片（如 "<thi" / "nk>"）。真实上游确实存在标签跨分片的情形——Qwen3 系
+    未开 --reasoning-parser qwen3 时，<think> 就内联在 delta.content 里，客户端必须自己
+    缓冲跨块标签——但**粒度不同**：上游按 token 边界切、标签是顺带被切开，本服务固定 4 字符，
+    比上游更**稳定可复现**。两者都被 FastGPT parseLLMStreamResponse() 的 startTagBuffer
+    跨块缓冲逻辑覆盖，这正是本形态要验的东西。
+
+    ⚠️ 本条注释与正文分块的 4 字符**动机不同**（那个是 _estimate_tokens 的"4字符≈1token"
+    粒度约定），所以**不要**把正文循环并进本助手：合并会让将来调正文粒度的人**静默改掉标签
+    切分装置**。这也是本助手按用途窄命名、而非写成通用 _stream_delta 的唯一理由。
+
+    ⚠️ 引用 FastGPT 行号必须带版本：同一区间 utils.ts:173-205 在
+    new_fastgpt/FastGPT @ 857f03db9（撰写时为 main HEAD）是 startTagBuffer 的缓冲，在
+    code/FastGPT @ e671f6ce2（develop-1.5.0）却是**尾标签** endTagBuffer 的
+    （该检出 startTagBuffer 在 :141-172）——实测两个检出同名区间指向不同逻辑，只写行号会误导。
+    """
+    if not reasoning or not channel:
+        return
+    for i in range(0, len(reasoning), 4):
+        yield _sse({
+            "id": req_id, "object": "chat.completion.chunk", "created": created, "model": model,
+            "choices": [{"index": 0, "delta": {channel: reasoning[i:i + 4]}, "finish_reason": None}],
+        })
+        if delay > 0:
+            await asyncio.sleep(delay)
+
+
+async def _stream_text(req_id: str, created: int, model: str, text: str,
+                       reasoning: str, channel: str):
+    """生成文本流式响应（SSE 格式）。
+
+    reasoning / channel：要优先发出的思考段及其承载通道（由 _reasoning_payload 产出）。
+    reasoning / channel 任一为空串即不发。
+    """
     delay = _config["stream_delay_ms"] / 1000.0
 
     # 第一块：声明 role
@@ -332,6 +550,10 @@ async def _stream_text(req_id: str, created: int, model: str, text: str):
         "id": req_id, "object": "chat.completion.chunk", "created": created, "model": model,
         "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": None}],
     })
+
+    # 思考段分片：先于正文发出（切片细节与版本引用见 _stream_reasoning 的 docstring）
+    async for chunk in _stream_reasoning(req_id, created, model, reasoning, channel, delay):
+        yield chunk
 
     # 按 4 字符分块输出内容
     for i in range(0, len(text), 4):
@@ -350,8 +572,15 @@ async def _stream_text(req_id: str, created: int, model: str, text: str):
     yield "data: [DONE]\n\n"
 
 
-async def _stream_tool_call(req_id: str, created: int, model: str, tool_call: dict):
-    """生成 Tool Call 流式响应（SSE 格式，符合 OpenAI 增量协议）"""
+async def _stream_tool_call(req_id: str, created: int, model: str, tool_call: dict,
+                            reasoning: str, channel: str):
+    """生成 Tool Call 流式响应（SSE 格式，符合 OpenAI 增量协议）。
+
+    reasoning / channel：同 _stream_text，思考段经 _stream_reasoning 发出。think_tag 形态下
+    channel == "content"，思考分片会在 tool_calls 分片**之前**发出；role 块本身保持
+    content:null 不变（不因后续要发 content 分片而改成 ""）。该分支没有正文，
+    故 think_tag 不带尾部分隔符。
+    """
     delay = _config["stream_delay_ms"] / 1000.0
 
     # 第一块：role
@@ -359,6 +588,10 @@ async def _stream_tool_call(req_id: str, created: int, model: str, tool_call: di
         "id": req_id, "object": "chat.completion.chunk", "created": created, "model": model,
         "choices": [{"index": 0, "delta": {"role": "assistant", "content": None}, "finish_reason": None}],
     })
+
+    # 思考段分片（先于 tool_calls）
+    async for chunk in _stream_reasoning(req_id, created, model, reasoning, channel, delay):
+        yield chunk
 
     # Tool call 开始：发送 id + name（arguments 为空字符串）
     yield _sse({
@@ -469,8 +702,20 @@ async def update_config(request: Request):
       tool_call_enabled (bool)        — tools 非空时是否返回 tool_call（默认 true）
       stream_delay_ms   (int)         — 流式每块延迟毫秒数（默认 10）
       embedding_dim     (int)         — 向量维度（默认 1536）
+      reasoning_mode    (str)         — 思考段形态：none / reasoning_content / reasoning / think_tag
+      reasoning_text    (str | null)  — 思考段固定文本；null 或空串 = 按真实问题自动生成
+
+    reasoning_mode 非法时**整请求拒绝**（400）且不部分写入：静默回落会让测试者
+    在错误前提下（以为形态已生效）得出"FastGPT 不支持该形态"的错误结论。
+    校验必须发生在 _config.update 之前，否则同请求里的其他字段已被改写。
     """
     updates = await request.json()
+    if "reasoning_mode" in updates and updates["reasoning_mode"] not in _REASONING_MODES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"invalid reasoning_mode {updates['reasoning_mode']!r}; "
+                   f"expected one of {list(_REASONING_MODES)}",
+        )
     _config.update(updates)
     return {"ok": True, "config": _config}
 
@@ -594,6 +839,13 @@ if __name__ == "__main__":
 ║  运行时配置                                              ║
 ║    GET  /mock/config                                     ║
 ║    POST /mock/config                                     ║
+║      reasoning_mode: none|reasoning_content|reasoning|   ║
+║                      think_tag                           ║
+║                                                          ║
+║  启动参数（平台表单透传；实例在跑时保存即热更新）        ║
+║    --reasoning-mode none|reasoning_content|reasoning|    ║
+║                      think_tag                           ║
+║    --reasoning-text   留空 = 按真实用户问题自动生成      ║
 ╚══════════════════════════════════════════════════════════╝
 """
     print(banner)
@@ -603,6 +855,12 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--workers", type=int, default=1,
                         help="进程数（Windows 下多进程需 >= Python 3.12，建议 Linux/Docker 使用）")
+    # 这两项只为 --help 可见 + 取值早失败；真正写入 _config 的是 _seed_reasoning_from_argv()
+    # （模块导入期，原因见其 docstring），所以这里拿到值后无需再赋值。
+    parser.add_argument(_MODE_FLAG, default="none", choices=_REASONING_MODES,
+                        help="思考段形态（平台侧「思考形态」透传过来的就是它）")
+    parser.add_argument(_TEXT_FLAG, default="",
+                        help="思考段固定文本；留空 = 按真实用户问题自动生成")
     args = parser.parse_args()
 
     uvicorn.run(

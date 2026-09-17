@@ -132,6 +132,8 @@ class MockModelCreate(BaseModel):
     host: str = "0.0.0.0"
     port: int = 8080
     description: str = ""
+    reasoning_mode: str = "none"   # 思考段形态：none / reasoning_content / reasoning / think_tag
+    reasoning_text: str = ""       # 思考段文本；空 = 按真实用户问题自动生成
     keep_running: bool = False
     creator: str = ""
 

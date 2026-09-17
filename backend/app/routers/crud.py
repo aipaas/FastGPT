@@ -55,7 +55,8 @@ TABLE_CONFIG = {
         "model": m.MockModel,
         "create_schema": s.MockModelCreate,
         "response_schema": s.MockModelResponse,
-        "fields": ["name", "host", "port", "description", "keep_running", "creator"],
+        "fields": ["name", "host", "port", "description",
+                   "reasoning_mode", "reasoning_text", "keep_running", "creator"],
         "owner_field": "creator",
     },
     "mock_tools": {
@@ -88,6 +89,15 @@ def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
         if row is not None:
             return data.get(key, getattr(row, key, default))
         return data.get(key, default)
+
+    if table_name == "mock_models":
+        # 形态取值先在这儿拦掉：非法值传到实例只会被启动参数静默忽略（回落 none），
+        # 表现成「页面选了 A、实例按 none 跑」这种查半天的问题。
+        if eff("reasoning_mode", "none") not in mm.REASONING_MODES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"思考形态仅支持 {' / '.join(mm.REASONING_MODES)}",
+            )
 
     if table_name == "mock_tools":
         if not (eff("enable_mcp", True) or eff("enable_http", True)):
@@ -300,6 +310,11 @@ def _make_update(table_name, config):
 
             db.commit()
             db.refresh(row)
+
+            # Mock LLM 的思考形态是实例级运行期配置：实例在跑就顺手推一把，
+            # 省掉「改完还得停一次再起」（下次启动仍以库里这份为准）。
+            if table_name == "mock_models":
+                mm.apply_runtime_reasoning(row)
             return row
         except HTTPException:
             raise
