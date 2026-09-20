@@ -11,15 +11,18 @@
   - stop 通过 pidfile/扫描拿到真实 pid 发信号，不再依赖"内存里有没有它"。
 
 kind 泛化：llm（mock_llm_server.py）、tools（mock_tool_server.py）、
-files（mock_file_server.py，FastGPT API 知识库验证）。三表独立，pidfile/日志用不同
-前缀（mock- / mktool- / mkfile-），argv 识别串不同，互不误收养；
+files（mock_file_server.py，FastGPT API 知识库验证）、site（mock_site_server.py，
+FastGPT 通用知识库「网页链接」导入验证）。四表独立，pidfile/日志用不同
+前缀（mock- / mktool- / mkfile- / mksite-），argv 识别串不同，互不误收养；
 同 (host, port) 在不同 kind 下各自可用，真撞端口由 start 的 TCP 探测按 409 拒绝。
 
 对外暴露薄函数（llm 语义与旧版一致）：
   start_mock / stop_mock / status_mock / start_tool / stop_tool / status_tool /
-  start_file / stop_file / status_file / reconcile_mock_servers
+  start_file / stop_file / status_file / start_site / stop_site / status_site /
+  reconcile_mock_servers
 本模块不 import FastAPI 与 models，避免循环依赖；cfg 为鸭子类型（有 id/host/port/keep_running；
-tools 额外有 enable_mcp/enable_http；files 额外有 auth_token/base_path/preview_url_base）。
+tools 额外有 enable_mcp/enable_http；files 额外有 auth_token/base_path/preview_url_base；
+site 额外有 name——作为站点首页标题透传）。
 """
 
 from __future__ import annotations
@@ -48,12 +51,14 @@ _REPO_ROOT = _BACKEND_DIR.parent                     # 项目根
 MOCK_SCRIPT = _BACKEND_DIR / "tools" / "mock_llm_server.py"
 TOOL_SCRIPT = _BACKEND_DIR / "tools" / "mock_tool_server.py"
 FILE_SCRIPT = _BACKEND_DIR / "tools" / "mock_file_server.py"
+SITE_SCRIPT = _BACKEND_DIR / "tools" / "mock_site_server.py"
 
 # 托管进程按 kind 区分：脚本路径 / argv 识别串 / pidfile·日志前缀
 _KIND_INFO: dict[str, dict] = {
     "llm":   {"script": str(MOCK_SCRIPT), "tag": "mock_llm_server.py",  "pfx": "mock"},
     "tools": {"script": str(TOOL_SCRIPT), "tag": "mock_tool_server.py", "pfx": "mktool"},
     "files": {"script": str(FILE_SCRIPT), "tag": "mock_file_server.py", "pfx": "mkfile"},
+    "site":  {"script": str(SITE_SCRIPT), "tag": "mock_site_server.py", "pfx": "mksite"},
 }
 
 # 运行目录可用环境变量覆盖（默认 data/runtime/mock，与数据库文件同层级但独立）
@@ -66,11 +71,27 @@ _FILES_DIR = Path(
     os.environ.get("MOCK_FILES_DIR", str(_REPO_ROOT / "data" / "runtime" / "mockfiles"))
 )
 
+# Mock 站点页面根目录（每个实例独占一份，启动时清空重建）
+_SITES_DIR = Path(
+    os.environ.get("MOCK_SITES_DIR", str(_REPO_ROOT / "data" / "runtime" / "mocksites"))
+)
+
 
 def files_dir(cfg) -> Path:
     """该实例的数据目录。由平台拼好（含实例 id）后经 --data-dir 传给服务端，
     服务端不感知实例 id，故各实例的 rmtree 只清自己的目录。"""
     return _FILES_DIR / str(cfg.id) / "files"
+
+
+def site_dir(cfg) -> Path:
+    """该实例的站点根目录（www 子目录即 Web 根）。
+
+    末级特意叫 www 而不是直接用 <id>：服务端启动时会对 --data-dir 做 rmtree 清空重建，
+    多一层固定名就把"会被清空的那棵树"限定在一个语义明确的位置上（与 files_dir 的
+    末级 `files` 同构）。pidfile 与运行日志都在 runtime_dir() 下，不在这一层，
+    所以清空站点不会碰到它们。
+    """
+    return _SITES_DIR / str(cfg.id) / "www"
 
 # uvicorn 启动后 mock server /health 就绪的最大等待
 _START_DEADLINE_S = 12.0
@@ -399,6 +420,11 @@ def status_file(cfg) -> dict:
     return _status(cfg, "files")
 
 
+def status_site(cfg) -> dict:
+    """Mock 站点 Server 真实状态（kind=site）。"""
+    return _status(cfg, "site")
+
+
 def _status(cfg, kind: str) -> dict:
     """真实状态：pidfile 优先，其次扫描收养；两者皆无则 stopped。"""
     pid = _read_pidfile(cfg, kind)
@@ -435,6 +461,13 @@ def start_file(cfg) -> dict:
     lock = _locks[int(cfg.id)]
     with lock:
         return _start_locked(cfg, "files")
+
+
+def start_site(cfg) -> dict:
+    """启动 Mock 站点 Server（kind=site）；site-name/data-dir 透传为 argv。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _start_locked(cfg, "site")
 
 
 def _start_locked(cfg, kind: str) -> dict:
@@ -479,6 +512,13 @@ def _start_locked(cfg, kind: str) -> dict:
             "--base-path", str(getattr(cfg, "base_path", "") or ""),
             "--preview-url-base", str(getattr(cfg, "preview_url_base", "") or ""),
             "--data-dir", str(files_dir(cfg)),
+        ]
+    elif kind == "site":
+        # site-name 直接取配置名：它同时是站点首页标题，用户在浏览器里打开时
+        # 一眼就能确认"我打的这个端口属于哪条配置"。空名回落默认值，避免出现空标题。
+        extra_argv = [
+            "--site-name", str(getattr(cfg, "name", "") or "") or "Mock 站点",
+            "--data-dir", str(site_dir(cfg)),
         ]
     elif kind == "llm":
         extra_argv = [
@@ -544,6 +584,13 @@ def stop_file(cfg) -> dict:
         return _stop_locked(cfg, "files")
 
 
+def stop_site(cfg) -> dict:
+    """停止 Mock 站点 Server（kind=site）。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _stop_locked(cfg, "site")
+
+
 def _stop_locked(cfg, kind: str) -> dict:
     port = int(cfg.port)
     pid = _read_pidfile(cfg, kind)
@@ -559,10 +606,15 @@ def _stop_locked(cfg, kind: str) -> dict:
 # ---------- 对外：启动收养 / 对账 ----------
 
 # kind → 启动函数（新增 kind 时必须同步登记，否则 reconcile 会把该 kind 误分发给别的启动函数）
-_START_FN = {"llm": start_mock, "tools": start_tool, "files": start_file}
+_START_FN = {"llm": start_mock, "tools": start_tool, "files": start_file, "site": start_site}
 
 # kind → 停止函数（与 _START_FN 对称；通用 CRUD 删除配置前要用它按 kind 停实例）
-_STOP_FN = {"llm": stop_mock, "tools": stop_tool, "files": stop_file}
+_STOP_FN = {"llm": stop_mock, "tools": stop_tool, "files": stop_file, "site": stop_site}
+
+# kind → 实例独占数据目录的根（删配置时整棵清掉）。
+# 用表而不是在 teardown_kind 里写 `if kind == "files"` 这类判断：后者每加一个带数据目录的
+# kind 就要改一次那个 if，漏改的表现是"配置删了、目录永远留着"，而且没人会立刻发现。
+_DATA_DIRS = {"files": _FILES_DIR, "site": _SITES_DIR}
 
 
 def teardown_kind(cfg, kind: str) -> dict:
@@ -581,14 +633,16 @@ def teardown_kind(cfg, kind: str) -> dict:
             path.unlink()
         except FileNotFoundError:
             pass
-    if kind == "files":
-        # 实例独占的演示文件树目录 data/runtime/mockfiles/<id>，删除时一并清掉
-        shutil.rmtree(_FILES_DIR / str(cfg.id), ignore_errors=True)
+    root = _DATA_DIRS.get(kind)
+    if root is not None:
+        # 实例独占的数据目录 data/runtime/<...>/<id>，删除时一并清掉
+        shutil.rmtree(root / str(cfg.id), ignore_errors=True)
     return result
 
 
 def reconcile_mock_servers(db=None) -> dict:
-    """启动时调用：对账 mock_models（llm）/ mock_tools（tools）/ mock_files（files）与真实进程。
+    """启动时调用：对账 mock_models（llm）/ mock_tools（tools）/ mock_files（files）/
+    mock_sites（site）与真实进程。
 
     - pidfile 指向的进程已死 → 清理 pidfile；
     - 端口上有本模块孤儿 → 补写 pidfile 收养；
@@ -602,12 +656,14 @@ def reconcile_mock_servers(db=None) -> dict:
         own_session = False
 
     from . import models as m  # 延迟导入避免循环
-    # 每个 kind 对应一张表；MockTool 尚未建模时不遍历（中间态安全）
+    # 每个 kind 对应一张表；新表尚未建模时不遍历（中间态安全）
     targets = [("llm", m.MockModel)]
     if hasattr(m, "MockTool"):
         targets.append(("tools", m.MockTool))
     if hasattr(m, "MockFile"):
         targets.append(("files", m.MockFile))
+    if hasattr(m, "MockSite"):
+        targets.append(("site", m.MockSite))
 
     summary = {"total": 0, "running": 0, "adopted": 0, "started": 0, "errors": []}
     try:

@@ -23,6 +23,7 @@ import ScheduledTasksModal from './components/ScheduledTasksModal.vue'
 import MockLLMModal from './components/MockLLMModal.vue'
 import MockToolsModal from './components/MockToolsModal.vue'
 import MockFilesModal from './components/MockFilesModal.vue'
+import MockSitesModal from './components/MockSitesModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -40,6 +41,7 @@ const showModelConfig = ref(false)
 const showMockLLM = ref(false)
 const showMockTools = ref(false)
 const showMockFiles = ref(false)
+const showMockSites = ref(false)
 const showScheduledTasks = ref(false)
 const editingId = ref<number | null>(null)
 const form = reactive<Record<string, any>>({})
@@ -252,6 +254,7 @@ onMounted(() => {
     @open-mock-llm="showMockLLM = true"
     @open-mock-tools="showMockTools = true"
     @open-mock-files="showMockFiles = true"
+    @open-mock-sites="showMockSites = true"
   />
 
   <section class="tools-panel">
@@ -336,4 +339,5 @@ onMounted(() => {
 
   <MockToolsModal v-model:show="showMockTools" />
   <MockFilesModal v-model:show="showMockFiles" />
+  <MockSitesModal v-model:show="showMockSites" />
 </template>

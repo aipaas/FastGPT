@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .routers import auth, crud, deploy, monitor
-from .routers import auth, crud, deploy, model_config, auto_update, mock_llm, mock_tools, mock_files
+from .routers import auth, crud, deploy, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 
@@ -35,6 +35,7 @@ app.include_router(model_config.router, prefix="/api", tags=["model_config"])
 app.include_router(mock_llm.router, prefix="/api", tags=["mock_llm"])
 app.include_router(mock_tools.router, prefix="/api", tags=["mock_tools"])
 app.include_router(mock_files.router, prefix="/api", tags=["mock_files"])
+app.include_router(mock_sites.router, prefix="/api", tags=["mock_sites"])
 
 
 @app.on_event("startup")

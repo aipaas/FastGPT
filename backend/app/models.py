@@ -158,3 +158,25 @@ class MockFile(Base):
     base_path = Column(Text, default="")            # FastGPT basePath
     preview_url_base = Column(Text, default="http://10.57.1.91:9998")  # previewURL 前缀
     creator = Column(Text, default="")
+
+
+class MockSite(Base):
+    """Mock 站点 Server 配置（FastGPT 通用知识库「网页链接」导入验证）
+
+    比 MockFile 更薄：**没有任何站点专属字段**，只有名字/地址/备注/自愈四件套。
+    原因是 FastGPT 的「网页链接」导入只需要一个 URL（+ 可选 CSS 选择器），其余全部由平台
+    自动拼出——页面清单由服务端的 /config 端点回给平台，平台不存也不抄一份，
+    避免"加了验证页却忘了改平台、界面上少一个可复制 URL"这种漂移。
+    name 会作为站点首页标题透传（--site-name），便于在浏览器里确认端口归属。
+    """
+    __tablename__ = "mock_sites"
+    __table_args__ = (
+        UniqueConstraint("host", "port", name="uq_mock_sites_host_port"),
+    )
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")                 # 配置名称（同时作为站点首页标题）
+    host = Column(Text, default="0.0.0.0")          # 绑定 IP
+    port = Column(Integer, default=19003)           # 端口（承接 19001 / 19002）
+    description = Column(Text, default="")          # 备注
+    keep_running = Column(Boolean, default=False)   # 崩溃自愈：=1 时由 reconcile 拉起
+    creator = Column(Text, default="")

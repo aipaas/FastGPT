@@ -27,6 +27,7 @@ SYNC_ITEMS = [
     ("backend/requirements.txt", False),
     ("frontend/src", True),
     ("changelogs", True),
+    ("scripts", True),
     ("CHANGELOG.md", False),
     ("README.md", False),
     ("docker-compose.yml", False),
