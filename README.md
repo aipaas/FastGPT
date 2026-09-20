@@ -2,7 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**0.3.1.5**（2026-09-16，新增：Mock 模型支持三种思考段（reasoning）形态响应）
+当前版本：**0.3.1.6**（2026-09-20，新增：Mock 站点 Server —— FastGPT「网页链接」导入验证）
 
 ## 功能特性
 
@@ -16,6 +16,7 @@ AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金�
 - **Mock 模型管理**：一键启动/停止 OpenAI 兼容本地 Mock Server，供 FastGPT 脱离真实模型测试（`backend/tools/mock_llm_server.py`，管理详见 [Mock 模型模块重构方案](changelogs/202609/20260905-Mock模型模块重构方案.md)；可模拟 `reasoning_content` / `reasoning` / `<think>` 三种思考段形态，对拍前需在 FastGPT 管理端手工开启模型配置的 `reasoning` 与 `reasoningEffort` 两个开关，见 [思考字段响应](changelogs/202609/20260916-Mock模型支持思考字段响应设计.md)）
 - **Mock 工具管理**：一键启动/停止 Mock 工具服务，供 FastGPT 脱离真实 HTTP/MCP 工具验证调用链路
 - **Mock 文件库管理**：一键启动/停止实现 FastGPT「API 知识库（自定义 API）」契约的本地 Mock 服务，供 FastGPT 脱离真实文件服务器验证目录拉取、内容获取与权限同步（`backend/tools/mock_file_server.py`，设计见 [Mock 文件库 Server 设计](changelogs/202609/20260910-Mock文件库Server设计.md)）
+- **Mock 站点管理**：一键启动/停止本地静态站点服务，供 FastGPT 通用知识库「**网页链接**」导入验证抓取、CSS 选择器、HTML→Markdown 保真度与字符编码（含 GBK 页）四条链路。内置 6 个确定性验证页，正文各嵌一个 `MOCK-WEB-MARKER` 标记可在分块结果里检索；界面直接给出**可复制给 FastGPT 的完整 URL**与建议选择器，并展示服务端**抓取留痕**（User-Agent 用于识别抓取端身份）。**只做契约级验证，真实导入结果需在 FastGPT 侧自行对拍**（`backend/tools/mock_site_server.py`，见 [Mock 站点 Server](changelogs/202609/20260920-Mock站点Server.md)，设计见 [设计文档](changelogs/202609/20260920-Mock站点Server设计.md)）
 
 ## 技术栈
 
@@ -183,6 +184,8 @@ make dev-frontend  # http://localhost:5173（代理到 21554）
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| [0.3.1.6](changelogs/202609/20260920-Mock站点Server.md) | 2026-09-20 | Mock 站点 Server：第 4 类 Mock 服务，6 个确定性验证页供 FastGPT「网页链接」导入验证抓取/选择器/Markdown 保真/字符编码；界面给可复制 URL + 抓取留痕（UA 识别抓取端） |
+| [0.3.1.5](changelogs/202609/20260916-Mock模型支持思考字段响应设计.md) | 2026-09-16 | Mock 模型支持三种思考段形态（`reasoning_content` / `reasoning` / `<think>` 内联），表单可选、运行中保存即热更新 |
 | [0.3.1.4](changelogs/202609/20260917-备注列支持多行显示.md) | 2026-09-17 | 备注列支持多行：列级 `multiline` 开关 + 单元格 `pre-wrap` 保留换行（长行仍自动折行），表单备注改 `textarea` |
 | [0.3.1.3](changelogs/202609/20260914-监控注入支持多节点集群方案.md) | 2026-09-14 | 监控注入支持多节点集群：单/多节点模式（默认单节点）、每节点独立端口/用户名/密码、凭据改经 stdin 不再进 argv、AI 助手 nodeSelector 钉入口节点 |
 | [0.3.1.2](changelogs/202609/20260914-模型表新增备注列.md) | 2026-09-14 | 模型表新增「备注」列，形态与 HCI 表一致；老库启动时自动幂等补列 |

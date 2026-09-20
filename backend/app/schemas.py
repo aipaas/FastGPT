@@ -180,6 +180,21 @@ class MockFileResponse(MockFileCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ---------- MockSite ----------
+class MockSiteCreate(BaseModel):
+    name: str = ""
+    host: str = "0.0.0.0"
+    port: int = 19003
+    description: str = ""
+    keep_running: bool = False
+    creator: str = ""
+
+
+class MockSiteResponse(MockSiteCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ---------- Auth ----------
 class LoginRequest(BaseModel):
     username: str

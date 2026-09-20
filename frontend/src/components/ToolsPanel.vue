@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-monitor-deploy': [], 'open-model-config': [], 'open-scheduled-tasks': [], 'open-mock-llm': [], 'open-mock-tools': [], 'open-mock-files': [] }>()
+const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-monitor-deploy': [], 'open-model-config': [], 'open-scheduled-tasks': [], 'open-mock-llm': [], 'open-mock-tools': [], 'open-mock-files': [], 'open-mock-sites': [] }>()
 </script>
 
 <template>
@@ -69,6 +69,16 @@ const emit = defineEmits<{ 'open-deploy': [], 'open-bello-deploy': [], 'open-mon
           </svg>
         </span>
         <span class="tool-label">Mock 文件库</span>
+      </button>
+      <button class="tool-card" @click="emit('open-mock-sites')" title="Mock 站点（FastGPT 通用知识库「网页链接」验证）">
+        <span class="tool-icon">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M2 12h20"/>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+        </span>
+        <span class="tool-label">Mock 站点</span>
       </button>
       <button class="tool-card" @click="emit('open-monitor-deploy')" title="注入环境监控">
         <span class="tool-icon">

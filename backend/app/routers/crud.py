@@ -75,11 +75,20 @@ TABLE_CONFIG = {
                    "auth_token", "base_path", "preview_url_base", "creator"],
         "owner_field": "creator",
     },
+    "mock_sites": {
+        "model": m.MockSite,
+        "create_schema": s.MockSiteCreate,
+        "response_schema": s.MockSiteResponse,
+        "fields": ["name", "host", "port", "description", "keep_running", "creator"],
+        "owner_field": "creator",
+    },
 }
 
-# 参与 (host, port) 唯一防重的 Mock 表（三种 mock 分表各自唯一，不跨表）
+# 参与 (host, port) 唯一防重的 Mock 表（各 mock 分表各自唯一，不跨表）
 # 值是对应的 mock_manager kind：删除配置时要按它停掉托管的实例进程。
-_MOCK_HOSTPORT_TABLES = {"mock_models": "llm", "mock_tools": "tools", "mock_files": "files"}
+_MOCK_HOSTPORT_TABLES = {
+    "mock_models": "llm", "mock_tools": "tools", "mock_files": "files", "mock_sites": "site",
+}
 
 
 def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
@@ -126,6 +135,12 @@ def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
                 status_code=400,
                 detail="previewURL 前缀必须以 http:// 或 https:// 开头（留空会让 previewURL 场景静默失效）",
             )
+
+    # mock_sites 没有站点专属字段（页面清单由服务端 /config 回给平台），故无字段校验；
+    # 上面的分支都不命中即直接返回。留这条注释是为了让"为什么这里没有它"有个明确答案，
+    # 而不是看起来像漏写。
+    if table_name == "mock_sites":
+        return
 
 # ---- FK options endpoints (registered first to avoid path conflicts) ----
 
