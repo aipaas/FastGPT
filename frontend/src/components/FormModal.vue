@@ -19,6 +19,7 @@ const table = useTableStore()
 
 // 分支选项列表
 const branchOptions = [
+  'aipaas-develop-1.6.0',
   'aipaas-develop-1.3.0',
   'aipaas-develop-1.2.0',
   'aipaas-develop-1.1.0',
@@ -51,7 +52,7 @@ initCronTime()
 // 初始化分支默认值
 function initBranch() {
   if (props.form.branch === undefined) {
-    props.form.branch = 'aipaas-develop-1.3.0'
+    props.form.branch = 'aipaas-develop-1.6.0'
   }
 }
 initBranch()
