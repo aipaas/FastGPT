@@ -64,7 +64,7 @@ export async function startAutoUpdate(
     },
     body: JSON.stringify({
       host: form.host,
-      branch: form.branch || 'aipaas-develop-1.3.0',
+      branch: form.branch || 'aipaas-develop-1.6.0',
       port: form.port || '22345',
       user: form.user || 'root',
       password: form.password || 'adminsangfornetwork',

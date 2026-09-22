@@ -106,7 +106,7 @@ class FastGPTAutoUpdateConfigCreate(BaseModel):
     env_ip: str = ""
     cron_hour: int = 3
     cron_minute: int = 0
-    branch: str = "aipaas-develop-1.3.0"
+    branch: str = "aipaas-develop-1.6.0"
     creator: str = ""  # 自动填充当前用户
     remark: str = ""
 
@@ -117,7 +117,7 @@ class FastGPTAutoUpdateConfigResponse(BaseModel):
     enabled: int = 0
     cron_hour: int = 3
     cron_minute: int = 0
-    branch: str = "aipaas-develop-1.3.0"
+    branch: str = "aipaas-develop-1.6.0"
     last_run_time: str = ""
     last_run_status: str = ""
     creator: str = ""
@@ -216,7 +216,7 @@ class DeployRequest(BaseModel):
 
 class AutoUpdateRequest(BaseModel):
     host: str
-    branch: str = "aipaas-develop-1.3.0"
+    branch: str = "aipaas-develop-1.6.0"
     port: str = "22345"
     user: str = "root"
     password: str = "adminsangfornetwork"

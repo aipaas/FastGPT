@@ -31,8 +31,12 @@ DEFAULT_PROJECT_CONFIG = {
     "account": "10037",
     "project_space_id": "7",
     "project_version_id": "0",
-    "branch": "aipaas-develop-1.3.0",
+    "branch": "aipaas-develop-1.6.0",
 }
+
+# 依赖中承载 Helm chart 的工程名：1.6.0 起由 fastgpt-chart 更名为 agent-builder-chart，
+# 1.5.0 及以前仍是旧名，故新名优先、旧名兜底
+CHART_PROJECT_NAMES = ("agent-builder-chart", "fastgpt-chart")
 
 
 def get_bello_token() -> str:
@@ -206,6 +210,21 @@ def get_requires_artifacts(build_item_id: int) -> List[Dict[str, Any]]:
     return artifacts
 
 
+def pick_chart_build_item(requires: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """
+    从依赖列表中挑出承载 Helm chart 的构建项
+
+    按 CHART_PROJECT_NAMES 的顺序取第一个命中的工程，
+    即新分支取 agent-builder-chart，旧分支回落到 fastgpt-chart。
+    """
+    for project_name in CHART_PROJECT_NAMES:
+        for item in requires:
+            if item.get("project_name") == project_name:
+                return item
+
+    return None
+
+
 def get_build_item_id(build_task_id: int) -> int:
     """从构建任务 ID 获取构建项 ID"""
     detail = get_build_task_detail(build_task_id)
@@ -272,7 +291,7 @@ class FastGPTAutoUpdater:
         self,
         job_id: str,
         env_ip: str,
-        branch: str = "aipaas-develop-1.3.0",
+        branch: str = "aipaas-develop-1.6.0",
         cron_hour: int = 3,
         cron_minute: int = 0,
     ) -> bool:
@@ -410,26 +429,25 @@ class FastGPTAutoUpdater:
             )
             logger.info(f"[{env_ip}] platform-pack build_item_id={platform_pack_item_id}")
 
-            # 3. 从依赖中找到 fastgpt-chart 工程
-            logger.info(f"[{env_ip}] 查找依赖中的 fastgpt-chart 工程...")
+            # 3. 从依赖中找到承载 chart 的工程（agent-builder-chart，旧分支为 fastgpt-chart）
+            logger.info(f"[{env_ip}] 查找依赖中的 chart 工程...")
             requires = await asyncio.get_event_loop().run_in_executor(
                 None, lambda: get_requires_artifacts(platform_pack_item_id)
             )
 
-            fastgpt_chart_item_id = None
-            for item in requires:
-                if item.get("project_name") == "fastgpt-chart":
-                    fastgpt_chart_item_id = item.get("id")
-                    break
+            chart_item = pick_chart_build_item(requires)
 
-            if not fastgpt_chart_item_id:
-                logger.error(f"[{env_ip}] 未在依赖中找到 fastgpt-chart 工程")
+            if not chart_item:
+                logger.error(f"[{env_ip}] 未在依赖中找到 {' / '.join(CHART_PROJECT_NAMES)} 工程")
                 return
 
-            logger.info(f"[{env_ip}] 找到 fastgpt-chart build_item_id={fastgpt_chart_item_id}")
+            chart_item_id = chart_item.get("id")
+            logger.info(
+                f"[{env_ip}] 找到 {chart_item.get('project_name')} build_item_id={chart_item_id}"
+            )
 
             # 4. 构造 URL 并执行部署
-            bello_url = f"http://bello.sangfor.com/build/detail/{fastgpt_chart_item_id}"
+            bello_url = f"http://bello.sangfor.com/build/detail/{chart_item_id}"
             logger.info(f"[{env_ip}] 开始部署...")
 
             gen = deploy_fastgpt(bello_url, env_ip, ssh_port, ssh_user, ssh_password)
@@ -483,7 +501,7 @@ def init_scheduler_from_db(db: Session):
         updater.add_job(
             job_id=f"fastgpt_auto_update_{config.id}",
             env_ip=config.env_ip,
-            branch=config.branch or "aipaas-develop-1.3.0",
+            branch=config.branch or "aipaas-develop-1.6.0",
             cron_hour=config.cron_hour,
             cron_minute=config.cron_minute,
         )
@@ -496,6 +514,9 @@ __all__ = [
     "FastGPTAutoUpdater",
     "get_updater",
     "init_scheduler_from_db",
+    "get_requires_artifacts",
+    "pick_chart_build_item",
+    "CHART_PROJECT_NAMES",
     "query_builds",
     "get_latest_successful_build",
     "DEFAULT_PROJECT_CONFIG",

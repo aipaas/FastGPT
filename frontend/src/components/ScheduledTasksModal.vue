@@ -33,7 +33,7 @@ const form = ref({
   env_ip: '',
   cron_hour: 3,
   cron_minute: 0,
-  branch: 'aipaas-develop-1.3.0',
+  branch: 'aipaas-develop-1.6.0',
   remark: '',
 })
 
@@ -67,7 +67,7 @@ function openAdd() {
     env_ip: '',
     cron_hour: 3,
     cron_minute: 0,
-    branch: 'aipaas-develop-1.3.0',
+    branch: 'aipaas-develop-1.6.0',
     remark: '',
   }
   table.loadOptions()
@@ -339,7 +339,7 @@ watch(() => props.show, (val) => {
           </div>
           <div class="form-group">
             <label>升级包分支</label>
-            <input v-model="form.branch" placeholder="aipaas-develop-1.3.0">
+            <input v-model="form.branch" placeholder="aipaas-develop-1.6.0">
           </div>
           <div class="form-group">
             <label>备注</label>

@@ -61,7 +61,7 @@ const deployForm = reactive({
 // Auto update form (for DeployModal auto mode)
 const autoUpdateForm = reactive({
   host: '',
-  branch: 'aipaas-develop-1.3.0',
+  branch: 'aipaas-develop-1.6.0',
   port: '22345',
   user: 'root',
   password: 'adminsangfornetwork',

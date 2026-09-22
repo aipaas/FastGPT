@@ -106,7 +106,7 @@ async def fastgpt_auto_update(
 ):
     """
     自动更新：查询 platform-pack 指定分支当天最新成功构建，
-    从依赖中获取 fastgpt-chart 的 build_item_id 执行更新
+    从依赖中获取承载 chart 的工程（agent-builder-chart，旧分支为 fastgpt-chart）的 build_item_id 执行更新
     """
     if not body.host:
         raise HTTPException(status_code=400, detail="目标服务器 IP 为必填项")
@@ -119,7 +119,13 @@ async def fastgpt_auto_update(
         if backend_dir not in sys.path:
             sys.path.insert(0, backend_dir)
         from tools.fastgpt_deploy import deploy_fastgpt
-        from tools.scheduler import query_builds, get_build_task_detail, get_requires_artifacts
+        from tools.scheduler import (
+            query_builds,
+            get_build_task_detail,
+            get_requires_artifacts,
+            pick_chart_build_item,
+            CHART_PROJECT_NAMES,
+        )
 
         loop = asyncio.get_event_loop()
 
@@ -181,8 +187,8 @@ async def fastgpt_auto_update(
 
         yield f"data: {json.dumps({'level': 'INFO', 'message': f'platform-pack build_item_id={platform_pack_item_id}'})}\n\n"
 
-        # 3. 从依赖中找到 fastgpt-chart 工程
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'查找依赖中的 fastgpt-chart 工程...'})}\n\n"
+        # 3. 从依赖中找到承载 chart 的工程（agent-builder-chart，旧分支为 fastgpt-chart）
+        yield f"data: {json.dumps({'level': 'INFO', 'message': f'查找依赖中的 chart 工程...'})}\n\n"
 
         try:
             requires = await loop.run_in_executor(
@@ -192,21 +198,20 @@ async def fastgpt_auto_update(
             yield f"data: {json.dumps({'level': 'ERROR', 'message': f'获取依赖构建失败: {str(e)}'})}\n\n"
             return
 
-        # 找 fastgpt-chart 的 build_item_id
-        fastgpt_chart_item_id = None
-        for item in requires:
-            if item.get("project_name") == "fastgpt-chart":
-                fastgpt_chart_item_id = item.get("id")
-                break
+        # 取承载 chart 的构建项的 build_item_id
+        chart_item = pick_chart_build_item(requires)
 
-        if not fastgpt_chart_item_id:
-            yield f"data: {json.dumps({'level': 'ERROR', 'message': f'未在依赖中找到 fastgpt-chart 工程'})}\n\n"
+        if not chart_item:
+            chart_names = " / ".join(CHART_PROJECT_NAMES)
+            yield f"data: {json.dumps({'level': 'ERROR', 'message': f'未在依赖中找到 {chart_names} 工程'})}\n\n"
             return
 
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'找到 fastgpt-chart build_item_id={fastgpt_chart_item_id}'})}\n\n"
+        chart_item_id = chart_item.get("id")
+        chart_project = chart_item.get("project_name")
+        yield f"data: {json.dumps({'level': 'INFO', 'message': f'找到 {chart_project} build_item_id={chart_item_id}'})}\n\n"
 
         # 4. 构造 bello URL 并执行部署
-        bello_url = f"http://bello.sangfor.com/build/detail/{fastgpt_chart_item_id}"
+        bello_url = f"http://bello.sangfor.com/build/detail/{chart_item_id}"
         yield f"data: {json.dumps({'level': 'INFO', 'message': f'Bello URL: {bello_url}'})}\n\n"
 
         # 5. 执行部署

@@ -41,7 +41,7 @@ watch(updateMode, () => {
     props.deployForm.host = ''
   } else {
     props.autoForm.host = ''
-    props.autoForm.branch = 'aipaas-develop-1.3.0'
+    props.autoForm.branch = 'aipaas-develop-1.6.0'
   }
 })
 </script>
@@ -105,8 +105,8 @@ watch(updateMode, () => {
           </div>
           <div class="form-group">
             <label>升级包分支 <span style="color:var(--danger)">*</span></label>
-            <input v-model="autoForm.branch" placeholder="aipaas-develop-1.3.0">
-            <p class="form-hint">自动查询 platform-pack 该分支当天最新成功构建，提取 fastgpt-chart 包进行更新</p>
+            <input v-model="autoForm.branch" placeholder="aipaas-develop-1.6.0">
+            <p class="form-hint">自动查询 platform-pack 该分支当天最新成功构建，提取 agent-builder-chart 包进行更新（1.5.0 及以前为 fastgpt-chart）</p>
           </div>
         </template>
 

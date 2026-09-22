@@ -1,9 +1,10 @@
 # 版本变更记录
 
-当前版本: **0.3.1.6**
+当前版本: **0.3.1.7**
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| [0.3.1.7](changelogs/202609/20260922-FastGPT自动更新依赖工程改名.md) | 2026-09-22 | 修复定时自动更新从未跑通：Bello 依赖里承载 chart 的工程在 1.6.0 起由 `fastgpt-chart` 更名为 `agent-builder-chart`，改为「新名优先、旧名兜底」（≤1.5.0 分支仍走旧名）；chart 制品名与 helm release 名未变，`fastgpt_deploy.py` 不动。默认分支与界面文案同步升到 `aipaas-develop-1.6.0`。**只验证到锚点查找，未做真实端到端更新** |
 | [0.3.1.6](changelogs/202609/20260920-Mock站点Server.md) | 2026-09-20 | Mock 站点 Server：平台托管第 4 类 Mock 服务（kind `site`），提供 6 个确定性验证页供 FastGPT「通用知识库 → 网页链接」导入验证抓取、CSS 选择器、HTML→Markdown 保真度与字符编码（含 GBK 页）四条链路；正文内嵌 `MOCK-WEB-MARKER` 标记可在分块结果中检索，服务端记录抓取留痕（User-Agent 用于识别抓取端身份）。界面给出可直接复制的完整 URL 与建议选择器。**只做契约级验证，不含真实 FastGPT 对拍** |
 | [0.3.1.5](changelogs/202609/20260916-Mock模型支持思考字段响应设计.md) | 2026-09-16 | Mock 模型支持返回三种思考段形态：`message.reasoning_content`、`message.reasoning`、`content` 内联 `<think>…</think>`，供 FastGPT 分别对拍；形态在平台「Mock 模型管理」的新增/编辑表单里选，落库后随实例启动参数下发、运行中保存即热更新（`POST /mock/config` 仍是实例级底层入口）；尊重 `reasoning_effort="none"` 抑制，非法形态按整请求拒绝。**本文档同时是交付记录（附录 C）** |
 | [0.3.1.4](changelogs/202609/20260917-备注列支持多行显示.md) | 2026-09-17 | 备注列支持多行：新增列级 `multiline` 开关，单元格改 `pre-wrap` 保留换行（长行仍自动折行），表单备注改 `textarea`；覆盖 6 张表 |
