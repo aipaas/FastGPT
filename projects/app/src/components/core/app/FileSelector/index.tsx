@@ -1,6 +1,5 @@
 import type { DragEvent } from 'react';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import type { UserInputFileItemType } from '../../chat/ChatContainer/ChatBox/type';
 import {
   Box,
   CircularProgress,
@@ -31,6 +30,14 @@ import { formatFileSize } from '@fastgpt/global/common/file/tools';
 import { WorkflowRuntimeContext } from '@/components/core/chat/ChatContainer/context/workflowRuntimeContext';
 import { useSafeTranslation } from '@fastgpt/web/hooks/useSafeTranslation';
 import { putFileToS3 } from '@fastgpt/web/common/file/utils';
+import type { FileSelectorExternalItemType, FileSelectorRenderItemType } from './type';
+import {
+  isFileSelectorPreviewUrlMissing,
+  isFileSelectorUploading,
+  mergeExternalRenderItems,
+  sanitizeFileSelectValue,
+  toRenderFileSelectorItems
+} from './utils';
 
 const FileSelector = ({
   value,
@@ -47,8 +54,8 @@ const FileSelector = ({
   isDisabled = false,
   isInvalid = false
 }: AppFileSelectConfigType & {
-  value: UserInputFileItemType[];
-  onChange: (e: any[]) => void;
+  value?: FileSelectorExternalItemType[];
+  onChange?: (e: any[]) => void;
   canLocalUpload?: boolean;
   canUrlUpload?: boolean;
   isDisabled?: boolean;
@@ -69,13 +76,6 @@ const FileSelector = ({
   const setFileUploadingCount = useContextSelector(
     WorkflowRuntimeContext,
     (v) => v.setFileUploadingCount
-  );
-
-  const handleChangeFiles = useCallback(
-    (files: UserInputFileItemType[]) => {
-      onChange([...files]);
-    },
-    [onChange]
   );
 
   const fileType = useMemo(() => {
@@ -106,11 +106,72 @@ const FileSelector = ({
     (teamPlanStatus?.standard?.maxUploadFileSize || feConfigs?.uploadFileMaxSize || 500) *
     1024 *
     1024;
-  const canSelectFileAmount = maxSelectFiles - value.length;
+  // Preview URLs and local upload state are deliberately internal. Forms receive only key/url values.
+  const [files, setFiles] = useState<FileSelectorRenderItemType[]>(() =>
+    toRenderFileSelectorItems(value ?? [])
+  );
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const lastEmittedJson = useRef(JSON.stringify(sanitizeFileSelectValue(value ?? [])));
+  const mountedRef = useRef(false);
+  const fetchingPreviewKeys = useRef(new Set<string>());
+
+  const emitFiles = useCallback(
+    (nextFiles: FileSelectorRenderItemType[]) => {
+      const clean = sanitizeFileSelectValue(nextFiles);
+      const json = JSON.stringify(clean);
+      if (json === lastEmittedJson.current) return;
+      lastEmittedJson.current = json;
+      onChange?.(clean);
+    },
+    [onChange]
+  );
+  const handleChangeFiles = useCallback((nextFiles: FileSelectorRenderItemType[]) => {
+    setFiles([...nextFiles]);
+  }, []);
+
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+    const externalJson = JSON.stringify(sanitizeFileSelectValue(value ?? []));
+    if (externalJson === lastEmittedJson.current) return;
+    setFiles(
+      mergeExternalRenderItems({
+        currentFiles: filesRef.current,
+        externalFiles: toRenderFileSelectorItems(value ?? [])
+      })
+    );
+    lastEmittedJson.current = externalJson;
+  }, [value]);
+
+  useEffect(() => {
+    files.filter(isFileSelectorPreviewUrlMissing).forEach((file) => {
+      if (!appId || fetchingPreviewKeys.current.has(file.key)) return;
+      fetchingPreviewKeys.current.add(file.key);
+      getPresignedChatFileGetUrl({
+        key: file.key,
+        appId,
+        ...(chatId ? { chatId } : {}),
+        ...(outLinkAuthData ? { outLinkAuthData } : {})
+      })
+        .then((url) => {
+          if (url)
+            setFiles((prev) =>
+              prev.map((item) => (item.key === file.key && !item.url ? { ...item, url } : item))
+            );
+        })
+        .catch(() => {})
+        .finally(() => fetchingPreviewKeys.current.delete(file.key));
+    });
+  }, [files, appId, chatId, outLinkAuthData]);
+
+  const canSelectFileAmount = maxSelectFiles - files.length;
   const isMaxSelected = canSelectFileAmount <= 0;
 
   const uploadFiles = useCallback(
-    async (files: UserInputFileItemType[]) => {
+    async (files: FileSelectorRenderItemType[]) => {
       const filterFiles = files.filter((item) => item.status === 0);
       if (filterFiles.length === 0) return;
 
@@ -127,7 +188,7 @@ const FileSelector = ({
 
           try {
             // Get Upload Post Presigned URL
-            const { url, key, headers } = await getUploadChatFilePresignedUrl({
+            const { url, key, headers, previewUrl } = await getUploadChatFilePresignedUrl({
               filename: file.rawFile.name,
               appId,
               chatId,
@@ -153,21 +214,16 @@ const FileSelector = ({
               maxSize
             });
 
-            const previewUrl = await getPresignedChatFileGetUrl({
-              key: key,
-              appId,
-              outLinkAuthData
-            });
-
             // Update file url and key
             files.forEach((item) => {
               if (item.id === file.id) {
-                item.url = previewUrl;
+                item.url = previewUrl || '';
                 item.key = key;
                 item.process = 100;
               }
             });
             handleChangeFiles(files);
+            emitFiles(files);
           } catch (error) {
             files.forEach((item) => {
               if (item.id === file.id) {
@@ -187,7 +243,10 @@ const FileSelector = ({
       appId,
       chatId,
       runtimeFileSelectConfig,
-      outLinkAuthData
+      outLinkAuthData,
+      emitFiles,
+      maxSize,
+      t
     ]
   );
 
@@ -213,12 +272,12 @@ const FileSelector = ({
       const loadFiles = await Promise.all(
         filterFilesByMaxSize.map(
           (file) =>
-            new Promise<UserInputFileItemType>((resolve, reject) => {
+            new Promise<FileSelectorRenderItemType>((resolve, reject) => {
               if (file.type.includes('image')) {
                 const reader = new FileReader();
                 reader.readAsDataURL(file);
                 reader.onload = () => {
-                  const item: UserInputFileItemType = {
+                  const item: FileSelectorRenderItemType = {
                     id: getNanoid(6),
                     rawFile: file,
                     type: ChatFileTypeEnum.image,
@@ -244,11 +303,11 @@ const FileSelector = ({
             })
         )
       );
-      const newFiles = [...loadFiles, ...value];
+      const newFiles = [...loadFiles, ...filesRef.current];
       handleChangeFiles(newFiles);
       uploadFiles(newFiles);
     },
-    [maxSelectFiles, value, handleChangeFiles, uploadFiles, toast, t, maxSize]
+    [maxSelectFiles, handleChangeFiles, uploadFiles, toast, t, maxSize]
   );
   const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -354,8 +413,7 @@ const FileSelector = ({
 
       const trimmedUrl = url.trim();
       if (trimmedUrl) {
-        handleChangeFiles([
-          ...value,
+        const nextFiles = [
           {
             id: getNanoid(6),
             status: 1,
@@ -363,23 +421,28 @@ const FileSelector = ({
             url: trimmedUrl,
             name: trimmedUrl,
             icon: 'common/link'
-          }
-        ]);
+          },
+          ...filesRef.current
+        ];
+        handleChangeFiles(nextFiles);
+        emitFiles(nextFiles);
       }
 
       setUrlInput('');
     },
-    [t, toast, handleChangeFiles, value]
+    [t, toast, handleChangeFiles, emitFiles]
   );
 
   const handleDeleteFile = useCallback(
     (id: string) => {
-      handleChangeFiles(value.filter((file) => file.id !== id));
+      const nextFiles = filesRef.current.filter((file) => file.id !== id);
+      handleChangeFiles(nextFiles);
+      emitFiles(nextFiles);
     },
-    [handleChangeFiles, value]
+    [handleChangeFiles, emitFiles]
   );
 
-  const isUploading = value.some((file) => !file.url && !file.error);
+  const isUploading = files.some(isFileSelectorUploading);
   const disabled = isDisabled || isUploading;
 
   return (
@@ -501,13 +564,15 @@ const FileSelector = ({
       </VStack>
 
       {/* Preview */}
-      {value.length > 0 && (
+      {files.length > 0 && (
         <>
           <MyDivider data-testid="core-app-file-selector-index-divider-1" />
           <VStack data-testid="core-app-file-selector-index-vstack-2">
-            {value.map((file) => {
+            {files.map((file) => {
               const fileIcon =
-                file.type === ChatFileTypeEnum.image ? file.url : getFileIcon(file?.name);
+                file.type === ChatFileTypeEnum.image
+                  ? file.url || file.icon || getFileIcon(file?.name || file?.key || file?.url)
+                  : getFileIcon(file?.name || file?.key || file?.url);
               return (
                 <Box key={file?.id} w={'full'} data-testid="core-app-file-selector-index-box-4">
                   <HStack

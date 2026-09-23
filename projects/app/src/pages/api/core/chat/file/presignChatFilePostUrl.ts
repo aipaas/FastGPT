@@ -58,7 +58,7 @@ async function handler(req: ApiRequestProps): Promise<CreatePostPresignedUrlResp
     expiredTime: addSeconds(new Date(), 30) // 30s
   });
 
-  return await getS3ChatSource().createUploadChatFileURL({
+  const upload = await getS3ChatSource().createUploadChatFileURL({
     appId,
     chatId,
     filename,
@@ -66,6 +66,12 @@ async function handler(req: ApiRequestProps): Promise<CreatePostPresignedUrlResp
     allowedExtensions,
     maxFileSize: planStatus.standard?.maxUploadFileSize ?? global.feConfigs.uploadFileMaxSize
   });
+  const { url: previewUrl } = await getS3ChatSource().createGetChatFileURL({
+    key: upload.key,
+    external: true
+  });
+
+  return { ...upload, previewUrl };
 }
 
 export default NextAPI(handler);

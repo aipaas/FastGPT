@@ -16,7 +16,9 @@ export const getUploadChatFilePresignedUrl = (params: PresignChatFilePostUrlPara
   return POST<CreatePostPresignedUrlResponseType>('/core/chat/file/presignChatFilePostUrl', params);
 };
 
-export const getPresignedChatFileGetUrl = (params: PresignChatFileGetUrlParams) => {
+export const getPresignedChatFileGetUrl = (
+  params: PresignChatFileGetUrlParams & { chatId?: string }
+) => {
   return POST<string>('/core/chat/file/presignChatFileGetUrl', params);
 };
 

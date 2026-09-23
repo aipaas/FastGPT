@@ -1,6 +1,7 @@
 import {
   type ChatItemValueItemType,
-  type AIChatItemValueItemType
+  type AIChatItemValueItemType,
+  type UserChatItemValueItemType
 } from '@fastgpt/global/core/chat/type';
 import type { ChatSiteItemType } from './type';
 import { type ChatBoxInputType, type UserInputFileItemType } from './type';
@@ -49,6 +50,21 @@ export const formatChatValue2InputType = (value?: ChatItemValueItemType[]): Chat
     files
   };
 };
+
+/** Keep private-file identity in model requests without forwarding temporary preview URLs. */
+export const stripChatValueFileUrls = (value: UserChatItemValueItemType[] = []) =>
+  value.map((item) => {
+    if ('file' in item && item.file?.key) {
+      return {
+        ...item,
+        file: {
+          ...item.file,
+          url: ''
+        }
+      };
+    }
+    return item;
+  });
 
 /**
  * 定位 reasoningDuration 事件要补 duration 的 value 项:优先按 responseValueId 精确匹配;

@@ -8,6 +8,7 @@ export const PresignChatFileGetUrlSchema = z
   .object({
     key: z.string().min(1).describe('文件key'),
     appId: ObjectIdSchema.describe('应用ID'),
+    chatId: z.string().min(1).optional().describe('对话ID'),
     mode: z.enum(['proxy', 'presigned']).optional().describe('下载方式'),
     outLinkAuthData: OutLinkChatAuthSchema.optional().describe('外链鉴权数据')
   })

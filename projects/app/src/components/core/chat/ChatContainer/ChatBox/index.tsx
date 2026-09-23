@@ -42,7 +42,8 @@ import {
   getInteractiveByHistories,
   formatChatValue2InputType,
   rewriteHistoriesByInteractiveResponse,
-  getReasoningDurationTargetIndex
+  getReasoningDurationTargetIndex,
+  stripChatValueFileUrls
 } from './utils';
 import { ChatTypeEnum, textareaMinH } from './constants';
 import { SseResponseEventEnum } from '@fastgpt/global/core/workflow/runtime/constants';
@@ -979,9 +980,10 @@ const ChatBox = ({
             const messages = chats2GPTMessages({
               messages: newChatList.slice(0, -1).map((item) => {
                 if (item.obj === ChatRoleEnum.Human) {
-                  item.files?.forEach((file) => {
-                    file.url = '';
-                  });
+                  return {
+                    ...item,
+                    value: stripChatValueFileUrls(item.value)
+                  };
                 }
                 return item;
               }),
