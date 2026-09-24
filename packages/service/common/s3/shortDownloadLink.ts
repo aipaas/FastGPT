@@ -83,14 +83,13 @@ export const createS3ShortDownloadUrl = async ({
 
   const aliasKey = getAliasKey({ bucketName, objectKey });
   const purgeAt = addHours(expiredTime, aliasLeaseHours);
-  let alias = await MongoS3DownloadAlias.findOne({ aliasKey }).lean();
-
-  if (!alias) {
-    alias = await createAlias({ aliasKey, bucketName, objectKey, now, purgeAt });
-  }
+  const existingAlias = await MongoS3DownloadAlias.findOne({ aliasKey }).lean();
+  const aliasId =
+    existingAlias?.aliasId ??
+    (await createAlias({ aliasKey, bucketName, objectKey, now, purgeAt })).aliasId;
 
   await MongoS3DownloadAlias.updateOne(
-    { aliasId: alias.aliasId },
+    { aliasId },
     {
       $set: {
         updateTime: now,
@@ -101,9 +100,9 @@ export const createS3ShortDownloadUrl = async ({
   );
 
   const expiresAtMinute36 = expiresAtMinute.toString(36);
-  const signature = getSignature({ aliasId: alias.aliasId, expiresAtMinute: expiresAtMinute36 });
+  const signature = getSignature({ aliasId, expiresAtMinute: expiresAtMinute36 });
 
-  return `${EndpointUrl}/api/system/file/d/${alias.aliasId}.${expiresAtMinute36}.${signature}`;
+  return `${EndpointUrl}/api/system/file/d/${aliasId}.${expiresAtMinute36}.${signature}`;
 };
 
 export const verifyS3ShortDownloadUrl = async (signedAlias: string) => {
