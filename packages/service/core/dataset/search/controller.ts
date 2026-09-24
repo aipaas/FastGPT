@@ -63,7 +63,7 @@ import type { DatabaseEmbeddingRecallItemType } from '../../../common/vectorDB/t
 import { queryByNL } from '../database/dative/client/dativeApiServer';
 import { searchDatasetDataForAssistant } from './customController';
 import { pushTrack } from '../../../common/middle/tracks/utils';
-import { replaceS3KeyToPreviewUrl } from '../../../core/dataset/utils';
+import { replaceS3KeyToShortPreviewUrl } from '../../../core/dataset/utils';
 import { addDays } from 'date-fns';
 import { milvusVersionManager } from '../../../common/vectorDB/milvus/version';
 import { MilvusCtrl } from '../../../common/vectorDB/milvus/index';
@@ -936,11 +936,11 @@ export async function searchDatasetData(
         })
     ]);
 
-    const embeddingRecallResults = recallResults.map((item) => {
-      const set = new Set<string>();
-      return (
-        item.results
-          .map((item, index) => {
+    const embeddingRecallResults = await Promise.all(
+      recallResults.map(async (item) => {
+        const set = new Set<string>();
+        const formattedResults = await Promise.all(
+          item.results.map(async (item, index) => {
             const collection = collectionMaps.get(String(item.collectionId));
             if (!collection) {
               addLog.warn('Dataset collection not found during recall', {
@@ -965,12 +965,12 @@ export async function searchDatasetData(
             const result: SearchDataResponseItemType = {
               id: String(data._id),
               updateTime: data.updateTime,
-              ...formatDatasetDataValue({
+              ...(await formatDatasetDataValue({
                 q: data.q,
                 a: data.a,
                 imageId: data.imageId,
                 imageDescMap: data.imageDescMap
-              }),
+              })),
               chunkIndex: data.chunkIndex,
               datasetId: String(data.datasetId),
               collectionId: String(data.collectionId),
@@ -982,21 +982,26 @@ export async function searchDatasetData(
 
             return result;
           })
-          // 多个向量对应一个数据，每一路召回，保障数据只有一份，并且取最高排名
-          .filter((item) => {
-            if (!item) return false;
-            if (set.has(item.id)) return false;
-            set.add(item.id);
-            return true;
-          })
-          .map((item, index) => {
-            return {
-              ...item!,
-              score: item!.score.map((item) => ({ ...item, index }))
-            };
-          }) as SearchDataResponseItemType[]
-      );
-    });
+        );
+
+        return (
+          formattedResults
+            // 多个向量对应一个数据，每一路召回，保障数据只有一份，并且取最高排名
+            .filter((item) => {
+              if (!item) return false;
+              if (set.has(item.id)) return false;
+              set.add(item.id);
+              return true;
+            })
+            .map((item, index) => {
+              return {
+                ...item!,
+                score: item!.score.map((item) => ({ ...item, index }))
+              };
+            }) as SearchDataResponseItemType[]
+        );
+      })
+    );
     return { embeddingRecallResults, tokens };
   };
 
@@ -1142,59 +1147,64 @@ export async function searchDatasetData(
     ]);
 
     // 格式化结果
-    const fullTextRecallResults = recallResults.map((queryResults) => {
-      return queryResults
-        .map((item, index) => {
-          const collection = collectionMaps.get(String(item.collectionId));
-          if (!collection) {
-            console.log('Collection is not found', item);
-            return;
-          }
+    const fullTextRecallResults = await Promise.all(
+      recallResults.map(async (queryResults) => {
+        const formattedResults = await Promise.all(
+          queryResults.map(async (item, index) => {
+            const collection = collectionMaps.get(String(item.collectionId));
+            if (!collection) {
+              console.log('Collection is not found', item);
+              return;
+            }
 
-          const data = dataMap.get(String(item.id));
-          if (!data) {
-            console.log('Data is not found', item);
-            return;
-          }
+            const data = dataMap.get(String(item.id));
+            if (!data) {
+              console.log('Data is not found', item);
+              return;
+            }
 
-          // 提取该 chunk 的同义词映射
-          const synonymMappings = extractChunkSynonyms(data, String(item.id));
+            // 提取该 chunk 的同义词映射
+            const synonymMappings = extractChunkSynonyms(data, String(item.id));
 
-          return {
-            id: String(data._id),
-            datasetId: String(data.datasetId),
-            collectionId: String(data.collectionId),
-            updateTime: data.updateTime,
-            ...formatDatasetDataValue({
-              q: data.q,
-              a: data.a,
-              imageId: data.imageId,
-              imageDescMap: data.imageDescMap
-            }),
-            chunkIndex: data.chunkIndex,
-            metadata: data.metadata,
-            ...getCollectionSourceData(collection),
-            score: [
-              {
-                type: SearchScoreTypeEnum.fullText,
-                value: item.score || 0,
-                index
-              }
-            ],
-            synonymMappings: synonymMappings.length > 0 ? synonymMappings : undefined
-          };
-        })
-        .filter((item) => {
-          if (!item) return false;
-          return true;
-        })
-        .map((item, index) => {
-          return {
-            ...item,
-            score: item!.score.map((scoreItem) => ({ ...scoreItem, index }))
-          };
-        }) as SearchDataResponseItemType[];
-    });
+            return {
+              id: String(data._id),
+              datasetId: String(data.datasetId),
+              collectionId: String(data.collectionId),
+              updateTime: data.updateTime,
+              ...(await formatDatasetDataValue({
+                q: data.q,
+                a: data.a,
+                imageId: data.imageId,
+                imageDescMap: data.imageDescMap
+              })),
+              chunkIndex: data.chunkIndex,
+              metadata: data.metadata,
+              ...getCollectionSourceData(collection),
+              score: [
+                {
+                  type: SearchScoreTypeEnum.fullText,
+                  value: item.score || 0,
+                  index
+                }
+              ],
+              synonymMappings: synonymMappings.length > 0 ? synonymMappings : undefined
+            };
+          })
+        );
+
+        return formattedResults
+          .filter((item) => {
+            if (!item) return false;
+            return true;
+          })
+          .map((item, index) => {
+            return {
+              ...item,
+              score: item!.score.map((scoreItem) => ({ ...scoreItem, index }))
+            };
+          }) as SearchDataResponseItemType[];
+      })
+    );
 
     return {
       fullTextRecallResults
@@ -1314,61 +1324,66 @@ export async function searchDatasetData(
         })
     ]);
 
-    const fullTextRecallResults = recallResults.map((item) => {
-      return item
-        .map((item, index) => {
-          const collection = collectionMaps.get(String(item.collectionId));
-          if (!collection) {
-            addLog.warn('Dataset collection not found during full-text recall', {
-              collectionId: item.collectionId,
-              dataId: item.dataId
-            });
-            return;
-          }
+    const fullTextRecallResults = await Promise.all(
+      recallResults.map(async (item) => {
+        const formattedResults = await Promise.all(
+          item.map(async (item, index) => {
+            const collection = collectionMaps.get(String(item.collectionId));
+            if (!collection) {
+              addLog.warn('Dataset collection not found during full-text recall', {
+                collectionId: item.collectionId,
+                dataId: item.dataId
+              });
+              return;
+            }
 
-          const data = dataMaps.get(String(item.dataId));
-          if (!data) {
-            addLog.warn('Dataset data not found during full-text recall', {
-              dataId: item.dataId,
-              collectionId: item.collectionId
-            });
-            return;
-          }
+            const data = dataMaps.get(String(item.dataId));
+            if (!data) {
+              addLog.warn('Dataset data not found during full-text recall', {
+                dataId: item.dataId,
+                collectionId: item.collectionId
+              });
+              return;
+            }
 
-          return {
-            id: String(data._id),
-            datasetId: String(data.datasetId),
-            collectionId: String(data.collectionId),
-            updateTime: data.updateTime,
-            ...formatDatasetDataValue({
-              q: data.q,
-              a: data.a,
-              imageId: data.imageId,
-              imageDescMap: data.imageDescMap
-            }),
-            chunkIndex: data.chunkIndex,
-            metadata: data.metadata,
-            ...getCollectionSourceData(collection),
-            score: [
-              {
-                type: SearchScoreTypeEnum.fullText,
-                value: item.score || 0,
-                index
-              }
-            ]
-          };
-        })
-        .filter((item) => {
-          if (!item) return false;
-          return true;
-        })
-        .map((item, index) => {
-          return {
-            ...item,
-            score: item!.score.map((item) => ({ ...item, index }))
-          };
-        }) as SearchDataResponseItemType[];
-    });
+            return {
+              id: String(data._id),
+              datasetId: String(data.datasetId),
+              collectionId: String(data.collectionId),
+              updateTime: data.updateTime,
+              ...(await formatDatasetDataValue({
+                q: data.q,
+                a: data.a,
+                imageId: data.imageId,
+                imageDescMap: data.imageDescMap
+              })),
+              chunkIndex: data.chunkIndex,
+              metadata: data.metadata,
+              ...getCollectionSourceData(collection),
+              score: [
+                {
+                  type: SearchScoreTypeEnum.fullText,
+                  value: item.score || 0,
+                  index
+                }
+              ]
+            };
+          })
+        );
+
+        return formattedResults
+          .filter((item) => {
+            if (!item) return false;
+            return true;
+          })
+          .map((item, index) => {
+            return {
+              ...item,
+              score: item!.score.map((item) => ({ ...item, index }))
+            };
+          }) as SearchDataResponseItemType[];
+      })
+    );
     return { fullTextRecallResults };
   };
 
@@ -1621,10 +1636,12 @@ export async function searchDatasetData(
   // token filter
   const filterMaxTokensResult = await filterDatasetDataByMaxTokens(scoreFilter, maxTokens);
 
-  const finalResult = filterMaxTokensResult.map((item) => {
-    item.q = replaceS3KeyToPreviewUrl(item.q, addDays(new Date(), 90));
-    return item;
-  });
+  const finalResult = await Promise.all(
+    filterMaxTokensResult.map(async (item) => ({
+      ...item,
+      q: await replaceS3KeyToShortPreviewUrl(item.q, addDays(new Date(), 90))
+    }))
+  );
 
   pushTrack.datasetSearch({ datasetIds, teamId });
 

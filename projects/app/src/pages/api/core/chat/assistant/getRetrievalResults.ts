@@ -166,7 +166,7 @@ async function handler(
   ).lean();
 
   // 获取图片预览 URL
-  let formatPreviewUrlList: DatasetCiteItemType[] = getFormatDatasetCiteList(list);
+  let formatPreviewUrlList: DatasetCiteItemType[] = await getFormatDatasetCiteList(list);
 
   // 5. 获取检索结果数据（从 chatItem.responseData）
   const Items = chatItem.responseData?.filter(

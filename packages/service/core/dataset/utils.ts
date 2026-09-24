@@ -9,6 +9,7 @@ export { parseDatasetBackup2Chunks } from './parseBackup';
 import { getS3DatasetSource, S3DatasetSource } from '../../common/s3/sources/dataset';
 import { getS3ChatSource } from '../../common/s3/sources/chat';
 import { jwtSignS3DownloadToken, isS3ObjectKey } from '../../common/s3/utils';
+import { createS3ShortDownloadUrl } from '../../common/s3/shortDownloadLink';
 import { getLogger, LogCategories } from '../../common/logger';
 import { S3Buckets } from '../../common/s3/config/constants';
 import { MongoDatasetCollection } from './collection/schema';
@@ -133,7 +134,7 @@ export const filterCollectionsByTmbId = async ({
  *
  * ```typescript
  * const datasetQuoteText = '![image.png](dataset/68fee42e1d416bb5ddc85b19/6901c3071ba2bea567e8d8db/aZos7D-214afce5-4d42-4356-9e05-8164d51c59ae.png)';
- * const replacedText = await replaceS3KeyToPreviewUrl(datasetQuoteText, addDays(new Date(), 90))
+ * const replacedText = replaceS3KeyToPreviewUrl(datasetQuoteText, addDays(new Date(), 90))
  * console.log(replacedText)
  * // '![image.png](http://localhost:3000/api/system/file/download/xxx?filename=image.png)'
  * ```
@@ -148,6 +149,11 @@ export function replaceS3KeyToPreviewUrl(documentQuoteText: string, expiredTime:
   const regex = new RegExp(String.raw`(!?)\[([^\]]*)\]\(\s*(?!https?:\/\/)(${pattern})\s*\)`, 'g');
 
   const matches = Array.from(documentQuoteText.matchAll(regex));
+  const htmlSrcPattern = `(?:${prefixAlternation})[^"']+`;
+  const htmlImgRegex = new RegExp(
+    String.raw`<img\s+[^>]*?\bsrc\s*=\s*(["'])(?!https?:\/\/)(${htmlSrcPattern})\1[^>]*>`,
+    'g'
+  );
   let content = documentQuoteText;
 
   for (const match of matches.slice().reverse()) {
@@ -165,13 +171,6 @@ export function replaceS3KeyToPreviewUrl(documentQuoteText: string, expiredTime:
     }
   }
 
-  // Handle HTML <img> tags with S3 keys (e.g. table images from pdf2text MinerU parsing)
-  const htmlSrcPattern = `(?:${prefixAlternation})[^"']+`;
-  const htmlImgRegex = new RegExp(
-    String.raw`<img\s+[^>]*?\bsrc\s*=\s*(["'])(?!https?:\/\/)(${htmlSrcPattern})\1[^>]*>`,
-    'g'
-  );
-
   const htmlMatches = Array.from(content.matchAll(htmlImgRegex));
   for (const match of htmlMatches.slice().reverse()) {
     const [full, , objectKey] = match;
@@ -182,6 +181,84 @@ export function replaceS3KeyToPreviewUrl(documentQuoteText: string, expiredTime:
         bucketName: S3Buckets.private,
         expiredTime
       });
+      const replacement = full.replace(objectKey, url);
+      content =
+        content.slice(0, match.index) + replacement + content.slice(match.index + full.length);
+    }
+  }
+
+  return content;
+}
+
+/**
+ * Replaces dataset/chat image object keys with compact signed download URLs.
+ * The opaque alias keeps the object key and JWT payload out of model context.
+ */
+export async function replaceS3KeyToShortPreviewUrl(documentQuoteText: string, expiredTime: Date) {
+  if (!documentQuoteText || typeof documentQuoteText !== 'string') {
+    return documentQuoteText as string;
+  }
+
+  const prefixes = Object.values(S3Sources);
+  const prefixAlternation = prefixes.map((p) => `${p}\\/`).join('|');
+  const pattern = `(?:${prefixAlternation})[^)]+`;
+  const markdownRegex = new RegExp(
+    String.raw`(!?)\[([^\]]*)\(\s*(?!https?:\/\/)(${pattern})\s*\)`,
+    'g'
+  );
+  const htmlSrcPattern = `(?:${prefixAlternation})[^"']+`;
+  const htmlImgRegex = new RegExp(
+    String.raw`<img\s+[^>]*?\bsrc\s*=\s*(["'])(?!https?:\/\/)(${htmlSrcPattern})\1[^>]*>`,
+    'g'
+  );
+
+  const objectKeys = new Set<string>();
+  for (const match of documentQuoteText.matchAll(markdownRegex)) {
+    const objectKey = match[3];
+    if (isS3ObjectKey(objectKey, 'dataset') || isS3ObjectKey(objectKey, 'chat')) {
+      objectKeys.add(objectKey);
+    }
+  }
+  for (const match of documentQuoteText.matchAll(htmlImgRegex)) {
+    const objectKey = match[2];
+    if (isS3ObjectKey(objectKey, 'dataset') || isS3ObjectKey(objectKey, 'chat')) {
+      objectKeys.add(objectKey);
+    }
+  }
+
+  const previewUrls = new Map(
+    await Promise.all(
+      [...objectKeys].map(
+        async (objectKey) =>
+          [
+            objectKey,
+            await createS3ShortDownloadUrl({
+              objectKey,
+              bucketName: S3Buckets.private,
+              expiredTime
+            })
+          ] as const
+      )
+    )
+  );
+
+  let content = documentQuoteText;
+  const markdownMatches = Array.from(content.matchAll(markdownRegex));
+  for (const match of markdownMatches.reverse()) {
+    const [full, bang, alt, objectKey] = match;
+    const url = previewUrls.get(objectKey);
+    if (url) {
+      const replacement = `${bang}[${alt}](${url})`;
+      content =
+        content.slice(0, match.index) + replacement + content.slice(match.index + full.length);
+    }
+  }
+
+  const htmlMatches = Array.from(content.matchAll(htmlImgRegex));
+  for (const match of htmlMatches.reverse()) {
+    const [full, , objectKey] = match;
+    const url = previewUrls.get(objectKey);
+    if (url) {
       const replacement = full.replace(objectKey, url);
       content =
         content.slice(0, match.index) + replacement + content.slice(match.index + full.length);

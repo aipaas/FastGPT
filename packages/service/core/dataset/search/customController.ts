@@ -268,54 +268,59 @@ export async function searchDatasetDataForAssistant(
         })
     ]);
 
-    const embeddingRecallResults = recallResults.map((item) => {
-      const set = new Set<string>();
-      return item.results
-        .map((item, index) => {
-          const collection = collectionMaps.get(String(item.collectionId));
-          if (!collection) {
-            console.log('Collection is not found', item);
-            return;
-          }
+    const embeddingRecallResults = await Promise.all(
+      recallResults.map(async (item) => {
+        const set = new Set<string>();
+        const formattedResults = await Promise.all(
+          item.results.map(async (item, index) => {
+            const collection = collectionMaps.get(String(item.collectionId));
+            if (!collection) {
+              console.log('Collection is not found', item);
+              return;
+            }
 
-          const data = dataMaps.get(String(item.id));
-          if (!data) {
-            console.log('Data is not found', item);
-            return;
-          }
+            const data = dataMaps.get(String(item.id));
+            if (!data) {
+              console.log('Data is not found', item);
+              return;
+            }
 
-          const result: SearchDataResponseItemType = {
-            id: String(data._id),
-            updateTime: data.updateTime,
-            ...formatDatasetDataValue({
-              q: data.q,
-              a: data.a,
-              imageId: data.imageId,
-              imageDescMap: data.imageDescMap
-            }),
-            chunkIndex: data.chunkIndex,
-            datasetId: String(data.datasetId),
-            collectionId: String(data.collectionId),
-            ...getCollectionSourceData(collection),
-            score: [{ type: SearchScoreTypeEnum.embedding, value: item?.score || 0, index }],
-            metadata: data.metadata
-          };
+            const result: SearchDataResponseItemType = {
+              id: String(data._id),
+              updateTime: data.updateTime,
+              ...(await formatDatasetDataValue({
+                q: data.q,
+                a: data.a,
+                imageId: data.imageId,
+                imageDescMap: data.imageDescMap
+              })),
+              chunkIndex: data.chunkIndex,
+              datasetId: String(data.datasetId),
+              collectionId: String(data.collectionId),
+              ...getCollectionSourceData(collection),
+              score: [{ type: SearchScoreTypeEnum.embedding, value: item?.score || 0, index }],
+              metadata: data.metadata
+            };
 
-          return result;
-        })
-        .filter((item) => {
-          if (!item) return false;
-          if (set.has(item.id)) return false;
-          set.add(item.id);
-          return true;
-        })
-        .map((item, index) => {
-          return {
-            ...item!,
-            score: item!.score.map((item) => ({ ...item, index }))
-          };
-        }) as SearchDataResponseItemType[];
-    });
+            return result;
+          })
+        );
+
+        return formattedResults
+          .filter((item) => {
+            if (!item) return false;
+            if (set.has(item.id)) return false;
+            set.add(item.id);
+            return true;
+          })
+          .map((item, index) => {
+            return {
+              ...item!,
+              score: item!.score.map((item) => ({ ...item, index }))
+            };
+          }) as SearchDataResponseItemType[];
+      })
+    );
 
     return {
       embeddingRecallResults,
@@ -437,55 +442,60 @@ export async function searchDatasetDataForAssistant(
         })
     ]);
 
-    const fullTextRecallResults = recallResults.map((item) => {
-      return item
-        .map((item, index) => {
-          const collection = collectionMaps.get(String(item.collectionId));
-          if (!collection) {
-            console.log('Collection is not found', item);
-            return;
-          }
+    const fullTextRecallResults = await Promise.all(
+      recallResults.map(async (item) => {
+        const formattedResults = await Promise.all(
+          item.map(async (item, index) => {
+            const collection = collectionMaps.get(String(item.collectionId));
+            if (!collection) {
+              console.log('Collection is not found', item);
+              return;
+            }
 
-          const data = dataMaps.get(String(item.dataId));
-          if (!data) {
-            console.log('Data is not found', item);
-            return;
-          }
+            const data = dataMaps.get(String(item.dataId));
+            if (!data) {
+              console.log('Data is not found', item);
+              return;
+            }
 
-          return {
-            id: String(data._id),
-            datasetId: String(data.datasetId),
-            collectionId: String(data.collectionId),
-            updateTime: data.updateTime,
-            ...formatDatasetDataValue({
-              q: data.q,
-              a: data.a,
-              imageId: data.imageId,
-              imageDescMap: data.imageDescMap
-            }),
-            chunkIndex: data.chunkIndex,
-            metadata: data.metadata,
-            ...getCollectionSourceData(collection),
-            score: [
-              {
-                type: SearchScoreTypeEnum.fullText,
-                value: item.score || 0,
-                index
-              }
-            ]
-          };
-        })
-        .filter((item) => {
-          if (!item) return false;
-          return true;
-        })
-        .map((item, index) => {
-          return {
-            ...item,
-            score: item!.score.map((item) => ({ ...item, index }))
-          };
-        }) as SearchDataResponseItemType[];
-    });
+            return {
+              id: String(data._id),
+              datasetId: String(data.datasetId),
+              collectionId: String(data.collectionId),
+              updateTime: data.updateTime,
+              ...(await formatDatasetDataValue({
+                q: data.q,
+                a: data.a,
+                imageId: data.imageId,
+                imageDescMap: data.imageDescMap
+              })),
+              chunkIndex: data.chunkIndex,
+              metadata: data.metadata,
+              ...getCollectionSourceData(collection),
+              score: [
+                {
+                  type: SearchScoreTypeEnum.fullText,
+                  value: item.score || 0,
+                  index
+                }
+              ]
+            };
+          })
+        );
+
+        return formattedResults
+          .filter((item) => {
+            if (!item) return false;
+            return true;
+          })
+          .map((item, index) => {
+            return {
+              ...item,
+              score: item!.score.map((item) => ({ ...item, index }))
+            };
+          }) as SearchDataResponseItemType[];
+      })
+    );
 
     return {
       fullTextRecallResults

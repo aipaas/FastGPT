@@ -146,7 +146,7 @@ async function handleInitialLoad({
     const hasMoreNext = list.length === pageSize;
 
     return {
-      list: processChatTimeFilter(getFormatDatasetCiteList(list), chatTime).map((item) => ({
+      list: processChatTimeFilter(await getFormatDatasetCiteList(list), chatTime).map((item) => ({
         ...item,
         id: item._id,
         anchor: item.index
@@ -172,11 +172,13 @@ async function handleInitialLoad({
   const resultList = [...prevList, centerNode, ...nextList];
 
   return {
-    list: processChatTimeFilter(getFormatDatasetCiteList(resultList), chatTime).map((item) => ({
-      ...item,
-      id: item._id,
-      anchor: item.index
-    })),
+    list: processChatTimeFilter(await getFormatDatasetCiteList(resultList), chatTime).map(
+      (item) => ({
+        ...item,
+        id: item._id,
+        anchor: item.index
+      })
+    ),
     hasMorePrev,
     hasMoreNext
   };
@@ -201,7 +203,7 @@ async function handlePaginatedLoad({
     ? await getPrevNodes(prevId, nextAnchor, pageSize, baseMatch)
     : await getNextNodes(nextId!, nextAnchor, pageSize, baseMatch);
 
-  const processedList = processChatTimeFilter(getFormatDatasetCiteList(list), chatTime);
+  const processedList = processChatTimeFilter(await getFormatDatasetCiteList(list), chatTime);
 
   return {
     list: processedList.map((item) => ({ ...item, id: item._id, anchor: item.index })),

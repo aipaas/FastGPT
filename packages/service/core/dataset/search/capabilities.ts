@@ -244,33 +244,36 @@ export async function embeddingRecall(options: RecallOptions): Promise<RecallRes
   ]);
 
   // 转换结果
-  const results = recallResults
-    .map((item) => item.results)
-    .flat()
-    .map((item, index) => {
-      const collection = collectionMaps.get(String(item.collectionId));
-      const data = dataMaps.get(String(item.id));
+  const results = (
+    await Promise.all(
+      recallResults
+        .map((item) => item.results)
+        .flat()
+        .map(async (item, index) => {
+          const collection = collectionMaps.get(String(item.collectionId));
+          const data = dataMaps.get(String(item.id));
 
-      if (!collection || !data) return null;
+          if (!collection || !data) return null;
 
-      return {
-        id: String(data._id),
-        updateTime: data.updateTime,
-        ...formatDatasetDataValue({
-          q: data.q,
-          a: data.a,
-          imageId: data.imageId,
-          imageDescMap: data.imageDescMap
-        }),
-        chunkIndex: data.chunkIndex,
-        datasetId: String(data.datasetId),
-        collectionId: String(data.collectionId),
-        ...getCollectionSourceData(collection),
-        score: [{ type: SearchScoreTypeEnum.embedding, value: item?.score || 0, index }],
-        metadata: data.metadata
-      } as SearchDataResponseItemType;
-    })
-    .filter((item): item is SearchDataResponseItemType => item !== null);
+          return {
+            id: String(data._id),
+            updateTime: data.updateTime,
+            ...(await formatDatasetDataValue({
+              q: data.q,
+              a: data.a,
+              imageId: data.imageId,
+              imageDescMap: data.imageDescMap
+            })),
+            chunkIndex: data.chunkIndex,
+            datasetId: String(data.datasetId),
+            collectionId: String(data.collectionId),
+            ...getCollectionSourceData(collection),
+            score: [{ type: SearchScoreTypeEnum.embedding, value: item?.score || 0, index }],
+            metadata: data.metadata
+          } as SearchDataResponseItemType;
+        })
+    )
+  ).filter((item): item is SearchDataResponseItemType => item !== null);
 
   // 去重
   const set = new Set<string>();
@@ -382,11 +385,11 @@ export async function embeddingRecallPerQuery(
   ]);
 
   // 每个 query 独立转换结果，保留 2D 结构
-  const results = recallResults.map((queryResult) => {
-    const set = new Set<string>();
-    return (
-      queryResult.results
-        .map((item, index) => {
+  const results = await Promise.all(
+    recallResults.map(async (queryResult) => {
+      const set = new Set<string>();
+      const formattedResults = await Promise.all(
+        queryResult.results.map(async (item, index) => {
           const collection = collectionMaps.get(String(item.collectionId));
           if (!collection) {
             console.log('Collection is not found', item);
@@ -404,12 +407,12 @@ export async function embeddingRecallPerQuery(
           return {
             id: String(data._id),
             updateTime: data.updateTime,
-            ...formatDatasetDataValue({
+            ...(await formatDatasetDataValue({
               q: data.q,
               a: data.a,
               imageId: data.imageId,
               imageDescMap: data.imageDescMap
-            }),
+            })),
             chunkIndex: data.chunkIndex,
             datasetId: String(data.datasetId),
             collectionId: String(data.collectionId),
@@ -419,19 +422,24 @@ export async function embeddingRecallPerQuery(
             synonymMappings: synonymMappings.length > 0 ? synonymMappings : undefined
           } as SearchDataResponseItemType;
         })
-        // 同一路召回中每个 data id 只保留一份（取最高排名）
-        .filter((item): item is SearchDataResponseItemType => {
-          if (!item) return false;
-          if (set.has(item.id)) return false;
-          set.add(item.id);
-          return true;
-        })
-        .map((item, index) => ({
-          ...item,
-          score: item.score.map((s) => ({ ...s, index }))
-        }))
-    );
-  });
+      );
+
+      return (
+        formattedResults
+          // 同一路召回中每个 data id 只保留一份（取最高排名）
+          .filter((item): item is SearchDataResponseItemType => {
+            if (!item) return false;
+            if (set.has(item.id)) return false;
+            set.add(item.id);
+            return true;
+          })
+          .map((item, index) => ({
+            ...item,
+            score: item.score.map((s) => ({ ...s, index }))
+          }))
+      );
+    })
+  );
 
   return { results, tokens };
 }
@@ -545,39 +553,42 @@ export async function fullTextRecall(options: RecallOptions): Promise<RecallResu
   ]);
 
   // 转换结果
-  const results = recallResults
-    .map((item) => item)
-    .flat()
-    .map((item, index) => {
-      const collection = collectionMaps.get(String(item.collectionId));
-      const data = dataMaps.get(String(item.dataId));
+  const results = (
+    await Promise.all(
+      recallResults
+        .map((item) => item)
+        .flat()
+        .map(async (item, index) => {
+          const collection = collectionMaps.get(String(item.collectionId));
+          const data = dataMaps.get(String(item.dataId));
 
-      if (!collection || !data) return null;
+          if (!collection || !data) return null;
 
-      return {
-        id: String(data._id),
-        datasetId: String(data.datasetId),
-        collectionId: String(data.collectionId),
-        updateTime: data.updateTime,
-        ...formatDatasetDataValue({
-          q: data.q,
-          a: data.a,
-          imageId: data.imageId,
-          imageDescMap: data.imageDescMap
-        }),
-        chunkIndex: data.chunkIndex,
-        metadata: data.metadata,
-        ...getCollectionSourceData(collection),
-        score: [
-          {
-            type: SearchScoreTypeEnum.fullText,
-            value: item.score || 0,
-            index
-          }
-        ]
-      } as SearchDataResponseItemType;
-    })
-    .filter((item): item is SearchDataResponseItemType => item !== null);
+          return {
+            id: String(data._id),
+            datasetId: String(data.datasetId),
+            collectionId: String(data.collectionId),
+            updateTime: data.updateTime,
+            ...(await formatDatasetDataValue({
+              q: data.q,
+              a: data.a,
+              imageId: data.imageId,
+              imageDescMap: data.imageDescMap
+            })),
+            chunkIndex: data.chunkIndex,
+            metadata: data.metadata,
+            ...getCollectionSourceData(collection),
+            score: [
+              {
+                type: SearchScoreTypeEnum.fullText,
+                value: item.score || 0,
+                index
+              }
+            ]
+          } as SearchDataResponseItemType;
+        })
+    )
+  ).filter((item): item is SearchDataResponseItemType => item !== null);
 
   return {
     results,
@@ -663,47 +674,52 @@ export async function fullTextRecallFromMilvus(options: {
       })
   ]);
 
-  const results = recallResults.map((queryResults) => {
-    return queryResults
-      .map((item, index) => {
-        const collection = collectionMaps.get(String(item.collectionId));
-        if (!collection) {
-          console.log('Collection is not found', item);
-          return null;
-        }
+  const results = await Promise.all(
+    recallResults.map(async (queryResults) => {
+      const formattedResults = await Promise.all(
+        queryResults.map(async (item, index) => {
+          const collection = collectionMaps.get(String(item.collectionId));
+          if (!collection) {
+            console.log('Collection is not found', item);
+            return null;
+          }
 
-        const data = dataMap.get(String(item.id));
-        if (!data) {
-          console.log('Data is not found', item);
-          return null;
-        }
+          const data = dataMap.get(String(item.id));
+          if (!data) {
+            console.log('Data is not found', item);
+            return null;
+          }
 
-        const synonymMappings = extractChunkSynonyms(data, String(item.id));
+          const synonymMappings = extractChunkSynonyms(data, String(item.id));
 
-        return {
-          id: String(data._id),
-          datasetId: String(data.datasetId),
-          collectionId: String(data.collectionId),
-          updateTime: data.updateTime,
-          ...formatDatasetDataValue({
-            q: data.q,
-            a: data.a,
-            imageId: data.imageId,
-            imageDescMap: data.imageDescMap
-          }),
-          chunkIndex: data.chunkIndex,
-          metadata: data.metadata,
-          ...getCollectionSourceData(collection),
-          score: [{ type: SearchScoreTypeEnum.fullText, value: item.score || 0, index }],
-          synonymMappings: synonymMappings.length > 0 ? synonymMappings : undefined
-        } as SearchDataResponseItemType;
-      })
-      .filter((item): item is SearchDataResponseItemType => item !== null)
-      .map((item, index) => ({
-        ...item,
-        score: item.score.map((s) => ({ ...s, index }))
-      }));
-  });
+          return {
+            id: String(data._id),
+            datasetId: String(data.datasetId),
+            collectionId: String(data.collectionId),
+            updateTime: data.updateTime,
+            ...(await formatDatasetDataValue({
+              q: data.q,
+              a: data.a,
+              imageId: data.imageId,
+              imageDescMap: data.imageDescMap
+            })),
+            chunkIndex: data.chunkIndex,
+            metadata: data.metadata,
+            ...getCollectionSourceData(collection),
+            score: [{ type: SearchScoreTypeEnum.fullText, value: item.score || 0, index }],
+            synonymMappings: synonymMappings.length > 0 ? synonymMappings : undefined
+          } as SearchDataResponseItemType;
+        })
+      );
+
+      return formattedResults
+        .filter((item): item is SearchDataResponseItemType => item !== null)
+        .map((item, index) => ({
+          ...item,
+          score: item.score.map((s) => ({ ...s, index }))
+        }));
+    })
+  );
 
   return { results };
 }
@@ -804,43 +820,48 @@ export async function fullTextRecallFromMongo(options: {
       })
   ]);
 
-  const results = recallResults.map((queryResults) => {
-    return queryResults
-      .map((item, index) => {
-        const collection = collectionMaps.get(String(item.collectionId));
-        if (!collection) {
-          console.log('Collection is not found', item);
-          return null;
-        }
-        const data = dataMaps.get(String(item.dataId));
-        if (!data) {
-          console.log('Data is not found', item);
-          return null;
-        }
+  const results = await Promise.all(
+    recallResults.map(async (queryResults) => {
+      const formattedResults = await Promise.all(
+        queryResults.map(async (item, index) => {
+          const collection = collectionMaps.get(String(item.collectionId));
+          if (!collection) {
+            console.log('Collection is not found', item);
+            return null;
+          }
+          const data = dataMaps.get(String(item.dataId));
+          if (!data) {
+            console.log('Data is not found', item);
+            return null;
+          }
 
-        return {
-          id: String(data._id),
-          datasetId: String(data.datasetId),
-          collectionId: String(data.collectionId),
-          updateTime: data.updateTime,
-          ...formatDatasetDataValue({
-            q: data.q,
-            a: data.a,
-            imageId: data.imageId,
-            imageDescMap: data.imageDescMap
-          }),
-          chunkIndex: data.chunkIndex,
-          metadata: data.metadata,
-          ...getCollectionSourceData(collection),
-          score: [{ type: SearchScoreTypeEnum.fullText, value: item.score || 0, index }]
-        } as SearchDataResponseItemType;
-      })
-      .filter((item): item is SearchDataResponseItemType => item !== null)
-      .map((item, index) => ({
-        ...item,
-        score: item.score.map((s) => ({ ...s, index }))
-      }));
-  });
+          return {
+            id: String(data._id),
+            datasetId: String(data.datasetId),
+            collectionId: String(data.collectionId),
+            updateTime: data.updateTime,
+            ...(await formatDatasetDataValue({
+              q: data.q,
+              a: data.a,
+              imageId: data.imageId,
+              imageDescMap: data.imageDescMap
+            })),
+            chunkIndex: data.chunkIndex,
+            metadata: data.metadata,
+            ...getCollectionSourceData(collection),
+            score: [{ type: SearchScoreTypeEnum.fullText, value: item.score || 0, index }]
+          } as SearchDataResponseItemType;
+        })
+      );
+
+      return formattedResults
+        .filter((item): item is SearchDataResponseItemType => item !== null)
+        .map((item, index) => ({
+          ...item,
+          score: item.score.map((s) => ({ ...s, index }))
+        }));
+    })
+  );
 
   return { results };
 }
@@ -991,32 +1012,36 @@ export async function milvusHybridRecall(options: {
       })
   ]);
 
-  const results = recallResults.map((queryResults) => {
-    return queryResults
-      .map((item, index) => {
-        const collection = collectionMaps.get(String(item.collectionId));
-        const data = dataMap.get(String(item.id));
-        if (!collection || !data) return null;
+  const results = await Promise.all(
+    recallResults.map(async (queryResults) => {
+      const formattedResults = await Promise.all(
+        queryResults.map(async (item, index) => {
+          const collection = collectionMaps.get(String(item.collectionId));
+          const data = dataMap.get(String(item.id));
+          if (!collection || !data) return null;
 
-        return {
-          id: String(data._id),
-          datasetId: String(data.datasetId),
-          collectionId: String(data.collectionId),
-          updateTime: data.updateTime,
-          ...formatDatasetDataValue({
-            q: data.q,
-            a: data.a,
-            imageId: data.imageId,
-            imageDescMap: data.imageDescMap
-          }),
-          chunkIndex: data.chunkIndex,
-          metadata: data.metadata,
-          ...getCollectionSourceData(collection),
-          score: [{ type: SearchScoreTypeEnum.rrf, value: item.score || 0, index }]
-        } as SearchDataResponseItemType;
-      })
-      .filter((item): item is SearchDataResponseItemType => item !== null);
-  });
+          return {
+            id: String(data._id),
+            datasetId: String(data.datasetId),
+            collectionId: String(data.collectionId),
+            updateTime: data.updateTime,
+            ...(await formatDatasetDataValue({
+              q: data.q,
+              a: data.a,
+              imageId: data.imageId,
+              imageDescMap: data.imageDescMap
+            })),
+            chunkIndex: data.chunkIndex,
+            metadata: data.metadata,
+            ...getCollectionSourceData(collection),
+            score: [{ type: SearchScoreTypeEnum.rrf, value: item.score || 0, index }]
+          } as SearchDataResponseItemType;
+        })
+      );
+
+      return formattedResults.filter((item): item is SearchDataResponseItemType => item !== null);
+    })
+  );
 
   return { results, tokens };
 }

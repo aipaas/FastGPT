@@ -83,7 +83,7 @@ async function handler(req: ApiRequestProps<GetQuoteProps>): Promise<GetQuotesRe
   ).lean();
 
   // Get image preview url
-  let formatPreviewUrlList: DatasetCiteItemType[] = getFormatDatasetCiteList(list);
+  let formatPreviewUrlList: DatasetCiteItemType[] = await getFormatDatasetCiteList(list);
 
   // Get sql Quote DatasetIds
   const Items = chatItem.responseData?.filter(

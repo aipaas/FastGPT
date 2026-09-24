@@ -1,12 +1,13 @@
-import { replaceS3KeyToPreviewUrl } from '../../../core/dataset/utils';
+import { replaceS3KeyToShortPreviewUrl } from '../../../core/dataset/utils';
 import { addEndpointToImageUrl } from '../../../common/file/image/utils';
 import type {
   DatasetDataSchemaType,
   CreateDatasetDataPropsType
 } from '@fastgpt/global/core/dataset/type';
 import { addDays } from 'date-fns';
-import { isS3ObjectKey, jwtSignS3DownloadToken } from '../../../common/s3/utils';
+import { isS3ObjectKey } from '../../../common/s3/utils';
 import { S3Buckets } from '../../../common/s3/config/constants';
+import { createS3ShortDownloadUrl } from '../../../common/s3/shortDownloadLink';
 import { MongoDatasetData } from './schema';
 import { MongoDatasetDataText } from './dataTextSchema';
 import { jiebaSplit } from '../../../common/string/jieba/index';
@@ -17,7 +18,7 @@ import type { ClientSession } from '../../../common/mongo';
 import { addLog } from '../../../common/system/log';
 import { pushCollectionUpdateJob } from '../collection/mq';
 
-export const formatDatasetDataValue = ({
+export const formatDatasetDataValue = async ({
   q,
   a,
   imageId,
@@ -27,11 +28,11 @@ export const formatDatasetDataValue = ({
   a?: string;
   imageId?: string;
   imageDescMap?: Record<string, string>;
-}): {
+}): Promise<{
   q: string;
   a?: string;
   imagePreivewUrl?: string;
-} => {
+}> => {
   // Add image description to image markdown
   if (imageDescMap) {
     // Helper function to replace image markdown with description
@@ -62,13 +63,13 @@ export const formatDatasetDataValue = ({
 
   if (!imageId) {
     return {
-      q: replaceS3KeyToPreviewUrl(q, addDays(new Date(), 90)),
-      a: a ? replaceS3KeyToPreviewUrl(a, addDays(new Date(), 90)) : undefined
+      q: await replaceS3KeyToShortPreviewUrl(q, addDays(new Date(), 90)),
+      a: a ? await replaceS3KeyToShortPreviewUrl(a, addDays(new Date(), 90)) : undefined
     };
   }
 
   const imagePreivewUrl = isS3ObjectKey(imageId, 'dataset')
-    ? jwtSignS3DownloadToken({
+    ? await createS3ShortDownloadUrl({
         objectKey: imageId,
         bucketName: S3Buckets.private,
         expiredTime: addDays(new Date(), 90)
@@ -82,18 +83,20 @@ export const formatDatasetDataValue = ({
   };
 };
 
-export const getFormatDatasetCiteList = (list: DatasetDataSchemaType[]) => {
-  return list.map((item) => ({
-    _id: item._id,
-    ...formatDatasetDataValue({
-      q: item.q,
-      a: item.a,
-      imageId: item.imageId
-    }),
-    history: item.history,
-    updateTime: item.updateTime,
-    index: item.chunkIndex
-  }));
+export const getFormatDatasetCiteList = async (list: DatasetDataSchemaType[]) => {
+  return Promise.all(
+    list.map(async (item) => ({
+      _id: item._id,
+      ...(await formatDatasetDataValue({
+        q: item.q,
+        a: item.a,
+        imageId: item.imageId
+      })),
+      history: item.history,
+      updateTime: item.updateTime,
+      index: item.chunkIndex
+    }))
+  );
 };
 
 // ============================================================================

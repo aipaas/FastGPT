@@ -144,12 +144,12 @@ export const embeddingRecall = async ({
         const result: SearchDataResponseItemType = {
           id: String(data._id),
           updateTime: data.updateTime,
-          ...formatDatasetDataValue({
+          ...(await formatDatasetDataValue({
             q: data.q,
             a: data.a,
             imageId: data.imageId,
             imageDescMap: data.imageDescMap
-          }),
+          })),
           chunkIndex: data.chunkIndex,
           datasetId: String(data.datasetId),
           collectionId: String(data.collectionId),
