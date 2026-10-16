@@ -66,6 +66,8 @@ export default defineConfig({
       'projects/app/test/**/*.test.ts',
       'projects/marketplace/test/**/*.test.ts',
       'packages/service/test/**/*.test.ts'
-    ]
+    ],
+    // BullMQ watchdog 纯单测走独立配置（见 test/watchdog.vitest.config.mts），不依赖基础设施 mock
+    exclude: ['packages/service/test/common/bullmq/**/*.test.ts']
   }
 });
