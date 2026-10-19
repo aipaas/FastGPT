@@ -15,6 +15,31 @@ FastGPT Mock 工具 Server —— HTTP 工具 / MCP 工具 调用验证服务（
                      本地可用 curl -k 验证。
   --host/--port      绑定地址与端口（默认 0.0.0.0:19001）
 
+故障/边界注入能力（v1.2 起，均可多实例并跑）：
+  --mcp-transport streamable|sse|none   MCP 协议形态。sse = 仅 SSE（外部 /mcp 在 ASGI 层
+                                       映射到 /sse，供 FastGPT 的 SSE 回退命中）；
+                                       none = 两种协议都不提供（/mcp 返回 404）。
+  --mcp-catalog default|empty|five      启动工具目录形态（全量 / 空 / 恰好 5 个）。
+  --bearer-token/--basic-user/--basic-pass  覆盖 MCP 鉴权期望凭证（用于多实例切换凭据）。
+  --delay-ms N                          对 HTTP 工具端点与 MCP 工具调用注入固定时延。
+
+运行期管理端点（无需重启）：
+  GET  /admin/catalog                   当前目录 + 可注册工具全集
+  POST /admin/catalog                   {"set":[...]} / {"add":[...],"remove":[...]} / {"reset":true}
+  GET|POST /admin/behavior              读取/设置 {"delay_ms": N}（0~3600000）
+  GET  /log                             调用留痕（含 auth_headers：最近 MCP 请求的 Authorization）
+
+响应形态注入端点（HTTP 工具侧）：
+  /inj/echo                回显 method/query/headers
+  /inj/status/{code}       返回指定状态码
+  /inj/slow?delay_ms=N     延迟 N 毫秒后返回
+  /inj/drop                中断连接（不完整响应体）
+  /inj/redirect?to=&code=&hops=N   多跳 3xx 跳转
+  /inj/html                非 OpenAPI 的 HTML 站点
+  /inj/bad-json            Content-Type=json 但正文非法
+  /inj/openapi.json        仅含一个端点的合法 OpenAPI 文档站点
+  /inj/large?n=N           大响应体
+
 恒有端点（托管与观测，不随开关消失）：
   GET /health       就绪探测（mock_manager 据此判定启动成功）
   GET /log          最近调用留痕（仅平台后端回环读取，经 /api/mock-tools/{id}/log 代理）
@@ -38,6 +63,7 @@ FastGPT Mock 工具 Server —— HTTP 工具 / MCP 工具 调用验证服务（
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
 import threading
@@ -47,28 +73,59 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import (
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 
 from mock_tool_defs import (
-    TOOLS, MCP_TOOLS, run_tool, ToolInputError, tool_spec, build_http_openapi,
+    TOOLS, MCP_TOOLS, EXEC_TOOLS, run_tool, ToolInputError, tool_spec, build_http_openapi,
     HTTP_ONLY_ENDPOINTS, build_reflect_payload, check_auth, auth_kind,
     HTTP_BEARER_TOKEN, HTTP_BASIC_USER, HTTP_BASIC_PASS,
     mcp_py_annotation, mcp_field_extra,
 )
 
 _SERVICE = "FastGPT Mock 工具 Server"
-_VERSION = "1.1.0"
+_VERSION = "1.2.0"
 
 # MCP 鉴权要求快照：按实例 --mcp-auth 形态展开为 check_auth 需要的 required dict
 _MCP_AUTH_KINDS = {"none", "bearer", "basic"}
+_MCP_TRANSPORTS = {"streamable", "sse", "none"}
+_MCP_CATALOGS = {"default", "empty", "five"}
+
+# 本实例的 MCP 凭证覆盖（--bearer-token / --basic-user / --basic-pass）。
+# 未指定时回落到 mock_tool_defs 的 demo 凭证。仅作用于 MCP 端点鉴权，
+# HTTP 工具端点的凭证仍由 defs 中每个端点的 auth 声明固定（见 /config）。
+_CRED = {"bearer": None, "basic_user": None, "basic_pass": None}
+
+# 全局行为注入（运行期可经 POST /admin/behavior 修改）：对所有 HTTP 工具端点、
+# /inj/* 注入端点与 MCP 工具调用生效的固定时延（毫秒）。健康检查 / 管理端点不受影响。
+_BEHAVIOR: dict[str, Any] = {"delay_ms": 0}
+
+# 最近收到的 MCP 侧 Authorization 头（凭据传递留痕）。仅本机测试用途。
+_auth_ring: deque[dict] = deque(maxlen=200)
 
 
 def _mcp_auth_required(kind: str) -> dict | None:
     if kind == "bearer":
-        return {"type": "bearer", "token": HTTP_BEARER_TOKEN}
+        return {"type": "bearer", "token": _CRED["bearer"] or HTTP_BEARER_TOKEN}
     if kind == "basic":
-        return {"type": "basic", "username": HTTP_BASIC_USER, "password": HTTP_BASIC_PASS}
+        return {
+            "type": "basic",
+            "username": _CRED["basic_user"] or HTTP_BASIC_USER,
+            "password": _CRED["basic_pass"] or HTTP_BASIC_PASS,
+        }
     return None
+
+
+async def _maybe_delay() -> None:
+    """按全局注入时延等待（毫秒）。0 时不引入任何 await 开销。"""
+    delay = int(_BEHAVIOR.get("delay_ms") or 0)
+    if delay > 0:
+        await asyncio.sleep(delay / 1000.0)
 
 # ─── 留痕：进程内环形缓冲（最近 N 条）+ 路径计数 ─────────────────────────────
 _RING_MAX = 200
@@ -96,7 +153,10 @@ def _log_call(src: str, tool: str, params: dict, status: Any, resp_preview: str)
 def _log_snapshot() -> dict:
     with _ring_lock:
         entries = list(_ring)
-    return {"entries": entries, "counts": dict(_req_counter)}
+    with _ring_lock:
+        auth_entries = list(_auth_ring)
+    return {"entries": entries, "counts": dict(_req_counter),
+            "auth_headers": auth_entries, "behavior": dict(_BEHAVIOR)}
 
 
 # ─── HTTP 形态：按工具元数据循环挂 GET 路由 ──────────────────────────────────
@@ -109,6 +169,7 @@ def _register_http_routes(app: FastAPI) -> None:
         method = t.get("http_method", "GET")
 
         async def endpoint(request: Request, _name: str = name, _path: str = path):
+            await _maybe_delay()
             params = dict(request.query_params)
             try:
                 result = run_tool(_name, params)
@@ -130,6 +191,7 @@ def _register_http_routes(app: FastAPI) -> None:
         rm = spec["http_method"]
 
         async def ref_endpoint(request: Request, _spec=spec):
+            await _maybe_delay()
             query = dict(request.query_params)
             raw = (await request.body()).decode("utf-8", "replace")
             payload = build_reflect_payload(
@@ -184,6 +246,19 @@ def _make_mcp_handler(name: str):
             args_map = args.model_dump()
         elif isinstance(args, dict):
             args_map = args
+        # 时延注入：mock_sleep 按参数真实等待（异步，不阻塞事件循环）；
+        # 其余工具按全局 _BEHAVIOR.delay_ms 固定等待。
+        if name == "mock_sleep":
+            try:
+                seconds = float(args_map.get("seconds") or 0)
+            except (TypeError, ValueError):
+                _log_call("mcp", name, args_map, "error", "seconds 需为数字")
+                return json.dumps({"error": f"参数 seconds 需为数字，收到: {args_map.get('seconds')!r}"},
+                                  ensure_ascii=False)
+            await asyncio.sleep(max(0.0, seconds))
+            _log_call("mcp", name, args_map, "ok", f"slept {seconds}s")
+            return json.dumps({"slept_seconds": seconds}, ensure_ascii=False)
+        await _maybe_delay()
         try:
             result = run_tool(name, args_map)
         except ToolInputError as e:
@@ -237,7 +312,10 @@ def _build_mcp_tool_fn(tool: dict, handler) -> Any:
                 # AI 传 null 时解码为 None 且不算缺参（run_tool 对 nullable 放宽必填检查）
                 sig_parts.append(f"{pname}: {py_type} | None = Field(description={desc}{ex_ref})")
             else:
-                sig_parts.append(f"{pname}: {py_type} | None = Field(default=None, description={desc}{ex_ref})")
+                # 可选参数：优先使用元数据声明的 default（原样进 inputSchema），否则 None
+                default = p.get("default")
+                default_lit = "None" if default is None else json.dumps(default, ensure_ascii=False)
+                sig_parts.append(f"{pname}: {py_type} | None = Field(default={default_lit}, description={desc}{ex_ref})")
             dict_parts.append(f"{json.dumps(pname)}: {pname}")
         src = (
             "from pydantic import Field\n"
@@ -252,14 +330,54 @@ def _build_mcp_tool_fn(tool: dict, handler) -> Any:
     return fn
 
 
-def _build_fastmcp_sub(host: str) -> Any:
-    """构建 MCP Server 并返回 (可挂载子应用, 挂载前缀)。
+class _SsePathAlias:
+    """把外部路径别名重写到 SSE 子应用的真实路由（ASGI 层）。
 
-    兼容 mcp SDK 两个大版本：
-      - mcp 1.x：FastMCP 在 mcp.server.fastmcp
-      - mcp 2.x：FastMCP 改名 MCPServer，位于 mcp.server.mcpserver
-    （2.x 仍提供 name/instructions 构造、add_tool、streamable_http_app，胶水可直接复用。）
-    两个版本都装不上时抛出带安装指引的 RuntimeError。
+    mcp SDK 的 sse_app() 把 SSE 流固定在 /sse、消息回传固定在 /messages/；
+    而 FastGPT 的 SSE 回退是用「用户配置的同一个 URL」发起 GET（不追加 /sse）。
+    因此把 /mcp（用户在 FastGPT 里填的地址）在 ASGI 层映射到 /sse，
+    让 FastGPT 无需感知内部路由名。/messages/ 原样透传。
+    """
+
+    def __init__(self, app: Any, aliases: dict[str, str]):
+        self.app = app
+        self.aliases = aliases
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http":
+            path = scope.get("path", "")
+            for alias, real in self.aliases.items():
+                if path == alias or path.startswith(alias + "/"):
+                    scope = dict(scope)
+                    scope["path"] = real + path[len(alias):]
+                    scope["raw_path"] = scope["path"].encode("utf-8")
+                    break
+        await self.app(scope, receive, send)
+
+
+def _select_catalog(mode: str) -> list[dict]:
+    """启动目录形态：default=全量；empty=空清单；five=恰好 5 个工具。"""
+    if mode == "empty":
+        return []
+    if mode == "five":
+        return list(MCP_TOOLS[:5])
+    return list(MCP_TOOLS)
+
+
+def _select_catalog_names(mode: str) -> list[str]:
+    return [t["name"] for t in _select_catalog(mode)]
+
+
+def _build_fastmcp_sub(host: str, transport: str = "streamable",
+                       catalog: str = "default") -> Any:
+    """构建 MCP Server 并返回 (可挂载子应用, 挂载前缀, server, 已注册工具名)。
+
+    transport：
+      - streamable（默认）：Streamable HTTP，外网 /mcp
+      - sse：仅 SSE；外部 /mcp 在 ASGI 层映射到 /sse，供 FastGPT 走 SSE 回退
+      - none：不构建（由调用方跳过）
+    catalog：启动时注册的工具清单形态（default/empty/five），运行期可经
+      POST /admin/catalog 动态增删。
     """
     cls = None
     try:
@@ -300,11 +418,26 @@ def _build_fastmcp_sub(host: str) -> Any:
                      "element_types)回显，供核对 AI 是否按正确类型/数量/结构/枚举取值传参。",
     )
 
-    # 逐参数签名注册全量 MCP 目录（HTTP 标量 + MCP 入参演示工具）
+    # 逐参数签名注册启动目录（HTTP 标量 + MCP 入参演示工具）
     # （为什么不用 create_model 单参数式见 _build_mcp_tool_fn 说明）
-    for t in MCP_TOOLS:
+    registered: list[str] = []
+    for t in _select_catalog(catalog):
         fn = _build_mcp_tool_fn(t, _make_mcp_handler(t["name"]))
         _register_mcp_tool(server, fn, t["name"], t["description"])
+        registered.append(t["name"])
+
+    if transport == "sse":
+        sse_host = host or "0.0.0.0"
+        try:
+            sub = server.sse_app(host=sse_host)
+        except TypeError:
+            # 老版本 sse_app 不接受 host；非回环绑定场景下无 DNS 重绑定防护
+            sub = server.sse_app()
+        # 外部 /mcp → 子应用 /sse（FastGPT 的 SSE 回退不追加 /sse）
+        return _SsePathAlias(sub, {"/mcp": "/sse"}), "/", server, registered
+
+    if transport != "streamable":
+        raise RuntimeError(f"不支持的 MCP transport: {transport!r}（可选 streamable/sse/none）")
 
     # 取可挂载的 ASGI 子应用 + 应挂载的前缀（保证外网 /mcp 直接命中、无 307 重定向）。
     # 版本差异（已在 mcp 2.2.0 实测）：
@@ -356,7 +489,7 @@ def _build_fastmcp_sub(host: str) -> Any:
             "无法从当前 mcp SDK 生成 Streamable HTTP ASGI 应用：未找到可用 API "
             "(streamable_http_app/http_app)。请核对已安装的 mcp 版本并据此调整本处。"
         )
-    return sub, ("/" if is_v2 else "/mcp")
+    return sub, ("/" if is_v2 else "/mcp"), server, registered
 
 
 def _register_mcp_tool(server, fn, name: str, description: str) -> None:
@@ -375,6 +508,36 @@ def _register_mcp_tool(server, fn, name: str, description: str) -> None:
         deco(name=name, description=description)(fn)
     except TypeError:
         deco()(fn)
+
+
+def _mcp_add_tool_by_name(server: Any, name: str) -> None:
+    """运行期按名注册一个工具（目录来自 EXEC_TOOLS）。未知名抛 KeyError。"""
+    spec = next((t for t in EXEC_TOOLS if t["name"] == name), None)
+    if spec is None:
+        raise KeyError(name)
+    fn = _build_mcp_tool_fn(spec, _make_mcp_handler(name))
+    _register_mcp_tool(server, fn, name, spec["description"])
+
+
+def _mcp_remove_tool_by_name(server: Any, name: str) -> None:
+    """运行期按名注销工具：优先 remove_tool，其次 tool manager，均不中则报错。"""
+    remove = getattr(server, "remove_tool", None)
+    if remove is not None:
+        remove(name)
+        return
+    tm = getattr(server, "_tool_manager", None)
+    if tm is not None:
+        for meth in ("remove_tool", "_remove_tool"):
+            fn = getattr(tm, meth, None)
+            if fn is not None:
+                fn(name)
+                return
+        tools = getattr(tm, "_tools", None)
+        if isinstance(tools, dict):
+            tools.pop(name, None)
+            return
+    raise RuntimeError(
+        f"当前 mcp SDK 的 server 没有可用的工具注销 API，无法移除 {name}")
 
 
 def _extract_lifespan(sub: Any):
@@ -398,18 +561,41 @@ def _certs_dir() -> str:
 
 
 def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
-               mcp_auth: str = "none", enable_https: bool = False) -> FastAPI:
+               mcp_auth: str = "none", enable_https: bool = False,
+               mcp_transport: str = "streamable", mcp_catalog: str = "default",
+               bearer_token: str | None = None, basic_user: str | None = None,
+               basic_pass: str | None = None, delay_ms: int = 0) -> FastAPI:
     if mcp_auth not in _MCP_AUTH_KINDS:
         raise RuntimeError(f"--mcp-auth 非法值 {mcp_auth!r}（可选 none/bearer/basic）")
+    if mcp_transport not in _MCP_TRANSPORTS:
+        raise RuntimeError(f"--mcp-transport 非法值 {mcp_transport!r}（可选 streamable/sse/none）")
+    if mcp_catalog not in _MCP_CATALOGS:
+        raise RuntimeError(f"--mcp-catalog 非法值 {mcp_catalog!r}（可选 default/empty/five）")
+    if delay_ms < 0:
+        raise RuntimeError(f"--delay-ms 不能为负，收到 {delay_ms}")
+
+    # 本实例的凭证覆盖与全局时延（进程内单实例，main 只创建一个 app）
+    _CRED["bearer"] = bearer_token
+    _CRED["basic_user"] = basic_user
+    _CRED["basic_pass"] = basic_pass
+    _BEHAVIOR["delay_ms"] = int(delay_ms or 0)
+
     # 先构建 mcp 子应用（可能在未装 SDK 时抛错 → 启动即失败，日志可见）
     mcp_sub = None
     mcp_mount = None  # 子应用挂载前缀（2.x='/'、1.x='/mcp'，见 _build_fastmcp_sub）
     mcp_lifespan = None
-    if enable_mcp:
+    mcp_server = None
+    mcp_registered: set[str] = set()
+    if enable_mcp and mcp_transport != "none":
         # 传入绑定 host：mcp 2.x 默认 host='127.0.0.1' 会触发 DNS 重绑定防护，
         # 拒绝外部 Host（421 Invalid Host header）→ FastGPT "解析 MCP 地址失败"。
-        mcp_sub, mcp_mount = _build_fastmcp_sub(host)
+        mcp_sub, mcp_mount, mcp_server, initial = _build_fastmcp_sub(
+            host, transport=mcp_transport, catalog=mcp_catalog)
+        mcp_registered = set(initial)
         mcp_lifespan = _extract_lifespan(mcp_sub)
+    elif enable_mcp and mcp_transport == "none":
+        # 显式声明两种协议都不提供：不挂载任何 MCP 子应用，外层 /mcp 自然 404。
+        mcp_sub = None
     if enable_https:
         cert = os.path.join(_certs_dir(), "cert.pem")
         key = os.path.join(_certs_dir(), "key.pem")
@@ -446,15 +632,26 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
         _req_counter[path] = _req_counter.get(path, 0) + 1
         # MCP 实例级鉴权：非 none 时，/mcp 下所有请求（initialize/SSE 订阅/消息回传等
         # 1.x '/mcp...' 或 2.x 子应用根挂载下的 '/mcp...' 全路径）都要求 Authorization 头正确。
-        # 统一在宿主中间件校验，覆盖两种挂载结构，免去对子应用内部的侵入。
-        if mcp_auth_required and (path == "/mcp" or path.startswith("/mcp")):
-            verdict = check_auth(mcp_auth_required, request.headers.get("authorization", ""))
-            if not verdict["ok"]:
-                msg = f"MCP 鉴权失败({verdict['required']})：{verdict['reason']}"
-                print(f"{request.method} {path} 401 MCP-AUTH - {verdict['reason']}", flush=True)
-                _log_call("mcp", "(auth)", {"auth": mcp_auth, "reason": verdict["reason"]},
-                          "401", msg)
-                return JSONResponse({"detail": msg}, status_code=401)
+        # SSE 形态下客户端还会访问 /sse 与 /messages/，一并纳入校验。
+        is_mcp_path = (path == "/mcp" or path.startswith(("/mcp", "/sse", "/messages")))
+        if is_mcp_path:
+            auth_header = request.headers.get("authorization", "")
+            with _ring_lock:
+                _auth_ring.append({
+                    "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "method": request.method,
+                    "path": path,
+                    "authorization": auth_header,
+                    "mcp_auth_required": mcp_auth,
+                })
+            if mcp_auth_required:
+                verdict = check_auth(mcp_auth_required, auth_header)
+                if not verdict["ok"]:
+                    msg = f"MCP 鉴权失败({verdict['required']})：{verdict['reason']}"
+                    print(f"{request.method} {path} 401 MCP-AUTH - {verdict['reason']}", flush=True)
+                    _log_call("mcp", "(auth)", {"auth": mcp_auth, "reason": verdict["reason"]},
+                              "401", msg)
+                    return JSONResponse({"detail": msg}, status_code=401)
         start = time.monotonic()
         try:
             response = await call_next(request)
@@ -468,8 +665,9 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
     @app.get("/health")
     async def health():
         return {"status": "ok", "service": _SERVICE, "scheme": scheme,
-                "mcp": enable_mcp, "http": enable_http,
-                "mcp_auth": mcp_auth}
+                "mcp": bool(mcp_sub is not None), "http": enable_http,
+                "mcp_auth": mcp_auth, "mcp_transport": mcp_transport,
+                "mcp_catalog": mcp_catalog, "delay_ms": _BEHAVIOR["delay_ms"]}
 
     @app.get("/config")
     async def config():
@@ -481,8 +679,14 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
             "enable_mcp": enable_mcp,
             "enable_http": enable_http,
             "mcp_auth": mcp_auth,
-            "mcp_demo_bearer_token": HTTP_BEARER_TOKEN if mcp_auth == "bearer" else None,
-            "mcp_demo_basic_username": (HTTP_BASIC_USER if mcp_auth == "basic" else None),
+            "mcp_transport": mcp_transport,
+            "mcp_catalog": mcp_catalog,
+            "mcp_mounted": mcp_sub is not None,
+            "mcp_catalog_current": sorted(mcp_registered),
+            "behavior": dict(_BEHAVIOR),
+            "mcp_demo_bearer_token": (_CRED["bearer"] or HTTP_BEARER_TOKEN) if mcp_auth == "bearer" else None,
+            "mcp_demo_basic_username": (_CRED["basic_user"] or HTTP_BASIC_USER) if mcp_auth == "basic" else None,
+            "mcp_demo_basic_password": (_CRED["basic_pass"] or HTTP_BASIC_PASS) if mcp_auth == "basic" else None,
             "tools": [{k: t[k] for k in ("name", "description", "http_path", "http_method", "params")} for t in TOOLS],
             "mcp_tools": [
                 {"name": t["name"], "description": t["description"],
@@ -500,6 +704,194 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
     @app.get("/log")
     async def log():
         return _log_snapshot()
+
+    # ── 管理端点：运行期调整 MCP 工具目录 / 全局时延（观测与故障构造用）──────────
+    @app.get("/admin/catalog")
+    async def admin_catalog_get():
+        return {
+            "enabled": mcp_sub is not None,
+            "transport": mcp_transport,
+            "catalog_mode": mcp_catalog,
+            "tools": sorted(mcp_registered),
+            "available": [t["name"] for t in EXEC_TOOLS],
+        }
+
+    @app.post("/admin/catalog")
+    async def admin_catalog_set(request: Request):
+        if mcp_server is None:
+            return JSONResponse({"error": "本实例未启用 MCP，无法调整目录"}, status_code=409)
+        try:
+            body = await request.json()
+        except Exception as exc:
+            return JSONResponse({"error": f"请求体不是合法 JSON：{exc}"}, status_code=400)
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "请求体须为 JSON 对象"}, status_code=400)
+
+        initial = set(_select_catalog_names(mcp_catalog))
+        if body.get("reset"):
+            desired = set(initial)
+        elif "set" in body:
+            if not isinstance(body["set"], list):
+                return JSONResponse({"error": "set 须为工具名数组"}, status_code=400)
+            desired = set(body["set"])
+        else:
+            add = body.get("add") or []
+            remove = body.get("remove") or []
+            if not isinstance(add, list) or not isinstance(remove, list):
+                return JSONResponse({"error": "add/remove 须为工具名数组"}, status_code=400)
+            desired = (set(mcp_registered) | set(add)) - set(remove)
+
+        available = {t["name"] for t in EXEC_TOOLS}
+        unknown = sorted(desired - available)
+        if unknown:
+            return JSONResponse(
+                {"error": "存在未知工具名", "unknown": unknown, "available": sorted(available)},
+                status_code=400,
+            )
+
+        added: list[str] = []
+        removed: list[str] = []
+        for name in sorted(set(mcp_registered) - desired):
+            _mcp_remove_tool_by_name(mcp_server, name)
+            mcp_registered.discard(name)
+            removed.append(name)
+        for name in sorted(desired - set(mcp_registered)):
+            _mcp_add_tool_by_name(mcp_server, name)
+            mcp_registered.add(name)
+            added.append(name)
+        print(f"[ADMIN] catalog set -> {len(mcp_registered)} tools "
+              f"(added={added}, removed={removed})", flush=True)
+        return {"tools": sorted(mcp_registered), "added": added, "removed": removed}
+
+    @app.get("/admin/behavior")
+    async def admin_behavior_get():
+        return dict(_BEHAVIOR)
+
+    @app.post("/admin/behavior")
+    async def admin_behavior_set(request: Request):
+        try:
+            body = await request.json()
+        except Exception as exc:
+            return JSONResponse({"error": f"请求体不是合法 JSON：{exc}"}, status_code=400)
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "请求体须为 JSON 对象"}, status_code=400)
+        if body.get("reset"):
+            _BEHAVIOR["delay_ms"] = 0
+        if "delay_ms" in body:
+            try:
+                delay = int(body["delay_ms"])
+            except (TypeError, ValueError):
+                return JSONResponse({"error": "delay_ms 须为整数"}, status_code=400)
+            if delay < 0 or delay > 3_600_000:
+                return JSONResponse({"error": "delay_ms 取值范围 0~3600000"}, status_code=400)
+            _BEHAVIOR["delay_ms"] = delay
+        return dict(_BEHAVIOR)
+
+    # ── 故障 / 响应形态注入端点（HTTP 工具侧）───────────────────────────────────
+    def _register_injection_routes() -> None:
+
+        @app.get("/inj/echo")
+        async def inj_echo(request: Request):
+            await _maybe_delay()
+            payload = {
+                "ok": True,
+                "path": request.url.path,
+                "query": dict(request.query_params),
+                "headers": {k: v for k, v in request.headers.items()},
+            }
+            _log_call("inj", "echo", dict(request.query_params), 200,
+                      json.dumps(payload, ensure_ascii=False)[:300])
+            return JSONResponse(payload)
+
+        @app.api_route("/inj/status/{code}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+        async def inj_status(code: int, request: Request):
+            if code < 200 or code > 599:
+                return JSONResponse({"error": f"状态码超出范围: {code}"}, status_code=400)
+            await _maybe_delay()
+            body = {"injected_status": code, "method": request.method, "path": request.url.path}
+            _log_call("inj", "status", {"code": code}, code, json.dumps(body))
+            if code in (204, 304):
+                return Response(status_code=code)
+            return JSONResponse(body, status_code=code)
+
+        @app.get("/inj/slow")
+        async def inj_slow(request: Request, delay_ms: int = 30000):
+            if delay_ms < 0 or delay_ms > 3_600_000:
+                return JSONResponse({"error": "delay_ms 取值范围 0~3600000"}, status_code=400)
+            await asyncio.sleep(delay_ms / 1000.0)
+            payload = {"ok": True, "delayed_ms": delay_ms, "path": request.url.path}
+            _log_call("inj", "slow", {"delay_ms": delay_ms}, 200, json.dumps(payload))
+            return JSONResponse(payload)
+
+        @app.get("/inj/drop")
+        async def inj_drop():
+            """未完成响应即中断连接：声明 1024 字节 Content-Length 只发送前缀即关闭，
+            客户端应观察到连接中断 / 不完整响应体（curl 报 transfer closed）。"""
+            _log_call("inj", "drop", {}, "connection-dropped", "")
+            return Response(
+                content=b'{"partial": true',
+                status_code=200,
+                media_type="application/json",
+                headers={"Content-Length": "1024", "Connection": "close"},
+            )
+
+        @app.get("/inj/redirect")
+        async def inj_redirect(to: str = "/inj/echo", code: int = 302, hops: int = 1):
+            if code not in (301, 302, 303, 307, 308):
+                return JSONResponse({"error": f"不支持的跳转状态码: {code}"}, status_code=400)
+            if hops < 0 or hops > 10:
+                return JSONResponse({"error": "hops 取值范围 0~10"}, status_code=400)
+            if hops > 1:
+                target = f"/inj/redirect?to={to}&code={code}&hops={hops - 1}"
+            else:
+                target = to
+            _log_call("inj", "redirect", {"to": target, "code": code, "hops": hops}, code, "")
+            return RedirectResponse(target, status_code=code)
+
+        @app.get("/inj/html")
+        async def inj_html():
+            _log_call("inj", "html", {}, 200, "")
+            return HTMLResponse("<!doctype html><html><body><h1>不是 OpenAPI 文档</h1></body></html>")
+
+        @app.get("/inj/bad-json")
+        async def inj_bad_json():
+            """Content-Type 声明为 JSON 但正文非法，用于构造「文档解析失败」。"""
+            _log_call("inj", "bad-json", {}, 200, "")
+            return PlainTextResponse('{"openapi": "3.0.1", ', media_type="application/json")
+
+        @app.get("/inj/openapi.json")
+        async def inj_openapi(request: Request):
+            """仅含一个端点的合法 OpenAPI 文档站点，用于「文档站点导入」路径。"""
+            base = f"{scheme}://{request.headers.get('host') or f'{host}:{port}'}"
+            doc = {
+                "openapi": "3.0.1",
+                "info": {"title": "Mock 注入 OpenAPI", "version": "1.0.0"},
+                "servers": [{"url": base}],
+                "paths": {
+                    "/inj/echo": {
+                        "get": {
+                            "operationId": "inj_echo",
+                            "summary": "注入回显",
+                            "responses": {"200": {
+                                "description": "ok",
+                                "content": {"application/json": {"schema": {"type": "object"}}},
+                            }},
+                        }
+                    }
+                },
+            }
+            _log_call("inj", "openapi", {}, 200, "")
+            return JSONResponse(doc)
+
+        @app.get("/inj/large")
+        async def inj_large(n: int = 1000):
+            n = max(0, min(n, 100_000))
+            payload = {"count": n, "items": [{"index": i, "value": f"v{i}"} for i in range(n)]}
+            _log_call("inj", "large", {"n": n}, 200, f"count={n}")
+            return JSONResponse(payload)
+
+    if enable_http:
+        _register_injection_routes()
 
     if enable_http:
         _register_http_routes(app)
@@ -529,6 +921,18 @@ def main() -> None:
                         help="本实例 MCP 端点鉴权形态：none/bearer/basic（demo 凭证固定见 mock_tool_defs）")
     parser.add_argument("--enable-https", type=int, default=0,
                         help="0/1 是否以 HTTPS 服务（自签证书读自本文件同目录 certs/，缺失报错退出）")
+    parser.add_argument("--mcp-transport", default="streamable", choices=sorted(_MCP_TRANSPORTS),
+                        help="MCP 协议形态：streamable（默认）/ sse（仅 SSE，供 FastGPT 回退）/ none（两种都不提供）")
+    parser.add_argument("--mcp-catalog", default="default", choices=sorted(_MCP_CATALOGS),
+                        help="启动时 MCP 工具目录形态：default(全量) / empty(空清单) / five(恰好 5 个)")
+    parser.add_argument("--bearer-token", default=None,
+                        help="覆盖 MCP bearer 鉴权的期望 token（默认用 mock_tool_defs 的 demo 值）")
+    parser.add_argument("--basic-user", default=None,
+                        help="覆盖 MCP basic 鉴权的期望用户名（默认用 demo 值）")
+    parser.add_argument("--basic-pass", default=None,
+                        help="覆盖 MCP basic 鉴权的期望密码（默认用 demo 值）")
+    parser.add_argument("--delay-ms", type=int, default=0,
+                        help="对 HTTP 工具端点与 MCP 工具调用注入固定时延（毫秒，默认 0）")
     args = parser.parse_args()
 
     enable_mcp = bool(args.enable_mcp)
@@ -538,10 +942,17 @@ def main() -> None:
         raise SystemExit(1)
 
     print(f"正在构建 {_SERVICE} v{_VERSION} @ {'https' if args.enable_https else 'http'}://{args.host}:{args.port} "
-          f"(mcp={enable_mcp}, mcp_auth={args.mcp_auth}, http={enable_http})", flush=True)
+          f"(mcp={enable_mcp}, transport={args.mcp_transport}, catalog={args.mcp_catalog}, "
+          f"mcp_auth={args.mcp_auth}, http={enable_http}, delay_ms={args.delay_ms})", flush=True)
     try:
         app = create_app(args.host, args.port, enable_mcp, enable_http,
-                         mcp_auth=args.mcp_auth, enable_https=bool(args.enable_https))
+                         mcp_auth=args.mcp_auth, enable_https=bool(args.enable_https),
+                         mcp_transport=args.mcp_transport,
+                         mcp_catalog=args.mcp_catalog,
+                         bearer_token=args.bearer_token,
+                         basic_user=args.basic_user,
+                         basic_pass=args.basic_pass,
+                         delay_ms=args.delay_ms)
     except RuntimeError as e:
         print(f"\n启动失败：{e}\n", flush=True)
         raise SystemExit(1)

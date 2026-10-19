@@ -80,6 +80,21 @@ def _echo_nullable(params: dict) -> dict:
     }
 
 
+def _sleep(params: dict) -> dict:
+    """模拟耗时工具：只回报请求的时长，真实等待由 mock_tool_server 的 async 层完成。
+
+    不在本函数里 time.sleep：MCP handler 运行在事件循环线程，同步 sleep 会阻塞
+    整个进程（并发健康探测 / 日志读取都会卡住）。服务端对 mock_sleep 单独 await。
+    """
+    try:
+        seconds = float(params.get("seconds", 0))
+    except (TypeError, ValueError):
+        raise ToolInputError(f"参数 seconds 需为数字，收到: {params.get('seconds')!r}")
+    if seconds < 0:
+        raise ToolInputError(f"参数 seconds 不能为负，收到: {seconds}")
+    return {"slept_seconds": seconds}
+
+
 def _echo_array(params: dict) -> dict:
     """数组回显：对第一个数组参数附加 array_len 与 element_types(元素解码类型)。"""
     r = _echo_typed(params)
@@ -155,6 +170,21 @@ TOOLS: list[dict] = [
 #   带元素类型数组：     echo_array_int(array<integer>) / echo_array_str(array<string>) /
 #                       echo_array_obj(array<object>)
 #   结构化嵌套对象：     echo_obj_struct(object 固定字段 + 类型 + 嵌套对象/数组)
+# 声明长度边界：工具描述恰好 2000 / 2001 个字符（含中文），用于核对 FastGPT
+# 解析 MCP 清单时是否对 tool.description 做长度截断/拒绝。填充用可读中文，便于人工核对。
+def _desc_of_length(length: int) -> str:
+    base = "描述长度边界工具：本条工具描述被精确构造为指定字符数，用于核对 FastGPT 解析 MCP 清单时对工具描述长度的处理口径。"
+    if len(base) >= length:
+        return base[:length]
+    fill = "长度填充文本用于对齐字符数。"
+    while len(base) < length:
+        base += fill
+    return base[:length]
+
+
+MCP_DESC_2000 = _desc_of_length(2000)
+MCP_DESC_2001 = _desc_of_length(2001)
+
 MCP_ONLY_TOOLS: list[dict] = [
     {
         "name": "echo_string",
@@ -285,6 +315,60 @@ MCP_ONLY_TOOLS: list[dict] = [
              "description": "结构化对象，如 {\"user_id\": 7, \"name\": \"alice\", \"tags\": [\"a\"], \"active\": true, \"contact\": {\"city\": \"SZ\", \"zip\": \"518000\"}}"},
         ],
     },
+    # ── 时长注入：MCP 超时预算（300 秒）边界验证 ──────────────────────────────
+    {
+        "name": "mock_sleep",
+        "description": "时延注入工具：按 seconds 指定的秒数真实等待后再返回，用于验证 FastGPT 调用 MCP 工具的超时预算（如 299/300/301 秒边界）。服务端以异步方式等待，不阻塞其它请求。",
+        "params": [
+            {"name": "seconds", "type": "number", "required": True,
+             "description": "等待秒数，如 299 / 300 / 301；服务端按该值真实等待"},
+        ],
+    },
+    # ── 声明形态注入：oneOf / allOf / 默认值与必填 / 描述长度 ──────────────────
+    {
+        "name": "echo_oneof",
+        "description": "入参因子·JSON Schema oneOf：choice 须匹配 oneOf 两个分支之一（opt-数字 或 alt-小写字母）。回显收到值，用于核对 FastGPT 解析 oneOf 声明后的展示与传参。",
+        "params": [
+            {"name": "choice", "type": "string", "required": True,
+             "oneOf": [
+                 {"type": "string", "pattern": "^opt-[0-9]+$", "description": "opt- 前缀 + 数字"},
+                 {"type": "string", "pattern": "^alt-[a-z]+$", "description": "alt- 前缀 + 小写字母"},
+             ],
+             "description": "oneOf 约束取值：opt-<数字> 或 alt-<小写字母>"},
+        ],
+    },
+    {
+        "name": "echo_allof",
+        "description": "入参因子·JSON Schema allOf：payload 须同时满足两段对象约束（id:integer 必填 且 name:string 必填）。回显收到对象，用于核对 FastGPT 解析 allOf 声明的口径。",
+        "params": [
+            {"name": "payload", "type": "object", "required": True,
+             "allOf": [
+                 {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
+                 {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
+             ],
+             "description": "同时满足两段约束的对象，如 {\"id\": 1, \"name\": \"alice\"}"},
+        ],
+    },
+    {
+        "name": "echo_required_default",
+        "description": "入参因子·必填+默认值：must 为必填参数，opt 为可选参数且声明默认值 auto-default。回显实际收到的参数与是否使用默认值，用于核对 FastGPT 对 required/default 的解析与传参。",
+        "params": [
+            {"name": "must", "type": "string", "required": True,
+             "description": "必填参数，任意字符串"},
+            {"name": "opt", "type": "string", "required": False, "default": "auto-default",
+             "description": "可选参数，未传时按声明的默认值 auto-default 生效"},
+        ],
+    },
+    {
+        "name": "echo_desc_2000",
+        "description": MCP_DESC_2000,
+        "params": [],
+    },
+    {
+        "name": "echo_desc_2001",
+        "description": MCP_DESC_2001,
+        "params": [],
+    },
 ]
 
 # /mcp 注册使用的 MCP 目录：HTTP/MCP 共有的 0 参 get_server_time + 上述独立因子目录。
@@ -314,6 +398,13 @@ _HANDLERS: dict[str, Callable[[dict], dict]] = {
     "echo_array_str": _echo_array,
     "echo_array_obj": _echo_array,
     "echo_obj_struct": _echo_typed,
+    # 时延 / 声明形态
+    "mock_sleep": _sleep,
+    "echo_oneof": _echo_typed,
+    "echo_allof": _echo_typed,
+    "echo_required_default": _echo_typed,
+    "echo_desc_2000": _echo_typed,
+    "echo_desc_2001": _echo_typed,
 }
 
 
@@ -575,11 +666,21 @@ def mcp_py_annotation(p: dict) -> str:
 
 
 def mcp_field_extra(p: dict) -> dict | None:
-    """把 enum / 对象结构(properties/required) 转成 Field(json_schema_extra=...) 内容；无则 None。"""
+    """把声明形态转成 Field(json_schema_extra=...) 内容；无则 None。
+
+    覆盖：enum、对象结构(properties/required)、组合声明(oneOf/allOf/anyOf)、
+    以及 format/pattern/minItems/maxItems/minimum/maximum 等直接透传的约束。
+    这些键会原样进入 MCP inputSchema 的属性级 schema，供 FastGPT 解析。
+    """
     extra: dict = {}
     enum = p.get("enum")
     if enum is not None:
         extra["enum"] = enum
+    # 组合声明与常见约束：原样透传（值已是 JSON Schema 片段）
+    for key in ("oneOf", "allOf", "anyOf", "format", "pattern",
+                "minItems", "maxItems", "minimum", "maximum", "minLength", "maxLength"):
+        if p.get(key) is not None:
+            extra[key] = p[key]
     props = p.get("properties")
     if props:
         clean: dict = {}
