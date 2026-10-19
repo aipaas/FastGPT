@@ -37,7 +37,9 @@ FastGPT Mock 工具 Server —— HTTP 工具 / MCP 工具 调用验证服务（
   /inj/redirect?to=&code=&hops=N   多跳 3xx 跳转
   /inj/html                非 OpenAPI 的 HTML 站点
   /inj/bad-json            Content-Type=json 但正文非法
-  /inj/openapi.json        仅含一个端点的合法 OpenAPI 文档站点
+  /inj/openapi.json        仅含一个端点的合法 OpenAPI 3.0 文档站点
+  /inj/swagger2.json       同一端点的 Swagger 2.0 文档（host/basePath/schemes 写法）
+  /inj/gpts.json           同一端点的 GPTs Action 形态文档（OpenAPI 3.1.0）
   /inj/large?n=N           大响应体
 
 恒有端点（托管与观测，不随开关消失）：
@@ -224,6 +226,34 @@ def _register_http_routes(app: FastAPI) -> None:
 
         app.add_api_route(rp, ref_endpoint, methods=[rm], include_in_schema=False)
         _req_counter[rp] = _req_counter.get(rp, 0)
+
+    # 3) 方法/报文回显：同一路径接受五种方法，回显「实际收到的方法」与完整报文。
+    #    用于核对 FastGPT 所选方法与出站报文是否一致（含 GET/DELETE 是否携带请求体）。
+    #    不进 OpenAPI：批量导入的工具清单口径保持不变。
+    async def method_echo(request: Request):
+        await _maybe_delay()
+        raw = (await request.body()).decode("utf-8", "replace")
+        payload = build_reflect_payload(
+            method=request.method,
+            path=request.url.path,
+            query=dict(request.query_params),
+            headers={k: v for k, v in request.headers.items()},
+            content_type=request.headers.get("content-type", ""),
+            raw_text=raw,
+        )
+        _log_call(
+            "http", "method_echo",
+            {"method": request.method, "body_kind": payload["body_kind"],
+             "body_preview": payload["raw_body"][:300]},
+            200, json.dumps(payload, ensure_ascii=False)[:500],
+        )
+        return JSONResponse(payload)
+
+    app.add_api_route(
+        "/http/method_echo", method_echo,
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False,
+    )
+    _req_counter["/http/method_echo"] = 0
 
 
 # ─── MCP 形态：官方 mcp SDK（仅在 --enable-mcp 时 import）───────────────────
@@ -860,8 +890,15 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
             return PlainTextResponse('{"openapi": "3.0.1", ', media_type="application/json")
 
         @app.get("/inj/openapi.json")
-        async def inj_openapi(request: Request):
-            """仅含一个端点的合法 OpenAPI 文档站点，用于「文档站点导入」路径。"""
+        async def inj_openapi(request: Request, delay_ms: int = 0):
+            """仅含一个端点的合法 OpenAPI 文档站点，用于「文档站点导入」路径。
+
+            `?delay_ms=N` 先延迟 N 毫秒再返回，用于构造 Schema 拉取耗时的超时边界。
+            """
+            if delay_ms < 0 or delay_ms > 3_600_000:
+                return JSONResponse({"error": "delay_ms 取值范围 0~3600000"}, status_code=400)
+            if delay_ms:
+                await asyncio.sleep(delay_ms / 1000.0)
             base = f"{scheme}://{request.headers.get('host') or f'{host}:{port}'}"
             doc = {
                 "openapi": "3.0.1",
@@ -872,6 +909,14 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
                         "get": {
                             "operationId": "inj_echo",
                             "summary": "注入回显",
+                            "parameters": [
+                                {
+                                    "name": "q",
+                                    "in": "query",
+                                    "required": False,
+                                    "schema": {"type": "string"},
+                                }
+                            ],
                             "responses": {"200": {
                                 "description": "ok",
                                 "content": {"application/json": {"schema": {"type": "object"}}},
@@ -881,6 +926,92 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
                 },
             }
             _log_call("inj", "openapi", {}, 200, "")
+            return JSONResponse(doc)
+
+        @app.get("/inj/swagger2.json")
+        async def inj_swagger2(request: Request):
+            """与 /inj/openapi.json 描述同一端点的 Swagger 2.0 文档。
+
+            采用 swagger 2.0 的 host/basePath/schemes 写法（而非 servers），
+            端点与入参和 OpenAPI 3.0 文档保持一致，用于核对三种格式的解析结果是否一致。
+            """
+            host_header = request.headers.get("host") or f"{host}:{port}"
+            doc = {
+                "swagger": "2.0",
+                "info": {"title": "Mock Swagger2", "version": "1.0.0"},
+                "host": host_header,
+                "basePath": "/",
+                "schemes": [scheme],
+                "paths": {
+                    "/inj/echo": {
+                        "get": {
+                            "operationId": "inj_echo",
+                            "summary": "注入回显",
+                            "parameters": [
+                                {
+                                    "name": "q",
+                                    "in": "query",
+                                    "required": False,
+                                    "type": "string",
+                                }
+                            ],
+                            "responses": {
+                                "200": {
+                                    "description": "ok",
+                                    "schema": {"type": "object"},
+                                }
+                            },
+                        }
+                    }
+                },
+            }
+            _log_call("inj", "swagger2", {}, 200, "")
+            return JSONResponse(doc)
+
+        @app.get("/inj/gpts.json")
+        async def inj_gpts(request: Request):
+            """与 /inj/openapi.json 描述同一端点的 GPTs Action 形态文档（OpenAPI 3.1.0）。
+
+            GPTs Action 导入的 Schema 即 OpenAPI 3.x 文档，这里仅把版本声明为 3.1.0，
+            端点与入参保持与另外两种格式一致。
+            """
+            base = f"{scheme}://{request.headers.get('host') or f'{host}:{port}'}"
+            doc = {
+                "openapi": "3.1.0",
+                "info": {
+                    "title": "Mock GPTs Action",
+                    "description": "GPTs action schema",
+                    "version": "1.0.0",
+                },
+                "servers": [{"url": base}],
+                "paths": {
+                    "/inj/echo": {
+                        "get": {
+                            "operationId": "inj_echo",
+                            "summary": "注入回显",
+                            "parameters": [
+                                {
+                                    "name": "q",
+                                    "in": "query",
+                                    "required": False,
+                                    "schema": {"type": "string"},
+                                }
+                            ],
+                            "responses": {
+                                "200": {
+                                    "description": "ok",
+                                    "content": {
+                                        "application/json": {
+                                            "schema": {"type": "object"}
+                                        }
+                                    },
+                                }
+                            },
+                        }
+                    }
+                },
+            }
+            _log_call("inj", "gpts", {}, 200, "")
             return JSONResponse(doc)
 
         @app.get("/inj/large")

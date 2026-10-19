@@ -324,7 +324,7 @@ MCP_ONLY_TOOLS: list[dict] = [
              "description": "等待秒数，如 299 / 300 / 301；服务端按该值真实等待"},
         ],
     },
-    # ── 声明形态注入：oneOf / allOf / 默认值与必填 / 描述长度 ──────────────────
+    # ── 声明形态注入：oneOf / anyOf / allOf / 默认值与必填 / 描述长度 ──────────
     {
         "name": "echo_oneof",
         "description": "入参因子·JSON Schema oneOf：choice 须匹配 oneOf 两个分支之一（opt-数字 或 alt-小写字母）。回显收到值，用于核对 FastGPT 解析 oneOf 声明后的展示与传参。",
@@ -335,6 +335,18 @@ MCP_ONLY_TOOLS: list[dict] = [
                  {"type": "string", "pattern": "^alt-[a-z]+$", "description": "alt- 前缀 + 小写字母"},
              ],
              "description": "oneOf 约束取值：opt-<数字> 或 alt-<小写字母>"},
+        ],
+    },
+    {
+        "name": "echo_anyof",
+        "description": "入参因子·JSON Schema anyOf：value 须至少满足 anyOf 两个分支之一（opt-数字 或 alt-小写字母）。回显收到值，用于核对 FastGPT 解析 anyOf 声明后的展示与传参。",
+        "params": [
+            {"name": "value", "type": "string", "required": True,
+             "anyOf": [
+                 {"type": "string", "pattern": "^opt-[0-9]+$", "description": "opt- 前缀 + 数字"},
+                 {"type": "string", "pattern": "^alt-[a-z]+$", "description": "alt- 前缀 + 小写字母"},
+             ],
+             "description": "anyOf 约束取值：opt-<数字> 或 alt-<小写字母>"},
         ],
     },
     {
@@ -401,6 +413,7 @@ _HANDLERS: dict[str, Callable[[dict], dict]] = {
     # 时延 / 声明形态
     "mock_sleep": _sleep,
     "echo_oneof": _echo_typed,
+    "echo_anyof": _echo_typed,
     "echo_allof": _echo_typed,
     "echo_required_default": _echo_typed,
     "echo_desc_2000": _echo_typed,
