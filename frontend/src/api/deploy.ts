@@ -196,6 +196,7 @@ export async function startBelloDeploy(
       cpu: form.cpu,
       memory: form.memory,
       vma_url: form.vmaUrl,
+      register_resource: form.registerResource,
     }),
     signal,
   })
@@ -208,10 +209,12 @@ export async function startBelloDeploy(
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
+  let deploySucceeded = false
 
   while (true) {
     const { done, value } = await reader.read()
     if (done) {
+      if (deploySucceeded) onSuccess?.()
       onDone()
       break
     }
@@ -225,7 +228,7 @@ export async function startBelloDeploy(
           const data: LogEvent = JSON.parse(match[1])
           onLog(data)
           if (data.level === 'END') {
-            if (data.code === 0) onSuccess?.()
+            if (data.code === 0) deploySucceeded = true
             onDone()
           }
         } catch { /* ignore parse errors */ }

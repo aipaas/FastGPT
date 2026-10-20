@@ -19,8 +19,16 @@ from .. import mock_manager as mm
 router = APIRouter()
 
 
-def get_host_ip() -> str:
-    """运行时探测本机出网 IP（UDP connect 不真实发包）；失败降级为主机名解析。"""
+def get_host_ip(bind_host: str | None = None) -> str:
+    """返回对外可达的内网 IP。优先级：实例绑定的具体 IP > 默认路由探测 > 主机名解析。
+
+    实例绑定了具体 IP（非 0.0.0.0/::/127.x）时必须用它：服务实际监听在哪，哪个地址
+    才一定可达。多网卡机器上默认路由探测可能选中另一块网卡的 IP，那个地址虽然
+    本机存在，但目标环境不一定能路由过来（对接后 ECONNREFUSED 的真实案例）。
+    """
+    bind = (bind_host or "").strip()
+    if bind and bind not in ("0.0.0.0", "::") and not bind.startswith("127."):
+        return bind
     ip = ""
     s = None
     try:
@@ -58,7 +66,7 @@ def _decorate(st: dict, cfg) -> dict:
     if st.get("running"):
         st["host"] = cfg.host
         st["port"] = int(cfg.port)
-        st["ip"] = get_host_ip()
+        st["ip"] = get_host_ip(cfg.host)
         st["scheme"] = _instance_scheme(cfg)
         st["enable_mcp"] = bool(getattr(cfg, "enable_mcp", True))
         st["enable_http"] = bool(getattr(cfg, "enable_http", True))
@@ -109,7 +117,7 @@ def start_tool(
     except mm.MockError as e:
         raise HTTPException(status_code=e.status, detail=e.message)
     # start 已确认 running；补上探测内网 IP 供前端拼 URL
-    result["ip"] = get_host_ip()
+    result["ip"] = get_host_ip(cfg.host)
     result["scheme"] = _instance_scheme(cfg)
     result["enable_mcp"] = bool(cfg.enable_mcp)
     result["enable_http"] = bool(cfg.enable_http)

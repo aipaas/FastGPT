@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""探测与批量操作路由
+
+- GET  /probes/status                  全量探测数据（表格轮询）
+- POST /probes/trigger                 手动触发某类探测（models/caps/infra/fastgpt）
+- POST /probes/trigger/{table}/{id}    重探单条记录
+- POST /fastgpt-config-models-batch    一键配置：把在线模型（按类型可选）推到指定 FastGPT 环境
+- POST /fastgpt-env-probe-refresh      单环境即时探测（部署/新建后触发）
+"""
+import asyncio
+import logging
+from concurrent.futures import ThreadPoolExecutor
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from ..auth import get_current_user
+from ..database import get_db
+from .. import models as m
+from ..probe_service import (
+    _now, _tcp_probe, _icmp_ping, _probe_host_once, _probe_database_once,
+    _host_of, _port_of, _NA_KEYS_OF, get_probe_service,
+)
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+def _serialize_model(r) -> dict:
+    return {
+        "id": r.id,
+        "model_type": r.model_type or "",
+        "model_name": r.model_name or "",
+        "api": r.api or "",
+        "key": r.key or "",
+        "bare_metal_id": r.bare_metal_id,
+        "creator": r.creator or "",
+        "remark": r.remark or "",
+        "probe_status": r.probe_status or "",
+        "latency_ms": r.latency_ms,
+        "probed_at": r.probed_at or "",
+        "max_tokens": r.max_tokens,
+        "max_context": r.max_context,
+        "vision": r.vision or "",
+        "function_call": r.function_call or "",
+        "audio": r.audio or "",
+        "video": r.video or "",
+        "reasoning": r.reasoning or "",
+        "reasoning_config": r.reasoning_config or "",
+        "capabilities_probed_at": r.capabilities_probed_at or "",
+    }
+
+
+@router.get("/probes/status")
+def probes_status(db: Session = Depends(get_db)):
+    return {
+        "models": [_serialize_model(r) for r in db.query(m.Model).all()],
+        "hci": [{
+            "id": r.id, "link": r.link, "architecture": r.architecture or "",
+            "probe_status": r.probe_status or "", "probe_detail": r.probe_detail or "",
+            "probed_at": r.probed_at or "",
+        } for r in db.query(m.HCI).all()],
+        "bare_metals": [{
+            "id": r.id, "ip_address": r.ip_address or "",
+            "probe_status": r.probe_status or "", "probe_detail": r.probe_detail or "",
+            "probed_at": r.probed_at or "",
+        } for r in db.query(m.BareMetal).all()],
+        "fastgpt_envs": [{
+            "id": r.id, "env_ip": r.env_ip or "",
+            "probe_status": r.probe_status or "", "probed_at": r.probed_at or "",
+            "model_count": r.model_count, "dataset_count": r.dataset_count,
+            "app_count": r.app_count, "index_count": r.index_count,
+            "pod_version": r.pod_version or "", "memory": r.memory or 24,
+        } for r in db.query(m.FastGPTEnv).all()],
+    }
+
+
+@router.post("/probes/trigger")
+async def probes_trigger(kind: str):
+    """手动触发某类探测。sync 探测在服务里本身是 async 协程，直接 await。"""
+    svc = get_probe_service()
+    fns = {
+        "models": svc.probe_all_models,
+        "caps": svc.probe_all_capabilities,
+        "infra": svc.probe_all_infra,
+        "fastgpt": svc.probe_all_fastgpt,
+        "databases": svc.probe_all_databases,
+    }
+    if kind not in fns:
+        raise HTTPException(status_code=422, detail="kind 仅支持 models/caps/infra/fastgpt/databases")
+    await fns[kind]()
+    return {"success": True, "kind": kind}
+
+
+@router.post("/probes/capabilities/{table}/{item_id}")
+async def probe_capabilities_single(table: str, item_id: int, db: Session = Depends(get_db)):
+    """手动探测单条模型的能力与数值上限（vision/tools/audio/video/reasoning/
+    max_tokens/max_context），立即返回结果。
+    embedding 仅探最大上下文、rerank 仅探最大 tokens，其余字段标注 na（不涉及）。"""
+    if table != "models":
+        raise HTTPException(status_code=422, detail="能力探测仅支持 models 表")
+    row = db.query(m.Model).get(item_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="记录不存在")
+    svc = get_probe_service()
+    mtype = (row.model_type or "").strip().lower()
+    # FastGPT 声明 / LLM 模态试探 / embedding/rerank 专有探测：实际探测
+    if svc._caps_probeable(row) or mtype in ("embedding", "rerank"):
+        caps = await asyncio.get_event_loop().run_in_executor(
+            None, svc._probe_capabilities_once, row,
+        )
+        for k, v in caps.items():
+            # 数值字段仅在解析到结果时覆盖，避免清掉人工维护值
+            if k in ("max_tokens", "max_context") and v is None:
+                continue
+            setattr(row, k, v)
+        row.capabilities_probed_at = _now()
+        db.commit()
+        return {"success": True, "capabilities": caps}
+    if _NA_KEYS_OF(row.model_type):
+        # p2t 等：全部能力字段不涉及，直接标注落库（数值列由前端按类型推导展示）
+        for k in _NA_KEYS_OF(row.model_type):
+            setattr(row, k, "na")
+        row.capabilities_probed_at = _now()
+        db.commit()
+        return {"success": True,
+                "capabilities": {k: "na" for k in _NA_KEYS_OF(row.model_type)}}
+    raise HTTPException(
+        status_code=422,
+        detail=f"{row.model_type or '该类型'} 模型的接口不提供能力元信息，无法探测",
+    )
+
+
+@router.post("/probes/capabilities")
+async def probe_capabilities_all(db: Session = Depends(get_db)):
+    """一键探测全部模型能力：并发执行后统一落库，返回每个模型的结果摘要。"""
+    svc = get_probe_service()
+    rows = db.query(m.Model).filter(m.Model.api != "").all()
+    now = _now()
+    loop = asyncio.get_event_loop()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        caps_list = await asyncio.gather(*[
+            loop.run_in_executor(pool, svc._probe_capabilities_once, row)
+            for row in rows
+        ])
+    results = []
+    probed = skipped = 0
+    for row, caps in zip(rows, caps_list):
+        if not svc._caps_probeable(row):
+            if _NA_KEYS_OF(row.model_type):
+                # embedding/rerank：caps 含适用字段探测结果与 na 标注
+                # p2t：全部不涉及，数值列保持 NULL（前端按类型推导展示）
+                for k, v in caps.items():
+                    if k in ("max_tokens", "max_context") and v is None:
+                        continue
+                    setattr(row, k, v)
+                for k in _NA_KEYS_OF(row.model_type):
+                    setattr(row, k, "na")
+                row.capabilities_probed_at = now
+                probed += 1
+                results.append({"id": row.id, "model": row.model_name,
+                                "skipped": False, "capabilities": caps})
+            else:
+                skipped += 1
+                results.append({
+                    "id": row.id, "model": row.model_name,
+                    "skipped": True,
+                    "reason": f"{row.model_type or '该类型'} 模型的接口不提供能力元信息",
+                })
+            continue
+        for k, v in caps.items():
+            # 数值字段仅在解析到结果时覆盖，避免清掉人工维护值
+            if k in ("max_tokens", "max_context") and v is None:
+                continue
+            setattr(row, k, v)
+        row.capabilities_probed_at = now
+        probed += 1
+        results.append({"id": row.id, "model": row.model_name, "skipped": False,
+                        "capabilities": caps})
+    db.commit()
+    return {"success": True, "total": len(rows), "probed": probed,
+            "skipped": skipped, "results": results}
+
+
+@router.post("/probes/trigger/{table}/{item_id}")
+async def probe_single(table: str, item_id: int, db: Session = Depends(get_db)):
+    """重探单条记录并立即返回最新状态。"""
+    svc = get_probe_service()
+    now = _now()
+    if table == "models":
+        row = db.query(m.Model).get(item_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="记录不存在")
+        if not (row.api or "").strip():
+            return {"success": True, "probe_status": "unknown"}
+        row.probe_status, row.latency_ms = svc._probe_model_once(
+            row.api, row.key, row.model_name, row.model_type)
+        row.probed_at = now
+        db.commit()
+        return {"success": True, "probe_status": row.probe_status,
+                "latency_ms": row.latency_ms}
+    if table in ("hci", "bare_metals"):
+        row = db.query(m.HCI if table == "hci" else m.BareMetal).get(item_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="记录不存在")
+        if table == "hci":
+            host, port = _host_of(row.link), _port_of(row.link, 443)
+        else:
+            host, port = (row.ip_address or "").strip(), 22
+        # TCP 不通时退化 ICMP ping：ping 得通但 TCP 端口被拦不再误报 offline
+        ok, detail = _probe_host_once(host, port)
+        row.probe_status = "online" if ok else "offline"
+        row.probe_detail = "" if ok else (detail or "")[:200]
+        row.probed_at = now
+        db.commit()
+        return {"success": True, "probe_status": row.probe_status}
+    if table == "databases":
+        row = db.query(m.Database).get(item_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="记录不存在")
+        status, detail = _probe_database_once(row.link, row.db_type)
+        row.probe_status = status
+        row.probe_detail = detail
+        row.probed_at = now
+        db.commit()
+        return {"success": True, "probe_status": row.probe_status}
+    if table == "fastgpt_envs":
+        row = db.query(m.FastGPTEnv).get(item_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="记录不存在")
+        info = svc._probe_fastgpt_env_once(
+            row.env_ip, row.login_info,
+            getattr(row, "login_username", "") or "",
+            getattr(row, "ssh_port", "") or "",
+            getattr(row, "ssh_username", "") or "",
+            getattr(row, "ssh_password", "") or "",
+        )
+        row.probe_status = info["status"]
+        row.probed_at = now
+        if info["status"] == "online":
+            row.model_count = info.get("model_count")
+            row.dataset_count = info.get("dataset_count")
+            row.app_count = info.get("app_count")
+            row.index_count = info.get("index_count")
+            row.pod_version = info.get("pod_version") or row.pod_version or ""
+        db.commit()
+        return {"success": True, "probe_status": row.probe_status}
+    raise HTTPException(status_code=404, detail="unknown table")
+
+
+# ---------------- 一键配置所有在线模型 ----------------
+
+@router.post("/fastgpt-config-models-batch")
+async def fastgpt_config_models_batch(
+    body: dict,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """把所有 probe_status=online 的模型推送到指定 FastGPT 环境。
+
+    body: { env_id: int, model_types?: list[str] }
+    model_types 缺省时推送全部类型。不同类型走不同配置链路：
+    - LLM/embedding/rerank → _config_model（系统模型管理接口，创建或覆盖更新）
+    - p2t                  → _config_p2t（系统配置 systemEnv.customPdfParse 合并）
+    复用 model_config 的新版推送链路，与手工「配置模型」完全一致。
+    """
+    payload = body or {}
+    env_id = payload.get("env_id")
+    if not env_id:
+        raise HTTPException(status_code=422, detail="缺少 env_id")
+    env = db.query(m.FastGPTEnv).get(int(env_id))
+    if not env:
+        raise HTTPException(status_code=404, detail="FastGPT 环境不存在")
+    ip = env.env_ip
+    password = env.login_info or ""
+    if not password:
+        raise HTTPException(status_code=400, detail="该环境未填写登录信息（管理员密码）")
+
+    all_types = ["LLM", "embedding", "rerank", "p2t"]
+    types = payload.get("model_types") or all_types
+    if not isinstance(types, list) or not types:
+        raise HTTPException(status_code=422, detail="model_types 必须为非空列表")
+    unknown = [t for t in types if t not in all_types]
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"不支持的模型类型: {', '.join(unknown)}")
+
+    from .model_config import _get_fastgpt_token, _config_model, _config_p2t
+    token, token_err = await _get_fastgpt_token(ip, password)
+    if token_err:
+        raise HTTPException(status_code=500, detail=f"获取FastGPT Token失败: {token_err}")
+
+    rows = db.query(m.Model).filter(
+        m.Model.model_type.in_(types),
+        m.Model.probe_status == "online",
+    ).all()
+    results = []
+    configured = failed = 0
+    for row in rows:
+        mtype = (row.model_type or "").strip()
+        if mtype == "p2t":
+            err = await _config_p2t(ip, token, row)
+        else:
+            err = await _config_model(ip, token, row, mtype)
+        if err:
+            failed += 1
+            results.append({"model": row.model_name, "model_type": mtype, "ok": False, "error": err})
+        else:
+            # _config_model/_config_p2t 对已存在配置走 update，无法从返回值区分，统一记 ok
+            configured += 1
+            results.append({"model": row.model_name, "model_type": mtype, "ok": True})
+    return {"total": len(rows), "configured": configured, "failed": failed,
+            "results": results}
+
+
+# ---------------- FastGPT 环境即时探测（部署/新建/更新后触发） ----------------
+
+@router.post("/fastgpt-env-probe-refresh")
+def fastgpt_env_probe_refresh(body: dict, db: Session = Depends(get_db)):
+    env_id = (body or {}).get("env_id")
+    if not env_id:
+        raise HTTPException(status_code=422, detail="缺少 env_id")
+    env = db.query(m.FastGPTEnv).get(int(env_id))
+    if not env:
+        raise HTTPException(status_code=404, detail="FastGPT 环境不存在")
+    svc = get_probe_service()
+    info = svc._probe_fastgpt_env_once(
+        env.env_ip, env.login_info,
+        getattr(env, "login_username", "") or "",
+        getattr(env, "ssh_port", "") or "",
+        getattr(env, "ssh_username", "") or "",
+        getattr(env, "ssh_password", "") or "",
+    )
+    env.probe_status = info["status"]
+    env.probed_at = _now()
+    if info["status"] == "online":
+        env.model_count = info.get("model_count")
+        env.dataset_count = info.get("dataset_count")
+        env.app_count = info.get("app_count")
+        env.index_count = info.get("index_count")
+        env.pod_version = info.get("pod_version") or env.pod_version or ""
+    db.commit()
+    return {"success": True, "status": env.probe_status, "detail": info}

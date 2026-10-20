@@ -13,7 +13,7 @@ TABLE_CONFIG = {
         "model": m.BareMetal,
         "create_schema": s.BareMetalCreate,
         "response_schema": s.BareMetalResponse,
-        "fields": ["ip_address", "key", "gpu_type", "aicp_version", "ske", "scp", "creator", "remark"],
+        "fields": ["ip_address", "ssh_username", "ssh_port", "ssh_password", "gpu_type", "aicp_version", "ske", "scp", "creator", "remark"],
         "owner_field": "creator",
     },
     "models": {
@@ -27,14 +27,14 @@ TABLE_CONFIG = {
         "model": m.HCI,
         "create_schema": s.HCICreate,
         "response_schema": s.HCIResponse,
-        "fields": ["link", "architecture", "login_info", "maintainer", "restriction", "remark"],
+        "fields": ["link", "architecture", "hci_username", "hci_key", "backend_port", "backend_username", "backend_password", "gateway", "netmask", "maintainer", "restriction", "remark"],
         "owner_field": "maintainer",
     },
     "fastgpt_envs": {
         "model": m.FastGPTEnv,
         "create_schema": s.FastGPTEnvCreate,
         "response_schema": s.FastGPTEnvResponse,
-        "fields": ["env_ip", "login_info", "env_version", "sys_architecture", "maintainer", "hci_id", "remark"],
+        "fields": ["env_ip", "login_info", "ssh_password", "ssh_port", "ssh_username", "login_username", "env_version", "sys_architecture", "maintainer", "hci_id", "remark"],
         "owner_field": "maintainer",
     },
     "databases": {
@@ -82,12 +82,37 @@ TABLE_CONFIG = {
         "fields": ["name", "host", "port", "description", "keep_running", "creator"],
         "owner_field": "creator",
     },
+    "mock_ldaps": {
+        "model": m.MockLdap,
+        "create_schema": s.MockLdapCreate,
+        "response_schema": s.MockLdapResponse,
+        "fields": ["name", "host", "port", "description", "keep_running",
+                   "base_dn", "bind_dn", "bind_password",
+                   "user_count", "org_count", "org_depth", "seed", "edge_cases",
+                   "multi_dept_ratio", "inactive_ratio", "latency_ms", "error_rate",
+                   "enable_tls", "sync_enabled", "sync_interval_minutes",
+                   "sync_env_id", "sync_mode", "creator"],
+        "owner_field": "creator",
+    },
+    "mock_dingtalks": {
+        "model": m.MockDingtalk,
+        "create_schema": s.MockDingtalkCreate,
+        "response_schema": s.MockDingtalkResponse,
+        "fields": ["name", "host", "port", "description", "keep_running",
+                   "root_name", "user_count", "dept_count", "dept_depth",
+                   "multi_dept_ratio", "inactive_ratio", "seed", "edge_cases",
+                   "app_key", "app_secret", "require_token",
+                   "page_size", "max_page_size", "latency_ms", "error_rate",
+                   "sync_enabled", "sync_interval_minutes", "sync_env_id", "creator"],
+        "owner_field": "creator",
+    },
 }
 
 # 参与 (host, port) 唯一防重的 Mock 表（各 mock 分表各自唯一，不跨表）
 # 值是对应的 mock_manager kind：删除配置时要按它停掉托管的实例进程。
 _MOCK_HOSTPORT_TABLES = {
     "mock_models": "llm", "mock_tools": "tools", "mock_files": "files", "mock_sites": "site",
+    "mock_ldaps": "ldap", "mock_dingtalks": "dingtalk",
 }
 
 
@@ -136,6 +161,64 @@ def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
                 detail="previewURL 前缀必须以 http:// 或 https:// 开头（留空会让 previewURL 场景静默失效）",
             )
 
+    if table_name == "mock_ldaps":
+        base_dn = str(eff("base_dn", "") or "").strip()
+        bind_dn = str(eff("bind_dn", "") or "").strip()
+        # base_dn 必须像个 DN：服务端会拿它拼 ou=people/ou=groups/ou=company，
+        # 值不对时的表现是「起得来、但目录树全是基于一个错根的 DN」，很难往回追。
+        if not base_dn or "=" not in base_dn or "," not in base_dn:
+            raise HTTPException(
+                status_code=400,
+                detail="base_dn 必须形如 dc=example,dc=com（至少两段，含 '=' 与 ','）",
+            )
+        # 绑定 DN 必须落在 base_dn 下：服务端会直接拒绝启动（只比对字符串也能"成功"，
+        # 但那是不真实的目录形态）。在这里拦掉，用户看到的是字段错误而不是 12s 后的启动失败。
+        if bind_dn and not bind_dn.lower().endswith(base_dn.lower()):
+            raise HTTPException(
+                status_code=400,
+                detail=f"bind_dn 必须以 base_dn（{base_dn}）结尾，例如 cn=sync,{base_dn}",
+            )
+        # 支持大规模目录数据，分页同步场景最多允许 100000 个用户。
+        if not (0 <= int(eff("user_count", 0) or 0) <= 100000):
+            raise HTTPException(status_code=400, detail="user_count 需在 0~100000 之间")
+        if not (0 <= int(eff("org_count", 0) or 0) <= 200):
+            raise HTTPException(status_code=400,
+                                detail="org_count 需在 0~200 之间（0=按用户数自动）")
+        if not (1 <= int(eff("org_depth", 3) or 3) <= 8):
+            raise HTTPException(status_code=400, detail="org_depth 需在 1~8 之间")
+
+    if table_name == "mock_dingtalks":
+        # 支持大规模组织数据，分页同步场景最多允许 100000 个用户。
+        if not (0 <= int(eff("user_count", 0) or 0) <= 100000):
+            raise HTTPException(status_code=400, detail="user_count 需在 0~100000 之间")
+        if not (0 <= int(eff("dept_count", 0) or 0) <= 500):
+            raise HTTPException(status_code=400, detail="dept_count 需在 0~500 之间")
+        if not (1 <= int(eff("dept_depth", 3) or 3) <= 6):
+            raise HTTPException(status_code=400, detail="dept_depth 需在 1~6 之间")
+        for key, label in (("multi_dept_ratio", "一人多部门比例"),
+                           ("inactive_ratio", "离职比例"),
+                           ("error_rate", "故障注入比例")):
+            value = float(eff(key, 0) or 0)
+            if not (0.0 <= value <= 1.0):
+                raise HTTPException(status_code=400, detail=f"{label}需在 0~1 之间")
+        # 分页：默认页大小超过上限会让「一次拉完」的同步程序悄悄少拉数据
+        page_size = int(eff("page_size", 20) or 20)
+        max_page_size = int(eff("max_page_size", 100) or 100)
+        if not (1 <= page_size <= 200):
+            raise HTTPException(status_code=400, detail="page_size 需在 1~200 之间")
+        if not (1 <= max_page_size <= 1000):
+            raise HTTPException(status_code=400, detail="max_page_size 需在 1~1000 之间")
+        if page_size > max_page_size:
+            raise HTTPException(status_code=400,
+                                detail=f"page_size（{page_size}）不能大于 max_page_size（{max_page_size}）")
+        # 开了 token 校验却没给凭证：被测程序拿不到合法 access_token，
+        # 所有业务接口一律 401，而界面上只显示「已开启校验」。
+        if eff("require_token", False) and not str(eff("app_key", "") or "").strip():
+            raise HTTPException(status_code=400,
+                                detail="开启 access_token 校验时必须填写 app_key（否则被测程序换取不到 token）")
+        if not (0 <= int(eff("latency_ms", 0) or 0) <= 60000):
+            raise HTTPException(status_code=400, detail="latency_ms 需在 0~60000 之间")
+
     # mock_sites 没有站点专属字段（页面清单由服务端 /config 回给平台），故无字段校验；
     # 上面的分支都不命中即直接返回。留这条注释是为了让"为什么这里没有它"有个明确答案，
     # 而不是看起来像漏写。
@@ -158,8 +241,26 @@ def hci_options(db: Session = Depends(get_db)):
 
 @router.get("/fastgpt_envs/options")
 def fastgpt_env_options(db: Session = Depends(get_db)):
-    rows = db.query(m.FastGPTEnv.id, m.FastGPTEnv.env_ip).all()
-    return [{"id": r.id, "env_ip": r.env_ip} for r in rows]
+    # 监控注入需要按环境自动带出 SSH 连接信息，故一并返回（前端选择环境后填充）
+    rows = db.query(
+        m.FastGPTEnv.id,
+        m.FastGPTEnv.env_ip,
+        m.FastGPTEnv.ssh_port,
+        m.FastGPTEnv.ssh_username,
+        m.FastGPTEnv.ssh_password,
+        m.FastGPTEnv.login_info,
+    ).all()
+    return [
+        {
+            "id": r.id,
+            "env_ip": r.env_ip,
+            "ssh_port": r.ssh_port or "22345",
+            "ssh_username": r.ssh_username or "root",
+            "ssh_password": r.ssh_password or "adminsangfornetwork",
+            "login_info": r.login_info or "",
+        }
+        for r in rows
+    ]
 
 
 @router.get("/models/options")
@@ -245,6 +346,16 @@ def _make_create(table_name, config):
             db.add(row)
             db.commit()
             db.refresh(row)
+            if table_name == "fastgpt_auto_update_configs" and row.enabled:
+                from tools.scheduler import get_updater
+                get_updater().add_job(
+                    job_id=f"fastgpt_auto_update_{row.id}",
+                    env_ip=row.env_ip,
+                    branch=row.branch,
+                    cron_hour=row.cron_hour,
+                    cron_minute=row.cron_minute,
+                    config_id=row.id,
+                )
             return row
         except Exception as e:
             db.rollback()
@@ -296,10 +407,14 @@ def _make_update(table_name, config):
                         detail=f"已存在相同 IP:端口 的 Mock 配置（id={dup.id}：{dup.name}）",
                     )
 
-            # 记录旧的调度信息（仅针对 fastgpt_auto_update_configs）
+            # 记录旧的调度信息（仅针对 fastgpt_auto_update_configs 与 mock 同步配置）
             old_cron = None
             if table_name == "fastgpt_auto_update_configs":
                 old_cron = (row.cron_hour, row.cron_minute, row.enabled)
+            old_sync = None
+            if table_name in ("mock_ldaps", "mock_dingtalks"):
+                old_sync = (bool(row.sync_enabled), int(row.sync_interval_minutes or 0),
+                            row.sync_env_id, getattr(row, "sync_mode", None))
 
             for key, val in body.model_dump().items():
                 # Non-root users cannot change the owner field
@@ -321,6 +436,7 @@ def _make_update(table_name, config):
                             branch=row.branch,
                             cron_hour=row.cron_hour,
                             cron_minute=row.cron_minute,
+                            config_id=row.id,
                         )
 
             db.commit()
@@ -330,6 +446,15 @@ def _make_update(table_name, config):
             # 省掉「改完还得停一次再起」（下次启动仍以库里这份为准）。
             if table_name == "mock_models":
                 mm.apply_runtime_reasoning(row)
+
+            # LDAP/钉钉 定时同步配置变动时重调度
+            if table_name in ("mock_ldaps", "mock_dingtalks"):
+                new_sync = (bool(row.sync_enabled), int(row.sync_interval_minutes or 0),
+                            row.sync_env_id, getattr(row, "sync_mode", None))
+                if old_sync != new_sync:
+                    from .sync_apply import reschedule_sync
+                    reschedule_sync("ldap" if table_name == "mock_ldaps" else "dingtalk",
+                                    item_id, bool(row.sync_enabled), int(row.sync_interval_minutes or 0))
             return row
         except HTTPException:
             raise

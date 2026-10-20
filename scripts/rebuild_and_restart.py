@@ -35,7 +35,7 @@ print(output, flush=True)
 
 # 3. 启动后端
 print(">>> 启动后端服务...", flush=True)
-stdin, stdout, stderr = ssh.exec_command(f"cd {REMOTE_DIR} && nohup backend/venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 21554 --reload > /dev/null 2>&1 &")
+stdin, stdout, stderr = ssh.exec_command(f"cd {REMOTE_DIR} && nohup backend/venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 21555 --reload > /dev/null 2>&1 &")
 stdout.read()
 
 # 4. 检查服务状态

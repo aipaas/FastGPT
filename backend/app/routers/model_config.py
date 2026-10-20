@@ -1,7 +1,7 @@
 import asyncio
 import hashlib
 import json
-from typing import Optional
+from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -151,7 +151,8 @@ async def fastgpt_model_config(
         if err:
             errors.append(f"{model_type_key}: {err}")
         else:
-            results.append(f"{model_type_key}({model.model_name}) 配置成功")
+            note = _caps_note(model, _FASTGPT_TYPE_MAP.get(model_type_key, model_type_key))
+            results.append(f"{model_type_key}({model.model_name}) 配置成功{note}")
 
     if body.p2t_id is not None:
         model = get_model(body.p2t_id)
@@ -221,12 +222,20 @@ async def _get_fastgpt_token(ip: str, password: str) -> tuple[str, Optional[str]
         return '', out[:200]
 
 
-# FastGPT main(V4.17)模型接口适配:
-# 模型管理 API 从 /api/core/ai/model/* 整体迁移到 /api/admin/settings/model/*,
-# 契约同时重构:模型以 modelId(ObjectId) 为标识,型号专属参数从顶层扁平字段收进
-# config 嵌套对象(isCustom/isShared 等字段一并取消),且调用方必须是 root。
-# 旧 develop-1.4.0 的 create/list/update 路径与扁平字段在新版已不存在,
-# 详见 changelogs/202609/20260911-FastGPT模型配置适配main-V4.17.md。
+# FastGPT(V4.17.3+)模型接口适配:
+# 上游「管理员模型管理重构」(49e69c181)后又做了「成员级模型/渠道隔离 + AI Proxy」
+# (6c545ea1e),模型管理 API 再次整体搬迁,并从 admin 命名空间移回 core:
+#   /api/admin/settings/model/{list,detail,create,update}
+#     -> /api/core/ai/model/{config,detail,create,update}?channelType=system
+# 同时引入「渠道作用域」channelType(system/team),系统模型一律传 'system' 且要求 root。
+# 老的 admin/settings/model/* 已从路由表移除,实测返回 404 HTML(不是 JSON 错误信封),
+# 因此模型列表这一步会直接失败——详见 changelogs/202610/20261013-*.md。
+#
+# 系统配置(p2t)同样迁移: /api/admin/routes/settings/{getConfig,updateConfig}
+#   -> /api/proApi/admin/system/{getConfig,updateConfig},仍是整文档覆盖语义。
+#
+# CSRF 中间件(checkCsrf)依然生效:带 fastgpt_token Cookie 的 GET 不补
+# fastgpt-web-request 头会被拦成 403 csrf_invalid,所有管理端调用都要带。
 
 # 前端传入的 model_type_key 大小写与 FastGPT 的 type enum 不一致
 # (前端用 "LLM",FastGPT 用 "llm"),统一在此归一化。
@@ -236,27 +245,92 @@ _FASTGPT_TYPE_MAP = {
     'rerank': 'rerank',
 }
 
+# 模型/渠道作用域:系统级模型必须走 system(要求 root),与 team 私有模型区分。
+_MODEL_CHANNEL_TYPE = 'system'
+
 # 这几种状态码在新版多指向环境侧问题而非模型配置本身,单独给出可执行的提示,
 # 避免用户拿着 404/403 去排查模型名冲突。
 _ADMIN_HTTP_HINT = {
     401: "登录态失效,请确认环境「登录信息」填的是该环境真实的 root 密码",
     403: "无系统管理员权限,新版模型管理要求以 root 账号登录",
-    404: "接口不存在,目标环境可能不是本版本适配的 FastGPT(main/V4.17+)",
+    404: "接口不存在,目标环境可能不是本版本适配的 FastGPT(V4.17.3+,模型管理在 /api/core/ai/model/*)",
 }
 
 
-def _build_model_data(model: m.Model, model_type: str) -> dict:
-    """Build a FastGPT system model document (SystemModelDocumentDataSchema) from a Model row.
+def _cap_bool(value: str) -> Optional[bool]:
+    """能力列存库值(yes/no/na/unknown/空)→三态布尔;None 表示未探出不覆盖。"""
+    v = (value or '').strip().lower()
+    if v == 'yes':
+        return True
+    if v == 'no':
+        return False
+    return None
+
+
+def _probed_config(model: m.Model, model_type: str) -> dict[str, object]:
+    """把能力探测落库结果(probe_service 回填的 models 表字段)翻译成 FastGPT config 覆盖项。
+
+    只返回确实探到的键(yes/no 或数值>0);unknown/na/未探测一律不出现——
+    create 时自然退回默认值,update 时不会把环境侧已有配置冲掉。
+    键名与 FastGPT OpenAPI(/core/ai/model/create|update 的 modelData.config)逐一对应:
+    vision/audio/video/reasoning/reasoningEffort/functionCall 均为 boolean。
+    """
+    overrides: dict[str, object] = {}
+    max_ctx = getattr(model, 'max_context', None)
+    max_tok = getattr(model, 'max_tokens', None)
+    if model_type == 'llm':
+        if max_ctx:
+            overrides['maxContext'] = int(max_ctx)
+            # 引用文本预算不得超过上下文本身
+            overrides['quoteMaxToken'] = min(int(max_ctx), 16384)
+        if max_tok:
+            overrides['maxResponse'] = int(max_tok)
+        for cfg_key, attr in (
+            ('vision', 'vision'),
+            ('functionCall', 'function_call'),
+            ('audio', 'audio'),
+            ('video', 'video'),
+            ('reasoning', 'reasoning'),
+            ('reasoningEffort', 'reasoning_config'),
+        ):
+            flag = _cap_bool(getattr(model, attr, '') or '')
+            if flag is not None:
+                overrides[cfg_key] = flag
+    elif model_type == 'embedding':
+        # embedding 探测侧只把上限写进 max_context(超长输入报错解析)
+        if max_ctx:
+            overrides['maxToken'] = int(max_ctx)
+    elif model_type == 'rerank':
+        # rerank 探测侧只把上限写进 max_tokens
+        if max_tok:
+            overrides['maxToken'] = int(max_tok)
+    return overrides
+
+
+def _caps_note(model: m.Model, model_type: str) -> str:
+    """给配置结果消息追加「本次按探测能力自动应用了哪些参数」。"""
+    o = _probed_config(model, model_type)
+    if not o:
+        return ''
+    return "（按探测能力自动配置: " + ", ".join(f"{k}={v}" for k, v in o.items()) + "）"
+
+
+def _build_model_data(model: m.Model, model_type: str) -> dict[str, Any]:
+    """Build a FastGPT system model document (AIModelDocumentDataSchema) from a Model row.
 
     模型类型专属参数必须收进 config:新版 LLM 要求 maxContext/maxResponse/quoteMaxToken
     必填,而 embedding 要求 defaultToken/maxToken 必填,缺失会被 create 接口拒绝。
+    默认值之上叠加能力探测结果(_probed_config):探到什么配什么,未探到的保持默认。
     """
     name = model.model_name or ''
     api = (model.api or '').rstrip('/')
     key = model.key or ''
 
-    base = {
+    base: dict[str, Any] = {
         "type": model_type,
+        # 作用域显式声明为系统级:新版 create 按 scope 推导模型归属,
+        # 只靠 zod 默认值也能过,但显式写出与 channelType='system' 一致,避免依赖默认值。
+        "scope": "system",
         "provider": "SangforAICP",
         "model": name,
         "name": name,
@@ -289,12 +363,16 @@ def _build_model_data(model: m.Model, model_type: str) -> dict:
                 "quoteMaxToken": 16384,
             },
         })
+    base['config'].update(_probed_config(model, model_type))
+    if model_type == 'embedding':
+        # defaultToken 不得超过探测到的 maxToken 上限
+        base['config']['defaultToken'] = min(1000, base['config']['maxToken'])
     return base
 
 
 async def _admin_request(
-    ip: str, token: str, method: str, path: str, body: Optional[dict] = None
-) -> tuple[Optional[dict], Optional[str]]:
+    ip: str, token: str, method: str, path: str, body: Optional[dict[str, Any]] = None
+) -> tuple[Optional[dict[str, Any]], Optional[str]]:
     """调用 FastGPT 管理员接口,统一处理 code/statusText 响应信封。
 
     成功返回 (data, None),失败返回 (None, 错误描述)。
@@ -344,13 +422,15 @@ async def _admin_request(
 
 async def _find_model(
     ip: str, token: str, model_type: str, model_name: str
-) -> tuple[Optional[dict], Optional[str]]:
+) -> tuple[Optional[dict[str, Any]], Optional[str]]:
     """按 type + model 名查已存在的系统模型,返回 (列表项, None) 或 (None, 错误)。
 
     未命中时两者皆为 None。注意列表接口会脱敏 requestUrl/requestAuth,该结果只能
     用于判断存在性与取 modelId,不能回写给 update。
     """
-    payload, err = await _admin_request(ip, token, 'GET', '/api/admin/settings/model/list')
+    payload, err = await _admin_request(
+        ip, token, 'GET', f'/api/core/ai/model/config?channelType={_MODEL_CHANNEL_TYPE}'
+    )
     if err:
         return None, f"获取模型列表失败: {err}"
 
@@ -367,22 +447,31 @@ async def _find_model(
     ), None
 
 
-async def _create_model(ip: str, token: str, model_data: dict) -> Optional[str]:
-    """POST /api/admin/settings/model/create -> error or None."""
+async def _create_model(ip: str, token: str, model_data: dict[str, Any]) -> Optional[str]:
+    """POST /api/core/ai/model/create -> error or None."""
     _, err = await _admin_request(
-        ip, token, 'POST', '/api/admin/settings/model/create',
-        {'modelData': model_data, 'channelIds': []},
+        ip, token, 'POST', '/api/core/ai/model/create',
+        {
+            'modelData': model_data,
+            'channelType': _MODEL_CHANNEL_TYPE,
+            # 直连模型不挂 AI Proxy 渠道;显式传空数组表示本次不追加渠道关联。
+            'channelIds': [],
+        },
     )
     return f"模型创建失败: {err}" if err else None
 
 
 async def _update_model(
-    ip: str, token: str, model_id: str, model_data: dict
+    ip: str, token: str, model_id: str, model_data: dict[str, Any]
 ) -> Optional[str]:
-    """PUT /api/admin/settings/model/update -> error or None."""
+    """PUT /api/core/ai/model/update -> error or None."""
     _, err = await _admin_request(
-        ip, token, 'PUT', '/api/admin/settings/model/update',
-        {'modelId': model_id, 'modelData': model_data},
+        ip, token, 'PUT', '/api/core/ai/model/update',
+        {
+            'modelId': model_id,
+            'modelData': model_data,
+            'channelType': _MODEL_CHANNEL_TYPE,
+        },
     )
     return f"模型更新失败: {err}" if err else None
 
@@ -409,14 +498,15 @@ async def _config_model(ip: str, token: str, model: m.Model, model_type: str) ->
         return "模型已存在但列表未返回 modelId,无法更新"
 
     detail, err = await _admin_request(
-        ip, token, 'GET', f'/api/admin/settings/model/detail?modelId={model_id}'
+        ip, token, 'GET',
+        f'/api/core/ai/model/detail?modelId={model_id}&channelType={_MODEL_CHANNEL_TYPE}',
     )
     if err:
         return f"读取模型详情失败: {err}"
 
     # detail 的 data 形状随版本而异:一种直接把模型对象放在 data 上,另一种包一层
-    # {model, channels}。模型对象自身也有个叫 model 的字符串字段(模型名),
-    # 所以用「data.model 是否为对象」来区分,避免把模型名当成配置。
+    # {model, channels}(当前版本实测为后者)。模型对象自身也有个叫 model 的字符串
+    # 字段(模型名),所以用「data.model 是否为对象」来区分,避免把模型名当成配置。
     current = detail if isinstance(detail, dict) else {}
     if isinstance(current.get('model'), dict):
         current = current['model']
@@ -424,24 +514,33 @@ async def _config_model(ip: str, token: str, model: m.Model, model_type: str) ->
     if not current.get('type'):
         return "读取模型详情失败: 响应缺少模型字段"
 
-    # detail 返回的是运行时快照,带 modelId/avatar/model 三个 update 不接受(strict)的字段:
-    # update 的 schema 是「各类型文档 omit({model}) 后再 .strict()」,模型名由 modelId 标识,
-    # 多传 model 会被 zod 以 unrecognized_keys 拒掉(400 Data validation error)。
+    # detail 返回的是运行时快照,带 modelId/avatar 两个 update schema 不认识的字段
+    # (update 的 schema 是「各类型文档 omit({tmbId, teamId})」,zod 对象默认 strip,
+    # 多传不报错但会留下无谓噪音,这里显式剔除保持负载干净)。
+    # model 一并剔除:模型名由 modelId 定位,重命名不是本函数职责(传回同名也无意义)。
     merged = {k: v for k, v in current.items() if k not in ('modelId', 'avatar', 'model')}
     merged.update({
         'requestUrl': model_data['requestUrl'],
         'requestAuth': model_data['requestAuth'],
         'isActive': True,
     })
+    # 能力探测参数覆盖 detail 里的既有 config：config 是整体 $set，
+    # 不叠加则探测到的工具调用/视觉/思考等能力位永远进不去（未探测的键保持原值）。
+    overrides = _probed_config(model, model_type)
+    if overrides:
+        cfg = merged.get('config')
+        base_cfg: dict[str, Any] = cfg if isinstance(cfg, dict) else {}
+        merged['config'] = {**base_cfg, **overrides}
     return await _update_model(ip, token, model_id, merged)
 
 
-def _merge_p2t_config(current: dict, api: str, key: str) -> Optional[dict]:
+def _merge_p2t_config(current: dict[str, Any], api: str, key: str) -> Optional[dict[str, Any]]:
     """把 p2t 的 url/key 合并进 getConfig 读到的整份系统配置。
 
-    updateConfig 是**整文档覆盖**:写什么就存什么,所以必须原样回传其余字段,
-    只动 fastgpt.systemEnv.customPdfParse 的两个子键。契约变了(两个顶层键都不在)
-    时返回 None 而不是拿空对象去覆盖,避免把整个环境的系统配置冲成空。
+    updateConfig 是**整文档覆盖**:写什么就存什么(服务端 MongoSystemConfigs.create
+    插入新版本),所以必须原样回传其余字段,只动 fastgpt.systemEnv.customPdfParse 的
+    两个子键。契约变了(两个顶层键都不在)时返回 None 而不是拿空对象去覆盖,
+    避免把整个环境的系统配置冲成空。
     """
     if 'fastgpt' not in current and 'fastgptPro' not in current:
         return None
@@ -452,6 +551,11 @@ def _merge_p2t_config(current: dict, api: str, key: str) -> Optional[dict]:
     current['fastgpt'] = fastgpt
     if not isinstance(current.get('fastgptPro'), dict):
         current['fastgptPro'] = {}
+
+    # 服务端 beforeUpdateConfig 会直接读写 fastgpt.feConfigs.sso,
+    # 缺了这个键会在写入侧抛异常,这里补一个空对象兜底(其余键原样保留)。
+    if not isinstance(fastgpt.get('feConfigs'), dict):
+        fastgpt['feConfigs'] = {}
 
     system_env = fastgpt.setdefault('systemEnv', {})
     if not isinstance(system_env, dict):
@@ -471,26 +575,26 @@ def _merge_p2t_config(current: dict, api: str, key: str) -> Optional[dict]:
 async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
     """Config p2t: 把模型的 url/key 写进系统配置的 systemEnv.customPdfParse。
 
-    版本适配:updateConfig 已从 :29443 的独立 Admin 服务迁到 FastGPT 主端口的
-    /api/admin/routes/settings/{getConfig,updateConfig}(路径不变,只换端口)。
-    但**语义是整文档覆盖**——写什么就存什么:直接回传本地模板会把该环境其余
-    feConfigs/systemEnv 配置一并冲掉。因此必须「先读全量再合并」,
-    与 _config_model 的 detail→合并→update 同理。
+    版本适配:updateConfig 再次迁移,从 FastGPT 主端口的
+    /api/admin/routes/settings/* 挪到 Pro 的 /api/proApi/admin/system/*(路由已从
+    主应用移除,老路径实测 404 HTML)。语义不变,仍是**整文档覆盖**——直接回传
+    本地模板会把该环境其余 feConfigs/systemEnv 配置一并冲掉。因此必须
+    「先读全量再合并」,与 _config_model 的 detail→合并→update 同理。
     """
     current, err = await _admin_request(
-        ip, token, 'GET', '/api/admin/routes/settings/getConfig'
+        ip, token, 'GET', '/api/proApi/admin/system/getConfig'
     )
     if err:
         return f"读取系统配置失败: {err}"
     if not isinstance(current, dict):
         return "读取系统配置失败: 响应格式异常"
 
-    merged = _merge_p2t_config(current, model.api or '', model.key or '')
+    merged = _merge_p2t_config(current, str(model.api or ''), str(model.key or ''))
     if merged is None:
         return "读取系统配置失败: 响应未包含 fastgpt/fastgptPro,接口契约可能已变更"
 
     _, err = await _admin_request(
-        ip, token, 'POST', '/api/admin/routes/settings/updateConfig', merged
+        ip, token, 'POST', '/api/proApi/admin/system/updateConfig', merged
     )
     return f"p2t 配置更新失败: {err}" if err else None
 

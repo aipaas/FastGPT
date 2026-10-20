@@ -1,11 +1,25 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, nextTick } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick  } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
 import type { LogEvent } from '../types'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { confirmAction, notifyError } from '../utils/notify'
+import { useTableFillers } from '../utils/tableFillers'
+import { useLocalPaging } from '../utils/localPaging'
+import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import LocalPaginationBar from './LocalPaginationBar.vue'
 
-const props = defineProps<{ show: boolean }>()
+const props = defineProps<{ show: boolean; lockedEnvIp?: string }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
+
+
+
+const visible = computed({
+  get: () => props.show,
+  set: (v: boolean) => emit('update:show', v),
+})
 
 const auth = useAuthStore()
 const table = useTableStore()
@@ -25,6 +39,25 @@ interface ScheduleConfig {
 }
 const configs = ref<ScheduleConfig[]>([])
 const loading = ref(false)
+
+// 从列表行「配置升级定时任务」进入时锁定环境：仅展示该环境的定时配置
+const filteredConfigs = computed(() =>
+  props.lockedEnvIp
+    ? configs.value.filter((c) => c.env_ip === props.lockedEnvIp)
+    : configs.value,
+)
+
+// 主表对齐资源管理：本地分页（默认每页 20）+ 视口空白行填充，仅真实数据超高才滚动
+const pg = useLocalPaging(filteredConfigs)
+const pagedConfigs = computed(() => pg.pageSlice(filteredConfigs.value))
+const tableViewport = ref<HTMLElement | null>(null)
+const { fillers: fillerRows, rowHeight: fillerRowH, attach: attachFillers } = useTableFillers(
+  tableViewport,
+  computed(() => pagedConfigs.value.length),
+  pg.pageSize,
+)
+watch(tableViewport, () => attachFillers())
+let refreshTimer: ReturnType<typeof setInterval> | null = null
 
 // 编辑表单
 const showForm = ref(false)
@@ -64,7 +97,7 @@ async function loadConfigs() {
 function openAdd() {
   editingId.value = null
   form.value = {
-    env_ip: '',
+    env_ip: props.lockedEnvIp || '',
     cron_hour: 3,
     cron_minute: 0,
     branch: 'aipaas-develop-1.6.0',
@@ -110,28 +143,29 @@ async function handleSave() {
       loadConfigs()
     } else {
       const data = await res.json().catch(() => ({}))
-      alert(data.detail || '保存失败')
+      notifyError(data.detail || '保存失败')
     }
   } catch (e: any) {
-    alert(e.message || '保存失败')
+    notifyError(e.message || '保存失败')
   }
 }
 
 // 删除配置
 async function handleDelete(id: number) {
-  if (!confirm('确认删除此配置？')) return
-  const token = localStorage.getItem('token')
-  try {
-    const res = await fetch(`/api/fastgpt_auto_update_configs/${id}`, {
-      method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${token || ''}` }
-    })
-    if (res.ok) {
-      loadConfigs()
+  confirmAction('确认删除此配置？', async () => {
+    const token = localStorage.getItem('token')
+    try {
+      const res = await fetch(`/api/fastgpt_auto_update_configs/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token || ''}` }
+      })
+      if (res.ok) {
+        loadConfigs()
+      }
+    } catch (e: any) {
+      notifyError(e.message || '删除失败')
     }
-  } catch (e: any) {
-    alert(e.message || '删除失败')
-  }
+  })
 }
 
 // 切换启用状态
@@ -146,14 +180,16 @@ async function toggleEnabled(row: ScheduleConfig) {
       loadConfigs()
     }
   } catch (e: any) {
-    alert(e.message || '操作失败')
+    notifyError(e.message || '操作失败')
   }
 }
 
 // 立即执行更新
-async function runNow(row: ScheduleConfig) {
-  if (!confirm(`确认立即更新环境 ${row.env_ip}？`)) return
+function runNow(row: ScheduleConfig) {
+  confirmAction(`确认立即更新环境 ${row.env_ip}？`, () => doRunNow(row))
+}
 
+async function doRunNow(row: ScheduleConfig) {
   updateLogs.value = []
   updateDone.value = false
   updatingEnvIp.value = row.env_ip
@@ -228,133 +264,156 @@ watch(() => updateLogs.value.length, () => {
 })
 
 onMounted(() => {
-  if (props.show) loadConfigs()
+  if (props.show) {
+    loadConfigs()
+    if (!refreshTimer) refreshTimer = setInterval(loadConfigs, 15000)
+  }
 })
 
 watch(() => props.show, (val) => {
-  if (val) loadConfigs()
+  if (val) {
+    loadConfigs()
+    if (!refreshTimer) refreshTimer = setInterval(loadConfigs, 15000)
+  } else if (refreshTimer) {
+    clearInterval(refreshTimer)
+    refreshTimer = null
+  }
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+  if (refreshTimer) clearInterval(refreshTimer)
 })
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show">
-    <div class="modal" style="width: 800px">
-      <h3>周期性任务 - 定时更新配置</h3>
+  <div v-if="visible" class="tool-panel">
 
       <div class="toolbar">
-        <button class="btn btn-primary btn-sm" @click="openAdd">新增配置</button>
-        <button class="btn btn-outline btn-sm" @click="loadConfigs">刷新</button>
+        <Button size="sm" @click="openAdd">新增配置</Button>
+        <Button variant="outline" size="sm" @click="loadConfigs">刷新</Button>
       </div>
 
-      <div class="table-wrap" v-if="!loading">
-        <table>
-          <thead>
-            <tr>
-              <th>环境IP</th>
-              <th>状态</th>
-              <th>定时</th>
-              <th>分支</th>
-              <th>上次执行</th>
-              <th>创建人</th>
-              <th>备注</th>
-              <th style="width:180px">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-if="configs.length === 0">
-              <td colspan="8" class="empty-cell">暂无配置</td>
-            </tr>
-            <tr v-for="row in configs" :key="row.id">
-              <td>{{ row.env_ip }}</td>
-              <td>
-                <span :class="row.enabled ? 'status-enabled' : 'status-disabled'">
-                  {{ row.enabled ? '✓ 启用' : '✗ 禁用' }}
-                </span>
-              </td>
-              <td>{{ String(row.cron_hour).padStart(2, '0') }}:{{ String(row.cron_minute).padStart(2, '0') }}</td>
-              <td>{{ row.branch || '-' }}</td>
-              <td>
-                <span v-if="row.last_run_time">{{ row.last_run_time }}</span>
-                <span v-else>-</span>
-                <span v-if="row.last_run_status" :class="row.last_run_status === 'success' ? 'status-success' : 'status-failed'">
-                  ({{ row.last_run_status }})
-                </span>
-              </td>
-              <td>{{ row.creator || '-' }}</td>
-              <td>{{ row.remark || '-' }}</td>
-              <td>
-                <div class="actions">
-                  <button
-                    class="btn btn-sm"
-                    :class="row.enabled ? 'btn-danger' : 'btn-success'"
-                    @click="toggleEnabled(row)"
-                  >
-                    {{ row.enabled ? '禁用' : '启用' }}
-                  </button>
-                  <button class="btn btn-sm btn-primary" @click="runNow(row)">立即执行</button>
-                  <button
-                    class="btn btn-sm btn-outline"
-                    :disabled="!canEdit(row)"
-                    @click="openEdit(row)"
-                  >
-                    编辑
-                  </button>
-                  <button
-                    class="btn btn-sm btn-danger"
-                    :disabled="!canEdit(row)"
-                    @click="handleDelete(row.id)"
-                  >
-                    删除
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div v-else class="loading">加载中...</div>
-
-      <div class="modal-actions">
-        <button class="btn btn-outline" @click="emit('update:show', false)">关闭</button>
-      </div>
+      <template v-if="!loading">
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+          <div ref="tableViewport" class="table-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+            <Table>
+              <TableHeader class="sticky top-0 z-10">
+                <TableRow class="bg-muted hover:bg-muted">
+                  <TableHead class="font-semibold">环境IP</TableHead>
+                  <TableHead class="font-semibold">状态</TableHead>
+                  <TableHead class="font-semibold">定时</TableHead>
+                  <TableHead class="font-semibold">分支</TableHead>
+                  <TableHead class="font-semibold">上次执行</TableHead>
+                  <TableHead class="font-semibold">创建人</TableHead>
+                  <TableHead class="font-semibold">备注</TableHead>
+                  <TableHead class="w-[300px] font-semibold">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow v-for="row in pagedConfigs" :key="row.id">
+                  <TableCell>{{ row.env_ip }}</TableCell>
+                  <TableCell>
+                    <span :class="row.enabled ? 'status-enabled' : 'status-disabled'">
+                      {{ row.enabled ? '✓ 启用' : '✗ 禁用' }}
+                    </span>
+                  </TableCell>
+                  <TableCell>{{ String(row.cron_hour).padStart(2, '0') }}:{{ String(row.cron_minute).padStart(2, '0') }}</TableCell>
+                  <TableCell>{{ row.branch || '-' }}</TableCell>
+                  <TableCell>
+                    <span v-if="row.last_run_time">{{ row.last_run_time }}</span>
+                    <span v-else>-</span>
+                    <span v-if="row.last_run_status" :class="row.last_run_status === 'success' ? 'status-success' : 'status-failed'">
+                      ({{ row.last_run_status === 'success' ? '成功' : row.last_run_status === 'failed' ? '失败' : row.last_run_status === 'running' ? '执行中' : row.last_run_status }})
+                    </span>
+                  </TableCell>
+                  <TableCell>{{ row.creator || '-' }}</TableCell>
+                  <TableCell>{{ row.remark || '-' }}</TableCell>
+                  <TableCell>
+                    <div class="actions">
+                      <button
+                        type="button"
+                        class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary"
+                        :class="row.enabled ? 'text-red-600 hover:!border-red-500 hover:!text-red-500' : 'text-green-600 hover:!border-green-500 hover:!text-green-500'"
+                        @click="toggleEnabled(row)"
+                      >{{ row.enabled ? '禁用' : '启用' }}</button>
+                      <button type="button" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary" @click="runNow(row)">立即执行</button>
+                      <button
+                        type="button"
+                        :disabled="!canEdit(row)"
+                        class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                        @click="canEdit(row) && openEdit(row)"
+                      >编辑</button>
+                      <button
+                        type="button"
+                        :disabled="!canEdit(row)"
+                        class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-red-500 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40"
+                        @click="canEdit(row) && handleDelete(row.id)"
+                      >删除</button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+                <TableRow v-for="n in fillerRows" :key="'filler-' + n" data-fill="1" class="pointer-events-none" :style="{ height: fillerRowH + 'px' }" aria-hidden="true">
+                  <TableCell v-for="c in 8" :key="c" class="p-2" />
+                </TableRow>
+                <TableEmpty v-if="!pagedConfigs.length" :colspan="8" class="table-empty-state text-sm text-muted-foreground">暂无配置</TableEmpty>
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+        <LocalPaginationBar :total="pg.total.value" :page="pg.page.value" :page-size="pg.pageSize.value" @update:page="pg.setPage" @update:page-size="pg.setPageSize" />
+      </template>
 
       <!-- 编辑表单弹窗 -->
-      <div class="modal-overlay" v-if="showForm" @click.self="showForm = false">
-        <div class="modal" style="width: 400px">
+      <div class="modal-overlay" v-if="showForm" tabindex="-1" @keydown.esc="showForm = false" @click.self="showForm = false">
+        <div class="modal modal-form" role="dialog" aria-modal="true">
           <h3>{{ editingId ? '编辑配置' : '新增配置' }}</h3>
           <div class="form-group">
             <label>环境IP <span style="color:var(--danger)">*</span></label>
-            <select v-model="form.env_ip">
-              <option value="">-- 请选择 FastGPT 环境 --</option>
+            <select v-model="form.env_ip" :disabled="!!lockedEnvIp">
+              <option v-if="!lockedEnvIp" value="">-- 请选择 FastGPT 环境 --</option>
               <option v-for="opt in table.fastgptEnvOptions" :key="opt.id" :value="opt.env_ip">{{ opt.env_ip }}</option>
             </select>
           </div>
           <div class="form-group">
             <label>定时 (时:分)</label>
             <div style="display:flex;gap:8px;align-items:center">
-              <input type="number" v-model="form.cron_hour" min="0" max="23" style="width:80px">
+              <Input
+                :model-value="String(form.cron_hour)"
+                type="number"
+                min="0"
+                max="23"
+                style="width: 80px"
+                @update:model-value="(v: any) => (form.cron_hour = Number(v) || 0)"
+              />
               <span>:</span>
-              <input type="number" v-model="form.cron_minute" min="0" max="59" style="width:80px">
+              <Input
+                :model-value="String(form.cron_minute)"
+                type="number"
+                min="0"
+                max="59"
+                style="width: 80px"
+                @update:model-value="(v: any) => (form.cron_minute = Number(v) || 0)"
+              />
             </div>
           </div>
           <div class="form-group">
             <label>升级包分支</label>
-            <input v-model="form.branch" placeholder="aipaas-develop-1.6.0">
+            <Input v-model="form.branch" placeholder="aipaas-develop-1.6.0" />
           </div>
           <div class="form-group">
             <label>备注</label>
-            <input v-model="form.remark">
+            <Input v-model="form.remark" />
           </div>
           <div class="modal-actions">
-            <button class="btn btn-outline" @click="showForm = false">取消</button>
-            <button class="btn btn-primary" @click="handleSave">保存</button>
+            <Button variant="outline" @click="showForm = false">取消</Button>
+            <Button @click="handleSave">保存</Button>
           </div>
         </div>
       </div>
 
       <!-- 更新日志弹窗 -->
-      <div class="modal-overlay" v-if="showUpdateLog">
-        <div class="modal" style="width: 560px">
+      <div class="modal-overlay" v-if="showUpdateLog" tabindex="-1" @keydown.esc="showUpdateLog = false">
+        <div class="modal modal-detail" role="dialog" aria-modal="true">
           <h3>更新环境 {{ updatingEnvIp }}</h3>
           <div class="deploy-log" ref="logRef">
             <div v-for="(log, i) in updateLogs" :key="i" :class="['log-line', 'log-' + log.level.toLowerCase()]">
@@ -362,47 +421,24 @@ watch(() => props.show, (val) => {
             </div>
           </div>
           <div class="modal-actions">
-            <button class="btn btn-outline" @click="closeUpdateLog" :disabled="!updateDone">关闭</button>
+            <Button variant="outline" @click="closeUpdateLog" :disabled="!updateDone">关闭</Button>
           </div>
         </div>
       </div>
     </div>
-  </div>
 </template>
 
 <style scoped>
 .toolbar {
   display: flex;
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 0;
 }
-.table-wrap {
-  max-height: 400px;
-  overflow-y: auto;
-}
-.table-wrap table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.table-wrap th, .table-wrap td {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-}
-.table-wrap th {
-  background: var(--bg-secondary);
-  font-weight: 500;
-}
-.empty-cell {
-  text-align: center;
-  color: #888;
-  padding: 24px;
-}
+/* 外观统一交由平台全局样式（.tool-table-region + 原生 table 规则）接管，此处仅保留业务专属样式 */
 .actions {
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .status-enabled { color: #22c55e; font-weight: 500; }
 .status-disabled { color: #888; }

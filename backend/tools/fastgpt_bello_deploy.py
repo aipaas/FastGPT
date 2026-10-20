@@ -65,6 +65,9 @@ def bello_deploy_fastgpt(
     gateway: str | None = None,
     netmask: str = "255.255.255.0",
     group_name: str | None = None,
+    backend_port: int = 22,
+    backend_username: str = "root",
+    backend_password: str | None = None,
 ) -> Generator[dict, None, None]:
     """
     通过 HCI API 直接部署 FastGPT 环境虚拟机。
@@ -95,7 +98,14 @@ def bello_deploy_fastgpt(
         yield {"level": "INFO", "message": ""}
         yield {"level": "INFO", "message": "[1/11] 登录 HCI..."}
         try:
-            client = _HCIClient(hci_ip, hci_username, hci_password)
+            client = _HCIClient(
+                hci_ip,
+                hci_username,
+                hci_password,
+                ssh_port=backend_port,
+                ssh_username=backend_username,
+                ssh_password=backend_password,
+            )
             yield {"level": "INFO", "message": "  登录成功"}
         except Exception as e:
             yield {"level": "ERROR", "message": f"登录 HCI 失败: {e}"}
@@ -468,6 +478,4 @@ def bello_deploy_fastgpt(
 
     finally:
         # 不管成功还是失败，最后一步一定是清理环境
-        yield {"level": "INFO", "message": "=== 清理本地下载文件 ==="}
         _cleanup_local_temp()
-        yield {"level": "INFO", "message": "  本地 vma_download_* 临时目录已清理"}

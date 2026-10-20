@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch } from 'vue'
+import { computed, ref, reactive, onMounted, watch  } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
 import { fetchModelOptions, probeModel, configFastGPTModels } from '../api/model_config'
 import type { ModelOptionsByType } from '../api/model_config'
 import ProbeIcon from './ProbeIcon.vue'
+import { errorMessage } from '../utils/notify'
+import { Button } from '@/components/ui/button'
 
-defineProps<{ show: boolean }>()
+const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
+
+
+
+const visible = computed({
+  get: () => props.show,
+  set: (v: boolean) => emit('update:show', v),
+})
 
 const auth = useAuthStore()
 const table = useTableStore()
@@ -70,7 +79,7 @@ async function handleProbe(type: string, id: number | null) {
     state.msg = res.message
   } catch (e: any) {
     state.ok = false
-    state.msg = e?.response?.data?.detail || '请求失败'
+    state.msg = errorMessage(e, '请求失败')
   } finally {
     state.loading = false
   }
@@ -103,7 +112,7 @@ async function handleSubmit() {
     submitMsg.value = parts.join('；') || '配置完成'
   } catch (e: any) {
     submitOk.value = false
-    submitMsg.value = e?.response?.data?.detail || '配置失败'
+    submitMsg.value = errorMessage(e, '配置失败')
   } finally {
     submitting.value = false
   }
@@ -119,9 +128,7 @@ onMounted(loadModelOptions)
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show">
-    <div class="modal" style="width: 520px">
-      <h3>FastGPT 模型配置</h3>
+  <div v-if="visible" class="tool-panel">
 
       <div v-if="!auth.loggedIn" style="color:var(--danger);margin:16px 0">请先登录后再进行模型配置</div>
 
@@ -143,16 +150,10 @@ onMounted(loadModelOptions)
               <option :value="null">-- 不配置 --</option>
               <option v-for="m in (modelOptions.embedding || [])" :key="m.id" :value="m.id">{{ m.model_name }}{{ m.creator ? `（${m.creator}）` : '' }}</option>
             </select>
-            <button
-              class="btn btn-sm btn-probe-inline"
-              :class="{ 'probe-ok': probeResults.embedding.ok === true, 'probe-fail': probeResults.embedding.ok === false }"
-              :disabled="!form.embeddingId || probeResults.embedding.loading"
-              @click="handleProbe('embedding', form.embeddingId)"
-              title="探测"
-            >
+            <Button variant="outline" class="btn-probe-inline" size="sm" :class="{ 'probe-ok': probeResults.embedding.ok === true, 'probe-fail': probeResults.embedding.ok === false }" :disabled="!form.embeddingId || probeResults.embedding.loading" @click="handleProbe('embedding', form.embeddingId)" title="探测">
               <span v-if="probeResults.embedding.loading" class="probe-spin">⟳</span>
               <ProbeIcon v-else :size="16" />
-            </button>
+            </Button>
             <span v-if="probeResults.embedding.ok !== null" class="probe-inline-msg" :class="probeResults.embedding.ok ? 'probe-tag-ok' : 'probe-tag-fail'">
               {{ probeResults.embedding.msg }}
             </span>
@@ -167,16 +168,10 @@ onMounted(loadModelOptions)
               <option :value="null">-- 不配置 --</option>
               <option v-for="m in (modelOptions.rerank || [])" :key="m.id" :value="m.id">{{ m.model_name }}{{ m.creator ? `（${m.creator}）` : '' }}</option>
             </select>
-            <button
-              class="btn btn-sm btn-probe-inline"
-              :class="{ 'probe-ok': probeResults.rerank.ok === true, 'probe-fail': probeResults.rerank.ok === false }"
-              :disabled="!form.rerankId || probeResults.rerank.loading"
-              @click="handleProbe('rerank', form.rerankId)"
-              title="探测"
-            >
+            <Button variant="outline" class="btn-probe-inline" size="sm" :class="{ 'probe-ok': probeResults.rerank.ok === true, 'probe-fail': probeResults.rerank.ok === false }" :disabled="!form.rerankId || probeResults.rerank.loading" @click="handleProbe('rerank', form.rerankId)" title="探测">
               <span v-if="probeResults.rerank.loading" class="probe-spin">⟳</span>
               <ProbeIcon v-else :size="16" />
-            </button>
+            </Button>
             <span v-if="probeResults.rerank.ok !== null" class="probe-inline-msg" :class="probeResults.rerank.ok ? 'probe-tag-ok' : 'probe-tag-fail'">
               {{ probeResults.rerank.msg }}
             </span>
@@ -191,16 +186,10 @@ onMounted(loadModelOptions)
               <option :value="null">-- 不配置 --</option>
               <option v-for="m in (modelOptions.p2t || [])" :key="m.id" :value="m.id">{{ m.model_name }}{{ m.creator ? `（${m.creator}）` : '' }}</option>
             </select>
-            <button
-              class="btn btn-sm btn-probe-inline"
-              :class="{ 'probe-ok': probeResults.p2t.ok === true, 'probe-fail': probeResults.p2t.ok === false }"
-              :disabled="!form.p2tId || probeResults.p2t.loading"
-              @click="handleProbe('p2t', form.p2tId)"
-              title="探测"
-            >
+            <Button variant="outline" class="btn-probe-inline" size="sm" :class="{ 'probe-ok': probeResults.p2t.ok === true, 'probe-fail': probeResults.p2t.ok === false }" :disabled="!form.p2tId || probeResults.p2t.loading" @click="handleProbe('p2t', form.p2tId)" title="探测">
               <span v-if="probeResults.p2t.loading" class="probe-spin">⟳</span>
               <ProbeIcon v-else :size="16" />
-            </button>
+            </Button>
             <span v-if="probeResults.p2t.ok !== null" class="probe-inline-msg" :class="probeResults.p2t.ok ? 'probe-tag-ok' : 'probe-tag-fail'">
               {{ probeResults.p2t.msg }}
             </span>
@@ -215,16 +204,10 @@ onMounted(loadModelOptions)
               <option :value="null">-- 不配置 --</option>
               <option v-for="m in (modelOptions.LLM || [])" :key="m.id" :value="m.id">{{ m.model_name }}{{ m.creator ? `（${m.creator}）` : '' }}</option>
             </select>
-            <button
-              class="btn btn-sm btn-probe-inline"
-              :class="{ 'probe-ok': probeResults.LLM.ok === true, 'probe-fail': probeResults.LLM.ok === false }"
-              :disabled="!form.llmId || probeResults.LLM.loading"
-              @click="handleProbe('LLM', form.llmId)"
-              title="探测"
-            >
+            <Button variant="outline" class="btn-probe-inline" size="sm" :class="{ 'probe-ok': probeResults.LLM.ok === true, 'probe-fail': probeResults.LLM.ok === false }" :disabled="!form.llmId || probeResults.LLM.loading" @click="handleProbe('LLM', form.llmId)" title="探测">
               <span v-if="probeResults.LLM.loading" class="probe-spin">⟳</span>
               <ProbeIcon v-else :size="16" />
-            </button>
+            </Button>
             <span v-if="probeResults.LLM.ok !== null" class="probe-inline-msg" :class="probeResults.LLM.ok ? 'probe-tag-ok' : 'probe-tag-fail'">
               {{ probeResults.LLM.msg }}
             </span>
@@ -240,13 +223,12 @@ onMounted(loadModelOptions)
       </template>
 
       <div class="modal-actions">
-        <button class="btn btn-outline" @click="close">取消</button>
-        <button v-if="auth.loggedIn" class="btn btn-primary" @click="handleSubmit" :disabled="submitting">
+        <Button variant="outline" @click="close">取消</Button>
+        <Button v-if="auth.loggedIn" @click="handleSubmit" :disabled="submitting">
           {{ submitting ? '配置中...' : '确定' }}
-        </button>
+        </Button>
       </div>
     </div>
-  </div>
 </template>
 
 <style scoped>

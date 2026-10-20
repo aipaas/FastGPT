@@ -2,7 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**0.3.1.7**（2026-09-22，修复：定时自动更新依赖工程改名 `agent-builder-chart`）
+当前版本：**0.3.2.0**（2026-10-10，前端 UI 全面重构为 Naive UI；Mock 钉钉 Server 按真实钉钉逐接口对拍校准）
 
 ## 功能特性
 
@@ -17,6 +17,8 @@ AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金�
 - **Mock 工具管理**：一键启动/停止 Mock 工具服务，供 FastGPT 脱离真实 HTTP/MCP 工具验证调用链路
 - **Mock 文件库管理**：一键启动/停止实现 FastGPT「API 知识库（自定义 API）」契约的本地 Mock 服务，供 FastGPT 脱离真实文件服务器验证目录拉取、内容获取与权限同步（`backend/tools/mock_file_server.py`，设计见 [Mock 文件库 Server 设计](changelogs/202609/20260910-Mock文件库Server设计.md)）
 - **Mock 站点管理**：一键启动/停止本地静态站点服务，供 FastGPT 通用知识库「**网页链接**」导入验证抓取、CSS 选择器、HTML→Markdown 保真度与字符编码（含 GBK 页）四条链路。内置 6 个确定性验证页，正文各嵌一个 `MOCK-WEB-MARKER` 标记可在分块结果里检索；界面直接给出**可复制给 FastGPT 的完整 URL**与建议选择器，并展示服务端**抓取留痕**（User-Agent 用于识别抓取端身份）。**只做契约级验证，真实导入结果需在 FastGPT 侧自行对拍**（`backend/tools/mock_site_server.py`，见 [Mock 站点 Server](changelogs/202609/20260920-Mock站点Server.md)，设计见 [设计文档](changelogs/202609/20260920-Mock站点Server设计.md)）
+- **Mock 钉钉管理**：一键启动/停止本地 Mock 钉钉服务，供钉钉**通讯录同步**验证。界面用按钮设定人员数量与部门数量，按 seed 随机生成组织（多层部门树、随机分配部门、一人多部门、离职人员，以及无部门用户/无手机号/超长名/Unicode 姓名/同名部门等边界用例）；兼容新版 v1.0 与旧版 topapi 两套接口，「数据」里可看本次 mock 的部门树与人员、可复制的 Base URL 与接入说明、以及调用留痕（打了哪些接口、翻了几页、返回几条）。**平台只生成可复制的文本，不连接或修改目标环境**（`backend/tools/mock_dingtalk_server.py`，见 [changelog](changelogs/202610/20261010-Mock钉钉Server.md)）
+- **Mock LDAP 管理**：一键启动/停止本地 LDAP 服务，供 FastGPT SSO 的**成员/组织同步**验证。按 seed 生成可控目录数据（多层部门树、合成用户、`groupOfNames`/`posixGroup` 两套成员表示法，以及无部门用户/同名部门/空组/含逗号或 Unicode 的显示名等边界用例）；同一个实例可切成 sso-service 的**四种成员关系模式**（`user_attribute` / `group_member_dn` / `user_member_of` / `posix_member_uid`）验证，界面一次给出该模式的全部 `LDAP_*` 参数、SSO values YAML 与 7 步人工执行清单（含验证与回滚）。**平台只生成可复制的文本，不 SSH / 不 kubectl / 不 helm**——这一步改的是目标环境的认证入口，顺序与回滚由人掌握。实例把 LDAP 与 HTTP 控制面放在**同一端口**（按首字节分派），因此「端口通」即「能连 LDAP 且能探活」，连通性验证用 curl 就能做；协议留痕（`bind` 的 DN、`search` 的 base/scope/filter/分页与命中数）是排查「导入为空」的唯一观测面（`backend/tools/mock_ldap_server.py`，见 [Mock LDAP Server](changelogs/202609/20260930-MockLDAPServer.md)，设计见 [设计文档](changelogs/202609/20260930-MockLDAPServer设计.md)）
 
 ## 技术栈
 
@@ -24,6 +26,7 @@ AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金�
 |------|------|
 | 后端 | Python 3.12 + FastAPI + SQLAlchemy + SQLite |
 | 前端 | Vue 3 + TypeScript + Vite + Pinia |
+| 界面组件库 | Naive UI（亮/暗主题覆写，详见 [UI 重构记录](changelogs/202610/20261010-前端UI重构NaiveUI.md)） |
 | 部署 | Docker Compose + Nginx |
 | 认证 | JWT（python-jose）+ SHA-256 密码加密 |
 
@@ -35,7 +38,7 @@ AI_Builder_ENV/
 │   ├── app/
 │   │   ├── main.py          # FastAPI 入口
 │   │   ├── auth.py          # JWT 认证
-│   │   ├── models.py        # ORM 模型（7 张表）
+│   │   ├── models.py        # ORM 模型（12 张表）
 │   │   ├── schemas.py       # Pydantic 数据模型
 │   │   ├── database.py      # 数据库连接与初始化
 │   │   └── routers/
@@ -85,7 +88,7 @@ cp .env.example .env  # 如有示例文件
 DATABASE_PATH=./data/env.db
 JWT_SECRET=your-secret-key
 JWT_EXPIRE_MINUTES=1440
-BACKEND_PORT=21554
+BACKEND_PORT=21555
 DEFAULT_SSH_PORT=22345
 DEFAULT_SSH_USER=root
 DEFAULT_SSH_PASS=your-ssh-password
@@ -124,8 +127,19 @@ sudo systemctl enable --now ai-builder-env
 > printf '[Service]\nKillMode=process\n' > ~/.config/systemd/user/ai-builder-env.service.d/killmode.conf
 > systemctl --user daemon-reload && systemctl --user restart ai-builder-env.service
 > ```
+>
+> 为限制后端异常增长内存，可另加 `memory.conf`（不覆盖 `killmode.conf`）：
+> ```bash
+> cat > ~/.config/systemd/user/ai-builder-env.service.d/memory.conf <<'EOF'
+> [Service]
+> MemoryHigh=6G
+> MemoryMax=8G
+> MemorySwapMax=1G
+> EOF
+> systemctl --user daemon-reload && systemctl --user restart ai-builder-env.service
+> ```
 
-访问 `http://<host>:21554`。
+访问 `http://<host>:21555`。
 
 ### Docker 部署（备选）
 
@@ -144,8 +158,8 @@ make install-backend
 make install-frontend
 
 # 分别启动
-make dev-backend   # http://localhost:21554
-make dev-frontend  # http://localhost:5173（代理到 21554）
+make dev-backend   # http://localhost:21555
+make dev-frontend  # http://localhost:5173（代理到 21555）
 ```
 
 ## API 概览
@@ -165,10 +179,14 @@ make dev-frontend  # http://localhost:5173（代理到 21554）
 | 自动更新 | `POST /api/fastgpt_auto_update_configs/{id}/run-now` | 手动触发立即更新 |
 | 自动更新 | `GET /api/fastgpt_auto_update_configs/jobs` | 查询调度器任务列表 |
 | 工具 | `GET /api/ping/<ip>` | IP 探活检测 |
-
 | 工具 | `GET /api/models/options` | 模型列表（按类型分组） |
 
-数据表：`bare_metals` / `models` / `hci` / `fastgpt_envs` / `databases` / `mock_models` / `users` / `fastgpt_auto_update_configs`
+| Mock 服务 | `POST /api/mock-{llm,tools,files,sites,ldaps,dingtalks}/{id}/start\|stop` | 启停托管实例（就绪门为 `/health`，配置 CRUD 走 `/api/mock_<表名>`） |
+| Mock 服务 | `GET /api/mock-{llm,tools,files,sites,ldaps,dingtalks}/status/all` | 全部实例的真实运行状态 |
+| Mock LDAP | `GET /api/mock-ldaps/{id}/{log,data,checklist}` | 协议留痕 / 目录快照 / 人工接入清单（`mode`、`env_id`、`sso_image` 为查询参数） |
+| Mock 钉钉 | `GET /api/mock-dingtalks/{id}/{data,users,log,guide}` | 本次 mock 数据 / 人员分页 / 调用留痕 / 接入说明（Base URL、域名替换、curl） |
+
+数据表：`bare_metals` / `models` / `hci` / `fastgpt_envs` / `databases` / `mock_models` / `mock_tools` / `mock_files` / `mock_sites` / `mock_ldaps` / `mock_dingtalks` / `users` / `fastgpt_auto_update_configs`
 
 ## 权限说明
 
@@ -184,6 +202,10 @@ make dev-frontend  # http://localhost:5173（代理到 21554）
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| [0.3.1.10](changelogs/202610/20261010-Mock钉钉Server真实对拍校准.md) | 2026-10-10 | Mock 钉钉 Server 按**真实钉钉**逐接口对拍校准：补上同步必调的 `getbyunionid`；`user/list` 的 `cursor` 改必填（原来当可选，会放过不传 cursor 的实现）；`user/list` 与 `user/get`、`listsub` 与 `department/get` 各自拆成**不同形状**（原共用一个序列化函数）；`dept_order` 是标量不是数组；`mobile`/`email`/`job_number` 等改为**条件下发**（真钉钉字段权限未开通时不下发，防「mock 上通过、真环境拿到 undefined」）；权限字段改数组；删掉 3 个真钉钉并不存在的 v1.0 路径（原样报 `InvalidAction.NotFound`）；补 `request_id` 与 `x-acs-request-id` |
+| [0.3.1.9](changelogs/202610/20261010-Mock钉钉Server.md) | 2026-10-10 | Mock 钉钉 Server：第 6 类 Mock 服务，按 seed 生成「指定人数 + 随机分配部门」的组织供钉钉**通讯录同步**验证；兼容新版 v1.0 与旧版 topapi 两套接口（部门列表 v2 / 部门成员 / 用户详情 / 员工数 / access_token）；界面用按钮设人数与部门数，可查看本次 mock 的部门树与人员、可复制 Base URL 与接入说明、调用留痕；附分页上限 / 延迟 / 故障率 / token 校验，用于验证翻页、超时与重试 |
+| [0.3.1.8](changelogs/202609/20260930-MockLDAPServer.md) | 2026-09-30 | Mock LDAP Server：第 5 类 Mock 服务，按 seed 生成可控目录数据（多层部门树 + 边界用例），支持 SSO 四种成员关系模式验证；界面给全部 `LDAP_*` 参数、values YAML 与 7 步人工清单（含验证/回滚），**平台只出文本不碰目标环境**；同端口双协议 + 协议留痕（bind DN / search base/filter/分页）。并修 Windows 上 Mock 实例「停止」失效的既有缺陷 |
+| [0.3.1.7](changelogs/202609/20260922-FastGPT自动更新依赖工程改名.md) | 2026-09-22 | 修复：定时自动更新依赖工程改名 `fastgpt-chart` → `agent-builder-chart` |
 | [0.3.1.6](changelogs/202609/20260920-Mock站点Server.md) | 2026-09-20 | Mock 站点 Server：第 4 类 Mock 服务，6 个确定性验证页供 FastGPT「网页链接」导入验证抓取/选择器/Markdown 保真/字符编码；界面给可复制 URL + 抓取留痕（UA 识别抓取端） |
 | [0.3.1.5](changelogs/202609/20260916-Mock模型支持思考字段响应设计.md) | 2026-09-16 | Mock 模型支持三种思考段形态（`reasoning_content` / `reasoning` / `<think>` 内联），表单可选、运行中保存即热更新 |
 | [0.3.1.4](changelogs/202609/20260917-备注列支持多行显示.md) | 2026-09-17 | 备注列支持多行：列级 `multiline` 开关 + 单元格 `pre-wrap` 保留换行（长行仍自动折行），表单备注改 `textarea` |

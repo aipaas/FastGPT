@@ -37,7 +37,7 @@ print(">>> 启动后端服务（带日志）...", flush=True)
 # stdout.read() 会一直阻塞到超时（paramiko 经典问题）。
 stdin, stdout, stderr = ssh.exec_command(
     f"cd {REMOTE_DIR} && (nohup backend/venv/bin/uvicorn backend.app.main:app "
-    f"--host 0.0.0.0 --port 21554 --reload > logs/backend.log 2>&1 < /dev/null &)",
+    f"--host 0.0.0.0 --port 21555 --reload > logs/backend.log 2>&1 < /dev/null &)",
     timeout=30,
 )
 stdout.read()
@@ -59,6 +59,6 @@ print("\n>>> 启动日志:", flush=True)
 print(output, flush=True)
 
 print("\n=== 完成 ===", flush=True)
-print("访问: http://10.109.96.128:21554", flush=True)
+print("访问: http://10.109.96.128:21555", flush=True)
 
 ssh.close()

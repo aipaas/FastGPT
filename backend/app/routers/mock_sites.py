@@ -51,7 +51,7 @@ def _fetch_pages(cfg, ip: str) -> list[dict]:
 def _decorate(st: dict, cfg) -> dict:
     """运行中补充分发配置所需字段：绑定 host/port + 探测内网 IP + 页面清单。"""
     if st.get("running"):
-        ip = get_host_ip()
+        ip = get_host_ip(cfg.host)
         st["host"] = cfg.host
         st["port"] = int(cfg.port)
         st["ip"] = ip
@@ -103,7 +103,7 @@ def start_site(
     except mm.MockError as e:
         raise HTTPException(status_code=e.status, detail=e.message)
     # start 已确认 running；补上探测内网 IP 与页面清单供前端直接复制
-    ip = get_host_ip()
+    ip = get_host_ip(cfg.host)
     result["ip"] = ip
     result["scheme"] = "http"
     result["home_url"] = f"http://{ip}:{int(cfg.port)}/"

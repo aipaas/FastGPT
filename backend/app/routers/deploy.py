@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..auth import get_current_user
 from ..database import get_db
@@ -67,27 +68,30 @@ async def fastgpt_deploy(
                 return None
 
         deploy_success = False
-        while True:
-            if await request.is_disconnected():
-                break
-            event = await loop.run_in_executor(None, _next)
-            if event is None:
-                break
-            if event.get("level") == "END" and event.get("code") == 0:
-                deploy_success = True
-            yield f"data: {json.dumps(event)}\n\n"
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                event = await loop.run_in_executor(None, _next)
+                if event is None:
+                    break
+                if event.get("level") == "END" and event.get("code") == 0:
+                    deploy_success = True
+                yield f"data: {json.dumps(event)}\n\n"
 
-        if deploy_success:
-            def _update_remark():
-                db: Session = next(get_db())
-                try:
-                    row = db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == body.host).first()
-                    if row:
-                        row.remark = f"{datetime.now().strftime('%Y%m%d')}已更新最新环境"
-                        db.commit()
-                finally:
-                    db.close()
-            await loop.run_in_executor(None, _update_remark)
+            if deploy_success:
+                def _update_remark():
+                    db: Session = next(get_db())
+                    try:
+                        row = db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == body.host).first()
+                        if row:
+                            row.remark = f"{datetime.now().strftime('%Y%m%d')}已更新最新环境"
+                            db.commit()
+                    finally:
+                        db.close()
+                await loop.run_in_executor(None, _update_remark)
+        finally:
+            await loop.run_in_executor(None, gen.close)
 
     return StreamingResponse(
         event_stream(),
@@ -267,6 +271,8 @@ async def fastgpt_bello_deploy(
     body: BelloDeployRequest,
     user: dict = Depends(get_current_user),
 ):
+    target_ip = body.target_ip.strip()
+
     # Look up HCI record
     db: Session = next(get_db())
     try:
@@ -274,8 +280,12 @@ async def fastgpt_bello_deploy(
         if not hci:
             raise HTTPException(status_code=404, detail="HCI 记录不存在")
         hci_ip = hci.link
+        backend_port = getattr(hci, "backend_port", "") or ""
+        # HCI Web API 使用前端登录账号；虚拟机 SSH 使用独立的后端账号。
         hci_username = hci.hci_username or ""
         hci_password = hci.hci_key or ""
+        backend_username = getattr(hci, "backend_username", "") or "root"
+        backend_password = getattr(hci, "backend_password", "") or "adminsangfornetwork"
         hci_gateway = hci.gateway or None
         hci_netmask = hci.netmask or "255.255.255.0"
         hci_architecture = hci.architecture or ""
@@ -296,9 +306,12 @@ async def fastgpt_bello_deploy(
         loop = asyncio.get_event_loop()
         gen = bello_deploy_fastgpt(
             hci_ip=hci_ip,
+            backend_port=int(backend_port or 22),
+            backend_username=backend_username,
+            backend_password=backend_password,
             hci_username=hci_username,
             hci_password=hci_password,
-            target_ip=body.target_ip,
+            target_ip=target_ip,
             cpu=body.cpu,
             memory=body.memory,
             vma_url=body.vma_url,
@@ -316,48 +329,71 @@ async def fastgpt_bello_deploy(
                 return {"level": "ERROR", "message": f"生成器异常: {str(e)}"}
 
         deploy_success = False
-        cleanup_vm_id = None
-        while True:
-            if await request.is_disconnected():
-                break
-            event = await loop.run_in_executor(None, _next)
-            if event is None:
-                break
-            if event.get("level") == "_CLEANUP_INFO":
-                cleanup_vm_id = event.get("vm_id")  # noqa: F841  保留以备后用
-                continue
-            if event.get("level") == "END" and event.get("code") == 0:
-                deploy_success = True
-            yield f"data: {json.dumps(event)}\n\n"
-            if event.get("level") == "ERROR":
-                break
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                event = await loop.run_in_executor(None, _next)
+                if event is None:
+                    break
+                if event.get("level") == "_CLEANUP_INFO":
+                    continue
+                if event.get("level") == "END" and event.get("code") == 0:
+                    deploy_success = True
+                yield f"data: {json.dumps(event)}\n\n"
+                if event.get("level") == "ERROR":
+                    break
 
-        if deploy_success:
-            def _create_or_update_env():
-                db: Session = next(get_db())
-                try:
-                    row = db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == body.target_ip).first()
-                    if row:
-                        row.hci_id = body.hci_id
-                        row.login_info = "Admin@123"
-                        row.env_version = ""
-                        row.sys_architecture = hci_architecture
-                        row.maintainer = user["name"]
-                        row.remark = ""
-                    else:
-                        db.add(m.FastGPTEnv(
-                            env_ip=body.target_ip,
-                            hci_id=body.hci_id,
-                            login_info="Admin@123",
-                            env_version="",
-                            sys_architecture=hci_architecture,
-                            maintainer=user["name"],
-                            remark="",
-                        ))
-                    db.commit()
-                finally:
-                    db.close()
-            await loop.run_in_executor(None, _create_or_update_env)
+            if deploy_success:
+                if not body.register_resource:
+                    yield f"data: {json.dumps({'level': 'INFO', 'message': '部署成功，按选项未加入 FastGPT 资源管理'})}\n\n"
+                else:
+                    def _create_or_update_env():
+                        db: Session = next(get_db())
+                        try:
+                            # 用规范化后的 IP 匹配，避免输入空格导致重复资源。
+                            row = db.query(m.FastGPTEnv).filter(func.trim(m.FastGPTEnv.env_ip) == target_ip).first()
+                            if row:
+                                row.hci_id = body.hci_id
+                                row.login_info = "Admin@123"
+                                row.ssh_password = body.password or "adminsangfornetwork"
+                                row.env_version = ""
+                                row.ssh_port = "22345"
+                                row.sys_architecture = hci_architecture
+                                row.memory = body.memory
+                                row.maintainer = user["name"]
+                                row.remark = ""
+                                action = "更新已有"
+                            else:
+                                db.add(m.FastGPTEnv(
+                                    env_ip=target_ip,
+                                    hci_id=body.hci_id,
+                                    login_info="Admin@123",
+                                    ssh_password=body.password or "adminsangfornetwork",
+                                     ssh_port="22345",
+                                    env_version="",
+                                    sys_architecture=hci_architecture,
+                                    memory=body.memory,
+                                    maintainer=user["name"],
+                                    remark="",
+                                ))
+                                action = "新增"
+                            db.commit()
+                            return action
+                        except Exception:
+                            db.rollback()
+                            raise
+                        finally:
+                            db.close()
+
+                    try:
+                        action = await loop.run_in_executor(None, _create_or_update_env)
+                        yield f"data: {json.dumps({'level': 'INFO', 'message': f'部署成功，已按 IP {action} FastGPT 资源管理'})}\n\n"
+                    except Exception as e:
+                        # 虚拟机已部署成功，但资源登记失败时保留部署结果并明确提示人工补录。
+                        yield f"data: {json.dumps({'level': 'WARN', 'message': f'部署成功，但写入 FastGPT 资源管理失败，请手动补录：{str(e)}'})}\n\n"
+        finally:
+            await loop.run_in_executor(None, gen.close)
 
     return StreamingResponse(
         event_stream(),

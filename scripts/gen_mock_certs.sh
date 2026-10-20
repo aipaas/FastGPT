@@ -25,7 +25,11 @@ if [ -n "$EXTRA_IP" ]; then
   SAN="$SAN,IP:${EXTRA_IP}"
 fi
 
-openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
+# MSYS_NO_PATHCONV=1 不可省：Git Bash 会把 `-subj "/CN=..."` 当路径转换成
+# `D:/software/Git/CN=...`，openssl 随即报 "subject name is expected to be in the format
+# /type0=value0/..."，于是**只写出 key.pem、不生成 cert.pem**（服务端随后因缺证书拒绝启动）。
+# 该变量在 Linux 上无副作用（脚本只跑 bash）。
+MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
   -keyout key.pem -out cert.pem \
   -subj "/CN=FastGPT-Mock-Tools" \
   -addext "subjectAltName=${SAN}"

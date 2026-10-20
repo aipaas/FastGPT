@@ -1,11 +1,16 @@
 import hashlib
+import logging
+import shutil
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from .config import settings
 
+logger = logging.getLogger(__name__)
+
 engine = create_engine(
     f"sqlite:///{settings.database_path}",
     connect_args={"check_same_thread": False},
+    pool_pre_ping=True,
 )
 
 
@@ -13,6 +18,8 @@ engine = create_engine(
 def _set_sqlite_pragma(dbapi_conn, connection_record):
     cursor = dbapi_conn.cursor()
     cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA synchronous=NORMAL")
+    cursor.execute("PRAGMA busy_timeout=10000")
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
 
@@ -62,8 +69,53 @@ SEED_USERS = [
 
 def init_db():
     """Create all tables that don't exist yet."""
+    from pathlib import Path
+    db_parent = Path(settings.database_path).parent
+    db_parent.mkdir(parents=True, exist_ok=True)
+    free_bytes = shutil.disk_usage(db_parent).free
+    if free_bytes < 256 * 1024 * 1024:
+        raise RuntimeError(f"SQLite data volume has only {free_bytes} bytes free")
     from . import models  # noqa: F401 — ensure all tables are registered before create_all
     Base.metadata.create_all(bind=engine)
+    # i18n 扫描任务参数字段的兼容迁移。
+    insp = inspect(engine)
+    i18n_columns = [c["name"] for c in insp.get_columns("i18n_scan_tasks")] if "i18n_scan_tasks" in insp.get_table_names() else []
+    with engine.connect() as conn:
+        if "scan_branch" not in i18n_columns:
+            conn.execute(text("ALTER TABLE i18n_scan_tasks ADD COLUMN scan_branch TEXT DEFAULT 'main' NOT NULL"))
+        if "scan_languages" not in i18n_columns:
+            conn.execute(text("ALTER TABLE i18n_scan_tasks ADD COLUMN scan_languages TEXT DEFAULT 'zh-CN,zh-Hant,en' NOT NULL"))
+        if "ai_enabled" not in i18n_columns:
+            conn.execute(text("ALTER TABLE i18n_scan_tasks ADD COLUMN ai_enabled BOOLEAN DEFAULT 0 NOT NULL"))
+        if "ai_model_id" not in i18n_columns:
+            conn.execute(text("ALTER TABLE i18n_scan_tasks ADD COLUMN ai_model_id INTEGER"))
+        conn.commit()
+    # Rename-compatible migration for i18n scan conclusions. Existing rows
+    # keep their old values while new API responses use scan_result.
+    insp = inspect(engine)
+    if "i18n_scan_issues" in insp.get_table_names():
+        issue_columns = [c["name"] for c in insp.get_columns("i18n_scan_issues")]
+        with engine.connect() as conn:
+            if "scan_result" not in issue_columns:
+                conn.execute(text("ALTER TABLE i18n_scan_issues ADD COLUMN scan_result TEXT DEFAULT '疑似问题' NOT NULL"))
+            if "import_chain" not in issue_columns:
+                conn.execute(text("ALTER TABLE i18n_scan_issues ADD COLUMN import_chain TEXT DEFAULT '' NOT NULL"))
+            if "language_status" in issue_columns:
+                conn.execute(text("""
+                    UPDATE i18n_scan_issues
+                    SET scan_result = CASE language_status
+                        WHEN '有问题' THEN '确认问题'
+                        WHEN '疑似有问题' THEN '疑似问题'
+                        WHEN '无问题' THEN '非问题'
+                        WHEN '不适用' THEN '疑似问题'
+                        WHEN '无法判断' THEN '疑似问题'
+                        ELSE scan_result
+                    END
+                    WHERE language_status IS NOT NULL AND language_status <> ''
+                """))
+            conn.commit()
+    with engine.connect() as conn:
+        conn.execute(text("PRAGMA wal_checkpoint(TRUNCATE)"))
 
     # Add 'creator' column to bare_metals and models if missing (migration)
     insp = inspect(engine)
@@ -77,6 +129,43 @@ def init_db():
                     )
                 )
                 conn.commit()
+
+    # 迁移裸金属 SSH 连接字段
+    try:
+        bare_cols = [c["name"] for c in insp.get_columns("bare_metals")]
+        with engine.connect() as conn:
+            for col, ddl in (
+                ("ssh_username", "TEXT DEFAULT 'root'"),
+                ("ssh_port", "TEXT DEFAULT '22'"),
+                ("ssh_password", "TEXT DEFAULT ''"),
+            ):
+                if col not in bare_cols:
+                    conn.execute(text(f"ALTER TABLE bare_metals ADD COLUMN {col} {ddl}"))
+            if "key" in bare_cols:
+                conn.execute(text(
+                    "UPDATE bare_metals SET ssh_password = key "
+                    "WHERE (ssh_password IS NULL OR ssh_password = '') AND key IS NOT NULL AND key != ''"
+                ))
+            conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate bare_metal SSH fields")
+        raise
+
+    # 迁移 HCI 后端登录字段
+    try:
+        hci_cols = [c["name"] for c in insp.get_columns("hci")]
+        with engine.connect() as conn:
+            for col, ddl in (
+                ("backend_port", "TEXT DEFAULT '22'"),
+                ("backend_username", "TEXT DEFAULT 'root'"),
+                ("backend_password", "TEXT DEFAULT 'adminsangfornetwork'"),
+            ):
+                if col not in hci_cols:
+                    conn.execute(text(f"ALTER TABLE hci ADD COLUMN {col} {ddl}"))
+            conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate HCI backend fields")
+        raise
 
     # Add 'remark' column to models if missing (migration 2026-09)
     model_cols = [c["name"] for c in insp.get_columns("models")]
@@ -107,7 +196,8 @@ def init_db():
                 ))
                 conn.commit()
     except Exception:
-        pass
+        logger.exception("Failed to migrate fastgpt_auto_update_configs")
+        raise
 
     # 迁移 mock_models：keep_running 自愈开关 + 思考形态两列 + (host, port) 唯一
     try:
@@ -136,7 +226,8 @@ def init_db():
             ))
             conn.commit()
     except Exception:
-        pass
+        logger.exception("Failed to migrate mock_models")
+        raise
 
     # 迁移 mock_tools：(host, port) 唯一（表由 create_all 自动建，模型自带唯一约束；此处幂等兜底）
     try:
@@ -157,7 +248,8 @@ def init_db():
                 ))
             conn.commit()
     except Exception:
-        pass
+        logger.exception("Failed to migrate mock_tools")
+        raise
 
     # 迁移 mock_files：(host, port) 唯一（表由 create_all 自动建，模型自带唯一约束；此处幂等兜底）
     try:
@@ -178,7 +270,179 @@ def init_db():
                 ))
             conn.commit()
     except Exception:
-        pass
+        logger.exception("Failed to migrate mock_files")
+        raise
+
+    # 迁移 mock_ldaps：(host, port) 唯一（表由 create_all 自动建，模型自带唯一约束；此处幂等兜底）
+    try:
+        ml_cols = [c["name"] for c in insp.get_columns("mock_ldaps")]
+        with engine.connect() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_mock_ldaps_host_port "
+                "ON mock_ldaps(host, port)"
+            ))
+            # 旧表补列兜底（新增字段时同步在此追加）
+            if "base_dn" not in ml_cols:
+                conn.execute(text("ALTER TABLE mock_ldaps ADD COLUMN base_dn TEXT DEFAULT 'dc=example,dc=com'"))
+            if "bind_dn" not in ml_cols:
+                conn.execute(text("ALTER TABLE mock_ldaps ADD COLUMN bind_dn TEXT DEFAULT 'cn=fastgpt-sync,dc=example,dc=com'"))
+            if "bind_password" not in ml_cols:
+                conn.execute(text("ALTER TABLE mock_ldaps ADD COLUMN bind_password TEXT DEFAULT ''"))
+            if "user_count" not in ml_cols:
+                conn.execute(text("ALTER TABLE mock_ldaps ADD COLUMN user_count INTEGER DEFAULT 20"))
+            if "org_count" not in ml_cols:
+                conn.execute(text("ALTER TABLE mock_ldaps ADD COLUMN org_count INTEGER DEFAULT 0"))
+            if "org_depth" not in ml_cols:
+                conn.execute(text("ALTER TABLE mock_ldaps ADD COLUMN org_depth INTEGER DEFAULT 3"))
+            if "seed" not in ml_cols:
+                conn.execute(text("ALTER TABLE mock_ldaps ADD COLUMN seed INTEGER DEFAULT 20260930"))
+            if "edge_cases" not in ml_cols:
+                conn.execute(text("ALTER TABLE mock_ldaps ADD COLUMN edge_cases BOOLEAN DEFAULT 1"))
+            if "enable_tls" not in ml_cols:
+                conn.execute(text("ALTER TABLE mock_ldaps ADD COLUMN enable_tls BOOLEAN DEFAULT 0"))
+            # 一键对接 FastGPT：同步配置（2026-10）
+            for col, ddl in (
+                ("sync_enabled", "BOOLEAN DEFAULT 0"),
+                ("sync_interval_minutes", "INTEGER DEFAULT 0"),
+                ("sync_env_id", "INTEGER"),
+                ("sync_mode", "TEXT DEFAULT 'user_attribute'"),
+            ):
+                if col not in ml_cols:
+                    conn.execute(text(f"ALTER TABLE mock_ldaps ADD COLUMN {col} {ddl}"))
+            # 数据形态参数（2026-10）：多部门比例/离职比例/延迟/故障注入
+            for col, ddl in (
+                ("multi_dept_ratio", "REAL DEFAULT 0.1"),
+                ("inactive_ratio", "REAL DEFAULT 0.05"),
+                ("latency_ms", "INTEGER DEFAULT 0"),
+                ("error_rate", "REAL DEFAULT 0.0"),
+            ):
+                if col not in ml_cols:
+                    conn.execute(text(f"ALTER TABLE mock_ldaps ADD COLUMN {col} {ddl}"))
+            conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate mock_ldaps")
+        raise
+
+    # 迁移 mock_dingtalks：(host, port) 唯一（表由 create_all 自动建，模型自带唯一约束；此处幂等兜底）
+    try:
+        md_cols = [c["name"] for c in insp.get_columns("mock_dingtalks")]
+        with engine.connect() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_mock_dingtalks_host_port "
+                "ON mock_dingtalks(host, port)"
+            ))
+            # 旧表补列兜底（新增字段时同步在此追加）
+            if "root_name" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN root_name TEXT DEFAULT 'Mock 科技有限公司'"))
+            if "user_count" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN user_count INTEGER DEFAULT 20"))
+            if "dept_count" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN dept_count INTEGER DEFAULT 10"))
+            if "dept_depth" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN dept_depth INTEGER DEFAULT 3"))
+            if "multi_dept_ratio" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN multi_dept_ratio FLOAT DEFAULT 0.1"))
+            if "inactive_ratio" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN inactive_ratio FLOAT DEFAULT 0.05"))
+            if "seed" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN seed INTEGER DEFAULT 20261010"))
+            if "edge_cases" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN edge_cases BOOLEAN DEFAULT 1"))
+            if "app_key" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN app_key TEXT DEFAULT 'dingmockappkey'"))
+            if "app_secret" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN app_secret TEXT DEFAULT 'dingmockappsecret'"))
+            if "require_token" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN require_token BOOLEAN DEFAULT 0"))
+            if "page_size" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN page_size INTEGER DEFAULT 20"))
+            if "max_page_size" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN max_page_size INTEGER DEFAULT 100"))
+            if "latency_ms" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN latency_ms INTEGER DEFAULT 0"))
+            if "error_rate" not in md_cols:
+                conn.execute(text("ALTER TABLE mock_dingtalks ADD COLUMN error_rate FLOAT DEFAULT 0"))
+            # 一键对接 FastGPT：同步配置（2026-10）
+            for col, ddl in (
+                ("sync_enabled", "BOOLEAN DEFAULT 0"),
+                ("sync_interval_minutes", "INTEGER DEFAULT 0"),
+                ("sync_env_id", "INTEGER"),
+            ):
+                if col not in md_cols:
+                    conn.execute(text(f"ALTER TABLE mock_dingtalks ADD COLUMN {col} {ddl}"))
+            conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate mock_dingtalks")
+        raise
+
+    # 迁移 databases 探测字段（2026-10 新增）
+    try:
+        db_cols = [c["name"] for c in insp.get_columns("databases")]
+        with engine.connect() as conn:
+            for col, ddl in (
+                ("probe_status", "TEXT DEFAULT ''"),
+                ("probe_detail", "TEXT DEFAULT ''"),
+                ("probed_at", "TEXT DEFAULT ''"),
+            ):
+                if col not in db_cols:
+                    conn.execute(text(f"ALTER TABLE databases ADD COLUMN {col} {ddl}"))
+            conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate databases")
+        raise
+
+    # 迁移探测字段（models/hci/bare_metals/fastgpt_envs，2026-10 新增）
+    probe_cols = {
+        "models": [
+            ("probe_status", "TEXT DEFAULT ''"),
+            ("latency_ms", "INTEGER"),
+            ("probed_at", "TEXT DEFAULT ''"),
+            ("max_tokens", "INTEGER"),
+            ("max_context", "INTEGER"),
+            ("vision", "TEXT DEFAULT ''"),
+            ("function_call", "TEXT DEFAULT ''"),
+            ("audio", "TEXT DEFAULT ''"),
+            ("video", "TEXT DEFAULT ''"),
+            ("reasoning", "TEXT DEFAULT ''"),
+            ("reasoning_config", "TEXT DEFAULT ''"),
+            ("capabilities_probed_at", "TEXT DEFAULT ''"),
+        ],
+        "hci": [
+            ("probe_status", "TEXT DEFAULT ''"),
+            ("probe_detail", "TEXT DEFAULT ''"),
+            ("probed_at", "TEXT DEFAULT ''"),
+        ],
+        "bare_metals": [
+            ("probe_status", "TEXT DEFAULT ''"),
+            ("probe_detail", "TEXT DEFAULT ''"),
+            ("probed_at", "TEXT DEFAULT ''"),
+        ],
+        "fastgpt_envs": [
+            ("probe_status", "TEXT DEFAULT ''"),
+            ("probed_at", "TEXT DEFAULT ''"),
+            ("model_count", "INTEGER"),
+            ("dataset_count", "INTEGER"),
+            ("app_count", "INTEGER"),
+            ("index_count", "INTEGER"),
+            ("pod_version", "TEXT DEFAULT ''"),
+            ("memory", "INTEGER DEFAULT 24"),
+            ("ssh_password", "TEXT DEFAULT 'adminsangfornetwork'"),
+            ("ssh_port", "TEXT DEFAULT '22345'"),
+            ("ssh_username", "TEXT DEFAULT 'root'"),
+            ("login_username", "TEXT DEFAULT 'root'"),
+        ],
+    }
+    for tbl, cols in probe_cols.items():
+        try:
+            existing = [c["name"] for c in insp.get_columns(tbl)]
+            with engine.connect() as conn:
+                for col, ddl in cols:
+                    if col not in existing:
+                        conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN {col} {ddl}"))
+                conn.commit()
+        except Exception:
+            logger.exception("Failed to migrate %s", tbl)
+            raise
 
     seed_users()
 

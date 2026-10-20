@@ -6,8 +6,9 @@ from .config import settings
 ALGORITHM = "HS256"
 
 
-def create_token(username: str, role: str, name: str) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
+def create_token(username: str, role: str, name: str, expire_minutes: int | None = None) -> str:
+    minutes = expire_minutes or settings.jwt_expire_minutes
+    expire = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     return jwt.encode(
         {"sub": username, "role": role, "name": name, "exp": expire},
         settings.jwt_secret,

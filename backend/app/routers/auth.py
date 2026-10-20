@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from ..database import get_db, _hash_password
 from ..auth import create_token, get_current_user, get_optional_user
+from ..config import settings
 from ..schemas import LoginRequest, ChangePasswordRequest
 from ..models import User
 
@@ -13,7 +14,8 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == body.username).first()
     if not user or user.password_hash != _hash_password(body.password):
         return {"success": False, "message": "账号或密码错误"}
-    token = create_token(user.username, user.role, user.name)
+    minutes = settings.jwt_remember_expire_minutes if body.remember else settings.jwt_expire_minutes
+    token = create_token(user.username, user.role, user.name, minutes)
     return {"success": True, "token": token, "name": user.name, "role": user.role}
 
 

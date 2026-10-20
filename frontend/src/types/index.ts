@@ -5,11 +5,18 @@ export interface ColumnDef {
   multiline?: boolean  // 保留内容里的换行，表单侧用 textarea
   required?: boolean
   type?: 'fk_bare_metal' | 'fk_hci' | 'fk_fastgpt_env' | 'cron_time' | 'branch_select'
-  options?: string[]
+    | 'probe_status' | 'cap' | 'readonly'
+  options?: Array<string | { label: string; value: string }>
+  inputType?: 'text' | 'password' | 'number'
+  section?: string
   link?: string
   autoFill?: 'creator' | 'maintainer'
   hideInCreate?: boolean  // 新增时不显示
   hideInEdit?: boolean    // 编辑时不显示
+  formHidden?: boolean    // 只在表格展示，不进新增/编辑表单（探测字段）
+  hideInTable?: boolean   // 表格里默认隐藏（详情里仍可见，可通过列开关恢复显示）
+  hint?: string           // 表单字段下方的填写提示
+  defaultValue?: string   // 新增表单的默认值（编辑仍回填行数据）
 }
 
 export type TableName = 'bare_metals' | 'models' | 'hci' | 'fastgpt_envs' | 'databases' | 'mock_models'
@@ -34,6 +41,10 @@ export interface HCIOption {
 export interface FastGPTEnvOption {
   id: number
   env_ip: string
+  ssh_port?: string
+  ssh_username?: string
+  ssh_password?: string
+  login_info?: string
 }
 
 export interface TodoItem {
@@ -61,6 +72,8 @@ export interface BelloDeployForm {
   cpu: number
   memory: number
   vmaUrl: string
+  /** 部署成功后是否按 IP 写入 FastGPT 资源管理。 */
+  registerResource: boolean
 }
 
 export interface AutoUpdateForm {

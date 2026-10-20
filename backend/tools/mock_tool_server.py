@@ -925,7 +925,7 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
                     }
                 },
             }
-            _log_call("inj", "openapi", {}, 200, "")
+            _log_call("inj", "openapi", dict(request.query_params), 200, "")
             return JSONResponse(doc)
 
         @app.get("/inj/swagger2.json")
@@ -965,7 +965,7 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
                     }
                 },
             }
-            _log_call("inj", "swagger2", {}, 200, "")
+            _log_call("inj", "swagger2", dict(request.query_params), 200, "")
             return JSONResponse(doc)
 
         @app.get("/inj/gpts.json")
@@ -1011,7 +1011,7 @@ def create_app(host: str, port: int, enable_mcp: bool, enable_http: bool,
                     }
                 },
             }
-            _log_call("inj", "gpts", {}, 200, "")
+            _log_call("inj", "gpts", dict(request.query_params), 200, "")
             return JSONResponse(doc)
 
         @app.get("/inj/large")

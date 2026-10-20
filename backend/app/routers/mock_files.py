@@ -29,7 +29,7 @@ def _decorate(st: dict, cfg) -> dict:
     if st.get("running"):
         st["host"] = cfg.host
         st["port"] = int(cfg.port)
-        st["ip"] = get_host_ip()
+        st["ip"] = get_host_ip(cfg.host)
         st["scheme"] = "http"
         st["auth_token"] = str(getattr(cfg, "auth_token", "") or "")
         st["base_path"] = str(getattr(cfg, "base_path", "") or "")
@@ -78,7 +78,7 @@ def start_file(
     except mm.MockError as e:
         raise HTTPException(status_code=e.status, detail=e.message)
     # start 已确认 running；补上探测内网 IP 与文件库字段供前端拼配置
-    result["ip"] = get_host_ip()
+    result["ip"] = get_host_ip(cfg.host)
     result["scheme"] = "http"
     result["auth_token"] = str(cfg.auth_token or "")
     result["base_path"] = str(cfg.base_path or "")

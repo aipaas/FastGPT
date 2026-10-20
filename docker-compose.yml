@@ -7,7 +7,7 @@ services:
       - ./data:/app/data
     env_file: .env
     ports:
-      - "21554:8000"
+      - "${BACKEND_PORT:-21555}:8000"
     restart: unless-stopped
 
   frontend:

@@ -11,11 +11,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .routers import auth, crud, deploy, monitor
-from .routers import auth, crud, deploy, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites
+from .routers import auth, crud, deploy, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
+from .probe_service import get_probe_service
 
 app = FastAPI(title="AI Builder ENV")
+
+
+@app.get("/api/health", tags=["health"])
+async def health():
+    return {"status": "ok"}
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,6 +42,12 @@ app.include_router(mock_llm.router, prefix="/api", tags=["mock_llm"])
 app.include_router(mock_tools.router, prefix="/api", tags=["mock_tools"])
 app.include_router(mock_files.router, prefix="/api", tags=["mock_files"])
 app.include_router(mock_sites.router, prefix="/api", tags=["mock_sites"])
+app.include_router(mock_ldap.router, prefix="/api", tags=["mock_ldap"])
+app.include_router(mock_dingtalk.router, prefix="/api", tags=["mock_dingtalk"])
+app.include_router(probes.router, prefix="/api", tags=["probes"])
+app.include_router(ldap_apply.router, prefix="/api", tags=["ldap_apply"])
+app.include_router(sync_apply.router, prefix="/api", tags=["sync_apply"])
+app.include_router(i18n_scan.router, prefix="/api", tags=["i18n_scan"])
 
 
 @app.on_event("startup")
@@ -55,14 +67,21 @@ async def startup_event():
         from .mock_manager import reconcile_mock_servers
         summary = reconcile_mock_servers(db)
         print(f"[mock] reconcile 完成: {summary}")
+
+        # 初始化 LDAP/钉钉 定时同步调度器
+        sync_apply.init_sync_scheduler(db)
     finally:
         db.close()
+
+    # 启动资源池探测服务（模型/能力/HCI/裸金属/FastGPT 环境）
+    get_probe_service().start()
 
 
 @app.on_event("shutdown")
 async def shutdown_event():
     # 关闭调度器
     get_updater().shutdown()
+    get_probe_service().shutdown()
 
 # Serve frontend build output
 dist_dir = Path(__file__).parent.parent.parent / "frontend" / "dist"

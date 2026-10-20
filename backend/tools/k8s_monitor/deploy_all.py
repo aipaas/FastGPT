@@ -1037,7 +1037,25 @@ print("\n[11/12] 最终验证 ...")
 r = run('kubectl get pods -n monitoring')
 print(f"  组件状态:\n{r}")
 
-r = run('curl -s http://localhost:32690/api/v1/targets 2>&1 | python3 -c "import sys,json; d=json.load(sys.stdin); targets=d.get(\'data\',{}).get(\'activeTargets\',[]); jobs={}; [jobs.__setitem__(t[\'labels\'].get(\'job\',\'?\'), jobs.get(t[\'labels\'].get(\'job\',\'?\'),0)+1) for t in targets if t[\'health\']==\'up\']; print(f\'  采集目标: {len(targets)} 个, 按 Job:\'); [print(f\'    {k}: {v} up\') for k,v in sorted(jobs.items())]" 2>&1')
+# Prometheus 刚启动时 /targets 可能返回空或非 JSON，先取文本再容错解析，避免远端 json.load 抛 JSONDecodeError
+r = run('out=$(curl -s http://localhost:32690/api/v1/targets 2>/dev/null); '
+        'if [ -z "$out" ]; then echo "  采集目标: 0 个 (Prometheus 暂未就绪)"; '
+        'else printf %s "$out" | python3 -c "'
+        'import sys,json\n'
+        'try:\n'
+        '    d=json.load(sys.stdin)\n'
+        'except Exception:\n'
+        '    print(\'  采集目标: 无法解析 Prometheus 响应\'); sys.exit(0)\n'
+        'targets=d.get(\'data\',{}).get(\'activeTargets\',[])\n'
+        'jobs={}\n'
+        'for t in targets:\n'
+        '    if t.get(\'health\')==\'up\':\n'
+        '        j=t.get(\'labels\',{}).get(\'job\',\'?\')\n'
+        '        jobs[j]=jobs.get(j,0)+1\n'
+        'print(f\'  采集目标: {len(targets)} 个, 按 Job:\')\n'
+        'for k,v in sorted(jobs.items()):\n'
+        '    print(f\'    {k}: {v} up\')\n'
+        '" 2>&1; fi')
 print(r)
 
 # ============ 输出结果 ============

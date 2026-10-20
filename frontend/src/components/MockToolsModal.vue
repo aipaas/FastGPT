@@ -1,13 +1,28 @@
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue'
+import { computed, ref, watch, onUnmounted  } from 'vue'
+import { useTableFillers } from '../utils/tableFillers'
+import { useLocalPaging } from '../utils/localPaging'
+import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import LocalPaginationBar from './LocalPaginationBar.vue'
 import { useAuthStore } from '../stores/auth'
 import {
   startToolServer, stopToolServer, getAllToolStatus, getToolLog,
   type ToolStatus,
 } from '../api/mock_tools'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
+import { confirmAction, notifyError, notifySuccess } from '../utils/notify'
 
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
+
+
+
+const visible = computed({
+  get: () => props.show,
+  set: (v: boolean) => emit('update:show', v),
+})
 
 const auth = useAuthStore()
 
@@ -35,6 +50,17 @@ interface LogEntry {
 
 const configs = ref<ToolConfig[]>([])
 const loading = ref(false)
+
+// 主配置表对齐资源管理：本地分页 + 视口空白行填充，仅真实数据超高才滚动
+const pg = useLocalPaging(configs)
+const pagedConfigs = computed(() => pg.pageSlice(configs.value))
+const tableViewport = ref<HTMLElement | null>(null)
+const { fillers: fillerRows, rowHeight: fillerRowH, attach: attachFillers } = useTableFillers(
+  tableViewport,
+  computed(() => pagedConfigs.value.length),
+  pg.pageSize,
+)
+watch(tableViewport, () => attachFillers())
 const statusMap = ref<Record<string, ToolStatus>>({})
 const actionLoading = ref<Record<number, boolean>>({})
 
@@ -91,16 +117,6 @@ function stopPolling() {
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
 }
 
-watch(() => props.show, (val) => {
-  if (val) { loadConfigs(); startPolling() }
-  else {
-    stopPolling()
-    closeExample()
-  }
-})
-
-onUnmounted(() => { stopPolling(); stopLogPolling() })
-
 // ── 新增/编辑 ──
 function openAdd() {
   editingId.value = null
@@ -124,10 +140,10 @@ function openEdit(row: ToolConfig) {
 }
 
 async function handleSave() {
-  if (!form.value.name.trim()) { alert('请填写名称'); return }
-  if (!form.value.host.trim()) { alert('请填写 IP 地址'); return }
+  if (!form.value.name.trim()) { notifyError('请填写名称'); return }
+  if (!form.value.host.trim()) { notifyError('请填写 IP 地址'); return }
   if (!form.value.enable_mcp && !form.value.enable_http) {
-    alert('MCP 与 HTTP 形态至少开启一个')
+    notifyError('MCP 与 HTTP 形态至少开启一个')
     return
   }
   const editing = editingId.value
@@ -145,7 +161,7 @@ async function handleSave() {
     })
     if (!res.ok) {
       const d = await res.json().catch(() => ({}))
-      alert(d.detail || '保存失败')
+      notifyError(d.detail || '保存失败')
       return
     }
     showForm.value = false
@@ -158,24 +174,25 @@ async function handleSave() {
           statusMap.value = { ...statusMap.value, [String(editing)]: { running: true, pid: st.pid, ip: st.ip, port: st.port || form.value.port, scheme: st.scheme || (form.value.enable_https ? 'https' : 'http'), enable_mcp: form.value.enable_mcp, enable_http: form.value.enable_http, enable_https: !!form.value.enable_https, mcp_auth: form.value.mcp_auth } }
         }
       } catch (e: any) {
-        alert('配置已保存，但实例重启失败（改动需「启动」后才生效）：' + (e?.response?.data?.detail || e?.message || e))
+        notifyError('配置已保存，但实例重启失败（改动需「启动」后才生效）：' + (e?.response?.data?.detail || e?.message || e))
       }
     }
     await loadConfigs()
     await refreshStatus()
-  } catch (e: any) { alert(e.message || '保存失败') }
+  } catch (e: any) { notifyError(e.message || '保存失败') }
 }
 
 async function handleDelete(id: number) {
-  if (!confirm('确认删除此 Mock 工具配置？')) return
-  const token = localStorage.getItem('token')
-  try {
-    await fetch(`/api/mock_tools/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token || ''}` },
-    })
-    loadConfigs()
-  } catch (e: any) { alert(e.message || '删除失败') }
+  confirmAction('确认删除此 Mock 工具配置？', async () => {
+    const token = localStorage.getItem('token')
+    try {
+      await fetch(`/api/mock_tools/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token || ''}` },
+      })
+      loadConfigs()
+    } catch (e: any) { notifyError(e.message || '删除失败') }
+  })
 }
 
 // ── 启停 ──
@@ -189,7 +206,7 @@ async function handleStart(row: ToolConfig) {
     }
     await refreshStatus()
   } catch (e: any) {
-    alert(e?.response?.data?.detail || e?.message || '启动失败')
+    notifyError(e?.response?.data?.detail || e?.message || '启动失败')
   } finally {
     actionLoading.value[row.id] = false
   }
@@ -201,7 +218,7 @@ async function handleStop(row: ToolConfig) {
     await stopToolServer(row.id)
     await refreshStatus()
   } catch (e: any) {
-    alert(e?.message || '停止失败')
+    notifyError(e?.message || '停止失败')
   } finally {
     actionLoading.value[row.id] = false
   }
@@ -235,7 +252,7 @@ function baseUrl(row: ToolConfig): string {
 }
 
 function copyText(text: string) {
-  const done = () => alert(`已复制：${text}`)
+  const done = () => notifySuccess(`已复制：${text}`)
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done))
   } else {
@@ -248,7 +265,7 @@ function fallbackCopy(text: string, done: () => void) {
   ta.value = text
   document.body.appendChild(ta)
   ta.select()
-  try { document.execCommand('copy'); done() } catch { alert('复制失败，请手动复制') }
+  try { document.execCommand('copy'); done() } catch { notifyError('复制失败，请手动复制') }
   document.body.removeChild(ta)
 }
 
@@ -348,132 +365,117 @@ function truncate(s: string | undefined, n = 60): string {
   if (!s) return '-'
   return s.length > n ? s.slice(0, n) + '…' : s
 }
+
+// 放在末尾并 immediate：进页即加载，避免刷新后进面板列表为空
+watch(() => props.show, (val) => {
+  if (val) { loadConfigs(); startPolling() }
+  else {
+    stopPolling()
+    closeExample()
+  }
+}, { immediate: true })
+
+onUnmounted(() => { stopPolling(); stopLogPolling() })
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show">
-    <div class="modal" style="width: 1020px">
-      <h3>Mock 工具管理</h3>
-      <p class="subtitle">
-        管理 Mock 工具 Server 实例，供 FastGPT 的 <strong>MCP 工具</strong> 与
-        <strong>HTTP 工具</strong> 接入做调用验证（HTTP/MCP 形态可按实例选择开启，可选 HTTPS）。
-      </p>
-
+  <div v-if="visible" class="tool-panel">
       <div class="toolbar">
-        <button class="btn btn-primary btn-sm" @click="openAdd">新增配置</button>
-        <button class="btn btn-outline btn-sm" @click="loadConfigs(); refreshStatus()">刷新</button>
+        <Button size="sm" @click="openAdd">新增配置</Button>
+        <Button variant="outline" size="sm" @click="loadConfigs(); refreshStatus()">刷新</Button>
       </div>
 
-      <div class="table-wrap" v-if="!loading">
-        <table>
-          <thead>
-            <tr>
-              <th>名称</th>
-              <th>绑定 / 端口</th>
-              <th>形态</th>
-              <th>状态</th>
-              <th>备注</th>
-              <th>创建人</th>
-              <th style="width: 230px">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-if="configs.length === 0">
-              <td colspan="7" class="empty-cell">暂无配置，点击「新增配置」创建</td>
-            </tr>
-            <tr v-for="row in configs" :key="row.id">
-              <td><strong>{{ row.name || '-' }}</strong></td>
-              <td class="mono">
-                {{ row.host }}:{{ row.port }}
-                <div v-if="getStatus(row.id)?.ip" class="ip-hint">实际 IP {{ getStatus(row.id)?.ip }}</div>
-              </td>
-              <td>
-                <span class="mode-tag" :class="{ on: row.enable_mcp }">MCP{{ row.enable_mcp && row.mcp_auth && row.mcp_auth !== 'none' ? '·' + row.mcp_auth : '' }}</span>
-                <span class="mode-tag" :class="{ on: row.enable_http }">HTTP</span>
-                <span class="mode-tag https-on" v-if="row.enable_https">HTTPS</span>
-              </td>
-              <td>
-                <span v-if="isRunning(row.id)" class="badge badge-running">
-                  运行中 <span class="pid">PID {{ getStatus(row.id)?.pid }}</span>
-                </span>
-                <span v-else class="badge badge-stopped">已停止</span>
-              </td>
-              <td>{{ row.description || '-' }}</td>
-              <td>{{ row.creator || '-' }}</td>
-              <td>
-                <div class="actions">
-                  <button
-                    class="btn btn-sm btn-success"
-                    v-if="!isRunning(row.id)"
-                    :disabled="actionLoading[row.id]"
-                    @click="handleStart(row)"
-                  >
-                    {{ actionLoading[row.id] ? '启动中…' : '启动' }}
-                  </button>
-                  <button
-                    class="btn btn-sm btn-danger"
-                    v-else
-                    :disabled="actionLoading[row.id]"
-                    @click="handleStop(row)"
-                  >
-                    {{ actionLoading[row.id] ? '停止中…' : '停止' }}
-                  </button>
-                  <button
-                    class="btn btn-sm btn-outline"
-                    :disabled="!canEdit(row)"
-                    @click="openEdit(row)"
-                  >编辑</button>
-                  <button
-                    class="btn btn-sm btn-primary"
-                    title="查看可复制给 FastGPT 的地址与最近调用"
-                    @click="openExample(row)"
-                  >连接</button>
-                  <button
-                    class="btn btn-sm btn-danger"
-                    :disabled="!canEdit(row) || isRunning(row.id)"
-                    :title="isRunning(row.id) ? '请先停止服务再删除' : ''"
-                    @click="handleDelete(row.id)"
-                  >删除</button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <template v-if="!loading">
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+          <div ref="tableViewport" class="table-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+            <Table>
+              <TableHeader class="sticky top-0 z-10">
+                <TableRow class="bg-muted hover:bg-muted">
+                  <TableHead class="font-semibold">名称</TableHead>
+                  <TableHead class="font-semibold">绑定 / 端口</TableHead>
+                  <TableHead class="font-semibold">形态</TableHead>
+                  <TableHead class="font-semibold">状态</TableHead>
+                  <TableHead class="font-semibold">备注</TableHead>
+                  <TableHead class="font-semibold">创建人</TableHead>
+                  <TableHead class="w-[300px] font-semibold">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow v-for="row in pagedConfigs" :key="row.id">
+                  <TableCell><strong>{{ row.name || '-' }}</strong></TableCell>
+                  <TableCell class="mono">
+                    {{ row.host }}:{{ row.port }}
+                    <div v-if="getStatus(row.id)?.ip" class="ip-hint">实际 IP {{ getStatus(row.id)?.ip }}</div>
+                  </TableCell>
+                  <TableCell>
+                    <span class="mode-tag" :class="{ on: row.enable_mcp }">MCP{{ row.enable_mcp && row.mcp_auth && row.mcp_auth !== 'none' ? '·' + row.mcp_auth : '' }}</span>
+                    <span class="mode-tag" :class="{ on: row.enable_http }">HTTP</span>
+                    <span class="mode-tag https-on" v-if="row.enable_https">HTTPS</span>
+                  </TableCell>
+                  <TableCell>
+                    <span v-if="isRunning(row.id)" class="badge badge-running">
+                      运行中 <span class="pid">PID {{ getStatus(row.id)?.pid }}</span>
+                    </span>
+                    <span v-else class="badge badge-stopped">已停止</span>
+                  </TableCell>
+                  <TableCell>{{ row.description || '-' }}</TableCell>
+                  <TableCell>{{ row.creator || '-' }}</TableCell>
+                  <TableCell>
+                    <div class="actions">
+                      <button v-if="!isRunning(row.id)" type="button" :disabled="actionLoading[row.id]" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs text-green-600 transition-colors hover:border-green-500 hover:text-green-500 disabled:cursor-not-allowed disabled:opacity-40" @click="handleStart(row)">{{ actionLoading[row.id] ? '启动中…' : '启动' }}</button>
+                      <button v-else type="button" :disabled="actionLoading[row.id]" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs text-red-600 transition-colors hover:border-red-500 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40" @click="handleStop(row)">{{ actionLoading[row.id] ? '停止中…' : '停止' }}</button>
+                      <button type="button" :disabled="!canEdit(row)" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40" @click="canEdit(row) && openEdit(row)">编辑</button>
+                      <button type="button" title="查看可复制给 FastGPT 的地址与最近调用" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary" @click="openExample(row)">连接</button>
+                      <button type="button" :disabled="!canEdit(row) || isRunning(row.id)" :title="isRunning(row.id) ? '请先停止服务再删除' : ''" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-red-500 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40" @click="canEdit(row) && !isRunning(row.id) && handleDelete(row.id)">删除</button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+                <TableRow v-for="n in fillerRows" :key="'filler-' + n" data-fill="1" class="pointer-events-none" :style="{ height: fillerRowH + 'px' }" aria-hidden="true">
+                  <TableCell v-for="c in 7" :key="c" class="p-2" />
+                </TableRow>
+                <TableEmpty v-if="!pagedConfigs.length" :colspan="7" class="table-empty-state text-sm text-muted-foreground">暂无配置，点击「新增配置」创建</TableEmpty>
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+        <LocalPaginationBar :total="pg.total.value" :page="pg.page.value" :page-size="pg.pageSize.value" @update:page="pg.setPage" @update:page-size="pg.setPageSize" />
+      </template>
       <div v-else class="loading">加载中...</div>
 
-      <div class="modal-actions">
-        <button class="btn btn-outline" @click="emit('update:show', false)">关闭</button>
-      </div>
-
       <!-- 新增/编辑表单 -->
-      <div class="modal-overlay" v-if="showForm" @click.self="showForm = false">
-        <div class="modal" style="width: 480px">
+      <div class="modal-overlay" v-if="showForm" tabindex="-1" @keydown.esc="showForm = false" @click.self="showForm = false">
+        <div class="modal modal-form" role="dialog" aria-modal="true">
           <h3>{{ editingId ? '编辑 Mock 工具配置' : '新增 Mock 工具配置' }}</h3>
+          <div class="form-section-label">实例信息</div>
           <div class="form-group">
             <label>名称 <span style="color:var(--danger)">*</span></label>
-            <input v-model="form.name" placeholder="如：工具联调Mock" />
+            <Input v-model="form.name" placeholder="如：工具联调 Mock" />
           </div>
           <div class="form-group">
             <label>绑定 IP</label>
-            <input v-model="form.host" placeholder="0.0.0.0（监听所有网卡）" />
+            <Input v-model="form.host" placeholder="0.0.0.0（监听所有网卡）" />
             <small>默认 0.0.0.0 即可；提供给 FastGPT 的地址会自动使用探测到的具体内网 IP。</small>
           </div>
           <div class="form-group">
             <label>端口</label>
-            <input type="number" v-model.number="form.port" min="1024" max="65535" />
+            <Input
+              :model-value="String(form.port)"
+              type="number"
+              min="1024"
+              max="65535"
+              @update:model-value="(v: any) => (form.port = Number(v) || 0)"
+            />
             <small>默认 19001。启动前请确认未被占用。</small>
           </div>
+          <div class="form-section-label">协议与鉴权</div>
           <div class="form-group">
             <label>启用的形态 <span style="color:var(--danger)">*</span></label>
             <label class="chk-line">
-              <input type="checkbox" v-model="form.enable_mcp" class="chk-input" />
-              <span class="chk-box" aria-hidden="true"></span>
+              <Checkbox v-model="form.enable_mcp" />
               <span>开启 <strong>MCP</strong> 形态（FastGPT 填 …/mcp 地址拉取工具）</span>
             </label>
             <label class="chk-line">
-              <input type="checkbox" v-model="form.enable_http" class="chk-input" />
-              <span class="chk-box" aria-hidden="true"></span>
+              <Checkbox v-model="form.enable_http" />
               <span>开启 <strong>HTTP 工具</strong> 形态（FastGPT HTTP 工具集接入）</span>
             </label>
             <small :style="{ color: form.enable_mcp || form.enable_http ? 'transparent' : 'var(--danger)' }">
@@ -483,8 +485,7 @@ function truncate(s: string | undefined, n = 60): string {
           <div class="form-group">
             <label>传输协议</label>
             <label class="chk-line">
-              <input type="checkbox" v-model="form.enable_https" class="chk-input" />
-              <span class="chk-box" aria-hidden="true"></span>
+              <Checkbox v-model="form.enable_https" />
               <span>开启 <strong>HTTPS</strong>（自签 TLS，同端口服务，地址自动切 https://）</span>
             </label>
             <small v-if="form.enable_https">
@@ -493,6 +494,7 @@ function truncate(s: string | undefined, n = 60): string {
             </small>
             <small v-else>演示用默认 http 即可；需要验证 FastGPT 走 https 协议时再开启。</small>
           </div>
+          <div class="form-section-label">MCP 鉴权</div>
           <div class="form-group">
             <label>MCP 鉴权形态</label>
             <select v-model="form.mcp_auth" :disabled="!form.enable_mcp">
@@ -502,21 +504,22 @@ function truncate(s: string | undefined, n = 60): string {
             </select>
             <small>仅约束 MCP 端点 /mcp（HTTP 端点的鉴权见各端点说明）。bearer/basic 缺/错凭证连接时报鉴权失败(401)。</small>
           </div>
+          <div class="form-section-label">说明</div>
           <div class="form-group">
             <label>备注</label>
-            <input v-model="form.description" placeholder="可选说明" />
+            <Input v-model="form.description" placeholder="可选说明" />
           </div>
           <small class="restart-hint">运行中的实例：保存将自动重启以应用「端口 / 形态 / HTTPS / MCP 鉴权」改动；仅改名称或备注不重启。</small>
           <div class="modal-actions">
-            <button class="btn btn-outline" @click="showForm = false">取消</button>
-            <button class="btn btn-primary" @click="handleSave">保存</button>
+            <Button variant="outline" @click="showForm = false">取消</Button>
+            <Button @click="handleSave">保存</Button>
           </div>
         </div>
       </div>
 
       <!-- 连接地址 + 最近调用日志 -->
-      <div class="modal-overlay" v-if="showExample && exampleRow" @click.self="closeExample">
-        <div class="modal" style="width: 1180px">
+      <div class="modal-overlay" v-if="showExample && exampleRow" tabindex="-1" @keydown.esc="closeExample" @click.self="closeExample">
+        <div class="modal modal-detail" role="dialog" aria-modal="true">
           <h3>{{ exampleRow.name }} — 连接地址与调用留痕</h3>
           <p class="subtitle">MCP 覆盖「入参因子」（类型 × 数量 × 混合，独立目录见下）；HTTP 提供 9 条 curl + OpenAPI 批量导入 URL，覆盖 GET/POST/PUT/PATCH/DELETE × 6 种 body × 无/Bearer/Basic 鉴权。</p>
 
@@ -524,7 +527,7 @@ function truncate(s: string | undefined, n = 60): string {
             <div class="addr-card" v-if="exampleRow.enable_mcp">
               <div class="addr-title">MCP 工具 · 入参因子独立目录</div>
               <div class="addr-value mono">{{ exampleBase() }}/mcp</div>
-              <button class="btn btn-outline btn-sm" @click="copyText(exampleBase() + '/mcp')">复制</button>
+              <Button variant="outline" size="sm" @click="copyText(exampleBase() + '/mcp')">复制</Button>
               <div class="addr-note">
                 FastGPT → 工具 → MCP 服务器：填入此 URL，连接后自动拉出全部工具（scheme 随实例 http/https）。
                 <template v-if="exampleRow.mcp_auth && exampleRow.mcp_auth !== 'none'">
@@ -562,7 +565,7 @@ function truncate(s: string | undefined, n = 60): string {
               <div class="addr-block">
                 <div class="addr-label">方式 A · OpenAPI Schema 批量创建（推荐）：</div>
                 <div class="addr-value mono">{{ exampleBase() }}/openapi.json</div>
-                <button class="btn btn-outline btn-sm" @click="copyText(exampleBase() + '/openapi.json')">复制 URL</button>
+                <Button variant="outline" size="sm" @click="copyText(exampleBase() + '/openapi.json')">复制 URL</Button>
                 <div class="addr-note">
                   FastGPT → 工具 → 新建 <strong>HTTP 工具集</strong>（baseUrl 可留空）→ 打开「OpenAPI Schema」，
                   粘贴本 URL 批量解析，自动用 servers[0].url 作为工具集 baseUrl、逐个 path 建工具
@@ -583,10 +586,10 @@ function truncate(s: string | undefined, n = 60): string {
                     <div class="addr-value mono">{{ t.curl }}</div>
                     <div class="curl-body" v-if="t.body">
                       <span class="cbody mono">导入后切到 xml/raw-text 时粘这段：{{ t.body }}</span>
-                      <button class="btn btn-outline btn-sm" @click="copyText(t.body!)">复制 body</button>
+                      <Button variant="outline" size="sm" @click="copyText(t.body!)">复制 body</Button>
                     </div>
                   </div>
-                  <button class="btn btn-outline btn-sm" @click="copyText(t.curl)">复制 curl</button>
+                  <Button variant="outline" size="sm" @click="copyText(t.curl)">复制 curl</Button>
                 </div>
                 <div class="addr-note">
                   FastGPT → 新建 <strong>HTTP 工具集</strong>（baseUrl 填 <code class="mono">{{ exampleBase() }}</code>）
@@ -612,7 +615,7 @@ function truncate(s: string | undefined, n = 60): string {
           </div>
 
           <h4 class="log-title">最近调用日志
-            <button class="btn btn-outline btn-sm" @click="refreshLogs">刷新</button>
+            <Button variant="outline" size="sm" @click="refreshLogs">刷新</Button>
             <span v-if="!logRunning" class="log-hint">（实例未运行）</span>
           </h4>
           <div class="log-message" v-if="logMessage">{{ logMessage }}</div>
@@ -641,12 +644,11 @@ function truncate(s: string | undefined, n = 60): string {
           <div v-else class="loading" style="text-align:center;padding:16px">暂无调用记录 —— 用 FastGPT 触发一次工具调用后这里会实时出现。</div>
 
           <div class="modal-actions">
-            <button class="btn btn-outline" @click="closeExample">关闭</button>
+            <Button variant="outline" @click="closeExample">关闭</Button>
           </div>
         </div>
       </div>
     </div>
-  </div>
 </template>
 
 <style scoped>
@@ -658,38 +660,14 @@ function truncate(s: string | undefined, n = 60): string {
 .toolbar {
   display: flex;
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 0;
 }
-.table-wrap {
-  max-height: 400px;
-  overflow-y: auto;
-}
-.table-wrap table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.table-wrap th,
-.table-wrap td {
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-  vertical-align: middle;
-}
-.table-wrap th {
-  background: var(--bg-secondary);
-  font-weight: 500;
-}
-.empty-cell {
-  text-align: center;
-  color: #888;
-  padding: 24px;
-}
-.mono { font-family: monospace; }
+/* 主列表外观统一交由平台全局样式（.tool-table-region + 原生 table 规则）接管 */
+.mono { font-family: var(--font-mono); }
 .actions {
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .ip-hint {
   font-size: 11px;
@@ -843,7 +821,7 @@ function truncate(s: string | undefined, n = 60): string {
 .curl-name {
   flex: none;
   width: 230px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
   color: #7c3aed;

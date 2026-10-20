@@ -1,10 +1,24 @@
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue'
+import { computed, ref, watch, onUnmounted  } from 'vue'
+import { useTableFillers } from '../utils/tableFillers'
+import { useLocalPaging } from '../utils/localPaging'
+import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import LocalPaginationBar from './LocalPaginationBar.vue'
 import { useAuthStore } from '../stores/auth'
 import { startMockServer, stopMockServer, getAllMockStatus } from '../api/mock_llm'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { confirmAction, notifyError } from '../utils/notify'
 
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
+
+
+
+const visible = computed({
+  get: () => props.show,
+  set: (v: boolean) => emit('update:show', v),
+})
 
 const auth = useAuthStore()
 
@@ -21,6 +35,17 @@ interface MockConfig {
 
 const configs = ref<MockConfig[]>([])
 const loading = ref(false)
+
+// 主配置表对齐资源管理：本地分页 + 视口空白行填充，仅真实数据超高才滚动
+const pg = useLocalPaging(configs)
+const pagedConfigs = computed(() => pg.pageSlice(configs.value))
+const tableViewport = ref<HTMLElement | null>(null)
+const { fillers: fillerRows, rowHeight: fillerRowH, attach: attachFillers } = useTableFillers(
+  tableViewport,
+  computed(() => pagedConfigs.value.length),
+  pg.pageSize,
+)
+watch(tableViewport, () => attachFillers())
 const statusMap = ref<Record<string, { running: boolean; pid?: number }>>({})
 const actionLoading = ref<Record<number, boolean>>({})
 
@@ -76,13 +101,6 @@ function stopPolling() {
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
 }
 
-watch(() => props.show, (val) => {
-  if (val) { loadConfigs(); startPolling() }
-  else { stopPolling() }
-})
-
-onUnmounted(stopPolling)
-
 function openAdd() {
   editingId.value = null
   form.value = {
@@ -110,8 +128,8 @@ function openEdit(row: MockConfig) {
 }
 
 async function handleSave() {
-  if (!form.value.name.trim()) { alert('请填写名称'); return }
-  if (!form.value.host.trim()) { alert('请填写 IP 地址'); return }
+  if (!form.value.name.trim()) { notifyError('请填写名称'); return }
+  if (!form.value.host.trim()) { notifyError('请填写 IP 地址'); return }
   const token = localStorage.getItem('token')
   const url = editingId.value ? `/api/mock_models/${editingId.value}` : '/api/mock_models'
   const method = editingId.value ? 'PUT' : 'POST'
@@ -122,20 +140,21 @@ async function handleSave() {
       body: JSON.stringify(form.value)
     })
     if (res.ok) { showForm.value = false; loadConfigs() }
-    else { const d = await res.json().catch(() => ({})); alert(d.detail || '保存失败') }
-  } catch (e: any) { alert(e.message || '保存失败') }
+    else { const d = await res.json().catch(() => ({})); notifyError(d.detail || '保存失败') }
+  } catch (e: any) { notifyError(e.message || '保存失败') }
 }
 
 async function handleDelete(id: number) {
-  if (!confirm('确认删除此 Mock 配置？')) return
-  const token = localStorage.getItem('token')
-  try {
-    await fetch(`/api/mock_models/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token || ''}` }
-    })
-    loadConfigs()
-  } catch (e: any) { alert(e.message || '删除失败') }
+  confirmAction('确认删除此 Mock 配置？', async () => {
+    const token = localStorage.getItem('token')
+    try {
+      await fetch(`/api/mock_models/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token || ''}` }
+      })
+      loadConfigs()
+    } catch (e: any) { notifyError(e.message || '删除失败') }
+  })
 }
 
 async function handleStart(row: MockConfig) {
@@ -144,7 +163,7 @@ async function handleStart(row: MockConfig) {
     await startMockServer(row.id)
     await refreshStatus()
   } catch (e: any) {
-    alert(e?.response?.data?.detail || e?.message || '启动失败')
+    notifyError(e?.response?.data?.detail || e?.message || '启动失败')
   } finally {
     actionLoading.value[row.id] = false
   }
@@ -156,7 +175,7 @@ async function handleStop(row: MockConfig) {
     await stopMockServer(row.id)
     await refreshStatus()
   } catch (e: any) {
-    alert(e?.message || '停止失败')
+    notifyError(e?.message || '停止失败')
   } finally {
     actionLoading.value[row.id] = false
   }
@@ -192,117 +211,104 @@ function reasoningLabel(mode: string) {
   const hit = REASONING_MODES.find(m => m.value === mode)
   return hit ? hit.label.split(' — ')[0] : mode || 'none'
 }
+
+// 放在末尾并 immediate：进页即加载，避免刷新后进面板列表为空
+watch(() => props.show, (val) => {
+  if (val) { loadConfigs(); startPolling() }
+  else { stopPolling() }
+}, { immediate: true })
+
+onUnmounted(stopPolling)
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show">
-    <div class="modal" style="width: 860px">
-      <h3>Mock 模型管理</h3>
-      <p class="subtitle">管理 Mock LLM Server 实例，支持启动/停止，用于 FastGPT 脱离真实模型测试。</p>
-
+  <div v-if="visible" class="tool-panel">
       <div class="toolbar">
-        <button class="btn btn-primary btn-sm" @click="openAdd">新增配置</button>
-        <button class="btn btn-outline btn-sm" @click="loadConfigs(); refreshStatus()">刷新</button>
+        <Button size="sm" @click="openAdd">新增配置</Button>
+        <Button variant="outline" size="sm" @click="loadConfigs(); refreshStatus()">刷新</Button>
       </div>
 
-      <div class="table-wrap" v-if="!loading">
-        <table>
-          <thead>
-            <tr>
-              <th>名称</th>
-              <th>IP 地址</th>
-              <th>端口</th>
-              <th>状态</th>
-              <th>思考形态</th>
-              <th>备注</th>
-              <th>创建人</th>
-              <th style="width:200px">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-if="configs.length === 0">
-              <td colspan="8" class="empty-cell">暂无配置，点击「新增配置」创建</td>
-            </tr>
-            <tr v-for="row in configs" :key="row.id">
-              <td><strong>{{ row.name || '-' }}</strong></td>
-              <td class="mono">{{ row.host }}</td>
-              <td class="mono">{{ row.port }}</td>
-              <td>
-                <span v-if="isRunning(row.id)" class="badge badge-running">
-                  运行中 <span class="pid">PID {{ getPid(row.id) }}</span>
-                </span>
-                <span v-else class="badge badge-stopped">已停止</span>
-              </td>
-              <td>
-                <span class="mono shape" :class="{ 'shape-on': row.reasoning_mode !== 'none' }">
-                  {{ reasoningLabel(row.reasoning_mode) }}
-                </span>
-              </td>
-              <td>{{ row.description || '-' }}</td>
-              <td>{{ row.creator || '-' }}</td>
-              <td>
-                <div class="actions">
-                  <button
-                    class="btn btn-sm btn-success"
-                    v-if="!isRunning(row.id)"
-                    :disabled="actionLoading[row.id]"
-                    @click="handleStart(row)"
-                  >
-                    {{ actionLoading[row.id] ? '启动中…' : '启动' }}
-                  </button>
-                  <button
-                    class="btn btn-sm btn-danger"
-                    v-else
-                    :disabled="actionLoading[row.id]"
-                    @click="handleStop(row)"
-                  >
-                    {{ actionLoading[row.id] ? '停止中…' : '停止' }}
-                  </button>
-                  <button
-                    class="btn btn-sm btn-outline"
-                    :disabled="!canEdit(row)"
-                    @click="openEdit(row)"
-                  >编辑</button>
-                  <button
-                    class="btn btn-sm btn-outline"
-                    @click="openExample(row)"
-                    title="查看模型配置示例"
-                  >示例</button>
-                  <button
-                    class="btn btn-sm btn-danger"
-                    :disabled="!canEdit(row) || isRunning(row.id)"
-                    :title="isRunning(row.id) ? '请先停止服务再删除' : ''"
-                    @click="handleDelete(row.id)"
-                  >删除</button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <template v-if="!loading">
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+          <div ref="tableViewport" class="table-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+            <Table>
+              <TableHeader class="sticky top-0 z-10">
+                <TableRow class="bg-muted hover:bg-muted">
+                  <TableHead class="font-semibold">名称</TableHead>
+                  <TableHead class="font-semibold">IP 地址</TableHead>
+                  <TableHead class="font-semibold">端口</TableHead>
+                  <TableHead class="font-semibold">状态</TableHead>
+                  <TableHead class="font-semibold">思考形态</TableHead>
+                  <TableHead class="font-semibold">备注</TableHead>
+                  <TableHead class="font-semibold">创建人</TableHead>
+                  <TableHead class="w-[260px] font-semibold">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow v-for="row in pagedConfigs" :key="row.id">
+                  <TableCell><strong>{{ row.name || '-' }}</strong></TableCell>
+                  <TableCell class="mono">{{ row.host }}</TableCell>
+                  <TableCell class="mono">{{ row.port }}</TableCell>
+                  <TableCell>
+                    <span v-if="isRunning(row.id)" class="badge badge-running">
+                      运行中 <span class="pid">PID {{ getPid(row.id) }}</span>
+                    </span>
+                    <span v-else class="badge badge-stopped">已停止</span>
+                  </TableCell>
+                  <TableCell>
+                    <span class="mono shape" :class="{ 'shape-on': row.reasoning_mode !== 'none' }">
+                      {{ reasoningLabel(row.reasoning_mode) }}
+                    </span>
+                  </TableCell>
+                  <TableCell>{{ row.description || '-' }}</TableCell>
+                  <TableCell>{{ row.creator || '-' }}</TableCell>
+                  <TableCell>
+                    <div class="actions">
+                      <button v-if="!isRunning(row.id)" type="button" :disabled="actionLoading[row.id]" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs text-green-600 transition-colors hover:border-green-500 hover:text-green-500 disabled:cursor-not-allowed disabled:opacity-40" @click="handleStart(row)">{{ actionLoading[row.id] ? '启动中…' : '启动' }}</button>
+                      <button v-else type="button" :disabled="actionLoading[row.id]" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs text-red-600 transition-colors hover:border-red-500 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40" @click="handleStop(row)">{{ actionLoading[row.id] ? '停止中…' : '停止' }}</button>
+                      <button type="button" :disabled="!canEdit(row)" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40" @click="canEdit(row) && openEdit(row)">编辑</button>
+                      <button type="button" title="查看模型配置示例" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary" @click="openExample(row)">示例</button>
+                      <button type="button" :disabled="!canEdit(row) || isRunning(row.id)" :title="isRunning(row.id) ? '请先停止服务再删除' : ''" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-red-500 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40" @click="canEdit(row) && !isRunning(row.id) && handleDelete(row.id)">删除</button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+                <TableRow v-for="n in fillerRows" :key="'filler-' + n" data-fill="1" class="pointer-events-none" :style="{ height: fillerRowH + 'px' }" aria-hidden="true">
+                  <TableCell v-for="c in 8" :key="c" class="p-2" />
+                </TableRow>
+                <TableEmpty v-if="!pagedConfigs.length" :colspan="8" class="table-empty-state text-sm text-muted-foreground">暂无配置，点击「新增配置」创建</TableEmpty>
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+        <LocalPaginationBar :total="pg.total.value" :page="pg.page.value" :page-size="pg.pageSize.value" @update:page="pg.setPage" @update:page-size="pg.setPageSize" />
+      </template>
       <div v-else class="loading">加载中...</div>
 
-      <div class="modal-actions">
-        <button class="btn btn-outline" @click="emit('update:show', false)">关闭</button>
-      </div>
-
       <!-- 新增/编辑表单 -->
-      <div class="modal-overlay" v-if="showForm" @click.self="showForm = false">
-        <div class="modal" style="width: 480px">
+      <div class="modal-overlay" v-if="showForm" tabindex="-1" @keydown.esc="showForm = false" @click.self="showForm = false">
+        <div class="modal modal-form" role="dialog" aria-modal="true">
           <h3>{{ editingId ? '编辑 Mock 配置' : '新增 Mock 配置' }}</h3>
+          <div class="form-section-label">实例信息</div>
           <div class="form-group">
             <label>名称 <span style="color:var(--danger)">*</span></label>
-            <input v-model="form.name" placeholder="如：测试环境Mock" />
+            <Input v-model="form.name" placeholder="如：测试环境 Mock" />
           </div>
           <div class="form-group">
             <label>绑定 IP <span style="color:var(--danger)">*</span></label>
-            <input v-model="form.host" placeholder="0.0.0.0（监听所有网卡）或指定 IP" />
+            <Input v-model="form.host" placeholder="0.0.0.0（监听所有网卡）或指定 IP" />
             <small>0.0.0.0 表示监听所有网卡，填本机 IP 则仅该 IP 可访问</small>
           </div>
           <div class="form-group">
             <label>端口</label>
-            <input type="number" v-model.number="form.port" min="1024" max="65535" />
+            <Input
+              :model-value="String(form.port)"
+              type="number"
+              min="1024"
+              max="65535"
+              @update:model-value="(v: any) => (form.port = Number(v) || 0)"
+            />
           </div>
+          <div class="form-section-label">推理行为</div>
           <div class="form-group">
             <label>思考形态</label>
             <select v-model="form.reasoning_mode">
@@ -315,26 +321,27 @@ function reasoningLabel(mode: string) {
           </div>
           <div class="form-group">
             <label>思考文本（可选）</label>
-            <input v-model="form.reasoning_text" placeholder="留空 = 按真实用户问题自动生成" />
+            <Input v-model="form.reasoning_text" placeholder="留空 = 按真实用户问题自动生成" />
           </div>
           <p class="tip-note">
             <code>think_tag</code> 形态需 FastGPT 侧模型配置开 <code>reasoning</code> 开关才会被解析；
             <code>reasoning</code> 形态是否被消费随 FastGPT 版本而异（详见设计文档附录 C）。
           </p>
+          <div class="form-section-label">说明</div>
           <div class="form-group">
             <label>备注</label>
-            <input v-model="form.description" placeholder="可选说明" />
+            <Input v-model="form.description" placeholder="可选说明" />
           </div>
           <div class="modal-actions">
-            <button class="btn btn-outline" @click="showForm = false">取消</button>
-            <button class="btn btn-primary" @click="handleSave">保存</button>
+            <Button variant="outline" @click="showForm = false">取消</Button>
+            <Button @click="handleSave">保存</Button>
           </div>
         </div>
       </div>
 
       <!-- 配置示例弹窗 -->
-      <div class="modal-overlay" v-if="showExample && exampleRow" @click.self="showExample = false">
-        <div class="modal" style="width: 680px">
+      <div class="modal-overlay" v-if="showExample && exampleRow" tabindex="-1" @keydown.esc="showExample = false" @click.self="showExample = false">
+        <div class="modal modal-detail" role="dialog" aria-modal="true">
           <h3>{{ exampleRow.name }} — 模型配置示例</h3>
           <p class="subtitle">
             服务地址：<code>http://{{ displayHost(exampleRow) }}:{{ exampleRow.port }}</code>
@@ -383,12 +390,11 @@ function reasoningLabel(mode: string) {
             API Key 填 <code>mock-key</code>（任意值均可）。三种模型共用同一 Base URL，P2T 填完整路径。
           </p>
           <div class="modal-actions">
-            <button class="btn btn-outline" @click="showExample = false">关闭</button>
+            <Button variant="outline" @click="showExample = false">关闭</Button>
           </div>
         </div>
       </div>
     </div>
-  </div>
 </template>
 
 <style scoped>
@@ -400,39 +406,16 @@ function reasoningLabel(mode: string) {
 .toolbar {
   display: flex;
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 0;
 }
-.table-wrap {
-  max-height: 400px;
-  overflow-y: auto;
-}
-.table-wrap table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.table-wrap th,
-.table-wrap td {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-}
-.table-wrap th {
-  background: var(--bg-secondary);
-  font-weight: 500;
-}
-.empty-cell {
-  text-align: center;
-  color: #888;
-  padding: 24px;
-}
-.mono { font-family: monospace; }
+/* 主列表外观统一交由平台全局样式（.tool-table-region + 原生 table 规则）接管 */
+.mono { font-family: var(--font-mono); }
 .shape { color: #888; font-size: 12px; }
 .shape-on { color: #b45309; font-weight: 600; }
 .actions {
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .badge {
   display: inline-flex;

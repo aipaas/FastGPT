@@ -1,45 +1,199 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { AlertTriangle, Check, Copy, Loader2, Radar, X } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
-import { probeModel } from '../api/model_config'
-import ProbeIcon from './ProbeIcon.vue'
+import { naKeysOf } from '../utils/probe'
+import { probeSingle, probeCapabilitiesSingle } from '../api/probes'
+import { notifySuccess, errorMessage } from '../utils/notify'
+import { useTableFillers } from '../utils/tableFillers'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableEmpty } from '@/components/ui/table'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '@/components/ui/dropdown-menu'
 
 const auth = useAuthStore()
 const table = useTableStore()
 
-const emit = defineEmits<{ edit: [row: Record<string, any>] }>()
+const emit = defineEmits<{
+  edit: [row: Record<string, any>]
+  detail: [row: Record<string, any>]
+  'configure-model': [row: Record<string, any>]
+  'update-env': [row: Record<string, any>]
+  'configure-monitor': [row: Record<string, any>]
+  'configure-schedule': [row: Record<string, any>]
+}>()
 
-// Per-row probe state keyed by row id
+// ---- 单行探测状态（状态探测 / 能力探测各一套） ----
 interface ProbeState { loading: boolean; ok: null | boolean; msg: string }
 const probeStates = reactive<Record<number, ProbeState>>({})
+const capStates = reactive<Record<number, ProbeState>>({})
 
-function getProbeState(id: number): ProbeState {
-  if (!probeStates[id]) probeStates[id] = { loading: false, ok: null, msg: '' }
-  return probeStates[id]
+function getState(map: Record<number, ProbeState>, id: number): ProbeState {
+  if (!map[id]) map[id] = { loading: false, ok: null, msg: '' }
+  return map[id]
 }
 
+/** 手动探测单行：models（全类型）与 databases 走后端并落库，原地更新行数据 */
 async function handleProbe(row: Record<string, any>) {
-  const state = getProbeState(row.id)
+  const tab = table.activeTab
+  if (tab !== 'models' && tab !== 'databases') return
+  const state = getState(probeStates, row.id)
   state.loading = true
   state.ok = null
   state.msg = ''
   try {
-    const res = await probeModel({
-      api: row.api || '',
-      key: row.key || '',
-      model_name: row.model_name || '',
-      model_type: row.model_type || '',
-    })
-    state.ok = res.ok
-    state.msg = res.message
+    const res = await probeSingle(tab, row.id)
+    state.ok = res.probe_status === 'online'
+    state.msg = `探测结果: ${res.probe_status === 'online' ? '在线' : res.probe_status === 'offline' ? '离线' : res.probe_status}`
+    // 后端已落库，原地更新当前行，避免整表刷新闪烁
+    const target = table.rows.find((r: any) => r.id === row.id)
+    if (target) {
+      target.probe_status = res.probe_status
+      if (res.latency_ms !== undefined) target.latency_ms = res.latency_ms
+      target.probed_at = new Date().toLocaleString('sv-SE').replace('T', ' ')
+    }
   } catch (e: any) {
     state.ok = false
-    state.msg = e?.response?.data?.detail || '请求失败'
+    state.msg = errorMessage(e, '探测失败')
   } finally {
     state.loading = false
   }
 }
+
+/** 手动探测单行模型能力（vision/function_call/reasoning...），结果落库并原地更新 */
+async function handleProbeCaps(row: Record<string, any>) {
+  const state = getState(capStates, row.id)
+  state.loading = true
+  state.ok = null
+  state.msg = ''
+  try {
+    const res = await probeCapabilitiesSingle('models', row.id)
+    state.ok = true
+    state.msg = Object.entries(res.capabilities || {})
+      .map(([k, v]) => `${k}=${v}`)
+      .join('，')
+    const target = table.rows.find((r: any) => r.id === row.id)
+    if (target) {
+      Object.assign(target, res.capabilities || {})
+      target.capabilities_probed_at = new Date().toLocaleString('sv-SE').replace('T', ' ')
+    }
+  } catch (e: any) {
+    state.ok = false
+    state.msg = errorMessage(e, '能力探测失败')
+  } finally {
+    state.loading = false
+  }
+}
+
+function cellText(row: Record<string, any>, col: any): string {
+  if (col.type === 'fk_bare_metal') return table.getBareMetalLabel(row[col.key]) || '-'
+  if (col.type === 'fk_hci') return table.getHciLabel(row[col.key]) || '-'
+  // embedding/rerank 不涉及的字段：展示层直接标注（无需等待后端 na 落库）
+  if (naKeysOf(row.model_type).includes(col.key)) return '不涉及'
+  if (col.type === 'cap') {
+    const v = row[col.key]
+    if (v === 'yes') return '是'
+    if (v === 'no') return '否'
+    if (v === 'na') return '不涉及'
+    return '-'
+  }
+  const v = row[col.key]
+  return v === undefined || v === null || v === '' ? '-' : String(v)
+}
+
+function probeBadge(row: Record<string, any>): { text: string; cls: string } {
+  const s = row.probe_status
+  if (s === 'online')
+    return { text: '在线', cls: 'bg-green-100 text-green-700 border-green-300' }
+  if (s === 'offline')
+    return { text: '离线', cls: 'bg-red-100 text-red-700 border-red-300' }
+  return { text: '未探测', cls: 'bg-muted text-muted-foreground border-border' }
+}
+
+function defaultColumnWidth(col: any): number {
+  const base = col.multiline ? 220 : col.nowrap ? 130 : 150
+  // Key and 所属裸金属 start at the same width; users can resize them independently afterward.
+  return table.activeTab === 'models' && col.key === 'key'
+    ? table.columnWidth('bare_metal_id', 150)
+    : base
+}
+
+function isIndexCapacityAlert(row: Record<string, any>): boolean {
+  return table.activeTab === 'fastgpt_envs'
+    && Number(row.memory ?? 24) === 24
+    && Number(row.index_count ?? 0) >= 450000
+}
+
+function columnWidth(col: any): number {
+  return table.columnWidth(col.key, defaultColumnWidth(col))
+}
+
+const tableMinWidth = computed(() => {
+  const dataWidth = table.visibleColumns.reduce((sum, col) => sum + columnWidth(col), 0)
+  const probeWidth = table.activeTab === 'models' || table.activeTab === 'databases' ? 92 : 0
+  const actionWidth = auth.loggedIn ? (table.activeTab === 'fastgpt_envs' ? 240 : 156) : 0
+  return dataWidth + probeWidth + actionWidth
+})
+
+const actionColumnWidth = computed(() => table.activeTab === 'fastgpt_envs' ? 240 : 156)
+
+function columnWidthPercent(width: number): string {
+  return `${((width / Math.max(1, tableMinWidth.value)) * 100).toFixed(4)}%`
+}
+
+const resizing = ref<{ key: string; startX: number; startWidth: number } | null>(null)
+
+function stopResize() {
+  resizing.value = null
+  document.body.style.cursor = ''
+  document.body.style.userSelect = ''
+  window.removeEventListener('pointermove', handleResize)
+  window.removeEventListener('pointerup', stopResize)
+}
+
+function handleResize(event: PointerEvent) {
+  const state = resizing.value
+  if (!state) return
+  table.setColumnWidth(state.key, state.startWidth + event.clientX - state.startX)
+}
+
+function startResize(event: PointerEvent, col: any) {
+  event.preventDefault()
+  event.stopPropagation()
+  const head = (event.currentTarget as HTMLElement).parentElement
+  resizing.value = {
+    key: col.key,
+    startX: event.clientX,
+    startWidth: head?.getBoundingClientRect().width || columnWidth(col),
+  }
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+  window.addEventListener('pointermove', handleResize)
+  window.addEventListener('pointerup', stopResize)
+}
+
+onUnmounted(stopResize)
+
+const totalCols = computed(() => table.visibleColumns.length)
+
+// 不足一页时用空白表格行补齐，空行只填到容器可视底部（不因空行产生滚动）；
+// 仅当真实数据行超出容器最大高度时表体才纵向滚动；空列表时 TableEmpty 提示行占一格
+const totalCellCount = computed(() =>
+  table.visibleColumns.length
+  + ((table.activeTab === 'models' || table.activeTab === 'databases') ? 1 : 0)
+  + (auth.loggedIn ? 1 : 0),
+)
+const tableViewport = ref<HTMLElement | null>(null)
+const { fillers: fillerRows, rowHeight: fillerRowH, update: updateFillers } = useTableFillers(
+  tableViewport,
+  computed(() => table.pagedRows.length),
+  computed(() => table.pageSize),
+)
+watch(() => [table.activeTab, table.pagedRows] as const, () => nextTick(updateFillers))
 
 function fallbackCopy(text: string) {
   const ta = document.createElement('textarea')
@@ -51,143 +205,238 @@ function fallbackCopy(text: string) {
   document.body.removeChild(ta)
 }
 
-function copyCell(event: MouseEvent, row: Record<string, any>, col: any) {
-  let text = ''
-  if (col.type === 'fk_bare_metal') text = table.getBareMetalLabel(row[col.key])
-  else if (col.type === 'fk_hci') text = table.getHciLabel(row[col.key])
-  else text = String(row[col.key] ?? '')
-
-  const onSuccess = () => {
-    const btn = event.currentTarget as HTMLElement
-    btn.classList.add('copied')
-    btn.innerHTML = '&#x2713;'
-    setTimeout(() => {
-      btn.classList.remove('copied')
-      btn.innerHTML = '&#x2398;'
-    }, 1200)
-  }
-
+function copyCell(row: Record<string, any>, col: any) {
+  const text = cellText(row, col)
+  if (text === '-') return
+  const done = () => notifySuccess('已复制')
   if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text).then(onSuccess)
+    navigator.clipboard.writeText(text).then(done).catch(() => { fallbackCopy(text); done() })
   } else {
     fallbackCopy(text)
-    onSuccess()
+    done()
   }
 }
+
 </script>
 
 <template>
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th v-for="col in table.currentColumns" :key="col.key">{{ col.label }}</th>
-          <th v-if="table.activeTab === 'models'" style="width:80px">探测</th>
-          <th v-if="auth.loggedIn" style="width:120px">操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-if="table.pagedRows.length === 0">
-          <td :colspan="table.currentColumns.length + (table.activeTab === 'models' ? 1 : 0) + (auth.loggedIn ? 1 : 0)" class="empty-cell">暂无数据</td>
-        </tr>
-        <tr v-for="row in table.pagedRows" :key="row.id">
-          <td v-for="col in table.currentColumns" :key="col.key" :class="{ 'cell-nowrap': col.nowrap, 'cell-multiline': col.multiline }">
-            <div class="cell-wrap">
-              <span class="cell-text">
-                <template v-if="col.type === 'fk_bare_metal'">{{ table.getBareMetalLabel(row[col.key]) || '-' }}</template>
-                <template v-else-if="col.type === 'fk_hci'">{{ table.getHciLabel(row[col.key]) || '-' }}</template>
-                <template v-else-if="col.link"><a :href="col.link.replace('{value}', row[col.key])" target="_blank" class="cell-link">{{ row[col.key] }}</a></template>
-                <template v-else-if="row[col.key] !== undefined && row[col.key] !== null && row[col.key] !== ''">{{ row[col.key] }}</template>
-                <template v-else>-</template>
-              </span>
-              <button v-if="row[col.key]" class="copy-btn" @click="copyCell($event, row, col)" title="复制">&#x2398;</button>
-            </div>
-          </td>
-          <!-- Probe column (models tab only) -->
-          <td v-if="table.activeTab === 'models'">
-            <div class="probe-cell">
-              <button
-                class="btn btn-sm btn-probe"
-                :class="{ 'probe-ok': getProbeState(row.id).ok === true, 'probe-fail': getProbeState(row.id).ok === false }"
-                :disabled="getProbeState(row.id).loading || !row.api"
-                @click="handleProbe(row)"
-                title="探测模型接口"
-              >
-                <span v-if="getProbeState(row.id).loading" class="probe-spin">⟳</span>
-                <ProbeIcon v-else :size="16" />
-              </button>
-              <span v-if="getProbeState(row.id).ok !== null" class="probe-tag">
-                <!-- Checkmark -->
-                <svg v-if="getProbeState(row.id).ok" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="20 6 9 17 4 12"/>
-                </svg>
-                <!-- X mark -->
-                <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18"/>
-                  <line x1="6" y1="6" x2="18" y2="18"/>
-                </svg>
-              </span>
-            </div>
-          </td>
-          <td v-if="auth.loggedIn">
-            <button
-              class="btn btn-sm btn-outline"
-              :disabled="auth.canEditStyle(row).disabled"
-              :title="auth.canEditStyle(row).title"
-              @click="emit('edit', row)"
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <!-- 表体内部滚动：表格高度受外层视口约束，不随实际数据量变化；
+         数据不足一页时区域保持填充，超过可视行数时在表体内纵向滚动，整页不出现上下滚动 -->
+    <div
+      ref="tableViewport"
+      class="table-scroll data-table min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-lg border"
+    >
+      <Table>
+        <TableHeader class="sticky top-0 z-10">
+          <TableRow class="bg-muted hover:bg-muted">
+            <TableHead
+              v-for="col in table.visibleColumns"
+              :key="col.key"
+              :style="{ width: columnWidthPercent(columnWidth(col)), minWidth: '0' }"
+              class="relative min-w-0 font-semibold whitespace-nowrap"
             >
-              编辑
-            </button>
-            <button
-              class="btn btn-sm btn-danger"
-              :disabled="auth.canEditStyle(row).disabled"
-              :title="auth.canEditStyle(row).title"
-              @click="table.removeRow(row.id)"
+              <span class="block truncate" :title="col.label">{{ col.label }}</span>
+              <span
+                class="column-resize-handle"
+                title="拖动调整列宽"
+                aria-label="拖动调整列宽"
+                @pointerdown="startResize($event, col)"
+              />
+            </TableHead>
+            <TableHead
+              v-if="table.activeTab === 'models' || table.activeTab === 'databases'"
+              :style="{ width: columnWidthPercent(92), minWidth: '0' }"
+              class="text-center font-semibold"
+            >探测</TableHead>
+            <TableHead
+              v-if="auth.loggedIn"
+              :style="{ width: columnWidthPercent(actionColumnWidth), minWidth: '0' }"
+              class="font-semibold"
+            >操作</TableHead>
+          </TableRow>
+        </TableHeader>
+
+        <TableBody>
+          <TableRow v-for="row in table.pagedRows" :key="row.id" class="group">
+            <TableCell
+              v-for="col in table.visibleColumns"
+              :key="col.key"
+              :style="{ width: columnWidthPercent(columnWidth(col)), minWidth: '0' }"
+              class="align-middle text-center"
             >
-              删除
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+              <div class="relative flex w-full min-w-0 items-center justify-center gap-1.5">
+                <span
+                  v-if="col.type === 'probe_status' && isIndexCapacityAlert(row)"
+                  class="inline-flex shrink-0 items-center gap-1 rounded border border-red-300 bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+                  title="24G 内存环境索引数量已达到 45 万"
+                >
+                  <AlertTriangle class="size-3" aria-hidden="true" />容量告警
+                </span>
+                <span
+                  v-if="col.type === 'probe_status'"
+                  class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium"
+                  :class="probeBadge(row).cls"
+                  :title="row.probe_detail ? `探测详情: ${row.probe_detail}` : ''"
+                >
+                  <span
+                    class="inline-block size-1.5 rounded-full"
+                    :class="row.probe_status === 'online' ? 'bg-green-500' : row.probe_status === 'offline' ? 'bg-red-500' : 'bg-muted-foreground'"
+                  />
+                  {{ probeBadge(row).text }}
+                </span>
+                <a
+                  v-else-if="col.link && row[col.key]"
+                  :href="col.link.replace('{value}', row[col.key])"
+                  target="_blank"
+                  rel="noopener"
+                  class="block w-full min-w-0 truncate text-center text-primary hover:underline"
+                  :title="String(row[col.key])"
+                >
+                  {{ row[col.key] }}
+                </a>
+                <span
+                  v-else
+                  class="block w-full min-w-0 truncate text-center"
+                  :class="col.key === 'index_count' && isIndexCapacityAlert(row) ? 'font-semibold text-red-600 dark:text-red-400' : ''"
+                  :title="row[col.key] !== undefined && row[col.key] !== null && row[col.key] !== '' ? String(row[col.key]) : undefined"
+                >
+                  <AlertTriangle v-if="col.key === 'index_count' && isIndexCapacityAlert(row)" class="mr-1 inline-block size-3.5 align-[-2px]" aria-hidden="true" />
+                  {{ cellText(row, col) }}
+                </span>
+                <button
+                  v-if="cellText(row, col) !== '-' && row[col.key]"
+                  type="button"
+                  title="复制"
+                  class="absolute right-0 top-1/2 -translate-y-1/2 cursor-pointer bg-background text-xs leading-6 opacity-0 transition-opacity group-hover:opacity-70 hover:text-primary hover:opacity-100"
+                  @click="copyCell(row, col)"
+                >
+                  <Copy class="size-3.5" />
+                </button>
+              </div>
+            </TableCell>
+
+            <!-- 手动探测：models（状态+能力）/ databases（连通性） -->
+            <TableCell
+              v-if="table.activeTab === 'models' || table.activeTab === 'databases'"
+              :style="{ width: columnWidthPercent(92), minWidth: '0' }"
+            >
+              <div class="flex items-center justify-center gap-1">
+                <button
+                  type="button"
+                  :disabled="getState(probeStates, row.id).loading || (table.activeTab === 'models' && !row.api)"
+                  :title="getState(probeStates, row.id).msg || (table.activeTab === 'databases' ? '探测数据库连通性' : '探测模型接口')"
+                  class="inline-flex size-6 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  :class="
+                    getState(probeStates, row.id).ok === true
+                      ? 'border-green-500 text-green-500'
+                      : getState(probeStates, row.id).ok === false
+                        ? 'border-red-500 text-red-500'
+                        : 'hover:border-primary hover:text-primary'
+                  "
+                  @click="handleProbe(row)"
+                >
+                  <Loader2 v-if="getState(probeStates, row.id).loading" class="size-3.5 animate-spin" />
+                  <Radar v-else class="size-3.5" />
+                </button>
+                <button
+                  v-if="table.activeTab === 'models' && ['LLM', 'embedding', 'rerank'].includes(row.model_type) && row.api"
+                  type="button"
+                  :disabled="getState(capStates, row.id).loading"
+                  :title="row.model_type === 'LLM' ? '探测模型能力（图片识别/工具调用/思考等）' : row.model_type === 'embedding' ? '探测最大上下文（其余字段不涉及）' : '探测最大tokens（其余字段不涉及）'"
+                  class="inline-flex size-6 items-center justify-center rounded-md border text-xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                  @click="handleProbeCaps(row)"
+                >
+                  <Loader2 v-if="getState(capStates, row.id).loading" class="size-3.5 animate-spin" />
+                  <span v-else class="font-semibold">A</span>
+                </button>
+                <Check
+                  v-if="getState(probeStates, row.id).ok === true"
+                  class="size-3.5 text-green-500"
+                  :title="getState(probeStates, row.id).msg"
+                />
+                <X
+                  v-else-if="getState(probeStates, row.id).ok === false"
+                  class="size-3.5 text-red-500"
+                  :title="getState(probeStates, row.id).msg"
+                />
+              </div>
+            </TableCell>
+
+            <!-- 操作 -->
+            <TableCell
+              v-if="auth.loggedIn"
+              :style="{ width: columnWidthPercent(actionColumnWidth), minWidth: '0' }"
+            >
+              <div class="flex w-full flex-wrap items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary"
+                  title="查看详情"
+                  @click="emit('detail', row)"
+                >
+                  详情
+                </button>
+                <button
+                  type="button"
+                  :disabled="auth.canEditStyle(row).disabled"
+                  :title="auth.canEditStyle(row).title || '编辑'"
+                  class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                  @click="!auth.canEditStyle(row).disabled && emit('edit', row)"
+                >
+                  编辑
+                </button>
+                <DropdownMenu v-if="table.activeTab === 'fastgpt_envs'">
+                  <DropdownMenuTrigger as-child>
+                    <button
+                      type="button"
+                      class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary"
+                      title="更多操作"
+                    >
+                      更多操作
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" class="w-44">
+                    <DropdownMenuItem @select="emit('configure-model', row)">配置模型</DropdownMenuItem>
+                    <DropdownMenuItem @select="emit('update-env', row)">更新环境</DropdownMenuItem>
+                    <DropdownMenuItem @select="emit('configure-monitor', row)">配置监控</DropdownMenuItem>
+                    <DropdownMenuItem @select="emit('configure-schedule', row)">配置升级定时任务</DropdownMenuItem>
+                    <DropdownMenuItem class="text-red-500 focus:text-red-500" :disabled="auth.canEditStyle(row).disabled" @select="!auth.canEditStyle(row).disabled && table.removeRow(row.id)">删除</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <button
+                  v-if="table.activeTab !== 'fastgpt_envs'"
+                  type="button"
+                  :disabled="auth.canEditStyle(row).disabled"
+                  :title="auth.canEditStyle(row).title || '删除'"
+                  class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-red-500 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  @click="!auth.canEditStyle(row).disabled && table.removeRow(row.id)"
+                >
+                  删除
+                </button>
+              </div>
+            </TableCell>
+          </TableRow>
+
+          <TableRow v-for="n in fillerRows" :key="'row-filler-' + n" data-fill="1" class="pointer-events-none" :style="{ height: fillerRowH + 'px' }" aria-hidden="true">
+            <TableCell v-for="c in totalCellCount" :key="c" class="p-2" />
+          </TableRow>
+          <TableEmpty v-if="!table.pagedRows.length" :colspan="totalCols + 2" class="table-empty-state text-sm text-muted-foreground">
+            暂无数据
+          </TableEmpty>
+        </TableBody>
+      </Table>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.probe-cell {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.data-table :deep(table) {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 100%;
 }
-.btn-probe {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 6px;
-  color: var(--primary);
-  border-color: var(--primary);
-}
-.btn-probe:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.probe-ok {
-  color: #22c55e;
-  border-color: #22c55e;
-}
-.probe-fail {
-  color: var(--danger, #ef4444);
-  border-color: var(--danger, #ef4444);
-}
-.probe-spin {
-  display: inline-block;
-  animation: spin 0.8s linear infinite;
-  font-size: 14px;
-  line-height: 1;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.probe-tag {
-  display: flex;
-  align-items: center;
+.data-table :deep([data-slot="table-container"]) {
+  overflow-x: hidden;
 }
 </style>

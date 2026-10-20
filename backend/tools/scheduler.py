@@ -294,6 +294,7 @@ class FastGPTAutoUpdater:
         branch: str = "aipaas-develop-1.6.0",
         cron_hour: int = 3,
         cron_minute: int = 0,
+        config_id: int | None = None,
     ) -> bool:
         """
         添加定时更新任务
@@ -326,7 +327,7 @@ class FastGPTAutoUpdater:
                 func=self._execute_update,
                 trigger=CronTrigger(hour=cron_hour, minute=cron_minute),
                 id=job_id,
-                args=[env_ip, project_config, "22345", "root", "adminsangfornetwork"],
+                args=[config_id, env_ip, project_config, "22345", "root", "adminsangfornetwork"],
                 replace_existing=True,
                 misfire_grace_time=3600,  # 1小时内允许补执行
             )
@@ -359,6 +360,7 @@ class FastGPTAutoUpdater:
 
     def _execute_update(
         self,
+        config_id: int | None,
         env_ip: str,
         project_config: Dict[str, str],
         ssh_port: str,
@@ -374,10 +376,15 @@ class FastGPTAutoUpdater:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
 
+        _record_run(config_id, "running")
         try:
-            loop.run_until_complete(
+            succeeded = loop.run_until_complete(
                 self._do_update(env_ip, project_config, ssh_port, ssh_user, ssh_password)
             )
+            _record_run(config_id, "success" if succeeded else "failed")
+        except Exception:
+            _record_run(config_id, "failed")
+            raise
         finally:
             loop.close()
 
@@ -418,7 +425,7 @@ class FastGPTAutoUpdater:
 
             if not build:
                 logger.warning(f"[{env_ip}] 未找到任何成功构建记录，跳过更新")
-                return
+                return False
 
             platform_pack_build_id = build.get("id")
             logger.info(f"[{env_ip}] 找到 platform-pack 构建: ID={platform_pack_build_id}")
@@ -439,7 +446,7 @@ class FastGPTAutoUpdater:
 
             if not chart_item:
                 logger.error(f"[{env_ip}] 未在依赖中找到 {' / '.join(CHART_PROJECT_NAMES)} 工程")
-                return
+                return False
 
             chart_item_id = chart_item.get("id")
             logger.info(
@@ -452,6 +459,7 @@ class FastGPTAutoUpdater:
 
             gen = deploy_fastgpt(bello_url, env_ip, ssh_port, ssh_user, ssh_password)
 
+            succeeded = False
             for event in gen:
                 level = event.get("level", "INFO")
                 message = event.get("message", "")
@@ -466,12 +474,36 @@ class FastGPTAutoUpdater:
                     code = event.get("code", 1)
                     if code == 0:
                         logger.info(f"[{env_ip}] 自动更新成功完成")
+                        succeeded = True
                     else:
                         logger.error(f"[{env_ip}] 自动更新失败")
                     break
+            return succeeded
 
         except Exception as e:
             logger.exception(f"[{env_ip}] 自动更新异常: {e}")
+            return False
+
+
+def _record_run(config_id: int | None, status: str) -> None:
+    """将调度执行状态写回数据库，调度线程使用独立会话。"""
+    if not config_id:
+        return
+    from app.database import SessionLocal
+    from app import models as m
+
+    db = SessionLocal()
+    try:
+        row = db.query(m.FastGPTAutoUpdateConfig).get(config_id)
+        if row:
+            row.last_run_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            row.last_run_status = status
+            db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("记录定时任务执行状态失败: config_id=%s status=%s", config_id, status)
+    finally:
+        db.close()
 
 
 # 全局调度器实例
@@ -504,6 +536,7 @@ def init_scheduler_from_db(db: Session):
             branch=config.branch or "aipaas-develop-1.6.0",
             cron_hour=config.cron_hour,
             cron_minute=config.cron_minute,
+            config_id=config.id,
         )
 
     logger.info(f"从数据库加载了 {len(configs)} 个自动更新任务")

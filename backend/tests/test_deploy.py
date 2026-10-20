@@ -1,0 +1,253 @@
+# -*- coding: utf-8 -*-
+"""部署 / 监控注入 / 自动更新路由测试（外部动作全部 mock）。"""
+import json
+import sys
+import types
+from unittest.mock import patch
+
+from app.routers import deploy as deploy_mod
+from tests.conftest import make_fastgpt_env, make_hci
+
+
+class TestPing:
+    def test_ping_valid_ip(self, client, user_headers):
+        """mock 掉子进程：returncode 0 → reachable。"""
+        async def fake_exec(*args, **kwargs):
+            return _FakeProc(0)
+
+        with patch.object(deploy_mod.asyncio, "create_subprocess_exec", fake_exec):
+            r = client.get("/api/ping/10.0.0.1", headers=user_headers)
+        assert r.json() == {"reachable": True}
+
+    def test_ping_unreachable(self, client, user_headers):
+        async def fake_exec(*args, **kwargs):
+            return _FakeProc(1)
+
+        with patch.object(deploy_mod.asyncio, "create_subprocess_exec", fake_exec):
+            r = client.get("/api/ping/10.0.0.1", headers=user_headers)
+        assert r.json() == {"reachable": False}
+
+    def test_ping_invalid_ip_rejected(self, client, user_headers):
+        """非 IP 字符串直接 400（防注入）。"""
+        r = client.get("/api/ping/not-an-ip", headers=user_headers)
+        assert r.status_code == 400
+
+    def test_ping_requires_auth(self, client):
+        assert client.get("/api/ping/10.0.0.1").status_code == 401
+
+
+class _FakeProc:
+    def __init__(self, code):
+        self.returncode = code
+
+    async def wait(self):
+        return self.returncode
+
+
+class TestFastgptDeploy:
+    def test_deploy_missing_fields_400(self, client, user_headers):
+        r = client.post("/api/fastgpt-deploy", json={"belloUrl": "", "host": ""},
+                        headers=user_headers)
+        assert r.status_code == 400
+
+    def test_deploy_sse_stream(self, client, user_headers):
+        """SSE 流：mock 掉 tools.fastgpt_deploy.deploy_fastgpt 生成器。"""
+        def fake_deploy(*a, **kw):
+            yield {"level": "INFO", "message": "step1"}
+            yield {"level": "END", "code": 0}
+
+        mod = types.ModuleType("tools.fastgpt_deploy")
+        mod.deploy_fastgpt = fake_deploy
+        with patch.dict(sys.modules, {"tools.fastgpt_deploy": mod}):
+            r = client.post("/api/fastgpt-deploy",
+                            json={"belloUrl": "http://bello/x", "host": "10.0.0.1"},
+                            headers=user_headers)
+        assert r.status_code == 200
+        assert "text/event-stream" in r.headers["content-type"]
+        text = r.text
+        assert '"message": "step1"' in text
+        assert '"code": 0' in text
+
+    def test_deploy_requires_auth(self, client):
+        assert client.post("/api/fastgpt-deploy",
+                           json={"belloUrl": "u", "host": "h"}).status_code == 401
+
+
+class TestBelloDeploy:
+    def test_bello_deploy_sse(self, client, user_headers, db):
+        """HCI 部署：mock tools.fastgpt_bello_deploy.bello_deploy_fastgpt 生成器。"""
+        hci = make_hci(db, link="https://10.1.1.1")
+        hci.hci_username = "admin"
+        hci.hci_key = "key"
+        db.commit()
+
+        def fake_deploy(*a, **kw):
+            assert kw["hci_ip"] == "https://10.1.1.1"
+            assert kw["group_name"] == "白军强"
+            yield {"level": "INFO", "message": "creating vm"}
+            yield {"level": "END", "code": 0}
+
+        mod = types.ModuleType("tools.fastgpt_bello_deploy")
+        mod.bello_deploy_fastgpt = fake_deploy
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}):
+            r = client.post("/api/fastgpt-bello-deploy",
+                            json={"hci_id": hci.id, "target_ip": "10.0.0.2",
+                                  "vma_url": "http://v/x.vma"},
+                            headers=user_headers)
+        assert r.status_code == 200
+        assert "creating vm" in r.text
+
+    def test_bello_deploy_updates_existing_env(self, client, user_headers, db):
+        hci = make_hci(db, link="https://10.1.1.1", hci_username="admin", hci_key="key")
+        env = make_fastgpt_env(db, env_ip="10.0.0.2", login_info="old", ssh_port="2222")
+
+        def fake_deploy(*a, **kw):
+            yield {"level": "END", "code": 0}
+
+        mod = types.ModuleType("tools.fastgpt_bello_deploy")
+        mod.bello_deploy_fastgpt = fake_deploy
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}):
+            r = client.post("/api/fastgpt-bello-deploy",
+                            json={"hci_id": hci.id, "target_ip": env.env_ip,
+                                  "vma_url": "http://v/x.vma"},
+                            headers=user_headers)
+
+        assert r.status_code == 200
+        db.refresh(env)
+        assert env.ssh_port == "22345"
+        assert env.login_info == "Admin@123"
+
+    def test_bello_deploy_missing_hci_404(self, client, user_headers):
+        r = client.post("/api/fastgpt-bello-deploy",
+                        json={"hci_id": 99999, "target_ip": "10.0.0.2",
+                              "vma_url": "http://v/x.vma"},
+                        headers=user_headers)
+        assert r.status_code == 404
+
+    def test_bello_deploy_without_credentials_400(self, client, user_headers, db):
+        hci = make_hci(db)  # 无 hci_username/hci_key
+        r = client.post("/api/fastgpt-bello-deploy",
+                        json={"hci_id": hci.id, "target_ip": "10.0.0.2",
+                              "vma_url": "http://v/x.vma"},
+                        headers=user_headers)
+        assert r.status_code == 400
+
+    def test_bello_deploy_requires_auth(self, client):
+        assert client.post("/api/fastgpt-bello-deploy",
+                           json={"hci_id": 1, "target_ip": "10.0.0.2",
+                                 "vma_url": "http://v/x.vma"}).status_code == 401
+
+
+class TestMonitorInject:
+    def test_monitor_no_nodes_400(self, client, user_headers):
+        r = client.post("/api/k8s-monitor-inject", json={}, headers=user_headers)
+        assert r.status_code == 400
+
+    def test_monitor_node_without_password_400(self, client, user_headers):
+        r = client.post("/api/k8s-monitor-inject",
+                        json={"nodes": [{"host": "10.0.0.1", "password": ""}]},
+                        headers=user_headers)
+        assert r.status_code == 400
+
+    def test_monitor_effective_nodes_multi(self, client, user_headers):
+        """多节点模式 + LLM 关联：mock tools.k8s_monitor_deploy。"""
+        import sys, types
+
+        def fake_deploy(nodes, access_ip=None, llm_config=None):
+            assert len(nodes) == 2
+            yield {"level": "INFO", "message": f"nodes={len(nodes)} llm={llm_config is not None}"}
+            yield {"level": "END", "code": 0}
+
+        mod = types.ModuleType("tools.k8s_monitor_deploy")
+        mod.deploy_k8s_monitor = fake_deploy
+        with patch.dict(sys.modules, {"tools.k8s_monitor_deploy": mod}):
+            r = client.post("/api/k8s-monitor-inject", json={
+                "nodes": [{"host": "10.0.0.1", "password": "p"},
+                          {"host": "10.0.0.2", "password": "p"}],
+                "llm_model_id": None,
+            }, headers=user_headers)
+        assert r.status_code == 200
+        assert "nodes=2" in r.text
+
+
+class TestAutoUpdate:
+    def test_toggle_enable(self, client, db, admin_headers, monkeypatch):
+        from app import models as m
+
+        class FakeSched:
+            def add_job(self, **kw):
+                self.added = kw
+
+            def remove_job(self, job_id):
+                self.removed = job_id
+
+        import tools.scheduler as sch
+        monkeypatch.setattr(sch, "_UPDATER", None, raising=False)
+        fake = FakeSched()
+        monkeypatch.setattr(sch, "get_updater", lambda: fake)
+
+        cfg = m.FastGPTAutoUpdateConfig(env_ip="10.2.2.2", enabled=0,
+                                        cron_hour=3, cron_minute=0, creator="潘李超")
+        db.add(cfg)
+        db.commit()
+        db.refresh(cfg)
+        r = client.post(f"/api/fastgpt_auto_update_configs/{cfg.id}/toggle",
+                        params={"enabled": True}, headers=admin_headers)
+        assert r.json() == {"success": True, "enabled": True}
+        assert cfg.enabled == 1
+
+    def test_toggle_permission(self, client, db, user_headers, monkeypatch):
+        """user 不能操作别人创建的配置。"""
+        import tools.scheduler as sch
+        monkeypatch.setattr(sch, "get_updater",
+                            lambda: type("S", (), {"add_job": lambda *a, **k: None,
+                                                   "remove_job": lambda *a, **k: None})())
+        from app import models as m
+        cfg = m.FastGPTAutoUpdateConfig(env_ip="10.2.2.2", enabled=0, cron_hour=3,
+                                        cron_minute=0, creator="别人")
+        db.add(cfg)
+        db.commit()
+        db.refresh(cfg)
+        r = client.post(f"/api/fastgpt_auto_update_configs/{cfg.id}/toggle",
+                        params={"enabled": True}, headers=user_headers)
+        assert r.status_code == 403
+
+    def test_toggle_nonexistent_404(self, client, admin_headers):
+        r = client.post("/api/fastgpt_auto_update_configs/999/toggle",
+                        params={"enabled": True}, headers=admin_headers)
+        assert r.status_code == 404
+
+    def test_run_now_sse(self, client, db, admin_headers, monkeypatch):
+        """run-now 的 Bello 查询链路全部 mock，验证 SSE 输出与 DONE/ERROR 收尾。"""
+        import sys, types
+        import tools.scheduler as sch
+
+        cfg_row = None
+        from app import models as m
+        cfg = m.FastGPTAutoUpdateConfig(env_ip="10.2.2.2", enabled=0, cron_hour=3,
+                                        cron_minute=0, branch="b1", creator="潘李超")
+        db.add(cfg)
+        db.commit()
+        db.refresh(cfg)
+
+        mod = types.ModuleType("tools.fastgpt_deploy")
+        mod.deploy_fastgpt = lambda *a, **k: iter([{"level": "END", "code": 0}])
+        smod = types.ModuleType("tools.scheduler")
+        smod.query_builds = lambda **kw: [{"id": "b1", "status": "success"}]
+        smod.get_build_task_detail = lambda bid: {"build_item_id": "pi1"}
+        smod.get_requires_artifacts = lambda pid: [
+            {"id": "ci1", "project_name": "agent-builder-chart"}]
+        smod.pick_chart_build_item = lambda reqs: reqs[0]
+        smod.CHART_PROJECT_NAMES = ("agent-builder-chart",)
+        with patch.dict(sys.modules, {"tools.scheduler": smod, "tools.fastgpt_deploy": mod}):
+            r = client.post(f"/api/fastgpt_auto_update_configs/{cfg.id}/run-now",
+                            headers=admin_headers)
+        assert r.status_code == 200
+        assert "DONE" in r.text or "更新完成" in r.text
+
+    def test_jobs_endpoint(self, client, admin_headers, monkeypatch):
+        import tools.scheduler as sch
+        monkeypatch.setattr(sch, "get_updater",
+                            lambda: type("S", (), {"get_jobs": lambda self: []})())
+        assert client.get("/api/fastgpt_auto_update_configs/jobs",
+                          headers=admin_headers).json() == []

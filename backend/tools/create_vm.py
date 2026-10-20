@@ -19,12 +19,17 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import tempfile
+from urllib.parse import urlparse
+
+import ssl
 
 import requests
 import urllib3
+from requests.adapters import HTTPAdapter
 from Crypto.PublicKey import RSA
 from Crypto.Cipher import PKCS1_v1_5
 from binascii import a2b_hex, b2a_hex
@@ -40,18 +45,52 @@ except ImportError:
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 
+class _LegacyTLSAdapter(HTTPAdapter):
+    """兼容老版本 HCI HTTPS 服务的 TLS adapter。
+
+    部分 HCI 设备只支持旧式密码套件，新版 OpenSSL 默认安全等级（SECLEVEL=1/2）
+    下会直接报 `SSLV3_ALERT_HANDSHAKE_FAILURE`。显式构造 SECLEVEL=0 的
+    SSLContext 可稳定握手（TLSv1.2）。
+    """
+
+    def init_poolmanager(self, *args, **kwargs):
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        try:
+            ctx.set_ciphers("DEFAULT@SECLEVEL=0")
+        except ssl.SSLError:
+            pass  # 极老环境无 SECLEVEL 概念，保持默认
+        kwargs["ssl_context"] = ctx
+        return super().init_poolmanager(*args, **kwargs)
+
+
 class HCIClient:
     """HCI REST API Client for VM operations."""
 
-    def __init__(self, cluster_ip, username, password, port=443):
-        self.cluster_ip = cluster_ip
-        self.port = port
-        self.base_url = f"https://{cluster_ip}:{port}"
+    def __init__(
+        self,
+        cluster_ip,
+        username,
+        password,
+        port=443,
+        ssh_port=22,
+        ssh_username="root",
+        ssh_password=None,
+    ):
+        raw_endpoint = str(cluster_ip or "").strip()
+        parsed = urlparse(raw_endpoint if "://" in raw_endpoint else f"//{raw_endpoint}")
+        self.cluster_ip = parsed.hostname or raw_endpoint.split(":", 1)[0]
+        self.port = int(parsed.port or port)
+        self.ssh_port = int(ssh_port or 22)
+        self.ssh_username = ssh_username or "root"
+        self.base_url = f"https://{self.cluster_ip}:{self.port}"
         self.username = username
         self.password = password
 
         self.session = requests.Session()
         self.session.verify = False
+        self.session.mount("https://", _LegacyTLSAdapter())
 
         # Auth state
         self.csrf_token = ""
@@ -60,7 +99,12 @@ class HCIClient:
 
         # SSH (lazy init)
         self._ssh = None
-        self._ssh_password = password + "sangfornetwork"
+        # HCI Web API credentials and HCI SSH credentials are independent.
+        # Keep the legacy derived password only for callers that do not provide
+        # an explicit SSH password.
+        self._ssh_password = (
+            ssh_password if ssh_password is not None else password + "sangfornetwork"
+        )
 
         self._login()
 
@@ -68,7 +112,10 @@ class HCIClient:
 
     def _get_rsa_modulus(self):
         """Extract RSA public key modulus from HCI login page."""
-        resp = self.session.get(f"{self.base_url}/login", timeout=30, verify=False)
+        resp = self.session.get(
+            f"{self.base_url}/login", timeout=(10, 20), verify=False
+        )
+        resp.raise_for_status()
         match = re.search(
             r"""RSAModulus\s*:\s*['"]([0-9a-f]{512})['"]""", resp.text, re.I
         )
@@ -86,15 +133,34 @@ class HCIClient:
         return b2a_hex(encrypted).decode("utf-8")
 
     def _login(self):
+        """Authenticate with HCI and store session credentials (with retry)."""
+        last_exc = None
+        for attempt in range(1, 4):
+            try:
+                return self._login_once()
+            except (requests.exceptions.SSLError,
+                    requests.exceptions.ConnectionError,
+                    requests.exceptions.Timeout) as e:
+                # HCI 的 HTTPS 服务偶发拒绝握手/连接（高负载时更明显），退避重试
+                last_exc = e
+                time.sleep(2 * attempt)
+        raise last_exc
+
+    def _login_once(self):
         """Authenticate with HCI and store session credentials."""
         # 1. Get RSA modulus from login page
         modulus = self._get_rsa_modulus()
 
         # 2. Get secret token
         resp = self.session.get(
-            f"{self.base_url}/vapi/json/access/secret", timeout=30, verify=False
+            f"{self.base_url}/vapi/json/access/secret",
+            timeout=(10, 20),
+            verify=False,
         )
+        resp.raise_for_status()
         secret = resp.json().get("data", {}).get("secret", "")
+        if not secret:
+            raise RuntimeError("HCI 登录失败：未获取到登录密钥")
 
         # 3. Encrypt password
         encrypted_pwd = self._encrypt_password(self.password, modulus)
@@ -110,20 +176,32 @@ class HCIClient:
                 "certinfo": "",
             },
             headers={"Content-Type": "application/x-www-form-urlencoded"},
-            timeout=30,
+            timeout=(10, 20),
             verify=False,
         )
-        resp_json = resp.json()
+        try:
+            resp_json = resp.json()
+        except ValueError as exc:
+            raise RuntimeError(
+                f"HCI 登录失败：响应不是有效 JSON（HTTP {resp.status_code}）"
+            ) from exc
         if resp_json is None or not isinstance(resp_json, dict):
             raise RuntimeError(f"Login failed: unexpected response: {resp.text[:300]}")
+        if resp.status_code != 200 or resp_json.get("success") != 1:
+            message = resp_json.get("message") or resp_json.get("errcode") or resp.text[:300]
+            raise RuntimeError(f"HCI 登录失败（HTTP {resp.status_code}）：{message}")
         data = resp_json.get("data") or {}
 
         self.csrf_token = data.get("CSRFPreventionToken", "")
         self.cookie = resp.headers.get("Set-Cookie", "")
+        if not self.csrf_token or not self.cookie:
+            raise RuntimeError("HCI 登录失败：响应中缺少会话凭据")
 
         # 5. Get API version for X-HCI-REQUIRED header (admin only)
         try:
-            ver = self._api_get("/vapi/extjs/cluster/api_version")
+            ver = self._api_get(
+                "/vapi/extjs/cluster/api_version", timeout=(10, 30), retry=1
+            )
             if ver:
                 self.api_version = ver.get("api_version", "").replace("_", ".")
         except Exception:
@@ -276,8 +354,8 @@ class HCIClient:
             client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
             client.connect(
                 self.cluster_ip,
-                port=22,
-                username="root",
+                port=self.ssh_port,
+                username=self.ssh_username,
                 password=self._ssh_password,
                 timeout=15,
             )
@@ -383,26 +461,48 @@ class HCIClient:
         if storage_policy:
             params["storagePolicy"] = storage_policy
 
-        with open(image_path, "rb") as f:
-            resp = self.session.post(
-                f"{self.base_url}/hci/vt/api/v1/file/upload",
-                files={"": (filename, f, "application/octet-stream")},
-                params=params,
-                headers=self._auth_headers,
-                verify=False,
-                timeout=(300, 7200),
+        # 大文件上传改用 curl 子进程分块流式发送：
+        # requests/urllib3 的 multipart 会把整个文件缓冲进内存（7.6G VMA 曾把
+        # uvicorn 撑到 12GB 被 OOM killer 杀掉，表现为前端 network error）。
+        # curl -F 同样按块流式读取文件，内存占用恒定在几 MB；
+        # 注意必须用 -F（multipart/form-data），HCI 上传接口不认 -T 的原始字节流
+        # （报「解析上传的文件流错误」）。
+        query = "&".join(f"{k}={v}" for k, v in params.items())
+        curl_cmd = [
+            "curl", "-sS", "-k", "-X", "POST",
+            "-H", f"CSRFPreventionToken: {self.csrf_token}",
+            "-H", f"Cookie: {self.cookie}",
+            "-H", "Accept-Language: zh_CN",
+            "-F", f"=@{image_path}",
+            f"{self.base_url}/hci/vt/api/v1/file/upload?{query}",
+        ]
+        if self.api_version:
+            curl_cmd[2:2] = ["-H", f"X-HCI-REQUIRED: {self.api_version}"]
+
+        try:
+            proc = subprocess.run(
+                curl_cmd, capture_output=True, timeout=7200
+            )
+        except FileNotFoundError:
+            raise RuntimeError("curl 未安装，无法执行大文件上传")
+
+        stdout = (proc.stdout or b"").decode("utf-8", "ignore").strip()
+        if proc.returncode != 0:
+            stderr = (proc.stderr or b"").decode("utf-8", "ignore").strip()
+            raise RuntimeError(
+                f"Upload curl failed (exit {proc.returncode}): {stderr[:500]}"
             )
 
-        if resp.status_code in (200, 201):
-            result = resp.json()
-            if result.get("code") == 0:
-                file_id = result.get("data", {}).get("id")
-                print(f"  Upload complete. File ID: {file_id}")
-                return file_id
-            raise RuntimeError(f"Upload API error: {result}")
-        raise RuntimeError(
-            f"Upload HTTP error: {resp.status_code} {resp.text[:500]}"
-        )
+        try:
+            result = json.loads(stdout)
+        except ValueError:
+            raise RuntimeError(f"Upload API 响应异常: {stdout[:500]}")
+
+        if result.get("code") == 0:
+            file_id = result.get("data", {}).get("id")
+            print(f"  Upload complete. File ID: {file_id}")
+            return file_id
+        raise RuntimeError(f"Upload API error: {result}")
 
     def import_vm(self, host_id, storage_id, file_id, sync=True):
         """Import VM from uploaded VMA image."""
@@ -500,7 +600,7 @@ class HCIClient:
                 data[k] = v
         # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
         self._apply_boot_and_hp(data, config)
-        resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
+        resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=120)
         if not resp.ok:
             print(f"  Warning: CPU/memory set failed: HTTP {resp.status_code}")
             return
@@ -546,7 +646,7 @@ class HCIClient:
         # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
         self._apply_boot_and_hp(data, config)
 
-        resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
+        resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=120)
         if not resp.ok:
             raise RuntimeError(f"VM configure failed: HTTP {resp.status_code}: {resp.text[:200]}")
         result = resp.json()
@@ -580,7 +680,7 @@ class HCIClient:
                 data[k] = v
         # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
         self._apply_boot_and_hp(data, config)
-        resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
+        resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=120)
         if not resp.ok:
             print(f"  Warning: OS type set failed: HTTP {resp.status_code}")
             return
@@ -740,7 +840,7 @@ class HCIClient:
         # 导致系统盘 ide0 丢失"高性能盘"标记，引导时被跳过而落到第一个数据盘(ide1=50G)。
         self._apply_boot_and_hp(data, config, extra_disk_slots=new_slots)
 
-        resp = _req.put(url, headers=headers, data=data, verify=False, timeout=180)
+        resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=180)
         if not resp.ok:
             raise RuntimeError(f"Failed to add disks: HTTP {resp.status_code}: {resp.text[:200]}")
 
@@ -892,7 +992,7 @@ class HCIClient:
                         data[k] = v
             # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
             self._apply_boot_and_hp(data, config)
-            resp = _req.put(url, headers=headers, data=data, verify=False, timeout=120)
+            resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=120)
             if resp.ok and resp.json().get("success") and resp.json().get("data"):
                 self.wait_task(resp.json()["data"], timeout=120)
             time.sleep(3)
@@ -905,7 +1005,9 @@ class HCIClient:
             ipv4["dns"] = [dns]
 
         try:
-            resp = _req.put(
+            # 必须走 self.session（挂了 _LegacyTLSAdapter）；裸 requests 在
+            # 默认 SECLEVEL=2 下与 HCI 老 TLS 栈握手会直接失败（handshake failure）
+            resp = self.session.put(
                 f"{self.base_url}/hci/vt/api/v1/vmnetworkadapters/{adapter_id}",
                 headers={"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie},
                 json={"id": adapter_id, "ipv4": ipv4},
@@ -1006,10 +1108,9 @@ class HCIClient:
             return True
 
         print(f"  Moving VM {vm_id} to group {group_id} ...")
-        import requests as _req
         url = f"{self.base_url}/vapi/extjs/cluster/move_vms_to_group"
         headers = {"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie}
-        resp = _req.post(
+        resp = self.session.post(
             url, headers=headers,
             data={"vms": str(vm_id), "target_dir": str(group_id)},
             verify=False, timeout=60,
@@ -1109,7 +1210,7 @@ def _local_download_and_upload(client, file_path, storage_id, host_id, storage_p
     print(f"  => File: {image_path}")
     file_id = client.upload_image(image_path, storage_id, host_id, storage_policy)
 
-    # Cleanup local download
+    # 上传成功后立即释放本地临时文件（大 VMA 动辄数 GB，不能等部署流程走完）
     if cleanup_file:
         import shutil
         try:

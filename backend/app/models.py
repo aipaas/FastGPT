@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Text, ForeignKey, Boolean, UniqueConstraint
+from sqlalchemy import Column, Integer, Text, ForeignKey, Boolean, Float, UniqueConstraint
 from .database import Base
 
 
@@ -16,12 +16,19 @@ class BareMetal(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     ip_address = Column(Text, default="")
     key = Column(Text, default="")
+    ssh_username = Column(Text, default="root")
+    ssh_port = Column(Text, default="22")
+    ssh_password = Column(Text, default="")
     gpu_type = Column(Text, default="")
     aicp_version = Column(Text, default="")
     ske = Column(Text, default="")
     scp = Column(Text, default="")
     creator = Column(Text, default="")
     remark = Column(Text, default="")
+    # ---- 状态探测 ----
+    probe_status = Column(Text, default="")       # online / offline / unknown
+    probe_detail = Column(Text, default="")       # 失败原因等补充信息
+    probed_at = Column(Text, default="")          # 最近一次探测时间
 
 
 class Model(Base):
@@ -36,6 +43,19 @@ class Model(Base):
     )
     creator = Column(Text, default="")
     remark = Column(Text, default="")
+    # ---- 状态探测（每分钟更新状态/时延；每半小时探测能力）----
+    probe_status = Column(Text, default="")       # online / offline / unknown
+    latency_ms = Column(Integer, nullable=True)   # 最近一次时延（毫秒）
+    probed_at = Column(Text, default="")          # 最近一次探测时间
+    max_tokens = Column(Integer, nullable=True)         # 最大 tokens
+    max_context = Column(Integer, nullable=True)        # 最大上下文
+    vision = Column(Text, default="")             # 图片识别 yes/no/unknown
+    function_call = Column(Text, default="")      # 工具调用 yes/no/unknown
+    audio = Column(Text, default="")              # 音频识别 yes/no/unknown
+    video = Column(Text, default="")              # 视频识别 yes/no/unknown
+    reasoning = Column(Text, default="")          # 模型支持思考 yes/no/unknown
+    reasoning_config = Column(Text, default="")   # 支持思考配置 yes/no/unknown
+    capabilities_probed_at = Column(Text, default="")  # 能力探测时间
 
 
 class HCI(Base):
@@ -44,19 +64,32 @@ class HCI(Base):
     link = Column(Text, default="")
     architecture = Column(Text, default="")
     hci_username = Column(Text, default="")
-    hci_key = Column(Text, default="")
+    hci_key = Column(Text, default="Test@123")
+    backend_port = Column(Text, default="22")
+    backend_username = Column(Text, default="root")
+    backend_password = Column(Text, default="adminsangfornetwork")
     gateway = Column(Text, default="")
     netmask = Column(Text, default="")
     maintainer = Column(Text, default="")
     restriction = Column(Text, default="")
     remark = Column(Text, default="")
+    # ---- 状态探测 ----
+    probe_status = Column(Text, default="")       # online / offline / unknown
+    probe_detail = Column(Text, default="")       # 失败原因
+    probed_at = Column(Text, default="")          # 最近一次探测时间
 
 
 class FastGPTEnv(Base):
     __tablename__ = "fastgpt_envs"
     id = Column(Integer, primary_key=True, autoincrement=True)
     env_ip = Column(Text, default="")
-    login_info = Column(Text, default="")
+    login_info = Column(Text, default="Admin@123")
+    # SSH(后端)密码，与 login_info(FastGPT 管理员密码)分开：
+    # 一键对接/部署走 SSH 用它，模型配置/环境探测走 FastGPT 登录用 login_info
+    ssh_password = Column(Text, default="adminsangfornetwork")
+    ssh_port = Column(Text, default="22345")    # SSH 端口（FastGPT 默认 22345）
+    ssh_username = Column(Text, default="root")  # SSH 用户名（默认 root）
+    login_username = Column(Text, default="root")  # FastGPT 前端登录用户名（默认 root）
     env_version = Column(Text, default="")
     sys_architecture = Column(Text, default="")
     maintainer = Column(Text, default="")
@@ -64,6 +97,15 @@ class FastGPTEnv(Base):
         Integer, ForeignKey("hci.id", ondelete="SET NULL"), nullable=True
     )
     remark = Column(Text, default="")
+    # ---- 环境探测（每半小时）----
+    probe_status = Column(Text, default="")       # online / offline / unknown
+    probed_at = Column(Text, default="")
+    model_count = Column(Integer, nullable=True)      # 已配置模型数量
+    dataset_count = Column(Integer, nullable=True)    # 知识库数量
+    app_count = Column(Integer, nullable=True)        # 应用数量
+    index_count = Column(Integer, nullable=True)      # 索引数量
+    pod_version = Column(Text, default="")            # 后台 pod 版本
+    memory = Column(Integer, default=24)               # 部署内存（GB），用于容量告警
 
 
 class Database(Base):
@@ -75,6 +117,10 @@ class Database(Base):
     login_info = Column(Text, default="")
     maintainer = Column(Text, default="")
     remark = Column(Text, default="")
+    # ---- 连通性探测（TCP 端口，未知端口类型退化为 ICMP）----
+    probe_status = Column(Text, default="")       # online / offline / unknown
+    probe_detail = Column(Text, default="")       # 失败原因等补充信息
+    probed_at = Column(Text, default="")          # 最近一次探测时间
 
 
 class FastGPTAutoUpdateConfig(Base):
@@ -180,3 +226,162 @@ class MockSite(Base):
     description = Column(Text, default="")          # 备注
     keep_running = Column(Boolean, default=False)   # 崩溃自愈：=1 时由 reconcile 拉起
     creator = Column(Text, default="")
+
+
+class MockLdap(Base):
+    """Mock LDAP Server 配置（FastGPT SSO「成员/组织同步」验证）
+
+    与前三类 Mock 的区别：它要生成的**数据本身就是配置**。同一实例固定 seed 起起来，
+    目录内容完全确定，因此「这次导入的部门为什么是这几个」永远能复现；改 seed 就换一套
+    多元化数据（多层级部门、同名部门、含逗号的名字、空部门、无/多部门用户、Unicode 与
+    需要 DN 转义的显示名）。
+
+    字段只承载「生成什么数据」与「怎么连进来」，**不含任何目标环境信息**：
+    - FastGPT 侧要同步的是哪个环境、用哪种成员关系模式、SSO 用哪个镜像，都随
+      「接入清单」按需生成（见 routers/mock_ldap.py 的 /checklist），因为那是"这次要接哪个
+      环境"的选择，不是这条配置的固有属性；把目标环境写进配置行只会让同一份数据被复制成
+      多行，改一次环境就要改所有行。
+    - bind_password 存在库里（明文，与 mock_files.auth_token 同级别），它只是给验证用的
+      假口令，不是任何真实账号的凭证。平台的列表接口照原样回吐以便在表单里编辑（与
+      mock_files.auth_token 一致），但**Mock 服务端的 /config 控制端点不回吐它**——
+      口令该由平台读自己的库拿到，实例不必成为它的第二个出口。
+    """
+    __tablename__ = "mock_ldaps"
+    __table_args__ = (
+        UniqueConstraint("host", "port", name="uq_mock_ldaps_host_port"),
+    )
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")                 # 配置名称（同时作为实例名透传给服务端）
+    host = Column(Text, default="0.0.0.0")          # 绑定 IP
+    port = Column(Integer, default=19004)           # 端口（承接 19001 / 19002 / 19003）
+    description = Column(Text, default="")          # 备注
+    keep_running = Column(Boolean, default=False)   # 崩溃自愈：=1 时由 reconcile 拉起
+    # ---- 目录形态 ----
+    base_dn = Column(Text, default="dc=example,dc=com")                    # 目录根
+    bind_dn = Column(Text, default="cn=fastgpt-sync,dc=example,dc=com")     # 绑定 DN（须落在 base_dn 下）
+    bind_password = Column(Text, default="")                                # 绑定口令（空=允许匿名绑定）
+    # ---- 数据生成（同 seed 同数据）----
+    user_count = Column(Integer, default=20)        # 随机用户数（边界用例另计）
+    org_count = Column(Integer, default=0)          # 部门数（0=按用户数自动）
+    org_depth = Column(Integer, default=3)          # 部门树最大层数
+    seed = Column(Integer, default=20260930)        # 随机种子
+    edge_cases = Column(Boolean, default=True)      # 是否生成边界用例数据
+    multi_dept_ratio = Column(Float, default=0.1)   # 用户兼任多部门的比例（0~1）
+    inactive_ratio = Column(Float, default=0.05)    # 离职/停用账号比例（0~1，写入 enabled=false）
+    latency_ms = Column(Integer, default=0)         # 每请求统一延迟（毫秒，0=不模拟）
+    error_rate = Column(Float, default=0.0)         # 请求按此概率直接失败（0~1，故障注入）
+    # ---- 传输 ----
+    enable_tls = Column(Boolean, default=False)     # =1 时以 ldaps:// 服务（自签证书）
+    # ---- 一键对接 FastGPT（同步配置）----
+    sync_enabled = Column(Boolean, default=False)          # 定时同步开关
+    sync_interval_minutes = Column(Integer, default=0)     # 同步频率（分钟；0=仅手动同步）
+    sync_env_id = Column(Integer, default=None)            # 对接的 FastGPT 环境
+    sync_mode = Column(Text, default="user_attribute")     # 成员关系模式（对接时固化）
+    creator = Column(Text, default="")
+
+
+class MockDingtalk(Base):
+    """Mock 钉钉 Server 配置（钉钉「通讯录同步」验证）
+
+    与 MockLdap 同属「SSO/组织同步」这一族，但说的协议是钉钉开放平台的 HTTP 接口，
+    字段因此分成三组：
+      1) **生成什么数据**：root_name / user_count / dept_count / dept_depth /
+         multi_dept_ratio / inactive_ratio / seed / edge_cases。同一 seed 与参数 ⇒
+         每次启动生成完全一致的组织（可反复对拍），人员按 multi_dept_ratio 随机
+         分配到多个部门。
+      2) **怎么连进来**：app_key / app_secret（/gettoken 与 oauth2/accessToken 的凭证）、
+         require_token（业务接口是否校验 access_token）。
+      3) **怎么给被测程序制造压力**：page_size / max_page_size（验证翻页）、
+         latency_ms（验证超时）、error_rate（验证重试）。
+
+    app_secret 与 mock_files.auth_token 同级别：只是给验证用的假凭证，不是任何真实
+    应用的密钥。平台列表接口照原样回吐以便在表单里编辑，但**实例 /config 不回吐**。
+    """
+    __tablename__ = "mock_dingtalks"
+    __table_args__ = (
+        UniqueConstraint("host", "port", name="uq_mock_dingtalks_host_port"),
+    )
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")                 # 配置名称（同时作为实例名透传）
+    host = Column(Text, default="0.0.0.0")          # 绑定 IP
+    port = Column(Integer, default=19005)           # 端口（承接 19001~19004）
+    description = Column(Text, default="")          # 备注
+    keep_running = Column(Boolean, default=False)   # 崩溃自愈：=1 时由 reconcile 拉起
+    # ---- 数据生成（同 seed 同数据）----
+    root_name = Column(Text, default="Mock 科技有限公司")  # 根部门（企业）名称
+    user_count = Column(Integer, default=20)        # 人员数量
+    dept_count = Column(Integer, default=10)        # 部门数量（不含根部门）
+    dept_depth = Column(Integer, default=3)         # 部门树最大层数
+    multi_dept_ratio = Column(Float, default=0.1)   # 一人多部门比例 0~1
+    inactive_ratio = Column(Float, default=0.05)    # 离职/停用比例 0~1
+    seed = Column(Integer, default=20261010)        # 随机种子
+    edge_cases = Column(Boolean, default=True)      # 是否生成边界用例数据
+    # ---- 凭证 ----
+    app_key = Column(Text, default="dingmockappkey")
+    app_secret = Column(Text, default="dingmockappsecret")
+    require_token = Column(Boolean, default=False)  # =1 时业务接口校验 access_token
+    # ---- 分页与故障注入 ----
+    page_size = Column(Integer, default=20)         # 未传 size 时的默认分页大小
+    max_page_size = Column(Integer, default=100)    # 单页条数上限
+    latency_ms = Column(Integer, default=0)         # 统一响应延迟
+    error_rate = Column(Float, default=0.0)         # 故障注入比例 0~1
+    # ---- 一键对接 FastGPT（同步配置）----
+    sync_enabled = Column(Boolean, default=False)          # 定时同步开关
+    sync_interval_minutes = Column(Integer, default=0)     # 同步频率（分钟；0=仅手动同步）
+    sync_env_id = Column(Integer, default=None)            # 对接的 FastGPT 环境
+    creator = Column(Text, default="")
+
+
+class I18nScanTask(Base):
+    """固定 agent-builder 中英文扫描任务的执行记录。"""
+    __tablename__ = "i18n_scan_tasks"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    task_no = Column(Text, unique=True, nullable=False)
+    pipeline_code = Column(Text, default="agent-builder-i18n", nullable=False)
+    pipeline_name = Column(Text, default="agent-builder 中英文扫描", nullable=False)
+    repository = Column(Text, default="https://git.sangfor.com/aipaas/apps/agent-builder", nullable=False)
+    scan_branch = Column(Text, default="main", nullable=False)
+    scan_languages = Column(Text, default="zh-CN,zh-Hant,en", nullable=False)
+    ai_enabled = Column(Boolean, default=False, nullable=False)
+    ai_model_id = Column(Integer, ForeignKey("models.id", ondelete="SET NULL"), nullable=True)
+    commit_hash = Column(Text, default="")
+    status = Column(Text, default="queued", nullable=False)
+    stage = Column(Text, default="queued", nullable=False)
+    progress = Column(Integer, default=0, nullable=False)
+    scanned_files = Column(Integer, default=0, nullable=False)
+    total_files = Column(Integer, default=0, nullable=False)
+    issue_count = Column(Integer, default=0, nullable=False)
+    deterministic_issue_count = Column(Integer, default=0, nullable=False)
+    ai_issue_count = Column(Integer, default=0, nullable=False)
+    page_coverage = Column(Text, default="")
+    error_message = Column(Text, default="")
+    created_at = Column(Text, default="", nullable=False)
+    started_at = Column(Text, default="")
+    finished_at = Column(Text, default="")
+    creator = Column(Text, default="")
+
+
+class I18nScanIssue(Base):
+    """扫描结果按页面使用实例保存，保留代码位置和语言切换结论。"""
+    __tablename__ = "i18n_scan_issues"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    task_id = Column(Integer, ForeignKey("i18n_scan_tasks.id", ondelete="CASCADE"), nullable=False)
+    severity = Column(Text, default="warning", nullable=False)
+    issue_type = Column(Text, default="", nullable=False)
+    detail = Column(Text, default="", nullable=False)
+    # User-facing conclusion. Keep language_status as a legacy compatibility
+    # column for databases and older clients created before this rename.
+    scan_result = Column(Text, default="疑似问题", nullable=False)
+    language_status = Column(Text, default="unknown", nullable=False)
+    page_path = Column(Text, default="")
+    # 页面 → … import … → 问题文件的最短引用链路，供人工实地验证时免搜索下钻
+    import_chain = Column(Text, default="")
+    code_location = Column(Text, default="")
+    translation_key = Column(Text, default="")
+    zh_value = Column(Text, default="")
+    en_value = Column(Text, default="")
+    zh_hant_value = Column(Text, default="")
+    ai_result = Column(Text, default="待分析")
+    issue_status = Column(Text, default="open", nullable=False)
+    evidence = Column(Text, default="")
+    created_at = Column(Text, default="", nullable=False)

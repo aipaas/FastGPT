@@ -1,16 +1,34 @@
 <script setup lang="ts">
-import { ref, reactive, watch, nextTick, onMounted } from 'vue'
+import { ref, reactive, watch, nextTick, onMounted, computed } from 'vue'
 import { startMonitorDeploy } from '../api/deploy'
 import { fetchModelOptions, probeModel, type ModelOption } from '../api/model_config'
 import type { LogEvent, MonitorUrls, MonitorHistoryItem, MonitorDeployForm } from '../types'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { notifyError } from '../utils/notify'
+import { useTableFillers } from '../utils/tableFillers'
+import { useLocalPaging } from '../utils/localPaging'
+import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import LocalPaginationBar from './LocalPaginationBar.vue'
+import { useTableStore } from '../stores/table'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
 
-const props = defineProps<{ show: boolean }>()
-const emit = defineEmits<{ 'update:show': [value: boolean] }>()
+const props = defineProps<{ show: boolean; lockedEnvId?: number | null }>()
+
+const table = useTableStore()
 
 const HISTORY_KEY = 'k8s_monitor_history'
 
 // ---------- 视图状态 ----------
 const view = ref<'list' | 'form' | 'log' | 'result'>('list')
+const monitorFormOpen = ref(false)
 const deploying = ref(false)
 const deployDone = ref(false)
 const deploySuccess = ref(false)
@@ -39,6 +57,19 @@ const form = reactive({
 
 // 批量填充：实际场景常是端口/用户名相同、只有密码不同
 const bulk = reactive({ port: DEFAULT_PORT, user: DEFAULT_USER, password: '' })
+
+// 单节点模式：从已有 FastGPT 环境选择，自动带出连接信息，免手填
+const selectedEnvId = ref<number | null>(null)
+
+function onSelectEnv(id: number | null) {
+  selectedEnvId.value = id
+  const env = table.fastgptEnvOptions.find((e) => e.id === id)
+  if (!env) return
+  form.host = env.env_ip || ''
+  form.port = env.ssh_port || DEFAULT_PORT
+  form.user = env.ssh_username || DEFAULT_USER
+  form.password = env.ssh_password || ''
+}
 
 function addNodeRow() {
   form.nodes.push({
@@ -88,8 +119,8 @@ function validateForm(): string | null {
     }
     return null
   }
-  if (!form.host.trim()) return '请填写环境 IP'
-  if (!form.password) return '请填写登录密码'
+  if (!selectedEnvId.value && !form.host.trim()) return '请选择 FastGPT 环境'
+  if (!form.password) return '该环境未记录 SSH 密码，请切到「多节点」模式手动填写'
   return null
 }
 
@@ -174,6 +205,17 @@ async function handleProbeLLM() {
 const history = ref<MonitorHistoryItem[]>([])
 const viewingHistory = ref<MonitorHistoryItem | null>(null)
 
+// 历史注入列表对齐资源管理：本地分页 + 视口空白行填充，仅真实数据超高才滚动
+const pg = useLocalPaging(history)
+const pagedHistory = computed(() => pg.pageSlice(history.value))
+const tableViewport = ref<HTMLElement | null>(null)
+const { fillers: fillerRows, rowHeight: fillerRowH, attach: attachFillers } = useTableFillers(
+  tableViewport,
+  computed(() => pagedHistory.value.length),
+  pg.pageSize,
+)
+watch(tableViewport, () => attachFillers())
+
 function loadHistory() {
   try {
     const list: MonitorHistoryItem[] = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')
@@ -211,6 +253,7 @@ function resetForm() {
   form.nodes = []
   form.accessIp = ''
   form.llmModelId = null
+  selectedEnvId.value = null
   bulk.port = DEFAULT_PORT
   bulk.user = DEFAULT_USER
   bulk.password = ''
@@ -224,12 +267,40 @@ function resetForm() {
 // 列表页左上角「新增配置」：清空表单进入表单页
 function openNew() {
   resetForm()
+  if (!table.fastgptEnvOptions.length) table.loadOptions()
   view.value = 'form'
+  monitorFormOpen.value = true
+}
+
+// 从列表行「更多操作 → 配置监控」打开：锁定该行环境并直接进入配置表单
+watch(
+  () => props.show,
+  (s) => {
+    if (!s) return
+    loadHistory()
+    if (props.lockedEnvId) {
+      openNew()
+      onSelectEnv(Number(props.lockedEnvId))
+    } else {
+      view.value = 'list'
+      monitorFormOpen.value = false
+    }
+  },
+)
+
+function refreshMonitorList() {
+  loadHistory()
+  loadLLMOptions()
 }
 
 // 返回列表页
 function backToList() {
   if (deploying.value && !deployDone.value) return
+  monitorFormOpen.value = false
+  if (view.value === 'form') {
+    view.value = 'list'
+    return
+  }
   viewingHistory.value = null
   view.value = 'list'
 }
@@ -252,6 +323,7 @@ function editHistory(item: MonitorHistoryItem) {
     form.accessIp = item.accessIp || ''
   }
   view.value = 'form'
+  monitorFormOpen.value = true
   viewingHistory.value = null
 }
 
@@ -284,7 +356,7 @@ function viewUrls(item: MonitorHistoryItem) {
 async function handleStart() {
   const err = validateForm()
   if (err) {
-    alert(err)
+    notifyError(err)
     return
   }
   const payload = buildPayload()
@@ -293,6 +365,7 @@ async function handleStart() {
   deploySuccess.value = false
   logs.value = [{ level: 'INFO', message: '正在启动监控注入...' }]
   view.value = 'log'
+  monitorFormOpen.value = false
   try {
     await startMonitorDeploy(
       payload,
@@ -346,6 +419,7 @@ function saveHistoryRecord(ok: boolean, payload: MonitorDeployForm) {
 // 再次注入（沿用当前表单）
 function injectAgain() {
   view.value = 'form'
+  monitorFormOpen.value = true
   deploying.value = false
   deployDone.value = false
   deploySuccess.value = false
@@ -370,6 +444,10 @@ watch(() => props.show, (v) => {
     view.value = 'list'
     viewingHistory.value = null
   }
+}, { immediate: true })
+
+watch(monitorFormOpen, (isOpen) => {
+  if (!isOpen && view.value === 'form') view.value = 'list'
 })
 
 onMounted(() => {
@@ -377,22 +455,16 @@ onMounted(() => {
   loadLLMOptions()
 })
 
-function close() {
-  if (deploying.value && !deployDone.value) return
-  emit('update:show', false)
-  viewingHistory.value = null
-}
 </script>
 
 <template>
-  <div class="modal-overlay" v-if="show" @click.self="close">
-    <div class="modal monitor-modal">
-      <div class="monitor-head">
-        <h3>注入环境监控</h3>
-        <button v-if="view === 'list' && !viewingHistory" class="btn btn-primary btn-sm" @click="openNew">＋ 新增配置</button>
+  <div v-if="show" class="tool-panel">
+      <div v-if="view === 'list' && !viewingHistory" class="toolbar">
+        <Button size="sm" @click="openNew">＋ 新建注入</Button>
+        <Button variant="outline" size="sm" @click="refreshMonitorList">刷新</Button>
       </div>
 
-      <div class="monitor-body">
+      <div :class="['monitor-body', { 'monitor-body-form': view === 'form' }]">
         <!-- 查看已保存地址（优先判断：列表页内点「地址」进入） -->
         <template v-if="viewingHistory">
           <div class="monitor-result monitor-result-view">
@@ -414,69 +486,106 @@ function close() {
             </div>
           </div>
           <div class="modal-actions">
-            <button class="btn btn-outline" @click="viewingHistory = null">关闭</button>
+            <Button variant="outline" @click="viewingHistory = null">关闭</Button>
           </div>
         </template>
 
         <!-- 历史注入记录列表（默认视图） -->
         <template v-else-if="view === 'list'">
-          <div v-if="history.length" class="monitor-history-list">
-            <div v-for="item in history" :key="item.id" class="monitor-history-item">
-              <div class="monitor-history-info">
-                <span class="monitor-history-ip">{{ nodeLabel(item) }}</span>
-                <span class="monitor-history-meta">{{ item.user }} · {{ item.time }}</span>
-                <span v-if="item.success" class="badge-success">成功</span>
-                <span v-else class="badge-fail">失败</span>
-              </div>
-              <div class="monitor-history-actions">
-                <button class="btn btn-outline btn-sm" :disabled="!item.urls" @click="viewUrls(item)">地址</button>
-                <button class="btn btn-outline btn-sm" @click="editHistory(item)">编辑</button>
-                <button class="btn btn-outline btn-sm btn-danger-text" @click="removeHistory(item)">删除</button>
-              </div>
+          <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+            <div ref="tableViewport" class="table-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+              <Table>
+                <TableHeader class="sticky top-0 z-10">
+                  <TableRow class="bg-muted hover:bg-muted">
+                    <TableHead class="font-semibold">节点</TableHead>
+                    <TableHead class="w-[90px] font-semibold">端口</TableHead>
+                    <TableHead class="w-[110px] font-semibold">用户名</TableHead>
+                    <TableHead class="w-[180px] font-semibold">注入时间</TableHead>
+                    <TableHead class="w-[90px] font-semibold">状态</TableHead>
+                    <TableHead class="w-[260px] font-semibold">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow v-for="item in pagedHistory" :key="item.id">
+                    <TableCell class="cell-mono">{{ nodeLabel(item) }}</TableCell>
+                    <TableCell>{{ item.port }}</TableCell>
+                    <TableCell>{{ item.user }}</TableCell>
+                    <TableCell>{{ item.time }}</TableCell>
+                    <TableCell>
+                      <span :class="item.success ? 'status-success' : 'status-failed'">
+                        {{ item.success ? '成功' : '失败' }}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div class="actions">
+                        <button
+                          type="button"
+                          :disabled="!item.urls"
+                          class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                          @click="item.urls && viewUrls(item)"
+                        >地址</button>
+                        <button type="button" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary" @click="editHistory(item)">重新注入</button>
+                        <button type="button" class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-red-500 hover:text-red-500" @click="removeHistory(item)">删除</button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow v-for="n in fillerRows" :key="'filler-' + n" data-fill="1" class="pointer-events-none" :style="{ height: fillerRowH + 'px' }" aria-hidden="true">
+                    <TableCell v-for="c in 6" :key="c" class="p-2" />
+                  </TableRow>
+                  <TableEmpty v-if="!pagedHistory.length" :colspan="6" class="table-empty-state text-sm text-muted-foreground">暂无历史注入记录，点击右上角「＋ 新建注入」开始</TableEmpty>
+                </TableBody>
+              </Table>
             </div>
           </div>
-          <div v-else class="monitor-empty">
-            暂无历史注入记录<br>
-            点击左上角「＋ 新增配置」开始
-          </div>
+          <LocalPaginationBar :total="pg.total.value" :page="pg.page.value" :page-size="pg.pageSize.value" @update:page="pg.setPage" @update:page-size="pg.setPageSize" />
         </template>
 
         <!-- 配置表单 -->
         <template v-else-if="view === 'form'">
+          <Dialog v-model:open="monitorFormOpen">
+            <DialogContent class="form-modal-content monitor-config-dialog">
+              <DialogHeader>
+                <DialogTitle>{{ viewingHistory ? '复用监控注入配置' : '新建监控注入' }}</DialogTitle>
+                <DialogDescription class="sr-only">配置节点、访问地址和可选大模型，然后开始注入。</DialogDescription>
+              </DialogHeader>
+          <div :class="['form-sections', 'monitor-form-sections', { 'monitor-form-multi': form.mode === 'multi' }]">
+          <section class="form-section monitor-form-section">
+          <h4 class="form-section-title">注入模式与目标节点</h4>
+          <div class="form-section-fields">
           <!-- 注入模式：默认单节点，与旧行为一致 -->
           <div class="form-group">
             <label>注入模式</label>
             <div class="mode-switch">
-              <button
-                type="button"
-                :class="['mode-btn', { active: form.mode === 'single' }]"
-                @click="switchMode('single')"
-              >单节点</button>
-              <button
-                type="button"
-                :class="['mode-btn', { active: form.mode === 'multi' }]"
-                @click="switchMode('multi')"
-              >多节点</button>
+              <button type="button" :class="['mode-btn', { active: form.mode === 'single' }]" @click="switchMode('single')">单节点</button>
+              <button type="button" :class="['mode-btn', { active: form.mode === 'multi' }]" @click="switchMode('multi')">多节点</button>
             </div>
           </div>
 
-          <!-- 单节点模式 -->
+          <!-- 单节点模式：从已有 FastGPT 环境选择，自动带出连接信息 -->
           <template v-if="form.mode === 'single'">
-            <div class="form-group">
-              <label>环境 IP <span style="color:var(--danger)">*</span></label>
-              <input v-model="form.host" placeholder="10.109.96.194" @keyup.enter="handleStart">
-            </div>
-            <div class="form-group">
-              <label>SSH 端口</label>
-              <input v-model="form.port" placeholder="22345">
-            </div>
-            <div class="form-group">
-              <label>SSH 登录用户名</label>
-              <input v-model="form.user" placeholder="root">
-            </div>
-            <div class="form-group">
-              <label>SSH 连接密码</label>
-              <input v-model="form.password" type="password" :placeholder="form.password ? '' : '请输入密码（历史记录不保存明文）'" @keyup.enter="handleStart">
+            <div class="form-group span-full">
+              <label>选择 FastGPT 环境 <span style="color:var(--danger)">*</span></label>
+              <select
+                class="env-select"
+                :disabled="!!lockedEnvId"
+                :value="selectedEnvId ?? ''"
+                @change="onSelectEnv(($event.target as HTMLSelectElement).value ? Number(($event.target as HTMLSelectElement).value) : null)"
+              >
+                <option v-if="!lockedEnvId" value="">请选择要注入监控的环境</option>
+                <option v-for="e in table.fastgptEnvOptions" :key="e.id" :value="e.id">
+                  {{ e.env_ip }}{{ e.ssh_port ? ':' + e.ssh_port : '' }}
+                </option>
+              </select>
+              <div v-if="lockedEnvId" class="node-hint">
+                已锁定为当前行环境（{{ form.host }}），如需切换请从列表重新进入。
+              </div>
+              <div v-else-if="form.host" class="node-hint">
+                连接信息已自动带出：{{ form.user }}@{{ form.host }}:{{ form.port }}（可在多节点模式下手动调整）
+              </div>
+              <div v-else class="node-hint">
+                选择后会自动填充该环境的 IP / 端口 / 用户名 / 密码。
+                需要自定义或多台机器时，切换到「多节点」模式。
+              </div>
             </div>
           </template>
 
@@ -487,19 +596,13 @@ function close() {
               <div class="node-list">
                 <div v-for="(n, i) in form.nodes" :key="i" class="node-row">
                   <span class="node-idx">{{ i + 1 }}</span>
-                  <input v-model="n.host" class="node-host" placeholder="节点 IP">
-                  <input v-model="n.port" class="node-port" placeholder="22345">
-                  <input v-model="n.user" class="node-user" placeholder="root">
-                  <input v-model="n.password" class="node-pwd" type="password" placeholder="密码">
-                  <button
-                    type="button"
-                    class="btn btn-outline btn-sm btn-danger-text node-del"
-                    :disabled="form.nodes.length <= 1"
-                    title="删除该节点"
-                    @click="removeNodeRow(i)"
-                  >✕</button>
+                  <Input v-model="n.host" class="node-host" placeholder="节点 IP" />
+                  <Input v-model="n.port" class="node-port" placeholder="22345" />
+                  <Input v-model="n.user" class="node-user" placeholder="root" />
+                  <Input v-model="n.password" class="node-pwd" type="password" placeholder="密码" />
+                  <Button variant="ghost" type="button" class="btn-danger-text node-del" size="sm" :disabled="form.nodes.length <= 1" title="删除该节点" @click="removeNodeRow(i)">✕</Button>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm node-add" @click="addNodeRow">＋ 添加节点</button>
+                <Button variant="outline" type="button" class="node-add" size="sm" @click="addNodeRow">＋ 添加节点</Button>
               </div>
               <div class="node-hint">
                 第一行为入口节点（脚本在它上面执行 kubectl），其余节点仅在被需要时单独连接。
@@ -509,17 +612,22 @@ function close() {
             <div class="form-group">
               <label>批量填充 <span class="label-optional">（可选）</span></label>
               <div class="bulk-row">
-                <input v-model="bulk.port" placeholder="端口">
-                <input v-model="bulk.user" placeholder="用户名">
-                <input v-model="bulk.password" type="password" placeholder="密码">
-                <button type="button" class="btn btn-outline btn-sm" @click="applyBulkToAll">应用到全部</button>
+                <Input v-model="bulk.port" placeholder="端口" />
+                <Input v-model="bulk.user" placeholder="用户名" />
+                <Input v-model="bulk.password" type="password" placeholder="密码" />
+                <Button variant="outline" type="button" size="sm" @click="applyBulkToAll">应用到全部</Button>
               </div>
             </div>
           </template>
 
+          </div>
+          </section>
+          <section class="form-section monitor-form-section">
+          <h4 class="form-section-title">访问地址与模型</h4>
+          <div class="form-section-fields">
           <div class="form-group">
             <label>访问 IP <span class="label-optional">（可选）</span></label>
-            <input v-model="form.accessIp" placeholder="留空则用第一个节点">
+            <Input v-model="form.accessIp" placeholder="留空则用第一个节点" />
             <div class="node-hint">
               回显 Grafana / Prometheus / AI 助手地址用。NodePort 在每个节点都监听，填一个从浏览器能访问到的即可。
             </div>
@@ -533,13 +641,9 @@ function close() {
                   {{ m.model_name }} — {{ m.api }}
                 </option>
               </select>
-              <button
-                class="btn btn-outline btn-sm btn-probe"
-                :disabled="!form.llmModelId || probeLoading"
-                @click="handleProbeLLM"
-              >
+              <Button variant="outline" class="btn-probe" size="sm" :disabled="!form.llmModelId || probeLoading" @click="handleProbeLLM">
                 {{ probeLoading ? '探测中...' : '探测' }}
-              </button>
+              </Button>
             </div>
             <div v-if="probeResult" :class="['llm-probe-result', probeResult.ok ? 'probe-ok' : 'probe-fail']">
               {{ probeResult.ok ? '✔' : '✘' }} {{ probeResult.msg }}
@@ -552,14 +656,15 @@ function close() {
               <br>多节点模式：将按 {{ form.nodes.length }} 个节点注入；Node Exporter 是 DaemonSet，会自动铺满集群内全部节点（不限于这里填的节点）。
             </template>
           </div>
-          <div class="modal-actions">
-            <button class="btn btn-outline" @click="backToList">返回</button>
-            <button
-              class="btn btn-primary"
-              @click="handleStart"
-              :disabled="form.mode === 'multi' ? form.nodes.length === 0 : (!form.host.trim() || !form.password)"
-            >注入</button>
           </div>
+          </section>
+          <DialogFooter class="monitor-form-footer">
+            <Button variant="outline" @click="backToList">返回</Button>
+            <Button @click="handleStart" :disabled="form.mode === 'multi' ? form.nodes.length === 0 : (!selectedEnvId && !form.host.trim())">开始注入</Button>
+          </DialogFooter>
+          </div>
+            </DialogContent>
+          </Dialog>
         </template>
 
         <!-- 部署日志回显 -->
@@ -570,8 +675,8 @@ function close() {
             </div>
           </div>
           <div class="modal-actions">
-            <button class="btn btn-outline" @click="injectAgain" :disabled="!deployDone">再次注入</button>
-            <button class="btn btn-primary" @click="backToList" :disabled="!deployDone">返回列表</button>
+            <Button variant="outline" @click="injectAgain" :disabled="!deployDone">再次注入</Button>
+            <Button @click="backToList" :disabled="!deployDone">返回列表</Button>
           </div>
         </template>
 
@@ -599,119 +704,194 @@ function close() {
             <div class="monitor-result-note">Grafana 默认账号 admin / admin123；地址已保存到历史记录（密码不保存）。</div>
           </div>
           <div class="modal-actions">
-            <button class="btn btn-outline" @click="injectAgain">再次注入</button>
-            <button class="btn btn-primary" @click="backToList">完成</button>
+            <Button variant="outline" @click="injectAgain">再次注入</Button>
+            <Button @click="backToList">完成</Button>
           </div>
         </template>
       </div>
     </div>
-  </div>
 </template>
 
-<style scoped>
-.monitor-modal {
-  width: 640px;
-  max-width: 94vw;
-  max-height: 88vh; /* 弹窗总高不超过视口 88%，防止弹窗过高 */
+<style>
+.monitor-config-dialog {
+  width: min(1120px, calc(100vw - 32px)) !important;
+  max-width: 1120px !important;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  padding: 18px 22px;
 }
 
-/* 头部：标题在上，左上角「新增配置」 */
-.monitor-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 12px;
+.monitor-config-dialog > [data-slot="dialog-header"] {
+  padding-right: 32px;
 }
-.monitor-head h3 {
+
+.monitor-config-dialog .monitor-form-sections {
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  overflow-y: auto;
+  max-height: calc(100dvh - 170px);
+  padding: 2px;
+}
+
+.monitor-config-dialog .monitor-form-multi .monitor-form-section {
+  grid-column: 1 / -1;
+}
+
+.monitor-config-dialog .monitor-form-section {
+  align-content: start;
+  padding: 14px;
+}
+
+.monitor-config-dialog .form-section-fields > .form-group {
+  min-width: 0;
   margin: 0;
 }
 
-/* 内容区：超高时内部滚动 */
+.monitor-config-dialog .form-section-fields label {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.monitor-config-dialog .form-section-fields input,
+.monitor-config-dialog .form-section-fields select {
+  min-height: 38px;
+}
+
+.monitor-config-dialog .form-section-fields > .form-group:has(.node-list),
+.monitor-config-dialog .form-section-fields > .form-group:has(.bulk-row),
+.monitor-config-dialog .form-section-fields > .form-group.span-full,
+.monitor-config-dialog .form-section-fields > .monitor-form-tip {
+  grid-column: 1 / -1;
+}
+
+.monitor-config-dialog .form-group:has(.node-list) {
+  min-width: 0;
+}
+
+.monitor-config-dialog .form-group:has(.bulk-row) {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+}
+
+.monitor-config-dialog .node-row {
+  display: grid;
+  grid-template-columns: 24px minmax(190px, 1.7fr) minmax(100px, .75fr) minmax(130px, 1fr) minmax(170px, 1.4fr) 32px;
+  gap: 10px;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+}
+
+@media (max-width: 1100px) and (min-width: 801px) {
+  .monitor-config-dialog .node-row {
+    grid-template-columns: 24px minmax(0, 1.6fr) minmax(80px, .8fr) minmax(100px, 1fr) minmax(120px, 1.3fr) 32px;
+  }
+}
+
+.monitor-config-dialog .node-row input {
+  min-width: 0;
+}
+
+.monitor-config-dialog .node-list {
+  gap: 10px;
+}
+
+.monitor-config-dialog .bulk-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 8px;
+}
+
+.monitor-config-dialog .node-add {
+  margin-top: 2px;
+}
+
+.monitor-config-dialog .monitor-form-tip {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.monitor-config-dialog .node-hint {
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.monitor-config-dialog .monitor-form-footer {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-card);
+}
+
+@media (max-width: 800px) {
+  .monitor-config-dialog {
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .monitor-config-dialog .monitor-form-sections {
+    grid-template-columns: 1fr;
+    max-height: calc(100dvh - 150px);
+  }
+
+  .monitor-config-dialog .node-row,
+  .monitor-config-dialog .bulk-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .monitor-config-dialog .node-idx,
+  .monitor-config-dialog .node-del {
+    display: none;
+  }
+}
+
+/* 内容区：列为弹性列，使列表区域填满剩余高度 */
 .monitor-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
-/* 空状态 */
-.monitor-empty {
-  padding: 40px 0;
-  text-align: center;
-  font-size: 13px;
-  line-height: 1.8;
-  color: var(--text-secondary);
+.monitor-body-form {
+  overflow: visible;
 }
 
-/* 历史记录列表 */
-.monitor-history-list {
-  max-height: 180px; /* 最多约 4 条，超出内部滚动 */
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.monitor-history-item {
+/* 工具栏 + 表格（与「周期任务」「MOCK」页保持一致） */
+.toolbar {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  margin-bottom: 0;
 }
-.monitor-history-item:last-child {
-  border-bottom: none;
-}
-.monitor-history-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-.monitor-history-ip {
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: 13px;
+/* 主列表外观统一交由平台全局样式（.tool-table-region + 原生 table 规则）接管，仅保留业务专属类 */
+.cell-mono {
+  font-family: var(--font-mono);
   font-weight: 600;
-  color: var(--text);
 }
-.monitor-history-meta {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.badge-success {
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: rgba(16, 185, 129, 0.15);
-  color: var(--success);
-}
-.badge-fail {
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: rgba(239, 68, 68, 0.15);
-  color: var(--danger);
-}
-.monitor-history-actions {
+.actions {
   display: flex;
   gap: 6px;
-  flex-shrink: 0;
+  flex-wrap: nowrap;
 }
-.btn-sm {
-  padding: 4px 10px;
-  min-height: 26px;
-  font-size: 12px;
-}
-.btn-danger-text {
-  color: var(--danger);
-}
-.btn-danger-text:hover {
-  border-color: var(--danger);
-  color: var(--danger);
-  background: rgba(239, 68, 68, 0.08);
-}
+.status-success { color: var(--success); font-weight: 500; }
+.status-failed { color: var(--danger); font-weight: 500; }
 
 /* 表单提示 */
 .monitor-form-tip {
@@ -804,6 +984,21 @@ select:focus {
   gap: 8px;
   align-items: center;
 }
+.env-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  transition: border-color 0.15s;
+}
+.env-select:focus {
+  border-color: var(--primary);
+}
 
 /* ---- 注入模式切换（单节点 / 多节点） ---- */
 .mode-switch {
@@ -831,63 +1026,37 @@ select:focus {
   font-weight: 500;
 }
 
-/* ---- 多节点编辑器 ---- */
+/* ---- 多节点编辑器（布局由 .monitor-config-dialog 作用域内的 grid 规则决定） ---- */
 .node-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.node-row {
+.node-idx {
   display: flex;
   align-items: center;
-  gap: 6px;
-}
-.node-idx {
-  flex: 0 0 18px;
+  justify-content: center;
   font-size: 12px;
   color: var(--text-secondary);
-  text-align: center;
 }
-.node-row input {
-  min-width: 0;
-  width: auto;
-  padding: 6px 8px;
-  font-size: 13px;
-}
-.node-host { flex: 3 1 130px; }
-.node-port { flex: 1 1 62px; }
-.node-user { flex: 1.4 1 72px; }
-.node-pwd  { flex: 2 1 96px; }
 .node-del {
-  flex: 0 0 auto;
+  align-self: center;
   padding: 4px 8px;
   line-height: 1;
 }
-.node-add {
-  align-self: flex-start;
-  margin-top: 2px;
+.btn-danger-text {
+  color: var(--danger);
+}
+.btn-danger-text:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: rgba(239, 68, 68, 0.08);
 }
 .node-hint {
   margin-top: 6px;
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-secondary);
-}
-.bulk-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.bulk-row input {
-  min-width: 0;
-  width: auto;
-  flex: 1 1 0;
-  padding: 6px 8px;
-  font-size: 13px;
-}
-.bulk-row .btn {
-  flex: 0 0 auto;
-  white-space: nowrap;
 }
 .llm-select-row select {
   flex: 1;

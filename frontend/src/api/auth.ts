@@ -1,7 +1,7 @@
 import client from './client'
 
-export async function login(username: string, password: string) {
-  const { data } = await client.post('/auth/login', { username, password })
+export async function login(username: string, password: string, remember = false) {
+  const { data } = await client.post('/auth/login', { username, password, remember })
   return data as { success: boolean; token?: string; message?: string; name?: string; role?: string }
 }
 

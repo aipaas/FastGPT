@@ -32,6 +32,12 @@ def _get_scheduler():
     return get_updater()
 
 
+def _record_run(config_id: int, status: str) -> None:
+    """记录手动执行的状态，避免复用请求生命周期中的数据库会话。"""
+    from tools.scheduler import _record_run as record_scheduler_run
+    record_scheduler_run(config_id, status)
+
+
 @router.post("/fastgpt_auto_update_configs/{config_id}/toggle")
 def toggle_auto_update(
     config_id: int,
@@ -61,6 +67,7 @@ def toggle_auto_update(
             branch=config.branch,
             cron_hour=config.cron_hour,
             cron_minute=config.cron_minute,
+            config_id=config.id,
         )
     else:
         scheduler.remove_job(f"fastgpt_auto_update_{config.id}")
@@ -105,8 +112,16 @@ def run_auto_update_now(
             CHART_PROJECT_NAMES,
         )
 
+        _record_run(config_id, "running")
+
         branch = config.branch or "aipaas-develop-1.6.0"
         env_ip = config.env_ip
+
+        # 从 FastGPT 环境行读取 SSH 连接信息（未填时回落默认值 22345/root/adminsangfornetwork）
+        env = db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == env_ip).first()
+        ssh_port = (getattr(env, "ssh_port", "") or "22345") if env else "22345"
+        ssh_user = (getattr(env, "ssh_username", "") or "root") if env else "root"
+        ssh_pwd = (getattr(env, "ssh_password", "") or "adminsangfornetwork") if env else "adminsangfornetwork"
 
         yield f"data: {json.dumps({'level': 'INFO', 'message': f'开始更新环境 {env_ip}...'})}\n\n"
         yield f"data: {json.dumps({'level': 'INFO', 'message': f'使用分支: {branch}'})}\n\n"
@@ -129,6 +144,7 @@ def run_auto_update_now(
                 limit=20
             )
         except Exception as e:
+            _record_run(config_id, "failed")
             yield f"data: {json.dumps({'level': 'ERROR', 'message': f'查询 Bello 失败: {str(e)}'})}\n\n"
             return
 
@@ -141,6 +157,7 @@ def run_auto_update_now(
                 break
 
         if not success_build:
+            _record_run(config_id, "failed")
             yield f"data: {json.dumps({'level': 'ERROR', 'message': f'未找到 platform-pack 当天的成功构建'})}\n\n"
             return
 
@@ -152,10 +169,12 @@ def run_auto_update_now(
             detail = get_build_task_detail(platform_pack_build_id)
             platform_pack_item_id = detail.get("build_item_id")
         except Exception as e:
+            _record_run(config_id, "failed")
             yield f"data: {json.dumps({'level': 'ERROR', 'message': f'获取构建详情失败: {str(e)}'})}\n\n"
             return
 
         if not platform_pack_item_id:
+            _record_run(config_id, "failed")
             yield f"data: {json.dumps({'level': 'ERROR', 'message': f'构建详情缺少 build_item_id'})}\n\n"
             return
 
@@ -167,6 +186,7 @@ def run_auto_update_now(
         try:
             requires = get_requires_artifacts(platform_pack_item_id)
         except Exception as e:
+            _record_run(config_id, "failed")
             yield f"data: {json.dumps({'level': 'ERROR', 'message': f'获取依赖构建失败: {str(e)}'})}\n\n"
             return
 
@@ -175,6 +195,7 @@ def run_auto_update_now(
 
         if not chart_item:
             chart_names = " / ".join(CHART_PROJECT_NAMES)
+            _record_run(config_id, "failed")
             yield f"data: {json.dumps({'level': 'ERROR', 'message': f'未在依赖中找到 {chart_names} 工程'})}\n\n"
             return
 
@@ -186,13 +207,13 @@ def run_auto_update_now(
         bello_url = f"http://bello.sangfor.com/build/detail/{chart_item_id}"
         yield f"data: {json.dumps({'level': 'INFO', 'message': f'Bello URL: {bello_url}'})}\n\n"
 
-        # 5. 执行部署
+        # 5. 执行部署（SSH 连接信息取自环境行，未填回落默认值）
         gen = deploy_fastgpt(
             bello_url,
             env_ip,
-            "22345",
-            "root",
-            "adminsangfornetwork",
+            ssh_port,
+            ssh_user,
+            ssh_pwd,
         )
 
         success = False
@@ -205,8 +226,10 @@ def run_auto_update_now(
                 break
 
         if success:
+            _record_run(config_id, "success")
             yield f"data: {json.dumps({'level': 'DONE', 'message': '更新完成'})}\n\n"
         else:
+            _record_run(config_id, "failed")
             yield f"data: {json.dumps({'level': 'ERROR', 'message': '更新失败'})}\n\n"
 
     return StreamingResponse(
