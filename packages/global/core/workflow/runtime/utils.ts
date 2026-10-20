@@ -410,28 +410,22 @@ export const resolveTagFilterRefs = (
   }
 };
 
-// 模块级 RegExp 缓存，避免每次变量替换都重新编译正则
-const _replaceRegexCache = new Map<string, RegExp>();
-const _MAX_REGEX_CACHE_SIZE = 5000;
+const NODE_VARIABLE_PATTERN = /\{\{\$([^.]+)\.([^$]+)\$\}\}/g;
+const MAX_REPLACEMENT_DEPTH = 10;
 
-const _getCachedRegex = (pattern: string): RegExp => {
-  let re = _replaceRegexCache.get(pattern);
-  if (!re) {
-    if (_replaceRegexCache.size >= _MAX_REGEX_CACHE_SIZE) {
-      _replaceRegexCache.clear();
-    }
-    re = new RegExp(pattern, 'g');
-    _replaceRegexCache.set(pattern, re);
-  }
-  return re;
-};
-
-// replace {{$xx.xx$}} variables for text
+/**
+ * 替换 workflow 编辑器文本中的普通变量和节点引用变量。
+ *
+ * 普通变量走 `{{key}}`，节点引用走 `{{$nodeId.outputId$}}`。只扫描模板实际出现的
+ * 占位符，无占位符直接返回；节点引用替换用单次 `replace` 回调完成，避免旧实现
+ * “逐条 replacement 扫描全文”的 O(matches × length) 开销。
+ *
+ * `depth` 仅保留历史签名兼容，不再参与逻辑（嵌套替换由内部 while 处理）。
+ */
 export function replaceEditorVariable({
   text,
   nodesMap,
-  variables,
-  depth = 0
+  variables
 }: {
   text: any;
   nodesMap: Record<string, RuntimeNodeItemType> | Map<string, RuntimeNodeItemType>;
@@ -444,107 +438,80 @@ export function replaceEditorVariable({
   if (typeof text !== 'string') return text;
   if (text === '') return text;
   if (checkStrOversize(text)) {
-    throw new Error('Text length exceeds 100,000,000 characters.');
-  }
-
-  const MAX_REPLACEMENT_DEPTH = 10;
-  const processedVariables = new Set<string>();
-
-  // Prevent infinite recursion
-  if (depth > MAX_REPLACEMENT_DEPTH) {
+    console.warn('Text length exceeds 100,000,000 characters.');
     return text;
   }
+  if (!text.includes('{{')) return text;
 
   text = replaceVariable(text, variables);
+  if (checkStrOversize(text)) return text;
 
-  // Check for circular references in variable values
   const hasCircularReference = (value: any, targetKey: string): boolean => {
-    if (typeof value !== 'string') return false;
-
-    // Check if the value contains the target variable pattern (direct self-reference)
-    const selfRefPattern = _getCachedRegex(
-      `\\{\\{\\$${targetKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\$\\}\\}`
-    );
-    selfRefPattern.lastIndex = 0;
-    return selfRefPattern.test(value);
+    return typeof value === 'string' && value.includes(`{{$${targetKey}$}}`);
   };
 
-  const variablePattern = /\{\{\$([^.]+)\.([^$]+)\$\}\}/g;
-  const matches = [...text.matchAll(variablePattern)];
-  if (matches.length === 0) return text;
-
   let result = text;
-  let hasReplacements = false;
+  let currentDepth = 0;
 
-  // Build replacement map first to avoid modifying string during iteration
-  const replacements: Array<{ pattern: string; replacement: string }> = [];
+  while (currentDepth <= MAX_REPLACEMENT_DEPTH && result.includes('{{$')) {
+    let hasReplacements = false;
+    const replacementCache = new Map<string, string | undefined>();
 
-  const variableRegex = /[.*+?^${}()|[\]\\]/g;
-  for (const match of matches) {
-    const nodeId = match[1];
-    const id = match[2];
-    const variableKey = `${nodeId}.${id}`;
-
-    // Skip if already processed to avoid immediate circular reference
-    if (processedVariables.has(variableKey)) {
-      continue;
-    }
-
-    const variableVal = (() => {
-      if (nodeId === VARIABLE_NODE_ID) {
-        return variables[id];
+    result = result.replace(NODE_VARIABLE_PATTERN, (match: string, nodeId: string, id: string) => {
+      const variableKey = `${nodeId}.${id}`;
+      if (replacementCache.has(variableKey)) {
+        const cachedReplacement = replacementCache.get(variableKey);
+        return cachedReplacement === undefined ? match : cachedReplacement;
       }
-      // Find upstream node input/output
-      const node = getNode(nodeId);
-      if (!node) return;
 
-      const output = node.outputs.find((output) => output.id === id);
-      if (output) return formatVariableValByType(output.value, output.valueType);
+      const variableVal = (() => {
+        if (nodeId === VARIABLE_NODE_ID) {
+          return variables[id];
+        }
+        // Find upstream node input/output
+        const node = getNode(nodeId);
+        if (!node) return;
 
-      // Use the node's input as the variable value(Example: HTTP data will reference its own dynamic input)
-      const input = node.inputs.find((input) => input.key === id);
-      if (input) {
-        return getReferenceVariableValue({
-          value: input.value,
-          nodesMap,
-          variables
-        });
+        const output = node.outputs.find((output) => output.id === id);
+        if (output) return formatVariableValByType(output.value, output.valueType);
+
+        // Use the node's input as the variable value(Example: HTTP data will reference its own dynamic input)
+        const input = node.inputs.find((input) => input.key === id);
+        if (input) {
+          return getReferenceVariableValue({
+            value: input.value,
+            nodesMap,
+            variables
+          });
+        }
+      })();
+
+      // 直接自引用保持原占位符，交给最大深度保护兜底更复杂的环。
+      if (hasCircularReference(variableVal, variableKey)) {
+        replacementCache.set(variableKey, undefined);
+        return match;
       }
-    })();
 
-    // Check for direct circular reference
-    if (hasCircularReference(String(variableVal), variableKey)) {
-      continue;
-    }
-
-    const formatVal = valToStr(variableVal);
-    const escapedNodeId = nodeId.replace(variableRegex, '\\$&');
-    const escapedId = id.replace(variableRegex, '\\$&');
-
-    replacements.push({
-      pattern: `\\{\\{\\$${escapedNodeId}\\.${escapedId}\\$\\}\\}`,
-      replacement: formatVal
+      const replacement = valToStr(variableVal);
+      replacementCache.set(variableKey, replacement);
+      if (replacement !== match) {
+        hasReplacements = true;
+      }
+      return replacement;
     });
 
-    processedVariables.add(variableKey);
-    hasReplacements = true;
-  }
-
-  // Apply all replacements
-  for (const { pattern, replacement } of replacements) {
     if (checkStrOversize(result)) {
       console.warn('Text length exceeds 100,000,000 characters.');
       break;
     }
+    if (!hasReplacements) break;
+    currentDepth++;
 
-    const re = _getCachedRegex(pattern);
-    re.lastIndex = 0;
-    result = result.replace(re, () => replacement);
-  }
-
-  // If we made replacements and there might be nested variables, recursively process
-  if (hasReplacements && /\{\{\$[^.]+\.[^$]+\$\}\}/.test(result)) {
-    result = replaceEditorVariable({ text: result, nodesMap, variables, depth: depth + 1 });
+    // 旧逻辑每次处理嵌套节点引用前都会先处理普通变量，这里保留该顺序。
+    if (currentDepth <= MAX_REPLACEMENT_DEPTH && result.includes('{{$')) {
+      result = replaceVariable(result, variables);
+      if (checkStrOversize(result)) break;
+    }
   }
 
   return result || '';
