@@ -95,6 +95,45 @@ export async function expandFolderDatasetIds(
   return [...new Set(nonFolderIds)];
 }
 
+/**
+ * 找出指定 folder 下所有仍处于继承态的非 folder dataset。
+ * 只沿 inheritPermission === true 的 folder 继续向下遍历，遇到独立目录即停止；
+ * 非 folder dataset 仅在其 inheritPermission === true 时纳入。
+ */
+export async function expandInheritedDatasetIds({
+  teamId,
+  folderId
+}: {
+  teamId: string;
+  folderId: string;
+}): Promise<string[]> {
+  const result: string[] = [];
+  const visited = new Set<string>([String(folderId)]);
+  let parentQueue = [String(folderId)];
+
+  while (parentQueue.length > 0) {
+    const children = await MongoDataset.find(
+      { teamId, parentId: { $in: parentQueue }, deleteTime: null },
+      '_id type inheritPermission'
+    ).lean();
+
+    parentQueue = [];
+    for (const child of children) {
+      const id = String(child._id);
+      if (visited.has(id)) continue;
+      visited.add(id);
+
+      if (child.type === DatasetTypeEnum.folder) {
+        if (child.inheritPermission === true) parentQueue.push(id);
+      } else if (child.inheritPermission === true) {
+        result.push(id);
+      }
+    }
+  }
+
+  return result;
+}
+
 export async function getCollectionWithDataset(collectionId: string) {
   const data = await MongoDatasetCollection.findById(collectionId)
     .populate<{ dataset: DatasetSchemaType }>('dataset')

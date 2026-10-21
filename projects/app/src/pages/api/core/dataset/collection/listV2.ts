@@ -274,8 +274,8 @@ async function handler(
     const candidateResourceIds = new Set<string>();
     candidateCollections.forEach((item) => {
       candidateResourceIds.add(String(item._id));
-      // 搜索时命中文件可能散落在不同子 folder 下，需要查这些 folder 的权限
-      if (searchText && item.parentId) {
+      // 当前目录下的继承型文件需要父 folder 的权限；搜索命中也可能散落在不同 folder
+      if (item.parentId) {
         candidateResourceIds.add(String(item.parentId));
       }
     });
@@ -696,7 +696,13 @@ async function handleDataAmountSortOrStatusFilter({
   }
 
   // 无状态筛选时，直接从 collection 字段读取预计算的 stats（无需 $lookup 聚合）
-  const readableMatch = !isTeamOwner ? { ...match, _id: { $in: Array.from(readableIds) } } : match;
+  // 注意：aggregate 不会做 Mongoose 类型转换，_id $in 必须显式转为 ObjectId
+  const readableMatch = !isTeamOwner
+    ? {
+        ...match,
+        _id: { $in: Array.from(readableIds).map((id) => new Types.ObjectId(id)) }
+      }
+    : match;
   const basePipeline: any[] = [{ $match: readableMatch }];
 
   // 排序

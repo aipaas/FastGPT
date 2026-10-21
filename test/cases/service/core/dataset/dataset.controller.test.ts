@@ -4,6 +4,7 @@
  * 覆盖函数：
  *   - findDatasetAndAllChildren：BFS 查找 root 及所有后代 dataset
  *   - expandFolderDatasetIds：将 folder 类型展开为其非 folder 后代 ID（去重）
+ *   - expandInheritedDatasetIds：收集继承态目录下仍继承权限的非 folder dataset
  *
  * 使用真实 MongoDB（由 test/setup.ts 全局配置），每个测试在独立数据库中运行。
  *
@@ -18,7 +19,8 @@ import { UserError } from '@fastgpt/global/common/error/utils';
 import { MongoDataset } from '@fastgpt/service/core/dataset/schema';
 import {
   findDatasetAndAllChildren,
-  expandFolderDatasetIds
+  expandFolderDatasetIds,
+  expandInheritedDatasetIds
 } from '@fastgpt/service/core/dataset/controller';
 
 // ============================================================
@@ -33,6 +35,8 @@ type CreateDatasetOptions = {
   name: string;
   type?: string;
   parentId?: string | null;
+  inheritPermission?: boolean;
+  deleteTime?: Date | null;
 };
 
 /**
@@ -43,7 +47,9 @@ async function createDataset({
   teamId,
   name,
   type = DatasetTypeEnum.dataset,
-  parentId = null
+  parentId = null,
+  inheritPermission,
+  deleteTime
 }: CreateDatasetOptions) {
   return MongoDataset.create({
     teamId,
@@ -51,6 +57,8 @@ async function createDataset({
     name,
     type,
     parentId: parentId ? new Types.ObjectId(parentId) : null,
+    ...(inheritPermission !== undefined && { inheritPermission }),
+    ...(deleteTime !== undefined && { deleteTime }),
     vectorModelId: 'text-embedding-3-small',
     agentModelId: 'gpt-4o-mini'
   });
@@ -454,6 +462,111 @@ describe('expandFolderDatasetIds', () => {
     const result = await expandFolderDatasetIds(teamId, [String(ds._id)]);
 
     // Assert：find 过滤了 teamId，结果为空
+    expect(result).toEqual([]);
+  });
+});
+
+// ============================================================
+// expandInheritedDatasetIds
+// ============================================================
+describe('expandInheritedDatasetIds', () => {
+  let teamId: string;
+  beforeEach(() => {
+    teamId = newId();
+  });
+
+  it('应收集直接继承的子级 dataset，且不包含根 folder', async () => {
+    const root = await createDataset({ teamId, name: 'root', type: DatasetTypeEnum.folder });
+    const ds = await createDataset({
+      teamId,
+      name: 'ds',
+      parentId: String(root._id)
+    });
+
+    const result = await expandInheritedDatasetIds({ teamId, folderId: String(root._id) });
+
+    expect(result).toEqual([String(ds._id)]);
+    expect(result).not.toContain(String(root._id));
+  });
+
+  it('应沿继承态 folder 链向下遍历到多层后代', async () => {
+    const root = await createDataset({ teamId, name: 'root', type: DatasetTypeEnum.folder });
+    const childFolder = await createDataset({
+      teamId,
+      name: 'child-folder',
+      type: DatasetTypeEnum.folder,
+      parentId: String(root._id)
+    });
+    const ds = await createDataset({
+      teamId,
+      name: 'ds',
+      parentId: String(childFolder._id)
+    });
+
+    const result = await expandInheritedDatasetIds({ teamId, folderId: String(root._id) });
+
+    expect(result).toEqual([String(ds._id)]);
+  });
+
+  it('独立（inheritPermission=false）的 folder 应阻断向下遍历', async () => {
+    const root = await createDataset({ teamId, name: 'root', type: DatasetTypeEnum.folder });
+    const independentFolder = await createDataset({
+      teamId,
+      name: 'independent-folder',
+      type: DatasetTypeEnum.folder,
+      parentId: String(root._id),
+      inheritPermission: false
+    });
+    await createDataset({
+      teamId,
+      name: 'ds-under-independent',
+      parentId: String(independentFolder._id)
+    });
+
+    const result = await expandInheritedDatasetIds({ teamId, folderId: String(root._id) });
+
+    expect(result).toEqual([]);
+  });
+
+  it('独立（inheritPermission=false）的非 folder dataset 不应被收集', async () => {
+    const root = await createDataset({ teamId, name: 'root', type: DatasetTypeEnum.folder });
+    await createDataset({
+      teamId,
+      name: 'independent-ds',
+      parentId: String(root._id),
+      inheritPermission: false
+    });
+
+    const result = await expandInheritedDatasetIds({ teamId, folderId: String(root._id) });
+
+    expect(result).toEqual([]);
+  });
+
+  it('软删除的 dataset 不应被收集', async () => {
+    const root = await createDataset({ teamId, name: 'root', type: DatasetTypeEnum.folder });
+    await createDataset({
+      teamId,
+      name: 'deleted-ds',
+      parentId: String(root._id),
+      deleteTime: new Date()
+    });
+
+    const result = await expandInheritedDatasetIds({ teamId, folderId: String(root._id) });
+
+    expect(result).toEqual([]);
+  });
+
+  it('应只收集指定 teamId 下的 dataset', async () => {
+    const otherTeamId = newId();
+    const root = await createDataset({ teamId, name: 'root', type: DatasetTypeEnum.folder });
+    await createDataset({
+      teamId: otherTeamId,
+      name: 'other-team-ds',
+      parentId: String(root._id)
+    });
+
+    const result = await expandInheritedDatasetIds({ teamId, folderId: String(root._id) });
+
     expect(result).toEqual([]);
   });
 });
