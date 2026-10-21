@@ -11,9 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .routers import auth, crud, deploy, monitor
-from .routers import auth, crud, deploy, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan
+from .routers import auth, crud, deploy, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan, knowledge_base
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
+from tools.kb_scheduler import init_kb_scheduler_from_db, get_kb_scheduler
 from .probe_service import get_probe_service
 
 app = FastAPI(title="AI Builder ENV")
@@ -48,6 +49,7 @@ app.include_router(probes.router, prefix="/api", tags=["probes"])
 app.include_router(ldap_apply.router, prefix="/api", tags=["ldap_apply"])
 app.include_router(sync_apply.router, prefix="/api", tags=["sync_apply"])
 app.include_router(i18n_scan.router, prefix="/api", tags=["i18n_scan"])
+app.include_router(knowledge_base.router, prefix="/api", tags=["knowledge_base"])
 
 
 @app.on_event("startup")
@@ -70,6 +72,10 @@ async def startup_event():
 
         # 初始化 LDAP/钉钉 定时同步调度器
         sync_apply.init_sync_scheduler(db)
+
+        # 代码知识库（GitNexus 图谱索引）：启动自检 + 加载定时任务
+        init_kb_scheduler_from_db(db)
+        get_kb_scheduler().start()
     finally:
         db.close()
 
@@ -81,6 +87,7 @@ async def startup_event():
 async def shutdown_event():
     # 关闭调度器
     get_updater().shutdown()
+    get_kb_scheduler().shutdown()
     get_probe_service().shutdown()
 
 # Serve frontend build output

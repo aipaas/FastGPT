@@ -332,6 +332,62 @@ class MockDingtalk(Base):
     creator = Column(Text, default="")
 
 
+class KBRepoConfig(Base):
+    """代码知识库（GitNexus 图谱索引）仓库配置。
+
+    checkout_dir 为空时使用 <kb_data_dir>/checkouts/<name>（流水线可 fetch+reset 独占同步）；
+    指向外部目录（如开发者本地仓）时 git_sync 降级为只读——只记录 HEAD、不碰工作区，
+    索引重建仍原地写入该目录的 .gitnexus/。
+    """
+    __tablename__ = "kb_repo_configs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, unique=True, nullable=False)          # 仓库标识，如 agent-builder
+    repo_url = Column(Text, default="")                        # git clone 地址
+    branch = Column(Text, default="main")
+    checkout_dir = Column(Text, default="")                    # 空=数据目录下默认检出
+    enabled = Column(Integer, default=1)                      # 定时任务开关
+    cron_hour = Column(Integer, default=3)                    # 每日索引刷新时刻
+    cron_minute = Column(Integer, default=0)
+    include_pro = Column(Integer, default=1)                  # 嵌套 submodule(pro) 是否同步（agent-builder 需 FastGPT+pro 全量）
+    max_retry = Column(Integer, default=3)                    # 可重试失败的自动重试上限
+    workers = Column(Integer, default=8)                      # gitnexus analyze --workers
+    embeddings_enabled = Column(Integer, default=1)           # analyze --embeddings：重建语义嵌入
+    gitlab_project_id = Column(Text, default="")              # 产物仓 project id，空=用全局配置
+    artifact_repo_url = Column(Text, default="")              # orphan 分支兜底推送地址（可空）
+    last_status = Column(Text, default="never")               # never|running|success|partial|failed
+    last_synced_commit = Column(Text, default="")
+    last_indexed_commit = Column(Text, default="")
+    last_run_time = Column(Text, default="")
+    creator = Column(Text, default="")
+    created_at = Column(Text, default="")
+    remark = Column(Text, default="")
+
+
+class KBRunRecord(Base):
+    """知识库流水线单次执行记录：phase 状态机 + 失败分类 + GitLab 产物地址。"""
+    __tablename__ = "kb_run_records"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    repo_id = Column(Integer, ForeignKey("kb_repo_configs.id", ondelete="CASCADE"), nullable=False)
+    trigger = Column(Text, default="manual")                  # cron|manual|retry|manual_full
+    status = Column(Text, default="pending")                  # pending|running|success|partial|failed
+    phase = Column(Text, default="queued")                    # git_sync|staleness|analyze|publish|cleanup|done
+    mode = Column(Text, default="auto")                       # auto|incremental|full|noop|repair_fts（实际执行值）
+    before_commit = Column(Text, default="")                  # 本次开始前的 indexed commit
+    after_commit = Column(Text, default="")                   # 同步后仓库 HEAD
+    indexed_commit = Column(Text, default="")                 # 完成后 meta.json.lastCommit
+    started_at = Column(Text, default="")
+    finished_at = Column(Text, default="")
+    duration_sec = Column(Integer, default=0)
+    error_kind = Column(Text, default="")                     # network|git|analyzer|analyzer_timeout|lock|disk|swap|publish
+    error_message = Column(Text, default="")
+    log_path = Column(Text, default="")                       # JSONL 全量日志
+    retry_count = Column(Integer, default=0)
+    submodule_partial = Column(Integer, default=0)            # submodule 同步降级但主仓继续
+    publish_status = Column(Text, default="")                 # pushed|skipped|failed
+    artifact_url = Column(Text, default="")                   # GitLab 包下载地址
+    created_at = Column(Text, default="")
+
+
 class I18nScanTask(Base):
     """固定 agent-builder 中英文扫描任务的执行记录。"""
     __tablename__ = "i18n_scan_tasks"

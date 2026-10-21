@@ -444,6 +444,18 @@ def init_db():
             logger.exception("Failed to migrate %s", tbl)
             raise
 
+    # 代码知识库：语义嵌入开关（2026-10）
+    try:
+        if "kb_repo_configs" in insp.get_table_names():
+            kb_cols = [c["name"] for c in insp.get_columns("kb_repo_configs")]
+            with engine.connect() as conn:
+                if "embeddings_enabled" not in kb_cols:
+                    conn.execute(text("ALTER TABLE kb_repo_configs ADD COLUMN embeddings_enabled INTEGER DEFAULT 1"))
+                conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate kb_repo_configs")
+        raise
+
     seed_users()
 
 

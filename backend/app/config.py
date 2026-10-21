@@ -17,6 +17,24 @@ class Settings(BaseSettings):
     # 指向 git 仓库时扫描前会自动 fetch 并以临时 worktree 取远端最新代码；非 git 目录则按现状扫描。
     i18n_scan_source: str = "D:/project/agent-builder"
 
+    # ---- 代码知识库（GitNexus 图谱索引自动更新）----
+    kb_data_dir: str = "./data/kb"                  # 检出/槽位/日志/锁的根目录
+    kb_gitnexus_cmd: str = "gitnexus"               # 全局 CLI；缺失时回落仓内 .gitnexus/run.cjs
+    kb_gitlab_url: str = "https://git.sangfor.com"  # 产物仓基地址
+    kb_gitlab_project_id: str = ""                  # Generic Packages 目标 project id（空=跳过推送）
+    kb_gitlab_token: str = ""                       # Project Access Token（write_package）
+    kb_analyze_timeout_incremental: int = 2400      # 增量索引子进程超时（秒）
+    kb_analyze_timeout_full: int = 14400            # 全量索引子进程超时（秒）
+    # ---- 语义嵌入（gitnexus analyze --embeddings）----
+    kb_embeddings_enabled: bool = True              # 全局默认：索引时重建语义嵌入
+    kb_embedding_node_limit: int = 0                # 节点上限，0=解除 50000 安全上限（全量建嵌入）
+    kb_embedding_device: str = "auto"               # auto|cpu|dml|cuda|wasm（本地 ONNX 设备）
+    # 外部 OpenAI 兼容嵌入端点（留空=本地 ONNX）；生产环境建议指向内部 embedding 服务加速
+    kb_embedding_base_url: str = ""                 # → gitnexus --embedding-base-url
+    kb_embedding_model: str = ""                    # → --embedding-model
+    kb_embedding_api_key: str = ""                  # → --embedding-auth-token
+    kb_embedding_dims: int = 0                      # → --embedding-dims（0=不传）
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
 
