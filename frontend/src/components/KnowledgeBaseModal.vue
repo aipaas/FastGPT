@@ -129,12 +129,8 @@ function startPolling() {
 }
 function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } }
 
-watch(() => props.show, (visible) => {
-  if (visible) { loadRows().then(() => { if (hasRunning.value) startPolling() }); nextTick(attachRowFillers) } else stopPolling()
-}, { immediate: true })
-onUnmounted(stopPolling)
-
 // 表格空白填充：与资源列表卡片等高，仅真实数据超高才内部滚动
+// 必须先于下面的 watch(immediate) 声明，否则 attachRowFillers 触发 TDZ 引用错误
 const pg = useLocalPaging(rows)
 const pagedRows = computed(() => pg.pageSlice(rows.value))
 const tableViewport = ref<HTMLElement | null>(null)
@@ -143,6 +139,11 @@ const { fillers, rowHeight, attach: attachRowFillers } = useTableFillers(
   computed(() => pagedRows.value.length),
   pg.pageSize,
 )
+
+watch(() => props.show, (visible) => {
+  if (visible) { loadRows().then(() => { if (hasRunning.value) startPolling() }); nextTick(attachRowFillers) } else stopPolling()
+}, { immediate: true })
+onUnmounted(stopPolling)
 </script>
 
 <template>
@@ -226,9 +227,9 @@ const { fillers, rowHeight, attach: attachRowFillers } = useTableFillers(
         <div class="grid gap-4 py-2">
           <div class="flex items-center gap-2 text-sm"><span class="text-muted-foreground">网关状态：</span><Badge :variant="mcpInfo?.status === 'running' ? 'secondary' : 'outline'">{{ mcpInfo?.status === 'running' ? '运行中' : '已停止' }}</Badge></div>
           <template v-if="mcpInfo?.status === 'running'">
-            <div class="grid gap-1.5"><Label>Streamable HTTP 端点</Label><div class="flex gap-2"><Input readonly :value="mcpInfo.messages_endpoint" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.messages_endpoint, '端点')">复制</Button></div></div>
-            <div class="grid gap-1.5"><Label>Authorization 头</Label><div class="flex gap-2"><Input readonly :value="mcpInfo.headers?.Authorization || ''" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.headers?.Authorization || '', '鉴权头')">复制</Button></div></div>
-            <div class="grid gap-1.5"><Label>SSE 端点（遗留）</Label><div class="flex gap-2"><Input readonly :value="mcpInfo.sse_endpoint" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.sse_endpoint, 'SSE 端点')">复制</Button></div></div>
+            <div class="grid gap-1.5"><Label>Streamable HTTP 端点</Label><div class="flex gap-2"><Input readonly :model-value="mcpInfo.messages_endpoint" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.messages_endpoint, '端点')">复制</Button></div></div>
+            <div class="grid gap-1.5"><Label>Authorization 头</Label><div class="flex gap-2"><Input readonly :model-value="mcpInfo.headers?.Authorization || ''" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.headers?.Authorization || '', '鉴权头')">复制</Button></div></div>
+            <div class="grid gap-1.5"><Label>SSE 端点（遗留）</Label><div class="flex gap-2"><Input readonly :model-value="mcpInfo.sse_endpoint" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.sse_endpoint, 'SSE 端点')">复制</Button></div></div>
             <p class="text-xs text-muted-foreground">客户端配置：type=streamable-http，url 填上面端点，请求头带上 Authorization。若跨网段访问，请在服务端配置 KB_MCP_PUBLIC_BASE。</p>
           </template>
           <p v-else class="text-sm text-muted-foreground">网关未运行。点击下方“启动网关”为该仓拉起 MCP 服务（需该仓已完成索引）。</p>

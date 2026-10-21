@@ -24,13 +24,15 @@ import time
 from pathlib import Path
 
 from .config import settings
-from .mock_manager import _tcp_open, _probe_addr, _pid_alive, _terminate_pid
+from .mock_manager import _tcp_open, _pid_alive
 
 logger = logging.getLogger(__name__)
 
 # 就绪等待：node 起 MCP HTTP 服务通常 <1s，给 30s 兜冷启动/大索引加载
 _READY_DEADLINE_S = 30.0
 _READY_POLL_S = 0.3
+# 优雅停止等待（POSIX 进程组 SIGTERM → SIGKILL 之间的宽限）
+_STOP_GRACE_S = 5.0
 
 
 class KbMcpError(Exception):
@@ -141,6 +143,74 @@ def _alloc_port(cfg) -> int:
     raise KbMcpError("MCP 端口段已耗尽，请调整 KB_MCP_PORT_START", 503)
 
 
+# ---------------------------------------------------------------- 进程树终止
+
+def _terminate_tree(pid: int) -> None:
+    """杀死 pid 及其全部子进程。
+
+    `gitnexus` 在 Windows 上是 .CMD 启动器，会 fork 出真正服务的 node.exe；
+    单杀启动器（os.kill 只作用一个 pid）会留下孤儿 node 继续占端口，导致反复
+    启停泄漏进程与端口、下次 start 端口漂移。故必须按进程树终止。
+    """
+    if not _pid_alive(pid):
+        # 启动器可能已退出但 node 子进程仍活（历史孤儿）；交由端口兜底回收处理。
+        return
+    if os.name == "nt":
+        try:
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                           capture_output=True, timeout=15)
+        except Exception as exc:
+            logger.warning("[kb-mcp] taskkill pid=%s 失败: %s", pid, exc)
+        return
+    # POSIX：start_new_session=True 使子进程自成进程组，可整组终止
+    import signal
+    try:
+        os.killpg(os.getpgid(pid), signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        return
+    deadline = time.time() + _STOP_GRACE_S
+    while time.time() < deadline:
+        if not _pid_alive(pid):
+            return
+        time.sleep(0.2)
+    try:
+        os.killpg(os.getpgid(pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _listening_pid_on_port(port: int) -> int | None:
+    """返回在该 TCP 端口 LISTENING 的进程 pid（用于回收启动器已死/崩溃残留的 node 孤儿）。"""
+    if os.name != "nt":
+        return None  # POSIX 下进程组终止已覆盖孤儿场景，无需 netstat 解析
+    try:
+        out = subprocess.run(["netstat", "-ano", "-p", "TCP"],
+                             capture_output=True, text=True, timeout=15).stdout
+    except Exception:
+        return None
+    suffix = f":{port}"
+    for line in out.splitlines():
+        parts = line.split()
+        # 形如： TCP  0.0.0.0:4802  0.0.0.0:0  LISTENING  45724
+        if (len(parts) >= 5 and parts[0].upper() == "TCP"
+                and parts[1].endswith(suffix) and parts[3].upper() == "LISTENING"):
+            try:
+                return int(parts[4])
+            except ValueError:
+                pass
+    return None
+
+
+def _reclaim_port(port: int) -> None:
+    """端口仍被占（孤儿/崩溃残留）→ 找出占用进程按树杀死，避免下次 start 端口漂移。"""
+    if not port or not _tcp_open(settings.kb_mcp_host, port):
+        return
+    owner = _listening_pid_on_port(port)
+    if owner:
+        logger.info("[kb-mcp] 回收端口 %s 上的残留进程 pid=%s", port, owner)
+        _terminate_tree(owner)
+
+
 # ---------------------------------------------------------------- 对外：状态
 
 def status_mcp(cfg) -> str:
@@ -203,10 +273,7 @@ def start_mcp(db, cfg) -> dict[str, object]:
     if not ready:
         tail = _log_tail(cfg)
         if proc.poll() is None:
-            try:
-                os.kill(proc.pid, 9)
-            except Exception:
-                pass
+            _terminate_tree(proc.pid)
         log_fh.close()
         cfg.mcp_status = "error"
         db.commit()
@@ -221,16 +288,18 @@ def start_mcp(db, cfg) -> dict[str, object]:
 
 
 def stop_mcp(db, cfg) -> dict[str, object]:
-    """停止该仓网关：pidfile 取 pid 发信号，删 pidfile，置 mcp_enabled=0。"""
-    pid, _ = _read_pidfile(cfg)
+    """停止该仓网关：按进程树杀启动器+node 子进程，删 pidfile，置 mcp_enabled=0。"""
+    pid, port = _read_pidfile(cfg)
     if pid is not None:
         try:
-            _terminate_pid(pid)
+            _terminate_tree(pid)
         except KbMcpError:
             raise
         except Exception as exc:
             logger.warning("[kb-mcp] 停止进程 %s 异常: %s", pid, exc)
     _remove_pidfile(cfg)
+    # 兜底：启动器已死但 node 孤儿仍占端口（历史泄漏/崩溃）→ 按端口回收，避免下次 start 漂移
+    _reclaim_port(int(port or cfg.mcp_port or 0))
     _persist(db, cfg, enabled=0, status="stopped")
     return {"success": True, "status": "stopped"}
 
