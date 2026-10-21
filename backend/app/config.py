@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     kb_embedding_api_key: str = ""                  # → --embedding-auth-token
     kb_embedding_dims: int = 0                      # → --embedding-dims（0=不传）
 
+    # ---- MCP 接入网关（每仓常驻 gitnexus mcp --http，回吐 URL+Bearer）----
+    kb_mcp_enabled: bool = True                     # 全局总开关：false 时不拉起/不收养任何网关
+    kb_mcp_host: str = "0.0.0.0"                    # 网关绑定地址（0.0.0.0 供跨机接入）
+    kb_mcp_port_start: int = 4800                   # 专用端口段起点（避开 mock 端口区间）
+    kb_mcp_public_base: str = ""                    # 回吐给客户端的主机名/IP；空→用请求 Host
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
 

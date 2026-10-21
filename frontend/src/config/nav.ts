@@ -112,6 +112,12 @@ export const toolItems: NavItem[] = [
     desc: '扫描 agent-builder 页面代码的语言资源问题',
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/><path d="m16 17 2 2 3-3"/></svg>',
   },
+  {
+    key: 'knowledge-base',
+    label: '代码知识库索引',
+    desc: '多仓 GitNexus 图谱+语义索引同步与 MCP 接入',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>',
+  },
 ]
 
 /** 效果测试分组：与「工具」并列的一级菜单，子项为各测试能力 */

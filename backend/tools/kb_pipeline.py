@@ -22,6 +22,7 @@ from pathlib import Path
 from app.config import settings
 from app.database import SessionLocal
 from app import models as m
+from app import kb_mcp_manager
 from tools import kb_locks
 from tools import kb_gitlab_publisher as publisher
 
@@ -497,6 +498,16 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                 cfg.last_synced_commit = head
                 cfg.last_indexed_commit = str(meta_before.get("lastCommit") or head)
             else:
+                # analyze 重写 .gitnexus（LadybugDB）与常驻 MCP 网关争用同一 DB：
+                # 若该仓网关在跑，先停、成功后按原常驻期望重新拉起（避免读写冲突）
+                mcp_wanted = bool(cfg.mcp_enabled) and kb_mcp_manager.status_mcp(cfg) == "running"
+                if mcp_wanted:
+                    try:
+                        kb_mcp_manager.stop_mcp(db, cfg)
+                        log.log("INFO", "已暂停该仓 MCP 网关（analyze 独占重建索引）")
+                    except Exception as exc:
+                        log.log("WARN", f"暂停 MCP 网关失败：{exc}")
+
                 # 3. analyze
                 record.phase = "analyze"
                 db.commit()
@@ -526,6 +537,14 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                 cfg.last_indexed_commit = indexed
                 record.status = "partial" if partial else "success"
                 record.phase = "done"
+
+                # 索引重建完成 → 恢复先前暂停的 MCP 网关
+                if mcp_wanted:
+                    try:
+                        kb_mcp_manager.start_mcp(db, cfg)
+                        log.log("INFO", "已恢复该仓 MCP 网关")
+                    except Exception as exc:
+                        log.log("WARN", f"恢复 MCP 网关失败：{exc}")
         finally:
             if lock_path:
                 kb_locks.release(lock_path)

@@ -38,6 +38,7 @@ import MockLdapModal from './MockLdapModal.vue'
 import MockDingtalkModal from './MockDingtalkModal.vue'
 import ParseTestModal from './ParseTestModal.vue'
 import I18nScanModal from './I18nScanModal.vue'
+import KnowledgeBaseModal from './KnowledgeBaseModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -85,10 +86,11 @@ const showMockLdap = computed(() => activeTool.value === 'mock-ldap')
 const showMockDingtalk = computed(() => activeTool.value === 'mock-dingtalk')
 const showParseTest = computed(() => activeTool.value === 'parse-test')
 const showI18nScan = computed(() => activeTool.value === 'i18n-scan')
+const showKnowledgeBase = computed(() => activeTool.value === 'knowledge-base')
 
 // 表格类工具页：卡片与 FastGPT 环境页同高（填满视口、表体内部填充/滚动），其余工具页保持整页滚动
 const FILL_VIEW_TOOLS = new Set([
-  'i18n-scan', 'mock-ldap', 'mock-dingtalk', 'scheduled-tasks',
+  'i18n-scan', 'knowledge-base', 'mock-ldap', 'mock-dingtalk', 'scheduled-tasks',
   'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites',
 ])
 const fillView = computed(() => FILL_VIEW_TOOLS.has(activeTool.value))
@@ -159,7 +161,7 @@ function openTool(key: string) {
     notifyError('该功能暂未开放')
     return
   }
-  if (key === 'bello-deploy' || key === 'update' || key === 'monitor-deploy' || key === 'i18n-scan') {
+  if (key === 'bello-deploy' || key === 'update' || key === 'monitor-deploy' || key === 'i18n-scan' || key === 'knowledge-base') {
     if (!requireLogin()) return
   }
   if (key === 'update') resetDeployState()
@@ -516,6 +518,7 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <MockDingtalkModal :show="showMockDingtalk" @update:show="activeTool = ''" />
               <ParseTestModal :show="showParseTest" />
               <I18nScanModal :show="showI18nScan" @update:show="activeTool = ''" />
+              <KnowledgeBaseModal :show="showKnowledgeBase" @update:show="activeTool = ''" />
             </div>
           </div>
         </template>

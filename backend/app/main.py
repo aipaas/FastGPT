@@ -76,6 +76,12 @@ async def startup_event():
         # 代码知识库（GitNexus 图谱索引）：启动自检 + 加载定时任务
         init_kb_scheduler_from_db(db)
         get_kb_scheduler().start()
+
+        # 收养 MCP 接入网关（跨重启常驻：pidfile + TCP 实况，与 mock 同款）
+        if settings.kb_mcp_enabled:
+            from .kb_mcp_manager import reconcile_kb_mcp_servers
+            mcp_summary = reconcile_kb_mcp_servers(db)
+            print(f"[kb-mcp] reconcile 完成: {mcp_summary}")
     finally:
         db.close()
 

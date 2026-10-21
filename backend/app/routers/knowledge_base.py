@@ -2,7 +2,9 @@
 
 端点族：
   /kb/repos            仓库配置 CRUD（root/admin 或创建者可改）
+  /kb/catalog          可选仓库目录（创建同步任务时的下拉来源，不落库）
   /kb/repos/{id}/run   触发流水线（后台线程执行，返回 run_id）
+  /kb/repos/{id}/mcp   MCP 接入网关：启动/停止/查看连接信息（URL+Bearer）
   /kb/runs/{id}/events SSE 轮询回放执行状态（i18n-scan 同款）
   /kb/runs/{id}/log    JSONL 日志增量读取（日志抽屉）
   /kb/status           各仓新鲜度快照（直接读 meta.json + git，不打 MCP）
@@ -22,6 +24,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import models as m
+from .. import kb_catalog
+from .. import kb_mcp_manager
 from ..auth import get_current_user
 from ..database import get_db
 from ..config import settings
@@ -68,6 +72,8 @@ def _repo_payload(cfg: m.KBRepoConfig) -> dict:
         "include_pro": bool(cfg.include_pro), "max_retry": cfg.max_retry, "workers": cfg.workers,
         "embeddings_enabled": bool(cfg.embeddings_enabled),
         "gitlab_project_id": cfg.gitlab_project_id, "artifact_repo_url": cfg.artifact_repo_url,
+        "mcp_enabled": bool(cfg.mcp_enabled), "mcp_port": cfg.mcp_port or 0,
+        "mcp_status": cfg.mcp_status or "stopped",
         "last_status": cfg.last_status, "last_synced_commit": cfg.last_synced_commit,
         "last_indexed_commit": cfg.last_indexed_commit, "last_run_time": cfg.last_run_time,
         "creator": cfg.creator, "created_at": cfg.created_at, "remark": cfg.remark,
@@ -97,9 +103,16 @@ def list_kb_repos(db: Session = Depends(get_db), user: dict = Depends(get_curren
     return [_repo_payload(c) for c in rows]
 
 
+@router.get("/kb/catalog")
+def list_kb_catalog(user: dict = Depends(get_current_user)):
+    """可选仓库目录：创建同步任务时的下拉来源（name+remote+默认分支），不落库。"""
+    return kb_catalog.catalog_items()
+
+
 @router.post("/kb/repos")
 def create_kb_repo(
     payload: KBRepoCreate,
+    run_now: bool = Query(True, description="创建后立即触发首次索引（行进入增量同步中）"),
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
@@ -122,6 +135,15 @@ def create_kb_repo(
     from tools.kb_scheduler import get_kb_scheduler
     get_kb_scheduler().add_job(job_id=f"kb_index_{cfg.id}", repo_id=cfg.id,
                                cron_hour=cfg.cron_hour, cron_minute=cfg.cron_minute)
+    # 创建即首跑：同步任务建好就立即建一次索引（锁冲突等异常不阻断创建，行会回落 never）
+    if run_now:
+        from tools import kb_pipeline
+        try:
+            kb_pipeline.create_and_start(cfg.id, "manual", "auto")
+            cfg.last_status = "running"
+            db.commit()
+        except kb_pipeline.PipelineError:
+            pass
     return _repo_payload(cfg)
 
 
@@ -163,6 +185,11 @@ def delete_kb_repo(
         raise HTTPException(status_code=409, detail="有运行中的任务，不能删除")
     from tools.kb_scheduler import get_kb_scheduler
     get_kb_scheduler().remove_job(f"kb_index_{config_id}")
+    # 删除同步任务：先停该仓 MCP 网关（失败不阻断删除）
+    try:
+        kb_mcp_manager.stop_mcp(db, cfg)
+    except Exception:
+        pass
     db.query(m.KBRunRecord).filter(m.KBRunRecord.repo_id == config_id).delete()
     db.delete(cfg)
     db.commit()
@@ -217,6 +244,65 @@ def run_kb_pipeline(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     record = db.get(m.KBRunRecord, run_id)
     return _run_payload(record)
+
+
+# ---------------------------------------------------------------- MCP 接入网关
+
+def _mcp_host(request: Request) -> str:
+    """回退主机：优先 kb_mcp_public_base（在 connection_info 内处理），其次请求 Host。"""
+    host = (request.headers.get("host") or "").split(":")[0].strip()
+    return host or (request.url.hostname or "")
+
+
+@router.get("/kb/repos/{config_id}/mcp")
+def get_kb_mcp(
+    config_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """查看该仓 MCP 接入信息（含实况探测）；未启动则回吐 stopped 空 URL。"""
+    cfg = db.get(m.KBRepoConfig, config_id)
+    if not cfg:
+        raise HTTPException(status_code=404, detail="配置不存在")
+    cfg.mcp_status = kb_mcp_manager.status_mcp(cfg)
+    db.commit()
+    return kb_mcp_manager.connection_info(cfg, settings.kb_mcp_public_base, _mcp_host(request))
+
+
+@router.post("/kb/repos/{config_id}/mcp/access")
+def access_kb_mcp(
+    config_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """“MCP接入”按钮：未启则拉起网关，返回远程可达 URL + Bearer。"""
+    cfg = db.get(m.KBRepoConfig, config_id)
+    if not cfg:
+        raise HTTPException(status_code=404, detail="配置不存在")
+    _check_write_perm(user, cfg)
+    try:
+        kb_mcp_manager.start_mcp(db, cfg)
+    except kb_mcp_manager.KbMcpError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    return kb_mcp_manager.connection_info(cfg, settings.kb_mcp_public_base, _mcp_host(request))
+
+
+@router.post("/kb/repos/{config_id}/mcp/stop")
+def stop_kb_mcp(
+    config_id: int,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    cfg = db.get(m.KBRepoConfig, config_id)
+    if not cfg:
+        raise HTTPException(status_code=404, detail="配置不存在")
+    _check_write_perm(user, cfg)
+    try:
+        return kb_mcp_manager.stop_mcp(db, cfg)
+    except kb_mcp_manager.KbMcpError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 
 
 @router.post("/kb/runs/{run_id}/cancel")
@@ -324,7 +410,9 @@ def kb_status(db: Session = Depends(get_db), user: dict = Depends(get_current_us
             "enabled": bool(cfg.enabled), "last_status": cfg.last_status,
             "checkout": str(checkout), "checkout_exists": checkout.is_dir(),
             "stale": None, "indexed_commit": "", "head_commit": "", "distance": None,
-            "indexed_at": "",
+            "indexed_at": "", "last_run_time": cfg.last_run_time or "",
+            "index_nodes": 0, "index_embeddings": 0,
+            "mcp_status": cfg.mcp_status or "stopped", "mcp_port": cfg.mcp_port or 0,
         }
         meta_path = checkout / ".gitnexus" / "meta.json"
         if meta_path.exists():
@@ -332,6 +420,9 @@ def kb_status(db: Session = Depends(get_db), user: dict = Depends(get_current_us
                 meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 entry["indexed_commit"] = str(meta.get("lastCommit") or "")
                 entry["indexed_at"] = str(meta.get("indexedAt") or "")
+                stats = meta.get("stats") or {}
+                entry["index_nodes"] = int(stats.get("nodes") or 0)
+                entry["index_embeddings"] = int(stats.get("embeddings") or 0)
             except Exception:
                 pass
         try:

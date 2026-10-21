@@ -456,6 +456,25 @@ def init_db():
         logger.exception("Failed to migrate kb_repo_configs")
         raise
 
+    # 代码知识库：MCP 接入网关列（2026-10）
+    try:
+        if "kb_repo_configs" in insp.get_table_names():
+            kb_cols = [c["name"] for c in insp.get_columns("kb_repo_configs")]
+            mcp_ddl = {
+                "mcp_enabled": "INTEGER DEFAULT 0",
+                "mcp_port": "INTEGER DEFAULT 0",
+                "mcp_token": "TEXT DEFAULT ''",
+                "mcp_status": "TEXT DEFAULT 'stopped'",
+            }
+            with engine.connect() as conn:
+                for col, ddl in mcp_ddl.items():
+                    if col not in kb_cols:
+                        conn.execute(text(f"ALTER TABLE kb_repo_configs ADD COLUMN {col} {ddl}"))
+                conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate kb_repo_configs (mcp)")
+        raise
+
     seed_users()
 
 

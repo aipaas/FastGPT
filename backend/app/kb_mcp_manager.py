@@ -1,0 +1,309 @@
+"""代码知识库 MCP 接入网关托管（每仓常驻 `gitnexus mcp --http`）。
+
+第一性原则照搬 mock_manager：运行真相落在磁盘 pidfile + 实况 TCP 探测上，不依赖
+后端进程内存，故后端重启后仍能认领/重建网关。差异点：
+
+- gitnexus mcp --http 无 `/health` 控制面，就绪判据退化为"进程存活 + 绑定端口 TCP 可达"；
+- 端口由平台按 `kb_mcp_port_start + id` 自动分配（用户不选端口），撞占用则顺延；
+- Bearer token 首启生成、持久化在 KBRepoConfig.mcp_token，供回吐给远程客户端；
+- 不做脆弱的 cmdline 孤儿扫描：pidfile 命中即收养；pidfile 不在但端口被外部进程占用则换端口重启。
+
+本模块不 import kb_pipeline（kb_pipeline 反向依赖本模块做 analyze 前后停/起，import
+方向必须单向），checkout 目录解析规则与 kb_pipeline._checkout_dir 保持一致。
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import secrets
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from .config import settings
+from .mock_manager import _tcp_open, _probe_addr, _pid_alive, _terminate_pid
+
+logger = logging.getLogger(__name__)
+
+# 就绪等待：node 起 MCP HTTP 服务通常 <1s，给 30s 兜冷启动/大索引加载
+_READY_DEADLINE_S = 30.0
+_READY_POLL_S = 0.3
+
+
+class KbMcpError(Exception):
+    def __init__(self, message: str, status: int = 500):
+        super().__init__(message)
+        self.status = status
+
+
+# ---------------------------------------------------------------- 路径 / pidfile
+
+def _data_dir() -> Path:
+    return Path(settings.kb_data_dir).expanduser().resolve()
+
+
+def _runtime_dir() -> Path:
+    return _data_dir() / "mcp-runtime"
+
+
+def _checkout_dir(cfg) -> Path:
+    """与 kb_pipeline._checkout_dir 同规则：显式目录优先，否则数据目录下 checkouts/<name>。"""
+    if (cfg.checkout_dir or "").strip():
+        return Path(cfg.checkout_dir).expanduser().resolve()
+    return _data_dir() / "checkouts" / cfg.name
+
+
+def _pidfile(cfg) -> Path:
+    return _runtime_dir() / f"kb-mcp-{cfg.id}.json"
+
+
+def _logfile(cfg) -> Path:
+    return _runtime_dir() / f"kb-mcp-{cfg.id}.log"
+
+
+def _write_pidfile(cfg, pid: int, port: int) -> None:
+    _runtime_dir().mkdir(parents=True, exist_ok=True)
+    payload = {
+        "pid": pid, "repo": cfg.name, "port": int(port),
+        "checkout": str(_checkout_dir(cfg)),
+        "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    tmp = _pidfile(cfg).with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, _pidfile(cfg))  # 原子替换，避免读到半截
+
+
+def _remove_pidfile(cfg) -> None:
+    try:
+        _pidfile(cfg).unlink()
+    except FileNotFoundError:
+        pass
+
+
+def _read_pidfile(cfg) -> tuple[int | None, int | None]:
+    """返回 (pid, port)。进程已死或 pidfile 脏（id 复用）→ 清理并返回 (None, None)。"""
+    pf = _pidfile(cfg)
+    if not pf.exists():
+        return None, None
+    try:
+        data = json.loads(pf.read_text(encoding="utf-8"))
+        pid = int(data["pid"])
+        port = int(data.get("port") or 0) or None
+    except Exception:
+        _remove_pidfile(cfg)
+        return None, None
+    # id 复用防护：pidfile 记的检出目录与当前配置不一致 → 脏文件
+    recorded = str(data.get("checkout") or "")
+    if recorded and recorded != str(_checkout_dir(cfg)):
+        _remove_pidfile(cfg)
+        return None, None
+    if _pid_alive(pid):
+        return pid, port
+    _remove_pidfile(cfg)
+    return None, None
+
+
+# ---------------------------------------------------------------- gitnexus 命令
+
+def _gitnexus_base(checkout: Path) -> list[str]:
+    """全局 gitnexus CLI 优先，回落仓内 .gitnexus/run.cjs（与 kb_pipeline 同款解析）。"""
+    exe = shutil.which(settings.kb_gitnexus_cmd)
+    if exe:
+        return [exe]
+    node = shutil.which("node")
+    runner = checkout / ".gitnexus" / "run.cjs"
+    if node and runner.exists():
+        return [node, str(runner)]
+    raise KbMcpError(
+        "GitNexus CLI 不可用：安装全局 gitnexus（npm i -g gitnexus）或确保检出内含 .gitnexus/run.cjs",
+        500,
+    )
+
+
+def _alloc_port(cfg) -> int:
+    """确定式优先（已分配且可用），否则 kb_mcp_port_start + id 起逐个探空闲。"""
+    base = int(settings.kb_mcp_port_start)
+    host = settings.kb_mcp_host
+    # 已分配过端口：仍归本仓（pidfile 命中）或端口空闲 → 复用，保证重连稳定
+    allocated = int(cfg.mcp_port or 0)
+    if allocated:
+        pid, _ = _read_pidfile(cfg)
+        if pid is not None or not _tcp_open(host, allocated):
+            return allocated
+    candidate = base + int(cfg.id)
+    for _ in range(200):  # 端口段内顺延，避开被外部进程占用的端口
+        if not _tcp_open(host, candidate):
+            return candidate
+        candidate += 1
+    raise KbMcpError("MCP 端口段已耗尽，请调整 KB_MCP_PORT_START", 503)
+
+
+# ---------------------------------------------------------------- 对外：状态
+
+def status_mcp(cfg) -> str:
+    """实况：running（pid 活 + 端口通）/ stopped。顺带清脏 pidfile。"""
+    pid, port = _read_pidfile(cfg)
+    if pid is None:
+        return "stopped"
+    probe_port = int(port or cfg.mcp_port or 0)
+    if probe_port and _tcp_open(settings.kb_mcp_host, probe_port):
+        return "running"
+    return "stopped"
+
+
+# ---------------------------------------------------------------- 对外：启动 / 停止
+
+def start_mcp(db, cfg) -> dict[str, object]:
+    """拉起（或收养）该仓的 MCP HTTP 网关。幂等：已在跑则直接返回。
+
+    要求该仓已有索引（检出内含 .gitnexus/meta.json），否则无从服务。
+    """
+    checkout = _checkout_dir(cfg)
+    if not (checkout / ".gitnexus" / "meta.json").exists():
+        raise KbMcpError("该仓库尚未建立索引，无法接入 MCP（请先创建/运行同步任务）", 409)
+
+    # 已运行（pidfile 命中 + 端口通）→ 幂等
+    if status_mcp(cfg) == "running":
+        _persist(db, cfg, enabled=1, status="running")
+        return connection_info(cfg)
+
+    port = _alloc_port(cfg)
+    token = (cfg.mcp_token or "").strip() or secrets.token_urlsafe(24)
+    base = _gitnexus_base(checkout)
+    cmd = base + ["mcp", "--http", "--host", settings.kb_mcp_host,
+                  "--port", str(port), "--auth-token", token]
+
+    _runtime_dir().mkdir(parents=True, exist_ok=True)
+    cfg.mcp_token = token
+    cfg.mcp_port = port
+    log_fh = open(_logfile(cfg), "ab")
+    try:
+        proc = subprocess.Popen(
+            cmd, cwd=str(checkout), stdout=log_fh, stderr=log_fh,
+            start_new_session=True,
+        )
+    except Exception as exc:
+        log_fh.close()
+        raise KbMcpError(f"启动 MCP 网关失败: {exc}", 500) from exc
+
+    # 就绪：进程存活 + 绑定端口 TCP 可达（gitnexus mcp 无 /health）
+    deadline = time.time() + _READY_DEADLINE_S
+    ready = False
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            break
+        if _tcp_open(settings.kb_mcp_host, port):
+            ready = True
+            break
+        time.sleep(_READY_POLL_S)
+
+    if not ready:
+        tail = _log_tail(cfg)
+        if proc.poll() is None:
+            try:
+                os.kill(proc.pid, 9)
+            except Exception:
+                pass
+        log_fh.close()
+        cfg.mcp_status = "error"
+        db.commit()
+        raise KbMcpError(
+            f"MCP 网关未在 {_READY_DEADLINE_S:.0f}s 内就绪（端口 {port}）。日志尾部:\n{tail}", 500)
+
+    _write_pidfile(cfg, proc.pid, port)
+    log_fh.close()
+    _persist(db, cfg, enabled=1, status="running")
+    logger.info("[kb-mcp] 启动网关 repo=%s port=%s pid=%s", cfg.name, port, proc.pid)
+    return connection_info(cfg)
+
+
+def stop_mcp(db, cfg) -> dict[str, object]:
+    """停止该仓网关：pidfile 取 pid 发信号，删 pidfile，置 mcp_enabled=0。"""
+    pid, _ = _read_pidfile(cfg)
+    if pid is not None:
+        try:
+            _terminate_pid(pid)
+        except KbMcpError:
+            raise
+        except Exception as exc:
+            logger.warning("[kb-mcp] 停止进程 %s 异常: %s", pid, exc)
+    _remove_pidfile(cfg)
+    _persist(db, cfg, enabled=0, status="stopped")
+    return {"success": True, "status": "stopped"}
+
+
+# ---------------------------------------------------------------- 连接信息回吐
+
+def connection_info(cfg, public_base: str = "", req_host: str = "") -> dict[str, object]:
+    """给"MCP接入"对话框：远程可达 URL + Bearer + Streamable/SSE 端点。
+
+    host 取 kb_mcp_public_base（部署显式配置）或请求 Host；均空回落 127.0.0.1。
+    0.0.0.0 绑定不能直接给用户，故这里只用可对外访问的地址展示。
+    """
+    host = (public_base or "").strip() or (req_host or "").strip() or "127.0.0.1"
+    port = int(cfg.mcp_port or 0)
+    url = f"http://{host}:{port}"
+    return {
+        "repo": cfg.name,
+        "status": cfg.mcp_status or "stopped",
+        "host": host,
+        "port": port,
+        "transport": "streamable-http",
+        "url": url,
+        "messages_endpoint": f"{url}/mcp",
+        "sse_endpoint": f"{url}/sse",
+        "headers": {"Authorization": f"Bearer {cfg.mcp_token or ''}"},
+    }
+
+
+def _persist(db, cfg, enabled: int | None = None, status: str | None = None) -> None:
+    if enabled is not None:
+        cfg.mcp_enabled = 1 if enabled else 0
+    if status is not None:
+        cfg.mcp_status = status
+    db.commit()
+
+
+def _log_tail(cfg, n: int = 15) -> str:
+    try:
+        lines = _logfile(cfg).read_text(encoding="utf-8", errors="replace").splitlines()
+        return "\n".join(lines[-n:])
+    except Exception:
+        return "(无日志)"
+
+
+# ---------------------------------------------------------------- 开机收养
+
+def reconcile_kb_mcp_servers(db) -> dict[str, int]:
+    """启动自愈：对 mcp_enabled=1 且已建索引的仓确保网关在跑，回写实况。
+
+    已在跑（含可收养 pidfile）→ 幂等；pidfile 丢失但期望常驻 → 重新拉起。
+    """
+    from . import models as m
+
+    summary = {"adopted": 0, "started": 0, "stopped": 0, "skipped": 0}
+    if not settings.kb_mcp_enabled:
+        return summary
+    for cfg in db.query(m.KBRepoConfig).filter(m.KBRepoConfig.mcp_enabled == 1).all():
+        checkout = _checkout_dir(cfg)
+        if not (checkout / ".gitnexus" / "meta.json").exists():
+            cfg.mcp_status = "stopped"
+            summary["skipped"] += 1
+            continue
+        # pidfile 命中即收养，否则拉起
+        try:
+            if status_mcp(cfg) == "running":
+                cfg.mcp_status = "running"
+                summary["adopted"] += 1
+            else:
+                start_mcp(db, cfg)
+                summary["started"] += 1
+        except Exception as exc:
+            logger.warning("[kb-mcp] reconcile repo=%s 失败: %s", cfg.name, exc)
+            cfg.mcp_status = "error"
+            summary["stopped"] += 1
+    db.commit()
+    return summary

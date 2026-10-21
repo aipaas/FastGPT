@@ -361,6 +361,11 @@ class KBRepoConfig(Base):
     creator = Column(Text, default="")
     created_at = Column(Text, default="")
     remark = Column(Text, default="")
+    # ---- MCP 接入网关（gitnexus mcp --http 常驻，跨机可达）----
+    mcp_enabled = Column(Integer, default=0)        # 期望常驻开关：reconcile 依此在开机时重建网关
+    mcp_port = Column(Integer, default=0)           # 分配的专用端口（0=未分配）
+    mcp_token = Column(Text, default="")            # Bearer 鉴权 token（首次启动生成并持久化）
+    mcp_status = Column(Text, default="stopped")    # running|stopped|error（实况探测回写）
 
 
 class KBRunRecord(Base):
