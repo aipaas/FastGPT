@@ -21,7 +21,7 @@ import { getLogger, LogCategories } from '../../../../../../../common/logger';
 import type { OpenaiAccountType } from '@fastgpt/global/support/user/team/type';
 
 type FileReadParams = {
-  files: { index: string; url: string }[];
+  files: { index: string; url?: string }[];
 
   teamId: string;
   tmbId: string;
@@ -47,25 +47,33 @@ export const dispatchFileRead = async ({
     const usages: ChatNodeUsageType[] = [];
     const readFilesResult = await Promise.all(
       files.map(async ({ index, url }) => {
-        // Get from buffer
-        const fileBuffer = await getS3RawTextSource().getRawTextBuffer({
-          sourceId: url,
-          customPdfParse
-        });
-        if (fileBuffer) {
-          return {
-            index,
-            name: fileBuffer.filename,
-            content: fileBuffer.text
-          };
-        }
-
         try {
+          if (!url) {
+            return {
+              index,
+              name: '',
+              content: `File ${index} is not readable as a document: missing file URL.`
+            };
+          }
+
+          // Get from buffer
+          const fileBuffer = await getS3RawTextSource().getRawTextBuffer({
+            sourceId: url,
+            customPdfParse
+          });
+          if (fileBuffer) {
+            return {
+              index,
+              name: fileBuffer.filename,
+              content: fileBuffer.text
+            };
+          }
+
           if (await isInternalAddress(url)) {
             return {
               index,
               name: '',
-              content: Promise.reject(PRIVATE_URL_TEXT)
+              content: PRIVATE_URL_TEXT
             };
           }
           // Get file buffer data
@@ -178,10 +186,9 @@ export const dispatchFileRead = async ({
       }
     };
   } catch (error) {
-    getLogger(LogCategories.MODULE.AI.AGENT).error(
-      '[File Read] Compression failed, using original content',
-      { error }
-    );
+    getLogger(LogCategories.MODULE.AI.AGENT).error('[File Read] Failed, returning error text', {
+      error
+    });
     return {
       response: `Failed to read file: ${getErrText(error)}`,
       usages: []

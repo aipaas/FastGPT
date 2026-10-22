@@ -29,7 +29,8 @@ function escapeXml(str: string): string {
  */
 export function buildSkillsContextPrompt(
   deployedSkills: DeployedSkillInfo[],
-  workDirectory: string
+  workDirectory: string,
+  canViewImages = false
 ): string {
   const lines: string[] = [];
 
@@ -61,7 +62,27 @@ export function buildSkillsContextPrompt(
   // Sandbox environment section: always present
   lines.push('<sandbox_environment>');
   lines.push(`Workspace root: ${workDirectory}`);
-  lines.push('You have access to sandbox_* tools: read, write, edit, execute, fetch_user_file.');
+  lines.push(
+    `You have access to sandbox_* tools: read${canViewImages ? ', read_image' : ''}, write, edit, execute, fetch_user_file.`
+  );
+  lines.push(
+    'sandbox_read_file only handles text/document files. It does not decode images; never use it to read image binary as text.'
+  );
+  if (canViewImages) {
+    lines.push(
+      'Use sandbox_read_image to view jpg/jpeg/png/gif/bmp/webp/svg images in the sandbox; it returns the image as visual input.'
+    );
+    lines.push(
+      'Images uploaded in the current turn are attached as visual input automatically. Use sandbox_fetch_user_file when a script needs the raw file or you need a sandbox copy.'
+    );
+    lines.push(
+      'Tool-result images are not persisted across turns; call sandbox_read_image again to re-view a sandbox image.'
+    );
+  } else {
+    lines.push(
+      'Image viewing is unavailable for this model. Do not read images as text; use sandbox_execute or ask the user instead.'
+    );
+  }
   lines.push(
     'If the conversation includes <available_files> and files are being processed in the sandbox, use sandbox_fetch_user_file to copy files into the workspace.'
   );

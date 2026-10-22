@@ -16,6 +16,11 @@ export type DispatchSubAppResponse = {
   usages?: ChatNodeUsageType[];
 };
 
+/** Shared tool result content. Structurally compatible with pi-ai TextContent | ImageContent. */
+export type AgentToolResultContent =
+  | { type: 'text'; text: string }
+  | { type: 'image'; data: string; mimeType: string };
+
 export const SubAppRuntimeSchema = z.object({
   type: z.enum(['tool', 'workflow', 'toolWorkflow']),
   id: z.string(),

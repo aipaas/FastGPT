@@ -4,7 +4,7 @@ import type {
   ChatHistoryItemResType
 } from '@fastgpt/global/core/chat/type';
 import { SubAppIds } from '@fastgpt/global/core/workflow/node/agent/constants';
-import { ReadFileToolSchema } from '../sub/file/utils';
+import { ReadFileToolSchema, resolveFileReadInputs } from '../sub/file/utils';
 import { DatasetSearchToolSchema } from '../sub/dataset/utils';
 import { dispatchFileRead } from '../sub/file';
 import { dispatchAgentDatasetSearch } from '../sub/dataset';
@@ -15,6 +15,7 @@ import { getErrText } from '@fastgpt/global/common/error/utils';
 import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import { SseResponseEventEnum } from '@fastgpt/global/core/workflow/runtime/constants';
 import type { GetSubAppInfoFnType, SubAppRuntimeType } from '../type';
+import type { AgentToolResultContent } from '../type';
 import type { CapabilityToolCallHandlerType } from '../capability/type';
 import type { DispatchAgentModuleProps } from '..';
 import type { AppFormEditFormType } from '@fastgpt/global/core/app/formEdit/type';
@@ -92,10 +93,43 @@ export function resolveSkillDisplayName(
   return skillNames.length > 0 ? `加载 ${skillNames.join('，')} 技能` : undefined;
 }
 
+export function buildToolResultContent({
+  response,
+  content,
+  useVision
+}: {
+  response: string;
+  content?: AgentToolResultContent[];
+  useVision: boolean;
+}): AgentToolResultContent[] {
+  const images = useVision
+    ? (content ?? []).filter(
+        (item): item is Extract<AgentToolResultContent, { type: 'image' }> => item.type === 'image'
+      )
+    : [];
+
+  return [{ type: 'text', text: response }, ...images];
+}
+
+export function formatToolResultForDisplay(content: AgentToolResultContent[]): string {
+  const text = content
+    .filter(
+      (item): item is Extract<AgentToolResultContent, { type: 'text' }> => item.type === 'text'
+    )
+    .map((item) => item.text)
+    .join('\n');
+  const imageCount = content.filter((item) => item.type === 'image').length;
+
+  if (imageCount === 0) return text;
+  return [text, imageCount === 1 ? '[Image]' : `[Image x${imageCount}]`].filter(Boolean).join('\n');
+}
+
 export async function buildAgentTools({
   completionTools,
   ctx,
   filesMap,
+  allFilesMap,
+  useVision = false,
   getSubApp,
   getSubAppInfo,
   capabilityToolCallHandler,
@@ -106,6 +140,8 @@ export async function buildAgentTools({
   completionTools: ChatCompletionTool[];
   ctx: ToolDispatchContext;
   filesMap: Record<string, string>;
+  allFilesMap: Record<string, { url: string; name: string; type: string }>;
+  useVision?: boolean;
   getSubApp: (id: string) => SubAppRuntimeType | undefined;
   getSubAppInfo: GetSubAppInfoFnType;
   capabilityToolCallHandler?: CapabilityToolCallHandlerType;
@@ -149,21 +185,34 @@ export async function buildAgentTools({
       callId: string,
       args: Record<string, any>,
       _signal?: AbortSignal
-    ): Promise<{ content: { type: 'text'; text: string }[]; details: Record<string, unknown> }> => {
+    ): Promise<{ content: AgentToolResultContent[]; details: Record<string, unknown> }> => {
       const argStr = JSON.stringify(args);
 
       try {
-        const { response, usages = [] } = await (async (): Promise<{
+        const {
+          response,
+          usages = [],
+          content
+        } = await (async (): Promise<{
           response: string;
           usages?: any[];
+          content?: AgentToolResultContent[];
         }> => {
           if (toolId === SubAppIds.fileRead) {
             const toolParams = ReadFileToolSchema.safeParse(args);
             if (!toolParams.success) return { response: toolParams.error.message };
-            const files = toolParams.data.file_indexes.map((index) => ({
-              index,
-              url: filesMap[index]
-            }));
+
+            const { files, errors } = resolveFileReadInputs({
+              fileIndexes: toolParams.data.file_indexes,
+              filesMap,
+              allFilesMap,
+              canViewImages: useVision
+            });
+            const errorText = errors.join('\n');
+            if (files.length === 0) {
+              return { response: errorText || 'No readable document files.' };
+            }
+
             const result = await dispatchFileRead({
               files,
               teamId: runningUserInfo.teamId,
@@ -173,7 +222,10 @@ export async function buildAgentTools({
               userKey: externalProvider.openaiAccount as OpenaiAccountType | undefined
             });
             if (result.nodeResponse) nodeResponses.push(result.nodeResponse);
-            return { response: result.response, usages: result.usages };
+            return {
+              response: [errorText, result.response].filter(Boolean).join('\n'),
+              usages: result.usages
+            };
           }
 
           if (toolId === SubAppIds.datasetSearch) {
@@ -232,7 +284,11 @@ export async function buildAgentTools({
             if (capResult.assistantResponses?.length) {
               assistantResponses.push(...capResult.assistantResponses);
             }
-            return { response: capResult.response, usages: capResult.usages };
+            return {
+              response: capResult.response,
+              usages: capResult.usages,
+              ...(capResult.content && { content: capResult.content })
+            };
           }
 
           // Sandbox shell
@@ -378,7 +434,10 @@ export async function buildAgentTools({
           data: { tool: { response } }
         });
 
-        return { content: [{ type: 'text' as const, text: response }], details: {} };
+        return {
+          content: buildToolResultContent({ response, content, useVision }),
+          details: {}
+        };
       } catch (error) {
         const errText = `Tool error: ${getErrText(error)}`;
         return { content: [{ type: 'text' as const, text: errText }], details: {} };
@@ -430,7 +489,7 @@ export async function buildAgentTools({
       const toolItem = assistantResponses.find((item) => item.tool?.id === callId);
       if (toolItem?.tool) {
         toolItem.tool.response = Array.isArray(result?.content)
-          ? result.content.map((c) => c.text).join('\n')
+          ? formatToolResultForDisplay(result.content)
           : (result as any)?.response ?? String(result);
       }
       return result;

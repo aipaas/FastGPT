@@ -1,9 +1,11 @@
 import path from 'path';
 import type { AgentCapability } from './type';
+import type { AgentToolResultContent } from '../type';
 import {
   allSandboxTools,
   SandboxToolIds,
   SandboxReadFileSchema,
+  SandboxReadImageSchema,
   SandboxWriteFileSchema,
   SandboxEditFileSchema,
   SandboxExecuteSchema,
@@ -20,6 +22,7 @@ import { buildSkillsContextPrompt } from '../sub/sandbox/prompt';
 import { parseJsonArgs } from '../../../../../ai/utils';
 import {
   dispatchSandboxReadFile,
+  dispatchSandboxReadImage,
   dispatchSandboxWriteFile,
   dispatchSandboxEditFile,
   dispatchSandboxExecute,
@@ -45,6 +48,7 @@ import { parseSkillMarkdown } from '../../../../../agentSkills/utils';
 type SandboxToolResult = {
   response: string;
   usages: any[];
+  content?: AgentToolResultContent[];
   assistantResponses?: AIChatItemValueItemType[];
   /** Skill names detected when reading SKILL.md files */
   skillNames?: string[];
@@ -65,6 +69,8 @@ type SandboxSkillsCapabilityParams = {
   appId?: string;
   userId?: string;
   chatId?: string;
+  // Whether the model can consume image tool results (node aiChatVision && model.vision).
+  canViewImages?: boolean;
 };
 
 /** Fetch skill metadata from MongoDB and compute sandbox paths from the ZIP for prompt construction. */
@@ -235,14 +241,18 @@ export async function createSandboxSkillsCapability(
     exposeGetFileUrl,
     appId,
     userId,
-    chatId
+    chatId,
+    canViewImages = false
   } = params;
   // Only chat-mode can serve sandbox_get_file_url because the file
   // upload S3 key requires appId/userId/chatId.
   const canExposeGetFileUrl = !!exposeGetFileUrl && !!appId && !!userId && !!chatId;
+  const availableSandboxTools = canViewImages
+    ? allSandboxTools
+    : allSandboxTools.filter((tool) => tool.function.name !== SandboxToolIds.readImage);
   const sessionCompletionTools = canExposeGetFileUrl
-    ? [...allSandboxTools, SANDBOX_GET_FILE_URL_TOOL]
-    : allSandboxTools;
+    ? [...availableSandboxTools, SANDBOX_GET_FILE_URL_TOOL]
+    : availableSandboxTools;
   const defaults = getSandboxDefaults();
   const logger = getLogger(LogCategories.MODULE.AI.AGENT);
 
@@ -253,8 +263,8 @@ export async function createSandboxSkillsCapability(
       : [];
 
   const systemPrompt = canExposeGetFileUrl
-    ? `${buildSkillsContextPrompt(skillsMeta, defaults.workDirectory)}\n\n${buildGetFileUrlPromptSection()}`
-    : buildSkillsContextPrompt(skillsMeta, defaults.workDirectory);
+    ? `${buildSkillsContextPrompt(skillsMeta, defaults.workDirectory, canViewImages)}\n\n${buildGetFileUrlPromptSection()}`
+    : buildSkillsContextPrompt(skillsMeta, defaults.workDirectory, canViewImages);
 
   // Build a path→name map so callers can pre-resolve tool display names
   // before SSE emission when sandbox_read_file reads SKILL.md files.
@@ -380,7 +390,8 @@ export async function createSandboxSkillsCapability(
           allFilesMap,
           workflowStreamResponse,
           showSkillReferences,
-          toolCallId
+          toolCallId,
+          canViewImages
         );
       });
     },
@@ -404,14 +415,17 @@ async function buildSessionHandler(
   allFilesMap: Record<string, { url: string; name: string; type: string }>,
   workflowStreamResponse?: WorkflowResponseType,
   showSkillReferences = false,
-  toolCallId = ''
+  toolCallId = '',
+  canViewImages = false
 ): Promise<SandboxToolResult> {
   const handlers: Record<string, () => Promise<SandboxToolResult>> = {
     [SandboxToolIds.readFile]: async () => {
       const parsed = SandboxReadFileSchema.safeParse(parseJsonArgs(args));
       if (!parsed.success) return { response: parsed.error.message, usages: [] };
 
-      const readResult = await dispatchSandboxReadFile(sandboxContext, parsed.data);
+      const readResult = await dispatchSandboxReadFile(sandboxContext, parsed.data, {
+        canViewImages
+      });
       const fileContentMap: Record<string, string> = {};
       if (readResult.files) {
         for (const file of readResult.files) {
@@ -431,9 +445,18 @@ async function buildSessionHandler(
       return {
         response: readResult.response,
         usages: readResult.usages,
+        ...(readResult.content && { content: readResult.content }),
         ...(assistantResponses.length > 0 && { assistantResponses }),
         ...(skillNames.length > 0 && { skillNames })
       };
+    },
+    [SandboxToolIds.readImage]: async () => {
+      const parsed = SandboxReadImageSchema.safeParse(parseJsonArgs(args));
+      if (!parsed.success) return { response: parsed.error.message, usages: [] };
+
+      return dispatchSandboxReadImage(sandboxContext, parsed.data, {
+        useVision: canViewImages
+      });
     },
     [SandboxToolIds.writeFile]: async () => {
       const parsed = SandboxWriteFileSchema.safeParse(parseJsonArgs(args));
@@ -458,7 +481,9 @@ async function buildSessionHandler(
     [SandboxToolIds.fetchUserFile]: async () => {
       const parsed = SandboxFetchUserFileSchema.safeParse(parseJsonArgs(args));
       if (!parsed.success) return { response: parsed.error.message, usages: [] };
-      return dispatchSandboxFetchUserFile(sandboxContext, parsed.data, allFilesMap);
+      return dispatchSandboxFetchUserFile(sandboxContext, parsed.data, allFilesMap, {
+        useVision: canViewImages
+      });
     }
   };
 

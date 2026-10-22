@@ -166,7 +166,8 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
       requestOrigin,
       maxFiles: chatConfig?.fileSelectConfig?.maxFiles || 20,
       histories: chatHistories,
-      useSkill: skillIds.length > 0
+      useSkill: skillIds.length > 0,
+      canViewImages: false
     });
 
     // 交互模式进来的话，这个值才是交互输入的值
@@ -273,7 +274,8 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
         workflowStreamResponse,
         showSkillReferences: showSkillReferences === true,
         allFilesMap,
-        chatId
+        chatId,
+        canViewImages: false
       });
       capabilities.push(sandboxCap);
     }
@@ -528,6 +530,7 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
               steps: agentPlan.steps, // 传入所有步骤，而不仅仅是未执行的步骤
               step,
               filesMap,
+              allFilesMap,
               capabilityToolCallHandler,
               skillPathMap
             });
@@ -656,6 +659,7 @@ export const dispatchRunAgent = async (props: DispatchAgentModuleProps): Promise
           getSubApp,
           completionTools: agentCompletionTools,
           filesMap,
+          allFilesMap,
           capabilityToolCallHandler,
           skillPathMap
         });

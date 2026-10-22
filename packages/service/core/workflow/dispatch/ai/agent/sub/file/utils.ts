@@ -36,13 +36,15 @@ export const formatFileInput = ({
   requestOrigin,
   maxFiles,
   histories,
-  useSkill
+  useSkill,
+  canViewImages = false
 }: {
   fileUrls?: string[];
   requestOrigin?: string;
   maxFiles: number;
   histories: ChatItemMiniType[];
   useSkill: boolean;
+  canViewImages?: boolean;
 }): {
   filesMap: Record<string, string>;
   allFilesMap: Record<string, { url: string; name: string; type: string }>;
@@ -142,7 +144,7 @@ export const formatFileInput = ({
   // 只为新上传的文件（在 queryParseResult 中但不在历史中的）生成 prompt. skill 模式，都注入提示词
   const newFiles = queryParseResult.filter(
     (queryFile) =>
-      (queryFile.type === ChatFileTypeEnum.file || useSkill) &&
+      (queryFile.type === ChatFileTypeEnum.file || useSkill || canViewImages) &&
       !historyParseResult.some((histFile) => histFile.name === queryFile.name)
   );
   const promptList = newFiles.map((item) => {
@@ -165,9 +167,14 @@ ${promptList.map((item) => `- 文件${item.index}: ${item.name}(${item.type})`).
 - 在步骤的 description 中可以使用 @文件解析工具 来处理这些文件
 
 ${
-  useSkill
+  useSkill || canViewImages
     ? `**文件访问说明**：
 - 读取文本内容 → 使用 file_read 工具（仅支持 document 类型）
+${
+  canViewImages
+    ? '- 查看图片 → 先用 sandbox_fetch_user_file 写入沙箱，再使用 sandbox_read_image 查看（支持 jpg/jpeg/png/gif/bmp/webp/svg）'
+    : '- 图片不能作为文本读取'
+}
 - 将文件写入沙箱供技能处理 → 使用 sandbox_fetch_user_file 工具（支持所有类型）`
     : ''
 }
@@ -179,6 +186,51 @@ ${
     allFilesMap,
     prompt
   };
+};
+
+export const resolveFileReadInputs = ({
+  fileIndexes,
+  filesMap,
+  allFilesMap,
+  canViewImages
+}: {
+  fileIndexes: string[];
+  filesMap: Record<string, string>;
+  allFilesMap: Record<string, { url: string; name: string; type: string }>;
+  canViewImages: boolean;
+}): {
+  files: Array<{ index: string; url: string }>;
+  errors: string[];
+} => {
+  const files: Array<{ index: string; url: string }> = [];
+  const errors: string[] = [];
+  const seen = new Set<string>();
+
+  for (const rawIndex of fileIndexes) {
+    const index = String(rawIndex);
+    if (seen.has(index)) continue;
+    seen.add(index);
+
+    const url = filesMap[index];
+    if (url) {
+      files.push({ index, url });
+      continue;
+    }
+
+    const file = allFilesMap[index];
+    if (file?.type === ChatFileTypeEnum.image) {
+      errors.push(
+        canViewImages
+          ? `File ${index} (${file.name}) is an image, not a document. If it is not in the sandbox yet, call sandbox_fetch_user_file first, then sandbox_read_image.`
+          : `File ${index} (${file.name}) is an image and cannot be read as text by this model.`
+      );
+      continue;
+    }
+
+    errors.push(`File ${index} was not found in available_files or is not a readable document.`);
+  }
+
+  return { files, errors };
 };
 
 export const addFilePrompt2Input = ({
