@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import {
-  accessKbMcp, createKbRepo, deleteKbRepo, getKbMcp, listKbCatalog, listKbStatus, stopKbMcp,
-  type KbCatalogItem, type KbMcpConnection, type KbStatusRow,
+  accessKbMcp, cancelKbRun, createKbRepoBatch, deleteKbRepo, getKbMcp, getKbRun, listKbCatalog, listKbStatus, stopKbMcp,
+  updateKbRepo, runKbRepo, listEmbeddingModels,
+  type EmbeddingModelOption, type KbCatalogItem, type KbCreateParams, type KbMcpConnection, type KbStatusRow,
 } from '../api/knowledge_base'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -27,8 +28,36 @@ const error = ref('')
 const showCreateDialog = ref(false)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
-// 创建同步任务表单：选目录仓 → 带出 remote + 默认分支
-const form = reactive({ repoName: '', remote: '', branch: 'main', includePro: true, embeddingsEnabled: true })
+// 表单：创建=多选仓库批量草稿（可同库不同别名）；编辑=单条
+const editingId = ref<number | null>(null)
+const isEdit = computed(() => editingId.value !== null)
+const embeddingModels = ref<EmbeddingModelOption[]>([])
+
+// 草稿行（每行=一个待建任务，别名/地址/分支均可编辑）
+interface KbDraftItem { name: string; remote: string; branch: string }
+const items = ref<KbDraftItem[]>([])
+
+// 共享设置（批量时对本批所有仓生效）
+const form = reactive({
+  scheduleEnabled: true,
+  scheduleMode: 'daily' as 'daily' | 'interval',
+  cronHour: 3, cronMinute: 0,
+  intervalValue: 60, intervalUnit: 'minutes' as 'minutes' | 'hours' | 'days',
+  embeddingsEnabled: true, embeddingModelId: 'none',
+  includePro: true,
+  crossRepo: true, groupName: '',
+})
+
+function genGroupName() {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `kb-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}`
+}
+
+function toIntervalMinutes() {
+  const v = Math.max(1, Number(form.intervalValue) || 0)
+  return form.intervalUnit === 'hours' ? v * 60 : form.intervalUnit === 'days' ? v * 1440 : v
+}
 
 // MCP 接入对话框
 const showMcpDialog = ref(false)
@@ -37,10 +66,57 @@ const mcpInfo = ref<KbMcpConnection | null>(null)
 const mcpBusy = ref(false)
 
 const RUNNING_STATUSES = new Set(['running', 'pending'])
-const hasRunning = computed(() => rows.value.some((r) => RUNNING_STATUSES.has(r.last_status)))
+const hasRunning = computed(() => rows.value.some((r) => isActive(r)))
 
 function statusLabel(status: string) {
-  return ({ success: '完成', partial: '完成', running: '增量同步中', pending: '排队中', failed: '失败', never: '未同步' } as Record<string, string>)[status] || status
+  return ({ success: '成功', partial: '部分成功', running: '同步中', pending: '排队中', failed: '失败', never: '未同步' } as Record<string, string>)[status] || status
+}
+
+// record.phase 的细分进展（与后端 kb_pipeline 的 set_phase 阶段名 一一同步）
+const PHASE_LABELS: Record<string, string> = {
+  queued: '排队中',
+  git_sync: '同步仓库中',
+  cloning: '克隆仓库中',
+  cloned: '克隆成功',
+  fetching: '更新仓库中',
+  fetched: '仓库已更新',
+  submodule_check: '检查子模块',
+  staleness: '比对索引差异',
+  embedding_check: '检查 embedding 连通性',
+  analyze: '正在索引',
+  publish: '上传索引产物',
+  cleanup: '清理本地缓存',
+}
+
+/** 是否在跑的唯一判据。
+ *  last_run_id 只由后端给 pending/running 的 run，比 last_status 更可靠（last_status
+ *  可能因旧数据/崩溃实例而停留在上一代终态）；两者任一命中就当活动任务。*/
+function isActive(row: KbStatusRow): boolean {
+  return row.last_run_id > 0 || RUNNING_STATUSES.has(row.last_status)
+}
+
+/** running 时按 phase（analyze 再看 mode）给出具体文案；phase 缺失则回落“同步中” */
+function progressLabel(row: KbStatusRow): string {
+  const p = row.last_phase || ''
+  if (p === 'analyze') return row.last_mode === 'full' ? '正在索引（全量重建）' : '正在索引（增量）'
+  return PHASE_LABELS[p] || '同步中'
+}
+
+/** 单行状态文案：活动任务走细分阶段，终态走原状态词 */
+function rowStatusLabel(row: KbStatusRow): string {
+  if (isActive(row)) return progressLabel(row)
+  return statusLabel(row.last_status)
+}
+
+/** 进度的可读来源（悬停看原始 phase/mode，卡在哪个阶段一眼可辨） */
+function rowStatusTitle(row: KbStatusRow): string {
+  if (!isActive(row)) return ''
+  return `阶段：${row.last_phase || '-'}　模式：${row.last_mode || '-'}`
+}
+
+/** 徽章颜色与文案共用同一判据，避免“文案是同步中、颜色是成功绿” */
+function rowStatusVariant(row: KbStatusRow) {
+  return statusVariant(isActive(row) ? 'running' : row.last_status)
 }
 function statusVariant(status: string) {
   if (status === 'success' || status === 'partial') return 'secondary'
@@ -51,44 +127,271 @@ function statusVariant(status: string) {
 function formatDate(value: string) { return value ? value.replace('T', ' ') : '-' }
 function shortCommit(commit: string) { return commit ? commit.slice(0, 9) : '-' }
 function syncTime(row: KbStatusRow) { return row.last_run_time || row.indexed_at || '' }
+function hostSourceLabel(source?: string) {
+  return ({ config: '服务端配置地址', auto: '运行时自动探测的本机网卡 IP', request: '请求 Host', fallback: '本地回环（未探测到对外 IP）' } as Record<string, string>)[source || ''] || '自动'
+}
+function scheduleLabel(row: KbStatusRow) {
+  if (!row.enabled) return '仅手动'
+  if (row.schedule_mode === 'interval') {
+    const m = row.interval_minutes || 0
+    if (m % 1440 === 0) return `每 ${m / 1440} 天`
+    if (m % 60 === 0) return `每 ${m / 60} 小时`
+    return `每 ${m} 分钟`
+  }
+  return `每天 ${String(row.cron_hour ?? 0).padStart(2, '0')}:${String(row.cron_minute ?? 0).padStart(2, '0')}`
+}
+
+// 跨库组折叠：同组任务在列表里只占一行，展开后看成员明细（#4）
+interface DisplayRow {
+  kind: 'single' | 'group'
+  key: string
+  repo?: KbStatusRow
+  group?: { name: string; members: KbStatusRow[] }
+}
+const expandedGroups = reactive(new Set<string>())
+
+function aggregateStatus(members: KbStatusRow[]): string {
+  if (members.some((r) => isActive(r))) return 'running'
+  if (members.some((r) => r.last_status === 'failed')) return 'failed'
+  if (members.some((r) => r.last_status === 'success' || r.last_status === 'partial')) return 'success'
+  if (members.every((r) => r.last_status === 'never')) return 'never'
+  return 'partial'
+}
+
+const displayRows = computed<DisplayRow[]>(() => {
+  const out: DisplayRow[] = []
+  const byGroup = new Map<string, KbStatusRow[]>()
+  for (const r of rows.value) {
+    if (r.cross_repo && r.group_name) {
+      const arr = byGroup.get(r.group_name) || []
+      arr.push(r); byGroup.set(r.group_name, arr)
+    } else {
+      out.push({ kind: 'single', key: `r-${r.id}`, repo: r })
+    }
+  }
+  for (const [name, members] of byGroup) {
+    const sorted = members.slice().sort((a, b) => a.id - b.id)
+    out.push({ kind: 'group', key: `g-${name}`, group: { name, members: sorted } })
+  }
+  return out
+})
+
+function groupStatus(g: { members: KbStatusRow[] }) {
+  const agg = aggregateStatus(g.members)
+  if (agg === 'running') {
+    // 组行跟进“正在跑的那个成员”的细分阶段，而不是笼统的同步中
+    const busy = g.members.find((r) => isActive(r))
+    return busy ? rowStatusLabel(busy) : '同步中'
+  }
+  return statusLabel(agg)
+}
+function groupStatusVariant(g: { members: KbStatusRow[] }) { return statusVariant(aggregateStatus(g.members)) }
+function groupNodes(g: { members: KbStatusRow[] }) { return g.members.reduce((s, r) => s + (r.index_nodes || 0), 0) }
+function groupEmbeddings(g: { members: KbStatusRow[] }) { return g.members.reduce((s, r) => s + (r.index_embeddings || 0), 0) }
+function groupTime(g: { members: KbStatusRow[] }) {
+  const ts = g.members.map(syncTime).filter((t) => !!t)
+  return ts.length ? ts.sort().slice(-1)[0] : ''
+}
+function groupRunning(g: { members: KbStatusRow[] }) { return g.members.some((r) => isActive(r)) }
+
+// 节点数与向量数来自索引 meta 的两个独立计数器，刷新时机不同：图结构在 analyze
+// 提交时刷新，向量在其后逐条生成时刷新。上次运行未正常结束时，两个数可能属于
+// 不同一代索引（典型：旧代的节点数 + 新代跑了一半的向量数），故需标注不可比。
+const COMMITTED_STATUSES = new Set(['success', 'partial'])
+function isIndexCommitted(r: KbStatusRow) { return COMMITTED_STATUSES.has(r.last_status) }
+function groupIndexCommitted(g: { members: KbStatusRow[] }) { return g.members.every((r) => isIndexCommitted(r)) }
+const NODES_HINT = '节点数：图谱里的符号实体（文件/类/函数等），供影响分析、调用链、重命名查询'
+const EMBED_HINT = '向量数：语义嵌入条目数，供概念/语义检索；与节点数单位不同，通常略少于节点数'
+const UNCOMMITTED_HINT = '向量是在图提交后逐条生成的，未正常结束时只会是半路进度，故不展示；节点数仍为上次已提交的值'
+// analyze 被打断（热重载/取消/掉电）时 gitnexus 会在 meta 里留下 in-progress 标记：
+// 旧行已删、新行未写，图是半份。此时节点数看起来正常，但影响分析会把“查不到”当成
+// “没人用”，必须跟用户点明并给出重跑入口。
+const INCOMPLETE_HINT = '上次索引未跑完就被中断，图谱只写了一半（旧行已删、新行未写）。影响分析/调用链可能把“没查到”当成“没人用”，请点“重建索引”跑一次全量。'
+function groupIncomplete(g: { members: KbStatusRow[] }) { return g.members.some((r) => r.index_incomplete) }
+// 同一个仓在同一个跨库组里建了两个任务（常见于两个分支）时，gitnexus 只认一个登记名：
+// sync 不会报错，但把另一个成员记成 missingRepos，跨库链接静默为 0 → 必须显式报出来。
+const GROUP_MISSING_HINT = '跨库组里有成员按登记名解析不到（常见于同一个仓在同一个组里建了两个任务）：跨库链接会静默为 0，看起来却像已完成。请只保留一个任务，或按分支分到不同组。'
+function missingNamesOf(members: KbStatusRow[]) {
+  return [...new Set(members.flatMap((m) => m.group_missing || []))].join('、')
+}
+const INDEX_SCALE_HINT = `${NODES_HINT}；${EMBED_HINT}。最近一次运行未正常结束时，向量数不展示。`
+
+function toggleGroup(key: string) {
+  if (expandedGroups.has(key)) expandedGroups.delete(key)
+  else expandedGroups.add(key)
+}
+
+async function manualRunGroup(g: { name: string; members: KbStatusRow[] }) {
+  const idle = g.members.filter((r) => !isActive(r))
+  if (!idle.length) return
+  try {
+    for (const r of idle) await runKbRepo(r.id, 'auto')
+    notifySuccess(`已触发跨库组“${g.name}”${idle.length} 个仓库同步`)
+    await loadRows(); startPolling()
+  } catch (e: any) { notifyError(e?.response?.data?.detail || '触发同步失败') }
+}
 
 async function loadRows() {
   loading.value = true
   try { rows.value = await listKbStatus() } catch (e: any) { error.value = e?.response?.data?.detail || '加载同步任务失败' } finally { loading.value = false }
 }
 
+async function loadEmbeddingModels() {
+  if (embeddingModels.value.length) return
+  try { embeddingModels.value = await listEmbeddingModels() } catch { embeddingModels.value = [] }
+}
+
+function resetForm() {
+  items.value = []
+  form.scheduleEnabled = true
+  form.scheduleMode = 'daily'; form.cronHour = 3; form.cronMinute = 0
+  form.intervalValue = 60; form.intervalUnit = 'minutes'
+  form.embeddingsEnabled = true; form.embeddingModelId = 'none'; form.includePro = true
+  form.crossRepo = true; form.groupName = genGroupName()
+}
+
 async function openCreateDialog() {
-  form.repoName = ''; form.remote = ''; form.branch = 'main'; form.includePro = true; form.embeddingsEnabled = true
+  editingId.value = null
+  resetForm()
   error.value = ''
   if (!catalog.value.length) { try { catalog.value = await listKbCatalog() } catch { catalog.value = [] } }
+  await loadEmbeddingModels()
   showCreateDialog.value = true
 }
 
-function pickRepo(name: string) {
-  form.repoName = name
-  const item = catalog.value.find((c) => c.name === name)
-  if (item) { form.remote = item.remote; form.branch = item.default_branch || 'main' }
+function splitInterval(minutes: number): { value: number; unit: 'minutes' | 'hours' | 'days' } {
+  const m = Math.max(1, minutes || 60)
+  if (m % 1440 === 0) return { value: m / 1440, unit: 'days' }
+  if (m % 60 === 0) return { value: m / 60, unit: 'hours' }
+  return { value: m, unit: 'minutes' }
 }
 
-async function submitCreate() {
-  if (submitting.value || !form.repoName || !form.remote) return
+async function openEditDialog(row: KbStatusRow) {
+  editingId.value = row.id
+  error.value = ''
+  items.value = [{ name: row.name, remote: row.repo_url, branch: row.branch }]
+  form.scheduleEnabled = row.enabled
+  form.scheduleMode = (row.schedule_mode === 'interval' ? 'interval' : 'daily')
+  const iv = splitInterval(row.interval_minutes || 0)
+  form.intervalValue = iv.value; form.intervalUnit = iv.unit
+  form.cronHour = row.cron_hour ?? 3; form.cronMinute = row.cron_minute ?? 0
+  form.embeddingsEnabled = row.embeddings_enabled
+  form.embeddingModelId = row.embedding_model_id ? String(row.embedding_model_id) : 'none'
+  form.includePro = row.include_pro
+  form.crossRepo = row.cross_repo && !!row.group_name
+  form.groupName = row.group_name || ''
+  await loadEmbeddingModels()
+  showCreateDialog.value = true
+}
+
+function isCatalogChecked(item: KbCatalogItem) { return items.value.some((d) => d.remote === item.remote) }
+
+function toggleCatalog(item: KbCatalogItem, checked: boolean) {
+  if (checked) {
+    if (!isCatalogChecked(item)) items.value.push({ name: item.name, remote: item.remote, branch: item.default_branch || 'main' })
+  } else {
+    items.value = items.value.filter((d) => d.remote !== item.remote)
+  }
+}
+
+function addBlankDraft() { items.value.push({ name: '', remote: '', branch: 'main' }) }
+
+function removeDraft(index: number) { items.value.splice(index, 1) }
+
+function buildPayload(d: KbDraftItem): KbCreateParams {
+  return {
+    name: d.name.trim(), repo_url: d.remote.trim(), branch: d.branch.trim() || 'main',
+    enabled: form.scheduleEnabled,
+    schedule_mode: form.scheduleMode,
+    interval_minutes: form.scheduleMode === 'interval' ? toIntervalMinutes() : 0,
+    cron_hour: Number(form.cronHour), cron_minute: Number(form.cronMinute),
+    include_pro: form.includePro, embeddings_enabled: form.embeddingsEnabled,
+    embedding_model_id: (!form.embeddingModelId || form.embeddingModelId === 'none') ? null : Number(form.embeddingModelId),
+    group_name: form.crossRepo ? form.groupName.trim() : '',
+    cross_repo: form.crossRepo,
+  }
+}
+
+async function submitForm() {
+  if (submitting.value) return
+  error.value = ''
+  const valid = items.value.filter((d) => d.name.trim() && d.remote.trim())
+  if (!valid.length) { error.value = '请至少选择一个仓库（或手填别名与地址）'; return }
+  if (form.crossRepo && !form.groupName.trim()) { error.value = '跨库模式需填写组名'; return }
+  if (isEdit.value && editingId.value != null) {
+    submitting.value = true
+    try {
+      await updateKbRepo(editingId.value, buildPayload(items.value[0]))
+      showCreateDialog.value = false
+      notifySuccess('同步任务已更新')
+      await loadRows()
+    } catch (e: any) {
+      const detail = e?.response?.data?.detail || '更新同步任务失败'
+      error.value = detail; notifyError(detail)
+    } finally { submitting.value = false }
+    return
+  }
   submitting.value = true
   try {
-    await createKbRepo({ name: form.repoName, repo_url: form.remote, branch: form.branch.trim() || 'main', include_pro: form.includePro, embeddings_enabled: form.embeddingsEnabled }, true)
-    showCreateDialog.value = false
-    notifySuccess('同步任务已创建，开始首次索引')
+    const r = await createKbRepoBatch(valid.map(buildPayload), true)
+    // 逐条失败原因必须递到脸上：同组同仓/同名检出这类校验失败只剩“失败 N”的话，用户无从改起
+    const failNote = r.failed.length
+      ? `，失败 ${r.failed.length}：${r.failed.map((f) => `${f.name}——${f.error}`).join('；').slice(0, 200)}`
+      : ''
+    if (r.created.length) {
+      notifySuccess(`已创建 ${r.created.length} 个同步任务${r.skipped.length ? `，跳过重名 ${r.skipped.length}` : ''}${failNote}，开始索引`)
+      showCreateDialog.value = false
+      startPolling()
+    } else {
+      error.value = r.failed[0]?.error || (r.skipped.length ? '所选仓库别名已存在' : '未创建任何任务')
+      notifyError(error.value)
+    }
     await loadRows()
-    startPolling()
   } catch (e: any) {
     const detail = e?.response?.data?.detail || '创建同步任务失败'
     error.value = detail; notifyError(detail)
   } finally { submitting.value = false }
 }
 
+async function manualRun(row: KbStatusRow, mode: 'auto' | 'full' = 'auto') {
+  if (isActive(row)) return
+  try {
+    await runKbRepo(row.id, mode)
+    notifySuccess(mode === 'full' ? `已触发“${row.name}”全量重建索引` : `已触发“${row.name}”同步`)
+    await loadRows(); startPolling()
+  } catch (e: any) { notifyError(e?.response?.data?.detail || '触发同步失败') }
+}
+
 async function removeTask(row: KbStatusRow) {
-  if (!window.confirm(`确定删除同步任务“${row.name}”吗？将停止其 MCP 网关并清理运行记录。`)) return
-  try { await deleteKbRepo(row.id); rows.value = rows.value.filter((r) => r.id !== row.id); notifySuccess('同步任务已删除') }
-  catch (e: any) { notifyError(e?.response?.data?.detail || '删除失败') }
+  // 运行中也能删：先取消（僵尸 run 由后端兜底终结），等落终态再删
+  const active = isActive(row) && row.last_run_id > 0
+  const tip = active
+    ? `“${row.name}”正在同步中。删除将先取消当前任务，再清理 MCP 网关、运行记录与平台托管的本地检出。确定继续吗？`
+    : `确定删除同步任务“${row.name}”吗？将停止其 MCP 网关、清理运行记录与平台托管的本地检出（指向外部目录的检出不删）。`
+  if (!window.confirm(tip)) return
+  try {
+    if (active) {
+      await cancelKbRun(row.last_run_id)
+      // 真取消是异步的（子进程退出才落终态）；僵尸兜底是同步的。最长等 30s
+      for (let i = 0; i < 30; i += 1) {
+        const r = await getKbRun(row.last_run_id)
+        if (!RUNNING_STATUSES.has(r.status)) break
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+      }
+    }
+    const res = await deleteKbRepo(row.id)
+    rows.value = rows.value.filter((r) => r.id !== row.id)
+    // 检出清理结果要可见：托管目录删干净 / 外部目录保留 / 残留需用户知晓
+    const purge = res?.checkout_purge || ''
+    if (purge === 'partial_kept' || purge === 'error') {
+      notifyError('同步任务已删除，但本地检出未能完全清理（文件被占用），可手动删除该目录')
+    } else if (purge === 'external_kept') {
+      notifySuccess('同步任务已删除（外部检出保留）')
+    } else {
+      notifySuccess('同步任务已删除')
+    }
+  } catch (e: any) { notifyError(e?.response?.data?.detail || '删除失败') }
+  finally { await loadRows() }
 }
 
 async function openMcpDialog(row: KbStatusRow) {
@@ -131,8 +434,8 @@ function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = 
 
 // 表格空白填充：与资源列表卡片等高，仅真实数据超高才内部滚动
 // 必须先于下面的 watch(immediate) 声明，否则 attachRowFillers 触发 TDZ 引用错误
-const pg = useLocalPaging(rows)
-const pagedRows = computed(() => pg.pageSlice(rows.value))
+const pg = useLocalPaging(displayRows)
+const pagedRows = computed(() => pg.pageSlice(displayRows.value))
 const tableViewport = ref<HTMLElement | null>(null)
 const { fillers, rowHeight, attach: attachRowFillers } = useTableFillers(
   tableViewport,
@@ -149,10 +452,6 @@ onUnmounted(stopPolling)
 <template>
   <div v-if="show" class="kb-page flex min-h-0 flex-1 flex-col min-w-0 overflow-x-hidden">
     <div class="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
-      <div>
-        <div class="flex items-center gap-2"><h3 class="text-base font-semibold">代码知识库索引</h3><Badge variant="outline">多仓 GitNexus 图谱 + 语义嵌入</Badge></div>
-        <p class="mt-1 text-xs text-muted-foreground">从内置仓库目录创建同步任务，平台自动增量同步并重建图谱与语义索引，可按仓接入 MCP。</p>
-      </div>
       <div class="flex gap-2"><Button size="sm" @click="openCreateDialog">创建同步任务</Button><Button variant="outline" size="sm" @click="loadRows">刷新</Button></div>
     </div>
 
@@ -165,30 +464,92 @@ onUnmounted(stopPolling)
             <TableRow class="bg-muted hover:bg-muted">
               <TableHead class="w-[120px] text-center font-semibold">状态</TableHead>
               <TableHead class="w-[240px] text-center font-semibold">同步仓库及分支</TableHead>
-              <TableHead class="w-[150px] text-center font-semibold">当前索引数</TableHead>
+              <TableHead class="w-[150px] text-center font-semibold" :title="INDEX_SCALE_HINT">索引规模</TableHead>
               <TableHead class="w-[190px] text-center font-semibold">最近同步时间</TableHead>
-              <TableHead class="w-[230px] text-center font-semibold">操作</TableHead>
+              <TableHead class="w-[320px] text-center font-semibold">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            <TableRow v-for="row in pagedRows" :key="row.id">
-              <TableCell class="text-center"><Badge :variant="statusVariant(row.last_status) as any">{{ statusLabel(row.last_status) }}</Badge></TableCell>
-              <TableCell class="text-center">
-                <div class="font-medium">{{ row.name }}</div>
-                <div class="text-xs text-muted-foreground">{{ row.branch }} · {{ shortCommit(row.indexed_commit) }}</div>
-              </TableCell>
-              <TableCell class="text-center">
-                <div class="font-medium tabular-nums">{{ row.index_nodes.toLocaleString() }}</div>
-                <div class="text-xs text-muted-foreground">嵌入 {{ row.index_embeddings.toLocaleString() }}</div>
-              </TableCell>
-              <TableCell class="text-center text-xs">{{ syncTime(row) ? formatDate(syncTime(row)) : '-' }}</TableCell>
-              <TableCell class="text-center">
-                <div class="flex justify-center gap-1">
-                  <Button variant="outline" size="xs" @click="openMcpDialog(row)">MCP接入</Button>
-                  <Button variant="destructive" size="xs" @click="removeTask(row)">删除同步任务</Button>
-                </div>
-              </TableCell>
-            </TableRow>
+            <template v-for="row in pagedRows" :key="row.key">
+              <!-- 跨库组：折叠为一行 -->
+              <TableRow v-if="row.kind === 'group' && row.group">
+                <TableCell class="text-center"><Badge :variant="groupStatusVariant(row.group) as any">{{ groupStatus(row.group) }}</Badge></TableCell>
+                <TableCell class="text-center">
+                  <button type="button" class="inline-flex items-center gap-1 font-medium hover:underline" @click="toggleGroup(row.key)">
+                    <span class="text-xs text-muted-foreground">{{ expandedGroups.has(row.key) ? '▾' : '▸' }}</span>
+                    <span>跨库组·{{ row.group.name }}</span>
+                    <Badge variant="outline" class="font-normal">{{ row.group.members.length }} 仓</Badge>
+                  </button>
+                  <div class="mt-0.5 text-xs text-muted-foreground">{{ row.group.members.map((r) => r.name).join('、') }}</div>
+                </TableCell>
+                <TableCell class="text-center">
+                  <div class="font-medium tabular-nums" :title="NODES_HINT">{{ groupNodes(row.group).toLocaleString() }} <span class="text-xs font-normal text-muted-foreground">节点</span></div>
+                  <div v-if="groupIndexCommitted(row.group)" class="text-xs text-muted-foreground" :title="EMBED_HINT">{{ groupEmbeddings(row.group).toLocaleString() }} 向量</div>
+                  <div v-else class="text-xs text-amber-600" :title="UNCOMMITTED_HINT">向量未提交</div>
+                  <div v-if="groupIncomplete(row.group)" class="text-xs text-destructive" :title="INCOMPLETE_HINT">索引不完整</div>
+                  <div v-if="missingNamesOf(row.group.members)" class="text-xs text-destructive" :title="GROUP_MISSING_HINT">跨库成员未解析</div>
+                </TableCell>
+                <TableCell class="text-center text-xs">{{ groupTime(row.group) ? formatDate(groupTime(row.group)) : '-' }}</TableCell>
+                <TableCell class="text-center">
+                  <div class="flex flex-wrap justify-center gap-1">
+                    <Button variant="outline" size="xs" :disabled="groupRunning(row.group)" @click="manualRunGroup(row.group)">同步</Button>
+                    <Button variant="outline" size="xs" @click="openMcpDialog(row.group.members[0])">MCP接入</Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+              <TableRow v-for="m in (row.kind === 'group' && row.group && expandedGroups.has(row.key) ? row.group.members : [])" :key="row.key + '-m-' + m.id" class="bg-muted/30">
+                <TableCell class="text-center"><Badge :variant="rowStatusVariant(m) as any" :title="rowStatusTitle(m)">{{ rowStatusLabel(m) }}</Badge></TableCell>
+                <TableCell class="text-center">
+                  <div class="pl-4 text-sm">└ {{ m.name }}<span v-if="m.stale" class="ml-1 text-xs text-amber-600">过期</span></div>
+                  <div class="text-xs text-muted-foreground">{{ m.branch }} · {{ shortCommit(m.indexed_commit) }} · {{ scheduleLabel(m) }}</div>
+                </TableCell>
+                <TableCell class="text-center">
+                  <div class="font-medium tabular-nums" :title="NODES_HINT">{{ (m.index_nodes || 0).toLocaleString() }} <span class="text-xs font-normal text-muted-foreground">节点</span></div>
+                  <div v-if="isIndexCommitted(m)" class="text-xs text-muted-foreground" :title="EMBED_HINT">{{ (m.index_embeddings || 0).toLocaleString() }} 向量</div>
+                  <div v-else class="text-xs text-amber-600" :title="UNCOMMITTED_HINT">向量未提交</div>
+                  <div v-if="m.index_incomplete" class="text-xs text-destructive" :title="INCOMPLETE_HINT">索引不完整</div>
+                  <div v-if="m.group_missing?.length" class="text-xs text-destructive" :title="GROUP_MISSING_HINT">跨库成员未解析</div>
+                </TableCell>
+                <TableCell class="text-center text-xs">{{ syncTime(m) ? formatDate(syncTime(m)) : '-' }}</TableCell>
+                <TableCell class="text-center">
+                  <div class="flex flex-wrap justify-center gap-1">
+                    <Button variant="outline" size="xs" :disabled="isActive(m)" @click="manualRun(m)">同步</Button>
+                    <Button v-if="m.index_incomplete" variant="outline" size="xs" class="text-destructive border-destructive/40" :disabled="isActive(m)" @click="manualRun(m, 'full')">重建索引</Button>
+                    <Button variant="outline" size="xs" @click="openEditDialog(m)">编辑</Button>
+                    <Button variant="destructive" size="xs" @click="removeTask(m)">删除</Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+              <!-- 单库任务 -->
+              <TableRow v-if="row.kind === 'single' && row.repo">
+                <TableCell class="text-center"><Badge :variant="rowStatusVariant(row.repo) as any" :title="rowStatusTitle(row.repo)">{{ rowStatusLabel(row.repo) }}</Badge></TableCell>
+                <TableCell class="text-center">
+                  <div class="font-medium">{{ row.repo.name }}</div>
+                  <div class="text-xs text-muted-foreground">{{ row.repo.branch }} · {{ shortCommit(row.repo.indexed_commit) }}</div>
+                  <div class="mt-0.5 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                    <Badge variant="outline" class="font-normal">单库</Badge>
+                    <span>{{ scheduleLabel(row.repo) }}</span>
+                  </div>
+                </TableCell>
+                <TableCell class="text-center">
+                  <div class="font-medium tabular-nums" :title="NODES_HINT">{{ row.repo.index_nodes.toLocaleString() }} <span class="text-xs font-normal text-muted-foreground">节点</span></div>
+                  <div v-if="isIndexCommitted(row.repo)" class="text-xs text-muted-foreground" :title="EMBED_HINT">{{ row.repo.index_embeddings.toLocaleString() }} 向量</div>
+                  <div v-else class="text-xs text-amber-600" :title="UNCOMMITTED_HINT">向量未提交</div>
+                  <div v-if="row.repo.index_incomplete" class="text-xs text-destructive" :title="INCOMPLETE_HINT">索引不完整</div>
+                  <div v-if="row.repo.group_missing?.length" class="text-xs text-destructive" :title="GROUP_MISSING_HINT">跨库成员未解析</div>
+                </TableCell>
+                <TableCell class="text-center text-xs">{{ syncTime(row.repo) ? formatDate(syncTime(row.repo)) : '-' }}</TableCell>
+                <TableCell class="text-center">
+                  <div class="flex flex-wrap justify-center gap-1">
+                    <Button variant="outline" size="xs" :disabled="isActive(row.repo)" @click="manualRun(row.repo)">同步</Button>
+                    <Button v-if="row.repo.index_incomplete" variant="outline" size="xs" class="text-destructive border-destructive/40" :disabled="isActive(row.repo)" @click="manualRun(row.repo, 'full')">重建索引</Button>
+                    <Button variant="outline" size="xs" @click="openEditDialog(row.repo)">编辑</Button>
+                    <Button variant="outline" size="xs" @click="openMcpDialog(row.repo)">MCP接入</Button>
+                    <Button variant="destructive" size="xs" @click="removeTask(row.repo)">删除同步任务</Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            </template>
             <TableRow v-for="n in fillers" :key="'kb-filler-' + n" data-fill="1" class="pointer-events-none" :style="{ height: rowHeight + 'px' }" aria-hidden="true"><TableCell v-for="c in 5" :key="c" class="p-0" /></TableRow>
             <TableEmpty v-if="!loading && !pagedRows.length" :colspan="5" class="py-12 text-sm text-muted-foreground">暂无同步任务，点击上方“创建同步任务”从仓库目录添加</TableEmpty>
           </TableBody>
@@ -197,26 +558,105 @@ onUnmounted(stopPolling)
     </div>
     <LocalPaginationBar class="shrink-0" :total="pg.total.value" :page="pg.page.value" :page-size="pg.pageSize.value" @update:page="pg.setPage" @update:page-size="pg.setPageSize" />
 
-    <!-- 创建同步任务 -->
+    <!-- 创建/编辑同步任务 -->
     <Dialog v-model:open="showCreateDialog">
-      <DialogContent class="sm:max-w-[560px]">
-        <DialogHeader><DialogTitle>创建同步任务</DialogTitle><DialogDescription>从内置仓库目录选择仓库并指定分支，创建后立即触发首次索引。</DialogDescription></DialogHeader>
-        <div class="grid gap-4 py-2">
-          <div class="grid gap-1.5">
-            <Label>仓库</Label>
-            <Select :model-value="form.repoName" @update:model-value="(v: any) => pickRepo(String(v))">
-              <SelectTrigger class="w-full"><SelectValue placeholder="选择仓库" /></SelectTrigger>
-              <SelectContent><SelectItem v-for="item in catalog" :key="item.name" :value="item.name">{{ item.name }}</SelectItem></SelectContent>
-            </Select>
-          </div>
-          <div class="grid gap-1.5"><Label for="kb-remote">仓库地址</Label><Input id="kb-remote" v-model="form.remote" placeholder="git@..." /></div>
-          <div class="grid gap-1.5"><Label for="kb-branch">同步分支</Label><Input id="kb-branch" v-model="form.branch" placeholder="main" /></div>
-          <div class="grid gap-2 rounded-lg border p-3">
-            <label class="flex items-center gap-2 text-sm"><Checkbox :model-value="form.embeddingsEnabled" @update:model-value="(v: any) => form.embeddingsEnabled = v === true" />启用语义嵌入（analyze --embeddings，走平台 embedding 服务）</label>
-            <label class="flex items-center gap-2 text-sm"><Checkbox :model-value="form.includePro" @update:model-value="(v: any) => form.includePro = v === true" />同步嵌套 submodule（如 agent-builder 的 FastGPT + pro）</label>
+      <DialogContent class="sm:max-w-[680px]">
+        <DialogHeader><DialogTitle>{{ isEdit ? '编辑同步任务' : '创建同步任务' }}</DialogTitle><DialogDescription>{{ isEdit ? '调整该仓的分支、定时、嵌入模型与跨库参与。' : '从目录多选仓库（支持同一仓库多行不同别名）；选跨库则本批共建一个命名组并互建跨库链接，选单库则各自独立索引。创建后立即触发首次索引。' }}</DialogDescription></DialogHeader>
+        <div class="max-h-[70vh] overflow-y-auto pr-1">
+          <div class="grid gap-4 py-2">
+            <!-- 仓库选择（仅创建）：目录多选 + 手动添加 -->
+            <div v-if="!isEdit" class="grid gap-1.5">
+              <Label>从仓库目录选择（可多选）</Label>
+              <div class="max-h-40 overflow-y-auto rounded-lg border p-2">
+                <label v-for="item in catalog" :key="item.name" class="flex items-center gap-2 py-1 text-sm">
+                  <Checkbox :model-value="isCatalogChecked(item)" @update:model-value="(v: any) => toggleCatalog(item, v === true)" />
+                  <span class="font-medium">{{ item.name }}</span>
+                  <span class="truncate text-xs text-muted-foreground">{{ item.remote }}</span>
+                </label>
+                <div v-if="!catalog.length" class="py-2 text-sm text-muted-foreground">目录为空，可手动添加任意 git 仓库。</div>
+              </div>
+            </div>
+
+            <!-- 已选仓库明细（别名/地址/分支均可编辑） -->
+            <div class="grid gap-2">
+              <div class="flex items-center justify-between">
+                <Label>待建任务（{{ items.length }}）</Label>
+                <Button v-if="!isEdit" variant="outline" size="xs" @click="addBlankDraft">手动添加仓库</Button>
+              </div>
+              <div v-for="(d, i) in items" :key="i" class="grid gap-2 rounded-lg border p-3">
+                <div class="flex items-center gap-2">
+                  <Input v-model="d.name" :disabled="isEdit" placeholder="仓库别名（唯一，如 agent-builder）" class="flex-1" />
+                  <Button v-if="!isEdit" variant="ghost" size="xs" @click="removeDraft(i)">删除</Button>
+                </div>
+                <Input v-model="d.remote" placeholder="git clone 地址（SSH 或 HTTPS 均可）" />
+                <Input v-model="d.branch" placeholder="同步分支（默认 main）" class="w-56" />
+              </div>
+              <p v-if="!items.length" class="text-sm text-muted-foreground">尚未选择仓库。</p>
+            </div>
+
+            <!-- 索引模式：跨库命名组 vs 单库 -->
+            <div class="grid gap-2 rounded-lg border p-3">
+              <label class="flex items-center gap-2 text-sm"><Checkbox :model-value="form.crossRepo" @update:model-value="(v: any) => { form.crossRepo = v === true; if (form.crossRepo && !form.groupName) form.groupName = genGroupName() }" />跨库索引（多个仓库建跨库链接）</label>
+              <div v-if="form.crossRepo" class="grid gap-1.5 pl-6">
+                <Label for="kb-group">跨库组名称（本批共用一个命名组）</Label>
+                <Input id="kb-group" v-model="form.groupName" placeholder="如 kb-202610211530 或自定义" />
+                <p class="text-xs text-muted-foreground">同一批勾选的仓库将加入此命名组；若某仓需同时加入多个跨库组，可多次“手动添加仓库”填同一 git 地址并取不同别名，各建一个任务。</p>
+              </div>
+              <p v-else class="pl-6 text-xs text-muted-foreground">单库模式：每个仓库各自独立索引，不建跨库链接。</p>
+            </div>
+
+            <!-- 定时：每天 / 每隔 -->
+            <div class="grid gap-2 rounded-lg border p-3">
+              <label class="flex items-center gap-2 text-sm"><Checkbox :model-value="form.scheduleEnabled" @update:model-value="(v: any) => form.scheduleEnabled = v === true" />定时同步（自动重建索引）</label>
+              <div v-if="form.scheduleEnabled" class="flex flex-wrap items-center gap-2 pl-6 text-sm">
+                <Select :model-value="form.scheduleMode" @update:model-value="(v: any) => form.scheduleMode = String(v) as 'daily' | 'interval'">
+                  <SelectTrigger class="w-32"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="daily">每天</SelectItem>
+                    <SelectItem value="interval">每隔</SelectItem>
+                  </SelectContent>
+                </Select>
+                <template v-if="form.scheduleMode === 'daily'">
+                  <span class="text-muted-foreground">每日</span>
+                  <Input v-model.number="form.cronHour" type="number" min="0" max="23" class="h-8 w-16 text-center" />
+                  <span class="text-muted-foreground">时</span>
+                  <Input v-model.number="form.cronMinute" type="number" min="0" max="59" class="h-8 w-16 text-center" />
+                  <span class="text-muted-foreground">分触发</span>
+                </template>
+                <template v-else>
+                  <span class="text-muted-foreground">每隔</span>
+                  <Input v-model.number="form.intervalValue" type="number" min="1" class="h-8 w-20 text-center" />
+                  <Select :model-value="form.intervalUnit" @update:model-value="(v: any) => form.intervalUnit = String(v) as 'minutes' | 'hours' | 'days'">
+                    <SelectTrigger class="w-24"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="minutes">分钟</SelectItem>
+                      <SelectItem value="hours">小时</SelectItem>
+                      <SelectItem value="days">天</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <span class="text-muted-foreground">自动重建一次</span>
+                </template>
+              </div>
+            </div>
+
+            <!-- 嵌入与 submodule -->
+            <div class="grid gap-2 rounded-lg border p-3">
+              <label class="flex items-center gap-2 text-sm"><Checkbox :model-value="form.embeddingsEnabled" @update:model-value="(v: any) => form.embeddingsEnabled = v === true" />启用语义嵌入（analyze --embeddings）</label>
+              <div v-if="form.embeddingsEnabled" class="grid gap-1.5 pl-6">
+                <Label for="kb-emb-model">Embedding 模型（平台线上服务）</Label>
+                <Select :model-value="form.embeddingModelId" @update:model-value="(v: any) => form.embeddingModelId = String(v)">
+                  <SelectTrigger id="kb-emb-model" class="w-full"><SelectValue placeholder="选择 embedding 模型" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">平台默认（未指定端点时走本地 ONNX）</SelectItem>
+                    <SelectItem v-for="mm in embeddingModels" :key="mm.id" :value="String(mm.id)">{{ mm.model_name || ('模型 #' + mm.id) }}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <label class="flex items-center gap-2 text-sm"><Checkbox :model-value="form.includePro" @update:model-value="(v: any) => form.includePro = v === true" />同步嵌套 submodule（如 agent-builder 的 FastGPT + pro）</label>
+            </div>
           </div>
         </div>
-        <DialogFooter><Button variant="outline" @click="showCreateDialog = false">取消</Button><Button :disabled="submitting || !form.repoName || !form.remote" @click="submitCreate">{{ submitting ? '正在创建...' : '创建并开始同步' }}</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" @click="showCreateDialog = false">取消</Button><Button :disabled="submitting || !items.filter((d) => d.name.trim() && d.remote.trim()).length" @click="submitForm">{{ submitting ? '正在保存...' : (isEdit ? '保存' : '创建并开始同步') }}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
 
@@ -230,7 +670,14 @@ onUnmounted(stopPolling)
             <div class="grid gap-1.5"><Label>Streamable HTTP 端点</Label><div class="flex gap-2"><Input readonly :model-value="mcpInfo.messages_endpoint" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.messages_endpoint, '端点')">复制</Button></div></div>
             <div class="grid gap-1.5"><Label>Authorization 头</Label><div class="flex gap-2"><Input readonly :model-value="mcpInfo.headers?.Authorization || ''" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.headers?.Authorization || '', '鉴权头')">复制</Button></div></div>
             <div class="grid gap-1.5"><Label>SSE 端点（遗留）</Label><div class="flex gap-2"><Input readonly :model-value="mcpInfo.sse_endpoint" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.sse_endpoint, 'SSE 端点')">复制</Button></div></div>
-            <p class="text-xs text-muted-foreground">客户端配置：type=streamable-http，url 填上面端点，请求头带上 Authorization。若跨网段访问，请在服务端配置 KB_MCP_PUBLIC_BASE。</p>
+            <div class="grid gap-1.5">
+              <div class="flex items-center justify-between">
+                <Label>MCP 配置 JSON（发给 Agent 接入）</Label>
+                <Button variant="outline" size="sm" @click="copyText(mcpInfo!.json_config, 'JSON 配置')">复制 JSON</Button>
+              </div>
+              <pre class="max-h-52 overflow-auto rounded-lg border bg-muted/40 p-3 text-left font-mono text-xs whitespace-pre">{{ mcpInfo.json_config }}</pre>
+            </div>
+            <p class="text-xs text-muted-foreground">客户端配置：type=streamable-http，url 填上面端点，请求头带上 Authorization。当前端点主机为{{ hostSourceLabel(mcpInfo?.host_source) }}；若跨网段访问，请在服务端配置 KB_MCP_PUBLIC_BASE 为云主机对外 IP/域名。</p>
           </template>
           <p v-else class="text-sm text-muted-foreground">网关未运行。点击下方“启动网关”为该仓拉起 MCP 服务（需该仓已完成索引）。</p>
         </div>

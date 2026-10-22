@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy.orm import Session  # noqa: F401  (type hints in init signature)
 
 from app import models as m
@@ -57,20 +58,31 @@ class KBGraphScheduler:
             self._running = False
             logger.info("知识库索引调度器已关闭")
 
-    def add_job(self, job_id: str, repo_id: int, cron_hour: int, cron_minute: int) -> bool:
+    def add_job(self, job_id: str, repo_id: int, cron_hour: int, cron_minute: int,
+                schedule_mode: str = "daily", interval_minutes: int = 0) -> bool:
+        """按仓库配置的调度方式挂 job：daily=每天 cron；interval=每隔 N 分钟。
+
+        interval_minutes<1 时降级为 daily，避免非法间隔导致不跑。
+        """
         try:
             self.remove_job(job_id)
+            if schedule_mode == "interval" and _to_int(interval_minutes, 0) >= 1:
+                trigger = IntervalTrigger(minutes=_to_int(interval_minutes, 0))
+                desc = f"每 {interval_minutes} 分钟"
+            else:
+                trigger = CronTrigger(hour=cron_hour, minute=cron_minute)
+                desc = f"每天 {cron_hour:02d}:{cron_minute:02d}"
             self.scheduler.add_job(
                 self._execute_pipeline,
-                trigger=CronTrigger(hour=cron_hour, minute=cron_minute),
+                trigger=trigger,
                 id=job_id,
                 args=[repo_id],
                 replace_existing=True,
-                max_instances=1,             # 同仓 cron 不叠跑
+                max_instances=1,             # 同仓定时不叠跑
                 misfire_grace_time=3600,
                 coalesce=True,
             )
-            logger.info(f"已添加知识库定时任务 {job_id}: 每天 {cron_hour:02d}:{cron_minute:02d}")
+            logger.info(f"已添加知识库定时任务 {job_id}: {desc}")
             return True
         except Exception as e:
             logger.error(f"添加知识库定时任务失败: {e}")
@@ -181,6 +193,8 @@ def init_kb_scheduler_from_db(db: Session) -> int:
             repo_id=_to_int(cfg.id),
             cron_hour=_to_int(cfg.cron_hour, 3),
             cron_minute=_to_int(cfg.cron_minute, 0),
+            schedule_mode=str(cfg.schedule_mode or "daily"),
+            interval_minutes=_to_int(cfg.interval_minutes, 0),
         )
     logger.info(f"[kb] 从数据库加载了 {len(configs)} 个知识库定时任务")
     return len(configs)

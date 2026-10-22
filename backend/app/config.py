@@ -1,5 +1,17 @@
 from pydantic_settings import BaseSettings
+from pydantic import field_validator
 from pathlib import Path
+
+# Anchor CWD-free: launching with `cd backend` vs from the project root used to create
+# two independent ./data roots (two env.db, two index caches) so the UI showed different
+# tasks depending on how the server happened to be started. Same convention as
+# mock_manager._REPO_ROOT; absolute or env-var overrides still win.
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _anchored(value: str) -> str:
+    path = Path(value).expanduser()
+    return str(path if path.is_absolute() else _REPO_ROOT / path)
 
 
 class Settings(BaseSettings):
@@ -20,6 +32,7 @@ class Settings(BaseSettings):
     # ---- 代码知识库（GitNexus 图谱索引自动更新）----
     kb_data_dir: str = "./data/kb"                  # 检出/槽位/日志/锁的根目录
     kb_gitnexus_cmd: str = "gitnexus"               # 全局 CLI；缺失时回落仓内 .gitnexus/run.cjs
+    kb_gitnexus_home: str = ""                      # KB 专属 GITNEXUS_HOME（空=kb_data_dir/gitnexus-home，与开发者本地 ~/.gitnexus 隔离）
     kb_gitlab_url: str = "https://git.sangfor.com"  # 产物仓基地址
     kb_gitlab_project_id: str = ""                  # Generic Packages 目标 project id（空=跳过推送）
     kb_gitlab_token: str = ""                       # Project Access Token（write_package）
@@ -35,13 +48,22 @@ class Settings(BaseSettings):
     kb_embedding_api_key: str = ""                  # → --embedding-auth-token
     kb_embedding_dims: int = 0                      # → --embedding-dims（0=不传）
 
+    # ---- 跨仓库索引（GitNexus group：全局注册表 + Contract Registry 跨库链接）----
+    kb_group_name: str = "kb-all"                   # 平台唯一跨库组名（所有 cross_repo=1 的仓共用）
+    kb_group_auto_sync: bool = True                 # analyze 成功后是否自动 group sync（关=仅界面手动触发）
+
     # ---- MCP 接入网关（每仓常驻 gitnexus mcp --http，回吐 URL+Bearer）----
     kb_mcp_enabled: bool = True                     # 全局总开关：false 时不拉起/不收养任何网关
     kb_mcp_host: str = "0.0.0.0"                    # 网关绑定地址（0.0.0.0 供跨机接入）
     kb_mcp_port_start: int = 4800                   # 专用端口段起点（避开 mock 端口区间）
-    kb_mcp_public_base: str = ""                    # 回吐给客户端的主机名/IP；空→用请求 Host
+    kb_mcp_public_base: str = ""                    # 回吐给客户端的主机名/IP；空→运行时自动探测本机对外网卡 IP
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    model_config = {"env_file": str(_REPO_ROOT / ".env"), "env_file_encoding": "utf-8"}
+
+    @field_validator("database_path", "kb_data_dir")
+    @classmethod
+    def _anchor_data_paths(cls, value: str) -> str:
+        return _anchored(value)
 
 
 settings = Settings()

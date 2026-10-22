@@ -19,11 +19,13 @@ import logging
 import os
 import secrets
 import shutil
+import socket
 import subprocess
 import time
 from pathlib import Path
 
 from .config import settings
+from .gitnexus_home import gitnexus_home_dir, gitnexus_home_env
 from .mock_manager import _tcp_open, _pid_alive
 
 logger = logging.getLogger(__name__)
@@ -71,6 +73,7 @@ def _write_pidfile(cfg, pid: int, port: int) -> None:
     payload = {
         "pid": pid, "repo": cfg.name, "port": int(port),
         "checkout": str(_checkout_dir(cfg)),
+        "gitnexusHome": str(gitnexus_home_dir()),
         "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
     tmp = _pidfile(cfg).with_suffix(".tmp")
@@ -100,6 +103,12 @@ def _read_pidfile(cfg) -> tuple[int | None, int | None]:
     # id 复用防护：pidfile 记的检出目录与当前配置不一致 → 脏文件
     recorded = str(data.get("checkout") or "")
     if recorded and recorded != str(_checkout_dir(cfg)):
+        _remove_pidfile(cfg)
+        return None, None
+    # GITNEXUS_HOME 隔离升级前的旧网关（无/异 home 字段）服务的是另一本注册表 → 不可收养；
+    # 清 pidfile 后由 start_mcp 按端口回收旧进程、按新 env 重拉
+    recorded_home = str(data.get("gitnexusHome") or "")
+    if recorded_home != str(gitnexus_home_dir()):
         _remove_pidfile(cfg)
         return None, None
     if _pid_alive(pid):
@@ -241,6 +250,9 @@ def start_mcp(db, cfg) -> dict[str, object]:
         return connection_info(cfg)
 
     port = _alloc_port(cfg)
+    # 旧版（非隔离 GITNEXUS_HOME）网关仍占着端口 → 先回收再按新 env 拉起
+    if _tcp_open(settings.kb_mcp_host, port):
+        _reclaim_port(port)
     token = (cfg.mcp_token or "").strip() or secrets.token_urlsafe(24)
     base = _gitnexus_base(checkout)
     cmd = base + ["mcp", "--http", "--host", settings.kb_mcp_host,
@@ -253,7 +265,7 @@ def start_mcp(db, cfg) -> dict[str, object]:
     try:
         proc = subprocess.Popen(
             cmd, cwd=str(checkout), stdout=log_fh, stderr=log_fh,
-            start_new_session=True,
+            start_new_session=True, env={**os.environ, **gitnexus_home_env()},
         )
     except Exception as exc:
         log_fh.close()
@@ -306,25 +318,82 @@ def stop_mcp(db, cfg) -> dict[str, object]:
 
 # ---------------------------------------------------------------- 连接信息回吐
 
-def connection_info(cfg, public_base: str = "", req_host: str = "") -> dict[str, object]:
-    """给"MCP接入"对话框：远程可达 URL + Bearer + Streamable/SSE 端点。
+def detect_local_ip() -> str:
+    """运行时探测本机对外网卡 IP（云主机场景）。
 
-    host 取 kb_mcp_public_base（部署显式配置）或请求 Host；均空回落 127.0.0.1。
-    0.0.0.0 绑定不能直接给用户，故这里只用可对外访问的地址展示。
+    靠一个不会实际发包的 UDP “连”外部地址后取 getsockname，得到路由选定的本地地址；
+    异常回落 gethostbyname，再失败返回空串（由调用方决定兜底）。
     """
-    host = (public_base or "").strip() or (req_host or "").strip() or "127.0.0.1"
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.settimeout(0.5)
+        s.connect(("10.255.255.255", 1))  # 不发包，仅让内核选出出口网卡
+        ip = s.getsockname()[0]
+        if ip and not ip.startswith("127."):
+            return ip
+    except Exception:
+        pass
+    finally:
+        try:
+            s.close()
+        except Exception:
+            pass
+    try:
+        ip = socket.gethostbyname(socket.gethostname())
+        if ip and not ip.startswith("127."):
+            return ip
+    except Exception:
+        pass
+    return ""
+
+
+def connection_info(cfg, public_base: str = "", req_host: str = "",
+                    group_name: str = "", group_members: int = 0) -> dict[str, object]:
+    """给"MCP接入"对话框：远程可达 URL + Bearer + Streamable/SSE 端点 + 可直接粘贴的 JSON。
+
+    host 优先级：kb_mcp_public_base（部署显式配置）→ 运行时探测本机网卡 IP →
+    请求 Host → 127.0.0.1（末位兜底）。不再默认用 localhost。
+    """
+    host = (public_base or "").strip()
+    host_source = "config"
+    if not host:
+        host = detect_local_ip()
+        host_source = "auto"
+    if not host:
+        host = (req_host or "").strip()
+        host_source = "request"
+    if not host:
+        host = "127.0.0.1"
+        host_source = "fallback"
     port = int(cfg.mcp_port or 0)
+    token = cfg.mcp_token or ""
     url = f"http://{host}:{port}"
+    messages_endpoint = f"{url}/mcp"
+    servers: dict[str, object] = {
+        f"gitnexus-{cfg.name}": {
+            "type": "streamable-http", "url": messages_endpoint,
+            "headers": {"Authorization": f"Bearer {token}"},
+        }
+    }
+    # 跨库组≥两成员时附一段组级条目（同一网关共享全局注册表，可供 group_query/impact）
+    if group_name and group_members >= 2:
+        servers[f"gitnexus-{group_name}"] = {
+            "type": "streamable-http", "url": messages_endpoint,
+            "headers": {"Authorization": f"Bearer {token}"},
+        }
+    json_config = json.dumps({"mcpServers": servers}, ensure_ascii=False, indent=2)
     return {
         "repo": cfg.name,
         "status": cfg.mcp_status or "stopped",
         "host": host,
+        "host_source": host_source,
         "port": port,
         "transport": "streamable-http",
         "url": url,
-        "messages_endpoint": f"{url}/mcp",
+        "messages_endpoint": messages_endpoint,
         "sse_endpoint": f"{url}/sse",
-        "headers": {"Authorization": f"Bearer {cfg.mcp_token or ''}"},
+        "headers": {"Authorization": f"Bearer {token}"},
+        "json_config": json_config,
     }
 
 

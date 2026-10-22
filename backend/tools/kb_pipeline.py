@@ -1,6 +1,9 @@
 """代码知识库（GitNexus 图谱索引）更新流水线执行器。
 
-phase 状态机：git_sync → staleness → analyze → publish → cleanup
+phase 状态机（record.phase，细到可直接展示给用户）：
+cloning → cloned → fetching → fetched → submodule_check → staleness
+→ embedding_check → analyze → publish → cleanup → done
+（外部只读检出不走 clone/fetch，直接停留 fetching 后进 staleness）
 每次执行落一条 KBRunRecord + 一个 JSONL 全量日志；由后台线程（run-now/重试）或
 APScheduler 执行器线程（cron）驱动，同一仓库通过文件锁互斥。
 
@@ -12,10 +15,15 @@ checkout_dir 指向外部目录（开发者本地仓）时 git_sync 降级为只
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import stat
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -23,11 +31,14 @@ from app.config import settings
 from app.database import SessionLocal
 from app import models as m
 from app import kb_mcp_manager
+from app.gitnexus_home import gitnexus_home_env
 from tools import kb_locks
 from tools import kb_gitlab_publisher as publisher
 
-# 失败分类中允许自动重试的类别；analyzer/analyzer_timeout/disk/lock/interrupted 不自动重试
-RETRYABLE_ERROR_KINDS = {"network", "git", "publish", "registry", "auth"}
+# 失败分类中允许自动重试的类别；analyzer/analyzer_timeout/disk/lock/interrupted 不自动重试。
+# memory 是个例外：缓冲池耗尽是宿主机瞬时资源竞争（同机重负载抢不到页），负载回落就能跑成，
+# 重试次数仍受 max_retry 上限约束。
+RETRYABLE_ERROR_KINDS = {"network", "git", "publish", "registry", "auth", "memory"}
 
 _cancel_events: dict[int, threading.Event] = {}
 _cancel_lock = threading.Lock()
@@ -61,6 +72,77 @@ def _is_external(checkout: Path, data_dir: Path) -> bool:
         return True
 
 
+def _rmtree_hard(checkout: Path) -> bool:
+    """删整棵子树；True = 已不存在。
+
+    三个坑均会默默留下残骸：1) git 把 pack/idx/commit-graph 写成只读文件，Windows
+    上删只读文件直接 EACCES（实测一个 174MB 的 pack 就这样漏掉）；2) 深层 .git 目录超出
+    MAX_PATH。先带只读位清理删一轮，不行再叠 \\\\?\\ 前缀绕过长度限制删一轮；3) 内容已清空，
+    但顶级目录本身还被刚 kill 的子进程攥着句柄（实测“取消 analyze 后紧接着删任务”）——
+    此时只剩一个空壳，得短延时重试 rmdir，否则注册表会留下一条“在册但空无一物”的幽灵登记。
+    """
+
+    def _force(func, path, _exc):
+        try:
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+        except OSError:
+            pass
+
+    def _rm(target: str) -> None:
+        try:
+            shutil.rmtree(target, onexc=_force)
+        except OSError:
+            pass
+
+    def _rmdir_when_empty() -> bool:
+        """只剩空壳时重试 rmdir，直到句柄释放或窗口耗尽。
+
+        实测：取消 analyze 后，被 kill 的 gitnexus 子进程不会马上放开它把 cwd 攥着的
+        顶级检出目录——释放发生在 kill 之后的若干秒（0.6s 窗口内抢不到，稍后又可删）。
+        整棵子树此刻已清空，这里只剩一个空目录 rmdir，代价极小，故放宽到有界窗口逐次重试，
+        句柄一放开就立刻返回；真超过窗口仍未放开（罕见长命进程）则交由 prune_dangling 兜底，
+        不留下指向空壳的幽灵登记。
+        """
+        for _ in range(12):
+            try:
+                if checkout.is_dir() and not any(checkout.iterdir()):
+                    os.rmdir(str(checkout))
+            except OSError:
+                pass
+            if not checkout.exists():
+                return True
+            time.sleep(0.5)
+        return not checkout.exists()
+
+    _rm(str(checkout))
+    if not checkout.exists() or os.name != "nt":
+        return not checkout.exists()
+    _rm("\\\\?\\" + str(checkout))
+    if not checkout.exists():
+        return True
+    return _rmdir_when_empty()
+
+
+def purge_managed_checkout(cfg: m.KBRepoConfig) -> str:
+    """删任务后清理平台托管的检出（含 .gitnexus 产物）；不扫则磁盘只涨不降。
+
+    只删 data_dir/checkouts 下且非其本身的目录：外部检出（开发者自己的仓库）与
+    越界配置一律保留。尽力而为：Windows 长路径/文件占用会残留，返回结果供调用方留痕。
+    """
+    checkout = _checkout_dir(cfg)
+    if not checkout.is_dir():
+        return "absent"
+    managed_root = _kb_data_dir() / "checkouts"
+    try:
+        inside = checkout != managed_root and checkout.is_relative_to(managed_root)
+    except ValueError:
+        inside = False
+    if not inside:
+        return "external_kept"
+    return "removed" if _rmtree_hard(checkout) else "partial_kept"
+
+
 # ---------------------------------------------------------------- 子进程/日志
 
 class _RunLog:
@@ -69,7 +151,9 @@ class _RunLog:
     def __init__(self, path: Path):
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._fh = path.open("a", encoding="utf-8")
+        # "w" not "a": 文件按 run id 命名，而 run id 在记录清空后会从 1 复用；
+        # 追加会把上一代任务的日志混进本次运行（重试走新 run 记录，不靠追加保留历史）
+        self._fh = path.open("w", encoding="utf-8")
 
     def log(self, level: str, message: str) -> None:
         line = {"ts": _now(), "level": level, "message": message}
@@ -131,6 +215,84 @@ def _git_safe(args: list[str], cwd: Path | None = None) -> str:
         return ""
 
 
+def _mask_secrets(text: str) -> str:
+    """日志前掩码命令行里的嵌入密钥（--embedding-auth-token 后随值 / = 内联值）。"""
+    import re
+    text = re.sub(r"--embedding-auth-token \S+", "--embedding-auth-token ***", text)
+    return re.sub(r"--embedding-auth-token=\S+", "--embedding-auth-token=***", text)
+
+
+def _worktree_state(checkout: Path) -> tuple[int, int]:
+    """(索引条目数, HEAD tree 条目数)；非 git 仓/异常返回 (-1, -1)。"""
+    n_index = _git_safe(["ls-files"], checkout)
+    try:
+        idx = len([l for l in n_index.splitlines() if l.strip()])
+    except Exception:
+        idx = -1
+    head_tree = _git_safe(["ls-tree", "-r", "HEAD", "--name-only"], checkout)
+    if head_tree == "" and idx >= 0:
+        return idx, -1
+    try:
+        tree = len([l for l in head_tree.splitlines() if l.strip()])
+    except Exception:
+        tree = -1
+    return idx, tree
+
+
+def _ensure_worktree_intact(checkout: Path, log: _RunLog) -> bool:
+    """受管检出自愈：上次 clone/reset 被杀会留下空索引（整树暂存为删除）。
+
+    不修复则 `git submodule update` 遍历索引而非 HEAD，对 gitlink 静默零退出，
+    子模块永不检出（实测打断过一次 clone 就永久丢掉 FastGPT 子库索引）。
+    只用于 kb_data_dir 下的受管检出，外部目录绝不调用。返回是否执行了修复
+    （修复过则既有索引可信度存疑，staleness 不得直接 noop）。
+    """
+    idx, tree = _worktree_state(checkout)
+    if idx < 0 or tree < 0 or idx == tree:
+        return False
+    log.log("WARN", f"检出工作区与 HEAD 不一致（索引 {idx} / tree {tree}，上次同步疑被中断）→ reset --hard 自愈")
+    _git(["reset", "--hard", "HEAD"], checkout, timeout=1800)
+    return True
+
+
+def _submodule_states(checkout: Path) -> dict[str, str]:
+    """`git submodule status --recursive` → {路径: 状态位}。
+
+    行形如「<flag><sha> <path> (<describe>)」：' '=已检出且与 gitlink 一致，
+    '-'=已登记但未 init（工作区是空目录），'+'=已检出但不在记录的 commit，'U'=合并冲突。
+    """
+    listed = _git_safe(["submodule", "status", "--recursive"], checkout)
+    states: dict[str, str] = {}
+    for line in listed.splitlines():
+        if not line.strip():
+            continue
+        flag = line[0] if line[0] in "-+U" else " "
+        parts = line[1:].split()
+        if len(parts) >= 2:
+            states[parts[1]] = flag
+    return states
+
+
+def _verify_submodules(checkout: Path, log: _RunLog) -> bool:
+    """校验 HEAD 里的 gitlink 是否真的被检出。返回 partial（True=有子模块需同步）。
+
+    两类静默失败都会留在这里：命令零退出但零输出（空索引遍历不到 gitlink），以及
+    首次 clone 后所有子模块都是 '-'（登记了但工作区空目录）——只看路径在不在输出里
+    会把后者误判成“已在位”，于是刚 clone 完的仓会跳过 submodule 同步、永久只索引主仓。
+    '+' 不计：内容已在盘上，反复全量重检出代价大且不改变索引可信度。
+    """
+    # ls-tree -r 输出 "mode type sha\tpath"，按 mode=160000 精确筛 gitlink
+    listed_tree = _git_safe(["ls-tree", "-r", "HEAD"], checkout)
+    expected = [l.split("\t")[-1].strip() for l in listed_tree.splitlines() if l.startswith("160000 ")]
+    if not expected:
+        return False
+    states = _submodule_states(checkout)
+    missing = [p for p in expected if states.get(p) in (None, "-", "U")]
+    for p in missing:
+        log.log("WARN", f"submodule 未登记/未检出（{states.get(p) or '缺行'}）：{p}")
+    return bool(missing)
+
+
 def _gitnexus_invoker(checkout: Path) -> tuple[list[str], bool]:
     """返回 (命令前缀, 是否显式传仓库路径)。全局 CLI 优先，回落仓内 run.cjs。"""
     exe = shutil.which(settings.kb_gitnexus_cmd)
@@ -151,14 +313,56 @@ def _gitnexus_invoker(checkout: Path) -> tuple[list[str], bool]:
 # 调高无实际内存代价，故 analyze 子进程统一放宽到 64 GiB。
 _LBUG_MAX_DB_SIZE = str(64 * 1024 ** 3)
 
+# gitnexus 本句 remedy 常被日志尾巴截掉（实测只剩 “Set GITNEXU”），在本侧补全：
+# 运维无需翻上游源码就知道该调哪个变量。
+_MEMORY_REMEDY = (
+    "gitnexus 图库缓冲池耗尽（analyze 自适应下限 256 MiB）："
+    "可给 analyze 子进程设 GITNEXUS_LBUG_BUFFER_POOL_SIZE=<bytes>（如 4294967296=4 GiB）"
+    "，或待同机负载回落后由自动重试恢复"
+)
+
 
 def _classify_analyze_error(message: str, returncode: int) -> str:
     lowered = message.lower()
     if "maximum database size" in lowered or "max_db_size" in lowered:
         return "disk"
-    if "buffer pool" in lowered or "out of memory" in lowered:
-        return "disk"
+    # 缓冲池耗尽 / 内存分配失败是内存问题，不是磁盘：归成 disk 会把排查方向带去查磁盘余量
+    # （实测 15GB 空闲时照样触发 256 MiB 池耗尽）。
+    if ("buffer pool" in lowered or "out of memory" in lowered
+            or "unable to allocate memory" in lowered):
+        return "memory"
     return "analyzer"
+
+
+def _kill_proc_tree(proc: "subprocess.Popen") -> None:
+    """干掉子进程及其全部后代，并收割，确保它攥着的 cwd 目录句柄立即释放。
+
+    根因：KB analyze 走的是 npm 的 `gitnexus.CMD` 批处理壳（见 _gitnexus_invoker），
+    Popen 的直接子是 cmd.exe，壳里再拉起 node.exe 作为孙进程，且 node 继承了 cwd=检出目录。
+    Windows 上 proc.kill() 只杀直接子 cmd.exe，node.exe 被孤儿化后仍在跑，把检出目录当 cwd 攥
+    住——这就是“取消 analyze 后紧接着删任务会留下空壳”的真因（直到 node 自己跑完才放开）。
+    故必须整树 kill（taskkill /T /F）+ wait 收割，而不是拉长同步重试窗口去赌它自然退出。
+    """
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        try:
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                           capture_output=True, timeout=10)
+        except OSError:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+    else:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+    try:
+        proc.wait(timeout=10)
+    except Exception:
+        pass
 
 
 def _stream_subprocess(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
@@ -182,10 +386,10 @@ def _stream_subprocess(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
                 log.log("INFO", line[:500])
                 tail_text = (tail_text + "\n" + line)[-2000:]
             if cancel.is_set():
-                proc.kill()
+                _kill_proc_tree(proc)
                 raise PipelineError("interrupted", "任务被取消")
             if time.monotonic() > deadline:
-                proc.kill()
+                _kill_proc_tree(proc)
                 raise PipelineError("analyzer_timeout", f"analyze 超过 {timeout}s 未结束，已终止")
             if time.monotonic() - last_beat > 30:
                 on_heartbeat()
@@ -194,17 +398,25 @@ def _stream_subprocess(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
     finally:
         proc.stdout.close()
         if proc.poll() is None:
-            proc.kill()
+            _kill_proc_tree(proc)
     if proc.returncode != 0:
-        raise PipelineError(_classify_analyze_error(tail_text, proc.returncode),
-                            f"analyze 退出码 {proc.returncode}" +
-                            (f"；末行: {tail_text[-300:]}" if tail_text else ""))
+        kind = _classify_analyze_error(tail_text, proc.returncode)
+        msg = (f"analyze 退出码 {proc.returncode}"
+               + (f"；末行: {tail_text[-600:]}" if tail_text else ""))
+        if kind == "memory":
+            # remedy 前置：error_message 入库截到 1000 字，放尾巴上就被砍了
+            msg = f"{_MEMORY_REMEDY}｜{msg}"
+        raise PipelineError(kind, msg)
 
 
 # ---------------------------------------------------------------- 各 phase
 
-def _phase_git_sync(cfg: m.KBRepoConfig, log: _RunLog) -> tuple[str, bool, Path]:
-    """对齐远端分支并同步 submodule。返回 (HEAD, submodule_partial, 检出路径)。"""
+def _phase_git_sync(cfg: m.KBRepoConfig, log: _RunLog,
+                   on_phase: Callable[[str], None] | None = None) -> tuple[str, bool, Path, bool]:
+    """对齐远端分支并同步 submodule。返回 (HEAD, submodule_partial, 检出路径, 自愈修复过)。
+
+    on_phase 把内部子步骤回传给调用方落 record.phase（只报阶段，不写库，保持本函数可单测）。"""
+    emit = on_phase or (lambda _p: None)
     checkout = _checkout_dir(cfg)
     data_dir = _kb_data_dir()
 
@@ -213,43 +425,62 @@ def _phase_git_sync(cfg: m.KBRepoConfig, log: _RunLog) -> tuple[str, bool, Path]
             raise PipelineError("git", f"检出目录已存在但不是 git 仓库: {checkout}")
         if _is_external(checkout, data_dir):
             raise PipelineError("git", f"外部检出目录不存在: {checkout}（外部目录不会被自动 clone）")
+        emit("cloning")
         log.log("INFO", f"首次检出：clone {cfg.repo_url} ({cfg.branch}) → {checkout}")
         checkout.parent.mkdir(parents=True, exist_ok=True)
         _git(["clone", "--branch", cfg.branch, cfg.repo_url, str(checkout)], timeout=3600)
+        emit("cloned")
 
     if _is_external(checkout, data_dir):
+        emit("fetching")
         head = _git(["rev-parse", "HEAD"], checkout)
         log.log("WARN", f"外部检出（只读模式）：跳过 fetch/reset，按当前 HEAD={head[:9]} 索引")
-        return head, False, checkout
+        return head, False, checkout, False
+
+    # 受管检出：先修复上次被打断留下的空索引，否则后续 reset/submodule 都会基于坏状态静默失效
+    emit("fetching")
+    repaired = _ensure_worktree_intact(checkout, log)
 
     log.log("INFO", f"fetch origin {cfg.branch} ...")
     _git(["fetch", "origin", cfg.branch], checkout, timeout=900)
     remote_head = _git(["rev-parse", f"origin/{cfg.branch}"], checkout)
     local_head = _git_safe(["rev-parse", "HEAD"], checkout)
-    if remote_head != local_head:
+    head_changed = remote_head != local_head
+    if head_changed:
         log.log("INFO", f"HEAD {local_head[:9] or '(无)'} → {remote_head[:9]}，reset --hard 对齐")
         _git(["checkout", "-B", cfg.branch, f"origin/{cfg.branch}"], checkout)
         _git(["reset", "--hard", f"origin/{cfg.branch}"], checkout)
     else:
         log.log("INFO", f"HEAD 已与远端一致 ({remote_head[:9]})")
+    emit("fetched")
 
     partial = False
     if (checkout / ".gitmodules").exists():
-        if cfg.include_pro:
-            sync_args: list[list[str]] = [["submodule", "sync", "--recursive"],
-                                          ["submodule", "update", "--init", "--recursive", "--force"]]
+        emit("submodule_check")
+        # 快路径：主仓 HEAD 未变且子模块均已检出才可能跳过 update --force（agent-builder 含
+        # FastGPT/嵌套 pro 九千文件，每次重写工作区十秒级）。首次 clone 后子模块还是空目录
+        # （status 前缀 '-'），验不过仍走完整同步兼底。
+        skip_sync = not head_changed and not _verify_submodules(checkout, log)
+        if skip_sync:
+            log.log("INFO", "HEAD 未变且子模块均已在位 → 跳过重复 submodule 同步")
         else:
-            # 不递归：只初始化一层 submodule（FastGPT），嵌套 pro 保持未初始化
-            sync_args = [["submodule", "sync"], ["submodule", "update", "--init", "--force"]]
-        for args in sync_args:
-            try:
-                log.log("INFO", "git " + " ".join(args))
-                _git(args, checkout, timeout=1800)
-            except PipelineError as exc:
-                # pin 滞后（not our ref）等场景：主仓照常索引，标记 partial 留痕
-                partial = True
-                log.log("WARN", f"submodule 同步降级（继续索引主仓）: {exc}")
-    return _git(["rev-parse", "HEAD"], checkout), partial, checkout
+            if cfg.include_pro:
+                sync_args: list[list[str]] = [["submodule", "sync", "--recursive"],
+                                              ["submodule", "update", "--init", "--recursive", "--force"]]
+            else:
+                # 不递归：只初始化一层 submodule（FastGPT），嵌套 pro 保持未初始化
+                sync_args = [["submodule", "sync"], ["submodule", "update", "--init", "--force"]]
+            for args in sync_args:
+                try:
+                    log.log("INFO", "git " + " ".join(args))
+                    _git(args, checkout, timeout=1800)
+                except PipelineError as exc:
+                    # pin 滞后（not our ref）等场景：主仓照常索引，标记 partial 留痕
+                    partial = True
+                    log.log("WARN", f"submodule 同步降级（继续索引主仓）: {exc}")
+            # 零退出≠成功：校验 HEAD gitlink 都在 submodule status 里（空索引/脏状态会静默空转）
+            partial = _verify_submodules(checkout, log)
+    return _git(["rev-parse", "HEAD"], checkout), partial, checkout, repaired
 
 
 def _read_meta(checkout: Path) -> dict:
@@ -263,7 +494,7 @@ def _read_meta(checkout: Path) -> dict:
 
 
 def _phase_staleness(cfg: m.KBRepoConfig, checkout: Path, head: str, want_mode: str,
-                     log: _RunLog) -> tuple[str, bool]:
+                     log: _RunLog, repaired: bool = False) -> tuple[str, bool]:
     """判定实际执行模式。返回 (mode, noop)。"""
     meta = _read_meta(checkout)
     indexed = str(meta.get("lastCommit") or "")
@@ -274,6 +505,11 @@ def _phase_staleness(cfg: m.KBRepoConfig, checkout: Path, head: str, want_mode: 
     if want_mode == "full":
         log.log("INFO", "人工指定全量重建 → analyze --force")
         return "full", False
+    if repaired and indexed == head:
+        # 检出刚被自愈：既有索引是在残缺工作区上建的（子模块等整目录缺失），
+        # 不能因“提交新鲜”而 noop，降级一次增量 analyze 补齐缺失文件
+        log.log("INFO", "工作区刚自愈修复，既有索引可信度存疑 → 强制增量 analyze（不 noop）")
+        return "incremental", False
     if indexed == head:
         # CLI 版本漂移不改变新鲜度判定，仅提示（全量重建走人工按钮）
         identity = meta.get("runnerIdentity") or {}
@@ -300,7 +536,9 @@ def _phase_staleness(cfg: m.KBRepoConfig, checkout: Path, head: str, want_mode: 
 def _current_gitnexus_version(checkout: Path) -> str:
     try:
         base, _ = _gitnexus_invoker(checkout)
-        out = subprocess.run(base + ["-V"], capture_output=True, text=True, timeout=30).stdout
+        import os
+        out = subprocess.run(base + ["-V"], capture_output=True, text=True, timeout=30,
+                             env={**os.environ, **gitnexus_home_env()}).stdout
         return out.strip()
     except Exception:
         return ""
@@ -323,48 +561,115 @@ def _embeddings_missing(meta: dict) -> bool:
     return int(stats.get("embeddings") or 0) <= 0
 
 
-def _embedding_args(cfg: m.KBRepoConfig) -> tuple[list[str], dict[str, str]]:
+def _embedding_target(cfg: m.KBRepoConfig, embed_model: "m.Model | None") -> tuple[str, str, str, bool]:
+    """嵌入端点四元组 (base_url, api_key, model_name, 是否平台模型)。
+
+    优先级：按仓选定的平台模型（api 为 OpenAI 兼容基址）> 全局 settings。
+    base_url 为空 = 回落本地 ONNX。命令行拼装与连通性探活共用，避免两处优先级漂移。"""
+    from_platform = embed_model is not None and bool((embed_model.api or "").strip())
+    if from_platform:
+        return (embed_model.api.strip(), (embed_model.key or "").strip(),
+                (embed_model.model_name or "").strip(), True)
+    return (settings.kb_embedding_base_url.strip(), settings.kb_embedding_api_key.strip(),
+            settings.kb_embedding_model.strip(), False)
+
+
+def _embedding_args(cfg: m.KBRepoConfig, embed_model: "m.Model | None" = None) -> tuple[list[str], dict[str, str]]:
     """构造 analyze 的语义嵌入参数与环境变量。
 
     返回 (命令行片段, 额外 env)。启用时 --embeddings <limit>（limit=0 解除 5w 上限、
-    全量重建嵌入）；配了外部端点则走 OpenAI 兼容服务（不传本地 device），否则回落本地 ONNX。
+    全量重建嵌入）；优先按仓选定的平台 embedding 模型（OpenAI 兼容端点），
+    否则配了全局外部端点走全局服务，再否则回落本地 ONNX。
     """
     if not _embeddings_wanted(cfg):
         return [], {}
     limit = settings.kb_embedding_node_limit
     args = ["--embeddings", str(limit)]
-    base_url = settings.kb_embedding_base_url.strip()
+    base_url, api_key, model_name, from_platform = _embedding_target(cfg, embed_model)
     if base_url:
         args += ["--embedding-base-url", base_url]
-        if settings.kb_embedding_model.strip():
-            args += ["--embedding-model", settings.kb_embedding_model.strip()]
-        if settings.kb_embedding_api_key.strip():
-            args += ["--embedding-auth-token", settings.kb_embedding_api_key.strip()]
-        if settings.kb_embedding_dims > 0:
+        if model_name:
+            args += ["--embedding-model", model_name]
+        if api_key:
+            args += ["--embedding-auth-token", api_key]
+        # dims 仅适用于回落全局端点的历史配置（平台模型维度由服务端决定）
+        if not from_platform and settings.kb_embedding_dims > 0:
             args += ["--embedding-dims", str(settings.kb_embedding_dims)]
-    else:
-        if settings.kb_embedding_device:
-            args += ["--embedding-device", settings.kb_embedding_device]
+    elif settings.kb_embedding_device:
+        args += ["--embedding-device", settings.kb_embedding_device]
     return args, {}
 
 
+def _resolve_embedding_model(db, cfg: m.KBRepoConfig) -> "m.Model | None":
+    """启用嵌入且配了 embedding_model_id → 取该行（仅限 model_type=embedding）；
+    否则 None（回落全局 settings）。非法类型只记 WARN 不阻断。"""
+    if not _embeddings_wanted(cfg):
+        return None
+    model_id = int(cfg.embedding_model_id or 0)
+    if not model_id:
+        return None
+    model = db.get(m.Model, model_id)
+    if not model:
+        return None
+    if (model.model_type or "").strip().lower() != "embedding":
+        return None
+    return model
+
+
+def _phase_embedding_check(cfg: m.KBRepoConfig, embed_model: "m.Model | None", log: _RunLog) -> None:
+    """analyze 前探活 embedding 端点：先 GET /models，不支持则 POST /embeddings 最小请求。
+
+    连不上直接 network 失败：否则 analyze 仍会“成功”结束，但向量数为 0，
+    界面看着索引已就绪而语义检索实际空转，这种静默降级比早失败难查得多。"""
+    base, key, name = _embedding_target(cfg, embed_model)[:3]
+    if not base:
+        log.log("INFO", "embedding：未配置外部端点，回落本地 ONNX，跳过连通性探活")
+        return
+    root = base.rstrip("/")
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    errors: list[str] = []
+    try:
+        req = urllib.request.Request(f"{root}/models", headers=headers, method="GET")
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = json.loads(resp.read().decode("utf-8", errors="replace") or "{}")
+        count = len(body.get("data") or []) if isinstance(body, dict) else 0
+        log.log("INFO", f"embedding 端点可达：GET {root}/models 返回 {count} 个模型")
+        return
+    except Exception as exc:
+        errors.append(f"/models [{type(exc).__name__}] {exc}")
+    try:
+        payload = json.dumps({"model": name or "default", "input": ["ping"]}).encode("utf-8")
+        req = urllib.request.Request(f"{root}/embeddings", data=payload, method="POST",
+                                     headers={**headers, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            resp.read()
+        log.log("INFO", f"embedding 端点可达：POST {root}/embeddings 探活成功")
+        return
+    except Exception as exc:
+        errors.append(f"/embeddings [{type(exc).__name__}] {exc}")
+    detail = "；".join(errors)[:400]
+    raise PipelineError("network", f"embedding 端点不可达 {root}：{detail}")
+
+
 def _phase_analyze(cfg: m.KBRepoConfig, checkout: Path, mode: str, log: _RunLog,
-                   cancel: threading.Event, on_heartbeat) -> None:
+                   cancel: threading.Event, on_heartbeat,
+                   embed_model: "m.Model | None" = None) -> None:
     base, with_path = _gitnexus_invoker(checkout)
     cmd = base + (["analyze", str(checkout)] if with_path else ["analyze"])
     cmd += ["--index-only"]  # 不回写 AGENTS.md/skills，检出保持干净
     if mode == "full":
         cmd += ["--force", "--no-parse-cache"]
-    embed_args, embed_env = _embedding_args(cfg)
+    embed_args, embed_env = _embedding_args(cfg, embed_model)
     cmd += embed_args
     cmd += ["--workers", str(cfg.workers or 8)]
     timeout = settings.kb_analyze_timeout_full if mode == "full" else settings.kb_analyze_timeout_incremental
     # 首次重建全量嵌入（十万级节点）远比纯图谱慢，启用嵌入时超时按全量档走
     if embed_args and timeout < settings.kb_analyze_timeout_full:
         timeout = settings.kb_analyze_timeout_full
-    log.log("INFO", f"执行: {' '.join(cmd)}（超时 {timeout}s）")
+    log.log("INFO", f"执行: {_mask_secrets(' '.join(cmd))}（超时 {timeout}s）")
     _stream_subprocess(cmd, checkout, timeout, log, cancel, on_heartbeat,
-                       extra_env={"GITNEXUS_LBUG_MAX_DB_SIZE": _LBUG_MAX_DB_SIZE, **embed_env})
+                       extra_env={"GITNEXUS_LBUG_MAX_DB_SIZE": _LBUG_MAX_DB_SIZE,
+                                  **gitnexus_home_env(), **embed_env})
     log.log("INFO", "analyze 完成")
 
 
@@ -420,6 +725,21 @@ def _update(db, record: m.KBRunRecord, **fields) -> None:
     db.commit()
 
 
+def make_phase_recorder(record, db, log):
+    """Return a callback that records the current phase for /kb/status and mirrors it to the log.
+
+    Transient sub-phases (cloned / fetched / submodule_check) often finish inside a single
+    poll interval, so record.phase alone cannot rebuild the sequence after the run. The log
+    is the same source SSE/the log drawer read, so one line per phase makes the trail durable.
+    """
+    def set_phase(name: str) -> None:
+        record.phase = name
+        if log is not None:
+            log.log("INFO", f"phase={name}")
+        db.commit()
+    return set_phase
+
+
 def create_run(db, repo_id: int, trigger: str, mode: str) -> int:
     """登记一次待执行 run（同仓 running 互斥由 DB 层先行拒绝）。"""
     running = db.query(m.KBRunRecord).filter(
@@ -431,15 +751,23 @@ def create_run(db, repo_id: int, trigger: str, mode: str) -> int:
     record = m.KBRunRecord(repo_id=repo_id, trigger=trigger, mode=mode,
                            status="pending", phase="queued", started_at=_now(), created_at=_now())
     db.add(record)
+    # 仓状态即时进 pending：last_status 是界面判“是否在跑”的唯一依据，若只在
+    # 终态写，运行期间它仍是上一次的 success → 细分进度不显示、删除也不会先取消
+    cfg = db.get(m.KBRepoConfig, repo_id)
+    if cfg:
+        cfg.last_status = "pending"
     db.commit()
     return int(record.id)
 
 
-def cancel_run(run_id: int) -> None:
+def cancel_run(run_id: int) -> bool:
+    """置取消标记。False = 本进程没有该 run 的取消事件（僵尸/已终态）。"""
     with _cancel_lock:
         event = _cancel_events.get(run_id)
         if event:
             event.set()
+            return True
+        return False
 
 
 def execute_run(run_id: int, retry_count: int = 0) -> str:
@@ -459,6 +787,7 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
         log_path = data_dir / "logs" / f"run-{run_id}.jsonl"
         record.log_path = str(log_path)
         record.status = "running"
+        cfg.last_status = "running"
         db.commit()
 
         log = _RunLog(log_path)
@@ -473,10 +802,12 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
             raise PipelineError("lock", str(exc)) from exc
 
         try:
-            # 1. git_sync
-            record.phase = "git_sync"
-            db.commit()
-            head, partial, checkout = _phase_git_sync(cfg, log)
+            # 统一入口：阶段名落库供 /kb/status 实时展示，并同步进日志留痕（前端据此渲染细分进度）
+            set_phase = make_phase_recorder(record, db, log)
+
+            # 1. git_sync（内部子步骤 cloning/cloned/fetching/fetched/submodule_check 回传落 phase）
+            set_phase("git_sync")
+            head, partial, checkout, repaired = _phase_git_sync(cfg, log, on_phase=set_phase)
             record.after_commit = head
             record.submodule_partial = 1 if partial else 0
             disk_free = shutil.disk_usage(checkout).free
@@ -484,11 +815,10 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                 raise PipelineError("disk", f"磁盘余量不足 2GB: {disk_free / 1024 ** 3:.1f}GB")
 
             # 2. staleness
-            record.phase = "staleness"
-            db.commit()
+            set_phase("staleness")
             meta_before = _read_meta(checkout)
             record.before_commit = str(meta_before.get("lastCommit") or "")
-            mode, noop = _phase_staleness(cfg, checkout, head, record.mode, log)
+            mode, noop = _phase_staleness(cfg, checkout, head, record.mode, log, repaired=repaired)
             record.mode = mode
 
             if noop:
@@ -508,11 +838,16 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                     except Exception as exc:
                         log.log("WARN", f"暂停 MCP 网关失败：{exc}")
 
-                # 3. analyze
-                record.phase = "analyze"
-                db.commit()
+                # 3. analyze（先探活 embedding：连不上就早失败，不要建成 0 向量的"成功"索引）
+                embed_model = _resolve_embedding_model(db, cfg)
+                if _embeddings_wanted(cfg):
+                    set_phase("embedding_check")
+                    _phase_embedding_check(cfg, embed_model, log)
+                set_phase("analyze")
+                if embed_model is not None:
+                    log.log("INFO", f"语义嵌入使用平台模型 {embed_model.model_name} @ {embed_model.api}")
                 _phase_analyze(cfg, checkout, mode, log, cancel,
-                               lambda: kb_locks.heartbeat(lock_path))
+                               lambda: kb_locks.heartbeat(lock_path), embed_model)
 
                 meta_after = _read_meta(checkout)
                 indexed = str(meta_after.get("lastCommit") or "")
@@ -522,15 +857,13 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                                         f"analyze 完成后 indexed={indexed[:9]} 仍不等于 HEAD={head[:9]}")
 
                 # 4. publish
-                record.phase = "publish"
-                db.commit()
+                set_phase("publish")
                 publish_status, artifact_url = _phase_publish(cfg, checkout, head, mode, log)
                 record.publish_status = publish_status
                 record.artifact_url = artifact_url
 
                 # 5. cleanup（GitLab 端裁剪已在 publish 内完成）
-                record.phase = "cleanup"
-                db.commit()
+                set_phase("cleanup")
                 _prune_local_logs(data_dir / "logs")
 
                 cfg.last_synced_commit = head
@@ -545,6 +878,23 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                         log.log("INFO", "已恢复该仓 MCP 网关")
                     except Exception as exc:
                         log.log("WARN", f"恢复 MCP 网关失败：{exc}")
+
+            # 跨仓库索引：登记该仓索引到隔离的全局注册表；analyze 过时另重建命名组跨库链接。
+            # noop 也注册：隔离 GITNEXUS_HOME 迁移后/组成员首次运行时靠这里重新落册，
+            # 否则“新鲜跳过”的仓会永远不在组里；但不做全量 sync（分钟级开销，链接
+            # 重建留给任意一次 analyze 或手动 POST /kb/group/sync）。
+            # best-effort：异常仅 WARN，不改流水线终态，避免跨库失败拖垮单仓索引
+            if settings.kb_group_auto_sync and int(cfg.cross_repo or 0) == 1 and (cfg.group_name or "").strip():
+                try:
+                    from app import kb_group
+                    kb_group.register_repo(cfg, log)
+                    if not noop:
+                        summary = kb_group.sync_group(db, cfg.group_name.strip(), log)
+                        log.log("INFO", f"跨库组「{cfg.group_name}」同步完成：{summary}")
+                    else:
+                        log.log("INFO", f"跨库组「{cfg.group_name}」：索引未变，仅补注册成员")
+                except Exception as exc:
+                    log.log("WARN", f"跨库组同步失败（不影响本仓索引）：{exc}")
         finally:
             if lock_path:
                 kb_locks.release(lock_path)
@@ -625,16 +975,39 @@ def create_and_start(repo_id: int, trigger: str, mode: str = "auto") -> int:
     return run_id
 
 
+def _finalize_zombie(db, record) -> None:
+    """把 running/pending 记录标成 interrupted，并复位仓状态 + 释放锁。"""
+    record.status = "failed"
+    record.error_kind = "interrupted"
+    record.error_message = record.error_message or "服务重启导致的中断（启动自检标记）"
+    record.finished_at = _now()
+    record.duration_sec = _duration(record.started_at)
+    cfg = db.get(m.KBRepoConfig, record.repo_id)
+    if cfg:
+        cfg.last_status = "failed"
+        cfg.last_run_time = _now()
+        lock_file = _kb_data_dir() / "locks" / f"{cfg.name}.lock"
+        if lock_file.exists():
+            try:
+                kb_locks.release(lock_file)
+            except Exception:
+                pass
+    db.commit()
+
+
+def finalize_zombie_run(db, run_id: int) -> bool:
+    """取消接口对不上取消事件时的兜底：僵尸 run（服务重启/线程消失）就地终结，否则永远卡死删除。"""
+    record = db.query(m.KBRunRecord).filter(m.KBRunRecord.id == run_id).first()
+    if not record or record.status not in ("pending", "running"):
+        return False
+    _finalize_zombie(db, record)
+    return True
+
+
 def reconcile_interrupted_runs(db) -> int:
     """启动自愈：上次进程退出留下的 running/pending 记录标记为 interrupted 失败。"""
     stale = db.query(m.KBRunRecord).filter(m.KBRunRecord.status.in_(["pending", "running"])).all()
     for record in stale:
-        record.status = "failed"
-        record.error_kind = "interrupted"
-        record.error_message = "服务重启导致的中断（启动自检标记）"
-        record.finished_at = _now()
-        cfg = db.get(m.KBRepoConfig, record.repo_id)
-        if cfg:
-            cfg.last_status = "failed"
+        _finalize_zombie(db, record)
     db.commit()
     return len(stale)

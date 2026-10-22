@@ -14,7 +14,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import subprocess
+import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -25,7 +28,9 @@ from sqlalchemy.orm import Session
 
 from .. import models as m
 from .. import kb_catalog
+from .. import kb_group
 from .. import kb_mcp_manager
+from .. import gitnexus_home
 from ..auth import get_current_user
 from ..database import get_db
 from ..config import settings
@@ -38,12 +43,18 @@ class KBRepoCreate(BaseModel):
     repo_url: str = Field(min_length=1, max_length=300)
     branch: str = Field(default="main", max_length=100)
     checkout_dir: str = Field(default="", max_length=300)
+    enabled: bool = True
+    schedule_mode: str = Field(default="daily", pattern="^(daily|interval)$")
     cron_hour: int = Field(default=3, ge=0, le=23)
     cron_minute: int = Field(default=0, ge=0, le=59)
+    interval_minutes: int = Field(default=0, ge=0, le=10080)
     include_pro: bool = True
     max_retry: int = Field(default=3, ge=0, le=10)
     workers: int = Field(default=8, ge=1, le=16)
     embeddings_enabled: bool = True
+    embedding_model_id: int | None = None
+    group_name: str = Field(default="", max_length=80)   # 非空=跨库任务（加入该命名组）；空=单库
+    cross_repo: bool = True
     gitlab_project_id: str = Field(default="", max_length=40)
     artifact_repo_url: str = Field(default="", max_length=300)
     remark: str = Field(default="", max_length=200)
@@ -53,24 +64,67 @@ class KBRepoUpdate(BaseModel):
     repo_url: str | None = None
     branch: str | None = None
     checkout_dir: str | None = None
+    enabled: bool | None = None
+    schedule_mode: str | None = Field(default=None, pattern="^(daily|interval)$")
     cron_hour: int | None = Field(default=None, ge=0, le=23)
     cron_minute: int | None = Field(default=None, ge=0, le=59)
+    interval_minutes: int | None = Field(default=None, ge=0, le=10080)
     include_pro: bool | None = None
     max_retry: int | None = Field(default=None, ge=0, le=10)
     workers: int | None = Field(default=None, ge=1, le=16)
     embeddings_enabled: bool | None = None
+    embedding_model_id: int | None = None
+    group_name: str | None = Field(default=None, max_length=80)
+    cross_repo: bool | None = None
     gitlab_project_id: str | None = None
     artifact_repo_url: str | None = None
     remark: str | None = None
+
+
+class KBRepoBatchRequest(BaseModel):
+    """批量创建：一组同属一个命名跨库组（group_name 空=各自单库）。"""
+    items: list[KBRepoCreate] = Field(min_length=1, max_length=50)
+    run_now: bool = Field(default=True, description="创建后逐仓触发首次索引")
+
+
+# git 仓库地址前缀白名单：SSH(git@)、scp-like(git@host:path)、http(s)://、ssh:// 均可
+def _validate_repo_url(repo_url: str) -> None:
+    url = (repo_url or "").strip()
+    if not url:
+        raise HTTPException(status_code=422, detail="仓库地址不能为空")
+    lowered = url.lower()
+    ok = (url.startswith("git@") or lowered.startswith("https://")
+          or lowered.startswith("http://") or lowered.startswith("ssh://")
+          or lowered.startswith("git://"))
+    if not ok:
+        raise HTTPException(
+            status_code=422,
+            detail="仓库地址需为 git 克隆地址（git@... 或 http(s)://... 或 ssh://...）")
+
+
+def _validate_embedding_model(db: Session, model_id: int | None) -> None:
+    """给定 embedding_model_id 时，必须存在且为 embedding 类型；None 合法（回落全局）。"""
+    if model_id is None:
+        return
+    model = db.get(m.Model, model_id)
+    if not model:
+        raise HTTPException(status_code=422, detail=f"embedding 模型 {model_id} 不存在")
+    if (model.model_type or "").strip().lower() != "embedding":
+        raise HTTPException(status_code=422,
+                            detail=f"模型 {model.model_name} 不是 embedding 类型，无法用于语义嵌入")
 
 
 def _repo_payload(cfg: m.KBRepoConfig) -> dict:
     return {
         "id": cfg.id, "name": cfg.name, "repo_url": cfg.repo_url, "branch": cfg.branch,
         "checkout_dir": cfg.checkout_dir, "enabled": bool(cfg.enabled),
+        "schedule_mode": cfg.schedule_mode or "daily", "interval_minutes": cfg.interval_minutes or 0,
         "cron_hour": cfg.cron_hour, "cron_minute": cfg.cron_minute,
         "include_pro": bool(cfg.include_pro), "max_retry": cfg.max_retry, "workers": cfg.workers,
         "embeddings_enabled": bool(cfg.embeddings_enabled),
+        "embedding_model_id": cfg.embedding_model_id,
+        "group_name": cfg.group_name or "", "cross_repo": bool(cfg.cross_repo),
+        "last_group_sync": cfg.last_group_sync or "",
         "gitlab_project_id": cfg.gitlab_project_id, "artifact_repo_url": cfg.artifact_repo_url,
         "mcp_enabled": bool(cfg.mcp_enabled), "mcp_port": cfg.mcp_port or 0,
         "mcp_status": cfg.mcp_status or "stopped",
@@ -109,33 +163,49 @@ def list_kb_catalog(user: dict = Depends(get_current_user)):
     return kb_catalog.catalog_items()
 
 
-@router.post("/kb/repos")
-def create_kb_repo(
-    payload: KBRepoCreate,
-    run_now: bool = Query(True, description="创建后立即触发首次索引（行进入增量同步中）"),
-    db: Session = Depends(get_db),
-    user: dict = Depends(get_current_user),
-):
-    if db.query(m.KBRepoConfig.id).filter(m.KBRepoConfig.name == payload.name).first():
-        raise HTTPException(status_code=409, detail=f"仓库 {payload.name} 已存在")
+def _create_config(db: Session, user: dict, payload: KBRepoCreate, run_now: bool) -> m.KBRepoConfig:
+    """校验 + 落库 + 挂定时 + （可选）触发首跑。重名检查由调用方前置。
+
+    cross_repo 语义改为由命名跨库组驱动：group_name 非空→跨库任务(cross_repo=1)，空→单库。
+    """
+    _validate_repo_url(payload.repo_url)
+    _validate_embedding_model(db, payload.embedding_model_id)
+    clash = _checkout_conflict(db, name=payload.name, checkout_dir=payload.checkout_dir)
+    if clash:
+        raise HTTPException(
+            status_code=409,
+            detail=f"检出目录与任务「{clash}」相同，两个任务并发索引会写坏同一份图谱")
+    group_name = (payload.group_name or "").strip()
+    clash = _group_repo_conflict(db, group_name=group_name, repo_url=payload.repo_url)
+    if clash:
+        raise HTTPException(
+            status_code=409,
+            detail=f"跨库组「{group_name}」已有任务「{clash}」指向同一仓库；同一仓在一个组里只会剩下一个登记名，"
+                   f"跨库链接分不清是哪份检出（请用一个任务，或按分支分组建不同组）")
+    # 跨库与否完全由命名组驱动：有组名=跨库任务；无组名=单库任务（cross_repo=0）
+    cross_repo = 1 if group_name else 0
     cfg = m.KBRepoConfig(
         name=payload.name, repo_url=payload.repo_url, branch=payload.branch,
-        checkout_dir=payload.checkout_dir, enabled=1,
+        checkout_dir=payload.checkout_dir, enabled=1 if payload.enabled else 0,
+        schedule_mode=payload.schedule_mode, interval_minutes=payload.interval_minutes,
         cron_hour=payload.cron_hour, cron_minute=payload.cron_minute,
         include_pro=1 if payload.include_pro else 0,
         max_retry=payload.max_retry, workers=payload.workers,
         embeddings_enabled=1 if payload.embeddings_enabled else 0,
+        embedding_model_id=payload.embedding_model_id,
+        group_name=group_name, cross_repo=cross_repo,
         gitlab_project_id=payload.gitlab_project_id, artifact_repo_url=payload.artifact_repo_url,
         creator=user["name"], created_at=datetime.now().isoformat(timespec="seconds"),
         remark=payload.remark,
     )
     db.add(cfg)
     db.commit()
-    # 新建默认启用 → 同步注册 cron 任务
-    from tools.kb_scheduler import get_kb_scheduler
-    get_kb_scheduler().add_job(job_id=f"kb_index_{cfg.id}", repo_id=cfg.id,
-                               cron_hour=cfg.cron_hour, cron_minute=cfg.cron_minute)
-    # 创建即首跑：同步任务建好就立即建一次索引（锁冲突等异常不阻断创建，行会回落 never）
+    if cfg.enabled:
+        from tools.kb_scheduler import get_kb_scheduler
+        get_kb_scheduler().add_job(
+            job_id=f"kb_index_{cfg.id}", repo_id=cfg.id,
+            cron_hour=cfg.cron_hour, cron_minute=cfg.cron_minute,
+            schedule_mode=cfg.schedule_mode or "daily", interval_minutes=cfg.interval_minutes or 0)
     if run_now:
         from tools import kb_pipeline
         try:
@@ -144,7 +214,97 @@ def create_kb_repo(
             db.commit()
         except kb_pipeline.PipelineError:
             pass
+    return cfg
+
+
+def _name_exists(db: Session, name: str) -> bool:
+    return bool(db.query(m.KBRepoConfig.id).filter(m.KBRepoConfig.name == name).first())
+
+
+def _checkout_conflict(db: Session, *, name: str, checkout_dir: str,
+                       exclude_id: int | None = None) -> str:
+    """返回与本条配置解析到同一检出目录的已有别名，无冲突返回空串。
+
+    两个任务共用一份检出时，跑同一个目录的 analyze 会并发写坏 .gitnexus（流水线锁是按
+    别名分的，挡不住）。托管检出按别名各自建子目录，自然不撞；只有显式指定外部目录可能重叠。
+    """
+    target = kb_group.resolve_checkout(name, checkout_dir)
+    for other in db.query(m.KBRepoConfig).all():
+        if exclude_id is not None and other.id == exclude_id:
+            continue
+        try:
+            if kb_group.resolve_checkout(other.name, other.checkout_dir or "") == target:
+                return other.name
+        except OSError:
+            continue
+    return ""
+
+
+def _repo_identity(url: str) -> str:
+    """仓库标识：地址末段去掉 .git（`git@h:org/pdf2text.git` → pdf2text）。
+
+    gitnexus 的注册表登记名就是由它推导的，因此两个任务指向同一仓时会共用一个登记名。
+    """
+    segs = [s for s in re.split(r"[/:\\]", (url or "").strip()) if s]
+    tail = segs[-1].lower() if segs else ""
+    return tail[:-4] if tail.endswith(".git") else tail
+
+
+def _group_repo_conflict(db: Session, *, group_name: str, repo_url: str,
+                         exclude_id: int | None = None) -> str:
+    """同一跨库组里已有任务指向同一仓库 → 返回那个别名，无冲突返回空串。
+
+    组内成员靠登记名解析，同仓两个别名（常见于两个分支）会落在同一个名字上：
+    sync 不报错但跨库链接会随机指向其中一份检出。想并存就分组建，不能同组。
+    """
+    group = (group_name or "").strip()
+    identity = _repo_identity(repo_url)
+    if not group or not identity:
+        return ""
+    for other in db.query(m.KBRepoConfig).all():
+        if exclude_id is not None and other.id == exclude_id:
+            continue
+        if (other.group_name or "").strip() != group:
+            continue
+        if _repo_identity(other.repo_url) == identity:
+            return other.name
+    return ""
+
+
+@router.post("/kb/repos")
+def create_kb_repo(
+    payload: KBRepoCreate,
+    run_now: bool = Query(True, description="创建后立即触发首次索引（行进入增量同步中）"),
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    if _name_exists(db, payload.name):
+        raise HTTPException(status_code=409, detail=f"仓库别名 {payload.name} 已存在")
+    cfg = _create_config(db, user, payload, run_now)
     return _repo_payload(cfg)
+
+
+@router.post("/kb/repos/batch")
+def create_kb_repo_batch(
+    body: KBRepoBatchRequest,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """批量创建：多选仓库逐条建任务（重名跳过不阻断整批）；group_name 非空则归入同一命名跨库组。
+
+    返回逐项结果：{created:[cfg...], skipped:[name...], failed:[{name,error}...]}。
+    """
+    created, skipped, failed = [], [], []
+    for payload in body.items:
+        if _name_exists(db, payload.name):
+            skipped.append(payload.name)
+            continue
+        try:
+            cfg = _create_config(db, user, payload, body.run_now)
+            created.append(_repo_payload(cfg))
+        except HTTPException as exc:
+            failed.append({"name": payload.name, "error": str(exc.detail)})
+    return {"created": created, "skipped": skipped, "failed": failed}
 
 
 @router.put("/kb/repos/{config_id}")
@@ -158,10 +318,33 @@ def update_kb_repo(
     if not cfg:
         raise HTTPException(status_code=404, detail="配置不存在")
     _check_write_perm(user, cfg)
-    for key, value in payload.model_dump(exclude_unset=True).items():
-        if key in ("include_pro", "embeddings_enabled"):
+    data = payload.model_dump(exclude_unset=True)
+    if "repo_url" in data:
+        _validate_repo_url(data["repo_url"] or "")
+    if "embedding_model_id" in data:
+        _validate_embedding_model(db, data["embedding_model_id"])
+    if "checkout_dir" in data:
+        clash = _checkout_conflict(db, name=cfg.name, checkout_dir=data["checkout_dir"] or "",
+                                   exclude_id=cfg.id)
+        if clash:
+            raise HTTPException(
+                status_code=409,
+                detail=f"检出目录与任务「{clash}」相同，两个任务并发索引会写坏同一份图谱")
+    if "group_name" in data or "repo_url" in data:
+        clash = _group_repo_conflict(
+            db, group_name=data.get("group_name", cfg.group_name or ""),
+            repo_url=data.get("repo_url", cfg.repo_url or ""), exclude_id=cfg.id)
+        if clash:
+            raise HTTPException(
+                status_code=409,
+                detail=f"跨库组已有任务「{clash}」指向同一仓库，同组内无法区分两份检出（请用一个任务，或按分支分组建不同组）")
+    for key, value in data.items():
+        if key in ("include_pro", "embeddings_enabled", "cross_repo", "enabled"):
             value = 1 if value else 0
         setattr(cfg, key, value)
+    # group_name 变更后重新派生 cross_repo（有命名组=跨库，无组=单库）
+    if "group_name" in data:
+        cfg.cross_repo = 1 if (cfg.group_name or "").strip() else 0
     db.commit()
     _sync_job(db, cfg)
     return _repo_payload(cfg)
@@ -190,10 +373,51 @@ def delete_kb_repo(
         kb_mcp_manager.stop_mcp(db, cfg)
     except Exception:
         pass
+    # 运行日志随任务一起消失：行删了之后这些 .jsonl 再无归属，留着就是孤儿垃圾
+    group_name = (cfg.group_name or "").strip()   # commit 后 cfg 不可读，先拿下来
+    logs_removed = 0
+    for (log_path,) in db.query(m.KBRunRecord.log_path).filter(
+            m.KBRunRecord.repo_id == config_id).all():
+        if not (log_path or "").strip():
+            continue
+        try:
+            p = Path(log_path)
+            if p.is_file():
+                p.unlink()
+                logs_removed += 1
+        except OSError:
+            pass
     db.query(m.KBRunRecord).filter(m.KBRunRecord.repo_id == config_id).delete()
+    # Purge the platform-managed checkout here: the row is gone after commit (cfg
+    # detached, name unreadable), so nothing else ever removes it -> disk leak.
+    # External checkouts (developer's own repo) are never touched.
+    from tools import kb_pipeline
+    try:
+        purge = kb_pipeline.purge_managed_checkout(cfg)
+    except Exception:
+        purge = "error"
+    # 剪全局注册表里因这次删除而悬空的条目：gitnexus 无 unregister 命令，不剪则
+    # group sync 永远试图跟一个已消失的仓建跨库链接
+    try:
+        managed_root = Path(settings.kb_data_dir).expanduser().resolve() / "checkouts"
+        pruned = gitnexus_home.prune_dangling(managed_root)
+    except Exception:
+        pruned = 0
     db.delete(cfg)
     db.commit()
-    return {"success": True}
+    # 跨库组里最后一个成员被删 → 组目录（bridge/contracts/meta）就是残留派生物，
+    # 留着会让下次建同名组直接复用一个装着旧成员的组。
+    group_cleaned = ""
+    group = group_name
+    if group and not any((c.group_name or "").strip() == group
+                         for c in db.query(m.KBRepoConfig).all()):
+        group_dir = gitnexus_home.gitnexus_home_dir() / "groups" / group
+        try:
+            group_cleaned = "removed" if kb_pipeline._rmtree_hard(group_dir) else "partial"
+        except Exception:
+            group_cleaned = "error"
+    return {"success": True, "checkout_purge": purge, "registry_pruned": pruned,
+            "logs_removed": logs_removed, "group_dir": group_cleaned}
 
 
 @router.post("/kb/repos/{config_id}/toggle")
@@ -218,8 +442,10 @@ def _sync_job(db: Session, cfg: m.KBRepoConfig) -> None:
     scheduler = get_kb_scheduler()
     job_id = f"kb_index_{cfg.id}"
     if cfg.enabled:
-        scheduler.add_job(job_id=job_id, repo_id=cfg.id,
-                          cron_hour=cfg.cron_hour, cron_minute=cfg.cron_minute)
+        scheduler.add_job(
+            job_id=job_id, repo_id=cfg.id,
+            cron_hour=cfg.cron_hour, cron_minute=cfg.cron_minute,
+            schedule_mode=cfg.schedule_mode or "daily", interval_minutes=cfg.interval_minutes or 0)
     else:
         scheduler.remove_job(job_id)
 
@@ -249,9 +475,17 @@ def run_kb_pipeline(
 # ---------------------------------------------------------------- MCP 接入网关
 
 def _mcp_host(request: Request) -> str:
-    """回退主机：优先 kb_mcp_public_base（在 connection_info 内处理），其次请求 Host。"""
+    """回退主机：优先 kb_mcp_public_base 与运行时探测（在 connection_info 内处理），其次请求 Host。"""
     host = (request.headers.get("host") or "").split(":")[0].strip()
     return host or (request.url.hostname or "")
+
+
+def _mcp_connection(db: Session, cfg: m.KBRepoConfig, request: Request) -> dict:
+    """统一回吐接入信息，并携带该仓所属命名跨库组的成员数供 JSON 组级条目。"""
+    group_name = (cfg.group_name or "").strip()
+    members = len(_group_member_configs(db, group_name)) if group_name else 0
+    return kb_mcp_manager.connection_info(
+        cfg, settings.kb_mcp_public_base, _mcp_host(request), group_name, members)
 
 
 @router.get("/kb/repos/{config_id}/mcp")
@@ -267,7 +501,7 @@ def get_kb_mcp(
         raise HTTPException(status_code=404, detail="配置不存在")
     cfg.mcp_status = kb_mcp_manager.status_mcp(cfg)
     db.commit()
-    return kb_mcp_manager.connection_info(cfg, settings.kb_mcp_public_base, _mcp_host(request))
+    return _mcp_connection(db, cfg, request)
 
 
 @router.post("/kb/repos/{config_id}/mcp/access")
@@ -286,7 +520,7 @@ def access_kb_mcp(
         kb_mcp_manager.start_mcp(db, cfg)
     except kb_mcp_manager.KbMcpError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
-    return kb_mcp_manager.connection_info(cfg, settings.kb_mcp_public_base, _mcp_host(request))
+    return _mcp_connection(db, cfg, request)
 
 
 @router.post("/kb/repos/{config_id}/mcp/stop")
@@ -311,15 +545,22 @@ def cancel_kb_run(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    from tools.kb_pipeline import cancel_run
+    from tools.kb_pipeline import cancel_run, finalize_zombie_run
 
     record = db.get(m.KBRunRecord, run_id)
     if not record:
         raise HTTPException(status_code=404, detail="任务不存在")
     if record.status not in ("pending", "running"):
         raise HTTPException(status_code=409, detail="当前任务不能取消")
-    cancel_run(run_id)
-    return {"success": True}
+    if cancel_run(run_id):
+        return {"success": True, "zombie": False, "message": "已通知运行中的任务停止"}
+    # 本进程没有该 run 的取消事件 = 僵尸（服务重启/线程消失）。就地终结，
+    # 否则 running 标记永远卡住删除入口
+    finalize_zombie_run(db, run_id)
+    db.refresh(record)
+    record.error_message = "任务已手动终结（僵尸兜底：执行线程已不在）"
+    db.commit()
+    return {"success": True, "zombie": True, "message": "执行线程已不存在，任务已强制终结"}
 
 
 @router.get("/kb/repos/{config_id}/runs")
@@ -397,23 +638,85 @@ async def kb_run_events(
     )
 
 
+# HEAD 探活缓存：checkout → (time.monotonic(), head)。/kb/status 被前端轮询，每仓每条
+# 记录都起一个 git 子进程；大仓（含 submodule）在 Windows 上单次可达十秒级，并发时直接把
+# 接口拖到超时，正在跑的细分进度反而看不见。空闲仓允许短暂陈旧，运行中的仓根本不探。
+_head_cache: dict[str, tuple[float, str]] = {}
+_head_cache_lock = threading.Lock()
+HEAD_TTL_SEC = 20.0
+HEAD_TIMEOUT_SEC = 3.0
+DISTANCE_TIMEOUT_SEC = 5.0
+
+
+def _probe_head(checkout: Path) -> str:
+    """带 TTL 缓存地读 HEAD；超时/失败回退上次值（首次失败返回空串）。"""
+    key = str(checkout)
+    now = time.monotonic()
+    with _head_cache_lock:
+        hit = _head_cache.get(key)
+        if hit and now - hit[0] < HEAD_TTL_SEC:
+            return hit[1]
+    try:
+        head = subprocess.run(["git", "-C", key, "rev-parse", "HEAD"],
+                              capture_output=True, text=True,
+                              timeout=HEAD_TIMEOUT_SEC).stdout.strip()
+    except Exception:
+        # git 正被流水线并发写（fetch/reset）或太慢：宁可显示上一次的值，不闪空
+        return hit[1] if hit else ""
+    with _head_cache_lock:
+        _head_cache[key] = (now, head)
+    return head
+
+
+def _probe_distance(checkout: Path, from_commit: str):
+    """indexed..HEAD 的提交数；探不到返回 None（界面显示 '-'）。"""
+    try:
+        out = subprocess.run(["git", "-C", str(checkout), "rev-list", "--count",
+                              f"{from_commit}..HEAD"],
+                             capture_output=True, text=True,
+                             timeout=DISTANCE_TIMEOUT_SEC).stdout.strip()
+    except Exception:
+        return None
+    return int(out) if out.isdigit() else None
+
+
 @router.get("/kb/status")
 def kb_status(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
-    """新鲜度快照：indexed vs HEAD 直接读检出目录（不依赖 gitnexus status 文本输出）。"""
+    """新鲜度快照：indexed 读 meta.json，HEAD 带缓存探活（不依赖 gitnexus status 文本输出）。"""
     data_dir = Path(settings.kb_data_dir).expanduser().resolve()
+    # 活动 run（pending/running）一次取全并按仓归并：id  desc 语义用最大 id 覆盖，避免 N+1 查询
+    active_runs: dict[int, m.KBRunRecord] = {}
+    for run in (db.query(m.KBRunRecord)
+                .filter(m.KBRunRecord.status.in_(("pending", "running")))
+                .order_by(m.KBRunRecord.id.asc()).all()):
+        active_runs[run.repo_id] = run
     result = []
+    missing_by_group: dict[str, list[str]] = {}
     for cfg in db.query(m.KBRepoConfig).order_by(m.KBRepoConfig.id.asc()).all():
         checkout = Path(cfg.checkout_dir).expanduser().resolve() if (cfg.checkout_dir or "").strip() \
             else data_dir / "checkouts" / cfg.name
         entry = {
-            "id": cfg.id, "name": cfg.name, "branch": cfg.branch,
+            "id": cfg.id, "name": cfg.name, "branch": cfg.branch, "repo_url": cfg.repo_url,
             "enabled": bool(cfg.enabled), "last_status": cfg.last_status,
+            "schedule_mode": cfg.schedule_mode or "daily", "interval_minutes": cfg.interval_minutes or 0,
+            "cron_hour": cfg.cron_hour, "cron_minute": cfg.cron_minute,
+            "embeddings_enabled": bool(cfg.embeddings_enabled),
+            "embedding_model_id": cfg.embedding_model_id, "cross_repo": bool(cfg.cross_repo),
+            "group_name": cfg.group_name or "",
+            "include_pro": bool(cfg.include_pro), "last_group_sync": cfg.last_group_sync or "",
             "checkout": str(checkout), "checkout_exists": checkout.is_dir(),
             "stale": None, "indexed_commit": "", "head_commit": "", "distance": None,
             "indexed_at": "", "last_run_time": cfg.last_run_time or "",
-            "index_nodes": 0, "index_embeddings": 0,
+            "index_nodes": 0, "index_embeddings": 0, "index_incomplete": False,
+            "group_missing": [],
             "mcp_status": cfg.mcp_status or "stopped", "mcp_port": cfg.mcp_port or 0,
         }
+        # 活动 run 的 id + 阶段 + 索引模式：前端据此把“同步中”细化成
+        # 克隆/子模块/嵌入探活/全量或增量索引等具体进展，并在删除时发起取消
+        active_run = active_runs.get(cfg.id)
+        entry["last_run_id"] = active_run.id if active_run else 0
+        entry["last_phase"] = (active_run.phase or "") if active_run else ""
+        entry["last_mode"] = (active_run.mode or "") if active_run else ""
         meta_path = checkout / ".gitnexus" / "meta.json"
         if meta_path.exists():
             try:
@@ -423,25 +726,32 @@ def kb_status(db: Session = Depends(get_db), user: dict = Depends(get_current_us
                 stats = meta.get("stats") or {}
                 entry["index_nodes"] = int(stats.get("nodes") or 0)
                 entry["index_embeddings"] = int(stats.get("embeddings") or 0)
+                # 被打断的 analyze 会在 meta 里留下 incrementalInProgress：图只写了一半（
+                # 旧行已删、新行未写），影响分析会把“查不到”当成“没人用”。必须显式报出来。
+                entry["index_incomplete"] = bool(meta.get("incrementalInProgress"))
             except Exception:
                 pass
-        try:
-            head = subprocess.run(["git", "-C", str(checkout), "rev-parse", "HEAD"],
-                                  capture_output=True, text=True, timeout=30).stdout.strip()
+        if active_run is not None:
+            # 流水线正在 fetch/reset/submodule：此刻 HEAD 本身就在被改写，且 git 子进程
+            # 极易抢不到锁超时。陈旧度留空，等 run 结束的下一次轮询再算。
+            entry["head_commit"] = active_run.after_commit or ""
+        elif entry["checkout_exists"]:
+            head = _probe_head(checkout)
             entry["head_commit"] = head
             if head:
                 if entry["indexed_commit"]:
                     entry["stale"] = entry["indexed_commit"] != head
                     if entry["stale"]:
-                        count = subprocess.run(
-                            ["git", "-C", str(checkout), "rev-list", "--count",
-                             f"{entry['indexed_commit']}..HEAD"],
-                            capture_output=True, text=True, timeout=60).stdout.strip()
-                        entry["distance"] = int(count) if count.isdigit() else None
+                        entry["distance"] = _probe_distance(checkout, entry["indexed_commit"])
                 else:
                     entry["stale"] = True
-        except Exception:
-            pass
+        gname = (cfg.group_name or "").strip()
+        if gname:
+            # 同组两个任务指向同一仓、或成员被删，都会让 gitnexus 按登记名解析不到成员，
+            # 而 sync 依旧 rc=0：不报出来就只能看见“跨库链接 0”。
+            if gname not in missing_by_group:
+                missing_by_group[gname] = kb_group.group_missing(gname)
+            entry["group_missing"] = missing_by_group[gname]
         result.append(entry)
     return result
 
@@ -450,3 +760,71 @@ def kb_status(db: Session = Depends(get_db), user: dict = Depends(get_current_us
 def kb_jobs(user: dict = Depends(get_current_user)):
     from tools.kb_scheduler import get_kb_scheduler
     return get_kb_scheduler().get_jobs()
+
+
+# ---------------------------------------------------------------- 跨仓库索引（group）
+
+def _group_member_configs(db: Session, group_name: str):
+    """某命名组的跨库成员（cross_repo=1 且 group_name 相同）。"""
+    return (
+        db.query(m.KBRepoConfig)
+        .filter(m.KBRepoConfig.cross_repo == 1, m.KBRepoConfig.group_name == (group_name or "").strip())
+        .all()
+    )
+
+
+def _group_names(db: Session) -> list[str]:
+    """现存跨库任务涉及的命名组（去重，排除空组=单库）。"""
+    rows = (
+        db.query(m.KBRepoConfig.group_name)
+        .filter(m.KBRepoConfig.cross_repo == 1)
+        .distinct()
+        .all()
+    )
+    return sorted({(r[0] or "").strip() for r in rows if (r[0] or "").strip()})
+
+
+def _check_group_perm(user: dict, configs) -> None:
+    if user["role"] in ("root", "admin"):
+        return
+    if not configs:
+        raise HTTPException(status_code=403, detail="无跨库组成员，无法操作")
+    if not any(c.creator == user["name"] for c in configs):
+        raise HTTPException(status_code=403, detail="无权操作跨库组（需任一成员仓的创建者）")
+
+
+@router.get("/kb/group")
+def get_kb_group(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    """命名跨库组列表：每个组的存在态 + 成员列表 + 最近 sync 时间。"""
+    groups = []
+    for name in _group_names(db):
+        configs = _group_member_configs(db, name)
+        state = kb_group.group_state(name)
+        groups.append({
+            "group": state.get("group"),
+            "exists": bool(state.get("exists")),
+            "members": [
+                {"id": c.id, "name": c.name, "indexed": kb_group.is_indexed(c),
+                 "last_group_sync": c.last_group_sync or ""}
+                for c in configs
+            ],
+        })
+    return {"groups": groups}
+
+
+@router.post("/kb/group/sync")
+def sync_kb_group(
+    group: str = Query("", description="指定命名组；空=逐个同步全部命名组"),
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """手动重建跨库链接：登记成员 + gitnexus group sync（按命名组）。"""
+    targets = [group.strip()] if group.strip() else _group_names(db)
+    if not targets:
+        return {"groups": [], "error": "无命名跨库组"}
+    results = []
+    for name in targets:
+        configs = _group_member_configs(db, name)
+        _check_group_perm(user, configs)
+        results.append(kb_group.sync_group(db, name))
+    return {"groups": results}

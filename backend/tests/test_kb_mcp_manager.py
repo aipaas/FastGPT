@@ -36,6 +36,7 @@ def runtime(tmp_path, monkeypatch):
     data.mkdir()
     monkeypatch.setattr(mgr, "_data_dir", lambda: data)
     monkeypatch.setattr(mgr, "_runtime_dir", lambda: data / "mcp-runtime")
+    monkeypatch.setattr(mgr, "gitnexus_home_dir", lambda: data / "gitnexus-home")
     return data
 
 
@@ -59,13 +60,86 @@ class TestConnectionInfo:
         assert info["sse_endpoint"] == "http://10.0.0.9:4810/sse"
         assert info["headers"]["Authorization"] == "Bearer tok123"
         assert info["transport"] == "streamable-http"
+        assert info["host_source"] == "config"
 
-    def test_falls_back_to_request_host(self):
+    def test_falls_back_to_request_host(self, monkeypatch):
+        # 显式配置为空且探测不到本机对外 IP 时，才回落请求 Host
+        monkeypatch.setattr(mgr, "detect_local_ip", lambda: "")
         class C:
             id = 1; name = "demo"; mcp_port = 4811; mcp_token = ""; mcp_status = "stopped"
         info = mgr.connection_info(C(), public_base="", req_host="platform.local")
         assert info["host"] == "platform.local"
+        assert info["host_source"] == "request"
         assert info["port"] == 4811
+
+
+class TestHostResolution:
+    """#6 端点主机：探测本机网卡 IP 优先于请求 Host，去掉 localhost 默认。"""
+
+    def test_auto_detect_beats_request_host(self, monkeypatch):
+        monkeypatch.setattr(mgr, "detect_local_ip", lambda: "172.16.8.42")
+        class C:
+            id = 1; name = "demo"; mcp_port = 4820; mcp_token = "t"; mcp_status = "running"
+        info = mgr.connection_info(C(), public_base="", req_host="platform.local")
+        assert info["host"] == "172.16.8.42"
+        assert info["host_source"] == "auto"
+        assert info["url"] == "http://172.16.8.42:4820"
+
+    def test_config_wins_over_detect(self, monkeypatch):
+        monkeypatch.setattr(mgr, "detect_local_ip", lambda: "172.16.8.42")
+        class C:
+            id = 1; name = "demo"; mcp_port = 4821; mcp_token = "t"; mcp_status = "running"
+        info = mgr.connection_info(C(), public_base="kb.example.com")
+        assert info["host"] == "kb.example.com"
+        assert info["host_source"] == "config"
+
+    def test_final_fallback_is_loopback(self, monkeypatch):
+        monkeypatch.setattr(mgr, "detect_local_ip", lambda: "")
+        class C:
+            id = 1; name = "demo"; mcp_port = 4822; mcp_token = "t"; mcp_status = "running"
+        info = mgr.connection_info(C(), public_base="", req_host="")
+        assert info["host"] == "127.0.0.1"
+        assert info["host_source"] == "fallback"
+
+    def test_detect_local_ip_returns_non_loopback(self):
+        # 不打桩：真实探测（CI/本机通常有对外网卡），断言形态合法即可
+        ip = mgr.detect_local_ip()
+        assert ip == "" or (not ip.startswith("127.") and ip.count(".") == 3)
+
+
+class TestJsonConfig:
+    """#5 MCP JSON：可直接粘贴给 Agent 的 mcpServers 结构 + 跨库组级条目。"""
+
+    def _cfg(self, token="secret-tok"):
+        class C:
+            id = 1
+            name = "agent-builder"
+            mcp_port = 4830
+            mcp_token = token
+            mcp_status = "running"
+        return C()
+
+    def test_json_config_single_repo(self, monkeypatch):
+        monkeypatch.setattr(mgr, "detect_local_ip", lambda: "10.1.2.3")
+        info = mgr.connection_info(self._cfg(), public_base="")
+        parsed = json.loads(info["json_config"])
+        servers = parsed["mcpServers"]
+        assert "gitnexus-agent-builder" in servers
+        entry = servers["gitnexus-agent-builder"]
+        assert entry["type"] == "streamable-http"
+        assert entry["url"] == "http://10.1.2.3:4830/mcp"
+        assert entry["headers"]["Authorization"] == "Bearer secret-tok"
+        # 单成员不追加组级条目
+        assert all(not k.startswith("gitnexus-kb-") for k in servers)
+
+    def test_json_config_appends_group_when_members_ge_2(self, monkeypatch):
+        monkeypatch.setattr(mgr, "detect_local_ip", lambda: "10.1.2.3")
+        info = mgr.connection_info(self._cfg(), public_base="",
+                                    group_name="kb-all", group_members=2)
+        servers = json.loads(info["json_config"])["mcpServers"]
+        assert "gitnexus-agent-builder" in servers
+        assert "gitnexus-kb-all" in servers
+        assert servers["gitnexus-kb-all"]["url"] == "http://10.1.2.3:4830/mcp"
 
 
 class TestStatus:
@@ -79,7 +153,8 @@ class TestStatus:
         (runtime / "mcp-runtime").mkdir(parents=True, exist_ok=True)
         pf = mgr._runtime_dir() / f"kb-mcp-{cfg.id}.json"
         pf.write_text(json.dumps({"pid": 5001, "repo": cfg.name, "port": 4899,
-                                   "checkout": str(mgr._checkout_dir(cfg))}), encoding="utf-8")
+                                   "checkout": str(mgr._checkout_dir(cfg)),
+                                   "gitnexusHome": str(mgr.gitnexus_home_dir())}), encoding="utf-8")
         monkeypatch.setattr(mgr, "_pid_alive", lambda pid: True)
         monkeypatch.setattr(mgr, "_tcp_open", lambda host, port, timeout=0.6: True)
         assert mgr.status_mcp(cfg) == "running"
@@ -89,7 +164,8 @@ class TestStatus:
         cfg = make_kb(db, name="dead", mcp_port=4898)
         mgr._runtime_dir().mkdir(parents=True, exist_ok=True)
         pf = mgr._runtime_dir() / f"kb-mcp-{cfg.id}.json"
-        pf.write_text(json.dumps({"pid": 6001, "port": 4898, "checkout": str(mgr._checkout_dir(cfg))}),
+        pf.write_text(json.dumps({"pid": 6001, "port": 4898, "checkout": str(mgr._checkout_dir(cfg)),
+                                   "gitnexusHome": str(mgr.gitnexus_home_dir())}),
                       encoding="utf-8")
         monkeypatch.setattr(mgr, "_pid_alive", lambda pid: False)
         assert mgr.status_mcp(cfg) == "stopped"
@@ -136,7 +212,8 @@ class TestStartMcp:
                       mcp_enabled=1, mcp_token="keep")
         mgr._runtime_dir().mkdir(parents=True, exist_ok=True)
         (mgr._runtime_dir() / f"kb-mcp-{cfg.id}.json").write_text(
-            json.dumps({"pid": 8008, "port": 4860, "checkout": str(checkout)}), encoding="utf-8")
+            json.dumps({"pid": 8008, "port": 4860, "checkout": str(checkout),
+                        "gitnexusHome": str(mgr.gitnexus_home_dir())}), encoding="utf-8")
         monkeypatch.setattr(mgr, "_pid_alive", lambda pid: True)
         monkeypatch.setattr(mgr, "_tcp_open", lambda host, port, timeout=0.6: True)
         # 不应再 Popen：若调用则抛错以暴露

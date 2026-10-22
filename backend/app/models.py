@@ -352,6 +352,14 @@ class KBRepoConfig(Base):
     max_retry = Column(Integer, default=3)                    # 可重试失败的自动重试上限
     workers = Column(Integer, default=8)                      # gitnexus analyze --workers
     embeddings_enabled = Column(Integer, default=1)           # analyze --embeddings：重建语义嵌入
+    embedding_model_id = Column(                              # 启用嵌入时选定的平台 embedding 模型（空=回落全局 settings）
+        Integer, ForeignKey("models.id", ondelete="SET NULL"), nullable=True
+    )
+    cross_repo = Column(Integer, default=1)                   # 是否加入 GitNexus 跨库组（group sync 参与成员）
+    last_group_sync = Column(Text, default="")               # 最近一次被纳入 group sync 的时间（状态展示）
+    group_name = Column(Text, default="")                    # 所属命名跨库组（空=单库任务；同名=同批跨库）
+    schedule_mode = Column(Text, default="daily")            # daily=每天定时 | interval=每隔一段时间
+    interval_minutes = Column(Integer, default=0)            # interval 模式的重建间隔（分钟）
     gitlab_project_id = Column(Text, default="")              # 产物仓 project id，空=用全局配置
     artifact_repo_url = Column(Text, default="")              # orphan 分支兜底推送地址（可空）
     last_status = Column(Text, default="never")               # never|running|success|partial|failed
@@ -383,7 +391,7 @@ class KBRunRecord(Base):
     started_at = Column(Text, default="")
     finished_at = Column(Text, default="")
     duration_sec = Column(Integer, default=0)
-    error_kind = Column(Text, default="")                     # network|git|analyzer|analyzer_timeout|lock|disk|swap|publish
+    error_kind = Column(Text, default="")                     # network|git|analyzer|analyzer_timeout|lock|disk|memory|swap|publish
     error_message = Column(Text, default="")
     log_path = Column(Text, default="")                       # JSONL 全量日志
     retry_count = Column(Integer, default=0)
