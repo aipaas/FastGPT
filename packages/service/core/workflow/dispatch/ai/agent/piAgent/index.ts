@@ -22,6 +22,14 @@ import { textAdaptGptResponse } from '@fastgpt/global/core/workflow/runtime/util
 import { buildPiModel, getModelApiKey } from './modelBridge';
 import { buildAgentTools, type ToolDispatchContext } from './toolAdapter';
 import { createCompactionTransform } from './compaction';
+import {
+  dehydratePiImageMessages,
+  hydratePiImageMessages,
+  loadCurrentTurnPiImages,
+  resolvePiVisionEnabled,
+  sanitizePiLlmMessages,
+  PI_MAX_HISTORY_IMAGES
+} from './imageInput';
 import { getLogger, LogCategories } from '../../../../../../common/logger';
 import { env } from '../../../../../../env';
 import type { DispatchAgentModuleProps } from '..';
@@ -117,10 +125,12 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
       useSkill: skillIds.length > 0
     });
 
+    const modelData = getLLMModelById(modelId);
+    const useVision = resolvePiVisionEnabled(aiChatVision, modelData?.vision);
+
     // Auto-compress ultra-long user input before piAgent loop
     let finalUserChatInput = userChatInput;
     if (finalUserChatInput) {
-      const modelData = getLLMModelById(modelId);
       if (modelData) {
         const inputTokens = await countPromptTokens(finalUserChatInput);
         const threshold = Math.floor(modelData.maxContext * env.USER_INPUT_COMPRESS_THRESHOLD);
@@ -254,7 +264,7 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
     }
 
     /* ===== Build pi-agent-core model & tools ===== */
-    const piModel = buildPiModel(modelId, aiChatVision);
+    const piModel = buildPiModel(modelId, useVision);
     const apiKey = getModelApiKey(modelId);
 
     const toolCtx: ToolDispatchContext = {
@@ -304,7 +314,24 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
         }
       }
     }
+    try {
+      restoredMessages = await hydratePiImageMessages({
+        messages: restoredMessages,
+        useVision
+      });
+    } catch (error) {
+      getLogger(LogCategories.MODULE.AI.AGENT).warn('[piAgent] hydrate images failed', { error });
+      restoredMessages = sanitizePiLlmMessages(restoredMessages);
+    }
     normalizeToolCallArguments(restoredMessages);
+
+    // Load images from the current user turn. History images are hydrated above.
+    const currentTurnImages = await loadCurrentTurnPiImages({
+      query: _query,
+      fileLinks,
+      useVision,
+      maxFiles: chatConfig?.fileSelectConfig?.maxFiles || 20
+    });
 
     /* ===== Create & run Agent ===== */
     const { Agent } = await import('@mariozechner/pi-agent-core');
@@ -318,6 +345,7 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
         messages: restoredMessages
       },
       getApiKey: () => apiKey,
+      convertToLlm: sanitizePiLlmMessages,
       transformContext: createCompactionTransform({
         model: piModel,
         apiKey,
@@ -606,11 +634,36 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
     }, 200);
 
     getLogger(LogCategories.MODULE.AI.AGENT).debug(`[piAgent] Starting agent prompt`);
-    await agent.prompt(formatUserChatInput);
+    await agent.prompt(
+      formatUserChatInput,
+      currentTurnImages.length > 0 ? currentTurnImages : undefined
+    );
     clearInterval(stopPoller);
     getLogger(LogCategories.MODULE.AI.AGENT).debug(`[piAgent] Agent completed`);
     // Keep persisted toolCall blocks replayable on the next turn.
     normalizeToolCallArguments(agent.state.messages as any[]);
+
+    // Persist lightweight image refs instead of base64 payloads. Keep only the latest 3 images.
+    let persistedMessages: any[];
+    try {
+      persistedMessages = dehydratePiImageMessages({
+        messages: agent.state.messages as any[],
+        keepLatest: PI_MAX_HISTORY_IMAGES
+      });
+    } catch (error) {
+      getLogger(LogCategories.MODULE.AI.AGENT).warn('[piAgent] dehydrate images failed', { error });
+      persistedMessages = sanitizePiLlmMessages(
+        (agent.state.messages as any[]).map((message) => {
+          if (!message || !Array.isArray(message.content)) return message;
+          return {
+            ...message,
+            content: message.content.map((block: any) =>
+              block?.type === 'image' ? { type: 'text', text: '[Image omitted]' } : block
+            )
+          };
+        })
+      );
+    }
 
     // Record LLM usage from pi-agent-core assistant messages.
     // pi-agent-core manages the LLM loop internally, so we extract token usage
@@ -630,8 +683,6 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
         }
       }
     }
-
-    const modelData = getLLMModelById(modelId);
 
     if ((totalInputTokens > 0 || totalOutputTokens > 0) && usagePush) {
       const totalPoints = props.externalProvider?.openaiAccount?.key
@@ -720,7 +771,7 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
         [NodeOutputKeyEnum.answerText]: answerText
       },
       [DispatchNodeResponseKeyEnum.memories]: {
-        [piMessagesKey]: agent.state.messages
+        [piMessagesKey]: persistedMessages
       },
       [DispatchNodeResponseKeyEnum.assistantResponses]: filterAnswerTextResponses(
         assistantResponses,

@@ -13,7 +13,7 @@
  */
 
 import type { AgentMessage, AgentState } from '@mariozechner/pi-agent-core';
-import type { AssistantMessage, Model, Usage } from '@mariozechner/pi-ai';
+import type { AssistantMessage, Model, ToolResultMessage, Usage } from '@mariozechner/pi-ai';
 import { completeSimple } from '@mariozechner/pi-ai';
 import { getLogger, LogCategories } from '../../../../../../common/logger';
 
@@ -32,6 +32,9 @@ export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
   reserveTokens: 16384,
   keepRecentTokens: 20000
 };
+
+/** Approximate token cost of one image; providers charge image tokens separately. */
+export const PI_IMAGE_TOKEN_ESTIMATE = 1600;
 
 // ============================================================================
 // Compaction State (closure — persisted across transformContext calls)
@@ -85,6 +88,7 @@ export function estimateTokens(message: AgentMessage): number {
       } else if (Array.isArray(content)) {
         for (const block of content) {
           if (block.type === 'text' && block.text) chars += block.text.length;
+          else if (block.type === 'image') chars += PI_IMAGE_TOKEN_ESTIMATE * 4;
         }
       }
       return Math.ceil(chars / 4);
@@ -101,8 +105,16 @@ export function estimateTokens(message: AgentMessage): number {
       return Math.ceil(chars / 4);
     }
     case 'toolResult': {
-      const content = typeof message.content === 'string' ? message.content : '';
-      chars = content.length;
+      const content = (message as ToolResultMessage).content as
+        | ToolResultMessage['content']
+        | string;
+      if (typeof content === 'string') {
+        return Math.ceil(content.length / 4);
+      }
+      for (const block of content) {
+        if (block.type === 'text') chars += block.text.length;
+        else if (block.type === 'image') chars += PI_IMAGE_TOKEN_ESTIMATE * 4;
+      }
       return Math.ceil(chars / 4);
     }
     default:
@@ -362,7 +374,7 @@ function truncateForSummary(text: string, maxChars: number): string {
   return `${text.slice(0, maxChars)}\n\n[... ${truncated} more characters truncated]`;
 }
 
-function serializeConversation(messages: AgentMessage[], reserveTokens: number): string {
+export function serializeConversation(messages: AgentMessage[], reserveTokens: number): string {
   // Max chars roughly reserveTokens * 4 (chars/4 heuristic)
   const maxChars = reserveTokens * 4 * 0.8;
 
@@ -380,8 +392,11 @@ function serializeConversation(messages: AgentMessage[], reserveTokens: number):
           ? msg.content
           : Array.isArray(msg.content)
             ? msg.content
-                .filter((c): c is { type: 'text'; text: string } => c.type === 'text')
-                .map((c) => c.text)
+                .map((c) => {
+                  if (c.type === 'text') return c.text;
+                  if (c.type === 'image') return '[User image]';
+                  return '';
+                })
                 .join('')
             : '';
       if (content) line = `[User]: ${content}`;
@@ -413,8 +428,11 @@ function serializeConversation(messages: AgentMessage[], reserveTokens: number):
         content = msg.content;
       } else if (Array.isArray(msg.content)) {
         content = msg.content
-          .filter((c): c is { type: 'text'; text: string } => c.type === 'text')
-          .map((c) => c.text)
+          .map((c) => {
+            if (c.type === 'text') return c.text;
+            if (c.type === 'image') return '[Tool image]';
+            return '';
+          })
           .join('');
       }
       if (content) {
