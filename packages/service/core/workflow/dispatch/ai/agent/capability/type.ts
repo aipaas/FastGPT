@@ -1,9 +1,11 @@
 import type { ChatCompletionTool } from '@fastgpt/global/core/ai/llm/type';
 import type { AIChatItemValueItemType } from '@fastgpt/global/core/chat/type';
+import type { AgentToolResultContent } from '../type';
 
 export type CapabilityToolCallResult = {
   response: string;
   usages?: any[];
+  content?: AgentToolResultContent[];
   assistantResponses?: AIChatItemValueItemType[];
   /** Skill names loaded by this tool call (e.g. ["pptx", "pdf"]) */
   skillNames?: string[];

@@ -3,6 +3,7 @@ import type { ChatCompletionTool } from '../../../ai/llm/type';
 
 export enum SandboxToolIds {
   readFile = 'sandbox_read_file',
+  readImage = 'sandbox_read_image',
   writeFile = 'sandbox_write_file',
   editFile = 'sandbox_edit_file',
   execute = 'sandbox_execute',
@@ -20,7 +21,17 @@ export const skillToolsMap = {
     },
     avatar: 'core/chat/toolCall',
     toolDescription:
-      'Read file contents in the sandbox, supports batch reading. Used to view SKILL.md documents, config files, execution results, etc.'
+      'Read text/document file contents in the sandbox, supports batch reading. Used to view SKILL.md documents, config files, execution results, etc. This tool does not decode images; use sandbox_read_image to view image files.'
+  },
+  [SandboxToolIds.readImage]: {
+    name: {
+      'zh-CN': '查看图片',
+      'zh-Hant': '查看圖片',
+      en: 'ViewImage'
+    },
+    avatar: 'core/chat/toolCall',
+    toolDescription:
+      'View image files in the sandbox and return them to the model as visual input. Supports jpg/jpeg/png/gif/bmp/webp/svg. Use sandbox_read_file for text or document files.'
   },
   [SandboxToolIds.writeFile]: {
     name: {
@@ -78,6 +89,13 @@ export const skillToolsMap = {
 export const SandboxReadFileSchema = z.object({
   paths: z.array(z.string()).describe('Array of absolute file paths')
 });
+export const SandboxReadImageSchema = z.object({
+  paths: z
+    .array(z.string())
+    .min(1)
+    .max(3)
+    .describe('Array of image file paths in the sandbox (max 3)')
+});
 export const SandboxWriteFileSchema = z.object({
   path: z.string().describe('Absolute file path'),
   content: z.string().describe('File content')
@@ -122,6 +140,25 @@ export const sandboxReadFileTool: ChatCompletionTool = {
           type: 'array',
           items: { type: 'string' },
           description: 'Array of absolute file paths'
+        }
+      },
+      required: ['paths']
+    }
+  }
+};
+
+export const sandboxReadImageTool: ChatCompletionTool = {
+  type: 'function',
+  function: {
+    name: SandboxToolIds.readImage,
+    description: skillToolsMap[SandboxToolIds.readImage].toolDescription,
+    parameters: {
+      type: 'object',
+      properties: {
+        paths: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Image file paths in the sandbox, e.g. ["uploads/screenshot.png"] (max 3)'
         }
       },
       required: ['paths']
@@ -230,6 +267,7 @@ export const sandboxFetchUserFileTool: ChatCompletionTool = {
 
 export const allSandboxTools: ChatCompletionTool[] = [
   sandboxReadFileTool,
+  sandboxReadImageTool,
   sandboxWriteFileTool,
   sandboxEditFileTool,
   sandboxExecuteTool,

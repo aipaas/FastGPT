@@ -55,6 +55,10 @@ export class S3RawTextSource extends S3PrivateBucket {
   async getRawTextBuffer(params: GetRawTextBufferParams) {
     const { customPdfParse, sourceId, parseConfig } = params;
 
+    if (typeof sourceId !== 'string' || sourceId.length === 0) {
+      throw new Error('Invalid sourceId: expected a non-empty string');
+    }
+
     const hash = createHash('md5').update(sourceId).digest('hex');
     const key = getFileS3Key.rawText({ hash, customPdfParse, parseConfig });
 

@@ -9,7 +9,7 @@ import {
   runtimePrompt2ChatsValue
 } from '@fastgpt/global/core/chat/adapt';
 import { ChatRoleEnum } from '@fastgpt/global/core/chat/constants';
-import { addFilePrompt2Input, ReadFileToolSchema } from '../sub/file/utils';
+import { addFilePrompt2Input, ReadFileToolSchema, resolveFileReadInputs } from '../sub/file/utils';
 import { type AgentStepItemType } from '@fastgpt/global/core/ai/agent/type';
 import type { GetSubAppInfoFnType, SubAppRuntimeType } from '../type';
 import { SseResponseEventEnum } from '@fastgpt/global/core/workflow/runtime/constants';
@@ -77,6 +77,7 @@ export const masterCall = async ({
   getSubApp,
   completionTools,
   filesMap,
+  allFilesMap,
   steps,
   step,
   capabilityToolCallHandler,
@@ -90,6 +91,7 @@ export const masterCall = async ({
   getSubApp: (id: string) => SubAppRuntimeType | undefined;
   completionTools: ChatCompletionTool[];
   filesMap: Record<string, string>;
+  allFilesMap: Record<string, { url: string; name: string; type: string }>;
 
   // Step call
   steps?: AgentStepItemType[];
@@ -411,10 +413,20 @@ export const masterCall = async ({
                 }
                 const params = toolParams.data;
 
-                const files = params.file_indexes.map((index) => ({
-                  index,
-                  url: filesMap[index]
-                }));
+                const { files, errors } = resolveFileReadInputs({
+                  fileIndexes: params.file_indexes,
+                  filesMap,
+                  allFilesMap,
+                  canViewImages: false
+                });
+                const errorText = errors.join('\n');
+                if (files.length === 0) {
+                  return {
+                    response: errorText || 'No readable document files.',
+                    usages: []
+                  };
+                }
+
                 const result = await dispatchFileRead({
                   files,
                   teamId: runningUserInfo.teamId,
@@ -428,7 +440,7 @@ export const masterCall = async ({
                   childrenResponses.push(result.nodeResponse);
                 }
                 return {
-                  response: result.response,
+                  response: [errorText, result.response].filter(Boolean).join('\n'),
                   usages: result.usages
                 };
               }

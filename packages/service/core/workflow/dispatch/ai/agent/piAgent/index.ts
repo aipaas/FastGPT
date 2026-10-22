@@ -113,6 +113,9 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
         ? fileLinksInput
         : undefined;
 
+    const modelData = getLLMModelById(modelId);
+    const useVision = resolvePiVisionEnabled(aiChatVision, modelData?.vision);
+
     const {
       filesMap,
       allFilesMap,
@@ -122,11 +125,9 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
       requestOrigin,
       maxFiles: chatConfig?.fileSelectConfig?.maxFiles || 20,
       histories: chatHistories,
-      useSkill: skillIds.length > 0
+      useSkill: skillIds.length > 0,
+      canViewImages: useVision
     });
-
-    const modelData = getLLMModelById(modelId);
-    const useVision = resolvePiVisionEnabled(aiChatVision, modelData?.vision);
 
     // Auto-compress ultra-long user input before piAgent loop
     let finalUserChatInput = userChatInput;
@@ -190,7 +191,8 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
         exposeGetFileUrl: true,
         appId: runningAppInfo.id,
         userId: props.uid,
-        chatId
+        chatId,
+        canViewImages: useVision
       });
       capabilities.push(sandboxCap);
     }
@@ -293,6 +295,8 @@ export const dispatchPiAgent = async (props: DispatchAgentModuleProps): Promise<
       completionTools: agentCompletionTools,
       ctx: toolCtx,
       filesMap,
+      allFilesMap,
+      useVision,
       getSubApp,
       getSubAppInfo,
       capabilityToolCallHandler,
