@@ -407,6 +407,34 @@ class TestAnalyzeErrorClassification:
         assert "memory" in kp.RETRYABLE_ERROR_KINDS
         assert "disk" not in kp.RETRYABLE_ERROR_KINDS
 
+    def test_silent_exit_classified_as_crash(self):
+        # 非 0 退出、末尾只有进度/告警而无确定性错误特征 → 判为瞬时崩溃（可自动重试）
+        tail = ("  Skipped 10 large files (>512KB)\n"
+                "  Set GITNEXUS_MAX_FILE_SIZE=<KB> to include files above the default cap.\n"
+                '{"level":40,"msg":"parsedfile-store: dropped malformed/over-bound sites at load; files retained"}')
+        assert kp._classify_analyze_error(tail, 1) == "analyzer_crash"
+
+    def test_deterministic_option_error_stays_analyzer(self):
+        # 选项不兼容等确定性错误：重跑必同样失败 → 仍归 analyzer（不重试）
+        assert kp._classify_analyze_error("error: unknown option '--workers'", 1) == "analyzer"
+
+    def test_analyzer_crash_retryable_but_capped_once(self):
+        assert "analyzer_crash" in kp.RETRYABLE_ERROR_KINDS
+        assert "analyzer" not in kp.RETRYABLE_ERROR_KINDS
+        assert kp.RETRY_CAP_BY_KIND.get("analyzer_crash") == 1
+
+    def test_analyzer_crash_message_carries_remedy(self, monkeypatch, tmp_path):
+        # 无确定性错误特征的 exit1 → 崩溃 remedy 需前置到 error_message（入库截 1000）
+        lines = ["  Skipped 10 large files (>512KB)",
+                 '{"level":40,"msg":"worker熔断"}']
+        monkeypatch.setattr(kp.subprocess, "Popen",
+                            lambda cmd, **kw: _FakeProc(lines, 1))
+        with pytest.raises(kp.PipelineError) as exc:
+            kp._stream_subprocess(["gitnexus", "analyze"], tmp_path, 60, _FakeLog(),
+                                  threading.Event(), lambda: None)
+        assert exc.value.error_kind == "analyzer_crash"
+        assert "自动重试" in str(exc.value)
+
     def test_memory_error_message_keeps_remedy(self, monkeypatch, tmp_path):
         """remedy 必须完整落进 error_message。
 

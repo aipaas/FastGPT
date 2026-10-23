@@ -151,10 +151,15 @@ class KBGraphScheduler:
                 cfg = db.get(m.KBRepoConfig, repo_id)
                 if not cfg:
                     continue
-                if str(record.error_kind or "") not in kb_pipeline.RETRYABLE_ERROR_KINDS:
+                kind = str(record.error_kind or "")
+                if kind not in kb_pipeline.RETRYABLE_ERROR_KINDS:
                     continue
                 prev_retry = _to_int(record.retry_count)
-                if prev_retry >= _to_int(cfg.max_retry, 3):
+                # 有效上限 = min(单仓 max_retry, 该失败类别的专项上限)：
+                # analyzer_crash 收紧到 1 次，避免误判为瞬时崩溃后长时间反复空跑。
+                cap = min(_to_int(cfg.max_retry, 3),
+                          kb_pipeline.RETRY_CAP_BY_KIND.get(kind, _to_int(cfg.max_retry, 3)))
+                if prev_retry >= cap:
                     continue
                 try:
                     new_run_id = kb_pipeline.create_run(db, _to_int(cfg.id), "retry", "auto")

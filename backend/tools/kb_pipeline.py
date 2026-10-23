@@ -37,10 +37,24 @@ from app.gitnexus_home import gitnexus_home_env
 from tools import kb_locks
 from tools import kb_gitlab_publisher as publisher
 
-# 失败分类中允许自动重试的类别；analyzer/analyzer_timeout/disk/lock/interrupted 不自动重试。
-# memory 是个例外：缓冲池耗尽是宿主机瞬时资源竞争（同机重负载抢不到页），负载回落就能跑成，
-# 重试次数仍受 max_retry 上限约束。
-RETRYABLE_ERROR_KINDS = {"network", "git", "publish", "registry", "auth", "memory"}
+# 失败分类中允许自动重试的类别；analyzer(确定性分析错误)/analyzer_timeout/disk/lock/interrupted 不自动重试。
+# memory 是个例外：缓冲池耗尽是宿主机瞬时资源竞争（同机重负载抢不到页），负载回落就能跑成。
+# analyzer_crash 也是例外：analyze 子进程非 0 退出、但输出里没有可复现的确定性错误特征（原生崩溃/worker 熔断等），
+# 经验上重跑即可恢复（实测 agent-builder 增量索引 27min 后 exit1、重试即成功），故纳入自动重试，但按 RETRY_CAP_BY_KIND 收紧到 1 次，
+# 避免把真正的确定性错误误判成崩溃后长时间空跑。
+RETRYABLE_ERROR_KINDS = {"network", "git", "publish", "registry", "auth", "memory", "analyzer_crash"}
+
+# 各可重试类别的最大自动重试次数上限（仍再与单仓 cfg.max_retry 取更小值）；未列出的类别用 cfg.max_retry。
+RETRY_CAP_BY_KIND = {"analyzer_crash": 1}
+
+# 判定 analyze 失败“可复现/确定性”的错误特征：命中任一即视为 analyzer（不自动重试），
+# 因为重跑同样会失败（CLI 选项不兼容、JS 运行时异常、路径/权限/git 仓库问题等）。
+_DETERMINISTIC_ANALYZER_SIGNATURES = (
+    "typeerror", "syntaxerror", "referenceerror", "rangeerror",
+    "is not a function", "cannot find module", "unknown option",
+    "unexpected argument", "no such file or directory", "permission denied",
+    "repository not found",
+)
 
 _cancel_events: dict[int, threading.Event] = {}
 _cancel_lock = threading.Lock()
@@ -351,6 +365,12 @@ _MEMORY_REMEDY = (
     "，或待同机负载回落后由自动重试恢复"
 )
 
+_ANALYZER_CRASH_REMEDY = (
+    "疑似 gitnexus analyze 原生崩溃/worker 熔断（非 0 退出但无确定性错误特征），"
+    "多为同机资源争抢下的瞬时问题；已纳入自动重试（最多 1 次）。"
+    "若反复崩溃，降 --workers 或以 GITNEXUS_VERBOSE=1 定位"
+)
+
 
 def _classify_analyze_error(message: str, returncode: int) -> str:
     lowered = message.lower()
@@ -361,7 +381,10 @@ def _classify_analyze_error(message: str, returncode: int) -> str:
     if ("buffer pool" in lowered or "out of memory" in lowered
             or "unable to allocate memory" in lowered):
         return "memory"
-    return "analyzer"
+    # 命中可复现错误特征 → 确定性 analyzer 错误（不重试）；否则视为瞬时崩溃 → analyzer_crash（重试 1 次）
+    if any(sig in lowered for sig in _DETERMINISTIC_ANALYZER_SIGNATURES):
+        return "analyzer"
+    return "analyzer_crash"
 
 
 def _kill_proc_tree(proc: "subprocess.Popen") -> None:
@@ -431,11 +454,15 @@ def _stream_subprocess(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
             _kill_proc_tree(proc)
     if proc.returncode != 0:
         kind = _classify_analyze_error(tail_text, proc.returncode)
+        # 留痕含退出码 + 末尾若干行输出（tail_text 已滚动保留末段），比原先只截“末行”更易定位；
+        # error_message 入库仍截 1000，故取末尾 800。
         msg = (f"analyze 退出码 {proc.returncode}"
-               + (f"；末行: {tail_text[-600:]}" if tail_text else ""))
+               + (f"；末尾输出:\n{tail_text[-800:]}" if tail_text else ""))
         if kind == "memory":
             # remedy 前置：error_message 入库截到 1000 字，放尾巴上就被砍了
             msg = f"{_MEMORY_REMEDY}｜{msg}"
+        elif kind == "analyzer_crash":
+            msg = f"{_ANALYZER_CRASH_REMEDY}｜{msg}"
         raise PipelineError(kind, msg)
 
 
