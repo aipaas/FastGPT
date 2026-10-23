@@ -727,8 +727,9 @@ def kb_status(db: Session = Depends(get_db), user: dict = Depends(get_current_us
                 entry["index_nodes"] = int(stats.get("nodes") or 0)
                 entry["index_embeddings"] = int(stats.get("embeddings") or 0)
                 # 被打断的 analyze 会在 meta 里留下 incrementalInProgress：图只写了一半（
-                # 旧行已删、新行未写），影响分析会把“查不到”当成“没人用”。必须显式报出来。
-                entry["index_incomplete"] = bool(meta.get("incrementalInProgress"))
+                # 旧行已删、新行未写），影响分析会把"查不到"当成"没人用"。必须显式报出来。
+                # 但当该仓有 active run（正在跑）时，此标记只是正常执行中间态，不应误报。
+                entry["index_incomplete"] = bool(meta.get("incrementalInProgress")) and active_run is None
             except Exception:
                 pass
         if active_run is not None:

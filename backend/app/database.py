@@ -100,6 +100,9 @@ def init_db():
                 conn.execute(text("ALTER TABLE i18n_scan_issues ADD COLUMN scan_result TEXT DEFAULT '疑似问题' NOT NULL"))
             if "import_chain" not in issue_columns:
                 conn.execute(text("ALTER TABLE i18n_scan_issues ADD COLUMN import_chain TEXT DEFAULT '' NOT NULL"))
+            if "target" not in issue_columns:
+                conn.execute(text("ALTER TABLE i18n_scan_issues ADD COLUMN target TEXT DEFAULT 'agent-builder' NOT NULL"))
+                conn.execute(text("UPDATE i18n_scan_issues SET target = 'agent-builder' WHERE target IS NULL OR target = ''"))
             if "language_status" in issue_columns:
                 conn.execute(text("""
                     UPDATE i18n_scan_issues
@@ -508,6 +511,18 @@ def init_db():
                 conn.commit()
     except Exception:
         logger.exception("Failed to migrate kb_repo_configs (named group/interval)")
+        raise
+
+    # 中英文扫描：本次任务启用的排除规则 id（CSV），空=沿用全部（兼容历史任务）
+    try:
+        if "i18n_scan_tasks" in insp.get_table_names():
+            it_cols = [c["name"] for c in insp.get_columns("i18n_scan_tasks")]
+            with engine.connect() as conn:
+                if "enabled_exclusions" not in it_cols:
+                    conn.execute(text("ALTER TABLE i18n_scan_tasks ADD COLUMN enabled_exclusions TEXT DEFAULT ''"))
+                conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate i18n_scan_tasks")
         raise
 
     seed_users()

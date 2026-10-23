@@ -132,14 +132,16 @@ class TestJsonConfig:
         # 单成员不追加组级条目
         assert all(not k.startswith("gitnexus-kb-") for k in servers)
 
-    def test_json_config_appends_group_when_members_ge_2(self, monkeypatch):
+    def test_json_config_dedupes_group_when_same_endpoint(self, monkeypatch):
+        # 单一共享网关：组级条目与仓级 url+token 相同 -> 不重复暴露（避免出现
+        # 只差一个分隔符、内容完全相同的两段 JSON，让“复制 JSON”显得没用）。
         monkeypatch.setattr(mgr, "detect_local_ip", lambda: "10.1.2.3")
         info = mgr.connection_info(self._cfg(), public_base="",
                                     group_name="kb-all", group_members=2)
         servers = json.loads(info["json_config"])["mcpServers"]
         assert "gitnexus-agent-builder" in servers
-        assert "gitnexus-kb-all" in servers
-        assert servers["gitnexus-kb-all"]["url"] == "http://10.1.2.3:4830/mcp"
+        assert "gitnexus-kb-all" not in servers
+        assert len(servers) == 1
 
 
 class TestStatus:

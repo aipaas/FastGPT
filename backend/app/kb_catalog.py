@@ -11,15 +11,14 @@ from __future__ import annotations
 # 每项：name（唯一标识，落库为 KBRepoConfig.name）、remote（git clone 地址）、default_branch
 KB_REPO_CATALOG: list[dict] = [
     {"name": "agent-builder", "remote": "git@git.sangfor.com:aipaas/apps/agent-builder.git", "default_branch": "main"},
-    {"name": "fastgpt-chart", "remote": "git@mq.code.sangfor.org:AI-PaaS/fastgpt-chart.git", "default_branch": "main"},
-    {"name": "fastgpt-plugin", "remote": "git@mq.code.sangfor.org:AI-PaaS/fastgpt-plugin.git", "default_branch": "main"},
-    {"name": "pdf2text", "remote": "git@mq.code.sangfor.org:AI-PaaS/pdf2text.git", "default_branch": "main"},
-    {"name": "diting", "remote": "git@mq.code.sangfor.org:AI-PaaS/diting.git", "default_branch": "main"},
-    {"name": "aipaas-sft", "remote": "git@mq.code.sangfor.org:AI-PaaS/aipaas-sft.git", "default_branch": "main"},
-    {"name": "dative", "remote": "git@mq.code.sangfor.org:AI-PaaS/dative.git", "default_branch": "main"},
-    {"name": "fastgpt-deploy", "remote": "git@mq.code.sangfor.org:AI-PaaS/fastgpt-deploy.git", "default_branch": "main"},
-    {"name": "fastgpt-upgrade", "remote": "git@mq.code.sangfor.org:AI-PaaS/fastgpt-upgrade.git", "default_branch": "main"},
-    {"name": "file-parse", "remote": "git@mq.code.sangfor.org:AI-PaaS/file-parse.git", "default_branch": "main"},
+    {"name": "fastgpt-chart", "remote": "git@mq.code.sangfor.org:AI-PaaS/fastgpt-chart.git", "default_branch": "develop-1.5.0"},
+    {"name": "fastgpt-plugin", "remote": "git@mq.code.sangfor.org:AI-PaaS/fastgpt-plugin.git", "default_branch": "v0.6.0-aipaas"},
+    {"name": "fastgpt-upgrade", "remote": "git@mq.code.sangfor.org:AI-PaaS/fastgpt-upgrade.git", "default_branch": "develop-1.5.0"},
+    {"name": "pdf2text", "remote": "git@mq.code.sangfor.org:AI-PaaS/pdf2text.git", "default_branch": "develop-1.5.0"},
+    {"name": "diting", "remote": "git@mq.code.sangfor.org:AI-PaaS/diting.git", "default_branch": "develop-1.3.0"},
+    {"name": "dative", "remote": "git@mq.code.sangfor.org:AI-PaaS/dative.git", "default_branch": "develop-1.2.0"},
+    {"name": "fastgpt-deploy", "remote": "git@mq.code.sangfor.org:AI-PaaS/fastgpt-deploy.git", "default_branch": "develop-1.6.0"},
+    {"name": "testclaw-fastgpt", "remote": "git@git.sangfor.com:vtt/ftd/testclaw-fastgpt.git", "default_branch": "main"},
 ]
 
 

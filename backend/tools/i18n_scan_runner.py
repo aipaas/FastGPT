@@ -43,6 +43,152 @@ EXCLUDED_DIRS = {
 EXCLUDED_FILE_SUFFIXES = (".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")
 EXCLUDED_FILE_NAMES = {"api-types.ts"}
 
+# ============ 排除（降噪）规则——同源数据，既驱动扫描、也通过 /i18n-scan/config 在界面展示 ============
+# action: "metadata"=只核对字典 key、不查硬编码；"skip"=整个文件不扫。
+# 与 scan_agent_builder.py（离线版）的 EXCLUSION_RULES 保持一致。
+EXCLUSION_RULES = [
+    {
+        "id": "type-declaration",
+        "name": "类型 / 声明文件",
+        "patterns": ["**/packages/global/**", "**/types/**", "**/*.d.ts", "**/type.ts", "**/types.ts"],
+        "action": "metadata",
+        "action_label": "仅核对字典（跳过硬编码）",
+        "reason": "类型定义/全局包里中文多为字段注释、schema 描述，英文常是比较运算符被误判为 JSX——不是界面文案。",
+    },
+    {
+        "id": "openapi-doc",
+        "name": "OpenAPI 接口描述",
+        "patterns": ["**/routes/openapi.ts", "**/openapi/**", "**/openapi.ts"],
+        "action": "metadata",
+        "action_label": "仅核对字典（跳过硬编码）",
+        "reason": "OpenAPI 规范里的接口说明 / HTTP 状态码文案目录，是给开发者的文档，不是渲染给用户的界面。",
+    },
+    {
+        "id": "plugin-schema",
+        "name": "插件入参/出参 schema",
+        "patterns": ["**/schema.ts", "**/schemas.ts", "**/contract.ts", "**/contract/**"],
+        "action": "metadata",
+        "action_label": "仅核对字典（跳过硬编码）",
+        "reason": "插件字段描述面向开发者/大模型，不是界面文案（真 UI 组件如 SchemaConfigModal.tsx 不在此列，仍照常检测）。",
+    },
+    {
+        "id": "benchmark-script",
+        "name": "离线评测 / 脚本 / 文档",
+        "patterns": ["**/llm_benchmark/**", "**/scripts/**", "**/fixtures/**", "**/*.md"],
+        "action": "skip",
+        "action_label": "整文件跳过",
+        "reason": "跑分用例、测试夹具、脚本与 Markdown 文档，非运行时界面代码。",
+    },
+]
+
+# 多目标扫描配置（单一来源：既驱动实际扫描，也派生界面「扫描范围」展示）。
+# 每个目标独立 i18n 资源根；project_root 为该 NextJS 目标的别名(@//pages)根，引擎层无 UI 置 None。
+# profile: source_dirs 走完整规则(页面反查图)，key_dirs 走键核对+未本地化输出(文件级)。
+SCAN_TARGETS = [
+    {
+        "name": "agent-builder",
+        "label": "agent-builder（自有层）",
+        "source_dirs": ["projects/ui/src", "projects/ui/packages/web", "projects/ui/packages/global"],
+        "key_dirs": ["projects/backend/src"],
+        "i18n": "projects/ui/packages/web/i18n",
+        "project_root": "projects/ui",
+        "upstream": False,
+        "note": "前端页面/组件走完整规则；projects/backend 仅 key 核对 + 未本地化输出",
+    },
+    {
+        "name": "FastGPT-UI",
+        "label": "FastGPT UI（app + web + global）",
+        "source_dirs": ["FastGPT/projects/app", "FastGPT/packages/web", "FastGPT/packages/global"],
+        "key_dirs": [],
+        "i18n": "FastGPT/packages/web/i18n",
+        "project_root": "FastGPT/projects/app",
+        "upstream": True,
+        "note": "FastGPT 页面与应用代码，完整规则；上游 submodule，本仓通常改不了",
+    },
+    {
+        "name": "FastGPT-engine",
+        "label": "FastGPT 引擎层（service/dal/next）",
+        "source_dirs": [],
+        "key_dirs": ["FastGPT/packages/service", "FastGPT/packages/dal", "FastGPT/packages/next"],
+        "i18n": "FastGPT/packages/web/i18n",
+        "project_root": None,
+        "upstream": True,
+        "note": "服务端 t()/i18nT key 核对 + 未本地化输出，文件级定位",
+    },
+    {
+        "name": "pro",
+        "label": "pro（admin 商业后台）",
+        "source_dirs": ["FastGPT/pro/admin"],
+        "key_dirs": [],
+        "i18n": "FastGPT/packages/web/i18n",
+        "project_root": "FastGPT/pro/admin",
+        "upstream": True,
+        "note": "商业后台 UI，完整规则；与 FastGPT 共用 i18n 资源根",
+    },
+]
+
+# 界面「扫描范围」展示（由 SCAN_TARGETS 派生，保证与真实扫描单一来源）
+SCAN_SCOPES = [
+    {
+        "target": t["name"],
+        "label": t["label"],
+        "is_upstream": t["upstream"],
+        "source_dirs": t["source_dirs"] + t["key_dirs"],
+        "i18n_root": t["i18n"],
+        "mode": "完整规则（字典 + 硬编码）" if t["source_dirs"] else "key 核对 + 未本地化输出",
+        "note": t["note"],
+    }
+    for t in SCAN_TARGETS
+]
+
+
+def _glob_to_regex(glob: str) -> re.Pattern:
+    out, i = [], 0
+    while i < len(glob):
+        c = glob[i]
+        if c == "*":
+            if glob[i:i + 2] == "**":
+                out.append(".*"); i += 2; continue
+            out.append("[^/]*"); i += 1; continue
+        if c == "?":
+            out.append("[^/]"); i += 1; continue
+        out.append(re.escape(c)); i += 1
+    return re.compile("^" + "".join(out) + "$")
+
+
+_EXCLUSION_COMPILED = [{**r, "_res": [_glob_to_regex(p) for p in r["patterns"]]} for r in EXCLUSION_RULES]
+
+# 本次任务启用的排除规则 id（run_scan_task 开始时按勾选设置）；None=全部启用（兼容历史任务）。
+_ACTIVE_EXCLUSION_IDS: set[str] | None = None
+
+# 当前扫描目标与仓库根（run_scan_task 逐 target 设置）：供 _make_issue 落 target 列 + code_location 相对仓库根，
+# 避免逐个改 12+ 处调用。与 _ACTIVE_EXCLUSION_IDS 同构的全局上下文模式。
+_CURRENT_TARGET: str = "agent-builder"
+_CURRENT_SOURCE: Path | None = None
+
+
+def set_active_exclusions(ids: list[str] | None) -> None:
+    global _ACTIVE_EXCLUSION_IDS
+    _ACTIVE_EXCLUSION_IDS = set(ids) if ids is not None else None
+
+
+def _match_exclusion(path: Path, action: str) -> str | None:
+    posix = path.as_posix().lower()
+    for r in _EXCLUSION_COMPILED:
+        if _ACTIVE_EXCLUSION_IDS is not None and r["id"] not in _ACTIVE_EXCLUSION_IDS:
+            continue  # 该规则本次未勾选 → 不生效（这类文件照常扫描）
+        if r["action"] == action and any(rx.match(posix) for rx in r["_res"]):
+            return r["id"]
+    return None
+
+
+def _is_metadata_path(path: Path) -> bool:
+    return _match_exclusion(path, "metadata") is not None
+
+
+def _is_skipped_path(path: Path) -> bool:
+    return _match_exclusion(path, "skip") is not None
+
 _cancel_events: dict[int, threading.Event] = {}
 _cancel_lock = threading.Lock()
 
@@ -356,6 +502,8 @@ def _iter_source_files(base: Path) -> list[Path]:
             continue
         if path.name in EXCLUDED_FILE_NAMES or path.name.endswith(EXCLUDED_FILE_SUFFIXES):
             continue
+        if _is_skipped_path(path):  # 排除规则 action=skip：整文件不扫
+            continue
         result.append(path)
     return result
 
@@ -447,11 +595,26 @@ def _is_viewable_page(current: Path, pages_root: Path) -> bool:
         and not current.name.startswith("_")
 
 
+def _display_rel(path: Path, ui_root: Path) -> str:
+    """相对展示路径：优先相对该 target 的 project_root（别名/pages 根）；
+    当文件位于 project_root 之外（如 FastGPT 与 app 同级的 packages/*）时，
+    退回相对仓库根，避免 relative_to 抛 ValueError 中断整轮扫描。"""
+    try:
+        return path.relative_to(ui_root).as_posix()
+    except ValueError:
+        if _CURRENT_SOURCE is not None:
+            try:
+                return path.relative_to(_CURRENT_SOURCE).as_posix()
+            except ValueError:
+                pass
+        return path.as_posix()
+
+
 def _page_context(path: Path, ui_root: Path, reverse: dict[Path, set[Path]]) -> tuple[str, str]:
     """返回（页面位置描述, 最短引用链路）。链路沿反向图 BFS 到最近的页面文件，
     重建“页面 → … import … → 问题文件”的可浏览路径，供人工实地验证时免搜索下钻。"""
     pages_root = (ui_root / "src" / "pages").resolve()
-    relative_path = path.relative_to(ui_root).as_posix()
+    relative_path = _display_rel(path, ui_root)
     candidates: set[Path] = set()
     queue: list[Path] = [path]
     parent: dict[Path, Path | None] = {path: None}
@@ -483,7 +646,7 @@ def _page_context(path: Path, ui_root: Path, reverse: dict[Path, set[Path]]) -> 
         if len(hops) > 2:
             # 页面直引问题文件（2 hop）不单独给链路：页面位置列已经足够定位
             parts = [_route_for_page(hops[0], ui_root)]
-            parts += [h.relative_to(ui_root).with_suffix("").as_posix() for h in hops[1:]]
+            parts += [Path(_display_rel(h, ui_root)).with_suffix("").as_posix() for h in hops[1:]]
             chain = " → ".join(parts)
     routes = sorted({_route_for_page(page, ui_root) for page in candidates})
     if routes:
@@ -563,6 +726,7 @@ def _make_issue(task_id: int, path: Path, ui_root: Path, reverse: dict[Path, set
     page_path = context
     return m.I18nScanIssue(
         task_id=task_id,
+        target=_CURRENT_TARGET,
         severity=("error" if result == "确认问题" else "info" if result == "非问题" else "warning"),
         issue_type=issue_type,
         detail=detail,
@@ -570,7 +734,7 @@ def _make_issue(task_id: int, path: Path, ui_root: Path, reverse: dict[Path, set
         language_status=result,
         page_path=page_path,
         import_chain=chain,
-        code_location=f"{path.relative_to(ui_root).as_posix()}:{line_no}",
+        code_location=f"{path.relative_to(_CURRENT_SOURCE or ui_root).as_posix()}:{line_no}",
         translation_key=key,
         zh_value=values.get("zh-CN", ""),
         en_value=values.get("en", ""),
@@ -663,6 +827,430 @@ def _run_ai_analysis(db, task) -> None:
         db.commit()
 
 
+# ============ 未本地化输出检测（后端/引擎把拼好的原句当响应/错误返回，前端 t() 命不中）============
+OUTPUT_POSITIONS = (
+    ("message", re.compile(
+        r"(?<![\w.])(?:message|errMsg|errorMsg|msg|detail)\s*[:=]\s*"
+        r"(?P<q>['\"`])(?P<val>.*?)(?P=q)")),
+    ("reject", re.compile(r"Promise\s*\.\s*reject\s*\(\s*(?P<q>['\"`])(?P<val>.*?)(?P=q)")),
+    ("throw", re.compile(r"new\s+\w*Error\s*\(\s*(?P<q>['\"`])(?P<val>.*?)(?P=q)")),
+    ("return", re.compile(
+        r"\breturn\s+(?P<q>['\"])(?P<val>[^'\"\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]*[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff][^'\"]*)(?P=q)")),
+)
+_LOG_MARK_RE = re.compile(r"\b\w*[Ll]ogger\b|\bconsole\.|\.log\(|\blogger\.")
+_I18N_KEY_SHAPE_RE = re.compile(r"^[a-z][a-z0-9_-]*(?::)")
+
+
+def _unlocalized_text(val: str) -> str | None:
+    v = val.strip()
+    if not v or _I18N_KEY_SHAPE_RE.match(v):
+        return None  # i18n key（namespace:…）→ 前端会翻译，合规
+    if CHINESE_RE.search(v):
+        return "中文"
+    if (len(v) >= 6
+            and re.fullmatch(r"[A-Za-z][A-Za-z0-9 ,.'!?()\-/:;]*", v)
+            and re.search(r"[A-Za-z]{2,}\s+[A-Za-z]{2,}", v)):
+        return "英文"
+    return None
+
+
+def _scan_unlocalized_into_issues(task_id: int, path: Path, content: str,
+                                  page_label: str, issues: list) -> None:
+    if not any(t in content for t in ("message", "reject", "Error", "return")):
+        return
+    lines = content.splitlines()
+    starts = _line_starts(content)
+    aliases = _find_locale_aliases(content)
+    seen: set[tuple[int, str]] = set()
+    for kind, rx in OUTPUT_POSITIONS:
+        for mt in rx.finditer(content):
+            val = mt.group("val")
+            lang = _unlocalized_text(val)
+            if not lang:
+                continue
+            line_no = content.count("\n", 0, mt.start()) + 1
+            line = lines[line_no - 1]
+            before = line[: mt.start() - starts[line_no - 1]]
+            if before.lstrip().startswith(("//", "*", "/*")) or "//" in before:
+                continue  # 行内注释里的示例串
+            if _LOG_MARK_RE.search(line):
+                continue  # 日志 payload，不外露给前端
+            if _hardcoded_locale_evidence(lines, starts, line_no, content, aliases):
+                continue  # 语言分支豁免
+            if (line_no, val) in seen:
+                continue
+            seen.add((line_no, val))
+            issues.append(m.I18nScanIssue(
+                task_id=task_id,
+                target=_CURRENT_TARGET,
+                severity="error",
+                issue_type="后端未本地化输出",
+                detail=f"返回前端的{lang}文案是拼好的原句、非 i18n key，切语言不生效：{val.strip()!r}",
+                scan_result="确认问题",
+                language_status="确认问题",
+                page_path=page_label,
+                code_location=f"{path.relative_to(_CURRENT_SOURCE).as_posix()}:{line_no}",
+                zh_value=val.strip() if lang == "中文" else "",
+                en_value=val.strip() if lang == "英文" else "",
+                ai_result="待分析",
+                evidence=f"输出位置={kind}；前端 t() 无法翻译原句",
+                created_at=_now(),
+            ))
+
+
+def _collect_files(source: Path, rel_dirs: list[str]) -> list[Path]:
+    result: list[Path] = []
+    for rel in rel_dirs:
+        base = source / rel
+        if base.exists():
+            result.extend(_iter_source_files(base))
+    return result
+
+
+def _run_key_pass(task_id: int, db, task, files: list[Path], page_label: str,
+                  lang_maps: dict, issues: list, scanned_before: int,
+                  grand_total: int) -> tuple[int, int, bool]:
+    """服务端轻量通道：只做 t()/i18nT key 核对 + 未本地化输出，文件级定位（无页面反查图）。返回 (total_refs, resolved_refs, cancelled)。"""
+    total_refs = 0
+    resolved_refs = 0
+    total = len(files)
+    for index, path in enumerate(files, 1):
+        if _cancelled(task_id):
+            task.status = "cancelled"
+            task.stage = "已取消"
+            task.finished_at = _now()
+            db.commit()
+            return total_refs, resolved_refs, True
+        try:
+            content = path.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+        for match in CALL_RE.finditer(content):
+            key = match.group("key").strip()
+            if not key or ":" not in key or "${" in key:
+                continue
+            total_refs += 1
+            resolved_refs += 1
+            missing = [language for language in LANGUAGES if key not in lang_maps[language]]
+            if not missing:
+                continue
+            values = {language: lang_maps[language].get(key, "") for language in LANGUAGES}
+            line_no = content.count("\n", 0, match.start()) + 1
+            issues.append(m.I18nScanIssue(
+                task_id=task_id,
+                target=_CURRENT_TARGET,
+                severity="error",
+                issue_type="翻译资源缺失",
+                detail=f"后端引用翻译 key 缺失语言资源：{', '.join(missing)}；key：{key}。",
+                scan_result="确认问题",
+                language_status="确认问题",
+                page_path=page_label,
+                code_location=f"{path.relative_to(_CURRENT_SOURCE).as_posix()}:{line_no}",
+                translation_key=key,
+                zh_value=values.get("zh-CN", ""),
+                en_value=values.get("en", ""),
+                zh_hant_value=values.get("zh-Hant", ""),
+                ai_result="待分析",
+                evidence="后端 t/i18nT 调用与前端 i18n 资源文件核对",
+                created_at=_now(),
+            ))
+        _scan_unlocalized_into_issues(task_id, path, content, page_label, issues)
+        if index % 25 == 0 or index == total:
+            progress = 20 + int((scanned_before + index) / max(grand_total, 1) * 70)
+            _set_progress(db, task, stage=f"后端键核对（{_CURRENT_TARGET}）", progress=progress,
+                          scanned=scanned_before + index, total=grand_total, issues=len(issues))
+    return total_refs, resolved_refs, False
+
+
+def _run_full_pass(task_id: int, db, task, files: list[Path], project_root: Path,
+                   lang_maps: dict, namespaces: set, issues: list,
+                   scanned_before: int, grand_total: int) -> tuple[int, int, bool]:
+    """完整规则：key 核对 + <Trans> + 行级中/英硬编码（含语言分支豁免）+ 页面反查图定位。
+    返回 (total_refs, resolved_refs, cancelled)。"""
+    reverse = _build_reverse_graph(files, project_root)
+    total_refs = 0
+    resolved_refs = 0
+    cache_sep = " ‖ "
+    page_cache: dict[Path, str] = {}
+
+    def context_for(target: Path) -> str:
+        if target not in page_cache:
+            page_cache[target] = cache_sep.join(_page_context(target, project_root, reverse))
+        return page_cache[target].split(cache_sep, 1)[0]
+
+    total = len(files)
+    for index, path in enumerate(files, 1):
+        if _cancelled(task_id):
+            task.status = "cancelled"
+            task.stage = "已取消"
+            task.finished_at = _now()
+            db.commit()
+            return total_refs, resolved_refs, True
+        try:
+            content = path.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+        lines = content.splitlines()
+        starts = _line_starts(content)
+        aliases = _find_locale_aliases(content)
+        is_jsx = path.suffix in {".tsx", ".jsx"}
+        for match in CALL_RE.finditer(content):
+            key = match.group("key").strip()
+            line_no = content.count("\n", 0, match.start()) + 1
+            type_only_key = match.group("fn") == "i18nT"
+            if "${" in key:
+                # 动态 key：只核对 namespace 前缀；静态无法解析具体条目，绝不能直接判“资源缺失”
+                total_refs += 1
+                if not context_for(path).startswith("未定位到页面"):
+                    resolved_refs += 1
+                namespace = f"{key.split(':', 1)[0]}:" if ":" in key else ""
+                if namespace and namespace not in namespaces:
+                    issues.append(_make_issue(
+                        task_id, path, project_root, reverse, line_no, "namespace 不匹配",
+                        f"动态翻译 key 前缀 {namespace} 在资源文件中不存在（{key}）。",
+                        key, evidence="动态 key namespace 前缀核对", scan_result="确认问题",
+                        page_cache=page_cache,
+                    ))
+                else:
+                    issues.append(_make_issue(
+                        task_id, path, project_root, reverse, line_no, "动态 key 待确认",
+                        f"翻译 key 由变量拼接（{key}），静态扫描无法核对具体条目；请确认候选 key 三语齐全。",
+                        key, evidence="动态 key 静态证据", scan_result="疑似问题",
+                        page_cache=page_cache,
+                    ))
+                continue
+            if not key:
+                continue
+            if ":" not in key:
+                # 裸 key：next-i18next defaultNS=common；仅当确实命中 common 才登记，避免把名为 t 的非翻译函数误判
+                lookup = f"common:{key}"
+                if all(lookup not in lang_maps[language] for language in LANGUAGES):
+                    continue
+                key = lookup
+            # 含空格的 key（如 'common:core.app.Question Guide'）必须参与校验：FastGPT 遗留 key 大量带空格
+            total_refs += 1
+            if not context_for(path).startswith("未定位到页面"):
+                resolved_refs += 1
+            values = {language: lang_maps[language].get(key, "") for language in LANGUAGES}
+            missing = [language for language in LANGUAGES if key not in lang_maps[language]]
+            if missing:
+                result = "疑似问题" if type_only_key else None
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "翻译资源缺失",
+                    f"{'类型化 key 声明' if type_only_key else '翻译调用'}缺失语言资源：{', '.join(missing)}；"
+                    f"中文：{values['zh-CN'] or '不存在'}，"
+                    f"英文：{values['en'] or '不存在'}，繁体：{values['zh-Hant'] or '不存在'}。",
+                    key, values,
+                    f"源码{'类型化 key 声明' if type_only_key else '翻译调用'} {key}，资源文件未找到对应叶子 key",
+                    scan_result=result, page_cache=page_cache,
+                ))
+            elif any(not values[language].strip() for language in LANGUAGES):
+                result = "疑似问题" if type_only_key else None
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "翻译值为空",
+                    f"{key} 的至少一种语言值为空。中文：{values['zh-CN']!r}，英文：{values['en']!r}，繁体：{values['zh-Hant']!r}。",
+                    key, values, "三语言 key 存在但 value 为空", scan_result=result, page_cache=page_cache,
+                ))
+            elif CHINESE_RE.search(values["en"]):
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "疑似英文未翻译",
+                    f"英文值仍包含中文：{values['en']}", key, values,
+                    "英文资源值包含 CJK 字符，需要人工确认品牌名或未翻译内容",
+                    page_cache=page_cache,
+                ))
+            elif values["zh-CN"].strip() == values["en"].strip():
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "疑似英文未翻译",
+                    f"中文和英文值完全相同：{values['zh-CN']}", key, values,
+                    "中文与英文资源值相同，可能是专有名词，也可能是漏翻",
+                    page_cache=page_cache,
+                ))
+            elif _check_placeholders(values):
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "插值变量不一致",
+                    f"{key} 的三种语言插值变量不一致。", key, values,
+                    "插值变量集合不同，切换语言可能造成变量丢失",
+                    scan_result="疑似问题" if type_only_key else None, page_cache=page_cache,
+                ))
+            elif values["zh-Hant"].strip() == values["zh-CN"].strip() and CHINESE_RE.search(values["zh-CN"]):
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "疑似繁体未翻译",
+                    f"繁体和简体值完全相同：{values['zh-CN']}；可能是繁体漏翻，若用字相同可忽略。",
+                    key, values, "zh-Hant 与 zh-CN 值一致，需要人工确认",
+                    page_cache=page_cache,
+                ))
+
+        for match in I18N_ATTR_RE.finditer(content):
+            key = match.group(1).strip()
+            if not key or ":" not in key or "${" in key:
+                continue
+            line_no = content.count("\n", 0, match.start()) + 1
+            total_refs += 1
+            if not context_for(path).startswith("未定位到页面"):
+                resolved_refs += 1
+            values = {language: lang_maps[language].get(key, "") for language in LANGUAGES}
+            missing = [language for language in LANGUAGES if key not in lang_maps[language]]
+            if not missing:
+                continue
+            closing = TRANS_CLOSE_RE.search(content, match.end())
+            inner = content[match.end():closing.start()] if closing else ""
+            has_fallback = bool(CHINESE_RE.search(inner)) or bool(re.search(r"[A-Za-z]{2,}", inner))
+            issues.append(_make_issue(
+                task_id, path, project_root, reverse, line_no, "翻译资源缺失",
+                f"<Trans> 引用缺失语言资源：{', '.join(missing)}；key：{key}。",
+                key, values,
+                ("源码 <Trans i18nKey> 且 children 携带兜底文案（兜底展示语言固定，不受语言切换影响）"
+                 if has_fallback else "源码 <Trans i18nKey> 引用，资源文件未找到对应叶子 key"),
+                scan_result="确认问题", page_cache=page_cache,
+            ))
+
+        # 元数据/声明文件：key/Trans 核对已在上面完成，行级硬编码检测对其全是误报
+        if _is_metadata_path(path):
+            continue
+
+        for line_no, line in enumerate(lines, 1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith(("//", "/*", "*", "import ", "export type")):
+                continue
+            if "/i18n/" in str(path).replace("\\", "/") or "console." in stripped:
+                continue
+            prev_line = lines[line_no - 2] if line_no >= 2 else ""
+            next_line = lines[line_no] if line_no < len(lines) else ""
+            rendered_ui = _is_rendered_ui_literal(line, prev_line, next_line)
+            # t('key', '中文兜底')：旧版因同行有 t( 而整行放行，中文兜底其实是隐藏漏翻
+            default_cn = CALL_WITH_DEFAULT_CN_RE.search(line)
+            if default_cn:
+                locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "翻译默认值硬编码",
+                    f"翻译调用带中文兜底默认值“{default_cn.group(1).strip()}”：key 缺失时任何语言都会展示中文。"
+                    if not locale_evidence else
+                    f"翻译调用带中文兜底默认值“{default_cn.group(1).strip()}”，但检测到语言分支。",
+                    values={"zh-CN": default_cn.group(1).strip()},
+                    evidence=locale_evidence or "t() 第二参数中文默认值静态证据",
+                    scan_result=("非问题" if locale_evidence else
+                                 "确认问题" if rendered_ui else "疑似问题"),
+                    page_cache=page_cache,
+                ))
+            # 先剔除同行完整翻译调用（含兜底参数），再判断剩余中文，避免整行压制漏洞
+            residual = I18N_CALL_SPAN_RE.sub("", line)
+            chinese = " / ".join(CHINESE_RUN_RE.findall(residual))
+            if chinese:
+                issue_type = "中文硬编码"
+                locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
+                result = (
+                    "非问题" if locale_evidence else
+                    "确认问题" if rendered_ui else
+                    "疑似问题"
+                )
+                detail = (
+                    f"源码直接包含中文“{chinese}”，但检测到按语言切换的代码分支。"
+                    if locale_evidence else
+                    f"界面展示文本直接包含中文“{chinese}”，未检测到语言分支，切换语言后仍会展示原文。"
+                    if rendered_ui else
+                    f"源码直接包含中文“{chinese}”，未发现明确的三语言切换分支。"
+                )
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, issue_type,
+                    detail,
+                    values={"zh-CN": chinese},
+                    evidence=locale_evidence or ("界面展示文本静态证据" if rendered_ui else "源码行级静态扫描"),
+                    scan_result=result,
+                    page_cache=page_cache,
+                ))
+            for attr in TEXT_ATTR_RE.finditer(line):
+                value = attr.group(1)
+                if re.search(r"[A-Za-z]{2,}", value) and not CHINESE_RE.search(value):
+                    locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
+                    result = "非问题" if locale_evidence else "确认问题"
+                    detail = (
+                        f"组件属性直接包含英文“{value}”，但检测到按语言切换的代码分支。"
+                        if locale_evidence else
+                        f"界面展示属性直接包含英文“{value}”，未检测到语言分支，切换语言后仍会展示原文。"
+                    )
+                    issues.append(_make_issue(
+                        task_id, path, project_root, reverse, line_no, "英文硬编码",
+                        detail,
+                        values={"en": value},
+                        evidence=(
+                            f"{attr.group(0).split('=', 1)[0].strip()}；{locale_evidence}"
+                            if locale_evidence else attr.group(0).split('=', 1)[0].strip()
+                        ),
+                        scan_result=result,
+                        page_cache=page_cache,
+                    ))
+            for jsx_text in JSX_TEXT_RE.finditer(line):
+                value = jsx_text.group(1).strip()
+                if not value or CHINESE_RE.search(value) or value.startswith("/"):
+                    continue
+                locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
+                result = "非问题" if locale_evidence else "确认问题"
+                detail = (
+                    f"JSX 界面文本直接包含英文“{value}”，但检测到按语言切换的代码分支。"
+                    if locale_evidence else
+                    f"JSX 界面文本直接包含英文“{value}”，未检测到语言分支，切换语言后仍会展示原文。"
+                )
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "英文硬编码",
+                    detail,
+                    values={"en": value},
+                    evidence=locale_evidence or "JSX 文本静态证据",
+                    scan_result=result,
+                    page_cache=page_cache,
+                ))
+            # 跨行 JSX 文本：<Tag>\nEnglish copy\n</Tag>，旧版单行正则完全漏检
+            if (is_jsx and " " in stripped and not CHINESE_RE.search(stripped)
+                    and JSX_PLAIN_TEXT_RE.match(stripped) and _enclosing_jsx_text(prev_line, next_line)):
+                locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
+                result = "非问题" if locale_evidence else "确认问题"
+                detail = (
+                    f"JSX 界面文本跨行包含英文“{stripped}”，但检测到按语言切换的代码分支。"
+                    if locale_evidence else
+                    f"JSX 界面文本跨行包含英文“{stripped}”，未检测到语言分支，切换语言后仍会展示原文。"
+                )
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "英文硬编码",
+                    detail,
+                    values={"en": stripped},
+                    evidence=locale_evidence or "跨行 JSX 文本静态证据",
+                    scan_result=result,
+                    page_cache=page_cache,
+                ))
+            # 对象属性英文文案：toast({ title: '...' })、message: '...' 等 JSX 之外的写法
+            for prop in EN_OBJ_PROP_RE.finditer(line):
+                value = prop.group(1).strip()
+                if not re.search(r"[A-Za-z]{2,}\s+[A-Za-z]{2,}", value):
+                    continue  # 单词配置值（status: 'active' 等）不算 UI 文案
+                if value.startswith(("http://", "https://", "/", "$", "<")):
+                    continue
+                nearby = "\n".join(lines[max(0, line_no - 7):line_no + 6])
+                feedback = bool(UI_FEEDBACK_RE.search(nearby))
+                locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
+                result = (
+                    "非问题" if locale_evidence else
+                    "确认问题" if (feedback or rendered_ui) else
+                    "疑似问题"
+                )
+                detail = (
+                    f"对象属性直接包含英文文案“{value}”，但检测到按语言切换的代码分支。"
+                    if locale_evidence else
+                    f"对象属性直接包含英文文案“{value}”，未检测到语言分支，切换语言后仍会展示原文。"
+                )
+                issues.append(_make_issue(
+                    task_id, path, project_root, reverse, line_no, "英文硬编码",
+                    detail,
+                    values={"en": value},
+                    evidence=locale_evidence or ("toast/通知调用静态证据" if feedback else "对象属性静态证据"),
+                    scan_result=result,
+                    page_cache=page_cache,
+                ))
+        if index % 25 == 0 or index == total:
+            progress = 20 + int((scanned_before + index) / max(grand_total, 1) * 70)
+            _set_progress(db, task, stage=f"静态规则扫描（{_CURRENT_TARGET}）", progress=progress,
+                          scanned=scanned_before + index, total=grand_total, issues=len(issues))
+    return total_refs, resolved_refs, False
+
+
 def run_scan_task(task_id: int) -> None:
     db = SessionLocal()
     temp = None
@@ -670,348 +1258,80 @@ def run_scan_task(task_id: int) -> None:
         task = db.query(m.I18nScanTask).filter(m.I18nScanTask.id == task_id).first()
         if not task:
             return
+        # 按本次勾选的排除规则生效：""=历史/未提供→全部启用；"__none__"=显式清空→不启用任何排除；否则按 id 列表
+        _raw = (getattr(task, "enabled_exclusions", "") or "").strip()
+        if _raw == "__none__":
+            set_active_exclusions([])
+        elif _raw == "":
+            set_active_exclusions([r["id"] for r in EXCLUSION_RULES])
+        else:
+            set_active_exclusions([x for x in _raw.split(",") if x])
         task.status = "cloning"
         task.stage = "获取代码"
         task.progress = 5
         task.started_at = _now()
         db.commit()
         source, temp = _source_root(task.scan_branch or "main")
-        ui_root = _ui_root(source)
         try:
             task.commit_hash = _run(["git", "rev-parse", "--short", "HEAD"], source)
         except Exception:
             task.commit_hash = "本地源码"
         db.commit()
 
-        files = _files(ui_root)
-        total = len(files)
-        _set_progress(db, task, status="scanning", stage="解析页面和组件", progress=20, total=total)
-        reverse = _build_reverse_graph(files, ui_root)
-        lang_maps = _load_translations(ui_root / "packages" / "web" / "i18n")
-        namespaces: set[str] = set()
-        for mapping in lang_maps.values():
-            namespaces.update(f"{key.split(':', 1)[0]}:" for key in mapping)
+        global _CURRENT_TARGET, _CURRENT_SOURCE
+        _CURRENT_SOURCE = source
         issues: list[m.I18nScanIssue] = []
         resolved_refs = 0
         total_refs = 0
-        # 缓存页面描述与引用链路（“ ‖ ”分隔，与 _make_issue 中口径一致）
-        cache_sep = " ‖ "
-        page_cache: dict[Path, str] = {}
 
-        def context_for(target: Path) -> str:
-            if target not in page_cache:
-                page_cache[target] = cache_sep.join(_page_context(target, ui_root, reverse))
-            return page_cache[target].split(cache_sep, 1)[0]
+        # 预解析每个目标的文件集（skip 规则已内建于 _iter_source_files），算总量用于跨 target 进度
+        lang_maps_cache: dict[str, dict[str, dict[str, str]]] = {}
+        plans = []
+        for cfg in SCAN_TARGETS:
+            project_root = source / cfg["project_root"] if cfg["project_root"] else None
+            full_files = _collect_files(source, cfg["source_dirs"])
+            key_files = _collect_files(source, cfg["key_dirs"])
+            if not full_files and not key_files:
+                continue
+            plans.append((cfg, project_root, full_files, key_files))
+        grand_total = sum(len(f) + len(k) for _, _, f, k in plans) or 1
+        _set_progress(db, task, status="scanning", stage="解析页面和组件", progress=20, total=grand_total)
 
-        for index, path in enumerate(files, 1):
+        scanned_before = 0
+        for cfg, project_root, full_files, key_files in plans:
             if _cancelled(task_id):
                 task.status = "cancelled"
                 task.stage = "已取消"
                 task.finished_at = _now()
                 db.commit()
                 return
-            try:
-                content = path.read_text(encoding="utf-8", errors="ignore")
-            except Exception:
-                continue
-            lines = content.splitlines()
-            starts = _line_starts(content)
-            aliases = _find_locale_aliases(content)
-            is_jsx = path.suffix in {".tsx", ".jsx"}
-            for match in CALL_RE.finditer(content):
-                key = match.group("key").strip()
-                line_no = content.count("\n", 0, match.start()) + 1
-                type_only_key = match.group("fn") == "i18nT"
-                if "${" in key:
-                    # 动态 key：只核对 namespace 前缀；静态无法解析具体条目，绝不能直接判“资源缺失”
-                    total_refs += 1
-                    if not context_for(path).startswith("未定位到页面"):
-                        resolved_refs += 1
-                    namespace = f"{key.split(':', 1)[0]}:" if ":" in key else ""
-                    if namespace and namespace not in namespaces:
-                        issues.append(_make_issue(
-                            task_id, path, ui_root, reverse, line_no, "namespace 不匹配",
-                            f"动态翻译 key 前缀 {namespace} 在资源文件中不存在（{key}）。",
-                            key, evidence="动态 key namespace 前缀核对", scan_result="确认问题",
-                            page_cache=page_cache,
-                        ))
-                    else:
-                        issues.append(_make_issue(
-                            task_id, path, ui_root, reverse, line_no, "动态 key 待确认",
-                            f"翻译 key 由变量拼接（{key}），静态扫描无法核对具体条目；请确认候选 key 三语齐全。",
-                            key, evidence="动态 key 静态证据", scan_result="疑似问题",
-                            page_cache=page_cache,
-                        ))
-                    continue
-                if not key:
-                    continue
-                if ":" not in key:
-                    # 裸 key：next-i18next defaultNS=common；仅当确实命中 common 才登记，避免把名为 t 的非翻译函数误判
-                    lookup = f"common:{key}"
-                    if all(lookup not in lang_maps[language] for language in LANGUAGES):
-                        continue
-                    key = lookup
-                # 含空格的 key（如 'common:core.app.Question Guide'）必须参与校验：FastGPT 遗留 key 大量带空格
-                total_refs += 1
-                if not context_for(path).startswith("未定位到页面"):
-                    resolved_refs += 1
-                values = {language: lang_maps[language].get(key, "") for language in LANGUAGES}
-                missing = [language for language in LANGUAGES if key not in lang_maps[language]]
-                if missing:
-                    result = "疑似问题" if type_only_key else None
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "翻译资源缺失",
-                        f"{'类型化 key 声明' if type_only_key else '翻译调用'}缺失语言资源：{', '.join(missing)}；"
-                        f"中文：{values['zh-CN'] or '不存在'}，"
-                        f"英文：{values['en'] or '不存在'}，繁体：{values['zh-Hant'] or '不存在'}。",
-                        key, values,
-                        f"源码{'类型化 key 声明' if type_only_key else '翻译调用'} {key}，资源文件未找到对应叶子 key",
-                        scan_result=result, page_cache=page_cache,
-                    ))
-                elif any(not values[language].strip() for language in LANGUAGES):
-                    result = "疑似问题" if type_only_key else None
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "翻译值为空",
-                        f"{key} 的至少一种语言值为空。中文：{values['zh-CN']!r}，英文：{values['en']!r}，繁体：{values['zh-Hant']!r}。",
-                        key, values, "三语言 key 存在但 value 为空", scan_result=result, page_cache=page_cache,
-                    ))
-                elif CHINESE_RE.search(values["en"]):
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "疑似英文未翻译",
-                        f"英文值仍包含中文：{values['en']}", key, values,
-                        "英文资源值包含 CJK 字符，需要人工确认品牌名或未翻译内容",
-                        page_cache=page_cache,
-                    ))
-                elif values["zh-CN"].strip() == values["en"].strip():
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "疑似英文未翻译",
-                        f"中文和英文值完全相同：{values['zh-CN']}", key, values,
-                        "中文与英文资源值相同，可能是专有名词，也可能是漏翻",
-                        page_cache=page_cache,
-                    ))
-                elif _check_placeholders(values):
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "插值变量不一致",
-                        f"{key} 的三种语言插值变量不一致。", key, values,
-                        "插值变量集合不同，切换语言可能造成变量丢失",
-                        scan_result="疑似问题" if type_only_key else None, page_cache=page_cache,
-                    ))
-                elif values["zh-Hant"].strip() == values["zh-CN"].strip() and CHINESE_RE.search(values["zh-CN"]):
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "疑似繁体未翻译",
-                        f"繁体和简体值完全相同：{values['zh-CN']}；可能是繁体漏翻，若用字相同可忽略。",
-                        key, values, "zh-Hant 与 zh-CN 值一致，需要人工确认",
-                        page_cache=page_cache,
-                    ))
-
-            # <Trans i18nKey="ns:key">：旧版定义了 I18N_ATTR_RE 却从未使用，这类 key 完全不参与资源核对
-            for match in I18N_ATTR_RE.finditer(content):
-                key = match.group(1).strip()
-                if not key or ":" not in key or "${" in key:
-                    continue
-                line_no = content.count("\n", 0, match.start()) + 1
-                total_refs += 1
-                if not context_for(path).startswith("未定位到页面"):
-                    resolved_refs += 1
-                values = {language: lang_maps[language].get(key, "") for language in LANGUAGES}
-                missing = [language for language in LANGUAGES if key not in lang_maps[language]]
-                if not missing:
-                    continue
-                closing = TRANS_CLOSE_RE.search(content, match.end())
-                inner = content[match.end():closing.start()] if closing else ""
-                has_fallback = bool(CHINESE_RE.search(inner)) or bool(re.search(r"[A-Za-z]{2,}", inner))
-                issues.append(_make_issue(
-                    task_id, path, ui_root, reverse, line_no, "翻译资源缺失",
-                    f"<Trans> 引用缺失语言资源：{', '.join(missing)}；key：{key}。",
-                    key, values,
-                    ("源码 <Trans i18nKey> 且 children 携带兜底文案（兜底展示语言固定，不受语言切换影响）"
-                     if has_fallback else "源码 <Trans i18nKey> 引用，资源文件未找到对应叶子 key"),
-                    scan_result="确认问题", page_cache=page_cache,
-                ))
-
-            for line_no, line in enumerate(lines, 1):
-                stripped = line.strip()
-                if not stripped or stripped.startswith(("//", "/*", "*", "import ", "export type")):
-                    continue
-                if "/i18n/" in str(path).replace("\\", "/") or "console." in stripped:
-                    continue
-                prev_line = lines[line_no - 2] if line_no >= 2 else ""
-                next_line = lines[line_no] if line_no < len(lines) else ""
-                rendered_ui = _is_rendered_ui_literal(line, prev_line, next_line)
-                # t('key', '中文兜底')：旧版因同行有 t( 而整行放行，中文兜底其实是隐藏漏翻
-                default_cn = CALL_WITH_DEFAULT_CN_RE.search(line)
-                if default_cn:
-                    locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "翻译默认值硬编码",
-                        f"翻译调用带中文兜底默认值“{default_cn.group(1).strip()}”：key 缺失时任何语言都会展示中文。"
-                        if not locale_evidence else
-                        f"翻译调用带中文兜底默认值“{default_cn.group(1).strip()}”，但检测到语言分支。",
-                        values={"zh-CN": default_cn.group(1).strip()},
-                        evidence=locale_evidence or "t() 第二参数中文默认值静态证据",
-                        scan_result=("非问题" if locale_evidence else
-                                     "确认问题" if rendered_ui else "疑似问题"),
-                        page_cache=page_cache,
-                    ))
-                # 先剔除同行完整翻译调用（含兜底参数），再判断剩余中文，避免整行压制漏洞
-                residual = I18N_CALL_SPAN_RE.sub("", line)
-                chinese = " / ".join(CHINESE_RUN_RE.findall(residual))
-                if chinese:
-                    issue_type = "中文硬编码"
-                    locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
-                    result = (
-                        "非问题" if locale_evidence else
-                        "确认问题" if rendered_ui else
-                        "疑似问题"
-                    )
-                    detail = (
-                        f"源码直接包含中文“{chinese}”，但检测到按语言切换的代码分支。"
-                        if locale_evidence else
-                        f"界面展示文本直接包含中文“{chinese}”，未检测到语言分支，切换语言后仍会展示原文。"
-                        if rendered_ui else
-                        f"源码直接包含中文“{chinese}”，未发现明确的三语言切换分支。"
-                    )
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, issue_type,
-                        detail,
-                        values={"zh-CN": chinese},
-                        evidence=locale_evidence or ("界面展示文本静态证据" if rendered_ui else "源码行级静态扫描"),
-                        scan_result=result,
-                        page_cache=page_cache,
-                    ))
-                for attr in TEXT_ATTR_RE.finditer(line):
-                    value = attr.group(1)
-                    if re.search(r"[A-Za-z]{2,}", value) and not CHINESE_RE.search(value):
-                        locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
-                        result = "非问题" if locale_evidence else "确认问题"
-                        detail = (
-                            f"组件属性直接包含英文“{value}”，但检测到按语言切换的代码分支。"
-                            if locale_evidence else
-                            f"界面展示属性直接包含英文“{value}”，未检测到语言分支，切换语言后仍会展示原文。"
-                        )
-                        issues.append(_make_issue(
-                            task_id, path, ui_root, reverse, line_no, "英文硬编码",
-                            detail,
-                            values={"en": value},
-                            evidence=(
-                                f"{attr.group(0).split('=', 1)[0].strip()}；{locale_evidence}"
-                                if locale_evidence else attr.group(0).split('=', 1)[0].strip()
-                            ),
-                            scan_result=result,
-                            page_cache=page_cache,
-                        ))
-                for jsx_text in JSX_TEXT_RE.finditer(line):
-                    value = jsx_text.group(1).strip()
-                    if not value or CHINESE_RE.search(value) or value.startswith("/"):
-                        continue
-                    locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
-                    result = "非问题" if locale_evidence else "确认问题"
-                    detail = (
-                        f"JSX 界面文本直接包含英文“{value}”，但检测到按语言切换的代码分支。"
-                        if locale_evidence else
-                        f"JSX 界面文本直接包含英文“{value}”，未检测到语言分支，切换语言后仍会展示原文。"
-                    )
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "英文硬编码",
-                        detail,
-                        values={"en": value},
-                        evidence=locale_evidence or "JSX 文本静态证据",
-                        scan_result=result,
-                        page_cache=page_cache,
-                    ))
-                # 跨行 JSX 文本：<Tag>\nEnglish copy\n</Tag>，旧版单行正则完全漏检
-                if (is_jsx and " " in stripped and not CHINESE_RE.search(stripped)
-                        and JSX_PLAIN_TEXT_RE.match(stripped) and _enclosing_jsx_text(prev_line, next_line)):
-                    locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
-                    result = "非问题" if locale_evidence else "确认问题"
-                    detail = (
-                        f"JSX 界面文本跨行包含英文“{stripped}”，但检测到按语言切换的代码分支。"
-                        if locale_evidence else
-                        f"JSX 界面文本跨行包含英文“{stripped}”，未检测到语言分支，切换语言后仍会展示原文。"
-                    )
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "英文硬编码",
-                        detail,
-                        values={"en": stripped},
-                        evidence=locale_evidence or "跨行 JSX 文本静态证据",
-                        scan_result=result,
-                        page_cache=page_cache,
-                    ))
-                # 对象属性英文文案：toast({ title: '...' })、message: '...' 等 JSX 之外的写法
-                for prop in EN_OBJ_PROP_RE.finditer(line):
-                    value = prop.group(1).strip()
-                    if not re.search(r"[A-Za-z]{2,}\s+[A-Za-z]{2,}", value):
-                        continue  # 单词配置值（status: 'active' 等）不算 UI 文案
-                    if value.startswith(("http://", "https://", "/", "$", "<")):
-                        continue
-                    nearby = "\n".join(lines[max(0, line_no - 7):line_no + 6])
-                    feedback = bool(UI_FEEDBACK_RE.search(nearby))
-                    locale_evidence = _hardcoded_locale_evidence(lines, starts, line_no, content, aliases)
-                    result = (
-                        "非问题" if locale_evidence else
-                        "确认问题" if (feedback or rendered_ui) else
-                        "疑似问题"
-                    )
-                    detail = (
-                        f"对象属性直接包含英文文案“{value}”，但检测到按语言切换的代码分支。"
-                        if locale_evidence else
-                        f"对象属性直接包含英文文案“{value}”，未检测到语言分支，切换语言后仍会展示原文。"
-                    )
-                    issues.append(_make_issue(
-                        task_id, path, ui_root, reverse, line_no, "英文硬编码",
-                        detail,
-                        values={"en": value},
-                        evidence=locale_evidence or ("toast/通知调用静态证据" if feedback else "对象属性静态证据"),
-                        scan_result=result,
-                        page_cache=page_cache,
-                    ))
-            if index % 25 == 0 or index == total:
-                progress = 20 + int(index / max(total, 1) * 55)
-                _set_progress(db, task, stage="静态规则扫描", progress=progress, scanned=index, total=total, issues=len(issues))
-
-        # projects/backend 轻量通道：服务端模板/错误消息里的 t/i18nT key 同样由前端资源解析，
-        # 旧版只扫 projects/ui，这部分 key 从不核对（接口透传英文原文的问题业务代码注释里已自认）
-        backend_root = source / "projects" / "backend" / "src"
-        if backend_root.exists():
-            for path in _iter_source_files(backend_root):
-                if _cancelled(task_id):
-                    task.status = "cancelled"
-                    task.stage = "已取消"
-                    task.finished_at = _now()
-                    db.commit()
+            _CURRENT_TARGET = cfg["name"]
+            i18n_rel = cfg["i18n"]
+            if i18n_rel not in lang_maps_cache:
+                lang_maps_cache[i18n_rel] = _load_translations(source / i18n_rel)
+            lang_maps = lang_maps_cache[i18n_rel]
+            namespaces: set[str] = set()
+            for mapping in lang_maps.values():
+                namespaces.update(f"{k.split(':', 1)[0]}:" for k in mapping)
+            if full_files and project_root is not None:
+                t_refs, r_refs, cancelled = _run_full_pass(
+                    task_id, db, task, full_files, project_root, lang_maps, namespaces,
+                    issues, scanned_before, grand_total)
+                total_refs += t_refs
+                resolved_refs += r_refs
+                if cancelled:
                     return
-                try:
-                    content = path.read_text(encoding="utf-8", errors="ignore")
-                except Exception:
-                    continue
-                for match in CALL_RE.finditer(content):
-                    key = match.group("key").strip()
-                    if not key or ":" not in key or "${" in key:
-                        continue
-                    total_refs += 1
-                    resolved_refs += 1
-                    missing = [language for language in LANGUAGES if key not in lang_maps[language]]
-                    if not missing:
-                        continue
-                    values = {language: lang_maps[language].get(key, "") for language in LANGUAGES}
-                    line_no = content.count("\n", 0, match.start()) + 1
-                    issues.append(m.I18nScanIssue(
-                        task_id=task_id,
-                        severity="error",
-                        issue_type="翻译资源缺失",
-                        detail=f"后端引用翻译 key 缺失语言资源：{', '.join(missing)}；key：{key}。",
-                        scan_result="确认问题",
-                        language_status="确认问题",
-                        page_path="后端 projects/backend（服务端模板与错误消息）",
-                        code_location=f"{path.relative_to(source).as_posix()}:{line_no}",
-                        translation_key=key,
-                        zh_value=values.get("zh-CN", ""),
-                        en_value=values.get("en", ""),
-                        zh_hant_value=values.get("zh-Hant", ""),
-                        ai_result="待分析",
-                        evidence="后端 t/i18nT 调用与前端 i18n 资源文件核对",
-                        created_at=_now(),
-                    ))
+            scanned_before += len(full_files)
+            if key_files:
+                page_label = f"{cfg['label']}（服务端 key 核对·未本地化输出）"
+                t_refs, r_refs, cancelled = _run_key_pass(
+                    task_id, db, task, key_files, page_label, lang_maps,
+                    issues, scanned_before, grand_total)
+                total_refs += t_refs
+                resolved_refs += r_refs
+                if cancelled:
+                    return
+                scanned_before += len(key_files)
 
         if total_refs:
             coverage = f"{resolved_refs / total_refs * 100:.1f}%"

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import {
-  accessKbMcp, cancelKbRun, createKbRepoBatch, deleteKbRepo, getKbMcp, getKbRun, listKbCatalog, listKbStatus, stopKbMcp,
-  updateKbRepo, runKbRepo, listEmbeddingModels,
-  type EmbeddingModelOption, type KbCatalogItem, type KbCreateParams, type KbMcpConnection, type KbStatusRow,
+  accessKbMcp, cancelKbRun, createKbRepoBatch, deleteKbRepo, getKbGroup, getKbMcp, getKbRun, listKbCatalog, listKbStatus, stopKbMcp,
+  syncKbGroup, updateKbRepo, runKbRepo, listEmbeddingModels,
+  type EmbeddingModelOption, type KbCatalogItem, type KbCreateParams, type KbGroupEntry, type KbMcpConnection, type KbStatusRow,
 } from '../api/knowledge_base'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -26,6 +26,10 @@ const loading = ref(false)
 const submitting = ref(false)
 const error = ref('')
 const showCreateDialog = ref(false)
+const existingGroups = ref<KbGroupEntry[]>([])
+const groupMode = ref<'existing' | 'new'>('new')
+const editingGroupName = ref('')
+const groupMemberRemotes = ref<Set<string>>(new Set())
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
 // 表单：创建=多选仓库批量草稿（可同库不同别名）；编辑=单条
@@ -231,6 +235,23 @@ async function manualRunGroup(g: { name: string; members: KbStatusRow[] }) {
   } catch (e: any) { notifyError(e?.response?.data?.detail || '触发同步失败') }
 }
 
+/** 编辑跨库组：打开对话框并预选当前组名，已有成员显示为勾选+禁用，用户只勾新仓 */
+async function editGroup(g: { name: string; members: KbStatusRow[] }) {
+  editingId.value = null
+  editingGroupName.value = g.name
+  resetForm()
+  error.value = ''
+  form.crossRepo = true
+  form.groupName = g.name
+  groupMode.value = 'existing'
+  // 记录已在组内的仓的 remote，用于目录列表标记
+  groupMemberRemotes.value = new Set(g.members.map(m => m.repo_url.trim().toLowerCase()))
+  if (!catalog.value.length) { try { catalog.value = await listKbCatalog() } catch { catalog.value = [] } }
+  await loadEmbeddingModels()
+  try { existingGroups.value = (await getKbGroup()).groups } catch { existingGroups.value = [] }
+  showCreateDialog.value = true
+}
+
 async function loadRows() {
   loading.value = true
   try { rows.value = await listKbStatus() } catch (e: any) { error.value = e?.response?.data?.detail || '加载同步任务失败' } finally { loading.value = false }
@@ -252,10 +273,14 @@ function resetForm() {
 
 async function openCreateDialog() {
   editingId.value = null
+  editingGroupName.value = ''
   resetForm()
   error.value = ''
   if (!catalog.value.length) { try { catalog.value = await listKbCatalog() } catch { catalog.value = [] } }
   await loadEmbeddingModels()
+  // 加载已有跨库组供下拉选择
+  try { existingGroups.value = (await getKbGroup()).groups } catch { existingGroups.value = [] }
+  groupMode.value = existingGroups.value.length ? 'existing' : 'new'
   showCreateDialog.value = true
 }
 
@@ -268,6 +293,7 @@ function splitInterval(minutes: number): { value: number; unit: 'minutes' | 'hou
 
 async function openEditDialog(row: KbStatusRow) {
   editingId.value = row.id
+  editingGroupName.value = ''
   error.value = ''
   items.value = [{ name: row.name, remote: row.repo_url, branch: row.branch }]
   form.scheduleEnabled = row.enabled
@@ -281,12 +307,16 @@ async function openEditDialog(row: KbStatusRow) {
   form.crossRepo = row.cross_repo && !!row.group_name
   form.groupName = row.group_name || ''
   await loadEmbeddingModels()
+  try { existingGroups.value = (await getKbGroup()).groups } catch { existingGroups.value = [] }
+  groupMode.value = row.group_name && existingGroups.value.some(g => g.group === row.group_name) ? 'existing' : 'new'
   showCreateDialog.value = true
 }
 
-function isCatalogChecked(item: KbCatalogItem) { return items.value.some((d) => d.remote === item.remote) }
+function isCatalogChecked(item: KbCatalogItem) { return items.value.some((d) => d.remote === item.remote) || isGroupMember(item) }
+function isGroupMember(item: KbCatalogItem) { return groupMemberRemotes.value.has(item.remote.trim().toLowerCase()) }
 
 function toggleCatalog(item: KbCatalogItem, checked: boolean) {
+  if (isGroupMember(item)) return  // 已有组成员不可取消
   if (checked) {
     if (!isCatalogChecked(item)) items.value.push({ name: item.name, remote: item.remote, branch: item.default_branch || 'main' })
   } else {
@@ -324,6 +354,10 @@ async function submitForm() {
       await updateKbRepo(editingId.value, buildPayload(items.value[0]))
       showCreateDialog.value = false
       notifySuccess('同步任务已更新')
+      // 若属跨库组，触发 sync 更新跨库链接（无需重跑流水线）
+      if (form.crossRepo && form.groupName.trim()) {
+        try { await syncKbGroup(form.groupName.trim()) } catch { /* 静默，sync 失败不阻断 */ }
+      }
       await loadRows()
     } catch (e: any) {
       const detail = e?.response?.data?.detail || '更新同步任务失败'
@@ -421,9 +455,31 @@ async function stopMcp() {
   finally { mcpBusy.value = false }
 }
 
+function fallbackCopy(text: string) {
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px'
+  document.body.appendChild(ta)
+  ta.select()
+  try {
+    document.execCommand('copy')
+  } finally {
+    document.body.removeChild(ta)
+  }
+}
+
 function copyText(value: string, label: string) {
   if (!value) return
-  navigator.clipboard?.writeText(value).then(() => notifySuccess(`${label}已复制`)).catch(() => notifyError('复制失败'))
+  // 以 http:// 访问属 insecure context，navigator.clipboard 为 undefined：
+  // `navigator.clipboard?.writeText(..).then(..)` 会被可选链整体短路，点了无任何反应。
+  // 与 DataTable.copyCell 一致：安全上下文走 clipboard API，否则回退 execCommand。
+  const done = () => notifySuccess(`${label}已复制`)
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(value).then(done).catch(() => { fallbackCopy(value); done() })
+  } else {
+    fallbackCopy(value)
+    done()
+  }
 }
 
 function startPolling() {
@@ -446,6 +502,7 @@ const { fillers, rowHeight, attach: attachRowFillers } = useTableFillers(
 watch(() => props.show, (visible) => {
   if (visible) { loadRows().then(() => { if (hasRunning.value) startPolling() }); nextTick(attachRowFillers) } else stopPolling()
 }, { immediate: true })
+watch(showCreateDialog, (v) => { if (!v) { editingGroupName.value = ''; groupMemberRemotes.value = new Set() } })
 onUnmounted(stopPolling)
 </script>
 
@@ -493,6 +550,7 @@ onUnmounted(stopPolling)
                 <TableCell class="text-center">
                   <div class="flex flex-wrap justify-center gap-1">
                     <Button variant="outline" size="xs" :disabled="groupRunning(row.group)" @click="manualRunGroup(row.group)">同步</Button>
+                    <Button variant="outline" size="xs" @click="editGroup(row.group!)">编辑</Button>
                     <Button variant="outline" size="xs" @click="openMcpDialog(row.group.members[0])">MCP接入</Button>
                   </div>
                 </TableCell>
@@ -561,17 +619,18 @@ onUnmounted(stopPolling)
     <!-- 创建/编辑同步任务 -->
     <Dialog v-model:open="showCreateDialog">
       <DialogContent class="sm:max-w-[680px]">
-        <DialogHeader><DialogTitle>{{ isEdit ? '编辑同步任务' : '创建同步任务' }}</DialogTitle><DialogDescription>{{ isEdit ? '调整该仓的分支、定时、嵌入模型与跨库参与。' : '从目录多选仓库（支持同一仓库多行不同别名）；选跨库则本批共建一个命名组并互建跨库链接，选单库则各自独立索引。创建后立即触发首次索引。' }}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{{ isEdit ? '编辑同步任务' : (editingGroupName ? `编辑跨库组 · ${editingGroupName}` : '创建同步任务') }}</DialogTitle><DialogDescription>{{ isEdit ? '调整该仓的分支、定时、嵌入模型与跨库参与。' : (editingGroupName ? `已有成员已勾选锁定，勾选新仓库加入组“${editingGroupName}”即可增量索引并自动建立跨库链接。` : '从目录多选仓库（支持同一仓库多行不同别名）；选跨库则本批共建一个命名组并互建跨库链接，选单库则各自独立索引。创建后立即触发首次索引。') }}</DialogDescription></DialogHeader>
         <div class="max-h-[70vh] overflow-y-auto pr-1">
           <div class="grid gap-4 py-2">
             <!-- 仓库选择（仅创建）：目录多选 + 手动添加 -->
             <div v-if="!isEdit" class="grid gap-1.5">
               <Label>从仓库目录选择（可多选）</Label>
               <div class="max-h-40 overflow-y-auto rounded-lg border p-2">
-                <label v-for="item in catalog" :key="item.name" class="flex items-center gap-2 py-1 text-sm">
-                  <Checkbox :model-value="isCatalogChecked(item)" @update:model-value="(v: any) => toggleCatalog(item, v === true)" />
+                <label v-for="item in catalog" :key="item.name" class="flex items-center gap-2 py-1 text-sm" :class="{ 'opacity-60': isGroupMember(item) }">
+                  <Checkbox :model-value="isCatalogChecked(item)" :disabled="isGroupMember(item)" @update:model-value="(v: any) => toggleCatalog(item, v === true)" />
                   <span class="font-medium">{{ item.name }}</span>
                   <span class="truncate text-xs text-muted-foreground">{{ item.remote }}</span>
+                  <Badge v-if="isGroupMember(item)" variant="outline" class="ml-auto shrink-0 text-[10px]">已在组内</Badge>
                 </label>
                 <div v-if="!catalog.length" class="py-2 text-sm text-muted-foreground">目录为空，可手动添加任意 git 仓库。</div>
               </div>
@@ -580,7 +639,7 @@ onUnmounted(stopPolling)
             <!-- 已选仓库明细（别名/地址/分支均可编辑） -->
             <div class="grid gap-2">
               <div class="flex items-center justify-between">
-                <Label>待建任务（{{ items.length }}）</Label>
+                <Label>{{ editingGroupName ? `新增仓库（${items.length}）` : `待建任务（${items.length}）` }}</Label>
                 <Button v-if="!isEdit" variant="outline" size="xs" @click="addBlankDraft">手动添加仓库</Button>
               </div>
               <div v-for="(d, i) in items" :key="i" class="grid gap-2 rounded-lg border p-3">
@@ -598,9 +657,24 @@ onUnmounted(stopPolling)
             <div class="grid gap-2 rounded-lg border p-3">
               <label class="flex items-center gap-2 text-sm"><Checkbox :model-value="form.crossRepo" @update:model-value="(v: any) => { form.crossRepo = v === true; if (form.crossRepo && !form.groupName) form.groupName = genGroupName() }" />跨库索引（多个仓库建跨库链接）</label>
               <div v-if="form.crossRepo" class="grid gap-1.5 pl-6">
-                <Label for="kb-group">跨库组名称（本批共用一个命名组）</Label>
-                <Input id="kb-group" v-model="form.groupName" placeholder="如 kb-202610211530 或自定义" />
-                <p class="text-xs text-muted-foreground">同一批勾选的仓库将加入此命名组；若某仓需同时加入多个跨库组，可多次“手动添加仓库”填同一 git 地址并取不同别名，各建一个任务。</p>
+                <Label>跨库组（本批仓库加入的命名组）</Label>
+                <div class="flex items-center gap-2">
+                  <Select :model-value="groupMode" @update:model-value="(v: any) => { groupMode = v as 'existing' | 'new'; if (groupMode === 'new') form.groupName = genGroupName(); else if (existingGroups.length) form.groupName = existingGroups[0].group }">
+                    <SelectTrigger class="w-36"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="existing" :disabled="!existingGroups.length">加入已有组</SelectItem>
+                      <SelectItem value="new">新建组</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select v-if="groupMode === 'existing'" :model-value="form.groupName" @update:model-value="(v: any) => form.groupName = String(v)">
+                    <SelectTrigger class="flex-1"><SelectValue placeholder="选择跨库组" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem v-for="g in existingGroups" :key="g.group" :value="g.group">{{ g.group }}（{{ g.members.length }} 仓）</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input v-else v-model="form.groupName" placeholder="新组名（自动生成可改）" class="flex-1" />
+                </div>
+                <p class="text-xs text-muted-foreground">加入已有组不会破坏原有索引，sync 会重建全组跨库链接。</p>
               </div>
               <p v-else class="pl-6 text-xs text-muted-foreground">单库模式：每个仓库各自独立索引，不建跨库链接。</p>
             </div>
@@ -656,7 +730,7 @@ onUnmounted(stopPolling)
             </div>
           </div>
         </div>
-        <DialogFooter><Button variant="outline" @click="showCreateDialog = false">取消</Button><Button :disabled="submitting || !items.filter((d) => d.name.trim() && d.remote.trim()).length" @click="submitForm">{{ submitting ? '正在保存...' : (isEdit ? '保存' : '创建并开始同步') }}</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" @click="showCreateDialog = false">取消</Button><Button :disabled="submitting || !items.filter((d) => d.name.trim() && d.remote.trim()).length" @click="submitForm">{{ submitting ? '正在保存...' : (isEdit ? '保存' : (editingGroupName ? '加入该组并开始索引' : '创建并开始同步')) }}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
 

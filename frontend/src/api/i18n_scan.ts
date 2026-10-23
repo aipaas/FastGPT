@@ -1,5 +1,24 @@
 import client from './client'
 
+export interface I18nExclusionRule {
+  id: string
+  name: string
+  patterns: string[]
+  action: string
+  action_label: string
+  reason: string
+}
+
+export interface I18nScanScope {
+  target: string
+  label: string
+  is_upstream: boolean
+  source_dirs: string[]
+  i18n_root: string
+  mode: string
+  note: string
+}
+
 export interface I18nScanConfig {
   code: string
   name: string
@@ -7,6 +26,8 @@ export interface I18nScanConfig {
   source_root: string
   locale_root: string
   languages: string[]
+  exclusion_rules?: I18nExclusionRule[]
+  scan_scopes?: I18nScanScope[]
 }
 
 export interface I18nScanTask {
@@ -39,6 +60,7 @@ export interface I18nScanTask {
 export interface I18nScanIssue {
   id: number
   task_id: number
+  target: string
   severity: string
   issue_type: string
   detail: string
@@ -61,6 +83,12 @@ export interface I18nScanPageGroup {
   count: number
 }
 
+export interface I18nScanTargetGroup {
+  target: string
+  label: string
+  count: number
+}
+
 export async function getI18nScanConfig() {
   const { data } = await client.get('/i18n-scan/config')
   return data as I18nScanConfig
@@ -77,6 +105,7 @@ export interface I18nScanTaskParams {
   languages: string[]
   ai_enabled: boolean
   ai_model_id: number | null
+  exclusion_rules?: string[]
 }
 
 export async function createI18nScanTask(params: I18nScanTaskParams) {
@@ -89,16 +118,28 @@ export async function getI18nScanTask(taskId: number) {
   return data as I18nScanTask
 }
 
-export async function listI18nScanIssues(taskId: number, offset = 0, limit = 50, pagePath = '', pagePaths: string[] = []) {
+export async function listI18nScanIssues(taskId: number, offset = 0, limit = 50, pagePath = '', pagePaths: string[] = [], target = '') {
   const { data } = await client.get(`/i18n-scan/tasks/${taskId}/issues`, {
-    params: { offset, limit, page_path: pagePath || undefined, page_paths: pagePaths.length ? pagePaths.join('\n') : undefined },
+    params: {
+      offset, limit,
+      page_path: pagePath || undefined,
+      page_paths: pagePaths.length ? pagePaths.join('\n') : undefined,
+      target: target || undefined,
+    },
   })
   return data as { items: I18nScanIssue[]; total: number; offset: number; limit: number }
 }
 
-export async function listI18nScanPages(taskId: number) {
-  const { data } = await client.get(`/i18n-scan/tasks/${taskId}/pages`)
+export async function listI18nScanPages(taskId: number, target = '') {
+  const { data } = await client.get(`/i18n-scan/tasks/${taskId}/pages`, {
+    params: { target: target || undefined },
+  })
   return data as I18nScanPageGroup[]
+}
+
+export async function listI18nScanTargets(taskId: number) {
+  const { data } = await client.get(`/i18n-scan/tasks/${taskId}/targets`)
+  return data as I18nScanTargetGroup[]
 }
 
 export async function exportI18nScanYaml(taskId: number) {

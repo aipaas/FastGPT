@@ -109,7 +109,7 @@ export const toolItems: NavItem[] = [
   {
     key: 'i18n-scan',
     label: 'FastGPT 中英文扫描',
-    desc: '扫描 agent-builder 页面代码的语言资源问题',
+    desc: '扫描 agent-builder 与上游 FastGPT/pro 的中英文语言问题',
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/><path d="m16 17 2 2 3-3"/></svg>',
   },
   {

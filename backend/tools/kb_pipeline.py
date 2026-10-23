@@ -15,7 +15,9 @@ checkout_dir 指向外部目录（开发者本地仓）时 git_sync 降级为只
 from __future__ import annotations
 
 import json
+import functools
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -308,10 +310,38 @@ def _gitnexus_invoker(checkout: Path) -> tuple[list[str], bool]:
     )
 
 
+# gitnexus analyze 的选项集随版本漂移：旧构建（实测 1.6.5）没有 --no-parse-cache /
+# --workers / 外部 embedding 端点参数，而 Commander 在解析到第一个未知选项即中止（退出码 1）。
+# 全局 CLI 无法升级（内网 registry 只到 1.6.5）时，只能按目标 CLI 实际广告的选项拼接命令行，
+# 让同一份流水线代码在新旧构建上都能跑通。探测一次 `analyze --help` 并按调用前缀缓存。
+@functools.lru_cache(maxsize=8)
+def _analyze_capabilities(base: tuple[str, ...]) -> frozenset[str]:
+    """Return the set of long options (--foo) this gitnexus build accepts for `analyze`."""
+    try:
+        out = subprocess.run(list(base) + ["analyze", "--help"], capture_output=True,
+                             text=True, encoding="utf-8", errors="replace", timeout=30)
+        text = (out.stdout or "") + (out.stderr or "")
+    except (OSError, subprocess.TimeoutExpired):
+        return frozenset()
+    caps: set[str] = set()
+    for line in text.splitlines():
+        # 选项定义行是 2 空格缩进且紧跟选项；描述续行缩进更深（>=3 空格），据此排除。
+        if not re.match(r"^  (?:-\w, )?--", line):
+            continue
+        for tok in re.findall(r"--[a-zA-Z][a-zA-Z0-9-]*", line):
+            caps.add(tok)
+    return frozenset(caps)
+
+
 # LadybugDB 默认 max_db_size=16 GiB，agent-builder 级 monorepo（含 FastGPT submodule
 # 全量索引）增量重建会触顶原生崩溃（退出码 0xC0000005）。虚拟地址上限仅 mmap 预留，
-# 调高无实际内存代价，故 analyze 子进程统一放宽到 64 GiB。
-_LBUG_MAX_DB_SIZE = str(64 * 1024 ** 3)
+# 不占实际物理内存，调高零代价，故 analyze 子进程统一放宽到 256 GiB（足够任意规模单仓）。
+_LBUG_MAX_DB_SIZE = str(256 * 1024 ** 3)
+
+# 大文件跳过（GITNEXUS_MAX_FILE_SIZE，默认 512 KB）是 tree-sitter 的解析护栏、非内存/存储限制：
+# 实测把阈值放到 32 MB 后，minified 产物（如 monaco editor.main.js）会把 worker 拖到连续解析超时、
+# 重生、熔断（“Worker parse job exhausted cumulative timeout budget”），反而拖慢 analyze。故不覆盖，沿用默认。
+_MAX_FILE_SIZE_KB = ""  # empty = use gitnexus default (512 KB) parser guard
 
 # gitnexus 本句 remedy 常被日志尾巴截掉（实测只剩 “Set GITNEXU”），在本侧补全：
 # 运维无需翻上游源码就知道该调哪个变量。
@@ -428,7 +458,7 @@ def _phase_git_sync(cfg: m.KBRepoConfig, log: _RunLog,
         emit("cloning")
         log.log("INFO", f"首次检出：clone {cfg.repo_url} ({cfg.branch}) → {checkout}")
         checkout.parent.mkdir(parents=True, exist_ok=True)
-        _git(["clone", "--branch", cfg.branch, cfg.repo_url, str(checkout)], timeout=3600)
+        _git(["-c", "core.longpaths=true", "clone", "--branch", cfg.branch, cfg.repo_url, str(checkout)], timeout=3600)
         emit("cloned")
 
     if _is_external(checkout, data_dir):
@@ -574,30 +604,45 @@ def _embedding_target(cfg: m.KBRepoConfig, embed_model: "m.Model | None") -> tup
             settings.kb_embedding_model.strip(), False)
 
 
-def _embedding_args(cfg: m.KBRepoConfig, embed_model: "m.Model | None" = None) -> tuple[list[str], dict[str, str]]:
+def _embedding_args(cfg: m.KBRepoConfig, embed_model: "m.Model | None" = None,
+                    caps: frozenset[str] = frozenset(),
+                    dims: int | None = None) -> tuple[list[str], dict[str, str]]:
     """构造 analyze 的语义嵌入参数与环境变量。
 
     返回 (命令行片段, 额外 env)。启用时 --embeddings <limit>（limit=0 解除 5w 上限、
     全量重建嵌入）；优先按仓选定的平台 embedding 模型（OpenAI 兼容端点），
     否则配了全局外部端点走全局服务，再否则回落本地 ONNX。
+
+    外部端点类选项（--embedding-base-url/-model/-auth-token）是新版 gitnexus 才有的，
+    旧构建（caps 不含）必须不传，否则 Commander 会因未知选项中止；只保留 --embeddings 本体。
+
+    维度不走 --embedding-dims，改用 env（见下），故 env 非空需由调用方并入 analyze 进程环境。
     """
     if not _embeddings_wanted(cfg):
         return [], {}
     limit = settings.kb_embedding_node_limit
     args = ["--embeddings", str(limit)]
+    env: dict[str, str] = {}
     base_url, api_key, model_name, from_platform = _embedding_target(cfg, embed_model)
-    if base_url:
+    external_ok = "--embedding-base-url" in caps
+    if base_url and external_ok:
         args += ["--embedding-base-url", base_url]
-        if model_name:
+        if model_name and "--embedding-model" in caps:
             args += ["--embedding-model", model_name]
-        if api_key:
+        if api_key and "--embedding-auth-token" in caps:
             args += ["--embedding-auth-token", api_key]
-        # dims 仅适用于回落全局端点的历史配置（平台模型维度由服务端决定）
-        if not from_platform and settings.kb_embedding_dims > 0:
-            args += ["--embedding-dims", str(settings.kb_embedding_dims)]
-    elif settings.kb_embedding_device:
+        # 维度以实测端点返回为准：gitnexus 默认按 384d 建库，平台模型（如 1024d）不匹配会整体
+        # 失败。用 GITNEXUS_EMBEDDING_DIMS 钉住建库期望宽度，而不是 --embedding-dims ——
+        # 后者会连带把 dimensions 写进请求体，非 matryoshka 端点（如 Qwen3-Embedding 的 vLLM）
+        # 以 HTTP 400 拒绝。配套 GITNEXUS_EMBEDDING_REQUEST_DIMS=omit 让请求体不带该字段，
+        # 端点按自身原生维度返回，正好与探活实测值一致。
+        eff_dims = dims or (0 if from_platform else settings.kb_embedding_dims)
+        if eff_dims and eff_dims > 0:
+            env["GITNEXUS_EMBEDDING_DIMS"] = str(eff_dims)
+            env["GITNEXUS_EMBEDDING_REQUEST_DIMS"] = "omit"
+    elif not base_url and settings.kb_embedding_device and "--embedding-device" in caps:
         args += ["--embedding-device", settings.kb_embedding_device]
-    return args, {}
+    return args, env
 
 
 def _resolve_embedding_model(db, cfg: m.KBRepoConfig) -> "m.Model | None":
@@ -616,60 +661,86 @@ def _resolve_embedding_model(db, cfg: m.KBRepoConfig) -> "m.Model | None":
     return model
 
 
-def _phase_embedding_check(cfg: m.KBRepoConfig, embed_model: "m.Model | None", log: _RunLog) -> None:
-    """analyze 前探活 embedding 端点：先 GET /models，不支持则 POST /embeddings 最小请求。
+def _phase_embedding_check(cfg: m.KBRepoConfig, embed_model: "m.Model | None", log: _RunLog) -> int | None:
+    """analyze 前探活 embedding 端点，并探测其输出向量维度（返回维度，探不到为 None）。
 
     连不上直接 network 失败：否则 analyze 仍会“成功”结束，但向量数为 0，
-    界面看着索引已就绪而语义检索实际空转，这种静默降级比早失败难查得多。"""
+    界面看着索引已就绪而语义检索实际空转，这种静默降级比早失败难查得多。
+
+    额外用一条最小 /embeddings 读取返回向量长度：gitnexus 不会自行嗅探维度（默认 384d），
+    平台模型（如 1024d）不匹配会整体失败，故维度必须由探活回传给 analyze 的 --embedding-dims。
+    """
     base, key, name = _embedding_target(cfg, embed_model)[:3]
     if not base:
         log.log("INFO", "embedding：未配置外部端点，回落本地 ONNX，跳过连通性探活")
-        return
+        return None
     root = base.rstrip("/")
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     errors: list[str] = []
+    reachable = False
     try:
         req = urllib.request.Request(f"{root}/models", headers=headers, method="GET")
         with urllib.request.urlopen(req, timeout=15) as resp:
             body = json.loads(resp.read().decode("utf-8", errors="replace") or "{}")
         count = len(body.get("data") or []) if isinstance(body, dict) else 0
         log.log("INFO", f"embedding 端点可达：GET {root}/models 返回 {count} 个模型")
-        return
+        reachable = True
     except Exception as exc:
         errors.append(f"/models [{type(exc).__name__}] {exc}")
+    # 最小 /embeddings：既作 /models 不可用时的可达兜底，也用来探测真实输出维度。
+    dims: int | None = None
     try:
         payload = json.dumps({"model": name or "default", "input": ["ping"]}).encode("utf-8")
         req = urllib.request.Request(f"{root}/embeddings", data=payload, method="POST",
                                      headers={**headers, "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            resp.read()
-        log.log("INFO", f"embedding 端点可达：POST {root}/embeddings 探活成功")
-        return
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            body = json.loads(resp.read().decode("utf-8", errors="replace") or "{}")
+        vec = ((body.get("data") or [{}])[0]).get("embedding") if isinstance(body, dict) else None
+        if isinstance(vec, list) and vec:
+            dims = len(vec)
+            log.log("INFO", f"embedding 输出维度探测为 {dims}d（将以此建库）")
+        if not reachable:
+            log.log("INFO", f"embedding 端点可达：POST {root}/embeddings 探活成功")
+            reachable = True
     except Exception as exc:
         errors.append(f"/embeddings [{type(exc).__name__}] {exc}")
-    detail = "；".join(errors)[:400]
-    raise PipelineError("network", f"embedding 端点不可达 {root}：{detail}")
+    if not reachable:
+        detail = "；".join(errors)[:400]
+        raise PipelineError("network", f"embedding 端点不可达 {root}：{detail}")
+    return dims
 
 
 def _phase_analyze(cfg: m.KBRepoConfig, checkout: Path, mode: str, log: _RunLog,
                    cancel: threading.Event, on_heartbeat,
-                   embed_model: "m.Model | None" = None) -> None:
+                   embed_model: "m.Model | None" = None, dims: int | None = None) -> None:
     base, with_path = _gitnexus_invoker(checkout)
+    caps = _analyze_capabilities(tuple(base))
+    # 探测失败（caps 为空）时回退为“全部按支持处理”，保持旧行为，不因探测本身而剥光选项。
+    ok = (lambda flag: True) if not caps else (lambda flag: flag in caps)
     cmd = base + (["analyze", str(checkout)] if with_path else ["analyze"])
-    cmd += ["--index-only"]  # 不回写 AGENTS.md/skills，检出保持干净
+    if ok("--index-only"):  # 不回写 AGENTS.md/skills，检出保持干净
+        cmd += ["--index-only"]
     if mode == "full":
-        cmd += ["--force", "--no-parse-cache"]
-    embed_args, embed_env = _embedding_args(cfg, embed_model)
+        cmd += ["--force"]
+        if ok("--no-parse-cache"):
+            cmd += ["--no-parse-cache"]
+    embed_args, embed_env = _embedding_args(cfg, embed_model, caps or frozenset({
+        "--embeddings", "--embedding-base-url", "--embedding-model",
+        "--embedding-auth-token", "--embedding-dims", "--embedding-device"}), dims)
     cmd += embed_args
-    cmd += ["--workers", str(cfg.workers or 8)]
+    if ok("--workers"):
+        cmd += ["--workers", str(cfg.workers or 8)]
     timeout = settings.kb_analyze_timeout_full if mode == "full" else settings.kb_analyze_timeout_incremental
     # 首次重建全量嵌入（十万级节点）远比纯图谱慢，启用嵌入时超时按全量档走
     if embed_args and timeout < settings.kb_analyze_timeout_full:
         timeout = settings.kb_analyze_timeout_full
     log.log("INFO", f"执行: {_mask_secrets(' '.join(cmd))}（超时 {timeout}s）")
+    analyze_env = {"GITNEXUS_LBUG_MAX_DB_SIZE": _LBUG_MAX_DB_SIZE,
+                   **gitnexus_home_env(), **embed_env}
+    if _MAX_FILE_SIZE_KB:  # 空=沿用 gitnexus 512 KB 解析护栏；非空才覆盖大文件跳过阈值
+        analyze_env["GITNEXUS_MAX_FILE_SIZE"] = _MAX_FILE_SIZE_KB
     _stream_subprocess(cmd, checkout, timeout, log, cancel, on_heartbeat,
-                       extra_env={"GITNEXUS_LBUG_MAX_DB_SIZE": _LBUG_MAX_DB_SIZE,
-                                  **gitnexus_home_env(), **embed_env})
+                       extra_env=analyze_env)
     log.log("INFO", "analyze 完成")
 
 
@@ -840,14 +911,15 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
 
                 # 3. analyze（先探活 embedding：连不上就早失败，不要建成 0 向量的"成功"索引）
                 embed_model = _resolve_embedding_model(db, cfg)
+                emb_dims: int | None = None
                 if _embeddings_wanted(cfg):
                     set_phase("embedding_check")
-                    _phase_embedding_check(cfg, embed_model, log)
+                    emb_dims = _phase_embedding_check(cfg, embed_model, log)
                 set_phase("analyze")
                 if embed_model is not None:
                     log.log("INFO", f"语义嵌入使用平台模型 {embed_model.model_name} @ {embed_model.api}")
                 _phase_analyze(cfg, checkout, mode, log, cancel,
-                               lambda: kb_locks.heartbeat(lock_path), embed_model)
+                               lambda: kb_locks.heartbeat(lock_path), embed_model, emb_dims)
 
                 meta_after = _read_meta(checkout)
                 indexed = str(meta_after.get("lastCommit") or "")

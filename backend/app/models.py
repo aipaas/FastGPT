@@ -411,6 +411,8 @@ class I18nScanTask(Base):
     repository = Column(Text, default="https://git.sangfor.com/aipaas/apps/agent-builder", nullable=False)
     scan_branch = Column(Text, default="main", nullable=False)
     scan_languages = Column(Text, default="zh-CN,zh-Hant,en", nullable=False)
+    # 本次任务启用的排除规则 id（CSV）；空=沿用全部规则
+    enabled_exclusions = Column(Text, default="", nullable=False)
     ai_enabled = Column(Boolean, default=False, nullable=False)
     ai_model_id = Column(Integer, ForeignKey("models.id", ondelete="SET NULL"), nullable=True)
     commit_hash = Column(Text, default="")
@@ -435,6 +437,8 @@ class I18nScanIssue(Base):
     __tablename__ = "i18n_scan_issues"
     id = Column(Integer, primary_key=True, autoincrement=True)
     task_id = Column(Integer, ForeignKey("i18n_scan_tasks.id", ondelete="CASCADE"), nullable=False)
+    # Scan target group: agent-builder / FastGPT-UI / FastGPT-engine / pro. Enables source-based filtering.
+    target = Column(Text, default="agent-builder", nullable=False)
     severity = Column(Text, default="warning", nullable=False)
     issue_type = Column(Text, default="", nullable=False)
     detail = Column(Text, default="", nullable=False)

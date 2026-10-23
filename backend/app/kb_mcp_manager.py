@@ -369,18 +369,21 @@ def connection_info(cfg, public_base: str = "", req_host: str = "",
     token = cfg.mcp_token or ""
     url = f"http://{host}:{port}"
     messages_endpoint = f"{url}/mcp"
-    servers: dict[str, object] = {
-        f"gitnexus-{cfg.name}": {
-            "type": "streamable-http", "url": messages_endpoint,
-            "headers": {"Authorization": f"Bearer {token}"},
-        }
+    repo_entry: dict[str, object] = {
+        "type": "streamable-http", "url": messages_endpoint,
+        "headers": {"Authorization": f"Bearer {token}"},
     }
-    # 跨库组≥两成员时附一段组级条目（同一网关共享全局注册表，可供 group_query/impact）
+    servers: dict[str, object] = {f"gitnexus-{cfg.name}": repo_entry}
+    # 跨库组≥两成员时，仅当组网关端点与仓级不同才另附一段组级条目。
+    # 单一共享网关下（url+token 与仓级一致）组工具（group_query/impact）本就随仓级条目可达，
+    # 再追加一段只差分隔符、内容完全相同的条目纯属冗余，反而让“复制 JSON”显得没用。
     if group_name and group_members >= 2:
-        servers[f"gitnexus-{group_name}"] = {
+        group_entry: dict[str, object] = {
             "type": "streamable-http", "url": messages_endpoint,
             "headers": {"Authorization": f"Bearer {token}"},
         }
+        if group_entry != repo_entry:
+            servers[f"gitnexus-{group_name}"] = group_entry
     json_config = json.dumps({"mcpServers": servers}, ensure_ascii=False, indent=2)
     return {
         "repo": cfg.name,

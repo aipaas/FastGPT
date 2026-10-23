@@ -26,6 +26,8 @@ class I18nScanTaskCreate(BaseModel):
     languages: list[str] = Field(default_factory=lambda: ["zh-CN", "zh-Hant", "en"])
     ai_enabled: bool = False
     ai_model_id: int | None = None
+    # 本次启用的排除规则 id；None=沿用全部（历史行为），[]=不启用任何排除
+    exclusion_rules: list[str] | None = None
 
 PIPELINE_CONFIG = {
     "code": "agent-builder-i18n",
@@ -43,7 +45,10 @@ def _task_payload(task: m.I18nScanTask) -> dict:
 
 @router.get("/i18n-scan/config")
 def get_i18n_scan_config(user: dict = Depends(get_current_user)):
-    return PIPELINE_CONFIG
+    from tools.i18n_scan_runner import EXCLUSION_RULES, SCAN_SCOPES
+
+    # exclusion_rules：可选的降噪排除规则；scan_scopes：精确扫描范围，供界面展示。
+    return {**PIPELINE_CONFIG, "exclusion_rules": EXCLUSION_RULES, "scan_scopes": SCAN_SCOPES}
 
 
 @router.post("/i18n-scan/tasks", response_model=I18nScanTaskResponse)
@@ -71,6 +76,11 @@ def create_i18n_scan_task(
         raise HTTPException(status_code=409, detail="已有中英文扫描任务正在执行，请等待任务完成")
 
     now = datetime.now().isoformat(timespec="seconds")
+    if payload.exclusion_rules is None:
+        enabled_exclusions = ""
+    else:
+        _ids = [r.strip() for r in payload.exclusion_rules if r and r.strip()]
+        enabled_exclusions = ",".join(_ids) if _ids else "__none__"
     task = m.I18nScanTask(
         task_no=f"I18N-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}",
         pipeline_code=PIPELINE_CODE,
@@ -78,6 +88,7 @@ def create_i18n_scan_task(
         repository=REPOSITORY,
         scan_branch=payload.branch.strip() or "main",
         scan_languages=','.join(language for language in payload.languages if language in {"zh-CN", "zh-Hant", "en"}) or "zh-CN,zh-Hant,en",
+        enabled_exclusions=enabled_exclusions,
         ai_enabled=payload.ai_enabled,
         ai_model_id=payload.ai_model_id if payload.ai_enabled else None,
         status="queued",
@@ -140,6 +151,7 @@ def list_i18n_scan_issues(
     offset: int = Query(0, ge=0),
     page_path: str | None = Query(None),
     page_paths: str | None = Query(None),
+    target: str | None = Query(None),
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
@@ -148,6 +160,8 @@ def list_i18n_scan_issues(
     query = db.query(m.I18nScanIssue).filter(
         m.I18nScanIssue.task_id == task_id
     )
+    if target:
+        query = query.filter(m.I18nScanIssue.target == target)
     selected_paths = [item for item in (page_paths or '').split('\n') if item]
     if selected_paths:
         query = query.filter(m.I18nScanIssue.page_path.in_(selected_paths))
@@ -161,17 +175,51 @@ def list_i18n_scan_issues(
     }
 
 
+@router.get("/i18n-scan/tasks/{task_id}/targets")
+def list_i18n_scan_targets(
+    task_id: int,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """返回本次任务命中的扫描来源分组及计数，供界面「来源」分段筛选。"""
+    from tools.i18n_scan_runner import SCAN_TARGETS
+
+    if not db.query(m.I18nScanTask.id).filter(m.I18nScanTask.id == task_id).first():
+        raise HTTPException(status_code=404, detail="扫描任务不存在")
+    from sqlalchemy import func
+
+    rows = db.query(m.I18nScanIssue.target, func.count(m.I18nScanIssue.id)).filter(
+        m.I18nScanIssue.task_id == task_id
+    ).group_by(m.I18nScanIssue.target).all()
+    counts = {target: count for target, count in rows}
+    label_by_target = {t["name"]: t["label"] for t in SCAN_TARGETS}
+    result = []
+    for cfg in SCAN_TARGETS:
+        count = counts.pop(cfg["name"], 0)
+        if count == 0:
+            continue
+        result.append({"target": cfg["name"], "label": cfg["label"], "count": count})
+    # 兼容历史/未知 target 名（标签缺失时回退原名）
+    for target, count in counts.items():
+        result.append({"target": target, "label": label_by_target.get(target, target), "count": count})
+    return result
+
+
 @router.get("/i18n-scan/tasks/{task_id}/pages")
 def list_i18n_scan_pages(
     task_id: int,
+    target: str | None = Query(None),
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
     if not db.query(m.I18nScanTask.id).filter(m.I18nScanTask.id == task_id).first():
         raise HTTPException(status_code=404, detail="扫描任务不存在")
-    rows = db.query(m.I18nScanIssue.page_path, m.I18nScanIssue.id).filter(
+    query = db.query(m.I18nScanIssue.page_path, m.I18nScanIssue.id).filter(
         m.I18nScanIssue.task_id == task_id
-    ).all()
+    )
+    if target:
+        query = query.filter(m.I18nScanIssue.target == target)
+    rows = query.all()
     counts: dict[str, int] = {}
     for page_path, _ in rows:
         key = page_path or "无法静态确定页面"
@@ -196,7 +244,8 @@ def export_i18n_scan_yaml(
                  "repository": task.repository, "branch": task.scan_branch, "status": task.status,
                  "progress": task.progress, "issue_count": task.issue_count, "ai_enabled": task.ai_enabled,
                  "ai_model_id": task.ai_model_id, "created_at": task.created_at, "finished_at": task.finished_at},
-        "issues": [{"id": issue.id, "type": issue.issue_type, "detail": issue.detail,
+        "issues": [{"id": issue.id, "target": getattr(issue, "target", "agent-builder"),
+                    "type": issue.issue_type, "detail": issue.detail,
                     "scan_result": issue.scan_result, "page": issue.page_path,
                     "import_chain": getattr(issue, "import_chain", ""),
                     "code_location": issue.code_location, "translation_key": issue.translation_key,

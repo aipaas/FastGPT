@@ -48,3 +48,6 @@ data/
 
 # 根目录临时截图
 /*.png
+
+# transfer archives (rsync/scp staging)
+/_sync*.tgz

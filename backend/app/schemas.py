@@ -344,6 +344,7 @@ class I18nScanTaskResponse(BaseModel):
     repository: str
     scan_branch: str = "main"
     scan_languages: str = "zh-CN,zh-Hant,en"
+    enabled_exclusions: str = ""
     ai_enabled: bool = False
     ai_model_id: Optional[int] = None
     commit_hash: str = ""
@@ -367,6 +368,7 @@ class I18nScanTaskResponse(BaseModel):
 class I18nScanIssueResponse(BaseModel):
     id: int
     task_id: int
+    target: str = "agent-builder"
     severity: str
     issue_type: str
     detail: str
