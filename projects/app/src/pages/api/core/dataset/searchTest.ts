@@ -42,6 +42,7 @@ async function handler(
     rerankModelId,
     rerankMethod,
     rerankWeight,
+    rerankTopN,
 
     datasetSearchUsingExtensionQuery = false,
     datasetSearchExtensionModelId,
@@ -135,6 +136,7 @@ async function handler(
     rerankModel: rerankModelData,
     rerankMethod: rerankMethodEnum,
     rerankWeight,
+    rerankTopN,
     lang: getLocale(req)
   };
   const {

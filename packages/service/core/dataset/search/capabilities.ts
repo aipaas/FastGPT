@@ -28,6 +28,7 @@ import type { DatasetDataTextSchemaType } from '@fastgpt/global/core/dataset/typ
 import type { RerankModelItemType } from '@fastgpt/global/core/ai/model.schema';
 import { addLog } from '../../../common/system/log';
 import { extractChunkSynonyms } from './synonym';
+import { getRerankHeaders } from './base';
 import { MongoDatasetSynonymMapping } from '../synonym/mappingSchema';
 import { MILVUS_ADDRESS, PG_ADDRESS, OCEANBASE_ADDRESS } from '../../../common/vectorDB/constants';
 import { MilvusCtrl } from '../../../common/vectorDB/milvus/index';
@@ -225,9 +226,13 @@ export async function embeddingRecall(options: RecallOptions): Promise<RecallRes
         );
         return map;
       }),
-    MongoDatasetCollection.find({ _id: { $in: collectionIdList }, deleteTime: null }, datasetCollectionSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetCollection.find(
+      { _id: { $in: collectionIdList }, deleteTime: null },
+      datasetCollectionSelectField,
+      {
+        ...readFromSecondary
+      }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -360,9 +365,13 @@ export async function embeddingRecallPerQuery(
         });
         return map;
       }),
-    MongoDatasetCollection.find({ _id: { $in: collectionIdList }, deleteTime: null }, datasetCollectionSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetCollection.find(
+      { _id: { $in: collectionIdList }, deleteTime: null },
+      datasetCollectionSelectField,
+      {
+        ...readFromSecondary
+      }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -519,9 +528,13 @@ export async function fullTextRecall(options: RecallOptions): Promise<RecallResu
         });
         return map;
       }),
-    MongoDatasetCollection.find({ _id: { $in: collectionIds }, deleteTime: null }, datasetCollectionSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetCollection.find(
+      { _id: { $in: collectionIds }, deleteTime: null },
+      datasetCollectionSelectField,
+      {
+        ...readFromSecondary
+      }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -777,9 +790,13 @@ export async function fullTextRecallFromMongo(options: {
         res.forEach((item) => map.set(String(item._id), item));
         return map;
       }),
-    MongoDatasetCollection.find({ _id: { $in: collectionIds }, deleteTime: null }, datasetCollectionSelectField, {
-      ...readFromSecondary
-    })
+    MongoDatasetCollection.find(
+      { _id: { $in: collectionIds }, deleteTime: null },
+      datasetCollectionSelectField,
+      {
+        ...readFromSecondary
+      }
+    )
       .lean()
       .then((res) => {
         const map = new Map<string, DatasetCollectionSchemaType>();
@@ -1061,7 +1078,8 @@ export async function rerank(
     const result = await reRankRecall({
       query,
       documents,
-      model: rerankModel
+      model: rerankModel,
+      headers: getRerankHeaders()
     });
 
     const rerankScoreMap = new Map(result.results.map((r: any) => [r.id, r.score]));

@@ -8,6 +8,7 @@
 
 import { addLog } from '../../../common/system/log';
 import { reRankRecall } from '../../ai/rerank';
+import { buildRerankText, getRerankHeaders, getRerankSummaryMap, getRerankTopN } from './base';
 import type { RerankModelItemType } from '@fastgpt/global/core/ai/model.schema';
 import type { SearchDataResponseItemType } from '@fastgpt/global/core/dataset/type';
 import {
@@ -24,13 +25,15 @@ export const assistantDatasetReRank = async ({
   data,
   query,
   rerankMethod = RerankMethodEnum.content,
-  rerankStrategy = RerankStrategyEnum.concat // 默认使用拼接策略
+  rerankStrategy = RerankStrategyEnum.concat, // 默认使用拼接策略
+  rerankTopN
 }: {
   rerankModel?: RerankModelItemType;
   data: SearchDataResponseItemType[];
   query: string; // 多个query用\n拼接的字符串
   rerankMethod?: RerankMethodEnum;
   rerankStrategy?: RerankStrategyEnum;
+  rerankTopN?: number;
 }): Promise<{
   results: SearchDataResponseItemType[];
   inputTokens: number;
@@ -44,18 +47,15 @@ export const assistantDatasetReRank = async ({
   });
 
   // 准备文档数据
-  const documents = data.map((item) => {
-    let text = '';
-    switch (rerankMethod) {
-      case RerankMethodEnum.question:
-        text = item.q;
-        break;
-      case RerankMethodEnum.content:
-      default:
-        text = `${item.q}\n${item.a}`;
-    }
-    return { id: item.id, text };
-  });
+  const rerankData = data.slice(0, getRerankTopN(rerankTopN));
+  const summaryMap =
+    rerankMethod === RerankMethodEnum.summary_q
+      ? await getRerankSummaryMap(rerankData.map((item) => item.id))
+      : new Map<string, string>();
+  const documents = rerankData.map((item) => ({
+    id: item.id,
+    text: buildRerankText(item, summaryMap, rerankMethod)
+  }));
 
   let results: { id: string; score?: number }[] = [];
   let totalInputTokens = 0;
@@ -76,7 +76,8 @@ export const assistantDatasetReRank = async ({
         const { results: queryResults, inputTokens } = await reRankRecall({
           model: rerankModel,
           query: singleQuery,
-          documents
+          documents,
+          headers: getRerankHeaders()
         });
         return { results: queryResults, inputTokens };
       })
@@ -117,7 +118,8 @@ export const assistantDatasetReRank = async ({
     const { results: rerankResults, inputTokens } = await reRankRecall({
       model: rerankModel,
       query,
-      documents
+      documents,
+      headers: getRerankHeaders()
     });
 
     results = rerankResults;

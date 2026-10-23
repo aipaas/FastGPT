@@ -33,6 +33,7 @@ export const resolveDatasetParams = (
     usingReRank: params[NodeInputKeyEnum.datasetSearchUsingReRank],
     rerankModelId: params[NodeInputKeyEnum.datasetSearchRerankModelId],
     rerankWeight: params[NodeInputKeyEnum.datasetSearchRerankWeight],
+    rerankTopN: params[NodeInputKeyEnum.datasetSearchRerankTopN],
     datasetSearchUsingExtensionQuery: params[NodeInputKeyEnum.datasetSearchUsingExtensionQuery],
     datasetSearchExtensionModelId: params[NodeInputKeyEnum.datasetSearchExtensionModelId],
     datasetSearchExtensionBg: params[NodeInputKeyEnum.datasetSearchExtensionBg],

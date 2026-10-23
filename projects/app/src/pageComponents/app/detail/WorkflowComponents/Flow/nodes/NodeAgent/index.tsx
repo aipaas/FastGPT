@@ -5,7 +5,7 @@ import { type FlowNodeItemType } from '@fastgpt/global/core/workflow/type/node';
 import type { FlowNodeInputItemType } from '@fastgpt/global/core/workflow/type/io';
 import { useTranslation } from 'next-i18next';
 import { useContextSelector } from 'use-context-selector';
-import { NodeInputKeyEnum } from '@fastgpt/global/core/workflow/constants';
+import { NodeInputKeyEnum, WorkflowIOValueTypeEnum } from '@fastgpt/global/core/workflow/constants';
 import { FlowNodeInputTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import dynamic from 'next/dynamic';
 import MyIcon from '@fastgpt/web/components/common/Icon';
@@ -199,10 +199,30 @@ const NodeAgent = ({ data, selected }: NodeProps<FlowNodeItemType>) => {
     usingReRank: true,
     rerankModelId: defaultModels.rerank?.id,
     rerankWeight: 0.6,
+    rerankTopN: 20,
     datasetSearchUsingExtensionQuery: false,
     datasetSearchExtensionModelId: defaultModels.llm?.id,
     datasetSearchExtensionBg: ''
   });
+
+  // 兼容存量节点：补上重排候选数输入
+  useEffect(() => {
+    if (!inputs.some((input) => input.key === NodeInputKeyEnum.datasetSelectList)) return;
+    const key = NodeInputKeyEnum.datasetSearchRerankTopN;
+    if (inputs.some((input) => input.key === key)) return;
+    onChangeNode({
+      nodeId,
+      type: 'replaceInput',
+      key,
+      value: {
+        key,
+        renderTypeList: [FlowNodeInputTypeEnum.hidden],
+        label: '',
+        valueType: WorkflowIOValueTypeEnum.number,
+        value: 20
+      }
+    });
+  }, [inputs, nodeId, onChangeNode]);
   const {
     isOpen: isOpenDatasetParams,
     onOpen: onOpenDatasetParams,

@@ -38,6 +38,7 @@ async function handler(req: ApiRequestProps<SearchApiBody>): Promise<SearchApiRe
     rerankModelId,
     rerankMethod,
     rerankWeight,
+    rerankTopN,
 
     datasetSearchUsingExtensionQuery = false,
     datasetSearchExtensionModelId,
@@ -185,6 +186,7 @@ async function handler(req: ApiRequestProps<SearchApiBody>): Promise<SearchApiRe
     rerankModel: rerankModelData,
     rerankMethod: rerankMethodEnum,
     rerankWeight,
+    rerankTopN,
     lang: getLocale(req),
     collectionFilterMatch: collectionFilterMatch
       ? JSON.stringify(collectionFilterMatch)

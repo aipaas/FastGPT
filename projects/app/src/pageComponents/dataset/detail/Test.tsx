@@ -54,6 +54,7 @@ type FormType = {
     rerankModelId?: string;
     rerankMethod: `${RerankMethodEnum}`;
     rerankWeight?: number;
+    rerankTopN?: number;
 
     similarity?: number;
     limit?: number;

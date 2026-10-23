@@ -416,6 +416,7 @@ export const masterCall = async ({
                 usingReRank: datasetParams.usingReRank ?? false,
                 rerankModelId: datasetParams.rerankModelId,
                 rerankWeight: datasetParams.rerankWeight || 0.5,
+                rerankTopN: datasetParams.rerankTopN,
                 usingExtensionQuery: datasetParams.datasetSearchUsingExtensionQuery ?? false,
                 extensionModelId: datasetParams.datasetSearchExtensionModelId,
                 extensionBg: datasetParams.datasetSearchExtensionBg,

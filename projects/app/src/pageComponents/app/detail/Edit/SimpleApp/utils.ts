@@ -141,6 +141,8 @@ export const appWorkflow2Form = ({
         node.inputs,
         NodeInputKeyEnum.datasetSearchRerankWeight
       );
+      defaultAppForm.dataset.rerankTopN =
+        findInputValueByKey(node.inputs, NodeInputKeyEnum.datasetSearchRerankTopN) || 20;
       // Query extension
       defaultAppForm.dataset.datasetSearchUsingExtensionQuery = findInputValueByKey(
         node.inputs,
@@ -472,6 +474,13 @@ export function form2AppWorkflow(
           label: '',
           valueType: WorkflowIOValueTypeEnum.number,
           value: formData.dataset.rerankWeight
+        },
+        {
+          key: NodeInputKeyEnum.datasetSearchRerankTopN,
+          renderTypeList: [FlowNodeInputTypeEnum.hidden],
+          label: '',
+          valueType: WorkflowIOValueTypeEnum.number,
+          value: formData.dataset.rerankTopN
         },
         {
           key: NodeInputKeyEnum.datasetSearchUsingExtensionQuery,

@@ -7,8 +7,11 @@ import {
   DatasetSearchModeEnum,
   RerankMethodEnum
 } from '@fastgpt/global/core/dataset/constants';
-import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
-import { NodeInputKeyEnum } from '@fastgpt/global/core/workflow/constants';
+import {
+  FlowNodeInputTypeEnum,
+  FlowNodeTypeEnum
+} from '@fastgpt/global/core/workflow/node/constant';
+import { NodeInputKeyEnum, WorkflowIOValueTypeEnum } from '@fastgpt/global/core/workflow/constants';
 import { useSystemStore } from '@/web/common/system/useSystemStore';
 import QuestionTip from '@fastgpt/web/components/common/MyTooltip/QuestionTip';
 import FormLabel from '@fastgpt/web/components/common/MyBox/FormLabel';
@@ -42,6 +45,7 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
     rerankModelId: defaultModels.rerank?.id,
     rerankMethod: RerankMethodEnum.content,
     rerankWeight: 0.6,
+    rerankTopN: 20,
     datasetSearchUsingExtensionQuery: false,
     datasetSearchExtensionModelId: defaultModels.llm?.id,
     datasetSearchExtensionBg: '',
@@ -189,6 +193,24 @@ const SelectDatasetParam = ({ inputs = [], nodeId }: RenderInputProps) => {
       }
     });
   }, [inputs, nodeId, onChangeNode, defaultModels.rerank?.model, defaultModels.llm?.model]);
+
+  // 兼容存量节点：补上重排候选数输入
+  useEffect(() => {
+    const key = NodeInputKeyEnum.datasetSearchRerankTopN;
+    if (inputs.some((input) => input.key === key)) return;
+    onChangeNode({
+      nodeId,
+      type: 'replaceInput',
+      key,
+      value: {
+        key,
+        renderTypeList: [FlowNodeInputTypeEnum.hidden],
+        label: '',
+        valueType: WorkflowIOValueTypeEnum.number,
+        value: 20
+      }
+    });
+  }, [inputs, nodeId, onChangeNode]);
 
   // 知识库变更时同步 embeddingModelId：清空则清空；切换则更新为新的向量模型
   const prevDatasetVectorModelRef = React.useRef<string | undefined>(undefined);

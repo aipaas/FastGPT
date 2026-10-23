@@ -390,7 +390,8 @@ export const SearchScoreTypeMap = {
 
 export enum RerankMethodEnum {
   question = 'question',
-  content = 'content' // Default
+  content = 'content', // Default
+  summary_q = 'summary_q' // summary + q
 }
 
 // Reranker策略枚举（仅适用于assistant场景的多query重排）

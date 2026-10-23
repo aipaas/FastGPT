@@ -180,6 +180,13 @@ export const AgentNode: FlowNodeTemplateType = {
       value: 0.5
     },
     {
+      key: NodeInputKeyEnum.datasetSearchRerankTopN,
+      renderTypeList: [FlowNodeInputTypeEnum.hidden],
+      label: '',
+      valueType: WorkflowIOValueTypeEnum.number,
+      value: 20
+    },
+    {
       key: NodeInputKeyEnum.datasetSearchUsingExtensionQuery,
       renderTypeList: [FlowNodeInputTypeEnum.hidden],
       label: '',

@@ -33,6 +33,7 @@ export const getDefaultAppForm = (): AppFormEditFormType => {
       rerankModelId: '',
       rerankMethod: RerankMethodEnum.question,
       rerankWeight: 0.4,
+      rerankTopN: 20,
       datasetSearchUsingExtensionQuery: true,
       datasetSearchExtensionBg: '',
       retrievalMode: DatasetRetrievalModeEnum.standard
@@ -146,6 +147,8 @@ export const appWorkflow2Form = ({
         node.inputs,
         NodeInputKeyEnum.datasetSearchRerankWeight
       );
+      defaultAppForm.dataset.rerankTopN =
+        findInputValueByKey(node.inputs, NodeInputKeyEnum.datasetSearchRerankTopN) || 20;
       // Query extension
       defaultAppForm.dataset.datasetSearchUsingExtensionQuery = findInputValueByKey(
         node.inputs,

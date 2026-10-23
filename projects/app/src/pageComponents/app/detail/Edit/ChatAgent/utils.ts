@@ -262,6 +262,7 @@ export function agentForm2AppWorkflow(
                 usingReRank: data.dataset.usingReRank,
                 rerankModelId: data.dataset.rerankModelId,
                 rerankWeight: data.dataset.rerankWeight,
+                rerankTopN: data.dataset.rerankTopN,
                 datasetSearchUsingExtensionQuery: data.dataset.datasetSearchUsingExtensionQuery,
                 datasetSearchExtensionModelId: data.dataset.datasetSearchExtensionModelId,
                 datasetSearchExtensionBg: data.dataset.datasetSearchExtensionBg,

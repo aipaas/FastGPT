@@ -112,6 +112,13 @@ export const DatasetSearchModule: FlowNodeTemplateType = {
       value: RerankMethodEnum.question
     },
     {
+      key: NodeInputKeyEnum.datasetSearchRerankTopN,
+      renderTypeList: [FlowNodeInputTypeEnum.hidden],
+      label: '',
+      valueType: WorkflowIOValueTypeEnum.number,
+      value: 20
+    },
+    {
       key: NodeInputKeyEnum.datasetSearchRerankWeight,
       renderTypeList: [FlowNodeInputTypeEnum.hidden],
       label: '',

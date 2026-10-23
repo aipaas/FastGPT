@@ -436,6 +436,9 @@ export const SearchDatasetTestBodySchema = z.object({
   rerankWeight: z.number().optional().meta({
     description: '重排序权重'
   }),
+  rerankTopN: z.number().optional().meta({
+    description: '重排序候选数'
+  }),
   datasetSearchUsingExtensionQuery: z.boolean().optional().meta({
     description: '是否使用问题扩展'
   }),
@@ -585,6 +588,9 @@ export const SearchApiBodySchema = z.object({
   }),
   rerankWeight: z.number().optional().meta({
     description: '重排序权重'
+  }),
+  rerankTopN: z.number().optional().meta({
+    description: '重排序候选数'
   }),
   datasetSearchUsingExtensionQuery: z.boolean().optional().meta({
     description: '是否使用问题扩展'

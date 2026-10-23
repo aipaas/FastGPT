@@ -318,6 +318,13 @@ export function form2AppWorkflow(
           value: formData.dataset.rerankWeight
         },
         {
+          key: NodeInputKeyEnum.datasetSearchRerankTopN,
+          renderTypeList: [FlowNodeInputTypeEnum.hidden],
+          label: '',
+          valueType: WorkflowIOValueTypeEnum.number,
+          value: formData.dataset.rerankTopN
+        },
+        {
           key: NodeInputKeyEnum.datasetSearchUsingExtensionQuery,
           renderTypeList: [FlowNodeInputTypeEnum.hidden],
           label: '',

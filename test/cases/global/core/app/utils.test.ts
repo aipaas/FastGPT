@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getDefaultAppForm, getAppType, formatToolError } from '@fastgpt/global/core/app/utils';
 import { AppTypeEnum } from '@fastgpt/global/core/app/constants';
 import {
+  DatasetRetrievalModeEnum,
   DatasetSearchModeEnum,
   RerankMethodEnum
 } from '@fastgpt/global/core/dataset/constants';
@@ -22,7 +23,8 @@ describe('getDefaultAppForm', () => {
     expect(result.aiSettings).toEqual({
       modelId: '',
       isResponseAnswerText: true,
-      maxHistories: 6
+      maxHistories: 6,
+      aiChatReasoning: true
     });
   });
 
@@ -39,8 +41,10 @@ describe('getDefaultAppForm', () => {
       rerankModelId: '',
       rerankMethod: RerankMethodEnum.question,
       rerankWeight: 0.4,
+      rerankTopN: 20,
       datasetSearchUsingExtensionQuery: true,
-      datasetSearchExtensionBg: ''
+      datasetSearchExtensionBg: '',
+      retrievalMode: DatasetRetrievalModeEnum.standard
     });
   });
 

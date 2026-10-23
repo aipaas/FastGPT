@@ -95,6 +95,7 @@ type DatasetSearchProps = ModuleDispatchProps<{
   [NodeInputKeyEnum.datasetSearchRerankModelId]?: string;
   [NodeInputKeyEnum.datasetSearchRerankMethod]: RerankMethodEnum;
   [NodeInputKeyEnum.datasetSearchRerankWeight]?: number;
+  [NodeInputKeyEnum.datasetSearchRerankTopN]?: number;
 
   [NodeInputKeyEnum.collectionFilterMatch]: string;
   [NodeInputKeyEnum.authTmbId]?: boolean;
@@ -147,6 +148,7 @@ export async function dispatchDatasetSearch(
       rerankModelId,
       rerankMethod = RerankMethodEnum.content,
       rerankWeight,
+      rerankTopN,
 
       // 检索模式（单轮/多轮）
       retrievalMode = DatasetRetrievalModeEnum.standard,
@@ -520,6 +522,7 @@ export async function dispatchDatasetSearch(
         rerankModelId: rerankModelData?.id,
         rerankMethod,
         rerankWeight,
+        rerankTopN,
         collectionFilterMatch,
         lang: lang ?? queryLanguage,
         authForbidCollectionIds
@@ -750,6 +753,7 @@ export async function dispatchDatasetSearch(
             rerankModelId: rerankModelData?.id,
             rerankMethod,
             rerankWeight,
+            rerankTopN,
             collectionFilterMatch,
             lang: lang ?? queryLanguage,
             authForbidCollectionIds,

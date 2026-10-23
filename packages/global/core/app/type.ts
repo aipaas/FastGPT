@@ -185,6 +185,7 @@ export const AppDatasetSearchParamsTypeSchema = z.object({
   embeddingModelId: z.string().optional(),
   rerankMethod: z.enum(RerankMethodEnum).optional(),
   rerankWeight: z.number().optional(),
+  rerankTopN: z.number().optional(), // max candidates sent to rerank
 
   datasetSearchUsingExtensionQuery: z.boolean().optional(),
   datasetSearchExtensionModelId: z.string().optional(),

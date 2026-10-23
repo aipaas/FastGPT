@@ -17,6 +17,7 @@ import type {
   UnStreamResponseType
 } from '@fastgpt/global/core/ai/llm/type';
 import { reRankRecall } from '../../../../core/ai/rerank';
+import { getRerankHeaders } from '../base';
 import { addLog } from '../../../../common/system/log';
 import { parseReasoningContent } from '../../../ai/utils';
 import { stripThinkBlocks } from 'diting-rag-ts';
@@ -601,7 +602,8 @@ export function createFastGPTRerankProvider(config: FastGPTProvidersConfig): Rer
         const result = await reRankRecall({
           query,
           documents,
-          model: rerankModelData
+          model: rerankModelData,
+          headers: getRerankHeaders()
         });
 
         const rerankMap = new Map(result.results.map((r: any) => [r.id, r.score]));

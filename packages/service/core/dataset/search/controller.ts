@@ -67,7 +67,14 @@ import { replaceS3KeyToPreviewUrl } from '../../../core/dataset/utils';
 import { addDays } from 'date-fns';
 import { milvusVersionManager } from '../../../common/vectorDB/milvus/version';
 import { MilvusCtrl } from '../../../common/vectorDB/milvus/index';
-import { datasetDataSelectField, datasetCollectionSelectField } from './base';
+import {
+  datasetDataSelectField,
+  datasetCollectionSelectField,
+  buildRerankText,
+  getRerankHeaders,
+  getRerankSummaryMap,
+  getRerankTopN
+} from './base';
 import { extractChunkSynonyms } from './synonym';
 import { jiebaSplitWithCustomDict } from '../../../common/string/jieba/index';
 // capabilities.ts 公共检索能力
@@ -99,6 +106,7 @@ export type SearchDatasetDataProps = {
   [NodeInputKeyEnum.datasetSearchRerankModelId]?: string;
   [NodeInputKeyEnum.datasetSearchRerankMethod]?: RerankMethodEnum;
   [NodeInputKeyEnum.datasetSearchRerankWeight]?: number;
+  [NodeInputKeyEnum.datasetSearchRerankTopN]?: number;
 
   /*
     {
@@ -205,38 +213,43 @@ export const datasetDataReRank = async ({
   rerankModel,
   data,
   query,
-  rerankMethod = RerankMethodEnum.content // Default
+  rerankMethod = RerankMethodEnum.content, // Default
+  rerankTopN
 }: {
   rerankModel?: RerankModelItemType;
   data: SearchDataResponseItemType[];
   query: string;
   rerankMethod: RerankMethodEnum;
+  rerankTopN?: number;
 }): Promise<{
   results: SearchDataResponseItemType[];
   inputTokens: number;
 }> => {
+  const rerankTopNValue = getRerankTopN(rerankTopN);
+  const rerankData = data.slice(0, rerankTopNValue);
+  const summaryMap =
+    rerankMethod === RerankMethodEnum.summary_q
+      ? await getRerankSummaryMap(rerankData.map((item) => item.id))
+      : new Map<string, string>();
+
   // Debug日志：打印reranker使用的query
   addLog.debug('Dataset Rerank - Query Info', {
     query,
     rerankMethod,
     rerankModel: rerankModel?.name,
-    dataCount: data.length
+    dataCount: data.length,
+    rerankCount: rerankData.length,
+    rerankTopN: rerankTopNValue,
+    summaryCount: summaryMap.size
   });
 
   const { results, inputTokens } = await reRankRecall({
     model: rerankModel,
     query,
-    documents: data.map((item) => {
-      let text = '';
-      switch (rerankMethod) {
-        case RerankMethodEnum.question:
-          text = item.q;
-          break;
-        case RerankMethodEnum.content:
-        default:
-          text = `${item.q}\n${item.a}`;
-      }
-      addLog.debug(`RerankMethod ${rerankMethod} Item ${item.id} text: ${text}`);
+    headers: getRerankHeaders(),
+    documents: rerankData.map((item) => {
+      const text = buildRerankText(item, summaryMap, rerankMethod);
+      addLog.debug(`RerankMethod ${rerankMethod} Item ${item.id} textLength: ${text.length}`);
       return { id: item.id, text };
     })
   });
@@ -778,6 +791,7 @@ export async function searchDatasetData(
     rerankModelId,
     rerankMethod,
     rerankWeight = 0.5,
+    rerankTopN,
     datasetIds = [],
     collectionFilterMatch,
     authForbidCollectionIds
@@ -799,8 +813,6 @@ export async function searchDatasetData(
       }
     | undefined = undefined;
 
-  // Compatible with topk limit
-  let set = new Set<string>();
   let usingSimilarityFilter = false;
 
   /* function */
@@ -1479,6 +1491,11 @@ export async function searchDatasetData(
     fullTextLimit
   });
 
+  const rrfSearchResult = datasetSearchResultConcat([
+    { weight: embeddingWeight, list: embeddingRecallResults },
+    { weight: 1 - embeddingWeight, list: fullTextRecallResults }
+  ]);
+
   // 重排计时
   const rerankStartTime = usingReRank ? Date.now() : undefined;
 
@@ -1491,21 +1508,17 @@ export async function searchDatasetData(
       };
     }
 
-    set = new Set<string>(embeddingRecallResults.map((item) => item.id));
-    const concatRecallResults = embeddingRecallResults.concat(
-      fullTextRecallResults.filter((item) => !set.has(item.id))
-    );
-
-    // remove same q and a data（使用 capabilities 的 dedupeByContent）
-    const filterSameDataResults = dedupeByContent(concatRecallResults);
+    // 以 RRF 排序后的候选为准截断 topN，避免使用“向量结果在前”的原始 concat 顺序
+    const rerankCandidates = dedupeByContent(rrfSearchResult);
 
     const rerankModel = getRerankModelById(rerankModelId);
     try {
       return await datasetDataReRank({
         rerankModel,
         query: reRankQuery,
-        data: filterSameDataResults,
-        rerankMethod: rerankMethod ?? RerankMethodEnum.content
+        data: rerankCandidates,
+        rerankMethod: rerankMethod ?? RerankMethodEnum.content,
+        rerankTopN
       });
     } catch (error) {
       addLog.error('Reranker raw error caught', { error, model: rerankModel?.model });
@@ -1569,11 +1582,6 @@ export async function searchDatasetData(
   const rerankTime =
     rerankStartTime !== undefined ? +((Date.now() - rerankStartTime) / 1000).toFixed(2) : undefined;
 
-  const rrfSearchResult = datasetSearchResultConcat([
-    { weight: embeddingWeight, list: embeddingRecallResults },
-    { weight: 1 - embeddingWeight, list: fullTextRecallResults }
-  ]);
-
   // 计算检索耗时（召回阶段结束，进入 reranker 前）
   const retrievalTime = +((Date.now() - retrievalStartTime) / 1000).toFixed(2);
 
@@ -1585,8 +1593,13 @@ export async function searchDatasetData(
     if (reRankResults.length === 0) return rrfSearchResult;
     if (rerankWeight === 1) return reRankResults;
 
+    // fused topN：最终只保留重排 topN；用一阶段 RRF 排名与 rerank 排名做两信号融合。
+    // 未重排候选不进入最终结果；实测 topK 与 full mix 一致（RESULTS-8B §1.6）。
+    const rerankIdSet = new Set(reRankResults.map((item) => item.id));
+    const rrfForRerank = rrfSearchResult.filter((item) => rerankIdSet.has(item.id));
+
     return datasetSearchResultConcat([
-      { weight: 1 - rerankWeight, list: rrfSearchResult },
+      { weight: 1 - rerankWeight, list: rrfForRerank },
       { weight: rerankWeight, list: reRankResults }
     ]);
   })();

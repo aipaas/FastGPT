@@ -187,6 +187,7 @@ export enum NodeInputKeyEnum {
   datasetSearchRerankWeight = 'rerankWeight',
   datasetSearchRerankModelId = 'rerankModelId',
   datasetSearchRerankMethod = 'rerankMethod',
+  datasetSearchRerankTopN = 'rerankTopN',
 
   datasetSearchUsingExtensionQuery = 'datasetSearchUsingExtensionQuery',
   datasetSearchExtensionModelId = 'datasetSearchExtensionModelId',

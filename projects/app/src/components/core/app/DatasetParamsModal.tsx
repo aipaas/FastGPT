@@ -48,6 +48,7 @@ const DatasetParamsModal = ({
   usingReRank,
   rerankModelId,
   rerankWeight,
+  rerankTopN,
   rerankMethod,
   datasetSearchUsingExtensionQuery,
   datasetSearchExtensionModelId,
@@ -104,6 +105,7 @@ const DatasetParamsModal = ({
         usingReRank: !!usingReRank,
         rerankModelId: rerankModelId || defaultModels?.rerank?.id,
         rerankWeight: rerankWeight || 0.5,
+        rerankTopN: rerankTopN ?? 20,
         rerankMethod: rerankMethod || RerankMethodEnum.content,
         limit,
         similarity,
@@ -130,6 +132,7 @@ const DatasetParamsModal = ({
   const usingReRankWatch = watch('usingReRank');
   const reRankModelWatch = watch('rerankModelId');
   const rerankMethodWatch = watch('rerankMethod');
+  const rerankTopNWatch = watch('rerankTopN');
   const rerankWeightWatch = watch('rerankWeight');
   const generateSqlModelWatch = watch('generateSqlModelId');
 
@@ -431,10 +434,35 @@ const DatasetParamsModal = ({
                                 label: t('common:rerank_method.q2q'),
                                 value: RerankMethodEnum.question,
                                 description: t('common:rerank_method_q2q_desc')
+                              },
+                              {
+                                label: t('common:rerank_method.summary_q'),
+                                value: RerankMethodEnum.summary_q,
+                                description: t('common:rerank_method_summary_q_desc')
                               }
                             ]}
                             onChange={(val) => {
                               setValue('rerankMethod', val);
+                            }}
+                          />
+                        </Box>
+                      </HStack>
+                      <HStack mt={3} justifyContent={'space-between'}>
+                        <Box fontSize={'sm'} flex={'0 0 100px'} color={'myGray.700'}>
+                          {t('common:rerank_top_n')}
+                          <QuestionTip ml={1} label={t('common:rerank_top_n_desc')} />
+                        </Box>
+                        <Box flex={'1 0 0'}>
+                          <MyNumberInput
+                            size={'sm'}
+                            min={5}
+                            max={100}
+                            step={1}
+                            value={rerankTopNWatch ?? 20}
+                            onChange={(val) => {
+                              if (typeof val === 'number' && Number.isFinite(val)) {
+                                setValue('rerankTopN', val);
+                              }
                             }}
                           />
                         </Box>

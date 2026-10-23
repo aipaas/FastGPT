@@ -40,6 +40,7 @@ type DatasetSearchParams = {
     usingReRank: boolean;
     rerankModelId?: string;
     rerankWeight?: number;
+    rerankTopN?: number;
     usingExtensionQuery: boolean;
     extensionModelId?: string;
     extensionBg?: string;
@@ -235,6 +236,7 @@ export const dispatchAgentDatasetSearch = async ({
       usingReRank: config.usingReRank,
       rerankModelId: rerankModelData.id,
       rerankWeight: config.rerankWeight,
+      rerankTopN: config.rerankTopN,
       datasetSearchUsingExtensionQuery: config.usingExtensionQuery,
       datasetSearchExtensionModelId: config.extensionModelId,
       datasetSearchExtensionBg: config.extensionBg,

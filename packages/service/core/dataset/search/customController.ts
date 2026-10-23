@@ -120,6 +120,7 @@ export async function searchDatasetDataForAssistant(
     rerankModelId,
     rerankMethod,
     rerankWeight = 0.5,
+    rerankTopN,
     datasetIds = [],
     collectionFilterMatch,
     authForbidCollectionIds
@@ -618,7 +619,7 @@ export async function searchDatasetDataForAssistant(
   // 【步骤 7】重排开始计时
   const rerankStartTime = usingReRank ? Date.now() : undefined;
 
-  // 【步骤 8】将完整的去重结果送进 Reranker（不截断）
+  // 【步骤 8】将去重结果送进 Reranker（内部按 rerankTopN 截断；未重排结果不进入最终结果）
   let rerankError:
     | {
         errorMessage: Record<string, any>;
@@ -640,7 +641,8 @@ export async function searchDatasetDataForAssistant(
         rerankModel,
         query: reRankQuery,
         data: dedupedRrfResults,
-        rerankMethod: rerankMethod ?? RerankMethodEnum.content
+        rerankMethod: rerankMethod ?? RerankMethodEnum.content,
+        rerankTopN
         // rerankStrategy 使用默认值 RerankStrategyEnum.maxScore
       });
     } catch (error) {
@@ -720,15 +722,17 @@ export async function searchDatasetDataForAssistant(
     }
   })();
 
-  // 【步骤 9】RRF 融合：dedupedRrfResults + reRankResults
+  // 【步骤 9】fused topN：只保留重排 topN，用一阶段 RRF 排名与 rerank 排名做两信号融合
   const rrfConcatResults = (() => {
     if (reRankResults.length === 0) return dedupedRrfResults;
     if (rerankWeight === 1) return reRankResults;
 
     const searchWeight = 1 - rerankWeight; // 搜索结果的 weight 大小
+    const rerankIdSet = new Set(reRankResults.map((item) => item.id));
+    const rrfForRerank = dedupedRrfResults.filter((item) => rerankIdSet.has(item.id));
 
     return datasetSearchResultConcat([
-      { weight: searchWeight, list: dedupedRrfResults },
+      { weight: searchWeight, list: rrfForRerank },
       { weight: rerankWeight, list: reRankResults }
     ]);
   })();
