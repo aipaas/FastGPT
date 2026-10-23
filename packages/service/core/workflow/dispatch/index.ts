@@ -892,19 +892,25 @@ export class WorkflowQueue {
             return;
           }
 
-          // replace {{$xx.xx$}} and {{xx}} variables
-          let value = replaceEditorVariable({
-            text: input.value,
-            nodesMap: this.runtimeNodesMap,
-            variables: this.data.variables
-          });
+          const rawValue = input.value;
+          // 只有字符串模板才需要做文本替换；引用值（[nodeId, outputId] 元组）直接走引用解析。
+          const needsTextReplace = typeof rawValue === 'string' && rawValue.includes('{{');
+          let value = needsTextReplace
+            ? replaceEditorVariable({
+                text: rawValue,
+                nodesMap: this.runtimeNodesMap,
+                variables: this.data.variables
+              })
+            : rawValue;
 
           // replace reference variables
-          value = getReferenceVariableValue({
-            value,
-            nodesMap: this.runtimeNodesMap,
-            variables: this.data.variables
-          });
+          if (needsTextReplace || Array.isArray(rawValue)) {
+            value = getReferenceVariableValue({
+              value,
+              nodesMap: this.runtimeNodesMap,
+              variables: this.data.variables
+            });
+          }
 
           // resolve $ref arrays embedded in collectionFilterMatch JSON string
           if (input.key === NodeInputKeyEnum.collectionFilterMatch && typeof value === 'string') {
