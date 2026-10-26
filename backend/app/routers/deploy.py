@@ -13,6 +13,13 @@ from ..schemas import DeployRequest, BelloDeployRequest, AutoUpdateRequest
 
 router = APIRouter()
 
+# SSE keep-alive interval (seconds). A single deploy step (image ctr pull / helm) can run
+# for minutes while yielding nothing; without bytes on the wire an intermediate proxy or a
+# corporate NAT/firewall sees the connection as idle and resets it (~5 min → browser
+# "network error"). Emitting an SSE comment (: keepalive) on this cadence keeps packets
+# flowing. Must stay well under the shortest idle/read timeout in the chain; cost is ~0.
+_SSE_KEEPALIVE_SECONDS = 20
+
 
 # ---- Ping endpoint ----
 
@@ -69,10 +76,18 @@ async def fastgpt_deploy(
 
         deploy_success = False
         try:
+            fut = loop.run_in_executor(None, _next)
             while True:
                 if await request.is_disconnected():
                     break
-                event = await loop.run_in_executor(None, _next)
+                # Heartbeat: if a single step runs longer than _SSE_KEEPALIVE_SECONDS,
+                # emit an SSE keep-alive comment so the connection never looks idle.
+                try:
+                    event = await asyncio.wait_for(asyncio.shield(fut), timeout=_SSE_KEEPALIVE_SECONDS)
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                fut = loop.run_in_executor(None, _next)
                 if event is None:
                     break
                 if event.get("level") == "END" and event.get("code") == 0:
@@ -234,10 +249,17 @@ async def fastgpt_auto_update(
                 return None
 
         deploy_success = False
+        fut = loop.run_in_executor(None, _next)
         while True:
             if await request.is_disconnected():
                 break
-            event = await loop.run_in_executor(None, _next)
+            # Heartbeat: keep the SSE stream warm during long single steps.
+            try:
+                event = await asyncio.wait_for(asyncio.shield(fut), timeout=_SSE_KEEPALIVE_SECONDS)
+            except asyncio.TimeoutError:
+                yield ": keepalive\n\n"
+                continue
+            fut = loop.run_in_executor(None, _next)
             if event is None:
                 break
             if event.get("level") == "END" and event.get("code") == 0:
@@ -330,10 +352,17 @@ async def fastgpt_bello_deploy(
 
         deploy_success = False
         try:
+            fut = loop.run_in_executor(None, _next)
             while True:
                 if await request.is_disconnected():
                     break
-                event = await loop.run_in_executor(None, _next)
+                # Heartbeat: keep the SSE stream warm during long single steps.
+                try:
+                    event = await asyncio.wait_for(asyncio.shield(fut), timeout=_SSE_KEEPALIVE_SECONDS)
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                fut = loop.run_in_executor(None, _next)
                 if event is None:
                     break
                 if event.get("level") == "_CLEANUP_INFO":

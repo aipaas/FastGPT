@@ -96,7 +96,8 @@ def run_auto_update_now(
     if not config:
         raise HTTPException(status_code=404, detail="配置不存在")
 
-    def event_stream():
+    async def event_stream():
+        import asyncio
         import sys
         from pathlib import Path
         from datetime import datetime, timedelta
@@ -111,6 +112,11 @@ def run_auto_update_now(
             pick_chart_build_item,
             CHART_PROJECT_NAMES,
         )
+
+        # Same SSE keep-alive cadence as deploy.py: while a single remote step runs long,
+        # emit `: keepalive` comments so proxies / NAT never see an idle connection.
+        keepalive = 20
+        loop = asyncio.get_running_loop()
 
         _record_run(config_id, "running")
 
@@ -133,15 +139,18 @@ def run_auto_update_now(
         yield f"data: {json.dumps({'level': 'INFO', 'message': f'查询 platform-pack 构建记录 ({today})...'})}\n\n"
 
         try:
-            builds = query_builds(
-                project_name="platform-pack",
-                account="10037",
-                project_space_id="7",
-                project_version_id="0",
-                branch=branch,
-                start_time=today,
-                end_time=tomorrow,
-                limit=20
+            builds = await loop.run_in_executor(
+                None,
+                lambda: query_builds(
+                    project_name="platform-pack",
+                    account="10037",
+                    project_space_id="7",
+                    project_version_id="0",
+                    branch=branch,
+                    start_time=today,
+                    end_time=tomorrow,
+                    limit=20
+                )
             )
         except Exception as e:
             _record_run(config_id, "failed")
@@ -166,7 +175,9 @@ def run_auto_update_now(
 
         # 2. 获取 platform-pack 的 build_item_id
         try:
-            detail = get_build_task_detail(platform_pack_build_id)
+            detail = await loop.run_in_executor(
+                None, lambda: get_build_task_detail(platform_pack_build_id)
+            )
             platform_pack_item_id = detail.get("build_item_id")
         except Exception as e:
             _record_run(config_id, "failed")
@@ -184,7 +195,9 @@ def run_auto_update_now(
         yield f"data: {json.dumps({'level': 'INFO', 'message': f'查找依赖中的 chart 工程...'})}\n\n"
 
         try:
-            requires = get_requires_artifacts(platform_pack_item_id)
+            requires = await loop.run_in_executor(
+                None, lambda: get_requires_artifacts(platform_pack_item_id)
+            )
         except Exception as e:
             _record_run(config_id, "failed")
             yield f"data: {json.dumps({'level': 'ERROR', 'message': f'获取依赖构建失败: {str(e)}'})}\n\n"
@@ -216,14 +229,35 @@ def run_auto_update_now(
             ssh_pwd,
         )
 
+        def _next():
+            try:
+                return next(gen)
+            except StopIteration:
+                return None
+
         success = False
-        for event in gen:
-            level = event.get("level", "INFO")
-            message = event.get("message", "")
-            yield f"data: {json.dumps({'level': level, 'message': message})}\n\n"
-            if level == "END":
-                success = event.get("code", 1) == 0
-                break
+        fut = loop.run_in_executor(None, _next)
+        try:
+            while True:
+                # Heartbeat: keep the SSE stream warm during long single steps (image pull / helm).
+                try:
+                    event = await asyncio.wait_for(asyncio.shield(fut), timeout=keepalive)
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                fut = loop.run_in_executor(None, _next)
+                if event is None:
+                    break
+                level = event.get("level", "INFO")
+                message = event.get("message", "")
+                yield f"data: {json.dumps({'level': level, 'message': message})}\n\n"
+                if level == "END":
+                    success = event.get("code", 1) == 0
+                    break
+        finally:
+            close = getattr(gen, "close", None)
+            if callable(close):
+                await loop.run_in_executor(None, close)
 
         if success:
             _record_run(config_id, "success")
