@@ -61,6 +61,9 @@ AI_Builder_ENV/
 │       ├── stores/          # Pinia 状态（auth/table/theme）
 │       ├── components/      # Vue 组件
 │       └── types/           # TypeScript 类型定义
+├── scripts/
+│   ├── install_lbug_extensions.sh   # 离线预置 LadybugDB fts/vector 扩展（见「代码图谱离线能力预置」）
+│   └── vendor/lbug-ext/<ABI>/<platform>/  # 随包携带的官方扩展二进制 + CHECKSUMS.md5
 ├── data/                    # SQLite 数据库文件
 ├── changelogs/              # 详细版本记录
 ├── docker-compose.yml
@@ -145,6 +148,9 @@ sudo systemctl enable --now ai-builder-env
 
 访问 `http://<host>:21555`。
 
+> 部署机不能公网出网时代码图谱会**静默降级**（流水线仍报 success）。新机器、或升级过 gitnexus 之后，
+> 跑一次 `scripts/install_lbug_extensions.sh`，详见「代码图谱离线能力预置」。
+
 ### Docker 部署（备选）
 
 ```bash
@@ -165,6 +171,68 @@ make install-frontend
 make dev-backend   # http://localhost:21555
 make dev-frontend  # http://localhost:5173（代理到 21555）
 ```
+
+## 代码图谱离线能力预置（LadybugDB 扩展）
+
+验收与巡检一律看这三条，不要看流水线 status（降级时它仍报 success）：
+
+```bash
+cd <repo 检出目录>
+gitnexus doctor                          # 能力与嵌入配置自检
+node -e 'console.log(JSON.stringify(require(process.argv[1]).capabilities))' \
+  .gitnexus/meta.json                    # 健态：fts=available + vectorSearch=vector-index|exact-scan
+gitnexus query "业务概念关键词"         # 真返结果；降级时这里是一条空结果而不是报错
+```
+
+代码图谱（gitnexus）的检索能力坐在两块官方扩展上：`fts`（BM25 关键词）与 `vector`（HNSW 向量）。
+两者都不随 `@ladybugdb/core` 分发，默认要去 `extension.ladybugdb.com` 拉；部署机连不上时**不报错、只是降级**。
+
+**为什么会静默降级**：两个扩展在索引时就写进了 `meta.capabilities`，装不上只是把能力项置为
+`unavailable` / `exact-scan`，后续所有环节都按这个降级值继续跑。
+
+`exact-scan` 在嵌入数 ≤ `exactScanLimit`（10000）时还能退成穷举，**超过就直接返回空结果**。
+所以小仓看着“能用”、大仓（如 agent-builder，11.5 万条嵌入）语义检索其实早就坏了。
+
+**预置**（以跑 gitnexus 的那个用户执行；扩展目录跟 `$HOME` 走，不是跟 `GITNEXUS_HOME` 走）：
+
+```bash
+scripts/install_lbug_extensions.sh              # 幂等安装 + LOAD 复检
+scripts/install_lbug_extensions.sh --check-only # 只看装没装（缺件 exit 1，可做巡检）
+```
+
+扩展落点是 `$HOME/.lbdb/extension/<ABI版>/<platform>/<name>/lib<name>.lbug_extension`。
+三个踩过坑的点，脚本里已经按验证过的方式处理，改脚本前先读懂：
+
+- `<ABI版>` **不是 npm 包版本**。同一套安装上 core 包是 0.19.1、扩展 ABI 段却是 0.19.0；
+  `lbug.VERSION` 返回前者，拿来当目录名会装出一份“文件在、LOAD 依旧 not installed”的废物。
+  正解是在临时 HOME 里跑一次 `INSTALL fts`，让原生库自己建出它期望的那个目录。
+- 拿错版本的二进制不会告诉你版本不对，而是 `LOAD` 时报 `undefined symbol: lbug::catalog::Catalog::createIndex(...)`
+  （签名差一个 bool 就是 ABI 不匹配）。机器上“哪里已经有一份 libfts”不等于那份能用。
+- gitnexus 的安装策略由 `GITNEXUS_LBUG_EXTENSION_INSTALL` 控制：读路径默认 `load-only`（离线优先），
+  **analyze 写路径默认 `auto`（LOAD 失败才联网 INSTALL）**。所以文件预置到位就够了，**不需要 patch 它的 loader**。
+
+**给存量索引补能力**（装了扩展≠已有索引自动获得索引，需逐仓跑一次）：
+
+| 目的 | 命令 | 代价 |
+|------|------|------|
+| 只补 FTS | `gitnexus analyze <repo> --index-only --repair-fts` | 秒级，不清库，不需嵌入端点 |
+| 补 VECTOR 索引 | `gitnexus analyze <repo> --index-only --force` | 清库重建图，分钟到小时级 |
+
+> ⚠️ **任何 analyze 都必须先导出 `GITNEXUS_EMBEDDING_URL` / `GITNEXUS_EMBEDDING_MODEL` / `GITNEXUS_EMBEDDING_API_KEY`**
+> （该仓绑定的平台模型，从 DB `kb_repo_configs.embedding_model_id` → `models.api/key/model_name` 取）。
+> 缺了它会回落到本地 ONNX（384d），与索引已有的 1024d 不匹配 → 判为“换模型”试图重建 → 联网下模型失败 →
+> 退出码 1，**并留下 `incrementalInProgress` 脏标志**（此后 `--repair-fts` 会拒绝执行）。只设 `GITNEXUS_EMBEDDING_DIMS` 不够。
+> 端点从 DB 取时走 `shlex.quote` + 600 权限临时文件，不要把密钥拼进 `eval` 或命令行。
+
+`--force` 不等于重跑嵌入：既有嵌入行会按内容哈希搬回（`restoredEmbeddingCount > 0` 且本次跳过生成时，
+直接在这批行上建 HNSW），实测小仓 11 秒完成且行数零变动。另外 `meta.json` 里的 `incrementalInProgress`
+为真时 `--repair-fts` 会直接拒做，先让一次带端点的 analyze 跑干净。
+
+手工在 155 这类机器上操练时，要同时对齐平台契约，否则会和 30 分钟一次的定时流水线互踩：
+抢 `data/kb/locks/<repo>.lock`（JSON {pid,owner,heartbeat}，超 2h 才算僵尸）并刷心跳、
+`GITNEXUS_HOME=<kb_data_dir>/gitnexus-home`、`GITNEXUS_LBUG_MAX_DB_SIZE=256GiB`、
+analyze 前先停该仓 MCP 网关（`start_new_session=True` 起的，按进程组 kill）、跑完按原参数拉起并回写
+`data/kb/mcp-runtime/kb-mcp-<id>.json`。
 
 ## API 概览
 

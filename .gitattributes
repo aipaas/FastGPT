@@ -4,3 +4,10 @@
 # Keep .env on LF too: it holds secrets, and a CR appended by autocrlf would
 # silently become part of every value read by pydantic-settings.
 .env text eol=lf
+# Vendored LadybugDB extension payloads are ELF binaries. core.autocrlf=true would
+# rewrite LF->CRLF on checkout and corrupt them; the LOAD would then fail with an
+# opaque native error. Keep them byte-for-byte.
+*.lbug_extension binary -text
+# The manifest next to those binaries is parsed by `md5sum -c`, which treats a
+# trailing CR as part of the filename and fails with a misleading "no such file".
+*.md5 text eol=lf

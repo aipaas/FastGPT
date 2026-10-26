@@ -1,0 +1,5 @@
+# LadybugDB 官方扩展离线校验和（相对本目录）
+# 取件：https://extension.ladybugdb.com/v<ABI版>/<platform>/<name>/lib<name>.lbug_extension
+# 重新取件后务必更新这里；脚本对不上的 md5 会直接中止，不会装半套。
+7d92f6528718466d1606eafd2ed475c4  0.19.0/linux_amd64/libfts.lbug_extension
+e616a0bc890530560a1ef6350088903e  0.19.0/linux_amd64/libvector.lbug_extension
