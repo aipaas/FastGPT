@@ -19,6 +19,9 @@ frontend/dist/
 frontend/node_modules/
 dist/
 
+# 仓内 Node 服务（缺陷单 MCP）：lockfile 入库，依赖目录不入库
+mcp/**/node_modules/
+
 # 编辑器
 .DS_Store
 *.swp

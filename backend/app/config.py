@@ -59,11 +59,11 @@ class Settings(BaseSettings):
     kb_mcp_port_start: int = 4800                   # 专用端口段起点（避开 mock 端口区间）
     kb_mcp_public_base: str = ""                    # 回吐给客户端的主机名/IP；空→运行时自动探测本机对外网卡 IP
 
-    # ---- 缺陷单 MCP（create-td/mcp，全局单实例，回吐 URL + 服务级令牌）----
+    # ---- 缺陷单 MCP（仓内 mcp/create-td，全局单实例，回吐 URL + 服务级令牌）----
     # 与 kb_mcp 的区别：不需每仓一个，整个平台共用一个服务；调用方自带 IPD token 作为身份，
     # 服务级令牌只拦“谁能连这个端口”，不承担身份。故无需按用户签发。
     defect_mcp_enabled: bool = True                  # 总开关：false 时不拉起/不收养
-    defect_mcp_dir: str = "D:/project/create-td/mcp"  # MCP 源码目录（含 src/server.js）
+    defect_mcp_dir: str = "mcp/create-td"            # MCP 源码目录（相对仓库根，含 src/server.js）
     defect_mcp_node: str = "node"                    # node 可执行文件
     defect_mcp_host: str = "0.0.0.0"                 # 绑定地址（供跨机接入）
     defect_mcp_port: int = 4920                      # 固定端口（避开 mock 4700 段与 kb-mcp 4800 段）
@@ -71,7 +71,8 @@ class Settings(BaseSettings):
 
     model_config = {"env_file": str(_REPO_ROOT / ".env"), "env_file_encoding": "utf-8"}
 
-    @field_validator("database_path", "kb_data_dir")
+    # defect_mcp_dir 同样锚定仓库根：相对默认值在 `cd backend` 启动时不应解析到 backend/mcp
+    @field_validator("database_path", "kb_data_dir", "defect_mcp_dir")
     @classmethod
     def _anchor_data_paths(cls, value: str) -> str:
         return _anchored(value)

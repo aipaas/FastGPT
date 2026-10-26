@@ -1,0 +1,26 @@
+{
+  "name": "create-td-mcp",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "create-td MCP server: read-only remote forensics over SSH + TD defect draft/submit (per-user token, no shared credentials)",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "create-td-mcp": "src/server.js"
+  },
+  "scripts": {
+    "start": "node src/server.js --http --host 127.0.0.1",
+    "serve": "node src/server.js --http --host 0.0.0.0",
+    "stdio": "node src/server.js",
+    "cli": "node src/cli.js",
+    "test": "node --test",
+    "test:watch": "node --test --watch"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "ssh2": "^1.15.0",
+    "zod": "^3.23.8"
+  }
+}
