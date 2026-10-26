@@ -10,8 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
-from .routers import auth, crud, deploy, monitor
-from .routers import auth, crud, deploy, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan, knowledge_base
+from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan, knowledge_base, defect_mcp
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 from tools.kb_scheduler import init_kb_scheduler_from_db, get_kb_scheduler
@@ -50,6 +49,7 @@ app.include_router(ldap_apply.router, prefix="/api", tags=["ldap_apply"])
 app.include_router(sync_apply.router, prefix="/api", tags=["sync_apply"])
 app.include_router(i18n_scan.router, prefix="/api", tags=["i18n_scan"])
 app.include_router(knowledge_base.router, prefix="/api", tags=["knowledge_base"])
+app.include_router(defect_mcp.router, prefix="/api", tags=["defect_mcp"])
 
 
 @app.on_event("startup")
@@ -82,6 +82,12 @@ async def startup_event():
             from .kb_mcp_manager import reconcile_kb_mcp_servers
             mcp_summary = reconcile_kb_mcp_servers(db)
             print(f"[kb-mcp] reconcile 完成: {mcp_summary}")
+
+        # 缺陷单 MCP（全局单实例）：期望常驻则确保在跑
+        if settings.defect_mcp_enabled:
+            from .defect_mcp_manager import reconcile as reconcile_defect_mcp
+            dmcp_summary = reconcile_defect_mcp(db)
+            print(f"[defect-mcp] reconcile 完成: {dmcp_summary}")
     finally:
         db.close()
 

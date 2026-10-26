@@ -401,6 +401,23 @@ class KBRunRecord(Base):
     created_at = Column(Text, default="")
 
 
+class DefectMcpState(Base):
+    """缺陷单 MCP（create-td/mcp）服务状态：全局单实例，固定 id=1。
+
+    KB 的 MCP 是“每仓一个网关”，故令牌/端口存在 KBRepoConfig 行上；这个服务只有一份，
+    所以单行挂状态。端口与令牌跨重启保持稳定，reconcile 依 enabled 决定开机是否拉起。
+    令牌是**服务级**的（不区分用户）：只拦“谁能连这个端口”，身份仍由调用方自带的 IPD token 决定。
+    """
+    __tablename__ = "defect_mcp_state"
+    id = Column(Integer, primary_key=True)
+    enabled = Column(Integer, default=0)        # 期望常驻开关（1=开机自愈拉起）
+    port = Column(Integer, default=0)           # 实际监听端口（0=未分配）
+    token = Column(Text, default="")           # 服务级 X-MCP-Auth 令牌（首启生成并持久化）
+    status = Column(Text, default="stopped")    # running|stopped|error（实况探测回写）
+    started_at = Column(Text, default="")
+    updated_at = Column(Text, default="")
+
+
 class I18nScanTask(Base):
     """固定 agent-builder 中英文扫描任务的执行记录。"""
     __tablename__ = "i18n_scan_tasks"

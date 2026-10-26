@@ -118,6 +118,12 @@ export const toolItems: NavItem[] = [
     desc: '多仓 GitNexus 图谱+语义索引同步与 MCP 接入',
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>',
   },
+  {
+    key: 'defect-mcp',
+    label: 'FastGPT 问题单提交',
+    desc: '缺陷单 MCP 接入：在自己的 AI 客户端里取证、出稿、建单',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8a2 2 0 0 1 2 2v1h1.5A1.5 1.5 0 0 1 21 6.5v13A1.5 1.5 0 0 1 19.5 21h-15A1.5 1.5 0 0 1 3 19.5v-13A1.5 1.5 0 0 1 4.5 5H6V4a2 2 0 0 1 2-2z"/><path d="M9 3v3h6V3"/><path d="M8 12h8M8 16h5"/></svg>',
+  },
 ]
 
 /** 效果测试分组：与「工具」并列的一级菜单，子项为各测试能力 */

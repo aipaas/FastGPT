@@ -39,6 +39,7 @@ import MockDingtalkModal from './MockDingtalkModal.vue'
 import ParseTestModal from './ParseTestModal.vue'
 import I18nScanModal from './I18nScanModal.vue'
 import KnowledgeBaseModal from './KnowledgeBaseModal.vue'
+import DefectMcpModal from './DefectMcpModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -87,10 +88,11 @@ const showMockDingtalk = computed(() => activeTool.value === 'mock-dingtalk')
 const showParseTest = computed(() => activeTool.value === 'parse-test')
 const showI18nScan = computed(() => activeTool.value === 'i18n-scan')
 const showKnowledgeBase = computed(() => activeTool.value === 'knowledge-base')
+const showDefectMcp = computed(() => activeTool.value === 'defect-mcp')
 
 // 表格类工具页：卡片与 FastGPT 环境页同高（填满视口、表体内部填充/滚动），其余工具页保持整页滚动
 const FILL_VIEW_TOOLS = new Set([
-  'i18n-scan', 'knowledge-base', 'mock-ldap', 'mock-dingtalk', 'scheduled-tasks',
+  'i18n-scan', 'knowledge-base', 'defect-mcp', 'mock-ldap', 'mock-dingtalk', 'scheduled-tasks',
   'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites',
 ])
 const fillView = computed(() => FILL_VIEW_TOOLS.has(activeTool.value))
@@ -161,7 +163,7 @@ function openTool(key: string) {
     notifyError('该功能暂未开放')
     return
   }
-  if (key === 'bello-deploy' || key === 'update' || key === 'monitor-deploy' || key === 'i18n-scan' || key === 'knowledge-base') {
+  if (key === 'bello-deploy' || key === 'update' || key === 'monitor-deploy' || key === 'i18n-scan' || key === 'knowledge-base' || key === 'defect-mcp') {
     if (!requireLogin()) return
   }
   if (key === 'update') resetDeployState()
@@ -519,6 +521,7 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <ParseTestModal :show="showParseTest" />
               <I18nScanModal :show="showI18nScan" @update:show="activeTool = ''" />
               <KnowledgeBaseModal :show="showKnowledgeBase" @update:show="activeTool = ''" />
+              <DefectMcpModal :show="showDefectMcp" @update:show="activeTool = ''" />
             </div>
           </div>
         </template>

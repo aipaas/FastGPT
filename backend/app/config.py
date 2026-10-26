@@ -43,10 +43,11 @@ class Settings(BaseSettings):
     kb_embedding_node_limit: int = 0                # 节点上限，0=解除 50000 安全上限（全量建嵌入）
     kb_embedding_device: str = "auto"               # auto|cpu|dml|cuda|wasm（本地 ONNX 设备）
     # 外部 OpenAI 兼容嵌入端点（留空=本地 ONNX）；生产环境建议指向内部 embedding 服务加速
+    # 注意：下列选项只在 gitnexus 支持（analyze --help 探测到）时才下发，旧构建会因未知选项中止
     kb_embedding_base_url: str = ""                 # → gitnexus --embedding-base-url
     kb_embedding_model: str = ""                    # → --embedding-model
     kb_embedding_api_key: str = ""                  # → --embedding-auth-token
-    kb_embedding_dims: int = 0                      # → --embedding-dims（0=不传）
+    kb_embedding_dims: int = 0                      # → env GITNEXUS_EMBEDDING_DIMS（0=不钉）
 
     # ---- 跨仓库索引（GitNexus group：全局注册表 + Contract Registry 跨库链接）----
     kb_group_name: str = "kb-all"                   # 平台唯一跨库组名（所有 cross_repo=1 的仓共用）
@@ -57,6 +58,16 @@ class Settings(BaseSettings):
     kb_mcp_host: str = "0.0.0.0"                    # 网关绑定地址（0.0.0.0 供跨机接入）
     kb_mcp_port_start: int = 4800                   # 专用端口段起点（避开 mock 端口区间）
     kb_mcp_public_base: str = ""                    # 回吐给客户端的主机名/IP；空→运行时自动探测本机对外网卡 IP
+
+    # ---- 缺陷单 MCP（create-td/mcp，全局单实例，回吐 URL + 服务级令牌）----
+    # 与 kb_mcp 的区别：不需每仓一个，整个平台共用一个服务；调用方自带 IPD token 作为身份，
+    # 服务级令牌只拦“谁能连这个端口”，不承担身份。故无需按用户签发。
+    defect_mcp_enabled: bool = True                  # 总开关：false 时不拉起/不收养
+    defect_mcp_dir: str = "D:/project/create-td/mcp"  # MCP 源码目录（含 src/server.js）
+    defect_mcp_node: str = "node"                    # node 可执行文件
+    defect_mcp_host: str = "0.0.0.0"                 # 绑定地址（供跨机接入）
+    defect_mcp_port: int = 4920                      # 固定端口（避开 mock 4700 段与 kb-mcp 4800 段）
+    defect_mcp_public_base: str = ""                 # 回吐主机名/IP；空→自动探测本机网卡
 
     model_config = {"env_file": str(_REPO_ROOT / ".env"), "env_file_encoding": "utf-8"}
 
