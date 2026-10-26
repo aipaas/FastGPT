@@ -484,6 +484,7 @@ onMounted(() => {
               <a v-if="viewingHistory.urls?.prometheus" :href="viewingHistory.urls.prometheus" target="_blank">{{ viewingHistory.urls.prometheus }}</a>
               <span v-else class="text-muted">未获取</span>
             </div>
+            <div class="monitor-result-note">登录账号：Grafana 用户名 admin / 密码 admin123；Prometheus 与 AI 监控助手无需登录。</div>
           </div>
           <div class="modal-actions">
             <Button variant="outline" @click="viewingHistory = null">关闭</Button>
@@ -701,7 +702,7 @@ onMounted(() => {
               <a v-if="urls.prometheus" :href="urls.prometheus" target="_blank">{{ urls.prometheus }}</a>
               <span v-else class="text-muted">未获取</span>
             </div>
-            <div class="monitor-result-note">Grafana 默认账号 admin / admin123；地址已保存到历史记录（密码不保存）。</div>
+            <div class="monitor-result-note">登录账号：Grafana 用户名 admin / 密码 admin123；Prometheus 与 AI 监控助手无需登录。（地址已保存到历史记录，密码不保存）</div>
           </div>
           <div class="modal-actions">
             <Button variant="outline" @click="injectAgain">再次注入</Button>

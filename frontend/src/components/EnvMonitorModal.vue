@@ -188,6 +188,7 @@ function levelClass(level: string): string {
         <a v-if="urls.grafana" :href="urls.grafana" target="_blank" rel="noopener">{{ urls.grafana }}</a>
         <a v-if="urls.prometheus" :href="urls.prometheus" target="_blank" rel="noopener">{{ urls.prometheus }}</a>
         <a v-if="urls.ai" :href="urls.ai" target="_blank" rel="noopener">{{ urls.ai }}</a>
+        <div class="result-note">登录账号：Grafana 用户名 admin / 密码 admin123；Prometheus 与 AI 监控助手无需登录。</div>
       </div>
 
       <div class="modal-actions">
@@ -248,5 +249,6 @@ function levelClass(level: string): string {
   margin-bottom: 8px;
 }
 .result-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.result-note { font-size: 12px; color: var(--text-secondary, #64748b); margin-top: 2px; }
 .result-box a { font-size: 12px; color: var(--primary, #2563eb); word-break: break-all; }
 </style>
