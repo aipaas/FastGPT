@@ -2,7 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**0.3.2.1**（2026-10-26，FastGPT 集成三处修复：模型工具调用键 `toolChoice`、代码图谱跨库组级定时、P2T 系统配置接口前缀）
+当前版本：**0.3.2.2**（2026-10-26，缺陷单 MCP 由平台托管 + create-td 源码入仓 + 建单前的代码级定位硬闸门）
 
 ## 功能特性
 
@@ -19,6 +19,7 @@ AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金�
 - **Mock 站点管理**：一键启动/停止本地静态站点服务，供 FastGPT 通用知识库「**网页链接**」导入验证抓取、CSS 选择器、HTML→Markdown 保真度与字符编码（含 GBK 页）四条链路。内置 6 个确定性验证页，正文各嵌一个 `MOCK-WEB-MARKER` 标记可在分块结果里检索；界面直接给出**可复制给 FastGPT 的完整 URL**与建议选择器，并展示服务端**抓取留痕**（User-Agent 用于识别抓取端身份）。**只做契约级验证，真实导入结果需在 FastGPT 侧自行对拍**（`backend/tools/mock_site_server.py`，见 [Mock 站点 Server](changelogs/202609/20260920-Mock站点Server.md)，设计见 [设计文档](changelogs/202609/20260920-Mock站点Server设计.md)）
 - **Mock 钉钉管理**：一键启动/停止本地 Mock 钉钉服务，供钉钉**通讯录同步**验证。界面用按钮设定人员数量与部门数量，按 seed 随机生成组织（多层部门树、随机分配部门、一人多部门、离职人员，以及无部门用户/无手机号/超长名/Unicode 姓名/同名部门等边界用例）；兼容新版 v1.0 与旧版 topapi 两套接口，「数据」里可看本次 mock 的部门树与人员、可复制的 Base URL 与接入说明、以及调用留痕（打了哪些接口、翻了几页、返回几条）。**平台只生成可复制的文本，不连接或修改目标环境**（`backend/tools/mock_dingtalk_server.py`，见 [changelog](changelogs/202610/20261010-Mock钉钉Server.md)）
 - **Mock LDAP 管理**：一键启动/停止本地 LDAP 服务，供 FastGPT SSO 的**成员/组织同步**验证。按 seed 生成可控目录数据（多层部门树、合成用户、`groupOfNames`/`posixGroup` 两套成员表示法，以及无部门用户/同名部门/空组/含逗号或 Unicode 的显示名等边界用例）；同一个实例可切成 sso-service 的**四种成员关系模式**（`user_attribute` / `group_member_dn` / `user_member_of` / `posix_member_uid`）验证，界面一次给出该模式的全部 `LDAP_*` 参数、SSO values YAML 与 7 步人工执行清单（含验证与回滚）。**平台只生成可复制的文本，不 SSH / 不 kubectl / 不 helm**——这一步改的是目标环境的认证入口，顺序与回滚由人掌握。实例把 LDAP 与 HTTP 控制面放在**同一端口**（按首字节分派），因此「端口通」即「能连 LDAP 且能探活」，连通性验证用 curl 就能做；协议留痕（`bind` 的 DN、`search` 的 base/scope/filter/分页与命中数）是排查「导入为空」的唯一观测面（`backend/tools/mock_ldap_server.py`，见 [Mock LDAP Server](changelogs/202609/20260930-MockLDAPServer.md)，设计见 [设计文档](changelogs/202609/20260930-MockLDAPServer设计.md)）
+- **缺陷单 MCP 托管**：平台拉起并收养一个全局单实例的 create-td MCP（固定端口 4920），接入页把 `create-td` 与勾选的平台代码索引合并成一份 `mcpServers` 下发；服务级令牌只拦「谁能连这个端口」，建单身份由调用方自带的 IPD token 决定，**平台不代持任何人的凭据**（`backend/app/defect_mcp_manager.py` + `mcp/create-td/`，见 [changelog](changelogs/202610/20261026-缺陷单MCP平台托管与代码定位闸门.md)）
 
 ## 技术栈
 
@@ -51,6 +52,9 @@ AI_Builder_ENV/
 │       ├── fastgpt_deploy.py          # FastGPT SSH 更新工具
 │       ├── fastgpt_bello_deploy.py    # HCI 环境部署工具（直调 HCI API）
 │       └── scheduler.py               # 定时任务调度器
+├── mcp/create-td/
+│   ├── src/                 # 缺陷单 MCP 服务（建单/环境取证/定位闸门）
+│   └── test/                # node --test 用例
 ├── frontend/
 │   └── src/
 │       ├── api/             # axios 封装（auth/crud/deploy/model_config）
@@ -202,6 +206,7 @@ make dev-frontend  # http://localhost:5173（代理到 21555）
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| [0.3.2.2](changelogs/202610/20261026-缺陷单MCP平台托管与代码定位闸门.md) | 2026-10-26 | 缺陷单 MCP 由平台托管（全局单实例 4920、pidfile+实况探测收养、令牌热读）；接入页可与代码索引共挂为一份 `mcpServers`；`td_draft_defect` 未带 `localize` 表态即阻塞、选 `done` 必须交 `rca_basis`（定位闸门在 MCP 服务端）；**create-td MCP 源码从仓库外迁入 `mcp/create-td/`**，`DEFECT_MCP_DIR` 改按仓库根解析，不再依赖仓外目录 |
 | [0.3.2.1](changelogs/202610/20261026-FastGPT集成适配与代码图谱修复.md) | 2026-10-26 | FastGPT 集成三处修复：① 模型能力探测结果同时写 `functionCall`/`toolChoice`（新版 agentLoop 只认后者，此前探到了却配不进去）；② 代码图谱跨库组新增 `PUT /kb/group/settings`，组级共享设置（同步周期等）不再「改不了」；③ P2T 系统配置接口改为前缀探测（BFF 的 `/api/admin/system/*` 优先，纯 FastGPT 回退 `/api/proApi/admin/system/*`），修掉报「URL 不存在」。顺带对齐了 3 处「实现已改、测试未跟」的既有失败 |
 | [0.3.1.10](changelogs/202610/20261010-Mock钉钉Server真实对拍校准.md) | 2026-10-10 | Mock 钉钉 Server 按**真实钉钉**逐接口对拍校准：补上同步必调的 `getbyunionid`；`user/list` 的 `cursor` 改必填（原来当可选，会放过不传 cursor 的实现）；`user/list` 与 `user/get`、`listsub` 与 `department/get` 各自拆成**不同形状**（原共用一个序列化函数）；`dept_order` 是标量不是数组；`mobile`/`email`/`job_number` 等改为**条件下发**（真钉钉字段权限未开通时不下发，防「mock 上通过、真环境拿到 undefined」）；权限字段改数组；删掉 3 个真钉钉并不存在的 v1.0 路径（原样报 `InvalidAction.NotFound`）；补 `request_id` 与 `x-acs-request-id` |
 | [0.3.1.9](changelogs/202610/20261010-Mock钉钉Server.md) | 2026-10-10 | Mock 钉钉 Server：第 6 类 Mock 服务，按 seed 生成「指定人数 + 随机分配部门」的组织供钉钉**通讯录同步**验证；兼容新版 v1.0 与旧版 topapi 两套接口（部门列表 v2 / 部门成员 / 用户详情 / 员工数 / access_token）；界面用按钮设人数与部门数，可查看本次 mock 的部门树与人员、可复制 Base URL 与接入说明、调用留痕；附分页上限 / 延迟 / 故障率 / token 校验，用于验证翻页、超时与重试 |
