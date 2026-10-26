@@ -93,7 +93,7 @@ AI_Builder_ENV/
 
 两条刻意的“不写”：
 
-- `KB_EMBEDDING_DIMS` 不写 = 0 = 不钉维度。写死 1024 会让端点以 matryoshka 拒绝请求，向量库静默留空。
+- `KB_EMBEDDING_DIMS` 不写。绑了平台 embedding 模型时，维度由流水线探活时实测返回向量长度注入（`GITNEXUS_EMBEDDING_DIMS` + `GITNEXUS_EMBEDDING_REQUEST_DIMS=omit`），这个键是惰性的；它只在“该仓没绑平台模型、回落到 `.env` 端点”时才用于钉住建库宽度（Qwen3-Embedding-0.6B 为 1024）。注意：当年触发端点 400（matryoshka 拒绝）的是 CLI flag `--embedding-dims`（它会把 `dimensions` 写进请求体），不是这个 env 键。
 - `DEFECT_MCP_DIR` 不再需要：缺陷单 MCP 源码已在仓内 `mcp/create-td/`，路径由后端按仓库根解析。但 clone 后要在该目录装一次依赖才能起：`cd mcp/create-td && npm install`。
 
 `.env` 已由 `.gitattributes` 钉成 LF：`core.autocrlf` 若在检出时给每个值尾部塞进 `\r`，密钥会“读得到但不对”，这类问题排查代价极高。
