@@ -531,13 +531,17 @@ onUnmounted(stopPolling)
               <!-- 跨库组：折叠为一行 -->
               <TableRow v-if="row.kind === 'group' && row.group">
                 <TableCell class="text-center"><Badge :variant="groupStatusVariant(row.group) as any">{{ groupStatus(row.group) }}</Badge></TableCell>
-                <TableCell class="text-center">
+                <TableCell class="min-w-0 text-center">
                   <button type="button" class="inline-flex items-center gap-1 font-medium hover:underline" @click="toggleGroup(row.key)">
                     <span class="text-xs text-muted-foreground">{{ expandedGroups.has(row.key) ? '▾' : '▸' }}</span>
                     <span>跨库组·{{ row.group.name }}</span>
                     <Badge variant="outline" class="font-normal">{{ row.group.members.length }} 仓</Badge>
                   </button>
-                  <div class="mt-0.5 text-xs text-muted-foreground">{{ row.group.members.map((r) => r.name).join('、') }}</div>
+                  <!-- 仓名拼接可能超长：限定宽度 + truncate 省略号，hover 看全量（列宽 240px，内边距留 ~20px） -->
+                  <div
+                    class="mx-auto mt-0.5 block max-w-[220px] truncate text-xs text-muted-foreground"
+                    :title="row.group.members.map((r) => r.name).join('、')"
+                  >{{ row.group.members.map((r) => r.name).join('、') }}</div>
                 </TableCell>
                 <TableCell class="text-center">
                   <div class="font-medium tabular-nums" :title="NODES_HINT">{{ groupNodes(row.group).toLocaleString() }} <span class="text-xs font-normal text-muted-foreground">节点</span></div>

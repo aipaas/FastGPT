@@ -27,17 +27,20 @@ const emit = defineEmits<{
   'configure-schedule': [row: Record<string, any>]
 }>()
 
-// ---- 单行探测状态（状态探测 / 能力探测各一套） ----
+// ---- 单行探测状态（连接 + 能力合并为一个按钮，共用一套状态） ----
 interface ProbeState { loading: boolean; ok: null | boolean; msg: string }
 const probeStates = reactive<Record<number, ProbeState>>({})
-const capStates = reactive<Record<number, ProbeState>>({})
 
 function getState(map: Record<number, ProbeState>, id: number): ProbeState {
   if (!map[id]) map[id] = { loading: false, ok: null, msg: '' }
   return map[id]
 }
 
-/** 手动探测单行：models（全类型）与 databases 走后端并落库，原地更新行数据 */
+/**
+ * 手动探测单行：databases 只探连通性；models 先探连接，连接在线后顺带探能力
+ * （vision/function_call/reasoning 或 embedding 最大上下文 / rerank 最大 tokens）。
+ * 两步合并到一个按钮，结果一起落库并原地更新当前行。
+ */
 async function handleProbe(row: Record<string, any>) {
   const tab = table.activeTab
   if (tab !== 'models' && tab !== 'databases') return
@@ -47,8 +50,9 @@ async function handleProbe(row: Record<string, any>) {
   state.msg = ''
   try {
     const res = await probeSingle(tab, row.id)
-    state.ok = res.probe_status === 'online'
-    state.msg = `探测结果: ${res.probe_status === 'online' ? '在线' : res.probe_status === 'offline' ? '离线' : res.probe_status}`
+    const online = res.probe_status === 'online'
+    let ok = online
+    const msgs = [`连接: ${online ? '在线' : res.probe_status === 'offline' ? '离线' : res.probe_status}`]
     // 后端已落库，原地更新当前行，避免整表刷新闪烁
     const target = table.rows.find((r: any) => r.id === row.id)
     if (target) {
@@ -56,34 +60,28 @@ async function handleProbe(row: Record<string, any>) {
       if (res.latency_ms !== undefined) target.latency_ms = res.latency_ms
       target.probed_at = new Date().toLocaleString('sv-SE').replace('T', ' ')
     }
+    // models：连接在线才继续探能力（离线时探能力必然失败，跳过）
+    if (tab === 'models' && online && ['LLM', 'embedding', 'rerank'].includes(row.model_type) && row.api) {
+      try {
+        const cres = await probeCapabilitiesSingle('models', row.id)
+        const capStr = Object.entries(cres.capabilities || {})
+          .map(([k, v]) => `${k}=${v}`)
+          .join('，')
+        msgs.push(`能力: ${capStr || '无'}`)
+        if (target) {
+          Object.assign(target, cres.capabilities || {})
+          target.capabilities_probed_at = new Date().toLocaleString('sv-SE').replace('T', ' ')
+        }
+      } catch (e: any) {
+        ok = false
+        msgs.push(`能力探测失败: ${errorMessage(e, '')}`)
+      }
+    }
+    state.ok = ok
+    state.msg = msgs.join(' | ')
   } catch (e: any) {
     state.ok = false
     state.msg = errorMessage(e, '探测失败')
-  } finally {
-    state.loading = false
-  }
-}
-
-/** 手动探测单行模型能力（vision/function_call/reasoning...），结果落库并原地更新 */
-async function handleProbeCaps(row: Record<string, any>) {
-  const state = getState(capStates, row.id)
-  state.loading = true
-  state.ok = null
-  state.msg = ''
-  try {
-    const res = await probeCapabilitiesSingle('models', row.id)
-    state.ok = true
-    state.msg = Object.entries(res.capabilities || {})
-      .map(([k, v]) => `${k}=${v}`)
-      .join('，')
-    const target = table.rows.find((r: any) => r.id === row.id)
-    if (target) {
-      Object.assign(target, res.capabilities || {})
-      target.capabilities_probed_at = new Date().toLocaleString('sv-SE').replace('T', ' ')
-    }
-  } catch (e: any) {
-    state.ok = false
-    state.msg = errorMessage(e, '能力探测失败')
   } finally {
     state.loading = false
   }
@@ -325,7 +323,7 @@ function copyCell(row: Record<string, any>, col: any) {
                 <button
                   type="button"
                   :disabled="getState(probeStates, row.id).loading || (table.activeTab === 'models' && !row.api)"
-                  :title="getState(probeStates, row.id).msg || (table.activeTab === 'databases' ? '探测数据库连通性' : '探测模型接口')"
+                  :title="getState(probeStates, row.id).msg || (table.activeTab === 'databases' ? '探测数据库连通性' : '探测模型连接与能力（图片识别/工具调用/思考/最大上下文等）')"
                   class="inline-flex size-6 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   :class="
                     getState(probeStates, row.id).ok === true
@@ -338,17 +336,6 @@ function copyCell(row: Record<string, any>, col: any) {
                 >
                   <Loader2 v-if="getState(probeStates, row.id).loading" class="size-3.5 animate-spin" />
                   <Radar v-else class="size-3.5" />
-                </button>
-                <button
-                  v-if="table.activeTab === 'models' && ['LLM', 'embedding', 'rerank'].includes(row.model_type) && row.api"
-                  type="button"
-                  :disabled="getState(capStates, row.id).loading"
-                  :title="row.model_type === 'LLM' ? '探测模型能力（图片识别/工具调用/思考等）' : row.model_type === 'embedding' ? '探测最大上下文（其余字段不涉及）' : '探测最大tokens（其余字段不涉及）'"
-                  class="inline-flex size-6 items-center justify-center rounded-md border text-xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-                  @click="handleProbeCaps(row)"
-                >
-                  <Loader2 v-if="getState(capStates, row.id).loading" class="size-3.5 animate-spin" />
-                  <span v-else class="font-semibold">A</span>
                 </button>
                 <Check
                   v-if="getState(probeStates, row.id).ok === true"
