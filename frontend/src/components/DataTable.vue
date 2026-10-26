@@ -130,17 +130,22 @@ function columnWidth(col: any): number {
   return table.columnWidth(col.key, defaultColumnWidth(col))
 }
 
-const tableMinWidth = computed(() => {
-  const dataWidth = table.visibleColumns.reduce((sum, col) => sum + columnWidth(col), 0)
-  const probeWidth = table.activeTab === 'models' || table.activeTab === 'databases' ? 92 : 0
-  const actionWidth = auth.loggedIn ? (table.activeTab === 'fastgpt_envs' ? 240 : 156) : 0
-  return dataWidth + probeWidth + actionWidth
-})
+const probeColumnWidth = computed(() =>
+  table.activeTab === 'models' || table.activeTab === 'databases' ? 92 : 0)
+// 操作列：三键一行约 166px（详情/编辑/删除），fastgpt_envs 多一个「更多操作」下拉
+const actionColumnWidth = computed(() =>
+  auth.loggedIn ? (table.activeTab === 'fastgpt_envs' ? 200 : 172) : 0)
+const fixedColumnWidth = computed(() => probeColumnWidth.value + actionColumnWidth.value)
+const dataColumnTotal = computed(() => table.visibleColumns.reduce((sum, col) => sum + columnWidth(col), 0))
 
-const actionColumnWidth = computed(() => table.activeTab === 'fastgpt_envs' ? 240 : 156)
-
+/**
+ * 数据列瓜分「100% 扣掉固定列」后的余量：固定列（探测/操作）给真 px，数据列按比例分剩下的宽度。
+ *
+ * 以前两类列共用一个分母缩百分比，窗口一窄操作列就跟着变窄，按钮被挤成两行。
+ */
 function columnWidthPercent(width: number): string {
-  return `${((width / Math.max(1, tableMinWidth.value)) * 100).toFixed(4)}%`
+  const pct = (width / Math.max(1, dataColumnTotal.value)) * 100
+  return `calc(${pct.toFixed(4)}% - ${((pct / 100) * fixedColumnWidth.value).toFixed(2)}px)`
 }
 
 const resizing = ref<{ key: string; startX: number; startWidth: number } | null>(null)
@@ -244,12 +249,12 @@ function copyCell(row: Record<string, any>, col: any) {
             </TableHead>
             <TableHead
               v-if="table.activeTab === 'models' || table.activeTab === 'databases'"
-              :style="{ width: columnWidthPercent(92), minWidth: '0' }"
+              :style="{ width: probeColumnWidth + 'px', minWidth: '0' }"
               class="text-center font-semibold"
             >探测</TableHead>
             <TableHead
               v-if="auth.loggedIn"
-              :style="{ width: columnWidthPercent(actionColumnWidth), minWidth: '0' }"
+              :style="{ width: actionColumnWidth + 'px', minWidth: '0' }"
               class="font-semibold"
             >操作</TableHead>
           </TableRow>
@@ -317,7 +322,7 @@ function copyCell(row: Record<string, any>, col: any) {
             <!-- 手动探测：models（状态+能力）/ databases（连通性） -->
             <TableCell
               v-if="table.activeTab === 'models' || table.activeTab === 'databases'"
-              :style="{ width: columnWidthPercent(92), minWidth: '0' }"
+              :style="{ width: probeColumnWidth + 'px', minWidth: '0' }"
             >
               <div class="flex items-center justify-center gap-1">
                 <button
@@ -353,9 +358,9 @@ function copyCell(row: Record<string, any>, col: any) {
             <!-- 操作 -->
             <TableCell
               v-if="auth.loggedIn"
-              :style="{ width: columnWidthPercent(actionColumnWidth), minWidth: '0' }"
+              :style="{ width: actionColumnWidth + 'px', minWidth: '0' }"
             >
-              <div class="flex w-full flex-wrap items-center justify-center gap-1.5">
+              <div class="flex w-full flex-nowrap items-center justify-center gap-1.5">
                 <button
                   type="button"
                   class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary"
