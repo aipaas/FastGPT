@@ -62,14 +62,18 @@ const effectTestOptions = computed<NavOption[]>(() =>
 
 const menuValue = computed(() => (props.activeTool ? `tool:${props.activeTool}` : `tab:${props.activeTab}`))
 
-// 分组默认展开，便于一眼看到全部子项
-const expandedKeys = ref<string[]>([MOCK_GROUP_KEY, SSO_GROUP_KEY])
+// 分组默认收起，仅在打开组内工具时自动展开对应分组
+const expandedKeys = ref<string[]>([])
 watch(
   () => props.activeTool,
   (key) => {
-    const belongs = key.startsWith(MOCK_TOOL_PREFIX) || SSO_TOOL_KEYS.includes(key)
-    if (belongs && !expandedKeys.value.includes(MOCK_GROUP_KEY)) {
-      expandedKeys.value = [...expandedKeys.value, MOCK_GROUP_KEY]
+    const groupKey = SSO_TOOL_KEYS.includes(key)
+      ? SSO_GROUP_KEY
+      : key.startsWith(MOCK_TOOL_PREFIX)
+        ? MOCK_GROUP_KEY
+        : null
+    if (groupKey && !expandedKeys.value.includes(groupKey)) {
+      expandedKeys.value = [...expandedKeys.value, groupKey]
     }
   },
   { immediate: true },
