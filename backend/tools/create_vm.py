@@ -1093,50 +1093,67 @@ class HCIClient:
         except Exception:
             return None
 
+    def _resolve_group_dir(self, group_id):
+        """Resolve a group leaf id to HCI's full dir path (ancestorID/.../leafID).
+
+        move_vms_to_group 要求 target_dir 为分组完整路径（实测 VM config.dir 形如
+        '潘李超id/FastGPTid'）；只传末级 id 会被 HCI 静默忽略、VM 实际不移动。
+        依据 vmgroups 的 parentID 链自底向上拼出路径；顶层分组即其自身 id。
+        """
+        gid = str(group_id or "").strip()
+        if not gid or "/" in gid:            # 空 或 已是完整路径
+            return gid
+        parent_of = {str(g.get("id")): str(g.get("parentID") or "")
+                     for g in self.list_vm_groups()}
+        if gid not in parent_of:             # 未知分组：原样返回，交给 HCI 判定
+            return gid
+        chain, cur, seen = [], gid, set()
+        while cur and cur not in seen:
+            seen.add(cur)
+            chain.append(cur)
+            cur = parent_of.get(cur, "")
+        return "/".join(reversed(chain))
+
     def move_vm_to_group(self, vm_id, group_id, wait_timeout=180):
         """Move a VM to the specified group, waiting for the task to truly finish.
 
         实测坑点（HCI 6.x）：
-        - 移动是异步任务，POST 后必须等 endtime 出现才算真正完成。
-        - process=-1 是"失败/获取文件锁失败"，不是完成。wait_task 已修正为对 -1 抛异常。
+        - 接口为 POST /vapi/json/cluster/move_vms_to_group（非 /vapi/extjs/），
+          form 参数 vms=<vmid>（逗号分隔字符串）、target_dir=<分组完整路径>。
+        - target_dir 必须是 parentID/.../leafID 的完整路径，仅传末级 id 不生效（静默不移）。
+        - 移动是异步任务，POST 返回 UPID 后必须等 endtime 出现才算真正完成；
+          process=-1 是"失败/获取文件锁失败"，由 wait_task 抛异常。
         - 移动要求 VM 处于关机状态；本方法假设调用方已 stop_vm。
-        - 参数 vms 用逗号分隔字符串（不是列表）。
         """
+        target_dir = self._resolve_group_dir(group_id)
+        leaf = target_dir.rstrip("/").split("/")[-1]
+
         current_group = self.get_vm_group(vm_id)
-        if current_group and str(current_group) == str(group_id):
-            print(f"  VM {vm_id} is already in group {group_id}, skipping move.")
+        if current_group and str(current_group) == str(leaf):
+            print(f"  VM {vm_id} is already in group {target_dir}, skipping move.")
             return True
 
-        print(f"  Moving VM {vm_id} to group {group_id} ...")
-        url = f"{self.base_url}/vapi/extjs/cluster/move_vms_to_group"
-        headers = {"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie}
-        resp = self.session.post(
-            url, headers=headers,
-            data={"vms": str(vm_id), "target_dir": str(group_id)},
-            verify=False, timeout=60,
+        print(f"  Moving VM {vm_id} to group dir '{target_dir}' ...")
+        upid = self._api_post_form(
+            "/vapi/json/cluster/move_vms_to_group",
+            data={"vms": str(vm_id), "target_dir": target_dir},
+            headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+            timeout=(30, 60),
         )
-        if not resp.ok:
-            raise RuntimeError(f"Move to group HTTP error {resp.status_code}: {resp.text[:300]}")
-        r = resp.json()
-        print(f"  Move to group response: success={r.get('success')}")
-        if not (r.get("success") or r.get("code") == 0):
-            raise RuntimeError(f"Move to group failed: {r.get('message', r)}")
-
-        upid = r.get("data")
         if upid:
             # 严格等待：endtime 出现才算完成，process=-1 会由 wait_task 抛异常
             self.wait_task(upid, timeout=wait_timeout, poll_interval=10)
 
-        # 验证移动结果：轮询 dir 字段直到变为目标分组（嵌套路径末段）
+        # 验证移动结果：轮询 dir 字段直到末级变为目标分组
         import time as _time
         deadline = _time.time() + 30
         while _time.time() < deadline:
-            if self.get_vm_group(vm_id) == str(group_id):
-                print(f"  VM {vm_id} verified in group {group_id}.")
+            if self.get_vm_group(vm_id) == str(leaf):
+                print(f"  VM {vm_id} verified in group {target_dir}.")
                 return True
             _time.sleep(3)
         # 未验证到也返回（task 已成功，仅回查超时），由调用方决定是否告警
-        print(f"  WARNING: 未能回查确认 VM {vm_id} 已在分组 {group_id}（任务已结束）")
+        print(f"  WARNING: 未能回查确认 VM {vm_id} 已在分组 {target_dir}（任务已结束）")
         return True
 
     def get_or_create_group(self, group_id=None, group_name=None, parent_dir=None):
