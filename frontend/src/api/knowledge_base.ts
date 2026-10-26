@@ -179,6 +179,23 @@ export async function updateKbRepo(configId: number, params: KbUpdateParams) {
   return data as KbRepo
 }
 
+/** 跨库组共享设置（组级配置，一次写到组内全部成员） */
+export interface KbGroupSettings {
+  enabled?: boolean
+  schedule_mode?: 'daily' | 'interval'
+  interval_minutes?: number
+  cron_hour?: number
+  cron_minute?: number
+  include_pro?: boolean
+  embeddings_enabled?: boolean
+  embedding_model_id?: number | null
+}
+
+export async function updateKbGroupSettings(group: string, settings: KbGroupSettings) {
+  const { data } = await client.put('/kb/group/settings', settings, { params: { group } })
+  return data as { group: string; updated: KbRepo[] }
+}
+
 /** 平台 embedding 模型下拉（复用 /models/options 的 embedding 分组） */
 export async function listEmbeddingModels() {
   const { data } = await client.get('/models/options')

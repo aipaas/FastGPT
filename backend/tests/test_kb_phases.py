@@ -93,7 +93,7 @@ class TestGitSyncPhases:
 
         def fake_git(args, cwd=None, timeout=300):
             calls.append(list(args))
-            if args[0] == "clone":
+            if "clone" in args:
                 (checkout / ".git").mkdir(parents=True, exist_ok=True)
             return "deadbeef1" if "rev-parse" in " ".join(args) else ""
 
@@ -102,7 +102,9 @@ class TestGitSyncPhases:
         monkeypatch.setattr(kp, "_ensure_worktree_intact", lambda _c, _l: False)
         kp._phase_git_sync(_cfg(), FakeLog(), on_phase=phases.append)
         assert phases == ["cloning", "cloned", "fetching", "fetched"]  # 无 .gitmodules → 不进子模块阶段
-        assert calls[0][0] == "clone"
+        # clone 不是首位参数：前面有 -c core.longpaths=true（Windows 长路径）
+        assert calls[0][:3] == ["-c", "core.longpaths=true", "clone"]
+        assert calls[0][-1] == str(checkout)
 
     def test_external_checkout_skips_fetch(self, monkeypatch, tmp_path):
         data_dir = tmp_path / "kb"
@@ -160,6 +162,8 @@ class _Resp:
 
 
 class TestEmbeddingPreflight:
+    """探活两步：GET /models 判可达，POST /embeddings 兼兜底与测维度。"""
+
     def test_local_onnx_skips_probe(self, monkeypatch):
         monkeypatch.setattr(settings, "kb_embedding_base_url", "")
         log = FakeLog()
@@ -167,18 +171,20 @@ class TestEmbeddingPreflight:
         assert log.has("跳过连通性探活")
 
     def test_models_probe_success(self, monkeypatch):
-        seen = {}
+        urls = []
 
         def fake_urlopen(req, timeout=None):
-            seen["url"] = req.full_url
-            seen["timeout"] = timeout
-            return _Resp({"data": [{"id": "bge-m3"}, {"id": "other"}]})
+            urls.append(req.full_url)
+            if req.full_url.endswith("/models"):
+                return _Resp({"data": [{"id": "bge-m3"}, {"id": "other"}]})
+            return _Resp({"data": [{"embedding": [0.1, 0.2, 0.3]}]})
 
         monkeypatch.setattr(kp.urllib.request, "urlopen", fake_urlopen)
         log = FakeLog()
-        kp._phase_embedding_check(_cfg(), _model(), log)
-        assert seen["url"] == "http://emb:9/v1/models"
+        dims = kp._phase_embedding_check(_cfg(), _model(), log)
+        assert urls[0] == "http://emb:9/v1/models"
         assert log.has("返回 2 个模型")
+        assert dims == 3 and log.has("3d")
 
     def test_models_unsupported_falls_back_to_embeddings(self, monkeypatch):
         urls = []
@@ -187,11 +193,11 @@ class TestEmbeddingPreflight:
             urls.append(req.full_url)
             if req.full_url.endswith("/models"):
                 raise urllib.error.HTTPError(req.full_url, 404, "not found", {}, None)
-            return _Resp({"data": [[0.1, 0.2]]})
+            return _Resp({"data": [{"embedding": [0.1, 0.2]}]})
 
         monkeypatch.setattr(kp.urllib.request, "urlopen", fake_urlopen)
         log = FakeLog()
-        kp._phase_embedding_check(_cfg(), _model(), log)
+        assert kp._phase_embedding_check(_cfg(), _model(), log) == 2
         assert urls == ["http://emb:9/v1/models", "http://emb:9/v1/embeddings"]
         assert log.has("探活成功")
 
@@ -213,7 +219,8 @@ class TestEmbeddingPreflight:
         monkeypatch.setattr(kp.urllib.request, "urlopen",
                             lambda req, timeout=None: called.append(req.full_url) or _Resp({"data": []}))
         kp._phase_embedding_check(_cfg(embeddings_enabled=0), _model(), FakeLog())
-        assert called == ["http://emb:9/v1/models"]
+        assert called[0] == "http://emb:9/v1/models"
+        assert all(u.startswith("http://emb:9/v1/") for u in called)
         assert kp._embeddings_wanted(_cfg(embeddings_enabled=0)) is False
 
 
@@ -237,21 +244,25 @@ class TestEmbeddingTargetSingleSource:
 
         monkeypatch.setattr(settings, "kb_embedding_base_url", "http://global:9000/v1")
         monkeypatch.setattr(kp.urllib.request, "urlopen", fake_urlopen)
-        args, _env = kp._embedding_args(_cfg(), None)
+        args, _env = kp._embedding_args(_cfg(), None, caps=kp._FULL_ANALYZE_CAPS)
         kp._phase_embedding_check(_cfg(), None, FakeLog())
         assert args[args.index("--embedding-base-url") + 1] == "http://global:9000/v1"
         assert seen["url"] == "http://global:9000/v1/models"
 
     def test_platform_model_omits_dims(self, monkeypatch):
         monkeypatch.setattr(settings, "kb_embedding_dims", 1024)
-        args, _env = kp._embedding_args(_cfg(), _model())
+        args, env = kp._embedding_args(_cfg(), _model(), caps=kp._FULL_ANALYZE_CAPS)
         assert "--embedding-dims" not in args
+        assert "GITNEXUS_EMBEDDING_DIMS" not in env
 
     def test_global_fallback_keeps_dims(self, monkeypatch):
+        """全局端点的维度不可信 → 钉 GITNEXUS_EMBEDDING_DIMS（走 env，不进请求体）。"""
         monkeypatch.setattr(settings, "kb_embedding_base_url", "http://global:9000/v1")
         monkeypatch.setattr(settings, "kb_embedding_dims", 1024)
-        args, _env = kp._embedding_args(_cfg(), None)
-        assert args[args.index("--embedding-dims") + 1] == "1024"
+        args, env = kp._embedding_args(_cfg(), None, caps=kp._FULL_ANALYZE_CAPS)
+        assert "--embedding-dims" not in args
+        assert env["GITNEXUS_EMBEDDING_DIMS"] == "1024"
+        assert env["GITNEXUS_EMBEDDING_REQUEST_DIMS"] == "omit"
 
 
 class TestPhaseTrail:

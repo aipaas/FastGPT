@@ -87,6 +87,22 @@ class KBRepoBatchRequest(BaseModel):
     run_now: bool = Field(default=True, description="创建后逐仓触发首次索引")
 
 
+class KBGroupSettings(BaseModel):
+    """跨库组共享设置：定时/嵌入/submodule 等组级配置，一次写到组内全部成员。
+
+    字段缺省即不覆盖（exclude_unset），与 KBRepoUpdate 语义一致；
+    embedding_model_id 显式传 null = 回落平台默认。
+    """
+    enabled: bool | None = None
+    schedule_mode: str | None = Field(default=None, pattern="^(daily|interval)$")
+    cron_hour: int | None = Field(default=None, ge=0, le=23)
+    cron_minute: int | None = Field(default=None, ge=0, le=59)
+    interval_minutes: int | None = Field(default=None, ge=0, le=10080)
+    include_pro: bool | None = None
+    embeddings_enabled: bool | None = None
+    embedding_model_id: int | None = None
+
+
 # git 仓库地址前缀白名单：SSH(git@)、scp-like(git@host:path)、http(s)://、ssh:// 均可
 def _validate_repo_url(repo_url: str) -> None:
     url = (repo_url or "").strip()
@@ -829,3 +845,34 @@ def sync_kb_group(
         _check_group_perm(user, configs)
         results.append(kb_group.sync_group(db, name))
     return {"groups": results}
+
+
+@router.put("/kb/group/settings")
+def update_kb_group_settings(
+    body: KBGroupSettings,
+    group: str = Query(..., min_length=1, description="命名跨库组"),
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """把共享设置（定时/嵌入/submodule）一次性写到命名组内全部成员。
+
+    跨库组在列表里折叠成一行，组级配置（尤其同步周期）没有逐仓改的入口；
+    这里按组一次写全，避免 N 次局部更新留下“半组旧值”。
+    """
+    name = group.strip()
+    members = _group_member_configs(db, name)
+    if not members:
+        raise HTTPException(status_code=404, detail=f"跨库组「{name}」下没有成员任务")
+    _check_group_perm(user, members)
+    data = body.model_dump(exclude_unset=True)
+    if "embedding_model_id" in data:
+        _validate_embedding_model(db, data["embedding_model_id"])
+    for cfg in members:
+        for key, value in data.items():
+            if key in ("include_pro", "embeddings_enabled", "enabled"):
+                value = 1 if value else 0
+            setattr(cfg, key, value)
+    db.commit()
+    for cfg in members:
+        _sync_job(db, cfg)
+    return {"group": name, "updated": [_repo_payload(c) for c in members]}

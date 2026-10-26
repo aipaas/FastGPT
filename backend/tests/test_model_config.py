@@ -66,7 +66,8 @@ class TestBuildModelData:
         assert d["isActive"] is True
         assert d["config"]["maxContext"] == 16384
         # 未探测时不注入能力开关键
-        assert "vision" not in d["config"] and "functionCall" not in d["config"]
+        assert "vision" not in d["config"]
+        assert "functionCall" not in d["config"] and "toolChoice" not in d["config"]
 
     def test_llm_payload_applies_probed_caps(self):
         """能力探测结果自动覆盖 LLM 参数；unknown 的键不出现。"""
@@ -80,10 +81,19 @@ class TestBuildModelData:
         assert cfg["quoteMaxToken"] == 16384  # min(max_context, 16384)
         assert cfg["vision"] is True
         assert cfg["functionCall"] is False
+        assert cfg["toolChoice"] is False
         assert cfg["reasoning"] is True
         assert cfg["audio"] is True
         assert cfg["video"] is False
         assert "reasoningEffort" not in cfg  # unknown 不覆盖
+
+    def test_llm_tool_call_cap_maps_to_tool_choice(self):
+        """工具调用能力需同时写 toolChoice(新版运行时/页面开关)与 functionCall(兼容位)。"""
+        cfg = _build_model_data(
+            Model(model_type="LLM", model_name="qwen3", api="http://a/v1",
+                  function_call="yes"), "llm")["config"]
+        assert cfg["toolChoice"] is True
+        assert cfg["functionCall"] is True
 
     def test_llm_quote_token_follows_small_context(self):
         cfg = _build_model_data(
@@ -197,6 +207,7 @@ class TestConfigModelFlavors:
         md = creates[0][2]["modelData"]
         assert md["model"] == "m1"
         assert md["config"]["vision"] is True and md["config"]["functionCall"] is True
+        assert md["config"]["toolChoice"] is True
         # 结果消息附带本次自动应用的探测参数
         assert "按探测能力自动配置" in body["results"][0]
 
@@ -251,6 +262,7 @@ class TestConfigModelFlavors:
         cfg = [c for c in fake.calls if c[1].endswith("/model/update")][0][2]["modelData"]["config"]
         assert cfg["maxContext"] == 32768          # 探测值覆盖
         assert cfg["functionCall"] is True          # 新注入
+        assert cfg["toolChoice"] is True            # 同上（新版运行时只认这个键）
         assert cfg["reasoning"] is False            # 探到 no 也明确覆盖
         assert cfg["vision"] is True                # 未探（空）→ 保留环境侧值
         assert cfg["maxTemperature"] == 2           # 非能力键不受影响
@@ -364,33 +376,87 @@ class TestConfigModelFlavors:
 
 
 class TestConfigP2t:
+    """p2t: 先读全量系统配置再合并写回;读写前缀随环境形态探测。"""
+
     def _env(self, db):
         return make_fastgpt_env(db, env_ip="10.2.2.2", login_info="pw")
 
-    def test_p2t_success_writes_merged_config(self, client, db, monkeypatch, root_headers):
-        _login_ok(monkeypatch)
-        saved = []
-
-        async def admin(ip, token, method, path, body=None):
-            if path.endswith("/admin/system/getConfig"):
-                return {"fastgpt": {"systemEnv": {"customPdfParse": {"url": "old", "key": "o"}}},
-                        "fastgptPro": {}}, None
-            if path.endswith("/admin/system/updateConfig"):
-                saved.append(body)
-                return {}, None
-            raise AssertionError(path)
-
+    def _run(self, client, db, monkeypatch, root_headers, admin):
         import app.routers.model_config as mc
-        monkeypatch.setattr(mc, "_admin_request", admin)
+        monkeypatch.setattr(mc, "_admin_call", admin)
         p2t = make_model(db, model_type="p2t", model_name="mineru",
                          api="http://p:8080", key="pk")
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "p2t_id": p2t.id},
-                        headers=root_headers)
+        return client.post("/api/fastgpt-model-config",
+                           json={"fastgpt_ip": "10.2.2.2", "p2t_id": p2t.id},
+                           headers=root_headers)
+
+    def test_p2t_success_uses_bff_prefix(self, client, db, monkeypatch, root_headers):
+        """现网 BFF 只认 /api/admin/system/*（/api/proApi/* 在 BFF 上 404 NOT_FOUND）。"""
+        _login_ok(monkeypatch)
+        saved, calls = [], []
+
+        async def admin(ip, token, method, path, body=None):
+            calls.append((method, path))
+            if path == "/api/admin/system/getConfig":
+                return {"fastgpt": {"systemEnv": {"customPdfParse": {"url": "old", "key": "o"},
+                                                 "openapiPrefix": "openapi"}},
+                        "fastgptPro": {}}, 200, None
+            if path == "/api/admin/system/updateConfig":
+                saved.append(body)
+                return {}, 200, None
+            raise AssertionError(path)
+
+        r = self._run(client, db, monkeypatch, root_headers, admin)
         assert r.json()["ok"] is True
+        # 读写的都是 BFF 前缀，不再碰老 proApi 路径
+        assert calls == [("GET", "/api/admin/system/getConfig"),
+                         ("POST", "/api/admin/system/updateConfig")]
         assert saved[0]["fastgpt"]["systemEnv"]["customPdfParse"] == {
             "url": "http://p:8080", "key": "pk"}
+        # 同段其余子键原样保留（整文档覆盖，不能冲掉其他系统配置）
+        assert saved[0]["fastgpt"]["systemEnv"]["openapiPrefix"] == "openapi"
+
+    def test_p2t_falls_back_to_pro_prefix_when_route_missing(
+        self, client, db, monkeypatch, root_headers
+    ):
+        """纯 FastGPT 主应用形态：新前缀 404 → 换 /api/proApi 前缀，写也沿用同一前缀。"""
+        _login_ok(monkeypatch)
+        saved, calls = [], []
+
+        async def admin(ip, token, method, path, body=None):
+            calls.append((method, path))
+            if path == "/api/admin/system/getConfig":
+                return None, 404, "接口不存在,目标环境可能不是本版本适配的 FastGPT(...)"
+            if path == "/api/proApi/admin/system/getConfig":
+                return {"fastgpt": {"systemEnv": {}}, "fastgptPro": {}}, 200, None
+            if path == "/api/proApi/admin/system/updateConfig":
+                saved.append(body)
+                return {}, 200, None
+            raise AssertionError(path)
+
+        r = self._run(client, db, monkeypatch, root_headers, admin)
+        assert r.json()["ok"] is True
+        assert calls == [("GET", "/api/admin/system/getConfig"),
+                         ("GET", "/api/proApi/admin/system/getConfig"),
+                         ("POST", "/api/proApi/admin/system/updateConfig")]
+        assert saved[0]["fastgpt"]["systemEnv"]["customPdfParse"]["url"] == "http://p:8080"
+
+    def test_p2t_auth_failure_does_not_try_other_prefix(
+        self, client, db, monkeypatch, root_headers
+    ):
+        """鉴权失败换前缀也白搭 → 只打一次，错误直接冒泡。"""
+        _login_ok(monkeypatch)
+        calls = []
+
+        async def admin(ip, token, method, path, body=None):
+            calls.append((method, path))
+            return None, 403, "无系统管理员权限,新版模型管理要求以 root 账号登录"
+
+        r = self._run(client, db, monkeypatch, root_headers, admin)
+        assert r.status_code == 500
+        assert "root" in r.json()["detail"]
+        assert calls == [("GET", "/api/admin/system/getConfig")]
 
     def test_p2t_contract_change_blocked(self, client, db, monkeypatch, root_headers):
         """getConfig 契约变更（无 fastgpt 键）时拒绝写入，防整文档冲空。"""
@@ -399,19 +465,13 @@ class TestConfigP2t:
 
         async def admin(ip, token, method, path, body=None):
             if path.endswith("getConfig"):
-                return {"weird": 1}, None
+                return {"weird": 1}, 200, None
             if path.endswith("updateConfig"):
                 updates.append(body)
-                return {}, None
+                return {}, 200, None
             raise AssertionError(path)
 
-        import app.routers.model_config as mc
-        monkeypatch.setattr(mc, "_admin_request", admin)
-        p2t = make_model(db, model_type="p2t", model_name="mineru")
-        self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "p2t_id": p2t.id},
-                        headers=root_headers)
+        r = self._run(client, db, monkeypatch, root_headers, admin)
         assert r.status_code == 500
         assert "fastgpt/fastgptPro" in r.json()["detail"]
         assert updates == []

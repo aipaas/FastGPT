@@ -232,7 +232,10 @@ class TestAutoUpdate:
 
         mod = types.ModuleType("tools.fastgpt_deploy")
         mod.deploy_fastgpt = lambda *a, **k: iter([{"level": "END", "code": 0}])
+        recorded = []
         smod = types.ModuleType("tools.scheduler")
+        # auto_update._record_run 会懒加载该符号（调度线程独立会话回写），桩模块必须补齐
+        smod._record_run = lambda config_id, status: recorded.append(status)
         smod.query_builds = lambda **kw: [{"id": "b1", "status": "success"}]
         smod.get_build_task_detail = lambda bid: {"build_item_id": "pi1"}
         smod.get_requires_artifacts = lambda pid: [
@@ -244,6 +247,9 @@ class TestAutoUpdate:
                             headers=admin_headers)
         assert r.status_code == 200
         assert "DONE" in r.text or "更新完成" in r.text
+        # 手动触发也要回写状态，否则列表里看不到这次执行
+        assert recorded[0] == "running"
+        assert recorded[-1] in ("success", "failed")
 
     def test_jobs_endpoint(self, client, admin_headers, monkeypatch):
         import tools.scheduler as sch

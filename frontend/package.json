@@ -1,7 +1,7 @@
 {
   "name": "vite-temp",
   "private": true,
-  "version": "0.3.2.0",
+  "version": "0.3.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",

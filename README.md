@@ -2,7 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**0.3.2.0**（2026-10-10，前端 UI 全面重构为 Naive UI；Mock 钉钉 Server 按真实钉钉逐接口对拍校准）
+当前版本：**0.3.2.1**（2026-10-26，FastGPT 集成三处修复：模型工具调用键 `toolChoice`、代码图谱跨库组级定时、P2T 系统配置接口前缀）
 
 ## 功能特性
 
@@ -202,6 +202,7 @@ make dev-frontend  # http://localhost:5173（代理到 21555）
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| [0.3.2.1](changelogs/202610/20261026-FastGPT集成适配与代码图谱修复.md) | 2026-10-26 | FastGPT 集成三处修复：① 模型能力探测结果同时写 `functionCall`/`toolChoice`（新版 agentLoop 只认后者，此前探到了却配不进去）；② 代码图谱跨库组新增 `PUT /kb/group/settings`，组级共享设置（同步周期等）不再「改不了」；③ P2T 系统配置接口改为前缀探测（BFF 的 `/api/admin/system/*` 优先，纯 FastGPT 回退 `/api/proApi/admin/system/*`），修掉报「URL 不存在」。顺带对齐了 3 处「实现已改、测试未跟」的既有失败 |
 | [0.3.1.10](changelogs/202610/20261010-Mock钉钉Server真实对拍校准.md) | 2026-10-10 | Mock 钉钉 Server 按**真实钉钉**逐接口对拍校准：补上同步必调的 `getbyunionid`；`user/list` 的 `cursor` 改必填（原来当可选，会放过不传 cursor 的实现）；`user/list` 与 `user/get`、`listsub` 与 `department/get` 各自拆成**不同形状**（原共用一个序列化函数）；`dept_order` 是标量不是数组；`mobile`/`email`/`job_number` 等改为**条件下发**（真钉钉字段权限未开通时不下发，防「mock 上通过、真环境拿到 undefined」）；权限字段改数组；删掉 3 个真钉钉并不存在的 v1.0 路径（原样报 `InvalidAction.NotFound`）；补 `request_id` 与 `x-acs-request-id` |
 | [0.3.1.9](changelogs/202610/20261010-Mock钉钉Server.md) | 2026-10-10 | Mock 钉钉 Server：第 6 类 Mock 服务，按 seed 生成「指定人数 + 随机分配部门」的组织供钉钉**通讯录同步**验证；兼容新版 v1.0 与旧版 topapi 两套接口（部门列表 v2 / 部门成员 / 用户详情 / 员工数 / access_token）；界面用按钮设人数与部门数，可查看本次 mock 的部门树与人员、可复制 Base URL 与接入说明、调用留痕；附分页上限 / 延迟 / 故障率 / token 校验，用于验证翻页、超时与重试 |
 | [0.3.1.8](changelogs/202609/20260930-MockLDAPServer.md) | 2026-09-30 | Mock LDAP Server：第 5 类 Mock 服务，按 seed 生成可控目录数据（多层部门树 + 边界用例），支持 SSO 四种成员关系模式验证；界面给全部 `LDAP_*` 参数、values YAML 与 7 步人工清单（含验证/回滚），**平台只出文本不碰目标环境**；同端口双协议 + 协议留痕（bind DN / search base/filter/分页）。并修 Windows 上 Mock 实例「停止」失效的既有缺陷 |

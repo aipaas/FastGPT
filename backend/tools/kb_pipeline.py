@@ -618,6 +618,13 @@ def _embeddings_missing(meta: dict) -> bool:
     return int(stats.get("embeddings") or 0) <= 0
 
 
+# 探测失败（caps 为空）时的兜底能力集：按“全部支持”处理，保持旧行为。
+_FULL_ANALYZE_CAPS = frozenset({
+    "--embeddings", "--embedding-base-url", "--embedding-model",
+    "--embedding-auth-token", "--embedding-dims", "--embedding-device",
+})
+
+
 def _embedding_target(cfg: m.KBRepoConfig, embed_model: "m.Model | None") -> tuple[str, str, str, bool]:
     """嵌入端点四元组 (base_url, api_key, model_name, 是否平台模型)。
 
@@ -751,9 +758,7 @@ def _phase_analyze(cfg: m.KBRepoConfig, checkout: Path, mode: str, log: _RunLog,
         cmd += ["--force"]
         if ok("--no-parse-cache"):
             cmd += ["--no-parse-cache"]
-    embed_args, embed_env = _embedding_args(cfg, embed_model, caps or frozenset({
-        "--embeddings", "--embedding-base-url", "--embedding-model",
-        "--embedding-auth-token", "--embedding-dims", "--embedding-device"}), dims)
+    embed_args, embed_env = _embedding_args(cfg, embed_model, caps or _FULL_ANALYZE_CAPS, dims)
     cmd += embed_args
     if ok("--workers"):
         cmd += ["--workers", str(cfg.workers or 8)]

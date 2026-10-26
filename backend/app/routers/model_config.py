@@ -231,8 +231,12 @@ async def _get_fastgpt_token(ip: str, password: str) -> tuple[str, Optional[str]
 # 老的 admin/settings/model/* 已从路由表移除,实测返回 404 HTML(不是 JSON 错误信封),
 # 因此模型列表这一步会直接失败——详见 changelogs/202610/20261013-*.md。
 #
-# 系统配置(p2t)同样迁移: /api/admin/routes/settings/{getConfig,updateConfig}
-#   -> /api/proApi/admin/system/{getConfig,updateConfig},仍是整文档覆盖语义。
+# 系统配置(p2t)同样搬过两次: /api/admin/routes/settings/{getConfig,updateConfig}
+#   -> Pro 的 /api/proApi/admin/system/{getConfig,updateConfig}
+#   -> Agent Builder BFF 的 /api/admin/system/{getConfig,updateConfig}
+# 现网(平台只对 https://<ip>:19443 这类 BFF 入口发请求)只认后者: BFF 自己把
+# /api/admin/* 转给 pro;/api/proApi/* 在 BFF 上没有路由, 实测 404 {"code":"NOT_FOUND"}。
+# 语义始终是整文档覆盖, 详见 _config_p2t。
 #
 # CSRF 中间件(checkCsrf)依然生效:带 fastgpt_token Cookie 的 GET 不补
 # fastgpt-web-request 头会被拦成 403 csrf_invalid,所有管理端调用都要带。
@@ -273,7 +277,7 @@ def _probed_config(model: m.Model, model_type: str) -> dict[str, object]:
     只返回确实探到的键(yes/no 或数值>0);unknown/na/未探测一律不出现——
     create 时自然退回默认值,update 时不会把环境侧已有配置冲掉。
     键名与 FastGPT OpenAPI(/core/ai/model/create|update 的 modelData.config)逐一对应:
-    vision/audio/video/reasoning/reasoningEffort/functionCall 均为 boolean。
+    vision/audio/video/reasoning/reasoningEffort/functionCall/toolChoice 均为 boolean。
     """
     overrides: dict[str, object] = {}
     max_ctx = getattr(model, 'max_context', None)
@@ -287,7 +291,6 @@ def _probed_config(model: m.Model, model_type: str) -> dict[str, object]:
             overrides['maxResponse'] = int(max_tok)
         for cfg_key, attr in (
             ('vision', 'vision'),
-            ('functionCall', 'function_call'),
             ('audio', 'audio'),
             ('video', 'video'),
             ('reasoning', 'reasoning'),
@@ -296,6 +299,15 @@ def _probed_config(model: m.Model, model_type: str) -> dict[str, object]:
             flag = _cap_bool(getattr(model, attr, '') or '')
             if flag is not None:
                 overrides[cfg_key] = flag
+        # 工具调用必须同时落 toolChoice 和 functionCall 两个键:
+        # 新版 FastGPT 的运行时与模型页开关只认 config.toolChoice
+        # (agentLoop: toolCallMode = toolChoice ? 'toolChoice' : 'prompt';页面「支持工具调用」
+        # 绑定的也是 toolChoice),functionCall 仅是老引擎/老页面的兼容位。
+        # 只写 functionCall 会让模型退回 prompt 文本协议,表现为「工具调用配不上去」。
+        tool_call = _cap_bool(getattr(model, 'function_call', '') or '')
+        if tool_call is not None:
+            overrides['functionCall'] = tool_call
+            overrides['toolChoice'] = tool_call
     elif model_type == 'embedding':
         # embedding 探测侧只把上限写进 max_context(超长输入报错解析)
         if max_ctx:
@@ -370,12 +382,13 @@ def _build_model_data(model: m.Model, model_type: str) -> dict[str, Any]:
     return base
 
 
-async def _admin_request(
+async def _admin_call(
     ip: str, token: str, method: str, path: str, body: Optional[dict[str, Any]] = None
-) -> tuple[Optional[dict[str, Any]], Optional[str]]:
-    """调用 FastGPT 管理员接口,统一处理 code/statusText 响应信封。
+) -> tuple[Optional[dict[str, Any]], int, Optional[str]]:
+    """调用 FastGPT 管理员接口,返回 (data, HTTP 状态码, 错误描述)。
 
-    成功返回 (data, None),失败返回 (None, 错误描述)。
+    状态码单独回传是给「需要按路由是否存在决定下一步」的调用方用的(系统配置新旧前缀
+    探测);多数调用方只需 data/err,用 _admin_request 即可。
     """
     cmd = [
         'curl', '-k', '-s', '--max-time', '20',
@@ -399,7 +412,7 @@ async def _admin_request(
     status = int(status_text) if status_text.strip().isdigit() else 0
 
     if not out:
-        return None, f"接口无响应(HTTP {status})"
+        return None, status, f"接口无响应(HTTP {status})"
 
     try:
         data = json.loads(out)
@@ -407,7 +420,7 @@ async def _admin_request(
         data = None
 
     if isinstance(data, dict) and data.get('code') == 200:
-        return data.get('data'), None
+        return data.get('data'), status, None
 
     if isinstance(data, dict):
         msg = data.get('message') or data.get('statusText')
@@ -415,9 +428,20 @@ async def _admin_request(
             msg = json.dumps(data['zodError'], ensure_ascii=False)[:200]
         if msg:
             hint = _ADMIN_HTTP_HINT.get(status)
-            return None, f"{hint}({msg})" if hint else str(msg)
+            return None, status, f"{hint}({msg})" if hint else str(msg)
 
-    return None, _ADMIN_HTTP_HINT.get(status, f"HTTP {status}: {out[:200]}")
+    return None, status, _ADMIN_HTTP_HINT.get(status, f"HTTP {status}: {out[:200]}")
+
+
+async def _admin_request(
+    ip: str, token: str, method: str, path: str, body: Optional[dict[str, Any]] = None
+) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+    """调用 FastGPT 管理员接口,统一处理 code/statusText 响应信封。
+
+    成功返回 (data, None),失败返回 (None, 错误描述)。
+    """
+    data, _status, err = await _admin_call(ip, token, method, path, body)
+    return data, err
 
 
 async def _find_model(
@@ -525,7 +549,8 @@ async def _config_model(ip: str, token: str, model: m.Model, model_type: str) ->
         'isActive': True,
     })
     # 能力探测参数覆盖 detail 里的既有 config：config 是整体 $set，
-    # 不叠加则探测到的工具调用/视觉/思考等能力位永远进不去（未探测的键保持原值）。
+    # 不叠加则探测到的工具调用(toolChoice/functionCall)/视觉/思考等能力位永远进不去
+    # （未探测的键保持原值）。
     overrides = _probed_config(model, model_type)
     if overrides:
         cfg = merged.get('config')
@@ -572,18 +597,43 @@ def _merge_p2t_config(current: dict[str, Any], api: str, key: str) -> Optional[d
     return current
 
 
+# 系统配置(整文档)读写前缀按部署形态不同,顺序即优先级:
+#   /api/admin/system/*        —— SANGFOR Agent Builder BFF(平台现网形态):BFF 把
+#                                 /api/admin/* 转给 pro;旧前缀在 BFF 上没有路由,
+#                                 实测返回 404 {"code":"NOT_FOUND"}
+#   /api/proApi/admin/system/* —— 纯 FastGPT 主应用形态:app 的 proApi 兜底转发给 pro
+_SYSTEM_CONFIG_BASES = ('/api/admin/system', '/api/proApi/admin/system')
+
+
+async def _read_system_config(
+    ip: str, token: str
+) -> tuple[Optional[str], Optional[dict[str, Any]], Optional[str]]:
+    """按前缀优先级读系统配置,返回 (命中的前缀, 配置, 错误)。
+
+    只有「路由不存在」(404/405) 才换前缀重试:鉴权/网络失败换前缀也一样失败,
+    早报错比连打两次更有用。
+    """
+    errors: list[str] = []
+    for base in _SYSTEM_CONFIG_BASES:
+        current, status, err = await _admin_call(ip, token, 'GET', f'{base}/getConfig')
+        if err is None:
+            return base, current, None
+        errors.append(f'{base}: {err}')
+        if status not in (404, 405):
+            break
+    return None, None, '；'.join(errors)
+
+
 async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
     """Config p2t: 把模型的 url/key 写进系统配置的 systemEnv.customPdfParse。
 
-    版本适配:updateConfig 再次迁移,从 FastGPT 主端口的
-    /api/admin/routes/settings/* 挪到 Pro 的 /api/proApi/admin/system/*(路由已从
-    主应用移除,老路径实测 404 HTML)。语义不变,仍是**整文档覆盖**——直接回传
-    本地模板会把该环境其余 feConfigs/systemEnv 配置一并冲掉。因此必须
-    「先读全量再合并」,与 _config_model 的 detail→合并→update 同理。
+    版本适配:系统配置接口搬过两次(/api/admin/routes/settings/* -> Pro 的
+    /api/proApi/admin/system/* -> Agent Builder BFF 的 /api/admin/system/*)。语义始终是
+    **整文档覆盖**——直接回传本地模板会把该环境其余 feConfigs/systemEnv 配置一并冲掉。
+    因此必须「先读全量再合并」,与 _config_model 的 detail->合并->update 同理;
+    写入沿用读取成功的前缀,不让读写两处各猜一次。
     """
-    current, err = await _admin_request(
-        ip, token, 'GET', '/api/proApi/admin/system/getConfig'
-    )
+    base, current, err = await _read_system_config(ip, token)
     if err:
         return f"读取系统配置失败: {err}"
     if not isinstance(current, dict):
@@ -593,8 +643,6 @@ async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
     if merged is None:
         return "读取系统配置失败: 响应未包含 fastgpt/fastgptPro,接口契约可能已变更"
 
-    _, err = await _admin_request(
-        ip, token, 'POST', '/api/proApi/admin/system/updateConfig', merged
-    )
+    _, err = await _admin_request(ip, token, 'POST', f'{base}/updateConfig', merged)
     return f"p2t 配置更新失败: {err}" if err else None
 

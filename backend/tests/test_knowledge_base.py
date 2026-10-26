@@ -33,7 +33,9 @@ class TestCatalog:
         r = client.get(f"{PREFIX}/catalog", headers=admin_headers)
         assert r.status_code == 200
         items = r.json()
-        assert len(items) == 10
+        # 目录本身会随接入仓库增减，断言数量跟着源数据走（写死 10 只会变成维护负担）
+        from app.kb_catalog import KB_REPO_CATALOG
+        assert len(items) == len(KB_REPO_CATALOG)
         ab = next(i for i in items if i["name"] == "agent-builder")
         assert ab["remote"].endswith("agent-builder.git")
         assert ab["default_branch"] == "main"
@@ -455,6 +457,49 @@ class TestGroupEndpoints:
                               cross_repo=1, group_name="kb-all", creator="潘李超"))
         db.commit()
         r = client.post(f"{PREFIX}/group/sync", headers=user_headers)
+        assert r.status_code == 403
+
+    def test_group_settings_written_to_all_members(self, client, admin_headers, db, monkeypatch):
+        """跨库组在列表里折叠成一行，组级共享设置（同步周期）必须一次写到组内全部成员。"""
+        from app import models as m
+        ids = []
+        for name in ("gs1", "gs2"):
+            row = m.KBRepoConfig(name=name, repo_url=f"git@e:x/{name}.git", cross_repo=1,
+                                 group_name="kb-set", enabled=1, cron_hour=3, cron_minute=0)
+            db.add(row)
+            ids.append(row)
+        db.commit()
+        ids = [row.id for row in ids]
+        from tools import kb_scheduler
+        called = []
+        monkeypatch.setattr(kb_scheduler.KBGraphScheduler, "add_job",
+                            lambda self, job_id, **kw: called.append(job_id))
+        r = client.put(f"{PREFIX}/group/settings", params={"group": "kb-set"},
+                       json={"schedule_mode": "interval", "interval_minutes": 90,
+                             "enabled": True, "include_pro": False},
+                       headers=admin_headers)
+        assert r.status_code == 200, r.text
+        assert {x["name"] for x in r.json()["updated"]} == {"gs1", "gs2"}
+        rows = {x["name"]: x for x in client.get(f"{PREFIX}/status", headers=admin_headers).json()}
+        for name in ("gs1", "gs2"):
+            assert rows[name]["schedule_mode"] == "interval"
+            assert rows[name]["interval_minutes"] == 90
+            assert rows[name]["include_pro"] is False
+        # 两个成员都要重挂定时（只改一个就会出现半组旧周期）
+        assert called == [f"kb_index_{ids[0]}", f"kb_index_{ids[1]}"]
+
+    def test_group_settings_unknown_group_404(self, client, admin_headers):
+        r = client.put(f"{PREFIX}/group/settings", params={"group": "no-such-group"},
+                       json={"cron_hour": 1}, headers=admin_headers)
+        assert r.status_code == 404
+
+    def test_group_settings_permission_denied_for_non_member(self, client, user_headers, db):
+        from app import models as m
+        db.add(m.KBRepoConfig(name="gs-other", repo_url="git@e:x/y.git",
+                              cross_repo=1, group_name="kb-set2", creator="潘李超"))
+        db.commit()
+        r = client.put(f"{PREFIX}/group/settings", params={"group": "kb-set2"},
+                       json={"cron_hour": 5}, headers=user_headers)
         assert r.status_code == 403
 
 

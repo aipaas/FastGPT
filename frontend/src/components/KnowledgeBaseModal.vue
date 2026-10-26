@@ -2,8 +2,9 @@
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import {
   accessKbMcp, cancelKbRun, createKbRepoBatch, deleteKbRepo, getKbGroup, getKbMcp, getKbRun, listKbCatalog, listKbStatus, stopKbMcp,
-  syncKbGroup, updateKbRepo, runKbRepo, listEmbeddingModels,
-  type EmbeddingModelOption, type KbCatalogItem, type KbCreateParams, type KbGroupEntry, type KbMcpConnection, type KbStatusRow,
+  syncKbGroup, updateKbRepo, updateKbGroupSettings, runKbRepo, listEmbeddingModels,
+  type EmbeddingModelOption, type KbCatalogItem, type KbCreateParams, type KbGroupEntry, type KbGroupSettings,
+  type KbMcpConnection, type KbStatusRow,
 } from '../api/knowledge_base'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -29,6 +30,7 @@ const showCreateDialog = ref(false)
 const existingGroups = ref<KbGroupEntry[]>([])
 const groupMode = ref<'existing' | 'new'>('new')
 const editingGroupName = ref('')
+const groupMembers = ref<KbStatusRow[]>([])
 const groupMemberRemotes = ref<Set<string>>(new Set())
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
@@ -145,6 +147,12 @@ function scheduleLabel(row: KbStatusRow) {
   return `每天 ${String(row.cron_hour ?? 0).padStart(2, '0')}:${String(row.cron_minute ?? 0).padStart(2, '0')}`
 }
 
+/** 组行周期：成员一致时直接显示，不一致时点明（避免以为改了没生效） */
+function groupScheduleLabel(g: { members: KbStatusRow[] }) {
+  const labels = [...new Set(g.members.map((m) => scheduleLabel(m)))]
+  return labels.length === 1 ? labels[0] : `各仓周期不一致（${labels.join(' / ')}）`
+}
+
 // 跨库组折叠：同组任务在列表里只占一行，展开后看成员明细（#4）
 interface DisplayRow {
   kind: 'single' | 'group'
@@ -235,15 +243,18 @@ async function manualRunGroup(g: { name: string; members: KbStatusRow[] }) {
   } catch (e: any) { notifyError(e?.response?.data?.detail || '触发同步失败') }
 }
 
-/** 编辑跨库组：打开对话框并预选当前组名，已有成员显示为勾选+禁用，用户只勾新仓 */
+/** 编辑跨库组：共享设置（定时/嵌入/submodule）整组可改，已有成员显示为勾选+禁用，用户只勾新仓 */
 async function editGroup(g: { name: string; members: KbStatusRow[] }) {
   editingId.value = null
   editingGroupName.value = g.name
+  groupMembers.value = g.members.slice().sort((a, b) => a.id - b.id)
   resetForm()
   error.value = ''
   form.crossRepo = true
   form.groupName = g.name
   groupMode.value = 'existing'
+  // 组级设置以首仓回填；保存时按同一份写全整组（成员不一致时界面会提示）
+  if (groupMembers.value.length) fillSharedSettings(groupMembers.value[0])
   // 记录已在组内的仓的 remote，用于目录列表标记
   groupMemberRemotes.value = new Set(g.members.map(m => m.repo_url.trim().toLowerCase()))
   if (!catalog.value.length) { try { catalog.value = await listKbCatalog() } catch { catalog.value = [] } }
@@ -291,11 +302,8 @@ function splitInterval(minutes: number): { value: number; unit: 'minutes' | 'hou
   return { value: m, unit: 'minutes' }
 }
 
-async function openEditDialog(row: KbStatusRow) {
-  editingId.value = row.id
-  editingGroupName.value = ''
-  error.value = ''
-  items.value = [{ name: row.name, remote: row.repo_url, branch: row.branch }]
+/** 共享设置回填：仓级编辑与跨库组编辑共用同一份来源，避免两处各写一遍 */
+function fillSharedSettings(row: KbStatusRow) {
   form.scheduleEnabled = row.enabled
   form.scheduleMode = (row.schedule_mode === 'interval' ? 'interval' : 'daily')
   const iv = splitInterval(row.interval_minutes || 0)
@@ -304,6 +312,24 @@ async function openEditDialog(row: KbStatusRow) {
   form.embeddingsEnabled = row.embeddings_enabled
   form.embeddingModelId = row.embedding_model_id ? String(row.embedding_model_id) : 'none'
   form.includePro = row.include_pro
+}
+
+/** 组成员设置不一致：保存会统一为当前表单值，得先告知，否则会静默覆盖个别仓的自定义周期 */
+const groupMembersDiffer = computed(() => {
+  if (groupMembers.value.length < 2) return false
+  const sig = (r: KbStatusRow) => [r.enabled, r.schedule_mode, r.interval_minutes, r.cron_hour, r.cron_minute,
+    r.embeddings_enabled, r.embedding_model_id, r.include_pro].join('|')
+  return new Set(groupMembers.value.map(sig)).size > 1
+})
+
+async function openEditDialog(row: KbStatusRow) {
+  editingId.value = row.id
+  editingGroupName.value = ''
+  groupMembers.value = []
+  resetForm()
+  error.value = ''
+  items.value = [{ name: row.name, remote: row.repo_url, branch: row.branch }]
+  fillSharedSettings(row)
   form.crossRepo = row.cross_repo && !!row.group_name
   form.groupName = row.group_name || ''
   await loadEmbeddingModels()
@@ -328,15 +354,23 @@ function addBlankDraft() { items.value.push({ name: '', remote: '', branch: 'mai
 
 function removeDraft(index: number) { items.value.splice(index, 1) }
 
-function buildPayload(d: KbDraftItem): KbCreateParams {
+/** 共享设置（定时/嵌入/submodule）：仓级与组级同一份语义，跨库组保存时整组一次写全 */
+// 返回类型收窄：这两个字段建仓时必填，扩散进 KbCreateParams 才不会被判成 boolean | undefined
+function buildGroupSettings(): KbGroupSettings & { include_pro: boolean; embeddings_enabled: boolean } {
   return {
-    name: d.name.trim(), repo_url: d.remote.trim(), branch: d.branch.trim() || 'main',
     enabled: form.scheduleEnabled,
     schedule_mode: form.scheduleMode,
     interval_minutes: form.scheduleMode === 'interval' ? toIntervalMinutes() : 0,
     cron_hour: Number(form.cronHour), cron_minute: Number(form.cronMinute),
     include_pro: form.includePro, embeddings_enabled: form.embeddingsEnabled,
     embedding_model_id: (!form.embeddingModelId || form.embeddingModelId === 'none') ? null : Number(form.embeddingModelId),
+  }
+}
+
+function buildPayload(d: KbDraftItem): KbCreateParams {
+  return {
+    name: d.name.trim(), repo_url: d.remote.trim(), branch: d.branch.trim() || 'main',
+    ...buildGroupSettings(),
     group_name: form.crossRepo ? form.groupName.trim() : '',
     cross_repo: form.crossRepo,
   }
@@ -346,8 +380,7 @@ async function submitForm() {
   if (submitting.value) return
   error.value = ''
   const valid = items.value.filter((d) => d.name.trim() && d.remote.trim())
-  if (!valid.length) { error.value = '请至少选择一个仓库（或手填别名与地址）'; return }
-  if (form.crossRepo && !form.groupName.trim()) { error.value = '跨库模式需填写组名'; return }
+  // 仓级编辑：只改这一条（含定时/嵌入），走单条 update
   if (isEdit.value && editingId.value != null) {
     submitting.value = true
     try {
@@ -365,27 +398,58 @@ async function submitForm() {
     } finally { submitting.value = false }
     return
   }
+  const groupName = editingGroupName.value.trim()
+  if (!valid.length && !groupName) { error.value = '请至少选择一个仓库（或手填别名与地址）'; return }
+  if (!groupName && form.crossRepo && !form.groupName.trim()) { error.value = '跨库模式需填写组名'; return }
   submitting.value = true
   try {
-    const r = await createKbRepoBatch(valid.map(buildPayload), true)
-    // 逐条失败原因必须递到脸上：同组同仓/同名检出这类校验失败只剩“失败 N”的话，用户无从改起
-    const failNote = r.failed.length
-      ? `，失败 ${r.failed.length}：${r.failed.map((f) => `${f.name}——${f.error}`).join('；').slice(0, 200)}`
-      : ''
-    if (r.created.length) {
-      notifySuccess(`已创建 ${r.created.length} 个同步任务${r.skipped.length ? `，跳过重名 ${r.skipped.length}` : ''}${failNote}，开始索引`)
-      showCreateDialog.value = false
-      startPolling()
-    } else {
-      error.value = r.failed[0]?.error || (r.skipped.length ? '所选仓库别名已存在' : '未创建任何任务')
-      notifyError(error.value)
+    const notes: string[] = []
+    // 跨库组在列表里只有一行，组级配置没有逐仓入口：共享设置按组一次写全
+    if (groupName) {
+      const g = await updateKbGroupSettings(groupName, buildGroupSettings())
+      notes.push(`已更新组「${g.group}」${g.updated.length} 个仓的设置`)
     }
+    if (valid.length) {
+      const r = await createKbRepoBatch(valid.map(buildPayload), true)
+      // 逐条失败原因必须递到脸上：同组同仓/同名检出这类校验失败只剩“失败 N”的话，用户无从改起
+      const failNote = r.failed.length
+        ? `，失败 ${r.failed.length}：${r.failed.map((f) => `${f.name}——${f.error}`).join('；').slice(0, 200)}`
+        : ''
+      if (r.created.length) {
+        notes.push(`已创建 ${r.created.length} 个同步任务${r.skipped.length ? `，跳过重名 ${r.skipped.length}` : ''}${failNote}，开始索引`)
+        startPolling()
+      } else if (!groupName) {
+        // 纯新建：一个都没建成就是失败，留在对话框里让用户改
+        error.value = r.failed[0]?.error || (r.skipped.length ? '所选仓库别名已存在' : '未创建任何任务')
+        notifyError(error.value)
+        await loadRows()
+        return
+      } else {
+        notes.push(`新增仓库未创建${failNote || (r.skipped.length ? `（别名已存在 ${r.skipped.length} 个）` : '')}`)
+      }
+    }
+    // 往已有组里加了新仓才需要重建跨库链接（新建组的首次索引流程自己会建）
+    if (groupName && valid.length) {
+      try { await syncKbGroup(groupName) } catch { /* 静默，sync 失败不阻断已保存的设置 */ }
+    }
+    showCreateDialog.value = false
+    notifySuccess(notes.join('；'))
     await loadRows()
   } catch (e: any) {
-    const detail = e?.response?.data?.detail || '创建同步任务失败'
+    const detail = e?.response?.data?.detail || (groupName ? '更新组设置失败' : '创建同步任务失败')
     error.value = detail; notifyError(detail)
   } finally { submitting.value = false }
 }
+
+const validDraftCount = computed(() => items.value.filter((d) => d.name.trim() && d.remote.trim()).length)
+/** 跨库组即使不加新仓也能保存（共享设置要能落库），仓级编辑/新建仍需至少一个有效仓 */
+const canSubmit = computed(() => !!editingGroupName.value || validDraftCount.value > 0)
+const submitLabel = computed(() => {
+  if (submitting.value) return '正在保存...'
+  if (isEdit.value) return '保存'
+  if (editingGroupName.value) return validDraftCount.value ? `保存组设置并加入 ${validDraftCount.value} 仓` : '保存组设置'
+  return '创建并开始同步'
+})
 
 async function manualRun(row: KbStatusRow, mode: 'auto' | 'full' = 'auto') {
   if (isActive(row)) return
@@ -502,7 +566,7 @@ const { fillers, rowHeight, attach: attachRowFillers } = useTableFillers(
 watch(() => props.show, (visible) => {
   if (visible) { loadRows().then(() => { if (hasRunning.value) startPolling() }); nextTick(attachRowFillers) } else stopPolling()
 }, { immediate: true })
-watch(showCreateDialog, (v) => { if (!v) { editingGroupName.value = ''; groupMemberRemotes.value = new Set() } })
+watch(showCreateDialog, (v) => { if (!v) { editingGroupName.value = ''; groupMembers.value = []; groupMemberRemotes.value = new Set() } })
 onUnmounted(stopPolling)
 </script>
 
@@ -542,6 +606,7 @@ onUnmounted(stopPolling)
                     class="mx-auto mt-0.5 block max-w-[220px] truncate text-xs text-muted-foreground"
                     :title="row.group.members.map((r) => r.name).join('、')"
                   >{{ row.group.members.map((r) => r.name).join('、') }}</div>
+                  <div class="mt-0.5 text-xs text-muted-foreground">{{ groupScheduleLabel(row.group) }}</div>
                 </TableCell>
                 <TableCell class="text-center">
                   <div class="font-medium tabular-nums" :title="NODES_HINT">{{ groupNodes(row.group).toLocaleString() }} <span class="text-xs font-normal text-muted-foreground">节点</span></div>
@@ -552,7 +617,7 @@ onUnmounted(stopPolling)
                 </TableCell>
                 <TableCell class="text-center text-xs">{{ groupTime(row.group) ? formatDate(groupTime(row.group)) : '-' }}</TableCell>
                 <TableCell class="text-center">
-                  <div class="flex flex-wrap justify-center gap-1">
+                  <div class="flex flex-nowrap items-center justify-center gap-1">
                     <Button variant="outline" size="xs" :disabled="groupRunning(row.group)" @click="manualRunGroup(row.group)">同步</Button>
                     <Button variant="outline" size="xs" @click="editGroup(row.group!)">编辑</Button>
                     <Button variant="outline" size="xs" @click="openMcpDialog(row.group.members[0])">MCP接入</Button>
@@ -574,7 +639,7 @@ onUnmounted(stopPolling)
                 </TableCell>
                 <TableCell class="text-center text-xs">{{ syncTime(m) ? formatDate(syncTime(m)) : '-' }}</TableCell>
                 <TableCell class="text-center">
-                  <div class="flex flex-wrap justify-center gap-1">
+                  <div class="flex flex-nowrap items-center justify-center gap-1">
                     <Button variant="outline" size="xs" :disabled="isActive(m)" @click="manualRun(m)">同步</Button>
                     <Button v-if="m.index_incomplete" variant="outline" size="xs" class="text-destructive border-destructive/40" :disabled="isActive(m)" @click="manualRun(m, 'full')">重建索引</Button>
                     <Button variant="outline" size="xs" @click="openEditDialog(m)">编辑</Button>
@@ -602,12 +667,12 @@ onUnmounted(stopPolling)
                 </TableCell>
                 <TableCell class="text-center text-xs">{{ syncTime(row.repo) ? formatDate(syncTime(row.repo)) : '-' }}</TableCell>
                 <TableCell class="text-center">
-                  <div class="flex flex-wrap justify-center gap-1">
+                  <div class="flex flex-nowrap items-center justify-center gap-1">
                     <Button variant="outline" size="xs" :disabled="isActive(row.repo)" @click="manualRun(row.repo)">同步</Button>
                     <Button v-if="row.repo.index_incomplete" variant="outline" size="xs" class="text-destructive border-destructive/40" :disabled="isActive(row.repo)" @click="manualRun(row.repo, 'full')">重建索引</Button>
                     <Button variant="outline" size="xs" @click="openEditDialog(row.repo)">编辑</Button>
                     <Button variant="outline" size="xs" @click="openMcpDialog(row.repo)">MCP接入</Button>
-                    <Button variant="destructive" size="xs" @click="removeTask(row.repo)">删除同步任务</Button>
+                    <Button variant="destructive" size="xs" title="删除同步任务" @click="removeTask(row.repo)">删除</Button>
                   </div>
                 </TableCell>
               </TableRow>
@@ -623,9 +688,11 @@ onUnmounted(stopPolling)
     <!-- 创建/编辑同步任务 -->
     <Dialog v-model:open="showCreateDialog">
       <DialogContent class="sm:max-w-[680px]">
-        <DialogHeader><DialogTitle>{{ isEdit ? '编辑同步任务' : (editingGroupName ? `编辑跨库组 · ${editingGroupName}` : '创建同步任务') }}</DialogTitle><DialogDescription>{{ isEdit ? '调整该仓的分支、定时、嵌入模型与跨库参与。' : (editingGroupName ? `已有成员已勾选锁定，勾选新仓库加入组“${editingGroupName}”即可增量索引并自动建立跨库链接。` : '从目录多选仓库（支持同一仓库多行不同别名）；选跨库则本批共建一个命名组并互建跨库链接，选单库则各自独立索引。创建后立即触发首次索引。') }}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{{ isEdit ? '编辑同步任务' : (editingGroupName ? `编辑跨库组 · ${editingGroupName}` : '创建同步任务') }}</DialogTitle><DialogDescription>{{ isEdit ? '调整该仓的分支、定时、嵌入模型与跨库参与。' : (editingGroupName ? `组内 ${groupMembers.length} 个仓的定时/嵌入等共享设置会一次写全；勾选新仓库可增量加入组“${editingGroupName}”并自动建立跨库链接。` : '从目录多选仓库（支持同一仓库多行不同别名）；选跨库则本批共建一个命名组并互建跨库链接，选单库则各自独立索引。创建后立即触发首次索引。') }}</DialogDescription></DialogHeader>
         <div class="max-h-[70vh] overflow-y-auto pr-1">
           <div class="grid gap-4 py-2">
+            <div v-if="error" class="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{{ error }}</div>
+            <div v-if="editingGroupName && groupMembersDiffer" class="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-amber-700">组内成员当前设置不一致（下表以首个仓库回填），保存后将统一为下表设置。</div>
             <!-- 仓库选择（仅创建）：目录多选 + 手动添加 -->
             <div v-if="!isEdit" class="grid gap-1.5">
               <Label>从仓库目录选择（可多选）</Label>
@@ -734,7 +801,7 @@ onUnmounted(stopPolling)
             </div>
           </div>
         </div>
-        <DialogFooter><Button variant="outline" @click="showCreateDialog = false">取消</Button><Button :disabled="submitting || !items.filter((d) => d.name.trim() && d.remote.trim()).length" @click="submitForm">{{ submitting ? '正在保存...' : (isEdit ? '保存' : (editingGroupName ? '加入该组并开始索引' : '创建并开始同步')) }}</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" @click="showCreateDialog = false">取消</Button><Button :disabled="submitting || !canSubmit" @click="submitForm">{{ submitLabel }}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
 
