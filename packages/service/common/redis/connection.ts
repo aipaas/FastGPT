@@ -38,7 +38,10 @@ const REDIS_BASE_OPTION = {
   // Connection timeout
   connectTimeout: 10000, // 10 seconds
   // Enable offline queue to buffer commands when disconnected
-  enableOfflineQueue: true
+  enableOfflineQueue: true,
+  // TCP 保活：防止 NAT/代理对长连接的静默回收（如 5 分钟空闲踢连接）
+  keepAlive: 30000,
+  noDelay: true
 };
 
 /**
@@ -52,6 +55,9 @@ function createRedisConnection(additionalOptions?: Partial<RedisOptions>): Redis
     const clusterOptions = config.cluster!.options || {};
     const options = {
       ...clusterOptions,
+      // 槽位刷新超时收紧：Cluster 模式下槽位刷新失败会直接 reject 命令，
+      // 快速失败进入重连，避免长挂
+      slotsRefreshTimeout: 5000,
       redisOptions: {
         ...REDIS_BASE_OPTION,
         ...(clusterOptions.redisOptions || {}),
