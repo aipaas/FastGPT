@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { Plus, Radar, Settings2, Zap } from 'lucide-vue-next'
+import { Plus, Settings2, Zap } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
-import { configModelsBatch, probeCapabilitiesAll } from '../api/probes'
+import { configModelsBatch } from '../api/probes'
 import { fetchRows as apiFetchRows } from '../api/crud'
 import { notifyError, notifySuccess, errorMessage } from '../utils/notify'
 import { Button } from '@/components/ui/button'
@@ -119,45 +119,6 @@ async function runBatch() {
     batchRunning.value = false
   }
 }
-
-// 一键探测全部模型能力（状态/数值上限并发探测，结果落库并刷新列表）
-const capsRunning = ref(false)
-const showCapsResult = ref(false)
-const capsSummary = ref('')
-
-async function runCapsProbe() {
-  capsRunning.value = true
-  capsSummary.value = ''
-  try {
-    const res = await probeCapabilitiesAll()
-    const lines: string[] = [
-      `完成：探测 ${res.probed} 个、跳过 ${res.skipped} 个（共 ${res.total} 个模型）`,
-    ]
-    for (const r of res.results || []) {
-      if (r.skipped) {
-        lines.push(`- ${r.model}：跳过（${r.reason}）`)
-      } else {
-        const caps = r.capabilities || {}
-        const fmt = (v: any) => (v === true ? '是' : v === false ? '否' : (v ?? '-'))
-        const na = (k: string) => (caps[k] === 'na' ? '不涉及' : fmt(caps[k]))
-        lines.push(
-          `- ${r.model}：图片${na('vision')}、工具${na('function_call')}、`
-          + `音频${na('audio')}、视频${na('video')}、思考${na('reasoning')}、`
-          + `最大tokens ${caps.max_tokens === 'na' ? '不涉及' : (caps.max_tokens ?? '-')}、`
-          + `最大上下文 ${caps.max_context === 'na' ? '不涉及' : (caps.max_context ?? '-')}`,
-        )
-      }
-    }
-    capsSummary.value = lines.join('\n')
-    showCapsResult.value = true
-    notifySuccess(`一键能力探测完成（${res.probed} 探测 / ${res.skipped} 跳过）`)
-    await table.fetchRows()
-  } catch (e: any) {
-    notifyError(errorMessage(e, '一键能力探测失败'))
-  } finally {
-    capsRunning.value = false
-  }
-}
 </script>
 
 <template>
@@ -217,18 +178,6 @@ async function runCapsProbe() {
       一键配置在线模型（{{ totalOnlineCount }}）
     </Button>
 
-    <Button
-      v-if="table.activeTab === 'models'"
-      size="sm"
-      variant="outline"
-      :disabled="capsRunning"
-      @click="runCapsProbe"
-    >
-      <Radar v-if="!capsRunning" class="size-4" />
-      <span v-else class="animate-spin">◌</span>
-      {{ capsRunning ? '能力探测中...' : '一键能力探测' }}
-    </Button>
-
     <div v-if="showColMenu" class="fixed inset-0 z-40" @click="showColMenu = false" />
     <div class="relative ml-auto">
       <Button
@@ -260,18 +209,6 @@ async function runCapsProbe() {
         </label>
       </div>
     </div>
-
-    <Dialog :open="showCapsResult" @update:open="(v: boolean) => (showCapsResult = v)">
-      <DialogContent class="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>能力探测结果</DialogTitle>
-        </DialogHeader>
-        <pre class="max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">{{ capsSummary }}</pre>
-        <div class="flex justify-end pt-2">
-          <Button variant="outline" size="sm" @click="showCapsResult = false">关闭</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
 
     <Dialog :open="showBatch" @update:open="(v: boolean) => (showBatch = v)">
       <DialogContent class="sm:max-w-lg">
