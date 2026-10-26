@@ -68,7 +68,7 @@ AI_Builder_ENV/
 ├── Dockerfile.frontend
 ├── nginx.conf
 ├── Makefile
-└── .env
+└── .env                     # 含真实值、随仓库分发（口径=部署机，见「配置环境变量」）
 ```
 
 ## 快速开始
@@ -80,23 +80,23 @@ AI_Builder_ENV/
 
 ### 配置环境变量
 
-复制并编辑 `.env` 文件：
+`.env` **随仓库分发且含真实值**（不另出 `.env.example`）。本仓库限内网可见，**不要推到公网或 fork 到外部**；换环境时直接改这份文件，作为配置变更提交。
 
-```bash
-cp .env.example .env  # 如有示例文件
-```
+口径 = 部署机 155：按文件推送部署时，这份 `.env` 可以安全覆盖部署机的配置而不改变行为（键集合与值两边一致）。
 
-主要配置项：
+| 配置项 | 说明 |
+|------|------|
+| `DATABASE_PATH` / `JWT_SECRET` / `JWT_EXPIRE_MINUTES` / `BACKEND_PORT` | 存储与登录态。换 `JWT_SECRET` 会让现有登录态全部失效 |
+| `DEFAULT_SSH_PORT` / `DEFAULT_SSH_USER` / `DEFAULT_SSH_PASS` | 环境机 SSH 默认值（调用方可显式传参覆写） |
+| `KB_EMBEDDING_BASE_URL` / `KB_EMBEDDING_MODEL` / `KB_EMBEDDING_API_KEY` | 语义嵌入端点。`API_KEY` 当前为空 = 内网端点免鉴权可用；端点开始要求鉴权时填这里 |
+| `I18N_SCAN_SOURCE` | **唯一机器专属项**：i18n 扫描的源码检出路径。Windows 开发机跑国际化扫描前临时覆写：`$env:I18N_SCAN_SOURCE="D:/project/agent-builder"`（即 `config.py` 的默认值）再起后端 |
 
-```env
-DATABASE_PATH=./data/env.db
-JWT_SECRET=your-secret-key
-JWT_EXPIRE_MINUTES=1440
-BACKEND_PORT=21555
-DEFAULT_SSH_PORT=22345
-DEFAULT_SSH_USER=root
-DEFAULT_SSH_PASS=your-ssh-password
-```
+两条刻意的“不写”：
+
+- `KB_EMBEDDING_DIMS` 不写 = 0 = 不钉维度。写死 1024 会让端点以 matryoshka 拒绝请求，向量库静默留空。
+- `DEFECT_MCP_DIR` 不再需要：缺陷单 MCP 源码已在仓内 `mcp/create-td/`，路径由后端按仓库根解析。但 clone 后要在该目录装一次依赖才能起：`cd mcp/create-td && npm install`。
+
+`.env` 已由 `.gitattributes` 钉成 LF：`core.autocrlf` 若在检出时给每个值尾部塞进 `\r`，密钥会“读得到但不对”，这类问题排查代价极高。
 
 ### systemd 部署（推荐）
 

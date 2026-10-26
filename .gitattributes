@@ -1,3 +1,6 @@
 # Force LF line endings for shell scripts: they execute on the Linux deploy host,
 # and a CR (from core.autocrlf on Windows checkout) breaks `#!/usr/bin/env bash`.
 *.sh text eol=lf
+# Keep .env on LF too: it holds secrets, and a CR appended by autocrlf would
+# silently become part of every value read by pydantic-settings.
+.env text eol=lf
