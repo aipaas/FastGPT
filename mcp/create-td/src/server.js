@@ -142,14 +142,17 @@ function buildServer() {
     const { conn, target } = await openTarget(args);
     try {
       const evidence = await collectEvidence({ conn, target, declaredVersion: args.version });
-      const evidenceId = put('evidence', subject, evidence, LIMITS.evidenceTtlMs);
+      // 单一身份：value 自带的 evidence_id 就是存储键。用 put() 登记会让 store 另造一个键，
+      // 而 draft 绑的是 value 里那个 id、submit 再拿它去查表 → 必然 EVIDENCE_EXPIRED。
+      const evidenceId = evidence.evidence_id;
+      putWithId('evidence', evidenceId, subject, evidence, LIMITS.evidenceTtlMs);
       const sessionId = createSession({ subject, target, conn });
       return {
         ok: true,
         stage: 'evidence',
         actor,
         session_id: sessionId,
-        ...summarizeEvidence({ ...evidence, evidence_id: evidenceId }),
+        ...summarizeEvidence(evidence),
         next: '用 td_env_inspect / td_env_logs 补充证据；确认后调 td_draft_defect 出草案（计划版本需唯一确定，否则会返回候选待选）',
       };
     } catch (err) {

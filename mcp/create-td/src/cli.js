@@ -18,7 +18,7 @@ import { toEnvelope } from './errors.js';
 import { resolveActor } from './tdAuth.js';
 import { openConnection, tcpProbe, closeConnection } from './ssh.js';
 import { createSession, getSession } from './session.js';
-import { put, putWithId, get, update } from './store.js';
+import { putWithId, get, update } from './store.js';
 import { collectEvidence, runRecipe, summarizeEvidence } from './evidence.js';
 import { getRecipe } from './recipes/index.js';
 import { buildDraft } from './draft.js';
@@ -60,9 +60,12 @@ async function main() {
     const conn = await openConnection({ ...target, username: target.user, password: args.password || process.env.CTD_SSH_PASSWORD || DOC_DEFAULTS.sshPassword });
     try {
       const evidence = await collectEvidence({ conn, target, declaredVersion: args.version });
-      const evidenceId = put('evidence', subject, evidence, LIMITS.evidenceTtlMs);
+      // 与 server.js 同步的单一身份修法：存储键就是 value 里的 evidence_id（ev_…），
+      // 否则草案绑的 id 与提交时查表的 id 分叉，永远 EVIDENCE_EXPIRED。
+      const evidenceId = evidence.evidence_id;
+      putWithId('evidence', evidenceId, subject, evidence, LIMITS.evidenceTtlMs);
       const sessionId = createSession({ subject, target, conn });
-      out({ ok: true, actor, session_id: sessionId, ...summarizeEvidence({ ...evidence, evidence_id: evidenceId }) });
+      out({ ok: true, actor, session_id: sessionId, ...summarizeEvidence(evidence) });
     } catch (err) {
       closeConnection(conn);
       throw err;
