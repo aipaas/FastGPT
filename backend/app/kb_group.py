@@ -255,21 +255,61 @@ def _clean_sync_error(raw: str) -> str:
     return (raw or "").strip()[:300]
 
 
+# 只在这些键出现时才认为某个 JSON 块是 sync 结果：pino 日志行本身也是合法 JSON 对象
+# （level/time/msg），混排输出里光看“最后一个 {”会把噪声当成结果。
+_RESULT_HINT_KEYS = ("crossLinks", "contracts", "missingRepos", "links")
+
+
+def _json_blocks(text: str) -> list[str]:
+    """切出所有顶层平衡的 {...} 块（跳过字符串内的花括号）。"""
+    blocks: list[str] = []
+    depth, start, in_str, esc = 0, -1, False, False
+    for i, ch in enumerate(text):
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}" and depth:
+            depth -= 1
+            if depth == 0 and start >= 0:
+                blocks.append(text[start:i + 1])
+    return blocks
+
+
 def _sync_payload(sync_stdout: str) -> dict:
-    """宽容解析 `group sync --json` 输出（尾部可能混有非 JSON 日志行）；失败返回 {}。"""
+    """解析 `group sync --json` 输出（横幅 + pretty JSON + 尾部 pino 日志行混排）。
+
+    不能用 `rfind("{")` 兜底：尾部 pino 行也是 JSON 对象，最后一个 `{` 落在噪声上，
+    于是把 35 条跨库链接报成 0（实测）。改为取最后一个“带结果键”的平衡 JSON 块。
+    """
     text = (sync_stdout or "").strip()
     if not text:
         return {}
     try:
         data = json.loads(text)
+        if isinstance(data, dict):
+            return data
     except Exception:
-        # 尾部可能混有非 JSON 日志行：取最后一个 { 起始的块再试
-        idx = text.rfind("{")
+        pass
+    best: dict[str, object] = {}
+    for block in _json_blocks(text):
         try:
-            data = json.loads(text[idx:]) if idx >= 0 else {}
+            obj = json.loads(block)
         except Exception:
-            return {}
-    return data if isinstance(data, dict) else {}
+            continue
+        if isinstance(obj, dict) and any(k in obj for k in _RESULT_HINT_KEYS):
+            best = obj
+    return best
 
 
 def _missing_repos(sync_stdout: str) -> list[str]:
@@ -279,9 +319,14 @@ def _missing_repos(sync_stdout: str) -> list[str]:
 
 
 def _parse_links(sync_stdout: str) -> int:
-    """从 `group sync --json` 输出里取跨库链接数（形态随版本而异，容错解析）。"""
+    """从 `group sync --json` 输出里取跨库链接数（形态随版本而异，容错解析）。
+
+    键序以 1.6.11 的真实结构为准：sync 结果里跨库链接叫 `crossLinks`。故意**不含**
+    `contracts` —— 那是契约数（同一次实测 660 条），当链接数报出去是另一种错报；
+    认不出键时宁可报 0 让人去查，也不给一个看着合理的假数。
+    """
     data = _sync_payload(sync_stdout)
-    for key in ("links", "crossRepoLinks", "cross_repo_links", "edges", "contracts"):
+    for key in ("crossLinks", "links", "crossRepoLinks", "cross_repo_links", "edges"):
         val = data.get(key)
         if isinstance(val, int):
             return val

@@ -2,8 +2,9 @@
 
 phase 状态机（record.phase，细到可直接展示给用户）：
 cloning → cloned → fetching → fetched → submodule_check → staleness
-→ embedding_check → analyze → publish → cleanup → snapshot → done
-（外部只读检出不走 clone/fetch，直接停留 fetching 后进 staleness；snapshot 仅在
+→ embedding_check → analyze → publish → cleanup → group_sync → snapshot → done
+（外部只读检出不走 clone/fetch，直接停留 fetching 后进 staleness；group_sync 仅在
+本轮真的重建跨库链接时出现（分钟级，cleanup 与 snapshot 之间）；snapshot 仅在
 开启服务快照时出现，它失败只记 WARN，不改本轮索引终态）
 每次执行落一条 KBRunRecord + 一个 JSONL 全量日志；由后台线程（run-now/重试）或
 APScheduler 执行器线程（cron）驱动，同一仓库通过文件锁互斥。
@@ -1050,6 +1051,10 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                     from app import kb_group
                     kb_group.register_repo(cfg, log)
                     if not noop:
+                        # 跨库 bridge 重建是分钟级（实测大仓 7-8 分钟），且不落在任何已有阶段里：
+                        # 不给它自己的 phase，界面就会把它显示成上一步“清理本地缓存”，
+                        # 看起来像流水线卡死。
+                        set_phase("group_sync")
                         summary = kb_group.sync_group(db, cfg.group_name.strip(), log)
                         log.log("INFO", f"跨库组「{cfg.group_name}」同步完成：{summary}")
                     else:

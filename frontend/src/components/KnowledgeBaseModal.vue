@@ -92,6 +92,8 @@ const PHASE_LABELS: Record<string, string> = {
   analyze: '正在索引',
   publish: '上传索引产物',
   cleanup: '清理本地缓存',
+  // 跨库链接重建是分钟级（实测大仓 7-8 分钟），排在清理缓存之后、发布快照之前
+  group_sync: '重建跨库链接',
   snapshot: '发布服务快照',
 }
 

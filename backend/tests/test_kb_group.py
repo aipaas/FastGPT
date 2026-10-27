@@ -170,6 +170,52 @@ class TestRegistryNameResolution:
         assert kb_group._missing_repos('{"links": 2}') == []
 
 
+class TestSyncOutputParsing:
+    """`group sync --json` 是横幅 + pretty JSON + 尾部 pino 日志行的混排输出。
+
+    旧实现用 rfind("{") 兜底，拿到的是尾部噪声对象；且候选键不含真键 crossLinks ——
+    两者叠加把 155 上实测的 35 条跨库链接报成 0（看起来像跨仓能力失效）。
+    """
+
+    def _real_shape(self) -> str:
+        """按 1.6.11 的真实结构造样本：result 有 contracts/crossLinks/missingRepos。"""
+        result = {
+            "version": 1,
+            "generatedAt": "2026-10-27T06:53:00.513Z",
+            "missingRepos": [],
+            "unreadableRepos": [],
+            "contracts": [{"id": f"c{i}"} for i in range(660)],
+            "crossLinks": [{"id": f"l{i}"} for i in range(35)],
+        }
+        return ("\n  GitNexus Group Sync (1.6.11)\n\n"
+                + json.dumps(result, indent=2)
+                + '\n{"level":30,"time":1793083983854,"name":"gitnexus","msg":"sync done"}\n')
+
+    def test_real_mixed_output_yields_cross_link_count(self):
+        assert kb_group._parse_links(self._real_shape()) == 35
+
+    def test_trailing_pino_line_is_not_taken_as_result(self):
+        """尾部 pino 行也是合法 JSON：missingRepos 要取到 sync 结果里那份。"""
+        assert kb_group._missing_repos(self._real_shape()) == []
+        shaped = self._real_shape().replace('"missingRepos": [],', '"missingRepos": ["repo-a"],')
+        assert kb_group._missing_repos(shaped) == ["repo-a"]
+
+    def test_contract_count_is_not_reported_as_links(self):
+        """认不出 crossLinks 时宁可报 0，也不把契约数当链接数报出去。"""
+        only_contracts = json.dumps({"contracts": [{"id": str(i)} for i in range(660)]})
+        assert kb_group._parse_links(only_contracts) == 0
+
+    def test_braces_inside_string_values_do_not_break_scan(self):
+        """字符串值里的 { } 不得参与括号配平，否则块边界会切错。"""
+        payload = json.dumps({"crossLinks": [{"note": "a { weird } msg"}] * 3}, indent=2)
+        blob = "banner\n" + payload + '\n{"level":30,"msg":"tail"}\n'
+        assert kb_group._parse_links(blob) == 3
+
+    def test_plain_json_still_parses(self):
+        assert kb_group._parse_links('{"crossLinks": 7}') == 7
+        assert kb_group._parse_links("banner\nnot json") == 0
+
+
 class TestGroupStateMissing:
     def test_reports_missing_members_from_group_meta(self, tmp_path, monkeypatch):
         monkeypatch.setattr(kb_group, "_run",
