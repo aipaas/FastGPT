@@ -54,19 +54,23 @@ class TestHelpers:
 
 
 class TestProbesRoutes:
-    def test_status_shape(self, client, db):
+    def test_status_requires_login(self, client):
+        """模型 key 与资产清单全部从这一条口子里出来，匿名可读即回归。"""
+        assert client.get("/api/probes/status").status_code == 401
+
+    def test_status_shape(self, client, db, root_headers):
         make_model(db, model_type="LLM", model_name="m1")
         make_hci(db)
         make_bare_metal(db)
         make_fastgpt_env(db)
-        body = client.get("/api/probes/status").json()
+        body = client.get("/api/probes/status", headers=root_headers).json()
         assert set(body.keys()) == {"models", "hci", "bare_metals", "fastgpt_envs"}
         assert body["models"][0]["model_name"] == "m1"
         assert body["models"][0]["probe_status"] == ""
         assert body["hci"][0]["probe_status"] == ""
 
-    def test_trigger_unknown_kind_400(self, client):
-        r = client.post("/api/probes/trigger", params={"kind": "nope"})
+    def test_trigger_unknown_kind_400(self, client, root_headers):
+        r = client.post("/api/probes/trigger", params={"kind": "nope"}, headers=root_headers)
         assert r.status_code in (400, 422, 500)
 
     def test_capabilities_endpoint(self, client, db):

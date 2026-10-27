@@ -278,7 +278,8 @@ export const useTableStore = defineStore('table', () => {
       if (currentPage.value > tp) currentPage.value = tp
     } catch (e: any) {
       // 失败时保留上次数据（不清空列表），仅提示一次；60s 轮询会自动重试
-      if (seq === fetchSeq && tab === activeTab.value && !fetchFailNotified) {
+      // 401 不弹：未登录首屏与 token 过期都会走到这里，登录态由登录框 / auth:expired 统一处理
+      if (e?.response?.status !== 401 && seq === fetchSeq && tab === activeTab.value && !fetchFailNotified) {
         fetchFailNotified = true
         notifyError(errorMessage(e, '列表刷新失败，当前显示上次数据'))
       }

@@ -148,6 +148,14 @@ sudo systemctl enable --now ai-builder-env
 
 访问 `http://<host>:21555`。
 
+> **前端只有一套：21555。** 后端 `app/main.py` 把 `frontend/dist` 挂到 `/`（静态文件，不吃掉 `/api/*`），
+> 同一个端口既是 API 也是 UI。**改前端生效 = 重跑 `cd frontend && npm run build`（不必重启后端）**。
+>
+> 不要让 vite dev 常驻。它是开发态工具，一旦与 dist 共存，21555（构建产物）和 5199（源码）会各自
+> 显示一个版本——源码改动一旦超过 dist 的构建时间，访问者看到新旧哪个全凭端口。需要 HMR 时临时起
+> （5173 被无关容器占着，本项目的 vite dev 固定在 5199）：`bash scripts/_start_frontend.sh`，**用完立刻停**：
+> `pkill -f 'vite --host 0.0.0.0 --port 5199'`。它是 `nohup` 起的，ppid=1，没人会帮你收，实测飘了 4 天。
+
 > 部署机不能公网出网时代码图谱会**静默降级**（流水线仍报 success）。新机器、或升级过 gitnexus 之后，
 > 跑一次 `scripts/install_lbug_extensions.sh`，详见「代码图谱离线能力预置」。
 
@@ -236,6 +244,15 @@ analyze 前先停该仓 MCP 网关（`start_new_session=True` 起的，按进程
 
 ## API 概览
 
+> **鉴权口径：只有 `GET /api/health`、`POST /api/auth/login`、`POST /api/auth/logout` 允许匿名，
+> `GET /api/auth/status` 带 token 就认人、不带就答 `loggedIn:false`；其余 `/api/*` 一律要带
+> `Authorization: Bearer <JWT>`。** 此前 `GET /api/<table>`、`/api/*/options` 与 `GET /api/probes/status`
+> 是匿名的，而这三处恰好集中吐出裸金属/FastGPT 环境的 SSH 口令与模型 API key（`probes/status`
+> 一次调用就给全量清单）。现在鉴权挂在 router 级依赖而不是逐个 endpoint，并由
+> `backend/tests/test_auth_surface.py` 遍历路由树守住 —— 新增端点忘挂鉴权即测试红。
+> 界面侧配套：`api/client.ts` 的请求拦截器统一带 token，因此登录成功会补拉一次列表与 options
+> （`LoginModal.vue`），未登录进页面会主动弹登录框而不是给一片空表。
+
 | 模块 | 路径 | 说明 |
 |------|------|------|
 | 认证 | `POST /api/auth/login` | 登录，返回 JWT |
@@ -264,6 +281,7 @@ analyze 前先停该仓 MCP 网关（`start_new_session=True` 起的，按进程
 
 | 角色 | 权限 |
 |------|------|
+| 未登录 | 只能访问健康检查与登录/登出；列表、详情、探测、一键对接一律 401 |
 | root | 全部权限，可编辑 creator/maintainer 字段 |
 | admin | 可编辑所有记录 |
 | user | 仅编辑自己创建或维护的记录 |

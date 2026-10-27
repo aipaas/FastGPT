@@ -24,7 +24,11 @@ from ..probe_service import (
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+# 本 router 全部端点要登录：`/probes/status` 会把模型 `key` 与整套资产清单（环境 IP / HCI
+# 地址 / 探测详情）一次吐完，trigger 与 capabilities 又会对目标环境发起真实请求（探测 = 出网
+# 动作）。历史上它们全裸是为了“没登录也能先看状态”，代价是木桶最短板就在这里。
+# 前端探测调用均走带 Bearer 的 axios client，收在 router 级不影响界面。
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 def _serialize_model(r) -> dict:

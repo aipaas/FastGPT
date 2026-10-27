@@ -5,7 +5,11 @@ from ..auth import get_current_user
 from .. import mock_manager as mm
 from .. import models as m, schemas as s
 
-router = APIRouter()
+# 鉴权收在 router 级，不逐个 endpoint 挂 Depends：本 router 的 list / options 路由由
+# TABLE_CONFIG 循环生成（见下方 add_api_route），逐个挂漏一个就是静默裸奔——这些表带
+# ssh_password / login_info / 模型 key，匿名可读等于凭证能被直接爬走。
+# 写路径原有的函数级 get_current_user 保留不动（语义不变，FastAPI 对同一依赖只解析一次）。
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 # Table config: maps table name to ORM model, schema classes, fields, and auto-fill info
 TABLE_CONFIG = {

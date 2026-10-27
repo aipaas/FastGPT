@@ -10,7 +10,9 @@ from ..auth import get_current_user
 from ..database import get_db
 from .. import models as m
 
-router = APIRouter()
+# 整表要登录：/model-probe 是“平台代跑 curl”，匿名可调等于拿平台当内网跳板
+# （入参直接给 api 地址与 key）；其余端点原本已有函数级鉴权。
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 class ProbeRequest(BaseModel):

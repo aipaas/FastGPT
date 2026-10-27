@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { Loader2 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
+import { useTableStore } from '../stores/table'
 import { notifySuccess } from '../utils/notify'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,6 +22,7 @@ const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
 
 const auth = useAuthStore()
+const table = useTableStore()
 const loginForm = reactive({ username: '', password: '' })
 const submitting = ref(false)
 // 默认勾选：凭证写入浏览器缓存，30 天内免登录
@@ -45,6 +47,10 @@ async function handleLogin() {
       notifySuccess(`欢迎回来，${auth.name || auth.username}`)
       loginForm.username = ''
       loginForm.password = ''
+      // 列表读接口要登录，登录前那一次注定 401；拿到 token 后补拉一次，避免停在空表
+      // （不靠 60s 轮询自愈，也不走 switchTab —— 那会清掉用户当前筛选与页码）
+      table.fetchRows()
+      table.loadOptions()
     }
   } finally {
     submitting.value = false

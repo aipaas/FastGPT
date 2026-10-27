@@ -23,11 +23,14 @@ class TestProbeModel:
 
     def _probe(self, client, stdout, model_type="LLM"):
         from unittest.mock import patch
+        from app.auth import create_token
+        # /api/model-probe 现在要登录：它是“平台代跑 curl”，匿名可调等于拿平台当内网跳板
+        headers = {"Authorization": f"Bearer {create_token('21554', 'root', '杨锦浩')}"}
         with patch("app.routers.model_config._run_curl", return_value=(0, stdout)):
             return client.post("/api/model-probe", json={
                 "api": "http://10.0.0.1:30000/v1", "key": "sk-k",
                 "model_name": "m", "model_type": model_type,
-            })
+            }, headers=headers)
 
     def test_ok_json(self, client):
         assert self._probe(client, json.dumps({"choices": []})).json()["ok"] is True

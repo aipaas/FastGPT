@@ -19,19 +19,22 @@ import time
 from datetime import datetime
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models as m
 from .. import mock_manager as mm
 from .. import ldap_checklist as chk
+from ..auth import get_current_user
 from ..database import SessionLocal
 from .mock_ldap import _instance_facts, _fetch, _build_preview
 from .mock_dingtalk import _fetch as fetch_dingtalk
 from .mock_tools import get_host_ip
 from tools.fastgpt_deploy import ssh_connect, run_ssh_command
 
-router = APIRouter()
+# 整表要登录：apply-fastgpt-async 会真改目标 FastGPT 环境（下 SSH 写配置），
+# sync-log 不外露凭证但会泄环境拓扑；四个端点都是界面触发，无匿名调用方。
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 logger = logging.getLogger(__name__)
 

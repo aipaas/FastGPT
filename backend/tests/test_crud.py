@@ -2,14 +2,15 @@
 """资源 CRUD 测试：五类资源增删改查、options、三级权限边界、FK 清洗。"""
 import pytest
 
+from app.routers.crud import TABLE_CONFIG
 from tests.conftest import (
     make_bare_metal, make_model, make_hci, make_fastgpt_env, make_database,
 )
 
 
 class TestBareMetalCrud:
-    def test_list_empty(self, client):
-        assert client.get("/api/bare_metals").json() == []
+    def test_list_empty(self, client, root_headers):
+        assert client.get("/api/bare_metals", headers=root_headers).json() == []
 
     def test_create_and_list(self, client, admin_headers):
         r = client.post("/api/bare_metals", json={"ip_address": "10.0.0.9", "gpu_type": "H100"},
@@ -18,7 +19,7 @@ class TestBareMetalCrud:
         body = r.json()
         assert body["ip_address"] == "10.0.0.9"
         assert body["creator"] == "潘李超"  # 自动填充当前用户
-        assert client.get("/api/bare_metals").json()[0]["gpu_type"] == "H100"
+        assert client.get("/api/bare_metals", headers=admin_headers).json()[0]["gpu_type"] == "H100"
 
     def test_update(self, client, admin_headers, root_headers):
         r = client.post("/api/bare_metals", json={"ip_address": "10.0.0.10"}, headers=root_headers)
@@ -32,7 +33,7 @@ class TestBareMetalCrud:
         r = client.post("/api/bare_metals", json={"ip_address": "10.0.0.12"}, headers=admin_headers)
         rid = r.json()["id"]
         assert client.delete(f"/api/bare_metals/{rid}", headers=admin_headers).json()["success"] is True
-        assert client.get("/api/bare_metals").json() == []
+        assert client.get("/api/bare_metals", headers=admin_headers).json() == []
 
     def test_delete_nonexistent_returns_success(self, client, admin_headers):
         assert client.delete("/api/bare_metals/99999", headers=admin_headers).json()["success"] is True
@@ -40,9 +41,9 @@ class TestBareMetalCrud:
     def test_update_nonexistent_404(self, client, admin_headers):
         assert client.put("/api/bare_metals/99999", json={}, headers=admin_headers).status_code == 404
 
-    def test_options(self, client, db):
+    def test_options(self, client, db, root_headers):
         make_bare_metal(db, ip="10.9.9.9")
-        opts = client.get("/api/bare_metals/options").json()
+        opts = client.get("/api/bare_metals/options", headers=root_headers).json()
         assert {"id": opts[0]["id"], "ip_address": "10.9.9.9"} in opts
 
 
@@ -54,10 +55,10 @@ class TestModelCrud:
         assert r.status_code == 200
         assert r.json()["creator"] == "白军强"
 
-    def test_models_options_grouped_by_type(self, client, db):
+    def test_models_options_grouped_by_type(self, client, db, root_headers):
         make_model(db, model_type="LLM", model_name="a")
         make_model(db, model_type="embedding", model_name="b")
-        opts = client.get("/api/models/options").json()
+        opts = client.get("/api/models/options", headers=root_headers).json()
         assert set(opts.keys()) == {"LLM", "embedding"}
         assert opts["LLM"][0]["model_name"] == "a"
 
@@ -81,7 +82,7 @@ class TestHciAndFastgptEnvAndDatabase:
                         headers=admin_headers)
         assert r.status_code == 200
         assert r.json()["hci_id"] == hci.id
-        assert client.get("/api/fastgpt_envs/options").json()[0]["env_ip"] == "10.2.2.9"
+        assert client.get("/api/fastgpt_envs/options", headers=admin_headers).json()[0]["env_ip"] == "10.2.2.9"
 
     def test_database_crud(self, client, root_headers):
         r = client.post("/api/databases",
@@ -139,3 +140,32 @@ class TestFkCleaning:
         r = client.post("/api/models",
                         json={"model_type": "LLM", "bare_metal_id": ""}, headers=user_headers)
         assert r.status_code == 422
+
+
+class TestReadRequiresAuth:
+    """读路径鉴权契约：由 router 级依赖兜住全部生成路由，新增表自动继承。
+
+    不逐个 endpoint 写断言 —— 正是那种写法当年漏掉了 list。这里遍历 TABLE_CONFIG
+    与 options 硬编码清单：任意一条变成匿名可读即视为回归。
+    """
+
+    OPTIONS_PATHS = [
+        "/api/bare_metals/options",
+        "/api/hci/options",
+        "/api/fastgpt_envs/options",
+        "/api/models/options",
+        "/api/fastgpt_auto_update_configs/options",
+    ]
+
+    @pytest.mark.parametrize("table", sorted(TABLE_CONFIG))
+    def test_list_anonymous_401(self, client, table):
+        assert client.get(f"/api/{table}").status_code == 401
+
+    @pytest.mark.parametrize("path", OPTIONS_PATHS)
+    def test_options_anonymous_401(self, client, path):
+        assert client.get(path).status_code == 401
+
+    @pytest.mark.parametrize("table", sorted(TABLE_CONFIG))
+    def test_list_ok_with_token(self, client, root_headers, table):
+        """登录后可读：确认“加鉴权”没顺手把正常读取封掉。"""
+        assert client.get(f"/api/{table}", headers=root_headers).status_code == 200

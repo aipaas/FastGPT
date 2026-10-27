@@ -81,8 +81,14 @@ class TestChangePassword:
 
 class TestJwtMechanics:
     def test_protected_endpoint_401_without_token(self, client):
-        assert client.get("/api/bare_metals").status_code == 200  # list 不要求登录
+        # 读路径也纳入鉴权（原断言“list 不要求登录”已作废）：crud 表含 ssh_password / 模型 key
+        assert client.get("/api/bare_metals").status_code == 401
+        assert client.get("/api/fastgpt_envs/options").status_code == 401
         assert client.post("/api/bare_metals", json={}).status_code == 401
+
+    def test_list_readable_with_token(self, client, root_headers):
+        """登进后即正常读（前端 axios 拦截器统一带 Bearer）。"""
+        assert client.get("/api/bare_metals", headers=root_headers).status_code == 200
 
     def test_tampered_token_rejected(self, client):
         r = client.post("/api/bare_metals", json={},

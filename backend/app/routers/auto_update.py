@@ -14,7 +14,11 @@ from ..auth import get_current_user
 from ..database import get_db
 from .. import models as m
 
-router = APIRouter()
+# 整表要登录：写端点（toggle / run-now）本来就逐个挂了 get_current_user，只有两个读
+# 端点例外——/jobs 会把环境 IP 与 cron 吐出去，test-query 拿调用方给的 branch 去 Bello
+# 查真实构建记录。挂在 router 级，以后新增端点不会再漏。
+router = APIRouter(dependencies=[Depends(get_current_user)])
+
 logger = logging.getLogger(__name__)
 
 
