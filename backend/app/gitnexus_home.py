@@ -31,9 +31,12 @@ def _norm(path: str) -> str:
     return os.path.normcase(os.path.normpath(path or ""))
 
 
-def read_registry() -> list[dict]:
-    """平台注册表条目（含 dict 之外的脏行则过滤）；文件缺失/坏 JSON 返回空。"""
-    f = gitnexus_home_dir() / "registry.json"
+def read_registry_at(home: str | Path) -> list[dict]:
+    """指定 HOME 的注册表条目（serve 快照有自己的一本注册表，故按目录参数化）。
+
+    含 dict 之外的脏行则过滤；文件缺失/坏 JSON 返回空。
+    """
+    f = Path(home) / "registry.json"
     try:
         data = json.loads(f.read_text(encoding="utf-8"))
     except Exception:
@@ -41,6 +44,24 @@ def read_registry() -> list[dict]:
     if not isinstance(data, list):
         return []
     return [e for e in data if isinstance(e, dict)]
+
+
+def write_registry_at(home: str | Path, entries: list[dict]) -> None:
+    """整本覆写指定 HOME 的注册表（临时文件 + replace，不对外抛异常即写入失败可见）。
+
+    HOME 不存在则建：serve 侧首次发布快照时目录还是空的。
+    """
+    d = Path(home)
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / "registry.json"
+    tmp = f.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def read_registry() -> list[dict]:
+    """平台注册表条目（含 dict 之外的脏行则过滤）；文件缺失/坏 JSON 返回空。"""
+    return read_registry_at(gitnexus_home_dir())
 
 
 def registered_name(checkout: str | Path) -> str:

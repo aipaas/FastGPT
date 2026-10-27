@@ -30,6 +30,7 @@ from .. import models as m
 from .. import kb_catalog
 from .. import kb_group
 from .. import kb_mcp_manager
+from .. import kb_serve
 from .. import gitnexus_home
 from ..auth import get_current_user
 from ..database import get_db
@@ -144,6 +145,11 @@ def _repo_payload(cfg: m.KBRepoConfig) -> dict:
         "gitlab_project_id": cfg.gitlab_project_id, "artifact_repo_url": cfg.artifact_repo_url,
         "mcp_enabled": bool(cfg.mcp_enabled), "mcp_port": cfg.mcp_port or 0,
         "mcp_status": cfg.mcp_status or "stopped",
+        # 服务快照（网关实际读的那一份）：只读 DB 列，不探盘，保持列表接口廉价
+        "snapshot_status": cfg.snapshot_status or "",
+        "snapshot_at": cfg.snapshot_at or "",
+        "snapshot_commit": cfg.snapshot_commit or "",
+        "snapshot_bytes": cfg.snapshot_bytes or 0,
         "last_status": cfg.last_status, "last_synced_commit": cfg.last_synced_commit,
         "last_indexed_commit": cfg.last_indexed_commit, "last_run_time": cfg.last_run_time,
         "creator": cfg.creator, "created_at": cfg.created_at, "remark": cfg.remark,
@@ -412,6 +418,11 @@ def delete_kb_repo(
         purge = kb_pipeline.purge_managed_checkout(cfg)
     except Exception:
         purge = "error"
+    # 服务快照同理：槽留在盘上就是没人认领的死数据，且 serve 侧注册表会挂一条指向空气的条目
+    try:
+        serve_dropped = kb_serve.drop_snapshots_for_checkout(kb_serve.build_checkout_dir(cfg))
+    except Exception:
+        serve_dropped = False
     # 剪全局注册表里因这次删除而悬空的条目：gitnexus 无 unregister 命令，不剪则
     # group sync 永远试图跟一个已消失的仓建跨库链接
     try:
@@ -433,7 +444,8 @@ def delete_kb_repo(
         except Exception:
             group_cleaned = "error"
     return {"success": True, "checkout_purge": purge, "registry_pruned": pruned,
-            "logs_removed": logs_removed, "group_dir": group_cleaned}
+            "logs_removed": logs_removed, "group_dir": group_cleaned,
+            "serve_snapshot_dropped": serve_dropped}
 
 
 @router.post("/kb/repos/{config_id}/toggle")
@@ -497,11 +509,24 @@ def _mcp_host(request: Request) -> str:
 
 
 def _mcp_connection(db: Session, cfg: m.KBRepoConfig, request: Request) -> dict:
-    """统一回吐接入信息，并携带该仓所属命名跨库组的成员数供 JSON 组级条目。"""
+    """统一回吐接入信息，并携带该仓所属命名跨库组的成员数供 JSON 组级条目。
+
+    附带服务来源：网关读的是快照还是构建槽，决定“索引期间会不会断”，对使用者是可感知的
+    语义差异，不能藏在后端里。
+    """
     group_name = (cfg.group_name or "").strip()
     members = len(_group_member_configs(db, group_name)) if group_name else 0
-    return kb_mcp_manager.connection_info(
+    info = kb_mcp_manager.connection_info(
         cfg, settings.kb_mcp_public_base, _mcp_host(request), group_name, members)
+    state = kb_mcp_manager.serve_state(cfg)
+    info["serves_snapshot"] = state["serves_snapshot"]
+    info["serve_enabled"] = state["serve_enabled"]
+    info["snapshot_commit"] = (cfg.snapshot_commit or "") if state["serves_snapshot"] else ""
+    info["serve_note"] = (
+        "网关读服务快照，仓库重建索引期间查询不中断" if state["serves_snapshot"]
+        else "尚无服务快照，网关读构建槽：该仓索引重建期间会暂停网关（首轮索引跑完后自动发布快照）"
+        if state["serve_enabled"] else "服务快照已关闭，网关与 analyze 共用构建槽")
+    return info
 
 
 @router.get("/kb/repos/{config_id}/mcp")
@@ -726,6 +751,10 @@ def kb_status(db: Session = Depends(get_db), user: dict = Depends(get_current_us
             "index_nodes": 0, "index_embeddings": 0, "index_incomplete": False,
             "group_missing": [],
             "mcp_status": cfg.mcp_status or "stopped", "mcp_port": cfg.mcp_port or 0,
+            # 服务快照实况：前端据此在索引进行中区分“不中断”与“会暂停”
+            "snapshot_status": cfg.snapshot_status or "",
+            "snapshot_commit": cfg.snapshot_commit or "",
+            "snapshot_at": cfg.snapshot_at or "",
         }
         # 活动 run 的 id + 阶段 + 索引模式：前端据此把“同步中”细化成
         # 克隆/子模块/嵌入探活/全量或增量索引等具体进展，并在删除时发起取消

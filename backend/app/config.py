@@ -59,6 +59,15 @@ class Settings(BaseSettings):
     kb_mcp_port_start: int = 4800                   # 专用端口段起点（避开 mock 端口区间）
     kb_mcp_public_base: str = ""                    # 回吐给客户端的主机名/IP；空→运行时自动探测本机对外网卡 IP
 
+    # ---- MCP 服务快照槽（读写分离：analyze 写构建槽，网关只读快照槽）----
+    # gitnexus 的只读打开链路会主动动写者文件（≤4KiB orphan WAL 改名隔离 / missing-shadow
+    # 重开 / shadow replay 走可写打开），而 analyze.lock 只互斥写-写，所以“构建时把网关
+    # 开着”不能靠同一本 lbug 实现。false=退回旧行为：网关直读构建槽，analyze 前暂停、成功后恢复。
+    kb_serve_enabled: bool = True
+    kb_serve_dir: str = ""              # 空=kb_data_dir/serve（快照槽根，每仓一个子目录）
+    kb_serve_gitnexus_home: str = ""    # 空=kb_data_dir/gitnexus-home-serve（快照侧独立注册表 + groups）
+    kb_serve_keep_prev: bool = True     # 保留上一份快照（<name>.prev）供回滚，下次发布时替掉
+
     # ---- 缺陷单 MCP（仓内 mcp/create-td，全局单实例，回吐 URL + 服务级令牌）----
     # 与 kb_mcp 的区别：不需每仓一个，整个平台共用一个服务；调用方自带 IPD token 作为身份，
     # 服务级令牌只拦“谁能连这个端口”，不承担身份。故无需按用户签发。

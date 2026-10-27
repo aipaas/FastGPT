@@ -374,6 +374,11 @@ class KBRepoConfig(Base):
     mcp_port = Column(Integer, default=0)           # 分配的专用端口（0=未分配）
     mcp_token = Column(Text, default="")            # Bearer 鉴权 token（首次启动生成并持久化）
     mcp_status = Column(Text, default="stopped")    # running|stopped|error（实况探测回写）
+    # ---- MCP 服务快照（读写分离：analyze 只写构建槽，网关读这份不被写的拷贝）----
+    snapshot_status = Column(Text, default="")      # ''=从未发布|ready|failed（最近一次发布结果）
+    snapshot_at = Column(Text, default="")          # 最近一次发布成功时间
+    snapshot_commit = Column(Text, default="")      # 快照内 meta.json.lastCommit（=网关实际服务的版本）
+    snapshot_bytes = Column(Integer, default=0)     # 快照实际占用字节（不含 analyze 解析缓存）
 
 
 class KBRunRecord(Base):
@@ -383,7 +388,7 @@ class KBRunRecord(Base):
     repo_id = Column(Integer, ForeignKey("kb_repo_configs.id", ondelete="CASCADE"), nullable=False)
     trigger = Column(Text, default="manual")                  # cron|manual|retry|manual_full
     status = Column(Text, default="pending")                  # pending|running|success|partial|failed
-    phase = Column(Text, default="queued")                    # git_sync|staleness|analyze|publish|cleanup|done
+    phase = Column(Text, default="queued")                    # git_sync|staleness|analyze|publish|cleanup|snapshot|done
     mode = Column(Text, default="auto")                       # auto|incremental|full|noop|repair_fts（实际执行值）
     before_commit = Column(Text, default="")                  # 本次开始前的 indexed commit
     after_commit = Column(Text, default="")                   # 同步后仓库 HEAD

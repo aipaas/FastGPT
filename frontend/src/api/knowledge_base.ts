@@ -32,6 +32,11 @@ export interface KbRepo {
   mcp_enabled: boolean
   mcp_port: number
   mcp_status: string
+  /** 服务快照（网关实际读的那一份）：空=仍未发布 */
+  snapshot_status: string
+  snapshot_at: string
+  snapshot_commit: string
+  snapshot_bytes: number
   last_status: string
   last_synced_commit: string
   last_indexed_commit: string
@@ -81,6 +86,9 @@ export interface KbStatusRow {
   group_missing: string[]
   mcp_status: string
   mcp_port: number
+  snapshot_status: string
+  snapshot_commit: string
+  snapshot_at: string
 }
 
 export interface KbMcpConnection {
@@ -95,6 +103,11 @@ export interface KbMcpConnection {
   sse_endpoint: string
   headers: Record<string, string>
   json_config: string
+  /** 网关读的是服务快照还是构建槽：决定仓库重建索引期间查询会不会中断 */
+  serves_snapshot: boolean
+  serve_enabled: boolean
+  snapshot_commit: string
+  serve_note: string
 }
 
 export interface EmbeddingModelOption {

@@ -8,8 +8,14 @@
 - Bearer token 首启生成、持久化在 KBRepoConfig.mcp_token，供回吐给远程客户端；
 - 不做脆弱的 cmdline 孤儿扫描：pidfile 命中即收养；pidfile 不在但端口被外部进程占用则换端口重启。
 
-本模块不 import kb_pipeline（kb_pipeline 反向依赖本模块做 analyze 前后停/起，import
-方向必须单向），checkout 目录解析规则与 kb_pipeline._checkout_dir 保持一致。
+服务目录按“快照优先”解析（见 kb_serve）：有可用快照时网关 cwd 落在 serve 槽、GITNEXUS_HOME
+落在 serve HOME，于是 analyze 重写构建槽时网关完全不受影响、索引期间也不需要停；无快照时（首轮
+索引前或快照从未成功）回落构建槽 + 构建 HOME，此时索引窗口仍沿用“analyze 前暂停网关”的老保护。
+pidfile 同时记目录与 HOME，两者任一变了就不可收养、由 start_mcp 按端口回收旧进程再按新配对重拉，
+所以“首次快照发布”与“快照被删后回落”都会自动把网关搬到正确的一侧。
+
+本模块不 import kb_pipeline（kb_pipeline 反向依赖本模块做快照后的网关重拉），import
+方向必须单向；checkout 目录解析规则与 kb_pipeline._checkout_dir 保持一致。
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ import time
 from pathlib import Path
 
 from .config import settings
+from . import kb_serve
 from .gitnexus_home import gitnexus_home_dir, gitnexus_home_env
 from .mock_manager import _tcp_open, _pid_alive
 
@@ -54,10 +61,41 @@ def _runtime_dir() -> Path:
 
 
 def _checkout_dir(cfg) -> Path:
-    """与 kb_pipeline._checkout_dir 同规则：显式目录优先，否则数据目录下 checkouts/<name>。"""
+    """构建槽目录（与 kb_pipeline._checkout_dir 同规则：显式目录优先，否则 checkouts/<name>）。"""
     if (cfg.checkout_dir or "").strip():
         return Path(cfg.checkout_dir).expanduser().resolve()
     return _data_dir() / "checkouts" / cfg.name
+
+
+def _serving_dir(cfg) -> Path:
+    """网关该在哪个目录服务：快照优先，无快照回落构建槽（规则全在 kb_serve）。"""
+    if settings.kb_serve_enabled:
+        slot = kb_serve.slot_dir(cfg)
+        if kb_serve.slot_ready(slot):
+            return slot
+    return _checkout_dir(cfg)
+
+
+def _serving_env(cfg) -> dict[str, str]:
+    """与 _serving_dir 成对的 GITNEXUS_HOME。
+
+    构建侧分支必须调用本模块属性 `gitnexus_home_env()`（而非 kb_serve 里那份），否则测试
+    monkeypatch mgr.gitnexus_home_env 打不中，网关 env 的真实来源就没人验了。
+    """
+    if settings.kb_serve_enabled and kb_serve.slot_ready(kb_serve.slot_dir(cfg)):
+        return kb_serve.serve_home_env()
+    return gitnexus_home_env()
+
+
+def _serving_home(cfg) -> str:
+    """与 _serving_dir 成对的 GITNEXUS_HOME（pidfile 落位与校验同一口径）。
+
+    构建侧走本模块的 `gitnexus_home_dir()`（不是 _serving_env 里那份 env），保持既有
+    可编程点；两者在生产里同源，只是测试可以各自替换。
+    """
+    if settings.kb_serve_enabled and kb_serve.slot_ready(kb_serve.slot_dir(cfg)):
+        return str(kb_serve.serve_home_dir())
+    return str(gitnexus_home_dir())
 
 
 def _pidfile(cfg) -> Path:
@@ -72,8 +110,8 @@ def _write_pidfile(cfg, pid: int, port: int) -> None:
     _runtime_dir().mkdir(parents=True, exist_ok=True)
     payload = {
         "pid": pid, "repo": cfg.name, "port": int(port),
-        "checkout": str(_checkout_dir(cfg)),
-        "gitnexusHome": str(gitnexus_home_dir()),
+        "checkout": str(_serving_dir(cfg)),
+        "gitnexusHome": _serving_home(cfg),
         "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
     tmp = _pidfile(cfg).with_suffix(".tmp")
@@ -100,15 +138,16 @@ def _read_pidfile(cfg) -> tuple[int | None, int | None]:
     except Exception:
         _remove_pidfile(cfg)
         return None, None
-    # id 复用防护：pidfile 记的检出目录与当前配置不一致 → 脏文件
+    # id 复用防护：pidfile 记的检出目录与当前服务目录不一致 → 脏文件
     recorded = str(data.get("checkout") or "")
-    if recorded and recorded != str(_checkout_dir(cfg)):
+    if recorded and recorded != str(_serving_dir(cfg)):
         _remove_pidfile(cfg)
         return None, None
     # GITNEXUS_HOME 隔离升级前的旧网关（无/异 home 字段）服务的是另一本注册表 → 不可收养；
-    # 清 pidfile 后由 start_mcp 按端口回收旧进程、按新 env 重拉
+    # 同理，快照发布后服务目录与 HOME 都换了，旧的构建槽网关必须被回收重拉 —— 清 pidfile 后由
+    # start_mcp 按端口回收旧进程、按新 env 重拉
     recorded_home = str(data.get("gitnexusHome") or "")
-    if recorded_home != str(gitnexus_home_dir()):
+    if recorded_home != _serving_home(cfg):
         _remove_pidfile(cfg)
         return None, None
     if _pid_alive(pid):
@@ -150,6 +189,22 @@ def _alloc_port(cfg) -> int:
             return candidate
         candidate += 1
     raise KbMcpError("MCP 端口段已耗尽，请调整 KB_MCP_PORT_START", 503)
+
+
+def _read_pidfile_raw(cfg) -> tuple[int | None, int | None]:
+    """不校验服务配对地读 pidfile：不管配对对不对，都得先把那个进程杀掉。
+
+    换槽（构建槽↔快照槽）后旧进程记录的 checkout / GITNEXUS_HOME 已与新配对不一致，
+    走 _read_pidfile 会先当脏文件把 pidfile 删掉，于是那个仍占着端口的进程就永远杀不掉了。
+    """
+    pf = _pidfile(cfg)
+    if not pf.exists():
+        return None, None
+    try:
+        data = json.loads(pf.read_text(encoding="utf-8"))
+        return int(data["pid"]), int(data.get("port") or 0) or None
+    except Exception:
+        return None, None
 
 
 # ---------------------------------------------------------------- 进程树终止
@@ -238,9 +293,9 @@ def status_mcp(cfg) -> str:
 def start_mcp(db, cfg) -> dict[str, object]:
     """拉起（或收养）该仓的 MCP HTTP 网关。幂等：已在跑则直接返回。
 
-    要求该仓已有索引（检出内含 .gitnexus/meta.json），否则无从服务。
+    要求服务目录（快照优先）内含 .gitnexus/meta.json，否则无从服务。
     """
-    checkout = _checkout_dir(cfg)
+    checkout = _serving_dir(cfg)
     if not (checkout / ".gitnexus" / "meta.json").exists():
         raise KbMcpError("该仓库尚未建立索引，无法接入 MCP（请先创建/运行同步任务）", 409)
 
@@ -249,6 +304,7 @@ def start_mcp(db, cfg) -> dict[str, object]:
         _persist(db, cfg, enabled=1, status="running")
         return connection_info(cfg)
 
+    env = _serving_env(cfg)
     port = _alloc_port(cfg)
     # 旧版（非隔离 GITNEXUS_HOME）网关仍占着端口 → 先回收再按新 env 拉起
     if _tcp_open(settings.kb_mcp_host, port):
@@ -265,7 +321,7 @@ def start_mcp(db, cfg) -> dict[str, object]:
     try:
         proc = subprocess.Popen(
             cmd, cwd=str(checkout), stdout=log_fh, stderr=log_fh,
-            start_new_session=True, env={**os.environ, **gitnexus_home_env()},
+            start_new_session=True, env={**os.environ, **env},
         )
     except Exception as exc:
         log_fh.close()
@@ -295,13 +351,32 @@ def start_mcp(db, cfg) -> dict[str, object]:
     _write_pidfile(cfg, proc.pid, port)
     log_fh.close()
     _persist(db, cfg, enabled=1, status="running")
-    logger.info("[kb-mcp] 启动网关 repo=%s port=%s pid=%s", cfg.name, port, proc.pid)
+    logger.info("[kb-mcp] 启动网关 repo=%s port=%s pid=%s slot=%s%s", cfg.name, port,
+                proc.pid, checkout.name,
+                "（快照）" if kb_serve.slot_ready(checkout) else "（构建槽）")
     return connection_info(cfg)
 
 
 def stop_mcp(db, cfg) -> dict[str, object]:
     """停止该仓网关：按进程树杀启动器+node 子进程，删 pidfile，置 mcp_enabled=0。"""
-    pid, port = _read_pidfile(cfg)
+    _kill_gateway(cfg)
+    _persist(db, cfg, enabled=0, status="stopped")
+    return {"success": True, "status": "stopped"}
+
+
+def restart_mcp(db, cfg) -> dict[str, object]:
+    """换槽切换：杀掉在跑的网关后按当前服务目录重拉，**不动常驻期望**。
+
+    不复用 stop_mcp——它把 mcp_enabled 写成 0，而“快照换新了要重指”不是“用户关掉了”：
+    一旦重拉失败，reconcile 就再也不会管这仓，网关从此静默下线。
+    """
+    _kill_gateway(cfg)
+    return start_mcp(db, cfg)
+
+
+def _kill_gateway(cfg) -> None:
+    """终止网关进程 + 清 pidfile + 端口兜底回收；不回写 mcp_enabled，由调用方决定。"""
+    pid, port = _read_pidfile_raw(cfg)
     if pid is not None:
         try:
             _terminate_tree(pid)
@@ -312,11 +387,25 @@ def stop_mcp(db, cfg) -> dict[str, object]:
     _remove_pidfile(cfg)
     # 兜底：启动器已死但 node 孤儿仍占端口（历史泄漏/崩溃）→ 按端口回收，避免下次 start 漂移
     _reclaim_port(int(port or cfg.mcp_port or 0))
-    _persist(db, cfg, enabled=0, status="stopped")
-    return {"success": True, "status": "stopped"}
 
 
 # ---------------------------------------------------------------- 连接信息回吐
+
+
+def serve_state(cfg) -> dict[str, object]:
+    """网关现在服务的是哪一份（快照槽 / 构建槽），供 UI 与接入提示回吐。
+
+    不进 connection_info：那个函数被多处拿 fake cfg 直接调，保持窄接口；这里单独算。
+    """
+    slot = _serving_dir(cfg)
+    serving_snapshot = kb_serve.slot_ready(slot) and slot != _checkout_dir(cfg)
+    return {
+        "serve_enabled": bool(settings.kb_serve_enabled),
+        "serves_snapshot": serving_snapshot,
+        "serving_dir": str(slot),
+        "build_dir": str(_checkout_dir(cfg)),
+    }
+
 
 def detect_local_ip() -> str:
     """运行时探测本机对外网卡 IP（云主机场景）。
@@ -429,7 +518,7 @@ def reconcile_kb_mcp_servers(db) -> dict[str, int]:
     if not settings.kb_mcp_enabled:
         return summary
     for cfg in db.query(m.KBRepoConfig).filter(m.KBRepoConfig.mcp_enabled == 1).all():
-        checkout = _checkout_dir(cfg)
+        checkout = _serving_dir(cfg)
         if not (checkout / ".gitnexus" / "meta.json").exists():
             cfg.mcp_status = "stopped"
             summary["skipped"] += 1

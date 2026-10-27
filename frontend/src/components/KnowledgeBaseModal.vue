@@ -92,6 +92,7 @@ const PHASE_LABELS: Record<string, string> = {
   analyze: '正在索引',
   publish: '上传索引产物',
   cleanup: '清理本地缓存',
+  snapshot: '发布服务快照',
 }
 
 /** 是否在跑的唯一判据。
@@ -223,6 +224,10 @@ function groupIncomplete(g: { members: KbStatusRow[] }) { return g.members.some(
 // 同一个仓在同一个跨库组里建了两个任务（常见于两个分支）时，gitnexus 只认一个登记名：
 // sync 不会报错，但把另一个成员记成 missingRepos，跨库链接静默为 0 → 必须显式报出来。
 const GROUP_MISSING_HINT = '跨库组里有成员按登记名解析不到（常见于同一个仓在同一个组里建了两个任务）：跨库链接会静默为 0，看起来却像已完成。请只保留一个任务，或按分支分到不同组。'
+// 服务快照 = 网关读的那一份不被 analyze 写的副本。有快照时重建索引期间 MCP 不中断；
+// 没快照（首轮、或发布失败）时仍沿用“analyze 前暂停网关”，对调用方是两种语义，必须区分开。
+const SNAPSHOT_HINT = 'MCP 网关读这份服务快照：仓库重建索引期间查询不中断，新快照发布完才会切到新版。'
+const SNAPSHOT_FAILED_HINT = '本轮服务快照发布失败（索引结果本身不受影响）：网关仍服务上一版快照；若上一版也没有，重建索引期间会暂停 MCP 网关。具体原因见该次运行的日志。'
 function missingNamesOf(members: KbStatusRow[]) {
   return [...new Set(members.flatMap((m) => m.group_missing || []))].join('、')
 }
@@ -636,6 +641,8 @@ onUnmounted(stopPolling)
                   <div v-else class="text-xs text-amber-600" :title="UNCOMMITTED_HINT">向量未提交</div>
                   <div v-if="m.index_incomplete" class="text-xs text-destructive" :title="INCOMPLETE_HINT">索引不完整</div>
                   <div v-if="m.group_missing?.length" class="text-xs text-destructive" :title="GROUP_MISSING_HINT">跨库成员未解析</div>
+                  <div v-if="m.snapshot_status === 'failed'" class="text-xs text-destructive" :title="SNAPSHOT_FAILED_HINT">快照未更新</div>
+                  <div v-else-if="m.snapshot_commit" class="text-xs text-muted-foreground" :title="SNAPSHOT_HINT">快照 {{ m.snapshot_commit.slice(0, 9) }}</div>
                 </TableCell>
                 <TableCell class="text-center text-xs">{{ syncTime(m) ? formatDate(syncTime(m)) : '-' }}</TableCell>
                 <TableCell class="text-center">
@@ -664,6 +671,8 @@ onUnmounted(stopPolling)
                   <div v-else class="text-xs text-amber-600" :title="UNCOMMITTED_HINT">向量未提交</div>
                   <div v-if="row.repo.index_incomplete" class="text-xs text-destructive" :title="INCOMPLETE_HINT">索引不完整</div>
                   <div v-if="row.repo.group_missing?.length" class="text-xs text-destructive" :title="GROUP_MISSING_HINT">跨库成员未解析</div>
+                  <div v-if="row.repo.snapshot_status === 'failed'" class="text-xs text-destructive" :title="SNAPSHOT_FAILED_HINT">快照未更新</div>
+                  <div v-else-if="row.repo.snapshot_commit" class="text-xs text-muted-foreground" :title="SNAPSHOT_HINT">快照 {{ row.repo.snapshot_commit.slice(0, 9) }}</div>
                 </TableCell>
                 <TableCell class="text-center text-xs">{{ syncTime(row.repo) ? formatDate(syncTime(row.repo)) : '-' }}</TableCell>
                 <TableCell class="text-center">
@@ -811,6 +820,14 @@ onUnmounted(stopPolling)
         <DialogHeader><DialogTitle>MCP 接入 · {{ mcpTarget?.name }}</DialogTitle><DialogDescription>为该仓拉起 GitNexus MCP HTTP 网关，返回远程可达地址与 Bearer，供任意机器上的客户端接入。</DialogDescription></DialogHeader>
         <div class="grid gap-4 py-2">
           <div class="flex items-center gap-2 text-sm"><span class="text-muted-foreground">网关状态：</span><Badge :variant="mcpInfo?.status === 'running' ? 'secondary' : 'outline'">{{ mcpInfo?.status === 'running' ? '运行中' : '已停止' }}</Badge></div>
+          <!-- 服务来源不是实现细节：它决定“这仓重建索引时我的调用会不会断”，得在地址旁边说清楚 -->
+          <div v-if="mcpInfo" class="flex items-start gap-2 text-sm">
+            <span class="text-muted-foreground shrink-0">数据来源：</span>
+            <Badge :variant="mcpInfo.serves_snapshot ? 'secondary' : 'outline'">
+              {{ mcpInfo.serves_snapshot ? `服务快照 ${(mcpInfo.snapshot_commit || '').slice(0, 9)}` : '构建槽' }}
+            </Badge>
+            <span class="text-xs leading-6 text-muted-foreground">{{ mcpInfo.serve_note }}</span>
+          </div>
           <template v-if="mcpInfo?.status === 'running'">
             <div class="grid gap-1.5"><Label>Streamable HTTP 端点</Label><div class="flex gap-2"><Input readonly :model-value="mcpInfo.messages_endpoint" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.messages_endpoint, '端点')">复制</Button></div></div>
             <div class="grid gap-1.5"><Label>Authorization 头</Label><div class="flex gap-2"><Input readonly :model-value="mcpInfo.headers?.Authorization || ''" /><Button variant="outline" size="sm" @click="copyText(mcpInfo!.headers?.Authorization || '', '鉴权头')">复制</Button></div></div>

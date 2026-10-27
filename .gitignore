@@ -54,3 +54,6 @@ data/
 
 # transfer archives (rsync/scp staging)
 /_sync*.tgz
+
+# 会话内部署对账快照（远端源码副本 + DB 备份包，不入库）
+/tmp/

@@ -2,8 +2,9 @@
 
 phase 状态机（record.phase，细到可直接展示给用户）：
 cloning → cloned → fetching → fetched → submodule_check → staleness
-→ embedding_check → analyze → publish → cleanup → done
-（外部只读检出不走 clone/fetch，直接停留 fetching 后进 staleness）
+→ embedding_check → analyze → publish → cleanup → snapshot → done
+（外部只读检出不走 clone/fetch，直接停留 fetching 后进 staleness；snapshot 仅在
+开启服务快照时出现，它失败只记 WARN，不改本轮索引终态）
 每次执行落一条 KBRunRecord + 一个 JSONL 全量日志；由后台线程（run-now/重试）或
 APScheduler 执行器线程（cron）驱动，同一仓库通过文件锁互斥。
 
@@ -33,6 +34,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app import models as m
 from app import kb_mcp_manager
+from app import kb_serve
 from app.gitnexus_home import gitnexus_home_env
 from tools import kb_locks
 from tools import kb_gitlab_publisher as publisher
@@ -843,8 +845,47 @@ def make_phase_recorder(record, db, log):
     return set_phase
 
 
+def _phase_snapshot(db, cfg, log, lock_path, set_phase, *, noop: bool) -> None:
+    """把构建槽发布成 MCP 服务快照，并把网关指过去（best-effort，不动本轮索引终态）。
+
+    发布失败只记 WARN：旧快照仍在位 → 网关继续服务上一版。真正的取舍是“一次拷贝失败
+    不该把一小时索引成果判成 failed”，而不是默默吞错——snapshot_status=failed 会被
+    /kb/repos 可见，没快照时索引窗口仍会回到“先暂停网关”的老保护。
+
+    noop 且已有快照 → 索引未变，快照已是那份索引的副本，无需重拷；但首轮刚补完
+    历史索引而尚无快照时（noop=True 但无快照）仍要发布一次。
+    """
+    if not settings.kb_serve_enabled:
+        return
+    if noop and kb_serve.has_snapshot(cfg):
+        return
+    set_phase("snapshot")
+    beat = (lambda: kb_locks.heartbeat(lock_path)) if lock_path else None
+    try:
+        summary = kb_serve.publish_snapshot(cfg, log=log, on_heartbeat=beat)
+    except Exception as exc:
+        cfg.snapshot_status = "failed"
+        db.commit()
+        log.log("WARN", f"服务快照发布失败（索引结果不受影响，网关继续服务上一版）：{exc}")
+        return
+    cfg.snapshot_status = "ready"
+    cfg.snapshot_at = _now()
+    cfg.snapshot_commit = str(summary.get("commit") or "")
+    cfg.snapshot_bytes = int(summary.get("bytes") or 0)
+    db.commit()
+    if not int(cfg.mcp_enabled or 0):
+        log.log("INFO", "该仓未开启 MCP 常驻，网关待下次接入时按快照槽拉起")
+        return
+    # 连接池会复用已打开的库句柄：不重拉，新版快照可能长期没人读（POSIX 下旧 fd 仍指旧 inode）
+    try:
+        kb_mcp_manager.restart_mcp(db, cfg)
+        log.log("INFO", "MCP 网关已指向新快照（重拉一次，秒级不可用）")
+    except Exception as exc:
+        log.log("WARN", f"网关指向新快照失败：{exc}")
+
+
 def create_run(db, repo_id: int, trigger: str, mode: str) -> int:
-    """登记一次待执行 run（同仓 running 互斥由 DB 层先行拒绝）。"""
+    """登记一次待执行 run（同仓 running 互斥由 DB 层先行拦下）。"""
     running = db.query(m.KBRunRecord).filter(
         m.KBRunRecord.repo_id == repo_id,
         m.KBRunRecord.status.in_(["pending", "running"]),
@@ -916,6 +957,15 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
             disk_free = shutil.disk_usage(checkout).free
             if disk_free < 2 * 1024 ** 3:
                 raise PipelineError("disk", f"磁盘余量不足 2GB: {disk_free / 1024 ** 3:.1f}GB")
+            # 快照峰值预留：staging + 新快照同时在盘≈2× 快照体积。不在这早失败，
+            # 就会在 analyze 跑完一小时后才卡在发布快照那步，整轮索引白做。
+            if settings.kb_serve_enabled:
+                reserve = kb_serve.snapshot_reserve(checkout)
+                if disk_free < reserve:
+                    raise PipelineError(
+                        "disk",
+                        f"磁盘余量不足以容纳服务快照（需预留 {reserve / 1024 ** 3:.1f}GB，"
+                        f"仅剩 {disk_free / 1024 ** 3:.1f}GB）")
 
             # 2. staleness
             set_phase("staleness")
@@ -931,13 +981,19 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                 cfg.last_synced_commit = head
                 cfg.last_indexed_commit = str(meta_before.get("lastCommit") or head)
             else:
-                # analyze 重写 .gitnexus（LadybugDB）与常驻 MCP 网关争用同一 DB：
-                # 若该仓网关在跑，先停、成功后按原常驻期望重新拉起（避免读写冲突）
+                # analyze 重写构建槽的 .gitnexus（LadybugDB）。gitnexus 的只读打开链路会
+                # rename/quarantine 写者的 WAL、甚至在 shadow replay 失败时以可写模式开库，
+                # 而 analyze.lock 只互斥写-写 —— 所以只有“网关正在读另一份（服务快照）”才能
+                # 在索引期间保持在线；没快照时仍撞同一本库，沿用 analyze 前暂停的老保护。
                 mcp_wanted = bool(cfg.mcp_enabled) and kb_mcp_manager.status_mcp(cfg) == "running"
-                if mcp_wanted:
+                if mcp_wanted and kb_serve.is_serving_snapshot(cfg):
+                    log.log("INFO", f"网关正服务快照 commit={cfg.snapshot_commit[:9] or '未知'}，"
+                                    "analyze 写构建槽不冲突，索引期间保持在线")
+                    mcp_wanted = False
+                elif mcp_wanted:
                     try:
                         kb_mcp_manager.stop_mcp(db, cfg)
-                        log.log("INFO", "已暂停该仓 MCP 网关（analyze 独占重建索引）")
+                        log.log("INFO", "已暂停该仓 MCP 网关（尚无服务快照，analyze 需独占重建索引）")
                     except Exception as exc:
                         log.log("WARN", f"暂停 MCP 网关失败：{exc}")
 
@@ -975,7 +1031,8 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                 record.status = "partial" if partial else "success"
                 record.phase = "done"
 
-                # 索引重建完成 → 恢复先前暂停的 MCP 网关
+                # 索引重建完成 → 恢复先前暂停的 MCP 网关（无快照走老路径；有快照时上面没停过，
+                # 这里不会重复拉起，指向新快照的重拉统一放到下面的 snapshot 阶段）
                 if mcp_wanted:
                     try:
                         kb_mcp_manager.start_mcp(db, cfg)
@@ -999,6 +1056,15 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                         log.log("INFO", f"跨库组「{cfg.group_name}」：索引未变，仅补注册成员")
                 except Exception as exc:
                     log.log("WARN", f"跨库组同步失败（不影响本仓索引）：{exc}")
+
+            # 6. snapshot：构建槽 → 服务快照。放在跨库组同步之后 —— serve 侧注册表与 groups
+            #    要从构建侧 derive，早于 group sync 就会漏掉本轮刚重建的 bridge。
+            #    内部 best-effort，快照失败不改索引终态；回写 phase 为 done 以免停在 snapshot。
+            try:
+                _phase_snapshot(db, cfg, log, lock_path, set_phase, noop=noop)
+            except Exception as exc:  # 连状态回写都失败时，也不该把一小时索引判成 failed
+                log.log("WARN", f"服务快照阶段异常（索引结果不受影响）：{exc}")
+            record.phase = "done"
         finally:
             if lock_path:
                 kb_locks.release(lock_path)
