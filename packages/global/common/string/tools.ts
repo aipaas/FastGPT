@@ -59,76 +59,91 @@ export const valToStr = (val: any) => {
   return String(val);
 };
 
-// replace {{variable}} to value
+const VARIABLE_PLACEHOLDER_PATTERN = /\{\{([^}]+)\}\}/g;
+const MAX_REPLACEMENT_DEPTH = 10;
+
+/**
+ * 判断变量表是否包含指定 key；兼容 Proxy 通过 `has` trap 暴露的虚拟变量。
+ */
+const hasVariableKey = (obj: Record<string, any>, key: string) => {
+  if (Object.prototype.hasOwnProperty.call(obj, key)) {
+    return Object.prototype.propertyIsEnumerable.call(obj, key);
+  }
+
+  if (!(key in obj)) return false;
+
+  let proto = Object.getPrototypeOf(obj);
+  while (proto) {
+    if (Object.prototype.hasOwnProperty.call(proto, key)) {
+      return Object.prototype.propertyIsEnumerable.call(proto, key);
+    }
+    proto = Object.getPrototypeOf(proto);
+  }
+
+  return true;
+};
+
+/**
+ * 将文本中的 `{{variable}}` 占位符替换为变量值。
+ *
+ * 模板驱动：只格式化模板实际引用的变量，避免大变量表（如会话历史、检索结果）在每次
+ * 工作流节点运行时被整体 stringify。无占位符直接返回；嵌套替换用 while + changed
+ * 替代递归，避免重复全文扫描。
+ *
+ * `depth` 仅保留历史签名兼容，不再参与逻辑。
+ */
 export function replaceVariable(
   text: any,
   obj: Record<string, string | number | undefined>,
-  depth = 0
+  _depth = 0
 ) {
   if (typeof text !== 'string') return text;
   if (checkStrOversize(text)) {
-    throw new Error('Text length exceeds 100,000,000 characters.');
-  }
-
-  const MAX_REPLACEMENT_DEPTH = 10;
-  const processedVariables = new Set<string>();
-
-  // Prevent infinite recursion
-  if (depth > MAX_REPLACEMENT_DEPTH) {
+    console.warn('Text length exceeds 100,000,000 characters.');
     return text;
   }
+  if (!text.includes('{{')) return text;
 
-  // Check for circular references in variable values
   const hasCircularReference = (value: any, targetKey: string): boolean => {
-    if (typeof value !== 'string') return false;
-
-    // Check if the value contains the target variable pattern (direct self-reference)
-    const selfRefPattern = new RegExp(
-      `\\{\\{${targetKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}\\}`,
-      'g'
-    );
-    return selfRefPattern.test(value);
+    return typeof value === 'string' && value.includes(`{{${targetKey}}}`);
   };
 
   let result = text;
-  let hasReplacements = false;
+  let currentDepth = 0;
 
-  // Build replacement map first to avoid modifying string during iteration
-  const replacements: { pattern: string; replacement: string }[] = [];
+  while (currentDepth <= MAX_REPLACEMENT_DEPTH && result.includes('{{')) {
+    let changed = false;
+    const replacementCache = new Map<string, string | undefined>();
 
-  for (const key in obj) {
-    // Skip if already processed to avoid immediate circular reference
-    if (processedVariables.has(key)) {
-      continue;
-    }
+    result = result.replace(VARIABLE_PLACEHOLDER_PATTERN, (match: string, key: string) => {
+      if (!hasVariableKey(obj, key)) return match;
 
-    const val = obj[key];
+      if (replacementCache.has(key)) {
+        const cachedReplacement = replacementCache.get(key);
+        return cachedReplacement === undefined ? match : cachedReplacement;
+      }
 
-    // Check for direct circular reference
-    if (hasCircularReference(String(val), key)) {
-      continue;
-    }
+      const val = obj[key];
+      if (hasCircularReference(val, key)) {
+        replacementCache.set(key, undefined);
+        return match;
+      }
 
-    const formatVal = valToStr(val);
-    const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-    replacements.push({
-      pattern: `{{${escapedKey}}}`,
-      replacement: formatVal
+      const replacement = valToStr(val);
+      replacementCache.set(key, replacement);
+      if (replacement !== match) {
+        changed = true;
+      }
+      return replacement;
     });
 
-    processedVariables.add(key);
-    hasReplacements = true;
-  }
+    if (checkStrOversize(result)) {
+      console.warn('Text length exceeds 100,000,000 characters.');
+      break;
+    }
+    if (!changed) break;
 
-  // Apply all replacements
-  replacements.forEach(({ pattern, replacement }) => {
-    result = result.replace(new RegExp(pattern, 'g'), () => replacement);
-  });
-
-  // If we made replacements and there might be nested variables, recursively process
-  if (hasReplacements && /\{\{[^}]+\}\}/.test(result)) {
-    result = replaceVariable(result, obj, depth + 1);
+    currentDepth++;
   }
 
   return result || '';
