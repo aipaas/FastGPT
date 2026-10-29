@@ -174,10 +174,12 @@ export class OssStorageAdapter implements IStorage {
     const { keys } = params;
 
     const result = await this.client.deleteMulti(keys, { quiet: true });
+    // deleteMulti 返回的 deleted 是 `{ Key }` 对象数组，需先转成 key 列表再取差集
+    const deletedKeys = (result.deleted ?? []).map((item) => item.Key);
 
     return {
       bucket: this.options.bucket,
-      keys: difference(keys, result.deleted ?? [])
+      keys: difference(keys, deletedKeys)
     };
   }
 
