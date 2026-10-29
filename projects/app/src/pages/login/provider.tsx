@@ -136,7 +136,7 @@ const provider = () => {
       await retryFn(async () => clearToken());
       router.prefetch('/dashboard/agent');
 
-      if (loginStore && loginStore.provider !== 'sso' && state !== loginStore.state) {
+      if (!loginStore || !state || state !== loginStore.state) {
         toast({
           status: 'warning',
           title: t('common:support.user.login.security_failed')

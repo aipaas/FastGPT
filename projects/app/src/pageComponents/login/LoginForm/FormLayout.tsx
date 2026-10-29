@@ -126,7 +126,8 @@ const FormLayout = ({ children, setPageType, pageType }: Props) => {
       if (item.provider === OAuthEnum.sso) {
         const redirectUrl = await POST<string>('/proApi/support/user/account/login/getAuthURL', {
           redirectUri,
-          isWecomWorkTerminal
+          isWecomWorkTerminal,
+          state: state.current
         });
         setLoginStore({
           provider: item.provider as OAuthEnum,
@@ -174,7 +175,7 @@ const FormLayout = ({ children, setPageType, pageType }: Props) => {
     const sso = oAuthList.find((item) => item.provider === OAuthEnum.sso);
     // sso auto login
     if (sso && (feConfigs?.sso?.autoLogin || isWecomWorkTerminal)) onClickOauth(sso);
-    if (feConfigs.oauth?.wecom && isWecomWorkTerminal) {
+    else if (feConfigs.oauth?.wecom && isWecomWorkTerminal) {
       onClickOauth({
         provider: OAuthEnum.wecom
       } as any);
