@@ -554,7 +554,14 @@ class HCIClient:
                 data = self._api_get(
                     f"/vapi/json/log/process?upid={task_id}&noerr=1"
                 )
-                progress = data.get("process", 0)
+                # process 可能是字符串（实测失败任务返回 {"process":"-1"}），
+                # 不转 int 的话 == -1 / == 100 都判不中：失败任务会空转到超时
+                # 而不是立刻报错（2026-10-30 实测：VMA 文件被删后的导入任务
+                # 卡在 "process":"-1" 空转 1800s）。
+                try:
+                    progress = int(data.get("process", 0))
+                except (TypeError, ValueError):
+                    progress = 0
                 status = data.get("status", "")
                 endtime = data.get("endtime", "")
                 message = (data.get("message") or "").strip()
@@ -647,7 +654,13 @@ class HCIClient:
             if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
                 if k != f"net{nic_index}":
                     data[k] = v
-        data[f"net{nic_index}"] = f"virtio,peer_device_type=evs,peer_device_id={evs_node_id},peer_vlan_group_id={vlan_group_id}"
+        # connect=on：NIC 一并连上，开机后 set_vm_ip 就不必再补发 /edit 修 connect
+        # （HCI 归一化时默认给 connect=off，见 set_vm_ip 的兜底逻辑）。2026-10-30 实测
+        # 关机态携带 connect=on 的 /edit 可正常落盘。
+        data[f"net{nic_index}"] = (
+            f"virtio,peer_device_type=evs,peer_device_id={evs_node_id},"
+            f"peer_vlan_group_id={vlan_group_id},connect=on"
+        )
 
         # 可选：本次一并挂载的数据盘（与配置同一次 /edit 提交）
         new_slots = []
