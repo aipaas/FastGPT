@@ -598,8 +598,8 @@ class HCIClient:
         for k, v in config.items():
             if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
                 data[k] = v
-        # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
-        self._apply_boot_and_hp(data, config)
+        # 统一维护 bootdisk/boot/high_performance_disks/dir 等保留字段，防止 HCI 清空
+        self._apply_preserved_fields(data, config)
         resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=120)
         if not resp.ok:
             print(f"  Warning: CPU/memory set failed: HTTP {resp.status_code}")
@@ -610,15 +610,21 @@ class HCIClient:
             self.wait_task(task_id, timeout=300)
         print("  CPU/Memory configured.")
 
-    def configure_vm(self, vm_id, network_id, cpu, memory_gb, ostype="l2664", nic_index=0, vm_name=None):
-        """Configure VM in a single Perl API call: ostype, NIC, CPU, memory, and optionally rename."""
+    def configure_vm(self, vm_id, network_id, cpu, memory_gb, ostype="l2664", nic_index=0,
+                     vm_name=None, disks=None, group_id=None, storage_id=None):
+        """一发 /edit 完成 VM 编辑：ostype/NIC/CPU/内存/改名，可选加盘与移入分组。
+
+        HCI 的 /edit 是整配置替换（缺失字段被清空，见 _apply_preserved_fields），
+        因此配置、加盘、分组目录必须在同一次 /edit 里提交。2026-10-30 实测：
+        /edit 带 dir 既可保留分组，也可改 dir 直接移入分组（等效 move_vms_to_group，
+        且没有异步移动任务的等待/竞态问题）。
+        """
         parts = network_id.split(":")
         if len(parts) < 2:
             raise RuntimeError(f"Invalid network_id format: {network_id}")
         evs_node_id = parts[0]
         vlan_group_id = parts[1]
 
-        import requests as _req
         config = self._api_get(f"/vapi/json/cluster/vm/{vm_id}/config")
         url = f"{self.base_url}/vapi/json/cluster/vm/{vm_id}/edit"
         headers = {"CSRFPreventionToken": self.csrf_token, "Cookie": self.cookie}
@@ -643,10 +649,25 @@ class HCIClient:
                     data[k] = v
         data[f"net{nic_index}"] = f"virtio,peer_device_type=evs,peer_device_id={evs_node_id},peer_vlan_group_id={vlan_group_id}"
 
-        # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
-        self._apply_boot_and_hp(data, config)
+        # 可选：本次一并挂载的数据盘（与配置同一次 /edit 提交）
+        new_slots = []
+        if disks:
+            storage = storage_id or config.get("cfgstorage")
+            if not storage:
+                raise RuntimeError("Cannot determine storage_id for disk creation")
+            new_slots = self._find_free_disk_slots(config, len(disks))
+            for slot, size_gb in zip(new_slots, disks):
+                print(f"    Queuing {slot}: {size_gb}GB")
+                data[slot] = f"{storage}:{size_gb}"
 
-        resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=120)
+        # 统一维护 bootdisk/boot/high_performance_disks/dir 等保留字段，防止 HCI 清空
+        self._apply_preserved_fields(data, config, extra_disk_slots=new_slots)
+
+        # 可选：移入分组（/edit 直接改 dir，覆盖上面保留的原分组值）
+        if group_id:
+            data["dir"] = self._resolve_group_dir(group_id)
+
+        resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=180)
         if not resp.ok:
             raise RuntimeError(f"VM configure failed: HTTP {resp.status_code}: {resp.text[:200]}")
         result = resp.json()
@@ -654,6 +675,15 @@ class HCIClient:
         if task_id:
             self.wait_task(task_id, timeout=300)
         print(f"  OS type={ostype}, NIC {nic_index}, CPU={cpu}, Memory={memory_gb}GB, Name={name} configured.")
+        if disks:
+            print(f"  Disks added: {disks} GB -> {new_slots}")
+        if group_id:
+            time.sleep(3)
+            actual = self.get_vm_group(vm_id)
+            if str(actual) == str(self._resolve_group_dir(group_id).rstrip("/").split("/")[-1]):
+                print(f"  VM {vm_id} moved into group {group_id} (verified).")
+            else:
+                print(f"  WARNING: group not applied, config.dir leaf={actual!r} (expect {group_id!r})")
 
 
     def set_vm_ostype(self, vm_id, ostype="l2664"):
@@ -678,8 +708,8 @@ class HCIClient:
         for k, v in config.items():
             if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
                 data[k] = v
-        # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
-        self._apply_boot_and_hp(data, config)
+        # 统一维护 bootdisk/boot/high_performance_disks/dir 等保留字段，防止 HCI 清空
+        self._apply_preserved_fields(data, config)
         resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=120)
         if not resp.ok:
             print(f"  Warning: OS type set failed: HTTP {resp.status_code}")
@@ -779,23 +809,9 @@ class HCIClient:
         # Find available data-disk slots.
         # VMA 导入的系统盘固定在 ide0（boot），ide2 为 cdrom。
         # 数据盘继续挂到 ide 通道（本 HCI 集群仅支持 IDE 总线），
-        # 但必须保证 bootdisk 指向系统盘——见下方 data["bootdisk"]。
-        used_slots = set()
-        for key in config.keys():
-            if key.startswith(("ide", "scsi", "virtio", "sata")):
-                used_slots.add(key)
+        # 但必须保证 bootdisk 指向系统盘——见下方 _apply_preserved_fields。
+        new_slots = self._find_free_disk_slots(config, len(disk_sizes_gb))
 
-        available_slots = []
-        for prefix in ["ide1", "ide3", "ide4", "ide5", "ide6", "ide7"]:
-            if prefix not in used_slots:
-                available_slots.append(prefix)
-
-        if len(available_slots) < len(disk_sizes_gb):
-            raise RuntimeError(
-                f"Not enough disk slots. Need {len(disk_sizes_gb)}, have {len(available_slots)}"
-            )
-
-        import requests as _req
         url = f"{self.base_url}/vapi/json/cluster/vm/{vm_id}/edit"
         headers = {
             "CSRFPreventionToken": self.csrf_token,
@@ -818,27 +834,16 @@ class HCIClient:
             if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
                 data[k] = v
 
-        # 显式锁定启动盘为系统盘。HCI 的 /edit 在提交完整配置时若缺失
-        # boot/bootdisk 会清空引导配置，导致新增的 IDE 数据盘（ide1 等）
-        # 被 HCI 标记为 high_performance_disks 并从第一个数据盘引导，
-        # 使初始化脚本找不到系统盘而失败。
-        bootdisk = self._detect_bootdisk(config)
-        if bootdisk:
-            data["bootdisk"] = bootdisk
-            data["boot"] = "c" if bootdisk.startswith(("scsi", "virtio")) else "cd"
-
         # Queue all new disks in a single PUT call
-        new_slots = []
-        for i, size_gb in enumerate(disk_sizes_gb):
-            slot = available_slots[i]
+        for slot, size_gb in zip(new_slots, disk_sizes_gb):
             print(f"    Queuing {slot}: {size_gb}GB")
             data[slot] = f"{storage_id}:{size_gb}"
-            new_slots.append(slot)
 
-        # 统一维护 high_performance_disks（高性能盘列表），必须包含系统盘 + 全部数据盘。
-        # 实测：HCI 的 /edit 若提交的 data 缺失该字段，会把它整体清空（置 None），
-        # 导致系统盘 ide0 丢失"高性能盘"标记，引导时被跳过而落到第一个数据盘(ide1=50G)。
-        self._apply_boot_and_hp(data, config, extra_disk_slots=new_slots)
+        # 统一维护 bootdisk/boot/high_performance_disks/dir 等保留字段：
+        # 显式锁定启动盘为系统盘——HCI 的 /edit 若缺失 boot/bootdisk 会清空引导配置，
+        # 导致新增的 IDE 数据盘（ide1 等）被 HCI 标记为 high_performance_disks 并从
+        # 第一个数据盘引导，使初始化脚本找不到系统盘而失败。
+        self._apply_preserved_fields(data, config, extra_disk_slots=new_slots)
 
         resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=180)
         if not resp.ok:
@@ -862,6 +867,22 @@ class HCIClient:
                 print(f"    WARNING: {slot} not found in config after add")
 
         return configured_slots
+
+    @staticmethod
+    def _find_free_disk_slots(config, count):
+        """找 count 个空闲数据盘槽位。
+
+        VMA 导入的系统盘固定在 ide0（boot），ide2 为 cdrom，
+        数据盘从 ide1/ide3~ide7 依次取（本 HCI 集群仅支持 IDE 总线）。
+        """
+        used_slots = {k for k in config if k.startswith(("ide", "scsi", "virtio", "sata"))}
+        available = [p for p in ["ide1", "ide3", "ide4", "ide5", "ide6", "ide7"]
+                     if p not in used_slots]
+        if len(available) < count:
+            raise RuntimeError(
+                f"Not enough disk slots. Need {count}, have {len(available)}"
+            )
+        return available[:count]
 
     @staticmethod
     def _detect_bootdisk(config):
@@ -895,15 +916,18 @@ class HCIClient:
                     return slot
         return None
 
-    def _apply_boot_and_hp(self, data, config, extra_disk_slots=None):
-        """统一维护 bootdisk / boot / high_performance_disks，供所有 /edit 方法调用。
+    def _apply_preserved_fields(self, data, config, extra_disk_slots=None):
+        """统一维护 /edit 必须显式携带的字段，防止 HCI 整配置替换时被清空。
 
-        实测 HCI 行为：
-        - /edit 提交的 data 若缺失 bootdisk/boot → 引导配置被清空。
-        - /edit 提交的 data 若缺失 high_performance_disks → 该字段被整体清空(置 None)，
+        实测 HCI 行为（/edit 提交的 data 缺失字段即被清空）：
+        - 缺失 bootdisk/boot → 引导配置被清空。
+        - 缺失 high_performance_disks → 该字段整体清空(置 None)，
           系统盘 ide0 丢失"高性能盘"标记，引导时被跳过而落到第一个数据盘(ide1=50G)。
+        - 缺失 dir（分组目录）→ 分组被清空。2026-10-30 实测：移入分组成功后
+          configure_vm 发一发 /edit，config.dir 立刻变 None；/edit 载荷带上 dir
+          则分组保留。加盘、set_vm_ip 的 NIC connect 修复同理。
 
-        因此每次 /edit 都必须显式携带这三个字段。本方法统一计算并写入 data。
+        因此每次 /edit 都必须显式携带这些字段。本方法统一计算并写入 data。
 
         Args:
             data: 即将提交给 /edit 的参数字典（就地修改）。
@@ -934,6 +958,11 @@ class HCIClient:
             return (prefix, idx)
 
         data["high_performance_disks"] = ",".join(sorted(slots, key=_sort_key))
+
+        # dir（分组目录）：有值才带上；空/None 表示本就不在分组，无需处理
+        dir_val = config.get("dir")
+        if dir_val and str(dir_val).lower() != "none":
+            data["dir"] = dir_val
 
     # ======================== IP Configuration ========================
 
@@ -990,8 +1019,8 @@ class HCIClient:
                 if k.startswith(("ide", "scsi", "virtio", "sata", "net")) and v and str(v) not in ("None", "none"):
                     if k != net_key:
                         data[k] = v
-            # 统一维护 bootdisk/boot/high_performance_disks，防止 HCI 清空引导配置
-            self._apply_boot_and_hp(data, config)
+            # 统一维护 bootdisk/boot/high_performance_disks/dir 等保留字段，防止 HCI 清空
+            self._apply_preserved_fields(data, config)
             resp = self.session.put(url, headers=headers, data=data, verify=False, timeout=120)
             if resp.ok and resp.json().get("success") and resp.json().get("data"):
                 self.wait_task(resp.json()["data"], timeout=120)
