@@ -96,7 +96,7 @@ def bello_deploy_fastgpt(
     try:
         # ── Step 1: 登录 HCI ────────────────────────────────────────────
         yield {"level": "INFO", "message": ""}
-        yield {"level": "INFO", "message": "[1/9] 登录 HCI..."}
+        yield {"level": "INFO", "message": "[1/8] 登录 HCI..."}
         try:
             client = _HCIClient(
                 hci_ip,
@@ -113,7 +113,7 @@ def bello_deploy_fastgpt(
             return
 
         # ── Step 2: 发现环境 ─────────────────────────────────────────────
-        yield {"level": "INFO", "message": "[2/9] 发现环境信息..."}
+        yield {"level": "INFO", "message": "[2/8] 发现环境信息..."}
         try:
             host_ids = client.get_online_host_ids()
             if not host_ids:
@@ -137,7 +137,7 @@ def bello_deploy_fastgpt(
             return
 
         # ── Step 3: 下载 & 上传 VMA ──────────────────────────────────────
-        yield {"level": "INFO", "message": "[3/9] 下载 VMA 并上传至 HCI..."}
+        yield {"level": "INFO", "message": "[3/8] 下载 VMA 并上传至 HCI..."}
         try:
             file_id = _local_download_and_upload(client, vma_url, storage_id, host_id, None)  # type: ignore[misc]
             yield {"level": "INFO", "message": f"  文件ID: {file_id}"}
@@ -147,7 +147,7 @@ def bello_deploy_fastgpt(
             return
 
         # ── Step 4: 导入 VM ──────────────────────────────────────────────
-        yield {"level": "INFO", "message": "[4/9] 导入虚拟机..."}
+        yield {"level": "INFO", "message": "[4/8] 导入虚拟机..."}
         vm_id = None
         try:
             vm_id, _ = client.import_vm(host_id, storage_id, file_id)
@@ -165,7 +165,7 @@ def bello_deploy_fastgpt(
         # 分多发 /edit 时，缺失 dir 的那发会把分组清空（移入次次失败的根因。
         # 2026-10-30 实测：移入成功后一发不带 dir 的 /edit，config.dir 即变 None；
         # /edit 带 dir 既可保留分组、也可直接改 dir 移入分组，故三件事合并为一发）。
-        yield {"level": "INFO", "message": "[5/9] 编辑虚拟机（CPU/内存/网卡/OS、加盘、移入分组）..."}
+        yield {"level": "INFO", "message": "[5/8] 编辑虚拟机（CPU/内存/网卡/OS、加盘、移入分组）..."}
 
         # 编辑/加盘/移入分组均要求 VM 关机态（导入后默认关机，此处兜底确保）
         try:
@@ -202,28 +202,37 @@ def bello_deploy_fastgpt(
             else:
                 yield {"level": "WARN", "message": f"  分组 '{group_name}' 移入未生效（config.dir 为空）"}
 
-        # ── Step 6: 启动 VM ──────────────────────────────────────────────
-        yield {"level": "INFO", "message": "[6/9] 启动虚拟机..."}
+        # ── Step 6: 配置 IP（关机态，开机前完成）──────────────────────────
+        # IP 下发走 vmnetworkadapters，实测关机态配置、开机即生效（guest 侧随开机
+        # 应用，2026-10-30 用 10.109.96.126 实测 ping/SSH 开机即通）。必须在开机前
+        # 完成：开机后不再对 VM 做任何写操作（不热编辑）。
+        yield {"level": "INFO", "message": f"[6/8] 配置 IP（关机态）{target_ip}/{netmask}..."}
+        ip_ok = False
+        for attempt in range(1, 4):
+            try:
+                client.set_vm_ip(vm_id, target_ip, netmask, gateway, nic_index=0)
+                ip_ok = True
+                yield {"level": "INFO", "message": f"  IP 已配置: {target_ip}/{netmask}"}
+                break
+            except Exception as e:
+                yield {"level": "INFO", "message": f"  IP 配置尝试 {attempt}/3: {e}"}
+                time.sleep(5)
+        if not ip_ok:
+            yield {"level": "ERROR", "message": "IP 配置失败（关机态），请检查网关/网段后重试"}
+            yield {"level": "END", "message": "部署失败", "code": 1}
+            return
+
+        # ── Step 7: 启动 VM + 等待 SSH 就绪 ──────────────────────────────
+        # 开机后只做观察，不再写 VM 配置（不热编辑）。
+        yield {"level": "INFO", "message": "[7/8] 启动虚拟机..."}
         try:
             client.start_vm_async(vm_id)
             yield {"level": "INFO", "message": "  启动指令已发送"}
         except Exception as e:
             yield {"level": "INFO", "message": f"  启动警告 (继续): {e}"}
 
-        # ── Step 8: 配置IP + 等待SSH就绪 ─────────────────────────────────
-        yield {"level": "INFO", "message": "[7/9] 配置IP、等待VM就绪..."}
-        ip_ok = False
         reachable = False
-
         for attempt in range(1, 21):
-            if not ip_ok:
-                try:
-                    client.set_vm_ip(vm_id, target_ip, netmask, gateway, nic_index=0)
-                    ip_ok = True
-                    yield {"level": "INFO", "message": f"  IP 已配置: {target_ip}/{netmask}"}
-                except Exception as e:
-                    yield {"level": "INFO", "message": f"  IP 配置尝试 {attempt}/20: {e}"}
-
             try:
                 import paramiko as _pm
                 _c = _pm.SSHClient()
@@ -241,11 +250,6 @@ def bello_deploy_fastgpt(
                 yield {"level": "INFO", "message": f"  等待VM启动... ({attempt}/20)"}
                 time.sleep(30)
 
-        if not ip_ok:
-            yield {"level": "ERROR", "message": "IP 配置失败，请手动配置后重试"}
-            yield {"level": "END", "message": "部署失败", "code": 1}
-            return
-
         if not reachable:
             yield {"level": "ERROR", "message": f"10分钟内无法SSH连通 {target_ip}:{VM_SSH_PORT}，部署中止"}
             yield {"level": "END", "message": "部署失败", "code": 1}
@@ -257,57 +261,8 @@ def bello_deploy_fastgpt(
             time.sleep(10)
         yield {"level": "INFO", "message": "  系统就绪等待完成"}
 
-        # ── Step 9: 拉取 MongoDB 镜像 ────────────────────────────────────
-        yield {"level": "INFO", "message": "[8/9] 拉取 MongoDB 镜像..."}
-        try:
-            import paramiko as _pm
-            _mongo_ssh = _pm.SSHClient()
-            _mongo_ssh.set_missing_host_key_policy(_pm.AutoAddPolicy())
-            _mongo_ssh.connect(target_ip, port=VM_SSH_PORT, username="root",
-                               password=VM_PASSWORD, timeout=30)
-
-            for _cmd in [
-                "nerdctl -n k8s.io pull mirrors.sangfor.com/mongo:4.4.30",
-                "nerdctl -n k8s.io tag mirrors.sangfor.com/mongo:4.4.30 mongo:4.4.30",
-            ]:
-                yield {"level": "INFO", "message": f"  $ {_cmd}"}
-                _, _out, _err = _mongo_ssh.exec_command(_cmd, timeout=300)
-                for _line in _out:
-                    yield {"level": "INFO", "message": f"  {_line.rstrip()}"}
-                _exit = _out.channel.recv_exit_status()
-                if _exit != 0:
-                    _err_msg = _err.read().decode().strip()
-                    _mongo_ssh.close()
-                    yield {"level": "ERROR", "message": f"  命令失败 (exit {_exit}): {_err_msg}"}
-                    yield {"level": "ERROR", "message": "MongoDB 镜像拉取/标记失败，无法继续部署，请检查镜像仓库连通性"}
-                    yield {"level": "END", "message": "部署失败", "code": 1}
-                    return
-
-            # 验证镜像是否替换成功
-            yield {"level": "INFO", "message": "  验证 mongo:4.4.30 镜像..."}
-            _, _chk_out, _ = _mongo_ssh.exec_command(
-                "nerdctl -n k8s.io images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep '^mongo:4.4.30$'",
-                timeout=30,
-            )
-            _chk_result = _chk_out.read().decode().strip()
-            _chk_out.channel.recv_exit_status()
-            if not _chk_result:
-                _mongo_ssh.close()
-                yield {"level": "ERROR", "message": "  镜像验证失败：mongo:4.4.30 未找到，tag 可能未生效"}
-                yield {"level": "END", "message": "部署失败", "code": 1}
-                return
-            yield {"level": "INFO", "message": f"  镜像验证通过: {_chk_result}"}
-
-            _mongo_ssh.close()
-            yield {"level": "INFO", "message": "  MongoDB 镜像准备完成"}
-        except Exception as e:
-            yield {"level": "ERROR", "message": f"  MongoDB 镜像拉取异常: {e}"}
-            yield {"level": "ERROR", "message": "MongoDB 镜像拉取失败，无法继续部署"}
-            yield {"level": "END", "message": "部署失败", "code": 1}
-            return
-
-        # ── Step 10: 初始化 ───────────────────────────────────────────────
-        yield {"level": "INFO", "message": "[9/9] 执行初始化..."}
+        # ── Step 8: 初始化 ───────────────────────────────────────────────
+        yield {"level": "INFO", "message": "[8/8] 执行初始化..."}
         try:
             import paramiko as _pm
             vm_ssh = _pm.SSHClient()
@@ -347,6 +302,30 @@ def bello_deploy_fastgpt(
                 except ValueError:
                     return False
 
+            # init 的权威结果文件：chart.sh 的 _set_deployment_status 在脚本收尾时
+            # 写入 {"systemInfo": {...}, "status": "success|failure"}。
+            _RESULT_FILE = "/boot/firmware/current/package/helms/deploy_charts.result"
+
+            def _result_mtime():
+                _, _o, _ = vm_ssh.exec_command(
+                    f"stat -c %Y {_RESULT_FILE} 2>/dev/null || echo 0", timeout=30
+                )
+                return _o.read().decode().strip()
+
+            def _deploy_result(prev_mtime):
+                """读 init 写入的部署结果：'success' / 'failure' / None。
+
+                用 mtime 与启动前基线比对区分「本次运行写入」与「包内陈旧值」，
+                避免脚本早期崩溃没写结果时误信 VMA 里的旧文件。
+                """
+                if _result_mtime() == prev_mtime:
+                    return None
+                _, _o, _ = vm_ssh.exec_command(f"cat {_RESULT_FILE} 2>/dev/null", timeout=30)
+                _txt = _o.read().decode()
+                if '"status"' not in _txt:
+                    return None
+                return "success" if "success" in _txt else "failure"
+
             def _image_import_running():
                 """检查 nerdctl import/load 后台进程是否仍在运行。
                 仅匹配 import/load 子命令，避免与 k8s 运行期持续调用的其他 nerdctl 进程混淆。
@@ -379,32 +358,51 @@ def bello_deploy_fastgpt(
             # ── 启动初始化脚本 ──────────────────────────────────────────
             yield {"level": "INFO", "message": "  等待 5s 后启动初始化脚本..."}
             time.sleep(5)
+            _result_mtime_before = _result_mtime()
             _launch_init()
             yield {"level": "INFO", "message": "  init_k8s_cluster.sh 已在后台启动（setsid 会话隔离）"}
-            yield {"level": "INFO", "message": "  以 kubelet active + kubectl Ready 为就绪标准，轮询中..."}
+            yield {"level": "INFO", "message": "  就绪标准：init 脚本退出 + deploy_charts.result=success + k8s Ready，轮询中..."}
             time.sleep(10)
 
-            # ── 轮询直到 k8s 真正就绪（最长 2 小时）─────────────────────
+            # ── 轮询直到 init 脚本退出且结果为成功（最长 2 小时）───────────
+            # 就绪判据必须以 init 自己的结果为准：k8s Ready 远早于 helm chart 装完
+            # （cert-manager 一装就是 15 分钟超时窗），只看 Ready 会在脚本仍在跑
+            # （甚至随后失败）时就误报成功。实测 2026-10-30：cert-manager 钩子竞态
+            # 失败 → deploy_charts.result=failure → init exit 1，而工具早已按 k8s
+            # Ready 报了「部署成功」。
             _init_elapsed = 0
             _retried = False
-            _k8s_ready = False
+            _init_ok = False
 
             while _init_elapsed < 7200:
                 time.sleep(30)
                 _init_elapsed += 30
                 _m, _s = divmod(_init_elapsed, 60)
 
-                # 优先检查 k8s 是否已就绪（真正的成功条件）
+                if _init_script_running():
+                    _ready, _status = _check_k8s_ready()
+                    yield {"level": "INFO", "message": f"  初始化进行中... ({_status}，已等待 {_m}m{_s:02d}s)"}
+                    continue
+
+                # 脚本已退出：以它写入的 deploy_charts.result 为准
+                _result = _deploy_result(_result_mtime_before)
                 _ready, _status = _check_k8s_ready()
-                if _ready:
-                    _k8s_ready = True
+                _failed = (_result == "failure") or (_result is None and _init_script_failed())
+
+                if not _failed and _ready:
+                    _init_ok = True
                     break
 
-                # 若脚本已退出且日志含 ERROR → 说明 init 失败，考虑重试
-                if not _init_script_running() and _init_script_failed() and not _retried:
+                if not _failed:
+                    # 结果尚未写入或 k8s 未 Ready：再观察一会
+                    yield {"level": "INFO", "message": f"  init 已退出，等待就绪... ({_status}，已等待 {_m}m{_s:02d}s)"}
+                    continue
+
+                # 失败 → 重试一次（钩子竞态类失败常可自愈），仍失败则如实报错
+                if not _retried:
                     yield {"level": "WARN", "message": (
-                        f"  init_k8s_cluster.sh 首次执行失败（已等待 {_m}m{_s:02d}s），"
-                        "等待后台镜像导入完成后重试..."
+                        f"  init_k8s_cluster.sh 首次执行失败（deploy_charts.result={_result}，"
+                        f"已等待 {_m}m{_s:02d}s），等待后台镜像导入完成后重试..."
                     )}
                     # 等待 nerdctl import 全部完成（最长 10 分钟）
                     for _w in range(1, 21):
@@ -416,20 +414,24 @@ def bello_deploy_fastgpt(
                         _init_elapsed += 30
 
                     yield {"level": "INFO", "message": "  重新执行 init_k8s_cluster.sh..."}
+                    _result_mtime_before = _result_mtime()  # 以重试为新基线
                     _launch_init()
                     _retried = True
                     time.sleep(10)
                     continue
 
-                yield {"level": "INFO", "message": f"  {_status}，初始化进行中... (已等待 {_m}m{_s:02d}s)"}
+                yield {"level": "ERROR", "message": (
+                    f"  init_k8s_cluster.sh 重试后仍失败（deploy_charts.result={_result}）"
+                )}
+                break
 
-            if not _k8s_ready:
+            if not _init_ok:
                 vm_ssh.close()
-                yield {"level": "ERROR", "message": "  2小时内 k8s 集群未就绪，初始化超时失败"}
+                yield {"level": "ERROR", "message": "  初始化失败/超时（详见 VM /sf/log/today/init_k8s_cluster.sh.log）"}
                 yield {"level": "END", "message": "部署失败", "code": 1}
                 return
 
-            yield {"level": "INFO", "message": "  k8s 集群就绪！"}
+            yield {"level": "INFO", "message": "  初始化成功（deploy_charts.result=success，k8s Ready）"}
 
             # ── 初始化完成后：执行 ssh-acl.sh enable-ssh ─────────────────
             yield {"level": "INFO", "message": "  执行 ssh-acl.sh enable-ssh..."}
