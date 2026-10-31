@@ -40,6 +40,7 @@ import ParseTestModal from './ParseTestModal.vue'
 import I18nScanModal from './I18nScanModal.vue'
 import KnowledgeBaseModal from './KnowledgeBaseModal.vue'
 import DefectMcpModal from './DefectMcpModal.vue'
+import KbMigrateModal from './KbMigrateModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -89,11 +90,12 @@ const showParseTest = computed(() => activeTool.value === 'parse-test')
 const showI18nScan = computed(() => activeTool.value === 'i18n-scan')
 const showKnowledgeBase = computed(() => activeTool.value === 'knowledge-base')
 const showDefectMcp = computed(() => activeTool.value === 'defect-mcp')
+const showKbMigrate = computed(() => activeTool.value === 'kb-migrate')
 
 // 表格类工具页：卡片与 FastGPT 环境页同高（填满视口、表体内部填充/滚动），其余工具页保持整页滚动
 const FILL_VIEW_TOOLS = new Set([
   'i18n-scan', 'knowledge-base', 'defect-mcp', 'mock-ldap', 'mock-dingtalk', 'scheduled-tasks',
-  'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites',
+  'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites', 'kb-migrate',
 ])
 const fillView = computed(() => FILL_VIEW_TOOLS.has(activeTool.value))
 
@@ -526,6 +528,7 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <I18nScanModal :show="showI18nScan" @update:show="activeTool = ''" />
               <KnowledgeBaseModal :show="showKnowledgeBase" @update:show="activeTool = ''" />
               <DefectMcpModal :show="showDefectMcp" @update:show="activeTool = ''" />
+              <KbMigrateModal :show="showKbMigrate" @update:show="activeTool = ''" />
             </div>
           </div>
         </template>

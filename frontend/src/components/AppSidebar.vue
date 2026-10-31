@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight } from 'lucide-vue-next'
-import { resourceTabs, toolItems, effectTestItems, MOCK_TOOL_PREFIX } from '../config/nav'
+import { resourceTabs, toolItems, effectTestItems, MOCK_TOOL_PREFIX, MIGRATE_TOOL_KEY } from '../config/nav'
 import type { TableName } from '../types'
 
 const props = defineProps<{ collapsed: boolean; activeTab: TableName; activeTool: string }>()
@@ -35,15 +35,18 @@ const resourceOptions = computed<NavOption[]>(() =>
     .map((t) => toOption(`tab:${t.key}`, t.label, t.icon)),
 )
 
-/** 工具分组：mock-* 归入「测试工具 mock」子菜单（LDAP/钉钉归入 SSO 组），其余平铺 */
+/** 工具分组：mock-* 归入「测试工具 mock」子菜单（LDAP/钉钉归入 SSO 组），其余平铺。
+ *  「版本内数据迁移」按需求固定排在「测试工具 mock」分组正下方，故单独收集后追加。 */
 const toolOptions = computed<NavOption[]>(() => {
   const entries: NavOption[] = []
   const mockChildren: NavOption[] = []
   const ssoChildren: NavOption[] = []
+  let migrateOption: NavOption | null = null
   toolItems.forEach((item) => {
     const option = toOption(`tool:${item.key}`, item.label, item.icon, item.disabled)
     if (SSO_TOOL_KEYS.includes(item.key)) ssoChildren.push(option)
     else if (item.key.startsWith(MOCK_TOOL_PREFIX)) mockChildren.push(option)
+    else if (item.key === MIGRATE_TOOL_KEY) migrateOption = option
     else entries.push(option)
   })
   if (ssoChildren.length) {
@@ -52,6 +55,7 @@ const toolOptions = computed<NavOption[]>(() => {
   if (mockChildren.length) {
     entries.push({ key: MOCK_GROUP_KEY, label: '测试工具 mock', icon: MOCK_ICON, children: mockChildren })
   }
+  if (migrateOption) entries.push(migrateOption)
   return entries
 })
 

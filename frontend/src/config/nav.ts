@@ -124,6 +124,12 @@ export const toolItems: NavItem[] = [
     desc: '缺陷单 MCP 接入：在自己的 AI 客户端里取证、出稿、建单',
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8a2 2 0 0 1 2 2v1h1.5A1.5 1.5 0 0 1 21 6.5v13A1.5 1.5 0 0 1 19.5 21h-15A1.5 1.5 0 0 1 3 19.5v-13A1.5 1.5 0 0 1 4.5 5H6V4a2 2 0 0 1 2-2z"/><path d="M9 3v3h6V3"/><path d="M8 12h8M8 16h5"/></svg>',
   },
+  {
+    key: 'kb-migrate',
+    label: '版本内数据迁移',
+    desc: '知识库三库整拷，跳过解析与索引',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6" cy="6" rx="3" ry="1.6"/><path d="M3 6v4c0 .9 1.3 1.6 3 1.6s3-.7 3-1.6V6"/><ellipse cx="18" cy="16" rx="3" ry="1.6"/><path d="M15 16v4c0 .9 1.3 1.6 3 1.6s3-.7 3-1.6v-4"/><path d="M8.5 9.5 15.5 14"/><path d="M15.5 9.5 8.5 14"/><path d="m15.5 9.5-2.2.6M15.5 9.5l-.4 2.2M8.5 14l2.2-.6M8.5 14l.4-2.2"/></svg>',
+  },
 ]
 
 /** 效果测试分组：与「工具」并列的一级菜单，子项为各测试能力 */
@@ -148,6 +154,9 @@ export function renderIcon(svg: string, size = 18) {
 
 /** key 以此前缀开头的工具项，归入左侧「测试工具 mock」子菜单 */
 export const MOCK_TOOL_PREFIX = 'mock-'
+
+/** 版本内数据迁移：单独定位在「测试工具 mock」分组正下方（AppSidebar 特判） */
+export const MIGRATE_TOOL_KEY = 'kb-migrate'
 
 /** 按 key 查找工具项（供内容区标题与权限判断使用） */
 export function findTool(key: string): NavItem | undefined {

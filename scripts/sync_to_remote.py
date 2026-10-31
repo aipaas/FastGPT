@@ -26,6 +26,16 @@ SYNC_ITEMS = [
     ("backend/tools", True),
     ("backend/requirements.txt", False),
     ("frontend/src", True),
+    # 构建契约的一部分：远端 npm install/run build 只认远端自己的清单与配置，
+    # 不同步会出现「依赖/别名漂移→缺包或 @/ 解析失败→构建失败」（实测踩坑）
+    ("frontend/package.json", False),
+    ("frontend/package-lock.json", False),
+    ("frontend/tsconfig.json", False),
+    ("frontend/tsconfig.app.json", False),
+    ("frontend/tsconfig.node.json", False),
+    ("frontend/vite.config.ts", False),
+    ("frontend/index.html", False),
+    ("frontend/components.json", False),
     ("changelogs", True),
     ("scripts", True),
     ("CHANGELOG.md", False),

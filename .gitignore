@@ -42,8 +42,9 @@ edge-temp/
 edge-temp2/
 edge-temp-ui/
 
-# 本地运行时数据目录（SQLite/ldap mock/临时探测脚本）
-data/
+# 本地运行时数据目录（SQLite/ldap mock/临时探测脚本）——必须根锚定：
+# 泛匹配的 data/ 会误吞 frontend/src/data 这类源码目录（parsePipelineMock.ts 曾因此从未入库、卡住 npm run build）
+/data/
 
 # 运行日志与错误输出
 *.log
