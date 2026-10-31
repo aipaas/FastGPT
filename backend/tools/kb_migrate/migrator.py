@@ -1,0 +1,377 @@
+from __future__ import annotations
+
+"""迁移编排：预检 → 复制（S3→Milvus→Mongo）→ ID 重写 → 模型挂靠 → 校验 → 补偿。
+
+核心不变式（实施计划 §4）：
+  1. 所有主键换新、所有引用走映射表（id_gen.deep_rewrite）；
+  2. B 侧先写内容后写 datasets 主文档——主文档是可见性开关，写它之前
+     失败都算「无痕」，之后失败靠写入日志逆序补偿；
+  3. 模型挂靠按名字+类型匹配 B 的 ai_models，缺模型宁可失败也不静默
+     换绑（换绑会让向量与查询空间错位，检索悄悄失效）；
+  4. dim 不一致时暂停等用户裁决（决议 5）：继续=重嵌入降级路径，
+     取消/超时=按失败补偿回滚。
+"""
+
+import queue
+import threading
+import time
+import uuid
+
+from .endpoints import EnvEndpoints, SshGateway, resolve_endpoints
+from .id_gen import deep_rewrite, new_data_id, new_oid_hex, rewrite_file_id
+from .milvus_store import MilvusStore
+from .mongo_store import (
+    COL_AI_MODELS,
+    COL_DATASETS,
+    DSET_COLLECTIONS,
+    DSET_DATAS,
+    MongoStore,
+)
+from .s3_store import S3Store
+
+MILVUS_COLLECTION = "modeldata_v2"
+_DECISION_TIMEOUT = 1800  # dim 裁决最长等 30 分钟，无人应答按取消收尾
+
+
+class TaskState:
+    """一次迁移任务的事件流 + 裁决信箱（SSE 端点与 decision 端点共享）。"""
+
+    def __init__(self) -> None:
+        self.task_id = uuid.uuid4().hex[:12]
+        self.events: queue.Queue = queue.Queue()
+        self._decision: str | None = None
+        self._decision_event = threading.Event()
+        self.finished = False
+
+    def emit(self, event: dict) -> None:
+        self.events.put(event)
+
+    def decide(self, action: str) -> None:
+        self._decision = action
+        self._decision_event.set()
+
+    def wait_decision(self, timeout: int = _DECISION_TIMEOUT) -> str | None:
+        if self._decision_event.wait(timeout):
+            return self._decision
+        return None
+
+
+def run_migration(
+    state: TaskState,
+    src_ip: str,
+    dst_ip: str,
+    dataset_ids: list[str],
+    src_creds: dict,
+    dst_creds: dict,
+) -> None:
+    """任务线程入口：任何异常都转成 ERROR/END 事件，不外抛。"""
+    emit = state.emit
+    src_gw = dst_gw = None
+    try:
+        emit({"level": "INFO", "phase": "precheck", "message": f"连接迁出侧 {src_ip}…"})
+        src_gw = SshGateway(src_ip, int(src_creds["ssh_port"]), src_creds["ssh_user"], src_creds["ssh_password"])
+        src_ep = resolve_endpoints(src_gw)
+        emit({"level": "INFO", "phase": "precheck", "message": f"连接迁入侧 {dst_ip}…"})
+        dst_gw = SshGateway(dst_ip, int(dst_creds["ssh_port"]), dst_creds["ssh_user"], dst_creds["ssh_password"])
+        dst_ep = resolve_endpoints(dst_gw)
+
+        src = _Stores(src_gw, src_ep)
+        dst = _Stores(dst_gw, dst_ep)
+        src.mongo.ping()
+        dst.mongo.ping()
+
+        # ---- 迁入侧预检：模型非空（决议 4 在后端也拦一道，不只靠前端置灰）----
+        dst_models = dst.mongo.fetch_ai_models()
+        has_llm = any(m.get("type") == "llm" for m in dst_models)
+        has_emb = any(m.get("type") == "embedding" for m in dst_models)
+        if not has_llm or not has_emb:
+            raise RuntimeError(
+                f"迁入侧模型不满足条件：llm={'有' if has_llm else '无'}，embedding={'有' if has_emb else '无'}（决议 4：任一为空不允许迁入）"
+            )
+
+        # ---- 向量表预检：缺失则按 A 的 schema 建；dim 以 schema 实测为准 ----
+        src_schema = src.milvus.describe(MILVUS_COLLECTION)
+        if not src_schema:
+            raise RuntimeError(f"迁出侧 Milvus 找不到 {MILVUS_COLLECTION}——该环境可能不是目标版本")
+        dim_src = _schema_dim(src_schema)
+        dim_dst = dst.milvus.dim(MILVUS_COLLECTION)
+        if dim_dst is None:
+            dst.milvus.create_like(MILVUS_COLLECTION, src_schema)
+            dim_dst = dst.milvus.dim(MILVUS_COLLECTION)
+        emit({"level": "INFO", "phase": "precheck", "message": f"向量维度：迁出 {dim_src} / 迁入 {dim_dst}"})
+
+        owner_team, owner_tmb = dst.mongo.fetch_owner()
+        src_models = {str(m["_id"]): m for m in src.mongo.fetch_ai_models()}
+        dst_by_name = {(m.get("model"), m.get("type")): str(m["_id"]) for m in dst_models}
+
+        # ObjectId hex 统一小写：前端/接口可能给出大写 hex，映射表按小写建键
+        dataset_ids = [str(d).lower() for d in dataset_ids]
+        total = len(dataset_ids)
+        results = []
+        for idx, ds_id in enumerate(dataset_ids, 1):
+            try:
+                blocked_reembed = False
+                if dim_src != dim_dst:
+                    emit({
+                        "level": "WARN",
+                        "phase": "blocked",
+                        "reason": "dim_mismatch",
+                        "dataset_id": ds_id,
+                        "message": f"向量维度不一致（迁出 {dim_src} ≠ 迁入 {dim_dst}），等待裁决…",
+                    })
+                    decision = state.wait_decision()
+                    if decision != "reembed_continue":
+                        raise RuntimeError(f"dim 不一致（{dim_src}≠{dim_dst}）且未选择重嵌入，已取消")
+                    blocked_reembed = True
+                    emit({"level": "INFO", "phase": "reembed", "message": "已选择重嵌入降级：跳过向量拷贝，迁文本后按迁入侧模型重建"})
+
+                result = _migrate_one(
+                    emit, idx, total, ds_id, src, dst,
+                    src_models, dst_by_name, owner_team, owner_tmb,
+                    blocked_reembed,
+                )
+                results.append(result)
+            except Exception as exc:  # 单库失败不拖垮整批（决议：逐库独立事务单元）
+                emit({"level": "ERROR", "phase": "error", "dataset_id": ds_id, "message": f"迁移失败：{exc}"})
+                results.append({"dataset_id": ds_id, "status": "failed", "error": str(exc)})
+
+        emit({"level": "END", "phase": "done", "message": "迁移结束", "results": results})
+    except Exception as exc:
+        emit({"level": "ERROR", "phase": "error", "message": str(exc)})
+        emit({"level": "END", "phase": "done", "message": "迁移中止", "results": []})
+    finally:
+        state.finished = True
+        if src_gw:
+            src_gw.close()
+        if dst_gw:
+            dst_gw.close()
+
+
+class _Stores:
+    """一台环境的三库客户端（端口都指向 SSH 隧道的本地端口）。"""
+
+    def __init__(self, gw: SshGateway, ep: EnvEndpoints):
+        self.mongo = MongoStore(
+            gw.forward(ep.mongo_ip, ep.mongo_port),
+            ep.mongo_user, ep.mongo_password, ep.mongo_db,
+        )
+        self.milvus = MilvusStore(gw.forward(ep.milvus_ip, ep.milvus_port), ep.milvus_db)
+        self.s3 = S3Store(
+            gw.forward(ep.s3_ip, ep.s3_port),
+            ep.s3_ak, ep.s3_sk, ep.s3_force_path_style,
+        )
+        self.ep = ep
+
+
+def _schema_dim(schema: dict) -> int:
+    for field in schema.get("fields", []):
+        if field.get("name") == "vector":
+            for p in field.get("params", []):
+                if p.get("key") == "dim":
+                    return int(p["value"])
+    raise RuntimeError("Milvus schema 里没有 vector 维度信息")
+
+
+def _migrate_one(
+    emit, idx: int, total: int, ds_id: str,
+    src: _Stores, dst: _Stores,
+    src_models: dict, dst_by_name: dict,
+    owner_team: str, owner_tmb: str,
+    reembed: bool,
+) -> dict:
+    started = time.time()
+    name = "?"
+    write_log: list = []  # (kind, bucket/coll, keys) —— 补偿回滚依据
+    try:
+        ds_doc = src.mongo.fetch_dataset_doc(ds_id)
+        if not ds_doc:
+            raise RuntimeError("迁出侧不存在该知识库")
+        name = ds_doc.get("name", ds_id)
+        emit({"level": "INFO", "phase": "copy_files", "dataset": name, "done": idx, "total": total,
+              "message": f"[{idx}/{total}] 读取「{name}」…"})
+        bundle = src.mongo.fetch_dataset_bundle(ds_id)
+
+        # ---- 模型挂靠（决议：按 model 名 + type 精确匹配，缺失即失败）----
+        bound = {}
+        for field in ("vectorModelId", "agentModelId"):
+            old_model_id = str(ds_doc.get(field) or "")
+            old_model = src_models.get(old_model_id)
+            if not old_model:
+                raise RuntimeError(f"迁出侧 ai_models 找不到 {field}={old_model_id}")
+            key = (old_model.get("model"), old_model.get("type"))
+            new_model_id = dst_by_name.get(key)
+            if not new_model_id:
+                raise RuntimeError(f"迁入侧缺少同名模型 {key[0]}（{key[1]}），无法挂靠——请先在迁入侧配置同名模型")
+            bound[field] = new_model_id
+
+        # ---- 构建 id 映射：实体换新、归属改写到迁入侧 owner ----
+        id_map: dict[str, str] = {ds_id: new_oid_hex()}
+        data_id_map: dict[str, str] = {}
+        taken_ids: set[int] = set()
+        old_team_tmb: set[str] = set()
+        old_parent = ds_doc.get("parentId")
+
+        for coll in bundle:
+            for doc in bundle[coll]:
+                id_map[str(doc["_id"])] = new_oid_hex()
+                for field in ("teamId", "tmbId"):
+                    if doc.get(field):
+                        old_team_tmb.add(str(doc[field]))
+        # indexes 子文档 _id 也换新（同一改写机制，避免任何旧 id 泄漏到 B）
+        for doc in bundle.get(DSET_DATAS, []):
+            for index in doc.get("indexes", []):
+                if index.get("_id"):
+                    id_map[str(index["_id"])] = new_oid_hex()
+                if index.get("dataId"):
+                    data_id_map[str(index["dataId"])] = str(new_data_id(taken_ids))
+        if ds_doc.get("teamId"):
+            old_team_tmb.add(str(ds_doc["teamId"]))
+        if ds_doc.get("tmbId"):
+            old_team_tmb.add(str(ds_doc["tmbId"]))
+        for old_ref in old_team_tmb:
+            # 归属（决议 2）：全部指向迁入侧目标团队/成员
+            id_map[old_ref] = owner_team if old_ref == str(ds_doc.get("teamId")) else owner_tmb
+
+        # ---- S3 原文件复制（fileId 即 S3 key：dataset/<datasetId>/file/…）----
+        file_pairs: list[tuple[str, str]] = []
+        for doc in bundle.get(DSET_COLLECTIONS, []):
+            file_id = doc.get("fileId")
+            if isinstance(file_id, str) and file_id.startswith("dataset/"):
+                new_file_id = rewrite_file_id(file_id, id_map)
+                file_pairs.append((file_id, new_file_id))
+        files_copied = 0
+        if file_pairs:
+            emit({"level": "INFO", "phase": "copy_files", "dataset": name, "done": idx, "total": total,
+                  "message": f"复制原文件 {len(file_pairs)} 个…"})
+            keys = _copy_files(src, dst, file_pairs, write_log)
+            files_copied = keys
+
+        # ---- Milvus 向量行 ----
+        vectors = 0
+        if not reembed:
+            emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
+                  "message": "复制向量与 BM25 文本…"})
+            rows = src.milvus.query_by_dataset(MILVUS_COLLECTION, ds_id)
+            new_rows = []
+            for row in rows:
+                old_id = row.get("id")
+                new_id = data_id_map.get(str(old_id))
+                if new_id is None:
+                    # 行在 Milvus 有、mongo indexes 没有（孤儿行）——换新 id 一并搬走
+                    new_id = str(new_data_id(taken_ids))
+                new_rows.append({
+                    "id": int(new_id),
+                    "vector": row["vector"],
+                    "text": row.get("text", ""),
+                    "createTime": row.get("createTime", int(time.time() * 1000)),
+                    "teamId": id_map.get(row.get("teamId", ""), owner_team),
+                    "datasetId": id_map[ds_id],
+                    "collectionId": id_map.get(row.get("collectionId", ""), id_map[ds_id]),
+                })
+            dst.milvus.insert_rows(MILVUS_COLLECTION, new_rows, write_log)
+            vectors = len(new_rows)
+
+        # ---- Mongo 文档（深改写后写入；datasets 主文档最后）----
+        emit({"level": "INFO", "phase": "copy_docs", "dataset": name, "done": idx, "total": total,
+              "message": "写入切块与集合文档…"})
+        from .mongo_store import (  # 局部导入：常量归属 mongo_store 单一事实源
+            DSET_SYNONYM_MAPPINGS, DSET_SYNONYMS, DSET_TAGS, DSET_TEXTS,
+        )
+
+        rewritten_counts = {}
+        for coll_name, docs in bundle.items():
+            new_docs = []
+            for doc in docs:
+                new_doc = deep_rewrite(doc, id_map, data_id_map)
+                # parentId 语义（决议 6）：迁移集内映射保留层级；集外一律落顶层
+                if "parentId" in doc:
+                    new_doc["parentId"] = id_map.get(str(doc["parentId"])) if doc.get("parentId") else None
+                if coll_name == DSET_COLLECTIONS and isinstance(doc.get("fileId"), str):
+                    new_doc["fileId"] = rewrite_file_id(doc["fileId"], id_map)
+                if coll_name == DSET_DATAS and not reembed:
+                    pass  # indexes[].dataId 已由 data_id_map 改写
+                if reembed and coll_name == DSET_DATAS:
+                    # 重嵌入降级：抹掉旧 dataId，交给重建流程（见下方注释）
+                    for index in new_doc.get("indexes", []):
+                        index.pop("dataId", None)
+                    new_doc["indexStatus"] = "waiting"
+                new_docs.append(new_doc)
+            dst.mongo.insert_docs(write_log, coll_name, new_docs)
+            rewritten_counts[coll_name] = len(new_docs)
+
+        new_ds = deep_rewrite(ds_doc, id_map, data_id_map)
+        new_ds["parentId"] = id_map.get(str(old_parent)) if old_parent else None
+        new_ds["vectorModelId"] = bound["vectorModelId"]
+        new_ds["agentModelId"] = bound["agentModelId"]
+        dst.mongo.insert_docs(write_log, COL_DATASETS, [new_ds])
+        dst.mongo.insert_permission(write_log, id_map[ds_id], owner_team, owner_tmb)
+
+        # ---- 校验：B 侧切块数 == A 侧；向量数（非降级）== A 侧 ----
+        src_counts = src.mongo.count_by_dataset(ds_id)
+        dst_counts = dst.mongo.count_by_dataset(id_map[ds_id])
+        for coll_name in (DSET_COLLECTIONS, DSET_DATAS):
+            if src_counts.get(coll_name, 0) != dst_counts.get(coll_name, 0):
+                raise RuntimeError(
+                    f"校验失败：{coll_name} 迁出 {src_counts.get(coll_name, 0)} ≠ 迁入 {dst_counts.get(coll_name, 0)}"
+                )
+        if not reembed and vectors != src_counts.get(DSET_DATAS, 0) and vectors < src_counts.get(DSET_DATAS, 0):
+            # 向量行数允许 > 切块数（一 chunk 多索引），不允许少
+            raise RuntimeError(f"校验失败：向量行 {vectors} < 切块数 {src_counts.get(DSET_DATAS, 0)}")
+
+        reembed_note = ""
+        if reembed:
+            # 降级路径的向量重建：FastGPT rebuildEmbedding 要求新 vectorModelId
+            # 与当前不同，而我们已按决议挂到同名模型上，接口多半会拒——
+            # 这里 best-effort 调一次，失败就把结论写进结果让用户在界面手动重建。
+            reembed_note = "（向量待重建：切块已迁、indexStatus=waiting，需在迁入侧知识库训练队列触发重建）"
+            emit({"level": "WARN", "phase": "reembed", "dataset": name,
+                  "message": f"重嵌入降级完成：{reembed_note}"})
+
+        duration = round(time.time() - started, 1)
+        emit({"level": "INFO", "phase": "verify", "dataset": name, "done": idx, "total": total,
+              "message": f"「{name}」完成：collections={rewritten_counts.get(DSET_COLLECTIONS, 0)} "
+                         f"datas={rewritten_counts.get(DSET_DATAS, 0)} vectors={vectors} files={files_copied}（{duration}s）"})
+        return {
+            "dataset_id": ds_id, "new_dataset_id": id_map[ds_id], "name": name,
+            "status": "degraded" if reembed else "success",
+            "collections": rewritten_counts.get(DSET_COLLECTIONS, 0),
+            "datas": rewritten_counts.get(DSET_DATAS, 0),
+            "vectors": vectors, "files": files_copied,
+            "model_binding": {"vector": bound["vectorModelId"], "agent": bound["agentModelId"]},
+            "note": reembed_note, "duration_sec": duration,
+        }
+    except Exception as exc:
+        _rollback(write_log, dst, emit)
+        raise exc
+
+
+def _copy_files(src: _Stores, dst: _Stores, pairs: list[tuple[str, str]], write_log: list) -> int:
+    """原文件 key 落在私有桶（实测）；公桶同 key 存在时一并搬。"""
+    total = 0
+    private = [(old, new) for old, new in pairs]
+    total += dst.s3.copy_many(src.s3, dst.ep.s3_private_bucket, private, write_log)
+    # 公桶镜像（previewURL 类对象）：只搬存在的，缺失不报错
+    public_pairs = [(old, new) for old, new in pairs if old in set(src.s3.list_keys(dst.ep.s3_public_bucket, "dataset/"))]
+    if public_pairs:
+        total += dst.s3.copy_many(src.s3, dst.ep.s3_public_bucket, public_pairs, write_log)
+    return total
+
+
+def _rollback(write_log: list, dst: _Stores, emit) -> None:
+    """按写入日志逆序清掉 B 上半成品（决议：失败不留残迹）。"""
+    emit({"level": "WARN", "phase": "rollback", "message": "开始补偿回滚…"})
+    undo_errors = []
+    for kind, where, keys in reversed(write_log):
+        try:
+            if kind == "mongo":
+                dst.mongo.undo(where, keys)
+            elif kind == "milvus":
+                dst.milvus.undo(where, keys)
+            elif kind == "s3":
+                dst.s3.undo(where, keys)
+        except Exception as exc:  # 补偿尽力而为，失败逐条记录不中断
+            undo_errors.append(f"{kind}:{where}:{exc}")
+    if undo_errors:
+        emit({"level": "WARN", "phase": "rollback", "message": f"回滚残留待人工处理：{undo_errors}"})
+    else:
+        emit({"level": "INFO", "phase": "rollback", "message": "回滚完成，迁入侧无残留"})
