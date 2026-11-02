@@ -26,6 +26,12 @@ class EnvApiError(RuntimeError):
     pass
 
 
+# 默认登录口令兼容链（2026-11-02 决议）：默认先 Admin@123，不通再试 123456。
+# 只在"登录被拒（未回 token）"时换下一个候选；网络/协议类异常直接抛，
+# 不用换口令掩盖真实故障。
+DEFAULT_LOGIN_PASSWORDS = ("Admin@123", "123456")
+
+
 class EnvApi:
     def __init__(self, ip: str, login_user: str, login_password: str):
         self.base = f"https://{ip}:19443"
@@ -36,28 +42,38 @@ class EnvApi:
         self.session.verify = False
 
     def login(self) -> None:
-        try:
-            pre = self.session.get(
-                f"{self.base}/api/support/user/account/preLogin",
-                params={"username": self.user},
-                timeout=_TIMEOUT,
-            ).json()
-            code = (pre.get("data") or {}).get("code", "")
-            pwd_hash = hashlib.sha256(self.password.encode()).hexdigest()
-            resp = self.session.post(
-                f"{self.base}/api/support/user/account/loginByPassword",
-                json={"username": self.user, "password": pwd_hash, "code": code},
-                headers={"fastgpt-web-request": "1"},
-                timeout=_TIMEOUT,
-            ).json()
-            token = (resp.get("data") or {}).get("token", "")
-            if not token:
-                raise EnvApiError(f"登录失败：{resp.get('message', '未返回 token')}")
-            self.token = token
-        except EnvApiError:
-            raise
-        except Exception as exc:
-            raise EnvApiError(f"FastGPT 登录请求失败（{self.base}）：{exc}") from exc
+        """按候选口令链登录：主口令（fastgpt_envs 登记值或默认）优先，被拒则依次试兼容链。
+
+        环境的 web 口令可能非默认（如 125），只试一个默认口令必然 account_error；
+        逐个候选试到拿到 token 为止，失败时把试过的口令写进报错方便定位。
+        """
+        candidates = [self.password] + [p for p in DEFAULT_LOGIN_PASSWORDS if p != self.password]
+        last_msg = "未返回 token"
+        for pwd in candidates:
+            try:
+                pre = self.session.get(
+                    f"{self.base}/api/support/user/account/preLogin",
+                    params={"username": self.user},
+                    timeout=_TIMEOUT,
+                ).json()
+                code = (pre.get("data") or {}).get("code", "")
+                pwd_hash = hashlib.sha256(pwd.encode()).hexdigest()
+                resp = self.session.post(
+                    f"{self.base}/api/support/user/account/loginByPassword",
+                    json={"username": self.user, "password": pwd_hash, "code": code},
+                    headers={"fastgpt-web-request": "1"},
+                    timeout=_TIMEOUT,
+                ).json()
+                token = (resp.get("data") or {}).get("token", "")
+                if token:
+                    self.token = token
+                    self.password = pwd
+                    return
+                last_msg = resp.get("message") or last_msg
+            except Exception as exc:
+                raise EnvApiError(f"FastGPT 登录请求失败（{self.base}）：{exc}") from exc
+        tried = "、".join(candidates)
+        raise EnvApiError(f"登录失败：{last_msg}（已试口令: {tried}）")
 
     def _headers(self) -> dict:
         return {
