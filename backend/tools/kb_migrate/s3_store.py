@@ -55,9 +55,13 @@ class S3Store:
             old_key, new_key = pair
             buf = io.BytesIO()
             src.client.download_fileobj(bucket, old_key, buf)
+            # 字节数必须在 upload 前取（下载完游标在末尾=tell 即大小）：s3transfer
+            # 完成 upload 后会替调用方 close buf（upload.py: self._fileobj.close()），
+            # 事后 getbuffer()/seek 都会抛 "I/O operation on closed file."（2026-11-02 踩坑）
+            size = buf.tell()
             buf.seek(0)
             self.client.upload_fileobj(buf, bucket, new_key)
-            return new_key, buf.getbuffer().nbytes
+            return new_key, size
 
         copied = 0
         done_bytes = 0

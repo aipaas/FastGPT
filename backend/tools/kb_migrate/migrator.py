@@ -294,7 +294,7 @@ def _migrate_one(
             emit({"level": "INFO", "phase": "copy_files", "dataset": name, "done": idx, "total": total,
                   "message": f"复制原文件 {n_files} 个…", "phase_done": 0, "phase_total": n_files})
             t_files = time.time()
-            file_th = _Throttle()
+            file_th = _Throttle(every=5)  # 文件进度按"每 5 个"打点（计划口径），行数步长对文件不适用
 
             def _file_prog(done: int, total_f: int, done_bytes: int) -> None:
                 if file_th.tick(done):
