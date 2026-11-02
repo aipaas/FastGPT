@@ -99,6 +99,29 @@ const canConfirm = computed(() =>
   !!probeResult.value?.src?.ok && dstGate.value.ok && selectedIds.value.length > 0 && allBindingOk.value && !migrating.value,
 )
 
+const PHASE_LABELS: Record<string, string> = {
+  copy_files: '复制原文件',
+  copy_vectors: '复制向量',
+  copy_docs: '写入文档',
+  verify: '校验',
+}
+
+/** 阶段进度条：取最近一条带 phase_done/phase_total 的事件（后端节流打点，2026-11-02） */
+const phaseProgress = computed(() => {
+  for (let i = events.value.length - 1; i >= 0; i--) {
+    const ev = events.value[i]
+    if (ev.phase_done != null && ev.phase_total != null && ev.phase_total > 0) {
+      return {
+        label: PHASE_LABELS[ev.phase] ?? ev.phase,
+        done: ev.phase_done,
+        total: ev.phase_total,
+        pct: Math.min(100, Math.round((ev.phase_done / ev.phase_total) * 100)),
+      }
+    }
+  }
+  return null
+})
+
 async function doProbe() {
   if (!srcIp.value.trim() || !dstIp.value.trim()) {
     notifyError('迁出与迁入 IP 均必填')
@@ -273,6 +296,14 @@ function fmtSide(side?: { ok: boolean; dataset_count?: number; llm_count?: numbe
           <span class="text-amber-700">向量维度与迁入侧不一致，向量无法直接拷贝。</span>
           <Button size="sm" @click="onDecision('reembed_continue')">跳过向量拷贝、按迁入侧模型重嵌入继续</Button>
           <Button size="sm" variant="outline" @click="onDecision('cancel')">取消</Button>
+        </div>
+        <div v-if="phaseProgress" class="flex items-center gap-3">
+          <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+            <div class="h-1.5 rounded-full bg-primary transition-all" :style="{ width: phaseProgress.pct + '%' }" />
+          </div>
+          <span class="w-60 shrink-0 text-xs text-muted-foreground">
+            {{ phaseProgress.label }} {{ phaseProgress.done }}/{{ phaseProgress.total }}（{{ phaseProgress.pct }}%）
+          </span>
         </div>
         <div class="max-h-52 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs">
           <div v-for="(ev, i) in events" :key="i" :class="ev.level === 'ERROR' ? 'text-red-500' : ev.level === 'WARN' ? 'text-amber-600' : ''">

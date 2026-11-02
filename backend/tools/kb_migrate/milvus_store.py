@@ -88,28 +88,47 @@ class MilvusStore:
         # 检索时 BM25 稀疏路缺位但稠密向量路完整（已在结果里告警）。
         self._post("/collections/create", payload, timeout=60)
 
-    def query_by_dataset(self, collection: str, dataset_oid_hex: str) -> list[dict]:
-        """拉取该知识库的全部向量行（含 vector 本体）。"""
+    def _query_paged(self, collection: str, filter_expr: str, output_fields: list[str],
+                     on_progress=None) -> list[dict]:
+        """按 id 游标翻页拉全量。
+
+        2026-11-02 实测踩坑：offset 翻页在 offset+limit > 16384 时会被 QueryNode 拒
+        （query results exceed the limit size），大库必炸（123 的 26 文件库 >1.6 万行）。
+        改用 `id > 上一批最大 id` 前进：无行数上限，也不依赖返回顺序（每批取 max(id)）。
+        """
         rows: list[dict] = []
-        offset = 0
+        cursor: int | None = None
         while True:
+            expr = filter_expr if cursor is None else f"{filter_expr} && id > {cursor}"
             batch = self._post(
                 "/entities/query",
                 {
                     "collectionName": collection,
-                    "filter": f'datasetId == "{dataset_oid_hex}"',
-                    "outputFields": ["id", "vector", "text", "createTime", "teamId", "datasetId", "collectionId"],
+                    "filter": expr,
+                    "outputFields": output_fields,
                     "limit": _BATCH_ROWS,
-                    "offset": offset,
                 },
             ) or []
+            if not batch:
+                return rows
             rows.extend(batch)
+            if on_progress:
+                on_progress(len(rows))
+            cursor = max(int(r["id"]) for r in batch)
             if len(batch) < _BATCH_ROWS:
                 return rows
-            offset += _BATCH_ROWS
 
-    def insert_rows(self, collection: str, rows: list[dict], write_log: list) -> None:
-        """批量插入（sparse 不传，见模块注释）。每批记日志供 undo。"""
+    def query_by_dataset(self, collection: str, dataset_oid_hex: str, on_progress=None) -> list[dict]:
+        """拉取该知识库的全部向量行（含 vector 本体，id 游标分页见 _query_paged）。"""
+        return self._query_paged(
+            collection,
+            f'datasetId == "{dataset_oid_hex}"',
+            ["id", "vector", "text", "createTime", "teamId", "datasetId", "collectionId"],
+            on_progress=on_progress,
+        )
+
+    def insert_rows(self, collection: str, rows: list[dict], write_log: list, on_progress=None) -> None:
+        """批量插入（sparse 不传，见模块注释）。每批记日志供 undo；on_progress(已写条数) 供日志打点。"""
         for i in range(0, len(rows), _BATCH_ROWS):
             chunk = rows[i : i + _BATCH_ROWS]
             self._post(
@@ -118,20 +137,14 @@ class MilvusStore:
                 timeout=300,
             )
             write_log.append(("milvus", collection, [r["id"] for r in chunk]))
+            if on_progress:
+                on_progress(i + len(chunk))
             time.sleep(0.05)  # 轻微让流：给 compaction 一点喘息，避免大库连环插入把 querynode 打满
 
     def count_by_dataset(self, collection: str, dataset_oid_hex: str) -> int:
-        # query 接口没有 count，用全量拉 id 统计（迁移校验只在收尾跑一次，可接受）
-        rows = self._post(
-            "/entities/query",
-            {
-                "collectionName": collection,
-                "filter": f'datasetId == "{dataset_oid_hex}"',
-                "outputFields": ["id"],
-                "limit": 16384,
-            },
-        ) or []
-        return len(rows)
+        # query 没有 count 接口，用 id 游标分页拉 id 统计（只在收尾校验跑一次，可接受）；
+        # 原来单发 limit:16384 会在大库上超限报错/计错数（同 _query_paged 的踩坑）。
+        return len(self._query_paged(collection, f'datasetId == "{dataset_oid_hex}"', ["id"]))
 
     def undo(self, collection: str, ids: list) -> None:
         if not ids:

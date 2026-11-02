@@ -32,6 +32,28 @@ from .s3_store import S3Store
 MILVUS_COLLECTION = "modeldata_v2"
 _DECISION_TIMEOUT = 1800  # dim 裁决最长等 30 分钟，无人应答按取消收尾
 
+# ---- 进度日志节流（2026-11-02 日志细化）----
+# 过程行按「每 N 条 / 每 S 秒」双节流，先到为准：小库自然只有一两行，
+# 大库（实测 26 文件 / 28727 向量行）也不会把 SSE 日志刷爆。
+_PROGRESS_EVERY = 5000
+_PROGRESS_SECONDS = 2.0
+
+
+class _Throttle:
+    def __init__(self, every: int = _PROGRESS_EVERY, seconds: float = _PROGRESS_SECONDS):
+        self.every = every
+        self.seconds = seconds
+        self._next_at = every
+        self._next_time = time.time() + seconds
+
+    def tick(self, n: int) -> bool:
+        now = time.time()
+        if n >= self._next_at or now >= self._next_time:
+            self._next_at = n + self.every
+            self._next_time = now + self.seconds
+            return True
+        return False
+
 
 class TaskState:
     """一次迁移任务的事件流 + 裁决信箱（SSE 端点与 decision 端点共享）。"""
@@ -190,6 +212,16 @@ def _migrate_one(
         emit({"level": "INFO", "phase": "copy_files", "dataset": name, "done": idx, "total": total,
               "message": f"[{idx}/{total}] 读取「{name}」…"})
         bundle = src.mongo.fetch_dataset_bundle(ds_id)
+        # 规模预告：总量先亮出来，各阶段"还剩多少"才有参照。向量行数=切块 indexes 数
+        # （一行对应一条 Milvus 记录，一 chunk 多索引时天然大于切块数）。
+        est_vectors = sum(len(d.get("indexes", [])) for d in bundle.get(DSET_DATAS, []))
+        est_files = sum(
+            1 for d in bundle.get(DSET_COLLECTIONS, [])
+            if isinstance(d.get("fileId"), str) and d.get("fileId", "").startswith("dataset/")
+        )
+        emit({"level": "INFO", "phase": "copy_files", "dataset": name, "done": idx, "total": total,
+              "message": f"「{name}」规模：{est_files} 文件 / {len(bundle.get(DSET_COLLECTIONS, []))} 集合 / "
+                         f"{len(bundle.get(DSET_DATAS, []))} 切块 / {est_vectors} 向量行"})
 
         # ---- 模型挂靠（2026-11-02 决议）----
         # embedding 必须同名：向量是在该模型的向量空间里算出来的，换绑会让查询向量与
@@ -258,17 +290,45 @@ def _migrate_one(
                 file_pairs.append((file_id, new_file_id))
         files_copied = 0
         if file_pairs:
+            n_files = len(file_pairs)
             emit({"level": "INFO", "phase": "copy_files", "dataset": name, "done": idx, "total": total,
-                  "message": f"复制原文件 {len(file_pairs)} 个…"})
-            keys = _copy_files(src, dst, file_pairs, write_log)
+                  "message": f"复制原文件 {n_files} 个…", "phase_done": 0, "phase_total": n_files})
+            t_files = time.time()
+            file_th = _Throttle()
+
+            def _file_prog(done: int, total_f: int, done_bytes: int) -> None:
+                if file_th.tick(done):
+                    emit({"level": "INFO", "phase": "copy_files", "dataset": name, "done": idx, "total": total,
+                          "message": f"原文件 {done}/{total_f}（{done_bytes / 1048576:.1f} MB）…",
+                          "phase_done": done, "phase_total": total_f})
+
+            keys = _copy_files(src, dst, file_pairs, write_log, on_progress=_file_prog)
             files_copied = keys
+            emit({"level": "INFO", "phase": "copy_files", "dataset": name, "done": idx, "total": total,
+                  "message": f"原文件 {files_copied}/{n_files} ✓ {time.time() - t_files:.0f}s",
+                  "phase_done": files_copied, "phase_total": n_files})
 
         # ---- Milvus 向量行 ----
         vectors = 0
         if not reembed:
+            t_vec = time.time()
+            read_th = _Throttle()
             emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
-                  "message": "复制向量与 BM25 文本…"})
-            rows = src.milvus.query_by_dataset(MILVUS_COLLECTION, ds_id)
+                  "message": f"读取向量与 BM25 文本（预计 {est_vectors} 行）…",
+                  "phase_done": 0, "phase_total": est_vectors})
+
+            def _read_prog(n: int) -> None:
+                if read_th.tick(n):
+                    rate = n / max(time.time() - t_vec, 0.001)
+                    emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
+                          "message": f"读取向量 {n}/{est_vectors}（{n / max(est_vectors, 1) * 100:.0f}%，{rate:.0f} 行/s）…",
+                          "phase_done": n, "phase_total": est_vectors})
+
+            rows = src.milvus.query_by_dataset(MILVUS_COLLECTION, ds_id, on_progress=_read_prog)
+            read_mb = sum(len(r.get("vector") or []) for r in rows) * 4 / 1048576
+            emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
+                  "message": f"读取向量 {len(rows)} 行（约 {read_mb:.0f} MB）✓ {time.time() - t_vec:.1f}s",
+                  "phase_done": len(rows), "phase_total": max(len(rows), est_vectors)})
             new_rows = []
             for row in rows:
                 old_id = row.get("id")
@@ -285,8 +345,22 @@ def _migrate_one(
                     "datasetId": id_map[ds_id],
                     "collectionId": id_map.get(row.get("collectionId", ""), id_map[ds_id]),
                 })
-            dst.milvus.insert_rows(MILVUS_COLLECTION, new_rows, write_log)
+            write_th = _Throttle()
+            n_rows = len(new_rows)
+
+            def _write_prog(n: int) -> None:
+                if write_th.tick(n):
+                    rate = n / max(time.time() - t_vec, 0.001)
+                    emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
+                          "message": f"写入向量 {n}/{n_rows}（{n / max(n_rows, 1) * 100:.0f}%，{rate:.0f} 行/s）…",
+                          "phase_done": n, "phase_total": n_rows})
+
+            dst.milvus.insert_rows(MILVUS_COLLECTION, new_rows, write_log, on_progress=_write_prog)
             vectors = len(new_rows)
+            emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
+                  "message": f"向量与 BM25 文本完成：{vectors} 行 / 约 {read_mb:.0f} MB / "
+                             f"{time.time() - t_vec:.0f}s（{vectors / max(time.time() - t_vec, 0.001):.0f} 行/s）",
+                  "phase_done": vectors, "phase_total": n_rows})
 
         # ---- Mongo 文档（深改写后写入；datasets 主文档最后）----
         emit({"level": "INFO", "phase": "copy_docs", "dataset": name, "done": idx, "total": total,
@@ -315,6 +389,8 @@ def _migrate_one(
                 new_docs.append(new_doc)
             dst.mongo.insert_docs(write_log, coll_name, new_docs)
             rewritten_counts[coll_name] = len(new_docs)
+            emit({"level": "INFO", "phase": "copy_docs", "dataset": name, "done": idx, "total": total,
+                  "message": f"{coll_name} {len(new_docs)} 条 ✓"})
 
         new_ds = deep_rewrite(ds_doc, id_map, data_id_map)
         new_ds["parentId"] = id_map.get(str(old_parent)) if old_parent else None
@@ -322,6 +398,8 @@ def _migrate_one(
         new_ds["agentModelId"] = bound["agentModelId"]
         dst.mongo.insert_docs(write_log, COL_DATASETS, [new_ds])
         dst.mongo.insert_permission(write_log, id_map[ds_id], owner_team, owner_tmb)
+        emit({"level": "INFO", "phase": "copy_docs", "dataset": name, "done": idx, "total": total,
+              "message": "主文档与权限已写入，知识库在迁入侧可见 ✓"})
 
         # ---- 校验：B 侧切块数 == A 侧；向量数（非降级）== A 侧 ----
         src_counts = src.mongo.count_by_dataset(ds_id)
@@ -334,6 +412,11 @@ def _migrate_one(
         if not reembed and vectors != src_counts.get(DSET_DATAS, 0) and vectors < src_counts.get(DSET_DATAS, 0):
             # 向量行数允许 > 切块数（一 chunk 多索引），不允许少
             raise RuntimeError(f"校验失败：向量行 {vectors} < 切块数 {src_counts.get(DSET_DATAS, 0)}")
+        emit({"level": "INFO", "phase": "verify", "dataset": name, "done": idx, "total": total,
+              "message": "计数对齐："
+                         f"collections {src_counts.get(DSET_COLLECTIONS, 0)}={dst_counts.get(DSET_COLLECTIONS, 0)}，"
+                         f"datas {src_counts.get(DSET_DATAS, 0)}={dst_counts.get(DSET_DATAS, 0)}，"
+                         f"向量 {vectors}，文件 {files_copied} ✓"})
 
         reembed_note = ""
         if reembed:
@@ -363,11 +446,15 @@ def _migrate_one(
         raise exc
 
 
-def _copy_files(src: _Stores, dst: _Stores, pairs: list[tuple[str, str]], write_log: list) -> int:
-    """原文件 key 落在私有桶（实测）；公桶同 key 存在时一并搬。"""
+def _copy_files(src: _Stores, dst: _Stores, pairs: list[tuple[str, str]], write_log: list, on_progress=None) -> int:
+    """原文件 key 落在私有桶（实测）；公桶同 key 存在时一并搬。
+
+    on_progress(done, total, done_bytes) 由 copy_many 逐对象回调（主线程内、串行安全）；
+    只有私有桶报进度——公桶镜像（previewURL 类）通常为空，收尾行用返回总数兜住。
+    """
     total = 0
     private = [(old, new) for old, new in pairs]
-    total += dst.s3.copy_many(src.s3, dst.ep.s3_private_bucket, private, write_log)
+    total += dst.s3.copy_many(src.s3, dst.ep.s3_private_bucket, private, write_log, on_progress=on_progress)
     # 公桶镜像（previewURL 类对象）：只搬存在的，缺失不报错
     public_pairs = [(old, new) for old, new in pairs if old in set(src.s3.list_keys(dst.ep.s3_public_bucket, "dataset/"))]
     if public_pairs:

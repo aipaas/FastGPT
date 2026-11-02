@@ -43,22 +43,31 @@ class S3Store:
                 keys.append(obj["Key"])
         return keys
 
-    def copy_many(self, src: "S3Store", bucket: str, mapping: list[tuple[str, str]], write_log: list) -> int:
-        """按 (旧 key, 新 key) 清单并发复制；返回复制的对象数。"""
+    def copy_many(self, src: "S3Store", bucket: str, mapping: list[tuple[str, str]], write_log: list,
+                  on_progress=None) -> int:
+        """按 (旧 key, 新 key) 清单并发复制；返回复制的对象数。
 
-        def _one(pair: tuple[str, str]) -> str:
+        on_progress(copied, total, done_bytes) 每完成一个对象回调一次——回调发生在
+        pool.map 的结果消费循环里（主线程、串行安全），供迁移日志节流打点。
+        """
+
+        def _one(pair: tuple[str, str]) -> tuple[str, int]:
             old_key, new_key = pair
             buf = io.BytesIO()
             src.client.download_fileobj(bucket, old_key, buf)
             buf.seek(0)
             self.client.upload_fileobj(buf, bucket, new_key)
-            return new_key
+            return new_key, buf.getbuffer().nbytes
 
         copied = 0
+        done_bytes = 0
         with ThreadPoolExecutor(max_workers=_WORKERS) as pool:
-            for new_key in pool.map(_one, mapping):
+            for new_key, size in pool.map(_one, mapping):
                 write_log.append(("s3", bucket, [new_key]))
                 copied += 1
+                done_bytes += size
+                if on_progress:
+                    on_progress(copied, len(mapping), done_bytes)
         return copied
 
     def undo(self, bucket: str, keys: list[str]) -> None:
