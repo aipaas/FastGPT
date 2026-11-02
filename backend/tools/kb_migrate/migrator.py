@@ -191,8 +191,14 @@ def _migrate_one(
               "message": f"[{idx}/{total}] 读取「{name}」…"})
         bundle = src.mongo.fetch_dataset_bundle(ds_id)
 
-        # ---- 模型挂靠（决议：按 model 名 + type 精确匹配，缺失即失败）----
+        # ---- 模型挂靠（2026-11-02 决议）----
+        # embedding 必须同名：向量是在该模型的向量空间里算出来的，换绑会让查询向量与
+        # 库内向量错位、检索悄悄失效——宁可失败报因。LLM（agentModel）不要求同名：
+        # 各环境实例名常带后缀（如 FP8-128 vs FP8(126)），它只影响后续自动索引行为，
+        # 选个能用的即可（同名优先，否则按名排序取迁入侧首个 LLM 保证确定性），
+        # 并把换绑写进事件与结果备注，不静默。
         bound = {}
+        bind_notes: list[str] = []
         for field in ("vectorModelId", "agentModelId"):
             old_model_id = str(ds_doc.get(field) or "")
             old_model = src_models.get(old_model_id)
@@ -200,9 +206,20 @@ def _migrate_one(
                 raise RuntimeError(f"迁出侧 ai_models 找不到 {field}={old_model_id}")
             key = (old_model.get("model"), old_model.get("type"))
             new_model_id = dst_by_name.get(key)
+            if not new_model_id and field == "agentModelId":
+                llm_choices = sorted((k[0], vid) for k, vid in dst_by_name.items() if k[1] == "llm")
+                if not llm_choices:
+                    raise RuntimeError("迁入侧没有任何 LLM，无法挂靠 agentModel——请先在迁入侧配置 LLM")
+                pick_name, new_model_id = llm_choices[0]
+                bind_notes.append(f"agentModel「{key[0] or old_model_id}」迁入侧无同名，已挂可用 LLM「{pick_name}」")
             if not new_model_id:
-                raise RuntimeError(f"迁入侧缺少同名模型 {key[0]}（{key[1]}），无法挂靠——请先在迁入侧配置同名模型")
+                raise RuntimeError(
+                    f"迁入侧缺少同名 embedding 模型「{key[0]}」，无法挂靠——embedding 必须同名，请先在迁入侧配置同名模型"
+                )
             bound[field] = new_model_id
+        for n in bind_notes:
+            emit({"level": "WARN", "phase": "copy_files", "dataset": name, "done": idx, "total": total,
+                  "message": n})
 
         # ---- 构建 id 映射：实体换新、归属改写到迁入侧 owner ----
         id_map: dict[str, str] = {ds_id: new_oid_hex()}
@@ -338,7 +355,8 @@ def _migrate_one(
             "datas": rewritten_counts.get(DSET_DATAS, 0),
             "vectors": vectors, "files": files_copied,
             "model_binding": {"vector": bound["vectorModelId"], "agent": bound["agentModelId"]},
-            "note": reembed_note, "duration_sec": duration,
+            "note": "；".join(bind_notes + ([reembed_note] if reembed_note else [])),
+            "duration_sec": duration,
         }
     except Exception as exc:
         _rollback(write_log, dst, emit)

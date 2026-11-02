@@ -68,12 +68,27 @@ const filteredDatasets = computed(() => {
 
 const selected = computed(() => datasets.value.filter((d) => selectedIds.value.includes(d.id)))
 
-/** 挂靠预览：按名 + 类型看迁入侧是否有同名模型（与后端 migrator 的匹配规则一致） */
+/** 挂靠预览（与后端 migrator 规则一致，2026-11-02 决议）：
+ *  embedding 必须同名（向量空间一致性，换绑检索会悄悄失效）；
+ *  LLM 不要求同名——各环境实例名常带后缀，迁入侧有可用 LLM 即可，后端自动选一个。 */
 function bindingStatus(ds: DatasetItem, kind: 'vector' | 'agent') {
   const name = kind === 'vector' ? ds.vector_model : ds.agent_model
   const type = kind === 'vector' ? 'embedding' : 'llm'
-  const hit = probeResult.value?.dst?.model_names?.some((m) => m.name === name && m.type === type)
-  return { name, ok: !!hit }
+  const models = probeResult.value?.dst?.model_names ?? []
+  if (name && models.some((m) => m.name === name && m.type === type)) return { name, ok: true, hint: '同名模型' }
+  if (kind === 'agent') {
+    const llms = models.filter((m) => m.type === 'llm')
+    return {
+      name,
+      ok: llms.length > 0,
+      hint: llms.length ? `无同名，将挂靠可用 LLM「${llms[0].name}」` : '迁入侧无可用 LLM',
+    }
+  }
+  return {
+    name: name || '（引用失效）',
+    ok: false,
+    hint: name ? 'embedding 必须同名' : '迁出侧模型引用已失效',
+  }
 }
 
 const allBindingOk = computed(() =>
@@ -224,8 +239,9 @@ function fmtSide(side?: { ok: boolean; dataset_count?: number; llm_count?: numbe
                   <td class="p-2">{{ ds.data_count }}</td>
                   <td class="p-2 text-muted-foreground">{{ ds.vector_model || '-' }}</td>
                   <td class="p-2">
-                    <span v-if="bindingStatus(ds, 'vector').ok && bindingStatus(ds, 'agent').ok" class="text-green-600">✓ 同名模型</span>
-                    <span v-else class="text-red-500">✗ 缺模型</span>
+                    <span v-if="bindingStatus(ds, 'vector').ok && bindingStatus(ds, 'agent').hint === '同名模型'" class="text-green-600">✓ 同名模型</span>
+                    <span v-else-if="bindingStatus(ds, 'vector').ok && bindingStatus(ds, 'agent').ok" class="text-amber-600">✓ {{ bindingStatus(ds, 'agent').hint }}</span>
+                    <span v-else class="text-red-500">✗ {{ bindingStatus(ds, 'vector').ok ? bindingStatus(ds, 'agent').hint : bindingStatus(ds, 'vector').hint }}</span>
                   </td>
                 </tr>
                 <tr v-if="loadingDatasets">
@@ -246,7 +262,7 @@ function fmtSide(side?: { ok: boolean; dataset_count?: number; llm_count?: numbe
       <section class="flex items-center gap-3">
         <Button :disabled="!canConfirm" @click="showConfirm = true">确认</Button>
         <span v-if="probeResult && !dstGate.ok" class="text-xs text-red-500">{{ dstGate.reason }}</span>
-        <span v-else-if="selectedIds.length && !allBindingOk" class="text-xs text-red-500">所选知识库在迁入侧缺少同名模型，无法挂靠</span>
+        <span v-else-if="selectedIds.length && !allBindingOk" class="text-xs text-red-500">所选知识库缺同名 embedding 模型，无法挂靠（embedding 必须同名；LLM 不要求同名，自动挂迁入侧可用的）</span>
       </section>
 
       <!-- 进度与结果 -->
