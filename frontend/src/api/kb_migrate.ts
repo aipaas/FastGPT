@@ -33,6 +33,9 @@ export interface MigrateEvent {
   dataset?: string
   done?: number
   total?: number
+  /** 阶段内进度（2026-11-02 日志细化）：copy_files=文件数、copy_vectors=向量行数、copy_docs=文档数 */
+  phase_done?: number
+  phase_total?: number
   task_id?: string
   reason?: string
   results?: DatasetResult[]
