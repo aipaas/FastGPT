@@ -87,14 +87,22 @@ class EnvApi:
             page += 1
 
     def list_models(self) -> list[dict]:
-        """系统模型清单：[{name, type}]——B 探测的 LLM/embedding 非空门槛用它。"""
+        """系统模型清单：[{name, type}]——B 探测的 LLM/embedding 非空门槛用它。
+
+        响应形态实测是 {data: {models: [...]}}（与 model_config.py 的
+        `(payload or {}).get('models')` 解析一致）；老版本可能直接回列表，
+        两种都兼容。
+        """
         resp = self.session.get(
             f"{self.base}/api/core/ai/model/config",
             params={"channelType": "system"},
             headers=self._headers(),
             timeout=_TIMEOUT,
         ).json()
+        data = resp.get("data") or {}
+        models = data.get("models") if isinstance(data, dict) else data
         out: list[dict] = []
-        for m in resp.get("data") or []:
-            out.append({"name": m.get("model") or m.get("name", ""), "type": m.get("type", "")})
+        for m in models or []:
+            if isinstance(m, dict):
+                out.append({"name": m.get("model") or m.get("name", ""), "type": m.get("type", "")})
         return out

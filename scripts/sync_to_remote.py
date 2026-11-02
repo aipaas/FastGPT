@@ -9,12 +9,12 @@ import sys
 from pathlib import Path
 import paramiko
 
-# 配置
-REMOTE_HOST = "10.109.96.128"
+# 配置（部署目标 = 10.109.96.155：new_ui 分支代码的实测部署机；128 已弃用不管）
+REMOTE_HOST = "10.109.96.155"
 REMOTE_PORT = 22
-REMOTE_USER = "yangjh"
-REMOTE_PASSWORD = "yjh970706"
-REMOTE_DIR = "/home/yangjh/workspace/AI_Builder_ENV"
+REMOTE_USER = "ubuntu"
+REMOTE_PASSWORD = "Admin@123."
+REMOTE_DIR = "/home/ubuntu/AI_Builder_ENV"
 
 # 获取项目根目录
 SCRIPT_DIR = Path(__file__).parent.parent
