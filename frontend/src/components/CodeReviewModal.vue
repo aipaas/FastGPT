@@ -230,6 +230,11 @@ function progressText(row: ReviewTaskConfig) {
 }
 function formatTime(value: string) { return value ? value.replace('T', ' ') : '-' }
 function shortSha(value: string) { return value ? value.slice(0, 8) : '-' }
+/** 操作步骤按行拆成有序列表；单行/空值返回空数组，走纯文本展示 */
+function reproSteps(value: string): string[] {
+  const lines = String(value || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+  return lines.length > 1 ? lines : []
+}
 function windowText(task: ReviewTaskConfig['last_task']) {
   if (!task) return ''
   return `${shortSha(task.base_commit)}..${shortSha(task.head_commit)}`
@@ -787,47 +792,55 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                       </div>
                     </TableCell>
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs">
-                      <div v-if="issue.business_impact" class="mb-2">
-                        <div class="text-muted-foreground">业务影响</div>
-                        <p class="whitespace-pre-wrap break-words leading-relaxed">{{ issue.business_impact }}</p>
+                      <div v-if="issue.business_impact" class="mb-2.5">
+                        <dt class="field-chip">业务影响</dt>
+                        <dd class="mt-1 whitespace-pre-wrap break-words leading-relaxed">{{ issue.business_impact }}</dd>
                       </div>
-                      <div v-else class="mb-2 text-muted-foreground">该报告未包含业务影响解读（历史报告或 agent 未提供）</div>
-                      <dl class="space-y-1.5">
+                      <div v-else class="mb-2.5">
+                        <dt class="field-chip">业务影响</dt>
+                        <dd class="mt-1 leading-relaxed text-muted-foreground">该报告未包含业务影响解读（历史报告或 agent 未提供）</dd>
+                      </div>
+                      <dl class="space-y-2.5">
                         <div v-if="issue.expected_symptom">
-                          <dt class="text-muted-foreground">预期现象</dt>
-                          <dd class="whitespace-pre-wrap break-words leading-relaxed">{{ issue.expected_symptom }}</dd>
+                          <dt class="field-chip">预期现象</dt>
+                          <dd class="mt-1 whitespace-pre-wrap break-words leading-relaxed">{{ issue.expected_symptom }}</dd>
                         </div>
                         <div v-if="issue.affected_entries">
-                          <dt class="text-muted-foreground">受影响入口</dt>
-                          <dd class="break-words leading-relaxed">{{ issue.affected_entries }}</dd>
+                          <dt class="field-chip">受影响入口</dt>
+                          <dd class="mt-1 break-words leading-relaxed">{{ issue.affected_entries }}</dd>
                         </div>
                         <div>
-                          <dt class="text-muted-foreground">操作步骤</dt>
-                          <dd class="whitespace-pre-wrap break-words leading-relaxed">{{ issue.repro_path || '-' }}</dd>
+                          <dt class="field-chip">操作步骤</dt>
+                          <dd class="mt-1">
+                            <ol v-if="reproSteps(issue.repro_path).length" class="list-decimal space-y-0.5 pl-4 leading-relaxed">
+                              <li v-for="(step, i) in reproSteps(issue.repro_path)" :key="i">{{ step }}</li>
+                            </ol>
+                            <span v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ issue.repro_path || '-' }}</span>
+                          </dd>
                         </div>
                         <div v-if="issue.backend_entry">
-                          <dt class="text-muted-foreground">后端入口</dt>
-                          <dd class="break-words leading-relaxed">{{ issue.backend_entry }}</dd>
+                          <dt class="field-chip">后端入口</dt>
+                          <dd class="mt-1 break-words leading-relaxed">{{ issue.backend_entry }}</dd>
                         </div>
                         <div v-if="issue.page_path">
-                          <dt class="text-muted-foreground">页面</dt>
-                          <dd class="break-words font-mono leading-relaxed">{{ issue.page_path }}</dd>
+                          <dt class="field-chip">页面</dt>
+                          <dd class="mt-1 break-words font-mono leading-relaxed">{{ issue.page_path }}</dd>
                         </div>
                         <div v-if="issue.impact">
-                          <dt class="text-muted-foreground">技术影响</dt>
-                          <dd class="whitespace-pre-wrap break-words leading-relaxed">{{ issue.impact }}</dd>
+                          <dt class="field-chip">技术影响</dt>
+                          <dd class="mt-1 whitespace-pre-wrap break-words leading-relaxed">{{ issue.impact }}</dd>
                         </div>
                       </dl>
                     </TableCell>
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs [overflow-wrap:anywhere]">
                       <div class="flex min-w-0 items-start gap-1.5">
-                        <span class="shrink-0 text-muted-foreground">位置</span>
+                        <span class="field-chip field-chip-code shrink-0">位置</span>
                         <code class="min-w-0 whitespace-pre-wrap break-all rounded bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] leading-5">{{ issue.code_location || '-' }}</code>
                       </div>
                       <pre v-if="issue.code_snippet" class="mt-2 max-h-60 w-full overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/30 p-2 font-mono text-[11px] leading-5">{{ issue.code_snippet }}</pre>
-                      <div v-if="issue.evidence" class="mt-2">
-                        <span class="text-muted-foreground">依据：</span>
-                        <span class="whitespace-pre-wrap break-all leading-relaxed">{{ issue.evidence }}</span>
+                      <div v-if="issue.evidence" class="mt-2 border-l-2 border-primary/30 pl-2">
+                        <span class="field-chip field-chip-code">依据</span>
+                        <p class="mt-1 whitespace-pre-wrap break-all leading-relaxed">{{ issue.evidence }}</p>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -963,4 +976,26 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
 .code-review-page :deep([data-slot="table-container"]) { max-width: 100%; overflow-x: auto !important; }
 :global([data-slot="sheet-content"].sheet-content-no-scroll) { width: min(99vw, 1800px) !important; max-width: 1800px !important; }
 :global([data-slot="sheet-content"].sheet-content-no-scroll [data-slot="table-container"]) { overflow-x: hidden !important; }
+/* 执行详情里的表体一律向左对齐，表头保持居中（Sheet 传送挂在 body 上，须用 :global 才够得着） */
+:global([data-slot="sheet-content"].sheet-content-no-scroll td[data-slot="table-cell"]) {
+  text-align: left; vertical-align: top; white-space: normal;
+}
+:global([data-slot="sheet-content"].sheet-content-no-scroll th[data-slot="table-head"]) {
+  text-align: center; vertical-align: middle;
+}
+/* 字段标签徽标：业务描述组（现象/步骤/影响）用中性灰，代码证据组（位置/依据）用主题色 */
+:global([data-slot="sheet-content"].sheet-content-no-scroll .field-chip) {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+:global([data-slot="sheet-content"].sheet-content-no-scroll .field-chip-code) {
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
 </style>
