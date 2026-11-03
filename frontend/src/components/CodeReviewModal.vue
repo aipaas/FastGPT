@@ -45,7 +45,6 @@ const STATUS_LABELS: Record<string, string> = {
   success: '成功', failed: '失败', cancelled: '已取消', skipped: '已跳过', never: '未执行', running: '执行中',
 }
 const TRIGGER_LABELS: Record<string, string> = { manual: '手动', cron: '定时', run_now: '立即执行' }
-const SURFACE_LABELS: Record<string, string> = { ui: '界面链路', backend: '后端链路', both: '界面+后端' }
 const SEVERITY_LABELS: Record<string, string> = { high: '高', medium: '中', low: '低', warning: '提示' }
 /** agent 工具的可选值与后端 agent_tool 校验同集合；两种 CLI 的命令形态同构 */
 const AGENT_TOOLS = ['claude', 'csc']
@@ -252,26 +251,8 @@ function toggleField(key: string) {
   else next.add(key)
   expandedFields.value = next
 }
-// ── 跨列去重：agent 报告经常把同一段话同时塞进详情、技术影响、依据，三处原文重复
-//    会把一行撑到整屏。内容（压缩空白后）与先展示的字段互为包含时，后者只留一句提示。
-const DUP_MIN = 40
+// ── 跨字段去重：agent 报告常把同一段话同时塞进详情和结构化字段
 function normDup(value?: string | null) { return String(value || '').replace(/\s+/g, '') }
-function dupLabel(value?: string | null, against: Array<[string, string | null | undefined]> = []): string {
-  const v = normDup(value)
-  if (v.length < DUP_MIN) return ''
-  for (const [label, other] of against) {
-    const o = normDup(other)
-    if (o.length >= DUP_MIN && (o.includes(v) || v.includes(o))) return label
-  }
-  return ''
-}
-function dupLabels(issue: ReviewIssue) {
-  const base: Array<[string, string | null | undefined]> = [['问题详情', issue.detail]]
-  return {
-    impact: dupLabel(issue.impact, [...base, ['业务影响', issue.business_impact]]),
-    evidence: dupLabel(issue.evidence, base),
-  }
-}
 // ── 详情正文结构化：agent 报告常写成「· 一句话：…/- 业务影响：…」的标签行，
 //    直接渲染会和右侧结构化字段重复且风格不统一。解析成标签段后：
 //    已有同名字段承载的段跳过，剩下的用统一的徽标+正文栅格展示。
@@ -287,15 +268,17 @@ function parseLabeled(text?: string | null): Array<{ label: string; text: string
   }
   return out
 }
-// 标签 → 已有的结构化字段；字段有值时详情里的同名段不再重复渲染
+// 标签 → 已有的独立展示字段；字段有值时详情里的同名段不再重复渲染
 const SEG_FIELD: Record<string, string> = {
-  业务影响: 'business_impact', 受影响入口: 'affected_entries', 预期现象: 'expected_symptom',
-  操作步骤: 'repro_path', 技术影响: 'impact', 页面: 'page_path', 后端入口: 'backend_entry',
+  操作步骤: 'repro_path', 复现步骤: 'repro_path',
 }
-function labeledSegs(issue: ReviewIssue, text?: string | null) {
+// 问题根因：详情/依据里标签为「根因/原因」等的段单独抽出来展示
+const ROOT_CAUSE_LABELS = new Set(['根因', '问题根因', '根本原因', '原因'])
+function labeledSegs(issue: ReviewIssue, text?: string | null, excludeRootCause = false) {
   const record = issue as unknown as Record<string, string | null | undefined>
   return parseLabeled(text).filter((seg) => {
     if (!seg.label) return true
+    if (excludeRootCause && ROOT_CAUSE_LABELS.has(seg.label)) return false
     if ((seg.label === '一句话' || seg.label === '概述') && issue.plain_summary) return false
     const field = SEG_FIELD[seg.label]
     if (!field) return true
@@ -305,8 +288,10 @@ function labeledSegs(issue: ReviewIssue, text?: string | null) {
     return !(segText.length >= 20 && (segText.includes(fieldValue) || fieldValue.includes(segText)))
   })
 }
-function detailSegs(issue: ReviewIssue) { return labeledSegs(issue, issue.detail) }
-function evidenceSegs(issue: ReviewIssue) { return labeledSegs(issue, issue.evidence) }
+function detailSegs(issue: ReviewIssue) { return labeledSegs(issue, issue.detail, true) }function rootCauseSegs(issue: ReviewIssue) {
+  return [...labeledSegs(issue, issue.detail), ...labeledSegs(issue, issue.evidence)]
+    .filter((seg) => seg.label && ROOT_CAUSE_LABELS.has(seg.label))
+}
 // agent 用「见 agent 报告详情」或「---」之类占位的话按空值处理，弱化显示
 const FILLER_NORMS = new Set(['按agent报告描述的现象观察', '见agent报告详情', '详见agent报告详情'])
 function isFiller(value?: string | null) {
@@ -844,18 +829,16 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
 
           <TabsContent value="issues" class="mt-2 flex min-h-0 flex-1 flex-col">
             <div ref="issuesViewport" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden rounded-lg border">
-              <Table class="min-w-[1180px] table-fixed">
+              <Table class="min-w-[1080px] table-fixed">
                 <colgroup>
-                  <col style="width: 4.5%" />
-                  <col style="width: 24.5%" />
-                  <col style="width: 34%" />
-                  <col style="width: 37%" />
+                  <col style="width: 5%" />
+                  <col style="width: 52%" />
+                  <col style="width: 43%" />
                 </colgroup>
                 <TableHeader class="sticky top-0 z-10">
                   <TableRow class="bg-muted hover:bg-muted">
                     <TableHead class="text-center font-semibold">序号</TableHead>
                     <TableHead class="text-center font-semibold">问题详情</TableHead>
-                    <TableHead class="text-center font-semibold">业务影响及操作步骤</TableHead>
                     <TableHead class="text-center font-semibold">涉及代码及文件</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -863,14 +846,19 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                   <TableRow v-for="issue in issues" :key="issue.id" class="align-top">
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs tabular-nums">{{ issue.seq_no || issue.id }}</TableCell>
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs">
-                      <div class="mb-1.5 flex flex-wrap gap-1">
-                        <Badge :variant="issue.severity === 'high' ? 'destructive' : 'secondary'" class="font-normal">{{ SEVERITY_LABELS[issue.severity] || issue.severity }}</Badge>
-                        <Badge variant="outline" class="font-normal">{{ issue.issue_type }}</Badge>
-                        <Badge variant="outline" class="font-normal">{{ SURFACE_LABELS[issue.surface_kind] || issue.surface_kind || '未分类' }}</Badge>
-                        <Badge v-if="issue.target" variant="outline" class="font-normal text-muted-foreground">{{ issue.target }}</Badge>
-                        <Badge v-if="issue.confidence === '待证'" variant="outline" class="font-normal text-amber-600">证据待补</Badge>
+                      <div class="space-y-1.5">
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">涉及仓库</span>
+                          <p class="min-w-0 break-words leading-relaxed">{{ issue.target || '-' }}</p>
+                        </div>
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">问题等级</span>
+                          <p class="min-w-0 leading-relaxed">
+                            <Badge :variant="issue.severity === 'high' ? 'destructive' : 'secondary'" class="font-normal">{{ SEVERITY_LABELS[issue.severity] || issue.severity }}</Badge>
+                          </p>
+                        </div>
                       </div>
-                      <div v-if="issue.plain_summary" class="mb-2 border-b border-dashed border-border/70 pb-1.5 font-medium leading-relaxed">
+                      <div v-if="issue.plain_summary" class="my-2 border-b border-dashed border-border/70 pb-1.5 font-medium leading-relaxed">
                         {{ issue.plain_summary }}
                       </div>
                       <div v-if="detailSegs(issue).length" class="space-y-1.5" :class="clampClass(`detail-${issue.id}`, issue.detail)">
@@ -882,35 +870,9 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                           <p v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
                         </template>
                       </div>
-                      <button v-if="issue.detail && isLongText(issue.detail)" class="mt-1 text-[11px] text-primary hover:underline" @click="toggleField(`detail-${issue.id}`)">
-                        {{ expandedFields.has(`detail-${issue.id}`) ? '收起' : '展开全文' }}
-                      </button>
-                    </TableCell>
-                    <TableCell class="whitespace-normal py-3 text-left align-top text-xs">
-                      <div v-if="issue.business_impact" class="mb-2.5 grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2 border-b border-dashed border-border/70 pb-2.5">
-                        <dt class="field-chip text-center">业务影响</dt>
-                        <dd class="min-w-0">
-                          <p class="whitespace-pre-wrap break-words leading-relaxed" :class="clampClass(`bi-${issue.id}`, issue.business_impact)">{{ issue.business_impact }}</p>
-                          <button v-if="isLongText(issue.business_impact)" class="mt-0.5 text-[11px] text-primary hover:underline" @click="toggleField(`bi-${issue.id}`)">
-                            {{ expandedFields.has(`bi-${issue.id}`) ? '收起' : '展开全文' }}
-                          </button>
-                        </dd>
-                      </div>
-                      <div v-else class="mb-2.5 grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2 border-b border-dashed border-border/70 pb-2.5">
-                        <dt class="field-chip text-center">业务影响</dt>
-                        <dd class="min-w-0 leading-relaxed text-muted-foreground">该报告未包含业务影响解读（历史报告或 agent 未提供）</dd>
-                      </div>
-                      <dl class="space-y-2">
-                        <div v-if="issue.expected_symptom" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <dt class="field-chip text-center">预期现象</dt>
-                          <dd class="min-w-0 whitespace-pre-wrap break-words leading-relaxed" :class="isFiller(issue.expected_symptom) ? 'text-muted-foreground' : ''">{{ issue.expected_symptom }}</dd>
-                        </div>
-                        <div v-if="issue.affected_entries" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <dt class="field-chip text-center">受影响入口</dt>
-                          <dd class="min-w-0 break-words leading-relaxed">{{ issue.affected_entries }}</dd>
-                        </div>
+                      <div class="mt-1.5 space-y-1.5">
                         <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <dt class="field-chip text-center">操作步骤</dt>
+                          <span class="field-chip text-center">复现步骤</span>
                           <dd class="min-w-0">
                             <ol v-if="reproSteps(issue.repro_path).length" class="list-decimal space-y-0.5 pl-4 leading-relaxed">
                               <li v-for="(step, i) in reproSteps(issue.repro_path)" :key="i">{{ step }}</li>
@@ -918,51 +880,36 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                             <span v-else class="whitespace-pre-wrap break-words leading-relaxed" :class="isFiller(issue.repro_path) ? 'text-muted-foreground' : ''">{{ issue.repro_path || '-' }}</span>
                           </dd>
                         </div>
-                        <div v-if="issue.backend_entry" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <dt class="field-chip text-center">后端入口</dt>
-                          <dd class="min-w-0 break-words leading-relaxed">{{ issue.backend_entry }}</dd>
+                        <div v-for="(seg, i) in rootCauseSegs(issue)" :key="'rc-' + i" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">问题根因</span>
+                          <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
                         </div>
-                        <div v-if="issue.page_path" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <dt class="field-chip text-center">页面</dt>
-                          <dd class="min-w-0 break-words font-mono leading-relaxed">{{ issue.page_path }}</dd>
-                        </div>
-                        <div v-if="issue.impact && !dupLabels(issue).impact" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <dt class="field-chip text-center">技术影响</dt>
-                          <dd class="min-w-0">
-                            <p class="whitespace-pre-wrap break-words leading-relaxed" :class="[isFiller(issue.impact) ? 'text-muted-foreground' : '', clampClass(`impact-${issue.id}`, issue.impact)]">{{ issue.impact }}</p>
-                            <button v-if="isLongText(issue.impact)" class="mt-0.5 text-[11px] text-primary hover:underline" @click="toggleField(`impact-${issue.id}`)">
-                              {{ expandedFields.has(`impact-${issue.id}`) ? '收起' : '展开全文' }}
-                            </button>
-                          </dd>
-                        </div>
-                      </dl>
+                      </div>
+                      <button v-if="issue.detail && isLongText(issue.detail)" class="mt-1 text-[11px] text-primary hover:underline" @click="toggleField(`detail-${issue.id}`)">
+                        {{ expandedFields.has(`detail-${issue.id}`) ? '收起' : '展开全文' }}
+                      </button>
                     </TableCell>
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs [overflow-wrap:anywhere]">
-                      <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                        <span class="field-chip field-chip-code text-center">位置</span>
-                        <code class="min-w-0 break-all rounded bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] leading-5"><span class="text-muted-foreground">{{ splitPath(issue.code_location).dir }}</span>{{ splitPath(issue.code_location).base || '-' }}</code>
-                      </div>
-                      <pre v-if="issue.code_snippet" class="mt-2 max-h-60 w-full overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/30 p-2 font-mono text-[11px] leading-5">{{ issue.code_snippet }}</pre>
-                      <div v-if="issue.evidence && !dupLabels(issue).evidence && evidenceSegs(issue).length" class="mt-2 border-l-2 border-primary/30 pl-2">
-                        <div class="space-y-1.5" :class="clampClass(`ev-${issue.id}`, issue.evidence)">
-                          <template v-for="(seg, i) in evidenceSegs(issue)" :key="i">
-                            <div v-if="seg.label" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                              <span class="field-chip field-chip-code text-center">{{ seg.label }}</span>
-                              <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
-                            </div>
-                            <p v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
-                          </template>
+                      <div class="space-y-1.5">
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip field-chip-code text-center">代码位置</span>
+                          <code class="min-w-0 break-all rounded bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] leading-5"><span class="text-muted-foreground">{{ splitPath(issue.code_location).dir }}</span>{{ splitPath(issue.code_location).base || '-' }}</code>
                         </div>
-                        <button v-if="isLongText(issue.evidence)" class="mt-0.5 text-[11px] text-primary hover:underline" @click="toggleField(`ev-${issue.id}`)">
-                          {{ expandedFields.has(`ev-${issue.id}`) ? '收起' : '展开全文' }}
-                        </button>
+                        <div v-if="issue.code_snippet" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip field-chip-code text-center">代码详情</span>
+                          <pre class="min-w-0 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/30 p-2 font-mono text-[11px] leading-5">{{ issue.code_snippet }}</pre>
+                        </div>
+                        <div v-if="issue.confidence" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip field-chip-code text-center">置信度</span>
+                          <p class="min-w-0 leading-relaxed" :class="issue.confidence === '待证' ? 'text-amber-600' : ''">{{ issue.confidence }}</p>
+                        </div>
                       </div>
                     </TableCell>
                   </TableRow>
                   <TableRow v-for="n in issueFillers" :key="'issue-filler-' + n" data-fill="1" class="pointer-events-none" :style="{ height: issueRowH + 'px' }" aria-hidden="true">
-                    <TableCell v-for="c in 4" :key="c" class="p-0" />
+                    <TableCell v-for="c in 3" :key="c" class="p-0" />
                   </TableRow>
-                  <TableEmpty v-if="!issues.length" :colspan="4" class="py-12 text-sm text-muted-foreground">本次检视暂无问题</TableEmpty>
+                  <TableEmpty v-if="!issues.length" :colspan="3" class="py-12 text-sm text-muted-foreground">本次检视暂无问题</TableEmpty>
                 </TableBody>
               </Table>
             </div>
