@@ -272,6 +272,53 @@ function dupLabels(issue: ReviewIssue) {
     evidence: dupLabel(issue.evidence, base),
   }
 }
+// ── 详情正文结构化：agent 报告常写成「· 一句话：…/- 业务影响：…」的标签行，
+//    直接渲染会和右侧结构化字段重复且风格不统一。解析成标签段后：
+//    已有同名字段承载的段跳过，剩下的用统一的徽标+正文栅格展示。
+const LABEL_LINE_RE = /^\s*(?:[-·•*→]\s*)?([^：:]{1,8})[：:]\s*(.+)$/
+function parseLabeled(text?: string | null): Array<{ label: string; text: string }> {
+  const out: Array<{ label: string; text: string }> = []
+  for (const rawLine of String(text || '').split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const match = LABEL_LINE_RE.exec(line)
+    if (match) out.push({ label: match[1], text: match[2] })
+    else out.push({ label: '', text: line })
+  }
+  return out
+}
+// 标签 → 已有的结构化字段；字段有值时详情里的同名段不再重复渲染
+const SEG_FIELD: Record<string, string> = {
+  业务影响: 'business_impact', 受影响入口: 'affected_entries', 预期现象: 'expected_symptom',
+  操作步骤: 'repro_path', 技术影响: 'impact', 页面: 'page_path', 后端入口: 'backend_entry',
+}
+function labeledSegs(issue: ReviewIssue, text?: string | null) {
+  const record = issue as unknown as Record<string, string | null | undefined>
+  return parseLabeled(text).filter((seg) => {
+    if (!seg.label) return true
+    if ((seg.label === '一句话' || seg.label === '概述') && issue.plain_summary) return false
+    const field = SEG_FIELD[seg.label]
+    if (!field) return true
+    const fieldValue = normDup(record[field])
+    const segText = normDup(seg.text)
+    if (!fieldValue) return true
+    return !(segText.length >= 20 && (segText.includes(fieldValue) || fieldValue.includes(segText)))
+  })
+}
+function detailSegs(issue: ReviewIssue) { return labeledSegs(issue, issue.detail) }
+function evidenceSegs(issue: ReviewIssue) { return labeledSegs(issue, issue.evidence) }
+// agent 用「见 agent 报告详情」或「---」之类占位的话按空值处理，弱化显示
+const FILLER_NORMS = new Set(['按agent报告描述的现象观察', '见agent报告详情', '详见agent报告详情'])
+function isFiller(value?: string | null) {
+  const text = normDup(value)
+  return !text || FILLER_NORMS.has(text) || /^(?:-{2,}|—+|\/+)$/.test(text)
+}
+/** 位置路径拆成 目录（弱化） + 文件名（正常），长路径断行不再糊成一片 */
+function splitPath(value?: string | null) {
+  const text = String(value || '')
+  const index = text.lastIndexOf('/')
+  return index > 0 ? { dir: text.slice(0, index + 1), base: text.slice(index + 1) } : { dir: '', base: text }
+}
 function windowText(task: ReviewTaskConfig['last_task']) {
   if (!task) return ''
   return `${shortSha(task.base_commit)}..${shortSha(task.head_commit)}`
@@ -823,79 +870,92 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                         <Badge v-if="issue.target" variant="outline" class="font-normal text-muted-foreground">{{ issue.target }}</Badge>
                         <Badge v-if="issue.confidence === '待证'" variant="outline" class="font-normal text-amber-600">证据待补</Badge>
                       </div>
-                      <div v-if="issue.plain_summary" class="mb-1 font-medium leading-relaxed">
+                      <div v-if="issue.plain_summary" class="mb-2 border-b border-dashed border-border/70 pb-1.5 font-medium leading-relaxed">
                         {{ issue.plain_summary }}
                       </div>
-                      <p v-if="issue.detail" class="whitespace-pre-wrap break-words leading-relaxed" :class="[issue.plain_summary ? 'text-muted-foreground' : '', clampClass(`detail-${issue.id}`, issue.detail)]">{{ issue.detail }}</p>
+                      <div v-if="detailSegs(issue).length" class="space-y-1.5" :class="clampClass(`detail-${issue.id}`, issue.detail)">
+                        <template v-for="(seg, i) in detailSegs(issue)" :key="i">
+                          <div v-if="seg.label" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                            <span class="field-chip text-center">{{ seg.label }}</span>
+                            <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{{ seg.text }}</p>
+                          </div>
+                          <p v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
+                        </template>
+                      </div>
                       <button v-if="issue.detail && isLongText(issue.detail)" class="mt-1 text-[11px] text-primary hover:underline" @click="toggleField(`detail-${issue.id}`)">
                         {{ expandedFields.has(`detail-${issue.id}`) ? '收起' : '展开全文' }}
                       </button>
                     </TableCell>
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs">
-                      <div v-if="issue.business_impact" class="mb-2.5">
-                        <dt class="field-chip">业务影响</dt>
-                        <dd class="mt-1 whitespace-pre-wrap break-words leading-relaxed" :class="clampClass(`bi-${issue.id}`, issue.business_impact)">{{ issue.business_impact }}</dd>
-                        <button v-if="isLongText(issue.business_impact)" class="mt-0.5 text-[11px] text-primary hover:underline" @click="toggleField(`bi-${issue.id}`)">
-                          {{ expandedFields.has(`bi-${issue.id}`) ? '收起' : '展开全文' }}
-                        </button>
+                      <div v-if="issue.business_impact" class="mb-2.5 grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2 border-b border-dashed border-border/70 pb-2.5">
+                        <dt class="field-chip text-center">业务影响</dt>
+                        <dd class="min-w-0">
+                          <p class="whitespace-pre-wrap break-words leading-relaxed" :class="clampClass(`bi-${issue.id}`, issue.business_impact)">{{ issue.business_impact }}</p>
+                          <button v-if="isLongText(issue.business_impact)" class="mt-0.5 text-[11px] text-primary hover:underline" @click="toggleField(`bi-${issue.id}`)">
+                            {{ expandedFields.has(`bi-${issue.id}`) ? '收起' : '展开全文' }}
+                          </button>
+                        </dd>
                       </div>
-                      <div v-else class="mb-2.5">
-                        <dt class="field-chip">业务影响</dt>
-                        <dd class="mt-1 leading-relaxed text-muted-foreground">该报告未包含业务影响解读（历史报告或 agent 未提供）</dd>
+                      <div v-else class="mb-2.5 grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2 border-b border-dashed border-border/70 pb-2.5">
+                        <dt class="field-chip text-center">业务影响</dt>
+                        <dd class="min-w-0 leading-relaxed text-muted-foreground">该报告未包含业务影响解读（历史报告或 agent 未提供）</dd>
                       </div>
-                      <dl class="space-y-2.5">
-                        <div v-if="issue.expected_symptom">
-                          <dt class="field-chip">预期现象</dt>
-                          <dd class="mt-1 whitespace-pre-wrap break-words leading-relaxed">{{ issue.expected_symptom }}</dd>
+                      <dl class="space-y-2">
+                        <div v-if="issue.expected_symptom" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <dt class="field-chip text-center">预期现象</dt>
+                          <dd class="min-w-0 whitespace-pre-wrap break-words leading-relaxed" :class="isFiller(issue.expected_symptom) ? 'text-muted-foreground' : ''">{{ issue.expected_symptom }}</dd>
                         </div>
-                        <div v-if="issue.affected_entries">
-                          <dt class="field-chip">受影响入口</dt>
-                          <dd class="mt-1 break-words leading-relaxed">{{ issue.affected_entries }}</dd>
+                        <div v-if="issue.affected_entries" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <dt class="field-chip text-center">受影响入口</dt>
+                          <dd class="min-w-0 break-words leading-relaxed">{{ issue.affected_entries }}</dd>
                         </div>
-                        <div>
-                          <dt class="field-chip">操作步骤</dt>
-                          <dd class="mt-1">
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <dt class="field-chip text-center">操作步骤</dt>
+                          <dd class="min-w-0">
                             <ol v-if="reproSteps(issue.repro_path).length" class="list-decimal space-y-0.5 pl-4 leading-relaxed">
                               <li v-for="(step, i) in reproSteps(issue.repro_path)" :key="i">{{ step }}</li>
                             </ol>
-                            <span v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ issue.repro_path || '-' }}</span>
+                            <span v-else class="whitespace-pre-wrap break-words leading-relaxed" :class="isFiller(issue.repro_path) ? 'text-muted-foreground' : ''">{{ issue.repro_path || '-' }}</span>
                           </dd>
                         </div>
-                        <div v-if="issue.backend_entry">
-                          <dt class="field-chip">后端入口</dt>
-                          <dd class="mt-1 break-words leading-relaxed">{{ issue.backend_entry }}</dd>
+                        <div v-if="issue.backend_entry" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <dt class="field-chip text-center">后端入口</dt>
+                          <dd class="min-w-0 break-words leading-relaxed">{{ issue.backend_entry }}</dd>
                         </div>
-                        <div v-if="issue.page_path">
-                          <dt class="field-chip">页面</dt>
-                          <dd class="mt-1 break-words font-mono leading-relaxed">{{ issue.page_path }}</dd>
+                        <div v-if="issue.page_path" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <dt class="field-chip text-center">页面</dt>
+                          <dd class="min-w-0 break-words font-mono leading-relaxed">{{ issue.page_path }}</dd>
                         </div>
-                        <div v-if="issue.impact">
-                          <dt class="field-chip">技术影响</dt>
-                          <dd v-if="dupLabels(issue).impact" class="mt-1 leading-relaxed text-muted-foreground">同「{{ dupLabels(issue).impact }}」，点击左侧「展开全文」可见，不重复展示</dd>
-                          <template v-else>
-                            <dd class="mt-1 whitespace-pre-wrap break-words leading-relaxed" :class="clampClass(`impact-${issue.id}`, issue.impact)">{{ issue.impact }}</dd>
+                        <div v-if="issue.impact && !dupLabels(issue).impact" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <dt class="field-chip text-center">技术影响</dt>
+                          <dd class="min-w-0">
+                            <p class="whitespace-pre-wrap break-words leading-relaxed" :class="[isFiller(issue.impact) ? 'text-muted-foreground' : '', clampClass(`impact-${issue.id}`, issue.impact)]">{{ issue.impact }}</p>
                             <button v-if="isLongText(issue.impact)" class="mt-0.5 text-[11px] text-primary hover:underline" @click="toggleField(`impact-${issue.id}`)">
                               {{ expandedFields.has(`impact-${issue.id}`) ? '收起' : '展开全文' }}
                             </button>
-                          </template>
+                          </dd>
                         </div>
                       </dl>
                     </TableCell>
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs [overflow-wrap:anywhere]">
-                      <div class="flex min-w-0 items-start gap-1.5">
-                        <span class="field-chip field-chip-code shrink-0">位置</span>
-                        <code class="min-w-0 whitespace-pre-wrap break-all rounded bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] leading-5">{{ issue.code_location || '-' }}</code>
+                      <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                        <span class="field-chip field-chip-code text-center">位置</span>
+                        <code class="min-w-0 break-all rounded bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] leading-5"><span class="text-muted-foreground">{{ splitPath(issue.code_location).dir }}</span>{{ splitPath(issue.code_location).base || '-' }}</code>
                       </div>
                       <pre v-if="issue.code_snippet" class="mt-2 max-h-60 w-full overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/30 p-2 font-mono text-[11px] leading-5">{{ issue.code_snippet }}</pre>
-                      <div v-if="issue.evidence" class="mt-2 border-l-2 border-primary/30 pl-2">
-                        <span class="field-chip field-chip-code">依据</span>
-                        <p v-if="dupLabels(issue).evidence" class="mt-1 leading-relaxed text-muted-foreground">与「{{ dupLabels(issue).evidence }}」内容重复，不重复展示</p>
-                        <template v-else>
-                          <p class="mt-1 whitespace-pre-wrap break-all leading-relaxed" :class="clampClass(`ev-${issue.id}`, issue.evidence)">{{ issue.evidence }}</p>
-                          <button v-if="isLongText(issue.evidence)" class="mt-0.5 text-[11px] text-primary hover:underline" @click="toggleField(`ev-${issue.id}`)">
-                            {{ expandedFields.has(`ev-${issue.id}`) ? '收起' : '展开全文' }}
-                          </button>
-                        </template>
+                      <div v-if="issue.evidence && !dupLabels(issue).evidence && evidenceSegs(issue).length" class="mt-2 border-l-2 border-primary/30 pl-2">
+                        <div class="space-y-1.5" :class="clampClass(`ev-${issue.id}`, issue.evidence)">
+                          <template v-for="(seg, i) in evidenceSegs(issue)" :key="i">
+                            <div v-if="seg.label" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                              <span class="field-chip field-chip-code text-center">{{ seg.label }}</span>
+                              <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
+                            </div>
+                            <p v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
+                          </template>
+                        </div>
+                        <button v-if="isLongText(issue.evidence)" class="mt-0.5 text-[11px] text-primary hover:underline" @click="toggleField(`ev-${issue.id}`)">
+                          {{ expandedFields.has(`ev-${issue.id}`) ? '收起' : '展开全文' }}
+                        </button>
                       </div>
                     </TableCell>
                   </TableRow>
