@@ -857,18 +857,19 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                             <Badge :variant="issue.severity === 'high' ? 'destructive' : 'secondary'" class="font-normal">{{ SEVERITY_LABELS[issue.severity] || issue.severity }}</Badge>
                           </p>
                         </div>
-                      </div>
-                      <div v-if="issue.plain_summary" class="my-2 border-b border-dashed border-border/70 pb-1.5 font-medium leading-relaxed">
-                        {{ issue.plain_summary }}
-                      </div>
-                      <div v-if="detailSegs(issue).length" class="space-y-1.5" :class="clampClass(`detail-${issue.id}`, issue.detail)">
-                        <template v-for="(seg, i) in detailSegs(issue)" :key="i">
-                          <div v-if="seg.label" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                            <span class="field-chip text-center">{{ seg.label }}</span>
-                            <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{{ seg.text }}</p>
-                          </div>
-                          <p v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
-                        </template>
+                        <div v-if="issue.plain_summary" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">问题详情</span>
+                          <p class="min-w-0 font-medium leading-relaxed">{{ issue.plain_summary }}</p>
+                        </div>
+                        <div v-if="detailSegs(issue).length" class="space-y-1.5" :class="clampClass(`detail-${issue.id}`, issue.detail)">
+                          <template v-for="(seg, i) in detailSegs(issue)" :key="i">
+                            <div v-if="seg.label" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                              <span class="field-chip text-center">{{ seg.label }}</span>
+                              <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{{ seg.text }}</p>
+                            </div>
+                            <p v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
+                          </template>
+                        </div>
                       </div>
                       <div class="mt-1.5 space-y-1.5">
                         <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
@@ -892,15 +893,15 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs [overflow-wrap:anywhere]">
                       <div class="space-y-1.5">
                         <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <span class="field-chip field-chip-code text-center">代码位置</span>
+                          <span class="field-chip text-center">代码位置</span>
                           <code class="min-w-0 break-all rounded bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] leading-5"><span class="text-muted-foreground">{{ splitPath(issue.code_location).dir }}</span>{{ splitPath(issue.code_location).base || '-' }}</code>
                         </div>
                         <div v-if="issue.code_snippet" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <span class="field-chip field-chip-code text-center">代码详情</span>
+                          <span class="field-chip text-center">代码详情</span>
                           <pre class="min-w-0 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded border bg-muted/30 p-2 font-mono text-[11px] leading-5">{{ issue.code_snippet }}</pre>
                         </div>
                         <div v-if="issue.confidence" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <span class="field-chip field-chip-code text-center">置信度</span>
+                          <span class="field-chip text-center">置信度</span>
                           <p class="min-w-0 leading-relaxed" :class="issue.confidence === '待证' ? 'text-amber-600' : ''">{{ issue.confidence }}</p>
                         </div>
                       </div>
@@ -1055,9 +1056,5 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
   line-height: 18px;
   background: var(--muted);
   color: var(--muted-foreground);
-}
-:global([data-slot="sheet-content"].sheet-content-no-scroll .field-chip-code) {
-  background: color-mix(in oklch, var(--primary) 12%, transparent);
-  color: var(--primary);
 }
 </style>
