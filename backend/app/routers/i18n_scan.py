@@ -20,6 +20,19 @@ from ..schemas import I18nScanIssuePageResponse, I18nScanIssueResponse, I18nScan
 router = APIRouter()
 
 
+def _active_statuses() -> frozenset:
+    """“未终结即不可删/可取消”的口径与 scan_runtime 同源，两条流水线不分叉。"""
+    from tools import scan_runtime as rt
+
+    return rt.ACTIVE_STATUSES
+
+
+def _scan_tracked(task_id: int) -> bool:
+    from tools import scan_runtime as rt
+
+    return rt.tracked(task_id)
+
+
 class I18nScanTaskCreate(BaseModel):
     task_name: str = Field(default="FastGPT中英文扫描", max_length=100)
     branch: str = Field(default="main", max_length=100)
@@ -70,7 +83,8 @@ def create_i18n_scan_task(
             raise HTTPException(status_code=400, detail="所选模型不存在或不是 LLM 模型")
 
     active = db.query(m.I18nScanTask).filter(
-        m.I18nScanTask.status.in_(["queued", "cloning", "scanning", "resolving", "ui_testing", "ai_analyzing"])
+        m.I18nScanTask.pipeline_code == PIPELINE_CODE,
+        m.I18nScanTask.status.in_(sorted(_active_statuses())),
     ).first()
     if active:
         raise HTTPException(status_code=409, detail="已有中英文扫描任务正在执行，请等待任务完成")
@@ -110,13 +124,13 @@ def delete_i18n_scan_task(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    from tools.i18n_scan_runner import cancel_task
-
     task = db.query(m.I18nScanTask).filter(m.I18nScanTask.id == task_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="扫描任务不存在")
-    if task.status in {"queued", "cloning", "scanning", "resolving", "ui_testing", "ai_analyzing"}:
-        cancel_task(task_id)
+    # 与 review 扫描同口径：运行中的任务不能“一删了之”。静默取消再删会让执行线程
+    # 带着已消失的任务行继续跑，子进程与临时 worktree 无人回收。
+    if task.status in _active_statuses():
+        raise HTTPException(status_code=409, detail="任务正在执行，请先取消后再删除")
     db.query(m.I18nScanIssue).filter(m.I18nScanIssue.task_id == task_id).delete(synchronize_session=False)
     db.delete(task)
     db.commit()
@@ -129,7 +143,14 @@ def list_i18n_scan_tasks(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    return db.query(m.I18nScanTask).order_by(m.I18nScanTask.id.desc()).limit(limit).all()
+    from tools.i18n_scan_runner import PIPELINE_CODE
+
+    # 两张表同库同构：不加 pipeline_code 隔离，中英文扫描列表会把 review 任务一起列出来。
+    return (
+        db.query(m.I18nScanTask)
+        .filter(m.I18nScanTask.pipeline_code == PIPELINE_CODE)
+        .order_by(m.I18nScanTask.id.desc()).limit(limit).all()
+    )
 
 
 @router.get("/i18n-scan/tasks/{task_id}", response_model=I18nScanTaskResponse)
@@ -266,13 +287,17 @@ def cancel_i18n_scan_task(
     task = db.query(m.I18nScanTask).filter(m.I18nScanTask.id == task_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="扫描任务不存在")
-    if task.status not in {"queued", "cloning", "scanning", "resolving", "ui_testing", "ai_analyzing"}:
+    if task.status not in _active_statuses():
         raise HTTPException(status_code=409, detail="当前任务不能取消")
+    # cancel_task 会置取消位并终止在跑的子进程；任务行由执行线程自己收尾，
+    # 只在“本进程无执行线程”（重启遗留的僵尸行）时当场写终态。
     cancel_task(task_id)
-    task.status = "cancelled"
-    task.stage = "已取消"
-    task.finished_at = datetime.now().isoformat(timespec="seconds")
-    db.commit()
+    if not _scan_tracked(task_id):
+        task.status = "cancelled"
+        task.stage = "已取消"
+        task.finished_at = datetime.now().isoformat(timespec="seconds")
+        task.error_message = ""
+        db.commit()
     return {"success": True}
 
 

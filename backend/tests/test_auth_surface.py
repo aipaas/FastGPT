@@ -19,6 +19,14 @@ PUBLIC_ROUTES = {
 }
 # 允许"有 token 就认、没有也答"（前端启动时确认登录态用）
 OPTIONAL_ROUTES = {("GET", "/api/auth/status")}
+# 走 API Key（require_api_key）而不是 JWT 的开放端点：对匿名调用仍然拒绝，
+# 但鉴权面不是 get_current_user，单列一份契约，防止悄悄变成真匿名。
+OPEN_API_ROUTES = {
+    ("GET", "/api/open/agent"),
+    ("GET", "/api/open/review/configs"),
+    ("POST", "/api/open/review/tasks"),
+    ("GET", "/api/open/review/tasks/{task_id}"),
+}
 
 
 def _call_names(dep, acc):
@@ -57,7 +65,7 @@ def _iter_endpoints(routes, prefix="", base=None):
 
 
 def _classify(app):
-    strict, optional, anonymous = set(), set(), set()
+    strict, optional, keyed, anonymous = set(), set(), set(), set()
     for path, methods, pool in _iter_endpoints(app.routes):
         if not path.startswith("/api"):
             continue  # /docs、/openapi.json、静态资源不在本契约范围
@@ -66,16 +74,18 @@ def _classify(app):
                 strict.add((m, path))
             elif "get_optional_user" in pool:
                 optional.add((m, path))
+            elif "require_api_key" in pool:
+                keyed.add((m, path))
             else:
                 anonymous.add((m, path))
-    return strict, optional, anonymous
+    return strict, optional, keyed, anonymous
 
 
 def test_no_api_route_is_unauthenticated():
-    """白名单外的端点必须挂 get_current_user。"""
+    """白名单外的端点必须挂 get_current_user 或 require_api_key。"""
     from app.main import app
 
-    _strict, _optional, anonymous = _classify(app)
+    _strict, _optional, _keyed, anonymous = _classify(app)
     offenders = sorted(anonymous - PUBLIC_ROUTES)
     assert not offenders, "以下端点没有强制登录且不在白名单内：" + ", ".join(f"{m} {p}" for m, p in offenders)
 
@@ -84,12 +94,15 @@ def test_public_allowlist_matches_reality():
     """白名单不能烂成死条目：改成要登录之后要把那一行删掉，否则匿名面会谎报。"""
     from app.main import app
 
-    _strict, optional, anonymous = _classify(app)
+    _strict, optional, keyed, anonymous = _classify(app)
     assert anonymous == PUBLIC_ROUTES, (
         f"匿名面与白名单不符，多出的={sorted(anonymous - PUBLIC_ROUTES)}，" f"已失效的={sorted(PUBLIC_ROUTES - anonymous)}"
     )
     assert optional == OPTIONAL_ROUTES, (
         f"可选登录面与白名单不符，多出的={sorted(optional - OPTIONAL_ROUTES)}，" f"已失效的={sorted(OPTIONAL_ROUTES - optional)}"
+    )
+    assert keyed == OPEN_API_ROUTES, (
+        f"API Key 面与白名单不符，多出的={sorted(keyed - OPEN_API_ROUTES)}，" f"已失效的={sorted(OPEN_API_ROUTES - keyed)}"
     )
 
 
@@ -97,6 +110,6 @@ def test_strict_coverage_is_not_hollow():
     """防"看着全绿其实只统计到几条"：路由树必须真的被遍历到了。"""
     from app.main import app
 
-    strict, _optional, _anonymous = _classify(app)
+    strict, _optional, _keyed, _anonymous = _classify(app)
     # 2026-10-27 收口后实测 149 条；取整为下限，只防遍历退化，不锁具体数字
     assert len(strict) > 100, f"强制登录端点数异常偏低（{len(strict)}），疑似路由树没遍历全"

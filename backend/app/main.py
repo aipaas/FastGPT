@@ -10,10 +10,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
-from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan, knowledge_base, defect_mcp, kb_migrate
+from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 from tools.kb_scheduler import init_kb_scheduler_from_db, get_kb_scheduler
+from tools.review_scheduler import init_review_scheduler_from_db, get_review_scheduler
 from .probe_service import get_probe_service
 
 app = FastAPI(title="AI Builder ENV")
@@ -48,9 +49,11 @@ app.include_router(probes.router, prefix="/api", tags=["probes"])
 app.include_router(ldap_apply.router, prefix="/api", tags=["ldap_apply"])
 app.include_router(sync_apply.router, prefix="/api", tags=["sync_apply"])
 app.include_router(i18n_scan.router, prefix="/api", tags=["i18n_scan"])
+app.include_router(code_review.router, prefix="/api", tags=["code_review"])
 app.include_router(knowledge_base.router, prefix="/api", tags=["knowledge_base"])
 app.include_router(defect_mcp.router, prefix="/api", tags=["defect_mcp"])
 app.include_router(kb_migrate.router, prefix="/api", tags=["kb_migrate"])
+app.include_router(platform.router, prefix="/api", tags=["platform"])
 
 
 @app.on_event("startup")
@@ -78,6 +81,10 @@ async def startup_event():
         init_kb_scheduler_from_db(db)
         get_kb_scheduler().start()
 
+        # 代码 review 扫描：启动自检（共用任务表的中断行）+ 配置落库 + 重建定时 job
+        init_review_scheduler_from_db(db)
+        get_review_scheduler().start()
+
         # 收养 MCP 接入网关（跨重启常驻：pidfile + TCP 实况，与 mock 同款）
         if settings.kb_mcp_enabled:
             from .kb_mcp_manager import reconcile_kb_mcp_servers
@@ -101,6 +108,7 @@ async def shutdown_event():
     # 关闭调度器
     get_updater().shutdown()
     get_kb_scheduler().shutdown()
+    get_review_scheduler().shutdown()
     get_probe_service().shutdown()
 
 # Serve frontend build output

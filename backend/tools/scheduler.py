@@ -14,8 +14,9 @@ from typing import List, Optional, Dict, Any
 import requests
 import urllib3
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy.orm import Session
+
+from tools.scheduler_triggers import build_trigger
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
@@ -323,15 +324,16 @@ class FastGPTAutoUpdater:
                 "branch": branch,
             }
 
+            trigger, desc = build_trigger("daily", cron_hour, cron_minute)
             self.scheduler.add_job(
                 func=self._execute_update,
-                trigger=CronTrigger(hour=cron_hour, minute=cron_minute),
+                trigger=trigger,
                 id=job_id,
                 args=[config_id, env_ip, project_config, "22345", "root", "adminsangfornetwork"],
                 replace_existing=True,
                 misfire_grace_time=3600,  # 1小时内允许补执行
             )
-            logger.info(f"已添加定时任务 {job_id}: 每天 {cron_hour:02d}:{cron_minute:02d} 更新 {env_ip}")
+            logger.info(f"已添加定时任务 {job_id}: {desc} 更新 {env_ip}")
             return True
         except Exception as e:
             logger.error(f"添加定时任务失败: {e}")

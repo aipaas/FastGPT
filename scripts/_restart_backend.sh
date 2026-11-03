@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -u
 cd /home/ubuntu/AI_Builder_ENV || exit 1
-export PATH=/home/ubuntu/npm-global/bin:$PATH
+export PATH=/home/ubuntu/npm-global/bin:/usr/local/nodejs/bin:$PATH
 echo "gitnexus: $(command -v gitnexus)"
+echo "csc: $(command -v csc)"
 # stop old backend
 pkill -f 'uvicorn backend.app.main' 2>/dev/null
 sleep 3

@@ -8,6 +8,8 @@ cloning → cloned → fetching → fetched → submodule_check → staleness
 开启服务快照时出现，它失败只记 WARN，不改本轮索引终态）
 每次执行落一条 KBRunRecord + 一个 JSONL 全量日志；由后台线程（run-now/重试）或
 APScheduler 执行器线程（cron）驱动，同一仓库通过文件锁互斥。
+record.percent/detail 是给人看的整体进度：阶段起点查 _PHASE_SPAN，analyze 段再叠加
+gitnexus 自报的真实百分比（pty 下才有，拿不到则按超时预算估算）。
 
 安全边界：只有位于 kb_data_dir 下的专用检出才允许 fetch/reset --hard；
 checkout_dir 指向外部目录（开发者本地仓）时 git_sync 降级为只读，仅索引写入
@@ -67,6 +69,134 @@ class PipelineError(Exception):
     def __init__(self, error_kind: str, message: str):
         super().__init__(message)
         self.error_kind = error_kind
+
+
+# 阶段 → (起点, 终点) 百分比：整体流水线的粗粒度进度。每个阶段都是确定性推进，
+# 只有 analyze 区间能叠加 gitnexus 自报的真实百分比（见 _AnalyzeProgress）。
+_PHASE_SPAN: dict[str, tuple[int, int]] = {
+    "queued": (0, 0),
+    "git_sync": (2, 6),
+    "cloning": (2, 12),
+    "cloned": (12, 12),
+    "fetching": (12, 16),
+    "fetched": (16, 18),
+    "submodule_check": (18, 30),
+    "staleness": (30, 34),
+    "embedding_check": (34, 36),
+    "analyze": (36, 90),
+    "publish": (90, 96),
+    "cleanup": (96, 97),
+    "group_sync": (97, 99),
+    "snapshot": (99, 99),
+    "done": (100, 100),
+}
+
+
+# gitnexus cli-progress 的渲染帧："  ███░░ 42% | Parsing 1234/5000 files (1m20s)"
+_PROGRESS_RE = re.compile(r"(\d{1,3})%\s*[|｜]\s*(.*)")
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+
+
+def phase_percent(phase: str) -> int:
+    """阶段起点百分比：落库与界面共用的唯一口径。"""
+    return _PHASE_SPAN.get(phase or "", (0, 0))[0]
+
+
+def _clean_progress_detail(raw: str) -> str:
+    """进度帧的明细文案清洗。
+
+    gitnexus 的进度条走 \\r 覆盖同一行，而它同时往 stderr 吐 pino 结构化日志，两者
+    会粘成一条：“Resolving types (Typescript [2/6] — linking symbols){"level":40,...”。
+    界面要展示的是人话，从第一个 JSON 对象起全部丢掉。
+    """
+    detail = raw.strip()
+    cut = detail.find('{"')
+    if cut >= 0:
+        detail = detail[:cut].strip()
+    return detail[:200]
+
+
+class _AnalyzeProgress:
+    """analyze 阶段进度：优先用 gitnexus 的 "NN% | message"，拿不到则按超时预算估算。
+
+    gitnexus 的进度条只在 stderr 是 TTY 时渲染（cli-progress 检测 isTTY），所以 
+    _stream_subprocess 走 pty 才有真实百分比；pty 不可用或 gitnexus 没渲染时，本类以耗时
+    估算兜底，界面进度条仍单调前进，而不是长时间定在区间起点让人以为卡死。
+    落库节流 2s（前端 /kb/status 轮询间隔）、日志按 5% 台阶留痕：逐帧写库会把 sqlite 与
+    JSONL 同时刷满，而进度只是给人看的附属信息。
+    """
+
+    BUCKET = 5
+    MIN_INTERVAL = 2.0
+
+    def __init__(self, record, db, log=None):
+        self._record = record
+        self._db = db
+        self._log = log
+        self.floor, self.ceil = _PHASE_SPAN["analyze"]
+        self.real = 0
+        self._seen = False
+        self._expected = 1800.0
+        self._started = time.monotonic()
+        self._last_write = 0.0
+        self._last_bucket = -1
+
+    def begin(self, expected_sec: int) -> None:
+        """进入 analyze：估算预算取真实超时值，兜底路径据此线性推进。"""
+        self._expected = float(max(60, expected_sec))
+        self._started = time.monotonic()
+        self._last_write = 0.0
+        self._write(self.floor, "")
+
+    def fallback(self, reason: str) -> None:
+        if self._log is not None:
+            self._log.log("WARN", f"无法获取 gitnexus 真实进度（{reason}），改用耗时估算")
+
+    def feed_line(self, line: str) -> bool:
+        """解析一帧进度条输出。True = 是进度帧（调用方不必再写日志）。"""
+        match = _PROGRESS_RE.search(line)
+        if not match:
+            return False
+        self.real = min(100, max(0, int(match.group(1))))
+        self._seen = True
+        self._write(self._map(self.real), _clean_progress_detail(match.group(2)))
+        return True
+
+    def tick(self) -> None:
+        """没有进度帧时的估算兜底（读取循环每 ~0.5s 调一次，内部节流）。"""
+        if self._seen:
+            return
+        ratio = min(0.95, (time.monotonic() - self._started) / self._expected)
+        self._write(self.floor + int((self.ceil - self.floor) * ratio),
+                    "analyze 进行中（未收到 gitnexus 进度帧，按耗时估算）")
+
+    def finish(self) -> None:
+        self._write(self.ceil, "索引完成", force=True)
+
+    def _map(self, percent: int) -> int:
+        return self.floor + int((self.ceil - self.floor) * percent / 100)
+
+    def _write(self, percent: int, detail: str, force: bool = False) -> None:
+        now = time.monotonic()
+        if not force and now - self._last_write < self.MIN_INTERVAL:
+            return
+        if percent == int(getattr(self._record, "percent", 0) or 0) \
+                and detail == (getattr(self._record, "detail", "") or ""):
+            return
+        self._last_write = now
+        self._record.percent = percent
+        self._record.detail = detail
+        try:
+            self._db.commit()
+        except Exception:
+            # 进度是展示用的附属信息：写失败不能把一小时索引成果判成 failed
+            pass
+        bucket = percent // self.BUCKET
+        if bucket != self._last_bucket:
+            self._last_bucket = bucket
+            if self._log is not None:
+                suffix = f"｜{detail}" if detail else ""
+                self._log.log("INFO", f"analyze 进度 {percent}%{suffix}")
 
 
 def _now() -> str:
@@ -421,14 +551,44 @@ def _kill_proc_tree(proc: "subprocess.Popen") -> None:
         pass
 
 
-def _stream_subprocess(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
-                       cancel: threading.Event, on_heartbeat,
-                       extra_env: dict[str, str] | None = None) -> None:
-    """流式执行长命令：逐行入日志，支持取消/超时/心跳。"""
-    env = None
-    if extra_env:
-        import os
-        env = {**os.environ, **extra_env}
+def _open_pty() -> tuple[int, int] | None:
+    """开一对 pty（master, slave）；平台不支持/资源不足时返回 None。"""
+    try:
+        import pty
+        master, slave = pty.openpty()
+    except (ImportError, OSError):
+        return None
+    try:
+        import fcntl
+        import struct
+        import termios
+        # 固定窗口尺寸：cli-progress 按终端列数裁剪进度条，winsize=0 时可能整条丢掉
+        fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 200, 0, 0))
+    except Exception:
+        pass
+    return master, slave
+
+
+def _raise_on_failure(proc: "subprocess.Popen", tail_text: str) -> None:
+    """按退出码 + 输出尾段分类报错（管道/pty 两条路径共用同一留痕口径）。"""
+    if proc.returncode == 0:
+        return
+    kind = _classify_analyze_error(tail_text, proc.returncode)
+    # 留痕含退出码 + 末尾若干行输出（tail_text 已滚动保留末段），比原先只截“末行”更易定位；
+    # error_message 入库仍截 1000，故取末尾 800。
+    msg = (f"analyze 退出码 {proc.returncode}"
+           + (f"；末尾输出:\n{tail_text[-800:]}" if tail_text else ""))
+    if kind == "memory":
+        # remedy 前置：error_message 入库截到 1000 字，放尾巴上就被砍了
+        msg = f"{_MEMORY_REMEDY}｜{msg}"
+    elif kind == "analyzer_crash":
+        msg = f"{_ANALYZER_CRASH_REMEDY}｜{msg}"
+    raise PipelineError(kind, msg)
+
+
+def _run_with_pipe(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
+                   cancel: threading.Event, on_heartbeat, env) -> None:
+    """管道执行：无 pty 时的基础路径，输出整体进日志。"""
     proc = subprocess.Popen(cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", bufsize=1, env=env)
     assert proc.stdout is not None
@@ -455,18 +615,91 @@ def _stream_subprocess(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
         proc.stdout.close()
         if proc.poll() is None:
             _kill_proc_tree(proc)
-    if proc.returncode != 0:
-        kind = _classify_analyze_error(tail_text, proc.returncode)
-        # 留痕含退出码 + 末尾若干行输出（tail_text 已滚动保留末段），比原先只截“末行”更易定位；
-        # error_message 入库仍截 1000，故取末尾 800。
-        msg = (f"analyze 退出码 {proc.returncode}"
-               + (f"；末尾输出:\n{tail_text[-800:]}" if tail_text else ""))
-        if kind == "memory":
-            # remedy 前置：error_message 入库截到 1000 字，放尾巴上就被砍了
-            msg = f"{_MEMORY_REMEDY}｜{msg}"
-        elif kind == "analyzer_crash":
-            msg = f"{_ANALYZER_CRASH_REMEDY}｜{msg}"
-        raise PipelineError(kind, msg)
+    _raise_on_failure(proc, tail_text)
+
+
+def _run_with_pty(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
+                  cancel: threading.Event, on_heartbeat,
+                  progress: "_AnalyzeProgress", env) -> bool:
+    """pty 执行：进度条帧喂给 progress，普通输出照常进日志。
+
+    返回 False = 本机没有 pty（尚未启动子进程，调用方回落管道）。
+    """
+    handles = _open_pty()
+    if handles is None:
+        return False
+    master, slave = handles
+    try:
+        proc = subprocess.Popen(cmd, cwd=str(cwd), stdin=slave, stdout=slave, stderr=slave,
+                                close_fds=True, env=env)
+    except OSError:
+        os.close(master)
+        os.close(slave)
+        raise
+    os.close(slave)
+    import codecs
+    import select
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+    deadline = time.monotonic() + timeout
+    last_beat = time.monotonic()
+    tail_text = ""
+    buf = ""
+    try:
+        while True:
+            ready, _, _ = select.select([master], [], [], 0.5)
+            if ready:
+                try:
+                    chunk = os.read(master, 65536)
+                except OSError:  # EIO：从端已全部关闭（子进程退出）
+                    chunk = b""
+                if not chunk:
+                    break
+                buf += decoder.decode(chunk)
+                # 进度条用 \r 覆盖同一行，普通输出用 \n：两种都当作行分隔
+                *lines, buf = re.split(r"\r\n|\r|\n", buf)
+                for raw in lines:
+                    line = _ANSI_RE.sub("", raw).strip()
+                    if not line:
+                        continue
+                    if progress.feed_line(line):  # 进度帧进 record，不刷 JSONL
+                        continue
+                    log.log("INFO", line[:500])
+                    tail_text = (tail_text + "\n" + line)[-2000:]
+            progress.tick()
+            if cancel.is_set():
+                _kill_proc_tree(proc)
+                raise PipelineError("interrupted", "任务被取消")
+            if time.monotonic() > deadline:
+                _kill_proc_tree(proc)
+                raise PipelineError("analyzer_timeout", f"analyze 超过 {timeout}s 未结束，已终止")
+            if time.monotonic() - last_beat > 30:
+                on_heartbeat()
+                last_beat = time.monotonic()
+        proc.wait(timeout=120)
+    finally:
+        os.close(master)
+        if proc.poll() is None:
+            _kill_proc_tree(proc)
+    _raise_on_failure(proc, tail_text)
+    return True
+
+
+def _stream_subprocess(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
+                       cancel: threading.Event, on_heartbeat,
+                       extra_env: dict[str, str] | None = None,
+                       progress: "_AnalyzeProgress | None" = None) -> None:
+    """流式执行长命令：逐行入日志，支持取消/超时/心跳。
+
+    progress 非空时改走 pty：gitnexus 的 cli-progress 只在 stderr 是 TTY 时渲染百分比，
+    走管道会退化成一次性输出，进度条与 "Parsing N/M" 全丢。pty 不可用时回落管道，
+    由 progress 的耗时估算继续推进度。
+    """
+    env = {**os.environ, **extra_env} if extra_env else None
+    if progress is not None:
+        if _run_with_pty(cmd, cwd, timeout, log, cancel, on_heartbeat, progress, env):
+            return
+        progress.fallback("本机无 pty")
+    _run_with_pipe(cmd, cwd, timeout, log, cancel, on_heartbeat, env)
 
 
 # ---------------------------------------------------------------- 各 phase
@@ -749,7 +982,8 @@ def _phase_embedding_check(cfg: m.KBRepoConfig, embed_model: "m.Model | None", l
 
 def _phase_analyze(cfg: m.KBRepoConfig, checkout: Path, mode: str, log: _RunLog,
                    cancel: threading.Event, on_heartbeat,
-                   embed_model: "m.Model | None" = None, dims: int | None = None) -> None:
+                   embed_model: "m.Model | None" = None, dims: int | None = None,
+                   progress: "_AnalyzeProgress | None" = None) -> None:
     base, with_path = _gitnexus_invoker(checkout)
     caps = _analyze_capabilities(tuple(base))
     # 探测失败（caps 为空）时回退为“全部按支持处理”，保持旧行为，不因探测本身而剥光选项。
@@ -774,8 +1008,12 @@ def _phase_analyze(cfg: m.KBRepoConfig, checkout: Path, mode: str, log: _RunLog,
                    **gitnexus_home_env(), **embed_env}
     if _MAX_FILE_SIZE_KB:  # 空=沿用 gitnexus 512 KB 解析护栏；非空才覆盖大文件跳过阈值
         analyze_env["GITNEXUS_MAX_FILE_SIZE"] = _MAX_FILE_SIZE_KB
+    if progress is not None:
+        progress.begin(timeout)
     _stream_subprocess(cmd, checkout, timeout, log, cancel, on_heartbeat,
-                       extra_env=analyze_env)
+                       extra_env=analyze_env, progress=progress)
+    if progress is not None:
+        progress.finish()
     log.log("INFO", "analyze 完成")
 
 
@@ -840,6 +1078,9 @@ def make_phase_recorder(record, db, log):
     """
     def set_phase(name: str) -> None:
         record.phase = name
+        # 阶段起点百分比：界面进度条在每个阶段都有确定位置，analyze 段由 _AnalyzeProgress 接管
+        record.percent = phase_percent(name)
+        record.detail = ""
         if log is not None:
             log.log("INFO", f"phase={name}")
         db.commit()
@@ -1008,7 +1249,8 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                 if embed_model is not None:
                     log.log("INFO", f"语义嵌入使用平台模型 {embed_model.model_name} @ {embed_model.api}")
                 _phase_analyze(cfg, checkout, mode, log, cancel,
-                               lambda: kb_locks.heartbeat(lock_path), embed_model, emb_dims)
+                               lambda: kb_locks.heartbeat(lock_path), embed_model, emb_dims,
+                               progress=_AnalyzeProgress(record, db, log))
 
                 meta_after = _read_meta(checkout)
                 indexed = str(meta_after.get("lastCommit") or "")
@@ -1076,6 +1318,9 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
 
         cfg.last_status = record.status
         cfg.last_run_time = _now()
+        # 走到这里 = 流水线正常跑完（noop 也算）：进度条收尾到 100，不留 99%
+        record.percent = 100
+        record.detail = ""
         db.commit()
         final = record.status
         log.log(record.status.upper(), f"=== 流水线结束 status={record.status} "

@@ -78,6 +78,16 @@ class Settings(BaseSettings):
     defect_mcp_port: int = 4920                      # 固定端口（避开 mock 4700 段与 kb-mcp 4800 段）
     defect_mcp_public_base: str = ""                 # 回吐主机名/IP；空→自动探测本机网卡
 
+    # ---- 代码 review：agent CLI 检视（照 fastgpt-agent-pipeline 的 claude -p 接法）----
+    # agent 固定跟随本机登录态，不再需要 base_url/token；跨平台差异只体现在 CLI 位置，
+    # 由 review_agent_settings.executable 落库（界面可一键探测/手填）。
+    review_claude_cmd: str = "claude"
+    review_csc_cmd: str = "csc"                       # CoStrict csc（Claude Code 同构 headless CLI）
+    review_permission_flag: str = "--dangerously-skip-permissions"   # headless 下无人批弹窗，必须跳过权限
+    review_agent_timeout_seconds: int = 1800          # 单个 agent 子进程超时（与参考实现同值 30min）
+    review_agent_concurrency: int = 2                 # 全局同时在跑的 agent 子进程上限（防同机资源争抢）
+    review_log_dir: str = ""                          # 空=kb_data_dir/review-logs
+
     model_config = {"env_file": str(_REPO_ROOT / ".env"), "env_file_encoding": "utf-8"}
 
     # defect_mcp_dir 同样锚定仓库根：相对默认值在 `cd backend` 启动时不应解析到 backend/mcp

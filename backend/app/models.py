@@ -403,6 +403,8 @@ class KBRunRecord(Base):
     submodule_partial = Column(Integer, default=0)            # submodule 同步降级但主仓继续
     publish_status = Column(Text, default="")                 # pushed|skipped|failed
     artifact_url = Column(Text, default="")                   # GitLab 包下载地址
+    percent = Column(Integer, default=0)                       # 0-100 整体进度（analyze 段用 gitnexus 真实百分比折算）
+    detail = Column(Text, default="")                          # 进度明细，如 Parsing 1234/5000 files
     created_at = Column(Text, default="")
 
 
@@ -423,6 +425,72 @@ class DefectMcpState(Base):
     updated_at = Column(Text, default="")
 
 
+class ScanConfig(Base):
+    """扫描定时配置（i18n 扫描与代码 review 扫描共用，pipeline_code 区分）。
+
+    与 kb_repo_configs / fastgpt_auto_update_configs 同一形态：配置持久化在库、调度器
+    据库重建 job，页面刷新与多用户拿到同一份配置，不依赖前端定时器。“下次预计
+    执行时间”不落库，由调度器 get_jobs() 现取，避免库里多一份与 APScheduler 不一致的副本。
+
+    review 侧一行 = 一个扫描任务（一任务一仓），与代码图谱的“同步任务”同形态；
+    i18n 侧仍是单行语义，多行化对它无影响。
+    """
+    __tablename__ = "scan_configs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    pipeline_code = Column(Text, default="agent-builder-review", nullable=False)
+    name = Column(Text, default="", nullable=False)
+    # 本任务扫哪个仓：= kb_repo_configs.name，也是图谱快照目录名
+    repo_name = Column(Text, default="agent-builder", nullable=False)
+    enabled = Column(Integer, default=0)                    # 0=关闭, 1=启用定时
+    schedule_mode = Column(Text, default="daily")          # daily=固定时刻 | interval=按间隔
+    cron_hour = Column(Integer, default=2)                  # 默认凌晨 02:00（避开图谱索引 03:00 同刻抢资源）
+    cron_minute = Column(Integer, default=0)
+    interval_minutes = Column(Integer, default=0)           # interval 模式间隔（分钟）
+    scan_branch = Column(Text, default="main")
+    targets = Column(Text, default="")                     # CSV；空=沿用手动默认全部目标
+    languages = Column(Text, default="zh-CN,zh-Hant,en")
+    exclusion_rules = Column(Text, default="")             # CSV；空=沿用全部（i18n 侧语义）
+    ai_enabled = Column(Boolean, default=False)
+    ai_model_id = Column(Integer, ForeignKey("models.id", ondelete="SET NULL"), nullable=True)
+    # ---- 只扫合入内容：本仓合入与上游 submodule 合入各自独立开关 ----
+    diff_local_commits = Column(Integer, default=1)        # 1=只扫上次扫描点之后的本仓变更
+    diff_upstream_submodule = Column(Integer, default=1)   # 1=只扫 gitlink 变动带入的 FastGPT/pro 变更（界面口径=“包含 submodule”）
+    # ---- agent 检视：执行工具与模型路由（空=沿用 review_agent_settings 全局值）----
+    agent_tool = Column(Text, default="claude")            # claude|csc
+    # 任务绑定的平台开放 API Key：仅用于归属与外部触发鉴权，不注入 CLI。
+    # 空 = 任何持有有效开放密钥的调用方都可触发；非空 = 只认这一把。
+    api_key_id = Column(Integer, nullable=True)
+    agent_model = Column(Text, default="")                 # 模型路由名，如 glm-5.2-router
+    # ---- 最近一次自动执行结果（skipped=无变更或撞车，不算失败）----
+    last_task_id = Column(Integer, nullable=True)
+    last_run_time = Column(Text, default="")
+    last_run_status = Column(Text, default="never")        # never|running|success|failed|skipped
+    last_error = Column(Text, default="")                  # 失败/跳过原因摘要
+    creator = Column(Text, default="")
+    created_at = Column(Text, default="")
+    remark = Column(Text, default="")
+
+
+class ReviewAgentSetting(Base):
+    """代码 review 的 agent CLI 运行配置（单行）。
+
+    固定「跟随本机登录」：子进程不注入任何 ANTHROPIC_*，直接用后端进程环境与
+    ~/.claude 登录态（Windows 本机 Claude Code / Linux 上已 claude login 都一样）。
+    落库的是跨平台差异最大的一项——CLI 可执行文件路径；留空则按 PATH 自动探测，
+    界面另有“一键探测”按 PATH / npm 全局 / 常见安装目录找出来再手选。
+    """
+    __tablename__ = "review_agent_settings"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tool = Column(Text, default="claude")           # 默认检视工具
+    # CLI 绝对路径：Windows 常是 ...\npm\claude.cmd，Linux 常是 /usr/local/bin/claude；
+    # 空=按 tool 名在 PATH 里探测（后端进程 PATH 不包含 npm 全局 bin 时才需要显式配置）
+    executable = Column(Text, default="")
+    permission_flag = Column(Text, default="--dangerously-skip-permissions")
+    timeout_seconds = Column(Integer, default=1800)  # 单次 agent 子进程超时
+    updated_at = Column(Text, default="")
+    updater = Column(Text, default="")
+
+
 class I18nScanTask(Base):
     """固定 agent-builder 中英文扫描任务的执行记录。"""
     __tablename__ = "i18n_scan_tasks"
@@ -438,6 +506,25 @@ class I18nScanTask(Base):
     ai_enabled = Column(Boolean, default=False, nullable=False)
     ai_model_id = Column(Integer, ForeignKey("models.id", ondelete="SET NULL"), nullable=True)
     commit_hash = Column(Text, default="")
+    trigger = Column(Text, default="manual", nullable=False)   # manual|cron|run_now
+    config_id = Column(Integer, ForeignKey("scan_configs.id", ondelete="SET NULL"), nullable=True)
+    scan_mode = Column(Text, default="full", nullable=False)   # full|diff（diff=只扫合入内容）
+    base_commit = Column(Text, default="")                     # diff 起点；空=首次，退化为全量
+    # 两条合入轴各自独立开关（建任务时从配置快照下来，保证任务可复现、不受后续改配置影响）
+    diff_local = Column(Integer, default=1)                    # 1=只扫本仓 base..HEAD 的合入
+    diff_upstream = Column(Integer, default=1)                 # 1=只扫 gitlink 变动带入的上游合入
+    # review 任务归属仓 + 本次实际使用的 agent 工具/模型（同样建时快照，便于事后复现）
+    repo_name = Column(Text, default="", nullable=False)
+    agent_tool = Column(Text, default="", nullable=False)
+    agent_model = Column(Text, default="", nullable=False)
+    # ---- review 一提交一任务：父任务=窗口，子任务=单个提交；覆盖度决定父任务能否 success ----
+    parent_task_id = Column(Integer, nullable=True)          # 子任务指向窗口父任务；父任务为空
+    commit_subject = Column(Text, default="")                # 子任务：该提交的标题
+    commit_index = Column(Integer, default=0)                # 子任务在窗口内的序号
+    commit_total = Column(Integer, default=0)                # 父任务：窗口内提交单元总数
+    coverage_files = Column(Integer, default=0)              # 已覆盖文件数
+    coverage_total = Column(Integer, default=0)              # 应覆盖文件数
+    coverage_json = Column(Text, default="")                 # 文件级覆盖明细（见 tools.review_units）
     status = Column(Text, default="queued", nullable=False)
     stage = Column(Text, default="queued", nullable=False)
     progress = Column(Integer, default=0, nullable=False)
@@ -479,4 +566,32 @@ class I18nScanIssue(Base):
     ai_result = Column(Text, default="待分析")
     issue_status = Column(Text, default="open", nullable=False)
     evidence = Column(Text, default="")
+    # ---- 报表要素：按是否涉及界面分层填写，填不实的写“证据不足：<原因>”并置 confidence ----
+    seq_no = Column(Integer, default=0)                     # 任务内稳定序号（导出与界面同口径）
+    surface_kind = Column(Text, default="")                 # ui|backend|both（由调用点路径机械判定）
+    expected_symptom = Column(Text, default="")             # 预期现象
+    repro_path = Column(Text, default="")                   # 界面复现路径；后端类写触发入口或“不适用（后端链路）”
+    backend_entry = Column(Text, default="")                # 后端触发入口（接口/任务/调用链）
+    impact = Column(Text, default="")                       # 关联影响（技术口径）
+    plain_summary = Column(Text, default="")                # 一句话白话：谁在什么场景遇到什么
+    business_impact = Column(Text, default="")              # 业务影响：功能/流程/用户会怎样
+    affected_entries = Column(Text, default="")             # 受影响的接口/页面/业务流程
+    code_snippet = Column(Text, default="")                 # 关键代码片段（带行号）
+    confidence = Column(Text, default="已证")                # 已证|待证
     created_at = Column(Text, default="", nullable=False)
+
+
+class ApiKey(Base):
+    """开放 API 密钥：外部系统用 X-API-Key 调用 /api/open/*。
+
+    只存 SHA-256 哈希与可辨识前缀，明文仅在创建时返回一次；吊销=删除记录。
+    """
+    __tablename__ = "api_keys"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="", nullable=False)
+    prefix = Column(Text, default="", index=True)          # abk_xxxxxxxx（列表展示用，不可用于鉴权）
+    key_hash = Column(Text, unique=True, nullable=False)
+    enabled = Column(Integer, default=1)
+    created_at = Column(Text, default="")
+    creator = Column(Text, default="")
+    last_used_at = Column(Text, default="")

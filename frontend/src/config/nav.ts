@@ -125,6 +125,12 @@ export const toolItems: NavItem[] = [
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8a2 2 0 0 1 2 2v1h1.5A1.5 1.5 0 0 1 21 6.5v13A1.5 1.5 0 0 1 19.5 21h-15A1.5 1.5 0 0 1 3 19.5v-13A1.5 1.5 0 0 1 4.5 5H6V4a2 2 0 0 1 2-2z"/><path d="M9 3v3h6V3"/><path d="M8 12h8M8 16h5"/></svg>',
   },
   {
+    key: 'code-review',
+    label: 'FastGPT 代码review（测试）',
+    desc: '图谱更新后按仓建任务，交给检视工具审本次合入内容',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 4 8l4 4"/><path d="M16 4l4 4-4 4"/><path d="M12 3v6"/><path d="M12 12.5V21"/><circle cx="12" cy="10.2" r="1.4"/></svg>',
+  },
+  {
     key: 'kb-migrate',
     label: '版本内数据迁移',
     desc: '知识库三库整拷，跳过解析与索引',

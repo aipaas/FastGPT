@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import {
-  accessKbMcp, cancelKbRun, createKbRepoBatch, deleteKbRepo, getKbGroup, getKbMcp, getKbRun, listKbCatalog, listKbStatus, stopKbMcp,
+  accessKbMcp, cancelKbRun, createKbRepoBatch, deleteKbRepo, getKbGroup, getKbMcp, getKbRun, getKbRunLog, listKbCatalog,
+  listKbRuns, listKbStatus, stopKbMcp,
   syncKbGroup, updateKbRepo, updateKbGroupSettings, runKbRepo, listEmbeddingModels,
   type EmbeddingModelOption, type KbCatalogItem, type KbCreateParams, type KbGroupEntry, type KbGroupSettings,
-  type KbMcpConnection, type KbStatusRow,
+  type KbLogLine, type KbMcpConnection, type KbRun, type KbStatusRow,
 } from '../api/knowledge_base'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { notifyError, notifySuccess } from '../utils/notify'
 import { useTableFillers } from '../utils/tableFillers'
@@ -33,6 +35,16 @@ const editingGroupName = ref('')
 const groupMembers = ref<KbStatusRow[]>([])
 const groupMemberRemotes = ref<Set<string>>(new Set())
 let pollTimer: ReturnType<typeof setInterval> | null = null
+
+// 执行详情抽屉：运行历史 + 实时日志（后端 /kb/runs/{id}/log 按行增量读）
+const showRunSheet = ref(false)
+const runTarget = ref<KbStatusRow | null>(null)
+const kbRuns = ref<KbRun[]>([])
+const selectedRunId = ref(0)
+const runLog = ref<KbLogLine[]>([])
+const runLogOffset = ref(0)
+const logViewport = ref<HTMLElement | null>(null)
+let runPollTimer: ReturnType<typeof setInterval> | null = null
 
 // 表单：创建=多选仓库批量草稿（可同库不同别名）；编辑=单条
 const editingId = ref<number | null>(null)
@@ -120,7 +132,24 @@ function rowStatusLabel(row: KbStatusRow): string {
 /** 进度的可读来源（悬停看原始 phase/mode，卡在哪个阶段一眼可辨） */
 function rowStatusTitle(row: KbStatusRow): string {
   if (!isActive(row)) return ''
-  return `阶段：${row.last_phase || '-'}　模式：${row.last_mode || '-'}`
+  const detail = row.last_detail ? `\n${row.last_detail}` : ''
+  return `阶段：${row.last_phase || '-'}　模式：${row.last_mode || '-'}${detail}`
+}
+
+/** 进度条宽度：未开始时也给 2% 可见宽度，避免 0% 看起来像渲染坏了 */
+function progressWidth(percent: number) {
+  return `${Math.max(2, Math.min(100, Math.round(percent || 0)))}%`
+}
+
+/** 行内只放得下一行细进度：截断展示，全文看 title */
+function progressText(percent: number, detail: string) {
+  const pct = `${Math.round(percent || 0)}%`
+  return detail ? `${pct} · ${detail}` : pct
+}
+
+/** 组行跟进“正在跑的那个成员”的进度条 */
+function groupBusyMember(g: { members: KbStatusRow[] }) {
+  return g.members.find((r) => isActive(r)) || null
 }
 
 /** 徽章颜色与文案共用同一判据，避免“文案是同步中、颜色是成功绿” */
@@ -559,6 +588,111 @@ function startPolling() {
 }
 function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } }
 
+// ---------------------------------------------------------------- 执行详情抽屉
+
+const currentRun = computed(() => kbRuns.value.find((r) => r.id === selectedRunId.value) || null)
+const currentRunActive = computed(() => !!currentRun.value && RUNNING_STATUSES.has(currentRun.value.status))
+// 抽屉只留尾部这么多行：一次一小时 analyze 的日志上万行，全渲染会卡住且没人往回滚
+const LOG_TAIL_KEEP = 1500
+
+function runPhaseLabel(run: KbRun) {
+  const p = run.phase || ''
+  if (p === 'analyze') return run.mode === 'full' ? '正在索引（全量重建）' : '正在索引（增量）'
+  return PHASE_LABELS[p] || (p || '排队中')
+}
+
+function runDuration(run: KbRun) {
+  const sec = run.duration_sec || 0
+  if (!sec) return RUNNING_STATUSES.has(run.status) ? '运行中' : '-'
+  const m = Math.floor(sec / 60)
+  return m ? `${m} 分 ${sec % 60} 秒` : `${sec} 秒`
+}
+
+async function openRunSheet(row: KbStatusRow) {
+  runTarget.value = row
+  kbRuns.value = []
+  selectedRunId.value = 0
+  runLog.value = []
+  runLogOffset.value = 0
+  showRunSheet.value = true
+  await refreshRuns(true)
+}
+
+/** 拉一次运行历史；选中的 run 不在列表里（首次进入/被清理）就重新选最新一条 */
+async function refreshRuns(reset = false) {
+  const target = runTarget.value
+  if (!target) return
+  try {
+    const list = await listKbRuns(target.id, 20)
+    kbRuns.value = list
+    if (!list.some((r) => r.id === selectedRunId.value)) {
+      selectedRunId.value = list.length ? list[0].id : 0
+      reset = true
+    }
+  } catch (e: any) {
+    error.value = e?.response?.data?.detail || '加载执行记录失败'
+  }
+  await loadRunLog(reset)
+  if (kbRuns.value.some((r) => RUNNING_STATUSES.has(r.status))) startRunPolling()
+  else stopRunPolling()
+}
+
+async function selectRun(id: number) {
+  selectedRunId.value = Number(id) || 0
+  await loadRunLog(true)
+}
+
+/** 增量取日志；失败只吞掉（日志是辅助信息，不该把抽屉打成错误页） */
+async function loadRunLog(reset = false) {
+  const id = selectedRunId.value
+  if (!id) return
+  try {
+    if (reset) {
+      // 冷启动：接口只能从 offset 往后读，先翻到末尾再只留尾部
+      // （否则看历史 run 只能看到最早那 500 行，反而看不到出错处）
+      const all: KbLogLine[] = []
+      let offset = 0
+      for (let page = 0; page < 40; page += 1) {
+        const chunk = await getKbRunLog(id, offset, 2000)
+        all.push(...chunk.lines)
+        offset = chunk.offset
+        if (chunk.lines.length < 2000) break
+      }
+      runLog.value = all.slice(-LOG_TAIL_KEEP)
+      runLogOffset.value = offset
+    } else {
+      const chunk = await getKbRunLog(id, runLogOffset.value, 2000)
+      if (chunk.lines.length) {
+        runLog.value = runLog.value.concat(chunk.lines).slice(-LOG_TAIL_KEEP)
+        runLogOffset.value = chunk.offset
+      }
+    }
+    await nextTick()
+    const el = logViewport.value
+    if (el) el.scrollTop = el.scrollHeight
+  } catch { /* 忽略 */ }
+}
+
+function startRunPolling() {
+  if (runPollTimer) return
+  // 与 /kb/status 的 2s 轮询错开：抽屉里看的是单次 run 的阶段/百分比与日志尾
+  runPollTimer = setInterval(() => { refreshRuns() }, 1500)
+}
+function stopRunPolling() { if (runPollTimer) { clearInterval(runPollTimer); runPollTimer = null } }
+
+async function cancelSelectedRun() {
+  const run = currentRun.value
+  if (!run) return
+  try {
+    const res = await cancelKbRun(run.id)
+    notifySuccess(res.message || '已请求取消')
+    await refreshRuns()
+    await loadRows()
+  } catch (e: any) { notifyError(e?.response?.data?.detail || '取消失败') }
+}
+
+watch(showRunSheet, (open) => { if (!open) { stopRunPolling(); runTarget.value = null } })
+
 // 表格空白填充：与资源列表卡片等高，仅真实数据超高才内部滚动
 // 必须先于下面的 watch(immediate) 声明，否则 attachRowFillers 触发 TDZ 引用错误
 const pg = useLocalPaging(displayRows)
@@ -574,7 +708,7 @@ watch(() => props.show, (visible) => {
   if (visible) { loadRows().then(() => { if (hasRunning.value) startPolling() }); nextTick(attachRowFillers) } else stopPolling()
 }, { immediate: true })
 watch(showCreateDialog, (v) => { if (!v) { editingGroupName.value = ''; groupMembers.value = []; groupMemberRemotes.value = new Set() } })
-onUnmounted(stopPolling)
+onUnmounted(() => { stopPolling(); stopRunPolling() })
 </script>
 
 <template>
@@ -590,18 +724,29 @@ onUnmounted(stopPolling)
         <Table>
           <TableHeader class="sticky top-0 z-10">
             <TableRow class="bg-muted hover:bg-muted">
-              <TableHead class="w-[120px] text-center font-semibold">状态</TableHead>
+              <TableHead class="w-[150px] text-center font-semibold">状态</TableHead>
               <TableHead class="w-[240px] text-center font-semibold">同步仓库及分支</TableHead>
               <TableHead class="w-[150px] text-center font-semibold" :title="INDEX_SCALE_HINT">索引规模</TableHead>
               <TableHead class="w-[190px] text-center font-semibold">最近同步时间</TableHead>
-              <TableHead class="w-[320px] text-center font-semibold">操作</TableHead>
+              <TableHead class="w-[380px] text-center font-semibold">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <template v-for="row in pagedRows" :key="row.key">
               <!-- 跨库组：折叠为一行 -->
               <TableRow v-if="row.kind === 'group' && row.group">
-                <TableCell class="text-center"><Badge :variant="groupStatusVariant(row.group) as any">{{ groupStatus(row.group) }}</Badge></TableCell>
+                <TableCell class="text-center">
+                  <Badge :variant="groupStatusVariant(row.group) as any">{{ groupStatus(row.group) }}</Badge>
+                  <!-- 组行跟随正在跑的那个成员的进度条，否则组里谁在跑、跑到哪都要展开才知道 -->
+                  <div v-if="groupBusyMember(row.group)" class="mt-1 px-1">
+                    <div class="h-1 w-full overflow-hidden rounded bg-muted">
+                      <div class="h-full rounded bg-primary transition-all" :style="{ width: progressWidth(groupBusyMember(row.group)!.last_percent) }" />
+                    </div>
+                    <div class="mt-0.5 truncate text-[10px] text-muted-foreground" :title="groupBusyMember(row.group)!.last_detail || ''">
+                      {{ groupBusyMember(row.group)!.name }} · {{ progressText(groupBusyMember(row.group)!.last_percent, groupBusyMember(row.group)!.last_detail) }}
+                    </div>
+                  </div>
+                </TableCell>
                 <TableCell class="min-w-0 text-center">
                   <button type="button" class="inline-flex items-center gap-1 font-medium hover:underline" @click="toggleGroup(row.key)">
                     <span class="text-xs text-muted-foreground">{{ expandedGroups.has(row.key) ? '▾' : '▸' }}</span>
@@ -625,6 +770,7 @@ onUnmounted(stopPolling)
                 <TableCell class="text-center text-xs">{{ groupTime(row.group) ? formatDate(groupTime(row.group)) : '-' }}</TableCell>
                 <TableCell class="text-center">
                   <div class="flex flex-nowrap items-center justify-center gap-1">
+                    <Button variant="outline" size="xs" @click="openRunSheet(groupBusyMember(row.group) || row.group.members[0])">详情</Button>
                     <Button variant="outline" size="xs" :disabled="groupRunning(row.group)" @click="manualRunGroup(row.group)">同步</Button>
                     <Button variant="outline" size="xs" @click="editGroup(row.group!)">编辑</Button>
                     <Button variant="outline" size="xs" @click="openMcpDialog(row.group.members[0])">MCP接入</Button>
@@ -632,7 +778,15 @@ onUnmounted(stopPolling)
                 </TableCell>
               </TableRow>
               <TableRow v-for="m in (row.kind === 'group' && row.group && expandedGroups.has(row.key) ? row.group.members : [])" :key="row.key + '-m-' + m.id" class="bg-muted/30">
-                <TableCell class="text-center"><Badge :variant="rowStatusVariant(m) as any" :title="rowStatusTitle(m)">{{ rowStatusLabel(m) }}</Badge></TableCell>
+                <TableCell class="text-center">
+                  <Badge :variant="rowStatusVariant(m) as any" :title="rowStatusTitle(m)">{{ rowStatusLabel(m) }}</Badge>
+                  <div v-if="isActive(m)" class="mt-1 px-1">
+                    <div class="h-1 w-full overflow-hidden rounded bg-muted">
+                      <div class="h-full rounded bg-primary transition-all" :style="{ width: progressWidth(m.last_percent) }" />
+                    </div>
+                    <div class="mt-0.5 truncate text-[10px] text-muted-foreground" :title="m.last_detail || ''">{{ progressText(m.last_percent, m.last_detail) }}</div>
+                  </div>
+                </TableCell>
                 <TableCell class="text-center">
                   <div class="pl-4 text-sm">└ {{ m.name }}<span v-if="m.stale" class="ml-1 text-xs text-amber-600">过期</span></div>
                   <div class="text-xs text-muted-foreground">{{ m.branch }} · {{ shortCommit(m.indexed_commit) }} · {{ scheduleLabel(m) }}</div>
@@ -649,6 +803,7 @@ onUnmounted(stopPolling)
                 <TableCell class="text-center text-xs">{{ syncTime(m) ? formatDate(syncTime(m)) : '-' }}</TableCell>
                 <TableCell class="text-center">
                   <div class="flex flex-nowrap items-center justify-center gap-1">
+                    <Button variant="outline" size="xs" @click="openRunSheet(m)">详情</Button>
                     <Button variant="outline" size="xs" :disabled="isActive(m)" @click="manualRun(m)">同步</Button>
                     <Button v-if="m.index_incomplete" variant="outline" size="xs" class="text-destructive border-destructive/40" :disabled="isActive(m)" @click="manualRun(m, 'full')">重建索引</Button>
                     <Button variant="outline" size="xs" @click="openEditDialog(m)">编辑</Button>
@@ -658,7 +813,15 @@ onUnmounted(stopPolling)
               </TableRow>
               <!-- 单库任务 -->
               <TableRow v-if="row.kind === 'single' && row.repo">
-                <TableCell class="text-center"><Badge :variant="rowStatusVariant(row.repo) as any" :title="rowStatusTitle(row.repo)">{{ rowStatusLabel(row.repo) }}</Badge></TableCell>
+                <TableCell class="text-center">
+                  <Badge :variant="rowStatusVariant(row.repo) as any" :title="rowStatusTitle(row.repo)">{{ rowStatusLabel(row.repo) }}</Badge>
+                  <div v-if="isActive(row.repo)" class="mt-1 px-1">
+                    <div class="h-1 w-full overflow-hidden rounded bg-muted">
+                      <div class="h-full rounded bg-primary transition-all" :style="{ width: progressWidth(row.repo.last_percent) }" />
+                    </div>
+                    <div class="mt-0.5 truncate text-[10px] text-muted-foreground" :title="row.repo.last_detail || ''">{{ progressText(row.repo.last_percent, row.repo.last_detail) }}</div>
+                  </div>
+                </TableCell>
                 <TableCell class="text-center">
                   <div class="font-medium">{{ row.repo.name }}</div>
                   <div class="text-xs text-muted-foreground">{{ row.repo.branch }} · {{ shortCommit(row.repo.indexed_commit) }}</div>
@@ -679,6 +842,7 @@ onUnmounted(stopPolling)
                 <TableCell class="text-center text-xs">{{ syncTime(row.repo) ? formatDate(syncTime(row.repo)) : '-' }}</TableCell>
                 <TableCell class="text-center">
                   <div class="flex flex-nowrap items-center justify-center gap-1">
+                    <Button variant="outline" size="xs" @click="openRunSheet(row.repo)">详情</Button>
                     <Button variant="outline" size="xs" :disabled="isActive(row.repo)" @click="manualRun(row.repo)">同步</Button>
                     <Button v-if="row.repo.index_incomplete" variant="outline" size="xs" class="text-destructive border-destructive/40" :disabled="isActive(row.repo)" @click="manualRun(row.repo, 'full')">重建索引</Button>
                     <Button variant="outline" size="xs" @click="openEditDialog(row.repo)">编辑</Button>
@@ -852,6 +1016,64 @@ onUnmounted(stopPolling)
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <!-- 执行详情：阶段 + 真实进度 + 实时日志（后端 JSONL 按行增量读） -->
+    <Sheet v-model:open="showRunSheet">
+      <SheetContent class="sm:max-w-[760px]">
+        <SheetHeader>
+          <SheetTitle>执行详情 · {{ runTarget?.name || '' }}</SheetTitle>
+          <SheetDescription>阶段与进度来自流水线实际执行的 run；日志为后端 JSONL 原文，运行中每 1.5 秒自动刷新，关掉抽屉即停。</SheetDescription>
+        </SheetHeader>
+        <div class="grid gap-3">
+          <div v-if="currentRun" class="grid gap-2 rounded-lg border p-3">
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+              <Badge :variant="statusVariant(currentRun.status) as any">{{ statusLabel(currentRun.status) }}</Badge>
+              <span class="text-muted-foreground">#{{ currentRun.id }}</span>
+              <span class="text-muted-foreground">{{ runPhaseLabel(currentRun) }}</span>
+              <span class="text-muted-foreground">{{ runDuration(currentRun) }}</span>
+              <span v-if="currentRun.submodule_partial" class="text-xs text-amber-600">子模块同步降级</span>
+              <span v-if="currentRun.retry_count" class="text-xs text-muted-foreground">第 {{ currentRun.retry_count }} 次重试</span>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded bg-muted">
+              <div class="h-full rounded bg-primary transition-all" :style="{ width: progressWidth(currentRun.percent) }" />
+            </div>
+            <div class="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+              <span class="truncate" :title="currentRun.detail">{{ currentRun.detail || runPhaseLabel(currentRun) }}</span>
+              <span class="shrink-0 tabular-nums">{{ currentRun.percent || 0 }}%</span>
+            </div>
+            <div v-if="currentRun.error_message" class="whitespace-pre-wrap rounded-md bg-destructive/5 px-2 py-1 text-xs text-destructive">{{ currentRun.error_message }}</div>
+          </div>
+          <div v-else class="rounded-lg border px-3 py-6 text-center text-sm text-muted-foreground">该任务还没有执行记录</div>
+
+          <div v-if="kbRuns.length > 1" class="flex items-center gap-2 text-sm">
+            <Label class="shrink-0">历史执行</Label>
+            <Select :model-value="String(selectedRunId)" @update:model-value="(v: any) => selectRun(Number(v))">
+              <SelectTrigger class="flex-1"><SelectValue placeholder="选择一次执行" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="r in kbRuns" :key="r.id" :value="String(r.id)">
+                  #{{ r.id }} · {{ formatDate(r.started_at) }} · {{ statusLabel(r.status) }} · {{ runPhaseLabel(r) }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div class="grid gap-1.5">
+            <Label>运行日志（最新在底部）</Label>
+            <div ref="logViewport" class="h-[42vh] overflow-auto rounded-lg border bg-muted/30 p-2 font-mono text-[11px] leading-5">
+              <div v-for="(line, i) in runLog" :key="i" class="whitespace-pre-wrap break-all">
+                <span class="text-muted-foreground">{{ (line.ts || '').replace('T', ' ').slice(5) }}</span>
+                <span class="ml-1" :class="line.level === 'ERROR' ? 'text-destructive' : line.level === 'WARN' ? 'text-amber-600' : ''">{{ line.message }}</span>
+              </div>
+              <div v-if="!runLog.length" class="py-4 text-center text-muted-foreground">暂无日志</div>
+            </div>
+          </div>
+        </div>
+        <SheetFooter>
+          <Button variant="outline" @click="showRunSheet = false">关闭</Button>
+          <Button v-if="currentRunActive" variant="destructive" @click="cancelSelectedRun">取消本次执行</Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   </div>
 </template>
 

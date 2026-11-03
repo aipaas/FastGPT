@@ -533,19 +533,102 @@ def init_db():
         logger.exception("Failed to migrate kb_repo_configs (named group/interval)")
         raise
 
-    # 中英文扫描：本次任务启用的排除规则 id（CSV），空=沿用全部（兼容历史任务）
+    # 代码知识库：单次运行进度（percent/detail，2026-10 界面进度条）
     try:
-        if "i18n_scan_tasks" in insp.get_table_names():
-            it_cols = [c["name"] for c in insp.get_columns("i18n_scan_tasks")]
+        if "kb_run_records" in insp.get_table_names():
+            run_cols = [c["name"] for c in insp.get_columns("kb_run_records")]
+            run_ddl = {"percent": "INTEGER DEFAULT 0", "detail": "TEXT DEFAULT ''"}
             with engine.connect() as conn:
-                if "enabled_exclusions" not in it_cols:
-                    conn.execute(text("ALTER TABLE i18n_scan_tasks ADD COLUMN enabled_exclusions TEXT DEFAULT ''"))
+                for col, ddl in run_ddl.items():
+                    if col not in run_cols:
+                        conn.execute(text(f"ALTER TABLE kb_run_records ADD COLUMN {col} {ddl}"))
                 conn.commit()
     except Exception:
-        logger.exception("Failed to migrate i18n_scan_tasks")
+        logger.exception("Failed to migrate kb_run_records (progress)")
         raise
 
+    # 扫描任务/问题/配置：定时执行归因 + 报表要素列 + review 任务化（一任务一仓 + agent 检视）。
+    # 全部是带默认值的列，历史任务与既有行为不受影响。
+    migrate_scan_tables(engine)
+
     seed_users()
+
+
+def migrate_scan_tables(target_engine) -> None:
+    """scan_* 三张表的加列与历史行归位（单独成函数：迁移能用临时库直接跑用例验证）。
+
+    新列全部带默认值，所以旧库升上来不会把历史 review 任务和它们的报告读空；
+    ADD COLUMN 的 DEFAULT 会把已有行填成新默认仓名，再补一条 UPDATE 是为那种
+    “列已经存在但值为空串”的中间态（先加过列、又跑过旧版写入）兜底。
+    """
+    scan_ddl = {
+        "i18n_scan_tasks": {
+            "enabled_exclusions": "TEXT DEFAULT ''",
+            "trigger": "TEXT DEFAULT 'manual'",
+            "config_id": "INTEGER",
+            "scan_mode": "TEXT DEFAULT 'full'",
+            "base_commit": "TEXT DEFAULT ''",
+            "diff_local": "INTEGER DEFAULT 1",
+            "diff_upstream": "INTEGER DEFAULT 1",
+            "repo_name": "TEXT DEFAULT ''",
+            "agent_tool": "TEXT DEFAULT ''",
+            "agent_model": "TEXT DEFAULT ''",
+            # 一提交一任务：父任务=窗口，子任务=单提交；coverage_* 是覆盖度账本
+            "parent_task_id": "INTEGER",
+            "commit_subject": "TEXT DEFAULT ''",
+            "commit_index": "INTEGER DEFAULT 0",
+            "commit_total": "INTEGER DEFAULT 0",
+            "coverage_files": "INTEGER DEFAULT 0",
+            "coverage_total": "INTEGER DEFAULT 0",
+            "coverage_json": "TEXT DEFAULT ''",
+        },
+        "scan_configs": {
+            "repo_name": "TEXT DEFAULT 'agent-builder'",
+            "agent_tool": "TEXT DEFAULT 'claude'",
+            "agent_model": "TEXT DEFAULT ''",
+            "api_key_id": "INTEGER",
+        },
+        "i18n_scan_issues": {
+            "seq_no": "INTEGER DEFAULT 0",
+            "surface_kind": "TEXT DEFAULT ''",
+            "expected_symptom": "TEXT DEFAULT ''",
+            "repro_path": "TEXT DEFAULT ''",
+            "backend_entry": "TEXT DEFAULT ''",
+            "impact": "TEXT DEFAULT ''",
+            "plain_summary": "TEXT DEFAULT ''",
+            "business_impact": "TEXT DEFAULT ''",
+            "affected_entries": "TEXT DEFAULT ''",
+            "code_snippet": "TEXT DEFAULT ''",
+            "confidence": "TEXT DEFAULT '已证'",
+        },
+        # agent CLI 绝对路径：跨 Windows/Linux 部署时不靠改代码或重装环境来换 claude 位置。
+        "review_agent_settings": {
+            "executable": "TEXT DEFAULT ''",
+        },
+    }
+    insp = inspect(target_engine)
+    tables = set(insp.get_table_names())
+    try:
+        with target_engine.connect() as conn:
+            for table, ddl in scan_ddl.items():
+                if table not in tables:
+                    continue
+                cols = {c["name"] for c in insp.get_columns(table)}
+                for col, spec in ddl.items():
+                    if col not in cols:
+                        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {spec}"))
+            # 历史 review 行归位：旧版只扫 agent-builder，快照目录名就是它的仓名。
+            # 不给历史 task 回填仓名（不猜旧任务跑在哪个仓上），界面按空值显示“—”。
+            if "scan_configs" in tables:
+                conn.execute(text(
+                    "UPDATE scan_configs SET repo_name = 'agent-builder' "
+                    "WHERE pipeline_code = 'agent-builder-review' "
+                    "AND (repo_name IS NULL OR repo_name = '')"
+                ))
+            conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate scan tables")
+        raise
 
 
 def seed_users():

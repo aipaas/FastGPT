@@ -1,5 +1,5 @@
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # ---------- helpers ----------
@@ -336,18 +336,90 @@ class MockDingtalkResponse(MockDingtalkCreate):
 
 
 # ---------- i18n scan ----------
+class ScanConfigUpsert(BaseModel):
+    """定时扫描配置写入体：不传=保持原值，所以界面只交自己改过的字段。"""
+    name: Optional[str] = None
+    repo_name: Optional[str] = None                  # review 侧：本任务扫哪个仓
+    enabled: Optional[int] = None
+    schedule_mode: Optional[str] = None          # daily|interval（interval 且间隔合法才优先，否则降级 daily）
+    cron_hour: Optional[int] = Field(default=None, ge=0, le=23)
+    cron_minute: Optional[int] = Field(default=None, ge=0, le=59)
+    interval_minutes: Optional[int] = Field(default=None, ge=0, le=1440)
+    scan_branch: Optional[str] = None
+    targets: Optional[str] = None
+    languages: Optional[str] = None
+    exclusion_rules: Optional[str] = None
+    ai_enabled: Optional[bool] = None
+    ai_model_id: Optional[int] = None
+    diff_local_commits: Optional[int] = Field(default=None, ge=0, le=1)
+    diff_upstream_submodule: Optional[int] = Field(default=None, ge=0, le=1)
+    agent_tool: Optional[str] = Field(default=None, pattern="^(claude|csc)$")
+    agent_model: Optional[str] = None
+    remark: Optional[str] = None
+
+
+class ScanConfigResponse(BaseModel):
+    """定时扫描配置：含下次执行时间的只视图派生位（由界面合调度器 /jobs 结果）。"""
+    id: int
+    pipeline_code: str = "agent-builder-review"
+    name: str = ""
+    repo_name: str = "agent-builder"
+    enabled: int = 0
+    schedule_mode: str = "daily"
+    cron_hour: int = 2
+    cron_minute: int = 0
+    interval_minutes: int = 0
+    schedule_desc: str = ""
+    next_run_time: Optional[str] = None          # 调度器现取，不落库
+    scan_branch: str = "main"
+    targets: str = ""
+    languages: str = "zh-CN,zh-Hant,en"
+    exclusion_rules: str = ""
+    ai_enabled: bool = False
+    ai_model_id: Optional[int] = None
+    diff_local_commits: int = 1
+    diff_upstream_submodule: int = 1
+    agent_tool: str = "claude"
+    agent_model: str = ""
+    api_key_id: Optional[int] = None
+    last_task_id: Optional[int] = None
+    last_run_time: str = ""
+    last_run_status: str = "never"
+    last_error: str = ""
+    creator: str = ""
+    created_at: str = ""
+    remark: str = ""
+    model_config = ConfigDict(from_attributes=True)
+
+
 class I18nScanTaskResponse(BaseModel):
     id: int
     task_no: str
     pipeline_code: str
     pipeline_name: str
     repository: str
+    repo_name: str = ""
+    agent_tool: str = ""
+    agent_model: str = ""
+    parent_task_id: Optional[int] = None
+    commit_subject: str = ""
+    commit_index: int = 0
+    commit_total: int = 0
+    coverage_files: int = 0
+    coverage_total: int = 0
+    coverage_json: str = ""
     scan_branch: str = "main"
     scan_languages: str = "zh-CN,zh-Hant,en"
     enabled_exclusions: str = ""
     ai_enabled: bool = False
     ai_model_id: Optional[int] = None
     commit_hash: str = ""
+    trigger: str = "manual"
+    config_id: Optional[int] = None
+    scan_mode: str = "full"
+    base_commit: str = ""
+    diff_local: int = 1
+    diff_upstream: int = 1
     status: str
     stage: str
     progress: int
@@ -383,6 +455,17 @@ class I18nScanIssueResponse(BaseModel):
     ai_result: str = ""
     issue_status: str
     evidence: str = ""
+    seq_no: int = 0
+    surface_kind: str = ""
+    expected_symptom: str = ""
+    repro_path: str = ""
+    backend_entry: str = ""
+    impact: str = ""
+    plain_summary: str = ""
+    business_impact: str = ""
+    affected_entries: str = ""
+    code_snippet: str = ""
+    confidence: str = "已证"
     created_at: str
     model_config = ConfigDict(from_attributes=True)
 
