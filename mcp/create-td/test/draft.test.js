@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  optionId, flattenModules, resolveTdVersion, renderDesc, buildNotes, buildDraft,
+  optionId, flattenModules, flattenModuleCatalog, resolveTdVersion, renderDesc, buildNotes, buildDraft, renderEvidenceComment,
 } from '../src/draft.js';
+import { classifyCodeOrigin, resolveFastgptBug, suggestAssigners } from '../src/provenance.js';
 
 const TREE = [{
   id: 1,
@@ -32,6 +33,7 @@ const FIELD_OPTS = {
   project_discovery_stage: [{ id: 9, value: '迭代&测试（TR4-TR5)' }],
   defect_type: [{ id: 'defect_type1', value: '功能' }],
   custom_field_10002: [{ id: 10931, value: '非漏测' }],
+  custom_field_10762: [{ id: 15380, value: '是' }, { id: 15381, value: '否' }],
   td_v2_version: [
     { id: 10892, value: '2026-09-30-v1.6.0' },
     { id: 11283, value: '2026-10-30-v1.7.0' },
@@ -64,6 +66,9 @@ const EVIDENCE = {
 
 const ACTOR = { id: 18198, display_name: '潘李超44871', username: '44871', fingerprint: 'abc123' };
 
+// 操作步骤必须来自真实页面路径：所有出稿用例都要带 steps
+const STEPS = ['工作台 → 系统配置 → 模型提供商', '点击列表右上角「新建」'];
+
 test('optionId 兼容 value/label/name/option_key 四种命名', () => {
   const opts = [{ id: 5, value: 'A' }, { id: 6, label: 'B' }, { id: 7, name: 'C' }, { option_key: 'severity2', id: 'severity2', value: 'D' }];
   assert.equal(optionId(opts, 'A'), 5);
@@ -81,6 +86,98 @@ test('flattenModules 只留叶子并过滤停用/无效节点', () => {
   assert.equal(m['03-管理平台/06-系统配置'], 31);
   assert.ok(!('03-管理平台/停用模块' in m));
   assert.ok(!('02-业务平台' in m), '父节点不占位');
+});
+
+test('模块树兼容多种形态：child/enabled/option_key/包装对象', () => {
+  const alt = {
+    data: [{
+      id: 1,
+      name: 'A',
+      children: [
+        { option_key: 2, label: 'B', enabled: '0' },
+        { option_key: 3, label: 'C', child: [{ key: 4, name: 'D' }] },
+      ],
+    }],
+  };
+  const m = flattenModules(alt);
+  assert.equal(m['A/C/D'], 4, 'child 与 key 形态也要能读出来');
+  assert.ok(!('A/B' in m), 'enabled=0 的节点必须过滤');
+  assert.ok(!('A/C' in m), '父节点不占位');
+
+  const catalog = flattenModuleCatalog([{
+    id: 9, name: 'X', owner_id: 14440, owner_display_name: '熊涛10037',
+  }]);
+  assert.equal(catalog[0].owner, '熊涛10037');
+  assert.equal(catalog[0].owner_id, 14440);
+});
+
+test('归属判定：只有全部落在 FastGPT/ 才算开源问题，混合即适配问题', () => {
+  const oss = classifyCodeOrigin(
+    ['FastGPT/packages/service/core/workflow/dispatch/index.ts'],
+    { inspectSubmodule: false },
+  );
+  assert.equal(oss.verdict, 'fastgpt_oss');
+  assert.equal(oss.fastgpt_oss, true);
+
+  const pro = classifyCodeOrigin(['FastGPT/pro/packages/service/index.ts'], { inspectSubmodule: false });
+  assert.equal(pro.verdict, 'fastgpt_pro');
+
+  const adapter = classifyCodeOrigin([
+    'projects/backend/src/service/chat/dispatch.ts',
+    'FastGPT/packages/service/core/workflow/dispatch/index.ts',
+  ], { inspectSubmodule: false });
+  assert.equal(adapter.verdict, 'adapter');
+  assert.equal(adapter.counts.fastgpt, 1);
+  assert.equal(adapter.counts.host, 1);
+
+  const own = classifyCodeOrigin(['projects/backend/src/service/chat/dispatch.ts'], { inspectSubmodule: false });
+  assert.equal(own.verdict, 'own');
+
+  const unknown = classifyCodeOrigin([], { inspectSubmodule: false });
+  assert.equal(unknown.verdict, 'unknown');
+  assert.equal(unknown.fastgpt_oss, false);
+
+  const forced = classifyCodeOrigin(['projects/backend/src/service/chat/dispatch.ts'], {
+    explicit: 'fastgpt', inspectSubmodule: false,
+  });
+  assert.equal(forced.verdict, 'fastgpt_oss');
+  assert.equal(forced.overridden, true);
+  assert.ok(forced.warnings[0].includes('使用者指定'));
+});
+
+test('FastgptBug：纯子模块=是，适配/自研=否，未定位=不填，显式优先', () => {
+  const oss = { verdict: 'fastgpt_oss', label: 'FastGPT 开源问题', basis: 'x' };
+  const adapter = { verdict: 'adapter', label: '适配问题', basis: 'x' };
+  const unknown = { verdict: 'unknown', label: '未定', basis: 'x' };
+
+  assert.equal(resolveFastgptBug('auto', oss).value, '是');
+  assert.equal(resolveFastgptBug(undefined, adapter).value, '否');
+  assert.equal(resolveFastgptBug('auto', unknown).value, null);
+  assert.equal(resolveFastgptBug('否', oss).value, '否');
+  assert.equal(resolveFastgptBug('是', unknown).value, '是');
+  assert.equal(resolveFastgptBug('随便', oss).invalid, true);
+});
+
+test('建议指派：适配问题优先本仓作者，开源问题优先可指派的功能模块负责人', () => {
+  const owners = [
+    { name: '本仓作者', email: 'a@x.com', td_user_id: 1, date: '2026-01-01', area: '本仓' },
+    { name: '上游作者', email: 'b@x.com', date: '2026-01-02', area: 'FastGPT 子模块' },
+  ];
+  const adapter = suggestAssigners({
+    attribution: { verdict: 'adapter' },
+    moduleOwner: { name: '模块负责人', id: 2 },
+    gitOwners: owners,
+  });
+  assert.equal(adapter[0].name, '本仓作者');
+  assert.equal(adapter[1].name, '模块负责人');
+  assert.equal(adapter[2].name, '上游作者');
+
+  const oss = suggestAssigners({
+    attribution: { verdict: 'fastgpt_oss' },
+    moduleOwner: { name: '模块负责人', id: 2 },
+    gitOwners: owners,
+  });
+  assert.equal(oss[0].name, '模块负责人', '开源问题先落到 TD 上可指派的人');
 });
 
 test('计划版本：名称全等 / 版本号唯一命中 / id 命中 / none / 找不到给候选', () => {
@@ -109,7 +206,8 @@ test('描述渲染：六段式，缺内容即省略，HTML 全部转义', () => 
     notes: '模块未解析',
   });
   assert.ok(html.startsWith('<p>【测试环境】</p><p>https://10.109.96.119:19443</p>'));
-  assert.ok(html.includes('<p>【环境版本】（读自环境全命名空间 Pod 的容器镜像'));
+  assert.ok(html.includes('<p>【环境版本】Pod 镜像版本已作为环境信息写入本单评论「自动取证摘要」的【环境版本】段，正文不再重复。</p>'));
+  assert.ok(!html.includes('reg.local/fastgpt'), 'Pod 镜像版本不进正文，只指向评论');
   assert.ok(html.includes('<p>1. 打开登录页</p>'));
   assert.ok(html.includes('&lt;b&gt;'), '尖括号必须转义');
   assert.ok(html.includes('&amp;'));
@@ -118,7 +216,7 @@ test('描述渲染：六段式，缺内容即省略，HTML 全部转义', () => 
   assert.ok(html.indexOf('【期望结果】') < html.indexOf('【实际结果】'));
 
   const noSteps = renderDesc({ expected: 'a', actual: 'b' });
-  assert.ok(!noSteps.includes('【测试步骤】'));
+  assert.ok(!noSteps.includes('【操作步骤】'));
   assert.ok(!noSteps.includes('【测试环境】'));
 });
 
@@ -126,12 +224,13 @@ test('备注：未确定字段与低置信度必须写进正文，不能只留�
   const notes = buildNotes({
     evidence: EVIDENCE,
     unresolvedFields: ['func_module'],
-    lowConfidence: ['测试步骤（按关键词推断，请核对路径）'],
+    lowConfidence: ['操作步骤（未按页面路径填写，请核对）'],
     declared: '1.6.0',
   });
   assert.ok(notes.includes('func_module'));
   assert.ok(notes.includes('低置信度'));
   assert.ok(notes.includes('1.6.0'));
+  assert.ok(!notes.includes('环境实测部署版本'), 'Pod 版本只在评论里，正文备注不重复');
 });
 
 test('buildDraft：id 全部来自 TD 实时数据，字段编码符合提交规则', async () => {
@@ -139,7 +238,7 @@ test('buildDraft：id 全部来自 TD 实时数据，字段编码符合提交规
     subject: 'abc123',
     actor: ACTOR,
     evidence: EVIDENCE,
-    input: { symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip', assigner: '陈志82020', env_url: 'https://10.109.96.119:19443' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip', assigner: '陈志82020', env_url: 'https://10.109.96.119:19443' },
     api: fakeApi(),
   });
 
@@ -162,6 +261,51 @@ test('buildDraft：id 全部来自 TD 实时数据，字段编码符合提交规
   assert.ok(draft.preview_markdown.includes('建单身份'));
 });
 
+test('操作步骤闸门：没有真实页面路径不出稿，也不编造路径', async () => {
+  const res = await buildDraft({
+    subject: 's', actor: ACTOR, evidence: EVIDENCE,
+    input: { symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip' },
+    api: fakeApi(),
+  });
+  assert.equal(res.blocked, true);
+  assert.equal(res.need, 'steps');
+  assert.equal(res.code, 'STEPS_REQUIRED');
+  assert.equal(res.draft_id, undefined);
+  assert.ok(res.how_to.includes('steps'));
+});
+
+test('环境版本：Pod 镜像只进评论，正文只留指向评论的一句', async () => {
+  const draft = await buildDraft({
+    subject: 's', actor: ACTOR, evidence: EVIDENCE,
+    input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip' },
+    api: fakeApi(),
+  });
+  assert.ok(!draft.desc.includes('reg.local/fastgpt'), '正文不得出现完整镜像');
+  assert.ok(draft.desc.includes('写入本单评论「自动取证摘要」'));
+  assert.ok(draft.env_version_lines.some((l) => l.includes('reg.local/fastgpt')), '完整镜像留给评论');
+  assert.ok(draft.preview_markdown.includes('提交后写入评论'));
+
+  const comment = renderEvidenceComment(draft, ACTOR, 1);
+  assert.ok(comment.includes('【自动取证摘要】'));
+  assert.ok(comment.includes('【环境版本】'));
+  assert.ok(comment.includes('reg.local/fastgpt'), '评论必须带完整 Pod 镜像');
+  assert.ok(!comment.includes('redis'), '依赖镜像仍不进环境版本段');
+  assert.ok(comment.includes('证据附件：1 个'));
+});
+
+test('标题与严重性：surface 进入标题，P0 可显式指定', async () => {
+  const draft = await buildDraft({
+    subject: 's', actor: ACTOR, evidence: EVIDENCE,
+    input: { steps: STEPS, symptom: '页面列表排序错乱', surface: 'UI', severity: 'P0', version: '1.6.0', localize: 'skip' },
+    api: fakeApi(),
+  });
+  assert.ok(draft.summary.startsWith('【UI】'), draft.summary);
+  assert.equal(draft.enumerate.severity.label, 'P0');
+  assert.equal(draft.fields.severity, 'severity0', 'TD 选项里没有 P0 时保留 key 型常量');
+  assert.equal(draft.enumerate.surface.label, 'UI');
+  assert.ok(draft.preview_markdown.includes('深信服P0-P4定级标准V3.2'));
+});
+
 test('buildDraft：计划版本定不下来时阻塞，把候选交给人选（不产生草案）', async () => {
   const noDeclared = {
     ...EVIDENCE,
@@ -169,7 +313,7 @@ test('buildDraft：计划版本定不下来时阻塞，把候选交给人选（�
   };
   const noVersion = await buildDraft({
     subject: 's', actor: ACTOR, evidence: noDeclared,
-    input: { symptom: '登录页多了个入口', localize: 'skip' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', localize: 'skip' },
     api: fakeApi(),
   });
   assert.equal(noVersion.blocked, true);
@@ -181,7 +325,7 @@ test('buildDraft：计划版本定不下来时阻塞，把候选交给人选（�
 
   const notFound = await buildDraft({
     subject: 's', actor: ACTOR, evidence: EVIDENCE,
-    input: { symptom: '登录页多了个入口', version: '1.9.9', localize: 'skip' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.9.9', localize: 'skip' },
     api: fakeApi(),
   });
   assert.equal(notFound.blocked, true);
@@ -191,7 +335,7 @@ test('buildDraft：计划版本定不下来时阻塞，把候选交给人选（�
 test('buildDraft：版本只在 probe 给一次即可，draft 时回落到证据里的发现版本', async () => {
   const draft = await buildDraft({
     subject: 's', actor: ACTOR, evidence: EVIDENCE,
-    input: { symptom: '登录页多了个入口', localize: 'skip' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', localize: 'skip' },
     api: fakeApi(),
   });
   assert.equal(draft.blocked, undefined);
@@ -202,7 +346,7 @@ test('buildDraft：版本只在 probe 给一次即可，draft 时回落到证据
 test('buildDraft：使用者从候选中选定后用 td_version 出草案，且优先于 version', async () => {
   const picked = await buildDraft({
     subject: 's', actor: ACTOR, evidence: EVIDENCE,
-    input: { symptom: '登录页多了个入口', version: '1.9.9', td_version: '2026-09-30-v1.6.0', localize: 'skip' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.9.9', td_version: '2026-09-30-v1.6.0', localize: 'skip' },
     api: fakeApi(),
   });
   assert.equal(picked.blocked, undefined);
@@ -213,7 +357,7 @@ test('buildDraft：使用者从候选中选定后用 td_version 出草案，且�
 test('buildDraft：td_version=none 表示不挂计划版本，正常出草案且不算未确定', async () => {
   const draft = await buildDraft({
     subject: 's', actor: ACTOR, evidence: EVIDENCE,
-    input: { symptom: '登录页多了个入口', td_version: 'none', localize: 'skip' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', td_version: 'none', localize: 'skip' },
     api: fakeApi(),
   });
   assert.equal(draft.blocked, undefined);
@@ -229,7 +373,7 @@ test('buildDraft：TD 不可用时降级，枚举走常量并显式告警', asyn
     subject: 'abc123',
     actor: ACTOR,
     evidence: EVIDENCE,
-    input: { symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip' },
     api,
   });
   assert.equal(draft.fields.severity, 'severity3', '常量兜底');
@@ -245,7 +389,7 @@ test('buildDraft：指派对象查不到时留空，绝不顶替成别人', asyn
     subject: 'abc123',
     actor: ACTOR,
     evidence: EVIDENCE,
-    input: { symptom: '知识库解析失败', version: '1.6.0', localize: 'skip', assigner: '陈' },
+    input: { steps: STEPS, symptom: '知识库解析失败', version: '1.6.0', localize: 'skip', assigner: '陈' },
     api,
   });
   assert.equal(draft.fields.assigner, undefined);
@@ -255,7 +399,7 @@ test('buildDraft：指派对象查不到时留空，绝不顶替成别人', asyn
 
 test('buildDraft：使用者显式指定 severity 非法时直接抛 params 错误', async () => {
   await assert.rejects(
-    () => buildDraft({ subject: 's', actor: ACTOR, evidence: EVIDENCE, input: { symptom: 'x', severity: 'P9', localize: 'skip' }, api: fakeApi() }),
+    () => buildDraft({ subject: 's', actor: ACTOR, evidence: EVIDENCE, input: { steps: STEPS, symptom: 'x', severity: 'P9', localize: 'skip' }, api: fakeApi() }),
     (err) => err.stage === 'params' && err.code === 'BAD_SEVERITY',
   );
 });
@@ -263,14 +407,14 @@ test('buildDraft：使用者显式指定 severity 非法时直接抛 params 错�
 test('buildDraft：rca 有则进正文并标「推测，未验证」，无则不留空段', async () => {
   const withRca = await buildDraft({
     subject: 's', actor: ACTOR, evidence: EVIDENCE,
-    input: { symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip', actual: '入口配置未下发' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip', actual: '入口配置未下发' },
     api: fakeApi(),
   });
   assert.ok(!withRca.desc.includes('【根因分析'), 'skip 不得凭空多出根因段');
 
   const without = await buildDraft({
     subject: 's', actor: ACTOR, evidence: EVIDENCE,
-    input: { symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip' },
     api: fakeApi(),
   });
   assert.ok(!without.desc.includes('根因分析'));
@@ -287,7 +431,7 @@ test('buildDraft：版本测不到时进 unresolved 且标 degraded', async () =
   };
   const draft = await buildDraft({
     subject: 's', actor: ACTOR, evidence: degradedEvidence,
-    input: { symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip' },
+    input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.6.0', localize: 'skip' },
     api: fakeApi(),
   });
   assert.ok(draft.unresolved.includes('deployed_version'));
@@ -302,7 +446,7 @@ const BASIS = { indexed_commit: MATCH_COMMIT, files: ['projects/backend/src/serv
 
 const draftWith = (over = {}) => buildDraft({
   subject: 's', actor: ACTOR, evidence: EVIDENCE,
-  input: { symptom: '登录页多了个入口', version: '1.6.0', ...over },
+  input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.6.0', ...over },
   api: fakeApi(),
 });
 
@@ -375,9 +519,61 @@ test('闸门：环境没 commit 时 version_check 为 unknown，不谎称一致'
   const noCommit = { ...EVIDENCE, version_evidence: { ...EVIDENCE.version_evidence, commit: null } };
   const draft = await buildDraft({
     subject: 's', actor: ACTOR, evidence: noCommit,
-    input: { symptom: '登录页多了个入口', version: '1.6.0', localize: 'done', rca: '入口配置未下发', rca_basis: BASIS },
+    input: { steps: STEPS, symptom: '登录页多了个入口', version: '1.6.0', localize: 'done', rca: '入口配置未下发', rca_basis: BASIS },
     api: fakeApi(),
   });
   assert.equal(draft.localization.version_check, 'unknown');
   assert.ok(!draft.desc.includes('与环境实测 commit 一致'));
+});
+
+test('归属：可疑代码同时涉及本仓与子模块 → 适配问题，FastgptBug=否（15381）', async () => {
+  const draft = await draftWith({ localize: 'done', rca: '工作流 dispatch 传参错误', rca_basis: BASIS });
+  assert.equal(draft.attribution.verdict, 'adapter');
+  assert.equal(draft.fastgpt_bug.value, '否');
+  assert.equal(draft.fields.custom_field_10762, 15381);
+  assert.ok(draft.preview_markdown.includes('**初步推断（归属与责任）**'));
+  assert.ok(draft.preview_markdown.includes('backend/UI 与 FastGPT 开源的适配问题'));
+  assert.ok(draft.desc.includes('【归属初判】'));
+  assert.ok(draft.desc.includes('FastGPT 开源缺陷：否'));
+  const comment = renderEvidenceComment(draft, ACTOR, 1);
+  assert.ok(comment.includes('【归属初判】'));
+  assert.ok(comment.includes('FastGPT 开源缺陷：否'));
+});
+
+test('归属：可疑代码全部在 FastGPT/ 子模块 → 开源问题，FastgptBug=是（15380）', async () => {
+  const draft = await draftWith({
+    localize: 'done',
+    rca: '上游 dispatch 在 tmbId 为空时直接抛错',
+    rca_basis: {
+      indexed_commit: MATCH_COMMIT,
+      files: ['FastGPT/packages/service/core/workflow/dispatch/index.ts'],
+    },
+  });
+  assert.equal(draft.attribution.verdict, 'fastgpt_oss');
+  assert.equal(draft.fastgpt_bug.value, '是');
+  assert.equal(draft.fields.custom_field_10762, 15380);
+  assert.ok(draft.preview_markdown.includes('FastGPT 开源问题'));
+  assert.ok(draft.desc.includes('FastGPT 开源缺陷：是'));
+});
+
+test('归属：使用者可显式指定 FastgptBug（即使未做代码级定位）', async () => {
+  const draft = await draftWith({ localize: 'skip', fastgpt_bug: '是' });
+  assert.equal(draft.attribution.verdict, 'unknown');
+  assert.equal(draft.fastgpt_bug.value, '是');
+  assert.equal(draft.fields.custom_field_10762, 15380);
+  assert.ok(draft.preview_markdown.includes('使用者显式指定'));
+});
+
+test('归属：可疑代码全在本仓 → 纯自研问题，FastgptBug=否', async () => {
+  const draft = await draftWith({
+    localize: 'done',
+    rca: '适配层没有把 tmbId 传给上游',
+    rca_basis: {
+      indexed_commit: MATCH_COMMIT,
+      files: ['projects/backend/src/service/chat/dispatch.ts'],
+    },
+  });
+  assert.equal(draft.attribution.verdict, 'own');
+  assert.equal(draft.fastgpt_bug.value, '否');
+  assert.equal(draft.fields.custom_field_10762, 15381);
 });

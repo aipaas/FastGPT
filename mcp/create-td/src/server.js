@@ -16,7 +16,7 @@ import { createSession, getSession, closeSession, sessionStats } from './session
 import { put, putWithId, get, update, stats as storeStats } from './store.js';
 import { resolveActor } from './tdAuth.js';
 import { collectEvidence, runRecipe, summarizeEvidence } from './evidence.js';
-import { buildDraft, describeRcaBasis } from './draft.js';
+import { buildDraft, renderEvidenceComment } from './draft.js';
 import { createApi } from './td.js';
 import { getRecipe, assertReadonlyCorpus, INSPECT_OPS, LOG_OPS, opsCatalog } from './recipes/index.js';
 
@@ -108,6 +108,12 @@ function summarizeOp(recipeId, parsed) {
 const SERVER_INSTRUCTIONS = [
   '本服务把「环境取证 + TD 建单」拆成固定工具；命令都是服务端预置的只读配方，不要自己拼 shell。',
   '标准顺序：td_env_probe（取证）→ td_env_inspect / td_env_logs（补证据）→ td_draft_defect（出稿）→ 给使用者确认 → td_submit_defect（唯一不可逆）→ td_env_close。',
+  '缺陷标题必须标清表面：页面/交互问题用【UI】，API/后端返回问题用【接口】；调用 td_draft_defect 时传 surface="UI" 或 surface="接口"，没传会按现象推断并在预览里提示。',
+  '操作步骤必须按页面实际操作路径逐条填写（菜单 → 页签 → 按钮 → 弹窗），不要写「进入相关页面」这类泛化步骤；本服务不推断页面路径，没给 steps 直接拦下。',
+  'Pod 镜像版本属于环境信息：服务端会把平台版本与各组件完整镜像写入建单后的「自动取证摘要」评论，缺陷正文只留一句指向评论，不重复镜像清单。',
+  '归属判定由服务端按可疑代码路径自动完成：全部落在 FastGPT/ 子模块=FastGPT 开源问题（TD FastgptBug=是）；同时涉及 FastGPT/ 与 projects/=适配问题（FastgptBug=否）；全部在 projects/=纯自研问题（FastgptBug=否）。可疑代码位置来自 rca_basis.files，所以做代码级定位时不要漏填。',
+  '服务端会读 FastGPT 子模块指针/版本，并按每个嫌疑文件取 git 最近提交作者，再用邮箱/姓名匹配 TD 用户目录，给出可直接指派的「直接关系人」；只做建议，不自动改 assigner。',
+  '严重性按《深信服P0-P4定级标准V3.2》：P0 事故、P1 严重、P2 重大、P3 一般、P4 轻微；拿不准时宁可按低级别并让使用者复核。',
   '代码级根因定位不在本服务里做，但本服务会拦：td_draft_defect 未带 localize 表态直接返回 blocked+next=ask_user，必须先问使用者“这一单要不要做代码级定位”再重调。',
   '答“要定位”：先用本机挂的代码索引 MCP（gitnexus-*）的只读工具（query / context / impact）查平台同步下来的最新代码，再带 localize="done" + rca + rca_basis={indexed_commit, files}；依据不齐本服务不放行。',
   '答“不定位”或本机没挂索引、版本对不上查不动：带 localize="skip" 且 rca 留空，缺陷正文会写明「未做代码级定位」，不要把推测当根因。',
@@ -116,7 +122,7 @@ const SERVER_INSTRUCTIONS = [
 
 function buildServer() {
   assertReadonlyCorpus();
-  const server = new McpServer({ name: 'create-td-mcp', version: '0.3.0' }, { instructions: SERVER_INSTRUCTIONS });
+  const server = new McpServer({ name: 'create-td-mcp', version: '0.5.0' }, { instructions: SERVER_INSTRUCTIONS });
 
   // 1) 取证入口：一次调用完成 连接 + 平台版本 + 全命名空间 Pod 镜像
   server.registerTool('td_env_probe', {
@@ -260,33 +266,50 @@ function buildServer() {
     description: [
       '把证据 + 现象汇总成一份可提交的 TD 草案，返回 draft_id、逐字段取值、置信度、未确定字段与 Markdown 预览。',
       '这一步不会在 TD 上创建任何东西。请把 preview_markdown 给使用者确认后再调 td_submit_defect。',
+      '**操作步骤必须来自真实页面路径**：steps 按「菜单 → 页签 → 按钮 → 弹窗」逐步填写，每一步都能在页面上找到；没给 steps 返回 blocked=true + need=steps，不产生 draft_id。服务端不再按关键词推断步骤。',
+      '**缺陷标题必须标清表面**：页面/交互问题用【UI】，API/后端返回问题用【接口】；surface="UI" 或 surface="接口" 会作为标题前缀，标题示例「【UI】【系统配置】模型列表默认排序把旧版本排在最前」。',
+      '**严重性按《深信服P0-P4定级标准V3.2》**：P0 事故（经济损失/监管/媒体舆情/批量共性）、P1 严重（核心/生产大范围中断、数据丢失）、P2 重大（局部/少量影响）、P3 一般（轻微影响/展示交互）、P4 轻微（UI 展示/文案/咨询建议）。',
+      '**Pod 镜像版本不进正文**：平台版本与各组件完整镜像会在提交后写入「自动取证摘要」评论的【环境版本】段，正文只留一句指向评论。',
       '**本工具会先拦一道定位表态**：没带 localize 时返回 blocked=true + need=localize + next=ask_user，不产生 draft_id。必须先把「这一单要不要做代码级根因定位」问使用者，再带答案重调。',
       'localize="done"（要定位）：先用本机挂的代码索引 MCP（gitnexus-*）的只读工具 query / context / impact 查平台同步下来的最新代码，然后必须同时给 rca 与 rca_basis={indexed_commit, files}——indexed_commit 用索引返回的那个 commit 原样填，files 填你实际查过的仓库内路径；依据不齐返回 blocked + need=rca_basis。',
       'localize="skip"（不定位）：不要给 rca，缺陷正文【备注】会写明「未做代码级定位」；本机没挂索引、或索引分支与环境版本对不上时走这条，不要把推测当根因。',
+      '**归属与责任自动判定**：服务端按 rca_basis.files 判断——全部在 FastGPT/ 子模块=FastGPT 开源问题（自动把 TD 字段 FastgptBug 设为「是」）；同时涉及 FastGPT/ 与 projects/=backend/UI 与开源的适配问题（FastgptBug=否）；全部在 projects/=纯自研问题（FastgptBug=否）。可用 code_origin 覆盖判定、用 fastgpt_bug 直接指定是/否。',
+      '**功能模块**：模块 id 只从 TD 实时建单视图的可用叶子里取；推断路径对不上时留空并返回 candidates，不再提交一个 TD 上选不到的模块。可用 module 传完整路径、末级名或 TD 模块 id。',
+      '**直接关系人**：服务端读 FastGPT 子模块指纹，并按每个嫌疑文件取 git 最近提交作者，用邮箱/姓名匹配 TD 用户目录；结果在 suggested_assigners 与预览里，只做建议、不自动指派（要指派请把名字传给 assigner）。',
       '计划版本（td_v2_version）必须能唯一确定才会出草案：若 version 匹配不到、或没给 version，本工具返回 blocked=true + candidates，不产生 draft_id。',
       '此时把 candidates 列给使用者选，再用 td_version 传回（id 或名称）；确实不挂计划版本时传 td_version="none"。',
       '枚举 id 全部来自 TD 实时接口（建单视图字段选项 + 用户目录）；取不到的字段留空并进 unresolved，不做兜底猜测。',
-      '未给 expected 时默认"应与同类功能/历史版本一致"；未给 steps 时按模块关键词推断（低置信度，需人工核对）。',
+      '未给 expected 时默认"应与同类功能/历史版本一致"。',
     ].join('\n'),
     inputSchema: {
       evidence_id: z.string().describe('td_env_probe 返回的 evidence_id（证据与草案必须同源）'),
       symptom: z.string().describe('现象原陈述：哪里、什么现象、和什么不一致（标题与实际结果都由它推）'),
       version: z.string().optional().describe('发现版本（只需一个）：产品版本或期望版本，如 1.6.0 / 2026-09-30-v1.6.0；同时用于匹配计划版本'),
       td_version: z.string().optional().describe('计划版本：从上次返回的 candidates 里选（传 id 或名称）；传 "none" 表示不挂计划版本'),
-      title: z.string().optional().describe('直接给标题（覆盖自动推断；格式【分类】【模块】现象）'),
+      title: z.string().optional().describe('直接给标题（覆盖自动推断；格式【UI/接口】【模块】现象）。标题必须能看出是页面还是接口问题'),
       expected: z.string().optional().describe('期望结果'),
       actual: z.string().optional().describe('实际结果（默认取 symptom）'),
-      steps: z.array(z.string()).optional().describe('复现步骤（覆盖自动推断）'),
-      severity: z.string().optional().describe('P1-P4（覆盖推断；非法值直接报错，不静默回落）'),
-      module: z.string().optional().describe('功能模块关键词或完整路径'),
-      assigner: z.string().optional().describe('指派对象「姓名+工号」或工号；精确匹配不到会留空'),
+      steps: z.array(z.string()).optional().describe('复现步骤（必填，缺失会 blocked）：按页面真实操作路径逐步填写，如「工作台 → 模型提供商」「点击右上角『新建』」「填写名称后点击『确定』」；不要写「进入相关页面」这类泛化步骤'),
+      severity: z.string().optional().describe('P0-P4（按《深信服P0-P4定级标准V3.2》；覆盖推断；非法值直接报错，不静默回落）'),
+      surface: z.enum(['UI', '接口']).optional().describe('缺陷表面：UI=页面/交互问题，接口=API/后端返回问题；会作为标题前缀【UI】/【接口】。不传则按现象推断'),
+      module: z.string().optional().describe('功能模块：完整路径、末级模块名或 TD 模块 id 都可以；不传则按现象推断'),
+      code_origin: z.enum(['auto', 'fastgpt', 'adapter', 'own']).optional().describe('归属判定覆盖：auto=按可疑文件自动判（默认）；fastgpt=FastGPT 子模块；adapter=本仓与开源的适配；own=纯自研'),
+      fastgpt_bug: z.enum(['auto', '是', '否']).optional().describe('TD FastgptBug 字段：auto=按归属自动填（纯 FastGPT 子模块=是，适配/自研=否）；也可显式指定'),
+      assigner: z.string().optional().describe('指派对象「姓名+工号」、工号或邮箱；精确匹配不到会留空（suggested_assigners 里会给候选）'),
       env_url: z.string().optional().describe('测试环境访问地址（写进描述【测试环境】段）'),
       env_type: z.string().optional().describe('环境类型：测试/正式/生产/预研，用于严重性加权'),
       rca: z.string().optional().describe('根因结论；只能在 localize="done" 时给，且必须配 rca_basis'),
       localize: z.enum(['done', 'skip']).optional().describe('代码级定位表态（必填一道，不传本工具直接阻塞）：done=已查代码索引并交出依据；skip=使用者确认不定位'),
       rca_basis: z.object({
         indexed_commit: z.string().describe('代码定位所依据的索引 commit（索引 MCP 返回的 indexed_commit 原样填，7-40 位十六进制）'),
-        files: z.array(z.string()).min(1).max(20).describe('真的查过的仓库内路径（至少一个）'),
+        files: z.array(z.string()).min(1).max(20).describe('真的查过的仓库内路径（至少一个）；服务端用这些路径判 FastGPT/本仓归属'),
+        owners: z.array(z.object({
+          name: z.string().describe('作者/责任人姓名'),
+          email: z.string().optional().describe('邮箱（有则优先用它匹配 TD 用户目录）'),
+          file: z.string().optional().describe('对应嫌疑文件'),
+          commit: z.string().optional(),
+          date: z.string().optional(),
+        })).max(20).optional().describe('可选：已从索引/评审结果拿到的责任人；不填则由服务端读 git 最近提交作者'),
       }).optional().describe('localize="done" 时必给：根因的代码依据'),
       attach_evidence: z.boolean().optional().describe('提交时是否附带结构化证据 JSON（默认 true）'),
       attachments: z.array(z.object({
@@ -320,6 +343,9 @@ function buildServer() {
       confidence: draft.confidence,
       rules: draft.rules,
       localization: draft.localization,
+      attribution: draft.attribution,
+      fastgpt_bug: draft.fastgpt_bug,
+      suggested_assigners: draft.suggested_assigners,
       unresolved: draft.unresolved,
       warnings: draft.warnings,
       preview_markdown: draft.preview_markdown,
@@ -340,7 +366,7 @@ function buildServer() {
       draft_id: z.string().describe('td_draft_defect 返回的 draft_id'),
       confirm: z.boolean().describe('必须为 true，表示使用者已确认草稿内容'),
       digest: z.string().optional().describe('若提供则校验草稿校验摘要，不一致拒绝提交'),
-      comment: z.boolean().optional().describe('建单后是否写一条取证摘要评论（默认 true，失败不回滚）'),
+      comment: z.boolean().optional().describe('建单后是否写一条取证摘要评论（含【环境版本】Pod 镜像信息，默认 true，失败不回滚）'),
       token: z.string().optional(),
     },
   }, (args, extra) => guard(async () => {
@@ -382,7 +408,7 @@ function buildServer() {
     const warnings = [];
     if (args.comment !== false) {
       try {
-        await api.addComment(created.id, renderComment(draft, actor, uploads.length));
+        await api.addComment(created.id, renderEvidenceComment(draft, actor, uploads.length));
       } catch (err) {
         // TD 没有回滚接口：评论失败只记账，绝不重建缺陷
         warnings.push(`缺陷已创建，但评论写入失败：${err.message}`);
@@ -409,26 +435,6 @@ function buildServer() {
   }));
 
   return server;
-}
-
-/** 建单后的取证摘要评论（HTML；TD 编辑器会清洗 style/div，这里只用 <p>） */
-function renderComment(draft, actor, attachmentCount) {
-  const ve = draft.evidence_summary || {};
-  const lines = [
-    '【自动取证摘要】',
-    `建单身份：${actor?.display_name || actor?.username || '未知'}`,
-    `环境：${draft.target?.host || '未知'}${draft.target?.port ? `:${draft.target.port}` : ''}`,
-    `环境实测部署版本：${ve.deployed_version || '未取到'}${ve.commit ? `（commit ${ve.commit}）` : ''}`,
-    ve.declared_version ? `使用者声明版本：${ve.declared_version}（${ve.version_match === true ? '与实测一致' : ve.version_match === false ? '与实测不一致' : '无法比对'}）` : null,
-    `证据附件：${attachmentCount} 个`,
-    describeRcaBasis(draft.localization)
-      ? `代码定位依据：${describeRcaBasis(draft.localization)}`
-      : '代码定位：未做（使用者确认跳过）',
-    draft.unresolved?.length ? `未自动确定的字段：${draft.unresolved.join('、')}` : null,
-    draft.warnings?.length ? `告警：${draft.warnings.join('；')}` : null,
-  ].filter(Boolean);
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return lines.map((l) => `<p>${esc(l)}</p>`).join('');
 }
 
 // ── 传输层 ────────────────────────────────────────────────────────────────

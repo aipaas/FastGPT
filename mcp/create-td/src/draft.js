@@ -2,9 +2,14 @@
 
 import crypto from 'node:crypto';
 import { TD } from './config.js';
-import { inferFields } from './infer.js';
+import { inferFields, flattenModules, flattenModuleCatalog } from './infer.js';
 import { renderEnvVersionLines } from './evidence.js';
+import {
+  classifyCodeOrigin, resolveFastgptBug, lookupGitOwners, suggestAssigners,
+} from './provenance.js';
 import { newId } from './util.js';
+
+export { flattenModules, flattenModuleCatalog };
 
 /**
  * 草稿装配：把「推断结果 + 证据 + TD 元数据」拼成一份**可提交的 fields**，
@@ -34,20 +39,10 @@ export function optionId(options, names) {
   return null;
 }
 
-/** 模块级联树 → { '路径/末级名': id }，过滤 enable/valid 为假的节点 */
-export function flattenModules(tree) {
-  const out = {};
-  const walk = (nodes, prefix) => {
-    for (const n of nodes || []) {
-      if (n.enable === false || n.valid === false) continue;
-      const path = prefix ? `${prefix}/${n.name}` : n.name;
-      if (Array.isArray(n.children) && n.children.length) walk(n.children, path);
-      else if (n.id != null) out[path] = n.id;
-    }
-  };
-  walk(tree, '');
-  return out;
-}
+/**
+ * 模块级联树 → { '路径/末级名': id }，过滤 enable/valid 为假的节点。
+ * 具体归一化/过滤逻辑在 infer.js（flattenModuleCatalog），这里保留导出给旧调用方。
+ */
 
 /**
  * 计划版本解析：名称全等 → 版本号数字串相等 → id 全等。
@@ -169,7 +164,22 @@ export function resolveLocalization(input, evidence) {
   const versionCheck = !envCommit
     ? 'unknown'
     : (commit.startsWith(envCommit) || envCommit.startsWith(commit) ? 'match' : 'mismatch');
-  return { mode: 'done', rca, basis: { indexed_commit: commit, files }, version_check: versionCheck, env_commit: envCommit || null };
+  // 调用方若已经从索引/评审结果里拿到责任人，可直接带进来；没有就由 draft 用 git 只读取最近提交作者
+  const owners = [].concat(input.rca_basis?.owners || [])
+    .map((o) => (typeof o === 'string' ? { name: o } : o))
+    .filter((o) => o && String(o.name || '').trim())
+    .slice(0, 20)
+    .map((o) => ({
+      name: String(o.name).trim(),
+      email: o.email ? String(o.email).trim() : null,
+      file: o.file ? String(o.file).trim() : null,
+      commit: o.commit ? String(o.commit).trim() : null,
+      date: o.date ? String(o.date).trim() : null,
+    }));
+  return {
+    mode: 'done', rca, basis: { indexed_commit: commit, files, owners },
+    version_check: versionCheck, env_commit: envCommit || null,
+  };
 }
 
 /** 根因依据落进正文的一行：来自哪个 commit、查了哪些位置、与现场版本对不对得上 */
@@ -184,33 +194,90 @@ export function describeRcaBasis(localization) {
   return `代码定位依据：平台索引 indexed_commit ${basis.indexed_commit}；嫌疑位置 ${files}${more}${tail}`;
 }
 
+// ── 归属初判 / 责任人 ─────────────────────────────────────────────────────
+const FASTGPT_BUG_FIELD = 'custom_field_10762';
+// 实测值：TD「FastgptBug」选项 是=15380 / 否=15381；实时字段选项取不到时兜底并留痕
+const FASTGPT_BUG_FALLBACK = Object.freeze({ 是: 15380, 否: 15381 });
+
+function assignerLabel(a) {
+  const name = a.td_display_name || a.name || '未知';
+  const id = a.td_user_id ? `，TD id ${a.td_user_id}` : '';
+  const meta = [a.source, a.date, a.file].filter(Boolean).join('，');
+  return `${name}（${meta}${id}）`;
+}
+
+/**
+ * 归属初判的人读文本（正文/评论/预览共用同一份事实）。
+ * includeUnknown=false 时，未做定位的空判定不渲染，避免每张 skip 单都多一段“不知道”。
+ */
+export function renderAttributionLines({ attribution, fastgptBug, assigners, includeUnknown = false } = {}) {
+  const verdict = attribution?.verdict || 'unknown';
+  if (verdict === 'unknown' && !includeUnknown && !fastgptBug?.value) return [];
+
+  const lines = [`归属判定：${attribution?.label || '未定（缺少代码位置）'}`, `判定依据：${attribution?.basis || '未提供可疑代码文件'}`];
+  if (attribution?.conclusion) lines.push(`结论：${attribution.conclusion}`);
+  if (attribution?.overridden) lines.push('注意：归属判定被调用方显式覆盖，请复核文件路径与结论是否一致。');
+
+  if (fastgptBug?.value) {
+    lines.push(`FastGPT 开源缺陷：${fastgptBug.value}（TD 字段 FastgptBug；${fastgptBug.source}）`);
+  } else {
+    lines.push('FastGPT 开源缺陷：未判定（缺少代码归属证据，请人工确认后填 TD FastgptBug）');
+  }
+
+  if (assigners?.length) {
+    lines.push(`建议指派：${assigners.slice(0, 3).map(assignerLabel).join('；')}`);
+  }
+  return lines;
+}
+
+function renderAttributionPreview(draft) {
+  const lines = renderAttributionLines({
+    attribution: draft.attribution,
+    fastgptBug: draft.fastgpt_bug,
+    assigners: draft.suggested_assigners,
+    includeUnknown: Boolean(draft.attribution?.verdict && draft.attribution.verdict !== 'unknown'),
+  });
+  if (!lines.length) return '';
+  return ['**初步推断（归属与责任）**', '', ...lines.map((l) => `- ${l}`), ''].join('\n');
+}
+
 // ── 描述渲染 ──────────────────────────────────────────────────────────────
 /**
  * 六段式（无内容则省略）。参照缺陷体例，段落全部用 <p>，不嵌套 div/style。
- * 【环境版本】逐组件输出完整镜像地址——那是复现者 docker pull 用的部署事实。
+ *
+ * 环境版本（平台版本 + 各组件 Pod 镜像）**不再进正文**：那一串镜像地址会淹没现象本身。
+ * 它作为环境信息写入建单后的「自动取证摘要」评论，正文只留一句指向评论。
  */
-export function renderDesc({ envUrl, evidence, steps, expected, actual, rca, localization, notes }) {
+export function renderDesc({ envUrl, evidence, steps, expected, actual, rca, localization, notes, attribution, fastgptBug, assigners }) {
   const parts = [];
   if (envUrl) parts.push(p('【测试环境】'), p(envUrl));
 
-  const versionLines = renderEnvVersionLines(evidence);
-  if (versionLines.length) {
-    parts.push('<p>【环境版本】（读自环境全命名空间 Pod 的容器镜像，命令：<code>kubectl get pods --all-namespaces</code>）</p>');
-    for (const line of versionLines) parts.push(p(line));
+  if (renderEnvVersionLines(evidence).length) {
+    parts.push(p('【环境版本】Pod 镜像版本已作为环境信息写入本单评论「自动取证摘要」的【环境版本】段，正文不再重复。'));
   }
 
   if (steps?.length) {
-    parts.push(p('【测试步骤】'));
+    parts.push(p('【操作步骤】'));
     steps.forEach((s, i) => parts.push(p(`${i + 1}. ${s}`)));
   }
   if (expected) parts.push(p('【期望结果】'), p(expected));
   if (actual) parts.push(p('【实际结果】'), p(actual));
+
+  const attributionLines = renderAttributionLines({ attribution, fastgptBug, assigners });
+  if (attributionLines.length) {
+    parts.push(p('【归属初判】'));
+    attributionLines.forEach((line) => parts.push(p(line)));
+  }
+
   if (rca) {
     parts.push(p('【根因分析（推测，未验证）】'), p(rca));
     const basisLine = describeRcaBasis(localization);
     if (basisLine) parts.push(p(basisLine));
   }
-  if (notes) parts.push(p('【备注】'), p(notes));
+  if (notes) {
+    parts.push(p('【备注】'));
+    String(notes).split(/\r?\n/).filter(Boolean).forEach((line) => parts.push(p(line)));
+  }
 
   return parts.join('');
 }
@@ -220,16 +287,51 @@ export function buildNotes({ evidence, unresolvedFields, lowConfidence, declared
   const lines = [];
   if (localization?.mode === 'skip') lines.push('未做代码级定位（使用者确认跳过），根因需人工补充。');
   if (declared) lines.push(`发现版本（使用者提供）：${declared}`);
-  const deployed = evidence?.version_evidence?.deployed;
-  if (deployed) lines.push(`环境实测部署版本：${deployed}${evidence.version_evidence.commit ? `（commit ${evidence.version_evidence.commit}）` : ''}`);
-  if (evidence?.version_evidence?.match === false) lines.push('声明版本与环境实测版本不一致，请确认复现环境。');
-  for (const w of evidence?.warnings || []) lines.push(w);
+  // Pod 镜像版本属于环境信息，统一放评论「自动取证摘要」的【环境版本】段，正文不重复。
+  if (evidence?.version_evidence?.match === false) lines.push('声明版本与环境实测版本不一致（实测版本见评论【环境版本】），请确认复现环境。');
   if (unresolvedFields.length) lines.push(`以下字段未能自动确定，需人工补充：${unresolvedFields.join('、')}`);
   if (lowConfidence.length) lines.push(`低置信度字段（请复核）：${lowConfidence.join('、')}`);
   return lines.join('\n');
 }
 
+/**
+ * 建单后的取证摘要评论（HTML；TD 编辑器会清洗 style/div，这里只用 <p>）。
+ *
+ * 【环境版本】放在这里而不是缺陷正文：完整 Pod 镜像清单属于环境信息，
+ * 放评论里既能追溯，又不会淹没现象与步骤。正文只留一句指向本评论。
+ */
+export function renderEvidenceComment(draft, actor, attachmentCount) {
+  const ve = draft.evidence_summary || {};
+  const versionLines = draft.env_version_lines || [];
+  const attributionLines = renderAttributionLines({
+    attribution: draft.attribution,
+    fastgptBug: draft.fastgpt_bug,
+    assigners: draft.suggested_assigners,
+    includeUnknown: true,
+  });
+  const lines = [
+    '【自动取证摘要】',
+    `建单身份：${actor?.display_name || actor?.username || '未知'}`,
+    `环境：${draft.target?.host || '未知'}${draft.target?.port ? `:${draft.target.port}` : ''}`,
+    '【归属初判】',
+    ...attributionLines,
+    `环境实测部署版本：${ve.deployed_version || '未取到'}${ve.commit ? `（commit ${ve.commit}）` : ''}`,
+    versionLines.length ? '【环境版本】（读自环境全命名空间 Pod 的容器镜像，命令：kubectl get pods --all-namespaces）' : null,
+    ...versionLines,
+    ve.declared_version ? `使用者声明版本：${ve.declared_version}（${ve.version_match === true ? '与实测一致' : ve.version_match === false ? '与实测不一致' : '无法比对'}）` : null,
+    `证据附件：${attachmentCount} 个`,
+    describeRcaBasis(draft.localization)
+      ? `代码定位依据：${describeRcaBasis(draft.localization)}`
+      : '代码定位：未做（使用者确认跳过）',
+    draft.unresolved?.length ? `未自动确定的字段：${draft.unresolved.join('、')}` : null,
+    draft.warnings?.length ? `告警：${draft.warnings.join('；')}` : null,
+  ].filter(Boolean);
+  return lines.map((l) => `<p>${esc(l)}</p>`).join('');
+}
+
 // ── 装配 ──────────────────────────────────────────────────────────────────
+// V3.2 标准的中文等级名：TD 的 severity 选项可能用 P0 也可能是「P0（事故）」
+const SEVERITY_LABELS = { 0: 'P0（事故）', 1: 'P1（严重）', 2: 'P2（重大）', 3: 'P3（一般）', 4: 'P4（轻微）' };
 /**
  * @param {object} args
  * @param {string} args.subject  token 指纹（归属绑定）
@@ -240,6 +342,8 @@ export function buildNotes({ evidence, unresolvedFields, lowConfidence, declared
  */
 export async function buildDraft({ subject, actor, evidence, input, api }) {
   const warnings = [];
+  // 环境告警（含声明/实测版本不一致等）随评论走；正文只保留与复现有关的提示
+  warnings.push(...(evidence?.warnings || []));
   const text = [input.symptom, input.actual, input.expected].filter(Boolean).join('。');
 
   // 表态闸门放在最前：不查代码必须是使用者明确说不查，不能由 agent 沉默替代。
@@ -249,33 +353,77 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
     warnings.push(`代码定位依据的索引 commit（${localization.basis.indexed_commit.slice(0, 12)}）与环境实测 commit（${localization.env_commit}）不一致，根因结论按平台最新代码推得`);
   }
 
+  // 归属判定只依赖代码路径，先算出来：即使后面因缺步骤/版本阻塞，也能把初步推断一起回显。
+  const attribution = classifyCodeOrigin(
+    localization.mode === 'done' ? localization.basis.files : [],
+    { explicit: input.code_origin, repoRoot: process.env.CTD_CODE_ROOT || process.env.CTD_REPO_ROOT },
+  );
+  warnings.push(...(attribution.warnings || []));
+  const fastgptBug = resolveFastgptBug(input.fastgpt_bug, attribution);
+  if (fastgptBug.invalid) warnings.push(fastgptBug.reason);
+  if (attribution.verdict === 'adapter') {
+    warnings.push('归属初判为「适配问题」：可疑代码同时涉及 FastGPT 子模块与本仓自研代码，FastgptBug 应填「否」，不要把适配缺陷记到开源头上');
+  }
+
+  // 操作步骤必须能对得上页面：没有真实路径就不出稿，服务端不再按关键词编"典型路径"。
+  const explicitSteps = [].concat(input.steps || [])
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
+  if (!explicitSteps.length) {
+    return {
+      blocked: true,
+      need: 'steps',
+      code: 'STEPS_REQUIRED',
+      message: '操作步骤必须与页面实际操作路径一致：请按真实菜单/按钮路径逐步给出，服务端不推断页面路径',
+      examples: ['工作台 → 模型提供商', '点击列表右上角「新建」', '填写名称后点击「确定」'],
+      how_to: '把复现时的页面路径逐条填进 steps（每一步对应一个真实页面/按钮/弹窗），再重新调用 td_draft_defect',
+      next: 'ask_user',
+      attribution,
+      fastgpt_bug: fastgptBug,
+    };
+  }
+
   let fieldOpts = null;
   const moduleIds = {};
+  let moduleCatalog = [];
   if (api) {
     try {
       fieldOpts = await api.fetchFieldOptions();
+      moduleCatalog = flattenModuleCatalog(fieldOpts.func_module);
       Object.assign(moduleIds, flattenModules(fieldOpts.func_module));
     } catch (err) {
       warnings.push(`TD 字段选项未取到，枚举 id 回退内置常量：${err.message}`);
     }
   }
-  const modulePaths = Object.keys(moduleIds);
+  const modulePaths = moduleCatalog.length ? moduleCatalog.map((e) => e.path) : Object.keys(moduleIds);
   const infer = inferFields({
     text,
+    summaryText: input.symptom,
     envType: input.env_type,
     modulePaths,
+    moduleCatalog,
     explicit: {
       title: input.title,
-      steps: input.steps,
+      steps: explicitSteps,
       severity: input.severity,
       module: input.module,
+      surface: input.surface,
     },
   });
   warnings.push(...infer.warnings);
 
   // id 覆盖：接口命中才覆盖，命中不到保留常量（接口与常量漂移时以接口为准）
-  const severityId = optionId(fieldOpts?.severity, [`P${infer.severity.level}`, infer.severity.grade])
-    ?? infer.severity.key;
+  const severityOpt = optionId(fieldOpts?.severity, [
+    `P${infer.severity.level}`,
+    infer.severity.grade,
+    `severity${infer.severity.level}`,
+    String(infer.severity.level),
+    SEVERITY_LABELS[infer.severity.level],
+  ]);
+  if (fieldOpts?.severity?.length && severityOpt == null) {
+    warnings.push(`TD 严重性选项里没有「${infer.severity.grade}」，已按常量 ${infer.severity.key} 提交；请在 TD 上确认该等级是否已启用`);
+  }
+  const severityId = severityOpt ?? infer.severity.key;
   const wayId = optionId(fieldOpts?.discovery_way, infer.discoveryWay.label) ?? infer.discoveryWay.id;
   const roleId = optionId(fieldOpts?.discoverer_role, infer.discovererRole.label) ?? infer.discovererRole.id;
   const stageId = optionId(fieldOpts?.project_discovery_stage, infer.projectStage.label) ?? infer.projectStage.id;
@@ -288,7 +436,22 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
     if (resolved != null) missTypeId = resolved;
   }
 
-  const funcModuleId = infer.module.path ? (moduleIds[infer.module.path] ?? null) : null;
+  // FastgptBug：TD 真实字段是 custom_field_10762（没有 fastgptbug 这个 key）
+  let fastgptBugId = null;
+  if (fastgptBug.value) {
+    const fromTd = optionId(fieldOpts?.[FASTGPT_BUG_FIELD], [fastgptBug.value]);
+    fastgptBugId = fromTd ?? FASTGPT_BUG_FALLBACK[fastgptBug.value] ?? null;
+    if (fromTd == null) {
+      warnings.push(`TD 字段选项里没取到 FastgptBug 的「${fastgptBug.value}」选项，回退实测 id ${fastgptBugId}`);
+    }
+  }
+
+  // 模块 id 必须来自当前 TD 建单视图的可用叶子；路径对不上就留空并给候选，不提交一个"TD 里看不到"的 id。
+  const moduleEntry = infer.module.path ? moduleCatalog.find((e) => e.path === infer.module.path) : null;
+  const funcModuleId = moduleEntry?.id ?? (infer.module.path ? (moduleIds[infer.module.path] ?? null) : null);
+  if (infer.module.path && funcModuleId == null) {
+    warnings.push(`推断出的功能模块「${infer.module.path}」不在当前 TD 模块树的可选叶子里，已留空；候选：${(infer.module.candidates || []).slice(0, 5).map((c) => c.path).join(' / ') || '无'}`);
+  }
 
   // 计划版本：显式 td_version 优先于发现版本。两者都无法唯一确定时**不产出草案**，
   // 把 TD 上的候选原样交给使用者选（`none` 是显式出口：确实不挂计划版本）。
@@ -312,11 +475,20 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
       resolved: {
         summary: infer.summary.summary,
         severity: { id: severityId, label: infer.severity.grade, confidence: infer.severity.confidence },
-        func_module: { id: funcModuleId, path: infer.module.path, confidence: infer.module.confidence },
+        func_module: {
+          id: funcModuleId,
+          path: infer.module.path,
+          owner: moduleEntry?.owner || null,
+          owner_id: moduleEntry?.owner_id ?? null,
+          candidates: (infer.module.candidates || []).slice(0, 6),
+          confidence: infer.module.confidence,
+        },
         steps: infer.steps.steps,
         discovery_way: infer.discoveryWay.label,
         defect_type: infer.defectType.label,
       },
+      attribution,
+      fastgpt_bug: fastgptBug,
       warnings: [...new Set(warnings)],
     };
   }
@@ -333,6 +505,37 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
     }
   }
 
+  // 责任人：调用方带来的 owners 优先，其次对每个嫌疑文件取 git 最近提交作者；
+  // 再尝试用 email/姓名匹配 TD 用户目录，能匹配上的才是可直接指派的人。
+  const gitOwners = [];
+  if (localization.mode === 'done') {
+    gitOwners.push(...(localization.basis.owners || []));
+    if (gitOwners.length < 6) {
+      gitOwners.push(...lookupGitOwners(localization.basis.files, {
+        repoRoot: process.env.CTD_CODE_ROOT || process.env.CTD_REPO_ROOT,
+      }));
+    }
+  }
+  const resolvedOwners = [];
+  for (const o of gitOwners.slice(0, 6)) {
+    if (api) {
+      try {
+        const hit = await api.resolveUser(o.email || o.name);
+        if (hit?.id) {
+          resolvedOwners.push({ ...o, td_user_id: hit.id, td_display_name: hit.display_name });
+          continue;
+        }
+      } catch { /* 用户目录不可用时保留原始作者名，不影响出稿 */ }
+    }
+    resolvedOwners.push(o);
+  }
+  const moduleOwner = moduleEntry?.owner
+    ? { name: moduleEntry.owner, id: moduleEntry.owner_id }
+    : null;
+  const suggestedAssigners = suggestAssigners({
+    attribution, moduleOwner, gitOwners: resolvedOwners, explicitAssigner: assigner,
+  });
+
   const unresolved = [];
   if (!funcModuleId) unresolved.push('func_module');
   if (!tdVersion.id && !tdVersion.none) unresolved.push('td_v2_version');
@@ -341,7 +544,7 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
 
   const lowConfidence = [];
   if (infer.module.confidence === '低') lowConfidence.push(`功能模块（${infer.module.rule}）`);
-  if (infer.steps.confidence === '低') lowConfidence.push('测试步骤（按关键词推断，请核对路径）');
+  if (infer.steps.confidence === '低') lowConfidence.push('操作步骤（未按页面实际路径填写，请核对）');
   if (infer.severity.confidence === '低') lowConfidence.push(`严重性（${infer.severity.rule}）`);
   for (const w of infer.severity.warnings) warnings.push(w);
 
@@ -367,6 +570,9 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
     rca: localization.mode === 'done' ? localization.rca : undefined,
     localization,
     notes: notes || undefined,
+    attribution,
+    fastgptBug,
+    assigners: suggestedAssigners,
   });
 
   const fields = {
@@ -393,6 +599,7 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
   if (tdVersion.id) fields.td_v2_version = tdVersion.id;
   if (assigner) fields.assigner = assigner.id;
   if (declaredVersion) fields.custom_field_10763 = declaredVersion;
+  if (fastgptBugId != null) fields[FASTGPT_BUG_FIELD] = fastgptBugId;
 
   const draft = {
     draft_id: newId('draft'),
@@ -403,9 +610,18 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
     fields,
     summary: fields.summary,
     desc,
+    // 环境版本随提交写入评论；草稿里留一份，预览和提交共用同一份事实
+    env_version_lines: renderEnvVersionLines(evidence),
     attachments: input.attachments || [],
     attach_evidence: input.attach_evidence !== false,
     localization: { ...localization },
+    attribution,
+    fastgpt_bug: {
+      ...fastgptBug,
+      field: FASTGPT_BUG_FIELD,
+      id: fastgptBugId,
+    },
+    suggested_assigners: suggestedAssigners,
     confidence: {
       summary: infer.summary.confidence,
       severity: infer.severity.confidence,
@@ -413,6 +629,7 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
       td_v2_version: tdVersion.confidence || '低',
       steps: infer.steps.confidence,
       assigner: assigner?.confidence || (input.assigner ? '低' : null),
+      fastgpt_bug: fastgptBug.value ? (fastgptBug.source.startsWith('使用者') ? '高' : '中') : null,
     },
     rules: {
       summary: infer.summary.rule,
@@ -426,8 +643,30 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
       miss_type: infer.missType.rule,
     },
     enumerate: {
-      severity: { id: severityId, label: infer.severity.grade },
-      func_module: { id: funcModuleId, path: infer.module.path },
+      severity: { id: severityId, label: infer.severity.grade, standard: '深信服P0-P4定级标准V3.2' },
+      surface: { label: infer.summary.surface?.label || null, confidence: infer.summary.surface?.confidence || null },
+      func_module: {
+        id: funcModuleId,
+        path: infer.module.path,
+        owner: moduleEntry?.owner || null,
+        owner_id: moduleEntry?.owner_id ?? null,
+        candidates: (infer.module.candidates || []).slice(0, 6),
+      },
+      attribution: {
+        verdict: attribution.verdict,
+        label: attribution.label,
+        counts: attribution.counts,
+        submodule: attribution.submodule,
+        basis: attribution.basis,
+      },
+      fastgpt_bug: {
+        value: fastgptBug.value,
+        field: FASTGPT_BUG_FIELD,
+        id: fastgptBugId,
+        source: fastgptBug.source,
+        reason: fastgptBug.reason,
+      },
+      suggested_assigners: suggestedAssigners,
       td_v2_version: {
         id: tdVersion.id,
         name: tdVersion.name,
@@ -462,8 +701,18 @@ export async function buildDraft({ subject, actor, evidence, input, api }) {
 export function renderPreview(draft, evidence, steps, expected, actual) {
   const rows = [
     ['标题', draft.summary],
-    ['严重性', `${draft.enumerate.severity.label}（置信度 ${draft.confidence.severity}）`],
-    ['功能模块', draft.enumerate.func_module.path || '（未解析，需人工指定）'],
+    ['严重性', `${draft.enumerate.severity.label}（深信服P0-P4定级标准V3.2，置信度 ${draft.confidence.severity}）`],
+    ['缺陷表面', draft.enumerate.surface?.label ? `【${draft.enumerate.surface.label}】` : '（未判断，请用 surface="UI" / "接口" 指定）'],
+    ['功能模块', draft.enumerate.func_module.path
+      ? `${draft.enumerate.func_module.path}${draft.enumerate.func_module.owner ? `（模块负责人 ${draft.enumerate.func_module.owner}）` : ''}`
+      : `（未解析，需人工指定${(draft.enumerate.func_module.candidates || []).length ? `；候选：${draft.enumerate.func_module.candidates.map((c) => c.path).join(' / ')}` : ''}）`],
+    ['归属判定', `${draft.attribution?.label || '未定'}${draft.attribution?.basis ? `（${draft.attribution.basis}）` : ''}`],
+    ['FastGPT 开源缺陷', draft.fastgpt_bug?.value
+      ? `${draft.fastgpt_bug.value}（TD 字段 FastgptBug，id ${draft.fastgpt_bug.id}，${draft.fastgpt_bug.source}）`
+      : '未判定（未做代码级定位或缺少依据）'],
+    ['建议指派', (draft.suggested_assigners || []).length
+      ? draft.suggested_assigners.map(assignerLabel).join('；')
+      : '（无）'],
     ['计划版本', draft.enumerate.td_v2_version.name
       ? `${draft.enumerate.td_v2_version.name}（置信度 ${draft.confidence.td_v2_version}）`
       : (draft.enumerate.td_v2_version.none ? '（使用者选择不挂计划版本）' : '（留空）')],
@@ -485,13 +734,16 @@ export function renderPreview(draft, evidence, steps, expected, actual) {
   const warnBlock = draft.warnings.length ? draft.warnings.map((w) => `- ⚠️ ${w}`).join('\n') : '（无）';
   const unresolvedBlock = draft.unresolved.length ? draft.unresolved.join('、') : '（无）';
 
+  const attributionBlock = renderAttributionPreview(draft);
+
   return [
+    ...(attributionBlock ? [attributionBlock] : []),
     table,
     '',
-    '**环境版本（实测）**',
+    '**环境版本（提交后写入评论「自动取证摘要」，正文只指向评论）**',
     versionBlock,
     '',
-    '**测试步骤（推断）**',
+    '**操作步骤（页面实际操作路径）**',
     stepBlock,
     '',
     '**期望结果**', expected,

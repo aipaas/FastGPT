@@ -7,7 +7,9 @@
  *   node src/cli.js probe   --host 10.109.96.119 --version 1.6.0
  *   node src/cli.js inspect --session sess_xxx --op env.pods
  *   node src/cli.js draft   --evidence ev_xxx --symptom "..." --version 1.6.0 --localize skip|done \
+ *                           --steps "工作台 → 模型提供商||点击右上角「新建」" --surface UI|接口 --severity P0-P4 \
  *                           [--indexed-commit <索引 commit> --files a.js,b.ts] [--td-version 10892|none]
+ *                           [--code-origin auto|fastgpt|adapter|own] [--fastgpt-bug auto|是|否] [--owner 姓名/邮箱]
  *   node src/cli.js submit  --draft draft_xxx --confirm
  *
  * 它与 MCP 工具走的是同一批函数——所以这里是"验收测试的入口"，不是第二套逻辑。
@@ -21,7 +23,7 @@ import { createSession, getSession } from './session.js';
 import { putWithId, get, update } from './store.js';
 import { collectEvidence, runRecipe, summarizeEvidence } from './evidence.js';
 import { getRecipe } from './recipes/index.js';
-import { buildDraft } from './draft.js';
+import { buildDraft, renderEvidenceComment } from './draft.js';
 import { createApi } from './td.js';
 import { validateParams } from './util.js';
 
@@ -88,7 +90,14 @@ async function main() {
     // CLI 的 --td-version 映射到入参 td_version（parseArgs 不做下划线转换）
     const input = {
       ...args,
+      // 操作步骤必须来自页面真实路径：CLI 用 || 分隔多步（如 "工作台 → 模型提供商||点击「新建」"）
+      steps: args.steps
+        ? String(args.steps).split(/\s*\|\|\s*|\r?\n/).map((s) => s.trim()).filter(Boolean)
+        : undefined,
       td_version: args.td_version || args['td-version'],
+      code_origin: args.code_origin || args['code-origin'],
+      fastgpt_bug: args.fastgpt_bug || args['fastgpt-bug'],
+      assigner: args.assigner || args.owner,
       // 定位依据：--indexed-commit <索引 commit> --files a.js,b.ts（与 MCP 的 rca_basis 同义）
       rca_basis: args['indexed-commit']
         ? { indexed_commit: args['indexed-commit'], files: String(args.files || '').split(',').map((s) => s.trim()).filter(Boolean) }
@@ -101,7 +110,18 @@ async function main() {
       process.exit(3);
     }
     putWithId('draft', draft.draft_id, subject, draft, LIMITS.draftTtlMs);
-    out({ ok: true, draft_id: draft.draft_id, digest: draft.digest, fields: draft.fields, preview: draft.preview_markdown, warnings: draft.warnings, unresolved: draft.unresolved });
+    out({
+      ok: true,
+      draft_id: draft.draft_id,
+      digest: draft.digest,
+      fields: draft.fields,
+      attribution: draft.attribution,
+      fastgpt_bug: draft.fastgpt_bug,
+      suggested_assigners: draft.suggested_assigners,
+      preview: draft.preview_markdown,
+      warnings: draft.warnings,
+      unresolved: draft.unresolved,
+    });
     return;
   }
 
@@ -119,7 +139,16 @@ async function main() {
     }
     const created = await api.createDefect(draft.fields, uploads.map((u) => u.id));
     update('draft', args.draft, { submitted: created });
-    out({ ok: true, actor, td: created });
+    const warnings = [];
+    if (args.comment !== 'false') {
+      try {
+        // 【环境版本】Pod 镜像随评论落库；正文只有一句指向评论
+        await api.addComment(created.id, renderEvidenceComment(draft, actor, uploads.length));
+      } catch (err) {
+        warnings.push(`缺陷已创建，但评论写入失败：${err.message}`);
+      }
+    }
+    out({ ok: true, actor, td: created, warnings });
     return;
   }
 

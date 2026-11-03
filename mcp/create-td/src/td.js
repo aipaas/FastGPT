@@ -4,6 +4,7 @@ import https from 'node:https';
 import crypto from 'node:crypto';
 import { ATTACHMENT, TD } from './config.js';
 import { STAGE, fail } from './errors.js';
+import { normalizeModuleTree } from './infer.js';
 import { fingerprint } from './util.js';
 
 /**
@@ -113,7 +114,12 @@ export function createApi({ token, productId = TD.productId, versionId = TD.vers
     return json?.data || json;
   }
 
-  /** 建单视图字段选项。**version_id 必传**，省略会返回 200 但空树。 */
+  /**
+   * 建单视图字段选项。**version_id 必传**，省略会返回 200 但空树。
+   *
+   * func_module 的响应形态在不同产品/版本上不一致（数组、{data|tree|children} 包装、
+   * child 而非 children）。统一归一化成数组再返回，避免「接口有树、本地读成空」。
+   */
   async function fetchFieldOptions({ fields = FIELD_OPTION_KEYS } = {}) {
     const { json, text } = await post(`field_option/create_defect_view?_t=${Date.now()}`, token, {
       product_id: productId,
@@ -121,11 +127,17 @@ export function createApi({ token, productId = TD.productId, versionId = TD.vers
       fields,
     });
     if (!json) throw fail(STAGE.DRAFT, 'FIELD_OPTIONS_BAD_RESPONSE', `字段选项响应非 JSON：${String(text).slice(0, 200)}`);
-    const data = json.data || json;
-    if (!Array.isArray(data?.func_module) || !data.func_module.length) {
-      throw fail(STAGE.DRAFT, 'FIELD_OPTIONS_EMPTY', '字段选项返回空模块树（通常是 version_id 缺失或无效）');
+    const data = json.data?.data || json.data || json;
+    if (!data || typeof data !== 'object') {
+      throw fail(STAGE.DRAFT, 'FIELD_OPTIONS_BAD_RESPONSE', `字段选项响应形态异常：${String(text).slice(0, 200)}`);
     }
-    return data;
+    const normalized = normalizeModuleTree(
+      data.func_module ?? data.funcModule ?? data.module_tree ?? data.moduleTree,
+    );
+    if (!normalized.length) {
+      throw fail(STAGE.DRAFT, 'FIELD_OPTIONS_EMPTY', `字段选项返回空模块树（通常是 version_id 缺失或无效；version_id=${versionId}）`);
+    }
+    return { ...data, func_module: normalized };
   }
 
   /** 全量用户目录：`/users` 只认 page_size，无服务端搜索，只能整拉再本地精确比对 */
@@ -146,15 +158,18 @@ export function createApi({ token, productId = TD.productId, versionId = TD.vers
     return list;
   }
 
-  /** 精确匹配：display_name 全等 → username 全等；都不中返回 null（绝不取第一个人） */
+  /** 精确匹配：display_name 全等 → username 全等 → email 全等；都不中返回 null（绝不取第一个人） */
   async function resolveUser(nameOrId) {
     const want = String(nameOrId || '').trim();
     if (!want) return null;
     const list = await getUsers();
     const byDisplay = list.find((u) => u.display_name === want);
-    if (byDisplay) return { id: byDisplay.id, display_name: byDisplay.display_name, username: byDisplay.username };
+    if (byDisplay) return { id: byDisplay.id, display_name: byDisplay.display_name, username: byDisplay.username, email: byDisplay.email };
     const byUsername = list.find((u) => String(u.username) === want);
-    if (byUsername) return { id: byUsername.id, display_name: byUsername.display_name, username: byUsername.username };
+    if (byUsername) return { id: byUsername.id, display_name: byUsername.display_name, username: byUsername.username, email: byUsername.email };
+    // git 作者邮箱是最可靠的跨系统锚点（姓名常有别名/大小写差异）
+    const byEmail = list.find((u) => String(u.email || '').toLowerCase() === want.toLowerCase());
+    if (byEmail) return { id: byEmail.id, display_name: byEmail.display_name, username: byEmail.username, email: byEmail.email };
     const fuzzy = list.filter((u) => String(u.display_name || '').includes(want));
     return { notFound: true, fuzzyCount: fuzzy.length, fuzzySample: fuzzy.slice(0, 5).map((u) => u.display_name) };
   }
