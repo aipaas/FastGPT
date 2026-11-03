@@ -405,6 +405,7 @@ def _markdown_output_note() -> str:
 - 一句话：<哪个功能/哪类用户，在什么场景下会遇到什么>
 - 业务影响：<受影响的功能/流程/用户会怎样；拿不准写“无法确定业务影响：<原因>”>
 - 受影响入口：<接口/页面/业务流程，如 `POST /pdfparse（文档解析）`；无则留空>
+- 复现路径：<界面链路：进入哪个页面→做什么→看什么；后端链路写触发入口或 `不适用（后端链路）`>
 - 详情：<问题是什么 + 为什么会坏，含涉及的符号/接口名>
 - 位置：`<相对仓库根的路径:行号>`
 - 证据：<diff 出处/grep 命中/引用点>
@@ -762,7 +763,7 @@ def _inline_problem_findings(text: str, *, target: str) -> list[dict]:
 # 报告里的业务口径字段：`**业务影响**：...` / `受影响入口: ...` 这类行
 _BIZ_LABEL_RE = re.compile(
     r"^\s*(?:[-*]\s+)?(?:\*\*)?\s*(一句话|摘要|简述|通俗说明|业务影响|用户影响|业务后果|影响面|"
-    r"受影响入口|受影响接口|受影响流程|影响入口|涉及入口)\s*(?:\*\*)?\s*[：:]\s*(.*)$")
+    r"受影响入口|受影响接口|受影响流程|影响入口|涉及入口|复现路径|复现步骤|操作步骤)\s*(?:\*\*)?\s*[：:]\s*(.*)$")
 
 
 def _business_fields(body: str) -> dict[str, str]:
@@ -779,8 +780,9 @@ def _business_fields(body: str) -> dict[str, str]:
         "受影响入口": "affected_entries", "受影响接口": "affected_entries",
         "受影响流程": "affected_entries", "影响入口": "affected_entries",
         "涉及入口": "affected_entries",
+        "复现路径": "repro_path", "复现步骤": "repro_path", "操作步骤": "repro_path",
     }
-    out = {"plain_summary": "", "business_impact": "", "affected_entries": ""}
+    out = {"plain_summary": "", "business_impact": "", "affected_entries": "", "repro_path": ""}
     current = ""
     buf: list[str] = []
 
@@ -879,7 +881,7 @@ def findings_from_markdown(text: str, *, target: str = "") -> list[dict] | None:
             "affected_entries": biz["affected_entries"],
             "detail": (title + ("\n\n" + paras[0] if paras else "")).strip()[:1500],
             "expected_symptom": "按 agent 报告描述的现象观察",
-            "repro_path": "见 agent 报告详情",
+            "repro_path": biz.get("repro_path") or "见 agent 报告详情",
             "backend_entry": "",
             "impact": (paras[1] if len(paras) > 1 else (paras[0] if paras else ""))[:600],
             "code_location": location,

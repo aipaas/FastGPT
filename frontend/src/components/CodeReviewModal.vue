@@ -240,20 +240,26 @@ function normDup(value?: string | null) { return String(value || '').replace(/\s
 //    直接渲染会和右侧结构化字段重复且风格不统一。解析成标签段后：
 //    已有同名字段承载的段跳过，剩下的用统一的徽标+正文栅格展示。
 const LABEL_LINE_RE = /^\s*(?:[-·•*→]\s*)?([^：:]{1,8})[：:]\s*(.+)$/
+/** agent 常把多个「- 标签：内容」挤在同一行：按「空格+短横线+短标签+冒号」切开 */
+const INLINE_SEG_SPLIT_RE = /\s+[-·•]\s+(?=[^：:]{1,6}[：:])/
 function parseLabeled(text?: string | null): Array<{ label: string; text: string }> {
   const out: Array<{ label: string; text: string }> = []
   for (const rawLine of String(text || '').split(/\r?\n/)) {
-    const line = rawLine.trim().replace(/^[：:]\s*/, '')
+    const line = rawLine.trim().replace(/^(?:[-·•*→]\s+)?/, '').replace(/^[：:]\s*/, '')
     if (!line) continue
-    const match = LABEL_LINE_RE.exec(line)
-    if (match) out.push({ label: match[1], text: match[2] })
-    else out.push({ label: '', text: line })
+    for (const part of line.split(INLINE_SEG_SPLIT_RE)) {
+      const match = LABEL_LINE_RE.exec(part)
+      if (match) out.push({ label: match[1], text: match[2] })
+      else out.push({ label: '', text: part })
+    }
   }
   return out
 }
 // 问题根因：详情/依据里标签为「根因/原因」等的段单独抽出来展示
 const ROOT_CAUSE_LABELS = new Set(['根因', '问题根因', '根本原因', '原因'])
-const REPRO_LABELS = /^(?:操作步骤|复现步骤|重现步骤)$/
+const REPRO_LABELS = /^(?:操作步骤|复现步骤|复现路径|重现步骤)$/
+/** 受影响入口类标签：内容进「复现路径」行，不再在详情里重复出现 */
+const ENTRY_LABELS = /^(?:受影响入口|受影响接口|受影响流程|影响入口|涉及入口)$/
 /** 「问题1/问题2」是 agent 给自己报告段编的号，对用户没含义：并入「问题详情」行 */
 const ISSUE_NO_LABELS = /^问题\d*$/
 /** 详情里只保留带标签的段；无标签正文并入「问题详情」行，复现步骤/根因单独成行 */
@@ -263,7 +269,7 @@ function labeledSegs(issue: ReviewIssue, text?: string | null, excludeRootCause 
     if (excludeRootCause && ROOT_CAUSE_LABELS.has(seg.label)) return false
     if ((seg.label === '一句话' || seg.label === '概述') && issue.plain_summary) return false
     if (ISSUE_NO_LABELS.test(seg.label)) return false
-    if (REPRO_LABELS.test(seg.label)) return false
+    if (REPRO_LABELS.test(seg.label) || ENTRY_LABELS.test(seg.label)) return false
     return true
   })
 }
@@ -276,21 +282,26 @@ function rootCauseSegs(issue: ReviewIssue) {
 function unlabeledDetail(issue: ReviewIssue): string {
   return parseLabeled(issue.detail).filter((seg) => !seg.label).map((seg) => seg.text).join('\n')
 }
-/** 「问题详情」行内容：白话摘要 + 无标签正文 + 问题N 段 */
+/** 「问题详情」行内容：白话摘要 + 无标签正文 + 问题N 段（单换行，不留空行） */
 function detailLead(issue: ReviewIssue): string {
   const parts = [String(issue.plain_summary || '').trim(), unlabeledDetail(issue)]
   parts.push(...parseLabeled(issue.detail)
     .filter((seg) => seg.label && ISSUE_NO_LABELS.test(seg.label))
     .map((seg) => seg.text))
-  return parts.filter(Boolean).join('\n\n')
+  return parts.filter(Boolean).join('\n')
 }
-/** 复现步骤：优先字段本体；占位/缺失时从详情与依据里抽真实的「操作步骤」段 */
+/** 复现路径回退链：字段本体 → 详情/依据里的操作步骤段 → 受影响入口（字段或段）。
+ *  占位符（见 agent 报告详情等）视同缺失；全都没有才留空显示 -。 */
 function reproText(issue: ReviewIssue): string {
   const field = String(issue.repro_path || '').trim()
   if (field && !isFiller(field)) return field
-  const seg = [...parseLabeled(issue.detail), ...parseLabeled(issue.evidence)]
-    .find((seg) => seg.label && REPRO_LABELS.test(seg.label))
-  return seg ? seg.text : ''
+  const segs = [...parseLabeled(issue.detail), ...parseLabeled(issue.evidence)]
+  const step = segs.find((seg) => seg.label && REPRO_LABELS.test(seg.label))
+  if (step) return step.text
+  const entry = String(issue.affected_entries || '').trim()
+  if (entry && !isFiller(entry)) return entry
+  const entrySeg = segs.find((seg) => seg.label && ENTRY_LABELS.test(seg.label))
+  return entrySeg ? entrySeg.text : ''
 }
 function reproLines(issue: ReviewIssue) { return reproSteps(reproText(issue)) }
 // agent 用「见 agent 报告详情」或「---」之类占位的话按空值处理，弱化显示
