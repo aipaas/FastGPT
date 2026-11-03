@@ -1563,11 +1563,17 @@ def test_update_toggle_and_delete_config(client, db, root_headers, monkeypatch, 
     rt.release(running.id)
     running.status = "failed"
     db.commit()
+    done_id = int(done.id)
     assert client.delete(f"/api/review-scan/configs/{other.id}", headers=root_headers).status_code == 200
+    # 批量删除不会清 identity map，先整体脱离会话再查库（脱离后不可再访问实例属性）
+    db.expunge_all()
     db.expire_all()
     assert db.get(m.ScanConfig, other.id) is None
-    assert db.get(m.I18nScanTask, done.id) is not None, "删配置不能连历史报告一起抹掉"
-    assert done.config_id is None
+    # 历史记录连同提交单元/问题一起删除：last_scanned_head 取最近一次成功任务，
+    # 记录不删的话重建同名配置会从旧 head 续扫，而不是等价于第一个新任务。
+    assert db.get(m.I18nScanTask, done_id) is None, "删配置必须清掉历史任务（即续扫标记）"
+    from tools.code_review_runner import last_scanned_head
+    assert last_scanned_head(db, "pdf2text", "main") == ""
 
 
 def test_run_now_and_cron_share_the_same_task_entry(monkeypatch, db, client, root_headers, tmp_path):

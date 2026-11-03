@@ -254,12 +254,15 @@ function parseLabeled(text?: string | null): Array<{ label: string; text: string
 // 问题根因：详情/依据里标签为「根因/原因」等的段单独抽出来展示
 const ROOT_CAUSE_LABELS = new Set(['根因', '问题根因', '根本原因', '原因'])
 const REPRO_LABELS = /^(?:操作步骤|复现步骤|重现步骤)$/
+/** 「问题1/问题2」是 agent 给自己报告段编的号，对用户没含义：并入「问题详情」行 */
+const ISSUE_NO_LABELS = /^问题\d*$/
 /** 详情里只保留带标签的段；无标签正文并入「问题详情」行，复现步骤/根因单独成行 */
 function labeledSegs(issue: ReviewIssue, text?: string | null, excludeRootCause = false) {
   return parseLabeled(text).filter((seg) => {
     if (!seg.label) return false
     if (excludeRootCause && ROOT_CAUSE_LABELS.has(seg.label)) return false
     if ((seg.label === '一句话' || seg.label === '概述') && issue.plain_summary) return false
+    if (ISSUE_NO_LABELS.test(seg.label)) return false
     if (REPRO_LABELS.test(seg.label)) return false
     return true
   })
@@ -273,9 +276,13 @@ function rootCauseSegs(issue: ReviewIssue) {
 function unlabeledDetail(issue: ReviewIssue): string {
   return parseLabeled(issue.detail).filter((seg) => !seg.label).map((seg) => seg.text).join('\n')
 }
-/** 「问题详情」行内容：白话摘要 + 无标签正文 */
+/** 「问题详情」行内容：白话摘要 + 无标签正文 + 问题N 段 */
 function detailLead(issue: ReviewIssue): string {
-  return [String(issue.plain_summary || '').trim(), unlabeledDetail(issue)].filter(Boolean).join('\n\n')
+  const parts = [String(issue.plain_summary || '').trim(), unlabeledDetail(issue)]
+  parts.push(...parseLabeled(issue.detail)
+    .filter((seg) => seg.label && ISSUE_NO_LABELS.test(seg.label))
+    .map((seg) => seg.text))
+  return parts.filter(Boolean).join('\n\n')
 }
 /** 复现步骤：优先字段本体；占位/缺失时从详情与依据里抽真实的「操作步骤」段 */
 function reproText(issue: ReviewIssue): string {
@@ -859,13 +866,13 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                           <span class="field-chip text-center">{{ seg.label }}</span>
                           <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{{ seg.text }}</p>
                         </div>
-                        <div v-if="reproText(issue)" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <span class="field-chip text-center">复现步骤</span>
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">复现路径</span>
                           <div class="min-w-0">
                             <ol v-if="reproLines(issue).length" class="list-decimal space-y-0.5 pl-4 leading-relaxed">
                               <li v-for="(step, i) in reproLines(issue)" :key="i">{{ step }}</li>
                             </ol>
-                            <p v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ reproText(issue) }}</p>
+                            <p v-else class="whitespace-pre-wrap break-words leading-relaxed" :class="reproText(issue) ? '' : 'text-muted-foreground'">{{ reproText(issue) || '-' }}</p>
                           </div>
                         </div>
                         <div v-for="(seg, i) in rootCauseSegs(issue)" :key="'rc-' + i" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">

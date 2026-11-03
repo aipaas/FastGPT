@@ -455,7 +455,12 @@ def update_review_config(
 @router.delete("/review-scan/configs/{config_id}")
 def delete_review_config(config_id: int, db: Session = Depends(get_db),
                          user: dict = Depends(get_current_user)):
-    """删任务配置：历史扫描记录与报告保留（config_id 置空），正在跑的执行不许被抹掉归属。"""
+    """删任务配置：连同历史扫描记录、提交单元与问题一起删除。
+
+    续扫标记 last_scanned_head 取自同仓同分支最近一次成功任务；历史记录若只置空
+    config_id 保留，重建同名配置会被当成"上次扫过了"，从旧 head 续扫而不是从头来。
+    删除即清标记，重建出来的配置等价于第一个新任务。
+    """
     from tools import scan_runtime as rt
     from tools.review_scheduler import get_review_scheduler, job_id_of
 
@@ -465,8 +470,14 @@ def delete_review_config(config_id: int, db: Session = Depends(get_db),
                m.I18nScanTask.config_id == cfg.id).all()):
         raise HTTPException(status_code=409, detail="该任务正在执行，请先取消后再删除")
     get_review_scheduler().remove_job(job_id_of(cfg.id))
-    db.query(m.I18nScanTask).filter(m.I18nScanTask.config_id == cfg.id).update(
-        {"config_id": None}, synchronize_session=False)
+    tasks = db.query(m.I18nScanTask).filter(m.I18nScanTask.config_id == cfg.id).all()
+    all_ids = {int(task.id) for task in tasks}
+    for task in tasks:
+        all_ids.update(int(item.id) for item in _unit_tasks(db, int(task.id)))
+    db.query(m.I18nScanIssue).filter(m.I18nScanIssue.task_id.in_(all_ids)).delete(
+        synchronize_session=False)
+    db.query(m.I18nScanTask).filter(m.I18nScanTask.id.in_(all_ids)).delete(
+        synchronize_session=False)
     db.delete(cfg)
     db.commit()
     return {"success": True}
