@@ -287,16 +287,37 @@ def _to_issue(task_id: int, seq: int, finding: dict) -> m.I18nScanIssue:
     )
 
 
-def _plan_units(snap: Path, base: str, head: str, changed: list[str]) -> list[dict]:
-    """窗口 → 提交单元；merge/冲突解决剩下的文件补成「剩余变更」单元。"""
+def _plan_units(snap: Path, base: str, head: str, changed: list[str],
+                *, diff_upstream: bool = True) -> tuple[list[dict], dict[str, dict]]:
+    """窗口 → 提交单元；merge/冲突解决剩下的文件补成「剩余变更」单元。
+
+    返回 (units, gitlink_skip)：gitlink（submodule bump 伪文件）已在单元内替换为
+    上游内部变更文件，本身记 skipped+原因——不展开的话覆盖度会死锁在一个
+    agent 永远打不开的路径上（155 实测 C002「未覆盖文件：FastGPT」）。
+    """
     units = review_units.commit_units(_git, snap, base=base, head=head)
+    gitlink_skip: dict[str, dict] = {}
+    for unit in units:
+        files, skipped = review_units.expand_unit_gitlinks(
+            _git, snap, unit, include_upstream=diff_upstream)
+        unit["files"] = files
+        gitlink_skip.update(skipped)
+    # 经 merge 进窗口、没有归属提交的 submodule bump：同样记跳过，别留死角
+    for path, rec in review_units.window_gitlink_skip(
+            _git, snap, base, head, include_upstream=diff_upstream).items():
+        gitlink_skip.setdefault(path, rec)
     units.extend(review_units.residual_units(units, changed, base=base, head=head))
-    return units
+    return units, gitlink_skip
 
 
-def _new_unit(db, parent: m.I18nScanTask, index: int, total: int, unit: dict) -> m.I18nScanTask:
+def _new_unit(db, parent: m.I18nScanTask, index: int, total: int, unit: dict,
+              gitlink_skip: dict[str, dict] | None = None) -> m.I18nScanTask:
     files = list(unit["files"])
     agent_files, auto_skipped = review_units.split_auto_skip(files)
+    # gitlink 伪文件（submodule bump）永远不该出现在 agent 的必覆盖清单里
+    for path in [p for p in agent_files if p in (gitlink_skip or {})]:
+        auto_skipped[path] = dict(gitlink_skip[path])
+        agent_files.remove(path)
     payload = {
         "files": {path: {"status": "pending"} for path in files},
         "agent_files": agent_files,
@@ -611,13 +632,15 @@ def run_review_task(task_id: int) -> None:
         else:
             logger.info("[review] 业务上下文不可用：%s", graph_ctx.get("reason") or "未知原因")
 
-        units = _plan_units(snap, task.base_commit or "", head, changed)
+        units, gitlink_skip = _plan_units(snap, task.base_commit or "", head, changed,
+                                          diff_upstream=bool(to_int(task.diff_upstream, 1)))
         task.commit_total = len(units)
         task.coverage_total = len(changed)
         db.commit()
-        logger.info("[review] 窗口拆分：%s 个提交单元 / %s 个文件", len(units), len(changed))
+        logger.info("[review] 窗口拆分：%s 个提交单元 / %s 个文件（gitlink 展开 %s 条）",
+                    len(units), len(changed), len(gitlink_skip))
 
-        children = [_new_unit(db, task, index, len(units), unit)
+        children = [_new_unit(db, task, index, len(units), unit, gitlink_skip)
                     for index, unit in enumerate(units, 1)]
         db.commit()
         # 父任务日志只记窗口级进度；每个单元的 agent 过程日志在子任务自己的日志里

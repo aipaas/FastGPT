@@ -194,6 +194,118 @@ def units_cover(units: list[dict], window_files: list[str]) -> list[str]:
     return [normalize_path(item) for item in window_files if normalize_path(item) not in seen]
 
 
+# ---------------------------------------------------------------- gitlink 展开
+
+def _pins_from_raw(raw: str) -> dict[str, list[tuple[str, str]]]:
+    """git diff --raw 输出里的 gitlink（mode 160000）条目：{子模块路径: [(旧pin, 新pin)]}。"""
+    pins: dict[str, list[tuple[str, str]]] = {}
+    for line in str(raw or "").splitlines():
+        meta, _, path = line.partition("\t")
+        cols = meta.split()
+        if len(cols) >= 5 and cols[0].lstrip(":") == "160000" and cols[1] == "160000":
+            p = normalize_path(path)
+            if p:
+                pins.setdefault(p, []).append((cols[2], cols[3]))
+    return pins
+
+
+def expand_gitlink_files(git, snap, path: str, pins, *, max_files: int = 400) -> list[str]:
+    """子模块 bump → 子模块内部变更文件（带子模块路径前缀）；解析不出返回 []。
+
+    快照是 full clone，上游 pin 对象通常都在；缺对象/超时就放弃展开，
+    由调用方记 skipped+原因，绝不把 gitlink 伪文件留给覆盖度去死锁。
+    """
+    files: list[str] = []
+    for old, new in pins:
+        if not old or not new or old == new:
+            continue
+        try:
+            out = git(snap / path, "diff", "--name-only", f"{old}..{new}", timeout=120)
+        except Exception:
+            return []
+        for item in out.splitlines():
+            p = normalize_path(item)
+            if not p:
+                continue
+            full = f"{path}/{p}"
+            if full not in files:
+                files.append(full)
+            if len(files) >= max_files:
+                return files
+    return files
+
+
+def _gitlink_skip_record(expanded_count: int, include_upstream: bool) -> dict:
+    if expanded_count:
+        return {"status": "skipped",
+                "reason": f"子模块指针变更（已展开为 {expanded_count} 个上游内部文件）",
+                "source": "auto"}
+    reason = ("子模块指针变更（本次配置不追上游内部变更）" if not include_upstream
+              else "子模块指针变更（快照缺少上游 pin 对象，无法展开内部 diff）")
+    return {"status": "skipped", "reason": reason, "source": "auto"}
+
+
+def expand_unit_gitlinks(git, snap, unit: dict, *, include_upstream: bool = True):
+    """把提交单元文件清单里的 gitlink（submodule bump 伪文件）替换/记跳过。
+
+    `git diff --name-only` 会把 submodule bump 列成一条与子模块同名的伪文件
+    （gitlink，mode 160000）：agent 打不开它，覆盖度永远差一个文件，任务死锁
+    （155 实测 C002「未覆盖文件：FastGPT」）。返回 (files, skipped)：
+
+    - include_upstream 且 pin 对象可解析 → 替换为上游内部变更文件（这才是
+      「包含 submodule 合入」该审的东西），gitlink 本身记 skipped+原因；
+    - 否则 gitlink 记 skipped+原因，不进 agent 的必覆盖清单。
+    """
+    files = list(unit.get("files") or [])
+    sha = str(unit.get("sha") or "")
+    base_rev = str(unit.get("base") or "")
+    if not files or not sha:
+        return files, {}
+    try:
+        if base_rev:
+            raw = git(snap, "diff", "--raw", "--no-color", f"{base_rev}..{sha}", timeout=120)
+        else:
+            raw = git(snap, "diff-tree", "--root", "--no-commit-id", "--raw", sha, timeout=120)
+    except Exception:
+        return files, {}
+    pins = _pins_from_raw(raw)
+    if not pins:
+        return files, {}
+    skipped: dict[str, dict] = {}
+    out: list[str] = []
+    for item in files:
+        p = normalize_path(item)
+        pairs = pins.get(p)
+        if not pairs:
+            if item not in out:
+                out.append(item)
+            continue
+        expanded = expand_gitlink_files(git, snap, p, pairs) if include_upstream else []
+        skipped[p] = _gitlink_skip_record(len(expanded), include_upstream)
+        for full in expanded:
+            if full not in out:
+                out.append(full)
+    return out, skipped
+
+
+def window_gitlink_skip(git, snap, base: str, head: str, *, include_upstream: bool = True) -> dict:
+    """窗口级 gitlink 兜底：没被任何提交单元认领的 submodule bump（如经 merge 进来）。
+
+    返回 {路径: skip 记录}，与 expand_unit_gitlinks 的 skipped 同构。
+    """
+    if not base or not head or base == head:
+        return {}
+    try:
+        raw = git(snap, "diff", "--raw", "--no-color", f"{base}..{head}", timeout=120)
+    except Exception:
+        return {}
+    skipped: dict[str, dict] = {}
+    for path, pairs in _pins_from_raw(raw).items():
+        expanded = expand_gitlink_files(git, snap, path, pairs) if include_upstream else []
+        skipped[path] = _gitlink_skip_record(len(expanded), include_upstream)
+    return skipped
+
+
 # ---------------------------------------------------------------- 覆盖清单
 
 def _status_of(cell: str) -> tuple[str, str]:
@@ -336,4 +448,5 @@ __all__ = [
     "commit_units", "residual_units", "units_cover",
     "parse_coverage_text", "coverage_from_payload", "collect_coverage",
     "map_coverage", "merge_coverage", "coverage_stats",
+    "_pins_from_raw", "expand_gitlink_files", "expand_unit_gitlinks", "window_gitlink_skip",
 ]

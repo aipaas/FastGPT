@@ -2231,3 +2231,116 @@ def test_markdown_coverage_table_is_not_parsed_as_findings():
     findings = ar.findings_from_markdown(md, target="agent-builder")
     assert len(findings) == 1 and "契约漂移" in findings[0]["detail"]
     assert all("覆盖清单" not in item["detail"] for item in findings)
+
+
+# ---------------------------------------------------------------- gitlink 展开
+
+def test_review_units_pins_from_raw_ignores_regular_files():
+    raw = "\n".join([
+        ":160000 160000 42204a9c 51ea5f00 M\tFastGPT",
+        ":100644 100644 11111111 22222222 M\tprojects/ui/a.tsx",
+        ":000000 100644 00000000 33333333 A\tdocs/new.md",
+    ])
+    assert ru._pins_from_raw(raw) == {"FastGPT": [("42204a9c", "51ea5f00")]}
+
+
+def _gitlink_git(submodule_files: str | Exception, upstream_pin_diff="42204a9c..51ea5f00"):
+    """gitlink 展开用假 git：commit 级 raw diff 带 gitlink，子模块内部 diff 可控。"""
+    def _git(repo, *args, timeout=180):
+        target = Path(repo)
+        if args[0] == "rev-list" and "--reverse" in args:
+            return "c1\nc2"
+        if args[0] == "rev-list" and "--parents" in args:
+            sha = args[-1]
+            return f"{sha} p0" if sha == "c1" else f"{sha} c1"
+        if args[0] == "log":
+            return f"{args[-1]} 提交说明"
+        if args[0] == "diff" and "--raw" in args:
+            if args[-1] == "c2^..c2":
+                return ":160000 160000 42204a9c 51ea5f00 M\tFastGPT"
+            if args[-1] == "B..H":
+                return ":160000 160000 42204a9c 51ea5f00 M\tFastGPT"
+            return ":100644 100644 11111111 22222222 M\tprojects/ui/a.tsx"
+        if args[0] == "diff-tree":
+            return ""
+        if args[0] == "diff" and str(target).endswith("FastGPT"):
+            if isinstance(submodule_files, Exception):
+                raise submodule_files
+            assert args[1] == "--name-only" and args[2] == upstream_pin_diff
+            return submodule_files
+        if args[0] == "diff":
+            ref = args[-1]
+            if ref == "c1^..c1":
+                return "projects/ui/a.tsx"
+            if ref == "c2^..c2":
+                return "FastGPT"
+            return "projects/ui/a.tsx\nFastGPT"
+        raise AssertionError(f"unexpected git call: {args}")
+    return _git
+
+
+def test_review_units_expand_gitlink_replaces_pseudo_file_with_upstream_files():
+    """submodule bump 伪文件替换为上游内部变更文件；gitlink 本身记 skipped+原因。"""
+    git = _gitlink_git("packages/service/x.ts\npackage-lock.json\npackages/service/y.ts")
+    unit = {"sha": "c2", "base": "c2^",
+            "files": ["FastGPT", "projects/ui/a.tsx"]}
+    files, skipped = ru.expand_unit_gitlinks(git, Path("/snap"), unit, include_upstream=True)
+    # FastGPT 伪文件没了；上游文件带子模块路径前缀进来
+    assert "FastGPT" not in files
+    assert files == ["FastGPT/packages/service/x.ts", "FastGPT/package-lock.json",
+                     "FastGPT/packages/service/y.ts", "projects/ui/a.tsx"]
+    assert skipped["FastGPT"]["status"] == "skipped"
+    assert "已展开为 3 个上游内部文件" in skipped["FastGPT"]["reason"]
+    # lockfile 会在 _new_unit 里被既有规则再过滤；展开本身不做二次筛选
+
+
+def test_review_units_expand_gitlink_falls_back_to_skip_when_objects_missing():
+    """快照缺上游 pin 对象：gitlink 记 skipped+原因，不进 agent 清单，覆盖度不死锁。"""
+    git = _gitlink_git(RuntimeError("missing object 51ea5f00"))
+    unit = {"sha": "c2", "base": "c2^", "files": ["FastGPT"]}
+    files, skipped = ru.expand_unit_gitlinks(git, Path("/snap"), unit, include_upstream=True)
+    assert files == []
+    assert skipped["FastGPT"]["status"] == "skipped"
+    assert "无法展开内部 diff" in skipped["FastGPT"]["reason"]
+
+
+def test_review_units_expand_gitlink_respects_include_upstream_false():
+    """配置不追上游：不展开内部 diff，gitlink 记 skipped+原因。"""
+    git = _gitlink_git("packages/service/x.ts")
+    unit = {"sha": "c2", "base": "c2^", "files": ["FastGPT"]}
+    files, skipped = ru.expand_unit_gitlinks(git, Path("/snap"), unit, include_upstream=False)
+    assert files == []
+    assert "不追上游" in skipped["FastGPT"]["reason"]
+
+
+def test_plan_units_expands_gitlink_and_keeps_residual_claim(monkeypatch):
+    """_plan_units 端到端：c2 的 gitlink 展开成上游文件，窗口里的 FastGPT 归剩余变更单元。"""
+    git = _gitlink_git("packages/service/x.ts")
+    monkeypatch.setattr(cr, "_git", git)
+    changed = ["projects/ui/a.tsx", "FastGPT"]
+    units, gitlink_skip = cr._plan_units(Path("/snap"), "B", "H", changed, diff_upstream=True)
+    c2 = next(u for u in units if u["sha"] == "c2")
+    assert c2["files"] == ["FastGPT/packages/service/x.ts"]
+    assert "FastGPT" in gitlink_skip and gitlink_skip["FastGPT"]["status"] == "skipped"
+    # 窗口里的 FastGPT 伪文件没有单元认领 → 落进剩余变更单元；_new_unit 会按
+    # gitlink_skip 把它移进 auto_skipped，不会出现在 agent 的必覆盖清单里
+    residual = [u for u in units if u.get("residual")]
+    assert [u["files"] for u in residual] == [["FastGPT"]]
+
+
+def test_new_unit_moves_gitlink_into_auto_skipped(db):
+    """_new_unit：gitlink 不占 agent 注意力，直接以 skipped+原因计入覆盖账。"""
+    parent = m.I18nScanTask(task_no="P1", pipeline_code=cr.PIPELINE_CODE,
+                            repo_name="agent-builder", created_at="2026-11-03 00:00:00")
+    db.add(parent)
+    db.commit()
+    unit = {"sha": "c2", "subject": "bump FastGPT", "base": "c2^",
+            "files": ["FastGPT", "FastGPT/package-lock.json", "FastGPT/packages/service/x.ts"],
+            "residual": True}
+    skip = {"FastGPT": {"status": "skipped", "reason": "子模块指针变更（已展开）", "source": "auto"}}
+    child = cr._new_unit(db, parent, 1, 1, unit, skip)
+    payload = json.loads(child.coverage_json)
+    # gitlink 与锁文件都不进 agent 清单；真正的上游代码文件留给 agent
+    assert payload["agent_files"] == ["FastGPT/packages/service/x.ts"]
+    assert payload["auto_skipped"]["FastGPT"]["reason"] == "子模块指针变更（已展开）"
+    assert payload["auto_skipped"]["FastGPT/package-lock.json"]["reason"] == "锁文件"
