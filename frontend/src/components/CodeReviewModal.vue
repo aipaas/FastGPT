@@ -234,23 +234,6 @@ function reproSteps(value: string): string[] {
   const lines = String(value || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
   return lines.length > 1 ? lines : []
 }
-// ── 长文本折叠：问题详情/依据等大段文字默认只露前几行，点「展开全文」看完整内容。
-//    不折叠的话 agent 报告里动辄十几行的段落会把一行问题撑到整屏高。
-const LONG_TEXT_LIMIT = 170
-const expandedFields = ref<Set<string>>(new Set())
-function isLongText(value?: string | null): boolean {
-  const text = String(value || '')
-  return text.length > LONG_TEXT_LIMIT || text.split(/\r?\n/).length > 5
-}
-function clampClass(key: string, value?: string | null): string {
-  return !expandedFields.value.has(key) && isLongText(value) ? 'line-clamp-5' : ''
-}
-function toggleField(key: string) {
-  const next = new Set(expandedFields.value)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
-  expandedFields.value = next
-}
 // ── 跨字段去重：agent 报告常把同一段话同时塞进详情和结构化字段
 function normDup(value?: string | null) { return String(value || '').replace(/\s+/g, '') }
 // ── 详情正文结构化：agent 报告常写成「· 一句话：…/- 业务影响：…」的标签行，
@@ -260,7 +243,7 @@ const LABEL_LINE_RE = /^\s*(?:[-·•*→]\s*)?([^：:]{1,8})[：:]\s*(.+)$/
 function parseLabeled(text?: string | null): Array<{ label: string; text: string }> {
   const out: Array<{ label: string; text: string }> = []
   for (const rawLine of String(text || '').split(/\r?\n/)) {
-    const line = rawLine.trim()
+    const line = rawLine.trim().replace(/^[：:]\s*/, '')
     if (!line) continue
     const match = LABEL_LINE_RE.exec(line)
     if (match) out.push({ label: match[1], text: match[2] })
@@ -268,30 +251,41 @@ function parseLabeled(text?: string | null): Array<{ label: string; text: string
   }
   return out
 }
-// 标签 → 已有的独立展示字段；字段有值时详情里的同名段不再重复渲染
-const SEG_FIELD: Record<string, string> = {
-  操作步骤: 'repro_path', 复现步骤: 'repro_path',
-}
 // 问题根因：详情/依据里标签为「根因/原因」等的段单独抽出来展示
 const ROOT_CAUSE_LABELS = new Set(['根因', '问题根因', '根本原因', '原因'])
+const REPRO_LABELS = /^(?:操作步骤|复现步骤|重现步骤)$/
+/** 详情里只保留带标签的段；无标签正文并入「问题详情」行，复现步骤/根因单独成行 */
 function labeledSegs(issue: ReviewIssue, text?: string | null, excludeRootCause = false) {
-  const record = issue as unknown as Record<string, string | null | undefined>
   return parseLabeled(text).filter((seg) => {
-    if (!seg.label) return true
+    if (!seg.label) return false
     if (excludeRootCause && ROOT_CAUSE_LABELS.has(seg.label)) return false
     if ((seg.label === '一句话' || seg.label === '概述') && issue.plain_summary) return false
-    const field = SEG_FIELD[seg.label]
-    if (!field) return true
-    const fieldValue = normDup(record[field])
-    const segText = normDup(seg.text)
-    if (!fieldValue) return true
-    return !(segText.length >= 20 && (segText.includes(fieldValue) || fieldValue.includes(segText)))
+    if (REPRO_LABELS.test(seg.label)) return false
+    return true
   })
 }
-function detailSegs(issue: ReviewIssue) { return labeledSegs(issue, issue.detail, true) }function rootCauseSegs(issue: ReviewIssue) {
+function detailSegs(issue: ReviewIssue) { return labeledSegs(issue, issue.detail, true) }
+function rootCauseSegs(issue: ReviewIssue) {
   return [...labeledSegs(issue, issue.detail), ...labeledSegs(issue, issue.evidence)]
     .filter((seg) => seg.label && ROOT_CAUSE_LABELS.has(seg.label))
 }
+/** 无标签的详情正文：并入「问题详情」行，保证该标签不缺席 */
+function unlabeledDetail(issue: ReviewIssue): string {
+  return parseLabeled(issue.detail).filter((seg) => !seg.label).map((seg) => seg.text).join('\n')
+}
+/** 「问题详情」行内容：白话摘要 + 无标签正文 */
+function detailLead(issue: ReviewIssue): string {
+  return [String(issue.plain_summary || '').trim(), unlabeledDetail(issue)].filter(Boolean).join('\n\n')
+}
+/** 复现步骤：优先字段本体；占位/缺失时从详情与依据里抽真实的「操作步骤」段 */
+function reproText(issue: ReviewIssue): string {
+  const field = String(issue.repro_path || '').trim()
+  if (field && !isFiller(field)) return field
+  const seg = [...parseLabeled(issue.detail), ...parseLabeled(issue.evidence)]
+    .find((seg) => seg.label && REPRO_LABELS.test(seg.label))
+  return seg ? seg.text : ''
+}
+function reproLines(issue: ReviewIssue) { return reproSteps(reproText(issue)) }
 // agent 用「见 agent 报告详情」或「---」之类占位的话按空值处理，弱化显示
 const FILLER_NORMS = new Set(['按agent报告描述的现象观察', '见agent报告详情', '详见agent报告详情'])
 function isFiller(value?: string | null) {
@@ -857,38 +851,28 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                             <Badge :variant="issue.severity === 'high' ? 'destructive' : 'secondary'" class="font-normal">{{ SEVERITY_LABELS[issue.severity] || issue.severity }}</Badge>
                           </p>
                         </div>
-                        <div v-if="issue.plain_summary" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                          <span class="field-chip text-center">问题详情</span>
-                          <p class="min-w-0 font-medium leading-relaxed">{{ issue.plain_summary }}</p>
-                        </div>
-                        <div v-if="detailSegs(issue).length" class="space-y-1.5" :class="clampClass(`detail-${issue.id}`, issue.detail)">
-                          <template v-for="(seg, i) in detailSegs(issue)" :key="i">
-                            <div v-if="seg.label" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
-                              <span class="field-chip text-center">{{ seg.label }}</span>
-                              <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{{ seg.text }}</p>
-                            </div>
-                            <p v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
-                          </template>
-                        </div>
-                      </div>
-                      <div class="mt-1.5 space-y-1.5">
                         <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">问题详情</span>
+                          <p class="min-w-0 whitespace-pre-wrap break-words font-medium leading-relaxed">{{ detailLead(issue) || '-' }}</p>
+                        </div>
+                        <div v-for="(seg, i) in detailSegs(issue)" :key="'seg-' + i" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">{{ seg.label }}</span>
+                          <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{{ seg.text }}</p>
+                        </div>
+                        <div v-if="reproText(issue)" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
                           <span class="field-chip text-center">复现步骤</span>
-                          <dd class="min-w-0">
-                            <ol v-if="reproSteps(issue.repro_path).length" class="list-decimal space-y-0.5 pl-4 leading-relaxed">
-                              <li v-for="(step, i) in reproSteps(issue.repro_path)" :key="i">{{ step }}</li>
+                          <div class="min-w-0">
+                            <ol v-if="reproLines(issue).length" class="list-decimal space-y-0.5 pl-4 leading-relaxed">
+                              <li v-for="(step, i) in reproLines(issue)" :key="i">{{ step }}</li>
                             </ol>
-                            <span v-else class="whitespace-pre-wrap break-words leading-relaxed" :class="isFiller(issue.repro_path) ? 'text-muted-foreground' : ''">{{ issue.repro_path || '-' }}</span>
-                          </dd>
+                            <p v-else class="whitespace-pre-wrap break-words leading-relaxed">{{ reproText(issue) }}</p>
+                          </div>
                         </div>
                         <div v-for="(seg, i) in rootCauseSegs(issue)" :key="'rc-' + i" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
                           <span class="field-chip text-center">问题根因</span>
                           <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
                         </div>
                       </div>
-                      <button v-if="issue.detail && isLongText(issue.detail)" class="mt-1 text-[11px] text-primary hover:underline" @click="toggleField(`detail-${issue.id}`)">
-                        {{ expandedFields.has(`detail-${issue.id}`) ? '收起' : '展开全文' }}
-                      </button>
                     </TableCell>
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs [overflow-wrap:anywhere]">
                       <div class="space-y-1.5">
