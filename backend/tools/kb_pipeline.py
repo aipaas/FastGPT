@@ -41,6 +41,7 @@ from app import kb_serve
 from app.gitnexus_home import gitnexus_home_env
 from tools import kb_locks
 from tools import kb_gitlab_publisher as publisher
+from tools import memory_guard
 
 # 失败分类中允许自动重试的类别；analyzer(确定性分析错误)/analyzer_timeout/disk/lock/interrupted 不自动重试。
 # memory 是个例外：缓冲池耗尽是宿主机瞬时资源竞争（同机重负载抢不到页），负载回落就能跑成。
@@ -980,6 +981,30 @@ def _phase_embedding_check(cfg: m.KBRepoConfig, embed_model: "m.Model | None", l
     return dims
 
 
+def _analyze_env(embed_env: dict[str, str] | None = None,
+                 heap_mb: int | None = None) -> dict[str, str]:
+    """analyze 子进程环境：库大小 / 大文件阈值 / 嵌入参数 + 内存护栏。
+
+    GITNEXUS_MEMORY=off 与 NODE_OPTIONS 必须成对出现：gitnexus 的 ensureHeap() 发现
+    NODE_OPTIONS 钉的堆小于本机自适应值（16GB 机器上是 8192MB）时会忽略它、重新 spawn
+    一个 8GB 的子进程；只有显式关掉自适应，注入的 --max-old-space-size 才真正生效。
+
+    代价要说清楚：off 同时会关掉 gitnexus 自己在 92% 堆占用时的中断保护
+    （parse-impl 的 shouldAbortForHeapPressure），超限时改由 V8 自己 OOM 退出。
+    换来的是"进程被钉死在 6GB 内"，而不是"按本机 RAM 自适应到 8GB 再和同机其他重活抢"。
+    仓库大到 6GB 装不下时会在 analyze 阶段失败（可重试），届时再按需调大本项。
+    """
+    env = {"GITNEXUS_LBUG_MAX_DB_SIZE": _LBUG_MAX_DB_SIZE,
+           **gitnexus_home_env(), **(embed_env or {})}
+    if _MAX_FILE_SIZE_KB:  # 空=沿用 gitnexus 512 KB 解析护栏；非空才覆盖大文件跳过阈值
+        env["GITNEXUS_MAX_FILE_SIZE"] = _MAX_FILE_SIZE_KB
+    cap = settings.kb_analyze_heap_mb if heap_mb is None else heap_mb
+    if cap and int(cap) > 0:
+        env.update(memory_guard.node_heap_env(int(cap)))
+        env["GITNEXUS_MEMORY"] = "off"
+    return env
+
+
 def _phase_analyze(cfg: m.KBRepoConfig, checkout: Path, mode: str, log: _RunLog,
                    cancel: threading.Event, on_heartbeat,
                    embed_model: "m.Model | None" = None, dims: int | None = None,
@@ -1004,16 +1029,28 @@ def _phase_analyze(cfg: m.KBRepoConfig, checkout: Path, mode: str, log: _RunLog,
     if embed_args and timeout < settings.kb_analyze_timeout_full:
         timeout = settings.kb_analyze_timeout_full
     log.log("INFO", f"执行: {_mask_secrets(' '.join(cmd))}（超时 {timeout}s）")
-    analyze_env = {"GITNEXUS_LBUG_MAX_DB_SIZE": _LBUG_MAX_DB_SIZE,
-                   **gitnexus_home_env(), **embed_env}
-    if _MAX_FILE_SIZE_KB:  # 空=沿用 gitnexus 512 KB 解析护栏；非空才覆盖大文件跳过阈值
-        analyze_env["GITNEXUS_MAX_FILE_SIZE"] = _MAX_FILE_SIZE_KB
-    if progress is not None:
-        progress.begin(timeout)
-    _stream_subprocess(cmd, checkout, timeout, log, cancel, on_heartbeat,
-                       extra_env=analyze_env, progress=progress)
-    if progress is not None:
-        progress.finish()
+    analyze_env = _analyze_env(embed_env)
+    # 闸门：同仓有文件锁互斥，但不同仓的定时任务/重试彼此不知道对方存在，
+    # 6 个仓同一时刻各起一个 analyze 是真实发生过的最坏情况。
+    with memory_guard.analyze_slot(settings.kb_analyze_concurrency):
+        if not memory_guard.wait_for_headroom(
+                need_mb=settings.heavy_job_min_available_mb,
+                timeout_s=settings.heavy_job_wait_seconds,
+                log=log, cancel=cancel):
+            if cancel.is_set():
+                raise PipelineError("interrupted", "任务被取消")
+            raise PipelineError(
+                "memory",
+                f"可用内存低于 {settings.heavy_job_min_available_mb}MB，等待 "
+                f"{settings.heavy_job_wait_seconds}s 仍未回落，本轮索引放弃")
+        log.log("INFO", f"内存护栏：analyze 堆上限 {settings.kb_analyze_heap_mb or '不干预'}MB，"
+                        f"当前可用 {memory_guard.available_mb() or '未知'}MB")
+        if progress is not None:
+            progress.begin(timeout)
+        _stream_subprocess(cmd, checkout, timeout, log, cancel, on_heartbeat,
+                           extra_env=analyze_env, progress=progress)
+        if progress is not None:
+            progress.finish()
     log.log("INFO", "analyze 完成")
 
 

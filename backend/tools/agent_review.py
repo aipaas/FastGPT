@@ -33,6 +33,7 @@ from typing import Any, Callable
 
 from app import models as m
 from app.config import settings
+from tools import memory_guard
 from tools import scan_runtime as rt
 
 logger = logging.getLogger(__name__)
@@ -1170,10 +1171,26 @@ def run_review_full(db, task, *, cwd: Path, prompt: str,
 
     log.log("INFO", f"agent 检视启动 tool={tool} cmd={cli_path(tool, cfg)} cwd={cwd}（跟随本机登录态）")
     timeout = int(cfg.timeout_seconds or settings.review_agent_timeout_seconds)
+    # 堆上限：csc/claude 都是 node 进程，默认会按物理内存自适应（16GB 机器约 4GB）。
+    # 不钉的话一次异常长的会话就能把同机的索引/后端一起挤进 swap，最后整机卡死。
+    agent_env = memory_guard.node_heap_env(settings.review_agent_heap_mb)
+    cancel = rt.cancel_event(cancel_id or task.id)
     try:
         with _gate():
+            # 起跑前看一眼可用内存：同机索引正在吃内存时先等；等不到就把本单元判失败，
+            # 而不是硬上。判成瞬时故障，runner 的重试会在稍后再试一次。
+            if not memory_guard.wait_for_headroom(
+                    need_mb=settings.heavy_job_min_available_mb,
+                    timeout_s=settings.heavy_job_wait_seconds,
+                    log=log, cancel=cancel):
+                raise _fail(
+                    f"可用内存低于 {settings.heavy_job_min_available_mb}MB，等待 "
+                    f"{settings.heavy_job_wait_seconds}s 仍未回落，跳过本次检视",
+                    transient=True)
+            log.log("INFO", f"内存护栏：agent 堆上限 {settings.review_agent_heap_mb or '不干预'}MB，"
+                            f"当前可用 {memory_guard.available_mb() or '未知'}MB")
             result = rt.stream(build_command(tool, prompt, cfg), cwd, log=log,
-                               timeout=timeout, cancel=rt.cancel_event(cancel_id or task.id),
+                               timeout=timeout, cancel=cancel, extra_env=agent_env,
                                on_line=_line, collect=True)
             if result.aborted == "cancelled":
                 raise InterruptedError("任务被取消")

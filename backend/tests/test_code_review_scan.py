@@ -686,7 +686,10 @@ def test_run_review_builds_claude_command_and_inherits_env(monkeypatch, tmp_path
     assert "--output-format" in cmd and "stream-json" in cmd
     assert "--dangerously-skip-permissions" in cmd
     # 跟随本机：不注入任何 ANTHROPIC_* 网关变量，子进程直接继承后端进程环境
-    assert seen["envs"][0] == {}
+    # 只允许内存护栏注入的 NODE_OPTIONS；模型凭证类环境变量一律不注入，直接继承本机登录态
+    assert set(seen["envs"][0]) == {"NODE_OPTIONS"}
+    assert seen["envs"][0]["NODE_OPTIONS"].endswith(
+        f"--max-old-space-size={settings.review_agent_heap_mb}")
     assert seen["timeouts"] == [600]
 
 
@@ -1143,7 +1146,10 @@ def test_run_review_ignores_task_model_field(monkeypatch, tmp_path):
         ar.run_review(db, FakeTask(), cwd=tmp_path, prompt=agent_prompt("REVIEW-M1", tmp_path))
     finally:
         db.close()
-    assert seen["envs"][0] == {}
+    # 只允许内存护栏注入的 NODE_OPTIONS；模型凭证类环境变量一律不注入，直接继承本机登录态
+    assert set(seen["envs"][0]) == {"NODE_OPTIONS"}
+    assert seen["envs"][0]["NODE_OPTIONS"].endswith(
+        f"--max-old-space-size={settings.review_agent_heap_mb}")
 
 
 def test_agent_concurrency_gate_caps_parallel_processes(monkeypatch):

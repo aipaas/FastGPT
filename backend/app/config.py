@@ -38,6 +38,13 @@ class Settings(BaseSettings):
     kb_gitlab_token: str = ""                       # Project Access Token（write_package）
     kb_analyze_timeout_incremental: int = 2400      # 增量索引子进程超时（秒）
     kb_analyze_timeout_full: int = 14400            # 全量索引子进程超时（秒）
+    # ---- 同机重活的内存护栏（review agent / 图谱索引；见 tools/memory_guard.py）----
+    # 155 现网机 16GB：两个重活叠加时曾把整机打进 swap 抖动，端口还通但什么都不回。
+    kb_analyze_heap_mb: int = 6144                  # 单次 analyze 的 node 堆上限（MB）；0=不干预
+    kb_analyze_concurrency: int = 1                 # 跨仓库 analyze 并发上限（同仓另有文件锁互斥）
+    review_agent_heap_mb: int = 2560                # csc/claude 子进程堆上限（MB）；0=不干预
+    heavy_job_min_available_mb: int = 1536          # 重活起跑前的最低可用内存（MB）；0=不检查
+    heavy_job_wait_seconds: int = 300               # 起跑前等待内存回落的时长（秒）
     # ---- 语义嵌入（gitnexus analyze --embeddings）----
     kb_embeddings_enabled: bool = True              # 全局默认：索引时重建语义嵌入
     kb_embedding_node_limit: int = 0                # 节点上限，0=解除 50000 安全上限（全量建嵌入）
@@ -85,7 +92,8 @@ class Settings(BaseSettings):
     review_csc_cmd: str = "csc"                       # CoStrict csc（Claude Code 同构 headless CLI）
     review_permission_flag: str = "--dangerously-skip-permissions"   # headless 下无人批弹窗，必须跳过权限
     review_agent_timeout_seconds: int = 1800          # 单个 agent 子进程超时（与参考实现同值 30min）
-    review_agent_concurrency: int = 2                 # 全局同时在跑的 agent 子进程上限（防同机资源争抢）
+    review_agent_concurrency: int = 1                 # 全局同时在跑的 agent 子进程上限（防同机资源争抢）
+                                                      # 2 只在内存宽裕的机器上开：16GB 机器与索引叠加会打爆内存
     review_log_dir: str = ""                          # 空=kb_data_dir/review-logs
 
     model_config = {"env_file": str(_REPO_ROOT / ".env"), "env_file_encoding": "utf-8"}
