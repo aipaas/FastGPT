@@ -2350,3 +2350,151 @@ def test_new_unit_moves_gitlink_into_auto_skipped(db):
     assert payload["agent_files"] == ["FastGPT/packages/service/x.ts"]
     assert payload["auto_skipped"]["FastGPT"]["reason"] == "子模块指针变更（已展开）"
     assert payload["auto_skipped"]["FastGPT/package-lock.json"]["reason"] == "锁文件"
+
+
+# ---------------------------------------------------------------- 瞬时故障：重试 vs 中止
+
+# 生产原文（REVIEW-20261104-091428-690176-1-C016）：网关在长任务中途断连，csc 退出码 1
+GATEWAY_EOF = ('{"type":"result","subtype":"success","is_error":true,"result":'
+               '"CoStrict API Error: 请求发送失败: Post \\"https://newapi-ai.sangfor.com/v1/chat/completions\\": EOF",'
+               '"permission_denials":[]}')
+
+
+def test_transient_gateway_eof_is_not_treated_as_unavailable():
+    """网关 EOF 是可重试的瞬时故障；不能和"没登录/CLI 不在"一样判整批。"""
+    assert ar.is_transient_failure(GATEWAY_EOF)
+    assert not ar.is_precondition_failure(GATEWAY_EOF)
+
+    login = "Loading…\nNot logged in · Please run /login"
+    assert ar.is_precondition_failure(login)
+    assert not ar.is_transient_failure(login)
+    # 业务失败文本既不是瞬时故障也不是前置失败 → 只判当前单元
+    assert not ar.is_transient_failure("报告 JSON 不合法")
+    assert not ar.is_precondition_failure("报告 JSON 不合法")
+
+
+def _transient_then_ok(attempts: dict, *, fail_indexes: set[int], error: str):
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+        key = int(task.commit_index)
+        attempts[key] = attempts.get(key, 0) + 1
+        if key in fail_indexes:
+            raise ar.AgentTransientError(error)
+        return {"findings": [], "payload": {"findings": [], "coverage": coverage_from_prompt(prompt)},
+                "text": ""}
+    return _run
+
+
+def _children_of(task_id: int):
+    s = SessionLocal()
+    try:
+        return (s.query(m.I18nScanTask)
+                .filter(m.I18nScanTask.parent_task_id == task_id)
+                .order_by(m.I18nScanTask.commit_index.asc()).all())
+    finally:
+        s.close()
+
+
+def test_transient_gateway_error_retries_unit_and_keeps_scan_alive(monkeypatch, db, tmp_path):
+    """一次网关 EOF 只重跑当前单元；后一个提交照常执行，整批不判失败。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    monkeypatch.setattr(cr, "_git", _unit_git({
+        "c1": "projects/ui/src/a.tsx",
+        "c2": "projects/backend/x.py",
+    }))
+    monkeypatch.setattr(cr, "TRANSIENT_RETRY_BACKOFF_SECONDS", 0)
+
+    attempts: dict[int, int] = {}
+
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+        key = int(task.commit_index)
+        attempts[key] = attempts.get(key, 0) + 1
+        if key == 1 and attempts[key] == 1:
+            raise ar.AgentTransientError(f"检视工具 csc 退出码 1；末尾输出：{GATEWAY_EOF[-120:]}")
+        return {"findings": [], "payload": {"findings": [], "coverage": coverage_from_prompt(prompt)},
+                "text": ""}
+
+    monkeypatch.setattr(ar, "run_review_full", _run)
+    cfg = make_config(db, name="网关抖动")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now")
+    cr.run_review_task(task.id)
+
+    row = reload_task(task.id)
+    assert attempts == {1: 2, 2: 1}
+    assert row.status == "success" and row.coverage_files == row.coverage_total == 2
+    assert [c.status for c in _children_of(task.id)] == ["success", "success"]
+
+
+def test_transient_retry_exhausted_fails_only_that_unit(monkeypatch, db, tmp_path):
+    """重试仍是瞬时故障：只判当前单元失败，后面的提交不能被一起判死。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    monkeypatch.setattr(cr, "_git", _unit_git({
+        "c1": "projects/ui/src/a.tsx",
+        "c2": "projects/backend/x.py",
+    }))
+    monkeypatch.setattr(cr, "TRANSIENT_RETRY_BACKOFF_SECONDS", 0)
+
+    attempts: dict[int, int] = {}
+    monkeypatch.setattr(ar, "run_review_full",
+                        _transient_then_ok(attempts, fail_indexes={1}, error="CoStrict API Error: EOF"))
+    cfg = make_config(db, name="单单元失败")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now")
+    cr.run_review_task(task.id)
+
+    row = reload_task(task.id)
+    assert attempts == {1: 2, 2: 1}
+    children = _children_of(task.id)
+    assert [c.status for c in children] == ["failed", "success"]
+    assert "已尝试 2 次" in children[0].error_message
+    assert row.status == "failed" and "1 个提交单元未完成" in row.error_message
+
+
+def test_consecutive_transient_failures_still_abort_remaining(monkeypatch, db, tmp_path):
+    """连续 3 个单元都被网关打掉：才判定 agent 整体不可用，剩余单元直接判失败。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    monkeypatch.setattr(cr, "_git", _unit_git({
+        "c1": "projects/ui/src/a.tsx",
+        "c2": "projects/backend/x.py",
+        "c3": "projects/backend/y.py",
+        "c4": "docs/merged.md",
+    }))
+    monkeypatch.setattr(cr, "TRANSIENT_RETRY_BACKOFF_SECONDS", 0)
+
+    attempts: dict[int, int] = {}
+    monkeypatch.setattr(ar, "run_review_full",
+                        _transient_then_ok(attempts, fail_indexes={1, 2, 3}, error="CoStrict API Error: EOF"))
+    cfg = make_config(db, name="连续瞬时故障")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now")
+    cr.run_review_task(task.id)
+
+    children = _children_of(task.id)
+    assert [c.status for c in children] == ["failed", "failed", "failed", "failed"]
+    assert attempts == {1: 2, 2: 2, 3: 2}
+    assert children[3].error_message.startswith("前置失败：连续 3 个提交单元")
+
+
+def test_login_failure_still_aborts_remaining_units(monkeypatch, db, tmp_path):
+    """真·前置失败（没登录）保持原语义：剩余单元不再各等一遍。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    monkeypatch.setattr(cr, "_git", _unit_git({
+        "c1": "projects/ui/src/a.tsx",
+        "c2": "projects/backend/x.py",
+        "c3": "projects/backend/y.py",
+    }))
+    monkeypatch.setattr(cr, "TRANSIENT_RETRY_BACKOFF_SECONDS", 0)
+
+    calls = []
+
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+        calls.append(int(task.commit_index))
+        raise ar.AgentUnavailable("Not logged in · Please run /login")
+
+    monkeypatch.setattr(ar, "run_review_full", _run)
+    cfg = make_config(db, name="未登录")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now")
+    cr.run_review_task(task.id)
+
+    children = _children_of(task.id)
+    assert calls == [1]
+    assert [c.status for c in children] == ["failed", "failed", "failed"]
+    assert children[1].error_message.startswith("前置失败：")
+    assert children[2].error_message.startswith("前置失败：")

@@ -74,7 +74,49 @@ SURFACE_KINDS = ("ui", "backend", "both")
 
 
 class AgentUnavailable(Exception):
-    """CLI 没装 / 没登录 / 缺鉴权：任务据此判失败，原因直接给界面看。"""
+    """CLI 没装 / 没登录 / 缺鉴权：后续提交也不会成功，任务据此判掉整批。"""
+
+
+class AgentTransientError(Exception):
+    """模型网关的瞬时故障（EOF、5xx、限流、连接被重置）。
+
+    与 AgentUnavailable 的区别：CLI 本身在、登录态也在，同一个单元重跑一次通常就能过。
+    调度层据此只重试当前单元，而不是把后面几十个提交一起判失败。
+    """
+
+
+# 瞬时故障特征串：只在完整输出里命中这些明确的网络/网关/限流信号才重试，
+# 避免把业务失败或报告格式问题误判成可重试。
+TRANSIENT_ERROR_PATTERNS = (
+    "api error", "econnreset", "econnrefused", "etimedout",
+    "socket hang up", "connection reset", "connection refused", "connection aborted",
+    "502 bad gateway", "503 service unavailable", "504 gateway",
+    "rate limit", "too many requests", "overloaded",
+    "请求发送失败", "连接被重置", "连接超时", "服务不可用", "网关错误",
+)
+
+# 前置条件失败特征串：CLI 未登录 / 鉴权失效。命中才判整批不可用，
+# 其余非 0 退出码一律按"单个单元失败"处理，让后面的提交继续跑。
+PRECONDITION_ERROR_PATTERNS = (
+    "not logged in", "please run /login", "未登录", "登录已过期", "登录失效",
+    "unauthorized", "invalid api key", "authentication failed",
+    "安全插件未安装", "csc auth login", "claude login",
+)
+
+
+def _matches(text: str, patterns: tuple[str, ...]) -> bool:
+    lowered = str(text or "").lower()
+    return any(token in lowered for token in patterns)
+
+
+def is_transient_failure(text: str) -> bool:
+    """模型网关/API 的瞬时故障：值得原地重试同一个提交单元。"""
+    return _matches(text, TRANSIENT_ERROR_PATTERNS)
+
+
+def is_precondition_failure(text: str) -> bool:
+    """CLI/鉴权层面的前置失败：重跑也不会成功，应中止剩余单元。"""
+    return _matches(text, PRECONDITION_ERROR_PATTERNS)
 
 
 def review_log_dir() -> Path:
@@ -1113,9 +1155,12 @@ def run_review_full(db, task, *, cwd: Path, prompt: str,
                 events["n"] += 1
                 on_progress(f"已检视 {events['n']} 处")
 
-    def _fail(message: str, *, unavailable: bool = True) -> Exception:
+    def _fail(message: str, *, unavailable: bool = True,
+              transient: bool = False) -> Exception:
         """返回异常前先把原因写进日志：详情抽屉只有 error_message 一行时，用户分不清死在哪一步。"""
         log.log("ERROR", message)
+        if transient:
+            return AgentTransientError(message)
         return AgentUnavailable(message) if unavailable else RuntimeError(message)
 
     # 护栏必须在 log 打开之后：未配置/没装 CLI 的任务此前日志是空的，
@@ -1136,8 +1181,17 @@ def run_review_full(db, task, *, cwd: Path, prompt: str,
                 raise _fail(f"agent 检视超过 {cfg.timeout_seconds}s 未结束，已终止子进程", unavailable=False)
             if result.returncode != 0:
                 tail = "\n".join((result.tail or "").splitlines()[-6:])
-                raise _fail(f"检视工具 {tool} 退出码 {result.returncode}"
-                            + (f"；末尾输出：{tail[-400:]}" if tail else ""))
+                message = (f"检视工具 {tool} 退出码 {result.returncode}"
+                           + (f"；末尾输出：{tail[-400:]}" if tail else ""))
+                # 判据看完整输出而不是 4KB 尾巴：结果事件是每行一大段 JSON，
+                # tail 截断后可能正好丢掉 subtype/is_error 之外的报错原文。
+                output = result.full_output or result.tail or ""
+                if is_transient_failure(output):
+                    raise _fail(message, transient=True)
+                if is_precondition_failure(output):
+                    raise _fail(message)
+                # 既不是网关抖动也不是登录/鉴权问题：只判这个单元失败，别中止整批
+                raise _fail(message, unavailable=False)
             try:
                 findings = parse_findings(out_path)
                 try:
@@ -1169,7 +1223,8 @@ def run_review_full(db, task, *, cwd: Path, prompt: str,
 
 
 __all__ = [
-    "SUPPORTED_TOOLS", "CLI_COMMON_PATHS", "AgentUnavailable", "ensure_settings", "cli_path",
+    "SUPPORTED_TOOLS", "CLI_COMMON_PATHS", "AgentUnavailable", "AgentTransientError",
+    "is_transient_failure", "is_precondition_failure", "ensure_settings", "cli_path",
     "cli_candidates", "detect_cli", "login_probe", "build_command", "build_prompt", "parse_findings",
     "normalize_finding", "assistant_text", "extract_findings", "extract_payload",
     "findings_from_markdown", "preflight", "run_review", "run_review_full",

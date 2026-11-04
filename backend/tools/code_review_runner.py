@@ -17,6 +17,7 @@ import json
 import logging
 import re
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -39,6 +40,11 @@ UNIT_PIPELINE_CODE = PIPELINE_CODE + "-commit"
 UNIT_PIPELINE_NAME = "代码 review · 单提交单元"
 # 一次补检最多再跑一轮：漏文件通常是 agent 没列全，而不是需要无限重试
 MAX_SUPPLEMENT_PASSES = 1
+# 模型网关瞬时故障（EOF/5xx/限流）时同一单元最多跑几次；只有连续多个单元都这样，
+# 才当作 agent 整体不可用中止整批——不能因为一次网关抖动把后面几十个提交判死。
+MAX_UNIT_ATTEMPTS = 2
+MAX_CONSECUTIVE_TRANSIENT = 3
+TRANSIENT_RETRY_BACKOFF_SECONDS = 30
 # 建默认任务时落位的仓（历史版本只扫这一个仓）
 DEFAULT_REPO_NAME = "agent-builder"
 
@@ -481,7 +487,7 @@ def _run_unit(db, parent: m.I18nScanTask, child: m.I18nScanTask, *, snap: Path,
                         review_units.collect_coverage(str(result.get("text") or ""),
                                                       result.get("payload"))))
                 stats = review_units.coverage_stats(files, coverage)
-    except (ar.AgentUnavailable, InterruptedError):
+    except (ar.AgentUnavailable, ar.AgentTransientError, InterruptedError):
         raise
     except Exception as exc:  # 单个单元失败不拖垮整批：其余提交继续，父任务最终仍会判失败
         error = str(exc)
@@ -519,6 +525,50 @@ def _run_unit(db, parent: m.I18nScanTask, child: m.I18nScanTask, *, snap: Path,
     child.finished_at = rt.now()
     db.commit()
     return seq_start + len(rows)
+
+
+def _fail_unit(db, child, message: str) -> None:
+    """把单元置为失败并落原因（重试耗尽这类由调度层拍板的失败走这里）。"""
+    child.status = "failed"
+    child.stage = "失败"
+    child.error_message = message
+    child.finished_at = rt.now()
+    db.commit()
+
+
+def _sleep_unless_cancelled(parent_id: int, seconds: int) -> None:
+    """重试前的退避等待；父任务被取消时立刻抛出，别让重试把取消吞掉。"""
+    deadline = time.monotonic() + max(0, int(seconds))
+    while True:
+        if rt.cancelled(parent_id):
+            raise InterruptedError("任务被取消")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        time.sleep(min(1.0, remaining))
+
+
+def _run_unit_with_retry(db, parent: m.I18nScanTask, child: m.I18nScanTask, *,
+                         snap: Path, graph_ctx: dict, seq_start: int,
+                         plog) -> tuple[int, bool]:
+    """跑一个提交单元，模型网关瞬时故障时重试同一单元。
+
+    返回 (下一条问题的起始序号, 是否重试耗尽)。前置失败（没登录/CLI 不在）照旧上抛，
+    由调用方中止整批；重试仍失败则只把当前单元判失败，后面的提交继续跑。
+    """
+    for attempt in range(1, MAX_UNIT_ATTEMPTS + 1):
+        try:
+            return _run_unit(db, parent, child, snap=snap, graph_ctx=graph_ctx,
+                             seq_start=seq_start), False
+        except ar.AgentTransientError as exc:
+            if attempt < MAX_UNIT_ATTEMPTS:
+                plog.log("WARN", f"[提交 {int(child.commit_index or 0)}/{int(child.commit_total or 0)}] "
+                                 f"agent 瞬时故障，{TRANSIENT_RETRY_BACKOFF_SECONDS}s 后重试"
+                                 f"（{attempt}/{MAX_UNIT_ATTEMPTS}）：{exc}")
+                _sleep_unless_cancelled(int(parent.id), TRANSIENT_RETRY_BACKOFF_SECONDS)
+                continue
+            _fail_unit(db, child, f"agent 瞬时故障（已尝试 {attempt} 次）：{exc}")
+            return seq_start, True
 
 
 def _mark_children(db, children, status: str, stage: str, message: str = "") -> None:
@@ -649,6 +699,7 @@ def run_review_task(task_id: int) -> None:
                          f"{len(changed)} 个文件，拆成 {len(units)} 个提交单元")
 
         seq = 1
+        transient_streak = 0
         for index, child in enumerate(children):
             if rt.cancelled(task_id):
                 _mark_children(db, children[index:], "cancelled", "已取消")
@@ -661,7 +712,9 @@ def run_review_task(task_id: int) -> None:
             plog.log("INFO", f"[提交 {index + 1}/{len(children)}] 开始 "
                              f"{str(child.commit_hash or '')[:8]} {child.commit_subject or ''}")
             try:
-                seq = _run_unit(db, task, child, snap=snap, graph_ctx=graph_ctx, seq_start=seq)
+                seq, transient_exhausted = _run_unit_with_retry(
+                    db, task, child, snap=snap, graph_ctx=graph_ctx,
+                    seq_start=seq, plog=plog)
             except InterruptedError:
                 _mark_children(db, children[index:], "cancelled", "已取消")
                 _finish_cancelled(db, task)
@@ -671,11 +724,19 @@ def run_review_task(task_id: int) -> None:
                 _mark_children(db, children[index:], "failed", "失败", f"前置失败：{exc}")
                 plog.log("ERROR", f"agent 不可用，剩余单元直接判失败：{exc}")
                 break
+            # 单个单元被网关抖动打掉不算 agent 不可用；只有连续几个单元都这样才中止整批
+            transient_streak = transient_streak + 1 if transient_exhausted else 0
             plog.log("INFO" if str(child.status) == "success" else "ERROR",
                      f"[提交 {index + 1}/{len(children)}] {child.status} "
                      f"覆盖 {child.coverage_files}/{child.coverage_total}，"
                      f"问题 {child.issue_count}"
                      + (f"；{child.error_message}" if child.error_message else ""))
+            if transient_streak >= MAX_CONSECUTIVE_TRANSIENT:
+                _mark_children(db, children[index + 1:], "failed", "失败",
+                               f"前置失败：连续 {transient_streak} 个提交单元遇到模型网关瞬时故障")
+                plog.log("ERROR", f"连续 {transient_streak} 个提交单元遇到模型网关瞬时故障，"
+                                  f"判定 agent 整体不可用，剩余单元直接判失败")
+                break
 
         _finalize_parent(db, task, children, changed)
     except InterruptedError:
