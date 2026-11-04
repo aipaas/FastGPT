@@ -40,6 +40,14 @@ describe('K8sVolumeDriver', () => {
     expect(result).toEqual({ claimName: VOLUME_NAME, created: false });
   });
 
+  it('ensure normalizes invalid prefix characters in PVC names', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200 });
+    const { K8sVolumeDriver } = await import('../../src/drivers/K8sVolumeDriver');
+    const driver = new K8sVolumeDriver('opensandbox', 'MPJY_volume');
+    const result = await driver.ensure(VALID_ID);
+    expect(result).toEqual({ claimName: `mpjy-volume-${VALID_ID}`, created: false });
+  });
+
   it('ensure creates PVC on 404', async () => {
     fetchMock
       .mockResolvedValueOnce({ ok: false, status: 404, text: async () => '' })

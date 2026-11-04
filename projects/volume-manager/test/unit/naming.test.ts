@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toVolumeName } from '../../src/utils/naming';
+import { toK8sVolumeName, toVolumeName } from '../../src/utils/naming';
 
 describe('toVolumeName', () => {
   it('returns prefix-sessionId for valid 24-char hex', () => {
@@ -34,5 +34,31 @@ describe('toVolumeName', () => {
 
   it('throws for sessionId with invalid characters', () => {
     expect(() => toVolumeName('pfx', 'abc_123')).toThrow('Invalid sessionId');
+  });
+});
+
+describe('toK8sVolumeName', () => {
+  it('returns a valid PVC name for a valid prefix', () => {
+    expect(toK8sVolumeName('fastgpt-session', 'ABC123')).toBe('fastgpt-session-abc123');
+  });
+
+  it('normalizes uppercase and underscores in prefix', () => {
+    expect(toK8sVolumeName('MPJY_volume', 'a1b2c3')).toBe('mpjy-volume-a1b2c3');
+  });
+
+  it('collapses separators and trims leading/trailing hyphens', () => {
+    expect(toK8sVolumeName('--My__Prefix--', 'abc')).toBe('my-prefix-abc');
+  });
+
+  it('keeps legal dot separators in the prefix', () => {
+    expect(toK8sVolumeName('my.company', 'abc')).toBe('my.company-abc');
+  });
+
+  it('throws when prefix contains no valid characters', () => {
+    expect(() => toK8sVolumeName('___', 'abc')).toThrow('Invalid VM_VOLUME_NAME_PREFIX');
+  });
+
+  it('throws when the final PVC name exceeds 63 characters in one label', () => {
+    expect(() => toK8sVolumeName('a'.repeat(50), 'b'.repeat(20))).toThrow('Invalid PVC name');
   });
 });
