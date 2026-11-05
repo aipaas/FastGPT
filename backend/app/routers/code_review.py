@@ -32,7 +32,7 @@ from ..auth import get_current_user
 from ..config import settings
 from ..database import get_db
 from ..schemas import (
-    I18nScanIssuePageResponse, I18nScanTaskResponse, ScanConfigResponse,
+    I18nScanIssuePageResponse, I18nScanIssueResponse, I18nScanTaskResponse, ScanConfigResponse,
 )
 
 router = APIRouter()
@@ -806,6 +806,100 @@ def list_review_issues(
         "total": query.count(),
         "offset": offset,
         "limit": limit,
+    }
+
+
+@router.get("/review-scan/configs/{config_id}/issue-history")
+def review_issue_history(
+    config_id: int,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=200),
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """该扫描任务历次运行的问题汇总（跨任务去重）。
+
+    每次（每日）运行都会新建一条任务、问题按任务落库，历史本身不会被覆盖；
+    这里把同一配置下所有运行的问题按内容指纹归并，回答"这个问题第一次是什么时候
+    发现的、最近一次还在不在、一共出现过几次"，界面"历史问题"页据此展示。
+    """
+    cfg = _review_config(db, config_id)
+    tasks = db.query(m.I18nScanTask).filter(
+        m.I18nScanTask.pipeline_code == _runner().PIPELINE_CODE,
+        m.I18nScanTask.config_id == cfg.id,
+    ).order_by(m.I18nScanTask.id.asc()).all()
+    if not tasks:
+        return {"items": [], "total": 0, "offset": offset, "limit": limit, "runs": 0}
+
+    parents = {int(item.id): item for item in tasks}
+    children = db.query(m.I18nScanTask).filter(
+        m.I18nScanTask.parent_task_id.in_(list(parents))).all()
+    # 子任务（提交单元）的问题归到父任务那次运行上
+    run_of = {int(item.id): int(item.id) for item in tasks}
+    run_of.update({int(item.id): int(item.parent_task_id) for item in children})
+    ids = list(run_of)
+
+    def fingerprint(issue) -> str:
+        """同一问题在不同运行里的措辞可能微调，用白名单字段归一后作指纹。
+
+        代码位置去掉行号（同一个问题在后续提交里行号常变），正文去掉空白与常见
+        标点，避免 agent 换个措辞就把同一条问题拆成两条。
+        """
+        location = re.sub(r":\d+(?:-\d+)?$", "", str(getattr(issue, "code_location", "") or ""))
+        body = "|".join(
+            re.sub(r"[\s`'\"*_()（）【】\[\],，。；;：:]+", "", str(value or ""))[:4000]
+            for value in (getattr(issue, "target", ""), location,
+                          getattr(issue, "issue_type", ""), getattr(issue, "detail", ""),
+                          getattr(issue, "plain_summary", ""))
+        )
+        return body.casefold()
+
+    groups: dict[str, dict] = {}
+    for issue in db.query(m.I18nScanIssue).filter(m.I18nScanIssue.task_id.in_(ids)).all():
+        run_id = run_of.get(int(issue.task_id))
+        if run_id is None:
+            continue
+        key = fingerprint(issue)
+        group = groups.get(key)
+        if not group:
+            groups[key] = {"issue": issue, "runs": {run_id: int(issue.id)}, "last_run": run_id}
+            continue
+        group["runs"].setdefault(run_id, int(issue.id))
+        # 代表对象取最近一次运行的记录（措辞/证据更贴近现状）
+        if run_id >= group["last_run"]:
+            group["issue"] = issue
+            group["last_run"] = run_id
+
+    def run_brief(run_id: int) -> dict:
+        task = parents.get(run_id)
+        return {
+            "task_id": run_id,
+            "task_no": str(task.task_no if task else ""),
+            "time": str((task.finished_at or task.started_at or task.created_at) if task else ""),
+            "trigger": str(task.trigger if task else ""),
+            "status": str(task.status if task else ""),
+        }
+
+    items = []
+    for key, group in groups.items():
+        runs = group["runs"]
+        first_id, last_id = min(runs), max(runs)
+        items.append({
+            "fingerprint": key,
+            "issue": I18nScanIssueResponse.model_validate(group["issue"]).model_dump(),
+            "occurrences": len(runs),
+            "first_seen": run_brief(first_id),
+            "last_seen": run_brief(last_id),
+        })
+    # 最近还在出现的问题排前面；同一次运行内按首次出现顺序
+    items.sort(key=lambda item: (-item["last_seen"]["task_id"], item["first_seen"]["task_id"],
+                                 item["issue"].get("seq_no") or 0))
+    return {
+        "items": items[offset:offset + limit],
+        "total": len(items),
+        "offset": offset,
+        "limit": limit,
+        "runs": len(tasks),
     }
 
 

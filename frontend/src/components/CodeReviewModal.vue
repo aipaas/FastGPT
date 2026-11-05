@@ -5,8 +5,9 @@ import {
   cancelReviewTask, createReviewConfigs, deleteReviewConfig, deleteReviewTask,
   exportReviewJson, getReviewAgent, getReviewTask, getReviewTaskLog,
   listReviewConfigs, listReviewIssues, listReviewRepos, listReviewTasks, runReviewConfigNow,
-  toggleReviewConfig, updateReviewConfig, listReviewCommits,
+  listReviewIssueHistory, toggleReviewConfig, updateReviewConfig, listReviewCommits,
   type ReviewAgentSettings, type ReviewCommit, type ReviewIssue,
+  type ReviewIssueHistoryEntry,
   type ReviewLogLine, type ReviewRepoOption, type ReviewTask,
   type ReviewTaskConfig, type ReviewTaskCreatePayload, type ReviewTaskDetail,
 } from '../api/code_review'
@@ -397,7 +398,12 @@ const logOffset = ref(0)
 const logViewport = ref<HTMLElement | null>(null)
 const issues = ref<ReviewIssue[]>([])
 const issueTotal = ref(0)
-/** 详情 TAB：问题清单 / 运行日志 / 任务配置信息 */
+/** 历史问题：该扫描任务历次运行的问题按内容去重后的汇总（昨天的问题不会因今天又跑而消失） */
+const historyItems = ref<ReviewIssueHistoryEntry[]>([])
+const historyTotal = ref(0)
+const historyRuns = ref(0)
+const historyLoading = ref(false)
+/** 详情 TAB：问题清单 / 历史问题 / 提交进度 / 运行日志 / 任务配置信息 */
 const activeDetailTab = ref('issues')
 let detailPollTimer: ReturnType<typeof setInterval> | null = null
 // 抽屉只留尾部这么多行：一次 agent 检视输出上千行 stream-json，全渲染会卡住
@@ -410,6 +416,7 @@ function apiKeyLabel(id: number | null | undefined) {
 }
 
 const issuePg = useLocalPaging(issueTotal, 20)
+const historyPg = useLocalPaging(historyTotal, 20)
 const tableViewport = ref<HTMLElement | null>(null)
 const issuesViewport = ref<HTMLElement | null>(null)
 const {
@@ -430,9 +437,15 @@ const coveragePercent = computed(() => {
 async function openDetail(row: ReviewTaskConfig) {
   detailTarget.value = row
   activeDetailTab.value = 'issues'
+  selectedTaskId.value = 0
   issuePg.setPage(1)
+  historyPg.setPage(1)
+  historyItems.value = []
+  historyTotal.value = 0
+  historyRuns.value = 0
   showDetailSheet.value = true
   await refreshDetail(true)
+  await loadIssueHistory()
 }
 
 /** 拉一次该任务的执行历史；选中的任务不在列表里（首次进入）就落到最新一条 */
@@ -440,13 +453,18 @@ async function refreshDetail(reset = false) {
   const target = detailTarget.value
   if (!target) return
   try {
-    detailTasks.value = await listReviewTasks({ config_id: target.id, limit: 20 })
-    if (!detailTasks.value.some((t) => t.id === selectedTaskId.value)) {
+    detailTasks.value = await listReviewTasks({ config_id: target.id, limit: 100 })
+    if (!selectedTaskId.value) {
       selectedTaskId.value = detailTasks.value.length ? detailTasks.value[0].id : 0
       reset = true
     }
     if (!selectedTaskId.value) return
     taskDetail.value = await getReviewTask(selectedTaskId.value)
+    // 「历史问题」里点进很早以前的一次运行：它可能不在最近 100 条列表里，
+    // 单独补进下拉，避免选中的执行与列表对不上
+    if (taskDetail.value && !detailTasks.value.some((t) => t.id === selectedTaskId.value)) {
+      detailTasks.value = [taskDetail.value as unknown as ReviewTask, ...detailTasks.value]
+    }
     // 抽屉打开时 config 行可能已被轮询刷新过，四字段以最新一行为准
     detailTarget.value = configs.value.find((row) => row.id === target.id) || target
   } catch (e: any) { error.value = errorMessage(e, '加载执行记录失败') }
@@ -509,6 +527,32 @@ async function loadCommits() {
   } catch { commits.value = [] /* 提交清单是辅助信息，失败不把抽屉打成错误页 */ }
 }
 
+async function loadIssueHistory() {
+  const target = detailTarget.value
+  if (!target) return
+  historyLoading.value = true
+  try {
+    const result = await listReviewIssueHistory(
+      target.id,
+      (historyPg.page.value - 1) * historyPg.pageSize.value,
+      historyPg.pageSize.value,
+    )
+    historyItems.value = result.items
+    historyTotal.value = result.total
+    historyRuns.value = result.runs
+  } catch (e: any) {
+    error.value = errorMessage(e, '加载历史问题失败')
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+/** 历史问题里点「查看该次运行」：切到那次运行的清单，看清当时的样子 */
+async function openHistoryRun(taskId: number) {
+  activeDetailTab.value = 'issues'
+  await selectTask(taskId)
+}
+
 async function cancelDetailTask() {
   const task = taskDetail.value
   if (!task) return
@@ -565,10 +609,12 @@ function startDetailPolling() {
 function stopDetailPolling() { if (detailPollTimer) { clearInterval(detailPollTimer); detailPollTimer = null } }
 
 watch([issuePg.page, issuePg.pageSize], () => { if (selectedTaskId.value) loadIssues() })
+watch([historyPg.page, historyPg.pageSize], () => { if (showDetailSheet.value) loadIssueHistory() })
 /** TAB 内容是懒挂载的：切回来要重新挂 ResizeObserver / 把日志滚到最新 */
 watch(activeDetailTab, async (tab) => {
   await nextTick()
   if (tab === 'issues') attachIssueFillers()
+  if (tab === 'history' && showDetailSheet.value) await loadIssueHistory()
   if (tab === 'logs') {
     const el = logViewport.value
     if (el) el.scrollTop = el.scrollHeight
@@ -576,7 +622,7 @@ watch(activeDetailTab, async (tab) => {
 })
 watch(showDetailSheet, (open) => {
   if (open) nextTick(attachIssueFillers)
-  else { stopDetailPolling(); detailTarget.value = null; selectedTaskId.value = 0; commits.value = [] }
+  else { stopDetailPolling(); detailTarget.value = null; selectedTaskId.value = 0; commits.value = []; historyItems.value = [] }
 })
 watch(() => props.show, (visible) => {
   if (visible) {
@@ -834,6 +880,7 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
         <Tabs v-model="activeDetailTab" class="mt-3 flex min-h-0 flex-1 flex-col">
           <TabsList class="shrink-0">
             <TabsTrigger value="issues">问题清单（{{ issueTotal }}）</TabsTrigger>
+            <TabsTrigger value="history">历史问题{{ historyTotal ? `（${historyTotal}）` : '' }}</TabsTrigger>
             <TabsTrigger value="commits">提交进度（{{ commits.length }}）</TabsTrigger>
             <TabsTrigger value="logs">运行日志</TabsTrigger>
             <TabsTrigger value="config">任务配置信息</TabsTrigger>
@@ -917,6 +964,102 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
               </Table>
             </div>
             <LocalPaginationBar class="shrink-0" :total="issuePg.total.value" :page="issuePg.page.value" :page-size="issuePg.pageSize.value" @update:page="issuePg.setPage" @update:page-size="issuePg.setPageSize" />
+          </TabsContent>
+
+          <TabsContent value="history" class="mt-2 flex min-h-0 flex-1 flex-col">
+            <div class="mb-1.5 shrink-0 text-xs text-muted-foreground">
+              该扫描任务共执行 {{ historyRuns }} 次，历次发现的问题按内容归并后共 {{ historyTotal }} 条（同一问题在不同运行里只算一条，显示首次/最近发现时间与出现次数）。
+            </div>
+            <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden rounded-lg border">
+              <Table class="min-w-[1080px] table-fixed">
+                <colgroup>
+                  <col style="width: 5%" />
+                  <col style="width: 52%" />
+                  <col style="width: 43%" />
+                </colgroup>
+                <TableHeader class="sticky top-0 z-10">
+                  <TableRow class="bg-muted hover:bg-muted">
+                    <TableHead class="text-center font-semibold">序号</TableHead>
+                    <TableHead class="text-center font-semibold">问题详情</TableHead>
+                    <TableHead class="text-center font-semibold">发现记录</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow v-for="(entry, index) in historyItems" :key="entry.fingerprint" class="align-top">
+                    <TableCell class="whitespace-normal py-3 text-left align-top text-xs tabular-nums">{{ (historyPg.page.value - 1) * historyPg.pageSize.value + index + 1 }}</TableCell>
+                    <TableCell class="whitespace-normal py-3 text-left align-top text-xs">
+                      <div class="space-y-1.5">
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">涉及仓库</span>
+                          <p class="min-w-0 break-words leading-relaxed">{{ entry.issue.target || '-' }}</p>
+                        </div>
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">问题等级</span>
+                          <p class="min-w-0 leading-relaxed">
+                            <Badge :variant="entry.issue.severity === 'high' ? 'destructive' : 'secondary'" class="font-normal">{{ SEVERITY_LABELS[entry.issue.severity] || entry.issue.severity }}</Badge>
+                          </p>
+                        </div>
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">问题详情</span>
+                          <p class="min-w-0 whitespace-pre-wrap break-words font-medium leading-relaxed">{{ detailLead(entry.issue) || '-' }}</p>
+                        </div>
+                        <div v-for="(seg, i) in detailSegs(entry.issue)" :key="'h-seg-' + i" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">{{ seg.label }}</span>
+                          <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed text-muted-foreground">{{ seg.text }}</p>
+                        </div>
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">复现路径</span>
+                          <div class="min-w-0">
+                            <ol v-if="reproLines(entry.issue).length" class="list-decimal space-y-0.5 pl-4 leading-relaxed">
+                              <li v-for="(step, i) in reproLines(entry.issue)" :key="i">{{ step }}</li>
+                            </ol>
+                            <p v-else class="whitespace-pre-wrap break-words leading-relaxed" :class="reproText(entry.issue) ? '' : 'text-muted-foreground'">{{ reproText(entry.issue) || '-' }}</p>
+                          </div>
+                        </div>
+                        <div v-for="(seg, i) in rootCauseSegs(entry.issue)" :key="'h-rc-' + i" class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">问题根因</span>
+                          <p class="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{{ seg.text }}</p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell class="whitespace-normal py-3 text-left align-top text-xs [overflow-wrap:anywhere]">
+                      <div class="space-y-1.5">
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">代码位置</span>
+                          <code class="min-w-0 break-all rounded bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] leading-5"><span class="text-muted-foreground">{{ splitPath(entry.issue.code_location).dir }}</span>{{ splitPath(entry.issue.code_location).base || '-' }}</code>
+                        </div>
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">首次发现</span>
+                          <p class="min-w-0 leading-relaxed">
+                            {{ formatTime(entry.first_seen.time) || '-' }}
+                            <span class="text-muted-foreground">· #{{ entry.first_seen.task_id }}（{{ TRIGGER_LABELS[entry.first_seen.trigger] || entry.first_seen.trigger }}）</span>
+                          </p>
+                        </div>
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">最近发现</span>
+                          <p class="min-w-0 leading-relaxed">
+                            {{ formatTime(entry.last_seen.time) || '-' }}
+                            <span class="text-muted-foreground">· #{{ entry.last_seen.task_id }}（{{ TRIGGER_LABELS[entry.last_seen.trigger] || entry.last_seen.trigger }}）</span>
+                          </p>
+                        </div>
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">出现次数</span>
+                          <p class="min-w-0 leading-relaxed">{{ entry.occurrences }} / {{ historyRuns }} 次运行</p>
+                        </div>
+                        <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
+                          <span class="field-chip text-center">操作</span>
+                          <div class="min-w-0">
+                            <Button variant="outline" size="xs" @click="openHistoryRun(entry.last_seen.task_id)">查看该次运行</Button>
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                  <TableEmpty v-if="!historyItems.length" :colspan="3" class="py-12 text-sm text-muted-foreground">{{ historyLoading ? '加载中…' : '暂无历史问题' }}</TableEmpty>
+                </TableBody>
+              </Table>
+            </div>
+            <LocalPaginationBar class="shrink-0" :total="historyPg.total.value" :page="historyPg.page.value" :page-size="historyPg.pageSize.value" @update:page="historyPg.setPage" @update:page-size="historyPg.setPageSize" />
           </TabsContent>
 
           <TabsContent value="commits" class="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border">

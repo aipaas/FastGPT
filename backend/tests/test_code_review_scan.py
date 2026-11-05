@@ -1880,6 +1880,56 @@ def test_parent_task_scope_includes_commit_children(client, db, root_headers):
         m.I18nScanIssue.task_id.in_([first.id, second.id])).count() == 0
 
 
+def test_issue_history_aggregates_runs_without_overwriting(client, db, root_headers):
+    """每次（每日）运行各建一条任务，历史问题不能被后一次覆盖：汇总页按问题去重，
+    同时第一次运行自己的问题清单必须原样可查。"""
+    cfg = make_config(db, name="ab 历史")
+    first = make_task(db, status="success", task_no="REVIEW-H1", config_id=cfg.id,
+                      trigger="cron", finished_at="2026-10-30T02:05:00")
+    first_child = make_task(db, status="success", pipeline=cr.UNIT_PIPELINE_CODE,
+                            task_no="REVIEW-H1-C001", parent_task_id=first.id,
+                            config_id=cfg.id, commit_index=1, commit_total=1)
+    second = make_task(db, status="success", task_no="REVIEW-H2", config_id=cfg.id,
+                       trigger="cron", finished_at="2026-10-31T02:05:00")
+    shared = dict(target="agent-builder", severity="high", issue_type="契约漂移",
+                  surface_kind="ui", confidence="已证",
+                  code_location="projects/ui/src/a.tsx:3", detail="上游删除导出",
+                  plain_summary="应用详情页打开报错")
+    seed_issues(db, first_child, [
+        dict(seq_no=1, **shared),
+        dict(seq_no=2, target="agent-builder", severity="low", issue_type="依赖方向违规",
+             code_location="projects/backend/x.py:9", detail="跨层直连"),
+    ])
+    seed_issues(db, second, [
+        dict(seq_no=1, **shared),
+        dict(seq_no=2, target="agent-builder", severity="medium", issue_type="契约漂移",
+             code_location="projects/ui/src/c.tsx:7", detail="新增字段未透传"),
+    ])
+
+    body = client.get(f"/api/review-scan/configs/{cfg.id}/issue-history",
+                      headers=root_headers).json()
+    assert body["runs"] == 2
+    assert body["total"] == 3, "同一问题跨运行只算一条，其余按内容各自成条"
+    by_location = {item["issue"]["code_location"]: item for item in body["items"]}
+    repeated = by_location["projects/ui/src/a.tsx:3"]
+    assert repeated["occurrences"] == 2
+    assert repeated["first_seen"]["task_id"] == first.id
+    assert repeated["last_seen"]["task_id"] == second.id
+    assert repeated["first_seen"]["time"] == "2026-10-30T02:05:00"
+    only_first = by_location["projects/backend/x.py:9"]
+    assert only_first["occurrences"] == 1
+    assert only_first["first_seen"]["task_id"] == first.id
+
+    # 历史不被覆盖：第一次运行自己的清单仍是自己的两条
+    original = client.get(f"/api/review-scan/tasks/{first.id}/issues",
+                          headers=root_headers).json()
+    assert original["total"] == 2
+    # 分页口径：第 2 页只返回剩下的 1 条
+    page2 = client.get(f"/api/review-scan/configs/{cfg.id}/issue-history",
+                       params={"offset": 2, "limit": 2}, headers=root_headers).json()
+    assert page2["total"] == 3 and len(page2["items"]) == 1
+
+
 def test_export_json_scope_and_columns(client, db, root_headers):
     task = make_task(db, status="success", task_no="REVIEW-E", repo="fastgpt-chart",
                      commit="h" * 40, base_commit="b" * 40, branch="develop",

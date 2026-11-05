@@ -151,6 +151,34 @@ export interface ReviewIssue extends I18nScanIssue {
   confidence: string
 }
 
+/** 历史问题页：同一扫描任务历次运行的问题按内容去重后的发现记录 */
+export interface ReviewIssueHistoryEntry {
+  fingerprint: string
+  /** 最近一次运行的记录，字段与问题清单同源 */
+  issue: ReviewIssue
+  /** 在几次不同的运行里出现过 */
+  occurrences: number
+  first_seen: ReviewIssueHistoryRun
+  last_seen: ReviewIssueHistoryRun
+}
+
+export interface ReviewIssueHistoryRun {
+  task_id: number
+  task_no: string
+  time: string
+  trigger: string
+  status: string
+}
+
+export interface ReviewIssueHistoryPage {
+  items: ReviewIssueHistoryEntry[]
+  total: number
+  offset: number
+  limit: number
+  /** 该扫描任务一共跑过几次 */
+  runs: number
+}
+
 export interface ReviewIssueFilter {
   issue_type?: string
   severity?: string
@@ -350,6 +378,14 @@ export async function listReviewIssues(taskId: number, offset = 0, limit = 20, f
     params: { offset, limit, ...filter },
   })
   return data as { items: ReviewIssue[]; total: number; offset: number; limit: number }
+}
+
+/** 历史问题：把该扫描任务历次运行的问题汇总去重，昨日的问题不会因今天又跑一次而消失 */
+export async function listReviewIssueHistory(configId: number, offset = 0, limit = 20) {
+  const { data } = await client.get(`/review-scan/configs/${configId}/issue-history`, {
+    params: { offset, limit },
+  })
+  return data as ReviewIssueHistoryPage
 }
 
 export async function getReviewFacets(taskId: number) {
