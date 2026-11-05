@@ -762,7 +762,9 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
 
     <!-- 创建 / 编辑扫描任务 -->
     <Dialog v-model:open="showCreateDialog">
-      <DialogContent class="sm:max-w-[680px]">
+      <DialogContent class="sm:max-w-[680px]" :show-close-button="!busy"
+        @escape-key-down="(e: any) => { if (busy) e.preventDefault() }"
+        @pointer-down-outside="(e: any) => { if (busy) e.preventDefault() }">
         <DialogHeader>
           <DialogTitle>{{ isEdit ? '编辑扫描任务' : '创建扫描任务' }}</DialogTitle>
           <DialogDescription>{{ isEdit ? '调整该任务的仓库、分支、执行周期与检视工具。' : '从代码仓库多选（一个仓库=一个任务，可改任务名与分支）；执行时后端会结合该仓代码图谱识别关联场景。尚无图谱快照的仓也可建任务，但执行会以「快照不可用」跳过。' }}</DialogDescription>
@@ -898,7 +900,7 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" @click="showCreateDialog = false">取消</Button>
+          <Button variant="outline" :disabled="busy" :title="busy ? '任务正在创建，提交后无法取消' : ''" @click="showCreateDialog = false">{{ busy ? '创建中…' : '取消' }}</Button>
           <Button variant="outline" :disabled="busy || !canSubmit || isEdit" @click="submitForm(false)">仅创建</Button>
           <Button v-if="!isEdit" :disabled="busy || !canSubmit" @click="submitForm(true)">{{ busy ? '正在创建...' : '创建并立即执行' }}</Button>
           <Button v-else :disabled="busy || !canSubmit" @click="submitForm(true)">{{ busy ? '正在保存...' : '保存' }}</Button>
