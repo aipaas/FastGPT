@@ -471,6 +471,11 @@ class I18nScanIssueResponse(BaseModel):
     affected_entries: str = ""
     code_snippet: str = ""
     confidence: str = "已证"
+    # 该问题在当前扫描任务历次运行里出现过几次（含本次）；首次发现于哪次运行。
+    # 只在单任务的问题清单接口里现算，历史汇总页仍用自己的 occurrences 字段。
+    history_occurrences: int = 1
+    history_first_run_id: int = 0
+    history_first_task_no: str = ""
     created_at: str
     model_config = ConfigDict(from_attributes=True)
 

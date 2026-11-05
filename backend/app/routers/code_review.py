@@ -580,14 +580,18 @@ def toggle_review_config(
 
 
 @router.post("/review-scan/configs/{config_id}/run-now", response_model=I18nScanTaskResponse)
-def run_review_config_now(config_id: int, db: Session = Depends(get_db),
+def run_review_config_now(config_id: int, force: bool = Query(False),
+                          db: Session = Depends(get_db),
                           user: dict = Depends(get_current_user)):
-    """行内"立即执行"：与 cron 走同一个建任务入口，窗口与跳过判据完全同源，不必等到凌晨才验证配置生效。"""
+    """行内"立即执行"：与 cron 走同一个建任务入口，窗口与跳过判据完全同源，不必等到凌晨才验证配置生效。
+
+    force=true 跳过「同一窗口已扫描成功」的判据（agent 模型/提示词升级后想重判一遍时用）。
+    """
     cr = _runner()
     cfg = _review_config(db, config_id)
     try:
         task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now",
-                                     creator=user.get("name", ""))
+                                     creator=user.get("name", ""), force=force)
     except cr.ReviewSkip as skip:
         # 跳过也要落痕：否则界面停在上一次的"执行中"，看起来像卡死
         cfg.last_run_time = datetime.now().isoformat(timespec="seconds")
@@ -813,6 +817,59 @@ def cancel_review_task(task_id: int, db: Session = Depends(get_db), user: dict =
     return {"success": True}
 
 
+@router.post("/review-scan/tasks/{task_id}/resume", response_model=I18nScanTaskResponse)
+def resume_review_task(task_id: int, db: Session = Depends(get_db),
+                       user: dict = Depends(get_current_user)):
+    """续跑失败的窗口任务：已成功的提交单元原样保留，只重跑未完成/失败的。
+
+    复用同一条父任务记录（task_no 不变），日志里追加一段续跑记录；窗口终点沿用
+    第一次运行时锁定的 head，不会因为快照推进而悄悄换窗口。
+    """
+    cr = _runner()
+    task = _review_task(db, task_id)
+    if int(task.parent_task_id or 0):
+        raise HTTPException(status_code=409, detail="提交单元不能单独续跑，请续跑其父任务")
+    if str(task.status) != "failed":
+        raise HTTPException(status_code=409, detail="只有失败的任务可以续跑")
+    conflict = cr.active_review_task(db, str(task.repo_name or ""), str(task.scan_branch or ""))
+    if conflict:
+        raise HTTPException(status_code=409,
+                            detail=f"「{task.repo_name} · {task.scan_branch}」已有 review 任务正在执行"
+                                   f"（{conflict.task_no}），请等待完成或先取消")
+    units = cr.unit_status_summary(db, int(task.id))
+    if units["total"] and units["success"] == units["total"]:
+        raise HTTPException(status_code=409,
+                            detail="该任务的提交单元已全部成功，失败来自窗口覆盖缺口，"
+                                   "续跑无法补齐，请重新执行")
+    # 条件更新挡住并发双击：只有一个请求能把 failed 改成 queued
+    changed = (
+        db.query(m.I18nScanTask)
+        .filter(m.I18nScanTask.id == int(task.id), m.I18nScanTask.status == "failed")
+        .update({
+            "status": "queued",
+            "stage": "等待续跑",
+            "progress": 0,
+            "error_message": "",
+            "started_at": "",
+            "finished_at": "",
+        }, synchronize_session=False)
+    )
+    if not changed:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="任务状态已变化，请刷新后重试")
+    if task.config_id:
+        cfg = db.get(m.ScanConfig, int(task.config_id))
+        if cfg:
+            cfg.last_task_id = task.id
+            cfg.last_run_time = datetime.now().isoformat(timespec="seconds")
+            cfg.last_run_status = "running"
+            cfg.last_error = ""
+    db.commit()
+    db.refresh(task)
+    cr.start_review_task(task.id, resume=True)
+    return task
+
+
 @router.get("/review-scan/tasks/{task_id}/log")
 def get_review_task_log(
     task_id: int,
@@ -830,6 +887,81 @@ def get_review_task_log(
 
 
 # ---------------------------------------------------------------- 问题详情
+
+def _issue_fingerprint(issue) -> str:
+    """同一问题在不同运行里的措辞可能微调，用白名单字段归一后作指纹。
+
+    代码位置去掉行号（同一个问题在后续提交里行号常变），正文去掉空白与常见
+    标点，避免 agent 换个措辞就把同一条问题拆成两条。
+    """
+    location = re.sub(r":\d+(?:-\d+)?$", "", str(getattr(issue, "code_location", "") or ""))
+    body = "|".join(
+        re.sub(r"[\s`'\"*_()（）【】\[\],，。；;：:]+", "", str(value or ""))[:4000]
+        for value in (getattr(issue, "target", ""), location,
+                      getattr(issue, "issue_type", ""), getattr(issue, "detail", ""),
+                      getattr(issue, "plain_summary", ""))
+    )
+    return body.casefold()
+
+
+def _config_run_of(db: Session, config_id: int) -> dict[int, int]:
+    """扫描任务下所有父/子任务 → 所属父任务那次运行；子任务的问题归到父运行。"""
+    parents = db.query(m.I18nScanTask.id).filter(
+        m.I18nScanTask.pipeline_code == _runner().PIPELINE_CODE,
+        m.I18nScanTask.config_id == int(config_id),
+    ).all()
+    parent_ids = [int(row.id) for row in parents]
+    if not parent_ids:
+        return {}
+    run_of = {task_id: task_id for task_id in parent_ids}
+    children = db.query(m.I18nScanTask.id, m.I18nScanTask.parent_task_id).filter(
+        m.I18nScanTask.parent_task_id.in_(parent_ids)).all()
+    run_of.update({int(row.id): int(row.parent_task_id) for row in children})
+    return run_of
+
+
+def _history_occurrences(db: Session, task: m.I18nScanTask, issues: list) -> dict[int, dict]:
+    """本次清单里每条问题在该扫描任务历次运行中出现过几次、首次是哪次运行。
+
+    统计口径与「历史问题」页一致（同样的内容指纹、子任务归父运行），所以详情里
+    标的「第 N 次」和汇总页能对上；任务还没绑定配置时返回空，前端按「首次」显示。
+    """
+    config_id = int(task.config_id or 0)
+    if not config_id and task.parent_task_id:
+        parent = db.get(m.I18nScanTask, int(task.parent_task_id))
+        config_id = int(parent.config_id or 0) if parent else 0
+    if not config_id:
+        return {}
+    run_of = _config_run_of(db, config_id)
+    if not run_of:
+        return {}
+    runs_by_fp: dict[str, set[int]] = {}
+    for issue in db.query(m.I18nScanIssue).filter(
+            m.I18nScanIssue.task_id.in_(list(run_of))).all():
+        run_id = run_of.get(int(issue.task_id))
+        if run_id is None:
+            continue
+        runs_by_fp.setdefault(_issue_fingerprint(issue), set()).add(run_id)
+    first_ids = {min(runs) for runs in runs_by_fp.values()}
+    task_no_of = {
+        int(row.id): str(row.task_no)
+        for row in db.query(m.I18nScanTask.id, m.I18nScanTask.task_no)
+        .filter(m.I18nScanTask.id.in_(list(first_ids))).all()
+    } if first_ids else {}
+    stats: dict[int, dict] = {}
+    for issue in issues:
+        runs = runs_by_fp.get(_issue_fingerprint(issue))
+        if not runs:
+            run_id = run_of.get(int(issue.task_id))
+            runs = {run_id} if run_id else set()
+        first_id = min(runs) if runs else 0
+        stats[int(issue.id)] = {
+            "history_occurrences": len(runs) or 1,
+            "history_first_run_id": first_id,
+            "history_first_task_no": task_no_of.get(first_id, ""),
+        }
+    return stats
+
 
 def _issue_query(db: Session, task_id: int, *, issue_type: str | None, severity: str | None,
                  target: str | None, surface_kind: str | None, confidence: str | None,
@@ -876,13 +1008,20 @@ def list_review_issues(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    _review_task(db, task_id)
+    task = _review_task(db, task_id)
     query = _issue_query(db, task_id, issue_type=issue_type, severity=severity, target=target,
                          surface_kind=surface_kind, confidence=confidence, file_path=file_path,
                          page_path=page_path, keyword=keyword)
+    rows = query.order_by(m.I18nScanIssue.seq_no.asc(), m.I18nScanIssue.id.asc()) \
+        .offset(offset).limit(limit).all()
+    stats = _history_occurrences(db, task, rows)
+    for issue in rows:
+        extra = stats.get(int(issue.id)) or {}
+        issue.history_occurrences = int(extra.get("history_occurrences") or 1)
+        issue.history_first_run_id = int(extra.get("history_first_run_id") or 0)
+        issue.history_first_task_no = str(extra.get("history_first_task_no") or "")
     return {
-        "items": query.order_by(m.I18nScanIssue.seq_no.asc(), m.I18nScanIssue.id.asc())
-        .offset(offset).limit(limit).all(),
+        "items": rows,
         "total": query.count(),
         "offset": offset,
         "limit": limit,
@@ -919,27 +1058,12 @@ def review_issue_history(
     run_of.update({int(item.id): int(item.parent_task_id) for item in children})
     ids = list(run_of)
 
-    def fingerprint(issue) -> str:
-        """同一问题在不同运行里的措辞可能微调，用白名单字段归一后作指纹。
-
-        代码位置去掉行号（同一个问题在后续提交里行号常变），正文去掉空白与常见
-        标点，避免 agent 换个措辞就把同一条问题拆成两条。
-        """
-        location = re.sub(r":\d+(?:-\d+)?$", "", str(getattr(issue, "code_location", "") or ""))
-        body = "|".join(
-            re.sub(r"[\s`'\"*_()（）【】\[\],，。；;：:]+", "", str(value or ""))[:4000]
-            for value in (getattr(issue, "target", ""), location,
-                          getattr(issue, "issue_type", ""), getattr(issue, "detail", ""),
-                          getattr(issue, "plain_summary", ""))
-        )
-        return body.casefold()
-
     groups: dict[str, dict] = {}
     for issue in db.query(m.I18nScanIssue).filter(m.I18nScanIssue.task_id.in_(ids)).all():
         run_id = run_of.get(int(issue.task_id))
         if run_id is None:
             continue
-        key = fingerprint(issue)
+        key = _issue_fingerprint(issue)
         group = groups.get(key)
         if not group:
             groups[key] = {"issue": issue, "runs": {run_id: int(issue.id)}, "last_run": run_id}

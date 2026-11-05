@@ -190,6 +190,7 @@ class OpenReviewTaskCreate(BaseModel):
     diff_local: int | None = Field(default=None, ge=0, le=1)
     diff_upstream: int | None = Field(default=None, ge=0, le=1)
     run: bool = Field(default=True, description="false=只建任务不启动")
+    force: bool = Field(default=False, description="true=同一窗口已扫描成功也强制重跑")
 
 
 def _resolve_config(db: Session, payload: OpenReviewTaskCreate) -> m.ScanConfig:
@@ -252,6 +253,7 @@ def trigger_review_task(
             db, config_id=cfg.id, trigger=f"open:{key.name or key.prefix}",
             branch=payload.branch, diff_local=payload.diff_local,
             diff_upstream=payload.diff_upstream, creator=f"api-key:{key.name or key.prefix}",
+            force=payload.force,
         )
     except cr.ReviewSkip as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc

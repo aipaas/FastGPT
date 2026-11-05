@@ -162,6 +162,11 @@ export interface ReviewIssue extends I18nScanIssue {
   affected_entries: string
   code_snippet: string
   confidence: string
+  /** 该问题在当前扫描任务历次运行里出现过几次（含本次） */
+  history_occurrences: number
+  /** 首次发现它的那次运行（父任务） */
+  history_first_run_id: number
+  history_first_task_no: string
 }
 
 /** 历史问题页：同一扫描任务历次运行的问题按内容去重后的发现记录 */
@@ -332,9 +337,12 @@ export async function toggleReviewConfig(configId: number, enabled: boolean) {
   return data as ReviewTaskConfig
 }
 
-/** 行内「立即执行」：与 cron 走同一建任务入口，窗口与跳过判据完全同源 */
-export async function runReviewConfigNow(configId: number) {
-  const { data } = await client.post(`/review-scan/configs/${configId}/run-now`)
+/** 行内「立即执行」：与 cron 走同一建任务入口，窗口与跳过判据完全同源。
+ *  force=true 跳过「同一窗口已扫描成功」的判据（agent 模型/提示词升级后重判）。 */
+export async function runReviewConfigNow(configId: number, force = false) {
+  const { data } = await client.post(`/review-scan/configs/${configId}/run-now`, null, {
+    params: { force },
+  })
   return data as ReviewTask
 }
 
@@ -417,6 +425,12 @@ export async function exportReviewJson(taskId: number, filter: ReviewIssueFilter
 export async function cancelReviewTask(taskId: number) {
   const { data } = await client.post(`/review-scan/tasks/${taskId}/cancel`)
   return data as { success: boolean }
+}
+
+/** 续跑失败任务：已成功的提交单元跳过，只重跑未完成/失败的 */
+export async function resumeReviewTask(taskId: number) {
+  const { data } = await client.post(`/review-scan/tasks/${taskId}/resume`)
+  return data as ReviewTask
 }
 
 export async function deleteReviewTask(taskId: number) {

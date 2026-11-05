@@ -5,7 +5,7 @@ import {
   cancelReviewTask, createReviewConfigs, deleteReviewConfig, deleteReviewTask,
   exportReviewJson, getReviewAgent, getReviewTask, getReviewTaskLog,
   listReviewConfigs, listReviewIssues, listReviewRepos, listReviewTasks, runReviewConfigNow,
-  listReviewIssueHistory, toggleReviewConfig, updateReviewConfig, listReviewCommits,
+  listReviewIssueHistory, toggleReviewConfig, updateReviewConfig, listReviewCommits, resumeReviewTask,
   type ReviewAgentSettings, type ReviewCommit, type ReviewIssue,
   type ReviewIssueHistoryEntry,
   type ReviewLogLine, type ReviewRepoOption, type ReviewTask,
@@ -367,17 +367,22 @@ function lastAutoRunText(row: ReviewTaskConfig) {
   return `${statusLabel(row.last_run_status)} · ${formatTime(row.last_run_time)}`
 }
 
-async function manualRun(row: ReviewTaskConfig) {
+async function manualRun(row: ReviewTaskConfig, force = false) {
   if (isActive(row)) return
   error.value = ''
   try {
-    await runReviewConfigNow(row.id)
-    notifySuccess(`已下发「${row.name}」一次 agent 检视`)
+    await runReviewConfigNow(row.id, force)
+    notifySuccess(force ? `已强制重扫「${row.name}」` : `已下发「${row.name}」一次 agent 检视`)
     await loadConfigs(); startPolling()
   } catch (e: any) {
-    // 跳过原因（快照未就绪 / 已有任务在跑 / 无合入内容）直接落错误条：409 不是异常，是判据
-    error.value = errorMessage(e, '立即执行失败')
+    // 跳过原因（快照未就绪 / 已有任务在跑 / 无合入内容 / 窗口已扫过）直接落错误条：409 不是异常，是判据
+    const message = errorMessage(e, '立即执行失败')
+    error.value = message
     await loadConfigs()
+    // 同一窗口已扫过：给一次显式强制重扫的机会，避免用户只能去改配置绕开
+    if (!force && message.includes('已由任务')) {
+      confirmAction(`${message}。\n\n仍要按当前 agent 重新检视这个窗口吗？`, () => manualRun(row, true), '强制重扫')
+    }
   }
 }
 
@@ -470,6 +475,13 @@ const coveragePercent = computed(() => {
   if (!total) return 0
   return Math.round((Number(taskDetail.value?.coverage_files || 0) / total) * 100)
 })
+/** 失败父任务且仍有未成功提交单元时才值得续跑；全成功还失败=覆盖度缺口，续跑也补不上 */
+const canResume = computed(() => {
+  const task = taskDetail.value
+  if (!task || task.status !== 'failed' || task.parent_task_id) return false
+  return !commits.value.length || commits.value.some((item) => item.status !== 'success')
+})
+const resumeDoneCount = computed(() => commits.value.filter((item) => item.status === 'success').length)
 
 async function openDetail(row: ReviewTaskConfig) {
   detailTarget.value = row
@@ -600,6 +612,20 @@ async function cancelDetailTask() {
     await loadConfigs()
     startPolling()
   } catch (e: any) { error.value = errorMessage(e, '取消任务失败') }
+}
+
+async function resumeDetailTask() {
+  const task = taskDetail.value
+  if (!task) return
+  try {
+    await resumeReviewTask(task.id)
+    notifySuccess(resumeDoneCount.value
+      ? `已开始续跑：跳过 ${resumeDoneCount.value} 个已成功的提交单元`
+      : '已开始续跑，从断点重新执行')
+    await refreshDetail()
+    await loadConfigs()
+    startPolling()
+  } catch (e: any) { error.value = errorMessage(e, '续跑失败') }
 }
 
 function deleteDetailTask() {
@@ -961,9 +987,9 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
             <div ref="issuesViewport" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden rounded-lg border">
               <Table class="min-w-[1080px] table-fixed">
                 <colgroup>
-                  <col style="width: 5%" />
-                  <col style="width: 52%" />
-                  <col style="width: 43%" />
+                  <col style="width: 8%" />
+                  <col style="width: 50%" />
+                  <col style="width: 42%" />
                 </colgroup>
                 <TableHeader class="sticky top-0 z-10">
                   <TableRow class="bg-muted hover:bg-muted">
@@ -974,7 +1000,17 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                 </TableHeader>
                 <TableBody>
                   <TableRow v-for="issue in issues" :key="issue.id" class="align-top">
-                    <TableCell class="whitespace-normal py-3 text-left align-top text-xs tabular-nums">{{ issue.seq_no || issue.id }}</TableCell>
+                    <TableCell class="whitespace-normal py-3 text-left align-top text-xs">
+                      <div class="flex flex-col items-start gap-1">
+                        <span class="tabular-nums">{{ issue.seq_no || issue.id }}</span>
+                        <Badge v-if="issue.history_occurrences > 1" variant="outline"
+                               class="whitespace-nowrap px-1.5 py-0 text-[10px] font-normal"
+                               :title="`首次发现于 ${issue.history_first_task_no || '#' + issue.history_first_run_id}`">
+                          第 {{ issue.history_occurrences }} 次
+                        </Badge>
+                        <span v-else class="whitespace-nowrap text-[10px] text-muted-foreground">首次</span>
+                      </div>
+                    </TableCell>
                     <TableCell class="whitespace-normal py-3 text-left align-top text-xs">
                       <div class="space-y-1.5">
                         <div class="grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-2">
@@ -1242,7 +1278,12 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
         <SheetFooter>
           <Button variant="outline" @click="showDetailSheet = false">关闭</Button>
           <Button v-if="detailActive" variant="destructive" @click="cancelDetailTask">取消本次执行</Button>
-          <Button v-else-if="taskDetail" variant="destructive" @click="deleteDetailTask">删除本次记录</Button>
+          <template v-else-if="taskDetail">
+            <Button v-if="canResume" variant="default" @click="resumeDetailTask">
+              {{ resumeDoneCount ? `续跑未完成单元（跳过 ${resumeDoneCount} 个已成功）` : '续跑未完成单元' }}
+            </Button>
+            <Button variant="destructive" @click="deleteDetailTask">删除本次记录</Button>
+          </template>
         </SheetFooter>
       </SheetContent>
     </Sheet>

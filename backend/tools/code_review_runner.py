@@ -205,6 +205,26 @@ def last_scanned_head(db, repo_name: str, branch: str) -> str:
     return str(row.commit_hash or "") if row else ""
 
 
+def last_scanned_window(db, *, config_id: int, repo_name: str, branch: str):
+    """同一扫描任务上一次成功的运行，用来判断「这个 base..head 是不是刚扫过」。
+
+    显式窗口（recent_n / range）不会推进 last_scanned_head，但同一个窗口重复跑
+    只会得到同一批问题；这里按配置找上次成功运行，窗口完全一致就跳过。
+    """
+    return (
+        db.query(m.I18nScanTask)
+        .filter(
+            m.I18nScanTask.pipeline_code == PIPELINE_CODE,
+            m.I18nScanTask.config_id == int(config_id),
+            m.I18nScanTask.repo_name == str(repo_name or ""),
+            m.I18nScanTask.scan_branch == str(branch or ""),
+            m.I18nScanTask.status == "success",
+        )
+        .order_by(m.I18nScanTask.id.desc())
+        .first()
+    )
+
+
 def active_review_task(db, repo_name: str, branch: str):
     """互斥按"仓 + 分支"隔离：不同仓可以并排跑（受 agent 并发上限约束），
     同一仓同一分支叠跑会让两次扫描的基准互相污染，所以挡住。"""
@@ -223,7 +243,8 @@ def active_review_task(db, repo_name: str, branch: str):
 
 def plan_window(db, *, repo_name: str, branch: str, diff_local: int, diff_upstream: int,
                 window_mode: str = "since_last", window_recent: int = 0,
-                window_from: str = "", window_to: str = "") -> dict:
+                window_from: str = "", window_to: str = "",
+                config_id: int | None = None, force: bool = False) -> dict:
     """算出本次要分析的合入窗口；无内容可扫时抛 ReviewSkip（跳过 ≠ 失败）。
 
     window_mode 决定 base..head：
@@ -231,6 +252,9 @@ def plan_window(db, *, repo_name: str, branch: str, diff_local: int, diff_upstre
     - recent_n  ：HEAD~X .. HEAD；
     - range     ：用户给的起止 commit（支持短 sha 前缀，终点空=HEAD）。
       range 的终点锁定在任务上（window_head），排队期间快照推进也不改窗口。
+
+    config_id 给了就多一道判据：该配置上一次成功运行的 base/head 与本次完全相同
+    时跳过（force=True 可强制重扫），避免没新提交仍按同一窗口反复调 agent。
     """
     info = resolve_baseline(db, repo_name)
     if not info["exists"] or not info["head"]:
@@ -275,6 +299,14 @@ def plan_window(db, *, repo_name: str, branch: str, diff_local: int, diff_upstre
             f"自上次扫描（{(base or head)[:8]}）以来无合入内容："
             f"本仓新提交{'有' if local_new else '无'}、上游 submodule pin 变更{'有' if upstream_new else '无'}"
         )
+    if not force and config_id:
+        last = last_scanned_window(db, config_id=config_id, repo_name=repo_name, branch=branch)
+        if (last and str(last.base_commit or "") == str(base or "")
+                and str(last.commit_hash or "") == str(head or "")):
+            raise ReviewSkip(
+                f"窗口（{(base or head)[:8]}..{head[:8]}）已由任务 {last.task_no} 扫描成功、"
+                "没有新提交；如需按当前 agent 重新检视请强制重扫"
+            )
     return {"repo_name": info["repo_name"], "snap": snap, "fastgpt": info["fastgpt"],
             "head": head, "base": base, "upstream_base": ubase, "upstream_head": uhead,
             "local_new": local_new, "upstream_new": upstream_new, "branch": branch,
@@ -285,7 +317,8 @@ def plan_window(db, *, repo_name: str, branch: str, diff_local: int, diff_upstre
 
 def create_review_task(db, *, config_id: int, trigger: str = "manual",
                        branch: str | None = None, diff_local: int | None = None,
-                       diff_upstream: int | None = None, creator: str = "") -> m.I18nScanTask:
+                       diff_upstream: int | None = None, creator: str = "",
+                       force: bool = False) -> m.I18nScanTask:
     """建一条 review 任务（手动与定时同源）；只落库不启动，由调用方决定何时并如何起线程。"""
     cfg = db.get(m.ScanConfig, config_id)
     if not cfg or str(cfg.pipeline_code) != PIPELINE_CODE:
@@ -307,7 +340,8 @@ def create_review_task(db, *, config_id: int, trigger: str = "manual",
                        window_mode=eff_mode,
                        window_recent=to_int(cfg.window_recent, 20),
                        window_from=str(cfg.window_from_commit or ""),
-                       window_to=str(cfg.window_to_commit or ""))
+                       window_to=str(cfg.window_to_commit or ""),
+                       config_id=int(cfg.id), force=force)
     task = m.I18nScanTask(
         task_no=f"REVIEW-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}-{next(_task_no_seq)}",
         pipeline_code=PIPELINE_CODE,
@@ -564,9 +598,12 @@ def _run_unit(db, parent: m.I18nScanTask, child: m.I18nScanTask, *, snap: Path,
     stats = review_units.coverage_stats(files, coverage)
     child.coverage_files = int(stats["covered"])
     child.coverage_total = int(stats["total"])
+    # 结果覆盖度之外，把本单元「该审哪些文件」的原计划一并留下：续跑要按它重跑，
+    # 只存文件→结论会把未覆盖文件（在 missing 里）和 agent 清单一起丢掉
     child.coverage_json = json.dumps(
         {"files": coverage, "covered": stats["covered"], "total": stats["total"],
-         "missing": stats["missing"]}, ensure_ascii=False)
+         "missing": stats["missing"], "agent_files": agent_files,
+         "auto_skipped": payload.get("auto_skipped") or {}}, ensure_ascii=False)
 
     rows = [_to_issue(int(child.id), seq_start + offset, item)
             for offset, item in enumerate(findings)]
@@ -695,7 +732,97 @@ def _finalize_parent(db, parent: m.I18nScanTask, children, changed: list[str]) -
     db.commit()
 
 
-def run_review_task(task_id: int) -> None:
+def _parent_children(db, parent_id: int) -> list[m.I18nScanTask]:
+    """窗口父任务下的提交单元，按提交顺序排列。"""
+    return (
+        db.query(m.I18nScanTask)
+        .filter(m.I18nScanTask.parent_task_id == int(parent_id))
+        .order_by(m.I18nScanTask.commit_index.asc(), m.I18nScanTask.id.asc())
+        .all()
+    )
+
+
+def unit_status_summary(db, parent_id: int) -> dict:
+    """父任务下提交单元的完成情况：续跑前判断“还有没有单元可重跑”。"""
+    children = _parent_children(db, parent_id)
+    success = sum(1 for item in children if str(item.status) == "success")
+    return {"total": len(children), "success": success}
+
+
+def _next_issue_seq(db, parent_id: int) -> int:
+    """续跑时问题序号接着已有问题往后排，不覆盖成功单元已用过的序号。"""
+    ids = [int(parent_id)] + [int(item.id) for item in _parent_children(db, parent_id)]
+    row = (
+        db.query(m.I18nScanIssue.seq_no)
+        .filter(m.I18nScanIssue.task_id.in_(ids))
+        .order_by(m.I18nScanIssue.seq_no.desc())
+        .first()
+    )
+    return int(row[0] or 0) + 1 if row else 1
+
+
+def _restore_unit_plan(child) -> None:
+    """把单元上次的「运行结果」还原成下一次要跑的「输入计划」。
+
+    `_run_unit` 收尾会把 coverage_json 改写成结果（files→结论 + missing）。续跑不能
+    拿结果当计划：未覆盖文件只留在 missing 里，直接重跑会以为无事可做、把单元判成
+    0 文件成功。这里按结果+missing 还原完整文件清单与 agent 清单（旧行也兼容）。
+    """
+    payload = _unit_coverage(child)
+    files: list[str] = []
+    for path in list((payload.get("files") or {}).keys()) + list(payload.get("missing") or []):
+        if path and path not in files:
+            files.append(path)
+    auto = dict(payload.get("auto_skipped") or {})
+    for path, info in (payload.get("files") or {}).items():
+        if isinstance(info, dict) and info.get("status") == "skipped" and info.get("source") == "auto":
+            auto.setdefault(path, {"reason": str(info.get("reason") or ""), "source": "auto"})
+    agent_files = [item for item in (payload.get("agent_files") or []) if item] \
+        or [path for path in files if path not in auto]
+    child.coverage_json = json.dumps({
+        "files": {path: {"status": "pending"} for path in files},
+        "agent_files": agent_files,
+        "auto_skipped": auto,
+    }, ensure_ascii=False)
+    child.coverage_total = len(files)
+
+
+def reset_units_for_resume(db, parent_id: int) -> int:
+    """续跑前把未成功的单元清回 queued，并删掉上次可能已落的问题。
+
+    成功单元原样保留（问题、覆盖度都不动）；返回全部单元数。调用幂等：
+    接口重启续跑和 runner 自身都会调一遍，重复执行只会把 queued 再清一次。
+    """
+    children = _parent_children(db, parent_id)
+    pending = [item for item in children if str(item.status) != "success"]
+    if pending:
+        db.query(m.I18nScanIssue).filter(
+            m.I18nScanIssue.task_id.in_([int(item.id) for item in pending])
+        ).delete(synchronize_session=False)
+        for child in pending:
+            child.status = "queued"
+            child.stage = "等待续跑"
+            child.progress = 0
+            child.error_message = ""
+            child.started_at = ""
+            child.finished_at = ""
+            child.issue_count = 0
+            child.ai_issue_count = 0
+            child.scanned_files = 0
+            child.coverage_files = 0
+            # 结果态 coverage_json 还原成重跑用的输入清单（文件 / agent 清单 / 自动跳过）
+            _restore_unit_plan(child)
+    parent = db.get(m.I18nScanTask, int(parent_id))
+    if parent is not None:
+        # 父任务的问题数是各单元之和：先把已成功部分恢复回去，续跑期间界面不被旧总数误导
+        parent.issue_count = sum(int(item.issue_count or 0) for item in children
+                                 if str(item.status) == "success")
+        parent.ai_issue_count = parent.issue_count
+    db.commit()
+    return len(children)
+
+
+def run_review_task(task_id: int, resume: bool = False) -> None:
     db = SessionLocal()
     plog = None
     try:
@@ -705,6 +832,8 @@ def run_review_task(task_id: int) -> None:
         # 已被取消/终结的行不再重跑：否则调度器里的窗口会把用户看到的"已取消"又洗成成功
         if str(task.status) not in rt.ACTIVE_STATUSES:
             return
+        if resume:
+            reset_units_for_resume(db, int(task.id))
         task.status = "preparing"
         task.stage = "读取图谱快照基准"
         task.progress = 5
@@ -718,6 +847,9 @@ def run_review_task(task_id: int) -> None:
         if base_info["snapshot_status"] != "ready":
             raise RuntimeError(f"图谱快照未就绪（snapshot_status={base_info['snapshot_status'] or '从未发布'}），扫描不在未更新的图谱上进行")
         head = str(task.window_head or "").strip() or base_info["head"]
+        if resume:
+            # 续跑必须沿用第一次运行时锁定的窗口终点：快照推进不能悄悄换窗口
+            head = str(task.commit_hash or "").strip() or head
         if head != base_info["head"]:
             # range 窗口的终点在排队时已锁定：快照若已推进到不含该提交的状态，
             # 宁可直接失败也不把用户指定的区间换成新 HEAD 悄悄扫错。
@@ -757,23 +889,43 @@ def run_review_task(task_id: int) -> None:
         else:
             logger.info("[review] 业务上下文不可用：%s", graph_ctx.get("reason") or "未知原因")
 
-        units, gitlink_skip = _plan_units(snap, task.base_commit or "", head, changed,
-                                          diff_upstream=bool(to_int(task.diff_upstream, 1)))
-        task.commit_total = len(units)
         task.coverage_total = len(changed)
         db.commit()
-        logger.info("[review] 窗口拆分：%s 个提交单元 / %s 个文件（gitlink 展开 %s 条）",
-                    len(units), len(changed), len(gitlink_skip))
-
-        children = [_new_unit(db, task, index, len(units), unit, gitlink_skip)
-                    for index, unit in enumerate(units, 1)]
-        db.commit()
+        children = _parent_children(db, int(task.id)) if resume else []
+        if children and int(task.commit_total or 0) != len(children):
+            # 上次在建单元阶段就断了：子任务可能只落了一半，整组重排，避免窗口缺单元
+            ids = [int(item.id) for item in children]
+            db.query(m.I18nScanIssue).filter(
+                m.I18nScanIssue.task_id.in_(ids)).delete(synchronize_session=False)
+            db.query(m.I18nScanTask).filter(
+                m.I18nScanTask.id.in_(ids)).delete(synchronize_session=False)
+            db.commit()
+            children = []
         # 父任务日志只记窗口级进度；每个单元的 agent 过程日志在子任务自己的日志里
         plog = rt.JsonlLog(ar.task_log_path(str(task.task_no)))
-        plog.log("INFO", f"窗口 {str(task.base_commit or '')[:8]}..{head[:8]}："
-                         f"{len(changed)} 个文件，拆成 {len(units)} 个提交单元")
+        if children:
+            # 续跑：成功的提交单元原样保留，只把未完成的重新排队
+            task.commit_total = len(children)
+            db.commit()
+            done = sum(1 for item in children if str(item.status) == "success")
+            logger.info("[review] 续跑窗口：复用 %s 个成功单元，重跑 %s 个",
+                        done, len(children) - done)
+            plog.log("INFO", f"续跑窗口 {str(task.base_commit or '')[:8]}..{head[:8]}："
+                             f"复用 {done} 个已成功单元，重跑 {len(children) - done} 个")
+        else:
+            units, gitlink_skip = _plan_units(snap, task.base_commit or "", head, changed,
+                                              diff_upstream=bool(to_int(task.diff_upstream, 1)))
+            task.commit_total = len(units)
+            db.commit()
+            logger.info("[review] 窗口拆分：%s 个提交单元 / %s 个文件（gitlink 展开 %s 条）",
+                        len(units), len(changed), len(gitlink_skip))
+            children = [_new_unit(db, task, index, len(units), unit, gitlink_skip)
+                        for index, unit in enumerate(units, 1)]
+            db.commit()
+            plog.log("INFO", f"窗口 {str(task.base_commit or '')[:8]}..{head[:8]}："
+                             f"{len(changed)} 个文件，拆成 {len(units)} 个提交单元")
 
-        seq = 1
+        seq = _next_issue_seq(db, int(task.id)) if resume else 1
         transient_streak = 0
         for index, child in enumerate(children):
             if rt.cancelled(task_id):
@@ -784,6 +936,11 @@ def run_review_task(task_id: int) -> None:
             task.stage = (f"提交 {index + 1}/{len(children)} · "
                           f"{str(child.commit_hash or '')[:8]} {str(child.commit_subject or '')[:40]}")
             db.commit()
+            if resume and str(child.status) == "success":
+                # 续跑只补未完成：成功单元的覆盖度与问题都保留，不再调 agent
+                plog.log("INFO", f"[提交 {index + 1}/{len(children)}] 已成功，续跑跳过 "
+                                 f"{str(child.commit_hash or '')[:8]} {child.commit_subject or ''}")
+                continue
             plog.log("INFO", f"[提交 {index + 1}/{len(children)}] 开始 "
                              f"{str(child.commit_hash or '')[:8]} {child.commit_subject or ''}")
             try:
@@ -870,15 +1027,15 @@ def _finish_cancelled(db, task) -> None:
     db.commit()
 
 
-def start_review_task(task_id: int) -> None:
+def start_review_task(task_id: int, resume: bool = False) -> None:
     rt.register(task_id)
-    thread = threading.Thread(target=_boot, args=(task_id,), daemon=True)
+    thread = threading.Thread(target=_boot, args=(task_id, resume), daemon=True)
     thread.start()
 
 
-def _boot(task_id: int) -> None:
+def _boot(task_id: int, resume: bool = False) -> None:
     rt.bind(task_id)
-    run_review_task(task_id)
+    run_review_task(task_id, resume=resume)
 
 
 __all__ = [

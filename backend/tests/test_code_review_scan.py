@@ -470,6 +470,45 @@ def test_plan_window_recent_n_uses_head_minus_x(monkeypatch, db, tmp_path):
     assert plan["local_new"] is True
 
 
+def test_plan_window_skips_window_already_scanned(monkeypatch, db, tmp_path):
+    """近 N 条窗口没变：同一配置上次成功扫过 base..head，就不再重复调 agent。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    cfg = make_config(db, name="不重复扫")
+    make_task(db, status="success", config_id=cfg.id, window_mode="recent_n",
+              base_commit="base-agent-builder-7", commit_hash="head-agent-builder")
+    with pytest.raises(cr.ReviewSkip, match="已由任务"):
+        cr.plan_window(db, repo_name="agent-builder", branch="main",
+                       diff_local=1, diff_upstream=1,
+                       window_mode="recent_n", window_recent=7, config_id=cfg.id)
+
+
+def test_plan_window_force_rescans_same_window(monkeypatch, db, tmp_path):
+    """force=true 是显式重判入口：同一窗口也照常返回，不被跳过判据挡住。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    cfg = make_config(db, name="强制重扫")
+    make_task(db, status="success", config_id=cfg.id, window_mode="recent_n",
+              base_commit="base-agent-builder-7", commit_hash="head-agent-builder")
+    plan = cr.plan_window(db, repo_name="agent-builder", branch="main",
+                          diff_local=1, diff_upstream=1,
+                          window_mode="recent_n", window_recent=7,
+                          config_id=cfg.id, force=True)
+    assert plan["base"] == "base-agent-builder-7"
+    assert plan["head"] == "head-agent-builder"
+
+
+def test_plan_window_same_window_guard_is_per_config(monkeypatch, db, tmp_path):
+    """另一个配置扫过同一窗口不影响本配置：各自的任务要能独立补扫。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    other = make_config(db, name="别的任务")
+    make_task(db, status="success", config_id=other.id, window_mode="recent_n",
+              base_commit="base-agent-builder-7", commit_hash="head-agent-builder")
+    cfg = make_config(db, name="本任务")
+    plan = cr.plan_window(db, repo_name="agent-builder", branch="main",
+                          diff_local=1, diff_upstream=1,
+                          window_mode="recent_n", window_recent=7, config_id=cfg.id)
+    assert plan["base"] == "base-agent-builder-7"
+
+
 def test_plan_window_range_resolves_short_sha_prefix(monkeypatch, db, tmp_path):
     """range 起止支持短 sha 前缀：交给 git rev-parse 解析成完整 sha 后再算窗口。"""
     ready_env(monkeypatch, db, tmp_path, "agent-builder")
@@ -1735,6 +1774,27 @@ def test_run_now_skip_returns_409_and_marks_config(monkeypatch, db, client, root
     assert client.get("/api/review-scan/tasks", headers=root_headers).json() == []
 
 
+def test_run_now_same_window_skips_then_force_reruns(monkeypatch, db, client, root_headers, tmp_path):
+    """没新提交时立即执行给 409（说明哪次任务扫过）；force=true 才真建任务重扫。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    clear_configs(db)
+    started = []
+    monkeypatch.setattr(cr, "start_review_task", lambda task_id: started.append(task_id))
+    cfg = make_config(db, name="窗口幂等", window_mode="recent_n", window_recent=7)
+    make_task(db, status="success", config_id=cfg.id, window_mode="recent_n",
+              base_commit="base-agent-builder-7", commit_hash="head-agent-builder",
+              task_no="REVIEW-DONE")
+
+    resp = client.post(f"/api/review-scan/configs/{cfg.id}/run-now", headers=root_headers)
+    assert resp.status_code == 409 and "已由任务" in resp.json()["detail"]
+    assert started == []
+
+    forced = client.post(f"/api/review-scan/configs/{cfg.id}/run-now",
+                         params={"force": True}, headers=root_headers)
+    assert forced.status_code == 200, forced.text
+    assert started == [forced.json()["id"]]
+
+
 def test_repos_lists_kb_first_then_catalog(client, db, root_headers, monkeypatch, tmp_path):
     serve, _ = use_tmp_paths(monkeypatch, tmp_path)
     make_snapshot(serve, "fastgpt-chart")
@@ -1897,6 +1957,56 @@ def test_cancel_of_untracked_row_writes_terminal_state(client, db, root_headers)
     assert resp.status_code == 409
 
 
+def test_resume_endpoint_only_accepts_failed_parent(monkeypatch, db, client, root_headers):
+    """续跑入口只放行「失败且不是提交单元」的父任务；同仓正在跑时先让用户等或取消。"""
+    clear_configs(db)
+    cfg = make_config(db, name="续跑接口")
+    started = []
+    monkeypatch.setattr(cr, "start_review_task",
+                        lambda task_id, resume=False: started.append((task_id, resume)))
+
+    done = make_task(db, status="success", task_no="REVIEW-R-DONE", config_id=cfg.id)
+    resp = client.post(f"/api/review-scan/tasks/{done.id}/resume", headers=root_headers)
+    assert resp.status_code == 409 and "只有失败的任务" in resp.json()["detail"]
+
+    parent = make_task(db, status="failed", task_no="REVIEW-R-PARENT", config_id=cfg.id,
+                       error_message="agent 超时")
+    child = make_task(db, status="failed", pipeline=cr.UNIT_PIPELINE_CODE,
+                      task_no="REVIEW-R-PARENT-C001", parent_task_id=parent.id,
+                      commit_index=1, commit_total=1)
+    resp = client.post(f"/api/review-scan/tasks/{child.id}/resume", headers=root_headers)
+    assert resp.status_code == 409 and "父任务" in resp.json()["detail"]
+
+    # 单元全成功还失败 = 窗口级覆盖缺口，续跑没有可重跑的单元，应直接拒绝
+    gap = make_task(db, status="failed", task_no="REVIEW-R-GAP", config_id=cfg.id,
+                    error_message="窗口内 1 个文件未被覆盖")
+    make_task(db, status="success", pipeline=cr.UNIT_PIPELINE_CODE,
+              task_no="REVIEW-R-GAP-C001", parent_task_id=gap.id,
+              commit_index=1, commit_total=1)
+    resp = client.post(f"/api/review-scan/tasks/{gap.id}/resume", headers=root_headers)
+    assert resp.status_code == 409 and "覆盖缺口" in resp.json()["detail"]
+    db.refresh(gap)
+    assert gap.status == "failed"
+
+    busy = make_task(db, status="preparing", task_no="REVIEW-R-BUSY")
+    resp = client.post(f"/api/review-scan/tasks/{parent.id}/resume", headers=root_headers)
+    assert resp.status_code == 409 and "正在执行" in resp.json()["detail"]
+    assert started == []
+    db.refresh(busy)
+    busy.status = "success"
+    db.commit()
+
+    resp = client.post(f"/api/review-scan/tasks/{parent.id}/resume", headers=root_headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["status"] == "queued" and body["stage"] == "等待续跑"
+    assert body["error_message"] == "" and body["progress"] == 0
+    assert started == [(parent.id, True)], "续跑必须带 resume=True，否则会重排已成功的单元"
+    db.expire_all()
+    db.refresh(cfg)
+    assert cfg.last_run_status == "running" and cfg.last_task_id == parent.id and cfg.last_error == ""
+
+
 def seed_issues(db, task, issues):
     for item in issues:
         db.add(m.I18nScanIssue(task_id=task.id, created_at="2026-10-28T02:05:00", **item))
@@ -2027,6 +2137,20 @@ def test_issue_history_aggregates_runs_without_overwriting(client, db, root_head
     original = client.get(f"/api/review-scan/tasks/{first.id}/issues",
                           headers=root_headers).json()
     assert original["total"] == 2
+    # 本次清单直接标出「历史第 N 次」与首次运行，和汇总页口径一致
+    original_runs = {item["code_location"]: item["history_occurrences"]
+                     for item in original["items"]}
+    assert original_runs == {"projects/ui/src/a.tsx:3": 2, "projects/backend/x.py:9": 1}
+    second_issues = client.get(f"/api/review-scan/tasks/{second.id}/issues",
+                               headers=root_headers).json()
+    shared_row = next(item for item in second_issues["items"]
+                      if item["code_location"] == "projects/ui/src/a.tsx:3")
+    assert shared_row["history_occurrences"] == 2
+    assert shared_row["history_first_run_id"] == first.id
+    assert shared_row["history_first_task_no"] == "REVIEW-H1"
+    fresh_row = next(item for item in second_issues["items"]
+                     if item["code_location"] == "projects/ui/src/c.tsx:7")
+    assert fresh_row["history_occurrences"] == 1
     # 分页口径：第 2 页只返回剩下的 1 条
     page2 = client.get(f"/api/review-scan/configs/{cfg.id}/issue-history",
                        params={"offset": 2, "limit": 2}, headers=root_headers).json()
@@ -2378,6 +2502,89 @@ def test_run_review_task_supplement_pass_fills_missing_files(monkeypatch, db, tm
 
     assert len(prompts) == 2 and "上一次检视没有覆盖" in prompts[1]
     assert reload_task(task.id).status == "success"
+
+
+def test_run_review_task_resume_reuses_successful_units(monkeypatch, db, tmp_path):
+    """续跑只补未完成单元：成功单元的覆盖/问题原样保留，问题序号接着往后排。
+
+    失败单元首轮已落库的问题必须清掉——否则同一问题会在续跑结果里出现两份，
+    「历史第 N 次」也会被自己的旧报告虚增。
+    """
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    monkeypatch.setattr(cr, "_git", _unit_git({
+        "c1": "projects/ui/src/a.tsx",
+        "c2": "projects/backend/x.py",
+    }))
+    fail_second = {"enabled": True}
+    calls = []
+
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+        calls.append(int(task.commit_index))
+        listed = coverage_from_prompt(prompt)
+        detail = f"单元 {task.commit_index} 的问题"
+        if fail_second["enabled"] and task.commit_index == 2:
+            listed = []                 # 首轮 + 补检都没覆盖：单元 2 判失败
+            detail = "单元 2 旧问题"
+        items = [ar.normalize_finding({
+            "detail": detail, "code_location": f"{coverage_from_prompt(prompt)[0]['file']}:1",
+            "evidence": "diff 命中", "surface_kind": "ui"})]
+        return {"findings": items,
+                "payload": {"findings": items, "coverage": listed}, "text": ""}
+
+    monkeypatch.setattr(ar, "run_review_full", _run)
+    cfg = make_config(db, name="续跑")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now")
+    cr.run_review_task(task.id)
+
+    failed = reload_task(task.id)
+    assert failed.status == "failed" and "未被覆盖" in failed.error_message
+    assert calls == [1, 2, 2], "单元 2 首轮 + 补检各一次"
+    s = SessionLocal()
+    try:
+        before = (s.query(m.I18nScanTask)
+                  .filter(m.I18nScanTask.parent_task_id == task.id)
+                  .order_by(m.I18nScanTask.commit_index.asc()).all())
+        first_child_id = before[0].id
+        old_issue_ids = [i.id for i in s.query(m.I18nScanIssue)
+                         .filter(m.I18nScanIssue.task_id == before[1].id).all()]
+        assert old_issue_ids, "失败单元的问题已落库，续跑前应先删掉"
+    finally:
+        s.close()
+
+    fail_second["enabled"] = False
+    calls.clear()
+    s = SessionLocal()
+    try:
+        s.get(m.I18nScanTask, task.id).status = "queued"   # 续跑接口把失败任务放回队列
+        s.commit()
+    finally:
+        s.close()
+    cr.run_review_task(task.id, resume=True)
+
+    row = reload_task(task.id)
+    assert row.status == "success" and row.stage == "已完成", (
+        row.status, row.stage, row.error_message)
+    assert row.commit_total == 2 and row.coverage_files == row.coverage_total == 2
+    assert row.issue_count == 2
+    assert calls == [2], "已成功的提交单元不能再调一次 agent"
+    s = SessionLocal()
+    try:
+        after = (s.query(m.I18nScanTask)
+                 .filter(m.I18nScanTask.parent_task_id == task.id)
+                 .order_by(m.I18nScanTask.commit_index.asc()).all())
+        assert len(after) == 2 and after[0].id == first_child_id, "成功单元必须原行复用"
+        assert [c.status for c in after] == ["success", "success"]
+        issues = (s.query(m.I18nScanIssue)
+                  .filter(m.I18nScanIssue.task_id.in_([c.id for c in after]))
+                  .order_by(m.I18nScanIssue.seq_no.asc()).all())
+        assert [i.seq_no for i in issues] == [1, 2]
+        assert issues[0].task_id == first_child_id and "单元 1 的问题" in issues[0].detail
+        assert "单元 2 旧问题" not in {i.detail for i in issues}
+        assert "单元 2 的问题" in issues[1].detail
+    finally:
+        s.close()
+    logged = [i["message"] for i in rt.read_log(str(ar.task_log_path(str(row.task_no))))["lines"]]
+    assert any("续跑跳过" in item for item in logged), logged
 
 
 def test_markdown_coverage_table_is_not_parsed_as_findings():
