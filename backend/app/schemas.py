@@ -227,6 +227,7 @@ class MockToolCreate(BaseModel):
     enable_http: bool = True
     enable_https: bool = False
     mcp_auth: str = "none"
+    extra_args: str = ""
     creator: str = ""
 
 

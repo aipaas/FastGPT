@@ -41,6 +41,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shlex
 import shutil
 import socket
 import subprocess
@@ -152,6 +153,47 @@ class MockError(Exception):
         super().__init__(message)
         self.message = message
         self.status = status
+
+
+# mock_tools.extra_args 的白名单：flag -> 允许取值（None 表示任意值）。
+# 这些开关都只能启动时固定（argparse 启动即生效，运行期改不了），因此平台要起
+# 「sse / 无协议 / 空目录 / 五工具」这些变体实例，只能靠启动参数透传。
+# 白名单是安全边界：这段文本最终拼进 subprocess.argv，不放行就会变成任意参数注入
+# （比如改 --port 与配置台账串台，或塞解释器参数）。
+TOOL_EXTRA_ARG_SPECS: dict[str, tuple[str, ...] | None] = {
+    "--mcp-transport": ("streamable", "sse", "none"),
+    "--mcp-catalog": ("default", "empty", "five"),
+    "--bearer-token": None,
+    "--basic-user": None,
+    "--basic-pass": None,
+}
+
+
+def parse_tool_extra_args(raw: str) -> list[str]:
+    """把 mock_tools.extra_args 文本解析为 argv 片段；非法内容抛 MockError(400)。
+
+    书写格式是空格分隔的 `--flag value` 对（值含空格时用引号），空串返回空列表。
+    """
+    text = (raw or "").strip()
+    if not text:
+        return []
+    try:
+        tokens = shlex.split(text)
+    except ValueError as e:
+        raise MockError(f"extra_args 解析失败（引号未闭合？）：{e}", 400)
+    if len(tokens) % 2:
+        raise MockError("extra_args 需按 `--flag value` 成对填写、空格分隔", 400)
+    argv: list[str] = []
+    for flag, value in zip(tokens[0::2], tokens[1::2]):
+        if flag not in TOOL_EXTRA_ARG_SPECS:
+            raise MockError(
+                f"extra_args 不支持参数 {flag}（可用：{' / '.join(TOOL_EXTRA_ARG_SPECS)}）", 400
+            )
+        allowed = TOOL_EXTRA_ARG_SPECS[flag]
+        if allowed is not None and value not in allowed:
+            raise MockError(f"{flag} 仅支持 {' / '.join(allowed)}", 400)
+        argv += [flag, value]
+    return argv
 
 
 def _kind_info(kind: str) -> dict:
@@ -611,6 +653,9 @@ def _start_locked(cfg, kind: str) -> dict:
         scheme = "https" if https_en else "http"
         extra_argv = ["--enable-mcp", str(int(mcp_en)), "--enable-http", str(int(http_en)),
                       "--mcp-auth", mcp_auth, "--enable-https", str(int(https_en))]
+        # 白名单内的额外启动参数（传输协议 / 工具目录 / MCP 凭据覆盖）：库里有值就拼进 argv，
+        # `ps` 里能直接看出这个实例跑的是哪种变体，重启也还原同一变体。
+        extra_argv += parse_tool_extra_args(str(getattr(cfg, "extra_args", "") or ""))
     elif kind == "files":
         extra_argv = [
             "--auth-token", str(getattr(cfg, "auth_token", "test123") or ""),

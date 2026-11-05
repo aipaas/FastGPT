@@ -37,6 +37,7 @@ interface ToolConfig {
   enable_http: boolean
   enable_https: boolean
   mcp_auth: string
+  extra_args: string
 }
 
 interface LogEntry {
@@ -76,13 +77,14 @@ const form = ref({
   enable_http: true,
   enable_https: false,
   mcp_auth: 'none',
+  extra_args: '',
 })
 
 // 状态轮询定时器
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
 // 决定已运行实例进程的「运行时字段」：保存时若改了这些且实例在运行，须自动重启才能生效
-const RUNTIME_FIELDS: (keyof ToolConfig)[] = ['host', 'port', 'enable_mcp', 'enable_http', 'enable_https', 'mcp_auth']
+const RUNTIME_FIELDS: (keyof ToolConfig)[] = ['host', 'port', 'enable_mcp', 'enable_http', 'enable_https', 'mcp_auth', 'extra_args']
 
 function runtimeChanged(prev: ToolConfig, cur: Record<string, any>): boolean {
   return RUNTIME_FIELDS.some(k => String(prev[k]) !== String(cur[k]))
@@ -120,7 +122,7 @@ function stopPolling() {
 // ── 新增/编辑 ──
 function openAdd() {
   editingId.value = null
-  form.value = { name: '', host: '0.0.0.0', port: 19001, description: '', enable_mcp: true, enable_http: true, enable_https: false, mcp_auth: 'none' }
+  form.value = { name: '', host: '0.0.0.0', port: 19001, description: '', enable_mcp: true, enable_http: true, enable_https: false, mcp_auth: 'none', extra_args: '' }
   showForm.value = true
 }
 
@@ -135,6 +137,7 @@ function openEdit(row: ToolConfig) {
     enable_http: !!row.enable_http,
     enable_https: !!row.enable_https,
     mcp_auth: row.mcp_auth || 'none',
+    extra_args: row.extra_args || '',
   }
   showForm.value = true
 }
@@ -504,12 +507,24 @@ onUnmounted(() => { stopPolling(); stopLogPolling() })
             </select>
             <small>仅约束 MCP 端点 /mcp（HTTP 端点的鉴权见各端点说明）。bearer/basic 缺/错凭证连接时报鉴权失败(401)。</small>
           </div>
+          <div class="form-section-label">额外启动参数</div>
+          <div class="form-group">
+            <label>extra_args</label>
+            <Input v-model="form.extra_args" placeholder="如：--mcp-transport sse" />
+            <small>
+              仅白名单内的参数可透传，按 <code>--flag value</code> 成对书写、空格分隔；留空即用默认变体。
+              可用：<code>--mcp-transport streamable|sse|none</code>（MCP 传输协议，none=不暴露 MCP 协议）、
+              <code>--mcp-catalog default|empty|five</code>（工具目录规模）、
+              <code>--bearer-token</code> / <code>--basic-user</code> / <code>--basic-pass</code>
+              （覆盖 MCP 鉴权的内置演示凭证）。
+            </small>
+          </div>
           <div class="form-section-label">说明</div>
           <div class="form-group">
             <label>备注</label>
             <Input v-model="form.description" placeholder="可选说明" />
           </div>
-          <small class="restart-hint">运行中的实例：保存将自动重启以应用「端口 / 形态 / HTTPS / MCP 鉴权」改动；仅改名称或备注不重启。</small>
+          <small class="restart-hint">运行中的实例：保存将自动重启以应用「端口 / 形态 / HTTPS / MCP 鉴权 / 额外启动参数」改动；仅改名称或备注不重启。</small>
           <div class="modal-actions">
             <Button variant="outline" @click="showForm = false">取消</Button>
             <Button @click="handleSave">保存</Button>

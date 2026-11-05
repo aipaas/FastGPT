@@ -68,7 +68,8 @@ TABLE_CONFIG = {
         "create_schema": s.MockToolCreate,
         "response_schema": s.MockToolResponse,
         "fields": ["name", "host", "port", "description", "keep_running",
-                   "enable_mcp", "enable_http", "enable_https", "mcp_auth", "creator"],
+                   "enable_mcp", "enable_http", "enable_https", "mcp_auth",
+                   "extra_args", "creator"],
         "owner_field": "creator",
     },
     "mock_files": {
@@ -148,6 +149,12 @@ def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
                 status_code=400,
                 detail="mcp_auth 仅支持 none / bearer / basic",
             )
+        # extra_args 会原样进 subprocess 的 argv，必须收在白名单里：非法值在这里就拦掉，
+        # 否则表现成「页面填了、保存成功、实例仍按默认形态跑」这种查半天的问题。
+        try:
+            mm.parse_tool_extra_args(str(eff("extra_args", "") or ""))
+        except mm.MockError as e:
+            raise HTTPException(status_code=e.status, detail=e.message)
 
     if table_name == "mock_files":
         # 空 token 会让服务端只剩「Bearer + 尾随空格」这一个有效凭证（h11 会裁掉空格），

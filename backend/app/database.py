@@ -249,6 +249,11 @@ def init_db():
                 conn.execute(text(
                     "ALTER TABLE mock_tools ADD COLUMN mcp_auth TEXT DEFAULT 'none'"
                 ))
+            # 旧表补列：extra_args(额外启动参数，白名单见 mock_manager)
+            if "extra_args" not in mt_cols:
+                conn.execute(text(
+                    "ALTER TABLE mock_tools ADD COLUMN extra_args TEXT DEFAULT ''"
+                ))
             conn.commit()
     except Exception:
         logger.exception("Failed to migrate mock_tools")

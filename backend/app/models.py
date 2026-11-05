@@ -179,6 +179,11 @@ class MockTool(Base):
     enable_http = Column(Boolean, default=True)    # 是否挂载 HTTP 工具形态（/http/... 与 /openapi.json）
     enable_https = Column(Boolean, default=False)  # 是否以 HTTPS 服务（自签证书，同端口）
     mcp_auth = Column(Text, default="none")        # 本实例 MCP 端点鉴权形态: none/bearer/basic
+    # 额外启动参数（空格分隔的 `--flag value` 对）：只放行白名单内的 MCP 传输/目录/凭据开关，
+    # 由 mock_manager.parse_tool_extra_args 解析校验后透传给 mock_tool_server。
+    # 用途：transport(sse/streamable/none)、catalog(default/empty/five) 只能启动时固定，
+    # 没有这一列的话平台起的实例永远是默认变体。
+    extra_args = Column(Text, default="")
     creator = Column(Text, default="")
 
 
