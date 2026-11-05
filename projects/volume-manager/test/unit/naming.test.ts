@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toK8sVolumeName, toVolumeName } from '../../src/utils/naming';
+import { normalizeVolumeNamePart, toK8sVolumeName, toVolumeName } from '../../src/utils/naming';
 
 describe('toVolumeName', () => {
   it('returns prefix-sessionId for valid 24-char hex', () => {
@@ -58,7 +58,21 @@ describe('toK8sVolumeName', () => {
     expect(() => toK8sVolumeName('___', 'abc')).toThrow('Invalid VM_VOLUME_NAME_PREFIX');
   });
 
-  it('throws when the final PVC name exceeds 63 characters in one label', () => {
-    expect(() => toK8sVolumeName('a'.repeat(50), 'b'.repeat(20))).toThrow('Invalid PVC name');
+  it('truncates the prefix so the final PVC name stays within the DNS label limit', () => {
+    const name = toK8sVolumeName('a'.repeat(50), 'b'.repeat(20));
+    expect(name).toHaveLength(63);
+    expect(name).toBe(`${'a'.repeat(42)}-${'b'.repeat(20)}`);
+  });
+
+  it('truncates long prefix labels to the DNS limits', () => {
+    const name = toK8sVolumeName(`${'a'.repeat(300)}.${'b'.repeat(300)}`, 'abc');
+    expect(name.length).toBeLessThanOrEqual(253);
+    expect(name.split('.').every((label) => label.length <= 63)).toBe(true);
+  });
+
+  it('normalizes and truncates an oversized volume name part', () => {
+    const name = normalizeVolumeNamePart(`${'A'.repeat(300)}.${'B'.repeat(300)}`);
+    expect(name.length).toBeLessThanOrEqual(253);
+    expect(name.split('.').every((label) => label.length <= 63)).toBe(true);
   });
 });
