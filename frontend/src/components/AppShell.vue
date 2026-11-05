@@ -41,6 +41,8 @@ import I18nScanModal from './I18nScanModal.vue'
 import KnowledgeBaseModal from './KnowledgeBaseModal.vue'
 import DefectMcpModal from './DefectMcpModal.vue'
 import KbMigrateModal from './KbMigrateModal.vue'
+import CodeReviewModal from './CodeReviewModal.vue'
+import PlatformSettingsModal from './PlatformSettingsModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -91,10 +93,13 @@ const showI18nScan = computed(() => activeTool.value === 'i18n-scan')
 const showKnowledgeBase = computed(() => activeTool.value === 'knowledge-base')
 const showDefectMcp = computed(() => activeTool.value === 'defect-mcp')
 const showKbMigrate = computed(() => activeTool.value === 'kb-migrate')
+const showCodeReview = computed(() => activeTool.value === 'code-review')
+/** 平台设置是全局弹窗（右上角齿轮），不占用右侧内容区 */
+const showPlatformSettings = ref(false)
 
 // 表格类工具页：卡片与 FastGPT 环境页同高（填满视口、表体内部填充/滚动），其余工具页保持整页滚动
 const FILL_VIEW_TOOLS = new Set([
-  'i18n-scan', 'knowledge-base', 'defect-mcp', 'mock-ldap', 'mock-dingtalk', 'scheduled-tasks',
+  'i18n-scan', 'knowledge-base', 'defect-mcp', 'code-review', 'mock-ldap', 'mock-dingtalk', 'scheduled-tasks',
   'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites', 'kb-migrate',
 ])
 const fillView = computed(() => FILL_VIEW_TOOLS.has(activeTool.value))
@@ -165,7 +170,7 @@ function openTool(key: string) {
     notifyError('该功能暂未开放')
     return
   }
-  if (key === 'bello-deploy' || key === 'update' || key === 'monitor-deploy' || key === 'i18n-scan' || key === 'knowledge-base' || key === 'defect-mcp') {
+  if (key === 'bello-deploy' || key === 'update' || key === 'monitor-deploy' || key === 'i18n-scan' || key === 'knowledge-base' || key === 'defect-mcp' || key === 'code-review') {
     if (!requireLogin()) return
   }
   if (key === 'update') resetDeployState()
@@ -179,6 +184,12 @@ function requireLogin(): boolean {
     return false
   }
   return true
+}
+
+/** 右上角齿轮 / 代码 review 的「去配置」都落到这个全局弹窗 */
+function openPlatformSettings() {
+  if (!requireLogin()) return
+  showPlatformSettings.value = true
 }
 
 // Form actions
@@ -411,6 +422,7 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
         @show-login="showLogin = true"
         @show-todo="showTodo = true"
         @show-change-password="showChangePassword = true"
+        @open-platform-settings="openPlatformSettings"
       />
     </header>
 
@@ -529,12 +541,16 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <KnowledgeBaseModal :show="showKnowledgeBase" @update:show="activeTool = ''" />
               <DefectMcpModal :show="showDefectMcp" @update:show="activeTool = ''" />
               <KbMigrateModal :show="showKbMigrate" @update:show="activeTool = ''" />
+              <CodeReviewModal :show="showCodeReview" />
             </div>
           </div>
         </template>
       </main>
     </div>
   </div>
+
+  <!-- 平台设置：全局弹窗，右上角齿轮或代码 review 的「去配置」打开 -->
+  <PlatformSettingsModal v-model:show="showPlatformSettings" />
 
   <!-- 窄屏：侧边导航以抽屉形式呈现 -->
   <Dialog v-model:open="drawerShow">

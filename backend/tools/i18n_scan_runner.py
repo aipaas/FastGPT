@@ -16,13 +16,24 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import tempfile
 import threading
 import requests
 from collections import defaultdict
-from datetime import datetime
 from pathlib import Path
+
+# 进度/取消/子进程执行统一走 scan_runtime：与代码 review 扫描同源，
+# 取消语义（含终止在跑子进程）只需修一处。别名导入保持既有调用点写法不变。
+from tools.scan_runtime import (
+    bind as _bind,
+    cancelled as _cancelled,
+    cancel as cancel_task,
+    now as _now,
+    register as _register,
+    release as _release,
+    run as _run,
+    set_progress as _set_progress,
+)
 
 from app.database import SessionLocal
 from app.config import settings
@@ -188,9 +199,6 @@ def _is_metadata_path(path: Path) -> bool:
 
 def _is_skipped_path(path: Path) -> bool:
     return _match_exclusion(path, "skip") is not None
-
-_cancel_events: dict[int, threading.Event] = {}
-_cancel_lock = threading.Lock()
 
 CHINESE_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 CHINESE_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{2,}")
@@ -393,54 +401,7 @@ def _is_rendered_ui_literal(line: str, prev_line: str = "", next_line: str = "")
     return False
 
 
-def _now() -> str:
-    return datetime.now().isoformat(timespec="seconds")
-
-
-def _cancelled(task_id: int) -> bool:
-    with _cancel_lock:
-        event = _cancel_events.get(task_id)
-        return bool(event and event.is_set())
-
-
-def cancel_task(task_id: int) -> None:
-    with _cancel_lock:
-        event = _cancel_events.get(task_id)
-        if event:
-            event.set()
-
-
-def _set_progress(db, task, *, status: str | None = None, stage: str | None = None,
-                  progress: int | None = None, scanned: int | None = None,
-                  total: int | None = None, issues: int | None = None,
-                  coverage: str | None = None, error: str | None = None) -> None:
-    if status is not None:
-        task.status = status
-    if stage is not None:
-        task.stage = stage
-    if progress is not None:
-        task.progress = max(0, min(100, int(progress)))
-    if scanned is not None:
-        task.scanned_files = scanned
-    if total is not None:
-        task.total_files = total
-    if issues is not None:
-        task.issue_count = issues
-    if coverage is not None:
-        task.page_coverage = coverage
-    if error is not None:
-        task.error_message = error
-    db.commit()
-
-
-def _run(cmd: list[str], cwd: Path | None = None) -> str:
-    result = subprocess.run(
-        cmd, cwd=str(cwd) if cwd else None, capture_output=True, text=True,
-        encoding="utf-8", errors="replace", timeout=180,
-    )
-    if result.returncode != 0:
-        raise RuntimeError((result.stderr or result.stdout or "命令执行失败").strip())
-    return result.stdout.strip()
+# _now/_cancelled/cancel_task/_set_progress/_run 已搬至 tools/scan_runtime.py（顶部别名导入）。
 
 
 class _WorktreeHandle:
@@ -1359,12 +1320,14 @@ def run_scan_task(task_id: int) -> None:
         task.finished_at = _now()
         db.commit()
     except Exception as exc:
+        # 取消会终止在跑的子进程并让 _run 抛错：这类终止归因“已取消”，不是失败。
         try:
             task = db.query(m.I18nScanTask).filter(m.I18nScanTask.id == task_id).first()
             if task:
-                task.status = "failed"
-                task.stage = "失败"
-                task.error_message = str(exc)
+                by_cancel = _cancelled(task_id)
+                task.status = "cancelled" if by_cancel else "failed"
+                task.stage = "已取消" if by_cancel else "失败"
+                task.error_message = "" if by_cancel else str(exc)
                 task.finished_at = _now()
                 db.commit()
         except Exception:
@@ -1372,13 +1335,17 @@ def run_scan_task(task_id: int) -> None:
     finally:
         if temp is not None:
             temp.cleanup()
-        with _cancel_lock:
-            _cancel_events.pop(task_id, None)
+        _release(task_id)
         db.close()
 
 
+def _boot_scan(task_id: int) -> None:
+    """线程入口先绑定 task_id，_run 起的子进程才会被 cancel_task 终止。"""
+    _bind(task_id)
+    run_scan_task(task_id)
+
+
 def start_scan_task(task_id: int) -> None:
-    with _cancel_lock:
-        _cancel_events[task_id] = threading.Event()
-    thread = threading.Thread(target=run_scan_task, args=(task_id,), daemon=True)
+    _register(task_id)
+    thread = threading.Thread(target=_boot_scan, args=(task_id,), daemon=True)
     thread.start()

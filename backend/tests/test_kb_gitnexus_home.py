@@ -156,7 +156,7 @@ class TestEnvPassthrough:
     def test_pipeline_analyze_injects_home(self, monkeypatch, tmp_path):
         captured = {}
 
-        def fake_stream(cmd, cwd, timeout, log, cancel, on_heartbeat, extra_env=None):
+        def fake_stream(cmd, cwd, timeout, log, cancel, on_heartbeat, extra_env=None, progress=None):
             captured["extra_env"] = extra_env or {}
 
         cfg = types.SimpleNamespace(name="repo-a", workers=4,

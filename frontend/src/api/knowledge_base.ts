@@ -70,6 +70,10 @@ export interface KbStatusRow {
   last_phase: string
   /** 活动 run 的索引模式（full=全量重建 / incremental / noop / repair_fts） */
   last_mode: string
+  /** 活动 run 的整体进度 0-100（analyze 段为 gitnexus 真实百分比折算） */
+  last_percent: number
+  /** 活动 run 的进度明细，如 Parsing 1234/5000 files */
+  last_detail: string
   checkout: string
   checkout_exists: boolean
   stale: boolean | null
@@ -89,6 +93,46 @@ export interface KbStatusRow {
   snapshot_status: string
   snapshot_commit: string
   snapshot_at: string
+}
+
+/** 单次执行记录（/kb/repos/{id}/runs、/kb/runs/{id}）：日志抽屉的数据源 */
+export interface KbRun {
+  id: number
+  repo_id: number
+  trigger: string
+  status: string
+  phase: string
+  mode: string
+  before_commit: string
+  after_commit: string
+  indexed_commit: string
+  started_at: string
+  finished_at: string
+  duration_sec: number
+  error_kind: string
+  error_message: string
+  retry_count: number
+  submodule_partial: boolean
+  publish_status: string
+  artifact_url: string
+  log_path: string
+  /** 整体进度 0-100 */
+  percent: number
+  /** 进度明细（阶段文案或 analyze 的 Parsing N/M） */
+  detail: string
+}
+
+/** JSONL 日志行（/kb/runs/{id}/log） */
+export interface KbLogLine {
+  ts: string
+  level: string
+  message: string
+}
+
+export interface KbRunLog {
+  lines: KbLogLine[]
+  /** 下次请求的起始行偏移 */
+  offset: number
 }
 
 export interface KbMcpConnection {
@@ -239,7 +283,19 @@ export async function cancelKbRun(runId: number) {
 /** 单次运行详情（删除前确认取消已落终态用） */
 export async function getKbRun(runId: number) {
   const { data } = await client.get(`/kb/runs/${runId}`)
-  return data as { id: number; status: string; error_kind: string }
+  return data as KbRun
+}
+
+/** 某仓最近的执行历史（id 倒序，日志抽屉的“历史执行”下拉） */
+export async function listKbRuns(configId: number, limit = 20) {
+  const { data } = await client.get(`/kb/repos/${configId}/runs`, { params: { limit } })
+  return data as KbRun[]
+}
+
+/** 增量读取 JSONL 日志：offset 是行号，按 limit 往后取 */
+export async function getKbRunLog(runId: number, offset = 0, limit = 500) {
+  const { data } = await client.get(`/kb/runs/${runId}/log`, { params: { offset, limit } })
+  return data as KbRunLog
 }
 
 export async function getKbMcp(configId: number) {

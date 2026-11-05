@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Menu, ClipboardList, Sun, Moon } from 'lucide-vue-next'
+import { Menu, ClipboardList, Sun, Moon, Settings } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useThemeStore } from '../stores/theme'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ const emit = defineEmits<{
   'show-login': []
   'show-todo': []
   'show-change-password': []
+  'open-platform-settings': []
 }>()
 
 const auth = useAuthStore()
@@ -54,6 +55,16 @@ function onUserSelect(key: string) {
     </div>
 
     <div class="ml-auto flex min-w-0 items-center gap-1.5">
+      <Button
+        v-if="auth.loggedIn"
+        variant="ghost"
+        size="icon-sm"
+        title="平台设置"
+        aria-label="平台设置"
+        @click="emit('open-platform-settings')"
+      >
+        <Settings />
+      </Button>
       <div class="relative">
         <Button variant="ghost" size="icon-sm" title="待办事项" @click="emit('show-todo')">
           <ClipboardList />

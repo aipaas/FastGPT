@@ -10,7 +10,10 @@ import time
 import re
 import os
 import sys
+import ssl
+import hashlib
 import threading
+import urllib.request
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from datetime import datetime
 
@@ -28,6 +31,11 @@ EXPORTER_PORT = 9101
 UPDATE_INTERVAL = 15  # 秒
 
 LOG_FILE = "/var/log/apisix_exporter.log"
+
+# OpenAPI 在线自动同步：环境接口文档可能变更，定时从环境拉取最新 OpenAPI，
+# 内容有变化才重导入并重算覆盖率。地址可在 /upload 页面配置（存 SQLite），
+# 也可用环境变量 OPENAPI_SYNC_URL 提供默认值（如 https://10.109.96.111:19443/api/openapi.json）。
+OPENAPI_SYNC_INTERVAL = int(os.environ.get('OPENAPI_SYNC_INTERVAL') or 300)  # 秒
 
 def log(msg):
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -342,15 +350,8 @@ def parse_openapi(content):
     return apis
 
 
-def import_openapi(body, content_type=''):
-    """导入 OpenAPI 文档：解析 -> 写 api_definitions -> 同步 fastgpt_apis.json -> 重算覆盖率"""
-    raw = body
-    if content_type.startswith('multipart/form-data'):
-        m = re.search(r'boundary=([^;\s]+)', content_type)
-        if not m:
-            raise ValueError('multipart 缺少 boundary')
-        fields = parse_multipart(body, m.group(1))
-        raw = fields.get('file') or fields.get('openapi') or b''
+def _apply_openapi_text(raw):
+    """解析并落地 OpenAPI 文本：写 api_definitions -> 同步 fastgpt_apis.json -> 重算覆盖率"""
     if isinstance(raw, bytes):
         raw = raw.decode('utf-8', errors='replace')
     apis = parse_openapi(raw)
@@ -398,6 +399,148 @@ def import_openapi(body, content_type=''):
         'uncovered': len(store.uncovered_apis),
         'rate': round(rate, 1),
     }
+
+
+def import_openapi(body, content_type=''):
+    """导入 OpenAPI 文档（multipart 上传）：解析 -> 落地 -> 重算覆盖率"""
+    raw = body
+    if content_type.startswith('multipart/form-data'):
+        m = re.search(r'boundary=([^;\s]+)', content_type)
+        if not m:
+            raise ValueError('multipart 缺少 boundary')
+        fields = parse_multipart(body, m.group(1))
+        raw = fields.get('file') or fields.get('openapi') or b''
+    return _apply_openapi_text(raw)
+
+
+# ============================================================
+# OpenAPI 在线自动同步（环境文档可能变更，定时拉取保持清单最新）
+# ============================================================
+SYNC_LOCK = threading.Lock()
+
+
+def _openapi_sync_conn():
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute('CREATE TABLE IF NOT EXISTS sync_meta (key TEXT PRIMARY KEY, value TEXT)')
+    return conn, c
+
+
+def _meta_get(c, key, default=''):
+    c.execute('SELECT value FROM sync_meta WHERE key = ?', (key,))
+    row = c.fetchone()
+    return row[0] if row and row[0] is not None else default
+
+
+def _meta_set(c, key, value):
+    c.execute('INSERT OR REPLACE INTO sync_meta (key, value) VALUES (?, ?)',
+              (key, str(value)))
+
+
+def _openapi_candidates(url):
+    """用户可能只填前端页面地址（如 https://host:19443/openapi），自动补出真实规格地址"""
+    url = (url or '').strip().rstrip('/')
+    if not url:
+        return []
+    if url.endswith('/openapi'):
+        base = url[:-len('/openapi')]
+        # FastGPT：/openapi 是前端页面，规格在 /api/openapi.json
+        return [base + '/api/openapi.json', url + '.json', url]
+    return [url]
+
+
+def sync_openapi_once(reason='auto'):
+    """拉取环境 OpenAPI，内容有变化才重导入并重算覆盖率；返回结果 dict"""
+    with SYNC_LOCK:
+        conn, c = _openapi_sync_conn()
+        try:
+            url = _meta_get(c, 'url') or os.environ.get('OPENAPI_SYNC_URL', '')
+        finally:
+            conn.close()
+        if not url:
+            return {'status': 'skip', 'message': '未配置 OpenAPI 地址（可在 /upload 页面设置）'}
+
+        now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        # 环境通常是自签证书，跳过校验
+        ctx = ssl._create_unverified_context()
+        last_err = None
+        for cand in _openapi_candidates(url):
+            try:
+                req = urllib.request.Request(cand, headers={'User-Agent': 'apisix-exporter'})
+                with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
+                    raw = resp.read()
+                digest = hashlib.sha256(raw).hexdigest()
+                conn, c = _openapi_sync_conn()
+                try:
+                    prev_hash = _meta_get(c, 'content_hash')
+                    if digest == prev_hash:
+                        _meta_set(c, 'last_check', now_str)
+                        _meta_set(c, 'last_error', '')
+                        conn.commit()
+                        return {'status': 'unchanged', 'message': f'文档未变化（{now_str}）',
+                                'url': cand}
+                    result = _apply_openapi_text(raw)
+                    _meta_set(c, 'content_hash', digest)
+                    _meta_set(c, 'last_check', now_str)
+                    _meta_set(c, 'last_success', now_str)
+                    _meta_set(c, 'last_error', '')
+                    _meta_set(c, 'last_result', json.dumps(result, ensure_ascii=False))
+                    conn.commit()
+                finally:
+                    conn.close()
+                log(f"[OPENAPI-SYNC] {reason}: 文档已更新并重导入 ({cand}) -> "
+                    f"{result['imported']} 个接口，覆盖率 {result['rate']}%")
+                result.update({'url': cand, 'changed': True})
+                return result
+            except Exception as e:
+                last_err = e
+                log(f"[OPENAPI-SYNC] {reason}: 拉取/解析失败 {cand}: {e}")
+
+        conn, c = _openapi_sync_conn()
+        try:
+            _meta_set(c, 'last_check', now_str)
+            _meta_set(c, 'last_error', f"{now_str} {last_err}")
+            conn.commit()
+        finally:
+            conn.close()
+        return {'status': 'error', 'message': f'同步失败：{last_err}', 'url': url}
+
+
+def openapi_sync_status():
+    conn, c = _openapi_sync_conn()
+    try:
+        url = _meta_get(c, 'url') or os.environ.get('OPENAPI_SYNC_URL', '')
+        result = {
+            'url': url,
+            'configured': bool(url),
+            'interval': OPENAPI_SYNC_INTERVAL,
+            'syncing': SYNC_LOCK.locked(),
+            'last_check': _meta_get(c, 'last_check'),
+            'last_success': _meta_get(c, 'last_success'),
+            'last_error': _meta_get(c, 'last_error'),
+        }
+        raw = _meta_get(c, 'last_result')
+        if raw:
+            try:
+                result['last_result'] = json.loads(raw)
+            except Exception:
+                pass
+        return result
+    finally:
+        conn.close()
+
+
+def openapi_sync_loop():
+    """后台线程：启动后先同步一次，之后每隔 OPENAPI_SYNC_INTERVAL 秒检查一次"""
+    time.sleep(10)
+    while True:
+        try:
+            r = sync_openapi_once('auto')
+            if r.get('status') in ('ok', 'error'):
+                pass  # 结果已在 sync_openapi_once 内记日志
+        except Exception as e:
+            log(f"[OPENAPI-SYNC] Error: {e}")
+        time.sleep(OPENAPI_SYNC_INTERVAL)
 
 
 def get_recent_requests(limit=100):
@@ -713,6 +856,7 @@ UPLOAD_PAGE = '''<!DOCTYPE html>
 <title>导入 OpenAPI 接口清单</title>
 <style>
   body { margin:0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background:#0b0e11; color:#e0e1e3; display:flex; align-items:center; justify-content:center; min-height:100vh; }
+  .wrap { display:flex; flex-direction:column; gap:24px; }
   .card { background:#141619; border:1px solid #2d2f33; border-radius:10px; padding:36px 44px; width:420px; box-shadow:0 8px 30px rgba(0,0,0,.5); }
   h2 { margin:0 0 6px; font-size:20px; color:#f5f6f7; }
   .desc { font-size:13px; color:#8e8e8e; margin:0 0 22px; line-height:1.6; }
@@ -724,9 +868,14 @@ UPLOAD_PAGE = '''<!DOCTYPE html>
   .result.ok { display:block; color:#9bcb6b; border:1px solid #2c4620; }
   .result.err { display:block; color:#e38a8a; border:1px solid #5a2c2c; }
   .meta { margin-top:18px; font-size:11px; color:#5f6368; }
+  .text { width:100%; box-sizing:border-box; font-size:13px; color:#e0e1e3; background:#0f1114; border:1px solid #3d3d3d; border-radius:6px; padding:10px 12px; }
+  .stat { margin-top:14px; font-size:13px; line-height:1.9; background:#0f1114; border-radius:6px; padding:12px 14px; word-break:break-all; }
+  .stat .ok { color:#9bcb6b; }
+  .stat .err { color:#e38a8a; }
 </style>
 </head>
 <body>
+<div class="wrap">
 <div class="card">
   <h2>导入 OpenAPI 接口清单</h2>
   <p class="desc">上传 OpenAPI 2/3 规范的 yaml / json 文件，替换当前接口全量清单，并立即根据历史访问记录重新计算覆盖率与未覆盖接口。</p>
@@ -734,6 +883,14 @@ UPLOAD_PAGE = '''<!DOCTYPE html>
   <button class="btn" id="btn">导入并重新计算</button>
   <div class="result" id="result"></div>
   <div class="meta">APISIX 监控 Exporter v9 · 导入后请在 Grafana 大盘刷新查看未覆盖接口清单</div>
+</div>
+<div class="card">
+  <h2>OpenAPI 自动同步</h2>
+  <p class="desc">定时（默认 5 分钟）自动拉取环境的 OpenAPI 文档，内容有变化时才重新导入并重算覆盖率。填环境页面地址（如 https://10.109.96.111:19443/openapi）即可，会自动补出真实规格地址 /api/openapi.json。</p>
+  <input class="text" type="text" id="syncUrl" placeholder="https://10.109.96.111:19443/openapi">
+  <button class="btn" id="syncBtn">保存并立即同步</button>
+  <div class="stat" id="syncStat">加载中...</div>
+</div>
 </div>
 <script>
   const btn = document.getElementById('btn');
@@ -762,6 +919,61 @@ UPLOAD_PAGE = '''<!DOCTYPE html>
     }
     btn.disabled = false; btn.textContent = '导入并重新计算';
   };
+
+  const syncBtn = document.getElementById('syncBtn');
+  const syncUrl = document.getElementById('syncUrl');
+  const syncStat = document.getElementById('syncStat');
+
+  function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+  function renderStatus(s) {
+    if (!s || (!s.configured && !s.last_check)) { syncStat.innerHTML = '尚未配置同步地址。'; return; }
+    let html = '地址：' + esc(s.url || '(未配置)') + '<br>';
+    html += '上次检查：' + esc(s.last_check || '-') + '　上次成功：' + esc(s.last_success || '-');
+    if (s.last_error) html += '<br><span class="err">上次错误：' + esc(s.last_error) + '</span>';
+    const r = s.last_result;
+    if (r && s.last_success && (!s.last_error)) {
+      html += '<br><span class="ok">最近一次同步：' + esc(r.imported) + ' 个接口，覆盖率 ' + esc(r.rate) + '%</span>';
+    }
+    syncStat.innerHTML = html;
+  }
+
+  async function loadStatus() {
+    try {
+      const r = await fetch('/api/openapi-sync');
+      renderStatus(await r.json());
+    } catch (e) { syncStat.innerHTML = '状态加载失败：' + esc(e); }
+  }
+
+  syncBtn.onclick = async function () {
+    syncBtn.disabled = true; syncBtn.textContent = '同步中，请稍候...';
+    syncStat.innerHTML = '正在拉取环境 OpenAPI ...';
+    try {
+      const r = await fetch('/api/openapi-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: syncUrl.value.trim(), sync_now: true })
+      });
+      const d = await r.json();
+      if (r.ok) {
+        const s = d.status_saved || d;
+        if (d.status === 'ok') {
+          syncStat.innerHTML = '✅ 同步成功：' + esc(d.imported) + ' 个接口，覆盖率 ' + esc(d.rate) + '%（已重算）<br>' +
+            '地址：' + esc(s.url) + '　下次自动检查：' + esc(s.interval) + ' 秒后';
+        } else if (d.status === 'unchanged') {
+          syncStat.innerHTML = '✅ ' + esc(d.message) + '<br>地址：' + esc(s.url);
+        } else {
+          syncStat.innerHTML = '❌ ' + esc(d.message || d.error || '同步失败');
+        }
+      } else {
+        syncStat.innerHTML = '❌ ' + esc(d.message || d.error || ('HTTP ' + r.status));
+      }
+    } catch (e) { syncStat.innerHTML = '❌ 请求失败：' + esc(e); }
+    syncBtn.disabled = false; syncBtn.textContent = '保存并立即同步';
+    loadStatus();
+  };
+
+  loadStatus();
 </script>
 </body>
 </html>
@@ -790,6 +1002,38 @@ class MetricsHandler(BaseHTTPRequestHandler):
                 log(f"[IMPORT] 导入失败: {e}")
                 import traceback
                 log(traceback.format_exc())
+                self.send_error(500, str(e))
+        elif self.path == '/api/openapi-sync':
+            try:
+                length = int(self.headers.get('Content-Length') or 0)
+                body = self.rfile.read(length) if length else b''
+                sync_now = True
+                try:
+                    data = json.loads(body.decode('utf-8')) if body else {}
+                    url = str(data.get('url') or '').strip()
+                    sync_now = bool(data.get('sync_now', True))
+                except Exception:
+                    url = ''
+                if url:
+                    conn, c = _openapi_sync_conn()
+                    try:
+                        _meta_set(c, 'url', url)
+                        conn.commit()
+                    finally:
+                        conn.close()
+                    log(f"[OPENAPI-SYNC] 地址已更新: {url}")
+                if sync_now:
+                    result = sync_openapi_once('manual')
+                else:
+                    result = openapi_sync_status()
+                result['status_saved'] = openapi_sync_status()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                self.wfile.write(json.dumps(result, ensure_ascii=False).encode('utf-8'))
+            except Exception as e:
+                log(f"[OPENAPI-SYNC] 手动同步失败: {e}")
                 self.send_error(500, str(e))
         else:
             self.send_error(404)
@@ -868,6 +1112,17 @@ class MetricsHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_error(500, str(e))
 
+        elif self.path == '/api/openapi-sync':
+            try:
+                data = openapi_sync_status()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                self.wfile.write(json.dumps(data, ensure_ascii=False).encode('utf-8'))
+            except Exception as e:
+                self.send_error(500, str(e))
+
         elif self.path == '/api/error-detail':
             try:
                 data = get_unified_error_detail()
@@ -914,6 +1169,10 @@ def main():
     t.start()
     log(f"[START] Update thread started (interval: {UPDATE_INTERVAL}s)")
 
+    t2 = threading.Thread(target=openapi_sync_loop, daemon=True)
+    t2.start()
+    log(f"[START] OpenAPI auto-sync thread started (interval: {OPENAPI_SYNC_INTERVAL}s)")
+
     server = HTTPServer(('0.0.0.0', EXPORTER_PORT), MetricsHandler)
     log(f"[START] HTTP server listening on :{EXPORTER_PORT}")
     log(f"[ENDPOINTS]")
@@ -925,6 +1184,8 @@ def main():
     log(f"  - /api/error-detail     Unified error detail (JSON)")
     log(f"  GET /upload              OpenAPI 导入页")
     log(f"  POST /api/import-openapi  Import OpenAPI yaml/json (multipart file 字段)")
+    log(f"  GET  /api/openapi-sync   OpenAPI auto-sync status")
+    log(f"  POST /api/openapi-sync   Set sync url / trigger sync now")
     log("=" * 60)
 
     try:

@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KV cache 池、max_req_input_len 与 maxContext — 一次 400 的完整逻辑</title>
+<style>
+  :root{
+    --bg:#0d1014;
+    --panel:#151a21;
+    --panel2:#1b222b;
+    --line:#2a333f;
+    --text:#dfe6ee;
+    --dim:#8b98a8;
+    --green:#3ddc84;
+    --red:#ff5c5c;
+    --amber:#ffb020;
+    --blue:#4aa8ff;
+    --purple:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.7 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:40px 20px 80px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:26px;line-height:1.4;margin:0 0 10px;letter-spacing:.3px}
+  h2{font-size:19px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+  h2 .n{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:26px;height:26px;border-radius:8px;background:var(--blue);
+    color:#06121f;font-size:14px;font-weight:700;flex:none;
+  }
+  h3{font-size:15px;margin:18px 0 8px;color:var(--text)}
+  p{margin:8px 0;color:var(--dim)}
+  p.lead{color:var(--text);font-size:15px}
+  code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    background:#0a0d11;border:1px solid var(--line);border-radius:5px;
+    padding:1px 6px;font-size:13px;color:#9fe8c0;
+  }
+  .sub{color:var(--dim);font-size:13px}
+  section{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:22px 24px;margin:22px 0;
+  }
+  .banner{
+    border-left:3px solid var(--red);background:#1d1214;border-radius:0 10px 10px 0;
+    padding:12px 16px;margin:16px 0;font-size:14px;color:#ffc9c9;
+    font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.6;
+    word-break:break-all;
+  }
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.5px}
+  td.mono,th.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;font-weight:600}
+  .tag.decl{background:#22282f;color:var(--dim);border:1px solid var(--line)}
+  .tag.phys{background:#10281c;color:var(--green);border:1px solid #1d4a33}
+  .tag.soft{background:#2a1f0f;color:var(--amber);border:1px solid #4a3818}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+  .num{
+    background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:14px;
+  }
+  .num .v{font-size:22px;font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:-.5px}
+  .num .k{font-size:12px;color:var(--dim);margin-bottom:4px;display:block}
+  .num .w{font-size:11.5px;color:#6f7c8c;margin-top:6px;line-height:1.5}
+  .num.vr .v{color:var(--red)}
+  .num.vg .v{color:var(--green)}
+  .num.va .v{color:var(--amber)}
+  .num.vb .v{color:var(--blue)}
+
+  /* 显存切分条 */
+  .vram{display:flex;height:52px;border-radius:10px;overflow:hidden;border:1px solid var(--line);margin:14px 0 6px}
+  .vram div{display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;letter-spacing:.3px}
+  .vram .w{flex:0 0 58%;background:repeating-linear-gradient(135deg,#232a33,#232a33 9px,#1c232b 9px,#1c232b 18px);color:#93a1b1}
+  .vram .k{flex:1;background:linear-gradient(90deg,#12401f,#1c6b38);color:#c8ffdd}
+  .vram .o{flex:0 0 6%;background:#2a1f0f;color:#ffce7a;font-size:11px}
+
+  /* 池子 */
+  .pool-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  button{
+    font:inherit;font-size:13px;font-weight:600;cursor:pointer;
+    background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    border-radius:9px;padding:8px 14px;transition:.15s;
+  }
+  button:hover{border-color:#3d4b5c;background:#212a34}
+  button.primary{background:var(--blue);color:#04121f;border-color:var(--blue)}
+  button.primary:hover{background:#6bbaff}
+  button.ghost{background:transparent}
+  .slider-row{display:flex;align-items:center;gap:14px;margin:14px 0 6px;flex-wrap:wrap}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;height:6px;border-radius:4px;flex:1;min-width:240px;
+    background:linear-gradient(90deg,var(--green) 0%,var(--green) 66.6%,var(--red) 66.6%,var(--red) 80%,var(--amber) 80%,var(--amber) 100%);
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:#fff;border:3px solid #0d1014;box-shadow:0 0 0 1px #4a5563;cursor:pointer;
+  }
+  .readout{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:var(--dim);min-width:170px}
+  .verdict{
+    padding:12px 16px;border-radius:10px;margin:12px 0;font-size:14px;font-weight:600;
+    border:1px solid var(--line);background:var(--panel2);
+  }
+  .verdict.ok{border-color:#1d4a33;background:#10281c;color:#b7f5d0}
+  .verdict.bad{border-color:#5c2222;background:#1d1214;color:#ffc9c9}
+  .pool{
+    display:grid;grid-template-columns:repeat(16,1fr);gap:4px;
+    background:#0a0d11;border:1px solid var(--line);border-radius:11px;padding:10px;margin:14px 0;
+  }
+  .cell{
+    aspect-ratio:1/1;border-radius:3px;background:#232c37;border:1px solid #3d4a5a;
+    transition:background .25s ease,transform .25s ease;
+  }
+  .cell.used{border-color:transparent}
+  .cell.pulse{transform:scale(1.18);box-shadow:0 0 12px currentColor}
+  .legend{display:flex;gap:18px;font-size:12px;color:var(--dim);flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .stats{display:flex;gap:22px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);margin-top:10px;font-family:ui-monospace,Menlo,Consolas,monospace}
+
+  /* 两层机制 */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+  .box{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:16px}
+  .box h3{margin:0 0 6px;font-size:14px}
+  .box .big{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:#9fe8c0;margin:8px 0;line-height:1.9}
+  .box.fail h3{color:var(--red)}
+  .box.ok h3{color:var(--green)}
+
+  /* 死区轴 */
+  .axis{position:relative;height:100px;margin:26px 0 34px}
+  .axis .bar{display:flex;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+  .axis .bar div{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#06121f}
+  .axis .z1{width:66.60%;background:#2f9e5f}
+  .axis .z2{width:13.40%;background:#b23b3b;color:#fff}
+  .axis .z3{width:20%;background:#b8860b}
+  .axis .mark{position:absolute;top:0;height:34px;width:2px;background:#fff}
+  .axis .mark span{
+    position:absolute;top:38px;left:50%;transform:translateX(-50%);
+    font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;
+    background:#0d1014;padding:2px 6px;border-radius:5px;border:1px solid var(--line);color:var(--text)
+  }
+  /* 第二个刻度文字错到第二行并右对齐，避免与第一个标签横向重叠 */
+  .axis .mark.alt span{top:66px;left:100%;transform:translateX(-100%)}
+
+  /* 因果链 */
+  .chain{display:flex;flex-direction:column;gap:0;margin:16px 0}
+  .step{display:flex;gap:14px}
+  .step .rail{display:flex;flex-direction:column;align-items:center;width:26px;flex:none}
+  .step .dot{
+    width:26px;height:26px;border-radius:50%;background:var(--panel2);border:2px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--dim);flex:none
+  }
+  .step .line{flex:1;width:2px;background:var(--line);min-height:18px}
+  .step .body{padding:2px 0 18px}
+  .step .body b{display:block;font-size:14px;margin-bottom:2px}
+  .step .body span{font-size:13px;color:var(--dim);line-height:1.65}
+  .step:last-child .line{display:none}
+  .step.hot .dot{border-color:var(--red);color:var(--red)}
+  .step.hot b{color:#ff9b9b}
+
+  .cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:14px 0}
+  .fix{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:14px}
+  .fix .layer{font-size:11.5px;color:var(--blue);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+  .fix b{display:block;margin:6px 0;font-size:14px}
+  .fix span{font-size:13px;color:var(--dim);line-height:1.65}
+  .foot{color:#8593a4;font-size:12.5px;text-align:center;margin-top:34px;line-height:1.8}
+  @media(max-width:820px){
+    .grid4{grid-template-columns:1fr 1fr}
+    .two,.cols{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>一条 400 是怎么来的：KV cache 池、max_req_input_len、maxContext</h1>
+  <p class="lead">
+    模型 <code>Qwen3.8-27B-FP8-64K</code> 号称 64K 上下文，实际只能吃 <b>43,642</b> 个 token。
+    平台按 64K 配置、按 64K 算压缩阈值，于是落进一段两边都管不到的区间。
+  </p>
+
+  <div class="banner">
+    Multimodal prompt is too long after expanding multimodal tokens.<br>
+    After expanding len(req.origin_input_ids_unpadded)=<b>43689</b> =&gt; 43689 &gt;= <b>43642</b>.
+  </div>
+
+  <table>
+    <tr><th>实测项（该 worker 的 <code>/get_server_info</code>）</th><th>值</th><th>说明</th></tr>
+    <tr><td class="mono">served_model_name</td><td class="mono">Qwen3.8-27B-FP8-64K</td><td>对外名字带 64K</td></tr>
+    <tr><td class="mono">tp_size / kv_cache_dtype</td><td class="mono">2 / fp8_e4m3</td><td>2 卡张量并行，KV 用 FP8 存</td></tr>
+    <tr><td class="mono">context_length</td><td class="mono">65536</td><td>启动参数声明的最长序列</td></tr>
+    <tr><td class="mono">max_total_num_tokens</td><td class="mono">43648</td><td>KV cache 池实际容量（显存算出来的）</td></tr>
+    <tr><td class="mono">max_req_input_len</td><td class="mono">43642</td><td>单请求输入硬上限 = 池容量 − 6</td></tr>
+    <tr><td class="mono">max_running_requests</td><td class="mono">48</td><td>并发请求上限</td></tr>
+  </table>
+
+  <!-- 1 -->
+  <section>
+    <h2><span class="n">1</span>KV cache 是什么：每个 token 都要占一个槽位</h2>
+    <p class="lead">自回归生成时，每产生一个 token，每一层注意力都要把历史所有位置的 K/V 存下来，否则下一步要全量重算。这块显存区域就是 <b>KV cache 池</b>。</p>
+
+    <div class="box" style="margin:14px 0">
+      <div class="big">
+        KV bytes / token = 2 × L × H<sub>kv</sub> × d<sub>head</sub> × bytes<br>
+        max_total_num_tokens = (显存 × mem_fraction_static − 权重 − 激活) ÷ KV bytes/token
+      </div>
+      <span class="sub">2 = K 和 V 两份；H<sub>kv</sub> 是 KV 头数（GQA 下远小于 Q 头数）；bytes：FP8 = 1</span>
+    </div>
+
+    <h3>显存是怎么切的（示意）</h3>
+    <div class="vram">
+      <div class="w">模型权重 27B（FP8，约占大头）</div>
+      <div class="k">KV cache 池 → 43,648 token</div>
+      <div class="o">激活</div>
+    </div>
+    <p class="sub">
+      <code>mem_fraction_static=0.85</code> 是划给「权重 + KV 池」的显存比例。权重扣完，剩多少就全给池子——
+      <b>池子容量是启动那一刻算死的，运行期间不会变大。</b>
+    </p>
+
+    <h3>为什么池子只有 43,648，而不是 65,536</h3>
+    <p>因为 <code>context_length=65536</code> 只是<b>允许的最长序列</b>（位置编码范围），它不负责腾显存。
+       显存只够放 43,648 个 token 的 K/V，于是池子就到 43,648 为止。
+       <b>声明 64K ≠ 装得下 64K</b>，这是同一个模型名下的两个独立事实。</p>
+  </section>
+
+  <!-- 2 -->
+  <section>
+    <h2><span class="n">2</span>四个数字，谁说了算</h2>
+    <div class="grid4">
+      <div class="num va">
+        <span class="k">context_length</span>
+        <div class="v">65,536</div>
+        <div class="w">启动参数声明 · <span class="tag decl">无约束力</span><br>只表示“允许多长”</div>
+      </div>
+      <div class="num vg">
+        <span class="k">max_total_num_tokens</span>
+        <div class="v">43,648</div>
+        <div class="w">显存算出来的 KV 池 · <span class="tag phys">物理容量</span><br>输入 + 输出都从这里取</div>
+      </div>
+      <div class="num vr">
+        <span class="k">max_req_input_len</span>
+        <div class="v">43,642</div>
+        <div class="w">池容量 − 6 · <span class="tag phys">硬上限</span><br>超过直接 400，不截断</div>
+      </div>
+      <div class="num vb">
+        <span class="k">maxContext（平台配置）</span>
+        <div class="v">65,536</div>
+        <div class="w">人在 <code>ai_models</code> 里填的 · <span class="tag soft">声明值</span><br>只用来算压缩阈值</div>
+      </div>
+    </div>
+    <p class="sub">
+      前两个是<b>服务端物理事实</b>，后两个是<b>声明</b>。没有谁自动同步谁——
+      这正是这次故障的缝。
+    </p>
+  </section>
+
+  <!-- 3 -->
+  <section>
+    <h2><span class="n">3</span>两层机制：准入检查 vs 容量调度</h2>
+    <p class="lead">这是理解「多用户并发为什么不会导致 400」的关键：检查长度和分配车位，是两套东西。</p>
+
+    <div class="two">
+      <div class="box ok">
+        <h3>① 准入检查（与并发无关）</h3>
+        <div class="big">len(input_ids) &ge; max_req_input_len&nbsp;→&nbsp;400</div>
+        <span class="sub">
+          请求还在门外时，只问一句：<b>「让你独占整个池子，装得下吗？」</b><br>
+          装不下就当场拒——因为清空所有并发也装不下，等多久都装不进，重试没有意义。
+        </span>
+      </div>
+      <div class="box">
+        <h3>② 容量调度（与并发有关，但不报错）</h3>
+        <div class="big">够放 → 分配 page（page_size=64）<br>不够 → 排队 / 抢占（preempt）别人的 KV</div>
+        <span class="sub">
+          池子被瓜分时不会 400，只会：<b>首 token 变慢</b>，或者<b>把别人的缓存挤出去让它重算</b>。
+        </span>
+      </div>
+    </div>
+
+    <p class="sub">
+      所以 <code>max_req_input_len</code> 等于<b>池子总容量</b>而不是「容量 ÷ 并发数」：
+      调度器认定自己随时可以把整个池子清空给一个请求，抢占就是它的手段。
+    </p>
+
+    <h3>动手试：池子里只有 43,648 个槽位（下图 64 格 = 每格 682 token）</h3>
+    <div class="pool-tools">
+      <button class="primary" id="btnSend">发送这个长度的请求</button>
+      <button id="btnShort">先塞 45 个并发短请求</button>
+      <button class="ghost" id="btnReset">清空池子</button>
+    </div>
+
+    <div class="slider-row">
+      <input type="range" id="len" min="0" max="65536" step="1" value="43000">
+      <div class="readout" id="readout"></div>
+    </div>
+
+    <div class="verdict" id="verdict">拖动滑块选择请求长度，再点「发送」。</div>
+
+    <div class="pool" id="pool"></div>
+    <div class="legend">
+      <span><i style="background:#232c37;border:1px solid #3d4a5a"></i>空闲槽位</span>
+      <span><i style="background:hsl(200,65%,58%)"></i>某个请求占用的槽位（不同颜色 = 不同请求）</span>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <!-- 4 -->
+  <section>
+    <h2><span class="n">4</span>死区：服务端已拒，平台还在等</h2>
+    <p class="lead">平台用 <code>maxContext × 0.8</code> 当「该压缩了」的阈值。这个比例乘在错误的基数上，就造出一段两边都管不到的区间。</p>
+
+    <div class="axis">
+      <div class="bar">
+        <div class="z1">正常可跑</div>
+        <div class="z2">死区</div>
+        <div class="z3">平台压缩</div>
+      </div>
+      <div class="mark" style="left:66.60%"><span>43,642 服务端上限</span></div>
+      <div class="mark alt" style="left:80%"><span>52,428 平台压缩线 = 65536×0.8</span></div>
+    </div>
+
+    <table>
+      <tr><th>区间</th><th>服务端</th><th>平台</th><th>结果</th></tr>
+      <tr>
+        <td class="mono">0 ~ 43,642</td>
+        <td style="color:var(--green)">接受</td>
+        <td style="color:var(--dim)">不压缩</td>
+        <td>正常</td>
+      </tr>
+      <tr>
+        <td class="mono">43,642 ~ 52,428</td>
+        <td style="color:var(--red)">400 拒绝</td>
+        <td style="color:var(--dim)">还不到压缩线</td>
+        <td><b style="color:var(--red)">必然失败，且压缩永不触发</b></td>
+      </tr>
+      <tr>
+        <td class="mono">52,428 以上</td>
+        <td style="color:var(--red)">400 拒绝</td>
+        <td style="color:var(--green)">触发压缩</td>
+        <td>压缩可能救回来（但请求本身已经打不到服务端）</td>
+      </tr>
+    </table>
+
+    <p class="sub">
+      关键代码：<code>MESSAGE_THRESHOLD_RATIO = 0.8</code>，
+      <code>calculateCompressionThresholds(model.config.maxContext).messages</code>，
+      然后 <code>if (messageTokens &lt;= threshold) return</code> —— 不压缩。
+      本次 43,689 恰好落在红色区间：<b>平台觉得还有 8,739 的余量，服务端已经拒收 47 个 token 了。</b>
+    </p>
+  </section>
+
+  <!-- 5 -->
+  <section>
+    <h2><span class="n">5</span>这次故障的数字链</h2>
+    <div class="chain">
+      <div class="step">
+        <div class="rail"><div class="dot">1</div><div class="line"></div></div>
+        <div class="body">
+          <b>部署：卡装不下 64K</b>
+          <span><code>context_length=65536</code> 启动，但 2 卡 FP8 权重扣完只剩能放 43,648 token 的 KV 空间 → <code>max_total_num_tokens=43648</code>，<code>max_req_input_len=43642</code>。声明与实际差 21,894。</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="rail"><div class="dot">2</div><div class="line"></div></div>
+        <div class="body">
+          <b>配置：平台照 65536 填</b>
+          <span><code>maxContext=65536</code>、<code>maxResponse=65536</code>（后者也是错的，输出预算等于整个上下文）。平台从此认为这个模型有 65,536 可用。</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="rail"><div class="dot">3</div><div class="line"></div></div>
+        <div class="body">
+          <b>引擎：压缩阈值算成 65,536 × 0.8 = 52,428</b>
+          <span>阈值高于服务端上限 8,786 个 token。压缩永远不会在真正需要的时候触发。</span>
+        </div>
+      </div>
+      <div class="step hot">
+        <div class="rail"><div class="dot">4</div><div class="line"></div></div>
+        <div class="body">
+          <b>场景：agent 长任务把上下文顶到 43,689</b>
+          <span>62 条消息（29 轮 assistant/tool 交替）+ 12 个 tools + 1 张 PNG 截图展开的视觉 token。43,689 &lt; 52,428（平台不压缩），43,689 &ge; 43,642（服务端拒收）→ 400，且重试也稳定复现。</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="rail"><div class="dot">5</div><div class="line"></div></div>
+        <div class="body">
+          <b>表现：只看到一句「too long」</b>
+          <span>错误信息里没有「模型实际只有 43,642」这层信息，用户只知道自己超长了，不知道是配置超了。</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section>
+    <h2><span class="n">6</span>三条修法，治的是同一个缝</h2>
+    <div class="cols">
+      <div class="fix">
+        <div class="layer">配置</div>
+        <b>maxContext 服从物理上限</b>
+        <span>把 <code>maxContext</code> 改到 40,000 以内、<code>maxResponse</code> 压到 8,192。压缩线随之落到 32,000，在撞墙之前就触发。<b>改一个字段即可生效。</b></span>
+      </div>
+      <div class="fix">
+        <div class="layer">部署</div>
+        <b>要么扩容量，要么别声明 64K</b>
+        <span>给这台机器更多 KV 空间（扩显存 / 降 <code>max_running_requests</code>），或者干脆把对外模型名改成 43K，别再承诺 64K。</span>
+      </div>
+      <div class="fix">
+        <div class="layer">引擎</div>
+        <b>让物理值自动流进平台</b>
+        <span>启动后用 <code>/get_server_info</code> 的 <code>max_req_input_len</code> 回填 <code>maxContext</code>；并在命中超长 400 时强制压缩一次再重试，而不是原样重发。</span>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:14px">
+      只调压缩阈值不改 <code>maxContext</code>，只是把死区换个位置继续 400；只改 <code>maxContext</code> 不动部署，则是在 43K 以下提前压缩、多花一次 LLM 调用——但至少不会失败。
+    </p>
+  </section>
+
+  <div class="foot">
+    数据来自环境 https://10.109.96.111:19443 的 fastgpt 容器日志、<code>llm_request_records</code> 与推理服务 <code>/get_server_info</code>。<br>
+    池子示意图为等比简化：64 格 × 682 token = 43,648 token。
+  </div>
+</div>
+
+<script>
+(function(){
+  var TOTAL_TOKENS = 43648;
+  var LIMIT = 43642;
+  var CELLS = 64;
+  var PER = 682; // 43648 / 64
+  var COMPRESS = Math.floor(65536 * 0.8); // 52428
+
+  var owners = new Array(CELLS).fill(null);
+  var seq = 0;
+  var poolEl = document.getElementById('pool');
+  var statsEl = document.getElementById('stats');
+  var verdictEl = document.getElementById('verdict');
+  var lenEl = document.getElementById('len');
+  var readoutEl = document.getElementById('readout');
+
+  function colorOf(id){
+    var h = 0;
+    for (var i = 0; i < id.length; i++) h = (h * 33 + id.charCodeAt(i)) % 360;
+    return 'hsl(' + h + ',65%,58%)';
+  }
+
+  function fmt(n){ return n.toLocaleString('en-US'); }
+
+  function usedCount(){ return owners.filter(Boolean).length; }
+  function activeReqs(){ 
+    var s = {};
+    owners.forEach(function(o){ if(o) s[o] = 1; });
+    return Object.keys(s).length;
+  }
+
+  function paint(){
+    poolEl.innerHTML = '';
+    owners.forEach(function(o, i){
+      var d = document.createElement('div');
+      d.className = 'cell' + (o ? ' used' : '');
+      if (o) {
+        d.style.background = colorOf(o);
+        d.style.color = colorOf(o);
+        d.title = '槽位 #' + (i + 1) + ' · 约 ' + ((i + 1) * PER) + ' token · ' + o;
+      } else {
+        d.title = '槽位 #' + (i + 1) + ' · 空闲';
+      }
+      poolEl.appendChild(d);
+    });
+    var used = usedCount() * PER;
+    statsEl.textContent = '池容量 ' + fmt(TOTAL_TOKENS) + ' token ┊ 已占 ' + fmt(used)
+      + ' token (' + usedCount() + '/64 格) ┊ 活跃请求 ' + activeReqs()
+      + ' ┊ 准入上限 ' + fmt(LIMIT);
+  }
+
+  function setVerdict(kind, html){
+    verdictEl.className = 'verdict' + (kind ? ' ' + kind : '');
+    verdictEl.innerHTML = html;
+  }
+
+  function updateReadout(){
+    var len = parseInt(lenEl.value, 10);
+    var need = Math.ceil(len / PER);
+    var pct = (len / 65536 * 100).toFixed(1);
+    readoutEl.textContent = fmt(len) + ' token · 需 ' + need + ' 格 · 占声明容量 ' + pct + '%';
+    if (len >= LIMIT) {
+      setVerdict('bad', '✕ 准入拒绝：' + fmt(len) + ' ≥ ' + fmt(LIMIT)
+        + '，超出 ' + fmt(len - LIMIT) + ' token。请求在门外就被拦下 —— 池子里的 64 格无论空不空，都装不下它。');
+    } else if (len >= COMPRESS) {
+      setVerdict('ok', '△ 准入通过：' + fmt(len) + ' &lt; ' + fmt(LIMIT)
+        + '，但已超过平台压缩线 ' + fmt(COMPRESS) + '，会走上下文压缩。');
+    } else {
+      setVerdict('ok', '✓ 准入通过：' + fmt(len) + ' &lt; ' + fmt(LIMIT)
+        + '。若池子不够，走排队 / 抢占，不会报错。');
+    }
+  }
+
+  document.getElementById('btnSend').addEventListener('click', function(){
+    var len = parseInt(lenEl.value, 10);
+    var need = Math.ceil(len / PER);
+    if (len >= LIMIT) {
+      updateReadout();
+      var used = usedCount();
+      var cells = poolEl.children;
+      for (var i = 0; i < cells.length; i++) cells[i].classList.remove('pulse');
+      void poolEl.offsetWidth;
+      for (var j = 0; j < cells.length; j++) {
+        cells[j].style.borderColor = 'var(--red)';
+        cells[j].classList.add('pulse');
+      }
+      setTimeout(function(){
+        for (var k = 0; k < poolEl.children.length; k++) poolEl.children[k].style.borderColor = '';
+        paint();
+      }, 900);
+      setVerdict('bad', '✕ 400 拒绝：' + fmt(len) + ' ≥ ' + fmt(LIMIT)
+        + '（多出 ' + fmt(len - LIMIT) + ' token）。池子当前 '
+        + (used ? '已占 ' + used + ' 格' : '完全空闲')
+        + '，但<b>空着也装不下</b>——这是单请求尺寸问题，与并发无关。');
+      return;
+    }
+    // 通过：模拟抢占，整池让给它
+    var preempted = activeReqs();
+    owners = new Array(CELLS).fill(null);
+    var id = 'req-' + (++seq);
+    for (var i = 0; i < need && i < CELLS; i++) owners[i] = id;
+    paint();
+    var cellsEl = poolEl.children;
+    for (var m = 0; m < cellsEl.length; m++) cellsEl[m].classList.remove('pulse');
+    void poolEl.offsetWidth;
+    for (var n = 0; n < need && n < CELLS; n++) cellsEl[n].classList.add('pulse');
+    setTimeout(function(){
+      for (var q = 0; q < poolEl.children.length; q++) poolEl.children[q].classList.remove('pulse');
+    }, 900);
+    setVerdict('ok', '✓ 允许进入：占 ' + need + ' 格 / ' + fmt(len) + ' token'
+      + (preempted ? '，已抢占 ' + preempted + ' 个请求（它们排队或稍后重算），但<b>没有任何请求收到 400</b>' : '')
+      + '。');
+  });
+
+  document.getElementById('btnShort').addEventListener('click', function(){
+    owners = new Array(CELLS).fill(null);
+    for (var i = 0; i < 45; i++) owners[i] = 'short-' + (i + 1);
+    paint();
+    setVerdict('', '已塞入 45 个并发短请求（各约 682 token）：占 45 格，剩 19 格碎片。'
+      + '此时再发一个 43,000 token 的请求，会被准入放行并抢占它们——并发只会变慢，不会产生 400。');
+  });
+
+  document.getElementById('btnReset').addEventListener('click', function(){
+    owners = new Array(CELLS).fill(null);
+    paint();
+    updateReadout();
+  });
+
+  lenEl.addEventListener('input', updateReadout);
+  paint();
+  updateReadout();
+})();
+</script>
+</body>
+</html>

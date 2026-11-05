@@ -165,6 +165,8 @@ def _run_payload(r: m.KBRunRecord) -> dict:
         "error_kind": r.error_kind, "error_message": r.error_message,
         "retry_count": r.retry_count, "submodule_partial": bool(r.submodule_partial),
         "publish_status": r.publish_status, "artifact_url": r.artifact_url, "log_path": r.log_path,
+        # 整体进度（0-100）+ 明细：analyze 段为 gitnexus 真实百分比，其余阶段为阶段起点
+        "percent": int(r.percent or 0), "detail": r.detail or "",
     }
 
 
@@ -762,6 +764,8 @@ def kb_status(db: Session = Depends(get_db), user: dict = Depends(get_current_us
         entry["last_run_id"] = active_run.id if active_run else 0
         entry["last_phase"] = (active_run.phase or "") if active_run else ""
         entry["last_mode"] = (active_run.mode or "") if active_run else ""
+        entry["last_percent"] = int(active_run.percent or 0) if active_run else 0
+        entry["last_detail"] = (active_run.detail or "") if active_run else ""
         meta_path = checkout / ".gitnexus" / "meta.json"
         if meta_path.exists():
             try:

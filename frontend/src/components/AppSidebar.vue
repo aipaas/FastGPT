@@ -36,7 +36,7 @@ const resourceOptions = computed<NavOption[]>(() =>
 )
 
 /** 工具分组：mock-* 归入「测试工具 mock」子菜单（LDAP/钉钉归入 SSO 组），其余平铺。
- *  「版本内数据迁移」按需求固定排在「测试工具 mock」分组正下方，故单独收集后追加。 */
+ *  「FastGPT 数据迁移」固定排在「SSO 测试工具」分组正上方，故单独收集后插入。 */
 const toolOptions = computed<NavOption[]>(() => {
   const entries: NavOption[] = []
   const mockChildren: NavOption[] = []
@@ -49,13 +49,13 @@ const toolOptions = computed<NavOption[]>(() => {
     else if (item.key === MIGRATE_TOOL_KEY) migrateOption = option
     else entries.push(option)
   })
+  if (migrateOption) entries.push(migrateOption)
   if (ssoChildren.length) {
     entries.push({ key: SSO_GROUP_KEY, label: 'SSO 测试工具', icon: SSO_ICON, children: ssoChildren })
   }
   if (mockChildren.length) {
     entries.push({ key: MOCK_GROUP_KEY, label: '测试工具 mock', icon: MOCK_ICON, children: mockChildren })
   }
-  if (migrateOption) entries.push(migrateOption)
   return entries
 })
 

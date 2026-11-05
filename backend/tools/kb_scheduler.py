@@ -11,25 +11,16 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
-from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy.orm import Session  # noqa: F401  (type hints in init signature)
 
 from app import models as m
 from tools import kb_pipeline
+from tools.scheduler_triggers import build_trigger, to_int as _to_int
 
 logger = logging.getLogger(__name__)
 
 RETRY_WATCHER_INTERVAL_MIN = 15   # 每 15 分钟扫描一次可重试失败
 RETRY_LOOKBACK_HOURS = 6          # 只重试 6 小时内的失败，历史失败不复活
-
-
-def _to_int(value: object, default: int = 0) -> int:
-    """legacy Column 声明下实例属性静态类型是 Column[int]，运行时是 plain int；统一走 str 转换。"""
-    try:
-        return int(str(value))
-    except (TypeError, ValueError):
-        return default
 
 
 class KBGraphScheduler:
@@ -66,12 +57,7 @@ class KBGraphScheduler:
         """
         try:
             self.remove_job(job_id)
-            if schedule_mode == "interval" and _to_int(interval_minutes, 0) >= 1:
-                trigger = IntervalTrigger(minutes=_to_int(interval_minutes, 0))
-                desc = f"每 {interval_minutes} 分钟"
-            else:
-                trigger = CronTrigger(hour=cron_hour, minute=cron_minute)
-                desc = f"每天 {cron_hour:02d}:{cron_minute:02d}"
+            trigger, desc = build_trigger(schedule_mode, cron_hour, cron_minute, interval_minutes)
             self.scheduler.add_job(
                 self._execute_pipeline,
                 trigger=trigger,
