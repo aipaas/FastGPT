@@ -327,6 +327,35 @@ data:
       - source_labels: [__meta_kubernetes_pod_name]
         action: replace
         target_label: kubernetes_pod_name
+    # Milvus 组件指标：milvus-* Pod 的 9091（metrics 默认开启）。
+    # 不走 annotation 驱动——Milvus 官方 chart/operator 默认不打 prometheus.io/scrape，
+    # 抓不到就没有检索延迟/QPS 数据。端口直接写死 9091，不依赖容器是否声明 containerPort。
+    - job_name: 'milvus-pods'
+      metrics_path: /metrics
+      scrape_interval: 15s
+      kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [default]
+      relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_name]
+        action: keep
+        regex: milvus-(proxy|querynode|datanode|indexnode|rootcoord|querycoord|datacoord|mixcoord|streamingnode).*
+      - source_labels: [__meta_kubernetes_pod_ip]
+        action: replace
+        regex: (.+)
+        replacement: $1:9091
+        target_label: __address__
+      - source_labels: [__meta_kubernetes_pod_name]
+        action: replace
+        target_label: milvus_pod
+      - source_labels: [__meta_kubernetes_pod_name]
+        action: replace
+        regex: milvus-([a-z]+).*
+        target_label: milvus_role
+      - source_labels: [__meta_kubernetes_namespace]
+        action: replace
+        target_label: kubernetes_namespace
     - job_name: 'kubernetes-service-endpoints'
       kubernetes_sd_configs:
       - role: endpoints
@@ -478,6 +507,12 @@ apisix_dashboard_str = json.dumps(apisix_dashboard_json, ensure_ascii=False, ind
 # 模板中“导入 OpenAPI”面板链接写死了源集群 IP，注入时替换为当前目标集群
 apisix_dashboard_str = apisix_dashboard_str.replace("10.109.96.144:9101", f"{HOST}:9101")
 
+# Milvus 检索性能大盘（数据源同 apisix 的 prometheus，依赖上面的 milvus-pods 抓取）
+MILVUS_DASHBOARD_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "milvus_retrieval_dashboard.json")
+with open(MILVUS_DASHBOARD_PATH, encoding="utf-8") as f:
+    milvus_dashboard_json = json.load(f)
+milvus_dashboard_str = json.dumps(milvus_dashboard_json, ensure_ascii=False, indent=2)
+
 # 仪表盘 Provider 配置
 dashboards_yaml = '''apiVersion: 1
 providers:
@@ -519,7 +554,8 @@ metadata:
 data:
   k8s-full-monitor.json: |
 {_yaml_indent(dashboard_json_str)}  apisix-gateway.json: |
-{_yaml_indent(apisix_dashboard_str)}'''
+{_yaml_indent(apisix_dashboard_str)}  milvus-retrieval.json: |
+{_yaml_indent(milvus_dashboard_str)}'''
 
 r = upload_and_apply(grafana_config_cm, 'grafana-config')
 print(f"  数据源配置: {r}")
