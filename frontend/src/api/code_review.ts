@@ -42,6 +42,15 @@ export interface ReviewTaskConfig {
   include_submodule: boolean
   diff_local_commits: number
   diff_upstream_submodule: number
+  /** commit 窗口：since_last=上一任务截止..最新 | recent_n=最近 X 条 | range=指定区间 */
+  window_mode: 'since_last' | 'recent_n' | 'range'
+  window_recent: number
+  /** range 起点（短 sha 前缀可用） */
+  window_from_commit: string
+  /** range 终点；空=快照最新 */
+  window_to_commit: string
+  /** 同仓同分支是否已有 since_last 成功基准：false 时「上一任务截止」不可选 */
+  has_history: boolean
   agent_tool: string
   agent_model: string
   /** 绑定的平台开放 API Key（仅归属/外部触发鉴权，不注入 CLI）；null=不绑定 */
@@ -72,6 +81,10 @@ export interface ReviewTaskCreatePayload {
   cron_minute?: number
   interval_minutes?: number
   include_submodule?: boolean
+  window_mode?: 'since_last' | 'recent_n' | 'range'
+  window_recent?: number
+  window_from_commit?: string
+  window_to_commit?: string
   agent_tool?: 'claude' | 'csc'
   agent_model?: string
   api_key_id?: number | null

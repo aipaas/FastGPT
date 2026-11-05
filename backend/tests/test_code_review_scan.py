@@ -451,6 +451,109 @@ def test_last_scanned_head_is_per_repo_and_branch(monkeypatch, db, tmp_path):
     assert cr.last_scanned_head(db, "agent-builder", "release") == ""
 
 
+def test_last_scanned_head_ignores_explicit_window_runs(monkeypatch, db, tmp_path):
+    """recent_n / range 是显式补扫窗口，结束点可能比基准还旧，不能推进续扫标记。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    make_task(db, commit="sha-base", status="success", window_mode="since_last")
+    make_task(db, commit="sha-backfill", status="success", window_mode="range")
+    make_task(db, commit="sha-recent", status="success", window_mode="recent_n")
+    assert cr.last_scanned_head(db, "agent-builder", "main") == "sha-base"
+
+
+def test_plan_window_recent_n_uses_head_minus_x(monkeypatch, db, tmp_path):
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    plan = cr.plan_window(db, repo_name="agent-builder", branch="main",
+                          diff_local=1, diff_upstream=1,
+                          window_mode="recent_n", window_recent=7)
+    assert plan["base"] == "base-agent-builder-7"
+    assert plan["head"] == "head-agent-builder"
+    assert plan["local_new"] is True
+
+
+def test_plan_window_range_resolves_short_sha_prefix(monkeypatch, db, tmp_path):
+    """range 起止支持短 sha 前缀：交给 git rev-parse 解析成完整 sha 后再算窗口。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    sha_from = "abc1234" + "0" * 33
+    sha_to = "def5678" + "0" * 33
+
+    def _git(repo, *args, timeout=180):
+        target = Path(repo)
+        if args[0] == "rev-parse" and "--verify" in args:
+            ref = args[-1].split("^", 1)[0]
+            if sha_from.startswith(ref):
+                return sha_from
+            if sha_to.startswith(ref):
+                return sha_to
+            raise RuntimeError("unknown revision")
+        if args[0] == "rev-parse":
+            return "head-agent-builder"
+        if args[0] == "merge-base":
+            return ""
+        if args[0] == "ls-tree":
+            return f"160000 commit {_hex40(args[1])}\tFastGPT"
+        if args[0] == "diff":
+            return f"{target.name}/projects/ui/src/a.tsx"
+        raise AssertionError(f"unexpected git call: {args}")
+
+    monkeypatch.setattr(cr, "_git", _git)
+    plan = cr.plan_window(db, repo_name="agent-builder", branch="main",
+                          diff_local=1, diff_upstream=1,
+                          window_mode="range", window_from="abc12", window_to="def56")
+    assert plan["base"] == sha_from
+    assert plan["head"] == sha_to           # 终点不是快照 HEAD，按用户给的提交锁定
+    assert plan["local_new"] is True
+
+
+def test_plan_window_range_rejects_unknown_prefix(monkeypatch, db, tmp_path):
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+
+    def _git(repo, *args, timeout=180):
+        if args[0] == "rev-parse" and "--verify" in args:
+            raise RuntimeError("unknown revision")
+        if args[0] == "rev-parse":
+            return "head-agent-builder"
+        raise AssertionError(f"unexpected git call: {args}")
+
+    monkeypatch.setattr(cr, "_git", _git)
+    with pytest.raises(cr.ReviewSkip, match="起始 commit"):
+        cr.plan_window(db, repo_name="agent-builder", branch="main",
+                       diff_local=1, diff_upstream=1,
+                       window_mode="range", window_from="deadbeef")
+
+
+def test_create_review_task_persists_window_mode_and_pins_range_head(monkeypatch, db, tmp_path):
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    sha_from = "abc1234" + "0" * 33
+    sha_to = "def5678" + "0" * 33
+
+    def _git(repo, *args, timeout=180):
+        if args[0] == "rev-parse" and "--verify" in args:
+            ref = args[-1].split("^", 1)[0]
+            if sha_from.startswith(ref):
+                return sha_from
+            if sha_to.startswith(ref):
+                return sha_to
+            raise RuntimeError("unknown revision")
+        if args[0] == "rev-parse":
+            return "head-agent-builder"
+        if args[0] == "merge-base":
+            return ""
+        if args[0] == "ls-tree":
+            return f"160000 commit {_hex40(args[1])}\tFastGPT"
+        if args[0] == "diff":
+            return "projects/ui/src/a.tsx"
+        raise AssertionError(f"unexpected git call: {args}")
+
+    monkeypatch.setattr(cr, "_git", _git)
+    cfg = make_config(db, name="ab 范围检视", window_mode="range",
+                      window_from_commit="abc12", window_to_commit="def56")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="manual")
+    assert task.window_mode == "range"
+    assert task.base_commit == sha_from
+    assert task.window_head == sha_to        # 锁定终点，执行时不用新的快照 HEAD
+    assert task.commit_hash == ""
+
+
 def test_create_review_task_requires_config_and_snapshots_agent(monkeypatch, db, tmp_path):
     ready_env(monkeypatch, db, tmp_path, "agent-builder")
     with pytest.raises(cr.ReviewSkip, match="不存在"):

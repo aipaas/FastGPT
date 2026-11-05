@@ -460,6 +460,12 @@ class ScanConfig(Base):
     # ---- 只扫合入内容：本仓合入与上游 submodule 合入各自独立开关 ----
     diff_local_commits = Column(Integer, default=1)        # 1=只扫上次扫描点之后的本仓变更
     diff_upstream_submodule = Column(Integer, default=1)   # 1=只扫 gitlink 变动带入的 FastGPT/pro 变更（界面口径=“包含 submodule”）
+    # ---- commit 窗口：决定 base..head 怎么取 ----
+    # since_last=上一任务截止 commit..最新 | recent_n=最近 N 条 | range=指定 commit 区间
+    window_mode = Column(Text, default="since_last")
+    window_recent = Column(Integer, default=20)            # recent_n 模式的 X
+    window_from_commit = Column(Text, default="")          # range 模式起点（支持短 sha 前缀）
+    window_to_commit = Column(Text, default="")            # range 模式终点；空=快照最新
     # ---- agent 检视：执行工具与模型路由（空=沿用 review_agent_settings 全局值）----
     agent_tool = Column(Text, default="claude")            # claude|csc
     # 任务绑定的平台开放 API Key：仅用于归属与外部触发鉴权，不注入 CLI。
@@ -515,6 +521,11 @@ class I18nScanTask(Base):
     config_id = Column(Integer, ForeignKey("scan_configs.id", ondelete="SET NULL"), nullable=True)
     scan_mode = Column(Text, default="full", nullable=False)   # full|diff（diff=只扫合入内容）
     base_commit = Column(Text, default="")                     # diff 起点；空=首次，退化为全量
+    # 本次窗口模式（建任务时从配置快照下来）：since_last 的成败才推进续扫基准，
+    # recent_n/range 是显式补扫，不能把 last_scanned_head 带偏。空=旧数据，按 since_last 处理。
+    window_mode = Column(Text, default="")
+    # range 模式锁定的结束提交：排队期间快照可能推进，执行时按这个提交而不是新的 HEAD。
+    window_head = Column(Text, default="")
     # 两条合入轴各自独立开关（建任务时从配置快照下来，保证任务可复现、不受后续改配置影响）
     diff_local = Column(Integer, default=1)                    # 1=只扫本仓 base..HEAD 的合入
     diff_upstream = Column(Integer, default=1)                 # 1=只扫 gitlink 变动带入的上游合入

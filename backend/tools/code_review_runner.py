@@ -111,6 +111,31 @@ def _window_base(snap: Path, head: str, commits: int) -> str:
         return ""
 
 
+def _resolve_commit(snap: Path, ref: str) -> str:
+    """把完整 sha / 短 sha 前缀 / 分支名解析成快照内的唯一提交；解析不到返回空串。
+
+    前缀交给 git 自己解析：歧义前缀会直接失败——这就是「前缀匹配而不是随便匹配」
+    的语义，界面不用先知道完整 sha。
+    """
+    value = str(ref or "").strip()
+    if not value or value.startswith("-") or any(ch.isspace() for ch in value):
+        return ""
+    try:
+        return _git(snap, "rev-parse", "--verify", "-q", f"{value}^{{commit}}", timeout=60)
+    except Exception:
+        return ""
+
+
+def _is_ancestor(snap: Path, older: str, newer: str) -> bool:
+    if not older or not newer or older == newer:
+        return bool(older) and older == newer
+    try:
+        _git(snap, "merge-base", "--is-ancestor", older, newer, timeout=60)
+        return True
+    except Exception:
+        return False
+
+
 def _gitlink(snap: Path, sha: str) -> str:
     """快照内 submodule 的 pin commit（当前只看 FastGPT；无该路径即空串）。"""
     try:
@@ -160,7 +185,11 @@ def resolve_baseline(db, repo_name: str) -> dict:
 
 
 def last_scanned_head(db, repo_name: str, branch: str) -> str:
-    """本任务（同仓同分支）上一次成功扫描的 HEAD，就是本次合入窗口的起点。"""
+    """本任务（同仓同分支）上一次成功扫描的 HEAD，就是本次合入窗口的起点。
+
+    只认 since_last（含旧数据 window_mode 为空）的成功任务：recent_n / range 是
+    用户显式指定的补扫窗口，结束点可能比基准还旧，不能拿它把续扫标记带回去。
+    """
     row = (
         db.query(m.I18nScanTask)
         .filter(
@@ -168,6 +197,7 @@ def last_scanned_head(db, repo_name: str, branch: str) -> str:
             m.I18nScanTask.repo_name == str(repo_name or ""),
             m.I18nScanTask.scan_branch == (branch or "main"),
             m.I18nScanTask.status == "success",
+            m.I18nScanTask.window_mode.in_(("", "since_last")),
         )
         .order_by(m.I18nScanTask.id.desc())
         .first()
@@ -191,24 +221,52 @@ def active_review_task(db, repo_name: str, branch: str):
     )
 
 
-def plan_window(db, *, repo_name: str, branch: str, diff_local: int, diff_upstream: int) -> dict:
-    """算出本次要分析的合入窗口；无内容可扫时抛 ReviewSkip（跳过 ≠ 失败）。"""
+def plan_window(db, *, repo_name: str, branch: str, diff_local: int, diff_upstream: int,
+                window_mode: str = "since_last", window_recent: int = 0,
+                window_from: str = "", window_to: str = "") -> dict:
+    """算出本次要分析的合入窗口；无内容可扫时抛 ReviewSkip（跳过 ≠ 失败）。
+
+    window_mode 决定 base..head：
+    - since_last：上次成功扫描的 HEAD .. 快照 HEAD（首次回落到最近 50 条）；
+    - recent_n  ：HEAD~X .. HEAD；
+    - range     ：用户给的起止 commit（支持短 sha 前缀，终点空=HEAD）。
+      range 的终点锁定在任务上（window_head），排队期间快照推进也不改窗口。
+    """
     info = resolve_baseline(db, repo_name)
     if not info["exists"] or not info["head"]:
         raise ReviewSkip(f"图谱快照不可用：{info['snap']}（snapshot_status={info['snapshot_status'] or '未发布'}）")
     if info["snapshot_status"] != "ready":
         raise ReviewSkip(f"图谱快照未就绪（snapshot_status={info['snapshot_status'] or '从未发布'}），扫描不跑在未更新的图谱上")
     head, snap = info["head"], info["snap"]
-    if diff_local:
-        base = last_scanned_head(db, repo_name, branch) or _window_base(snap, head, BOOTSTRAP_WINDOW_COMMITS)
+    snap_head = head
+    mode = str(window_mode or "since_last")
+    if mode == "range":
+        base = _resolve_commit(snap, window_from)
+        if not base:
+            raise ReviewSkip(f"起始 commit「{window_from}」在快照中找不到（支持短 sha 前缀，需能唯一解析）")
+        head = _resolve_commit(snap, window_to) if str(window_to or "").strip() else snap_head
+        if not head:
+            raise ReviewSkip(f"结束 commit「{window_to}」在快照中找不到（支持短 sha 前缀，需能唯一解析）")
+        if base == head:
+            raise ReviewSkip("commit 区间为空：起始与结束是同一个提交")
+        if not _is_ancestor(snap, base, head):
+            raise ReviewSkip(f"起始 commit {base[:8]} 不是结束 commit {head[:8]} 的祖先，区间不成立")
+        if head != snap_head and not _is_ancestor(snap, head, snap_head):
+            raise ReviewSkip(f"结束 commit {head[:8]} 不在快照 HEAD 的历史上，快照内无法检视")
+    elif mode == "recent_n":
+        base = _window_base(snap, head, max(1, to_int(window_recent, 20) or 20))
     else:
-        base = _window_base(snap, head, FULL_WINDOW_COMMITS)
+        if diff_local:
+            base = last_scanned_head(db, repo_name, branch) or _window_base(snap, head, BOOTSTRAP_WINDOW_COMMITS)
+        else:
+            base = _window_base(snap, head, FULL_WINDOW_COMMITS)
     ubase = _gitlink(snap, base) if base and base != head else ""
     uhead = _gitlink(snap, head)
     local_new = bool(base) and base != head
     upstream_new = bool(ubase) and bool(uhead) and ubase != uhead
     pending = []
-    if diff_local:
+    # 显式窗口（recent_n/range）本身就是用户要看的本仓范围，不因 diff_local=0 被跳过
+    if diff_local or mode in ("recent_n", "range"):
         pending.append(local_new)
     if diff_upstream:
         pending.append(upstream_new)
@@ -236,13 +294,20 @@ def create_review_task(db, *, config_id: int, trigger: str = "manual",
     eff_branch = (branch or str(cfg.scan_branch or "main")).strip()
     eff_local = to_int(diff_local, to_int(cfg.diff_local_commits, 1))
     eff_upstream = to_int(diff_upstream, to_int(cfg.diff_upstream_submodule, 1))
+    eff_mode = str(cfg.window_mode or "since_last")
+    if eff_mode not in ("since_last", "recent_n", "range"):
+        eff_mode = "since_last"
 
     conflict = active_review_task(db, repo_name, eff_branch)
     if conflict:
         raise ReviewSkip(f"「{repo_name} · {eff_branch}」已有 review 任务正在执行（{conflict.task_no}），请等待完成或先取消")
 
     plan = plan_window(db, repo_name=repo_name, branch=eff_branch,
-                       diff_local=eff_local, diff_upstream=eff_upstream)
+                       diff_local=eff_local, diff_upstream=eff_upstream,
+                       window_mode=eff_mode,
+                       window_recent=to_int(cfg.window_recent, 20),
+                       window_from=str(cfg.window_from_commit or ""),
+                       window_to=str(cfg.window_to_commit or ""))
     task = m.I18nScanTask(
         task_no=f"REVIEW-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}-{next(_task_no_seq)}",
         pipeline_code=PIPELINE_CODE,
@@ -254,8 +319,11 @@ def create_review_task(db, *, config_id: int, trigger: str = "manual",
         agent_model=str(cfg.agent_model or ""),
         trigger=trigger,
         config_id=cfg.id,
-        scan_mode="diff" if (eff_local or eff_upstream) else "full",
+        scan_mode="diff" if (eff_local or eff_upstream or eff_mode != "since_last") else "full",
         base_commit=plan["base"],
+        window_mode=eff_mode,
+        # range 的终点在建任务时锁定：排队期间快照 HEAD 推进也不把区间悄悄截短
+        window_head=str(plan["head"] or "") if eff_mode == "range" else "",
         diff_local=eff_local,
         diff_upstream=eff_upstream,
         status="queued",
@@ -649,7 +717,14 @@ def run_review_task(task_id: int) -> None:
             raise RuntimeError(f"图谱快照不可用：{_snapshot_root(repo_name)}（snapshot_status={base_info['snapshot_status'] or '未发布'}）")
         if base_info["snapshot_status"] != "ready":
             raise RuntimeError(f"图谱快照未就绪（snapshot_status={base_info['snapshot_status'] or '从未发布'}），扫描不在未更新的图谱上进行")
-        head = base_info["head"]
+        head = str(task.window_head or "").strip() or base_info["head"]
+        if head != base_info["head"]:
+            # range 窗口的终点在排队时已锁定：快照若已推进到不含该提交的状态，
+            # 宁可直接失败也不把用户指定的区间换成新 HEAD 悄悄扫错。
+            resolved = _resolve_commit(base_info["snap"], head)
+            if not resolved:
+                raise RuntimeError(f"任务窗口锁定的结束提交 {head[:8]} 已不在当前快照中，请重新执行该任务")
+            head = resolved
         task.commit_hash = head
         task.base_commit = task.base_commit or ""
         db.commit()

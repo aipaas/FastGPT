@@ -56,6 +56,8 @@ EXPORT_EXTRA_FIELDS = [
 
 # git 分支名的常见形态：不允许空格、不允许以 - 开头（会被当成命令行开关）
 BRANCH_RE = re.compile(r"^[\w][\w./@+-]*$")
+# range 窗口的 commit 引用：完整 sha 或至少 4 位的短 sha 前缀
+COMMIT_REF_RE = re.compile(r"^[0-9a-fA-F]{4,40}$")
 
 
 class ReviewTaskCreate(BaseModel):
@@ -69,6 +71,12 @@ class ReviewTaskCreate(BaseModel):
     cron_minute: int = Field(default=0, ge=0, le=59)
     interval_minutes: int = Field(default=0, ge=0, le=10080)
     include_submodule: bool = True          # → diff_upstream_submodule
+    # commit 窗口：since_last=上一任务截止 commit..最新（首次运行回落到最近 50 条）
+    # recent_n=最近 X 条；range=指定区间（起止都支持短 sha 前缀，终点空=最新）
+    window_mode: str = Field(default="since_last", pattern="^(since_last|recent_n|range)$")
+    window_recent: int = Field(default=20, ge=1, le=5000)
+    window_from_commit: str = Field(default="", max_length=64)
+    window_to_commit: str = Field(default="", max_length=64)
     agent_tool: str = Field(default="claude", pattern="^(claude|csc)$")
     agent_model: str = Field(default="", max_length=120)
     # 平台开放 API Key：只用于归属/外部触发鉴权，不注入 CLI。空 = 不绑定。
@@ -87,6 +95,10 @@ class ReviewTaskUpdate(BaseModel):
     cron_minute: int | None = Field(default=None, ge=0, le=59)
     interval_minutes: int | None = Field(default=None, ge=0, le=10080)
     include_submodule: bool | None = None
+    window_mode: str | None = Field(default=None, pattern="^(since_last|recent_n|range)$")
+    window_recent: int | None = Field(default=None, ge=1, le=5000)
+    window_from_commit: str | None = Field(default=None, max_length=64)
+    window_to_commit: str | None = Field(default=None, max_length=64)
     agent_tool: str | None = Field(default=None, pattern="^(claude|csc)$")
     agent_model: str | None = Field(default=None, max_length=120)
     api_key_id: int | None = Field(default=None, ge=1)
@@ -215,8 +227,22 @@ def _latest_tasks_map(db: Session) -> dict[int, m.I18nScanTask]:
     return latest
 
 
+def _scanned_repos(db: Session) -> set[tuple[str, str]]:
+    """已有 since_last 成功基准的「仓 + 分支」：界面据此决定「上一任务截止」是否可点。
+
+    与 last_scanned_head 同源过滤：recent_n / range 的补扫不建基准。
+    """
+    rows = (db.query(m.I18nScanTask.repo_name, m.I18nScanTask.scan_branch)
+            .filter(m.I18nScanTask.pipeline_code == _runner().PIPELINE_CODE,
+                    m.I18nScanTask.status == "success",
+                    m.I18nScanTask.window_mode.in_(("", "since_last")))
+            .distinct().all())
+    return {(str(repo or ""), str(branch or "main")) for repo, branch in rows}
+
+
 def _config_row(db: Session, cfg: m.ScanConfig, *, jobs: dict, graph: dict,
-                latest: dict[int, m.I18nScanTask]) -> dict:
+                latest: dict[int, m.I18nScanTask],
+                scanned: set[tuple[str, str]] | None = None) -> dict:
     """列表行：配置本体 + 调度器现取的下次时间 + 图谱时间 + 最新一次执行态势。"""
     from tools.review_scheduler import job_id_of
     from tools.scheduler_triggers import build_trigger
@@ -232,6 +258,9 @@ def _config_row(db: Session, cfg: m.ScanConfig, *, jobs: dict, graph: dict,
     payload["graph_updated_at"] = entry.get("graph_updated_at", "")
     payload["snapshot_status"] = entry.get("snapshot_status", "")
     task = latest.get(int(cfg.id))
+    if scanned is None:
+        scanned = _scanned_repos(db)
+    payload["has_history"] = (str(cfg.repo_name or ""), str(cfg.scan_branch or "main")) in scanned
     payload["last_scan_time"] = (
         (task.finished_at or task.started_at or task.created_at) if task else str(cfg.last_run_time or "")
     )
@@ -261,6 +290,44 @@ def _validate_branch(branch: str) -> str:
     if not BRANCH_RE.match(value) or ".." in value or value.endswith((".lock", "/")):
         raise HTTPException(status_code=422, detail=f"扫描分支名不合法：{value}")
     return value
+
+
+def _validate_window(values: dict) -> dict:
+    """commit 窗口写入校验：range 的起止只收 sha（支持短前缀），非 range 忽略残留字段。"""
+    mode = str(values.get("window_mode") or "since_last").strip()
+    if mode not in ("since_last", "recent_n", "range"):
+        raise HTTPException(status_code=422, detail=f"commit 窗口模式不合法：{mode}")
+    recent = int(values.get("window_recent") or 20)
+    if recent < 1 or recent > 5000:
+        raise HTTPException(status_code=422, detail="最近 X 条 commit 需在 1~5000 之间")
+    from_commit = str(values.get("window_from_commit") or "").strip()
+    to_commit = str(values.get("window_to_commit") or "").strip()
+    for label, value in (("起始 commit", from_commit), ("结束 commit", to_commit)):
+        if value and not COMMIT_REF_RE.match(value):
+            raise HTTPException(status_code=422,
+                                detail=f"{label}需为 4~40 位十六进制 sha（可用短 sha 前缀）：{value}")
+    if mode == "range" and not from_commit:
+        raise HTTPException(status_code=422, detail="指定 commit 区间时必须填写起始 commit")
+    return {"window_mode": mode, "window_recent": recent,
+            "window_from_commit": from_commit, "window_to_commit": to_commit}
+
+
+def _check_range_resolves(repo_name: str, values: dict) -> None:
+    """快照已在盘时就把 range 的短 sha 解析掉：建任务当场报错，好过排队后才失败。
+
+    快照尚未建立时放行——执行时会再解析一次，由任务以明确原因跳过。
+    """
+    if values.get("window_mode") != "range":
+        return
+    snap = _snapshot_root(repo_name)
+    if not snap.exists():
+        return
+    resolve = _runner()._resolve_commit
+    for label, ref in (("起始", values.get("window_from_commit")),
+                       ("结束", values.get("window_to_commit"))):
+        if ref and not resolve(snap, ref):
+            raise HTTPException(status_code=422,
+                                detail=f"{label} commit「{ref}」在快照中找不到（支持短 sha 前缀，需能唯一解析）")
 
 
 def _validate_repo(db: Session, repo_name: str) -> str:
@@ -323,7 +390,8 @@ def list_review_configs(db: Session = Depends(get_db), user: dict = Depends(get_
 
     ensure_default_config(db)   # 首次部署库空时给一行可编辑的默认任务
     jobs, graph, latest = _jobs_map(), _graph_info(db), _latest_tasks_map(db)
-    return [_config_row(db, cfg, jobs=jobs, graph=graph, latest=latest)
+    scanned = _scanned_repos(db)
+    return [_config_row(db, cfg, jobs=jobs, graph=graph, latest=latest, scanned=scanned)
             for cfg in _configs_of_pipeline(db)]
 
 
@@ -346,6 +414,8 @@ def create_review_configs_batch(
         try:
             repo_name = _validate_repo(db, payload.repo_name)
             branch = _validate_branch(payload.scan_branch)
+            window = _validate_window(payload.model_dump())
+            _check_range_resolves(repo_name, window)
         except HTTPException as exc:
             failed.append({"name": name, "error": str(exc.detail)})
             continue
@@ -368,6 +438,10 @@ def create_review_configs_batch(
             scan_branch=branch,
             diff_local_commits=1,
             diff_upstream_submodule=1 if payload.include_submodule else 0,
+            window_mode=window["window_mode"],
+            window_recent=window["window_recent"],
+            window_from_commit=window["window_from_commit"],
+            window_to_commit=window["window_to_commit"],
             agent_tool=payload.agent_tool,
             agent_model=str(payload.agent_model or "").strip(),
             api_key_id=_validate_api_key(db, payload.api_key_id),
@@ -401,9 +475,10 @@ def create_review_configs_batch(
 
     # 行内容统一最后一次性组装：起过跑之后任务状态已变，界面第一次刷新就该看到"执行中"而不是空
     jobs, graph, latest = _jobs_map(), _graph_info(db), _latest_tasks_map(db)
+    scanned = _scanned_repos(db)
     return {
         "created": [_config_row(db, db.get(m.ScanConfig, cfg_id), jobs=jobs, graph=graph,
-                                latest=latest) for cfg_id in created_ids],
+                                latest=latest, scanned=scanned) for cfg_id in created_ids],
         "skipped": skipped,
         "failed": failed,
         "run_skipped": run_skipped,
@@ -432,6 +507,11 @@ def update_review_config(
         data["scan_branch"] = _validate_branch(data["scan_branch"])
     if "api_key_id" in data:
         data["api_key_id"] = _validate_api_key(db, data["api_key_id"])
+    window_keys = {"window_mode", "window_recent", "window_from_commit", "window_to_commit"}
+    if window_keys & set(data):
+        merged = {key: data.get(key, getattr(cfg, key)) for key in window_keys}
+        data.update(_validate_window(merged))
+        _check_range_resolves(str(data.get("repo_name", cfg.repo_name) or ""), data)
     repo_name = str(data.get("repo_name", cfg.repo_name or ""))
     branch = str(data.get("scan_branch", cfg.scan_branch or ""))
     clash = _clash(db, repo_name=repo_name, branch=branch, exclude_id=cfg.id)
@@ -449,7 +529,7 @@ def update_review_config(
     # 周期/开关改完立刻与调度器对齐：界面刷新看到的下次执行时间必须是即将生效的那个
     _apply_schedule(db, cfg)
     return _config_row(db, cfg, jobs=_jobs_map(), graph=_graph_info(db),
-                       latest=_latest_tasks_map(db))
+                       latest=_latest_tasks_map(db), scanned=_scanned_repos(db))
 
 
 @router.delete("/review-scan/configs/{config_id}")
@@ -496,7 +576,7 @@ def toggle_review_config(
     db.refresh(cfg)
     _apply_schedule(db, cfg)
     return _config_row(db, cfg, jobs=_jobs_map(), graph=_graph_info(db),
-                       latest=_latest_tasks_map(db))
+                       latest=_latest_tasks_map(db), scanned=_scanned_repos(db))
 
 
 @router.post("/review-scan/configs/{config_id}/run-now", response_model=I18nScanTaskResponse)

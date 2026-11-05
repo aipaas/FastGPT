@@ -18,6 +18,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -54,6 +55,7 @@ const AGENT_TOOLS = ['claude', 'csc']
 const editingId = ref<number | null>(null)
 const isEdit = computed(() => editingId.value !== null)
 interface ReviewDraftItem { name: string; repo_name: string; branch: string }
+type WindowMode = 'since_last' | 'recent_n' | 'range'
 const items = ref<ReviewDraftItem[]>([])
 const form = reactive({
   scheduleEnabled: true,
@@ -61,10 +63,19 @@ const form = reactive({
   cronHour: 2, cronMinute: 0,
   intervalValue: 6, intervalUnit: 'hours' as 'minutes' | 'hours' | 'days',
   includeSubmodule: true,
+  /** commit 窗口：新建任务没有续扫基准，默认按最近 N 条；编辑时按配置回填 */
+  windowMode: 'recent_n' as WindowMode,
+  windowRecent: 20,
+  windowFrom: '',
+  windowTo: '',
   agentTool: 'claude',
   /** 0 = 不绑定；其余为平台开放 API Key 的 id（仅归属/外部触发鉴权，不注入 CLI） */
   apiKeyId: 0,
 })
+
+/** 编辑中的任务是否已有 since_last 成功基准；新建任务永远没有 */
+const editHasHistory = ref(false)
+const sinceLastDisabled = computed(() => (isEdit.value ? !editHasHistory.value : true))
 
 function toIntervalMinutes() {
   const v = Math.max(1, Number(form.intervalValue) || 0)
@@ -83,8 +94,13 @@ function resetForm() {
   form.scheduleMode = 'daily'; form.cronHour = 2; form.cronMinute = 0
   form.intervalValue = 6; form.intervalUnit = 'hours'
   form.includeSubmodule = true
+  form.windowMode = 'recent_n'
+  form.windowRecent = 20
+  form.windowFrom = ''
+  form.windowTo = ''
   form.agentTool = agent.value?.tool || 'claude'
   form.apiKeyId = 0
+  editHasHistory.value = false
 }
 
 /** 建任务选的是代码仓库；每行附带图谱快照时间，未建快照的仓一眼可辨 */
@@ -115,9 +131,22 @@ function buildPayload(d: ReviewDraftItem): ReviewTaskCreatePayload {
     cron_hour: Number(form.cronHour), cron_minute: Number(form.cronMinute),
     interval_minutes: form.scheduleMode === 'interval' ? toIntervalMinutes() : 0,
     include_submodule: form.includeSubmodule,
+    window_mode: form.windowMode,
+    window_recent: Math.max(1, Number(form.windowRecent) || 20),
+    window_from_commit: form.windowFrom.trim(),
+    window_to_commit: form.windowTo.trim(),
     agent_tool: form.agentTool as 'claude' | 'csc',
     api_key_id: form.apiKeyId || null,
   }
+}
+
+/** 列表口径的窗口摘要：一眼看出这次任务扫哪段 commit */
+function windowSummary(row: ReviewTaskConfig) {
+  if (row.window_mode === 'recent_n') return `最近 ${row.window_recent || 20} 条 commit`
+  if (row.window_mode === 'range') {
+    return `${row.window_from_commit || '?'} → ${row.window_to_commit || '最新'}`
+  }
+  return '上一任务截止 → 最新'
 }
 
 async function loadRepos() {
@@ -149,6 +178,11 @@ async function openEditDialog(row: ReviewTaskConfig) {
   form.intervalValue = iv.value; form.intervalUnit = iv.unit
   form.cronHour = row.cron_hour ?? 2; form.cronMinute = row.cron_minute ?? 0
   form.includeSubmodule = row.include_submodule
+  form.windowMode = (row.window_mode || 'since_last') as WindowMode
+  form.windowRecent = Number(row.window_recent) || 20
+  form.windowFrom = row.window_from_commit || ''
+  form.windowTo = row.window_to_commit || ''
+  editHasHistory.value = row.has_history === true
   form.agentTool = row.agent_tool || 'claude'
   form.apiKeyId = row.api_key_id || 0
   await Promise.all([loadRepos(), loadApiKeys()])
@@ -163,6 +197,9 @@ async function submitForm(runNow = true) {
   error.value = ''
   const valid = items.value.filter((d) => d.name.trim() && d.repo_name.trim())
   if (!valid.length) { error.value = '请至少选择一个仓库（任务名与仓库都不能为空）'; return }
+  if (form.windowMode === 'range' && !form.windowFrom.trim()) {
+    error.value = '指定 commit 区间时必须填写起始 commit（可用短 sha 前缀）'; return
+  }
   busy.value = true
   try {
     if (isEdit.value && editingId.value != null) {
@@ -697,6 +734,7 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
               </TableCell>
               <TableCell class="text-center text-[11px]">
                 <div>{{ row.scan_branch }} · {{ row.include_submodule ? '含 submodule' : '不含 submodule' }}</div>
+                <div class="text-muted-foreground">窗口规则：{{ windowSummary(row) }}</div>
                 <div class="break-all font-mono">{{ windowText(row.last_task) || '尚未确定窗口' }}</div>
                 <div v-if="row.graph_updated_at" class="text-muted-foreground">快照 {{ formatTime(row.graph_updated_at) }}</div>
               </TableCell>
@@ -803,6 +841,37 @@ onUnmounted(() => { stopPolling(); stopDetailPolling() })
                 </template>
               </div>
               <label class="flex items-start gap-2 text-sm"><Checkbox class="mt-0.5" :model-value="form.includeSubmodule" @update:model-value="(v: any) => form.includeSubmodule = v === true" /><span>包含 submodule（把 submodule pin 变更带入的上游 diff 一并纳入合入窗口）</span></label>
+
+              <!-- commit 窗口：三种取 base..head 的方式；首次创建没有续扫基准，第一个选项置灰 -->
+              <div class="grid gap-2 rounded-lg border p-3">
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                  <span class="font-medium">Commit 窗口</span>
+                  <span class="text-xs text-muted-foreground">决定本次 review 分析的 base..head</span>
+                </div>
+                <RadioGroup :model-value="form.windowMode" @update:model-value="(v: any) => form.windowMode = String(v) as WindowMode" class="gap-2">
+                  <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <RadioGroupItem id="win-since-last" value="since_last" :disabled="sinceLastDisabled" />
+                    <Label for="win-since-last" :class="sinceLastDisabled ? 'text-muted-foreground' : ''">从上一个任务截止 commit 开始至最新</Label>
+                    <span v-if="sinceLastDisabled" class="text-xs text-muted-foreground">
+                      {{ isEdit ? '（尚无成功运行基准，执行时回落最近 50 条）' : '（首次创建无续扫基准，跑成功一次后可用）' }}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <RadioGroupItem id="win-recent" value="recent_n" />
+                    <Label for="win-recent">最近</Label>
+                    <Input v-model.number="form.windowRecent" type="number" min="1" max="5000" class="h-8 w-20 text-center" :disabled="form.windowMode !== 'recent_n'" />
+                    <Label for="win-recent">条 commit</Label>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <RadioGroupItem id="win-range" value="range" />
+                    <Label for="win-range">指定区间</Label>
+                    <Input v-model="form.windowFrom" placeholder="起始 commit（短 sha 可用）" class="h-8 w-52 font-mono" :disabled="form.windowMode !== 'range'" />
+                    <span class="text-muted-foreground">→</span>
+                    <Input v-model="form.windowTo" placeholder="结束 commit（空=最新）" class="h-8 w-52 font-mono" :disabled="form.windowMode !== 'range'" />
+                  </div>
+                </RadioGroup>
+                <p v-if="form.windowMode === 'range'" class="text-xs text-muted-foreground">支持短 sha 前缀（如 abc1234），建任务时解析成唯一提交；区间为「起始..结束」，包含结束提交。</p>
+              </div>
               <div class="flex flex-wrap items-center gap-2 text-sm">
                 <span class="shrink-0 text-muted-foreground">检视工具</span>
                 <Select :model-value="form.agentTool" @update:model-value="(v: any) => form.agentTool = String(v)">

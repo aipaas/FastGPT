@@ -380,6 +380,10 @@ class ScanConfigResponse(BaseModel):
     ai_model_id: Optional[int] = None
     diff_local_commits: int = 1
     diff_upstream_submodule: int = 1
+    window_mode: str = "since_last"
+    window_recent: int = 20
+    window_from_commit: str = ""
+    window_to_commit: str = ""
     agent_tool: str = "claude"
     agent_model: str = ""
     api_key_id: Optional[int] = None
