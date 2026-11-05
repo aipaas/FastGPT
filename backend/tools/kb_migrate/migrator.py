@@ -55,6 +55,56 @@ class _Throttle:
         return False
 
 
+# ---- 全程单一进度条折算（2026-11-04 进度条汇总）----
+# 口径：总进度 =（已完成库数 + 当前库阶段加权完成度）/ 总库数，库等权；
+# 库内阶段权重见 _PHASE_WEIGHTS，阶段内按 phase_done/phase_total 线性。
+# 后序阶段的事件到达时前序阶段自动补满——无原文件/重嵌入跳过的阶段瞬间记满，
+# 权重不落空，也不需要调用方显式声明哪些阶段会跑。
+_PHASE_ORDER = ("copy_files", "copy_vectors", "copy_docs", "verify")
+_PHASE_WEIGHTS = {"copy_files": 0.35, "copy_vectors": 0.5, "copy_docs": 0.1, "verify": 0.05}
+
+
+class _OverallBar:
+    """把阶段事件折算成整体百分比（挂在 emit 上，每个事件带 pct 0-100）。"""
+
+    def __init__(self, total: int) -> None:
+        self.total = max(total, 1)
+        self.completed = 0
+        self.frac: dict[str, float] = {}
+
+    def start(self) -> None:
+        """进入下一个知识库：阶段完成度清零。"""
+        self.frac = {p: 0.0 for p in _PHASE_ORDER}
+
+    def finish(self) -> None:
+        """当前知识库收尾（成功/失败都算走完，进度条是任务进度不是成功进度）。"""
+        self.completed += 1
+        self.frac = {}
+
+    def wrap(self, emit):
+        def _emit(event: dict) -> None:
+            if event.get("level") == "END":
+                event["pct"] = 100
+            else:
+                event.setdefault("pct", self._pct(event))
+            emit(event)
+
+        return _emit
+
+    def _pct(self, event: dict) -> int:
+        phase = event.get("phase")
+        if phase in _PHASE_ORDER and self.frac:
+            i = _PHASE_ORDER.index(phase)
+            for p in _PHASE_ORDER[:i]:  # 后序阶段到达 → 前序补满（含跳过阶段）
+                self.frac[p] = 1.0
+            d, t = event.get("phase_done"), event.get("phase_total")
+            if d is not None and t:
+                self.frac[phase] = max(self.frac.get(phase, 0.0), min(1.0, d / t))
+        wsum = sum(_PHASE_WEIGHTS.values())
+        cur = sum(_PHASE_WEIGHTS[p] * self.frac.get(p, 0.0) for p in _PHASE_ORDER) / wsum
+        return min(100, max(0, round((self.completed + cur) / self.total * 100)))
+
+
 class TaskState:
     """一次迁移任务的事件流 + 裁决信箱（SSE 端点与 decision 端点共享）。"""
 
@@ -87,7 +137,8 @@ def run_migration(
     dst_creds: dict,
 ) -> None:
     """任务线程入口：任何异常都转成 ERROR/END 事件，不外抛。"""
-    emit = state.emit
+    bar = _OverallBar(len(dataset_ids))
+    emit = bar.wrap(state.emit)  # 每个事件带整体 pct（进度条汇总，2026-11-04）
     src_gw = dst_gw = None
     try:
         emit({"level": "INFO", "phase": "precheck", "message": f"连接迁出侧 {src_ip}…"})
@@ -131,6 +182,7 @@ def run_migration(
         total = len(dataset_ids)
         results = []
         for idx, ds_id in enumerate(dataset_ids, 1):
+            bar.start()
             try:
                 blocked_reembed = False
                 if dim_src != dim_dst:
@@ -156,6 +208,8 @@ def run_migration(
             except Exception as exc:  # 单库失败不拖垮整批（决议：逐库独立事务单元）
                 emit({"level": "ERROR", "phase": "error", "dataset_id": ds_id, "message": f"迁移失败：{exc}"})
                 results.append({"dataset_id": ds_id, "status": "failed", "error": str(exc)})
+            finally:
+                bar.finish()  # 失败也走完该库的进度份额，进度条单调不回退
 
         emit({"level": "END", "phase": "done", "message": "迁移结束", "results": results})
     except Exception as exc:
@@ -308,69 +362,67 @@ def _migrate_one(
                   "message": f"原文件 {files_copied}/{n_files} ✓ {time.time() - t_files:.0f}s",
                   "phase_done": files_copied, "phase_total": n_files})
 
-        # ---- Milvus 向量行 ----
+        # ---- Milvus 向量行（批流水：读一批→改写→写一批→丢一批）----
+        # 2026-11-04 内存优化：旧实现全量 rows + new_rows 都驻留到写完才释放，
+        # 1536 维 Python float ≈ 49KB/行，28727 行 ≈ 1.4GB、10 万行 ≈ 5GB，大库必 OOM。
+        # id 映射（data_id_map/taken_ids）在读向量前已从 bundle 建好，逐批改写无依赖，
+        # 峰值从整库降到单批（500 行 ≈ 25MB）。向量 list 在 rows/new_rows 间共享引用，
+        # 不双份；下一批重绑定后上一批即被 GC。
         vectors = 0
         if not reembed:
             t_vec = time.time()
-            read_th = _Throttle()
+            prog_th = _Throttle()
             emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
-                  "message": f"读取向量与 BM25 文本（预计 {est_vectors} 行）…",
+                  "message": f"读写向量与 BM25 文本（预计 {est_vectors} 行，500 行/批流水）…",
                   "phase_done": 0, "phase_total": est_vectors})
 
-            def _read_prog(n: int) -> None:
-                if read_th.tick(n):
-                    rate = n / max(time.time() - t_vec, 0.001)
+            vec_floats = 0
+            for rows in src.milvus.iter_by_dataset(MILVUS_COLLECTION, ds_id):
+                new_rows = []
+                for row in rows:
+                    old_id = row.get("id")
+                    new_id = data_id_map.get(str(old_id))
+                    if new_id is None:
+                        # 行在 Milvus 有、mongo indexes 没有（孤儿行）——换新 id 一并搬走
+                        new_id = str(new_data_id(taken_ids))
+                    new_rows.append({
+                        "id": int(new_id),
+                        "vector": row["vector"],
+                        "text": row.get("text", ""),
+                        "createTime": row.get("createTime", int(time.time() * 1000)),
+                        "teamId": id_map.get(row.get("teamId", ""), owner_team),
+                        "datasetId": id_map[ds_id],
+                        "collectionId": id_map.get(row.get("collectionId", ""), id_map[ds_id]),
+                    })
+                vec_floats += sum(len(r.get("vector") or []) for r in new_rows)
+                dst.milvus.insert_rows(MILVUS_COLLECTION, new_rows, write_log)
+                vectors += len(new_rows)
+                if prog_th.tick(vectors):
+                    rate = vectors / max(time.time() - t_vec, 0.001)
                     emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
-                          "message": f"读取向量 {n}/{est_vectors}（{n / max(est_vectors, 1) * 100:.0f}%，{rate:.0f} 行/s）…",
-                          "phase_done": n, "phase_total": est_vectors})
-
-            rows = src.milvus.query_by_dataset(MILVUS_COLLECTION, ds_id, on_progress=_read_prog)
-            read_mb = sum(len(r.get("vector") or []) for r in rows) * 4 / 1048576
+                          "message": f"读写向量 {vectors}/{est_vectors}"
+                                     f"（{vectors / max(est_vectors, 1) * 100:.0f}%，{rate:.0f} 行/s）…",
+                          "phase_done": vectors, "phase_total": est_vectors})
+            read_mb = vec_floats * 4 / 1048576
             emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
-                  "message": f"读取向量 {len(rows)} 行（约 {read_mb:.0f} MB）✓ {time.time() - t_vec:.1f}s",
-                  "phase_done": len(rows), "phase_total": max(len(rows), est_vectors)})
-            new_rows = []
-            for row in rows:
-                old_id = row.get("id")
-                new_id = data_id_map.get(str(old_id))
-                if new_id is None:
-                    # 行在 Milvus 有、mongo indexes 没有（孤儿行）——换新 id 一并搬走
-                    new_id = str(new_data_id(taken_ids))
-                new_rows.append({
-                    "id": int(new_id),
-                    "vector": row["vector"],
-                    "text": row.get("text", ""),
-                    "createTime": row.get("createTime", int(time.time() * 1000)),
-                    "teamId": id_map.get(row.get("teamId", ""), owner_team),
-                    "datasetId": id_map[ds_id],
-                    "collectionId": id_map.get(row.get("collectionId", ""), id_map[ds_id]),
-                })
-            write_th = _Throttle()
-            n_rows = len(new_rows)
-
-            def _write_prog(n: int) -> None:
-                if write_th.tick(n):
-                    rate = n / max(time.time() - t_vec, 0.001)
-                    emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
-                          "message": f"写入向量 {n}/{n_rows}（{n / max(n_rows, 1) * 100:.0f}%，{rate:.0f} 行/s）…",
-                          "phase_done": n, "phase_total": n_rows})
-
-            dst.milvus.insert_rows(MILVUS_COLLECTION, new_rows, write_log, on_progress=_write_prog)
-            vectors = len(new_rows)
-            emit({"level": "INFO", "phase": "copy_vectors", "dataset": name, "done": idx, "total": total,
-                  "message": f"向量与 BM25 文本完成：{vectors} 行 / 约 {read_mb:.0f} MB / "
+                  "message": f"向量与 BM25 文本完成：{vectors} 行 / 向量体积约 {read_mb:.0f} MB / "
                              f"{time.time() - t_vec:.0f}s（{vectors / max(time.time() - t_vec, 0.001):.0f} 行/s）",
-                  "phase_done": vectors, "phase_total": n_rows})
+                  "phase_done": vectors, "phase_total": max(vectors, est_vectors)})
 
         # ---- Mongo 文档（深改写后写入；datasets 主文档最后）----
+        total_docs = sum(len(v) for v in bundle.values())
+        docs_done = 0
         emit({"level": "INFO", "phase": "copy_docs", "dataset": name, "done": idx, "total": total,
-              "message": "写入切块与集合文档…"})
+              "message": "写入切块与集合文档…", "phase_done": 0, "phase_total": total_docs})
         from .mongo_store import (  # 局部导入：常量归属 mongo_store 单一事实源
             DSET_SYNONYM_MAPPINGS, DSET_SYNONYMS, DSET_TAGS, DSET_TEXTS,
         )
 
         rewritten_counts = {}
-        for coll_name, docs in bundle.items():
+        for coll_name in list(bundle):
+            # 逐集合 pop 释放原文档：deep_rewrite 副本与原文不整库同时驻留（2026-11-04）。
+            # bundle 的其余用途（规模预告/文件清单/id 映射）都在此循环前完成。
+            docs = bundle.pop(coll_name)
             new_docs = []
             for doc in docs:
                 new_doc = deep_rewrite(doc, id_map, data_id_map)
@@ -389,8 +441,10 @@ def _migrate_one(
                 new_docs.append(new_doc)
             dst.mongo.insert_docs(write_log, coll_name, new_docs)
             rewritten_counts[coll_name] = len(new_docs)
+            docs_done += len(new_docs)
             emit({"level": "INFO", "phase": "copy_docs", "dataset": name, "done": idx, "total": total,
-                  "message": f"{coll_name} {len(new_docs)} 条 ✓"})
+                  "message": f"{coll_name} {len(new_docs)} 条 ✓",
+                  "phase_done": docs_done, "phase_total": total_docs})
 
         new_ds = deep_rewrite(ds_doc, id_map, data_id_map)
         new_ds["parentId"] = id_map.get(str(old_parent)) if old_parent else None
@@ -399,7 +453,8 @@ def _migrate_one(
         dst.mongo.insert_docs(write_log, COL_DATASETS, [new_ds])
         dst.mongo.insert_permission(write_log, id_map[ds_id], owner_team, owner_tmb)
         emit({"level": "INFO", "phase": "copy_docs", "dataset": name, "done": idx, "total": total,
-              "message": "主文档与权限已写入，知识库在迁入侧可见 ✓"})
+              "message": "主文档与权限已写入，知识库在迁入侧可见 ✓",
+              "phase_done": total_docs, "phase_total": total_docs})
 
         # ---- 校验：B 侧切块数 == A 侧；向量数（非降级）== A 侧 ----
         src_counts = src.mongo.count_by_dataset(ds_id)
@@ -416,7 +471,8 @@ def _migrate_one(
               "message": "计数对齐："
                          f"collections {src_counts.get(DSET_COLLECTIONS, 0)}={dst_counts.get(DSET_COLLECTIONS, 0)}，"
                          f"datas {src_counts.get(DSET_DATAS, 0)}={dst_counts.get(DSET_DATAS, 0)}，"
-                         f"向量 {vectors}，文件 {files_copied} ✓"})
+                         f"向量 {vectors}，文件 {files_copied} ✓",
+              "phase_done": 1, "phase_total": 1})
 
         reembed_note = ""
         if reembed:

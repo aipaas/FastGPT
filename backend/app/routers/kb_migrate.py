@@ -158,6 +158,12 @@ def execute(payload: dict, db: Session = Depends(get_db)):
 
     state = TaskState()
     with _TASKS_LOCK:
+        # 单任务闸（2026-11-04 内存优化）：迁移峰值内存与任务数成正比，并发任务直接
+        # 叠加倍数；同一时间只允许一个任务，未完成的占着槽位，完成后自动让位。
+        active = next((t for t in _TASKS.values() if not t.finished), None)
+        if active:
+            raise HTTPException(409, f"已有迁移任务在执行（task_id={active.task_id}），同一时间只允许一个")
+        _TASKS.clear()  # finished 残留（SSE 未消费到 END 的断连场景）惰性清理
         _TASKS[state.task_id] = state
     thread = threading.Thread(
         target=run_migration,
@@ -169,16 +175,21 @@ def execute(payload: dict, db: Session = Depends(get_db)):
     def event_stream():
         # 事件格式与 deploy.ts 的 SSE 解析对齐：`data: {json}\n\n`，END 收尾
         yield f"data: {json.dumps({'level': 'INFO', 'phase': 'precheck', 'task_id': state.task_id, 'message': '任务已启动'}, ensure_ascii=False)}\n\n"
-        while True:
-            try:
-                event = state.events.get(timeout=30)
-            except queue.Empty:
-                continue  # 长任务（大库 S3 复制）期间保活，防中间层掐空闲连接
-            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-            if event.get("level") == "END":
-                with _TASKS_LOCK:
+        try:
+            while True:
+                try:
+                    event = state.events.get(timeout=30)
+                except queue.Empty:
+                    continue  # 长任务（大库 S3 复制）期间保活，防中间层掐空闲连接
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+                if event.get("level") == "END":
+                    return
+        finally:
+            # 客户端断连/流收尾都清任务表；未结束的任务留给 execute 的惰性清理，
+            # 但不残留到下一次迁移（finished 后即可让位）。
+            with _TASKS_LOCK:
+                if state.finished:
                     _TASKS.pop(state.task_id, None)
-                return
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
@@ -193,5 +204,7 @@ def decision(payload: dict):
         state = _TASKS.get(task_id)
     if not state:
         raise HTTPException(404, "任务不存在或已结束")
+    if state.finished:
+        raise HTTPException(404, "任务已结束，无需裁决")
     state.decide(action)
     return {"ok": True}

@@ -88,15 +88,17 @@ class MilvusStore:
         # 检索时 BM25 稀疏路缺位但稠密向量路完整（已在结果里告警）。
         self._post("/collections/create", payload, timeout=60)
 
-    def _query_paged(self, collection: str, filter_expr: str, output_fields: list[str],
-                     on_progress=None) -> list[dict]:
-        """按 id 游标翻页拉全量。
+    def _iter_paged(self, collection: str, filter_expr: str, output_fields: list[str]):
+        """按 id 游标翻页产出批次（生成器，每批至多 _BATCH_ROWS 行）。
 
         2026-11-02 实测踩坑：offset 翻页在 offset+limit > 16384 时会被 QueryNode 拒
         （query results exceed the limit size），大库必炸（123 的 26 文件库 >1.6 万行）。
         改用 `id > 上一批最大 id` 前进：无行数上限，也不依赖返回顺序（每批取 max(id)）。
+
+        2026-11-04 内存优化：改成生成器逐批产出，迁移交替「读一批→写一批→丢一批」。
+        原先全量 rows 累积是 1536 维 Python float list（≈49KB/行）整库驻留，
+        28727 行 ≈ 1.4GB、10 万行 ≈ 5GB，大库 OOM 风险。
         """
-        rows: list[dict] = []
         cursor: int | None = None
         while True:
             expr = filter_expr if cursor is None else f"{filter_expr} && id > {cursor}"
@@ -110,21 +112,18 @@ class MilvusStore:
                 },
             ) or []
             if not batch:
-                return rows
-            rows.extend(batch)
-            if on_progress:
-                on_progress(len(rows))
+                return
             cursor = max(int(r["id"]) for r in batch)
+            yield batch
             if len(batch) < _BATCH_ROWS:
-                return rows
+                return
 
-    def query_by_dataset(self, collection: str, dataset_oid_hex: str, on_progress=None) -> list[dict]:
-        """拉取该知识库的全部向量行（含 vector 本体，id 游标分页见 _query_paged）。"""
-        return self._query_paged(
+    def iter_by_dataset(self, collection: str, dataset_oid_hex: str):
+        """逐批产出该知识库的向量行（含 vector 本体，id 游标分页见 _iter_paged）。"""
+        yield from self._iter_paged(
             collection,
             f'datasetId == "{dataset_oid_hex}"',
             ["id", "vector", "text", "createTime", "teamId", "datasetId", "collectionId"],
-            on_progress=on_progress,
         )
 
     def insert_rows(self, collection: str, rows: list[dict], write_log: list, on_progress=None) -> None:
@@ -143,8 +142,8 @@ class MilvusStore:
 
     def count_by_dataset(self, collection: str, dataset_oid_hex: str) -> int:
         # query 没有 count 接口，用 id 游标分页拉 id 统计（只在收尾校验跑一次，可接受）；
-        # 原来单发 limit:16384 会在大库上超限报错/计错数（同 _query_paged 的踩坑）。
-        return len(self._query_paged(collection, f'datasetId == "{dataset_oid_hex}"', ["id"]))
+        # 原来单发 limit:16384 会在大库上超限报错/计错数（同 _iter_paged 的踩坑）。
+        return sum(len(b) for b in self._iter_paged(collection, f'datasetId == "{dataset_oid_hex}"', ["id"]))
 
     def undo(self, collection: str, ids: list) -> None:
         if not ids:
