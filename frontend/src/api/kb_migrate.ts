@@ -36,6 +36,8 @@ export interface MigrateEvent {
   /** 阶段内进度（2026-11-02 日志细化）：copy_files=文件数、copy_vectors=向量行数、copy_docs=文档数 */
   phase_done?: number
   phase_total?: number
+  /** 整体进度 0-100（2026-11-04 进度条汇总）：后端按「库×阶段加权」折算，每个事件都带 */
+  pct?: number
   task_id?: string
   reason?: string
   results?: DatasetResult[]
@@ -88,7 +90,11 @@ export async function executeMigration(
     body: JSON.stringify({ src_ip: srcIp, dst_ip: dstIp, dataset_ids: datasetIds }),
   })
   if (!response.ok || !response.body) {
-    throw new Error(`迁移请求失败：HTTP ${response.status}`)
+    let detail = ''
+    try {
+      detail = String((await response.json())?.detail ?? '')
+    } catch { /* 非 JSON 响应体忽略 */ }
+    throw new Error(`迁移请求失败：HTTP ${response.status}${detail ? ` ${detail}` : ''}`)
   }
 
   const reader = response.body.getReader()

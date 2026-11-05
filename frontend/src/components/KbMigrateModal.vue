@@ -106,20 +106,23 @@ const PHASE_LABELS: Record<string, string> = {
   verify: '校验',
 }
 
-/** 阶段进度条：取最近一条带 phase_done/phase_total 的事件（后端节流打点，2026-11-02） */
-const phaseProgress = computed(() => {
+/** 单一汇总进度条（2026-11-04）：所有阶段/所有知识库汇总为一根，
+ *  pct 由后端按「库等权 × 阶段加权」折算（跳过的阶段自动记满，单调不回退），
+ *  caption 给当前阶段明细与库序；后端每个事件都带 pct，取最新一条即可。 */
+const progress = computed(() => {
+  let pct: number | null = null
+  let detail = ''
   for (let i = events.value.length - 1; i >= 0; i--) {
     const ev = events.value[i]
-    if (ev.phase_done != null && ev.phase_total != null && ev.phase_total > 0) {
-      return {
-        label: PHASE_LABELS[ev.phase] ?? ev.phase,
-        done: ev.phase_done,
-        total: ev.phase_total,
-        pct: Math.min(100, Math.round((ev.phase_done / ev.phase_total) * 100)),
-      }
+    if (pct === null && ev.pct != null) pct = ev.pct
+    if (!detail && ev.phase_done != null && ev.phase_total != null && ev.phase_total > 0) {
+      const label = PHASE_LABELS[ev.phase] ?? ev.phase
+      const dsIdx = ev.done && ev.total ? `[${ev.done}/${ev.total}] ` : ''
+      detail = `${dsIdx}${label} ${ev.phase_done}/${ev.phase_total}`
     }
+    if (pct !== null && detail) break
   }
-  return null
+  return pct === null ? null : { pct, detail }
 })
 
 async function doProbe() {
@@ -297,12 +300,12 @@ function fmtSide(side?: { ok: boolean; dataset_count?: number; llm_count?: numbe
           <Button size="sm" @click="onDecision('reembed_continue')">跳过向量拷贝、按迁入侧模型重嵌入继续</Button>
           <Button size="sm" variant="outline" @click="onDecision('cancel')">取消</Button>
         </div>
-        <div v-if="phaseProgress" class="flex items-center gap-3">
+        <div v-if="progress" class="flex items-center gap-3">
           <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-            <div class="h-1.5 rounded-full bg-primary transition-all" :style="{ width: phaseProgress.pct + '%' }" />
+            <div class="h-1.5 rounded-full bg-primary transition-all" :style="{ width: progress.pct + '%' }" />
           </div>
-          <span class="w-60 shrink-0 text-xs text-muted-foreground">
-            {{ phaseProgress.label }} {{ phaseProgress.done }}/{{ phaseProgress.total }}（{{ phaseProgress.pct }}%）
+          <span class="shrink-0 text-xs text-muted-foreground">
+            {{ progress.detail }}{{ progress.detail ? ' · ' : '' }}总 {{ progress.pct }}%
           </span>
         </div>
         <div class="max-h-52 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs">

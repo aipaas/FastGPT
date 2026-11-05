@@ -2,18 +2,22 @@ from __future__ import annotations
 
 """MinIO(S3) 并发流式拷贝：dataset/<旧id>/file/… → dataset/<新id>/file/…。
 
-流式中转（download_fileobj → upload_fileobj）不落盘：迁移体量由原文件
-决定，落盘会把平台磁盘变成瓶颈；并发 6 路是「带宽打满又不压垮两端
-MinIO」的经验值（需求补充 2：迁移只应受带宽与脚本速度限制）。
+流式中转不落盘：迁移体量由原文件决定，落盘会把平台磁盘变成瓶颈；并发 6 路是
+「带宽打满又不压垮两端 MinIO」的经验值（需求补充 2：迁移只应受带宽与脚本速度限制）。
+
+2026-11-04 内存优化：不再 download_fileobj→BytesIO 整文件驻留（6 路并发 =
+6 个完整文件同时在内存，大 PDF/视频直接 OOM），改为边下边传：
+小对象（≤8MB）单发 PUT 流式透传；大对象 multipart 逐片上传，单片 8MB，
+内存峰值 = 单片 × 并发数（≈48MB），与文件大小无关。
 """
 
-import io
 from concurrent.futures import ThreadPoolExecutor
 
 import boto3
 from botocore.config import Config
 
 _WORKERS = 6
+_STREAM_PART = 8 * 1024 * 1024  # multipart 分片：单片 8MB，峰值内存=分片×并发
 
 
 class S3Store:
@@ -43,9 +47,70 @@ class S3Store:
                 keys.append(obj["Key"])
         return keys
 
+    def _stream_copy(self, src: "S3Store", bucket: str, old_key: str, new_key: str) -> int:
+        """边下边传单对象，返回对象字节数。内存峰值 = 一个分片，与文件大小无关。
+
+        - 小对象（ContentLength ≤ 8MB）：单发 PUT，body 是 GetObject 的流 + 显式长度，
+          botocore 直接流式透传，不整段缓冲；
+        - 大对象：multipart 逐片（读满一片传一片，每片是独立可重试的字节块）；
+        - ContentLength 缺失时走 multipart 循环兜住任意大小（空对象落回单发 PUT）。
+        """
+        resp = src.client.get_object(Bucket=bucket, Key=old_key)
+        body = resp["Body"]
+        try:
+            cl = resp.get("ContentLength")
+            size = int(cl) if cl is not None else -1  # 0 是合法空对象，不能用 or 兜底误判为未知
+            if 0 <= size <= _STREAM_PART:
+                payload = body.read()
+                self.client.put_object(Bucket=bucket, Key=new_key, Body=payload, ContentLength=len(payload))
+                return len(payload)
+            # 分片上限 10000：不足时抬高片尺寸（≥8MB 且 ≥5MB MinIO 下限），容纳超大对象
+            part_size = max(_STREAM_PART, size // 9999 + 1) if size > 0 else _STREAM_PART
+            mpu = self.client.create_multipart_upload(Bucket=bucket, Key=new_key)
+            try:
+                parts = []
+                done = 0
+                while True:
+                    chunk = body.read(part_size)
+                    if not chunk:
+                        break
+                    while len(chunk) < part_size:  # read(n) 可能短读，拼满一片再传
+                        more = body.read(part_size - len(chunk))
+                        if not more:
+                            break
+                        chunk += more
+                    done += len(chunk)
+                    part_no = len(parts) + 1
+                    etag = self.client.upload_part(
+                        Bucket=bucket, Key=new_key, UploadId=mpu["UploadId"],
+                        PartNumber=part_no, Body=chunk,
+                    )["ETag"]
+                    parts.append({"PartNumber": part_no, "ETag": etag})
+                if not parts:
+                    # 空对象误入大对象分支（ContentLength 缺失且内容为空）
+                    self.client.abort_multipart_upload(Bucket=bucket, Key=new_key, UploadId=mpu["UploadId"])
+                    self.client.put_object(Bucket=bucket, Key=new_key, Body=b"", ContentLength=0)
+                    return 0
+                self.client.complete_multipart_upload(
+                    Bucket=bucket, Key=new_key, UploadId=mpu["UploadId"],
+                    MultipartUpload={"Parts": parts},
+                )
+                return done
+            except Exception:
+                try:
+                    self.client.abort_multipart_upload(Bucket=bucket, Key=new_key, UploadId=mpu["UploadId"])
+                except Exception:
+                    pass  # abort 尽力而为：残留分片由 MinIO 生命周期策略回收
+                raise
+        finally:
+            try:
+                body.close()
+            except Exception:
+                pass
+
     def copy_many(self, src: "S3Store", bucket: str, mapping: list[tuple[str, str]], write_log: list,
                   on_progress=None) -> int:
-        """按 (旧 key, 新 key) 清单并发复制；返回复制的对象数。
+        """按 (旧 key, 新 key) 清单并发流式复制；返回复制的对象数。
 
         on_progress(copied, total, done_bytes) 每完成一个对象回调一次——回调发生在
         pool.map 的结果消费循环里（主线程、串行安全），供迁移日志节流打点。
@@ -53,15 +118,7 @@ class S3Store:
 
         def _one(pair: tuple[str, str]) -> tuple[str, int]:
             old_key, new_key = pair
-            buf = io.BytesIO()
-            src.client.download_fileobj(bucket, old_key, buf)
-            # 字节数必须在 upload 前取（下载完游标在末尾=tell 即大小）：s3transfer
-            # 完成 upload 后会替调用方 close buf（upload.py: self._fileobj.close()），
-            # 事后 getbuffer()/seek 都会抛 "I/O operation on closed file."（2026-11-02 踩坑）
-            size = buf.tell()
-            buf.seek(0)
-            self.client.upload_fileobj(buf, bucket, new_key)
-            return new_key, size
+            return new_key, self._stream_copy(src, bucket, old_key, new_key)
 
         copied = 0
         done_bytes = 0
