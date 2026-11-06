@@ -17,11 +17,11 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
 from .config import settings
+from .gitnexus_cli import resolve_gitnexus
 from .gitnexus_home import gitnexus_home_dir, gitnexus_home_env, registered_name
 
 logger = logging.getLogger(__name__)
@@ -57,15 +57,10 @@ def _registry_name(cfg) -> str:
 
 
 def _gitnexus_base(checkout: Path | None = None) -> list[str]:
-    """全局 gitnexus CLI 优先，回落仓内 .gitnexus/run.cjs（与 kb_pipeline/kb_mcp_manager 同款）。"""
-    exe = shutil.which(settings.kb_gitnexus_cmd)
-    if exe:
-        return [exe]
-    node = shutil.which("node")
-    if node and checkout is not None:
-        runner = checkout / ".gitnexus" / "run.cjs"
-        if runner.exists():
-            return [node, str(runner)]
+    """全局 gitnexus CLI 优先，回落仓内 .gitnexus/run.cjs（解析见 app.gitnexus_cli）。"""
+    base, _ = resolve_gitnexus(checkout)
+    if base:
+        return base
     raise KbGroupError(
         "GitNexus CLI 不可用：安装全局 gitnexus（npm i -g gitnexus）或确保检出内含 .gitnexus/run.cjs"
     )

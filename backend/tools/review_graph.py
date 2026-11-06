@@ -16,11 +16,11 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
 from app.config import settings
+from app.gitnexus_cli import resolve_gitnexus
 from app.gitnexus_home import gitnexus_home_dir
 
 # 业务文档摘要的预算：prompt 是给模型读的，不是把整份知识库搬进去
@@ -35,15 +35,9 @@ BUSINESS_DOCS = ("核心业务领域.md", "业务流程索引.md", "业务流程
 
 
 def _gitnexus_cmd(checkout: Path) -> list[str]:
-    """全局 CLI 优先，回落仓内 .gitnexus/run.cjs（与 kb_group 同款兜底）。"""
-    exe = shutil.which(str(settings.kb_gitnexus_cmd or "gitnexus"))
-    if exe:
-        return [exe]
-    node = shutil.which("node")
-    runner = checkout / ".gitnexus" / "run.cjs"
-    if node and runner.exists():
-        return [node, str(runner)]
-    return []
+    """全局 CLI 优先，回落仓内 .gitnexus/run.cjs（解析见 app.gitnexus_cli）。"""
+    base, _ = resolve_gitnexus(checkout)
+    return base
 
 
 def _run(cmd: list[str], *, cwd: Path | None = None, timeout: int = 120) -> str:

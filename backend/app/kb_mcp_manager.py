@@ -24,7 +24,6 @@ import json
 import logging
 import os
 import secrets
-import shutil
 import socket
 import subprocess
 import time
@@ -32,6 +31,7 @@ from pathlib import Path
 
 from .config import settings
 from . import kb_serve
+from .gitnexus_cli import resolve_gitnexus
 from .gitnexus_home import gitnexus_home_dir, gitnexus_home_env
 from .mock_manager import _tcp_open, _pid_alive
 
@@ -159,14 +159,10 @@ def _read_pidfile(cfg) -> tuple[int | None, int | None]:
 # ---------------------------------------------------------------- gitnexus 命令
 
 def _gitnexus_base(checkout: Path) -> list[str]:
-    """全局 gitnexus CLI 优先，回落仓内 .gitnexus/run.cjs（与 kb_pipeline 同款解析）。"""
-    exe = shutil.which(settings.kb_gitnexus_cmd)
-    if exe:
-        return [exe]
-    node = shutil.which("node")
-    runner = checkout / ".gitnexus" / "run.cjs"
-    if node and runner.exists():
-        return [node, str(runner)]
+    """全局 gitnexus CLI 优先，回落仓内 .gitnexus/run.cjs（解析见 app.gitnexus_cli）。"""
+    base, _ = resolve_gitnexus(checkout)
+    if base:
+        return base
     raise KbMcpError(
         "GitNexus CLI 不可用：安装全局 gitnexus（npm i -g gitnexus）或确保检出内含 .gitnexus/run.cjs",
         500,

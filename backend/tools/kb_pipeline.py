@@ -39,6 +39,7 @@ from app import models as m
 from app import kb_mcp_manager
 from app import kb_serve
 from app.gitnexus_home import gitnexus_home_env
+from app.gitnexus_cli import npm_bin_dirs, resolve_gitnexus
 from tools import kb_locks
 from tools import kb_gitlab_publisher as publisher
 from tools import memory_guard
@@ -444,17 +445,18 @@ def _verify_submodules(checkout: Path, log: _RunLog) -> bool:
 
 
 def _gitnexus_invoker(checkout: Path) -> tuple[list[str], bool]:
-    """返回 (命令前缀, 是否显式传仓库路径)。全局 CLI 优先，回落仓内 run.cjs。"""
-    exe = shutil.which(settings.kb_gitnexus_cmd)
-    if exe:
-        return [exe], True
-    node = shutil.which("node")
-    runner = checkout / ".gitnexus" / "run.cjs"
-    if node and runner.exists():
-        return [node, str(runner)], False
+    """返回 (命令前缀, 是否显式传仓库路径)。全局 CLI 优先，回落仓内 run.cjs。
+
+    解析走 gitnexus_cli.resolve_gitnexus：PATH 之外还会探 npm 全局前缀——后端从
+    systemd/手工 nohup 拉起时 PATH 常只有系统目录，CLI 装了也 which 不到。
+    """
+    base, with_path = resolve_gitnexus(checkout)
+    if base:
+        return base, with_path
     raise PipelineError(
         "analyzer",
-        f"GitNexus CLI 不可用：安装全局 gitnexus（npm i -g gitnexus）或确保检出内含 .gitnexus/run.cjs",
+        f"GitNexus CLI 不可用：安装全局 gitnexus（npm i -g gitnexus）或确保检出内含 .gitnexus/run.cjs"
+        f"（已查找：{settings.kb_gitnexus_cmd!r} 与 {', '.join(npm_bin_dirs())}）",
     )
 
 
@@ -996,6 +998,12 @@ def _analyze_env(embed_env: dict[str, str] | None = None,
     """
     env = {"GITNEXUS_LBUG_MAX_DB_SIZE": _LBUG_MAX_DB_SIZE,
            **gitnexus_home_env(), **(embed_env or {})}
+    # run.cjs 内部是 `npm exec gitnexus@latest`：目标版本不在 npx 缓存里时，npm 会问
+    # "Need to install the following packages: ... Ok to proceed? (y)"。analyze 子进程的
+    # stdin 是 pty，这条提示没人作答，npm 就一直等——实测 4h 未动、进程 0% CPU、日志停在
+    # "http fetch 200 ... (cache revalidated)"，最后以 analyzer_timeout 收场。--yes 等价于
+    # npm_config_yes=true，让它直接装（远端解析到的仍是内网 registry 上的同一个包）。
+    env.setdefault("npm_config_yes", "true")
     if _MAX_FILE_SIZE_KB:  # 空=沿用 gitnexus 512 KB 解析护栏；非空才覆盖大文件跳过阈值
         env["GITNEXUS_MAX_FILE_SIZE"] = _MAX_FILE_SIZE_KB
     cap = settings.kb_analyze_heap_mb if heap_mb is None else heap_mb
