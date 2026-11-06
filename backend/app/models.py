@@ -154,7 +154,7 @@ class MockModel(Base):
     description = Column(Text, default="")     # 备注
     reasoning_mode = Column(Text, default="none")  # 思考段形态：none/reasoning_content/reasoning/think_tag
     reasoning_text = Column(Text, default="")      # 思考段文本；空 = 按真实用户问题自动生成
-    keep_running = Column(Boolean, default=False)  # 崩溃自愈：=1 时由主管自动拉起
+    keep_running = Column(Boolean, default=True)   # 崩溃自愈：=1 时由主管自动拉起（默认开启）
     creator = Column(Text, default="")
 
 
@@ -174,7 +174,7 @@ class MockTool(Base):
     host = Column(Text, default="0.0.0.0")    # 绑定 IP
     port = Column(Integer, default=19001)     # 端口（默认 19001）
     description = Column(Text, default="")    # 备注
-    keep_running = Column(Boolean, default=False)  # 崩溃自愈：=1 时由主管自动拉起
+    keep_running = Column(Boolean, default=True)   # 崩溃自愈：=1 时由主管自动拉起（默认开启）
     enable_mcp = Column(Boolean, default=True)     # 是否挂载 MCP 形态（/mcp）
     enable_http = Column(Boolean, default=True)    # 是否挂载 HTTP 工具形态（/http/... 与 /openapi.json）
     enable_https = Column(Boolean, default=False)  # 是否以 HTTPS 服务（自签证书，同端口）
@@ -204,7 +204,7 @@ class MockFile(Base):
     host = Column(Text, default="0.0.0.0")          # 绑定 IP
     port = Column(Integer, default=19002)           # 端口（沿用 Mock 工具 190xx 段）
     description = Column(Text, default="")          # 备注
-    keep_running = Column(Boolean, default=False)   # 崩溃自愈：=1 时由 reconcile 拉起
+    keep_running = Column(Boolean, default=True)    # 崩溃自愈：=1 时由 reconcile 拉起（默认开启）
     auth_token = Column(Text, default="test123")    # FastGPT authorization（Bearer）
     base_path = Column(Text, default="")            # FastGPT basePath
     preview_url_base = Column(Text, default="http://10.57.1.91:9998")  # previewURL 前缀
@@ -229,7 +229,7 @@ class MockSite(Base):
     host = Column(Text, default="0.0.0.0")          # 绑定 IP
     port = Column(Integer, default=19003)           # 端口（承接 19001 / 19002）
     description = Column(Text, default="")          # 备注
-    keep_running = Column(Boolean, default=False)   # 崩溃自愈：=1 时由 reconcile 拉起
+    keep_running = Column(Boolean, default=True)    # 崩溃自愈：=1 时由 reconcile 拉起（默认开启）
     creator = Column(Text, default="")
 
 
@@ -260,7 +260,7 @@ class MockLdap(Base):
     host = Column(Text, default="0.0.0.0")          # 绑定 IP
     port = Column(Integer, default=19004)           # 端口（承接 19001 / 19002 / 19003）
     description = Column(Text, default="")          # 备注
-    keep_running = Column(Boolean, default=False)   # 崩溃自愈：=1 时由 reconcile 拉起
+    keep_running = Column(Boolean, default=True)    # 崩溃自愈：=1 时由 reconcile 拉起（默认开启）
     # ---- 目录形态 ----
     base_dn = Column(Text, default="dc=example,dc=com")                    # 目录根
     bind_dn = Column(Text, default="cn=fastgpt-sync,dc=example,dc=com")     # 绑定 DN（须落在 base_dn 下）
@@ -311,7 +311,7 @@ class MockDingtalk(Base):
     host = Column(Text, default="0.0.0.0")          # 绑定 IP
     port = Column(Integer, default=19005)           # 端口（承接 19001~19004）
     description = Column(Text, default="")          # 备注
-    keep_running = Column(Boolean, default=False)   # 崩溃自愈：=1 时由 reconcile 拉起
+    keep_running = Column(Boolean, default=True)    # 崩溃自愈：=1 时由 reconcile 拉起（默认开启）
     # ---- 数据生成（同 seed 同数据）----
     root_name = Column(Text, default="Mock 科技有限公司")  # 根部门（企业）名称
     user_count = Column(Integer, default=20)        # 人员数量

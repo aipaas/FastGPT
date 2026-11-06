@@ -207,7 +207,7 @@ class MockModelCreate(BaseModel):
     description: str = ""
     reasoning_mode: str = "none"   # 思考段形态：none / reasoning_content / reasoning / think_tag
     reasoning_text: str = ""       # 思考段文本；空 = 按真实用户问题自动生成
-    keep_running: bool = False
+    keep_running: bool = True
     creator: str = ""
 
 
@@ -222,7 +222,7 @@ class MockToolCreate(BaseModel):
     host: str = "0.0.0.0"
     port: int = 19001
     description: str = ""
-    keep_running: bool = False
+    keep_running: bool = True
     enable_mcp: bool = True
     enable_http: bool = True
     enable_https: bool = False
@@ -242,7 +242,7 @@ class MockFileCreate(BaseModel):
     host: str = "0.0.0.0"
     port: int = 19002
     description: str = ""
-    keep_running: bool = False
+    keep_running: bool = True
     auth_token: str = "test123"
     base_path: str = ""
     preview_url_base: str = "http://10.57.1.91:9998"
@@ -260,7 +260,7 @@ class MockSiteCreate(BaseModel):
     host: str = "0.0.0.0"
     port: int = 19003
     description: str = ""
-    keep_running: bool = False
+    keep_running: bool = True
     creator: str = ""
 
 
@@ -275,7 +275,7 @@ class MockLdapCreate(BaseModel):
     host: str = "0.0.0.0"
     port: int = 19004
     description: str = ""
-    keep_running: bool = False
+    keep_running: bool = True
     base_dn: str = "dc=example,dc=com"
     bind_dn: str = "cn=fastgpt-sync,dc=example,dc=com"
     bind_password: str = ""
@@ -308,7 +308,7 @@ class MockDingtalkCreate(BaseModel):
     host: str = "0.0.0.0"
     port: int = 19005
     description: str = ""
-    keep_running: bool = False
+    keep_running: bool = True
     root_name: str = "Mock 科技有限公司"
     user_count: int = 20
     dept_count: int = 10

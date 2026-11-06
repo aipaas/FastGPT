@@ -98,7 +98,7 @@ let syncPollTimer: ReturnType<typeof setInterval> | null = null
 
 function newForm() {
   return {
-    name: '', host: '0.0.0.0', port: 19005, description: '', keep_running: false,
+    name: '', host: '0.0.0.0', port: 19005, description: '', keep_running: true,
     root_name: 'Mock 科技有限公司', user_count: 20, dept_count: 10, dept_depth: 3,
     multi_dept_ratio: 0.1, inactive_ratio: 0.05, seed: 20261010, edge_cases: true,
     app_key: 'dingmockappkey', app_secret: 'dingmockappsecret', require_token: false,

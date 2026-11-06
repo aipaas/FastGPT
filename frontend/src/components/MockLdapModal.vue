@@ -100,7 +100,7 @@ let syncPollTimer: ReturnType<typeof setInterval> | null = null
 
 function newForm() {
   return {
-    name: '', host: '0.0.0.0', port: 19004, description: '', keep_running: false,
+    name: '', host: '0.0.0.0', port: 19004, description: '', keep_running: true,
     base_dn: 'dc=example,dc=com', bind_dn: 'cn=fastgpt-sync,dc=example,dc=com', bind_password: '',
     user_count: 20, org_count: 0, org_depth: 3, seed: 20260930, edge_cases: true,
     multi_dept_ratio: 0.1, inactive_ratio: 0.05, latency_ms: 0, error_rate: 0,
