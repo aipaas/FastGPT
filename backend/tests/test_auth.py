@@ -81,37 +81,44 @@ class TestChangePassword:
 
 class TestJwtMechanics:
     def test_protected_endpoint_401_without_token(self, client):
-        # 读路径也纳入鉴权（原断言“list 不要求登录”已作废）：crud 表含 ssh_password / 模型 key
-        assert client.get("/api/bare_metals").status_code == 401
-        assert client.get("/api/fastgpt_envs/options").status_code == 401
-        assert client.post("/api/bare_metals", json={}).status_code == 401
+        # 资源管理 5 张表 2026-11-06 起免登录（契约见 tests/test_auth_surface.py）；
+        # 这里改用仍在保护范围内的 mock / 定时任务配置验证"没有 token 就是 401"。
+        assert client.get("/api/mock_models").status_code == 401
+        assert client.post("/api/mock_models", json={}).status_code == 401
+        assert client.get("/api/fastgpt_auto_update_configs/options").status_code == 401
 
     def test_list_readable_with_token(self, client, root_headers):
         """登进后即正常读（前端 axios 拦截器统一带 Bearer）。"""
         assert client.get("/api/bare_metals", headers=root_headers).status_code == 200
 
     def test_tampered_token_rejected(self, client):
-        r = client.post("/api/bare_metals", json={},
+        # 受保护端点：坏 token 不能降级成匿名放行（资源表的可选登录是另一码事）
+        r = client.post("/api/mock_models", json={},
                         headers={"Authorization": "Bearer fake.token.here"})
         assert r.status_code == 401
 
+    # 两个用例都用 app 自己校验时用的 jose 签发（本地环境没装 PyJWT，旧写法直接 ImportError
+    # 静默失效），并且打受保护端点 —— 资源表对坏 token 是"当匿名处理"，不会 401。
     def test_expired_token_rejected(self, client):
-        import jwt as pyjwt
-        from app.config import settings
         import time
-        token = pyjwt.encode(
+
+        from jose import jwt as jose_jwt
+
+        from app.config import settings
+        token = jose_jwt.encode(
             {"sub": "21554", "role": "root", "name": "杨锦浩",
              "exp": int(time.time()) - 10},
             settings.jwt_secret, algorithm="HS256")
-        r = client.post("/api/bare_metals", json={}, headers={"Authorization": f"Bearer {token}"})
+        r = client.post("/api/mock_models", json={}, headers={"Authorization": f"Bearer {token}"})
         assert r.status_code == 401
 
     def test_token_missing_sub_rejected(self, client):
-        import jwt as pyjwt
+        from jose import jwt as jose_jwt
+
         from app.config import settings
-        token = pyjwt.encode({"role": "root", "name": "x"},
-                             settings.jwt_secret, algorithm="HS256")
-        r = client.post("/api/bare_metals", json={}, headers={"Authorization": f"Bearer {token}"})
+        token = jose_jwt.encode({"role": "root", "name": "x"},
+                                settings.jwt_secret, algorithm="HS256")
+        r = client.post("/api/mock_models", json={}, headers={"Authorization": f"Bearer {token}"})
         assert r.status_code == 401
 
 

@@ -123,7 +123,7 @@ async function runBatch() {
 
 <template>
   <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-    <Button v-if="auth.loggedIn" size="sm" @click="emit('open-add')">
+    <Button size="sm" @click="emit('open-add')">
       <Plus class="size-4" />
       新增{{ table.currentTabLabel }}
     </Button>

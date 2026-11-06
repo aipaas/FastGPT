@@ -1,15 +1,23 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from ..database import get_db
-from ..auth import get_current_user
+from ..auth import get_current_user, get_optional_user
 from .. import mock_manager as mm
 from .. import models as m, schemas as s
 
-# 鉴权收在 router 级，不逐个 endpoint 挂 Depends：本 router 的 list / options 路由由
-# TABLE_CONFIG 循环生成（见下方 add_api_route），逐个挂漏一个就是静默裸奔——这些表带
-# ssh_password / login_info / 模型 key，匿名可读等于凭证能被直接爬走。
-# 写路径原有的函数级 get_current_user 保留不动（语义不变，FastAPI 对同一依赖只解析一次）。
-router = APIRouter(dependencies=[Depends(get_current_user)])
+# 鉴权按表分流：资源管理这 5 张表免登录（产品决定，2026-11-06），其余表整表要登录。
+# 资源表里带 ssh_password / key / login_info，匿名可读等于凭证可被直接爬走——这是明确
+# 接受的取舍，别把它扩散到其它表：mock_* 与定时任务配置一旦裸奔，Mock 实例的端口、
+# 凭据与调度行为都会对外暴露。新增表默认走 _login_required，即"不写就要求登录"。
+RESOURCE_TABLES = {"bare_metals", "models", "hci", "fastgpt_envs", "databases"}
+
+
+def _login_required(table_name: str) -> list:
+    """资源表放行匿名；其它表保持 router 级等效的强制登录。"""
+    return [] if table_name in RESOURCE_TABLES else [Depends(get_current_user)]
+
+
+router = APIRouter()
 
 # Table config: maps table name to ORM model, schema classes, fields, and auto-fill info
 TABLE_CONFIG = {
@@ -238,19 +246,19 @@ def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
 
 # ---- FK options endpoints (registered first to avoid path conflicts) ----
 
-@router.get("/bare_metals/options")
+@router.get("/bare_metals/options", dependencies=_login_required("bare_metals"))
 def bare_metal_options(db: Session = Depends(get_db)):
     rows = db.query(m.BareMetal.id, m.BareMetal.ip_address).all()
     return [{"id": r.id, "ip_address": r.ip_address} for r in rows]
 
 
-@router.get("/hci/options")
+@router.get("/hci/options", dependencies=_login_required("hci"))
 def hci_options(db: Session = Depends(get_db)):
     rows = db.query(m.HCI.id, m.HCI.link).all()
     return [{"id": r.id, "link": r.link} for r in rows]
 
 
-@router.get("/fastgpt_envs/options")
+@router.get("/fastgpt_envs/options", dependencies=_login_required("fastgpt_envs"))
 def fastgpt_env_options(db: Session = Depends(get_db)):
     # 监控注入需要按环境自动带出 SSH 连接信息，故一并返回（前端选择环境后填充）
     rows = db.query(
@@ -274,7 +282,7 @@ def fastgpt_env_options(db: Session = Depends(get_db)):
     ]
 
 
-@router.get("/models/options")
+@router.get("/models/options", dependencies=_login_required("models"))
 def model_options(db: Session = Depends(get_db)):
     rows = db.query(m.Model).all()
     result: dict = {}
@@ -292,7 +300,8 @@ def model_options(db: Session = Depends(get_db)):
     return result
 
 
-@router.get("/fastgpt_auto_update_configs/options")
+@router.get("/fastgpt_auto_update_configs/options",
+            dependencies=_login_required("fastgpt_auto_update_configs"))
 def fastgpt_auto_update_config_options(db: Session = Depends(get_db)):
     rows = db.query(m.FastGPTAutoUpdateConfig.id, m.FastGPTAutoUpdateConfig.env_ip).all()
     return [{"id": r.id, "env_ip": r.env_ip} for r in rows]
@@ -324,6 +333,7 @@ for _table_name, _config in TABLE_CONFIG.items():
         _make_list(_Model, _ResponseSchema),
         methods=["GET"],
         response_model=list[_ResponseSchema],
+        dependencies=_login_required(_table_name),
     )
 
 
@@ -333,11 +343,12 @@ def _make_create(table_name, config):
     CreateSchema = config["create_schema"]
     owner_field = config["owner_field"]
 
-    def create_row(body: CreateSchema, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    def create_row(body: CreateSchema, db: Session = Depends(get_db),
+                   user: dict | None = Depends(get_optional_user)):
         try:
             data = body.model_dump()
-            # Auto-fill owner field with current user name
-            if owner_field in data:
+            # Auto-fill owner field with current user name（匿名时不覆盖调用方给的值）
+            if user is not None and owner_field in data:
                 if user["role"] != "root" or not data[owner_field]:
                     data[owner_field] = user["name"]
             # Mock 配置：形态开关/字段取值校验
@@ -382,6 +393,7 @@ for _table_name, _config in TABLE_CONFIG.items():
         _make_create(_table_name, _config),
         methods=["POST"],
         response_model=_config["response_schema"],
+        dependencies=_login_required(_table_name),
     )
 
 
@@ -391,12 +403,14 @@ def _make_update(table_name, config):
     CreateSchema = config["create_schema"]
     owner_field = config["owner_field"]
 
-    def update_row(item_id: int, body: CreateSchema, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    def update_row(item_id: int, body: CreateSchema, db: Session = Depends(get_db),
+                   user: dict | None = Depends(get_optional_user)):
         try:
             row = db.query(Model).get(item_id)
             if not row:
                 raise HTTPException(status_code=404, detail="记录不存在")
-            if not _can_modify(user, row, owner_field):
+            # 匿名（资源表已放开登录）不做行级归属校验；带身份时仍按角色判定
+            if user is not None and not _can_modify(user, row, owner_field):
                 raise HTTPException(status_code=403, detail="无权编辑此记录")
 
             # Mock 配置：字段取值校验（按更新后的最终取值判定）
@@ -428,8 +442,9 @@ def _make_update(table_name, config):
                             row.sync_env_id, getattr(row, "sync_mode", None))
 
             for key, val in body.model_dump().items():
-                # Non-root users cannot change the owner field
-                if key == owner_field and user["role"] != "root":
+                # Non-root users cannot change the owner field；匿名（免登录资源表）没有
+                # 角色可言，沿用调用方给的值，不做限制
+                if key == owner_field and user is not None and user["role"] != "root":
                     continue
                 setattr(row, key, val)
 
@@ -483,6 +498,7 @@ for _table_name, _config in TABLE_CONFIG.items():
         _make_update(_table_name, _config),
         methods=["PUT"],
         response_model=_config["response_schema"],
+        dependencies=_login_required(_table_name),
     )
 
 
@@ -491,11 +507,12 @@ def _make_delete(table_name, config):
     Model = config["model"]
     owner_field = config["owner_field"]
 
-    def delete_row(item_id: int, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    def delete_row(item_id: int, db: Session = Depends(get_db),
+                   user: dict | None = Depends(get_optional_user)):
         row = db.query(Model).get(item_id)
         if not row:
             return {"success": True}
-        if not _can_modify(user, row, owner_field):
+        if user is not None and not _can_modify(user, row, owner_field):
             raise HTTPException(status_code=403, detail="无权删除此记录")
 
         # 同步调度器（仅针对 fastgpt_auto_update_configs）
@@ -526,4 +543,5 @@ for _table_name, _config in TABLE_CONFIG.items():
         f"/{_table_name}/{{item_id}}",
         _make_delete(_table_name, _config),
         methods=["DELETE"],
+        dependencies=_login_required(_table_name),
     )

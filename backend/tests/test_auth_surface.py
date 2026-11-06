@@ -11,14 +11,32 @@
 """
 from fastapi.routing import APIRoute
 
-# 允许匿名：健康检查 + 登录/登出本身
+# 资源管理 5 张表（裸金属/模型/HCI/FastGPT/数据库）2026-11-06 起免登录。这些表带
+# ssh_password / 模型 key / login_info，等于对能访问平台的人明牌——是有意为之的取舍，
+# 但必须锁死范围：多一行都是凭证泄露面，新增表默认仍要登录（见 crud._login_required）。
+RESOURCE_TABLES = ("bare_metals", "models", "hci", "fastgpt_envs", "databases")
+RESOURCE_OPTIONS_TABLES = ("bare_metals", "models", "hci", "fastgpt_envs")
+
+# 允许匿名：健康检查 + 登录/登出本身 + 资源表的读路径（list 与关联下拉不带身份）
 PUBLIC_ROUTES = {
     ("GET", "/api/health"),
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/logout"),
+    *{("GET", f"/api/{t}") for t in RESOURCE_TABLES},
+    *{("GET", f"/api/{t}/options") for t in RESOURCE_OPTIONS_TABLES},
 }
-# 允许"有 token 就认、没有也答"（前端启动时确认登录态用）
-OPTIONAL_ROUTES = {("GET", "/api/auth/status")}
+# 允许"有 token 就认、没有也答"：前端启动时确认登录态用；资源表的写路径用它拿身份，
+# 没有身份时不做 owner 自动填充、也不做行级归属校验。
+OPTIONAL_ROUTES = {
+    ("GET", "/api/auth/status"),
+    *{
+        (method, f"/api/{table}/{{item_id}}")
+        for table in RESOURCE_TABLES
+        for method in ("PUT", "DELETE")
+    },
+    *{("POST", f"/api/{table}") for table in RESOURCE_TABLES},
+}
+
 # 走 API Key（require_api_key）而不是 JWT 的开放端点：对匿名调用仍然拒绝，
 # 但鉴权面不是 get_current_user，单列一份契约，防止悄悄变成真匿名。
 OPEN_API_ROUTES = {

@@ -397,11 +397,9 @@ function onAuthExpired() {
 }
 
 onMounted(() => {
-  // 读接口已要求登录：确认未登录后主动弹登录框，不让人对着一片空白猜是不是坏了
-  // （可取消，不阻塞看界面布局）；首屏拉数据仍与确认并发，不为此多等一个往返
-  auth.checkAuth().then(() => {
-    if (!auth.loggedIn) showLogin.value = true
-  })
+  // 资源管理已免登录（2026-11-06）：启动不再主动弹登录框，只确认一次登录态供右上角展示；
+  // token 失效由 client 拦截器发 auth:expired 统一处理。其它工具入口仍各自 requireLogin。
+  auth.checkAuth()
   // 首屏秒显本地缓存（若有），随后自动发起网络刷新；探测轮询照常
   table.switchTab(table.activeTab)
   table.loadOptions()

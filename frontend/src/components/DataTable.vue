@@ -133,8 +133,9 @@ function columnWidth(col: any): number {
 const probeColumnWidth = computed(() =>
   table.activeTab === 'models' || table.activeTab === 'databases' ? 92 : 0)
 // 操作列：三键一行约 166px（详情/编辑/删除），fastgpt_envs 多一个「更多操作」下拉
+// 资源管理免登录（2026-11-06）：未登录也要能增删改，故不再按登录态收起这一列
 const actionColumnWidth = computed(() =>
-  auth.loggedIn ? (table.activeTab === 'fastgpt_envs' ? 200 : 172) : 0)
+  table.activeTab === 'fastgpt_envs' ? 200 : 172)
 const fixedColumnWidth = computed(() => probeColumnWidth.value + actionColumnWidth.value)
 const dataColumnTotal = computed(() => table.visibleColumns.reduce((sum, col) => sum + columnWidth(col), 0))
 
@@ -188,7 +189,7 @@ const totalCols = computed(() => table.visibleColumns.length)
 const totalCellCount = computed(() =>
   table.visibleColumns.length
   + ((table.activeTab === 'models' || table.activeTab === 'databases') ? 1 : 0)
-  + (auth.loggedIn ? 1 : 0),
+  + 1,
 )
 const tableViewport = ref<HTMLElement | null>(null)
 const { fillers: fillerRows, rowHeight: fillerRowH, update: updateFillers } = useTableFillers(
@@ -253,7 +254,6 @@ function copyCell(row: Record<string, any>, col: any) {
               class="text-center font-semibold"
             >探测</TableHead>
             <TableHead
-              v-if="auth.loggedIn"
               :style="{ width: actionColumnWidth + 'px', minWidth: '0' }"
               class="font-semibold"
             >操作</TableHead>
@@ -357,7 +357,6 @@ function copyCell(row: Record<string, any>, col: any) {
 
             <!-- 操作 -->
             <TableCell
-              v-if="auth.loggedIn"
               :style="{ width: actionColumnWidth + 'px', minWidth: '0' }"
             >
               <div class="flex w-full flex-nowrap items-center justify-center gap-1.5">

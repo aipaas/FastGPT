@@ -62,8 +62,30 @@ class TestModelCrud:
         assert set(opts.keys()) == {"LLM", "embedding"}
         assert opts["LLM"][0]["model_name"] == "a"
 
-    def test_create_requires_auth(self, client):
-        assert client.post("/api/models", json={}).status_code == 401
+    def test_anonymous_crud_allowed(self, client):
+        """资源管理免登录（2026-11-06）：匿名可增删改查，owner 用调用方给的值。"""
+        r = client.post("/api/bare_metals",
+                        json={"ip_address": "10.0.0.88", "creator": "匿名提交"})
+        assert r.status_code == 200
+        assert r.json()["creator"] == "匿名提交"
+        rid = r.json()["id"]
+        assert client.get("/api/bare_metals").json()[0]["ip_address"] == "10.0.0.88"
+        assert client.put(f"/api/bare_metals/{rid}",
+                          json={"ip_address": "10.0.0.89", "key": "k1"}).json()["ip_address"] == "10.0.0.89"
+        assert client.delete(f"/api/bare_metals/{rid}").json()["success"] is True
+
+    def test_anonymous_does_not_autofill_owner(self, client):
+        """没有身份就没人可填：不能把 owner 写成空字符串以外的假名字。"""
+        r = client.post("/api/bare_metals", json={"ip_address": "10.0.0.77"})
+        assert r.status_code == 200
+        assert not r.json().get("creator")
+
+    def test_non_resource_tables_still_require_auth(self, client):
+        """放开面只限 5 张资源表：mock_* 与定时任务配置仍然要登录。"""
+        assert client.get("/api/mock_models").status_code == 401
+        assert client.post("/api/mock_models", json={}).status_code == 401
+        assert client.get("/api/fastgpt_auto_update_configs").status_code == 401
+        assert client.get("/api/fastgpt_auto_update_configs/options").status_code == 401
 
 
 class TestHciAndFastgptEnvAndDatabase:
@@ -142,26 +164,35 @@ class TestFkCleaning:
         assert r.status_code == 422
 
 
-class TestReadRequiresAuth:
-    """读路径鉴权契约：由 router 级依赖兜住全部生成路由，新增表自动继承。
+class TestReadAuthSplit:
+    """读路径鉴权契约：资源管理 5 张表免登录（2026-11-06 产品决定），其余表仍要登录。
 
-    不逐个 endpoint 写断言 —— 正是那种写法当年漏掉了 list。这里遍历 TABLE_CONFIG
-    与 options 硬编码清单：任意一条变成匿名可读即视为回归。
+    不逐个 endpoint 写断言 —— 正是那种写法当年漏掉了 list。这里按 TABLE_CONFIG 遍历：
+    只有 RESOURCE_TABLES 里的表允许匿名读，其它任意一条变成匿名可读即视为回归。
     """
 
+    RESOURCE_TABLES = {"bare_metals", "models", "hci", "fastgpt_envs", "databases"}
     OPTIONS_PATHS = [
         "/api/bare_metals/options",
         "/api/hci/options",
         "/api/fastgpt_envs/options",
         "/api/models/options",
-        "/api/fastgpt_auto_update_configs/options",
     ]
+    PROTECTED_OPTIONS_PATHS = ["/api/fastgpt_auto_update_configs/options"]
 
-    @pytest.mark.parametrize("table", sorted(TABLE_CONFIG))
+    @pytest.mark.parametrize("table", sorted(RESOURCE_TABLES))
+    def test_resource_list_anonymous_ok(self, client, table):
+        assert client.get(f"/api/{table}").status_code == 200
+
+    @pytest.mark.parametrize("table", sorted(set(TABLE_CONFIG) - RESOURCE_TABLES))
     def test_list_anonymous_401(self, client, table):
         assert client.get(f"/api/{table}").status_code == 401
 
     @pytest.mark.parametrize("path", OPTIONS_PATHS)
+    def test_resource_options_anonymous_ok(self, client, path):
+        assert client.get(path).status_code == 200
+
+    @pytest.mark.parametrize("path", PROTECTED_OPTIONS_PATHS)
     def test_options_anonymous_401(self, client, path):
         assert client.get(path).status_code == 401
 
