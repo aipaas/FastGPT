@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo-exporter
+  namespace: monitoring
+  labels:
+    app: mongo-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo-exporter
+  template:
+    metadata:
+      labels:
+        app: mongo-exporter
+    spec:
+      containers:
+        - name: exporter
+          image: mirrors.sangfor.com/percona/mongodb_exporter:0.40.0
+          imagePullPolicy: IfNotPresent
+          # 只开这三个 collector：
+          #   diagnosticdata  -> mongodb_ss_*（serverStatus，连接/操作/锁/内存/WT 缓存/网络）
+          #   dbstats / dbstatsfreestorage -> mongodb_dbstats_*（各库数据量/索引/对象数）
+          # 不开 --collect-all：会带上 collstats/indexstats，几千条高基数序列，Prometheus 吃不下。
+          args:
+            - --discovering-mode
+            - --mongodb.direct-connect
+            - --collector.diagnosticdata
+            - --collector.dbstats
+            - --collector.dbstatsfreestorage
+            - --web.listen-address=:9216
+          env:
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: mongo-exporter-uri
+                  key: MONGODB_URI
+          ports:
+            - name: metrics
+              containerPort: 9216
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo-exporter
+  namespace: monitoring
+  labels:
+    app: mongo-exporter
+spec:
+  selector:
+    app: mongo-exporter
+  ports:
+    - name: metrics
+      port: 9216
+      targetPort: metrics

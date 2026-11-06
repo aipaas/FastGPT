@@ -356,6 +356,14 @@ data:
       - source_labels: [__meta_kubernetes_namespace]
         action: replace
         target_label: kubernetes_namespace
+    # MongoDB 中间件：percona/mongodb_exporter（monitoring/mongo-exporter:9216）。
+    # exporter 由 8.7 步骤部署；集群里没有 FastGPT MongoDB（default/mongodb-secret）时该 target 会 down。
+    - job_name: 'mongodb-exporter'
+      metrics_path: /metrics
+      scrape_interval: 30s
+      scrape_timeout: 20s
+      static_configs:
+      - targets: ['mongo-exporter.monitoring.svc.cluster.local:9216']
     - job_name: 'kubernetes-service-endpoints'
       kubernetes_sd_configs:
       - role: endpoints
@@ -513,6 +521,12 @@ with open(MILVUS_DASHBOARD_PATH, encoding="utf-8") as f:
     milvus_dashboard_json = json.load(f)
 milvus_dashboard_str = json.dumps(milvus_dashboard_json, ensure_ascii=False, indent=2)
 
+# MongoDB 中间件大盘（依赖 8.7 部署的 mongo-exporter）
+MONGODB_DASHBOARD_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mongodb_overview_dashboard.json")
+with open(MONGODB_DASHBOARD_PATH, encoding="utf-8") as f:
+    mongodb_dashboard_json = json.load(f)
+mongodb_dashboard_str = json.dumps(mongodb_dashboard_json, ensure_ascii=False, indent=2)
+
 # 仪表盘 Provider 配置
 dashboards_yaml = '''apiVersion: 1
 providers:
@@ -555,7 +569,8 @@ data:
   k8s-full-monitor.json: |
 {_yaml_indent(dashboard_json_str)}  apisix-gateway.json: |
 {_yaml_indent(apisix_dashboard_str)}  milvus-retrieval.json: |
-{_yaml_indent(milvus_dashboard_str)}'''
+{_yaml_indent(milvus_dashboard_str)}  mongodb-overview.json: |
+{_yaml_indent(mongodb_dashboard_str)}'''
 
 r = upload_and_apply(grafana_config_cm, 'grafana-config')
 print(f"  数据源配置: {r}")
@@ -1036,6 +1051,43 @@ if _admin_key and 'Error' not in _admin_key:
     print(f"  global_rule 结果: {_gr}")
 else:
     print(f"  [WARN] 未获取 APISIX admin key: {_admin_key!r}，跳过插件启用（APISIX 大盘 HTTP 指标将为空）")
+
+# ============ MongoDB 中间件监控（exporter + scrape job） ============
+# 只部署在集群里已有 FastGPT MongoDB（default/mongodb-secret）时；否则跳过。
+# 连接串在远端用 Python 从 Secret 拼装后直接建成新 Secret，账号密码不出现在命令/日志里。
+print("[8.7/12] 部署 MongoDB 中间件监控 ...")
+_mongo_secret = run("kubectl get secret mongodb-secret -n default -o name 2>&1")
+if 'NotFound' in _mongo_secret or _mongo_secret.startswith('Error'):
+    print("  未发现 default/mongodb-secret（本集群没有 FastGPT MongoDB），跳过")
+else:
+    _uri_ready = run("kubectl get secret mongo-exporter-uri -n monitoring -o jsonpath='{.data.MONGODB_URI}' 2>/dev/null")
+    if _uri_ready and 'Error' not in _uri_ready[:40] and 'NotFound' not in _uri_ready:
+        print("  monitoring/mongo-exporter-uri 已存在，跳过")
+    else:
+        _uri_script = r'''
+set -e
+python3 - <<'PY'
+import base64, json, subprocess, urllib.parse
+raw = subprocess.check_output(["kubectl","get","secret","mongodb-secret","-n","default","-o","json"])
+d = json.loads(raw)["data"]
+u = base64.b64decode(d["mongodb-username"]).decode()
+p = base64.b64decode(d["mongodb-password"]).decode()
+uri = "mongodb://%s:%s@fastgpt-mongodb.default.svc.cluster.local:27017/admin?authSource=admin" % (
+    urllib.parse.quote(u, safe=""), urllib.parse.quote(p, safe=""))
+open("/tmp/mongo_uri.env","w").write("MONGODB_URI=%s\n" % uri)
+PY
+kubectl create secret generic mongo-exporter-uri -n monitoring --from-env-file=/tmp/mongo_uri.env --dry-run=client -o yaml | kubectl apply -f -
+rm -f /tmp/mongo_uri.env
+'''
+        print("  " + run(_uri_script, timeout=120))
+    _mongo_yaml = os.path.join(_script_dir, 'mongo_exporter.yaml')
+    if os.path.exists(_mongo_yaml):
+        with open(_mongo_yaml, encoding='utf-8') as _f:
+            print("  " + upload_and_apply(_f.read(), 'mongo-exporter'))
+        run("kubectl rollout status deployment mongo-exporter -n monitoring --timeout=180s")
+        print("  " + run("kubectl get pods -n monitoring -l app=mongo-exporter --no-headers 2>&1"))
+    else:
+        print("  [WARN] 缺少 mongo_exporter.yaml，跳过 exporter 部署")
 
 # ============ 等待 Pod 就绪 ============
 print("[9/12] 等待所有组件就绪 ...")

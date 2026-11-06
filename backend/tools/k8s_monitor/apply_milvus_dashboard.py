@@ -144,8 +144,11 @@ def main():
         print(f"  grafana-dashboards 已是最新 {DASHBOARD_KEY}，跳过")
     else:
         data[DASHBOARD_KEY] = new_value
-        for key in ("metadata",):
-            cm[key].pop("resourceVersion", None)
+        # 从集群 get 出来的对象带着只读字段，原样 apply 会冲突，清掉再提交
+        for key in ("resourceVersion", "uid", "generation", "creationTimestamp",
+                    "managedFields", "selfLink", "annotations"):
+            cm.get("metadata", {}).pop(key, None)
+        cm.pop("status", None)
         print("  " + apply_yaml(yaml.safe_dump(cm, allow_unicode=True, sort_keys=False), "grafana-dashboards"))
         print("  " + run("kubectl rollout restart deployment grafana -n monitoring"))
         run("kubectl rollout status deployment grafana -n monitoring --timeout=180s")

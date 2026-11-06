@@ -112,14 +112,14 @@
           "title": "指标口径与判读",
           "datasource": null,
           "gridPos": {
-            "h": 22,
+            "h": 24,
             "w": 24,
             "x": 0,
             "y": 1
           },
           "options": {
             "mode": "markdown",
-            "content": "### 怎么读这个看板\n\n**数据口径**：全部指标来自 Milvus 各组件 `:9091/metrics`（Prometheus job `milvus-pods`）。\n延迟直方图原始单位是 **毫秒**，本看板统一 ÷1000 显示为 **秒**。\n某个检索类型在当前时间窗内没有流量时，分位曲线会断开（分母为 0），属正常现象。\n「检索类型」取值为 `search` / `query` / `hybrid_search`。\n\n**排障路径**：概览异常 → Proxy 端到端（哪类/哪个集合慢）→ Proxy 三段耗时 → QueryNode 五阶段 → 积压 / segment 数。\n\n| 区域 · 面板 | 关键指标 | 含义 | 异常信号 |\n|---|---|---|---|\n| 概览 · 检索 QPS | `milvus_proxy_sq_latency_count` | 成功返回的 search/query 次数每秒 | 掉到 0 但上游仍有请求 → 全部失败或被限流 |\n| 概览 · P50 / P99 | `milvus_proxy_sq_latency` | 端到端延迟的 50 / 99 分位 | P99/P50 > 10 → 长尾（排队 / 冷段 / 回源） |\n| 概览 · 检索失败率 | `milvus_proxy_req_count{status!=\"success\"}` | 检索类 RPC 报错占比 | >2% 时查 Proxy 日志与节点资源 |\n| 概览 · 检索向量数/s | `milvus_proxy_search_vectors_count` | 每秒被扫描的向量数 | ÷QPS 即平均 topk，暴涨说明单请求变重 |\n| 概览 · 检索 NQ/s | `milvus_proxy_received_nq` | 每秒检索的 query 条数 | NQ 恒定而延迟涨 = 后端效率下降 |\n| 延迟 · 最慢集合 Top10 | 按 `collection_name` 的 P99 | 哪些集合慢 | 单集合慢 → 查该集合分区 / 索引 / 规模 |\n| Proxy 三段耗时 | `sq_wait/reduce/decode_result_latency` | 等后端 / 合并 / 解码 | wait 高=计算慢；reduce、decode 高=结果集过大 |\n| QueryNode 五阶段 | `sq_queue/wait_tsafe/segment/core/reduce_latency` | 排队 → 等 tsafe → 单段 → 内核 → 归并 | 排队高=算力不足；内核高=段大或索引参数不适配；归并高=命中段多 |\n| QueryNode 负载分布 | `milvus_querynode_sq_req_count` | 每节点成功检索次数/s | 长期倾斜=分配不均；掉 0=节点异常 |\n| 读任务积压 | `read_task_ready_len / unsolved_len` | 待处理 / 已接收未完成任务数 | ready 持续 >0 = 算力不足，是排队延迟的直接来源 |\n| 已加载 Segment 数 | `milvus_querynode_segment_num` | 每节点承载的段数 | 暴涨 → 内存与检索耗时上升 |\n| 平均命中 Segment | `milvus_querynode_search_hit_segment_num` 均值 | 每次检索实际参与的段数 | 持续上升 = 碎片化，考虑 compaction |\n| Segment 裁剪比 | `milvus_querynode_segment_prune_ratio` | 被 pruner 跳过的段占比 | 下降 = 过滤条件变弱、扫描量增加 |\n| Search 重试 | `retry_search_cnt` / `retry_search_result_insufficient_cnt` | topk reduce 重试次数 | 非零 = 结果不足，检索成本成倍 |\n| Proxy 排队 / 限流 | `queue_task_num` / `rate_limit_req_count` | 入口队列长度与被限流请求 | 两者同时抬头 = 入口过载 |\n| 容量 | `querycoord_collection_num`、`querycoord_querynode_num`、`rootcoord_entity_num` | 集合 / 节点 / 实体规模 | 集合数陡增 → 内存与 load 时间上升 |\n\n> 各面板右上角 ⓘ 里是同一套「含义 / 判读 / 异常」说明；阈值（绿/黄/红）在面板 Edit → Thresholds 里按自己的 SLA 调整。\n",
+            "content": "### 怎么读这个看板\n\n**数据口径**：全部指标来自 Milvus 各组件 `:9091/metrics`（Prometheus job `milvus-pods`）。\n延迟直方图原始单位是 **毫秒**，看板统一 ÷1000 显示为 **秒**；「每向量耗时」原始单位是**微秒**，÷1000 显示为 **毫秒**。\n某个检索类型在当前时间窗内没有流量时，分位曲线会断开（分母为 0），属正常现象。\n\n**排障路径**：概览异常（含 QueryNode 数量）→ 按集合表格（哪个集合慢/错）→ Proxy 三段耗时 → QueryNode 五阶段 → 负载分布 / segment 数（含未封存段）。\n\n| 区域 · 面板 | 关键指标 | 含义 | 异常信号 |\n|---|---|---|---|\n| 概览 · 检索 QPS | `milvus_proxy_sq_latency_count` | 成功返回的 search/query 次数每秒 | 掉到 0 但上游仍有请求 → 全部失败或被限流 |\n| 概览 · P50 / P99 | `milvus_proxy_sq_latency` | 端到端延迟的 50 / 99 分位 | P99/P50 > 10 → 长尾（排队 / 冷段 / 回源） |\n| 概览 · 检索失败率 | `milvus_proxy_req_count{status!=\"success\"}` | 检索类 RPC 报错占比 | >2% 时查 Proxy 日志与节点资源 |\n| 概览 · 检索 NQ/s | `milvus_proxy_received_nq` | 每秒检索的 query 条数 | NQ 恒定而延迟涨 = 后端效率下降 |\n| 概览 · 检索向量数/s | `milvus_proxy_search_vectors_count` | 每秒被扫描的向量数 | 仅 `Search` 接口计数；走 `Query` 时恒为 0 |\n| 概览 · 平台总向量数 | `milvus_rootcoord_entity_num` | 所有集合的实体总数 | 增长过快 → 内存与 load 时间上升 |\n| 概览 · QueryNode 数量 | `milvus_querycoord_querynode_num` | QueryCoord 注册的查询节点数 | 掉到 0 = 节点全挂；扩容后不涨 = 注册失败 |\n| 延迟分位（按检索类型） | `milvus_proxy_sq_latency` | P50/P95/P99 随时间变化，按 `query_type` 拆分 | 只有某一类变慢 → 定位到该检索形态 |\n| 按集合（表格） | QPS / P99 / 失败次数 | 每个集合的实时检索量、长尾与错误 | 单集合慢 → 查该集合分区 / 索引 / 规模 |\n| Proxy 三段耗时 | `sq_wait/reduce/decode_result_latency` | 等后端 / 合并 / 解码 | wait 高=计算慢；reduce、decode 高=结果集过大 |\n| QueryNode 五阶段 | `sq_queue/wait_tsafe/segment/core/reduce_latency` | 排队 → 等 tsafe → 单段 → 内核 → 归并 | 排队高=算力不足；内核高=段大或索引参数不适配；归并高=命中段多 |\n| QueryNode 负载分布 | `milvus_querynode_sq_req_count` | 每节点成功检索次数/s（`scope` 区分 leader / follower） | 长期倾斜=分配不均；掉 0=节点异常 |\n| 已加载 Segment 数 | `milvus_querynode_segment_num` | 每节点承载的段数 | 暴涨 → 内存与检索耗时上升 |\n| 未封存 Segment 数（按集合） | `milvus_querynode_segment_num{segment_state=\"Growing\"}` | 每个集合还在内存里、尚未 flush 成 sealed 的段数（指标只带 collection_id，不带集合名） | 持续上涨 = flush 跟不上写入，检索要扫内存段、load 与内存开销变大 |\n| 每向量检索耗时 P99 | `milvus_querynode_segment_latency_per_vector` | 摊到每个向量上的检索耗时 | 上升 = 索引效率下降或内存不足回源 |\n| 部分结果（降级）次数/s | `milvus_querynode_partial_result_count` | 因超时等原因只返回部分结果的检索次数 | 非零 = 已发生降级，先看 QueryNode 排队与段数 |\n| 各集合向量数 Top10 | `milvus_rootcoord_entity_num` | 向量规模最大的集合 | 规模陡增 → 关注 load 与内存 |\n\n> 各面板右上角 ⓘ 里是同一套「含义 / 判读 / 异常」说明；阈值（绿/黄/红）在面板 Edit → Thresholds 里按自己的 SLA 调整。\n",
             "code": {
               "language": "plaintext",
               "showLineNumbers": false,
@@ -154,7 +154,7 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 4,
+        "w": 6,
         "x": 0,
         "y": 2
       },
@@ -216,8 +216,8 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 4,
-        "x": 4,
+        "w": 6,
+        "x": 6,
         "y": 2
       },
       "fieldConfig": {
@@ -286,8 +286,8 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 4,
-        "x": 8,
+        "w": 6,
+        "x": 12,
         "y": 2
       },
       "fieldConfig": {
@@ -349,15 +349,15 @@
       "id": 4,
       "type": "stat",
       "title": "检索失败率",
-      "description": "含义：search / query / hybrid 类 RPC 中 status≠success 的占比（milvus_proxy_req_count）。\n判读：这是用户实际看到报错的比例。\n异常：>0.5% 黄、>2% 红；突增时看 Proxy 日志的错误码与该节点资源。",
+      "description": "含义：检索类 RPC（Search / Query / Retrieve / HybridSearch）的失败占比。\n口径：分母取 status=\"total\" 的总量，分子排除 success 与 total 两种状态。Milvus 对同一批调用会同时上报 success 和 total 两条计数，直接用 status!=\"success\" 会把 total 当成失败。\n异常：>0.5% 黄、>2% 红；突增时看 Proxy 日志的错误码与节点资源。",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "h": 5,
-        "w": 4,
-        "x": 12,
+        "w": 6,
+        "x": 18,
         "y": 2
       },
       "fieldConfig": {
@@ -408,70 +408,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum(rate(milvus_proxy_req_count{function_name=~\"(?i)(search|query)\", status!=\"success\"}[$__rate_interval])) / clamp_min(sum(rate(milvus_proxy_req_count{function_name=~\"(?i)(search|query)\"}[$__rate_interval])), 1e-9)",
+          "expr": "(100 * (sum(rate(milvus_proxy_req_count{function_name=~\"(?i)(search|query|retrieve)\", status!=\"success\", status!=\"total\"}[$__rate_interval])) or vector(0))) / clamp_min((sum(rate(milvus_proxy_req_count{function_name=~\"(?i)(search|query|retrieve)\", status=\"total\"}[$__rate_interval])) or vector(0)), 1e-9)",
           "legendFormat": "失败率",
-          "editorMode": "code",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 5,
-      "type": "stat",
-      "title": "检索向量数 /s",
-      "description": "含义：每秒被检索的向量数（milvus_proxy_search_vectors_count）。\n判读：该值 ÷ QPS ≈ 平均 topk，用来区分「请求变多」还是「单请求变重」。\n异常：QPS 平稳而该值暴涨 → topk/nq 被调大，延迟会被成倍推高。",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 4,
-        "x": 16,
-        "y": 2
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "color": {
-            "mode": "text"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "textMode": "auto",
-        "orientation": "auto"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(milvus_proxy_search_vectors_count{collection_name=~\"$collection\"}[$__rate_interval]))",
-          "legendFormat": "向量/s",
           "editorMode": "code",
           "range": true
         }
@@ -481,23 +419,24 @@
       "id": 6,
       "type": "stat",
       "title": "检索 NQ /s",
-      "description": "含义：每秒进入检索的 query 条数（milvus_proxy_received_nq）。\n判读：NQ 恒定而延迟上升 = 后端效率下降；NQ 与延迟同涨 = 过载。\n注：NQ/s ÷ QPS = 平均每次请求携带的 query 数。",
+      "description": "含义：每秒进入检索的 query 条数（milvus_proxy_received_nq）。\n判读：NQ 恒定而延迟上升 = 后端效率下降；NQ 与延迟同涨 = 过载。\n注：NQ/s ÷ QPS = 平均每次请求携带的 query 数。\n注：REST 入口发起的检索不计入 received_nq，会出现 QPS>0 而 NQ=0；gRPC/SDK 入口统计正常。",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "h": 5,
-        "w": 4,
-        "x": 20,
-        "y": 2
+        "w": 6,
+        "x": 0,
+        "y": 7
       },
       "fieldConfig": {
         "defaults": {
           "unit": "short",
           "decimals": 1,
           "color": {
-            "mode": "text"
+            "mode": "fixed",
+            "fixedColor": "text"
           },
           "thresholds": {
             "mode": "absolute",
@@ -540,6 +479,195 @@
       ]
     },
     {
+      "id": 22,
+      "type": "stat",
+      "title": "检索向量数 /s",
+      "description": "含义：每秒被检索的向量数（milvus_proxy_search_vectors_count）。\n判读：该值 ÷ QPS ≈ 平均 topk，用来区分「请求变多」还是「单请求变重」。\n注：只在 Search 请求成功后自增。业务若走 Query / Retrieve（本环境平台主要走 Query），显示 0 属正常，不是抓取失败。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(milvus_proxy_search_vectors_count{collection_name=~\"$collection\"}[$__rate_interval]))",
+          "legendFormat": "向量/s",
+          "editorMode": "code",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "平台总向量数",
+      "description": "含义：整个平台所有集合的实体（向量）总数，来自 milvus_rootcoord_entity_num。\n口径：按集合取各状态的较大值再求和——有的版本同时报 loaded/total 两个状态，直接求和会翻倍；当前环境只有 loaded，取 max 即等于该集合总量。\n判读：这是逻辑总量（含未 load 的），用于容量规划；存储层实际行数看「容量」区的实体 Top10 与 datacoord 指标。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max by (collection_name) (milvus_rootcoord_entity_num))",
+          "legendFormat": "总向量数",
+          "editorMode": "code",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "QueryNode 数量",
+      "description": "含义：QueryCoord 中已注册的查询节点数（serverStatus 口径，含 streamingnode）。\n判读：扩容后应同步上涨；掉到 0 = 查询节点全部异常，检索会全部失败。\n异常：节点数正常但「QueryNode 负载分布」严重倾斜 = 分配不均。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(milvus_querycoord_querynode_num)",
+          "legendFormat": "QueryNode",
+          "editorMode": "code",
+          "range": true
+        }
+      ]
+    },
+    {
       "id": 101,
       "type": "row",
       "title": "端到端检索延迟（Proxy）",
@@ -548,7 +676,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 7
+        "y": 12
       },
       "panels": []
     },
@@ -565,7 +693,7 @@
         "h": 9,
         "w": 14,
         "x": 0,
-        "y": 8
+        "y": 13
       },
       "fieldConfig": {
         "defaults": {
@@ -647,10 +775,9 @@
       ]
     },
     {
-      "id": 8,
-      "type": "timeseries",
-      "title": "最慢集合 Top 10（P99）",
-      "description": "含义：按 collection_name 拆的 P99，取最慢的 10 个集合。\n判读：只有某一个集合慢 → 查该集合的分段/索引/数据规模；所有集合一起慢 → 查集群资源或 Proxy。\n注：集合名来自 Proxy 指标标签，与 QueryNode 的 collection_id 口径不同。",
+      "id": 23,
+      "type": "table",
+      "title": "按集合：检索量 / P99 / 失败",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -659,58 +786,151 @@
         "h": 9,
         "w": 10,
         "x": 14,
-        "y": 8
+        "y": 13
       },
+      "description": "含义：每个集合近 10 分钟的检索 QPS、P99 端到端延迟、失败次数/s（无失败时不显示「失败」列）。\n判读：QPS 高的集合优先保证；P99 明显高于其他集合 → 该集合分区过多/段过大/索引参数不适配。\n异常：失败次数非零 → 结合「检索失败率」看 Proxy 日志。\n注：这里用固定 10 分钟窗口而非 $__rate_interval，避免浏览器与集群时钟有偏差时瞬时查询落空。",
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "decimals": 3,
           "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 0,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "检索量 /s"
+            },
+            "properties": [
               {
-                "color": "green",
-                "value": null
+                "id": "unit",
+                "value": "reqps"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P99"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "失败 /s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ops"
+              },
+              {
+                "id": "decimals",
+                "value": 3
               }
             ]
           }
-        },
-        "overrides": []
+        ]
       },
       "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
         }
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(10, histogram_quantile(0.99, sum by (le, collection_name) (rate(milvus_proxy_sq_latency_bucket{query_type=~\"$query_type\", collection_name=~\"$collection\"}[$__rate_interval]))) / 1000)",
-          "legendFormat": "{{collection_name}}",
           "editorMode": "code",
-          "range": true
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": "{{collection_name}}",
+          "expr": "topk(20, sum by (collection_name) (rate(milvus_proxy_sq_latency_count{query_type=~\"$query_type\", collection_name=~\"$collection\"}[10m])))"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B",
+          "legendFormat": "{{collection_name}}",
+          "expr": "(topk(20, histogram_quantile(0.99, sum by (le, collection_name) (rate(milvus_proxy_sq_latency_bucket{query_type=~\"$query_type\", collection_name=~\"$collection\"}[10m]))) / 1000)) > 0"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "C",
+          "legendFormat": "{{collection_name}}",
+          "expr": "topk(20, sum by (collection_name) (rate(milvus_proxy_req_count{function_name=~\"(?i)(search|query|retrieve)\", status!=\"success\", status!=\"total\", collection_name=~\"$collection\"}[10m])))"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "keepLabels": [
+              "collection_name"
+            ]
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "collection_name": "集合",
+              "Value #A": "检索量 /s",
+              "Value #B": "P99",
+              "Value #C": "失败 /s"
+            }
+          }
         }
       ]
     },
@@ -727,7 +947,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 17
+        "y": 22
       },
       "fieldConfig": {
         "defaults": {
@@ -806,74 +1026,6 @@
       ]
     },
     {
-      "id": 10,
-      "type": "timeseries",
-      "title": "集合检索量 Top 10",
-      "description": "含义：按 collection_name 的检索次数每秒，取最多的 10 个集合。\n判读：和「最慢集合」对照——热点集合同时也是慢集合，问题在该集合的数据量/索引；热点集合不快但别的集合慢，问题在集群调度。",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 17
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "decimals": 2,
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 0,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "topk(10, sum by (collection_name) (rate(milvus_proxy_sq_latency_count{query_type=~\"$query_type\", collection_name=~\"$collection\"}[$__rate_interval])))",
-          "legendFormat": "{{collection_name}}",
-          "editorMode": "code",
-          "range": true
-        }
-      ]
-    },
-    {
       "id": 102,
       "type": "row",
       "title": "QueryNode 内部耗时拆解",
@@ -882,7 +1034,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 25
+        "y": 30
       },
       "panels": []
     },
@@ -899,7 +1051,7 @@
         "h": 9,
         "w": 14,
         "x": 0,
-        "y": 26
+        "y": 31
       },
       "fieldConfig": {
         "defaults": {
@@ -1003,7 +1155,7 @@
       "id": 12,
       "type": "timeseries",
       "title": "QueryNode 负载分布（QPS）",
-      "description": "含义：每台 QueryNode（node_id）成功处理的检索次数每秒。\n判读：长期严重倾斜说明分段/副本分配不均；某节点掉到 0 说明该节点异常或已被剔除。",
+      "description": "含义：各 Milvus 进程（QueryNode / StreamingNode）成功处理的检索次数每秒。\n判读：OnLeader = 该进程作为 leader 接收的原始请求；FromLeader = leader 转发给 follower 的请求。两条一起看能看出谁是 leader、转发到谁；只看单条且稳定在 0 说明该进程没参与。\n注：本环境 streamingnode 也会上报 querynode 指标，故图例带 pod 名；同一请求会同时计入 leader 的 OnLeader 与 follower 的 FromLeader，不要直接把两条相加当总 QPS。",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1012,7 +1164,7 @@
         "h": 9,
         "w": 10,
         "x": 14,
-        "y": 26
+        "y": 31
       },
       "fieldConfig": {
         "defaults": {
@@ -1061,87 +1213,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (node_id) (rate(milvus_querynode_sq_req_count{query_type=~\"$query_type\", status=\"success\"}[$__rate_interval]))",
-          "legendFormat": "node {{node_id}}",
-          "editorMode": "code",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 13,
-      "type": "timeseries",
-      "title": "QueryNode 读任务积压",
-      "description": "含义：QueryNode 读任务队列——ready 为待处理，unsolved 为已接收未完成。\n判读：ready 持续 >0 表示算力不足，正是「排队延迟」的直接来源；突发流量下短暂抬升可接受，持续不降需要扩容或降载。",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 35
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (node_id) (milvus_querynode_read_task_ready_len)",
-          "legendFormat": "{{node_id}} ready",
-          "editorMode": "code",
-          "range": true
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (node_id) (milvus_querynode_read_task_unsolved_len)",
-          "legendFormat": "{{node_id}} unsolved",
+          "expr": "sum by (milvus_pod, scope) (rate(milvus_querynode_sq_req_count{query_type=~\"$query_type\", status=\"success\"}[$__rate_interval]))",
+          "legendFormat": "{{milvus_pod}} · {{scope}}",
           "editorMode": "code",
           "range": true
         }
@@ -1151,7 +1224,7 @@
       "id": 14,
       "type": "timeseries",
       "title": "QueryNode 已加载 Segment 数",
-      "description": "含义：每台 QueryNode 当前加载的 segment 数量。\n判读：数量暴涨通常伴随「平均命中 segment 数」上升与检索变慢；也用于估算节点内存占用。",
+      "description": "含义：每台 QueryNode 当前加载的 segment 数量。\n判读：数量暴涨通常伴随「平均命中 segment 数」上升与检索变慢；也用于估算节点内存占用。\n注：本环境的 streamingnode 也会上报 querynode 指标（node_id 不同），故图例带 pod 名，按 pod 看负载。",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1159,8 +1232,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 35
+        "x": 0,
+        "y": 40
       },
       "fieldConfig": {
         "defaults": {
@@ -1208,8 +1281,76 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (node_id) (milvus_querynode_segment_num)",
-          "legendFormat": "node {{node_id}}",
+          "expr": "sum by (node_id, milvus_pod) (milvus_querynode_segment_num)",
+          "legendFormat": "{{milvus_pod}}",
+          "editorMode": "code",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "未封存 Segment 数（按集合）",
+      "description": "含义：每个集合仍处于 Growing（未 flush / 未 sealed）状态的 segment 数。\n判读：Growing 段要边写边扫，数量持续上涨说明 flush 跟不上写入，检索耗时会跟着涨，\n      同时 load 与内存开销变大。\n注意：Milvus 只在该指标上暴露 collection_id，不暴露集合名；\n      可按 id 到 `milvus_rootcoord_entity_num` 的集合清单里对照。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (collection_id) (milvus_querynode_segment_num{segment_state=\"Growing\"})",
+          "legendFormat": "{{collection_id}}",
           "editorMode": "code",
           "range": true
         }
@@ -1218,227 +1359,20 @@
     {
       "id": 103,
       "type": "row",
-      "title": "检索量与结果质量",
+      "title": "检索质量与结果",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 48
       },
       "panels": []
     },
     {
-      "id": 15,
+      "id": 24,
       "type": "timeseries",
-      "title": "NQ 吞吐（按检索类型）",
-      "description": "含义：按 query_type 的每秒检索 query 条数。\n判读：批检索（nq>1）会显著抬高单请求耗时；与 QPS 一起判断当前负载是「请求多」还是「每请求重」。",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 0,
-        "y": 44
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 1,
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (query_type) (rate(milvus_proxy_received_nq{query_type=~\"$query_type\", collection_name=~\"$collection\"}[$__rate_interval]))",
-          "legendFormat": "{{query_type}}",
-          "editorMode": "code",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 16,
-      "type": "timeseries",
-      "title": "平均命中 Segment 数 / 次检索",
-      "description": "含义：平均每次检索实际参与的 segment 数（search_hit_segment_num 直方图的均值）。\n判读：持续上升 = 数据碎片化（小 segment 太多），是检索变慢最常见的根因，考虑 compaction / 调整分区与索引。",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 44
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 1,
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(milvus_querynode_search_hit_segment_num_sum[$__rate_interval])) / clamp_min(sum(rate(milvus_querynode_search_hit_segment_num_count[$__rate_interval])), 1e-9)",
-          "legendFormat": "平均命中 segment",
-          "editorMode": "code",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 17,
-      "type": "timeseries",
-      "title": "Segment 裁剪比",
-      "description": "含义：被 segment pruner 直接裁掉的 segment 占比。\n判读：越高越好；下降说明过滤条件变弱或查询跨了更多分区，实际扫描量随之增加。",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 44
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "decimals": 2,
-          "min": 0,
-          "max": 1,
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "mean"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "avg by (segment_prune_label) (milvus_querynode_segment_prune_ratio)",
-          "legendFormat": "{{segment_prune_label}}",
-          "editorMode": "code",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 18,
-      "type": "timeseries",
-      "title": "Search 重试速率",
-      "description": "含义：结果数不足 limit 时触发 topk reduce 重试的速率。\n判读：持续非零 = 过滤条件太严 / 数据不足 / topk 设太大；每次重试都是一轮额外检索，成本成倍。",
+      "title": "每向量检索耗时 P99",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1447,34 +1381,29 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 52
+        "y": 49
       },
+      "description": "含义：QueryNode 内扫描摊到每个向量上的耗时 P99（原始单位微秒，这里显示毫秒）。\n判读：与 QPS 无关，只反映「单向量成本」；NQ 不变时它上升 = 索引/内存效率下降。\n异常：持续上升 → 段变多/变大或内存不足回源磁盘。",
       "fieldConfig": {
         "defaults": {
-          "unit": "ops",
-          "decimals": 2,
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
-            "lineInterpolation": "linear",
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false
+            "spanNulls": true
           },
+          "unit": "ms",
+          "decimals": 3,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "green",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.1
-              },
-              {
-                "color": "red",
-                "value": 1
               }
             ]
           }
@@ -1483,13 +1412,9 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
+          "showLegend": true
         },
         "tooltip": {
           "mode": "multi",
@@ -1498,34 +1423,22 @@
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(milvus_proxy_retry_search_cnt{query_type=~\"$query_type\", collection_name=~\"$collection\"}[$__rate_interval]))",
-          "legendFormat": "重试 /s",
           "editorMode": "code",
-          "range": true
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(milvus_proxy_retry_search_result_insufficient_cnt{query_type=~\"$query_type\", collection_name=~\"$collection\"}[$__rate_interval]))",
-          "legendFormat": "重试后仍不足 /s",
-          "editorMode": "code",
-          "range": true
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(milvus_querynode_segment_latency_per_vector_bucket{query_type=~\"$query_type\"}[$__rate_interval]))) / 1000",
+          "legendFormat": "P99 每向量耗时",
+          "range": true,
+          "refId": "A"
         }
       ]
     },
     {
-      "id": 19,
+      "id": 25,
       "type": "timeseries",
-      "title": "Proxy 排队 / 限流",
-      "description": "含义：Proxy 内部任务队列长度（按队列类型/状态）与被限流拒绝的请求速率。\n判读：两者同时抬头 = 入口已过载，客户端会出现超时或限流错误。",
+      "title": "部分结果（降级）次数 /s",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1534,26 +1447,33 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 52
+        "y": 49
       },
+      "description": "含义：因超时/资源不足只返回部分结果的检索次数每秒（`querynode_partial_result_count`）。\n判读：正常应恒为 0。非零说明已触发降级，结果不完整。\n异常：抬头 → 先看「QueryNode 负载分布」「已加载 Segment 数」「五阶段里的排队耗时」。",
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
-            "lineInterpolation": "linear",
             "lineWidth": 1,
-            "fillOpacity": 10,
+            "fillOpacity": 20,
             "showPoints": "never",
-            "spanNulls": false
+            "spanNulls": true
           },
+          "unit": "ops",
+          "decimals": 3,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.01
               }
             ]
           }
@@ -1562,13 +1482,9 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
+          "showLegend": true
         },
         "tooltip": {
           "mode": "multi",
@@ -1577,26 +1493,15 @@
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (queue_type, state) (milvus_proxy_queue_task_num)",
-          "legendFormat": "{{queue_type}}/{{state}}",
           "editorMode": "code",
-          "range": true
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(milvus_proxy_rate_limit_req_count[$__rate_interval]))",
-          "legendFormat": "限流拒绝 /s",
-          "editorMode": "code",
-          "range": true
+          "expr": "sum(rate(milvus_querynode_partial_result_count{query_type=~\"$query_type\"}[$__rate_interval])) or vector(0)",
+          "legendFormat": "降级次数/s",
+          "range": true,
+          "refId": "A"
         }
       ]
     },
@@ -1609,97 +1514,24 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 60
+        "y": 57
       },
       "panels": []
     },
     {
-      "id": 20,
-      "type": "stat",
-      "title": "已加载集合 / QueryNode 数",
-      "description": "含义：QueryCoord 视角的已加载集合数与 QueryNode 数量。\n判读：集合数陡增会连带内存占用与 load 时间上升；QueryNode 数下降说明有节点异常。",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "h": 7,
-        "w": 12,
-        "x": 0,
-        "y": 61
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "decimals": 0,
-          "color": {
-            "mode": "text"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "none",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "textMode": "auto",
-        "orientation": "horizontal"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(milvus_querycoord_collection_num)",
-          "legendFormat": "集合",
-          "editorMode": "code",
-          "range": true
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(milvus_querycoord_querynode_num)",
-          "legendFormat": "QueryNode",
-          "editorMode": "code",
-          "range": true
-        }
-      ]
-    },
-    {
       "id": 21,
       "type": "bargauge",
-      "title": "实体数 Top 10 集合",
-      "description": "含义：各集合实体总量（milvus_rootcoord_entity_num{status=\"total\"}）Top 10。\n判读：大集合是检索耗时与内存规划的主要来源，扩容/分片优先看它。",
+      "title": "各集合向量数 Top 10",
+      "description": "含义：各集合实体数 Top 10（milvus_rootcoord_entity_num，按集合取各状态最大值）。\n判读：大集合是检索耗时与内存规划的主要来源，扩容/分片优先看它。",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "h": 7,
-        "w": 12,
-        "x": 12,
-        "y": 61
+        "w": 24,
+        "x": 0,
+        "y": 58
       },
       "fieldConfig": {
         "defaults": {
@@ -1742,8 +1574,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(10, sum by (collectionName) (milvus_rootcoord_entity_num{status=\"total\"}))",
-          "legendFormat": "{{collectionName}}",
+          "expr": "topk(10, max by (collection_name) (milvus_rootcoord_entity_num))",
+          "legendFormat": "{{collection_name}}",
           "editorMode": "code",
           "range": true
         }
