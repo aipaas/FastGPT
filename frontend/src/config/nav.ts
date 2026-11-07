@@ -65,6 +65,12 @@ export const toolItems: NavItem[] = [
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
   },
   {
+    key: 'fastgpt-images',
+    label: 'FastGPT 镜像列表',
+    desc: '内网 registry 各组件与 tag，一键复制拉取命令',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7l9 5 9-5-9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>',
+  },
+  {
     key: 'mock-llm',
     label: 'mock 模型',
     desc: 'OpenAI 兼容本地模型服务',

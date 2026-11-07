@@ -43,6 +43,7 @@ import DefectMcpModal from './DefectMcpModal.vue'
 import KbMigrateModal from './KbMigrateModal.vue'
 import CodeReviewModal from './CodeReviewModal.vue'
 import PlatformSettingsModal from './PlatformSettingsModal.vue'
+import FastgptImagesModal from './FastgptImagesModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -94,13 +95,14 @@ const showKnowledgeBase = computed(() => activeTool.value === 'knowledge-base')
 const showDefectMcp = computed(() => activeTool.value === 'defect-mcp')
 const showKbMigrate = computed(() => activeTool.value === 'kb-migrate')
 const showCodeReview = computed(() => activeTool.value === 'code-review')
+const showFastgptImages = computed(() => activeTool.value === 'fastgpt-images')
 /** 平台设置是全局弹窗（右上角齿轮），不占用右侧内容区 */
 const showPlatformSettings = ref(false)
 
 // 表格类工具页：卡片与 FastGPT 环境页同高（填满视口、表体内部填充/滚动），其余工具页保持整页滚动
 const FILL_VIEW_TOOLS = new Set([
   'i18n-scan', 'knowledge-base', 'defect-mcp', 'code-review', 'mock-ldap', 'mock-dingtalk', 'scheduled-tasks',
-  'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites', 'kb-migrate',
+  'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites', 'kb-migrate', 'fastgpt-images',
 ])
 const fillView = computed(() => FILL_VIEW_TOOLS.has(activeTool.value))
 
@@ -540,6 +542,7 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <DefectMcpModal :show="showDefectMcp" @update:show="activeTool = ''" />
               <KbMigrateModal :show="showKbMigrate" @update:show="activeTool = ''" />
               <CodeReviewModal :show="showCodeReview" />
+              <FastgptImagesModal :show="showFastgptImages" />
             </div>
           </div>
         </template>

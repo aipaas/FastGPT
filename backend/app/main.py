@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
-from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform
+from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 from tools.kb_scheduler import init_kb_scheduler_from_db, get_kb_scheduler
@@ -54,6 +54,7 @@ app.include_router(knowledge_base.router, prefix="/api", tags=["knowledge_base"]
 app.include_router(defect_mcp.router, prefix="/api", tags=["defect_mcp"])
 app.include_router(kb_migrate.router, prefix="/api", tags=["kb_migrate"])
 app.include_router(platform.router, prefix="/api", tags=["platform"])
+app.include_router(fastgpt_images.router, prefix="/api", tags=["fastgpt_images"])
 
 
 @app.on_event("startup")
