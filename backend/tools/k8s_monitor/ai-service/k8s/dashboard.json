@@ -88,7 +88,7 @@
       },
       "targets": [
         {
-          "expr": "(100 - (avg by (instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "expr": "(100 * sum by (instance)(rate(node_cpu_seconds_total{mode=~\"user|system|nice|irq|softirq|steal|iowait\"}[5m])) / sum by (instance)(rate(node_cpu_seconds_total{mode=~\"user|system|nice|irq|softirq|steal|iowait|idle\"}[5m]))) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
           "legendFormat": "{{nodename}}",
           "refId": "A"
         }
@@ -620,7 +620,7 @@
       },
       "targets": [
         {
-          "expr": "(100 - (avg by (instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "expr": "(100 * sum by (instance)(rate(node_cpu_seconds_total{mode=~\"user|system|nice|irq|softirq|steal|iowait\"}[5m])) / sum by (instance)(rate(node_cpu_seconds_total{mode=~\"user|system|nice|irq|softirq|steal|iowait|idle\"}[5m]))) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
           "legendFormat": "{{nodename}}",
           "refId": "A"
         }
@@ -1971,7 +1971,7 @@
       },
       "targets": [
         {
-          "expr": "(100 - (avg by (instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
+          "expr": "(100 * sum by (instance)(rate(node_cpu_seconds_total{mode=~\"user|system|nice|irq|softirq|steal|iowait\"}[5m])) / sum by (instance)(rate(node_cpu_seconds_total{mode=~\"user|system|nice|irq|softirq|steal|iowait|idle\"}[5m]))) * on(instance) group_left(nodename) node_uname_info{nodename=~\"$node\"}",
           "format": "table",
           "instant": true,
           "refId": "A"
