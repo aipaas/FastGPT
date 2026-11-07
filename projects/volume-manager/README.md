@@ -65,11 +65,13 @@ DELETE /v1/volumes/:sessionId
 | `VM_RUNTIME` | | `kubernetes` | 运行时：`kubernetes` 或 `docker` |
 | `VM_PORT` | | `3001` | 监听端口 |
 | `VM_LOG_LEVEL` | | `info` | 日志级别：`debug` / `info` / `none` |
-| `VM_VOLUME_NAME_PREFIX` | | `fastgpt-session` | 卷名前缀 |
+| `VM_VOLUME_NAME_PREFIX` | | `fastgpt-session` | 卷名前缀；Kubernetes 模式会规范化为合法 PVC 名，Docker 模式保持原值 |
 | `VM_DOCKER_SOCKET` | | `/var/run/docker.sock` | Docker socket 路径（docker 模式） |
 | `VM_K8S_NAMESPACE` | | `opensandbox` | PVC 所在命名空间（k8s 模式） |
 | `VM_K8S_PVC_STORAGE_CLASS` | | `standard` | PVC StorageClass（k8s 模式） |
 | `VM_K8S_PVC_STORAGE_SIZE` | | `1Gi` | PVC 容量（k8s 模式） |
+
+> Kubernetes 模式下 `VM_VOLUME_NAME_PREFIX` 会按 RFC 1123 DNS subdomain 规范化：大写字母转小写、下划线/空格等非法字符转 `-`，单段不超过 63 个字符、总长不超过 253 个字符。Docker 模式保持原前缀不变，避免影响已有 named volume。
 
 ## Kubernetes 部署要求
 

@@ -31,6 +31,14 @@ describe('DockerVolumeDriver', () => {
     expect(result).toEqual({ claimName: VOLUME_NAME, created: false });
   });
 
+  it('keeps the original prefix for Docker named volumes', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200 });
+    const { DockerVolumeDriver } = await import('../../src/drivers/DockerVolumeDriver');
+    const driver = new DockerVolumeDriver('/var/run/docker.sock', 'MPJY_volume');
+    const result = await driver.ensure(VALID_ID);
+    expect(result).toEqual({ claimName: `MPJY_volume-${VALID_ID}`, created: false });
+  });
+
   it('ensure creates volume on 404', async () => {
     fetchMock
       .mockResolvedValueOnce({ ok: false, status: 404, text: async () => '' })

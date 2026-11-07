@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import type { IVolumeDriver, EnsureResult } from './IVolumeDriver';
-import { toVolumeName } from '../utils/naming';
+import { toK8sVolumeName } from '../utils/naming';
 import { env } from '../env';
 import { logDebug } from '../utils/logger';
 
@@ -56,7 +56,7 @@ export class K8sVolumeDriver implements IVolumeDriver {
   }
 
   async ensure(sessionId: string): Promise<EnsureResult> {
-    const name = toVolumeName(this.prefix, sessionId);
+    const name = toK8sVolumeName(this.prefix, sessionId);
     const getUrl = this.pvcUrl(name);
 
     logDebug(`K8s GET PVC url=${getUrl}`);
@@ -93,7 +93,7 @@ export class K8sVolumeDriver implements IVolumeDriver {
   }
 
   async remove(sessionId: string): Promise<void> {
-    const name = toVolumeName(this.prefix, sessionId);
+    const name = toK8sVolumeName(this.prefix, sessionId);
     const delUrl = this.pvcUrl(name);
 
     logDebug(`K8s DELETE PVC url=${delUrl}`);
