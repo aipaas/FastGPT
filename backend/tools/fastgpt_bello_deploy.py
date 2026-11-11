@@ -284,47 +284,53 @@ def bello_deploy_fastgpt(
                 _o.channel.recv_exit_status()  # 等待 shell 本身退出（后台进程不受影响）
 
             def _init_script_running():
-                """检查 init_k8s_cluster.sh 或 init_master.sh 是否仍在运行。"""
+                """检查 init_k8s_cluster.sh 或 init_master.sh 是否仍在运行。
+
+                注意两点：
+                1. 用 `[.]` 包裹扩展名，避免 pgrep 匹配到执行本命令的 shell 自身；
+                2. 用 if/else 只输出一行。写成 `a && echo 1 || b && echo 1 || echo 0`
+                   时 POSIX 左结合会导致命中时输出两行 "1"，调用方 strip() 后判不相等，
+                   把「正在运行」误判成「已退出」。
+                """
                 _, _o, _ = vm_ssh.exec_command(
-                    "pgrep -f 'init_k8s_cluster' > /dev/null 2>&1 && echo 1"
-                    " || pgrep -f 'init_master' > /dev/null 2>&1 && echo 1"
-                    " || echo 0"
+                    "if pgrep -f 'init_k8s_cluster[.]sh' > /dev/null 2>&1"
+                    " || pgrep -f 'init_master[.]sh' > /dev/null 2>&1;"
+                    " then echo 1; else echo 0; fi"
                 )
                 return _o.read().decode().strip() == "1"
 
+            # init 的成功标志：脚本收尾会输出 'disable ssh success'。
+            # 启动时用 `>` 截断日志，因此该行只可能来自本次运行，不需要 mtime 基线。
+            _INIT_LOG = "/sf/log/today/init_k8s_cluster_nohup.log"
+            _SUCCESS_MARKER = "disable ssh success"
+
             def _init_script_failed():
-                """检查 init_k8s_cluster.sh.log 是否包含 ERROR（脚本已失败退出）。"""
+                """检查 init 日志是否包含 [ERROR]（仅用于失败原因提示）。"""
                 _, _o, _ = vm_ssh.exec_command(
-                    "grep -c '\\[ERROR\\]' /sf/log/today/init_k8s_cluster.sh.log 2>/dev/null || echo 0"
+                    f"grep -q '\\[ERROR\\]' {_INIT_LOG} 2>/dev/null && echo 1 || echo 0",
+                    timeout=30,
                 )
-                try:
-                    return int(_o.read().decode().strip()) > 0
-                except ValueError:
-                    return False
+                return _o.read().decode().strip() == "1"
 
-            # init 的权威结果文件：chart.sh 的 _set_deployment_status 在脚本收尾时
-            # 写入 {"systemInfo": {...}, "status": "success|failure"}。
-            _RESULT_FILE = "/boot/firmware/current/package/helms/deploy_charts.result"
+            def _init_log_success():
+                """日志中出现 'disable ssh success' = 脚本完整执行到收尾。
 
-            def _result_mtime():
+                这是唯一的成功判据：nohup + & 使退出码不可得，k8s 节点 Ready
+                也不代表 helm 装完（cert-manager 自带 15 分钟超时窗）。
+                """
                 _, _o, _ = vm_ssh.exec_command(
-                    f"stat -c %Y {_RESULT_FILE} 2>/dev/null || echo 0", timeout=30
+                    f"grep -q '{_SUCCESS_MARKER}' {_INIT_LOG} 2>/dev/null"
+                    " && echo 1 || echo 0",
+                    timeout=30,
+                )
+                return _o.read().decode().strip() == "1"
+
+            def _last_log_line():
+                """取 init 日志最后一行，用于进度展示。"""
+                _, _o, _ = vm_ssh.exec_command(
+                    f"tail -n 1 {_INIT_LOG} 2>/dev/null | cut -c1-120", timeout=30
                 )
                 return _o.read().decode().strip()
-
-            def _deploy_result(prev_mtime):
-                """读 init 写入的部署结果：'success' / 'failure' / None。
-
-                用 mtime 与启动前基线比对区分「本次运行写入」与「包内陈旧值」，
-                避免脚本早期崩溃没写结果时误信 VMA 里的旧文件。
-                """
-                if _result_mtime() == prev_mtime:
-                    return None
-                _, _o, _ = vm_ssh.exec_command(f"cat {_RESULT_FILE} 2>/dev/null", timeout=30)
-                _txt = _o.read().decode()
-                if '"status"' not in _txt:
-                    return None
-                return "success" if "success" in _txt else "failure"
 
             def _image_import_running():
                 """检查 nerdctl import/load 后台进程是否仍在运行。
@@ -336,43 +342,21 @@ def bello_deploy_fastgpt(
                 )
                 return _o.read().decode().strip() == "1"
 
-            def _check_k8s_ready():
-                """检查 kubelet 是否 active 且存在 Ready 节点。
-                返回 (ready: bool, status_str: str)。
-                """
-                _, _o, _ = vm_ssh.exec_command("systemctl is-active kubelet 2>/dev/null")
-                _kubelet = _o.read().decode().strip()
-                if _kubelet != "active":
-                    return False, f"kubelet={_kubelet}"
-                # grep -c 始终输出数字（0 匹配时输出 "0"，exit 1），不加 || echo 0
-                # 避免 "0\n0" 导致 int() 解析失败
-                _, _o, _ = vm_ssh.exec_command(
-                    "kubectl get nodes --no-headers 2>/dev/null | grep -c ' Ready'"
-                )
-                try:
-                    _cnt = int(_o.read().decode().strip())
-                    return _cnt > 0, f"kubelet=active nodes_ready={_cnt}"
-                except ValueError:
-                    return False, "kubelet=active nodes_ready=unknown"
-
             # ── 启动初始化脚本 ──────────────────────────────────────────
             yield {"level": "INFO", "message": "  等待 5s 后启动初始化脚本..."}
             time.sleep(5)
-            _result_mtime_before = _result_mtime()
             _launch_init()
             yield {"level": "INFO", "message": "  init_k8s_cluster.sh 已在后台启动（setsid 会话隔离）"}
-            yield {"level": "INFO", "message": "  就绪标准：init 脚本退出 + deploy_charts.result=success + k8s Ready，轮询中..."}
+            yield {"level": "INFO", "message": f"  成功标准：init 脚本退出 + 日志出现 '{_SUCCESS_MARKER}'，轮询中..."}
             time.sleep(10)
 
-            # ── 轮询直到 init 脚本退出且结果为成功（最长 2 小时）───────────
-            # 就绪判据必须以 init 自己的结果为准：k8s Ready 远早于 helm chart 装完
-            # （cert-manager 一装就是 15 分钟超时窗），只看 Ready 会在脚本仍在跑
-            # （甚至随后失败）时就误报成功。实测 2026-10-30：cert-manager 钩子竞态
-            # 失败 → deploy_charts.result=failure → init exit 1，而工具早已按 k8s
-            # Ready 报了「部署成功」。
+            # ── 轮询直到 init 脚本退出且日志出现成功标志（最长 2 小时）──────
+            # 只看日志里的正向标志：nohup + & 拿不到退出码；k8s 节点 Ready 也不代表
+            # 安装完成（cert-manager 自带 15 分钟超时窗），不能作为成功依据。
             _init_elapsed = 0
             _retried = False
             _init_ok = False
+            _exited_rounds = 0
 
             while _init_elapsed < 7200:
                 time.sleep(30)
@@ -380,28 +364,31 @@ def bello_deploy_fastgpt(
                 _m, _s = divmod(_init_elapsed, 60)
 
                 if _init_script_running():
-                    _ready, _status = _check_k8s_ready()
-                    yield {"level": "INFO", "message": f"  初始化进行中... ({_status}，已等待 {_m}m{_s:02d}s)"}
+                    _exited_rounds = 0
+                    _tail = _last_log_line()
+                    yield {"level": "INFO", "message": (
+                        f"  初始化进行中... ({_tail or '暂无输出'}，已等待 {_m}m{_s:02d}s)"
+                    )}
                     continue
 
-                # 脚本已退出：以它写入的 deploy_charts.result 为准
-                _result = _deploy_result(_result_mtime_before)
-                _ready, _status = _check_k8s_ready()
-                _failed = (_result == "failure") or (_result is None and _init_script_failed())
-
-                if not _failed and _ready:
+                # 脚本已退出：唯一成功标志是日志出现 'disable ssh success'
+                if _init_log_success():
                     _init_ok = True
                     break
 
-                if not _failed:
-                    # 结果尚未写入或 k8s 未 Ready：再观察一会
-                    yield {"level": "INFO", "message": f"  init 已退出，等待就绪... ({_status}，已等待 {_m}m{_s:02d}s)"}
+                # 进程消失但标志未出现：给两轮（60s）宽限，排除 pgrep/日志落盘竞态
+                _exited_rounds += 1
+                if _exited_rounds < 2:
+                    yield {"level": "INFO", "message": (
+                        f"  init 已退出但未见成功标志，稍后再确认...（已等待 {_m}m{_s:02d}s）"
+                    )}
                     continue
 
                 # 失败 → 重试一次（钩子竞态类失败常可自愈），仍失败则如实报错
                 if not _retried:
                     yield {"level": "WARN", "message": (
-                        f"  init_k8s_cluster.sh 首次执行失败（deploy_charts.result={_result}，"
+                        f"  init_k8s_cluster.sh 首次执行未成功（日志无 '{_SUCCESS_MARKER}'，"
+                        f"ERROR={'是' if _init_script_failed() else '否'}，"
                         f"已等待 {_m}m{_s:02d}s），等待后台镜像导入完成后重试..."
                     )}
                     # 等待 nerdctl import 全部完成（最长 10 分钟）
@@ -414,24 +401,24 @@ def bello_deploy_fastgpt(
                         _init_elapsed += 30
 
                     yield {"level": "INFO", "message": "  重新执行 init_k8s_cluster.sh..."}
-                    _result_mtime_before = _result_mtime()  # 以重试为新基线
                     _launch_init()
                     _retried = True
+                    _exited_rounds = 0
                     time.sleep(10)
                     continue
 
                 yield {"level": "ERROR", "message": (
-                    f"  init_k8s_cluster.sh 重试后仍失败（deploy_charts.result={_result}）"
+                    f"  init_k8s_cluster.sh 重试后仍未见成功标志（日志无 '{_SUCCESS_MARKER}'）"
                 )}
                 break
 
             if not _init_ok:
                 vm_ssh.close()
-                yield {"level": "ERROR", "message": "  初始化失败/超时（详见 VM /sf/log/today/init_k8s_cluster.sh.log）"}
+                yield {"level": "ERROR", "message": f"  初始化失败/超时（详见 VM {_INIT_LOG}）"}
                 yield {"level": "END", "message": "部署失败", "code": 1}
                 return
 
-            yield {"level": "INFO", "message": "  初始化成功（deploy_charts.result=success，k8s Ready）"}
+            yield {"level": "INFO", "message": f"  初始化成功（日志出现 '{_SUCCESS_MARKER}'）"}
 
             # ── 初始化完成后：执行 ssh-acl.sh enable-ssh ─────────────────
             yield {"level": "INFO", "message": "  执行 ssh-acl.sh enable-ssh..."}
