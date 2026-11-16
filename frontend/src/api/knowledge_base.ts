@@ -68,7 +68,7 @@ export interface KbStatusRow {
   last_run_id: number
   /** 活动 run 的细分阶段（cloning/fetched/submodule_check/embedding_check/analyze…） */
   last_phase: string
-  /** 活动 run 的索引模式（full=全量重建 / incremental / noop / repair_fts） */
+  /** 活动 run 的索引模式（full=全量重建 / reembed=仅重建嵌入 / incremental / noop / repair_fts） */
   last_mode: string
   /** 活动 run 的整体进度 0-100（analyze 段为 gitnexus 真实百分比折算） */
   last_percent: number

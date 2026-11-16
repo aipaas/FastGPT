@@ -49,10 +49,17 @@ from tools import memory_guard
 # analyzer_crash 也是例外：analyze 子进程非 0 退出、但输出里没有可复现的确定性错误特征（原生崩溃/worker 熔断等），
 # 经验上重跑即可恢复（实测 agent-builder 增量索引 27min 后 exit1、重试即成功），故纳入自动重试，但按 RETRY_CAP_BY_KIND 收紧到 1 次，
 # 避免把真正的确定性错误误判成崩溃后长时间空跑。
-RETRYABLE_ERROR_KINDS = {"network", "git", "publish", "registry", "auth", "memory", "analyzer_crash"}
+# embedding_pk 同理：gitnexus 对“同名属性不同行”生成同一个节点 id，同一批里重复 CREATE 撞主键；
+# 实测下一次运行会走 restore 路径恢复（r11 01:55 失败 → 03:55 成功、r2 05:55 失败 → 09:16 成功），
+# 所以纳入重试但只给 1 次。
+RETRYABLE_ERROR_KINDS = {"network", "git", "publish", "registry", "auth", "memory",
+                         "analyzer_crash", "embedding_pk"}
 
 # 各可重试类别的最大自动重试次数上限（仍再与单仓 cfg.max_retry 取更小值）；未列出的类别用 cfg.max_retry。
-RETRY_CAP_BY_KIND = {"analyzer_crash": 1}
+RETRY_CAP_BY_KIND = {"analyzer_crash": 1, "embedding_pk": 1}
+
+# gitnexus 嵌入主键冲突的特征串（lbug-adapter CREATE CodeEmbedding / embedding-pipeline 两处都会抛）
+_EMBEDDING_PK_SIGNATURE = "duplicated primary key"
 
 # 判定 analyze 失败“可复现/确定性”的错误特征：命中任一即视为 analyzer（不自动重试），
 # 因为重跑同样会失败（CLI 选项不兼容、JS 运行时异常、路径/权限/git 仓库问题等）。
@@ -507,6 +514,15 @@ _ANALYZER_CRASH_REMEDY = (
     "若反复崩溃，降 --workers 或以 GITNEXUS_VERBOSE=1 定位"
 )
 
+# 不是崩溃、也不是资源问题：gitnexus 的 Property 节点 id 不含行号（Property:<file>:<Type>.<prop>），
+# 同一属性的多处出现在图里折叠成一个 id，嵌入管道却按实例逐条发，同批 CREATE 撞主键。
+# 用户可见影响仅是这一轮没发布新索引（服务照旧用上一份快照），下一轮会自动收敛。
+_EMBEDDING_PK_REMEDY = (
+    "gitnexus 嵌入主键冲突（同名属性不同行折叠成同一个节点 id），不是内存/资源问题，"
+    "无需人工处理：下一轮运行会走 restore 路径自动恢复；已纳入自动重试（最多 1 次）。"
+    "若连续多轮都命中，再对该仓做一次“仅重建嵌入”（analyze --drop-embeddings）"
+)
+
 
 def _classify_analyze_error(message: str, returncode: int) -> str:
     lowered = message.lower()
@@ -517,6 +533,10 @@ def _classify_analyze_error(message: str, returncode: int) -> str:
     if ("buffer pool" in lowered or "out of memory" in lowered
             or "unable to allocate memory" in lowered):
         return "memory"
+    # 先于确定性特征判定：这类消息常伴随 “Error: … CREATE …” 一起出现，落到 analyzer 会被
+    # 判成“重跑必失败”，而实测下一轮就能恢复（见 RETRYABLE_ERROR_KINDS 注释）。
+    if _EMBEDDING_PK_SIGNATURE in lowered:
+        return "embedding_pk"
     # 命中可复现错误特征 → 确定性 analyzer 错误（不重试）；否则视为瞬时崩溃 → analyzer_crash（重试 1 次）
     if any(sig in lowered for sig in _DETERMINISTIC_ANALYZER_SIGNATURES):
         return "analyzer"
@@ -584,6 +604,8 @@ def _raise_on_failure(proc: "subprocess.Popen", tail_text: str) -> None:
     if kind == "memory":
         # remedy 前置：error_message 入库截到 1000 字，放尾巴上就被砍了
         msg = f"{_MEMORY_REMEDY}｜{msg}"
+    elif kind == "embedding_pk":
+        msg = f"{_EMBEDDING_PK_REMEDY}｜{msg}"
     elif kind == "analyzer_crash":
         msg = f"{_ANALYZER_CRASH_REMEDY}｜{msg}"
     raise PipelineError(kind, msg)
@@ -798,6 +820,10 @@ def _phase_staleness(cfg: m.KBRepoConfig, checkout: Path, head: str, want_mode: 
         log.log("INFO", "无既有索引（meta.json 缺失）→ 全量 analyze")
         return "full", False
     log.log("INFO", f"已索引提交 {indexed[:9]}，当前 HEAD {head[:9]}")
+    if want_mode == "reembed":
+        # 只清 CodeEmbedding 重算向量：图/FTS/parse-cache 全部复用，所以不判新鲜度、必须真跑。
+        log.log("INFO", "人工指定仅重建语义嵌入 → analyze --drop-embeddings（图与 FTS 保留）")
+        return "reembed", False
     if want_mode == "full":
         log.log("INFO", "人工指定全量重建 → analyze --force")
         return "full", False
@@ -1030,9 +1056,18 @@ def _phase_analyze(cfg: m.KBRepoConfig, checkout: Path, mode: str, log: _RunLog,
             cmd += ["--no-parse-cache"]
     embed_args, embed_env = _embedding_args(cfg, embed_model, caps or _FULL_ANALYZE_CAPS, dims)
     cmd += embed_args
+    if mode == "reembed":
+        # 仅重建嵌入的维护入口：清空 CodeEmbedding 重算，图/FTS/parse-cache 都不动。
+        # 用于清理历史遗留的重复嵌入行（见 _EMBEDDING_PK_REMEDY），耗时约等于一次全量嵌入。
+        if not embed_args:
+            raise PipelineError("analyzer", "reembed 需要该仓已启用语义嵌入，请先打开嵌入开关")
+        if not ok("--drop-embeddings"):
+            raise PipelineError("analyzer",
+                                "当前 gitnexus 版本不支持 --drop-embeddings，无法仅重建嵌入；请升级 CLI")
+        cmd += ["--drop-embeddings"]
     if ok("--workers"):
         cmd += ["--workers", str(cfg.workers or 8)]
-    timeout = settings.kb_analyze_timeout_full if mode == "full" else settings.kb_analyze_timeout_incremental
+    timeout = settings.kb_analyze_timeout_full if mode in ("full", "reembed") else settings.kb_analyze_timeout_incremental
     # 首次重建全量嵌入（十万级节点）远比纯图谱慢，启用嵌入时超时按全量档走
     if embed_args and timeout < settings.kb_analyze_timeout_full:
         timeout = settings.kb_analyze_timeout_full
@@ -1364,6 +1399,7 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
         cfg.last_status = record.status
         cfg.last_run_time = _now()
         # 走到这里 = 流水线正常跑完（noop 也算）：进度条收尾到 100，不留 99%
+        record.finished_at = _now()
         record.percent = 100
         record.detail = ""
         db.commit()
@@ -1377,6 +1413,9 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
             record.status = "failed"
             record.error_kind = exc.error_kind
             record.error_message = str(exc)[:1000]
+            # finished_at 必须与失败同批落库：重试 watcher 靠它判断“近期失败”，
+            # 旧实现只在 zombie 终结时写，导致 63 次失败里 57 次永远进不了重试。
+            record.finished_at = _now()
             cfg_row = db.get(m.KBRepoConfig, record.repo_id)
             if cfg_row:
                 cfg_row.last_status = "failed"
@@ -1391,6 +1430,7 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
             record.status = "failed"
             record.error_kind = "analyzer"
             record.error_message = f"{type(exc).__name__}: {exc}"[:1000]
+            record.finished_at = _now()
             db.commit()
         if log:
             log.log("ERROR", f"未预期异常: {exc}\n{traceback.format_exc()[:2000]}")

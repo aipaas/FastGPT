@@ -302,6 +302,64 @@ class TestWorktreeSelfHeal:
         mode2, noop2 = kp._phase_staleness(cfg, tmp_path, "headsha", "auto", log, repaired=False)
         assert (mode2, noop2) == ("noop", True)
 
+    def test_reembed_never_noops_even_when_fresh(self, monkeypatch, tmp_path):
+        """仅重建嵌入是维护动作：索引再新鲜也要真跑一次 --drop-embeddings。"""
+        cfg = types.SimpleNamespace(embeddings_enabled=1)
+        monkeypatch.setattr(kp, "_read_meta", lambda c: {"lastCommit": "headsha",
+                                                          "stats": {"nodes": 10, "embeddings": 10}})
+        mode, noop = kp._phase_staleness(cfg, tmp_path, "headsha", "reembed", _FakeLog())
+        assert (mode, noop) == ("reembed", False)
+
+
+class TestReembedAnalyzeCommand:
+    """reembed = analyze --drop-embeddings：只清 CodeEmbedding，图/FTS/parse-cache 全部保留。
+
+    gitnexus 全量重建（--force）默认保留已嵌入行，所以“全量重建”清不掉历史重复嵌入；
+    真正清理的数据入口只有 --drop-embeddings，这里把它固定成受控模式。
+    """
+
+    def _kwargs(self):
+        cfg = types.SimpleNamespace(workers=4, name="repo-a", embeddings_enabled=1,
+                                    embedding_model_id=None)
+        return dict(cfg=cfg, checkout=Path("/tmp/checkout"), mode="reembed",
+                    log=_FakeLog(), cancel=threading.Event(), on_heartbeat=lambda: None)
+
+    def _prepare(self, monkeypatch, caps, embed_args):
+        monkeypatch.setattr(settings, "heavy_job_min_available_mb", 0)
+        monkeypatch.setattr(kp, "_gitnexus_invoker", lambda _c: (["gitnexus"], False))
+        monkeypatch.setattr(kp, "_analyze_capabilities", lambda _b: caps)
+        monkeypatch.setattr(kp, "_embedding_args", lambda *a, **kw: (embed_args, {}))
+        seen = {}
+
+        def _fake_stream(cmd, *_a, **_kw):
+            seen.update(cmd=cmd)
+
+        monkeypatch.setattr(kp, "_stream_subprocess", _fake_stream)
+        return seen
+
+    def test_passes_drop_embeddings_without_force(self, monkeypatch):
+        caps = frozenset({"--drop-embeddings", "--workers", "--index-only"})
+        seen = self._prepare(monkeypatch, caps, ["--embeddings", "0"])
+        kp._phase_analyze(**self._kwargs())
+        assert "--drop-embeddings" in seen["cmd"]
+        assert "--force" not in seen["cmd"]
+
+    def test_requires_embeddings_enabled(self, monkeypatch):
+        caps = frozenset({"--drop-embeddings", "--workers"})
+        self._prepare(monkeypatch, caps, [])
+        with pytest.raises(kp.PipelineError) as exc:
+            kp._phase_analyze(**self._kwargs())
+        assert exc.value.error_kind == "analyzer"
+        assert "启用语义嵌入" in str(exc.value)
+
+    def test_rejects_cli_without_support(self, monkeypatch):
+        caps = frozenset({"--workers"})  # 探测到 CLI 不支持 --drop-embeddings
+        self._prepare(monkeypatch, caps, ["--embeddings", "0"])
+        with pytest.raises(kp.PipelineError) as exc:
+            kp._phase_analyze(**self._kwargs())
+        assert exc.value.error_kind == "analyzer"
+        assert "不支持 --drop-embeddings" in str(exc.value)
+
 
 class TestSubmoduleVerify:
     def test_detects_silent_zero_output(self, monkeypatch):
@@ -422,6 +480,34 @@ class TestAnalyzeErrorClassification:
         assert "analyzer_crash" in kp.RETRYABLE_ERROR_KINDS
         assert "analyzer" not in kp.RETRYABLE_ERROR_KINDS
         assert kp.RETRY_CAP_BY_KIND.get("analyzer_crash") == 1
+
+    def test_duplicated_primary_key_is_embedding_pk(self):
+        # 155 实测（2026-11-16）：gitnexus 同 id 批量 CREATE 撞主键，之前被误判为 analyzer_crash，
+        # remedy 还指去“降 workers / 查资源争抢”，方向完全错了。
+        tail = ('Error: Binder exception: Found duplicated primary key value :0\n'
+                '    at LbugAdapter.execute (lbug-adapter.js:1682)\n'
+                '    CREATE (e:CodeEmbedding {id: $id, nodeId: $nodeId, ...})')
+        assert kp._classify_analyze_error(tail, 1) == "embedding_pk"
+
+    def test_embedding_pk_precedes_analyzer_signatures(self):
+        # 同一段输出里也可能带 “Error:” 之类；PK 判定必须优先，否则会落回 analyzer（永不重试）
+        msg = "Error: Found duplicated primary key value :0 while CREATE (e:CodeEmbedding ...)"
+        assert kp._classify_analyze_error(msg, 1) == "embedding_pk"
+
+    def test_embedding_pk_retryable_but_capped_once(self):
+        assert "embedding_pk" in kp.RETRYABLE_ERROR_KINDS
+        assert kp.RETRY_CAP_BY_KIND.get("embedding_pk") == 1
+
+    def test_embedding_pk_message_carries_remedy(self, monkeypatch, tmp_path):
+        lines = ["Error: Found duplicated primary key value :0",
+                 "    CREATE (e:CodeEmbedding {id: $id})"]
+        monkeypatch.setattr(kp.subprocess, "Popen",
+                            lambda cmd, **kw: _FakeProc(lines, 1))
+        with pytest.raises(kp.PipelineError) as exc:
+            kp._stream_subprocess(["gitnexus", "analyze"], tmp_path, 60, _FakeLog(),
+                                  threading.Event(), lambda: None)
+        assert exc.value.error_kind == "embedding_pk"
+        assert "不是内存/资源问题" in str(exc.value)
 
     def test_analyzer_crash_message_carries_remedy(self, monkeypatch, tmp_path):
         # 无确定性错误特征的 exit1 → 崩溃 remedy 需前置到 error_message（入库截 1000）

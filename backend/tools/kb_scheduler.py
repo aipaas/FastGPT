@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from sqlalchemy import func
 from sqlalchemy.orm import Session  # noqa: F401  (type hints in init signature)
 
 from app import models as m
@@ -117,12 +118,16 @@ class KBGraphScheduler:
         db = SessionLocal()
         try:
             lookback = (datetime.now() - timedelta(hours=RETRY_LOOKBACK_HOURS)).isoformat(timespec="seconds")
+            # finished_at 用 NULLIF+COALESCE 兜底：旧版本失败记录漏写 finished_at，列是 Text 且
+            # default=""（存的是空串不是 NULL），直接 COALESCE 会拿到 "" 而永久过滤掉这些行。
+            finished_at = func.coalesce(func.nullif(m.KBRunRecord.finished_at, ""),
+                                        m.KBRunRecord.started_at)
             candidates = (
                 db.query(m.KBRunRecord)
                 .join(m.KBRepoConfig, m.KBRepoConfig.id == m.KBRunRecord.repo_id)
                 .filter(
                     m.KBRunRecord.status == "failed",
-                    m.KBRunRecord.finished_at >= lookback,
+                    finished_at >= lookback,
                     m.KBRepoConfig.enabled == 1,
                 )
                 .order_by(m.KBRunRecord.repo_id.asc(), m.KBRunRecord.id.desc())
@@ -133,7 +138,18 @@ class KBGraphScheduler:
                 repo_id = _to_int(record.repo_id)
                 if repo_id in seen_repos:
                     continue
+                # 先登记再看资格：每个仓每轮只按「最新一次失败」决策。若把登记挪到资格判定之后，
+                # 最新失败不可重试时就会退回去重试更早的失败，同一仓每 15 分钟被反复拉起。
                 seen_repos.add(repo_id)
+                # 该仓之后又跑过（无论成败）→ 这条失败已被后续运行覆盖，不再重试
+                newer = (
+                    db.query(m.KBRunRecord.id)
+                    .filter(m.KBRunRecord.repo_id == repo_id,
+                            m.KBRunRecord.id > record.id)
+                    .first()
+                )
+                if newer:
+                    continue
                 cfg = db.get(m.KBRepoConfig, repo_id)
                 if not cfg:
                     continue

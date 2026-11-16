@@ -119,7 +119,11 @@ function isActive(row: KbStatusRow): boolean {
 /** running 时按 phase（analyze 再看 mode）给出具体文案；phase 缺失则回落“同步中” */
 function progressLabel(row: KbStatusRow): string {
   const p = row.last_phase || ''
-  if (p === 'analyze') return row.last_mode === 'full' ? '正在索引（全量重建）' : '正在索引（增量）'
+  if (p === 'analyze') {
+    if (row.last_mode === 'full') return '正在索引（全量重建）'
+    if (row.last_mode === 'reembed') return '正在重建语义嵌入'
+    return '正在索引（增量）'
+  }
   return PHASE_LABELS[p] || '同步中'
 }
 
@@ -597,7 +601,11 @@ const LOG_TAIL_KEEP = 1500
 
 function runPhaseLabel(run: KbRun) {
   const p = run.phase || ''
-  if (p === 'analyze') return run.mode === 'full' ? '正在索引（全量重建）' : '正在索引（增量）'
+  if (p === 'analyze') {
+    if (run.mode === 'full') return '正在索引（全量重建）'
+    if (run.mode === 'reembed') return '正在重建语义嵌入'
+    return '正在索引（增量）'
+  }
   return PHASE_LABELS[p] || (p || '排队中')
 }
 

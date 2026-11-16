@@ -483,17 +483,21 @@ def _sync_job(db: Session, cfg: m.KBRepoConfig) -> None:
 @router.post("/kb/repos/{config_id}/run")
 def run_kb_pipeline(
     config_id: int,
-    mode: str = Query("auto", pattern="^(auto|incremental|full)$"),
+    mode: str = Query("auto", pattern="^(auto|incremental|full|reembed)$"),
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    """触发一次流水线（后台线程执行）。mode=full 即人工全量重建入口。"""
+    """触发一次流水线（后台线程执行）。
+
+    mode=full 人工全量重建（--force）；mode=reembed 仅重建语义嵌入（--drop-embeddings，
+    图与 FTS 保留），用于清理历史重复嵌入行。
+    """
     from tools import kb_pipeline
 
     cfg = db.get(m.KBRepoConfig, config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="配置不存在")
-    trigger = "manual_full" if mode == "full" else "manual"
+    trigger = {"full": "manual_full", "reembed": "manual_reembed"}.get(mode, "manual")
     try:
         run_id = kb_pipeline.create_and_start(config_id, trigger, mode)
     except kb_pipeline.PipelineError as exc:

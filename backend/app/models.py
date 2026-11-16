@@ -394,14 +394,14 @@ class KBRunRecord(Base):
     trigger = Column(Text, default="manual")                  # cron|manual|retry|manual_full
     status = Column(Text, default="pending")                  # pending|running|success|partial|failed
     phase = Column(Text, default="queued")                    # git_sync|staleness|analyze|publish|cleanup|snapshot|done
-    mode = Column(Text, default="auto")                       # auto|incremental|full|noop|repair_fts（实际执行值）
+    mode = Column(Text, default="auto")                       # auto|incremental|full|reembed|noop|repair_fts（实际执行值）
     before_commit = Column(Text, default="")                  # 本次开始前的 indexed commit
     after_commit = Column(Text, default="")                   # 同步后仓库 HEAD
     indexed_commit = Column(Text, default="")                 # 完成后 meta.json.lastCommit
     started_at = Column(Text, default="")
     finished_at = Column(Text, default="")
     duration_sec = Column(Integer, default=0)
-    error_kind = Column(Text, default="")                     # network|git|analyzer|analyzer_timeout|lock|disk|memory|swap|publish
+    error_kind = Column(Text, default="")                     # network|git|analyzer|analyzer_timeout|lock|disk|memory|swap|publish|embedding_pk
     error_message = Column(Text, default="")
     log_path = Column(Text, default="")                       # JSONL 全量日志
     retry_count = Column(Integer, default=0)
