@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { notifyError } from '../utils/notify'
+import { FASTGPT_CHANNELS } from '../utils/fastgptChannel'
 
 // 列表操作列「更多操作 → 配置升级定时任务」：环境锁定为当前行，
 // 保存写入后端表 /api/fastgpt_auto_update_configs，与侧边栏「FastGPT 配置升级定时任务」
@@ -20,7 +21,7 @@ const visible = computed({
 
 const envIp = computed(() => props.env?.env_ip || '')
 
-const form = ref({ cron_hour: 3, cron_minute: 0, branch: 'aipaas-develop-1.6.0', remark: '' })
+const form = ref({ cron_hour: 3, cron_minute: 0, branch: 'release', remark: '' })
 const saving = ref(false)
 
 // 打开时重置表单
@@ -28,7 +29,7 @@ watch(
   () => props.show,
   (v) => {
     if (v) {
-      form.value = { cron_hour: 3, cron_minute: 0, branch: 'aipaas-develop-1.6.0', remark: '' }
+      form.value = { cron_hour: 3, cron_minute: 0, branch: 'release', remark: '' }
       saving.value = false
     }
   },
@@ -83,8 +84,13 @@ async function handleSave() {
       </div>
 
       <div class="form-group">
-        <label>更新分支 <span style="color:var(--danger)">*</span></label>
-        <Input v-model="form.branch" placeholder="aipaas-develop-1.6.0" />
+        <label>代码分支 <span style="color:var(--danger)">*</span></label>
+        <select v-model="form.branch" class="channel-select">
+          <option v-for="c in FASTGPT_CHANNELS" :key="c.value" :value="c.value">{{ c.label }}</option>
+        </select>
+        <small>
+          每天到点在该渠道最近的打包里取包：release → daily-YYYYMMDD-HHMM，main → main-YYYYMMDD-HHMM。
+        </small>
       </div>
 
       <div class="form-group">
@@ -113,6 +119,15 @@ async function handleSave() {
   background: var(--bg-secondary);
   font-size: 13px;
   color: var(--text);
+}
+.channel-select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 6px);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
 }
 .time-row {
   display: flex;

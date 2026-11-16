@@ -113,9 +113,17 @@ class TestBelloDeploy:
                             headers=user_headers)
 
         assert r.status_code == 200
-        db.refresh(env)
-        assert env.ssh_port == "22345"
-        assert env.login_info == "Admin@123"
+        # 登记动作在 SSE 生成器的 executor 线程里用独立会话落库（不复用请求会话），
+        # 所以要用新会话核对，不能读测试会话的旧快照。
+        from app import models as m
+        from app.database import SessionLocal
+        s2 = SessionLocal()
+        try:
+            row = s2.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == env.env_ip).first()
+            assert row.ssh_port == "22345"
+            assert row.login_info == "Admin@123"
+        finally:
+            s2.close()
 
     def test_bello_deploy_missing_hci_404(self, client, user_headers):
         r = client.post("/api/fastgpt-bello-deploy",
@@ -236,12 +244,32 @@ class TestAutoUpdate:
         smod = types.ModuleType("tools.scheduler")
         # auto_update._record_run 会懒加载该符号（调度线程独立会话回写），桩模块必须补齐
         smod._record_run = lambda config_id, status: recorded.append(status)
-        smod.query_builds = lambda **kw: [{"id": "b1", "status": "success"}]
-        smod.get_build_task_detail = lambda bid: {"build_item_id": "pi1"}
+        # resolve_chart_build 查「打包列表」：platform-pack 的 aipaas-develop-* 打包产物，
+        # 渠道由 module_branch_list 判断（含 main=主干，不含 main=发布分支）
+        smod.SUCCESS_STATUSES = ("success", "succeeded")
+        smod.query_builds = lambda **kw: [
+            {"id": "b1", "branch": "aipaas-develop-1.6.0", "status": "succeeded",
+             "end_time": "2026-11-16 04:57:28"}]
+        smod.get_build_task_detail = lambda bid: {
+            "build_item_id": "pack1",
+            "module_branch_list": [
+                {"project_name": "agent-builder-chart", "branch": "daily-20261115-1914"},
+                {"project_name": "agent-builder-chart-dependencies-image",
+                 "branch": "daily-20261115-1914"},
+            ]}
         smod.get_requires_artifacts = lambda pid: [
-            {"id": "ci1", "project_name": "agent-builder-chart"}]
-        smod.pick_chart_build_item = lambda reqs: reqs[0]
-        smod.CHART_PROJECT_NAMES = ("agent-builder-chart",)
+            {"id": "ci1", "project_name": "agent-builder-chart",
+             "branch": "daily-20261115-1914",
+             "packages": [{"name": "fastgpt-chart-1.6.0.tgz 327.02KB",
+                           "url": "http://art/agent-builder-chart/daily-20261115-1914/"
+                                  "fastgpt-chart-1.6.0.tgz"}]},
+            {"id": "img1", "project_name": "agent-builder-chart-dependencies-image",
+             "branch": "daily-20261115-1914",
+             "packages": [{"name": "agent-builder-backend:daily-20261115-1914 938.50MB",
+                           "url": "10.72.10.203:8082/agent-builder-chart-dependencies-image/"
+                                  "daily-20261115-1914/x/agent-builder-backend:"
+                                  "daily-20261115-1914"}]},
+        ]
         with patch.dict(sys.modules, {"tools.scheduler": smod, "tools.fastgpt_deploy": mod}):
             r = client.post(f"/api/fastgpt_auto_update_configs/{cfg.id}/run-now",
                             headers=admin_headers)

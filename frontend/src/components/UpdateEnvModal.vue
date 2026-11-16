@@ -2,8 +2,8 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { startAutoUpdate } from '../api/deploy'
 import type { AutoUpdateForm, LogEvent } from '../types'
+import { FASTGPT_CHANNELS } from '../utils/fastgptChannel'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 
 // 列表操作列「更多操作 → 更新环境」：环境锁定为当前行，仅需选分支，
 // 调用与侧边栏「自动更新」完全一致的接口 /api/fastgpt-auto-update。
@@ -18,7 +18,7 @@ const visible = computed({
   set: (v: boolean) => emit('update:show', v),
 })
 
-const branch = ref('aipaas-develop-1.6.0')
+const branch = ref('release')
 const running = ref(false)
 const done = ref(false)
 const logs = ref<LogEvent[]>([])
@@ -31,7 +31,7 @@ watch(
   () => props.show,
   (v) => {
     if (v) {
-      branch.value = 'aipaas-develop-1.6.0'
+      branch.value = 'release'
       logs.value = []
       running.value = false
       done.value = false
@@ -57,10 +57,9 @@ async function handleStart() {
   const form: AutoUpdateForm = {
     host: envIp.value,
     branch: branch.value,
-    // SSH 连接信息取该行环境（缺省回落 FastGPT 约定值）
-    port: props.env.ssh_port || '22345',
-    user: props.env.ssh_username || 'root',
-    password: props.env.ssh_password || 'adminsangfornetwork',
+    // SSH 连接信息不由前端传：后端统一按「fastgpt_envs 行（ssh_port/ssh_username/
+    // ssh_password）> FastGPT 约定默认值」解析。前端这份 env 可能是旧快照，
+    // 传过去反而会盖掉环境里刚改过的凭据。
   }
   try {
     await startAutoUpdate(
@@ -101,9 +100,15 @@ function levelClass(level: string): string {
       </div>
 
       <div class="form-group">
-        <label>更新分支 <span style="color:var(--danger)">*</span></label>
-        <Input v-model="branch" :disabled="running" placeholder="aipaas-develop-1.6.0" />
-        <small>将查询该分支 platform-pack 当天最新成功构建进行更新。</small>
+        <label>代码分支 <span style="color:var(--danger)">*</span></label>
+        <select v-model="branch" class="channel-select" :disabled="running">
+          <option v-for="c in FASTGPT_CHANNELS" :key="c.value" :value="c.value">{{ c.label }}</option>
+        </select>
+        <small>
+          在打包列表（platform-pack 的 aipaas-develop-* 产物）里找该渠道最近一次打包：
+          模块分支含 main → 主干，不含 main → 发布分支。两级审核通过后把打包记录、chart 包与镜像地址
+          打进下方日志，便于核对。
+        </small>
       </div>
 
       <div v-if="logs.length" ref="logRef" class="deploy-log">
@@ -134,6 +139,18 @@ function levelClass(level: string): string {
   background: var(--bg-secondary);
   font-size: 13px;
   color: var(--text);
+}
+.channel-select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 6px);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
+.channel-select:disabled {
+  opacity: 0.6;
 }
 .deploy-log {
   max-height: 300px;

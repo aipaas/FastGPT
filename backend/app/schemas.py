@@ -179,7 +179,8 @@ class FastGPTAutoUpdateConfigCreate(BaseModel):
     env_ip: str = ""
     cron_hour: int = 3
     cron_minute: int = 0
-    branch: str = "aipaas-develop-1.6.0"
+    # 代码分支渠道：release / main（旧值 aipaas-develop-x.y.z 兼容为 release）
+    branch: str = "release"
     creator: str = ""  # 自动填充当前用户
     remark: str = ""
 
@@ -190,7 +191,7 @@ class FastGPTAutoUpdateConfigResponse(BaseModel):
     enabled: int = 0
     cron_hour: int = 3
     cron_minute: int = 0
-    branch: str = "aipaas-develop-1.6.0"
+    branch: str = "release"
     last_run_time: str = ""
     last_run_status: str = ""
     creator: str = ""
@@ -502,17 +503,21 @@ class ChangePasswordRequest(BaseModel):
 class DeployRequest(BaseModel):
     belloUrl: str
     host: str
-    port: str = "22"
-    user: str = "root"
-    password: str = "adminsangfornetwork"
+    # 留空 = 由后端按「fastgpt_envs 行 > 约定默认值」解析；前端不传时不要落成 22，
+    # 否则会绕过环境行里配置的 22345。
+    port: str = ""
+    user: str = ""
+    password: str = ""
 
 
 class AutoUpdateRequest(BaseModel):
     host: str
-    branch: str = "aipaas-develop-1.6.0"
-    port: str = "22"
-    user: str = "root"
-    password: str = "adminsangfornetwork"
+    # 代码分支渠道：release（发布分支，日包标签 daily-*）/ main（主干，main-*）。
+    # 旧的 aipaas-develop-x.y.z 仍按 release 处理（见 tools.fastgpt_upgrade.normalize_channel）。
+    branch: str = "release"
+    port: str = ""
+    user: str = ""
+    password: str = ""
 
 
 class BelloDeployRequest(BaseModel):

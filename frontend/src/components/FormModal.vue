@@ -44,12 +44,11 @@ const open = computed({
 /** SelectItem 不允许空字符串值，用哨兵值代表「请选择 / 清空」 */
 const EMPTY_OPTION = '__empty__'
 
+// FastGPT 升级渠道（2026-11 起按渠道出日包）：release → daily-*，main → main-*
 const branchOptions = [
-  'aipaas-develop-1.6.0',
-  'aipaas-develop-1.3.0',
-  'aipaas-develop-1.2.0',
-  'aipaas-develop-1.1.0',
-].map((v) => ({ label: v, value: v }))
+  { label: 'release（发布分支）', value: 'release' },
+  { label: 'main（主干）', value: 'main' },
+]
 
 const visibleColumns = computed(() =>
   table.currentColumns.filter((col) => {
@@ -121,7 +120,7 @@ initCronTime()
 
 function initBranch() {
   if (props.form.branch === undefined) {
-    props.form.branch = 'aipaas-develop-1.6.0'
+    props.form.branch = 'release'
   }
 }
 initBranch()

@@ -119,12 +119,13 @@ const deployForm = reactive({
 })
 
 // Auto update form (for DeployModal auto mode)
+// SSH 连接信息不在这里填：后端统一按「环境行 > 约定默认值」解析（见 api/deploy.ts）。
 const autoUpdateForm = reactive({
   host: '',
-  branch: 'aipaas-develop-1.6.0',
-  port: '22345',
-  user: 'root',
-  password: 'adminsangfornetwork',
+  branch: 'release',
+  port: '',
+  user: '',
+  password: '',
 })
 
 // Bello deploy state

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { confirmAction, notifyError } from '../utils/notify'
 import { useTableFillers } from '../utils/tableFillers'
+import { FASTGPT_CHANNELS, fastgptChannelLabel, normalizeFastgptChannel } from '../utils/fastgptChannel'
 import { useLocalPaging } from '../utils/localPaging'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import LocalPaginationBar from './LocalPaginationBar.vue'
@@ -66,7 +67,7 @@ const form = ref({
   env_ip: '',
   cron_hour: 3,
   cron_minute: 0,
-  branch: 'aipaas-develop-1.6.0',
+  branch: 'release',
   remark: '',
 })
 
@@ -100,7 +101,7 @@ function openAdd() {
     env_ip: props.lockedEnvIp || '',
     cron_hour: 3,
     cron_minute: 0,
-    branch: 'aipaas-develop-1.6.0',
+    branch: 'release',
     remark: '',
   }
   table.loadOptions()
@@ -114,7 +115,7 @@ function openEdit(row: ScheduleConfig) {
     env_ip: row.env_ip,
     cron_hour: row.cron_hour,
     cron_minute: row.cron_minute,
-    branch: row.branch,
+    branch: normalizeFastgptChannel(row.branch),
     remark: row.remark,
   }
   table.loadOptions()
@@ -302,7 +303,7 @@ onBeforeUnmount(() => {
                   <TableHead class="font-semibold">环境IP</TableHead>
                   <TableHead class="font-semibold">状态</TableHead>
                   <TableHead class="font-semibold">定时</TableHead>
-                  <TableHead class="font-semibold">分支</TableHead>
+                  <TableHead class="font-semibold">代码分支</TableHead>
                   <TableHead class="font-semibold">上次执行</TableHead>
                   <TableHead class="font-semibold">创建人</TableHead>
                   <TableHead class="font-semibold">备注</TableHead>
@@ -318,7 +319,7 @@ onBeforeUnmount(() => {
                     </span>
                   </TableCell>
                   <TableCell>{{ String(row.cron_hour).padStart(2, '0') }}:{{ String(row.cron_minute).padStart(2, '0') }}</TableCell>
-                  <TableCell>{{ row.branch || '-' }}</TableCell>
+                  <TableCell>{{ fastgptChannelLabel(row.branch) }}</TableCell>
                   <TableCell>
                     <span v-if="row.last_run_time">{{ row.last_run_time }}</span>
                     <span v-else>-</span>
@@ -397,8 +398,11 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <div class="form-group">
-            <label>升级包分支</label>
-            <Input v-model="form.branch" placeholder="aipaas-develop-1.6.0" />
+            <label>代码分支</label>
+            <select v-model="form.branch" class="channel-select">
+              <option v-for="c in FASTGPT_CHANNELS" :key="c.value" :value="c.value">{{ c.label }}</option>
+            </select>
+            <small>到点后在打包列表（aipaas-develop-*）里取该渠道最近的打包：模块分支含 main → 主干，不含 main → 发布分支。</small>
           </div>
           <div class="form-group">
             <label>备注</label>
@@ -465,4 +469,13 @@ onBeforeUnmount(() => {
 .log-done { color: #22c55e; font-weight: 500; }
 .log-error { color: #ef4444; }
 .log-end { color: #22c55e; }
+.channel-select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 6px);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
 </style>

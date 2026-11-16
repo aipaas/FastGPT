@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """
-FastGPT 制品下载与部署工具
-功能：从 bello 获取制品信息，SSH 到目标环境下载镜像和 chart，并自动升级
+FastGPT 制品下载与升级执行器（纯执行层）。
+
+职责只有两件：把 Bello 上的制品拉到目标机、用 helm 升级 chart。
+「升级哪个构建」由 tools/fastgpt_upgrade.py 决定（唯一入口），本模块不再查包、不再判分支。
+
+失败语义（2026-11 修正）：任何一步没做成都必须让整次升级判失败。
+早期版本 helm 升级失败只 yield 一条 ERROR 就继续，最后照样 yield END code=0，
+界面显示「部署完成」而实际没升上去——这条路径已封死。
 
 支持两种调用方式:
-1. 作为 generator: from backend.tools.fastgpt_deploy import deploy_fastgpt
+1. 作为 generator: from tools.fastgpt_deploy import deploy_fastgpt
 2. 命令行: python3 fastgpt_deploy.py <bello_url> <host> [port] [user] [password]
 """
 
@@ -24,10 +30,35 @@ DEFAULT_SSH_PORT = 22345
 DEFAULT_SSH_USER = "root"
 DEFAULT_SSH_PASS = "adminsangfornetwork"
 BELLO_TOKEN = "65a0652b78fd3e8605556deb1710320e"
-
-UPGRADE_CHARTS = ["fastgpt-chart", "fastgpt-sso", "sft-bridge"]
-
 BELLO_USER_ID = "w66334"
+
+DOWNLOAD_DIR = "/tmp/fastgpt-artifacts"
+HELM_NAMESPACE = "default"
+
+# chart 升级规格：
+# - patterns：包名前缀候选。1.6.0 起 chart 工程由 fastgpt-chart 更名为 agent-builder-chart，
+#   制品名可能跟着改，故两个前缀都试（新名优先）。
+# - releases：release 名候选（按序探测已存在的那个）。fastgpt-sso 历史上被误写成
+#   "fastgpt-sso-v4.11.1.tgz" 当 release 名，这里保留为兜底候选，避免在老环境上重复 install。
+# - required：核心 chart 缺包 = 本次构建有问题，必须失败；附属 chart（sso/sft-bridge）并非每个
+#   环境/分支都出包，缺包按「不涉及」跳过。
+CHART_SPECS = (
+    {"key": "fastgpt-chart",
+     "patterns": ("agent-builder-chart", "fastgpt-chart"),
+     "releases": ("fastgpt-chart",),
+     "required": True},
+    {"key": "fastgpt-sso",
+     "patterns": ("fastgpt-sso",),
+     "releases": ("fastgpt-sso", "fastgpt-sso-v4.11.1.tgz"),
+     "required": False},
+    {"key": "sft-bridge",
+     "patterns": ("sft-bridge",),
+     "releases": ("sft-bridge",),
+     "required": False},
+)
+
+# 兼容旧引用（头部日志展示用）
+UPGRADE_CHARTS = [spec["key"] for spec in CHART_SPECS]
 
 
 def get_bello_token() -> str:
@@ -151,9 +182,25 @@ def run_ssh_command(client: paramiko.SSHClient, command: str, timeout: int = 300
     return stdout.channel.exit_status, output, error
 
 
+def _pull_image(client: paramiko.SSHClient, ref: str) -> Tuple[int, str, str, str]:
+    """ctr 拉镜像，两种 scheme 兜底。
+
+    内网 registry 的 scheme 因环境而异：docker.sangfor.com 对外只讲 HTTPS，但部分环境的
+    containerd 只配了明文 HTTP。写死任何一种都会在一部分环境上必然失败，所以沿用历史的
+    `--plain-http` 优先，失败后再用默认 HTTPS 重试一次，并回报实际生效的 scheme。
+    """
+    last = (1, "", "", "")
+    for flag, scheme in (("--plain-http", "http"), ("", "https")):
+        cmd = f"ctr -n k8s.io image pull {flag} {ref}".replace("  ", " ")
+        exit_code, output, error = run_ssh_command(client, cmd, timeout=3600)
+        last = (exit_code, output, error, scheme)
+        if exit_code == 0:
+            return last
+    return last
+
+
 def download_artifacts_gen(client: paramiko.SSHClient, artifacts: List[Tuple[str, str]]) -> Generator[dict, None, None]:
-    download_dir = "/tmp/fastgpt-artifacts"
-    run_ssh_command(client, f"rm -rf {download_dir} && mkdir -p {download_dir}")
+    run_ssh_command(client, f"rm -rf {DOWNLOAD_DIR} && mkdir -p {DOWNLOAD_DIR}")
 
     yield {"level": "INFO", "message": "=" * 50}
     yield {"level": "INFO", "message": "开始下载制品"}
@@ -165,13 +212,19 @@ def download_artifacts_gen(client: paramiko.SSHClient, artifacts: List[Tuple[str
         yield {"level": "INFO", "message": f"[{i+1}/{total}] 处理: {name}"}
 
         if url.startswith('http://') or url.startswith('https://'):
-            cmd = f"wget -q --show-progress -O {download_dir}/{name} '{url}' || curl -o {download_dir}/{name} '{url}'"
+            cmd = f"wget -q --show-progress -O {DOWNLOAD_DIR}/{name} '{url}' || curl -o {DOWNLOAD_DIR}/{name} '{url}'"
+            yield {"level": "INFO", "message": f"执行: {cmd[:100]}..."}
+            exit_code, output, error = run_ssh_command(client, cmd, timeout=3600)
         else:
-            # 镜像，使用 ctr pull（不要加 http:// 前缀）
-            cmd = f"ctr -n k8s.io image pull --plain-http {url}"
-
-        yield {"level": "INFO", "message": f"执行: {cmd[:100]}..."}
-        exit_code, output, error = run_ssh_command(client, cmd, timeout=3600)
+            # 镜像：不做 wget，走 ctr（scheme 由 _pull_image 兜底）
+            exit_code, output, error, scheme = _pull_image(client, url)
+            if exit_code != 0:
+                yield {"level": "WARN",
+                       "message": f"[{i+1}/{total}] 镜像拉取（http/https 均失败）: {name}"}
+            elif scheme == "https":
+                yield {"level": "WARN",
+                       "message": f"[{i+1}/{total}] 该环境 ctr 需要默认 HTTPS（--plain-http 拉不到），"
+                                  f"已按 HTTPS 重试成功，建议修正环境 containerd 的 registry 配置"}
 
         if exit_code == 0:
             yield {"level": "INFO", "message": f"[{i+1}/{total}] 成功: {name}"}
@@ -183,49 +236,89 @@ def download_artifacts_gen(client: paramiko.SSHClient, artifacts: List[Tuple[str
         raise RuntimeError(f"以下制品下载/拉取失败，中止升级以防止部署损坏: {', '.join(failed)}")
 
 
-def upgrade_charts_gen(client: paramiko.SSHClient) -> Generator[dict, None, None]:
-    download_dir = "/tmp/fastgpt-artifacts"
-    chart_configs = {
-        "fastgpt-chart": {"path": f"{download_dir}/fastgpt-chart-*.tgz", "release": "fastgpt-chart", "namespace": "default"},
-        "fastgpt-sso": {"path": f"{download_dir}/fastgpt-sso-*.tgz", "release": "fastgpt-sso-v4.11.1.tgz", "namespace": "default"},
-        "sft-bridge": {"path": f"{download_dir}/sft-bridge-*.tgz", "release": "sft-bridge", "namespace": "default"},
-    }
+def _find_chart_file(client: paramiko.SSHClient, patterns: Tuple[str, ...]) -> str:
+    """按前缀候选找 chart 包（下载目录每次开头都清空，命中即本次构建的包）。"""
+    for pattern in patterns:
+        _, out, _ = run_ssh_command(
+            client, f"ls {DOWNLOAD_DIR}/{pattern}-*.tgz 2>/dev/null | head -1")
+        found = (out or "").strip()
+        if found:
+            return found
+    return ""
 
+
+def _pick_release(client: paramiko.SSHClient, candidates: Tuple[str, ...]) -> Tuple[str, bool]:
+    """按候选顺序找已存在的 release，返回 (release 名, 是否已存在)。"""
+    for release in candidates:
+        _, out, _ = run_ssh_command(
+            client, f"helm status {release} -n {HELM_NAMESPACE} >/dev/null 2>&1 && echo 'YES' || echo 'NO'")
+        if 'YES' in (out or ""):
+            return release, True
+    return candidates[0], False
+
+
+def upgrade_charts_gen(client: paramiko.SSHClient) -> Generator[dict, None, None]:
     yield {"level": "INFO", "message": "=" * 50}
     yield {"level": "INFO", "message": "开始升级 Helm Charts"}
     yield {"level": "INFO", "message": "=" * 50}
 
-    for chart_name, config in chart_configs.items():
-        yield {"level": "INFO", "message": f"升级: {chart_name}"}
+    failures: List[str] = []
+    for spec in CHART_SPECS:
+        chart_key = spec["key"]
+        yield {"level": "INFO", "message": f"升级: {chart_key}"}
 
-        find_cmd = f"ls {config['path']} 2>/dev/null | head -1"
-        exit_code, chart_file, _ = run_ssh_command(client, find_cmd)
-        chart_file = chart_file.strip()
-
+        chart_file = _find_chart_file(client, spec["patterns"])
         if not chart_file:
-            yield {"level": "WARN", "message": f"未找到 chart 文件: {config['path']}"}
+            if spec["required"]:
+                msg = (f"本次构建未提供 {chart_key} 的 chart 包"
+                       f"（已查找 {' / '.join(p + '-*.tgz' for p in spec['patterns'])}），中止升级")
+                yield {"level": "ERROR", "message": msg}
+                failures.append(msg)
+            else:
+                yield {"level": "INFO", "message": f"本构建/环境不包含 {chart_key}，跳过"}
             continue
 
+        release, exists = _pick_release(client, spec["releases"])
         yield {"level": "INFO", "message": f"  Chart 文件: {chart_file}"}
-        yield {"level": "INFO", "message": f"  Release: {config['release']}"}
-        yield {"level": "INFO", "message": f"  Namespace: {config['namespace']}"}
+        yield {"level": "INFO", "message": f"  Release: {release}"}
+        yield {"level": "INFO", "message": f"  Namespace: {HELM_NAMESPACE}"}
 
-        check_cmd = f"helm status {config['release']} -n {config['namespace']} >/dev/null 2>&1 && echo 'YES' || echo 'NO'"
-        exit_code, result, _ = run_ssh_command(client, check_cmd)
-        release_exists = 'YES' in result
-
-        if release_exists:
-            upgrade_cmd = f"helm upgrade {config['release']} {chart_file} -n {config['namespace']}"
-        else:
-            upgrade_cmd = f"helm install {config['release']} {chart_file} -n {config['namespace']}"
-
-        yield {"level": "INFO", "message": f"执行: {upgrade_cmd[:100]}..."}
-        exit_code, output, error = run_ssh_command(client, upgrade_cmd, timeout=300)
+        action = "upgrade" if exists else "install"
+        cmd = f"helm {action} {release} {chart_file} -n {HELM_NAMESPACE}"
+        yield {"level": "INFO", "message": f"执行: {cmd[:100]}..."}
+        exit_code, output, error = run_ssh_command(client, cmd, timeout=600)
 
         if exit_code == 0:
-            yield {"level": "INFO", "message": f"{'升级' if release_exists else '安装'}成功: {chart_name}"}
-        else:
-            yield {"level": "ERROR", "message": f"{'升级' if release_exists else '安装'}失败: {chart_name} - {error[:200]}"}
+            yield {"level": "INFO", "message": f"{'升级' if exists else '安装'}成功: {chart_key} ({release})"}
+            continue
+
+        detail = (error or output or "").strip()[:300]
+        msg = f"{'升级' if exists else '安装'}失败: {chart_key} ({release}) - {detail}"
+        if exists:
+            msg += f"；如需回滚可执行 helm rollback {release} -n {HELM_NAMESPACE}"
+        yield {"level": "ERROR", "message": msg}
+        failures.append(msg)
+
+    if failures:
+        # 关键点：helm 失败必须让整次升级失败，不能只打日志后照常报“完成”
+        raise RuntimeError("Helm 升级未全部成功，判定本次升级失败: " + " | ".join(failures))
+
+
+def post_check_gen(client: paramiko.SSHClient) -> Generator[dict, None, None]:
+    """升级后的软检查：列出未就绪 pod。只告警不判定失败（避免误伤，例如正在滚动的旧 pod）。"""
+    yield {"level": "INFO", "message": "升级后检查：列出未就绪的 pod"}
+    cmd = (f"kubectl -n {HELM_NAMESPACE} get pods --no-headers 2>/dev/null "
+           f"| grep -vE ' (Running|Completed) ' | head -20")
+    try:
+        _, out, _ = run_ssh_command(client, cmd, timeout=120)
+    except Exception as exc:  # kubectl 不存在/超时都不该影响升级结论
+        yield {"level": "INFO", "message": f"跳过 pod 检查: {exc}"}
+        return
+    pending = (out or "").strip()
+    if pending:
+        yield {"level": "WARN", "message": "以下 pod 尚未就绪，请人工确认是否正常滚动：\n" + pending}
+    else:
+        yield {"level": "INFO", "message": "pod 状态检查通过（无异常项）"}
 
 
 def deploy_fastgpt(
@@ -235,7 +328,10 @@ def deploy_fastgpt(
     user: str = "root",
     password: str = "adminsangfornetwork",
 ) -> Generator[dict, None, None]:
-    """Main deploy generator — yields log events as dicts."""
+    """Main deploy generator — yields log events as dicts.
+
+    注意：本函数不判分支/不查包，调用方应是 tools/fastgpt_upgrade.upgrade_fastgpt。
+    """
     yield {"level": "INFO", "message": "=" * 50}
     yield {"level": "INFO", "message": "  FastGPT 制品下载与部署工具"}
     yield {"level": "INFO", "message": "=" * 50}
@@ -266,6 +362,7 @@ def deploy_fastgpt(
     try:
         yield from download_artifacts_gen(client, artifacts)
         yield from upgrade_charts_gen(client)
+        yield from post_check_gen(client)
 
         yield {"level": "INFO", "message": "=" * 50}
         yield {"level": "DONE", "message": "所有操作完成"}
@@ -290,8 +387,12 @@ def main():
     user = sys.argv[4] if len(sys.argv) > 4 else DEFAULT_SSH_USER
     password = sys.argv[5] if len(sys.argv) > 5 else DEFAULT_SSH_PASS
 
+    exit_code = 1
     for event in deploy_fastgpt(bello_url, host, port, user, password):
         print(json.dumps(event), flush=True)
+        if event.get("level") == "END":
+            exit_code = 0 if event.get("code") == 0 else 1
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

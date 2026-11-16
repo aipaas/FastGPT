@@ -131,7 +131,7 @@ class FastGPTAutoUpdateConfig(Base):
     enabled = Column(Integer, default=1)  # 0=禁用, 1=启用，新增默认启用
     cron_hour = Column(Integer, default=3)  # 定时小时，默认凌晨3点
     cron_minute = Column(Integer, default=0)  # 定时分钟
-    branch = Column(Text, default="aipaas-develop-1.6.0")  # 升级包分支
+    branch = Column(Text, default="release")  # 代码分支渠道：release（日包 daily-*）/ main（main-*）
     last_run_time = Column(Text, default="")  # 上次执行时间
     last_run_status = Column(Text, default="")  # 上次执行状态
     creator = Column(Text, default="")

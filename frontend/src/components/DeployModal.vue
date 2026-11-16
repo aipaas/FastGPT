@@ -2,6 +2,7 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import { useTableStore } from '../stores/table'
 import type { LogEvent } from '../types'
+import { FASTGPT_CHANNELS } from '../utils/fastgptChannel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -70,7 +71,7 @@ watch(updateMode, () => {
     props.deployForm.host = ''
   } else {
     props.autoForm.host = ''
-    props.autoForm.branch = 'aipaas-develop-1.6.0'
+    props.autoForm.branch = 'release'
   }
 })
 
@@ -143,10 +144,24 @@ function onStart() {
           </Select>
         </div>
         <div class="flex flex-col gap-1.5">
-          <Label>升级包分支 <span class="text-destructive">*</span></Label>
-          <Input v-model="autoForm.branch" placeholder="aipaas-develop-1.6.0" />
+          <Label>代码分支 <span class="text-destructive">*</span></Label>
+          <Select
+            :model-value="autoForm.branch"
+            @update:model-value="(v: any) => (autoForm.branch = String(v ?? 'release'))"
+          >
+            <SelectTrigger class="w-full">
+              <SelectValue placeholder="请选择代码分支" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="c in FASTGPT_CHANNELS" :key="c.value" :value="c.value">
+                {{ c.label }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
           <p class="text-xs leading-relaxed text-muted-foreground">
-            自动查询 platform-pack 该分支当天最新成功构建，提取 agent-builder-chart 包进行更新（1.5.0 及以前为 fastgpt-chart）
+            在打包列表（platform-pack 的 aipaas-develop-* 产物）里找该渠道最近一次打包：
+            模块分支含 main → 主干，不含 main → 发布分支；两级审核（模块分支、制品地址）通过后，
+            打包记录、chart 包和镜像地址会打进升级日志，可人工核对。
           </p>
         </div>
       </TabsContent>

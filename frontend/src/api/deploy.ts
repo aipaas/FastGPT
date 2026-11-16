@@ -16,9 +16,11 @@ export async function startDeploy(
     body: JSON.stringify({
       belloUrl: form.belloUrl,
       host: form.host,
-      port: form.port || '22345',
-      user: form.user || 'root',
-      password: form.password || 'adminsangfornetwork',
+      // 留空不传：后端按「环境行 > 约定默认值」解析 SSH 连接。
+      // 不要在这里填 22345/root/密码，否则会盖掉环境里实际配置的凭据。
+      ...(form.port ? { port: form.port } : {}),
+      ...(form.user ? { user: form.user } : {}),
+      ...(form.password ? { password: form.password } : {}),
     }),
   })
 
@@ -65,9 +67,10 @@ export async function startAutoUpdate(
     body: JSON.stringify({
       host: form.host,
       branch: form.branch || 'aipaas-develop-1.6.0',
-      port: form.port || '22345',
-      user: form.user || 'root',
-      password: form.password || 'adminsangfornetwork',
+      // 同上：不传即由后端按环境行解析，避免前端快照里的旧凭据覆盖真实配置。
+      ...(form.port ? { port: form.port } : {}),
+      ...(form.user ? { user: form.user } : {}),
+      ...(form.password ? { password: form.password } : {}),
     }),
   })
 
