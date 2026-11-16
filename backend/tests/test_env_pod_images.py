@@ -78,3 +78,20 @@ class TestPodImagesPersistence:
         r = client.get("/api/fastgpt_envs")
         row = next(x for x in r.json() if x["id"] == env.id)
         assert row["pod_images"] == []
+
+
+class TestProbeCollectsImagesWithoutAdminLogin:
+    def test_images_collected_when_fastgpt_login_fails(self):
+        """网页管理员登录失败不应影响 pod 镜像采集（SSH 走独立凭据）。"""
+        from app.probe_service import ProbeService
+
+        svc = ProbeService()
+        with patch("app.probe_service.requests.get", return_value=object()), \
+             patch("app.probe_service._fg_login", return_value=""), \
+             patch.object(ProbeService, "_get_pod_images", return_value=IMAGES):
+            info = svc._probe_fastgpt_env_once(
+                "10.109.100.108", "Admin@123", "root", "22345", "root",
+                "adminsangfornetwork",
+            )
+        assert info["status"] == "online"
+        assert info["pod_images"] == IMAGES

@@ -823,6 +823,24 @@ class ProbeService:
         info["status"] = "online"
 
         user, pwd = _parse_login(login_info)
+
+        # Pod 镜像走 SSH：端口/账号取环境行的 SSH 字段（FastGPT 环境约定 22345/root），
+        # 不能用 login_info（那是 FastGPT 网页管理员凭据）。放在管理员登录之前：
+        # 网页登录失败（账号不是 root/密码不同）的环境，镜像清单照样能取到。
+        try:
+            fg_host = ip.split("://")[-1].split("/")[0].split(":")[0]
+            images = self._get_pod_images(
+                fg_host,
+                str(ssh_port).strip() or "22345",
+                ssh_username or "root",
+                ssh_password or pwd or "adminsangfornetwork",
+            )
+            if images:
+                info["pod_version"] = " | ".join(images[:5])[:400]
+                info["pod_images"] = images
+        except Exception:
+            pass
+
         root = base.split("/api/")[0]
         cookie = _fg_login(root, pwd or "Admin@123", user or login_username or "root")
         if not cookie:
@@ -871,22 +889,6 @@ class ProbeService:
             data = r.json().get("data") or {}
             if isinstance(data, dict) and data.get("totalIndexCount") is not None:
                 info["index_count"] = int(data.get("totalIndexCount") or 0)
-        except Exception:
-            pass
-
-        # Pod 镜像走 SSH：端口/账号取环境行的 SSH 字段（FastGPT 环境约定 22345/root），
-        # 不能用 login_info（那是 FastGPT 网页管理员凭据）
-        try:
-            fg_host = ip.split("://")[-1].split("/")[0].split(":")[0]
-            images = self._get_pod_images(
-                fg_host,
-                str(ssh_port).strip() or "22345",
-                ssh_username or "root",
-                ssh_password or pwd or "adminsangfornetwork",
-            )
-            if images:
-                info["pod_version"] = " | ".join(images[:5])[:400]
-                info["pod_images"] = images
         except Exception:
             pass
         return info
