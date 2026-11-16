@@ -151,6 +151,8 @@ class FastGPTEnvResponse(FastGPTEnvCreate):
     app_count: Optional[int] = None
     index_count: Optional[int] = None
     pod_version: str = ""
+    # 从 pod 镜像地址推断的代码分支：main / release / mixed，识别不出为空
+    code_branch: str = ""
     memory: int = 24
     model_config = ConfigDict(from_attributes=True)
 

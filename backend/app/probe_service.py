@@ -3,13 +3,14 @@
 """资源池探测服务：模型(1min)/能力(30min)/HCI与裸金属(2min)/FastGPT环境(30min)。"""
 import asyncio
 import hashlib
+import json
 import logging
 import re
 import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import requests
 import urllib3
@@ -240,6 +241,90 @@ def _fg_login(base: str, password: str, username: str = "root") -> str:
         return f"fastgpt_token={token}" if token else ""
     except Exception:
         return ""
+
+
+# ---------------- 代码分支推断（从 pod 镜像地址） ----------------
+#
+# 2026-11 起镜像按渠道打包，地址里带包标签：
+#   release → .../agent-builder-chart-dependencies-image/daily-YYYYMMDD-HHMM/.../agent-builder-backend:v1.6.0-YYYYMMDD-HHMM
+#   main    → .../agent-builder-chart-dependencies-image/main-YYYYMMDD-HHMM/.../agent-builder-backend:main-YYYYMMDD-HHMM
+# 旧环境（渠道化之前的日包）是 .../agent-builder-chart-dependencies-image/develop-1.6.0/...，按旧发布分支归入 release。
+
+_BRANCH_APP_REPOS = ("agent-builder-backend", "agent-builder-ui")
+# 1.4/1.5 等老环境还没有 agent-builder-*，FastGPT 本体镜像的工程里带着发布分支
+# （.../fastgpt/develop-1.4.0/... 或 .../fastgpt-pro/develop-1.5.0-fix/...）
+_LEGACY_APP_REPOS = ("fastgpt", "fastgpt-pro")
+_DEP_IMAGE_PROJECT = "agent-builder-chart-dependencies-image"
+# 包标签可能出现在路径里（/main-2026.../）或 tag 上（:main-2026...），分隔符两种都认
+_MAIN_LABEL_RE = re.compile(r"(?:^|[/:])main-\d{8}-\d{4}")
+_LEGACY_MAIN_LABEL_RE = re.compile(r"(?:^|[/:])daily-main-\d{8}-\d{4}")
+_DAILY_LABEL_RE = re.compile(r"(?:^|[/:])daily-\d{8}-\d{4}")
+_RELEASE_TAG_RE = re.compile(r":v\d+\.\d+\.\d+-\d{8}-\d{4}")
+
+
+def _channel_of_image(ref: str) -> str:
+    """单条镜像地址属于哪个渠道；识别不出返回空串。"""
+    ref = (ref or "").strip()
+    if not ref:
+        return ""
+    # 早期主干包叫 daily-main-*，先于 daily-* 判断
+    if _LEGACY_MAIN_LABEL_RE.search(ref) or _MAIN_LABEL_RE.search(ref):
+        return "main"
+    if _DAILY_LABEL_RE.search(ref) or _RELEASE_TAG_RE.search(ref):
+        return "release"
+    if "/develop-" in ref or "/aipaas-develop-" in ref:
+        # 渠道化打包之前的发布分支（develop-1.x / aipaas-develop-1.x）
+        return "release"
+    return ""
+
+
+def infer_code_branch(images: Iterable[str]) -> str:
+    """从 pod 镜像地址推断环境代码分支：main / release / mixed / 空（无法判断）。
+
+    只认环境自身的应用镜像（agent-builder-backend / agent-builder-ui）：依赖镜像
+    （pgvector、apisix 等）在滚动升级时可能新旧渠道并存，按它判断会误判
+    （实测 10.109.96.139 的 pgvector 还停在 main-*，而应用已是 daily-*）。
+    没有应用镜像时依次退回：老环境的 FastGPT 本体镜像（fastgpt / fastgpt-pro，
+    工程路径就是 develop-x.y.z）→ 依赖镜像工程路径里的包标签。
+    滚动升级期间新旧渠道的应用 pod 并存 → mixed。
+    """
+    refs = [str(x).strip() for x in (images or []) if str(x or "").strip()]
+    app_refs = [
+        r for r in refs
+        if r.rsplit("/", 1)[-1].split(":", 1)[0] in _BRANCH_APP_REPOS
+    ]
+    sample = (
+        app_refs
+        or [r for r in refs if r.rsplit("/", 1)[-1].split(":", 1)[0] in _LEGACY_APP_REPOS]
+        or [r for r in refs if _DEP_IMAGE_PROJECT in r]
+    )
+    channels = {ch for ch in (_channel_of_image(r) for r in sample) if ch}
+    if len(channels) > 1:
+        return "mixed"
+    return next(iter(channels), "")
+
+
+def images_from_pod_json(raw: str) -> List[str]:
+    """解析 `kubectl get pods -o json`，取所有容器/initContainer 的镜像。
+
+    不用 jsonpath `{"\\n"}`：参数经多层 shell 转义后容易被吃成真换行，kubectl 会报
+    unterminated quoted string 而静默返回空（pod_version 长期是旧值就是这么来的）。
+    """
+    raw = (raw or "").strip()
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    images = set()
+    for item in (data.get("items") or []):
+        spec = (item or {}).get("spec") or {}
+        for container in (spec.get("containers") or []) + (spec.get("initContainers") or []):
+            image = (container or {}).get("image")
+            if image:
+                images.add(image)
+    return sorted(images)
 
 
 class ProbeService:
@@ -749,6 +834,7 @@ class ProbeService:
                     env.app_count = info.get("app_count")
                     env.index_count = info.get("index_count")
                     env.pod_version = info.get("pod_version") or env.pod_version or ""
+                    env.code_branch = info.get("code_branch") or env.code_branch or ""
             db.commit()
         except Exception as e:
             db.rollback()
@@ -762,6 +848,7 @@ class ProbeService:
         info = {
             "status": "offline", "model_count": None, "dataset_count": None,
             "app_count": None, "index_count": None, "pod_version": "",
+            "code_branch": "",
         }
         ip = (env_ip or "").strip()
         if not ip:
@@ -843,45 +930,55 @@ class ProbeService:
         except Exception:
             pass
 
-        # Pod 版本走 SSH：端口/账号取环境行的 SSH 字段（FastGPT 环境约定 22345/root），
+        # Pod 镜像走 SSH：端口/账号取环境行的 SSH 字段（FastGPT 环境约定 22345/root），
         # 不能用 login_info（那是 FastGPT 网页管理员凭据）
         try:
             fg_host = ip.split("://")[-1].split("/")[0].split(":")[0]
-            info["pod_version"] = self._get_pod_version(
+            images = self._get_pod_images(
                 fg_host,
                 str(ssh_port).strip() or "22345",
                 ssh_username or "root",
                 ssh_password or pwd or "adminsangfornetwork",
             )
+            if images:
+                info["pod_version"] = " | ".join(images[:5])[:400]
+                info["code_branch"] = infer_code_branch(images)
         except Exception:
             pass
         return info
 
     @staticmethod
-    def _get_pod_version(host: str, port: str = "22345", user: str = "root", password: str = "") -> str:
+    def _get_pod_images(host: str, port: str = "22345", user: str = "root",
+                        password: str = "") -> List[str]:
+        """SSH 到环境，取 default/fastgpt/agent-builder 三个 namespace 里所有 pod 的镜像。"""
         if not (host and password):
-            return ""
+            return []
         try:
             import paramiko
         except ImportError:
-            return ""
+            return []
+        images = set()
+        cli = None
         try:
             cli = paramiko.SSHClient()
             cli.set_missing_host_key_policy(paramiko.AutoAddPolicy())
             cli.connect(host, port=int(port), username=user or "root",
                         password=password, timeout=8)
-            _, out, _ = cli.exec_command(
-                "for ns in default fastgpt agent-builder; do "
-                "kubectl get pods -n $ns -o jsonpath='{range .items[*]}"
-                "{.spec.containers[*].image}{\"\\n\"}{end}' 2>/dev/null; done | "
-                "sort -u | head -5",
-                timeout=20,
-            )
-            raw = out.read().decode("utf-8", "replace").strip()
-            cli.close()
-            return raw.replace("\n", " | ")[:400]
+            for ns in ("default", "fastgpt", "agent-builder"):
+                _, out, _ = cli.exec_command(
+                    f"kubectl get pods -n {ns} -o json 2>/dev/null", timeout=30)
+                for image in images_from_pod_json(
+                        out.read().decode("utf-8", "replace")):
+                    images.add(image)
         except Exception:
-            return ""
+            return sorted(images)
+        finally:
+            if cli is not None:
+                try:
+                    cli.close()
+                except Exception:
+                    pass
+        return sorted(images)
 
 
 _probe_service: Optional[ProbeService] = None

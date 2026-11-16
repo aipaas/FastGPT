@@ -71,6 +71,8 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'ssh_username', label: '后端登录用户名', defaultValue: 'root' },
     { key: 'ssh_password', label: '后端登录密码', inputType: 'text', required: true, defaultValue: 'adminsangfornetwork' },
     { key: 'env_version', label: '环境版本', options: ['1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '2.0.0'], required: true },
+    // 代码分支：探测时从 pod 镜像地址推断（main / release / mixed），不参与新增/编辑
+    { key: 'code_branch', label: '代码分支', type: 'readonly', formHidden: true },
     { key: 'sys_architecture', label: '系统架构', options: [{ label: 'X86', value: 'x86' }, { label: 'C86', value: 'c86' }, { label: 'ARM', value: 'arm' }], required: true },
     { key: 'model_count', label: '模型数', type: 'readonly', formHidden: true },
     { key: 'dataset_count', label: '知识库数', type: 'readonly', formHidden: true },

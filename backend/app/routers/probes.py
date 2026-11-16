@@ -76,6 +76,7 @@ def probes_status(db: Session = Depends(get_db)):
             "model_count": r.model_count, "dataset_count": r.dataset_count,
             "app_count": r.app_count, "index_count": r.index_count,
             "pod_version": r.pod_version or "", "memory": r.memory or 24,
+            "code_branch": r.code_branch or "",
         } for r in db.query(m.FastGPTEnv).all()],
     }
 
@@ -248,6 +249,7 @@ async def probe_single(table: str, item_id: int, db: Session = Depends(get_db)):
             row.app_count = info.get("app_count")
             row.index_count = info.get("index_count")
             row.pod_version = info.get("pod_version") or row.pod_version or ""
+            row.code_branch = info.get("code_branch") or row.code_branch or ""
         db.commit()
         return {"success": True, "probe_status": row.probe_status}
     raise HTTPException(status_code=404, detail="unknown table")
@@ -343,5 +345,6 @@ def fastgpt_env_probe_refresh(body: dict, db: Session = Depends(get_db)):
         env.app_count = info.get("app_count")
         env.index_count = info.get("index_count")
         env.pod_version = info.get("pod_version") or env.pod_version or ""
+        env.code_branch = info.get("code_branch") or env.code_branch or ""
     db.commit()
     return {"success": True, "status": env.probe_status, "detail": info}
