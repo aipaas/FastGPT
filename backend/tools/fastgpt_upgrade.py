@@ -173,6 +173,15 @@ def _sort_key(build: dict):
             _as_int(build.get("id")))
 
 
+def _bello_detail_url(build_id) -> str:
+    """Bello 构建详情页地址。
+
+    页面是 hash 路由（`/#/build/detail/{id}`），漏掉 `#/` 打开的是 404。
+    执行器只按 `detail/(\\d+)` 取 ID，两种写法都能识别，但日志里给人工点的必须是页面地址。
+    """
+    return f"http://bello.sangfor.com/#/build/detail/{build_id}"
+
+
 def resolve_chart_build(branch: str = "") -> dict:
     """按渠道（release / main）在打包列表里找最近一次匹配的产物，并做两级审核。
 
@@ -303,7 +312,7 @@ def resolve_chart_build(branch: str = "") -> dict:
         "package_build_id": build_id,
         "package_build_branch": build.get("branch") or "",
         "package_build_time": str(build.get("end_time") or build.get("start_time") or ""),
-        "package_build_url": f"http://bello.sangfor.com/build/detail/{build_id}",
+        "package_build_url": _bello_detail_url(build_id),
         "package_build_item_id": pack_item_id,
         "module_branches": [
             ((it.get("project_name") or ""), (it.get("branch") or ""))
@@ -316,14 +325,14 @@ def resolve_chart_build(branch: str = "") -> dict:
         "build_id": build_id,
         "build_branch": build.get("branch") or "",
         "build_time": str(build.get("end_time") or build.get("start_time") or ""),
-        "build_url": f"http://bello.sangfor.com/build/detail/{build_id}",
+        "build_url": _bello_detail_url(build_id),
         # 部署用的构建项：chart 构建项（detail/{id} 下挂 chart 包 + 镜像依赖）
         "build_item_id": chart_item.get("id"),
         "chart_project": CHART_PROJECT_NAME,
         "chart_packages": chart_packages,
         "image_packages": image_packages,
         # 执行器按这个地址反查制品：detail/{chart_item_id} → /build/item/{id}
-        "bello_url": f"http://bello.sangfor.com/build/detail/{chart_item.get('id')}",
+        "bello_url": _bello_detail_url(chart_item.get("id")),
     }
 
 

@@ -136,6 +136,40 @@ class TestResolveEnvConn:
 
 # ---------------------------------------------------------------- 渠道
 
+class TestBelloDetailUrl:
+    def test_page_url_uses_hash_route(self):
+        # Bello 页面是 hash 路由，日志里给的链接必须带 #/
+        assert up._bello_detail_url(507964) == \
+            "http://bello.sangfor.com/#/build/detail/507964"
+
+    @pytest.mark.parametrize("url", [
+        "http://bello.sangfor.com/#/build/detail/507964",   # 页面地址（人工复制）
+        "http://bello.sangfor.com/build/detail/507964",     # 旧写法/API 地址
+    ])
+    def test_executor_accepts_both_url_forms(self, monkeypatch, url):
+        """自定义更新里用户粘贴两种链接都要能反查到制品。"""
+        calls = []
+
+        class FakeResp:
+            headers = {"Content-Type": "application/json"}
+
+            def __init__(self, url):
+                self.url = url
+
+            def json(self):
+                if "/requires" in self.url:
+                    return {"data": [], "total": 0, "result": True}
+                return {"data": {"packages": []}, "result": True}
+
+        monkeypatch.setattr(fd, "get_bello_token", lambda: "t")
+        monkeypatch.setattr(fd.requests, "get",
+                            lambda u, **kw: (calls.append(u), FakeResp(u))[1])
+
+        fd.fetch_artifacts_from_bello(url)
+        assert calls[0] == (
+            "http://bello.sangfor.com/build/v1/canning/scheduler/build/item/507964")
+
+
 class TestNormalizeChannel:
     @pytest.mark.parametrize("value,expected", [
         ("release", "release"),
@@ -218,9 +252,12 @@ class TestResolveChartBuild:
     def test_returns_links_for_manual_check(self, monkeypatch):
         self._stub(monkeypatch)
         target = up.resolve_chart_build("release")
-        # 打包记录（平台产物）与制品清单（chart 构建项）分开给，便于人工核对
-        assert target["package_build_url"] == "http://bello.sangfor.com/build/detail/507964"
-        assert target["bello_url"] == "http://bello.sangfor.com/build/detail/chart-daily"
+        # 打包记录（平台产物）与制品清单（chart 构建项）分开给，便于人工核对；
+        # Bello 页面是 hash 路由，必须是 /#/build/detail/{id} 才能打开
+        assert target["package_build_url"] == \
+            "http://bello.sangfor.com/#/build/detail/507964"
+        assert target["bello_url"] == \
+            "http://bello.sangfor.com/#/build/detail/chart-daily"
         assert target["chart_packages"][0] == (
             "fastgpt-chart-1.6.0.tgz",
             "http://art/agent-builder-chart/daily-20261115-1914/fastgpt-chart-1.6.0.tgz")
@@ -336,7 +373,7 @@ class TestUpgradeFastgpt:
         _stub_deploy(monkeypatch, [{"level": "END", "code": 0}], seen=seen)
         events = list(up.upgrade_fastgpt("10.8.8.9", branch="release"))
         # 部署地址用 chart 构建项（打包产物自身是 7GB 平台包，不能直接当部署地址）
-        assert seen["bello_url"] == "http://bello.sangfor.com/build/detail/item-1"
+        assert seen["bello_url"] == "http://bello.sangfor.com/#/build/detail/item-1"
         assert events[-1]["code"] == 0
 
         messages = _messages(events)
@@ -347,7 +384,8 @@ class TestUpgradeFastgpt:
                    for msg in messages)
         assert any("二级审核（制品地址）" in msg for msg in messages)
         # 找到的地址逐条打印，便于人工核对（打包记录 / chart 包 / 镜像）
-        assert any("http://bello.sangfor.com/build/detail/507964" in msg for msg in messages)
+        assert any("http://bello.sangfor.com/#/build/detail/507964" in msg
+                   for msg in messages)
         assert any("fastgpt-chart-1.6.0.tgz" in msg
                    and "http://art/agent-builder-chart/daily-20261115-1914/"
                        "fastgpt-chart-1.6.0.tgz" in msg for msg in messages)
