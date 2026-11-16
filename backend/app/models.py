@@ -105,8 +105,8 @@ class FastGPTEnv(Base):
     app_count = Column(Integer, nullable=True)        # 应用数量
     index_count = Column(Integer, nullable=True)      # 索引数量
     pod_version = Column(Text, default="")            # 后台 pod 版本（前 5 个镜像）
-    # 代码分支：从 pod 镜像地址推断（main / release / mixed；识别不出为空）
-    code_branch = Column(Text, default="")
+    # 全部容器镜像地址（JSON 数组字符串），列表「镜像」列悬停展示
+    pod_images = Column(Text, default="")
     memory = Column(Integer, default=24)               # 部署内存（GB），用于容量告警
 
 

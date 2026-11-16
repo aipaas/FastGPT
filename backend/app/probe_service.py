@@ -10,7 +10,7 @@ import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 import urllib3
@@ -243,65 +243,8 @@ def _fg_login(base: str, password: str, username: str = "root") -> str:
         return ""
 
 
-# ---------------- 代码分支推断（从 pod 镜像地址） ----------------
-#
-# 2026-11 起镜像按渠道打包，地址里带包标签：
-#   release → .../agent-builder-chart-dependencies-image/daily-YYYYMMDD-HHMM/.../agent-builder-backend:v1.6.0-YYYYMMDD-HHMM
-#   main    → .../agent-builder-chart-dependencies-image/main-YYYYMMDD-HHMM/.../agent-builder-backend:main-YYYYMMDD-HHMM
-# 旧环境（渠道化之前的日包）是 .../agent-builder-chart-dependencies-image/develop-1.6.0/...，按旧发布分支归入 release。
-
-_BRANCH_APP_REPOS = ("agent-builder-backend", "agent-builder-ui")
-# 1.4/1.5 等老环境还没有 agent-builder-*，FastGPT 本体镜像的工程里带着发布分支
-# （.../fastgpt/develop-1.4.0/... 或 .../fastgpt-pro/develop-1.5.0-fix/...）
-_LEGACY_APP_REPOS = ("fastgpt", "fastgpt-pro")
-_DEP_IMAGE_PROJECT = "agent-builder-chart-dependencies-image"
-# 包标签可能出现在路径里（/main-2026.../）或 tag 上（:main-2026...），分隔符两种都认
-_MAIN_LABEL_RE = re.compile(r"(?:^|[/:])main-\d{8}-\d{4}")
-_LEGACY_MAIN_LABEL_RE = re.compile(r"(?:^|[/:])daily-main-\d{8}-\d{4}")
-_DAILY_LABEL_RE = re.compile(r"(?:^|[/:])daily-\d{8}-\d{4}")
-_RELEASE_TAG_RE = re.compile(r":v\d+\.\d+\.\d+-\d{8}-\d{4}")
-
-
-def _channel_of_image(ref: str) -> str:
-    """单条镜像地址属于哪个渠道；识别不出返回空串。"""
-    ref = (ref or "").strip()
-    if not ref:
-        return ""
-    # 早期主干包叫 daily-main-*，先于 daily-* 判断
-    if _LEGACY_MAIN_LABEL_RE.search(ref) or _MAIN_LABEL_RE.search(ref):
-        return "main"
-    if _DAILY_LABEL_RE.search(ref) or _RELEASE_TAG_RE.search(ref):
-        return "release"
-    if "/develop-" in ref or "/aipaas-develop-" in ref:
-        # 渠道化打包之前的发布分支（develop-1.x / aipaas-develop-1.x）
-        return "release"
-    return ""
-
-
-def infer_code_branch(images: Iterable[str]) -> str:
-    """从 pod 镜像地址推断环境代码分支：main / release / mixed / 空（无法判断）。
-
-    只认环境自身的应用镜像（agent-builder-backend / agent-builder-ui）：依赖镜像
-    （pgvector、apisix 等）在滚动升级时可能新旧渠道并存，按它判断会误判
-    （实测 10.109.96.139 的 pgvector 还停在 main-*，而应用已是 daily-*）。
-    没有应用镜像时依次退回：老环境的 FastGPT 本体镜像（fastgpt / fastgpt-pro，
-    工程路径就是 develop-x.y.z）→ 依赖镜像工程路径里的包标签。
-    滚动升级期间新旧渠道的应用 pod 并存 → mixed。
-    """
-    refs = [str(x).strip() for x in (images or []) if str(x or "").strip()]
-    app_refs = [
-        r for r in refs
-        if r.rsplit("/", 1)[-1].split(":", 1)[0] in _BRANCH_APP_REPOS
-    ]
-    sample = (
-        app_refs
-        or [r for r in refs if r.rsplit("/", 1)[-1].split(":", 1)[0] in _LEGACY_APP_REPOS]
-        or [r for r in refs if _DEP_IMAGE_PROJECT in r]
-    )
-    channels = {ch for ch in (_channel_of_image(r) for r in sample) if ch}
-    if len(channels) > 1:
-        return "mixed"
-    return next(iter(channels), "")
+# ---------------- Pod 镜像清单（列表「镜像」列展示） ----------------
+# 探测时 SSH 到环境执行 kubectl，取所有容器镜像的完整地址，落库供前端展示。
 
 
 def images_from_pod_json(raw: str) -> List[str]:
@@ -834,7 +777,8 @@ class ProbeService:
                     env.app_count = info.get("app_count")
                     env.index_count = info.get("index_count")
                     env.pod_version = info.get("pod_version") or env.pod_version or ""
-                    env.code_branch = info.get("code_branch") or env.code_branch or ""
+                    if info.get("pod_images"):
+                        env.pod_images = json.dumps(info["pod_images"], ensure_ascii=False)
             db.commit()
         except Exception as e:
             db.rollback()
@@ -848,7 +792,7 @@ class ProbeService:
         info = {
             "status": "offline", "model_count": None, "dataset_count": None,
             "app_count": None, "index_count": None, "pod_version": "",
-            "code_branch": "",
+            "pod_images": [],
         }
         ip = (env_ip or "").strip()
         if not ip:
@@ -942,7 +886,7 @@ class ProbeService:
             )
             if images:
                 info["pod_version"] = " | ".join(images[:5])[:400]
-                info["code_branch"] = infer_code_branch(images)
+                info["pod_images"] = images
         except Exception:
             pass
         return info

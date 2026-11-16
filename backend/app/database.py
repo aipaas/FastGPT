@@ -433,7 +433,7 @@ def init_db():
             ("app_count", "INTEGER"),
             ("index_count", "INTEGER"),
             ("pod_version", "TEXT DEFAULT ''"),
-            ("code_branch", "TEXT DEFAULT ''"),
+            ("pod_images", "TEXT DEFAULT ''"),
             ("memory", "INTEGER DEFAULT 24"),
             ("ssh_password", "TEXT DEFAULT 'adminsangfornetwork'"),
             ("ssh_port", "TEXT DEFAULT '22345'"),

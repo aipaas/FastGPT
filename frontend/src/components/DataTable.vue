@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { AlertTriangle, Check, Copy, Loader2, Radar, X } from 'lucide-vue-next'
+import {
+  HoverCardRoot,
+  HoverCardTrigger,
+  HoverCardPortal,
+  HoverCardContent,
+} from 'reka-ui'
 import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
 import { naKeysOf } from '../utils/probe'
@@ -87,9 +93,33 @@ async function handleProbe(row: Record<string, any>) {
   }
 }
 
+/** 镜像清单：接口返回数组；兼容老数据里的 JSON 字符串 */
+function imageList(value: any): string[] {
+  if (Array.isArray(value)) return value.map((x) => String(x))
+  if (typeof value === 'string' && value.trim()) {
+    try {
+      const data = JSON.parse(value)
+      return Array.isArray(data) ? data.map((x) => String(x)) : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+/** 镜像名称：取地址最后一段的仓库名（不含 tag） */
+function imageName(ref: string): string {
+  const last = String(ref).split('/').pop() || ''
+  return last.split(':')[0]
+}
+
 function cellText(row: Record<string, any>, col: any): string {
   if (col.type === 'fk_bare_metal') return table.getBareMetalLabel(row[col.key]) || '-'
   if (col.type === 'fk_hci') return table.getHciLabel(row[col.key]) || '-'
+  if (col.type === 'image_list') {
+    const n = imageList(row[col.key]).length
+    return n ? String(n) : '-'
+  }
   // embedding/rerank 不涉及的字段：展示层直接标注（无需等待后端 na 落库）
   if (naKeysOf(row.model_type).includes(col.key)) return '不涉及'
   if (col.type === 'cap') {
@@ -298,6 +328,52 @@ function copyCell(row: Record<string, any>, col: any) {
                 >
                   {{ row[col.key] }}
                 </a>
+                <HoverCardRoot
+                  v-else-if="col.type === 'image_list' && imageList(row[col.key]).length"
+                  :open-delay="100"
+                  :close-delay="80"
+                >
+                  <HoverCardTrigger as-child>
+                    <span
+                      class="cursor-default border-b border-dashed border-muted-foreground/50 font-medium text-primary"
+                      :title="`共 ${imageList(row[col.key]).length} 个镜像，悬停查看清单`"
+                    >
+                      {{ imageList(row[col.key]).length }}
+                    </span>
+                  </HoverCardTrigger>
+                  <HoverCardPortal>
+                    <HoverCardContent
+                      side="bottom"
+                      align="center"
+                      :side-offset="6"
+                      class="z-50 w-[560px] rounded-md border bg-popover p-0 text-popover-foreground shadow-md"
+                    >
+                      <div class="border-b px-3 py-2 text-xs font-semibold">
+                        镜像清单（{{ imageList(row[col.key]).length }}）
+                      </div>
+                      <div class="max-h-64 overflow-y-auto">
+                        <table class="w-full table-fixed text-left text-xs">
+                          <thead class="sticky top-0 bg-muted">
+                            <tr>
+                              <th class="w-40 px-3 py-1.5 font-medium">镜像名称</th>
+                              <th class="px-3 py-1.5 font-medium">镜像地址</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr
+                              v-for="(img, idx) in imageList(row[col.key])"
+                              :key="idx"
+                              class="border-t border-border/60"
+                            >
+                              <td class="px-3 py-1.5 align-top font-medium break-all">{{ imageName(img) }}</td>
+                              <td class="px-3 py-1.5 align-top break-all text-muted-foreground">{{ img }}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </HoverCardContent>
+                  </HoverCardPortal>
+                </HoverCardRoot>
                 <span
                   v-else
                   class="block w-full min-w-0 truncate text-center"
@@ -308,7 +384,7 @@ function copyCell(row: Record<string, any>, col: any) {
                   {{ cellText(row, col) }}
                 </span>
                 <button
-                  v-if="cellText(row, col) !== '-' && row[col.key]"
+                  v-if="col.type !== 'image_list' && cellText(row, col) !== '-' && row[col.key]"
                   type="button"
                   title="复制"
                   class="absolute right-0 top-1/2 -translate-y-1/2 cursor-pointer bg-background text-xs leading-6 opacity-0 transition-opacity group-hover:opacity-70 hover:text-primary hover:opacity-100"

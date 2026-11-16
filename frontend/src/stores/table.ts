@@ -71,8 +71,8 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'ssh_username', label: '后端登录用户名', defaultValue: 'root' },
     { key: 'ssh_password', label: '后端登录密码', inputType: 'text', required: true, defaultValue: 'adminsangfornetwork' },
     { key: 'env_version', label: '环境版本', options: ['1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '2.0.0'], required: true },
-    // 代码分支：探测时从 pod 镜像地址推断（main / release / mixed），不参与新增/编辑
-    { key: 'code_branch', label: '代码分支', type: 'readonly', formHidden: true },
+    // 镜像：探测时从 pod 采集的完整镜像清单，单元格显示数量，悬停展开名称/地址表格
+    { key: 'pod_images', label: '镜像', type: 'image_list', formHidden: true },
     { key: 'sys_architecture', label: '系统架构', options: [{ label: 'X86', value: 'x86' }, { label: 'C86', value: 'c86' }, { label: 'ARM', value: 'arm' }], required: true },
     { key: 'model_count', label: '模型数', type: 'readonly', formHidden: true },
     { key: 'dataset_count', label: '知识库数', type: 'readonly', formHidden: true },
@@ -112,10 +112,11 @@ const defaultHiddenCols: Record<TableName, string[]> = {
     'reasoning', 'reasoning_config', 'capabilities_probed_at', 'probed_at', 'creator', 'remark',
   ],
   hci: ['probed_at', 'restriction', 'remark'],
-  // 默认仅展示：状态、IP地址、环境版本、系统架构、维护人、备注（其余登录/端口/统计列默认隐藏）
+  // 默认仅展示：状态、IP地址、环境版本、镜像、维护人、备注（其余登录/端口/统计列默认隐藏）
   fastgpt_envs: [
     'login_username', 'login_info', 'ssh_port', 'ssh_username', 'ssh_password',
-    'model_count', 'dataset_count', 'app_count', 'index_count', 'pod_version', 'memory', 'hci_id', 'probed_at',
+    'sys_architecture', 'model_count', 'dataset_count', 'app_count', 'index_count',
+    'pod_version', 'memory', 'hci_id', 'probed_at',
   ],
   databases: ['probed_at'],
   mock_models: [],
@@ -177,11 +178,16 @@ export const useTableStore = defineStore('table', () => {
     try {
       const saved = JSON.parse(localStorage.getItem('hiddenCols') || '{}')
       // 一次性迁移：修订过 FastGPT 默认可见列后，让已存在旧配置的用户也套用新默认
-      const VER = 2
+      const VER = 3
       const ver = Number(localStorage.getItem('hiddenColsVer') || 0)
       if (ver !== VER) {
-        // Keep an existing user selection when migrating; only seed the default when absent.
-        if (!Array.isArray(saved.fastgpt_envs)) saved.fastgpt_envs = defaultHiddenCols.fastgpt_envs
+        if (!Array.isArray(saved.fastgpt_envs)) {
+          saved.fastgpt_envs = [...defaultHiddenCols.fastgpt_envs]
+        } else if (!saved.fastgpt_envs.includes('sys_architecture')) {
+          // v3：「镜像」列默认显示、「系统架构」默认隐藏；
+          // 已有用户配置只补这一个 key，其余自定义列保持不变
+          saved.fastgpt_envs.push('sys_architecture')
+        }
         localStorage.setItem('hiddenColsVer', String(VER))
       }
       // 某张表没有被用户自定义过时，回落到默认隐藏列配置

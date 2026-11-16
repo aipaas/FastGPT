@@ -9,6 +9,7 @@
 - POST /fastgpt-env-probe-refresh      单环境即时探测（部署/新建后触发）
 """
 import asyncio
+import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 
@@ -56,6 +57,18 @@ def _serialize_model(r) -> dict:
     }
 
 
+def _pod_images_of(row) -> list:
+    """库内存的是 JSON 数组字符串，接口按数组返回；异常数据当作空。"""
+    raw = row.pod_images or ""
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    return [str(x) for x in data] if isinstance(data, list) else []
+
+
 @router.get("/probes/status")
 def probes_status(db: Session = Depends(get_db)):
     return {
@@ -76,7 +89,7 @@ def probes_status(db: Session = Depends(get_db)):
             "model_count": r.model_count, "dataset_count": r.dataset_count,
             "app_count": r.app_count, "index_count": r.index_count,
             "pod_version": r.pod_version or "", "memory": r.memory or 24,
-            "code_branch": r.code_branch or "",
+            "pod_images": _pod_images_of(r),
         } for r in db.query(m.FastGPTEnv).all()],
     }
 
@@ -249,7 +262,8 @@ async def probe_single(table: str, item_id: int, db: Session = Depends(get_db)):
             row.app_count = info.get("app_count")
             row.index_count = info.get("index_count")
             row.pod_version = info.get("pod_version") or row.pod_version or ""
-            row.code_branch = info.get("code_branch") or row.code_branch or ""
+            if info.get("pod_images"):
+                row.pod_images = json.dumps(info["pod_images"], ensure_ascii=False)
         db.commit()
         return {"success": True, "probe_status": row.probe_status}
     raise HTTPException(status_code=404, detail="unknown table")
@@ -345,6 +359,7 @@ def fastgpt_env_probe_refresh(body: dict, db: Session = Depends(get_db)):
         env.app_count = info.get("app_count")
         env.index_count = info.get("index_count")
         env.pod_version = info.get("pod_version") or env.pod_version or ""
-        env.code_branch = info.get("code_branch") or env.code_branch or ""
+        if info.get("pod_images"):
+            env.pod_images = json.dumps(info["pod_images"], ensure_ascii=False)
     db.commit()
     return {"success": True, "status": env.probe_status, "detail": info}

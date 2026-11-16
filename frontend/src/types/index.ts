@@ -5,7 +5,7 @@ export interface ColumnDef {
   multiline?: boolean  // 保留内容里的换行，表单侧用 textarea
   required?: boolean
   type?: 'fk_bare_metal' | 'fk_hci' | 'fk_fastgpt_env' | 'cron_time' | 'branch_select'
-    | 'probe_status' | 'cap' | 'readonly'
+    | 'probe_status' | 'cap' | 'readonly' | 'image_list'
   options?: Array<string | { label: string; value: string }>
   inputType?: 'text' | 'password' | 'number'
   section?: string

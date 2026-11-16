@@ -1,3 +1,4 @@
+import json
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -151,10 +152,23 @@ class FastGPTEnvResponse(FastGPTEnvCreate):
     app_count: Optional[int] = None
     index_count: Optional[int] = None
     pod_version: str = ""
-    # 从 pod 镜像地址推断的代码分支：main / release / mixed，识别不出为空
-    code_branch: str = ""
+    # 探测时收集的全部容器镜像地址（库内存 JSON 字符串，接口返回数组）
+    pod_images: list[str] = []
     memory: int = 24
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("pod_images", mode="before")
+    @classmethod
+    def _parse_pod_images(cls, v):
+        if v is None or v == "":
+            return []
+        if isinstance(v, str):
+            try:
+                data = json.loads(v)
+            except (TypeError, ValueError):
+                return []
+            return [str(x) for x in data] if isinstance(data, list) else []
+        return v
 
 
 # ---------- Database ----------
