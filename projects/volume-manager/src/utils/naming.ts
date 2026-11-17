@@ -3,7 +3,6 @@ const SESSION_ID_RE = /^[a-z0-9]([a-z0-9-]{0,251}[a-z0-9])?$/;
 // Kubernetes PVC 名称遵循 RFC 1123 DNS subdomain：单段（label）最长 63 字符，总长最长 253 字符。
 const DNS_LABEL_MAX_LENGTH = 63;
 const DNS_SUBDOMAIN_MAX_LENGTH = 253;
-const DNS_LABEL_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 /**
  * Truncate a DNS-1123 subdomain to the total / per-label length limits.
@@ -50,64 +49,11 @@ export function toVolumeName(prefix: string, sessionId: string): string {
   return `${prefix}-${normalized}`;
 }
 
-function isValidPvcName(name: string): boolean {
-  if (name.length > DNS_SUBDOMAIN_MAX_LENGTH) return false;
-  return name
-    .split('.')
-    .every((label) => label.length <= DNS_LABEL_MAX_LENGTH && DNS_LABEL_RE.test(label));
-}
-
 /**
- * Build a Kubernetes PVC name from the configured prefix and session id.
- *
- * The prefix is normalized and truncated so customer values such as
- * "MPJY_volume" produce "mpjy-volume-..." instead of an invalid PVC name
- * rejected by Kubernetes. The session id suffix is preserved while fitting
- * the final name into the DNS-1123 limits.
+ * Kubernetes 模式下用「prefix + sessionId」拼 PVC 名。
+ * provider 返回的 sandbox id 可能含下划线等非法字符（TD2026111700065），
+ * 统一交给 normalizeVolumeNamePart 规范化 + 截断，不再抛错。
  */
 export function toK8sVolumeName(prefix: string, sessionId: string): string {
-  const normalizedSessionId = sessionId.toLowerCase();
-  if (!SESSION_ID_RE.test(normalizedSessionId)) {
-    throw new Error(
-      `Invalid sessionId: must be lowercase alphanumeric/hyphens, got "${sessionId}"`
-    );
-  }
-
-  const suffix = `-${normalizedSessionId}`;
-  const maxPrefixLength = DNS_SUBDOMAIN_MAX_LENGTH - suffix.length;
-  const maxLastLabelPrefixLength = DNS_LABEL_MAX_LENGTH - suffix.length;
-  if (maxPrefixLength < 1 || maxLastLabelPrefixLength < 1) {
-    throw new Error(`Invalid PVC name: sessionId is too long to append to a PVC name`);
-  }
-
-  let normalizedPrefix = normalizeVolumeNamePart(prefix);
-  if (!normalizedPrefix) {
-    throw new Error(
-      `Invalid VM_VOLUME_NAME_PREFIX: must contain at least one letter or digit, got "${prefix}"`
-    );
-  }
-  if (normalizedPrefix.length > maxPrefixLength) {
-    normalizedPrefix = truncateDnsSubdomain(normalizedPrefix, maxPrefixLength);
-  }
-
-  // suffix 会拼接在最后一个 label 上，额外保证该 label 不超过 63 字符。
-  const lastDot = normalizedPrefix.lastIndexOf('.');
-  const lastLabelStart = lastDot + 1;
-  if (normalizedPrefix.length - lastLabelStart > maxLastLabelPrefixLength) {
-    normalizedPrefix = normalizedPrefix.slice(0, lastLabelStart + maxLastLabelPrefixLength);
-  }
-  normalizedPrefix = normalizedPrefix.replace(/[.-]+$/, '');
-  if (!normalizedPrefix) {
-    throw new Error(
-      `Invalid VM_VOLUME_NAME_PREFIX: cannot produce a valid PVC name from "${prefix}"`
-    );
-  }
-
-  const name = `${normalizedPrefix}${suffix}`;
-  if (!isValidPvcName(name)) {
-    throw new Error(
-      `Invalid PVC name: must be a valid RFC 1123 DNS subdomain (label <= ${DNS_LABEL_MAX_LENGTH}, total <= ${DNS_SUBDOMAIN_MAX_LENGTH}), got "${name}"`
-    );
-  }
-  return name;
+  return normalizeVolumeNamePart(`${prefix}-${sessionId.toLowerCase()}`);
 }
