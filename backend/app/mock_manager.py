@@ -13,9 +13,10 @@
 kind 泛化：llm（mock_llm_server.py）、tools（mock_tool_server.py）、
 files（mock_file_server.py，FastGPT API 知识库验证）、site（mock_site_server.py，
 FastGPT 通用知识库「网页链接」导入验证）、ldap（mock_ldap_server.py，FastGPT SSO
-「成员/组织同步」验证）、dingtalk（mock_dingtalk_server.py，钉钉通讯录同步验证）。
-六表独立，pidfile/日志用不同前缀（mock- / mktool- / mkfile- / mksite- / mkldap- /
-mkding-），argv 识别串不同，互不误收养；同 (host, port) 在不同
+「成员/组织同步」验证）、dingtalk（mock_dingtalk_server.py，钉钉通讯录同步验证）、
+sync（mock_sync_server.py，企业微信 / 飞书通讯录同步验证，--provider 区分）。
+七表独立，pidfile/日志用不同前缀（mock- / mktool- / mkfile- / mksite- / mkldap- /
+mkding- / mksync-），argv 识别串不同，互不误收养；同 (host, port) 在不同
 kind 下各自可用，真撞端口由 start 的 TCP 探测按 409 拒绝。
 
 ldap 与其余四类的唯一结构差异：它说的不是 HTTP 而是 LDAP 协议。为了让本模块
@@ -27,13 +28,16 @@ ldap 与其余四类的唯一结构差异：它说的不是 HTTP 而是 LDAP 协
   start_mock / stop_mock / status_mock / start_tool / stop_tool / status_tool /
   start_file / stop_file / status_file / start_site / stop_site / status_site /
   start_ldap / stop_ldap / status_ldap /
-  start_dingtalk / stop_dingtalk / status_dingtalk / reconcile_mock_servers
+  start_dingtalk / stop_dingtalk / status_dingtalk /
+  start_sync / stop_sync / status_sync / reconcile_mock_servers
 本模块不 import FastAPI 与 models，避免循环依赖；cfg 为鸭子类型（有 id/host/port/keep_running；
 tools 额外有 enable_mcp/enable_http；files 额外有 auth_token/base_path/preview_url_base；
 site 额外有 name——作为站点首页标题透传；ldap 额外有 base_dn/bind_dn/bind_password/
 user_count/org_count/org_depth/seed/enable_tls/edge_cases；dingtalk 额外有 root_name/
 user_count/dept_count/dept_depth/multi_dept_ratio/inactive_ratio/seed/edge_cases/
-app_key/app_secret/require_token/page_size/max_page_size/latency_ms/error_rate）。
+app_key/app_secret/require_token/page_size/max_page_size/latency_ms/error_rate；
+sync 额外有 provider/corp_id/agent_id/app_id/app_secret/sync_secret/visible_ratio/
+page_size/max_page_size/latency_ms/error_rate/require_token）。
 """
 
 from __future__ import annotations
@@ -66,6 +70,7 @@ FILE_SCRIPT = _BACKEND_DIR / "tools" / "mock_file_server.py"
 SITE_SCRIPT = _BACKEND_DIR / "tools" / "mock_site_server.py"
 LDAP_SCRIPT = _BACKEND_DIR / "tools" / "mock_ldap_server.py"
 DINGTALK_SCRIPT = _BACKEND_DIR / "tools" / "mock_dingtalk_server.py"
+SYNC_SCRIPT = _BACKEND_DIR / "tools" / "mock_sync_server.py"
 
 # 托管进程按 kind 区分：脚本路径 / argv 识别串 / pidfile·日志前缀
 _KIND_INFO: dict[str, dict] = {
@@ -75,6 +80,7 @@ _KIND_INFO: dict[str, dict] = {
     "site":     {"script": str(SITE_SCRIPT), "tag": "mock_site_server.py", "pfx": "mksite"},
     "ldap":     {"script": str(LDAP_SCRIPT), "tag": "mock_ldap_server.py", "pfx": "mkldap"},
     "dingtalk": {"script": str(DINGTALK_SCRIPT), "tag": "mock_dingtalk_server.py", "pfx": "mkding"},
+    "sync":     {"script": str(SYNC_SCRIPT), "tag": "mock_sync_server.py", "pfx": "mksync"},
 }
 
 # 运行目录可用环境变量覆盖（默认 data/runtime/mock，与数据库文件同层级但独立）
@@ -100,6 +106,11 @@ _LDAP_DIR = Path(
 # Mock 钉钉 组织数据根目录（每个实例独占一份，启动时清空重建；dingtalk.json 落在这里）
 _DINGTALK_DIR = Path(
     os.environ.get("MOCK_DINGTALK_DIR", str(_REPO_ROOT / "data" / "runtime" / "mockdingtalk"))
+)
+
+# Mock 企微/飞书同步 组织数据根目录（每个实例独占一份，启动时清空重建；sync.json 落在这里）
+_SYNC_DIR = Path(
+    os.environ.get("MOCK_SYNC_DIR", str(_REPO_ROOT / "data" / "runtime" / "mocksync"))
 )
 
 
@@ -136,6 +147,15 @@ def dingtalk_dir(cfg) -> Path:
     限定在一个语义明确的固定名上。
     """
     return _DINGTALK_DIR / str(cfg.id) / "org"
+
+
+def sync_dir(cfg) -> Path:
+    """该实例的组织数据目录（服务端在此写 sync.json 并整体清空重建）。
+
+    末级叫 org，理由同 dingtalk_dir；企微与飞书两种 provider 共用同一套目录约定，
+    各自按配置行 id 隔离。
+    """
+    return _SYNC_DIR / str(cfg.id) / "org"
 
 # uvicorn 启动后 mock server /health 就绪的最大等待
 _START_DEADLINE_S = 12.0
@@ -558,6 +578,11 @@ def status_dingtalk(cfg) -> dict:
     return _status(cfg, "dingtalk")
 
 
+def status_sync(cfg) -> dict:
+    """Mock 企微/飞书同步 Server 真实状态（kind=sync）。"""
+    return _status(cfg, "sync")
+
+
 def _status(cfg, kind: str) -> dict:
     """真实状态：pidfile 优先，其次扫描收养；两者皆无则 stopped。"""
     pid = _read_pidfile(cfg, kind)
@@ -615,6 +640,13 @@ def start_dingtalk(cfg) -> dict:
     lock = _locks[int(cfg.id)]
     with lock:
         return _start_locked(cfg, "dingtalk")
+
+
+def start_sync(cfg) -> dict:
+    """启动 Mock 企微/飞书同步 Server（kind=sync）；provider 与生成参数/凭证透传为 argv。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _start_locked(cfg, "sync")
 
 
 def _start_locked(cfg, kind: str) -> dict:
@@ -716,6 +748,42 @@ def _start_locked(cfg, kind: str) -> dict:
         ]
         if not bool(getattr(cfg, "edge_cases", True)):
             extra_argv.append("--no-edge-cases")
+    elif kind == "sync":
+        # 企微/飞书共用同一个脚本，provider 决定协议与凭证组；生成参数同样进 argv，
+        # `ps` 里就能看出这个实例扮演的是哪家厂商、生成的是哪一套组织。
+        provider = str(getattr(cfg, "provider", "wecom") or "wecom")
+        extra_argv = [
+            "--provider", provider,
+            "--root-name", str(getattr(cfg, "root_name", "") or "") or "Mock 科技有限公司",
+            "--user-count", str(int(getattr(cfg, "user_count", 0) or 0)),
+            "--dept-count", str(int(getattr(cfg, "dept_count", 0) or 0)),
+            "--dept-depth", str(int(getattr(cfg, "dept_depth", 3) or 3)),
+            "--multi-dept-ratio", str(float(getattr(cfg, "multi_dept_ratio", 0) or 0)),
+            "--inactive-ratio", str(float(getattr(cfg, "inactive_ratio", 0) or 0)),
+            "--seed", str(int(getattr(cfg, "seed", 20261010) or 0)),
+            "--app-secret", str(getattr(cfg, "app_secret", "") or "mock-app-secret"),
+            "--require-token", str(int(bool(getattr(cfg, "require_token", True)))),
+            "--page-size", str(int(getattr(cfg, "page_size", 20) or 20)),
+            "--max-page-size", str(int(getattr(cfg, "max_page_size", 100) or 100)),
+            "--latency-ms", str(int(getattr(cfg, "latency_ms", 0) or 0)),
+            "--error-rate", str(float(getattr(cfg, "error_rate", 0) or 0)),
+            "--instance-name", str(getattr(cfg, "name", "") or "")
+            or ("Mock 企业微信同步" if provider == "wecom" else "Mock 飞书同步"),
+            "--data-dir", str(sync_dir(cfg)),
+        ]
+        if provider == "wecom":
+            extra_argv += [
+                "--corp-id", str(getattr(cfg, "corp_id", "") or "mockcorp"),
+                "--agent-id", str(getattr(cfg, "agent_id", "") or "1000002"),
+                "--sync-secret", str(getattr(cfg, "sync_secret", "") or "mock-sync-secret"),
+                "--visible-ratio", str(float(getattr(cfg, "visible_ratio", 1) or 0)),
+            ]
+        else:
+            extra_argv += [
+                "--app-id", str(getattr(cfg, "app_id", "") or "mockfeishuappid"),
+            ]
+        if not bool(getattr(cfg, "edge_cases", True)):
+            extra_argv.append("--no-edge-cases")
     elif kind == "llm":
         extra_argv = [
             "--reasoning-mode", str(getattr(cfg, "reasoning_mode", "none") or "none"),
@@ -801,6 +869,13 @@ def stop_dingtalk(cfg) -> dict:
         return _stop_locked(cfg, "dingtalk")
 
 
+def stop_sync(cfg) -> dict:
+    """停止 Mock 企微/飞书同步 Server（kind=sync）。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _stop_locked(cfg, "sync")
+
+
 def _stop_locked(cfg, kind: str) -> dict:
     port = int(cfg.port)
     pid = _read_pidfile(cfg, kind)
@@ -817,17 +892,38 @@ def _stop_locked(cfg, kind: str) -> dict:
 
 # kind → 启动函数（新增 kind 时必须同步登记，否则 reconcile 会把该 kind 误分发给别的启动函数）
 _START_FN = {"llm": start_mock, "tools": start_tool, "files": start_file, "site": start_site,
-             "ldap": start_ldap, "dingtalk": start_dingtalk}
+             "ldap": start_ldap, "dingtalk": start_dingtalk, "sync": start_sync}
 
 # kind → 停止函数（与 _START_FN 对称；通用 CRUD 删除配置前要用它按 kind 停实例）
 _STOP_FN = {"llm": stop_mock, "tools": stop_tool, "files": stop_file, "site": stop_site,
-            "ldap": stop_ldap, "dingtalk": stop_dingtalk}
+            "ldap": stop_ldap, "dingtalk": stop_dingtalk, "sync": stop_sync}
 
 # kind → 实例独占数据目录的根（删配置时整棵清掉）。
 # 用表而不是在 teardown_kind 里写 `if kind == "files"` 这类判断：后者每加一个带数据目录的
 # kind 就要改一次那个 if，漏改的表现是"配置删了、目录永远留着"，而且没人会立刻发现。
 _DATA_DIRS = {"files": _FILES_DIR, "site": _SITES_DIR, "ldap": _LDAP_DIR,
-              "dingtalk": _DINGTALK_DIR}
+              "dingtalk": _DINGTALK_DIR, "sync": _SYNC_DIR}
+
+
+def _unlink_best_effort(path: Path, attempts: int = 20, delay: float = 0.1) -> None:
+    """删除实例日志；删不掉也不让删配置失败。
+
+    Windows 上「停止」只等到启动器进程退出：本机 venv 的 python.exe 是跳板
+    （trampoline），真实解释器是它的**子进程**，可能还要几百毫秒才释放 stdout
+    句柄，此时 unlink 报 WinError 32。日志是纯排障产物，重试约 2s 后放弃即可
+    （同 id 再启动会接着追加写）。
+    """
+    for i in range(attempts):
+        try:
+            path.unlink()
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:
+            if i == attempts - 1:
+                logger.warning(f"实例日志仍被占用，跳过删除: {path}")
+                return
+            time.sleep(delay)
 
 
 def teardown_kind(cfg, kind: str) -> dict:
@@ -841,11 +937,7 @@ def teardown_kind(cfg, kind: str) -> dict:
     _kind_info(kind)  # 未知 kind 直接报错，避免静默漏清理
     result = _STOP_FN[kind](cfg)
     _remove_pidfile(cfg, kind)
-    for path in (_logfile(cfg, kind),):
-        try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
+    _unlink_best_effort(_logfile(cfg, kind))
     root = _DATA_DIRS.get(kind)
     if root is not None:
         # 实例独占的数据目录 data/runtime/<...>/<id>，删除时一并清掉
@@ -855,7 +947,8 @@ def teardown_kind(cfg, kind: str) -> dict:
 
 def reconcile_mock_servers(db=None) -> dict:
     """启动时调用：对账 mock_models（llm）/ mock_tools（tools）/ mock_files（files）/
-    mock_sites（site）/ mock_ldaps（ldap）/ mock_dingtalks（dingtalk）与真实进程。
+    mock_sites（site）/ mock_ldaps（ldap）/ mock_dingtalks（dingtalk）/
+    mock_syncs（sync）与真实进程。
 
     - pidfile 指向的进程已死 → 清理 pidfile；
     - 端口上有本模块孤儿 → 补写 pidfile 收养；
@@ -881,6 +974,8 @@ def reconcile_mock_servers(db=None) -> dict:
         targets.append(("ldap", m.MockLdap))
     if hasattr(m, "MockDingtalk"):
         targets.append(("dingtalk", m.MockDingtalk))
+    if hasattr(m, "MockSync"):
+        targets.append(("sync", m.MockSync))
 
     summary = {"total": 0, "running": 0, "adopted": 0, "started": 0, "errors": []}
     try:

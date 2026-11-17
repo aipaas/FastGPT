@@ -353,6 +353,45 @@ class MockDingtalkResponse(MockDingtalkCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ---------- MockSync（企业微信 / 飞书 通讯录同步）----------
+class MockSyncCreate(BaseModel):
+    name: str = ""
+    provider: str = "wecom"          # wecom | feishu
+    host: str = "0.0.0.0"
+    port: int = 19006
+    description: str = ""
+    keep_running: bool = True
+    root_name: str = "Mock 科技有限公司"
+    user_count: int = 20
+    dept_count: int = 10
+    dept_depth: int = 3
+    multi_dept_ratio: float = 0.1
+    inactive_ratio: float = 0.05
+    seed: int = 20261010
+    edge_cases: bool = True
+    corp_id: str = "mockcorp"
+    agent_id: str = "1000002"
+    app_id: str = "mockfeishuappid"
+    app_secret: str = "mock-app-secret"
+    sync_secret: str = "mock-sync-secret"
+    require_token: bool = True
+    visible_ratio: float = 0.7
+    page_size: int = 20
+    max_page_size: int = 100
+    latency_ms: int = 0
+    error_rate: float = 0.0
+    # 一键对接 FastGPT：同步配置
+    sync_enabled: bool = False
+    sync_interval_minutes: int = 0
+    sync_env_id: int | None = None
+    creator: str = ""
+
+
+class MockSyncResponse(MockSyncCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ---------- i18n scan ----------
 class ScanConfigUpsert(BaseModel):
     """定时扫描配置写入体：不传=保持原值，所以界面只交自己改过的字段。"""

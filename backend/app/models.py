@@ -339,6 +339,67 @@ class MockDingtalk(Base):
     creator = Column(Text, default="")
 
 
+class MockSync(Base):
+    """Mock 企业微信 / 飞书「通讯录同步」Server 配置（provider 区分）
+
+    与 MockLdap / MockDingtalk 同属「SSO/组织同步」一族，扮演的是**厂商原生开放平台**
+    （sso-service 会直接调用它），因此字段按 provider 分成公共与专属两组：
+
+      · 公共：数据生成（root_name / user_count / dept_count / dept_depth /
+        multi_dept_ratio / inactive_ratio / seed / edge_cases）、分页与故障注入
+        （page_size / max_page_size / latency_ms / error_rate）、require_token。
+      · 企微（provider=wecom）：corp_id / agent_id / app_secret（应用凭证，换 token 拉
+        可见部门）/ sync_secret（通讯录同步凭证，换 token 拉成员）/ visible_ratio
+        （应用可见范围，隐藏整棵子树；只属于不可见部门的成员同步时被丢弃）。
+      · 飞书（provider=feishu）：app_id / app_secret（tenant_access_token）。
+
+    app_secret / sync_secret 与 mock_files.auth_token 同级别：只是给验证用的假凭证，
+    平台列表接口照原样回吐以便在表单里编辑，但**实例 /config 不回吐**。
+
+    注意：sso-service 的飞书通讯录接口地址是写死的（open.feishu.cn），本 Mock 的飞书
+    同步接口因此只用于 curl / 自建脚本对拍；一键对接对飞书只接管登录链路。
+    """
+    __tablename__ = "mock_syncs"
+    __table_args__ = (
+        UniqueConstraint("host", "port", name="uq_mock_syncs_host_port"),
+    )
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")                 # 配置名称（同时作为实例名透传）
+    provider = Column(Text, default="wecom")        # wecom | feishu
+    host = Column(Text, default="0.0.0.0")          # 绑定 IP
+    port = Column(Integer, default=19006)           # 端口（承接 19001~19005；两 provider 各起一行时改端口）
+    description = Column(Text, default="")          # 备注
+    keep_running = Column(Boolean, default=True)    # 崩溃自愈：=1 时由 reconcile 拉起（默认开启）
+    # ---- 数据生成（同 seed 同数据）----
+    root_name = Column(Text, default="Mock 科技有限公司")  # 根部门（企业）名称
+    user_count = Column(Integer, default=20)        # 人员数量
+    dept_count = Column(Integer, default=10)        # 部门数量（不含根部门）
+    dept_depth = Column(Integer, default=3)         # 部门树最大层数
+    multi_dept_ratio = Column(Float, default=0.1)   # 一人多部门比例 0~1
+    inactive_ratio = Column(Float, default=0.05)    # 离职/停用比例 0~1（不下发给同步）
+    seed = Column(Integer, default=20261010)        # 随机种子
+    edge_cases = Column(Boolean, default=True)      # 是否生成边界用例数据
+    # ---- 凭证 ----
+    corp_id = Column(Text, default="mockcorp")          # 企微 corpid
+    agent_id = Column(Text, default="1000002")          # 企微 agentid
+    app_id = Column(Text, default="mockfeishuappid")    # 飞书 app_id
+    app_secret = Column(Text, default="mock-app-secret")   # 应用 secret（企微/飞书共用）
+    sync_secret = Column(Text, default="mock-sync-secret")  # 企微通讯录同步 secret
+    require_token = Column(Boolean, default=True)   # =1 时业务接口校验 token（真厂商总是校验）
+    # ---- 企微可见范围 ----
+    visible_ratio = Column(Float, default=0.7)      # 应用可见部门比例 0~1（隐藏整棵子树）
+    # ---- 分页与故障注入 ----
+    page_size = Column(Integer, default=20)         # 未传 size 时的默认分页大小
+    max_page_size = Column(Integer, default=100)    # 单页条数上限
+    latency_ms = Column(Integer, default=0)         # 统一响应延迟
+    error_rate = Column(Float, default=0.0)         # 故障注入比例 0~1
+    # ---- 一键对接 FastGPT（同步配置）----
+    sync_enabled = Column(Boolean, default=False)          # 定时同步开关
+    sync_interval_minutes = Column(Integer, default=0)     # 同步频率（分钟；0=仅手动同步）
+    sync_env_id = Column(Integer, default=None)            # 对接的 FastGPT 环境
+    creator = Column(Text, default="")
+
+
 class KBRepoConfig(Base):
     """代码知识库（GitNexus 图谱索引）仓库配置。
 

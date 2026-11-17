@@ -119,13 +119,26 @@ TABLE_CONFIG = {
                    "sync_enabled", "sync_interval_minutes", "sync_env_id", "creator"],
         "owner_field": "creator",
     },
+    "mock_syncs": {
+        "model": m.MockSync,
+        "create_schema": s.MockSyncCreate,
+        "response_schema": s.MockSyncResponse,
+        "fields": ["name", "provider", "host", "port", "description", "keep_running",
+                   "root_name", "user_count", "dept_count", "dept_depth",
+                   "multi_dept_ratio", "inactive_ratio", "seed", "edge_cases",
+                   "corp_id", "agent_id", "app_id", "app_secret", "sync_secret",
+                   "require_token", "visible_ratio",
+                   "page_size", "max_page_size", "latency_ms", "error_rate",
+                   "sync_enabled", "sync_interval_minutes", "sync_env_id", "creator"],
+        "owner_field": "creator",
+    },
 }
 
 # 参与 (host, port) 唯一防重的 Mock 表（各 mock 分表各自唯一，不跨表）
 # 值是对应的 mock_manager kind：删除配置时要按它停掉托管的实例进程。
 _MOCK_HOSTPORT_TABLES = {
     "mock_models": "llm", "mock_tools": "tools", "mock_files": "files", "mock_sites": "site",
-    "mock_ldaps": "ldap", "mock_dingtalks": "dingtalk",
+    "mock_ldaps": "ldap", "mock_dingtalks": "dingtalk", "mock_syncs": "sync",
 }
 
 
@@ -237,6 +250,54 @@ def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
                                 detail="开启 access_token 校验时必须填写 app_key（否则被测程序换取不到 token）")
         if not (0 <= int(eff("latency_ms", 0) or 0) <= 60000):
             raise HTTPException(status_code=400, detail="latency_ms 需在 0~60000 之间")
+
+    if table_name == "mock_syncs":
+        provider = str(eff("provider", "wecom") or "wecom")
+        if provider not in ("wecom", "feishu"):
+            raise HTTPException(status_code=400, detail="provider 仅支持 wecom / feishu")
+        if not (0 <= int(eff("user_count", 0) or 0) <= 100000):
+            raise HTTPException(status_code=400, detail="user_count 需在 0~100000 之间")
+        if not (0 <= int(eff("dept_count", 0) or 0) <= 500):
+            raise HTTPException(status_code=400, detail="dept_count 需在 0~500 之间")
+        if not (1 <= int(eff("dept_depth", 3) or 3) <= 6):
+            raise HTTPException(status_code=400, detail="dept_depth 需在 1~6 之间")
+        for key, label in (("multi_dept_ratio", "一人多部门比例"),
+                           ("inactive_ratio", "离职比例"),
+                           ("error_rate", "故障注入比例"),
+                           ("visible_ratio", "应用可见部门比例")):
+            value = float(eff(key, 0) or 0)
+            if not (0.0 <= value <= 1.0):
+                raise HTTPException(status_code=400, detail=f"{label}需在 0~1 之间")
+        page_size = int(eff("page_size", 20) or 20)
+        max_page_size = int(eff("max_page_size", 100) or 100)
+        if not (1 <= page_size <= 200):
+            raise HTTPException(status_code=400, detail="page_size 需在 1~200 之间")
+        if not (1 <= max_page_size <= 1000):
+            raise HTTPException(status_code=400, detail="max_page_size 需在 1~1000 之间")
+        if page_size > max_page_size:
+            raise HTTPException(status_code=400,
+                                detail=f"page_size（{page_size}）不能大于 max_page_size（{max_page_size}）")
+        if not (0 <= int(eff("latency_ms", 0) or 0) <= 60000):
+            raise HTTPException(status_code=400, detail="latency_ms 需在 0~60000 之间")
+        # 凭证必须齐全：它们既要换 token（真实厂商总是校验），又要原样写进一键对接的
+        # values。缺任何一个的表现都是"实例起得来、对接也成功，但同步 0 人"。
+        missing = []
+        if not str(eff("app_secret", "") or "").strip():
+            missing.append("app_secret")
+        if provider == "wecom":
+            if not str(eff("corp_id", "") or "").strip():
+                missing.append("corp_id")
+            if not str(eff("agent_id", "") or "").strip():
+                missing.append("agent_id")
+            if not str(eff("sync_secret", "") or "").strip():
+                missing.append("sync_secret")
+        elif not str(eff("app_id", "") or "").strip():
+            missing.append("app_id")
+        if missing:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{'企业微信' if provider == 'wecom' else '飞书'}凭证不完整，缺少：{'、'.join(missing)}",
+            )
 
     # mock_sites 没有站点专属字段（页面清单由服务端 /config 回给平台），故无字段校验；
     # 上面的分支都不命中即直接返回。留这条注释是为了让"为什么这里没有它"有个明确答案，
@@ -437,7 +498,7 @@ def _make_update(table_name, config):
             if table_name == "fastgpt_auto_update_configs":
                 old_cron = (row.cron_hour, row.cron_minute, row.enabled)
             old_sync = None
-            if table_name in ("mock_ldaps", "mock_dingtalks"):
+            if table_name in ("mock_ldaps", "mock_dingtalks", "mock_syncs"):
                 old_sync = (bool(row.sync_enabled), int(row.sync_interval_minutes or 0),
                             row.sync_env_id, getattr(row, "sync_mode", None))
 
@@ -473,14 +534,16 @@ def _make_update(table_name, config):
             if table_name == "mock_models":
                 mm.apply_runtime_reasoning(row)
 
-            # LDAP/钉钉 定时同步配置变动时重调度
-            if table_name in ("mock_ldaps", "mock_dingtalks"):
+            # LDAP/钉钉/企微·飞书 定时同步配置变动时重调度
+            if table_name in ("mock_ldaps", "mock_dingtalks", "mock_syncs"):
                 new_sync = (bool(row.sync_enabled), int(row.sync_interval_minutes or 0),
                             row.sync_env_id, getattr(row, "sync_mode", None))
                 if old_sync != new_sync:
                     from .sync_apply import reschedule_sync
-                    reschedule_sync("ldap" if table_name == "mock_ldaps" else "dingtalk",
-                                    item_id, bool(row.sync_enabled), int(row.sync_interval_minutes or 0))
+                    reschedule_sync({"mock_ldaps": "ldap", "mock_dingtalks": "dingtalk",
+                                     "mock_syncs": "sync"}[table_name],
+                                    item_id, bool(row.sync_enabled),
+                                    int(row.sync_interval_minutes or 0))
             return row
         except HTTPException:
             raise

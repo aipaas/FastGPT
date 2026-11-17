@@ -2,7 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**0.3.4.0**（2026-10-29，代码 review 换脑：按仓建扫描任务，交给 Claude Code（headless）审本次合入内容）
+当前版本：**0.3.4.1**（2026-11-17，Mock 企微 / 飞书同步：SSO 测试工具新增两个 Tab，同一套代码按 `provider` 参数化）
 
 ## 功能特性
 
@@ -18,6 +18,7 @@ AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金�
 - **Mock 文件库管理**：一键启动/停止实现 FastGPT「API 知识库（自定义 API）」契约的本地 Mock 服务，供 FastGPT 脱离真实文件服务器验证目录拉取、内容获取与权限同步（`backend/tools/mock_file_server.py`，设计见 [Mock 文件库 Server 设计](changelogs/202609/20260910-Mock文件库Server设计.md)）
 - **Mock 站点管理**：一键启动/停止本地静态站点服务，供 FastGPT 通用知识库「**网页链接**」导入验证抓取、CSS 选择器、HTML→Markdown 保真度与字符编码（含 GBK 页）四条链路。内置 6 个确定性验证页，正文各嵌一个 `MOCK-WEB-MARKER` 标记可在分块结果里检索；界面直接给出**可复制给 FastGPT 的完整 URL**与建议选择器，并展示服务端**抓取留痕**（User-Agent 用于识别抓取端身份）。**只做契约级验证，真实导入结果需在 FastGPT 侧自行对拍**（`backend/tools/mock_site_server.py`，见 [Mock 站点 Server](changelogs/202609/20260920-Mock站点Server.md)，设计见 [设计文档](changelogs/202609/20260920-Mock站点Server设计.md)）
 - **Mock 钉钉管理**：一键启动/停止本地 Mock 钉钉服务，供钉钉**通讯录同步**验证。界面用按钮设定人员数量与部门数量，按 seed 随机生成组织（多层部门树、随机分配部门、一人多部门、离职人员，以及无部门用户/无手机号/超长名/Unicode 姓名/同名部门等边界用例）；兼容新版 v1.0 与旧版 topapi 两套接口，「数据」里可看本次 mock 的部门树与人员、可复制的 Base URL 与接入说明、以及调用留痕（打了哪些接口、翻了几页、返回几条）。**平台只生成可复制的文本，不连接或修改目标环境**（`backend/tools/mock_dingtalk_server.py`，见 [changelog](changelogs/202610/20261010-Mock钉钉Server.md)）
+- **Mock 企业微信 / 飞书同步管理**：SSO 测试工具下新增「mock 企业微信同步」「mock 飞书同步」两个 Tab。同一张 `mock_syncs` 表按 `provider` 区分，同一份服务端脚本与同一份前端组件按 `provider` 参数化（不为两家厂商各写一套）。按 seed 生成可控组织，支持**启用/停止、编辑、数据、一键对接、删除、新增、刷新**；「数据」里可看本次 mock 的部门树（不可见部门划线）、人员分页、**预期同步结果**（隐藏部门 / 会被丢弃的人员）、接入说明（域名替换、两类凭证各自的 curl、能力边界警告）与调用留痕。**企微**：同步与登录两条链路都能指向本实例（sso-service 的企微地址全部可由环境变量覆盖），且如实复刻「应用 secret 只能拉可见部门、通讯录同步 secret 才能拉全量成员」的双凭证作用域（对调得 40014 / 60011）。**飞书**：sso-service 的飞书通讯录地址写死在 `open.feishu.cn`，因此本实例只可接管**登录链路**、通讯录接口仅用于契约对拍——接入说明里明确警告，不做「能同步」的假保证（`backend/tools/mock_sync_server.py` + `backend/app/routers/mock_sync.py` + `frontend/src/components/MockSyncModal.vue`，见 [changelog](changelogs/202611/20261117-Mock企微飞书同步.md)）
 - **Mock LDAP 管理**：一键启动/停止本地 LDAP 服务，供 FastGPT SSO 的**成员/组织同步**验证。按 seed 生成可控目录数据（多层部门树、合成用户、`groupOfNames`/`posixGroup` 两套成员表示法，以及无部门用户/同名部门/空组/含逗号或 Unicode 的显示名等边界用例）；同一个实例可切成 sso-service 的**四种成员关系模式**（`user_attribute` / `group_member_dn` / `user_member_of` / `posix_member_uid`）验证，界面一次给出该模式的全部 `LDAP_*` 参数、SSO values YAML 与 7 步人工执行清单（含验证与回滚）。**平台只生成可复制的文本，不 SSH / 不 kubectl / 不 helm**——这一步改的是目标环境的认证入口，顺序与回滚由人掌握。实例把 LDAP 与 HTTP 控制面放在**同一端口**（按首字节分派），因此「端口通」即「能连 LDAP 且能探活」，连通性验证用 curl 就能做；协议留痕（`bind` 的 DN、`search` 的 base/scope/filter/分页与命中数）是排查「导入为空」的唯一观测面（`backend/tools/mock_ldap_server.py`，见 [Mock LDAP Server](changelogs/202609/20260930-MockLDAPServer.md)，设计见 [设计文档](changelogs/202609/20260930-MockLDAPServer设计.md)）
 - **缺陷单 MCP 托管**：平台拉起并收养一个全局单实例的 create-td MCP（固定端口 4920），接入页把 `create-td` 与勾选的平台代码索引合并成一份 `mcpServers` 下发；服务级令牌只拦「谁能连这个端口」，建单身份由调用方自带的 IPD token 决定，**平台不代持任何人的凭据**（`backend/app/defect_mcp_manager.py` + `mcp/create-td/`，见 [changelog](changelogs/202610/20261026-缺陷单MCP平台托管与代码定位闸门.md)）
 - **代码图谱 MCP 服务快照**：analyze 只写构建槽 `data/kb/checkouts/<name>`，网关只读发布出的服务快照 `data/kb/serve/<name>`（staging + 目录改名原子换，`repoPath` 与嵌套 gitlink 改写到快照槽，解析缓存与写侧 WAL/shadow 一律不带）——于是**重建索引期间 MCP 查询不再被中断**，也不再出现「索引失败 → 网关永久下线」；快照发布失败只记 WARN、网关继续服务上一版（`backend/app/kb_serve.py`，见 [changelog](changelogs/202610/20261027-代码图谱MCP服务快照读写分离.md)）。尚无快照时仍沿用「analyze 前暂停网关」的老保护，界面明示两种语义的差异
@@ -274,12 +275,13 @@ cwd 在 `data/kb/serve/<name>`），因此有快照时手工 analyze **不需要
 | 工具 | `GET /api/ping/<ip>` | IP 探活检测 |
 | 工具 | `GET /api/models/options` | 模型列表（按类型分组） |
 
-| Mock 服务 | `POST /api/mock-{llm,tools,files,sites,ldaps,dingtalks}/{id}/start\|stop` | 启停托管实例（就绪门为 `/health`，配置 CRUD 走 `/api/mock_<表名>`） |
-| Mock 服务 | `GET /api/mock-{llm,tools,files,sites,ldaps,dingtalks}/status/all` | 全部实例的真实运行状态 |
+| Mock 服务 | `POST /api/mock-{llm,tools,files,sites,ldaps,dingtalks,syncs}/{id}/start\|stop` | 启停托管实例（就绪门为 `/health`，配置 CRUD 走 `/api/mock_<表名>`） |
+| Mock 服务 | `GET /api/mock-{llm,tools,files,sites,ldaps,dingtalks,syncs}/status/all` | 全部实例的真实运行状态 |
 | Mock LDAP | `GET /api/mock-ldaps/{id}/{log,data,checklist}` | 协议留痕 / 目录快照 / 人工接入清单（`mode`、`env_id`、`sso_image` 为查询参数） |
 | Mock 钉钉 | `GET /api/mock-dingtalks/{id}/{data,users,log,guide}` | 本次 mock 数据 / 人员分页 / 调用留痕 / 接入说明（Base URL、域名替换、curl） |
+| Mock 企微 / 飞书 | `GET /api/mock-syncs/{id}/{data,users,log,guide}` | 本次 mock 数据（含 `expected` 预期同步结果）/ 人员分页 / 调用留痕 / 接入说明（按 `provider` 区分接口清单与能力边界） |
 
-数据表：`bare_metals` / `models` / `hci` / `fastgpt_envs` / `databases` / `mock_models` / `mock_tools` / `mock_files` / `mock_sites` / `mock_ldaps` / `mock_dingtalks` / `users` / `fastgpt_auto_update_configs`
+数据表：`bare_metals` / `models` / `hci` / `fastgpt_envs` / `databases` / `mock_models` / `mock_tools` / `mock_files` / `mock_sites` / `mock_ldaps` / `mock_dingtalks` / `mock_syncs` / `users` / `fastgpt_auto_update_configs`
 
 ## 权限说明
 
@@ -296,6 +298,7 @@ cwd 在 `data/kb/serve/<name>`），因此有快照时手工 analyze **不需要
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| [0.3.4.1](changelogs/202611/20261117-Mock企微飞书同步.md) | 2026-11-17 | SSO 测试工具新增 **mock 企业微信同步** / **mock 飞书同步** 两个 Tab（第 7、8 类 Mock 服务），支撑启停 / 编辑 / 数据 / 一键对接 / 删除 / 新增 / 刷新。**一套代码两家厂商**：单表 `mock_syncs` 按 `provider` 区分、单脚本 `mock_sync_server.py --provider`、单组件 `MockSyncModal.vue` 按 `provider` 参数化、调度与留痕共用 kind `sync`。企微复刻双凭证作用域（应用 secret → 仅可见部门 / 同步 secret → 全量成员，对调报 40014 / 60011）与 8 个原生接口（含登录 code→userid→ticket→详情/姓名、两个授权页）；飞书实现 6 个原生接口，因 sso-service 的通讯录地址**写死在 `open.feishu.cn`**，接入说明只承诺接管登录链路、通讯录仅作契约对拍。`/data` 额外给出 `expected`（隐藏部门 / 会被丢弃的人员），「数据」页把不可见部门划掉，避免「mock 上同步成功、真环境少人」无从对照。修 `get_host_ip` 对 `127.x` 误给内网 IP 导致 advertise 地址连不上（`_public_ip`），并用于一键对接生成的 steps；顺带修「停止后立刻删配置」的 `WinError 32`（venv 跳板进程的子进程还短暂持有日志句柄，改为重试后放弃，所有 mock 族共用） |
 | [0.3.4.0](changelogs/202610/20261029-代码Review任务化与Agent检视.md) | 2026-10-29 | 代码 review 执行引擎**换脑**：删掉两条硬编码机械判据，改为以图谱快照为 cwd 拉起 `claude -p`（headless）审阅本次合入内容，findings 落同一张问题表（报告取 agent 写出的**文件**而非 stdout；模型名同时注入 5 个路由变量）。任务模型对齐代码图谱：`scan_configs` 由单行变**多行 = 多任务（一任务一仓）**，单例端点换成与 `/kb/*` 同构的 19 个任务族端点（批量建 / 按仓选图 / agent 鉴权配置与登录态预检 / JSONL 日志增量读）；并发上限 2 + 按仓互斥；未配置鉴权时任务**以明确原因失败**（错误原文透传到界面与日志，不交空报告）；`CodeReviewModal.vue` 按 `KnowledgeBaseModal.vue` 范式重写 |
 | [0.3.3.2](changelogs/202610/20261030-部署全编辑关机态化与初始化假成功修复.md) | 2026-10-30 | FastGPT 部署三项修复：① **初始化假成功**——就绪判据从「k8s Ready」改为「init 脚本退出 + `deploy_charts.result=success` + k8s Ready」（155 部署 10.109.96.123 实测 init `exit 1` 却报成功，判据太弱且失败重试分支被堵死），失败自动重试一次后仍失败则如实上报；② **不热编辑**——全部 `/edit` 关机态一次完成（NIC 带 `connect=on`，省掉开机后补发），IP 下发移到开机前（实测关机态配置开机即生效），开机后零写操作；③ `wait_task` 对字符串 `process:"-"1"` 误判导致失败任务空转到超时，改为 int 归一化。另删 MongoDB 预拉步骤（流程 8 步）；附 cert-manager `startupapicheck` 钩子竞态分析（chart 侧偶现，供打包侧根治） |
 | [0.3.3.1](changelogs/202610/20261030-FastGPT部署移入用户分组次次失败.md) | 2026-10-30 | 修 FastGPT 部署虚拟机**次次移不进用户分组**：HCI 的 `/edit`（编辑虚拟机）是整配置替换、载荷缺 `dir` 即清空分组，而移入分组之后还有加盘 / `set_vm_ip` 两发 `/edit`，每发都把分组抹掉（移入动作本身一直是成功的）。修复分两层：`_apply_preserved_fields` 让全部 5 处 `/edit` 携带 `dir`；部署步骤 5/6 合并为一发 `/edit`（配置+加盘+移组一次提交，`/edit` 改 dir 即完成移组，不再走异步移动任务）。HCI 实测证据与端到端验证见 changelog |

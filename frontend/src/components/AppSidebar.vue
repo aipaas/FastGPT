@@ -11,11 +11,11 @@ const MOCK_GROUP_KEY = 'tool:mock'
 const MOCK_ICON =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"/></svg>'
 
-/** SSO 测试工具分组：mock LDAP 与钉钉同步 */
+/** SSO 测试工具分组：mock LDAP、钉钉同步、企业微信同步、飞书同步 */
 const SSO_GROUP_KEY = 'tool:sso'
 const SSO_ICON =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
-const SSO_TOOL_KEYS = ['mock-ldap', 'mock-dingtalk']
+const SSO_TOOL_KEYS = ['mock-ldap', 'mock-dingtalk', 'mock-wecom-sync', 'mock-feishu-sync']
 
 interface NavOption {
   key: string

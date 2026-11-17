@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Mock LDAP / Mock 钉钉 一键对接 FastGPT + 定时同步。
+"""Mock LDAP / Mock 钉钉 / Mock 企微·飞书 一键对接 FastGPT + 定时同步。
 
 与 ldap_apply.py（同步式、一次性返回）的关系：
 - 那边是 LDAP 已有的"对接一次就完"的通道；本模块把同一套动作改造成**分步生成器**，
   每一步 yield 一条日志，对接在后台线程执行，前端通过 /sync-log 轮询近实时看到进度。
 - 钉钉侧复用同样的步骤骨架：写 values → helm upgrade sso → rollout（钉钉无 pro 侧 env）。
+- 企微/飞书（kind=sync）同样复用该骨架；values 内容按配置行的 provider 生成。
 
 日志契约：entries 内每条 {ts, level, message}；保留最近 MAX_LOG 条环形缓冲，
 "实时"由前端 1 秒轮询实现（比 SSE 少一条长连接管理，行为上等价）。
 
 定时同步：sync_enabled=1 且 sync_interval_minutes>0 的配置，用独立的
 AsyncIOScheduler interval job 周期执行同一份 run_apply_sync，日志留痕可回看。
+
+**飞书的硬限制**：sso-service 的飞书通讯录接口地址写死在 open.feishu.cn（见
+feishu.ts），只有登录侧 SSO_TARGET_URL / FEISHU_TOKEN_URL / FEISHU_GET_USER_INFO_URL
+可配。故飞书一键对接只接管登录链路，并在日志里明确写出"目录同步仍走真实飞书"。
 """
 import logging
 import threading
@@ -29,8 +34,13 @@ from ..auth import get_current_user
 from ..database import SessionLocal
 from .mock_ldap import _instance_facts, _fetch, _build_preview
 from .mock_dingtalk import _fetch as fetch_dingtalk
+from .mock_dingtalk import _fetch as fetch_mock   # 回环 GET，与企业微信/飞书实例同构
 from .mock_tools import get_host_ip
+from .mock_sync import _public_ip  # 绑 127.x 时如实给 127.x，与「数据」页展示的地址一致
 from tools.fastgpt_deploy import ssh_connect, run_ssh_command
+# 接口路径以服务端常量为准：values 里少一个斜杠就会表现成"连得上但同步为空"，
+# 复制字符串是这类问题最常见的来源。
+from tools.mock_sync_server import FEISHU_PATHS, WECOM_PATHS
 
 # 整表要登录：apply-fastgpt-async 会真改目标 FastGPT 环境（下 SSH 写配置），
 # sync-log 不外露凭证但会泄环境拓扑；四个端点都是界面触发，无匿名调用方。
@@ -319,9 +329,140 @@ def _dingtalk_steps(db: Session, cfg, env, body: dict) -> dict:
             pass
 
 
+def _yaml_quote(v) -> str:
+    v = str(v).replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{v}"'
+
+
+def _sync_values_yaml(cfg, base_url: str, env) -> str:
+    """企业微信 / 飞书侧 values（provider 取自配置行）。
+
+    与钉钉同构：SSO_PROVIDER 必须进 provideConfig 块（渲染进 Secret 才能被 sso 进程
+    读到，缺失时调用即抛 provider is required）。企微的接口地址全部可由环境变量覆盖，
+    所以同步与登录两条链路都能指向 Mock；飞书只有登录侧三个地址可覆盖，通讯录地址
+    写死在 open.feishu.cn——日志里会明确指出这一点，不制造"飞书同步也走 Mock"的错觉。
+    """
+    provider = str(cfg.provider or "wecom")
+    if provider == "wecom":
+        items = [
+            ("SSO_PROVIDER", "wecom"),
+            ("AUTH_TOKEN", "fastgpt-sso"),
+            # 同步链路（sso-service wecom.ts 逐项可从环境变量覆盖）
+            ("WECOM_TOKEN_URL", base_url + WECOM_PATHS["token"]),
+            ("WECOM_GET_DEPARTMENT_LIST_URL", base_url + WECOM_PATHS["department_list"]),
+            ("WECOM_GET_USER_LIST_URL", base_url + WECOM_PATHS["user_list"]),
+            # 登录链路：code 换 userid → user_ticket 换敏感信息 → 取姓名
+            ("WECOM_GET_USER_ID_URL", base_url + WECOM_PATHS["user_id"]),
+            ("WECOM_GET_USER_INFO_URL", base_url + WECOM_PATHS["user_detail"]),
+            ("WECOM_GET_USER_NAME_URL", base_url + WECOM_PATHS["user_get"]),
+            ("WECOM_TARGET_URL_OAUTH", base_url + WECOM_PATHS["authorize_oauth"]),
+            ("WECOM_TARGET_URL_SSO", base_url + WECOM_PATHS["authorize_sso"]),
+            # 凭证：app_secret 换的 token 只能拉可见部门，sync_secret 换的才是全量成员
+            ("WECOM_CORPID", cfg.corp_id or ""),
+            ("WECOM_AGENTID", cfg.agent_id or ""),
+            ("WECOM_APP_SECRET", cfg.app_secret or ""),
+            ("WECOM_SYNC_SECRET", cfg.sync_secret or ""),
+        ]
+        file_name = "values-wecomsync.yaml"
+        header = f"# FastGPT SSO（provider: wecom）Helm values —— 由 AI_Builder_ENV 的 Mock 企业微信一键对接生成"
+    else:
+        # 飞书 token 接口要求 redirect_uri 与发起授权时**完全一致**；Mock 不校验，
+        # 真实飞书会校验。默认按 FastGPT 对外地址推导，可在对接请求里覆盖。
+        redirect_uri = f"http://{env.env_ip or ''}/api/proApi/sso/callback"
+        items = [
+            ("SSO_PROVIDER", "feishu"),
+            ("AUTH_TOKEN", "fastgpt-sso"),
+            ("SSO_TARGET_URL", base_url + FEISHU_PATHS["authorize"]),
+            ("FEISHU_TOKEN_URL", base_url + FEISHU_PATHS["oauth_token"]),
+            ("FEISHU_GET_USER_INFO_URL", base_url + FEISHU_PATHS["user_info"]),
+            ("FEISHU_APP_ID", cfg.app_id or ""),
+            ("FEISHU_APP_SECRET", cfg.app_secret or ""),
+            ("FEISHU_REDIRECT_URI", redirect_uri),
+        ]
+        file_name = "values-feishusync.yaml"
+        header = ("# FastGPT SSO（provider: feishu）Helm values —— 由 AI_Builder_ENV 的 Mock 飞书一键对接生成\n"
+                  "# 注意：飞书**通讯录接口地址写死在 sso-service 里**（open.feishu.cn），"
+                  "本文件只把登录链路指向 Mock；目录同步仍访问真实飞书。")
+    lines = [
+        header,
+        f"# 用法：helm upgrade <release> <fastgpt-sso-*.tgz> -n default -f {file_name}",
+        "containerName: fastgpt-sso",
+        "isDeploy: true",
+        f"provider: {provider}",
+        "deployment:",
+        "  replicaCount: 1",
+        "  restartPolicy: Always",
+        "service:",
+        "  port: 3000",
+        "  targetPort: 3000",
+        "provideConfig:",
+        f"  {provider}:",
+    ]
+    for k, v in items:
+        lines.append(f"    {k}: {_yaml_quote(v)}")
+    return file_name, "\n".join(lines) + "\n"
+
+
+def _sync_steps(db: Session, cfg, env, body: dict) -> dict:
+    """企微/飞书 一键对接分步执行（与钉钉同骨架，无 pro 侧 env）。"""
+    provider = str(cfg.provider or "wecom")
+    label = "企业微信" if provider == "wecom" else "飞书"
+    if provider not in ("wecom", "feishu"):
+        raise HTTPException(status_code=400, detail=f"未知 provider：{provider}")
+
+    st = mm.status_sync(cfg)
+    if not st.get("running"):
+        raise HTTPException(status_code=400, detail=f"{label}实例未运行，请先启动实例再一键对接")
+    platform_ip = _public_ip(cfg)
+    base_url = f"http://{platform_ip}:{int(cfg.port)}"
+    logger.info(f"Mock {label} Base URL: {base_url}")
+
+    try:
+        facts = fetch_mock(cfg, "/config", timeout=3.0)
+        cfg_facts = facts.get("config") or {}
+        logger.info(f"实例规模确认：{cfg_facts.get('user_count', '?')} 人 / "
+                    f"{cfg_facts.get('dept_count', '?')} 部门 / "
+                    f"可见比例 {cfg_facts.get('visible_ratio', 1):.0%}")
+    except Exception:
+        logger.warning("读取实例 /config 失败，跳过规模确认（不影响对接）")
+
+    if provider == "feishu":
+        logger.warning("飞书通讯录接口地址写死在 sso-service（open.feishu.cn），"
+                       "本次只接管登录链路；目录同步仍会访问真实飞书。")
+    else:
+        logger.info("企微同步与登录接口全部改指 Mock（token/部门/成员/授权/取用户信息）")
+
+    file_name, values_yaml = _sync_values_yaml(cfg, base_url, env)
+
+    client = _ssh_open(env, None)
+    try:
+        _precheck_artifacts(client)
+        sso_release = _pick_sso_release(client)
+        _write_values(client, file_name, values_yaml)
+        helm_out = _helm_upgrade(client, sso_release, file_name)
+        rollout = _rollout_status(client)
+        logger.info(f"{label}一键对接完成")
+        return {"release": sso_release, "helm_output": helm_out[:2000],
+                "rollout": rollout[:800], "base_url": base_url, "provider": provider}
+    finally:
+        try:
+            client.close()
+        except Exception:
+            pass
+
+
 def run_apply_sync(kind: str, config_id: int, body: dict | None, db: Session) -> dict:
-    """执行一次对接（后台线程由调用方决定）；捕获全部日志到环形缓冲。"""
-    cfg_model = m.MockLdap if kind == "ldap" else m.MockDingtalk
+    """执行一次对接（后台线程由调用方决定）；捕获全部日志到环形缓冲。
+
+    kind：ldap / dingtalk / sync（sync 的 provider 由配置行决定，企微与飞书共用一套
+    调度与日志缓冲，配置行 id 在同一张 mock_syncs 表内唯一）。
+    """
+    if kind == "ldap":
+        cfg_model = m.MockLdap
+    elif kind == "dingtalk":
+        cfg_model = m.MockDingtalk
+    else:
+        cfg_model = m.MockSync
     cfg = db.query(cfg_model).get(config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="配置不存在")
@@ -342,8 +483,12 @@ def run_apply_sync(kind: str, config_id: int, body: dict | None, db: Session) ->
         buf["last"] = None
     started = time.time()
     try:
-        summary = (_ldap_steps(db, cfg, env, body or {}) if kind == "ldap"
-                   else _dingtalk_steps(db, cfg, env, body or {}))
+        if kind == "ldap":
+            summary = _ldap_steps(db, cfg, env, body or {})
+        elif kind == "dingtalk":
+            summary = _dingtalk_steps(db, cfg, env, body or {})
+        else:
+            summary = _sync_steps(db, cfg, env, body or {})
         logger.info(f"总耗时 {time.time() - started:.1f}s")
         with _lock:
             buf["last"] = {"success": True, "at": datetime.now().isoformat(timespec="seconds"), **(summary or {})}
@@ -389,7 +534,8 @@ def init_sync_scheduler(db: Session) -> None:
     if _sync_scheduler is None:
         _sync_scheduler = AsyncIOScheduler()
         _sync_scheduler.start()
-    for kind, model in (("ldap", m.MockLdap), ("dingtalk", m.MockDingtalk)):
+    for kind, model in (("ldap", m.MockLdap), ("dingtalk", m.MockDingtalk),
+                        ("sync", m.MockSync)):
         rows = db.query(model).filter(model.sync_enabled == True).all()  # noqa: E712
         for cfg in rows:
             minutes = int(cfg.sync_interval_minutes or 0)
@@ -453,6 +599,13 @@ def dingtalk_apply_async(config_id: int, body: dict | None = None):
     return {"ok": True, "message": "对接任务已启动，请通过 /sync-log 查看实时进度"}
 
 
+@router.post("/mock-syncs/{config_id}/apply-fastgpt-async")
+def sync_apply_async(config_id: int, body: dict | None = None):
+    """企微 / 飞书共用：实例 kind=sync，provider 由配置行决定。"""
+    _start_apply_thread("sync", config_id, body or {})
+    return {"ok": True, "message": "对接任务已启动，请通过 /sync-log 查看实时进度"}
+
+
 @router.get("/mock-ldaps/{config_id}/sync-log")
 def ldap_sync_log(config_id: int):
     return get_sync_log("ldap", config_id)
@@ -461,3 +614,8 @@ def ldap_sync_log(config_id: int):
 @router.get("/mock-dingtalks/{config_id}/sync-log")
 def dingtalk_sync_log(config_id: int):
     return get_sync_log("dingtalk", config_id)
+
+
+@router.get("/mock-syncs/{config_id}/sync-log")
+def sync_sync_log(config_id: int):
+    return get_sync_log("sync", config_id)

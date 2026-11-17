@@ -383,6 +383,47 @@ def init_db():
         logger.exception("Failed to migrate mock_dingtalks")
         raise
 
+    # 迁移 mock_syncs（企业微信 / 飞书 通讯录同步）：(host, port) 唯一 + 旧表补列兜底
+    try:
+        ms_cols = [c["name"] for c in insp.get_columns("mock_syncs")]
+        with engine.connect() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_mock_syncs_host_port "
+                "ON mock_syncs(host, port)"
+            ))
+            for col, ddl in (
+                ("provider", "TEXT DEFAULT 'wecom'"),
+                ("root_name", "TEXT DEFAULT 'Mock 科技有限公司'"),
+                ("user_count", "INTEGER DEFAULT 20"),
+                ("dept_count", "INTEGER DEFAULT 10"),
+                ("dept_depth", "INTEGER DEFAULT 3"),
+                ("multi_dept_ratio", "FLOAT DEFAULT 0.1"),
+                ("inactive_ratio", "FLOAT DEFAULT 0.05"),
+                ("seed", "INTEGER DEFAULT 20261010"),
+                ("edge_cases", "BOOLEAN DEFAULT 1"),
+                ("corp_id", "TEXT DEFAULT 'mockcorp'"),
+                ("agent_id", "TEXT DEFAULT '1000002'"),
+                ("app_id", "TEXT DEFAULT 'mockfeishuappid'"),
+                ("app_secret", "TEXT DEFAULT 'mock-app-secret'"),
+                ("sync_secret", "TEXT DEFAULT 'mock-sync-secret'"),
+                ("require_token", "BOOLEAN DEFAULT 1"),
+                ("visible_ratio", "FLOAT DEFAULT 0.7"),
+                ("page_size", "INTEGER DEFAULT 20"),
+                ("max_page_size", "INTEGER DEFAULT 100"),
+                ("latency_ms", "INTEGER DEFAULT 0"),
+                ("error_rate", "FLOAT DEFAULT 0"),
+                ("keep_running", "BOOLEAN DEFAULT 1"),
+                ("sync_enabled", "BOOLEAN DEFAULT 0"),
+                ("sync_interval_minutes", "INTEGER DEFAULT 0"),
+                ("sync_env_id", "INTEGER"),
+            ):
+                if col not in ms_cols:
+                    conn.execute(text(f"ALTER TABLE mock_syncs ADD COLUMN {col} {ddl}"))
+            conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate mock_syncs")
+        raise
+
     # 迁移 databases 探测字段（2026-10 新增）
     try:
         db_cols = [c["name"] for c in insp.get_columns("databases")]

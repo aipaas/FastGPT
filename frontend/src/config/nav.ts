@@ -107,6 +107,18 @@ export const toolItems: NavItem[] = [
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 2.5-7 5.5 0 1.6.8 3.3 2.2 4.6L6 17.5l5-2.2c.7.1 1.4.2 2 .2 1 0 2-.2 2.9-.6l3.6 1.6-1-3.4c1.1-1.2 1.8-2.7 1.8-4.3C20.3 5.5 17.4 3 13.3 3z"/><path d="M9.5 9.2h.01M13.5 9.2h.01M9.5 12.3c1 .8 2.2.8 3.2 0"/></svg>',
   },
   {
+    key: 'mock-wecom-sync',
+    label: 'mock 企业微信同步',
+    desc: '企业微信通讯录 / 登录验证',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4h-3l-4 3v-3H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg>',
+  },
+  {
+    key: 'mock-feishu-sync',
+    label: 'mock 飞书同步',
+    desc: '飞书通讯录 / 登录验证',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 3 10.5l6 2.5 2.5 6L21 3z"/><path d="M9 13 21 3"/></svg>',
+  },
+  {
     key: 'monitor-deploy',
     label: 'FastGPT 配置监控',
     desc: '为目标环境注入监控组件',
