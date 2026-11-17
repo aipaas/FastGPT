@@ -2,7 +2,7 @@
 
 AI 构建环境管理平台，用于统一管理 FastGPT 部署所需的裸金属、模型、HCI、数据库等环境资源，支持一键部署和实时日志。
 
-当前版本：**0.3.4.1**（2026-11-17，Mock 企微 / 飞书同步：SSO 测试工具新增两个 Tab，同一套代码按 `provider` 参数化）
+当前版本：**0.3.5.0**（2026-11-17，Mock 企微 / 飞书同步：SSO 测试工具新增两个 Tab，同一套代码按 `provider` 参数化）
 
 ## 功能特性
 
@@ -298,7 +298,8 @@ cwd 在 `data/kb/serve/<name>`），因此有快照时手工 analyze **不需要
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
-| [0.3.4.1](changelogs/202611/20261117-Mock企微飞书同步.md) | 2026-11-17 | SSO 测试工具新增 **mock 企业微信同步** / **mock 飞书同步** 两个 Tab（第 7、8 类 Mock 服务），支撑启停 / 编辑 / 数据 / 一键对接 / 删除 / 新增 / 刷新。**一套代码两家厂商**：单表 `mock_syncs` 按 `provider` 区分、单脚本 `mock_sync_server.py --provider`、单组件 `MockSyncModal.vue` 按 `provider` 参数化、调度与留痕共用 kind `sync`。企微复刻双凭证作用域（应用 secret → 仅可见部门 / 同步 secret → 全量成员，对调报 40014 / 60011）与 8 个原生接口（含登录 code→userid→ticket→详情/姓名、两个授权页）；飞书实现 6 个原生接口，因 sso-service 的通讯录地址**写死在 `open.feishu.cn`**，接入说明只承诺接管登录链路、通讯录仅作契约对拍。`/data` 额外给出 `expected`（隐藏部门 / 会被丢弃的人员），「数据」页把不可见部门划掉，避免「mock 上同步成功、真环境少人」无从对照。修 `get_host_ip` 对 `127.x` 误给内网 IP 导致 advertise 地址连不上（`_public_ip`），并用于一键对接生成的 steps；顺带修「停止后立刻删配置」的 `WinError 32`（venv 跳板进程的子进程还短暂持有日志句柄，改为重试后放弃，所有 mock 族共用） |
+| [0.3.5.0](changelogs/202611/20261117-Mock企微飞书同步.md) | 2026-11-17 | SSO 测试工具新增 **mock 企业微信同步** / **mock 飞书同步** 两个 Tab（第 7、8 类 Mock 服务），支撑启停 / 编辑 / 数据 / 一键对接 / 删除 / 新增 / 刷新。**一套代码两家厂商**：单表 `mock_syncs` 按 `provider` 区分、单脚本 `mock_sync_server.py --provider`、单组件 `MockSyncModal.vue` 按 `provider` 参数化、调度与留痕共用 kind `sync`。企微复刻双凭证作用域（应用 secret → 仅可见部门 / 同步 secret → 全量成员，对调报 40014 / 60011）与 8 个原生接口（含登录 code→userid→ticket→详情/姓名、两个授权页）；飞书实现 6 个原生接口，因 sso-service 的通讯录地址**写死在 `open.feishu.cn`**，接入说明只承诺接管登录链路、通讯录仅作契约对拍。`/data` 额外给出 `expected`（隐藏部门 / 会被丢弃的人员），「数据」页把不可见部门划掉，避免「mock 上同步成功、真环境少人」无从对照。修 `get_host_ip` 对 `127.x` 误给内网 IP 导致 advertise 地址连不上（`_public_ip`），并用于一键对接生成的 steps；顺带修「停止后立刻删配置」的 `WinError 32`（venv 跳板进程的子进程还短暂持有日志句柄，改为重试后放弃，所有 mock 族共用） |
+| [0.3.4.1](changelogs/202611/20261111-部署初始化成功判定改为日志标志.md) | 2026-11-11 | FastGPT 部署**初始化成功判定**重做：定位到 0.3.3.2 的假成功真正根因——`_init_script_running()` 因 POSIX 左结合输出 `"1\n1"` 且 pgrep 匹配到执行命令的 shell 自身，**恒返回「已退出」**，轮询 40 秒后即进入成功分支；且错误日志查的 `init_k8s_cluster.sh.log` 在实机不存在。改为只认 `init_k8s_cluster_nohup.log` 里的 `disable ssh success`（实机日志末尾实测），`deploy_charts.result` 与 k8s Ready 不再参与判定；运行判定改 `[.]` 转义 + `if/else` 单行输出；进度改为展示日志末行；失败宽限 60s 后重试一次 |
 | [0.3.4.0](changelogs/202610/20261029-代码Review任务化与Agent检视.md) | 2026-10-29 | 代码 review 执行引擎**换脑**：删掉两条硬编码机械判据，改为以图谱快照为 cwd 拉起 `claude -p`（headless）审阅本次合入内容，findings 落同一张问题表（报告取 agent 写出的**文件**而非 stdout；模型名同时注入 5 个路由变量）。任务模型对齐代码图谱：`scan_configs` 由单行变**多行 = 多任务（一任务一仓）**，单例端点换成与 `/kb/*` 同构的 19 个任务族端点（批量建 / 按仓选图 / agent 鉴权配置与登录态预检 / JSONL 日志增量读）；并发上限 2 + 按仓互斥；未配置鉴权时任务**以明确原因失败**（错误原文透传到界面与日志，不交空报告）；`CodeReviewModal.vue` 按 `KnowledgeBaseModal.vue` 范式重写 |
 | [0.3.3.2](changelogs/202610/20261030-部署全编辑关机态化与初始化假成功修复.md) | 2026-10-30 | FastGPT 部署三项修复：① **初始化假成功**——就绪判据从「k8s Ready」改为「init 脚本退出 + `deploy_charts.result=success` + k8s Ready」（155 部署 10.109.96.123 实测 init `exit 1` 却报成功，判据太弱且失败重试分支被堵死），失败自动重试一次后仍失败则如实上报；② **不热编辑**——全部 `/edit` 关机态一次完成（NIC 带 `connect=on`，省掉开机后补发），IP 下发移到开机前（实测关机态配置开机即生效），开机后零写操作；③ `wait_task` 对字符串 `process:"-"1"` 误判导致失败任务空转到超时，改为 int 归一化。另删 MongoDB 预拉步骤（流程 8 步）；附 cert-manager `startupapicheck` 钩子竞态分析（chart 侧偶现，供打包侧根治） |
 | [0.3.3.1](changelogs/202610/20261030-FastGPT部署移入用户分组次次失败.md) | 2026-10-30 | 修 FastGPT 部署虚拟机**次次移不进用户分组**：HCI 的 `/edit`（编辑虚拟机）是整配置替换、载荷缺 `dir` 即清空分组，而移入分组之后还有加盘 / `set_vm_ip` 两发 `/edit`，每发都把分组抹掉（移入动作本身一直是成功的）。修复分两层：`_apply_preserved_fields` 让全部 5 处 `/edit` 携带 `dir`；部署步骤 5/6 合并为一发 `/edit`（配置+加盘+移组一次提交，`/edit` 改 dir 即完成移组，不再走异步移动任务）。HCI 实测证据与端到端验证见 changelog |

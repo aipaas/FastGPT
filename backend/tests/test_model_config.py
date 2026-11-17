@@ -6,7 +6,9 @@ from tests.conftest import make_model, make_fastgpt_env
 
 from app.models import Model
 from app.routers.model_config import (
+    _build_channel_data,
     _build_model_data,
+    _channel_name,
     _merge_p2t_config,
     _FASTGPT_TYPE_MAP,
 )
@@ -62,10 +64,12 @@ class TestProbeModel:
 
 class TestBuildModelData:
     def test_llm_payload(self):
+        """模型文档只声明模型本身:上游由渠道承载,不写 requestUrl/requestAuth 直连。"""
         m = Model(model_type="LLM", model_name="qwen3", api="http://a:30000/v1/", key="sk-1")
         d = _build_model_data(m, "llm")
-        assert d["requestUrl"] == "http://a:30000/v1/chat/completions"
-        assert d["requestAuth"] == "sk-1"
+        # legacy 直连字段写上会绕过 AI Proxy 渠道,必须不出现
+        assert "requestUrl" not in d and "requestAuth" not in d
+        assert d["provider"] == "openai"
         assert d["isActive"] is True
         assert d["config"]["maxContext"] == 16384
         # 未探测时不注入能力开关键
@@ -107,7 +111,7 @@ class TestBuildModelData:
     def test_embedding_payload(self):
         d = _build_model_data(
             Model(model_type="embedding", model_name="e5", api="http://a:30000/v1"), "embedding")
-        assert d["requestUrl"].endswith("/embeddings")
+        assert "requestUrl" not in d and "requestAuth" not in d
         assert d["config"]["maxToken"] == 8192
 
     def test_embedding_uses_probed_max_context(self):
@@ -121,7 +125,8 @@ class TestBuildModelData:
     def test_rerank_payload(self):
         d = _build_model_data(
             Model(model_type="rerank", model_name="r", api="http://a/v1"), "rerank")
-        assert d["requestUrl"].endswith("/rerank")
+        assert "requestUrl" not in d and "requestAuth" not in d
+        assert d["config"]["maxToken"] == 3000
 
     def test_rerank_uses_probed_max_tokens(self):
         d = _build_model_data(
@@ -131,6 +136,25 @@ class TestBuildModelData:
 
     def test_type_map(self):
         assert _FASTGPT_TYPE_MAP["LLM"] == "llm"
+
+
+class TestBuildChannelData:
+    def test_channel_payload(self):
+        """渠道承载上游地址/密钥:供应商固定 OpenAI(1),models 与模型 model 字段匹配。"""
+        m = Model(model_type="LLM", model_name="qwen3", api="http://a:30000/v1/", key="sk-1")
+        assert _build_channel_data(m) == {
+            "name": "模型配置-qwen3",
+            "type": 1,
+            "key": "sk-1",
+            "base_url": "http://a:30000/v1",  # 尾斜杠剥掉,由渠道补标准路径
+            "models": ["qwen3"],
+            "status": 1,
+        }
+
+    def test_channel_name_stable_for_upsert(self):
+        """渠道名是 upsert 定位键:同模型名恒得到同渠道名,重复配置不堆重复渠道。"""
+        assert _channel_name("m1") == "模型配置-m1"
+        assert _channel_name("m1") == _channel_name("m1")
 
 
 class TestMergeP2tConfig:
@@ -189,11 +213,15 @@ class TestConfigModelFlavors:
         return make_fastgpt_env(db, env_ip="10.2.2.2", login_info="pw")
 
     def test_system_flavor_create_new_model(self, client, db, monkeypatch, root_headers):
-        """模型不存在时走 POST create，探测能力随 modelData.config 下发。"""
+        """模型不存在时:建 OpenAI 渠道 → create 模型并以 channelIds 关联。"""
         _login_ok(monkeypatch)
         fake = _FakeAdmin([
             (lambda m, p, b: p.startswith("/api/core/ai/model/config"),
              ({"models": []}, None)),
+            (lambda m, p, b: "/api/core/ai/model/channel/list" in p,
+             ({"list": []}, None)),
+            (lambda m, p, b: "/api/core/ai/model/channel/create" in p,
+             ({"id": 7}, None)),
             (lambda m, p, b: p.endswith("/api/core/ai/model/create"), ({"modelId": "x1"}, None)),
         ])
         _patch_admin(monkeypatch, fake)
@@ -205,26 +233,42 @@ class TestConfigModelFlavors:
                         headers=root_headers)
         body = r.json()
         assert body["ok"] is True and body["errors"] == []
+        # 渠道以 OpenAI 供应商承载该模型的上游
+        ch = [c for c in fake.calls if c[1].endswith("/channel/create")][0]
+        assert ch[0] == "POST"
+        assert ch[2]["name"] == "模型配置-m1" and ch[2]["channelType"] == "system"
+        assert ch[2]["type"] == 1 and ch[2]["status"] == 1
+        assert ch[2]["base_url"] == "http://a/v1" and ch[2]["key"] == "sk-1"
+        assert ch[2]["models"] == ["m1"]
         creates = [c for c in fake.calls if c[1].endswith("/model/create")]
         assert creates and creates[0][0] == "POST"
+        assert creates[0][2]["channelIds"] == ["7"]  # 创建即关联渠道
         md = creates[0][2]["modelData"]
         assert md["model"] == "m1"
+        # 上游交给渠道,模型文档不带 legacy 直连字段
+        assert "requestUrl" not in md and "requestAuth" not in md
         assert md["config"]["vision"] is True and md["config"]["functionCall"] is True
         assert md["config"]["toolChoice"] is True
-        # 结果消息附带本次自动应用的探测参数
+        # 结果消息附带渠道信息与本次自动应用的探测参数
+        assert "渠道 模型配置-m1 #7" in body["results"][0]
         assert "按探测能力自动配置" in body["results"][0]
 
     def test_system_flavor_update_merges_detail(self, client, db, monkeypatch, root_headers):
-        """已存在模型：detail 快照剪除 modelId/avatar/model 后与 requestUrl 合并；
-        未探测时 detail 里的既有 config 原样保留。"""
+        """已存在模型:detail 快照剪除 modelId/avatar/model/requestUrl/requestAuth 后合并,
+        旧直连配置被剔除(服务端 $unset),调用收敛到渠道;渠道按名字 upsert 成更新。"""
         _login_ok(monkeypatch)
         detail_doc = {"modelId": "m-1", "avatar": "a", "model": "m1", "type": "llm",
-                      "config": {"maxContext": 1}, "requestUrl": None, "requestAuth": None}
+                      "config": {"maxContext": 1},
+                      "requestUrl": "http://legacy/v1/chat/completions", "requestAuth": "old"}
         fake = _FakeAdmin([
             (lambda m, p, b: p.startswith("/api/core/ai/model/config"),
              ({"models": [{"type": "llm", "model": "m1", "modelId": "m-1"}]}, None)),
+            (lambda m, p, b: "/api/core/ai/model/channel/list" in p,
+             ({"list": [{"id": 9, "name": "模型配置-m1"}]}, None)),
+            (lambda m, p, b: "/api/core/ai/model/channel/update" in p, ({}, None)),
             (lambda m, p, b: "/api/core/ai/model/detail" in p, (detail_doc, None)),
             (lambda m, p, b: p.endswith("/api/core/ai/model/update"), ({}, None)),
+            (lambda m, p, b: "/api/core/ai/model/updateChannels" in p, ({}, None)),
         ])
         _patch_admin(monkeypatch, fake)
         model = make_model(db, model_type="LLM", model_name="m1", api="http://a/v1", key="sk-1")
@@ -233,15 +277,25 @@ class TestConfigModelFlavors:
                         json={"fastgpt_ip": "10.2.2.2", "llm_id": model.id},
                         headers=root_headers)
         assert r.json()["ok"] is True
+        # 命中同名渠道 → 走更新(base_url/key/models 随模型行刷新),不再新建渠道
+        ch = [c for c in fake.calls if c[1].endswith("/channel/update")]
+        assert ch and ch[0][0] == "PUT"
+        assert ch[0][2]["id"] == 9 and ch[0][2]["key"] == "sk-1" and ch[0][2]["models"] == ["m1"]
+        assert not [c for c in fake.calls if c[1].endswith("/channel/create")]
         upd = [c for c in fake.calls if c[1].endswith("/model/update")]
         assert upd and upd[0][0] == "PUT"
         payload = upd[0][2]
         assert payload["modelId"] == "m-1"
-        assert "modelId" not in payload["modelData"] and "model" not in payload["modelData"]
-        assert payload["modelData"]["requestUrl"] == "http://a/v1/chat/completions"
-        assert payload["modelData"]["requestAuth"] == "sk-1"
+        md = payload["modelData"]
+        assert "modelId" not in md and "model" not in md
+        # 旧直连字段不回传 → 服务端 $unset,路由从 legacy 直连切换到渠道
+        assert "requestUrl" not in md and "requestAuth" not in md
         # 未探测：detail 快照里原有 config 被保留合并
-        assert payload["modelData"]["config"]["maxContext"] == 1
+        assert md["config"]["maxContext"] == 1
+        # update 后显式补渠道链(幂等,服务端已关联会忽略)
+        link = [c for c in fake.calls if c[1].endswith("/model/updateChannels")][0]
+        assert link[0] == "POST"
+        assert link[2]["modelId"] == "m-1" and link[2]["addChannelIds"] == [9]
 
     def test_system_flavor_update_overlays_probed_caps(self, client, db, monkeypatch, root_headers):
         """已探测能力覆盖 detail 既有 config；未探到的键保持环境侧原值。"""
@@ -251,8 +305,12 @@ class TestConfigModelFlavors:
         fake = _FakeAdmin([
             (lambda m, p, b: p.startswith("/api/core/ai/model/config"),
              ({"models": [{"type": "llm", "model": "m1", "modelId": "m-1"}]}, None)),
+            (lambda m, p, b: "/api/core/ai/model/channel/list" in p,
+             ({"list": [{"id": 5, "name": "模型配置-m1"}]}, None)),
+            (lambda m, p, b: "/api/core/ai/model/channel/update" in p, ({}, None)),
             (lambda m, p, b: "/api/core/ai/model/detail" in p, (detail_doc, None)),
             (lambda m, p, b: p.endswith("/api/core/ai/model/update"), ({}, None)),
+            (lambda m, p, b: "/api/core/ai/model/updateChannels" in p, ({}, None)),
         ])
         _patch_admin(monkeypatch, fake)
         model = make_model(db, model_type="LLM", model_name="m1", api="http://a/v1", key="sk-1",
@@ -338,9 +396,13 @@ class TestConfigModelFlavors:
         _login_ok(monkeypatch)
 
         async def admin(ip, token, method, path, body=None):
-            if "/api/core/ai/model/config" in path:
+            if path.startswith("/api/core/ai/model/config"):
                 return {"models": []}, None
-            if "/create" in path and body["modelData"]["model"] == "bad1":
+            if "/channel/list" in path:
+                return {"list": []}, None
+            if "/channel/create" in path:
+                return {"id": 1}, None
+            if "/model/create" in path and body["modelData"]["model"] == "bad1":
                 return None, "boom"
             return {}, None
 
