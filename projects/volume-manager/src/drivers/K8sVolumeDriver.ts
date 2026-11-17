@@ -7,6 +7,7 @@ import { logDebug } from '../utils/logger';
 const K8S_API = 'https://kubernetes.default.svc';
 const TOKEN_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/token';
 const CA_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt';
+const SESSION_ID_LABEL = 'fastgpt/session-id';
 
 function readToken(): string {
   return readFileSync(TOKEN_PATH, 'utf-8').trim();
@@ -23,7 +24,8 @@ function pvcBody(name: string, sessionId: string): object {
     metadata: {
       name,
       namespace: env.VM_K8S_NAMESPACE,
-      labels: { 'fastgpt/session-id': sessionId }
+      // K8s label value 限 ≤63 且只允许 [A-Za-z0-9._-]，原始 id 可能超长/含空格，需截断替换
+      labels: { [SESSION_ID_LABEL]: sessionId.slice(0, 63).replace(/[^A-Za-z0-9._-]/g, '-') }
     },
     spec: {
       accessModes: ['ReadWriteOnce'],

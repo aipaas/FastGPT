@@ -1,9 +1,10 @@
+import { createHash } from 'crypto';
+
 // sessionId: lowercase alphanumeric and hyphens, no leading/trailing hyphen, 1-253 chars
 const SESSION_ID_RE = /^[a-z0-9]([a-z0-9-]{0,251}[a-z0-9])?$/;
 // Kubernetes PVC 名称遵循 RFC 1123 DNS subdomain：单段（label）最长 63 字符，总长最长 253 字符。
 const DNS_LABEL_MAX_LENGTH = 63;
 const DNS_SUBDOMAIN_MAX_LENGTH = 253;
-const DNS_LABEL_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 /**
  * Truncate a DNS-1123 subdomain to the total / per-label length limits.
@@ -52,12 +53,27 @@ export function toVolumeName(prefix: string, sessionId: string): string {
 
 /**
  * Kubernetes 模式下用「prefix + sessionId」拼 PVC 名。
- * provider 返回的 sandbox id 可能含下划线等非法字符（TD2026111700065），
- * 统一交给 normalizeVolumeNamePart 规范化 + 截断，不再抛错。
+ *
+ * - prefix 先规范化（沿用 !1474 的 normalizeVolumeNamePart），保证与历史名字一致；
+ * - sessionId 的非法字符替换为 '-'（TD2026111700065：不再抛错）；
+ * - 长度不够时优先截断 prefix、保留完整 sessionId；sessionId 本身超长时改用其哈希后缀，避免不同会话撞名。
  */
 export function toK8sVolumeName(prefix: string, sessionId: string): string {
-  // 已经是合法 DNS-1123 label 且长度不超限时原样返回（存量 PVC 名不变）；
-  // 含非法字符或超长时才交给 normalizeVolumeNamePart 规范化 + 截断（TD2026111700065）。
-  const name = `${prefix}-${sessionId.toLowerCase()}`;
-  return name.length <= 63 && DNS_LABEL_RE.test(name) ? name : normalizeVolumeNamePart(name);
+  const p = normalizeVolumeNamePart(prefix);
+  const id = sessionId
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  const hashSuffix = () =>
+    createHash('sha256').update(sessionId.toLowerCase()).digest('hex').slice(0, 8);
+
+  // sessionId 全是非法字符：用哈希兜底，保证非空且可区分。
+  if (!id) return `${p.slice(0, DNS_LABEL_MAX_LENGTH - 9)}-${hashSuffix()}`;
+
+  const room = DNS_LABEL_MAX_LENGTH - id.length - 1;
+  if (room <= 0) return `${p.slice(0, DNS_LABEL_MAX_LENGTH - 9)}-${hashSuffix()}`;
+
+  const head = p.slice(0, room).replace(/-+$/, '');
+  return head ? `${head}-${id}` : id;
 }

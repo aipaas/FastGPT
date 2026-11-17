@@ -48,6 +48,20 @@ describe('K8sVolumeDriver', () => {
     expect(result).toEqual({ claimName: `mpjy-volume-${VALID_ID}`, created: false });
   });
 
+  it('ensure 创建时 label 值不超过 63 且只含合法字符', async () => {
+    fetchMock
+      .mockResolvedValueOnce({ ok: false, status: 404, text: async () => '' })
+      .mockResolvedValueOnce({ ok: true, status: 201 });
+    const { K8sVolumeDriver } = await import('../../src/drivers/K8sVolumeDriver');
+    const driver = new K8sVolumeDriver();
+    const longId = `a_${'b'.repeat(78)}`;
+    await driver.ensure(longId);
+    const body = JSON.parse(fetchMock.mock.calls[1][1].body as string);
+    const label = body.metadata.labels['fastgpt/session-id'];
+    expect(label.length).toBeLessThanOrEqual(63);
+    expect(label).toMatch(/^[A-Za-z0-9._-]+$/);
+  });
+
   it('ensure creates PVC on 404', async () => {
     fetchMock
       .mockResolvedValueOnce({ ok: false, status: 404, text: async () => '' })
