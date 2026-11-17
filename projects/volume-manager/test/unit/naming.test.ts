@@ -25,15 +25,14 @@ describe('toK8sVolumeName - TD2026111700065', () => {
     expect(name).toMatch(DNS1123_LABEL_RE);
   });
 
-  it('合法 id 的输出与 base 实现逐字节一致', () => {
-    for (const id of ['chat-abc123', 'Debug-7BdojPlukIQw']) {
+  it('合法 id（含连续连字符）的输出与 base 实现逐字节一致', () => {
+    for (const id of ['chat-abc123', 'abc--123', 'Debug-7BdojPlukIQw']) {
       expect(toK8sVolumeName(PREFIX, id)).toBe(legacyToK8sVolumeName(PREFIX, id));
     }
   });
 
-  it('连续连字符会被折叠（与 base 的已知差异；此类 id 此前无存量 PVC）', () => {
-    expect(legacyToK8sVolumeName(PREFIX, 'abc--123')).toBe(`${PREFIX}-abc--123`);
-    expect(toK8sVolumeName(PREFIX, 'abc--123')).toBe(`${PREFIX}-abc-123`);
+  it('含非法字符的 id 才走规范化', () => {
+    expect(toK8sVolumeName(PREFIX, 'a_b')).toBe(`${PREFIX}-a-b`);
   });
 
   it('超长 id 截断到 63 字符而不是抛错', () => {

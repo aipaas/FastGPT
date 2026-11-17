@@ -3,6 +3,7 @@ const SESSION_ID_RE = /^[a-z0-9]([a-z0-9-]{0,251}[a-z0-9])?$/;
 // Kubernetes PVC 名称遵循 RFC 1123 DNS subdomain：单段（label）最长 63 字符，总长最长 253 字符。
 const DNS_LABEL_MAX_LENGTH = 63;
 const DNS_SUBDOMAIN_MAX_LENGTH = 253;
+const DNS_LABEL_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 /**
  * Truncate a DNS-1123 subdomain to the total / per-label length limits.
@@ -55,5 +56,8 @@ export function toVolumeName(prefix: string, sessionId: string): string {
  * 统一交给 normalizeVolumeNamePart 规范化 + 截断，不再抛错。
  */
 export function toK8sVolumeName(prefix: string, sessionId: string): string {
-  return normalizeVolumeNamePart(`${prefix}-${sessionId.toLowerCase()}`);
+  // 已经是合法 DNS-1123 label 且长度不超限时原样返回（存量 PVC 名不变）；
+  // 含非法字符或超长时才交给 normalizeVolumeNamePart 规范化 + 截断（TD2026111700065）。
+  const name = `${prefix}-${sessionId.toLowerCase()}`;
+  return name.length <= 63 && DNS_LABEL_RE.test(name) ? name : normalizeVolumeNamePart(name);
 }
