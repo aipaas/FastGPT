@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 from typing import Any, Optional
+from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -149,12 +150,15 @@ async def fastgpt_model_config(
         if not model:
             errors.append(f"{model_type_key}: 模型记录不存在")
             continue
-        err = await _config_model(ip, token, model, model_type_key)
+        err, channel_id = await _config_model(ip, token, model, model_type_key)
         if err:
             errors.append(f"{model_type_key}: {err}")
         else:
             note = _caps_note(model, _FASTGPT_TYPE_MAP.get(model_type_key, model_type_key))
-            results.append(f"{model_type_key}({model.model_name}) 配置成功{note}")
+            results.append(
+                f"{model_type_key}({model.model_name}) 配置成功"
+                f"(渠道 {_channel_name(model.model_name)} #{channel_id}){note}"
+            )
 
     if body.p2t_id is not None:
         model = get_model(body.p2t_id)
@@ -230,6 +234,8 @@ async def _get_fastgpt_token(ip: str, password: str) -> tuple[str, Optional[str]
 #   /api/admin/settings/model/{list,detail,create,update}
 #     -> /api/core/ai/model/{config,detail,create,update}?channelType=system
 # 同时引入「渠道作用域」channelType(system/team),系统模型一律传 'system' 且要求 root。
+# 同一重构把上游端点搬进 AI Proxy 渠道(模型的 requestUrl/requestAuth 退化为 legacy
+# 直连兼容,写上会绕过渠道),平台配置改为「建渠道 + 挂渠道」,详见下方渠道注释块。
 # 老的 admin/settings/model/* 已从路由表移除,实测返回 404 HTML(不是 JSON 错误信封),
 # 因此模型列表这一步会直接失败——详见 changelogs/202610/20261013-*.md。
 #
@@ -253,6 +259,12 @@ _FASTGPT_TYPE_MAP = {
 
 # 模型/渠道作用域:系统级模型必须走 system(要求 root),与 team 私有模型区分。
 _MODEL_CHANNEL_TYPE = 'system'
+
+# 渠道的提供商协议类型(providerMetas 整数枚举:1=openai、14=anthropic、36=deepseek)。
+# 平台登记的上游都是 OpenAI 兼容端点,渠道供应商固定用 OpenAI(用户确认,无需按上游细分)。
+_CHANNEL_PROVIDER_OPENAI = 1
+# 渠道状态:1=启用 / 2=停用。平台配置即生效,创建后立即启用。
+_CHANNEL_STATUS_ENABLE = 1
 
 # 这几种状态码在新版多指向环境侧问题而非模型配置本身,单独给出可执行的提示,
 # 避免用户拿着 404/403 去排查模型名冲突。
@@ -335,53 +347,165 @@ def _build_model_data(model: m.Model, model_type: str) -> dict[str, Any]:
     模型类型专属参数必须收进 config:新版 LLM 要求 maxContext/maxResponse/quoteMaxToken
     必填,而 embedding 要求 defaultToken/maxToken 必填,缺失会被 create 接口拒绝。
     默认值之上叠加能力探测结果(_probed_config):探到什么配什么,未探到的保持默认。
+
+    上游地址/密钥**不再**写进 modelData:requestUrl/requestAuth 是 legacy 直连路径,
+    写上会让运行时绕过 AI Proxy 渠道直接打上游(legacy/requestUrl.ts),渠道的
+    路由/配额/调用日志全部失效。上游端点统一由渠道承载(_build_channel_data),
+    模型只声明「模型名 + 类型 + 能力参数」,路由经渠道 models 关联完成。
     """
     name = model.model_name or ''
-    api = (model.api or '').rstrip('/')
-    key = model.key or ''
 
     base: dict[str, Any] = {
         "type": model_type,
         # 作用域显式声明为系统级:新版 create 按 scope 推导模型归属,
         # 只靠 zod 默认值也能过,但显式写出与 channelType='system' 一致,避免依赖默认值。
         "scope": "system",
-        "provider": "SangforAICP",
+        # 提供商标识只决定页面图标(avatar 由 provider 派生),不影响路由。
+        # 渠道供应商固定 OpenAI(协议 type=1),模型侧同名对齐,与 testclaw-fastgpt
+        # 渠道用例 build_model_data(provider='openai') 同口径。
+        "provider": "openai",
         "model": name,
         "name": name,
         # create 接口不传 isActive 时默认落库为停用,必须显式开启
         "isActive": True,
-        "requestAuth": key,
     }
     if model_type == 'embedding':
-        base.update({
-            "requestUrl": f"{api}/embeddings",
-            "config": {
-                "defaultToken": 1000,
-                "maxToken": 8192,
-                "weight": 0,
-                "normalization": False,
-                "batchSize": 10,
-            },
-        })
+        base["config"] = {
+            "defaultToken": 1000,
+            "maxToken": 8192,
+            "weight": 0,
+            "normalization": False,
+            "batchSize": 10,
+        }
     elif model_type == 'rerank':
-        base.update({
-            "requestUrl": f"{api}/rerank",
-            "config": {"maxToken": 3000},
-        })
+        base["config"] = {"maxToken": 3000}
     else:  # llm
-        base.update({
-            "requestUrl": f"{api}/chat/completions",
-            "config": {
-                "maxContext": 16384,
-                "maxResponse": 16384,
-                "quoteMaxToken": 16384,
-            },
-        })
+        base["config"] = {
+            "maxContext": 16384,
+            "maxResponse": 16384,
+            "quoteMaxToken": 16384,
+        }
     base['config'].update(_probed_config(model, model_type))
     if model_type == 'embedding':
         # defaultToken 不得超过探测到的 maxToken 上限
         base['config']['defaultToken'] = min(1000, base['config']['maxToken'])
     return base
+
+
+# ---- AI Proxy 渠道(V4.17.3+「成员级模型/渠道隔离」引入的上游承载方式) ----
+#
+# 上游地址/密钥由渠道承载,模型经「渠道 models 列表包含该模型 model 名」与渠道关联
+# (服务端没有独立的关联表:create 的 channelIds / updateChannels 都只是把模型名
+# 写进渠道 models,见 service/core/ai/model/channel/binding.ts)。因此配置一个模型 =
+# 1) upsert 一条承载它的渠道;2) 写模型文档(create 带 channelIds / update 后
+# updateChannels 显式补链,两步幂等)。
+# 渠道名在系统作用域内唯一(重名创建会被拒 channelNameConflict),故按模型名派生
+# 稳定渠道名做 upsert,重复配置不会堆出重复渠道。
+
+def _channel_name(model_name: str) -> str:
+    """按模型名派生稳定渠道名(upsert 的定位键,系统作用域内唯一)。"""
+    return f"模型配置-{model_name}"
+
+
+def _build_channel_data(model: m.Model) -> dict[str, Any]:
+    """把 Model 行翻译成渠道请求体(AIProxy ChannelConfig,不含 channelType)。
+
+    models 必须与模型文档的 model 字段一致(「渠道服务的上游模型名(与模型 model
+    字段匹配)」),渠道就是靠这个名字把调用路由到 base_url + key 的上游。
+    """
+    name = model.model_name or ''
+    return {
+        "name": _channel_name(name),
+        "type": _CHANNEL_PROVIDER_OPENAI,
+        "key": model.key or '',
+        "base_url": (model.api or '').rstrip('/'),
+        "models": [name],
+        "status": _CHANNEL_STATUS_ENABLE,
+    }
+
+
+async def _find_channel(
+    ip: str, token: str, channel_name: str
+) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+    """按渠道名精确查系统渠道,返回 (渠道条目, None) 或 (None, 错误);未命中 (None, None)。
+
+    列表接口的 search 是模糊匹配(名称、模型等),须再按名字精确过滤;
+    服务端只保证渠道名唯一,不保证模糊搜索只命中一条。
+    """
+    payload, err = await _admin_request(
+        ip, token, 'GET',
+        f'/api/core/ai/model/channel/list?channelType={_MODEL_CHANNEL_TYPE}'
+        f'&search={quote(channel_name)}&pageNum=1&pageSize=100',
+    )
+    if err:
+        return None, f"获取渠道列表失败: {err}"
+
+    items = (payload or {}).get('list')
+    if not isinstance(items, list):
+        return None, "获取渠道列表失败: 响应缺少 list 字段"
+
+    return next(
+        (c for c in items if isinstance(c, dict) and c.get('name') == channel_name),
+        None,
+    ), None
+
+
+async def _ensure_channel(
+    ip: str, token: str, model: m.Model
+) -> tuple[Optional[Any], Optional[str]]:
+    """确保 Model 行对应的系统渠道存在且上游配置一致,返回 (channel_id, 错误)。
+
+    命中已有渠道 → update(base_url/key/models 随模型行变化,支持改地址、轮换密钥);
+    未命中 → create。渠道 update 是 patch 语义(未提供的字段保持不变),这里把
+    平台管理的字段全部显式下发,保证重复配置收敛到同一状态(幂等)。
+    """
+    channel_data = _build_channel_data(model)
+    name = channel_data['name']
+    existing, err = await _find_channel(ip, token, name)
+    if err:
+        return None, err
+
+    if existing is None:
+        payload, err = await _admin_request(
+            ip, token, 'POST', '/api/core/ai/model/channel/create',
+            {**channel_data, 'channelType': _MODEL_CHANNEL_TYPE},
+        )
+        if err:
+            return None, f"渠道创建失败: {err}"
+        channel_id = (payload or {}).get('id')
+        if channel_id is None:
+            return None, "渠道创建失败: 响应缺少渠道 ID"
+        return channel_id, None
+
+    channel_id = existing.get('id')
+    if channel_id is None:
+        return None, "渠道已存在但列表未返回 id,无法更新"
+    _, err = await _admin_request(
+        ip, token, 'PUT', '/api/core/ai/model/channel/update',
+        {**channel_data, 'id': channel_id, 'channelType': _MODEL_CHANNEL_TYPE},
+    )
+    if err:
+        return None, f"渠道更新失败: {err}"
+    return channel_id, None
+
+
+async def _link_model_channel(
+    ip: str, token: str, model_id: str, channel_id: Any
+) -> Optional[str]:
+    """把渠道显式关联到模型(POST /api/core/ai/model/updateChannels,已关联时服务端忽略,幂等)。
+
+    与 create 时的 channelIds 同一语义(把模型名写进渠道 models);
+    增量式 add,不动模型已关联的其他渠道。
+    """
+    _, err = await _admin_request(
+        ip, token, 'POST', '/api/core/ai/model/updateChannels',
+        {
+            'modelId': model_id,
+            'channelType': _MODEL_CHANNEL_TYPE,
+            'addChannelIds': [channel_id],
+        },
+    )
+    return f"渠道关联失败: {err}" if err else None
 
 
 async def _admin_call(
@@ -473,15 +597,21 @@ async def _find_model(
     ), None
 
 
-async def _create_model(ip: str, token: str, model_data: dict[str, Any]) -> Optional[str]:
-    """POST /api/core/ai/model/create -> error or None."""
+async def _create_model(
+    ip: str, token: str, model_data: dict[str, Any], channel_id: Any
+) -> Optional[str]:
+    """POST /api/core/ai/model/create -> error or None.
+
+    channelIds 随创建一并关联渠道(服务端把模型名写进渠道 models,幂等)。
+    渠道 ID 统一转字符串提交:实测契约是字符串数组,而渠道列表/create 返回的 id
+    是整数(与 testclaw-fastgpt 用例封装 create_model 的处理一致;zod coerce 两种都收)。
+    """
     _, err = await _admin_request(
         ip, token, 'POST', '/api/core/ai/model/create',
         {
             'modelData': model_data,
             'channelType': _MODEL_CHANNEL_TYPE,
-            # 直连模型不挂 AI Proxy 渠道;显式传空数组表示本次不追加渠道关联。
-            'channelIds': [],
+            'channelIds': [str(channel_id)],
         },
     )
     return f"模型创建失败: {err}" if err else None
@@ -502,33 +632,52 @@ async def _update_model(
     return f"模型更新失败: {err}" if err else None
 
 
-async def _config_model(ip: str, token: str, model: m.Model, model_type: str) -> Optional[str]:
-    """Config embedding/rerank/LLM: ensure the model exists with requestUrl/requestAuth 直连。
+async def _config_model(
+    ip: str, token: str, model: m.Model, model_type: str
+) -> tuple[Optional[str], Optional[Any]]:
+    """Config embedding/rerank/LLM:走渠道逻辑 —— 渠道承载上游,模型挂渠道。
+
+    流程:
+      1. 按 type + model 查已有系统模型(第一跳兼做版本/登录态探路,失败即止损,
+         不会先在环境里留下半截渠道);
+      2. 渠道按名字 upsert(_ensure_channel:base_url/key/models=[模型名]);
+      3. 模型不存在 → create 并以 channelIds 关联渠道;已存在 → detail 合并 update
+         后 updateChannels 显式补链(幂等)。
+
+    成功返回 (None, channel_id);失败返回 (错误, None)。
 
     update 的 modelData 是整个文档:服务端对 config 做整体 $set 替换,未回传的子键会被丢弃
     (内置 LLM 的 config 有 11 个键,本函数只产出 3 个);同时 requestUrl/requestAuth 等可选
     字段缺失时会被 $unset 清除。而列表接口把 requestUrl/requestAuth 脱敏成 null,拿列表项
-    回写必然清空直连配置。因此已存在时先取 detail(未脱敏的完整快照)再合并覆盖。
+    回写必然清空配置。因此已存在时先取 detail(未脱敏的完整快照)再合并覆盖。
+    requestUrl/requestAuth 从合并结果里**剔除**:旧配置可能带直连字段,回传会保留
+    legacy 直连、继续绕过渠道;剔除即 $unset,强制路由收敛到渠道。
     """
     model_type = _FASTGPT_TYPE_MAP.get(model_type, model_type)
     model_data = _build_model_data(model, model_type)
 
     existing, err = await _find_model(ip, token, model_type, model_data['model'])
     if err:
-        return err
+        return err, None
+
+    channel_id, err = await _ensure_channel(ip, token, model)
+    if err:
+        return err, None
+
     if existing is None:
-        return await _create_model(ip, token, model_data)
+        err = await _create_model(ip, token, model_data, channel_id)
+        return (err, None) if err else (None, channel_id)
 
     model_id = existing.get('modelId')
     if not model_id:
-        return "模型已存在但列表未返回 modelId,无法更新"
+        return "模型已存在但列表未返回 modelId,无法更新", None
 
     detail, err = await _admin_request(
         ip, token, 'GET',
         f'/api/core/ai/model/detail?modelId={model_id}&channelType={_MODEL_CHANNEL_TYPE}',
     )
     if err:
-        return f"读取模型详情失败: {err}"
+        return f"读取模型详情失败: {err}", None
 
     # detail 的 data 形状随版本而异:一种直接把模型对象放在 data 上,另一种包一层
     # {model, channels}(当前版本实测为后者)。模型对象自身也有个叫 model 的字符串
@@ -538,18 +687,18 @@ async def _config_model(ip: str, token: str, model: m.Model, model_type: str) ->
         current = current['model']
 
     if not current.get('type'):
-        return "读取模型详情失败: 响应缺少模型字段"
+        return "读取模型详情失败: 响应缺少模型字段", None
 
     # detail 返回的是运行时快照,带 modelId/avatar 两个 update schema 不认识的字段
     # (update 的 schema 是「各类型文档 omit({tmbId, teamId})」,zod 对象默认 strip,
     # 多传不报错但会留下无谓噪音,这里显式剔除保持负载干净)。
     # model 一并剔除:模型名由 modelId 定位,重命名不是本函数职责(传回同名也无意义)。
-    merged = {k: v for k, v in current.items() if k not in ('modelId', 'avatar', 'model')}
-    merged.update({
-        'requestUrl': model_data['requestUrl'],
-        'requestAuth': model_data['requestAuth'],
-        'isActive': True,
-    })
+    # requestUrl/requestAuth 剔除即 $unset 旧直连配置(见函数 docstring)。
+    merged = {
+        k: v for k, v in current.items()
+        if k not in ('modelId', 'avatar', 'model', 'requestUrl', 'requestAuth')
+    }
+    merged.update({'isActive': True})
     # 能力探测参数覆盖 detail 里的既有 config：config 是整体 $set，
     # 不叠加则探测到的工具调用(toolChoice/functionCall)/视觉/思考等能力位永远进不去
     # （未探测的键保持原值）。
@@ -558,7 +707,11 @@ async def _config_model(ip: str, token: str, model: m.Model, model_type: str) ->
         cfg = merged.get('config')
         base_cfg: dict[str, Any] = cfg if isinstance(cfg, dict) else {}
         merged['config'] = {**base_cfg, **overrides}
-    return await _update_model(ip, token, model_id, merged)
+    err = await _update_model(ip, token, model_id, merged)
+    if err:
+        return err, None
+    err = await _link_model_channel(ip, token, model_id, channel_id)
+    return (err, None) if err else (None, channel_id)
 
 
 def _merge_p2t_config(current: dict[str, Any], api: str, key: str) -> Optional[dict[str, Any]]:

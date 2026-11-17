@@ -302,17 +302,19 @@ async def fastgpt_config_models_batch(
     configured = failed = 0
     for row in rows:
         mtype = (row.model_type or "").strip()
+        channel_id = None
         if mtype == "p2t":
             err = await _config_p2t(ip, token, row)
         else:
-            err = await _config_model(ip, token, row, mtype)
+            # _config_model 返回 (err, channel_id) 二元组：失败 (err, None)、成功 (None, channel_id)
+            err, channel_id = await _config_model(ip, token, row, mtype)
         if err:
             failed += 1
             results.append({"model": row.model_name, "model_type": mtype, "ok": False, "error": err})
         else:
             # _config_model/_config_p2t 对已存在配置走 update，无法从返回值区分，统一记 ok
             configured += 1
-            results.append({"model": row.model_name, "model_type": mtype, "ok": True})
+            results.append({"model": row.model_name, "model_type": mtype, "ok": True, "channel_id": channel_id})
     return {"total": len(rows), "configured": configured, "failed": failed,
             "results": results}
 
