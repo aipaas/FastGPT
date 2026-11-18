@@ -7,6 +7,8 @@
   每一步 yield 一条日志，对接在后台线程执行，前端通过 /sync-log 轮询近实时看到进度。
 - 钉钉侧复用同样的步骤骨架：写 values → helm upgrade sso → rollout（钉钉无 pro 侧 env）。
 - 企微/飞书（kind=sync）同样复用该骨架；values 内容按配置行的 provider 生成。
+  两者都额外补 pro 侧开关（EXTERNAL_USER_SYSTEM_BASE_URL / _AUTH_TOKEN）：只配 sso
+  的话 FastGPT 根本不会去拉成员列表，用户管理里永远是空的。
 
 日志契约：entries 内每条 {ts, level, message}；保留最近 MAX_LOG 条环形缓冲，
 "实时"由前端 1 秒轮询实现（比 SSE 少一条长连接管理，行为上等价）。
@@ -18,6 +20,7 @@ AsyncIOScheduler interval job 周期执行同一份 run_apply_sync，日志留�
 feishu.ts），只有登录侧 SSO_TARGET_URL / FEISHU_TOKEN_URL / FEISHU_GET_USER_INFO_URL
 可配。故飞书一键对接只接管登录链路，并在日志里明确写出"目录同步仍走真实飞书"。
 """
+import json
 import logging
 import threading
 import time
@@ -47,6 +50,10 @@ from tools.mock_sync_server import FEISHU_PATHS, WECOM_PATHS
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
 logger = logging.getLogger(__name__)
+
+# sso-service 的 AUTH_TOKEN：pro 侧拿它当 Bearer 调 /user/list、/org/list，
+# 两边必须是同一个值（Secret 里叫 AUTH_TOKEN，pro 的 env 里叫 EXTERNAL_USER_SYSTEM_AUTH_TOKEN）。
+SSO_AUTH_TOKEN = "fastgpt-sso"
 
 MAX_LOG = 500
 # (kind, config_id) -> {"entries": [...], "running": bool, "message": str, "last": {...}}
@@ -197,11 +204,94 @@ def _rollout_status(client) -> str:
     return rollout
 
 
+def _pro_state(client) -> tuple[str, dict[str, str]]:
+    """读 fastgpt-pro Deployment 的第一个容器名与 env 表；读不到返回 ("", {})。"""
+    ns = chk.DEFAULT_NAMESPACE
+    code, out, err = _ssh_run(
+        client, f"kubectl -n {ns} get deploy {chk.PRO_DEPLOYMENT} -o json", timeout=60)
+    if code != 0:
+        return "", {}
+    try:
+        doc = json.loads(out)
+    except ValueError:
+        return "", {}
+    containers = (((doc.get("spec") or {}).get("template") or {}).get("spec") or {}).get("containers") or []
+    if not containers:
+        return "", {}
+    main = containers[0]
+    env = {e.get("name"): e.get("value") or "" for e in (main.get("env") or []) if e.get("name")}
+    return str(main.get("name") or ""), env
+
+
+def _ensure_pro_env(client) -> dict:
+    """补齐 FastGPT pro 侧的「外部用户系统」开关。
+
+    只改 sso-service 的 Secret 只能让 sso 进程认识 Mock；真正去拉 /user/list 与
+    /org/list 的是 pro（admin 模块）的 syncUserAndOrg()，它第一步读
+    systemEnv.sso.url；而这个 url 只在 EXTERNAL_USER_SYSTEM_BASE_URL 存在时才会被
+    写进系统配置（pro/admin/src/service/admin/settings/hooks.ts，缺失时反而主动删除）。
+    所以少这两个变量时，现象就是「一键对接成功、用户管理里一个同步用户都没有」，
+    且 Mock 的调用留痕一条都没有——链路的起点根本没打开。
+
+    用 kubectl set env 直接打 Deployment：主 chart 的 sso.enabled 不能开（会额外渲染
+    一个同名 sso Deployment，与独立部署的 fastgpt-sso release 打架）。代价是下次主
+    chart 整体 helm upgrade 可能把这两个变量冲掉，届时重跑一次一键对接即可。
+    """
+    ns = chk.DEFAULT_NAMESPACE
+    want = {
+        "EXTERNAL_USER_SYSTEM_BASE_URL": chk.SSO_INTERNAL_URL,
+        "EXTERNAL_USER_SYSTEM_AUTH_TOKEN": SSO_AUTH_TOKEN,
+    }
+    container, env = _pro_state(client)
+    if not container:
+        logger.warning(
+            f"目标环境没有 Deployment/{chk.PRO_DEPLOYMENT}，跳过 pro 侧开关；"
+            "若是别的部署形态，请手动补 EXTERNAL_USER_SYSTEM_BASE_URL / _AUTH_TOKEN")
+        return {"ok": False, "changed": False, "reason": "deployment not found"}
+
+    missing = {k: v for k, v in want.items() if env.get(k) != v}
+    if not missing:
+        logger.info("pro 侧开关已是目标值，跳过")
+        if "SYNC_MEMBER_CRON" not in env:
+            logger.info("提示：pro 未设置 SYNC_MEMBER_CRON，自动同步不会跑，"
+                        "需要在用户管理手动点「同步成员」")
+        return {"ok": True, "changed": False}
+
+    logger.info(f"补齐 pro 侧开关（{container}）：{', '.join(sorted(missing))} ...")
+    assignment = " ".join(f"{k}={v}" for k, v in want.items())
+    code, out, err = _ssh_run(
+        client,
+        f"kubectl -n {ns} set env deployment/{chk.PRO_DEPLOYMENT} -c {container} {assignment}",
+        timeout=120,
+    )
+    msg = ((out or "") + (err or "")).strip()
+    if code != 0:
+        logger.warning(f"pro 侧环境变量写入失败（同步链路仍不通）：{msg[:300]}")
+        return {"ok": False, "changed": False, "reason": msg[:300]}
+    logger.info("pro 侧环境变量已写入，等待 fastgpt-pro 滚动重启 ...")
+    _, rout, rerr = _ssh_run(
+        client,
+        f"kubectl -n {ns} rollout status deploy/{chk.PRO_DEPLOYMENT} --timeout=300s",
+        timeout=320,
+    )
+    logger.info(f"pro rollout: {(((rout or '') + (rerr or '')).strip())[:200] or '完成'}")
+    _, after = _pro_state(client)
+    ok = all(after.get(k) == v for k, v in want.items())
+    if not ok:
+        logger.warning(f"pro 侧变量核对不一致：{ {k: after.get(k) for k in want} }")
+    return {"ok": ok, "changed": True}
+
+
 def _dingtalk_values_yaml(cfg, base_url: str) -> str:
     """钉钉侧 values。sso-service 的 providerMap 键是 dingtalk（无 dingtalksync），
     SSO_PROVIDER 必须进 provideConfig 块（渲染进 Secret 才能被 sso 进程读到，
-    缺失时调用即抛 provider is required）。Mock 只承接目录接口（topapi），
-    登录侧 TOKEN_URL / GET_USER_INFO_URL / SSO_TARGET_URL 用真实钉钉端点。
+    缺失时调用即抛 provider is required）。
+
+    登录与同步**都指向 Mock**：Mock 自己发 code、换用户 accessToken、返回 mock 成员的
+    unionId，再由同一个实例的 getbyunionid 反解成 userid —— 这样登录身份
+    `dingtalk-<userid>` 与同步出来的用户是同一批人，不会 40035。
+    前提：授权页由浏览器加载，**浏览器必须能直连 Mock 端口**（内网 IP:端口）。
+    若要改用真实钉钉登录，把这 3 个登录地址换回 api/login.dingtalk.com 并填真实凭证。
 
     不写 deployment.image 块：helm upgrade 用的 chart 取自目标环境 artifacts，
     其内置默认镜像与该环境匹配（写占位符会破坏模板渲染）。
@@ -211,7 +301,7 @@ def _dingtalk_values_yaml(cfg, base_url: str) -> str:
         return f'"{v}"'
     items = [
         ("SSO_PROVIDER", "dingtalk"),
-        ("AUTH_TOKEN", "fastgpt-sso"),
+        ("AUTH_TOKEN", SSO_AUTH_TOKEN),
         ("DINGTALK_TOPAPI_BASE_URL", base_url),
         # 目录同步的 gettoken：sso 用旧版 oapi 风格（GET ?appkey=&appsecret=，
         # 响应 errcode/access_token），须指向 mock 的 /gettoken；不配的话 sso
@@ -219,9 +309,12 @@ def _dingtalk_values_yaml(cfg, base_url: str) -> str:
         ("DINGTALK_APP_ACCESS_TOKEN_URL", f"{base_url}/gettoken"),
         ("DINGTALK_CLIENT_ID", cfg.app_key or ""),
         ("DINGTALK_CLIENT_SECRET", cfg.app_secret or ""),
-        ("DINGTALK_TOKEN_URL", "https://api.dingtalk.com/v1.0/userAccessToken"),
-        ("DINGTALK_GET_USER_INFO_URL", "https://oapi.dingtalk.com/v1.0/contact/users/me"),
-        ("SSO_TARGET_URL", "https://login.dingtalk.com/oauth2/auth"),
+        # 登录链路三件套（全部在 Mock 内闭环）。首选变量名是 DINGTALK_OAUTH_TOKEN_URL，
+        # DINGTALK_TOKEN_URL 是向后兼容的旧名；两个都写同一个值，兼容不同版本镜像。
+        ("DINGTALK_OAUTH_TOKEN_URL", f"{base_url}/v1.0/oauth2/userAccessToken"),
+        ("DINGTALK_TOKEN_URL", f"{base_url}/v1.0/oauth2/userAccessToken"),
+        ("DINGTALK_GET_USER_INFO_URL", f"{base_url}/v1.0/contact/users/me"),
+        ("SSO_TARGET_URL", f"{base_url}/oauth2/auth"),
     ]
     lines = [
         "# FastGPT SSO（provider: dingtalk）Helm values —— 由 AI_Builder_ENV 的 Mock 钉钉一键对接生成",
@@ -302,7 +395,7 @@ def _dingtalk_steps(db: Session, cfg, env, body: dict) -> dict:
         raise HTTPException(status_code=400, detail="钉钉实例未运行，请先启动实例再一键对接")
     platform_ip = get_host_ip(cfg.host)
     base_url = f"http://{platform_ip}:{int(cfg.port)}"
-    logger.info(f"Mock 钉钉 Base URL: {base_url}（写进 SSO 的 DINGTALK_API_BASE）")
+    logger.info(f"Mock 钉钉 Base URL: {base_url}（登录与同步都指向它）")
 
     try:
         facts = fetch_dingtalk(cfg, "/config", timeout=3.0)
@@ -346,7 +439,7 @@ def _sync_values_yaml(cfg, base_url: str, env) -> str:
     if provider == "wecom":
         items = [
             ("SSO_PROVIDER", "wecom"),
-            ("AUTH_TOKEN", "fastgpt-sso"),
+            ("AUTH_TOKEN", SSO_AUTH_TOKEN),
             # 同步链路（sso-service wecom.ts 逐项可从环境变量覆盖）
             ("WECOM_TOKEN_URL", base_url + WECOM_PATHS["token"]),
             ("WECOM_GET_DEPARTMENT_LIST_URL", base_url + WECOM_PATHS["department_list"]),
@@ -371,7 +464,7 @@ def _sync_values_yaml(cfg, base_url: str, env) -> str:
         redirect_uri = f"http://{env.env_ip or ''}/api/proApi/sso/callback"
         items = [
             ("SSO_PROVIDER", "feishu"),
-            ("AUTH_TOKEN", "fastgpt-sso"),
+            ("AUTH_TOKEN", SSO_AUTH_TOKEN),
             ("SSO_TARGET_URL", base_url + FEISHU_PATHS["authorize"]),
             ("FEISHU_TOKEN_URL", base_url + FEISHU_PATHS["oauth_token"]),
             ("FEISHU_GET_USER_INFO_URL", base_url + FEISHU_PATHS["user_info"]),
@@ -404,7 +497,7 @@ def _sync_values_yaml(cfg, base_url: str, env) -> str:
 
 
 def _sync_steps(db: Session, cfg, env, body: dict) -> dict:
-    """企微/飞书 一键对接分步执行（与钉钉同骨架，无 pro 侧 env）。"""
+    """企微/飞书 一键对接分步执行（与钉钉同骨架，另加 pro 侧「外部用户系统」开关）。"""
     provider = str(cfg.provider or "wecom")
     label = "企业微信" if provider == "wecom" else "飞书"
     if provider not in ("wecom", "feishu"):
@@ -441,9 +534,29 @@ def _sync_steps(db: Session, cfg, env, body: dict) -> dict:
         _write_values(client, file_name, values_yaml)
         helm_out = _helm_upgrade(client, sso_release, file_name)
         rollout = _rollout_status(client)
+
+        # 只配 sso 侧不够：真正发 /user/list 的是 pro，缺 EXTERNAL_USER_SYSTEM_*
+        # 时 FastGPT 连 SSO URL 都拿不到 → 一键对接"成功"但用户管理里空无一人。
+        # 失败只告警不中断：sso 侧已经配好了，重跑一次即可补上。
+        try:
+            pro_env = _ensure_pro_env(client)
+        except Exception as exc:  # noqa: BLE001 - 任何异常都不该让整次对接失败
+            logger.warning(f"pro 侧开关补齐异常（同步链路仍不通）：{exc}")
+            pro_env = {"ok": False, "changed": False, "reason": str(exc)[:300]}
+
+        if pro_env.get("ok"):
+            logger.info("到 FastGPT「用户管理」点「同步成员」即可拉取 Mock 通讯录"
+                        "（或等 SYNC_MEMBER_CRON 自动跑）")
+        else:
+            logger.warning("pro 侧开关未就绪：FastGPT 用户管理里不会出现 Mock 同步用户，"
+                           "请检查目标环境的 fastgpt-pro Deployment")
+        if provider == "feishu":
+            logger.info("提示：飞书成员同步仍访问真实飞书，Mock 只承接登录链路")
+
         logger.info(f"{label}一键对接完成")
         return {"release": sso_release, "helm_output": helm_out[:2000],
-                "rollout": rollout[:800], "base_url": base_url, "provider": provider}
+                "rollout": rollout[:800], "base_url": base_url, "provider": provider,
+                "pro_env": pro_env}
     finally:
         try:
             client.close()

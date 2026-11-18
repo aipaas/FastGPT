@@ -40,6 +40,12 @@ _GUIDE_APIS = [
     ("POST", "/topapi/user/listid", "获取部门 userid 列表（旧版）", "body: {dept_id}"),
     ("POST", "/topapi/user/count", "获取员工人数（旧版）", "body: {only_active}"),
     ("GET", "/v1.0/contact/users/{unionId}", "获取用户详情（v1.0）", "按 unionId 查（不是 userId）"),
+    ("GET", "/oauth2/auth?client_id={app_key}&redirect_uri=&state=", "登录授权页（浏览器打开）",
+     "选一个 mock 成员 → 302 回 redirect_uri 并带 code + state"),
+    ("POST", "/v1.0/oauth2/userAccessToken", "code 换用户级 accessToken",
+     "body: {clientId, clientSecret, code, grantType}；code 一次性，5 分钟过期"),
+    ("GET", "/v1.0/contact/users/me", "取当前登录用户信息",
+     "头 x-acs-dingtalk-access-token（用户级 token）；返回 unionId/nick/mobile/email"),
 ]
 
 
@@ -229,8 +235,8 @@ def get_guide(
 ):
     """生成「把被测同步程序接到这个 Mock 钉钉」的接入说明（只产出文本）。
 
-    内容：可复制的 Base URL、域名替换规则、主要接口的 curl、以及**不覆盖**的范围
-    （真实钉钉的扫码登录/事件回调不在本 mock 内，别指望用它验登录跳转）。
+    内容：可复制的 Base URL、域名替换规则、主要接口的 curl、以及覆盖范围
+    （通讯录同步 + OAuth 登录闭环；真实钉钉的事件回调不在本 mock 内）。
     平台不连接、不修改、不部署任何目标环境。
     """
     cfg = db.query(m.MockDingtalk).get(config_id)
@@ -280,22 +286,24 @@ def get_guide(
         "replace_hint": (
             "把同步程序里的钉钉域名换成上面的 Base URL（注意是 http，不是 https）：\n"
             f"  https://oapi.dingtalk.com  →  {base}\n"
-            f"  https://api.dingtalk.com   →  {base}"
+            f"  https://api.dingtalk.com   →  {base}\n"
+            f"  https://login.dingtalk.com →  {base}   （登录授权页）"
         ),
         "token_curl": f'curl "{base}/gettoken?appkey={cfg.app_key}&appsecret={cfg.app_secret}"',
         "apis": apis,
         "counts": (facts.get("counts") or {}),
         "scope_notes": [
-            "只模拟「通讯录同步」类接口：部门列表/详情、部门成员、用户详情、员工数、access_token。",
-            "登录（扫码 / OAuth）不在本 mock 范围内，用它验登录会失败。原因不是难做，是这类环境"
-            "通常只放行平台那一个端口：授权页是由浏览器加载的，要求浏览器能直连 mock 端口；"
-            "而通讯录同步那些调用都是服务端到服务端，被测程序走内网就能连上。",
-            "登录链路若要 mock，需同时改 5 个变量并指向同一个实例，否则登录拿到的 unionId 在"
-            "通讯录里查不到、getbyunionid 会报 40035：SSO_TARGET_URL（选人页）、"
-            "DINGTALK_OAUTH_TOKEN_URL、DINGTALK_GET_USER_INFO_URL、DINGTALK_APP_ACCESS_TOKEN_URL、"
-            "DINGTALK_TOPAPI_BASE_URL。登录的最终身份是 dingtalk-<userid>，userid 由 unionId "
-            "反解得到——这就是登录与同步必须同源的根因。",
-            "真实钉钉的事件回调（通讯录变更回调）同样不在范围内。",
+            "模拟两段：①「通讯录同步」类接口：部门列表/详情、部门成员、用户详情、员工数、"
+            "access_token；②「登录」类接口：授权页、code 换用户 token、users/me。",
+            "登录与同步在同一个实例内闭环：授权页签发的 code 换到的用户，与 /user/list "
+            "同步出来的是同一批 mock 成员，最终身份都是 dingtalk-<userid>，不会 40035。",
+            "登录的前提是**浏览器能直连 Mock 端口**：授权页由浏览器加载。若浏览器不在内网、"
+            "或只放行了平台端口，登录页会打不开——这不是 mock 的问题，真钉钉授权页是公网可达的。",
+            "一键对接会同时改这 5 个变量并指向同一个实例：SSO_TARGET_URL（选人页）、"
+            "DINGTALK_OAUTH_TOKEN_URL / DINGTALK_TOKEN_URL（code 换 token）、"
+            "DINGTALK_GET_USER_INFO_URL（users/me）、DINGTALK_APP_ACCESS_TOKEN_URL（同步 token）、"
+            "DINGTALK_TOPAPI_BASE_URL（通讯录）。",
+            "真实钉钉的事件回调（通讯录变更回调）不在范围内。",
             "未实现的接口会返回 404 且带 mock.notImplemented，并在「调用留痕」里留一条，"
             "正好用来看同步程序还依赖了哪些接口。",
         ],
