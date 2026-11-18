@@ -98,6 +98,12 @@ async def startup_event():
             from .defect_mcp_manager import reconcile as reconcile_defect_mcp
             dmcp_summary = reconcile_defect_mcp(db)
             print(f"[defect-mcp] reconcile 完成: {dmcp_summary}")
+
+        # 代码图谱统一网关（聚合层）：放在各仓网关 reconcile 之后，清单才能拿到实况状态
+        if settings.kb_gateway_enabled and settings.kb_mcp_enabled:
+            from .kb_gateway import reconcile as reconcile_kb_gateway
+            gw_summary = reconcile_kb_gateway(db)
+            print(f"[kb-gateway] reconcile 完成: {gw_summary}")
     finally:
         db.close()
 

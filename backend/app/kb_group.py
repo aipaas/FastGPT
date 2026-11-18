@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -25,6 +27,25 @@ from .gitnexus_cli import resolve_gitnexus
 from .gitnexus_home import gitnexus_home_dir, gitnexus_home_env, registered_name
 
 logger = logging.getLogger(__name__)
+
+# GitNexus 的组名同时是 GITNEXUS_HOME/groups/<name> 目录名，CLI 只接受
+# <字母|数字>(<字母|数字|_|->)*。此前建组只校验“非空”，中文组名能落 DB、
+# 但 gitnexus 从未真正建组：sync 报错被降级成日志，跨库链接静默为 0。
+GROUP_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+GROUP_NAME_MAX = 80
+
+
+def group_name_error(name: str) -> str:
+    """组名不合规的原因；合法返回空串（规则与 gitnexus validateGroupName 一致）。"""
+    value = (name or "").strip()
+    if not value:
+        return "组名不能为空"
+    if len(value) > GROUP_NAME_MAX:
+        return f"组名最长 {GROUP_NAME_MAX} 个字符"
+    if not GROUP_NAME_PATTERN.match(value):
+        return ("组名只能包含字母、数字、下划线和短横线，且必须以字母或数字开头"
+                "（GitNexus 用组名做目录名，中文、点号、空格会被拒绝）")
+    return ""
 
 
 class KbGroupError(Exception):
@@ -119,6 +140,11 @@ def ensure_group(group: str, log=None) -> str:
     group = (group or "").strip()
     if not group:
         return group
+    err = group_name_error(group)
+    if err:
+        # 提前拦成一句人话：直接交给 CLI 只会得到一段 node 栈，日志里看不出因果
+        _log(log, "WARN", f"[kb-group] 组名不合法「{group}」：{err}；gitnexus 无法建组，跨库链接会是 0")
+        return group
     try:
         base = _gitnexus_base(None)
     except KbGroupError as exc:
@@ -152,6 +178,38 @@ def _group_in_list(out: str, group: str) -> bool:
     return group.lower() in out.lower()
 
 
+def remove_group_artifacts(group: str) -> list[str]:
+    """删掉某组在构建侧/服务侧的 groups/<name> 产物，返回被删路径。
+
+    gitnexus 没有 group delete/rename 子命令：一个组就是 GITNEXUS_HOME/groups 下的目录
+    （group.yaml + bridge.lbug + contracts.json + meta.json）。改名 = 新名重建 + 旧名目录删除；
+    删除失败只记日志，最坏是 group list 里多一个僵尸组，服务侧下次 sync_serve_groups
+    也会按构建侧差集清掉。
+    """
+    name = (group or "").strip()
+    if not name:
+        return []
+    roots = [gitnexus_home_dir()]
+    try:
+        from .kb_serve import serve_home_dir   # 局部导入：kb_serve 依赖面更宽，避免模块环
+        roots.append(serve_home_dir())
+    except Exception:
+        pass
+    removed: list[str] = []
+    for root in roots:
+        target = root / "groups" / name
+        if not target.is_dir():
+            continue
+        try:
+            shutil.rmtree(target)
+            removed.append(str(target))
+        except OSError as exc:
+            logger.warning("[kb-group] 删除组目录 %s 失败：%s", target, exc)
+    if removed:
+        logger.info("[kb-group] 已清理组「%s」产物：%s", name, "、".join(removed))
+    return removed
+
+
 def _member_count(base: list[str], group: str) -> int:
     rc, out, _ = _run(base + ["group", "list", group], cwd=_data_dir())
     if rc != 0:
@@ -178,6 +236,10 @@ def sync_group(db, group_name: str, log=None) -> dict:
         .all()
     )
     active = [cfg for cfg in members if is_indexed(cfg)]
+    invalid = group_name_error(group)
+    if invalid:
+        _log(log, "WARN", f"[kb-group] 组名不合法「{group}」：{invalid}；跳过 gitnexus 跨库同步")
+        return {"group": group, "members": len(active), "synced": 0, "links": 0, "error": invalid}
     ensure_group(group, log)
     try:
         base = _gitnexus_base(None)
@@ -349,16 +411,20 @@ def group_missing(group_name: str) -> list[str]:
 
 
 def group_state(group_name: str) -> dict:
-    """供 GET /kb/group：指定命名组是否存在（宽松探测，不打 sync）+ 未解析成员。"""
+    """供 GET /kb/group：指定命名组是否存在（宽松探测，不打 sync）+ 未解析成员 + 组名合法性。"""
     group = (group_name or "").strip()
     if not group:
         return {"group": "", "exists": False}
+    name_err = group_name_error(group)
     try:
         base = _gitnexus_base(None)
         rc, out, _ = _run(base + ["group", "list"], cwd=_data_dir())
         state = {"group": group, "exists": rc == 0 and _group_in_list(out, group)}
     except KbGroupError:
-        return {"group": group, "exists": False, "error": "gitnexus CLI 不可用"}
+        state = {"group": group, "exists": False, "error": "gitnexus CLI 不可用"}
+    # 名字不合法时 gitnexus 永远建不出这个组：界面要能看到，否则“跨库链接 0”无从解释
+    if name_err:
+        state["name_error"] = name_err
     # 成员名字解析不到时界面要能看见，否则“跨库链接 0”会被当成已完成。
     missing = group_missing(group)
     if missing:

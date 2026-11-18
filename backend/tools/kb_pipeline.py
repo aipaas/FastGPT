@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import functools
+import logging
 import os
 import re
 import shutil
@@ -44,22 +45,43 @@ from tools import kb_locks
 from tools import kb_gitlab_publisher as publisher
 from tools import memory_guard
 
+logger = logging.getLogger(__name__)
+
 # 失败分类中允许自动重试的类别；analyzer(确定性分析错误)/analyzer_timeout/disk/lock/interrupted 不自动重试。
 # memory 是个例外：缓冲池耗尽是宿主机瞬时资源竞争（同机重负载抢不到页），负载回落就能跑成。
 # analyzer_crash 也是例外：analyze 子进程非 0 退出、但输出里没有可复现的确定性错误特征（原生崩溃/worker 熔断等），
 # 经验上重跑即可恢复（实测 agent-builder 增量索引 27min 后 exit1、重试即成功），故纳入自动重试，但按 RETRY_CAP_BY_KIND 收紧到 1 次，
 # 避免把真正的确定性错误误判成崩溃后长时间空跑。
-# embedding_pk 同理：gitnexus 对“同名属性不同行”生成同一个节点 id，同一批里重复 CREATE 撞主键；
-# 实测下一次运行会走 restore 路径恢复（r11 01:55 失败 → 03:55 成功、r2 05:55 失败 → 09:16 成功），
-# 所以纳入重试但只给 1 次。
+# embedding_pk 同理：gitnexus 按 `${nodeId}:${chunkIndex}` 生成 CodeEmbedding 主键，图里出现空 id /
+# 重复 id 节点时同批 CREATE 撞主键（155 实测报错值 ":0" = nodeId 为空）；同一次更新重跑即可恢复
+# （r11 01:55 失败 → 03:55 成功、r2 05:55 失败 → 09:16 成功、1181 17:25 失败 → 1192 17:25 成功）。
+# 所以纳入重试，并且失败后立即重试（IMMEDIATE_RETRY_KINDS），上限 2 次。
 RETRYABLE_ERROR_KINDS = {"network", "git", "publish", "registry", "auth", "memory",
                          "analyzer_crash", "embedding_pk"}
 
 # 各可重试类别的最大自动重试次数上限（仍再与单仓 cfg.max_retry 取更小值）；未列出的类别用 cfg.max_retry。
-RETRY_CAP_BY_KIND = {"analyzer_crash": 1, "embedding_pk": 1}
+RETRY_CAP_BY_KIND = {"analyzer_crash": 1, "embedding_pk": 2}
+
+# 失败后立即排重试的类别：这些失败重跑即可自愈，没必要等 watcher 的 15 分钟扫描，
+# 否则仓库会白停在上一次索引上。立即重试仍走 create_run 的互斥，并与 watcher 共用 retry_cap。
+IMMEDIATE_RETRY_KINDS = {"embedding_pk"}
+IMMEDIATE_RETRY_DELAY_SEC = 10
 
 # gitnexus 嵌入主键冲突的特征串（lbug-adapter CREATE CodeEmbedding / embedding-pipeline 两处都会抛）
 _EMBEDDING_PK_SIGNATURE = "duplicated primary key"
+
+
+def retry_cap(cfg, kind: str) -> int:
+    """有效重试上限 = min(单仓 max_retry, 该失败类别的专项上限)。
+
+    watcher 与失败后立即重试共用这一个口径，避免两处算出的上限漂移。
+    """
+    try:
+        configured = int(getattr(cfg, "max_retry", None) or 3)
+    except (TypeError, ValueError):
+        configured = 3
+    return min(configured, RETRY_CAP_BY_KIND.get(kind, configured))
+
 
 # 判定 analyze 失败“可复现/确定性”的错误特征：命中任一即视为 analyzer（不自动重试），
 # 因为重跑同样会失败（CLI 选项不兼容、JS 运行时异常、路径/权限/git 仓库问题等）。
@@ -514,13 +536,13 @@ _ANALYZER_CRASH_REMEDY = (
     "若反复崩溃，降 --workers 或以 GITNEXUS_VERBOSE=1 定位"
 )
 
-# 不是崩溃、也不是资源问题：gitnexus 的 Property 节点 id 不含行号（Property:<file>:<Type>.<prop>），
-# 同一属性的多处出现在图里折叠成一个 id，嵌入管道却按实例逐条发，同批 CREATE 撞主键。
-# 用户可见影响仅是这一轮没发布新索引（服务照旧用上一份快照），下一轮会自动收敛。
+# 不是崩溃、也不是资源问题：CodeEmbedding 的主键是 `${nodeId}:${chunkIndex}`，图里一旦出现空 id /
+# 重复 id 节点，同一批 CREATE 就会撞主键（155 实测报错值 ":0"，即 nodeId 为空）。
+# 用户可见影响仅是这一轮没发布新索引（服务照旧用上一份快照），重跑一次即恢复。
 _EMBEDDING_PK_REMEDY = (
-    "gitnexus 嵌入主键冲突（同名属性不同行折叠成同一个节点 id），不是内存/资源问题，"
-    "无需人工处理：下一轮运行会走 restore 路径自动恢复；已纳入自动重试（最多 1 次）。"
-    "若连续多轮都命中，再对该仓做一次“仅重建嵌入”（analyze --drop-embeddings）"
+    "gitnexus 嵌入主键冲突（CodeEmbedding 主键为 nodeId:chunkIndex，图里出现空/重复 id 节点时同批撞键），"
+    "不是内存/资源问题，无需人工处理：失败后会自动立即重试（最多 2 次）。"
+    "若连续两次都命中，再对该仓做一次“仅重建嵌入”（analyze --drop-embeddings）"
 )
 
 
@@ -1197,6 +1219,7 @@ def _phase_snapshot(db, cfg, log, lock_path, set_phase, *, noop: bool) -> None:
     db.commit()
     if not int(cfg.mcp_enabled or 0):
         log.log("INFO", "该仓未开启 MCP 常驻，网关待下次接入时按快照槽拉起")
+        _refresh_gateway_catalog(db, log)
         return
     # 连接池会复用已打开的库句柄：不重拉，新版快照可能长期没人读（POSIX 下旧 fd 仍指旧 inode）
     try:
@@ -1204,6 +1227,17 @@ def _phase_snapshot(db, cfg, log, lock_path, set_phase, *, noop: bool) -> None:
         log.log("INFO", "MCP 网关已指向新快照（重拉一次，秒级不可用）")
     except Exception as exc:
         log.log("WARN", f"网关指向新快照失败：{exc}")
+    # 统一网关的清单里「图谱版本 / 索引时间」必须跟着换：否则模型会按旧 commit 选图
+    _refresh_gateway_catalog(db, log)
+
+
+def _refresh_gateway_catalog(db, log) -> None:
+    """快照发布后刷新统一网关清单（失败只告警：清单迟早会在下次读时重建）。"""
+    try:
+        from app import kb_gateway
+        kb_gateway.refresh_catalog(db)
+    except Exception as exc:
+        log.log("WARN", f"刷新统一网关清单失败：{exc}")
 
 
 def create_run(db, repo_id: int, trigger: str, mode: str) -> int:
@@ -1423,6 +1457,10 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
             db.commit()
         if log:
             log.log("ERROR", f"流水线失败 [{exc.error_kind}] {exc}")
+        # 偶发且重跑自愈的失败（embedding_pk）不等 watcher 的 15 分钟扫描，立即补一次重试；
+        # 文件锁已在上面的 finally 释放，Timer 回调里再走 create_run 的 running 互斥。
+        if record is not None:
+            schedule_immediate_retry(record.repo_id, record.id, retry_count, exc.error_kind)
     except Exception as exc:  # 未分类异常统一按 analyzer 留痕
         final = "failed"
         import traceback
@@ -1478,6 +1516,62 @@ def create_and_start(repo_id: int, trigger: str, mode: str = "auto") -> int:
         db.close()
     start_pipeline_thread(run_id)
     return run_id
+
+
+def schedule_immediate_retry(repo_id: int, failed_run_id: int, retry_count: int,
+                             kind: str) -> None:
+    """失败后立即排一次重试（仅 IMMEDIATE_RETRY_KINDS）。
+
+    只投递一个 daemon Timer；是否真的重试在 _start_immediate_retry 里按最新库状态复核，
+    这样与用户手动重跑 / 定时任务 / watcher 撞车时都不会多跑一遍。
+    """
+    if kind not in IMMEDIATE_RETRY_KINDS:
+        return
+    timer = threading.Timer(
+        IMMEDIATE_RETRY_DELAY_SEC,
+        _start_immediate_retry,
+        args=(int(repo_id), int(failed_run_id), int(retry_count or 0), kind),
+    )
+    timer.daemon = True
+    timer.start()
+
+
+def _start_immediate_retry(repo_id: int, failed_run_id: int, retry_count: int,
+                           kind: str) -> None:
+    """Timer 回调：复核后登记 retry run 并起线程。
+
+    复核三件事：仓仍启用、未超过该类上限、这条失败之后没有更新的运行记录
+    （用户手动重跑或定时任务已经覆盖过就不补）。
+    """
+    db = SessionLocal()
+    run_id = 0
+    try:
+        cfg = db.get(m.KBRepoConfig, repo_id)
+        if cfg is None or int(cfg.enabled or 0) != 1:
+            return
+        if retry_count >= retry_cap(cfg, kind):
+            return
+        newer = (
+            db.query(m.KBRunRecord.id)
+            .filter(m.KBRunRecord.repo_id == repo_id,
+                    m.KBRunRecord.id > failed_run_id)
+            .first()
+        )
+        if newer:
+            return
+        try:
+            run_id = create_run(db, repo_id, "retry", "auto")
+        except PipelineError:
+            return  # 已有 running/pending（watcher 或人工抢先）
+    except Exception as exc:  # 立即重试只是兜底，不能影响已收尾的失败记录
+        logger.warning("[kb] 立即重试登记失败 repo_id=%s: %s", repo_id, exc)
+        return
+    finally:
+        db.close()
+    if run_id:
+        logger.info("[kb] %s 失败后立即重试（第 %s 次）repo_id=%s run=%s",
+                    kind, retry_count + 1, repo_id, run_id)
+        start_pipeline_thread(run_id, retry_count=retry_count + 1)
 
 
 def _finalize_zombie(db, record) -> None:

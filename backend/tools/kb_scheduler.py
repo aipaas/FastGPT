@@ -20,7 +20,7 @@ from tools.scheduler_triggers import build_trigger, to_int as _to_int
 
 logger = logging.getLogger(__name__)
 
-RETRY_WATCHER_INTERVAL_MIN = 15   # 每 15 分钟扫描一次可重试失败
+RETRY_WATCHER_INTERVAL_MIN = 15   # 每 15 分钟扫描一次可重试失败（embedding_pk 已在失败时立即重试，不靠本扫描）
 RETRY_LOOKBACK_HOURS = 6          # 只重试 6 小时内的失败，历史失败不复活
 
 
@@ -158,9 +158,9 @@ class KBGraphScheduler:
                     continue
                 prev_retry = _to_int(record.retry_count)
                 # 有效上限 = min(单仓 max_retry, 该失败类别的专项上限)：
-                # analyzer_crash 收紧到 1 次，避免误判为瞬时崩溃后长时间反复空跑。
-                cap = min(_to_int(cfg.max_retry, 3),
-                          kb_pipeline.RETRY_CAP_BY_KIND.get(kind, _to_int(cfg.max_retry, 3)))
+                # analyzer_crash 收紧到 1 次，避免误判为瞬时崩溃后长时间反复空跑；
+                # 与失败后立即重试（kb_pipeline.schedule_immediate_retry）共用同一口径。
+                cap = kb_pipeline.retry_cap(cfg, kind)
                 if prev_retry >= cap:
                     continue
                 try:

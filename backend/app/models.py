@@ -447,6 +447,25 @@ class KBRepoConfig(Base):
     snapshot_at = Column(Text, default="")          # 最近一次发布成功时间
     snapshot_commit = Column(Text, default="")      # 快照内 meta.json.lastCommit（=网关实际服务的版本）
     snapshot_bytes = Column(Integer, default=0)     # 快照实际占用字节（不含 analyze 解析缓存）
+    # ---- 统一网关用：这台图谱"适合查什么"（自然语言，模型据此在多图谱间选版本）----
+    scene = Column(Text, default="")                # 应用场景说明，如"1.6 分支线上问题排查，含 pro 模块"
+
+
+class KbGatewayState(Base):
+    """代码图谱统一网关（mcp/kb-gateway）服务状态：全局单实例，固定 id=1。
+
+    与 `DefectMcpState` 同构：端口/令牌跨重启稳定，reconcile 依 enabled 决定开机是否拉起。
+    与 KBRepoConfig 上的每仓 MCP 状态的关系是"聚合层 / 被聚合层"：
+    各仓网关照旧单独托管，统一网关只是在 127.0.0.1 上把它们并成一个客户端入口。
+    """
+    __tablename__ = "kb_gateway_state"
+    id = Column(Integer, primary_key=True)
+    enabled = Column(Integer, default=0)        # 期望常驻开关（1=开机自愈拉起）
+    port = Column(Integer, default=0)           # 实际监听端口（0=未分配）
+    token = Column(Text, default="")            # 服务级 Bearer 令牌（首启生成并持久化）
+    status = Column(Text, default="stopped")    # running|stopped|error（实况探测回写）
+    started_at = Column(Text, default="")
+    updated_at = Column(Text, default="")
 
 
 class KBRunRecord(Base):

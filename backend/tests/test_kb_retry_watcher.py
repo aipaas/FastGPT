@@ -30,6 +30,7 @@ def retries(monkeypatch, db):
         return 9000 + len(calls)
 
     monkeypatch.setattr("app.database.SessionLocal", lambda: _SessionLocal())
+    monkeypatch.setattr(kp, "SessionLocal", lambda: _SessionLocal())
     monkeypatch.setattr(kp, "create_run", fake_create_run)
     monkeypatch.setattr(kp, "start_pipeline_thread", lambda run_id, retry_count=0: None)
     return calls
@@ -85,9 +86,10 @@ class TestRetryWatcher:
         _watch()
         assert retries == [(cfg.id, "retry", "auto")]
 
-    def test_embedding_pk_capped_after_one_retry(self, db, retries):
+    def test_embedding_pk_capped_after_two_retries(self, db, retries):
+        # 2026-11-16 起 cap 从 1 提到 2（同类失败重跑即可自愈）
         cfg = _cfg(db, "pk-capped")
-        _run(db, cfg, kind="embedding_pk", finished=_iso(10), retry=1)
+        _run(db, cfg, kind="embedding_pk", finished=_iso(10), retry=2)
         _watch()
         assert retries == []
 
@@ -111,3 +113,80 @@ class TestRetryWatcher:
         _run(db, cfg, kind="network", finished=_iso(10))
         _watch()
         assert len(retries) == 1
+
+
+class TestImmediateRetry:
+    """embedding_pk 失败后不等 watcher 的 15 分钟扫描，立即补一次重试。"""
+
+    def test_schedules_retry(self, db, retries):
+        cfg = _cfg(db, "pk-immediate")
+        rec = _run(db, cfg, kind="embedding_pk", finished=_iso(0), retry=0)
+        kp._start_immediate_retry(cfg.id, rec.id, 0, "embedding_pk")
+        assert retries == [(cfg.id, "retry", "auto")]
+
+    def test_no_retry_when_repo_ran_again(self, db, retries):
+        # 用户手动重跑/定时任务已经覆盖这次失败，不能再补一遍
+        cfg = _cfg(db, "pk-newer")
+        rec = _run(db, cfg, kind="embedding_pk", finished=_iso(10))
+        _run(db, cfg, status="success", kind="", finished=_iso(1))
+        kp._start_immediate_retry(cfg.id, rec.id, 0, "embedding_pk")
+        assert retries == []
+
+    def test_no_retry_when_capped(self, db, retries):
+        cfg = _cfg(db, "pk-cap2")
+        rec = _run(db, cfg, kind="embedding_pk", finished=_iso(0), retry=2)
+        kp._start_immediate_retry(cfg.id, rec.id, 2, "embedding_pk")
+        assert retries == []
+
+    def test_ignores_disabled_repo(self, db, retries):
+        cfg = _cfg(db, "pk-disabled", enabled=0)
+        rec = _run(db, cfg, kind="embedding_pk", finished=_iso(0))
+        kp._start_immediate_retry(cfg.id, rec.id, 0, "embedding_pk")
+        assert retries == []
+
+    def test_cap_is_capped_by_repo_max_retry(self, db, retries):
+        cfg = _cfg(db, "pk-low-max", max_retry=1)
+        rec = _run(db, cfg, kind="embedding_pk", finished=_iso(0), retry=1)
+        kp._start_immediate_retry(cfg.id, rec.id, 1, "embedding_pk")
+        assert retries == []
+
+    def test_only_immediate_kinds_are_scheduled(self, monkeypatch):
+        fired = []
+
+        class _FakeTimer:
+            def __init__(self, delay, fn, args=()):
+                fired.append((delay, fn.__name__, args))
+                self.daemon = False
+
+            def start(self):
+                pass
+
+        monkeypatch.setattr(kp.threading, "Timer", _FakeTimer)
+        kp.schedule_immediate_retry(1, 2, 0, "analyzer")
+        assert fired == []  # 确定性错误重跑也不会成功，不排立即重试
+
+        kp.schedule_immediate_retry(1, 2, 0, "embedding_pk")
+        assert fired == [(kp.IMMEDIATE_RETRY_DELAY_SEC, "_start_immediate_retry",
+                          (1, 2, 0, "embedding_pk"))]
+
+
+class TestExecuteRunHook:
+    """execute_run 的失败收尾要真的把立即重试投递出去。"""
+
+    def test_embedding_pk_failure_schedules_immediate_retry(self, db, monkeypatch, tmp_path):
+        cfg = _cfg(db, "pk-hook")
+        rec = _run(db, cfg, status="pending", kind="", finished="", retry=0)
+
+        def _boom(*_a, **_kw):
+            raise kp.PipelineError("embedding_pk", "boom")
+
+        monkeypatch.setattr(kp, "_kb_data_dir", lambda: tmp_path)
+        monkeypatch.setattr(kp, "_phase_git_sync", _boom)
+        monkeypatch.setattr(kp.kb_locks, "acquire", lambda *_a, **_kw: tmp_path / "x.lock")
+        monkeypatch.setattr(kp.kb_locks, "release", lambda *_a, **_kw: None)
+        calls = []
+        monkeypatch.setattr(kp, "schedule_immediate_retry", lambda *a: calls.append(a))
+
+        assert kp.execute_run(rec.id, retry_count=0) == "failed"
+        assert calls == [(cfg.id, rec.id, 0, "embedding_pk")]
+

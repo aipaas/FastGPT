@@ -494,9 +494,11 @@ class TestAnalyzeErrorClassification:
         msg = "Error: Found duplicated primary key value :0 while CREATE (e:CodeEmbedding ...)"
         assert kp._classify_analyze_error(msg, 1) == "embedding_pk"
 
-    def test_embedding_pk_retryable_but_capped_once(self):
+    def test_embedding_pk_retryable_and_immediately_retried(self):
         assert "embedding_pk" in kp.RETRYABLE_ERROR_KINDS
-        assert kp.RETRY_CAP_BY_KIND.get("embedding_pk") == 1
+        # 从“等 watcher 15 分钟 + 1 次”改为“失败后立即重试 + 最多 2 次”
+        assert kp.RETRY_CAP_BY_KIND.get("embedding_pk") == 2
+        assert "embedding_pk" in kp.IMMEDIATE_RETRY_KINDS
 
     def test_embedding_pk_message_carries_remedy(self, monkeypatch, tmp_path):
         lines = ["Error: Found duplicated primary key value :0",

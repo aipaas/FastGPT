@@ -1,0 +1,21 @@
+{
+  "name": "kb-gateway-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "代码图谱统一网关：一个 MCP 入口聚合全部 gitnexus 图谱，先 list_graphs 再按 repo 路由",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "kb-gateway-mcp": "src/server.js"
+  },
+  "scripts": {
+    "start": "node src/server.js --http --host 127.0.0.1",
+    "serve": "node src/server.js --http --host 0.0.0.0",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0"
+  }
+}

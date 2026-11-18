@@ -5,6 +5,7 @@
   /kb/catalog          可选仓库目录（创建同步任务时的下拉来源，不落库）
   /kb/repos/{id}/run   触发流水线（后台线程执行，返回 run_id）
   /kb/repos/{id}/mcp   MCP 接入网关：启动/停止/查看连接信息（URL+Bearer）
+  /kb/mcp/gateway      统一网关：一个入口聚合全部图谱（清单含用途说明，可编辑）
   /kb/runs/{id}/events SSE 轮询回放执行状态（i18n-scan 同款）
   /kb/runs/{id}/log    JSONL 日志增量读取（日志抽屉）
   /kb/status           各仓新鲜度快照（直接读 meta.json + git，不打 MCP）
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import subprocess
 import threading
@@ -28,8 +30,10 @@ from sqlalchemy.orm import Session
 
 from .. import models as m
 from .. import kb_catalog
+from .. import kb_gateway
 from .. import kb_group
 from .. import kb_mcp_manager
+from .. import kb_rename
 from .. import kb_serve
 from .. import gitnexus_home
 from ..auth import get_current_user
@@ -37,6 +41,7 @@ from ..database import get_db
 from ..config import settings
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class KBRepoCreate(BaseModel):
@@ -59,9 +64,11 @@ class KBRepoCreate(BaseModel):
     gitlab_project_id: str = Field(default="", max_length=40)
     artifact_repo_url: str = Field(default="", max_length=300)
     remark: str = Field(default="", max_length=200)
+    scene: str = Field(default="", max_length=2000)   # 统一网关清单里的用途说明（供模型多图谱选型）
 
 
 class KBRepoUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)   # 改名=迁移检出/快照/MCP 服务名
     repo_url: str | None = None
     branch: str | None = None
     checkout_dir: str | None = None
@@ -80,6 +87,7 @@ class KBRepoUpdate(BaseModel):
     gitlab_project_id: str | None = None
     artifact_repo_url: str | None = None
     remark: str | None = None
+    scene: str | None = Field(default=None, max_length=2000)
 
 
 class KBRepoBatchRequest(BaseModel):
@@ -102,6 +110,10 @@ class KBGroupSettings(BaseModel):
     include_pro: bool | None = None
     embeddings_enabled: bool | None = None
     embedding_model_id: int | None = None
+
+
+class KBGroupRename(BaseModel):
+    group_name: str = Field(min_length=1, max_length=80)
 
 
 # git 仓库地址前缀白名单：SSH(git@)、scp-like(git@host:path)、http(s)://、ssh:// 均可
@@ -145,6 +157,8 @@ def _repo_payload(cfg: m.KBRepoConfig) -> dict:
         "gitlab_project_id": cfg.gitlab_project_id, "artifact_repo_url": cfg.artifact_repo_url,
         "mcp_enabled": bool(cfg.mcp_enabled), "mcp_port": cfg.mcp_port or 0,
         "mcp_status": cfg.mcp_status or "stopped",
+        # MCP 服务名由别名现算：改名后客户端配置里的 key 也要跟着换
+        "mcp_name": f"gitnexus-{cfg.name}",
         # 服务快照（网关实际读的那一份）：只读 DB 列，不探盘，保持列表接口廉价
         "snapshot_status": cfg.snapshot_status or "",
         "snapshot_at": cfg.snapshot_at or "",
@@ -153,6 +167,8 @@ def _repo_payload(cfg: m.KBRepoConfig) -> dict:
         "last_status": cfg.last_status, "last_synced_commit": cfg.last_synced_commit,
         "last_indexed_commit": cfg.last_indexed_commit, "last_run_time": cfg.last_run_time,
         "creator": cfg.creator, "created_at": cfg.created_at, "remark": cfg.remark,
+        # 统一网关用：模型据此在多个图谱/分支间选型（界面可编辑）
+        "scene": cfg.scene or "",
     }
 
 
@@ -175,6 +191,18 @@ def _check_write_perm(user: dict, cfg: m.KBRepoConfig) -> None:
         raise HTTPException(status_code=403, detail="无权操作此仓库配置")
 
 
+def _refresh_gateway(db: Session) -> None:
+    """统一网关清单随配置/网关实况刷新。
+
+    网关按 mtime 热读 catalog.json，所以改用途说明、改别名、启停某仓网关都是**即时生效**，
+    不需要重启统一网关。清单刷新失败绝不能连累 KB 本身的写操作——只记日志。
+    """
+    try:
+        kb_gateway.refresh_catalog(db)
+    except Exception as exc:
+        logger.warning("[kb] 刷新统一网关清单失败：%s", exc)
+
+
 @router.get("/kb/repos")
 def list_kb_repos(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     rows = db.query(m.KBRepoConfig).order_by(m.KBRepoConfig.id.asc()).all()
@@ -192,6 +220,9 @@ def _create_config(db: Session, user: dict, payload: KBRepoCreate, run_now: bool
 
     cross_repo 语义改为由命名跨库组驱动：group_name 非空→跨库任务(cross_repo=1)，空→单库。
     """
+    name_err = kb_rename.name_error(payload.name)
+    if name_err:
+        raise HTTPException(status_code=422, detail=name_err)
     _validate_repo_url(payload.repo_url)
     _validate_embedding_model(db, payload.embedding_model_id)
     clash = _checkout_conflict(db, name=payload.name, checkout_dir=payload.checkout_dir)
@@ -200,6 +231,10 @@ def _create_config(db: Session, user: dict, payload: KBRepoCreate, run_now: bool
             status_code=409,
             detail=f"检出目录与任务「{clash}」相同，两个任务并发索引会写坏同一份图谱")
     group_name = (payload.group_name or "").strip()
+    if group_name:
+        name_err = kb_group.group_name_error(group_name)
+        if name_err:
+            raise HTTPException(status_code=422, detail=name_err)
     clash = _group_repo_conflict(db, group_name=group_name, repo_url=payload.repo_url)
     if clash:
         raise HTTPException(
@@ -220,7 +255,7 @@ def _create_config(db: Session, user: dict, payload: KBRepoCreate, run_now: bool
         group_name=group_name, cross_repo=cross_repo,
         gitlab_project_id=payload.gitlab_project_id, artifact_repo_url=payload.artifact_repo_url,
         creator=user["name"], created_at=datetime.now().isoformat(timespec="seconds"),
-        remark=payload.remark,
+        remark=payload.remark, scene=payload.scene,
     )
     db.add(cfg)
     db.commit()
@@ -343,6 +378,27 @@ def update_kb_repo(
         raise HTTPException(status_code=404, detail="配置不存在")
     _check_write_perm(user, cfg)
     data = payload.model_dump(exclude_unset=True)
+    # 改名是一次盘上迁移（检出/快照/注册表/组），先全部校验完再动手
+    rename_to: str | None = None
+    if "name" in data:
+        requested = kb_rename.clean_name(data.pop("name"))
+        if requested != kb_rename.clean_name(cfg.name):
+            name_err = kb_rename.name_error(requested)
+            if name_err:
+                raise HTTPException(status_code=422, detail=name_err)
+            if _name_exists(db, requested):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"别名「{requested}」已被其他同步任务占用（别名全库唯一，同时决定 MCP 服务名 gitnexus-<别名>）")
+            if "checkout_dir" in data and (data.get("checkout_dir") or "").strip() != (cfg.checkout_dir or "").strip():
+                raise HTTPException(status_code=422, detail="别名与检出目录不能在同一次保存里同时修改，请分两步")
+            running = db.query(m.KBRunRecord.id).filter(
+                m.KBRunRecord.repo_id == cfg.id,
+                m.KBRunRecord.status.in_(["pending", "running"]),
+            ).first()
+            if running:
+                raise HTTPException(status_code=409, detail="该仓库有运行中的同步任务，等结束或先取消后再改名")
+            rename_to = requested
     if "repo_url" in data:
         _validate_repo_url(data["repo_url"] or "")
     if "embedding_model_id" in data:
@@ -354,6 +410,14 @@ def update_kb_repo(
             raise HTTPException(
                 status_code=409,
                 detail=f"检出目录与任务「{clash}」相同，两个任务并发索引会写坏同一份图谱")
+    if "group_name" in data:
+        new_group = (data.get("group_name") or "").strip()
+        # 只在改名时校验：历史组名可能本身就不合法（如中文），不挡无关编辑；
+        # 用 /kb/group/rename 改成合法名即可修复。
+        if new_group and new_group != (cfg.group_name or "").strip():
+            name_err = kb_group.group_name_error(new_group)
+            if name_err:
+                raise HTTPException(status_code=422, detail=name_err)
     if "group_name" in data or "repo_url" in data:
         clash = _group_repo_conflict(
             db, group_name=data.get("group_name", cfg.group_name or ""),
@@ -362,6 +426,8 @@ def update_kb_repo(
             raise HTTPException(
                 status_code=409,
                 detail=f"跨库组已有任务「{clash}」指向同一仓库，同组内无法区分两份检出（请用一个任务，或按分支分组建不同组）")
+    old_group = (cfg.group_name or "").strip()
+    old_name = cfg.name
     for key, value in data.items():
         if key in ("include_pro", "embeddings_enabled", "cross_repo", "enabled"):
             value = 1 if value else 0
@@ -369,8 +435,39 @@ def update_kb_repo(
     # group_name 变更后重新派生 cross_repo（有命名组=跨库，无组=单库）
     if "group_name" in data:
         cfg.cross_repo = 1 if (cfg.group_name or "").strip() else 0
+    # 改名发生在其它字段落库之后、commit 之前：盘上迁移用旧名算路径，组键用旧组名
+    mcp_was_running = bool(rename_to) and kb_mcp_manager.status_mcp(cfg) == "running"
+    if rename_to:
+        from tools import kb_locks
+        locks_dir = Path(settings.kb_data_dir).expanduser().resolve() / "locks"
+        try:
+            # 与流水线同一把锁：改名期间不能有 analyze 在写检出
+            lock_path = kb_locks.acquire(locks_dir, cfg.name, f"rename-{cfg.id}", wait_sec=1.0)
+        except kb_locks.LockBusy as exc:
+            db.rollback()
+            raise HTTPException(status_code=409, detail=f"该仓库正在执行同步任务，暂不能改名：{exc}")
+        try:
+            info = kb_rename.rename_repo(cfg, rename_to, group=old_group)
+            cfg.name = rename_to
+            logger.info("[kb] 同步任务改名 %s → %s：%s", old_name, rename_to,
+                        "；".join(info.get("notes") or []) or "仅改别名")
+        except kb_rename.RenameError as exc:
+            db.rollback()
+            raise HTTPException(status_code=exc.status, detail=str(exc))
+        except Exception as exc:
+            db.rollback()
+            raise HTTPException(status_code=500, detail=f"改名迁移失败：{exc}")
+        finally:
+            kb_locks.release(lock_path)
     db.commit()
     _sync_job(db, cfg)
+    _refresh_gateway(db)
+    if mcp_was_running:
+        # 网关工作目录跟着检出挪了：原地重启到新目录，避免 pidfile 配对检查把它当脏文件
+        try:
+            kb_mcp_manager.restart_mcp(db, cfg)
+        except Exception as exc:
+            logger.warning("[kb] 改名后重启 MCP 网关失败：%s", exc)
     return _repo_payload(cfg)
 
 
@@ -434,6 +531,7 @@ def delete_kb_repo(
         pruned = 0
     db.delete(cfg)
     db.commit()
+    _refresh_gateway(db)  # 该图谱已从清单里摘掉
     # 跨库组里最后一个成员被删 → 组目录（bridge/contracts/meta）就是残留派生物，
     # 留着会让下次建同名组直接复用一个装着旧成员的组。
     group_cleaned = ""
@@ -567,6 +665,7 @@ def access_kb_mcp(
         kb_mcp_manager.start_mcp(db, cfg)
     except kb_mcp_manager.KbMcpError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    _refresh_gateway(db)  # 清单里该图谱的状态 running/stopped 变了
     return _mcp_connection(db, cfg, request)
 
 
@@ -581,9 +680,81 @@ def stop_kb_mcp(
         raise HTTPException(status_code=404, detail="配置不存在")
     _check_write_perm(user, cfg)
     try:
-        return kb_mcp_manager.stop_mcp(db, cfg)
+        result = kb_mcp_manager.stop_mcp(db, cfg)
     except kb_mcp_manager.KbMcpError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    _refresh_gateway(db)
+    return result
+
+
+# ---------------------------------------------------------------- 统一网关（一个入口聚合全部图谱）
+
+def _gateway_permission(user: dict) -> None:
+    """启停统一网关是平台级动作（影响所有客户端的那一条配置），限 root/admin。"""
+    if user["role"] not in ("root", "admin"):
+        raise HTTPException(status_code=403, detail="仅管理员可启停统一网关")
+
+
+def _gateway_connection(db: Session, request: Request) -> dict:
+    info = kb_gateway.connection_info(
+        db, settings.kb_gateway_public_base, _mcp_host(request))
+    # 清单随取随建：界面打开即看到最新状态（含各仓网关是否 running）。
+    # 各仓 Bearer 与回环地址只给网关进程用（它读 catalog.json），不回吐浏览器：
+    # 客户端只需要统一网关这一份服务级令牌。
+    info["graphs"] = [
+        {k: v for k, v in g.items() if k not in ("token", "url")}
+        for g in kb_gateway.graph_rows(db)
+    ]
+    info["group_name"] = settings.kb_group_name
+    info["global_enabled"] = bool(settings.kb_gateway_enabled)
+    return info
+
+
+@router.get("/kb/mcp/gateway")
+def get_kb_gateway(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """统一网关接入信息 + 当前图谱清单（含用途说明，界面可直接编辑后保存）。"""
+    return _gateway_connection(db, request)
+
+
+@router.post("/kb/mcp/gateway/start")
+def start_kb_gateway(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    _gateway_permission(user)
+    try:
+        kb_gateway.start(db)
+    except kb_gateway.KbGatewayError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    return _gateway_connection(db, request)
+
+
+@router.post("/kb/mcp/gateway/stop")
+def stop_kb_gateway(
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    _gateway_permission(user)
+    return kb_gateway.stop(db)
+
+
+@router.post("/kb/mcp/gateway/restart")
+def restart_kb_gateway(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    _gateway_permission(user)
+    try:
+        kb_gateway.restart(db)
+    except kb_gateway.KbGatewayError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    return _gateway_connection(db, request)
 
 
 @router.post("/kb/runs/{run_id}/cancel")
@@ -857,6 +1028,7 @@ def get_kb_group(db: Session = Depends(get_db), user: dict = Depends(get_current
         groups.append({
             "group": state.get("group"),
             "exists": bool(state.get("exists")),
+            "name_error": state.get("name_error", ""),
             "members": [
                 {"id": c.id, "name": c.name, "indexed": kb_group.is_indexed(c),
                  "last_group_sync": c.last_group_sync or ""}
@@ -882,6 +1054,45 @@ def sync_kb_group(
         _check_group_perm(user, configs)
         results.append(kb_group.sync_group(db, name))
     return {"groups": results}
+
+
+@router.post("/kb/group/rename")
+def rename_kb_group(
+    body: KBGroupRename,
+    group: str = Query(..., min_length=1, description="当前组名"),
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """跨库组改名：组内全部成员一起迁移到新名，并清掉旧名在 gitnexus 侧的组产物。
+
+    组名就是 gitnexus 的 groups/<name> 目录名（规则见 kb_group.group_name_error），
+    所以改名不是简单 UPDATE：旧名目录里留着 group.yaml/bridge.lbug/contracts.json，
+    不清掉的话 group list 会多出一个僵尸组。新组的跨库链接由调用方随后触发
+    /kb/group/sync 按新名重建（与“往组里加仓”同一套流程）。
+    """
+    old = group.strip()
+    new = body.group_name.strip()
+    members = _group_member_configs(db, old)
+    if not members:
+        raise HTTPException(status_code=404, detail=f"跨库组「{old}」下没有成员任务")
+    _check_group_perm(user, members)
+    if new == old:
+        return {"group": old, "previous": old, "renamed": 0, "removed": []}
+    name_err = kb_group.group_name_error(new)
+    if name_err:
+        raise HTTPException(status_code=422, detail=name_err)
+    if _group_member_configs(db, new):
+        raise HTTPException(status_code=409, detail=f"跨库组「{new}」已存在，请换一个名字")
+    for cfg in members:
+        cfg.group_name = new
+        cfg.cross_repo = 1     # 命名组驱动：有组名就是跨库任务
+    db.commit()
+    for cfg in members:
+        _sync_job(db, cfg)
+    removed = kb_group.remove_group_artifacts(old)
+    # 目标名若有同名残留目录（例如上一次改名只建了一半），一并清掉，避免新组继承陈旧成员
+    removed += kb_group.remove_group_artifacts(new)
+    return {"group": new, "previous": old, "renamed": len(members), "removed": removed}
 
 
 @router.put("/kb/group/settings")
