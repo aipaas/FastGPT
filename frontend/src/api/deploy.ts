@@ -1,4 +1,4 @@
-import type { DeployForm, BelloDeployForm, AutoUpdateForm, LogEvent, MonitorDeployForm, MonitorUrls } from '../types'
+import type { DeployForm, BelloDeployForm, BelloVma, AutoUpdateForm, LogEvent, MonitorDeployForm, MonitorUrls } from '../types'
 import client from './client'
 
 export async function startDeploy(
@@ -176,6 +176,12 @@ export async function startMonitorDeploy(
 
 export async function pingIP(ip: string): Promise<{ reachable: boolean }> {
   const resp = await client.get(`/ping/${encodeURIComponent(ip)}`)
+  return resp.data
+}
+
+/** 按渠道（main / release）取最近一次打包里的 VMA 地址；找不到时后端回 400 + 审核轨迹。 */
+export async function fetchBelloVma(channel: 'main' | 'release'): Promise<BelloVma> {
+  const resp = await client.get('/bello-vma', { params: { channel } })
   return resp.data
 }
 

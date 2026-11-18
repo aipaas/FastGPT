@@ -26,8 +26,11 @@ def _pack(bid, branch="aipaas-develop-1.6.0", status="succeeded",
 
 
 def _detail(chart_label="daily-20261115-1914", image_label=None, modules=None,
-            item_id="pack-item-1"):
-    """构建详情：模块分支（一级审核依据）。modules 显式给定时忽略 chart/image 参数。"""
+            item_id="pack-item-1", packages=None):
+    """构建详情：模块分支（一级审核依据）。modules 显式给定时忽略 chart/image 参数。
+
+    packages 给定时补上打包产物自己的制品清单（VMA 取自这里）。
+    """
     if modules is None:
         image_label = image_label or chart_label
         modules = [
@@ -37,7 +40,20 @@ def _detail(chart_label="daily-20261115-1914", image_label=None, modules=None,
     detail = {"module_branch_list": modules}
     if item_id is not None:
         detail["build_item_id"] = item_id
+    if packages is not None:
+        detail["packages"] = packages
     return detail
+
+
+def _vma_packages(label, build_id):
+    """打包产物自己的制品清单：像 Bello 一样给 .dev/.pkg/.vma，name 带大小后缀。"""
+    base = f"http://10.72.10.202/products/platform-pack/aipaas-develop-1.6.0/x86_64-{build_id}-6ab3f906-654ea791"
+    return [
+        {"name": "artifacts.md5sum 321.00B", "url": f"{base}/artifacts.md5sum"},
+        {"name": f"platform-pack2.1.0_X86({label}).dev 7.10GB", "url": f"{base}/x.dev"},
+        {"name": f"platform-pack2.1.0_X86({label}).pkg 7.10GB", "url": f"{base}/x.pkg"},
+        {"name": f"platform-pack2.1.0_X86({label}).vma 7.12GB", "url": f"{base}/x.vma"},
+    ]
 
 
 def _requires(chart_label="daily-20261115-1914", image_label=None, chart_item_id="item-1"):
@@ -338,6 +354,73 @@ class TestResolveChartBuild:
         with pytest.raises(up.UpgradeError) as exc:
             up.resolve_chart_build("release")
         assert "打包列表" in str(exc.value)
+
+
+# ---------------------------------------------------------------- VMA 制品
+
+class TestResolveVmaBuild:
+    """虚拟机部署用的 VMA：同一套打包挑选，制品取打包自己的 packages 里的 .vma。"""
+
+    PACKS = [
+        _pack(509425, end_time="2026-11-18 02:17:57"),   # 模块分支 main-* → 主干
+        _pack(509300, end_time="2026-11-17 23:56:12"),   # 模块分支 daily-* → 发布分支
+    ]
+    DETAILS = {
+        509425: _detail("main-20261118-0200", item_id="pack-main",
+                        packages=_vma_packages("main", 509425)),
+        509300: _detail("daily-20261117-2356", item_id="pack-daily",
+                        packages=_vma_packages("daily", 509300)),
+    }
+
+    def _stub(self, monkeypatch, **kw):
+        _stub_bello(monkeypatch, builds=self.PACKS, details=self.DETAILS, **kw)
+
+    def test_main_channel_returns_vma_of_latest_main_package(self, monkeypatch):
+        self._stub(monkeypatch)
+        target = up.resolve_vma_build("main")
+        assert target["channel"] == "main"
+        assert target["package_build_id"] == 509425
+        # 只认 .vma，不能把同目录的 .dev/.pkg 当成虚拟机镜像
+        assert target["vma_url"].endswith("/x.vma")
+        assert "(main).vma" in target["vma_name"]
+        assert [p["name"] for p in target["packages"]][0] == "artifacts.md5sum"
+
+    def test_release_channel_skips_newer_main_package(self, monkeypatch):
+        self._stub(monkeypatch)
+        target = up.resolve_vma_build("release")
+        assert target["package_build_id"] == 509300
+        assert "(daily).vma" in target["vma_name"]
+
+    def test_returns_build_info_for_manual_check(self, monkeypatch):
+        self._stub(monkeypatch)
+        target = up.resolve_vma_build("release")
+        # 界面上要能把「这次自动取的是哪个包」点开核对
+        assert target["package_build_url"] == \
+            "http://bello.sangfor.com/#/build/detail/509300"
+        assert target["package_build_time"] == "2026-11-17 23:56:12"
+        assert "agent-builder-chart=daily-20261117-2356" in target["module_note"]
+
+    def test_package_without_vma_lists_its_artifacts(self, monkeypatch):
+        _stub_bello(monkeypatch, builds=[_pack(509300)], details={
+            509300: _detail("daily-20261117-2356", packages=[
+                {"name": "platform-pack2.1.0_X86(1).pkg 7.10GB", "url": "http://a/x.pkg"},
+            ]),
+        })
+        with pytest.raises(up.UpgradeError) as exc:
+            up.resolve_vma_build("release")
+        assert ".vma" in str(exc.value)
+        # 报错里列出这条打包现有的制品，方便判断是构建没出 vma 还是挑错了包
+        assert "platform-pack2.1.0_X86(1).pkg" in str(exc.value)
+
+    def test_no_matching_channel_package_raises(self, monkeypatch):
+        # 只有 main 打包时，release 渠道必须明确报错，不能退回去拿 main 的 VMA
+        _stub_bello(monkeypatch, builds=[_pack(509425)],
+                    details={509425: self.DETAILS[509425]})
+        with pytest.raises(up.UpgradeError) as exc:
+            up.resolve_vma_build("release")
+        assert exc.value.kind == "build"
+        assert "发布分支" in str(exc.value)
+        assert "509425" in str(exc.value)
 
 
 # ---------------------------------------------------------------- 统一升级入口

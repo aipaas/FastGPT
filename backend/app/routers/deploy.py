@@ -81,6 +81,26 @@ async def fastgpt_auto_update(
     return sse_response(sse_events(request, gen))
 
 
+# ---- VMA 制品：自动获取 main / release 渠道最近一次打包 ----
+#
+# 虚拟机部署（/fastgpt-bello-deploy）过去要求人工每天早上到 Bello 页面上翻「今天的打包」，
+# 再把 7GB VMA 的地址粘进来。这里把「翻打包」交给后端：与 FastGPT 升级共用同一条
+# 打包挑选 + 渠道审核（tools/fastgpt_upgrade.py），拿到的仍是 Bello 返回的原始 url，
+# 不自己拼制品域名。
+
+@router.get("/bello-vma")
+async def bello_vma(channel: str = "release", user: dict = Depends(get_current_user)):
+    """按渠道（release / main）返回最近一次打包里的 VMA 制品地址与打包信息。"""
+    from tools.fastgpt_upgrade import UpgradeError, resolve_vma_build
+
+    try:
+        # 逐个拉构建详情是阻塞 IO（最多 PACKAGE_SCAN_LIMIT 次），别占住事件循环
+        return await asyncio.to_thread(resolve_vma_build, channel)
+    except UpgradeError as exc:
+        # 查不到包/制品不是服务端故障：把审核轨迹原样带回界面，供人判断是「还没出包」还是渠道选错
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 # ---- FastGPT Bello deploy (VM provisioning) ----
 
 @router.post("/fastgpt-bello-deploy")

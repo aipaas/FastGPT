@@ -182,26 +182,14 @@ def _bello_detail_url(build_id) -> str:
     return f"http://bello.sangfor.com/#/build/detail/{build_id}"
 
 
-def resolve_chart_build(branch: str = "") -> dict:
-    """按渠道（release / main）在打包列表里找最近一次匹配的产物，并做两级审核。
+def _select_package_build(channel: str, *, require_project: str = ""):
+    """在打包列表里按渠道挑最近一次成功打包（一级审核：模块分支），两级制品审核之后再做。
 
-    1. 一级审核（模块分支）：platform-pack 的 aipaas-develop-* 成功打包按时间倒序，
-       逐个取构建详情，校验 module_branch_list 的**每一项** —— 全部含 main → 主干；
-       全部不含 main → 发布分支；混用/缺失 → 不可判定，跳过。
-    2. 二级审核（制品地址）：选中的打包产物，从它的依赖（requires）里取
-       agent-builder-chart（chart 包）与 agent-builder-chart-dependencies-image（镜像），
-       校验每个地址都包含对应的模块分支标签，防止拿到与所选渠道不一致的制品。
-
-    返回里同时带上打包记录、chart 包与镜像的完整地址，供日志逐条打印给用户核对。
+    require_project 给定时该工程必须出现在模块分支里（chart 取包要求有 chart 构建项）。
+    返回 (build, detail, module_list, note)；找不到时抛 UpgradeError，并带上每个候选的审核结论。
     """
-    from tools.scheduler import (
-        SUCCESS_STATUSES,
-        get_build_task_detail,
-        get_requires_artifacts,
-        query_builds,
-    )
+    from tools.scheduler import SUCCESS_STATUSES, get_build_task_detail, query_builds
 
-    channel = normalize_channel(branch)
     label = CHANNEL_LABELS[channel]
 
     # account 传空：打包由不同构建账号（64078 / 10037 / 30010 …）出，按账号过滤会漏包
@@ -223,37 +211,53 @@ def resolve_chart_build(branch: str = "") -> dict:
 
     packs.sort(key=_sort_key, reverse=True)
 
-    found = None
     skipped = []
     for build in packs[:PACKAGE_SCAN_LIMIT]:
         build_id = build.get("id")
         detail = get_build_task_detail(build_id)
         module_list = detail.get("module_branch_list") or []
         pack_channel, note = _module_channel(module_list)
-        chart_entry = next(
-            (it for it in module_list if it.get("project_name") == CHART_PROJECT_NAME), None)
         if pack_channel is None:
             skipped.append(f"{build_id}：{note}")
             continue
-        if chart_entry is None:
-            skipped.append(f"{build_id}：模块分支里没有 {CHART_PROJECT_NAME}（{note}）")
+        if require_project and not any(
+                (it.get("project_name") or "") == require_project for it in module_list):
+            skipped.append(f"{build_id}：模块分支里没有 {require_project}（{note}）")
             continue
         if pack_channel != channel:
             skipped.append(f"{build_id}：{note} → {CHANNEL_LABELS[pack_channel]}")
             continue
-        found = (build, detail, module_list, chart_entry, note)
-        break
+        return build, detail, module_list, note
 
-    if found is None:
-        detail_msg = "；".join(skipped) or "无可用打包记录"
-        raise UpgradeError(
-            "build",
-            f"打包列表最近 {min(len(packs), PACKAGE_SCAN_LIMIT)} 个 {PACKAGE_BRANCH_PREFIX}* 产物里"
-            f"没有 {label} 渠道的包（按模块分支判断：含 main=主干，不含 main=发布分支）。"
-            f"已检查：{detail_msg}",
-        )
+    detail_msg = "；".join(skipped) or "无可用打包记录"
+    raise UpgradeError(
+        "build",
+        f"打包列表最近 {min(len(packs), PACKAGE_SCAN_LIMIT)} 个 {PACKAGE_BRANCH_PREFIX}* 产物里"
+        f"没有 {label} 渠道的包（按模块分支判断：含 main=主干，不含 main=发布分支）。"
+        f"已检查：{detail_msg}",
+    )
 
-    build, detail, module_list, chart_entry, note = found
+
+def resolve_chart_build(branch: str = "") -> dict:
+    """按渠道（release / main）在打包列表里找最近一次匹配的产物，并做两级审核。
+
+    1. 一级审核（模块分支）：platform-pack 的 aipaas-develop-* 成功打包按时间倒序，
+       逐个取构建详情，校验 module_branch_list 的**每一项** —— 全部含 main → 主干；
+       全部不含 main → 发布分支；混用/缺失 → 不可判定，跳过。
+    2. 二级审核（制品地址）：选中的打包产物，从它的依赖（requires）里取
+       agent-builder-chart（chart 包）与 agent-builder-chart-dependencies-image（镜像），
+       校验每个地址都包含对应的模块分支标签，防止拿到与所选渠道不一致的制品。
+
+    返回里同时带上打包记录、chart 包与镜像的完整地址，供日志逐条打印给用户核对。
+    """
+    from tools.scheduler import get_requires_artifacts
+
+    channel = normalize_channel(branch)
+    label = CHANNEL_LABELS[channel]
+    build, detail, module_list, note = _select_package_build(
+        channel, require_project=CHART_PROJECT_NAME)
+    chart_entry = next(
+        (it for it in module_list if it.get("project_name") == CHART_PROJECT_NAME), None)
     build_id = build.get("id")
     pack_item_id = detail.get("build_item_id")
     if not pack_item_id:
@@ -333,6 +337,54 @@ def resolve_chart_build(branch: str = "") -> dict:
         "image_packages": image_packages,
         # 执行器按这个地址反查制品：detail/{chart_item_id} → /build/item/{id}
         "bello_url": _bello_detail_url(chart_item.get("id")),
+    }
+
+
+# ---------------------------------------------------------------- VMA 制品解析
+
+def resolve_vma_build(branch: str = "") -> dict:
+    """按渠道（release / main）取最近一次平台打包里的 VMA 制品地址（Bello 部署虚拟机用）。
+
+    与 resolve_chart_build 共用「打包列表 + 一级审核（模块分支定渠道）」，区别只在制品：
+    这里要的是打包产物**自己的 packages** 里的 7GB `.vma` 平台镜像，
+    而不是它依赖里的 chart 包 / 镜像清单。
+
+    为什么不把 VMA 地址也拿去二级审核：VMA 的目录是平台打包分支（aipaas-develop-*），
+    release 与 main 两个渠道共用同一目录前缀，地址本身区分不出渠道；
+    渠道只认 module_branch_list（含 main=主干，不含 main=发布分支）。
+    """
+    channel = normalize_channel(branch)
+    build, detail, module_list, note = _select_package_build(channel)
+
+    build_id = build.get("id")
+    build_branch = build.get("branch") or ""
+    packages = _parse_packages(detail.get("packages"))
+    vmas = [(name, url) for name, url in packages if name.lower().endswith(".vma")]
+    if not vmas:
+        have = "、".join(name for name, _ in packages) or "无制品"
+        raise UpgradeError(
+            "build",
+            f"打包 {build_id}（{build_branch or '分支未知'}）里没有 .vma 制品；该打包的制品：{have}",
+        )
+    vma_name, vma_url = vmas[-1]
+
+    return {
+        "channel": channel,
+        "channel_label": CHANNEL_LABELS[channel],
+        # 打包产物（页面上「最近一次打包」的那条记录）
+        "package_build_id": build_id,
+        "package_build_branch": build_branch,
+        "package_build_time": str(build.get("end_time") or build.get("start_time") or ""),
+        "package_build_url": _bello_detail_url(build_id),
+        "module_branches": [
+            ((it.get("project_name") or ""), (it.get("branch") or ""))
+            for it in module_list
+        ],
+        "module_note": note,
+        "vma_name": vma_name,
+        "vma_url": vma_url,
+        # 同一打包里的全部制品，界面上可展开核对（VMA 只是其中一个）
+        "packages": [{"name": name, "url": url} for name, url in packages],
     }
 
 
@@ -478,5 +530,6 @@ __all__ = [
     "normalize_channel",
     "resolve_chart_build",
     "resolve_env_conn",
+    "resolve_vma_build",
     "upgrade_fastgpt",
 ]

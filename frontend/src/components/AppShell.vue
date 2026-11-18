@@ -143,6 +143,8 @@ const belloDeployForm = reactive<BelloDeployForm>({
   cpu: 12,
   memory: 24,
   vmaUrl: '',
+  vmaMode: 'auto',
+  vmaChannel: 'release',
   registerResource: true,
 })
 
@@ -332,6 +334,8 @@ function resetBelloDeployState() {
   belloDeployForm.cpu = 12
   belloDeployForm.memory = 24
   belloDeployForm.vmaUrl = ''
+  belloDeployForm.vmaMode = 'auto'
+  belloDeployForm.vmaChannel = 'release'
   belloDeployForm.registerResource = true
   table.loadOptions()
 }

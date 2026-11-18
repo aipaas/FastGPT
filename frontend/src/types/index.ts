@@ -72,8 +72,27 @@ export interface BelloDeployForm {
   cpu: number
   memory: number
   vmaUrl: string
+  /** VMA 来源：auto=按渠道自动取最近一次打包，manual=手动粘贴地址 */
+  vmaMode: 'auto' | 'manual'
+  /** 自动获取的渠道（与 FastGPT 更新同一套口径：main=主干，release=发布分支） */
+  vmaChannel: 'main' | 'release'
   /** 部署成功后是否按 IP 写入 FastGPT 资源管理。 */
   registerResource: boolean
+}
+
+/** 自动获取到的 VMA 制品（后端按渠道翻 Bello 打包列表的结果） */
+export interface BelloVma {
+  channel: string
+  channel_label: string
+  package_build_id: number
+  package_build_branch: string
+  package_build_time: string
+  package_build_url: string
+  module_branches: [string, string][]
+  module_note: string
+  vma_name: string
+  vma_url: string
+  packages: { name: string; url: string }[]
 }
 
 export interface AutoUpdateForm {

@@ -146,6 +146,50 @@ class TestBelloDeploy:
                                  "vma_url": "http://v/x.vma"}).status_code == 401
 
 
+class TestBelloVma:
+    """/api/bello-vma：按渠道自动取最近一次打包里的 VMA 制品。"""
+
+    def test_returns_vma_of_requested_channel(self, client, user_headers, monkeypatch):
+        from tools import fastgpt_upgrade as up
+
+        seen = {}
+
+        def fake(branch):
+            seen["branch"] = branch
+            return {"channel": "main", "vma_url": "http://art/x.vma",
+                    "package_build_id": 509425}
+
+        monkeypatch.setattr(up, "resolve_vma_build", fake)
+        r = client.get("/api/bello-vma", params={"channel": "main"}, headers=user_headers)
+        assert r.status_code == 200
+        assert r.json()["vma_url"] == "http://art/x.vma"
+        assert seen["branch"] == "main"
+
+    def test_default_channel_is_release(self, client, user_headers, monkeypatch):
+        from tools import fastgpt_upgrade as up
+
+        seen = {}
+        monkeypatch.setattr(up, "resolve_vma_build",
+                            lambda branch: seen.update(branch=branch) or {"channel": branch})
+        r = client.get("/api/bello-vma", headers=user_headers)
+        assert r.status_code == 200 and seen["branch"] == "release"
+
+    def test_build_lookup_failure_is_400_with_audit_trail(self, client, user_headers,
+                                                          monkeypatch):
+        from tools import fastgpt_upgrade as up
+
+        def boom(branch):
+            raise up.UpgradeError("build", "没有发布分支的包；已检查：509425：main-…")
+
+        monkeypatch.setattr(up, "resolve_vma_build", boom)
+        r = client.get("/api/bello-vma", params={"channel": "release"}, headers=user_headers)
+        assert r.status_code == 400
+        assert "没有发布分支的包" in r.json()["detail"]
+
+    def test_requires_auth(self, client):
+        assert client.get("/api/bello-vma").status_code == 401
+
+
 class TestMonitorInject:
     def test_monitor_no_nodes_400(self, client, user_headers):
         r = client.post("/api/k8s-monitor-inject", json={}, headers=user_headers)
