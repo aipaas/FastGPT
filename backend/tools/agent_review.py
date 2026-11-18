@@ -1130,16 +1130,18 @@ def run_review(db, task, *, cwd: Path, prompt: str,
 
 def run_review_full(db, task, *, cwd: Path, prompt: str,
                     on_progress: Callable[[str], None] | None = None,
-                    cancel_id: int | None = None) -> dict:
+                    cancel_id: int | None = None, append_log: bool = False) -> dict:
     """起一次 agent 检视并取回 findings + 覆盖清单。
 
     返回 {"findings", "payload", "text"}：payload 是报告/最终回复里的原始 JSON，
     覆盖清单从 payload.coverage 或 Markdown 表格里取（见 tools.review_units）。
     cancel_id 让子任务跟随父任务的取消位：父任务点取消时，正在跑的提交单元也要停。
+    append_log=True 时追加写单元日志（同一单元分批检视的第 2..n 批用），
+    第 1 批仍覆盖写，保证一次运行（含续跑）的日志从干净文件开始。
     """
     cfg = ensure_settings(db)
     tool = str(getattr(task, "agent_tool", "") or cfg.tool or "claude")
-    log = rt.JsonlLog(task_log_path(str(task.task_no)))
+    log = rt.JsonlLog(task_log_path(str(task.task_no)), append=append_log)
     out_path = report_path(str(task.task_no))
     out_path.unlink(missing_ok=True)
     events = {"n": 0}

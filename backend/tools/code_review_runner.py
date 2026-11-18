@@ -40,6 +40,10 @@ UNIT_PIPELINE_CODE = PIPELINE_CODE + "-commit"
 UNIT_PIPELINE_NAME = "代码 review · 单提交单元"
 # 一次补检最多再跑一轮：漏文件通常是 agent 没列全，而不是需要无限重试
 MAX_SUPPLEMENT_PASSES = 1
+# 一个单元一次交给 agent 的文件数上限。155 实测：286 文件的 submodule bump 单元
+# 单次调用跑满 1800s 只覆盖 11 个，整单元作废；按批切开后每批都能在同一个超时
+# 预算内收尾，某一批超时也只丢这一批的文件（续跑再补）。
+UNIT_FILE_BATCH = 15
 # 模型网关瞬时故障（EOF/5xx/限流）时同一单元最多跑几次；只有连续多个单元都这样，
 # 才当作 agent 整体不可用中止整批——不能因为一次网关抖动把后面几十个提交判死。
 MAX_UNIT_ATTEMPTS = 2
@@ -465,7 +469,8 @@ def _new_unit(db, parent: m.I18nScanTask, index: int, total: int, unit: dict,
 
 
 def _scope_note(child: m.I18nScanTask, files: list[str], agent_files: list[str],
-                *, supplement: bool = False) -> str:
+                *, supplement: bool = False,
+                batch: tuple[int, int, int] | None = None) -> str:
     """单提交的审查边界：前端/后端都要给结论，文件清单必须逐条覆盖。"""
     counts = review_units.surface_counts(files)
     listing = "\n".join(f"- {item}" for item in agent_files)
@@ -482,6 +487,15 @@ def _scope_note(child: m.I18nScanTask, files: list[str], agent_files: list[str],
     if supplement:
         head = ("上一次检视没有覆盖下面这些文件，本次只补检这些文件；"
                 "覆盖清单里仍要逐条列出它们。\n")
+    if batch and batch[1] > 1:
+        index, total, targets = batch
+        head += (f"该提交的文件分 {total} 批检视，本次只处理第 {index} 批"
+                 f"（{len(agent_files)}/{targets} 个）；其他批次由别轮负责，别在本轮重复列。\n")
+    # 超时是按单次调用卡的：先闭合覆盖清单，再深入可疑点，避免全仓探索把预算烧光
+    base = str(child.base_commit or "")[:8]
+    head_commit = str(child.commit_hash or "")[:8]
+    head += (f"时间预算有限：先用 `git diff {base}..{head_commit} -- <文件>` 把清单里每个文件"
+             "过一遍并给结论，再回头深入可疑点；不要做全仓探索，也不要读与本次改动无关的文件。\n")
     return head + "本次必须覆盖的文件（路径照抄进覆盖清单）：\n" + (listing or "（无）")
 
 
@@ -517,17 +531,31 @@ def _unit_progress(db, child_id: int):
     return _on_progress
 
 
+def _file_batches(files: list[str], size: int = UNIT_FILE_BATCH) -> list[list[str]]:
+    """把单元文件切成 agent 一次能审完的小批。"""
+    size = max(1, int(size or 1))
+    return [files[index:index + size] for index in range(0, len(files), size)]
+
+
 def _run_unit(db, parent: m.I18nScanTask, child: m.I18nScanTask, *, snap: Path,
               graph_ctx: dict, seq_start: int) -> int:
     """执行一个提交单元；返回下一条问题的起始序号（序号在窗口内全局递增）。
 
     覆盖清单来自 agent 的 Markdown 表格或 JSON coverage 数组，映射回本单元的真实
     文件列表；漏掉的文件先补检一轮，仍漏则单元 failed —— 覆盖度不足不是“没问题”。
+
+    单元文件超过 UNIT_FILE_BATCH 时按批多次调用 agent：一个提交几百个文件时单次
+    调用跑满超时也审不完（155 实测 286 文件只覆盖 11 个），分批才能收尾。某一批
+    超时/报错只让这批文件算未覆盖，其余批次照跑，收尾时统一列缺口。
     """
     payload = _unit_coverage(child)
     files = list(payload.get("files") or {})
     agent_files = [item for item in (payload.get("agent_files") or []) if item]
     coverage: dict[str, dict] = {}
+    # 续跑时上次已经审过的文件直接算覆盖，只补没审完的那部分
+    for path, info in (payload.get("prior") or {}).items():
+        if isinstance(info, dict) and path in files:
+            coverage[path] = dict(info)
     for path, info in (payload.get("auto_skipped") or {}).items():
         coverage[path] = {"status": "skipped", "reason": str(info.get("reason") or ""),
                           "source": "auto"}
@@ -539,28 +567,59 @@ def _run_unit(db, parent: m.I18nScanTask, child: m.I18nScanTask, *, snap: Path,
 
     findings: list[dict] = []
     error = ""
-    try:
-        if agent_files:
+    # 本单元已经调过的 agent 次数（主检 + 补检都算）：>1 时日志改追加，保留每批的原始输出
+    calls = [0]
+
+    def _review(targets: list[str], *, supplement: bool) -> None:
+        """分批跑 agent，把发现与覆盖度并进本单元；单批超时不放弃其余批次。"""
+        nonlocal error
+        batches = _file_batches(targets)
+        for index, batch in enumerate(batches):
+            if len(batches) > 1:
+                child.stage = (
+                    f"补检未覆盖文件（{len(targets)} 个 · 第 {index + 1}/{len(batches)} 批）"
+                    if supplement else
+                    f"agent 检视中（第 {index + 1}/{len(batches)} 批，"
+                    f"共 {len(targets)} 个文件）")
+                db.commit()
             prompt = ar.build_prompt(
                 repo=str(child.repo_name or ""), branch=str(child.scan_branch or "main"),
                 base=str(child.base_commit or ""), head=str(child.commit_hash or ""),
-                changed_files=agent_files,
+                changed_files=batch,
                 include_submodule=bool(to_int(child.diff_upstream, 1)),
                 report_path=ar.report_path(str(child.task_no)),
                 graph_note=str(graph_ctx.get("text") or ""),
                 tool=str(child.agent_tool or ""),
-                scope_note=_scope_note(child, files, agent_files),
+                scope_note=_scope_note(child, files, batch, supplement=supplement,
+                                       batch=(index + 1, len(batches), len(targets))),
             )
-            result = ar.run_review_full(db, child, cwd=snap, prompt=prompt,
-                                        on_progress=_unit_progress(db, child.id),
-                                        cancel_id=int(parent.id))
-            findings = _merge_findings(findings, result.get("findings") or [])
-            coverage = review_units.merge_coverage(
+            # 同一单元的日志是同一个文件：第 2 批起追加写，别把前几批的证据覆盖掉
+            calls[0] += 1
+            try:
+                result = ar.run_review_full(db, child, cwd=snap, prompt=prompt,
+                                            on_progress=_unit_progress(db, child.id),
+                                            cancel_id=int(parent.id),
+                                            append_log=calls[0] > 1)
+            except (ar.AgentUnavailable, ar.AgentTransientError, InterruptedError):
+                raise
+            except Exception as exc:
+                # 单批失败（典型是单次调用超时）不丢整单元：这批留成未覆盖，
+                # 后面的批次继续审，收尾时按缺口判失败，续跑只补这批。
+                error = error or str(exc)
+                logger.warning("[review] 提交单元 %s 第 %s/%s 批失败：%s",
+                               child.task_no, index + 1, len(batches), exc)
+                continue
+            findings[:] = _merge_findings(findings, result.get("findings") or [])
+            review_units.merge_coverage(
                 coverage,
                 review_units.map_coverage(
-                    agent_files,
+                    batch,
                     review_units.collect_coverage(str(result.get("text") or ""),
                                                   result.get("payload"))))
+
+    try:
+        if agent_files:
+            _review(agent_files, supplement=False)
             stats = review_units.coverage_stats(files, coverage)
             for _ in range(MAX_SUPPLEMENT_PASSES):
                 missing = stats["missing"]
@@ -568,26 +627,7 @@ def _run_unit(db, parent: m.I18nScanTask, child: m.I18nScanTask, *, snap: Path,
                     break
                 child.stage = f"补检未覆盖文件（{len(missing)} 个）"
                 db.commit()
-                supplement = ar.build_prompt(
-                    repo=str(child.repo_name or ""), branch=str(child.scan_branch or "main"),
-                    base=str(child.base_commit or ""), head=str(child.commit_hash or ""),
-                    changed_files=missing,
-                    include_submodule=bool(to_int(child.diff_upstream, 1)),
-                    report_path=ar.report_path(str(child.task_no)),
-                    graph_note=str(graph_ctx.get("text") or ""),
-                    tool=str(child.agent_tool or ""),
-                    scope_note=_scope_note(child, files, missing, supplement=True),
-                )
-                result = ar.run_review_full(db, child, cwd=snap, prompt=supplement,
-                                            on_progress=_unit_progress(db, child.id),
-                                            cancel_id=int(parent.id))
-                findings = _merge_findings(findings, result.get("findings") or [])
-                coverage = review_units.merge_coverage(
-                    coverage,
-                    review_units.map_coverage(
-                        missing,
-                        review_units.collect_coverage(str(result.get("text") or ""),
-                                                      result.get("payload"))))
+                _review(missing, supplement=True)
                 stats = review_units.coverage_stats(files, coverage)
     except (ar.AgentUnavailable, ar.AgentTransientError, InterruptedError):
         raise
@@ -620,9 +660,12 @@ def _run_unit(db, parent: m.I18nScanTask, child: m.I18nScanTask, *, snap: Path,
         suffix = f" 等 {len(stats['missing'])} 个" if len(stats["missing"]) > 10 else ""
         child.error_message = (error + "；" if error else "") + f"未覆盖文件：{sample}{suffix}"
     elif error:
-        child.status = "failed"
-        child.stage = "失败"
-        child.error_message = error
+        # 分批时某一批超时/报错，但缺口在后面的批次或补检里补齐了：覆盖度已闭合，
+        # 不判失败（否则父任务白败一次、还要人工续跑），只把「有过失败批次」记在阶段上。
+        child.status = "success"
+        child.stage = "已完成（部分批次失败后补检）"
+        child.progress = 100
+        logger.info("[review] 提交单元 %s 有批次失败但覆盖度已闭合：%s", child.task_no, error)
     else:
         child.status = "success"
         child.stage = "已完成"
@@ -767,6 +810,9 @@ def _restore_unit_plan(child) -> None:
     `_run_unit` 收尾会把 coverage_json 改写成结果（files→结论 + missing）。续跑不能
     拿结果当计划：未覆盖文件只留在 missing 里，直接重跑会以为无事可做、把单元判成
     0 文件成功。这里按结果+missing 还原完整文件清单与 agent 清单（旧行也兼容）。
+
+    已经审过的文件不重跑：分批后一次超时只丢当批，续跑按 prior 保留已覆盖结论，
+    agent 清单只留 missing——否则几百个文件的单元每次续跑都要从头再烧一遍。
     """
     payload = _unit_coverage(child)
     files: list[str] = []
@@ -774,13 +820,21 @@ def _restore_unit_plan(child) -> None:
         if path and path not in files:
             files.append(path)
     auto = dict(payload.get("auto_skipped") or {})
+    prior: dict[str, dict] = {}
     for path, info in (payload.get("files") or {}).items():
-        if isinstance(info, dict) and info.get("status") == "skipped" and info.get("source") == "auto":
-            auto.setdefault(path, {"reason": str(info.get("reason") or ""), "source": "auto"})
-    agent_files = [item for item in (payload.get("agent_files") or []) if item] \
-        or [path for path in files if path not in auto]
+        if not path or not isinstance(info, dict):
+            continue
+        status = str(info.get("status") or "")
+        reason = str(info.get("reason") or "").strip()
+        if status == "reviewed" or (status == "skipped" and reason):
+            prior[path] = dict(info)
+        elif status == "skipped" and info.get("source") == "auto":
+            auto.setdefault(path, {"reason": reason, "source": "auto"})
+    missing = [item for item in (payload.get("missing") or []) if item and item not in auto]
+    agent_files = missing or [item for item in (payload.get("agent_files") or []) if item]
     child.coverage_json = json.dumps({
         "files": {path: {"status": "pending"} for path in files},
+        "prior": prior,
         "agent_files": agent_files,
         "auto_skipped": auto,
     }, ensure_ascii=False)

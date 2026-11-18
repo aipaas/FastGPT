@@ -196,11 +196,13 @@ def prune_worktrees(repo_dir) -> None:
 class JsonlLog:
     """JSONL 逐行日志：与代码图谱的 run 日志同构，日志抽屉能同一套口径读。"""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, append: bool = False):
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
-        # "w" not "a"：文件按任务号命名，而任务可被删除后同名重建，追加会把上一代日志混进来
-        self._fh = path.open("w", encoding="utf-8")
+        # 默认 "w" not "a"：文件按任务号命名，而任务可被删除后同名重建，追加会把上一代日志混进来。
+        # append=True 只给「同一提交单元的分批调用」用：一次检视拆成多批时，
+        # 前几批的原始日志不能被后一批覆盖掉，否则排查超时只剩最后一批的证据。
+        self._fh = path.open("a" if append else "w", encoding="utf-8")
         self._lock = threading.Lock()
 
     def log(self, level: str, message: str) -> None:
