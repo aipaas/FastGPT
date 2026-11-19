@@ -11,7 +11,8 @@ import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
 import { naKeysOf } from '../utils/probe'
 import { probeSingle, probeCapabilitiesSingle } from '../api/probes'
-import { notifySuccess, errorMessage } from '../utils/notify'
+import { notifySuccess, notifyError, errorMessage } from '../utils/notify'
+import { writeClipboard } from '../utils/clipboard'
 import { useTableFillers } from '../utils/tableFillers'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableEmpty } from '@/components/ui/table'
 import {
@@ -214,6 +215,7 @@ function startResize(event: PointerEvent, col: any) {
 }
 
 onUnmounted(stopResize)
+onUnmounted(() => { if (copiedTimer) clearTimeout(copiedTimer) })
 
 const totalCols = computed(() => table.visibleColumns.length)
 
@@ -232,26 +234,27 @@ const { fillers: fillerRows, rowHeight: fillerRowH, update: updateFillers } = us
 )
 watch(() => [table.activeTab, table.pagedRows] as const, () => nextTick(updateFillers))
 
-function fallbackCopy(text: string) {
-  const ta = document.createElement('textarea')
-  ta.value = text
-  ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px'
-  document.body.appendChild(ta)
-  ta.select()
-  document.execCommand('copy')
-  document.body.removeChild(ta)
-}
-
-function copyCell(row: Record<string, any>, col: any) {
+async function copyCell(row: Record<string, any>, col: any) {
   const text = cellText(row, col)
   if (text === '-') return
-  const done = () => notifySuccess('已复制')
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text).then(done).catch(() => { fallbackCopy(text); done() })
-  } else {
-    fallbackCopy(text)
-    done()
+  if (await writeClipboard(text)) notifySuccess('已复制')
+  else notifyError('浏览器拒绝写入剪贴板，请手动选中复制')
+}
+
+/** 悬浮镜像清单里的复制：真的写进剪贴板才打勾 1.5s，浮层不因点击而收起 */
+const copiedImage = ref('')
+let copiedTimer: ReturnType<typeof setTimeout> | null = null
+
+async function copyImageText(text: string, label: string) {
+  if (!text) return
+  if (!(await writeClipboard(text))) {
+    notifyError('浏览器拒绝写入剪贴板，请手动选中复制')
+    return
   }
+  notifySuccess(label)
+  copiedImage.value = text
+  if (copiedTimer) clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => { copiedImage.value = '' }, 1500)
 }
 
 </script>
@@ -351,8 +354,18 @@ function copyCell(row: Record<string, any>, col: any) {
                       :side-offset="6"
                       class="z-50 w-[560px] rounded-md border bg-popover p-0 text-popover-foreground shadow-md"
                     >
-                      <div class="border-b px-3 py-2 text-xs font-semibold">
-                        镜像清单（{{ imageList(row[col.key]).length }}）
+                      <div class="flex items-center justify-between gap-2 border-b px-3 py-2 text-xs font-semibold">
+                        <span>镜像清单（{{ imageList(row[col.key]).length }}）</span>
+                        <button
+                          type="button"
+                          class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-normal text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+                          title="复制全部镜像地址（每行一个）"
+                          @click="copyImageText(imageList(row[col.key]).join('\n'), '全部镜像地址已复制')"
+                        >
+                          <Check v-if="copiedImage === imageList(row[col.key]).join('\n')" class="size-3.5 text-green-600" />
+                          <Copy v-else class="size-3.5" />
+                          复制全部
+                        </button>
                       </div>
                       <div class="max-h-64 overflow-y-auto">
                         <table class="w-full table-fixed text-left text-xs">
@@ -360,6 +373,7 @@ function copyCell(row: Record<string, any>, col: any) {
                             <tr>
                               <th class="w-40 px-3 py-1.5 font-medium">镜像名称</th>
                               <th class="px-3 py-1.5 font-medium">镜像地址</th>
+                              <th class="w-12 px-2 py-1.5 font-medium text-right">复制</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -370,6 +384,17 @@ function copyCell(row: Record<string, any>, col: any) {
                             >
                               <td class="px-3 py-1.5 align-top font-medium break-all">{{ imageName(img) }}</td>
                               <td class="px-3 py-1.5 align-top break-all text-muted-foreground">{{ img }}</td>
+                              <td class="px-2 py-1.5 text-right align-top">
+                                <button
+                                  type="button"
+                                  class="inline-flex items-center justify-center rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+                                  :title="`复制 ${imageName(img)} 的镜像地址`"
+                                  @click="copyImageText(img, '镜像地址已复制')"
+                                >
+                                  <Check v-if="copiedImage === img" class="size-3.5 text-green-600" />
+                                  <Copy v-else class="size-3.5" />
+                                </button>
+                              </td>
                             </tr>
                           </tbody>
                         </table>

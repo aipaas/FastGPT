@@ -8,6 +8,7 @@ import {
 } from '../api/defect'
 import { startKbGateway } from '../api/knowledge_base'
 import { notifyError, notifySuccess } from '../utils/notify'
+import { copyText } from '../utils/clipboard'
 
 // 整页嵌入式面板（同 KnowledgeBaseModal）：由侧边导航切换，不自带关闭按钮
 const props = defineProps<{ show: boolean }>()
@@ -129,31 +130,6 @@ async function run(label: string, fn: () => Promise<DefectMcpInfo>) {
 const onStart = () => run('服务已就绪', startDefectMcp)
 const onRestart = () => run('服务已重启', restartDefectMcp)
 const onStop = () => run('服务已停止', stopDefectMcp)
-
-function fallbackCopy(text: string) {
-  const ta = document.createElement('textarea')
-  ta.value = text
-  ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px'
-  document.body.appendChild(ta)
-  ta.select()
-  try {
-    document.execCommand('copy')
-  } finally {
-    document.body.removeChild(ta)
-  }
-}
-
-function copyText(value: string, label: string) {
-  if (!value) return
-  // 以 http:// 访问属 insecure context，navigator.clipboard 为 undefined，需回退 execCommand
-  const done = () => notifySuccess(`${label}已复制`)
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(value).then(done).catch(() => { fallbackCopy(value); done() })
-  } else {
-    fallbackCopy(value)
-    done()
-  }
-}
 
 watch(() => props.show, (v) => { if (v) load() }, { immediate: true })
 
