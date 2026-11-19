@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import func
 from sqlalchemy.orm import Session  # noqa: F401  (type hints in init signature)
 
@@ -22,6 +23,32 @@ logger = logging.getLogger(__name__)
 
 RETRY_WATCHER_INTERVAL_MIN = 15   # 每 15 分钟扫描一次可重试失败（embedding_pk 已在失败时立即重试，不靠本扫描）
 RETRY_LOOKBACK_HOURS = 6          # 只重试 6 小时内的失败，历史失败不复活
+
+
+def _parse_dt(value: object) -> Optional[datetime]:
+    """库里存的是 ISO 文本（datetime.isoformat(timespec="seconds")）；解析不了就当没值。"""
+    try:
+        return datetime.fromisoformat(str(value or "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _interval_next_run(last_run_time: str, interval_minutes: int, repo_id: int) -> Optional[datetime]:
+    """interval 模式下按「上次运行 + 间隔」算下次触发时间，重启不重置倒计时。
+
+    返回 None 表示库里没有可用基准，交给 APScheduler 从当下起算（新仓首次配置）。
+    已经越过计划点时，错峰到 1~15 分钟内补跑一次而不是立刻并发拉起——
+    155 上多仓同时 analyze 曾把整机内存打满，宁可晚几分钟。
+    """
+    minutes = max(1, _to_int(interval_minutes, 0))
+    last = _parse_dt(last_run_time)
+    if last is None:
+        return None
+    now = datetime.now()
+    nxt = last + timedelta(minutes=minutes)
+    if nxt > now:
+        return nxt
+    return now + timedelta(minutes=(_to_int(repo_id, 0) % 15) + 1)
 
 
 class KBGraphScheduler:
@@ -51,14 +78,24 @@ class KBGraphScheduler:
             logger.info("知识库索引调度器已关闭")
 
     def add_job(self, job_id: str, repo_id: int, cron_hour: int, cron_minute: int,
-                schedule_mode: str = "daily", interval_minutes: int = 0) -> bool:
+                schedule_mode: str = "daily", interval_minutes: int = 0,
+                last_run_time: str = "") -> bool:
         """按仓库配置的调度方式挂 job：daily=每天 cron；interval=每隔 N 分钟。
 
         interval_minutes<1 时降级为 daily，避免非法间隔导致不跑。
+
+        interval 模式必须带上 `last_run_time` 算下次时间：APScheduler 的 IntervalTrigger
+        默认以**创建触发器的那一刻**为锚点，而后端每次重启、每次保存配置都会重新 add_job
+        ——不传锚点的话，24 小时的周期在每天都会重启的机器上永远等不到下一次。
         """
         try:
             self.remove_job(job_id)
             trigger, desc = build_trigger(schedule_mode, cron_hour, cron_minute, interval_minutes)
+            extra: Dict[str, Any] = {}
+            if isinstance(trigger, IntervalTrigger):
+                nxt = _interval_next_run(last_run_time, interval_minutes, repo_id)
+                if nxt is not None:
+                    extra["next_run_time"] = nxt
             self.scheduler.add_job(
                 self._execute_pipeline,
                 trigger=trigger,
@@ -68,6 +105,7 @@ class KBGraphScheduler:
                 max_instances=1,             # 同仓定时不叠跑
                 misfire_grace_time=3600,
                 coalesce=True,
+                **extra,
             )
             logger.info(f"已添加知识库定时任务 {job_id}: {desc}")
             return True
@@ -202,6 +240,7 @@ def init_kb_scheduler_from_db(db: Session) -> int:
             cron_minute=_to_int(cfg.cron_minute, 0),
             schedule_mode=str(cfg.schedule_mode or "daily"),
             interval_minutes=_to_int(cfg.interval_minutes, 0),
+            last_run_time=str(cfg.last_run_time or ""),
         )
     logger.info(f"[kb] 从数据库加载了 {len(configs)} 个知识库定时任务")
     return len(configs)

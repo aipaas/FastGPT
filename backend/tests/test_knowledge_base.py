@@ -709,3 +709,57 @@ class TestIntervalSchedule:
         # 非法间隔降级 daily
         s.add_job("j", 1, 3, 0, schedule_mode="interval", interval_minutes=0)
         assert isinstance(captured["trigger"], CronTrigger)
+
+    def test_restart_does_not_reset_interval_countdown(self):
+        """重启/改配置后按 last_run + interval 续上，而不是从当下重新数一个完整间隔。"""
+        from datetime import datetime, timedelta
+        from tools.kb_scheduler import _interval_next_run
+        now = datetime.now()
+        last = (now - timedelta(minutes=30)).isoformat(timespec="seconds")
+
+        nxt = _interval_next_run(last, 1440, 2)
+
+        assert nxt is not None
+        # 24h 周期才走了 30 分钟 → 下一次还差 ~23.5h；旧行为会重置成整整 24h
+        assert abs((nxt - now) - timedelta(minutes=1410)) < timedelta(seconds=5)
+
+    def test_overdue_interval_catches_up_soon_but_staggered(self):
+        """已越过计划点：错峰到 15 分钟内补跑，不立刻多仓并发拉起（155 内存教训）。"""
+        from datetime import datetime, timedelta
+        from tools.kb_scheduler import _interval_next_run
+        now = datetime.now()
+        last = (now - timedelta(days=3)).isoformat(timespec="seconds")
+
+        nxt = _interval_next_run(last, 1440, 7)
+
+        assert nxt is not None
+        assert now < nxt <= now + timedelta(minutes=16)
+
+    def test_interval_without_last_run_starts_from_now(self):
+        """新仓/旧数据没有基准 → 不传 next_run_time，交给 APScheduler 正常起算。"""
+        from tools.kb_scheduler import _interval_next_run
+        assert _interval_next_run("", 1440, 2) is None
+        assert _interval_next_run("not-a-date", 1440, 2) is None
+
+    def test_add_job_passes_anchor_for_interval(self, monkeypatch):
+        from datetime import datetime, timedelta
+        from tools.kb_scheduler import KBGraphScheduler
+        captured = {}
+
+        class FakeSched:
+            def add_job(self, *a, **kw):
+                captured.update(kw)
+            def remove_job(self, jid):
+                return None
+        s = KBGraphScheduler()
+        monkeypatch.setattr(s, "scheduler", FakeSched())
+        last = (datetime.now() - timedelta(minutes=10)).isoformat(timespec="seconds")
+
+        s.add_job("j", 2, 3, 0, schedule_mode="interval", interval_minutes=60,
+                  last_run_time=last)
+        assert "next_run_time" in captured
+
+        captured.clear()
+        s.add_job("j", 2, 3, 0, schedule_mode="daily", interval_minutes=60,
+                  last_run_time=last)
+        assert "next_run_time" not in captured

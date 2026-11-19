@@ -2,7 +2,7 @@
 
 端点族：
   GET  /defect/mcp                查状态 + 接入信息（未运行则回吐 stopped 与固定端口）
-  GET  /defect/mcp/code-index     可一并挂载的代码索引网关清单（读 KB，不改 KB 状态）
+  GET  /defect/mcp/code-index     可与 create-td 一并挂载的统一网关入口（含图谱清单，只读）
   POST /defect/mcp/start          "接入"按钮：拉起/收养服务后回吐连接信息
   POST /defect/mcp/restart        强拉一次（改配置/换端口后）
   POST /defect/mcp/stop           手动停（运维）
@@ -52,12 +52,12 @@ def get_defect_mcp_code_index(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    """可与 create-td 一起挂载的 gitnexus-* 索引条目（只列开了 MCP 的仓库）。
+    """可与 create-td 一起挂载的代码索引入口：统一网关 `gitnexus-all` 一条 + 图谱清单。
 
-    拉起未运行的网关不在这里做——用 KB 既有的 /kb/repos/{id}/mcp/access，
-    写权限校验与端口分配都留在代码图谱那一侧，本接口不复制一套。
+    图谱名与「代码图谱」页的别名一致，客户端靠 list_graphs 选图谱；
+    拉起网关不在这里做——用 /kb/mcp/gateway/start，权限与启停逻辑留在代码图谱那一侧。
     """
-    return {"items": mgr.code_index_options(db, settings.kb_mcp_public_base,
+    return {"items": mgr.code_index_options(db, settings.kb_gateway_public_base,
                                            _fallback_host(request))}
 
 
