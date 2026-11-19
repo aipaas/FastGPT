@@ -264,7 +264,8 @@ def _create_config(db: Session, user: dict, payload: KBRepoCreate, run_now: bool
         get_kb_scheduler().add_job(
             job_id=f"kb_index_{cfg.id}", repo_id=cfg.id,
             cron_hour=cfg.cron_hour, cron_minute=cfg.cron_minute,
-            schedule_mode=cfg.schedule_mode or "daily", interval_minutes=cfg.interval_minutes or 0)
+            schedule_mode=cfg.schedule_mode or "daily", interval_minutes=cfg.interval_minutes or 0,
+            last_run_time=str(cfg.last_run_time or ""))
     if run_now:
         from tools import kb_pipeline
         try:
@@ -428,6 +429,11 @@ def update_kb_repo(
                 detail=f"跨库组已有任务「{clash}」指向同一仓库，同组内无法区分两份检出（请用一个任务，或按分支分组建不同组）")
     old_group = (cfg.group_name or "").strip()
     old_name = cfg.name
+    # 只有调度相关字段变了才重挂 job：_sync_job 会按 last_run_time 重算下次时间，
+    # 改用途说明/备注这类无关字段不该把 interval 的倒计时拨回原处。
+    schedule_before = (bool(cfg.enabled), str(cfg.schedule_mode or "daily"),
+                       int(cfg.interval_minutes or 0), int(cfg.cron_hour or 0),
+                       int(cfg.cron_minute or 0))
     for key, value in data.items():
         if key in ("include_pro", "embeddings_enabled", "cross_repo", "enabled"):
             value = 1 if value else 0
@@ -460,7 +466,11 @@ def update_kb_repo(
         finally:
             kb_locks.release(lock_path)
     db.commit()
-    _sync_job(db, cfg)
+    schedule_after = (bool(cfg.enabled), str(cfg.schedule_mode or "daily"),
+                      int(cfg.interval_minutes or 0), int(cfg.cron_hour or 0),
+                      int(cfg.cron_minute or 0))
+    if schedule_after != schedule_before:
+        _sync_job(db, cfg)
     _refresh_gateway(db)
     if mcp_was_running:
         # 网关工作目录跟着检出挪了：原地重启到新目录，避免 pidfile 配对检查把它当脏文件
@@ -573,7 +583,8 @@ def _sync_job(db: Session, cfg: m.KBRepoConfig) -> None:
         scheduler.add_job(
             job_id=job_id, repo_id=cfg.id,
             cron_hour=cfg.cron_hour, cron_minute=cfg.cron_minute,
-            schedule_mode=cfg.schedule_mode or "daily", interval_minutes=cfg.interval_minutes or 0)
+            schedule_mode=cfg.schedule_mode or "daily", interval_minutes=cfg.interval_minutes or 0,
+            last_run_time=str(cfg.last_run_time or ""))
     else:
         scheduler.remove_job(job_id)
 
