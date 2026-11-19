@@ -153,10 +153,15 @@ async def fastgpt_bello_deploy(
             group_name=user["name"],
         )
         deploy_success = False
+        deployed_vm_id = ""
         try:
             for event in gen:
                 level = event.get("level")
                 if level == "_CLEANUP_INFO":
+                    # 部署过程中带出的 vmid：登记资源时一并落库，
+                    # 列表的「关机/开机 / 释放环境」就不必按 IP 全量反查。
+                    if event.get("vm_id"):
+                        deployed_vm_id = str(event["vm_id"])
                     continue
                 if level == "END" and event.get("code") == 0:
                     deploy_success = True
@@ -179,7 +184,8 @@ async def fastgpt_bello_deploy(
             yield {"level": "INFO", "message": "部署成功，按选项未加入 FastGPT 资源管理"}
             return
         try:
-            action = _create_or_update_env(target_ip, body, user, hci_architecture)
+            action = _create_or_update_env(target_ip, body, user, hci_architecture,
+                                           deployed_vm_id)
             yield {"level": "INFO",
                    "message": f"部署成功，已按 IP {action} FastGPT 资源管理"}
         except Exception as e:
@@ -191,7 +197,7 @@ async def fastgpt_bello_deploy(
 
 
 def _create_or_update_env(target_ip: str, body: BelloDeployRequest, user: dict,
-                          hci_architecture: str) -> str:
+                          hci_architecture: str, hci_vm_id: str = "") -> str:
     """把部署出的虚拟机登记进 FastGPT 资源管理，返回「新增」/「更新已有」。"""
     db = SessionLocal()
     try:
@@ -199,6 +205,7 @@ def _create_or_update_env(target_ip: str, body: BelloDeployRequest, user: dict,
         row = db.query(m.FastGPTEnv).filter(func.trim(m.FastGPTEnv.env_ip) == target_ip).first()
         if row:
             row.hci_id = body.hci_id
+            row.hci_vm_id = hci_vm_id or row.hci_vm_id or ""
             row.login_info = "Admin@123"
             row.ssh_password = body.password or "adminsangfornetwork"
             row.env_version = ""
@@ -212,6 +219,7 @@ def _create_or_update_env(target_ip: str, body: BelloDeployRequest, user: dict,
             db.add(m.FastGPTEnv(
                 env_ip=target_ip,
                 hci_id=body.hci_id,
+                hci_vm_id=hci_vm_id,
                 login_info="Admin@123",
                 ssh_password=body.password or "adminsangfornetwork",
                 ssh_port="22345",

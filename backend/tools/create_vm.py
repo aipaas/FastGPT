@@ -65,6 +65,19 @@ class _LegacyTLSAdapter(HTTPAdapter):
         return super().init_poolmanager(*args, **kwargs)
 
 
+class HCIAmbiguousVMError(RuntimeError):
+    """同一个 IP 匹配到多台虚拟机，且无法判断该操作哪一台。
+
+    典型场景：VMA 模板克隆出的历史虚拟机都保留着同一个 IP，只有当前在用的
+    那台是运行态；若都没有运行，只能靠分组/创建时间判断，仍有歧义时宁可不操作。
+    """
+
+    def __init__(self, ip_address, candidates):
+        self.ip_address = ip_address
+        self.candidates = candidates or []
+        super().__init__(f"IP {ip_address} 匹配到多台虚拟机，无法唯一确定目标")
+
+
 class HCIClient:
     """HCI REST API Client for VM operations."""
 
@@ -788,6 +801,212 @@ class HCIClient:
     def delete_vm(self, vm_id):
         """Delete a VM."""
         self._api_delete(f"/hci/vt/api/v1/vms/{vm_id}")
+
+    # ---- vapi 电源/删除接口（与 HCI Web 控制台同一套接口，适配新版 HCI）----
+    #
+    # 老接口 /hci/vt/api/v1/vms/{id}/actions/* 在部分 HCI 版本上不可用或语义不同
+    # （stop 固定 kill HARD），控制台实际调用的是下面这组 vapi 接口：
+    #   POST /vapi/extjs/cluster/vm/{id}/status/start   开机
+    #   POST /vapi/extjs/cluster/vm/{id}/status/stop    关机（ACPI，优雅关机）
+    #   POST /vapi/json/cluster/vm/{id}/delete          删除（diskremain=1，与控制台默认行为一致）
+    # 列表页的电源/释放操作统一走这组接口，部署流程仍保留老接口。
+
+    def get_vm_power_state(self, vm_id):
+        """返回 POWERED_ON / POWERED_OFF 等电源状态；查不到时返回空串。"""
+        try:
+            info = self._api_get(
+                f"/hci/vt/api/v1/vms/{vm_id}", timeout=(10, 30), retry=1
+            )
+            if isinstance(info, dict) and info.get("powerState"):
+                return str(info["powerState"])
+        except Exception:
+            pass
+        # 兜底：从 vapi 集群列表里按 vmid 找 running/status
+        try:
+            for vm in self._api_get("/vapi/json/cluster/vms", timeout=(10, 30)) or []:
+                if str(vm.get("vmid")) == str(vm_id):
+                    running = vm.get("running") == 1 or vm.get("status") == "running"
+                    return "POWERED_ON" if running else "POWERED_OFF"
+        except Exception:
+            pass
+        return ""
+
+    def vm_exists(self, vm_id):
+        """虚拟机是否仍在集群列表中。
+
+        列表接口失败时保守返回 True（宁可不删，也不把查询失败当成已删除）。
+        """
+        try:
+            vms = self._api_get(
+                "/vapi/json/cluster/vms", timeout=(10, 30), retry=1
+            ) or []
+        except Exception:
+            return True
+        return any(str(vm.get("vmid")) == str(vm_id) for vm in vms)
+
+    def start_vm_vapi(self, vm_id):
+        """开机（控制台同款接口，不等待开机完成）。"""
+        self._api_post(
+            f"/vapi/extjs/cluster/vm/{vm_id}/status/start", timeout=(10, 60)
+        )
+
+    def stop_vm_vapi(self, vm_id):
+        """关机（控制台同款接口，ACPI 优雅关机，不等待关机完成）。"""
+        self._api_post(
+            f"/vapi/extjs/cluster/vm/{vm_id}/status/stop", timeout=(10, 60)
+        )
+
+    def delete_vm_vapi(self, vm_id):
+        """删除虚拟机（控制台同款接口，diskremain=1 与页面默认一致）。"""
+        self._api_post_form(
+            f"/vapi/json/cluster/vm/{vm_id}/delete",
+            data={"diskremain": 1},
+            timeout=(10, 120),
+        )
+
+    @staticmethod
+    def _ip_from_vm_config(config):
+        """从虚拟机 config 的 ip_netN 字段解析 IPv4 地址。
+
+        字段形如 "net0=FE:FC...,ip=10.109.127.250,mask=255.255.224.0,..."，
+        可能有多块网卡；只取 ip= 段。
+        """
+        for key, value in (config or {}).items():
+            if not str(key).startswith("ip_net") or not isinstance(value, str):
+                continue
+            for part in value.split(","):
+                part = part.strip()
+                if part.startswith("ip="):
+                    ip = part.split("=", 1)[1].strip()
+                    if ip:
+                        return ip
+        return ""
+
+    def find_vms_by_ip(self, ip_address, group_name=None, max_workers=16):
+        """返回所有把网卡 IP 配置成 ip_address 的虚拟机概要。
+
+        vapi 的集群列表不带 IP（关机 VM 的 nets 为空），IP 落在单机 config 的
+        ip_netN 上，只能逐台取 config。扫描顺序按「先开后关」：
+        1. 只看开机态（历史克隆机都是关机态，占着同一个在用 IP 的只可能是开机那台）；
+        2. 没命中再按维护人分组扫（部署时会写入用户分组）；
+        3. 还没有就全量扫。返回
+        ``[{vmid, name, status, running, groupname, create_time}]``。
+        """
+        target = str(ip_address or "").strip()
+        if not target:
+            return []
+        vms = self._api_get("/vapi/json/cluster/vms", timeout=(10, 60)) or []
+        if not vms:
+            return []
+
+        # 1) 开机且 IP 一致：这是「当前在用的那台」最硬的证据
+        running_vms = [
+            vm for vm in vms
+            if vm.get("running") == 1 or vm.get("status") == "running"
+        ]
+        candidates = self._scan_configs_for_ip(running_vms, target, max_workers)
+        if candidates:
+            return candidates
+
+        # 2) 关机态（历史克隆）里按维护人分组缩小，再 3) 全量
+        narrowed = []
+        if group_name:
+            narrowed = [
+                vm for vm in vms
+                if str(vm.get("groupname") or "") == str(group_name)
+            ]
+        candidates = self._scan_configs_for_ip(narrowed, target, max_workers)
+        if not candidates and narrowed and len(narrowed) != len(vms):
+            candidates = self._scan_configs_for_ip(vms, target, max_workers)
+        return candidates
+
+    def _scan_configs_for_ip(self, vms, target, max_workers=16):
+        """并发读取每台虚拟机的 config，返回命中 target IP 的概要列表。"""
+        headers = dict(self._auth_headers)
+        # 每个工作线程复用一个 Session，并同样挂 _LegacyTLSAdapter：
+        # 部分 HCI 只支持旧密码套件，裸 requests.get 会 SSLV3_ALERT_HANDSHAKE_FAILURE。
+        # Session 不跨线程共享（requests.Session 不保证线程安全）。
+        import threading
+
+        _local = threading.local()
+
+        def _thread_session():
+            sess = getattr(_local, "session", None)
+            if sess is None:
+                sess = requests.Session()
+                sess.verify = False
+                sess.mount("https://", _LegacyTLSAdapter())
+                _local.session = sess
+            return sess
+
+        def _probe(vm):
+            vm_id = vm.get("vmid")
+            try:
+                resp = _thread_session().get(
+                    f"{self.base_url}/vapi/json/cluster/vm/{vm_id}/config",
+                    headers=headers,
+                    verify=False,
+                    timeout=(10, 20),
+                )
+                if resp.status_code != 200:
+                    return None
+                payload = resp.json()
+                data = payload.get("data") if isinstance(payload, dict) else None
+                if not isinstance(data, dict):
+                    return None
+                if self._ip_from_vm_config(data) != target:
+                    return None
+                return {
+                    "vmid": vm_id,
+                    "name": vm.get("name") or "",
+                    "status": vm.get("status") or "",
+                    "running": bool(
+                        vm.get("running") == 1 or vm.get("status") == "running"
+                    ),
+                    "groupname": vm.get("groupname") or "",
+                    "create_time": int(vm.get("create_time") or 0),
+                }
+            except Exception:
+                return None
+
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            return [item for item in pool.map(_probe, vms) if item]
+
+    def find_vm_by_ip(self, ip_address, group_name=None, max_workers=16):
+        """按 IP 反查唯一 vmid；无法唯一确定时抛 HCIAmbiguousVMError。
+
+        判定顺序：
+        1. 开机态里 IP 一致的虚拟机（find_vms_by_ip 已优先只扫开机态）；
+        2. 只有一台命中；
+        3. 优先维护人分组，再取分组内创建时间最新的一台
+           （部署登记环境时是「按 IP 覆盖」，最新那台对应当前环境）；
+        4. 仍有歧义则报错，绝不猜着删。
+        """
+        candidates = self.find_vms_by_ip(ip_address, group_name, max_workers)
+        if not candidates:
+            return None
+
+        running = [c for c in candidates if c["running"]]
+        if len(running) == 1:
+            return running[0]["vmid"]
+        if len(running) > 1:
+            raise HCIAmbiguousVMError(ip_address, running)
+        if len(candidates) == 1:
+            return candidates[0]["vmid"]
+
+        in_group = [
+            c for c in candidates
+            if group_name and c["groupname"] == str(group_name)
+        ]
+        if in_group:
+            ordered = sorted(in_group, key=lambda c: c["create_time"], reverse=True)
+            if len(ordered) > 1 and ordered[0]["create_time"] == ordered[1]["create_time"]:
+                raise HCIAmbiguousVMError(ip_address, ordered)
+            return ordered[0]["vmid"]
+
+        raise HCIAmbiguousVMError(ip_address, candidates)
 
     # ======================== Disk Configuration ========================
 

@@ -96,6 +96,9 @@ class FastGPTEnv(Base):
     hci_id = Column(
         Integer, ForeignKey("hci.id", ondelete="SET NULL"), nullable=True
     )
+    # HCI 虚拟机 ID：部署时写入；老记录为空时由「关机/开机 / 释放环境」
+    # 按 env_ip 反查后回填，避免每次都全量扫描 HCI 配置。
+    hci_vm_id = Column(Text, default="")
     remark = Column(Text, default="")
     # ---- 环境探测（每半小时）----
     probe_status = Column(Text, default="")       # online / offline / unknown

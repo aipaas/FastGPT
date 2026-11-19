@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
-from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, mock_sync, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images
+from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, mock_sync, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images, env_power
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 from tools.kb_scheduler import init_kb_scheduler_from_db, get_kb_scheduler
@@ -37,6 +37,7 @@ app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(crud.router, prefix="/api", tags=["crud"])
 app.include_router(auto_update.router, prefix="/api", tags=["auto_update"])
 app.include_router(deploy.router, prefix="/api", tags=["deploy"])
+app.include_router(env_power.router, prefix="/api", tags=["env_power"])
 app.include_router(monitor.router, prefix="/api", tags=["k8s-monitor"])
 app.include_router(model_config.router, prefix="/api", tags=["model_config"])
 app.include_router(mock_llm.router, prefix="/api", tags=["mock_llm"])
