@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 
 const auth = useAuthStore()
@@ -32,6 +33,8 @@ const emit = defineEmits<{
   'update-env': [row: Record<string, any>]
   'configure-monitor': [row: Record<string, any>]
   'configure-schedule': [row: Record<string, any>]
+  'power-env': [row: Record<string, any>]
+  'release-env': [row: Record<string, any>]
 }>()
 
 // ---- 单行探测状态（连接 + 能力合并为一个按钮，共用一套状态） ----
@@ -494,6 +497,24 @@ async function copyImageText(text: string, label: string) {
                     <DropdownMenuItem @select="emit('configure-monitor', row)">配置监控</DropdownMenuItem>
                     <DropdownMenuItem @select="emit('configure-schedule', row)">配置升级定时任务</DropdownMenuItem>
                     <DropdownMenuItem class="text-red-500 focus:text-red-500" :disabled="auth.canEditStyle(row).disabled" @select="!auth.canEditStyle(row).disabled && table.removeRow(row.id)">删除</DropdownMenuItem>
+                    <!-- HCI 虚拟机操作：与「删除记录」用分割线区分，均为不可逆操作 -->
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      class="text-red-500 focus:text-red-500"
+                      :disabled="auth.canEditStyle(row).disabled"
+                      :title="row.hci_id ? '' : '该环境未关联 HCI'"
+                      @select="!auth.canEditStyle(row).disabled && emit('power-env', row)"
+                    >
+                      关机/开机
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      class="text-red-500 focus:text-red-500"
+                      :disabled="auth.canEditStyle(row).disabled"
+                      :title="row.hci_id ? '' : '该环境未关联 HCI'"
+                      @select="!auth.canEditStyle(row).disabled && emit('release-env', row)"
+                    >
+                      释放环境
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <button

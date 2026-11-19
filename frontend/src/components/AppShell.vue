@@ -7,8 +7,9 @@ import { useTableStore } from '../stores/table'
 import { startDeploy as apiStartDeploy, startBelloDeploy as apiStartBelloDeploy, startAutoUpdate as apiStartAutoUpdate } from '../api/deploy'
 import { refreshFastgptEnv } from '../api/probes'
 import { fetchRows as apiFetchRows } from '../api/crud'
+import { releaseEnv, toggleEnvPower } from '../api/env_power'
 import type { LogEvent, TodoItem, BelloDeployForm } from '../types'
-import { notifyError, notifySuccess } from '../utils/notify'
+import { confirmAction, errorMessage, notifyError, notifyLoading, notifySuccess } from '../utils/notify'
 import { resourceTabs, findTool } from '../config/nav'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -254,6 +255,46 @@ function openRowSchedule(row: Record<string, any>) {
   envScheduleShow.value = true
 }
 
+// 行级「关机/开机」：后端按虚拟机当前电源状态自动取反（开机 ↔ 关机）
+function handleEnvPower(row: Record<string, any>) {
+  confirmAction(
+    `确认对 ${row.env_ip} 执行「关机/开机」？\n\n系统会按该虚拟机当前电源状态自动开机或关机。`,
+    async () => {
+      const toastId = notifyLoading('正在连接 HCI 并执行电源操作…')
+      try {
+        const res = await toggleEnvPower(row.id)
+        notifySuccess(res.message || '电源操作已执行', toastId)
+        await table.fetchRows()
+      } catch (e: any) {
+        notifyError(errorMessage(e, '电源操作失败'), toastId)
+      }
+    },
+    '电源操作确认',
+  )
+}
+
+// 行级「释放环境」：关机 → 等待关闭 → 删除 HCI 虚拟机 → 移除资源记录
+function handleReleaseEnv(row: Record<string, any>) {
+  confirmAction(
+    `确认释放环境 ${row.env_ip}？\n\n`
+      + '将先在 HCI 上关机，等到该 IP ping 不通后再删除虚拟机，并从 FastGPT 列表移除该环境记录'
+      + '（关联的升级定时任务也会一并清理）。\n'
+      + '此操作不可恢复。',
+    async () => {
+      const toastId = notifyLoading('正在关机，等待该 IP 不可达后再删除（可能需要 1~3 分钟）…')
+      try {
+        const res = await releaseEnv(row.id)
+        notifySuccess(res.message || '环境已释放', toastId)
+        await table.fetchRows()
+        await table.loadOptions()
+      } catch (e: any) {
+        notifyError(errorMessage(e, '释放环境失败'), toastId)
+      }
+    },
+    '释放环境确认',
+  )
+}
+
 async function handleSaveForm() {
   const wasEditing = !!editingId.value
   const savedIp = String(form.env_ip || '').trim()
@@ -487,6 +528,8 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
                 @update-env="openRowUpdateEnv"
                 @configure-monitor="openRowMonitor"
                 @configure-schedule="openRowSchedule"
+                @power-env="handleEnvPower"
+                @release-env="handleReleaseEnv"
               />
               <PaginationBar />
             </div>

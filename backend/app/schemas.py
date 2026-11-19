@@ -145,6 +145,9 @@ class FastGPTEnvCreate(BaseModel):
 
 class FastGPTEnvResponse(FastGPTEnvCreate):
     id: int
+    # HCI 虚拟机 ID（部署时写入 / 按 IP 反查后回填）。只在响应里出现，
+    # 不放进 Create：否则前端编辑表单（不带该字段）会把已缓存的 ID 清空。
+    hci_vm_id: str = ""
     probe_status: str = ""
     probed_at: str = ""
     model_count: Optional[int] = None

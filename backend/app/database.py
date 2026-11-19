@@ -480,6 +480,7 @@ def init_db():
             ("ssh_port", "TEXT DEFAULT '22345'"),
             ("ssh_username", "TEXT DEFAULT 'root'"),
             ("login_username", "TEXT DEFAULT 'root'"),
+            ("hci_vm_id", "TEXT DEFAULT ''"),
         ],
     }
     for tbl, cols in probe_cols.items():
