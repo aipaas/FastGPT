@@ -123,130 +123,130 @@ watch(
 
 <template>
   <div v-if="visible" class="tool-panel">
-    <template>
-      <div class="flex flex-col gap-4">
-        <div class="flex flex-col gap-1.5">
-          <Label>HCI 环境 <span class="text-destructive">*</span></Label>
-          <Select
-            :model-value="deployForm.hciId === null || deployForm.hciId === undefined ? '' : String(deployForm.hciId)"
-            @update:model-value="(v: any) => (deployForm.hciId = Number(v))"
-          >
-            <SelectTrigger class="w-full">
-              <SelectValue placeholder="请选择 HCI 环境" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem v-for="o in hciOptions" :key="o.value" :value="o.value">
-                {{ o.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <Label>目标 FastGPT IP <span class="text-destructive">*</span></Label>
-          <div class="flex items-center gap-2">
-            <Input v-model="deployForm.targetIp" placeholder="如 10.103.66.126" />
-            <Button
-              variant="outline"
-              :disabled="pinging || !deployForm.targetIp.trim()"
-              @click="handlePing"
-            >
-              {{ pinging ? '探活中...' : '探活' }}
-            </Button>
-          </div>
-          <span v-if="pingResult === true" class="ping-result occupied">IP 已占用（可达）</span>
-          <span v-else-if="pingResult === false" class="ping-result available">IP 可用（不可达）</span>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <Label>虚拟机规格 <span class="text-destructive">*</span></Label>
-          <div class="flex w-full items-center gap-3">
-            <div class="flex flex-1 items-center gap-2">
-              <span class="shrink-0 text-[13px] text-muted-foreground">CPU</span>
-              <Input
-                :model-value="String(deployForm.cpu)"
-                type="number"
-                min="1"
-                @update:model-value="(v: any) => (deployForm.cpu = Number(v) || 0)"
-              />
-            </div>
-            <div class="flex flex-1 items-center gap-2">
-              <span class="shrink-0 text-[13px] text-muted-foreground">内存 GB</span>
-              <Input
-                :model-value="String(deployForm.memory)"
-                type="number"
-                min="1"
-                @update:model-value="(v: any) => (deployForm.memory = Number(v) || 0)"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <Label>VMA 制品 <span class="text-destructive">*</span></Label>
-          <Tabs v-model="deployForm.vmaMode">
-            <TabsList>
-              <TabsTrigger value="auto">自动获取</TabsTrigger>
-              <TabsTrigger value="manual">手动指定</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="auto" class="flex flex-col gap-2">
-              <div class="flex items-center gap-2">
-                <Select
-                  :model-value="deployForm.vmaChannel"
-                  @update:model-value="(v: any) => (deployForm.vmaChannel = v === 'main' ? 'main' : 'release')"
-                >
-                  <SelectTrigger class="w-40">
-                    <SelectValue placeholder="请选择渠道" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="release">release · 发布分支</SelectItem>
-                    <SelectItem value="main">main · 主干</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button variant="outline" :disabled="vmaLoading" @click="loadVma">
-                  {{ vmaLoading ? '获取中...' : vmaInfo ? '重新获取' : '获取最新 VMA' }}
-                </Button>
-              </div>
-
-              <div v-if="vmaError" class="vma-error">{{ vmaError }}</div>
-              <div v-else-if="vmaLoading && !vmaInfo" class="text-xs text-muted-foreground">
-                正在按{{ channelLabel }}渠道翻最近的打包...
-              </div>
-              <div v-else-if="vmaInfo" class="vma-info">
-                <div>
-                  打包：{{ vmaInfo.package_build_branch || '分支未知' }}
-                  （ID {{ vmaInfo.package_build_id }}）
-                </div>
-                <div>完成时间：{{ vmaInfo.package_build_time || '未知' }}</div>
-                <div class="break-all">模块分支：{{ vmaInfo.module_note }}</div>
-                <a :href="vmaInfo.package_build_url" target="_blank" rel="noopener" class="vma-link">
-                  在 Bello 里核对这次打包
-                </a>
-                <div class="vma-url">{{ vmaInfo.vma_url }}</div>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="manual" class="flex flex-col gap-1.5">
-              <Input v-model="deployForm.vmaUrl" placeholder="http://.../*.vma" />
-              <span class="text-xs text-muted-foreground">
-                粘贴 Bello 打包详情里 .vma 制品的地址（约 7GB 的平台镜像）
-              </span>
-            </TabsContent>
-          </Tabs>
-        </div>
-
-        <label class="flex cursor-pointer items-start gap-2 rounded-md border p-3">
-          <Checkbox v-model="deployForm.registerResource" class="mt-0.5" />
-          <span class="min-w-0">
-            <span class="block text-sm font-medium">部署成功后加入 FastGPT 资源管理</span>
-            <span class="mt-0.5 block text-xs text-muted-foreground">
-              按目标 IP 匹配已有资源，已存在时更新该资源，不重复新增
-            </span>
-          </span>
-        </label>
+    <!-- 注意：这里不能套裸 <template>。没有 v-if/v-for/slot 指令的 <template> 会被编译成
+         真正的 DOM <template> 元素（UA 样式 display:none），表单整块不显示。 -->
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col gap-1.5">
+        <Label>HCI 环境 <span class="text-destructive">*</span></Label>
+        <Select
+          :model-value="deployForm.hciId === null || deployForm.hciId === undefined ? '' : String(deployForm.hciId)"
+          @update:model-value="(v: any) => (deployForm.hciId = Number(v))"
+        >
+          <SelectTrigger class="w-full">
+            <SelectValue placeholder="请选择 HCI 环境" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="o in hciOptions" :key="o.value" :value="o.value">
+              {{ o.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </div>
-    </template>
+
+      <div class="flex flex-col gap-1.5">
+        <Label>目标 FastGPT IP <span class="text-destructive">*</span></Label>
+        <div class="flex items-center gap-2">
+          <Input v-model="deployForm.targetIp" placeholder="如 10.103.66.126" />
+          <Button
+            variant="outline"
+            :disabled="pinging || !deployForm.targetIp.trim()"
+            @click="handlePing"
+          >
+            {{ pinging ? '探活中...' : '探活' }}
+          </Button>
+        </div>
+        <span v-if="pingResult === true" class="ping-result occupied">IP 已占用（可达）</span>
+        <span v-else-if="pingResult === false" class="ping-result available">IP 可用（不可达）</span>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <Label>虚拟机规格 <span class="text-destructive">*</span></Label>
+        <div class="flex w-full items-center gap-3">
+          <div class="flex flex-1 items-center gap-2">
+            <span class="shrink-0 text-[13px] text-muted-foreground">CPU</span>
+            <Input
+              :model-value="String(deployForm.cpu)"
+              type="number"
+              min="1"
+              @update:model-value="(v: any) => (deployForm.cpu = Number(v) || 0)"
+            />
+          </div>
+          <div class="flex flex-1 items-center gap-2">
+            <span class="shrink-0 text-[13px] text-muted-foreground">内存 GB</span>
+            <Input
+              :model-value="String(deployForm.memory)"
+              type="number"
+              min="1"
+              @update:model-value="(v: any) => (deployForm.memory = Number(v) || 0)"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <Label>VMA 制品 <span class="text-destructive">*</span></Label>
+        <Tabs v-model="deployForm.vmaMode">
+          <TabsList>
+            <TabsTrigger value="auto">自动获取</TabsTrigger>
+            <TabsTrigger value="manual">手动指定</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="auto" class="flex flex-col gap-2">
+            <div class="flex items-center gap-2">
+              <Select
+                :model-value="deployForm.vmaChannel"
+                @update:model-value="(v: any) => (deployForm.vmaChannel = v === 'main' ? 'main' : 'release')"
+              >
+                <SelectTrigger class="w-40">
+                  <SelectValue placeholder="请选择渠道" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="release">release · 发布分支</SelectItem>
+                  <SelectItem value="main">main · 主干</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button variant="outline" :disabled="vmaLoading" @click="loadVma">
+                {{ vmaLoading ? '获取中...' : vmaInfo ? '重新获取' : '获取最新 VMA' }}
+              </Button>
+            </div>
+
+            <div v-if="vmaError" class="vma-error">{{ vmaError }}</div>
+            <div v-else-if="vmaLoading && !vmaInfo" class="text-xs text-muted-foreground">
+              正在按{{ channelLabel }}渠道翻最近的打包...
+            </div>
+            <div v-else-if="vmaInfo" class="vma-info">
+              <div>
+                打包：{{ vmaInfo.package_build_branch || '分支未知' }}
+                （ID {{ vmaInfo.package_build_id }}）
+              </div>
+              <div>完成时间：{{ vmaInfo.package_build_time || '未知' }}</div>
+              <div class="break-all">模块分支：{{ vmaInfo.module_note }}</div>
+              <a :href="vmaInfo.package_build_url" target="_blank" rel="noopener" class="vma-link">
+                在 Bello 里核对这次打包
+              </a>
+              <div class="vma-url">{{ vmaInfo.vma_url }}</div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="manual" class="flex flex-col gap-1.5">
+            <Input v-model="deployForm.vmaUrl" placeholder="http://.../*.vma" />
+            <span class="text-xs text-muted-foreground">
+              粘贴 Bello 打包详情里 .vma 制品的地址（约 7GB 的平台镜像）
+            </span>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      <label class="flex cursor-pointer items-start gap-2 rounded-md border p-3">
+        <Checkbox v-model="deployForm.registerResource" class="mt-0.5" />
+        <span class="min-w-0">
+          <span class="block text-sm font-medium">部署成功后加入 FastGPT 资源管理</span>
+          <span class="mt-0.5 block text-xs text-muted-foreground">
+            按目标 IP 匹配已有资源，已存在时更新该资源，不重复新增
+          </span>
+        </span>
+      </label>
+    </div>
 
     <p class="text-xs leading-relaxed text-muted-foreground">
       Bello 部署是后台任务：提交后这里直接关闭，执行进度与完整日志在右下角「操作审计」里查看。
