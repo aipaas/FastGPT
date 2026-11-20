@@ -598,7 +598,8 @@ def init_db():
     try:
         if "kb_run_records" in insp.get_table_names():
             run_cols = [c["name"] for c in insp.get_columns("kb_run_records")]
-            run_ddl = {"percent": "INTEGER DEFAULT 0", "detail": "TEXT DEFAULT ''"}
+            run_ddl = {"percent": "INTEGER DEFAULT 0", "detail": "TEXT DEFAULT ''",
+                       "creator": "TEXT DEFAULT ''"}
             with engine.connect() as conn:
                 for col, ddl in run_ddl.items():
                     if col not in run_cols:

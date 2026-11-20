@@ -374,17 +374,47 @@ class FastGPTAutoUpdater:
 
         与人工更新共用 tools.fastgpt_upgrade.upgrade_fastgpt：取包策略、SSH 连接解析、
         同环境互斥都在那一处，这里不再重复实现，也不再固化 SSH 凭据。
+        每次执行都落一条 task_runs（operator=系统），在右下角「操作审计」里可回看日志。
         """
+        from app.task_runner import create_task, run_generator_task_inline
+        from tools.fastgpt_upgrade import upgrade_fastgpt
+
+        branch = project_config.get("branch") or "release"
         _record_run(config_id, "running")
-        try:
-            succeeded = self._do_update(env_ip, project_config)
+        task_id = create_task(
+            kind="auto_update",
+            title=f"定时自动更新 · {env_ip}",
+            target=env_ip,
+            operator="系统",
+        )
+
+        def factory():
+            for event in upgrade_fastgpt(env_ip, branch=branch):
+                level = event.get("level", "INFO")
+                message = event.get("message", "")
+                if level == "ERROR":
+                    logger.error(f"[{env_ip}] {message}")
+                elif level == "DONE":
+                    logger.info(f"[{env_ip}] ✓ {message}")
+                elif level == "WARN":
+                    logger.warning(f"[{env_ip}] {message}")
+                else:
+                    logger.info(f"[{env_ip}] {message}")
+                yield event
+
+        def on_end(ended: Optional[int]) -> None:
+            succeeded = ended == 0
+            if succeeded:
+                logger.info(f"[{env_ip}] 自动更新成功完成")
+            else:
+                logger.error(f"[{env_ip}] 自动更新失败")
             _record_run(config_id, "success" if succeeded else "failed")
-        except Exception:
-            _record_run(config_id, "failed")
-            raise
+
+        # on_end 一定会被调用（含异常路径），状态回写不会漏
+        run_generator_task_inline(task_id, factory, on_end=on_end)
 
     def _do_update(self, env_ip: str, project_config: Dict[str, str]) -> bool:
-        """实际执行更新，返回是否成功。"""
+        """实际执行更新，返回是否成功（保留给需要同步返回的调用方）。"""
         from tools.fastgpt_upgrade import upgrade_fastgpt
 
         branch = project_config.get("branch") or "release"

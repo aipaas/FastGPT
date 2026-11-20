@@ -22,6 +22,7 @@ from ..database import get_db
 from ..auth import get_current_user
 from .. import models as m
 from .. import mock_manager as mm
+from ..task_runner import audit_action
 from .mock_tools import get_host_ip  # 复用内网 IP 探测（纯函数，无副作用）
 
 router = APIRouter()
@@ -131,14 +132,20 @@ def get_status(
 def start_sync(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     """启动实例：就绪(/health)后才算成功，失败如实报错"""
     cfg = _get_cfg(db, config_id)
-    try:
-        result = mm.start_sync(cfg)
-    except mm.MockError as e:
-        raise HTTPException(status_code=e.status, detail=e.message)
+    with audit_action(
+        kind="mock_sync_start",
+        title=f"启动 Mock {cfg.provider} · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            result = mm.start_sync(cfg)
+        except mm.MockError as e:
+            raise HTTPException(status_code=e.status, detail=e.message)
     return _decorate(result, cfg, force=True)
 
 
@@ -146,13 +153,19 @@ def start_sync(
 def stop_sync(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     cfg = _get_cfg(db, config_id)
-    try:
-        return mm.stop_sync(cfg)
-    except mm.MockError as e:
-        raise HTTPException(e.status, e.message)
+    with audit_action(
+        kind="mock_sync_stop",
+        title=f"停止 Mock {cfg.provider} · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            return mm.stop_sync(cfg)
+        except mm.MockError as e:
+            raise HTTPException(e.status, e.message)
 
 
 @router.get("/mock-syncs/{config_id}/log")

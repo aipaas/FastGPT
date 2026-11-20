@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick  } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
-import type { LogEvent } from '../types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { confirmAction, notifyError } from '../utils/notify'
+import { confirmAction, notifyError, notifySuccess } from '../utils/notify'
+import { startAutoUpdateNow } from '../api/deploy'
+import { waitForTask } from '../api/tasks'
 import { useTableFillers } from '../utils/tableFillers'
 import { FASTGPT_CHANNELS, fastgptChannelLabel, normalizeFastgptChannel } from '../utils/fastgptChannel'
 import { useLocalPaging } from '../utils/localPaging'
@@ -71,12 +72,6 @@ const form = ref({
   remark: '',
 })
 
-// 更新日志弹窗
-const showUpdateLog = ref(false)
-const updateLogs = ref<LogEvent[]>([])
-const updateDone = ref(false)
-const updatingEnvIp = ref('')
-const logRef = ref<HTMLElement | null>(null)
 
 // 加载配置列表
 async function loadConfigs() {
@@ -185,68 +180,20 @@ async function toggleEnabled(row: ScheduleConfig) {
   }
 }
 
-// 立即执行更新
+// 立即执行更新：提交后台任务，日志去右下角「操作审计」看
 function runNow(row: ScheduleConfig) {
   confirmAction(`确认立即更新环境 ${row.env_ip}？`, () => doRunNow(row))
 }
 
 async function doRunNow(row: ScheduleConfig) {
-  updateLogs.value = []
-  updateDone.value = false
-  updatingEnvIp.value = row.env_ip
-  showUpdateLog.value = true
-
-  const token = localStorage.getItem('token')
   try {
-    const res = await fetch(`/api/fastgpt_auto_update_configs/${row.id}/run-now`, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${token || ''}` }
-    })
-
-    if (!res.ok) {
-      updateLogs.value.push({ level: 'ERROR', message: '请求失败' })
-      updateDone.value = true
-      return
-    }
-
-    const reader = res.body?.getReader()
-    const decoder = new TextDecoder()
-
-    if (!reader) {
-      updateLogs.value.push({ level: 'ERROR', message: '无法读取响应流' })
-      updateDone.value = true
-      return
-    }
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      const text = decoder.decode(value)
-      const lines = text.split('\n')
-
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          try {
-            const event = JSON.parse(line.slice(6))
-            updateLogs.value.push(event)
-            if (event.level === 'END' || event.level === 'DONE' || event.level === 'ERROR') {
-              updateDone.value = true
-            }
-          } catch { /* ignore */ }
-        }
-      }
-    }
+    const taskId = await startAutoUpdateNow(row.id)
+    notifySuccess(`更新任务已提交（${row.env_ip}），进度和日志见右下角「操作审计」`)
+    // 后台等结束再刷新列表（为了及时看到 last_run_time），列表本身也在定时刷新
+    void waitForTask(taskId).then(loadConfigs).catch(() => {})
   } catch (e: any) {
-    updateLogs.value.push({ level: 'ERROR', message: e?.message || '请求失败' })
-    updateDone.value = true
+    notifyError(e?.message || '请求失败')
   }
-}
-
-function closeUpdateLog() {
-  if (!updateDone.value) return
-  showUpdateLog.value = false
-  loadConfigs()
 }
 
 // 权限判断
@@ -254,15 +201,6 @@ function canEdit(row: ScheduleConfig): boolean {
   if (auth.role === 'root' || auth.role === 'admin') return true
   return row.creator === auth.name
 }
-
-// 自动滚动日志
-watch(() => updateLogs.value.length, () => {
-  nextTick(() => {
-    if (logRef.value) {
-      logRef.value.scrollTop = logRef.value.scrollHeight
-    }
-  })
-})
 
 onMounted(() => {
   if (props.show) {
@@ -411,21 +349,6 @@ onBeforeUnmount(() => {
           <div class="modal-actions">
             <Button variant="outline" @click="showForm = false">取消</Button>
             <Button @click="handleSave">保存</Button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 更新日志弹窗 -->
-      <div class="modal-overlay" v-if="showUpdateLog" tabindex="-1" @keydown.esc="showUpdateLog = false">
-        <div class="modal modal-detail" role="dialog" aria-modal="true">
-          <h3>更新环境 {{ updatingEnvIp }}</h3>
-          <div class="deploy-log" ref="logRef">
-            <div v-for="(log, i) in updateLogs" :key="i" :class="['log-line', 'log-' + log.level.toLowerCase()]">
-              {{ log.message }}
-            </div>
-          </div>
-          <div class="modal-actions">
-            <Button variant="outline" @click="closeUpdateLog" :disabled="!updateDone">关闭</Button>
           </div>
         </div>
       </div>

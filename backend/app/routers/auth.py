@@ -5,6 +5,7 @@ from ..auth import create_token, get_current_user, get_optional_user
 from ..config import settings
 from ..schemas import LoginRequest, ChangePasswordRequest
 from ..models import User
+from ..task_runner import audit_event
 
 router = APIRouter()
 
@@ -40,4 +41,11 @@ def change_password(body: ChangePasswordRequest, user: dict = Depends(get_curren
         return {"success": False, "message": "旧密码错误"}
     db_user.password_hash = _hash_password(body.new_password)
     db.commit()
+    # 审计只记「改了密码」，不落任何明文/哈希
+    audit_event(
+        kind="user_password_update",
+        title="修改密码",
+        target=user["username"],
+        operator=user.get("name") or "",
+    )
     return {"success": True, "message": "密码修改成功"}

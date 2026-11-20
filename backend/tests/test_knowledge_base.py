@@ -64,7 +64,7 @@ class TestCreateRepo:
         from tools import kb_pipeline
         called = {}
 
-        def fake_create_and_start(repo_id, trigger, mode="auto"):
+        def fake_create_and_start(repo_id, trigger, mode="auto", creator=""):
             called["args"] = (repo_id, trigger, mode)
             return 999
 
@@ -437,6 +437,7 @@ class TestGroupEndpoints:
     def test_sync_invokes_group_sync(self, client, admin_headers, db, monkeypatch):
         from app import kb_group
         from app import models as m
+        from app.routers import knowledge_base as kb_router
         db.add(m.KBRepoConfig(name="g1", repo_url="git@e:x/y.git", cross_repo=1, group_name="kb-all", creator="潘李超"))
         db.commit()
         called = {}
@@ -445,10 +446,21 @@ class TestGroupEndpoints:
             called["group"] = group_name
             return {"group": group_name, "members": 1, "synced": 1, "links": 3}
         monkeypatch.setattr(kb_group, "sync_group", fake_sync)
+
+        class _Handle:
+            def log(self, *args, **kwargs):
+                pass
+
+            def emit(self, *args, **kwargs):
+                pass
+
+        # 组同步已改为后台任务：测试里同步执行，避免线程与清场竞态
+        monkeypatch.setattr(kb_router, "start_callable_task",
+                            lambda task_id, fn: fn(_Handle()))
         r = client.post(f"{PREFIX}/group/sync", headers=admin_headers)
         assert r.status_code == 200
+        assert r.json().get("task_id")
         assert called.get("group") == "kb-all"
-        assert r.json()["groups"][0]["links"] == 3
 
     def test_sync_permission_denied_for_non_member(self, client, user_headers, db):
         from app import models as m

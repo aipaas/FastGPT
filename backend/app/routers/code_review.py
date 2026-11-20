@@ -34,6 +34,7 @@ from ..database import get_db
 from ..schemas import (
     I18nScanIssuePageResponse, I18nScanIssueResponse, I18nScanTaskResponse, ScanConfigResponse,
 )
+from ..task_runner import audit_event
 
 router = APIRouter()
 
@@ -476,6 +477,12 @@ def create_review_configs_batch(
     # 行内容统一最后一次性组装：起过跑之后任务状态已变，界面第一次刷新就该看到"执行中"而不是空
     jobs, graph, latest = _jobs_map(), _graph_info(db), _latest_tasks_map(db)
     scanned = _scanned_repos(db)
+    audit_event(kind="review_config_create",
+                title=f"批量新增代码检视任务 · 成功 {len(created_ids)} / 跳过 {len(skipped)} / 失败 {len(failed)}",
+                target=f"成功 {len(created_ids)} 个",
+                operator=user.get("name") or "",
+                detail=("失败：" + "；".join(f"{f.get('name')}（{f.get('error')}）" for f in failed))
+                       if failed else "")
     return {
         "created": [_config_row(db, db.get(m.ScanConfig, cfg_id), jobs=jobs, graph=graph,
                                 latest=latest, scanned=scanned) for cfg_id in created_ids],
@@ -528,6 +535,11 @@ def update_review_config(
     db.refresh(cfg)
     # 周期/开关改完立刻与调度器对齐：界面刷新看到的下次执行时间必须是即将生效的那个
     _apply_schedule(db, cfg)
+    audit_event(kind="review_config_update",
+                title=f"修改代码检视任务 · {cfg.name}",
+                target=cfg.name or "",
+                operator=user.get("name") or "",
+                detail=("改动字段：" + ", ".join(sorted(data))) if data else "")
     return _config_row(db, cfg, jobs=_jobs_map(), graph=_graph_info(db),
                        latest=_latest_tasks_map(db), scanned=_scanned_repos(db))
 
@@ -558,8 +570,14 @@ def delete_review_config(config_id: int, db: Session = Depends(get_db),
         synchronize_session=False)
     db.query(m.I18nScanTask).filter(m.I18nScanTask.id.in_(all_ids)).delete(
         synchronize_session=False)
+    cfg_name = cfg.name or ""
     db.delete(cfg)
     db.commit()
+    audit_event(kind="review_config_delete",
+                title=f"删除代码检视任务 · {cfg_name}",
+                target=cfg_name,
+                operator=user.get("name") or "",
+                detail=f"同时删除历史扫描记录 {len(all_ids)} 条")
     return {"success": True}
 
 
@@ -575,6 +593,10 @@ def toggle_review_config(
     db.commit()
     db.refresh(cfg)
     _apply_schedule(db, cfg)
+    audit_event(kind="review_config_toggle",
+                title=f"{'启用' if enabled else '停用'}代码检视任务 · {cfg.name}",
+                target=cfg.name or "",
+                operator=user.get("name") or "")
     return _config_row(db, cfg, jobs=_jobs_map(), graph=_graph_info(db),
                        latest=_latest_tasks_map(db), scanned=_scanned_repos(db))
 
@@ -679,8 +701,14 @@ def update_review_agent(
     from tools.agent_review import ensure_settings
 
     cfg = ensure_settings(db)
-    return agent_settings.apply_update(
-        db, cfg, payload.model_dump(exclude_unset=True), user.get("name", ""))
+    data = payload.model_dump(exclude_unset=True)
+    out = agent_settings.apply_update(db, cfg, data, user.get("name", ""))
+    audit_event(kind="review_agent_update",
+                title="修改代码检视 Agent 配置",
+                target="agent",
+                operator=user.get("name") or "",
+                detail=("改动字段：" + ", ".join(sorted(data))) if data else "")
+    return out
 
 
 @router.get("/review-scan/agent/detect")
@@ -781,6 +809,7 @@ def delete_review_task(task_id: int, db: Session = Depends(get_db), user: dict =
     db.query(m.I18nScanIssue).filter(m.I18nScanIssue.task_id.in_(ids)).delete(synchronize_session=False)
     for item in children:
         db.delete(item)
+    label = task.pipeline_name or f"#{task_id}"
     db.delete(task)
     db.commit()
     # 配置里的"最近一次执行"若指向本任务，引用一并归零，不留悬空 task_id
@@ -789,6 +818,11 @@ def delete_review_task(task_id: int, db: Session = Depends(get_db), user: dict =
         m.ScanConfig.last_task_id == task_id,
     ).update({"last_task_id": None}, synchronize_session=False)
     db.commit()
+    audit_event(kind="review_task_delete",
+                title=f"删除代码检视记录 · {label}",
+                target=label,
+                operator=user.get("name") or "",
+                detail=f"含提交单元 {len(children)} 个")
     return {"success": True}
 
 

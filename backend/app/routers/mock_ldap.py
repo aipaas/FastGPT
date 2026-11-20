@@ -25,6 +25,7 @@ from ..database import get_db
 from ..auth import get_current_user
 from .. import models as m
 from .. import mock_manager as mm
+from ..task_runner import audit_action
 from .. import ldap_checklist as chk
 from .mock_tools import get_host_ip  # 复用内网 IP 探测（纯函数，无副作用）
 
@@ -121,16 +122,22 @@ def get_status(
 def start_ldap(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     """启动 Mock LDAP Server：就绪(/health)后才算成功，失败如实报错"""
     cfg = db.query(m.MockLdap).get(config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="Mock LDAP 配置不存在")
-    try:
-        result = mm.start_ldap(cfg)
-    except mm.MockError as e:
-        raise HTTPException(status_code=e.status, detail=e.message)
+    with audit_action(
+        kind="mock_ldap_start",
+        title=f"启动 Mock LDAP · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            result = mm.start_ldap(cfg)
+        except mm.MockError as e:
+            raise HTTPException(status_code=e.status, detail=e.message)
     # start 已过 /health 就绪门，故 force：把地址与目录快照一并带回去
     return _decorate(result, cfg, force=True)
 
@@ -139,16 +146,22 @@ def start_ldap(
 def stop_ldap(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     """停止 Mock LDAP Server：通过 pidfile/进程扫描拿到真实 pid 再发信号"""
     cfg = db.query(m.MockLdap).get(config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="Mock LDAP 配置不存在")
-    try:
-        return mm.stop_ldap(cfg)
-    except mm.MockError as e:
-        raise HTTPException(e.status, e.message)
+    with audit_action(
+        kind="mock_ldap_stop",
+        title=f"停止 Mock LDAP · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            return mm.stop_ldap(cfg)
+        except mm.MockError as e:
+            raise HTTPException(e.status, e.message)
 
 
 @router.get("/mock-ldaps/{config_id}/log")

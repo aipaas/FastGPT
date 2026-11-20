@@ -3,7 +3,7 @@
 import json
 from unittest.mock import patch
 
-from tests.conftest import make_fastgpt_env
+from tests.conftest import make_fastgpt_env, run_task
 
 from app.probe_service import images_from_pod_json
 
@@ -46,9 +46,10 @@ class TestPodImagesPersistence:
         }
         with patch("app.probe_service.ProbeService._probe_fastgpt_env_once",
                    return_value=info):
-            r = client.post(f"/api/probes/trigger/fastgpt_envs/{env.id}",
-                            headers=root_headers)
-        assert r.status_code == 200
+            _, task, _ = run_task(client, f"/api/probes/trigger/fastgpt_envs/{env.id}",
+                                  headers=root_headers)
+        assert task["status"] == "success"
+        db.expire_all()  # 后台线程用独立会话落库，测试会话需失效缓存才能读到
 
         body = client.get("/api/probes/status", headers=root_headers).json()
         row = next(x for x in body["fastgpt_envs"] if x["id"] == env.id)
@@ -59,7 +60,9 @@ class TestPodImagesPersistence:
         info = {"status": "online", "pod_images": []}
         with patch("app.probe_service.ProbeService._probe_fastgpt_env_once",
                    return_value=info):
-            client.post(f"/api/probes/trigger/fastgpt_envs/{env.id}", headers=root_headers)
+            run_task(client, f"/api/probes/trigger/fastgpt_envs/{env.id}",
+                     headers=root_headers)
+        db.expire_all()
 
         body = client.get("/api/probes/status", headers=root_headers).json()
         row = next(x for x in body["fastgpt_envs"] if x["id"] == env.id)

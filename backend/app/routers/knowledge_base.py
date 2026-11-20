@@ -37,8 +37,9 @@ from .. import kb_rename
 from .. import kb_serve
 from .. import gitnexus_home
 from ..auth import get_current_user
-from ..database import get_db
+from ..database import SessionLocal, get_db
 from ..config import settings
+from ..task_runner import audit_action, audit_event, create_task, start_callable_task
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -269,7 +270,8 @@ def _create_config(db: Session, user: dict, payload: KBRepoCreate, run_now: bool
     if run_now:
         from tools import kb_pipeline
         try:
-            kb_pipeline.create_and_start(cfg.id, "manual", "auto")
+            kb_pipeline.create_and_start(
+                cfg.id, "manual", "auto", creator=user.get("name") or "")
             cfg.last_status = "running"
             db.commit()
         except kb_pipeline.PipelineError:
@@ -341,6 +343,11 @@ def create_kb_repo(
     if _name_exists(db, payload.name):
         raise HTTPException(status_code=409, detail=f"仓库别名 {payload.name} 已存在")
     cfg = _create_config(db, user, payload, run_now)
+    audit_event(kind="kb_repo_create",
+                title=f"新增知识库任务 · {cfg.name}",
+                target=cfg.name or "",
+                operator=user.get("name") or "",
+                detail=f"仓库：{payload.repo_url}" + ("；创建后立即索引" if run_now else ""))
     return _repo_payload(cfg)
 
 
@@ -364,6 +371,12 @@ def create_kb_repo_batch(
             created.append(_repo_payload(cfg))
         except HTTPException as exc:
             failed.append({"name": payload.name, "error": str(exc.detail)})
+    audit_event(kind="kb_repo_create",
+                title=f"批量新增知识库任务 · 成功 {len(created)} / 跳过 {len(skipped)} / 失败 {len(failed)}",
+                target=", ".join(item.get("name", "") for item in created),
+                operator=user.get("name") or "",
+                detail=("失败：" + "；".join(f"{f['name']}（{f['error']}）" for f in failed))
+                       if failed else "")
     return {"created": created, "skipped": skipped, "failed": failed}
 
 
@@ -478,6 +491,14 @@ def update_kb_repo(
             kb_mcp_manager.restart_mcp(db, cfg)
         except Exception as exc:
             logger.warning("[kb] 改名后重启 MCP 网关失败：%s", exc)
+    audit_event(kind="kb_repo_update",
+                title=f"修改知识库任务 · {cfg.name}",
+                target=cfg.name or "",
+                operator=user.get("name") or "",
+                detail="；".join(filter(None, [
+                    f"改名为 {rename_to}（原名 {old_name}）" if rename_to else "",
+                    ("改动字段：" + ", ".join(sorted(data))) if data else "",
+                ])))
     return _repo_payload(cfg)
 
 
@@ -553,6 +574,11 @@ def delete_kb_repo(
             group_cleaned = "removed" if kb_pipeline._rmtree_hard(group_dir) else "partial"
         except Exception:
             group_cleaned = "error"
+    audit_event(kind="kb_repo_delete",
+                title=f"删除知识库任务 · {cfg.name}",
+                target=cfg.name or "",
+                operator=user.get("name") or "",
+                detail=f"清理运行记录 {logs_removed} 条；检出目录：{purge}")
     return {"success": True, "checkout_purge": purge, "registry_pruned": pruned,
             "logs_removed": logs_removed, "group_dir": group_cleaned,
             "serve_snapshot_dropped": serve_dropped}
@@ -572,6 +598,10 @@ def toggle_kb_repo(
     cfg.enabled = 1 if enabled else 0
     db.commit()
     _sync_job(db, cfg)
+    audit_event(kind="kb_repo_toggle",
+                title=f"{'启用' if enabled else '停用'}知识库任务 · {cfg.name}",
+                target=cfg.name or "",
+                operator=user.get("name") or "")
     return {"success": True, "enabled": enabled}
 
 
@@ -608,7 +638,8 @@ def run_kb_pipeline(
         raise HTTPException(status_code=404, detail="配置不存在")
     trigger = {"full": "manual_full", "reembed": "manual_reembed"}.get(mode, "manual")
     try:
-        run_id = kb_pipeline.create_and_start(config_id, trigger, mode)
+        run_id = kb_pipeline.create_and_start(
+            config_id, trigger, mode, creator=user.get("name") or "")
     except kb_pipeline.PipelineError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     record = db.get(m.KBRunRecord, run_id)
@@ -672,10 +703,12 @@ def access_kb_mcp(
     if not cfg:
         raise HTTPException(status_code=404, detail="配置不存在")
     _check_write_perm(user, cfg)
-    try:
-        kb_mcp_manager.start_mcp(db, cfg)
-    except kb_mcp_manager.KbMcpError as exc:
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    with audit_action(kind="kb_mcp_start", title=f"启动图谱 MCP · {cfg.name}",
+                      target=cfg.name or "", operator=user.get("name") or ""):
+        try:
+            kb_mcp_manager.start_mcp(db, cfg)
+        except kb_mcp_manager.KbMcpError as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     _refresh_gateway(db)  # 清单里该图谱的状态 running/stopped 变了
     return _mcp_connection(db, cfg, request)
 
@@ -690,10 +723,12 @@ def stop_kb_mcp(
     if not cfg:
         raise HTTPException(status_code=404, detail="配置不存在")
     _check_write_perm(user, cfg)
-    try:
-        result = kb_mcp_manager.stop_mcp(db, cfg)
-    except kb_mcp_manager.KbMcpError as exc:
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    with audit_action(kind="kb_mcp_stop", title=f"停止图谱 MCP · {cfg.name}",
+                      target=cfg.name or "", operator=user.get("name") or ""):
+        try:
+            result = kb_mcp_manager.stop_mcp(db, cfg)
+        except kb_mcp_manager.KbMcpError as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     _refresh_gateway(db)
     return result
 
@@ -738,10 +773,12 @@ def start_kb_gateway(
     user: dict = Depends(get_current_user),
 ):
     _gateway_permission(user)
-    try:
-        kb_gateway.start(db)
-    except kb_gateway.KbGatewayError as exc:
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    with audit_action(kind="kb_gateway_start", title="启动知识库 MCP 统一网关",
+                      target="kb-gateway", operator=user.get("name") or ""):
+        try:
+            kb_gateway.start(db)
+        except kb_gateway.KbGatewayError as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     return _gateway_connection(db, request)
 
 
@@ -751,7 +788,9 @@ def stop_kb_gateway(
     user: dict = Depends(get_current_user),
 ):
     _gateway_permission(user)
-    return kb_gateway.stop(db)
+    with audit_action(kind="kb_gateway_stop", title="停止知识库 MCP 统一网关",
+                      target="kb-gateway", operator=user.get("name") or ""):
+        return kb_gateway.stop(db)
 
 
 @router.post("/kb/mcp/gateway/restart")
@@ -761,10 +800,12 @@ def restart_kb_gateway(
     user: dict = Depends(get_current_user),
 ):
     _gateway_permission(user)
-    try:
-        kb_gateway.restart(db)
-    except kb_gateway.KbGatewayError as exc:
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    with audit_action(kind="kb_gateway_restart", title="重启知识库 MCP 统一网关",
+                      target="kb-gateway", operator=user.get("name") or ""):
+        try:
+            kb_gateway.restart(db)
+        except kb_gateway.KbGatewayError as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     return _gateway_connection(db, request)
 
 
@@ -1049,22 +1090,50 @@ def get_kb_group(db: Session = Depends(get_db), user: dict = Depends(get_current
     return {"groups": groups}
 
 
+def _sync_kb_group_job(targets: list[str], handle) -> None:
+    db = SessionLocal()
+    try:
+        results = []
+        for name in targets:
+            handle.log("INFO", f"重建跨库链接：{name}…")
+            try:
+                res = kb_group.sync_group(db, name)
+            except Exception as exc:  # 单组失败不影响其余组
+                res = {"group": name, "error": str(exc)[:300]}
+            err = (res or {}).get("error")
+            if err:
+                handle.log("ERROR", f"{name} 失败：{err}")
+            else:
+                handle.log("INFO", f"{name} 跨库链接已重建")
+            results.append(res)
+        handle.emit({"level": "RESULT", "message": "组同步完成",
+                     "data": {"groups": results}})
+    finally:
+        db.close()
+
+
 @router.post("/kb/group/sync")
 def sync_kb_group(
     group: str = Query("", description="指定命名组；空=逐个同步全部命名组"),
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    """手动重建跨库链接：登记成员 + gitnexus group sync（按命名组）。"""
+    """手动重建跨库链接：登记成员 + gitnexus group sync（后台任务，分钟级）。"""
     targets = [group.strip()] if group.strip() else _group_names(db)
     if not targets:
         return {"groups": [], "error": "无命名跨库组"}
-    results = []
+    # 权限同步校验：没有权限就直接拒绝，不要把用户等进一个注定失败的后台任务
     for name in targets:
-        configs = _group_member_configs(db, name)
-        _check_group_perm(user, configs)
-        results.append(kb_group.sync_group(db, name))
-    return {"groups": results}
+        _check_group_perm(user, _group_member_configs(db, name))
+    title = f"跨库链接同步 · {targets[0]}" if len(targets) == 1 else f"跨库链接同步 · {len(targets)} 个组"
+    task_id = create_task(
+        kind="kb_group_sync",
+        title=title,
+        target=", ".join(targets),
+        operator=user.get("name") or "",
+    )
+    start_callable_task(task_id, lambda h: _sync_kb_group_job(targets, h))
+    return {"task_id": task_id}
 
 
 @router.post("/kb/group/rename")
@@ -1103,6 +1172,11 @@ def rename_kb_group(
     removed = kb_group.remove_group_artifacts(old)
     # 目标名若有同名残留目录（例如上一次改名只建了一半），一并清掉，避免新组继承陈旧成员
     removed += kb_group.remove_group_artifacts(new)
+    audit_event(kind="kb_group_rename",
+                title=f"跨库组改名 · {old} → {new}",
+                target=f"{old} → {new}",
+                operator=user.get("name") or "",
+                detail=f"迁移成员 {len(members)} 个")
     return {"group": new, "previous": old, "renamed": len(members), "removed": removed}
 
 
@@ -1134,4 +1208,9 @@ def update_kb_group_settings(
     db.commit()
     for cfg in members:
         _sync_job(db, cfg)
+    audit_event(kind="kb_group_update",
+                title=f"修改跨库组设置 · {name}",
+                target=name,
+                operator=user.get("name") or "",
+                detail=("改动字段：" + ", ".join(sorted(data))) if data else "")
     return {"group": name, "updated": [_repo_payload(c) for c in members]}

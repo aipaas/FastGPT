@@ -1,4 +1,5 @@
 import client from './client'
+import { runTaskForResult } from './tasks'
 
 /** 可选仓库目录（创建同步任务的下拉来源，后端不落库） */
 export interface KbCatalogItem {
@@ -271,9 +272,15 @@ export async function getKbGroup() {
   return data as KbGroupList
 }
 
-export async function syncKbGroup(group = '') {
-  const { data } = await client.post('/kb/group/sync', null, { params: { group } })
-  return data as { groups: { group: string; members: number; synced: number; links: number; error?: string }[]; error?: string }
+export interface KbGroupSyncResult {
+  groups: { group: string; members: number; synced: number; links: number; error?: string }[]
+  error?: string
+}
+
+/** 跨库链接重建是分钟级任务：提交后等待 RESULT 事件（进度见右下角操作审计） */
+export function syncKbGroup(group = '') {
+  const qs = group ? `?group=${encodeURIComponent(group)}` : ''
+  return runTaskForResult<KbGroupSyncResult>(`/kb/group/sync${qs}`, {})
 }
 
 /** 跨库组改名：组内全部成员一起迁移，旧名在 gitnexus 的组产物会被清掉；随后需再调 syncKbGroup 按新名重建链接 */

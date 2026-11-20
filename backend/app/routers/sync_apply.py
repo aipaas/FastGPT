@@ -66,16 +66,23 @@ _sync_scheduler: AsyncIOScheduler | None = None
 # ---------------------------------------------------------------- 日志缓冲
 
 class _BufferHandler(logging.Handler):
-    def __init__(self, entries: list):
+    def __init__(self, entries: list, sink=None):
         super().__init__()
         self.entries = entries
+        self.sink = sink
 
     def emit(self, record: logging.LogRecord):
+        message = record.getMessage()
         self.entries.append({
             "ts": datetime.now().isoformat(timespec="seconds"),
             "level": record.levelname,
-            "message": record.getMessage(),
+            "message": message,
         })
+        if self.sink is not None:
+            try:
+                self.sink(record.levelname, message)
+            except Exception:
+                pass
 
 
 def _get_buffer(kind: str, config_id: int) -> dict:
@@ -99,9 +106,9 @@ def get_sync_log(kind: str, config_id: int) -> dict:
 
 # ---------------------------------------------------------------- 对接步骤（生成器）
 
-def _collect_logs(entries: list):
+def _collect_logs(entries: list, sink=None):
     """把本模块 logger 的输出收进 entries（对接线程内使用）。"""
-    handler = _BufferHandler(entries)
+    handler = _BufferHandler(entries, sink=sink)
     handler.setFormatter(logging.Formatter("%(message)s"))
     lg = logging.getLogger(__name__)
     lg.addHandler(handler)
@@ -564,12 +571,9 @@ def _sync_steps(db: Session, cfg, env, body: dict) -> dict:
             pass
 
 
-def run_apply_sync(kind: str, config_id: int, body: dict | None, db: Session) -> dict:
-    """执行一次对接（后台线程由调用方决定）；捕获全部日志到环形缓冲。
-
-    kind：ldap / dingtalk / sync（sync 的 provider 由配置行决定，企微与飞书共用一套
-    调度与日志缓冲，配置行 id 在同一张 mock_syncs 表内唯一）。
-    """
+def run_apply_sync(kind: str, config_id: int, body: dict | None, db: Session,
+                   on_log=None) -> dict:
+    """执行一次对接（后台线程由调用方决定）；捕获全部日志到环形缓冲 + 任务日志。"""
     if kind == "ldap":
         cfg_model = m.MockLdap
     elif kind == "dingtalk":
@@ -589,7 +593,7 @@ def run_apply_sync(kind: str, config_id: int, body: dict | None, db: Session) ->
     buf = _get_buffer(kind, config_id)
     entries = buf["entries"]
     entries.clear()
-    handler = _collect_logs(entries)
+    handler = _collect_logs(entries, sink=on_log)
     with _lock:
         buf["running"] = True
         buf["message"] = ""
@@ -629,15 +633,14 @@ def run_apply_sync(kind: str, config_id: int, body: dict | None, db: Session) ->
 
 def _interval_job(kind: str, config_id: int):
     def job():
-        from ..database import SessionLocal
-        db = SessionLocal()
         try:
-            run_apply_sync(kind, config_id, {}, db)
-            logger.info(f"[定时同步] {kind}#{config_id} 完成")
+            _start_apply_thread(kind, config_id, {}, operator="系统")
+            logger.info(f"[定时同步] {kind}#{config_id} 已触发")
+        except HTTPException as e:
+            # 409 = 上一轮还没跑完，跳过本轮即可；其余记一笔失败
+            logger.info(f"[定时同步] {kind}#{config_id} 跳过: {e.detail}")
         except Exception as e:
             logger.error(f"[定时同步] {kind}#{config_id} 失败: {e}")
-        finally:
-            db.close()
     return job
 
 
@@ -682,41 +685,85 @@ def reschedule_sync(kind: str, config_id: int, enabled: bool, minutes: int) -> N
 
 # ---------------------------------------------------------------- HTTP 端点
 
-def _start_apply_thread(kind: str, config_id: int, body: dict) -> None:
+_APPLY_LABELS = {"ldap": "LDAP 对接", "dingtalk": "钉钉对接", "sync": "通讯录同步"}
+
+
+def _start_apply_thread(kind: str, config_id: int, body: dict,
+                        operator: str = "") -> int:
+    """启动一次后台对接：日志同时写环形缓冲（旧 /sync-log 界面）和 task_runs（操作审计）。"""
     buf = _get_buffer(kind, config_id)
     with _lock:
         if buf["running"]:
             raise HTTPException(status_code=409, detail="已有对接任务在执行中，请稍候")
+        # 先在锁内置 running，堵住双击并发进入（真正执行时 run_apply_sync 会再置一次）
+        buf["running"] = True
+        buf["message"] = ""
+        buf["last"] = None
 
-    def runner():
-        db = SessionLocal()
+    model = {"ldap": m.MockLdap, "dingtalk": m.MockDingtalk, "sync": m.MockSync}[kind]
+    db = SessionLocal()
+    try:
+        cfg = db.query(model).get(config_id)
+        if not cfg:
+            with _lock:
+                buf["running"] = False
+            raise HTTPException(status_code=404, detail="配置不存在")
+        name = (getattr(cfg, "name", "") or "").strip() or f"#{config_id}"
+        target = str((body or {}).get("env_id") or getattr(cfg, "sync_env_id", "") or "")
+
+        from ..task_runner import create_task, start_callable_task
+
+        task_id = create_task(
+            kind=f"{kind}_apply",
+            title=f"{_APPLY_LABELS[kind]} · {name}",
+            target=target,
+            operator=operator,
+        )
+    except Exception:
+        with _lock:
+            buf["running"] = False
+        raise
+    finally:
+        db.close()
+
+    with _lock:
+        buf["task_id"] = task_id
+
+    def runner(handle):
+        work_db = SessionLocal()
         try:
-            run_apply_sync(kind, config_id, body, db)
-        except Exception:
-            pass  # 日志与结果已在 run_apply_sync 内留痕
+            run_apply_sync(kind, config_id, body, work_db,
+                           on_log=lambda level, msg: handle.log(level, msg))
         finally:
-            db.close()
+            work_db.close()
 
-    threading.Thread(target=runner, daemon=True).start()
+    start_callable_task(task_id, runner)
+    return task_id
 
 
 @router.post("/mock-ldaps/{config_id}/apply-fastgpt-async")
-def ldap_apply_async(config_id: int, body: dict | None = None):
-    _start_apply_thread("ldap", config_id, body or {})
-    return {"ok": True, "message": "对接任务已启动，请通过 /sync-log 查看实时进度"}
+def ldap_apply_async(config_id: int, body: dict | None = None,
+                     user: dict = Depends(get_current_user)):
+    task_id = _start_apply_thread("ldap", config_id, body or {}, user.get("name") or "")
+    return {"ok": True, "task_id": task_id,
+            "message": "对接任务已启动，请通过 /sync-log 查看实时进度"}
 
 
 @router.post("/mock-dingtalks/{config_id}/apply-fastgpt-async")
-def dingtalk_apply_async(config_id: int, body: dict | None = None):
-    _start_apply_thread("dingtalk", config_id, body or {})
-    return {"ok": True, "message": "对接任务已启动，请通过 /sync-log 查看实时进度"}
+def dingtalk_apply_async(config_id: int, body: dict | None = None,
+                         user: dict = Depends(get_current_user)):
+    task_id = _start_apply_thread("dingtalk", config_id, body or {}, user.get("name") or "")
+    return {"ok": True, "task_id": task_id,
+            "message": "对接任务已启动，请通过 /sync-log 查看实时进度"}
 
 
 @router.post("/mock-syncs/{config_id}/apply-fastgpt-async")
-def sync_apply_async(config_id: int, body: dict | None = None):
+def sync_apply_async(config_id: int, body: dict | None = None,
+                     user: dict = Depends(get_current_user)):
     """企微 / 飞书共用：实例 kind=sync，provider 由配置行决定。"""
-    _start_apply_thread("sync", config_id, body or {})
-    return {"ok": True, "message": "对接任务已启动，请通过 /sync-log 查看实时进度"}
+    task_id = _start_apply_thread("sync", config_id, body or {}, user.get("name") or "")
+    return {"ok": True, "task_id": task_id,
+            "message": "对接任务已启动，请通过 /sync-log 查看实时进度"}
 
 
 @router.get("/mock-ldaps/{config_id}/sync-log")

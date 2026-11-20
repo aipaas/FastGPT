@@ -1,10 +1,10 @@
 import asyncio
 import ipaddress
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from ..auth import get_current_user
 from ..database import get_db, SessionLocal
-from ..sse_stream import sse_events, sse_response
+from ..task_runner import create_task, start_callable_task, start_generator_task
 from .. import models as m
 from ..schemas import DeployRequest, BelloDeployRequest, AutoUpdateRequest
 
@@ -39,46 +39,62 @@ async def ping_ip(ip: str, user: dict = Depends(get_current_user)):
 
 @router.post("/fastgpt-deploy")
 async def fastgpt_deploy(
-    request: Request,
     body: DeployRequest,
     user: dict = Depends(get_current_user),
 ):
-    """自定义更新：直接用给定的 Bello 构建链接升级指定环境。"""
+    """自定义更新：直接用给定的 Bello 构建链接升级指定环境（后台任务）。"""
     if not body.belloUrl or not body.host:
         raise HTTPException(status_code=400, detail="belloUrl 和 host 为必填项")
 
     from tools.fastgpt_upgrade import upgrade_fastgpt
 
-    gen = upgrade_fastgpt(
-        body.host,
-        bello_url=body.belloUrl,
-        ssh_port=body.port,
-        ssh_user=body.user,
-        ssh_password=body.password,
+    task_id = create_task(
+        kind="fastgpt_deploy",
+        title=f"自定义更新 · {body.host}",
+        target=body.host,
+        operator=user.get("name") or "",
     )
-    return sse_response(sse_events(request, gen))
+    start_generator_task(
+        task_id,
+        lambda: upgrade_fastgpt(
+            body.host,
+            bello_url=body.belloUrl,
+            ssh_port=body.port,
+            ssh_user=body.user,
+            ssh_password=body.password,
+        ),
+    )
+    return {"task_id": task_id, "message": "更新任务已启动"}
 
 
 @router.post("/fastgpt-auto-update")
 async def fastgpt_auto_update(
-    request: Request,
     body: AutoUpdateRequest,
     user: dict = Depends(get_current_user),
 ):
-    """自动更新：按代码分支渠道（release / main）取最近一次打包，升级指定环境。"""
+    """自动更新：按代码分支渠道（release / main）取最近一次打包（后台任务）。"""
     if not body.host:
         raise HTTPException(status_code=400, detail="目标服务器 IP 为必填项")
 
     from tools.fastgpt_upgrade import upgrade_fastgpt
 
-    gen = upgrade_fastgpt(
-        body.host,
-        branch=body.branch,
-        ssh_port=body.port,
-        ssh_user=body.user,
-        ssh_password=body.password,
+    task_id = create_task(
+        kind="auto_update",
+        title=f"自动更新 · {body.host}",
+        target=body.host,
+        operator=user.get("name") or "",
     )
-    return sse_response(sse_events(request, gen))
+    start_generator_task(
+        task_id,
+        lambda: upgrade_fastgpt(
+            body.host,
+            branch=body.branch,
+            ssh_port=body.port,
+            ssh_user=body.user,
+            ssh_password=body.password,
+        ),
+    )
+    return {"task_id": task_id, "message": "更新任务已启动"}
 
 
 # ---- VMA 制品：自动获取 main / release 渠道最近一次打包 ----
@@ -88,24 +104,42 @@ async def fastgpt_auto_update(
 # 打包挑选 + 渠道审核（tools/fastgpt_upgrade.py），拿到的仍是 Bello 返回的原始 url，
 # 不自己拼制品域名。
 
-@router.get("/bello-vma")
-async def bello_vma(channel: str = "release", user: dict = Depends(get_current_user)):
-    """按渠道（release / main）返回最近一次打包里的 VMA 制品地址与打包信息。"""
-    from tools.fastgpt_upgrade import UpgradeError, resolve_vma_build
+@router.post("/bello-vma")
+def bello_vma(body: dict | None = None, user: dict = Depends(get_current_user)):
+    """按渠道（release / main）取最近一次打包里的 VMA 制品地址与打包信息（后台任务）。
 
-    try:
-        # 逐个拉构建详情是阻塞 IO（最多 PACKAGE_SCAN_LIMIT 次），别占住事件循环
-        return await asyncio.to_thread(resolve_vma_build, channel)
-    except UpgradeError as exc:
-        # 查不到包/制品不是服务端故障：把审核轨迹原样带回界面，供人判断是「还没出包」还是渠道选错
-        raise HTTPException(status_code=400, detail=str(exc))
+    逐个拉构建详情是阻塞 IO（最多 PACKAGE_SCAN_LIMIT 次），放到后台线程执行，
+    结果走 RESULT 事件；查不到包时任务失败，error 里带完整审核轨迹。"""
+    channel = ((body or {}).get("channel") or "release").strip() or "release"
+    if channel not in ("main", "release"):
+        raise HTTPException(status_code=422, detail="channel 仅支持 main / release")
+    task_id = create_task(
+        kind="bello_vma",
+        title=f"获取 VMA 制品 · {channel}",
+        target=channel,
+        operator=user.get("name") or "",
+    )
+
+    def _worker(handle):
+        from tools.fastgpt_upgrade import UpgradeError, resolve_vma_build
+
+        handle.log("INFO", f"正在 Bello 查找 {channel} 渠道最近一次打包…")
+        try:
+            data = resolve_vma_build(channel)
+        except UpgradeError as exc:
+            # 查不到包/制品不是服务端故障：把审核轨迹原样带回界面，供人判断
+            raise HTTPException(status_code=400, detail=str(exc))
+        handle.log("INFO", f"已找到 VMA 制品：{data.get('vma_url') or ''}")
+        handle.emit({"level": "RESULT", "message": "VMA 获取成功", "data": data})
+
+    start_callable_task(task_id, _worker)
+    return {"task_id": task_id}
 
 
 # ---- FastGPT Bello deploy (VM provisioning) ----
 
 @router.post("/fastgpt-bello-deploy")
 async def fastgpt_bello_deploy(
-    request: Request,
     body: BelloDeployRequest,
     user: dict = Depends(get_current_user),
 ):
@@ -193,7 +227,14 @@ async def fastgpt_bello_deploy(
             yield {"level": "WARN",
                    "message": f"部署成功，但写入 FastGPT 资源管理失败，请手动补录：{str(e)}"}
 
-    return sse_response(sse_events(request, _flow()))
+    task_id = create_task(
+        kind="bello_deploy",
+        title=f"Bello 部署 · {target_ip}",
+        target=target_ip,
+        operator=user.get("name") or "",
+    )
+    start_generator_task(task_id, _flow)
+    return {"task_id": task_id, "message": "部署任务已启动"}
 
 
 def _create_or_update_env(target_ip: str, body: BelloDeployRequest, user: dict,

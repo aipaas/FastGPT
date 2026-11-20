@@ -15,11 +15,11 @@ import time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func
-from starlette.concurrency import run_in_threadpool
 
 from ..auth import get_current_user
 from ..database import SessionLocal
 from .. import models as m
+from ..task_runner import create_task, start_callable_task
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -290,10 +290,21 @@ def _wait_shutdown(client, vm_id: str, ip_address: str, use_ping: bool,
     return _wait_powered_off(client, vm_id, timeout)
 
 
-def _release_sync(env_id: int) -> dict:
+def _release_sync(env_id: int, on_log=None) -> dict:
+    steps: list[str] = []
+
+    def _step(message: str) -> None:
+        steps.append(message)
+        if on_log is not None:
+            try:
+                on_log("INFO", message)
+            except Exception:
+                logger.exception("写释放环境任务日志失败")
+
     info = _load_env(env_id)
     client = _make_client(info)
     vm_id = _resolve_vm(client, info)
+    _step(f"已定位 HCI 虚拟机 {vm_id}（IP {info['env_ip'] or '未配置'}）")
 
     ip_address = info["env_ip"]
     state = client.get_vm_power_state(vm_id)
@@ -311,7 +322,6 @@ def _release_sync(env_id: int) -> dict:
         )
     running = _is_running(state) or (not state and use_ping)
 
-    steps: list[str] = []
     if not running:
         # 已关机：但 IP 还能 ping 通说明可能有别的机器占着这个 IP，不能顺着删
         if ip_reachable is True:
@@ -322,19 +332,20 @@ def _release_sync(env_id: int) -> dict:
                     "可能有其他机器占用了同一 IP，已中止删除，请先到 HCI 控制台确认"
                 ),
             )
-        steps.append("虚拟机已处于关机状态")
+        _step("虚拟机已处于关机状态")
     else:
         try:
             client.stop_vm_vapi(vm_id)
-            steps.append("已发送关机指令")
+            _step("已发送关机指令")
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"关机指令发送失败：{exc}")
 
+        _step(f"等待虚拟机关机（最长 {_STOP_WAIT_SECONDS}s）…")
         if not _wait_shutdown(client, vm_id, ip_address, use_ping, _STOP_WAIT_SECONDS):
             # 优雅关机超时：兜底强停（与部署流程同一接口），避免卡在删除前
             try:
                 client.stop_vm(vm_id)
-                steps.append(f"优雅关机 {_STOP_WAIT_SECONDS}s 未完成，已触发强制关机")
+                _step(f"优雅关机 {_STOP_WAIT_SECONDS}s 未完成，已触发强制关机，继续等待 {_HARD_STOP_WAIT_SECONDS}s")
             except Exception as exc:
                 raise HTTPException(
                     status_code=502,
@@ -359,25 +370,26 @@ def _release_sync(env_id: int) -> dict:
                         f"（{reason}），已中止删除，请到 HCI 控制台确认"
                     ),
                 )
-        steps.append(
+        _step(
             "虚拟机关机完成"
             + (f"（IP {ip_address} 已 ping 不通）" if use_ping else "")
         )
 
+    _step(f"从 HCI 删除虚拟机 {vm_id}…")
     try:
         client.delete_vm_vapi(vm_id)
-        steps.append("已发送删除指令")
+        _step("已发送删除指令")
     except Exception as exc:
         logger.exception("HCI 删除虚拟机失败（vm_id=%s）", vm_id)
         raise HTTPException(status_code=502, detail=f"删除虚拟机失败：{exc}")
 
     if _wait_vm_gone(client, vm_id, _DELETE_WAIT_SECONDS):
-        steps.append("虚拟机已删除")
+        _step("虚拟机已删除")
     else:
-        steps.append(f"{_DELETE_WAIT_SECONDS}s 内未从 HCI 列表消失，请稍后到控制台确认")
+        _step(f"{_DELETE_WAIT_SECONDS}s 内未从 HCI 列表消失，请稍后到控制台确认")
 
     removed_jobs = _delete_env_row(env_id)
-    steps.append(
+    _step(
         "已从 FastGPT 列表移除该环境"
         + (f"（并清理 {removed_jobs} 个升级定时任务）" if removed_jobs else "")
     )
@@ -390,19 +402,57 @@ def _release_sync(env_id: int) -> dict:
 
 
 @router.post("/fastgpt_envs/{env_id}/hci-power")
-async def fastgpt_env_hci_power(
+def fastgpt_env_hci_power(
     env_id: int,
     body: PowerRequest | None = None,
     user: dict = Depends(get_current_user),
 ):
-    """关机/开机：按当前电源状态切换（默认），也可显式指定 start / stop。"""
-    return await run_in_threadpool(_power_sync, env_id, (body.action if body else "toggle"))
+    """关机/开机（后台任务）：按当前电源状态切换（默认），也可显式指定 start / stop。"""
+    action = (body.action if body else "toggle")
+    if (action or "").strip().lower() not in ("toggle", "start", "stop"):
+        raise HTTPException(status_code=400, detail="action 仅支持 toggle / start / stop")
+    info = _load_env(env_id)  # 环境不存在 / 未关联 HCI 时立刻 4xx，不建注定失败的任务
+    verb = {"start": "开机", "stop": "关机"}.get((action or "").strip().lower(), "关机/开机")
+    task_id = create_task(
+        kind="env_power",
+        title=f"{verb} · {info['env_ip'] or '未知 IP'}",
+        target=info["env_ip"] or "",
+        operator=user.get("name") or "",
+    )
+
+    def _worker(handle):
+        result = _power_sync(env_id, action)
+        handle.log("INFO", result.get("message") or "电源操作完成")
+        handle.emit({"level": "RESULT",
+                     "message": result.get("message") or "电源操作完成",
+                     "data": result})
+
+    start_callable_task(task_id, _worker)
+    return {"task_id": task_id}
 
 
 @router.post("/fastgpt_envs/{env_id}/hci-release")
-async def fastgpt_env_hci_release(
+def fastgpt_env_hci_release(
     env_id: int,
     user: dict = Depends(get_current_user),
 ):
-    """释放环境：关机 → 等待关闭 → 删除 HCI 虚拟机 → 删除 FastGPT 环境记录。"""
-    return await run_in_threadpool(_release_sync, env_id)
+    """释放环境（后台任务）：关机 → 等 IP 不可达 → 删除 HCI 虚拟机 → 删除环境记录。
+
+    关机等待 + 强停兜底最长约 3 分钟，不再绑在请求上；立刻返回 task_id，
+    进度看 /api/tasks/{id}/log（右下角任务面板也会显示）。
+    """
+    info = _load_env(env_id)  # 环境不存在 / 未关联 HCI 时立刻 4xx
+
+    task_id = create_task(
+        kind="env_release",
+        title=f"释放环境 · {info['env_ip'] or '未知 IP'}",
+        target=info["env_ip"] or "",
+        operator=user.get("name") or "",
+    )
+
+    def _worker(handle):
+        result = _release_sync(env_id, on_log=lambda level, msg: handle.log(level, msg))
+        handle.log("INFO", result.get("message") or "环境已释放")
+
+    start_callable_task(task_id, _worker)
+    return {"task_id": task_id, "message": "释放任务已启动"}

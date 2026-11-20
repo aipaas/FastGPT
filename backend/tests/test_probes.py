@@ -2,7 +2,7 @@
 """探测服务 / probes 路由 / 纯函数逻辑测试。"""
 from unittest.mock import patch
 
-from tests.conftest import make_model, make_hci, make_bare_metal, make_fastgpt_env
+from tests.conftest import make_model, make_hci, make_bare_metal, make_fastgpt_env, run_task
 
 from app.probe_service import (
     _parse_token_limits,
@@ -107,10 +107,9 @@ class TestConfigModelsBatch:
         make_model(db, model_type="LLM", model_name="m1", probe_status="online")
         make_model(db, model_type="p2t", model_name="p1", probe_status="online")
 
-        r = client.post("/api/fastgpt-config-models-batch",
-                        json={"env_id": env.id}, headers=root_headers)
-        assert r.status_code == 200
-        body = r.json()
+        body, task, _ = run_task(client, "/api/fastgpt-config-models-batch",
+                                 json={"env_id": env.id}, headers=root_headers)
+        assert task["status"] == "success"
         assert body["configured"] == 2 and body["failed"] == 0
         by_name = {x["model"]: x for x in body["results"]}
         assert by_name["m1"]["ok"] is True and by_name["m1"]["channel_id"] == 3205
@@ -131,8 +130,8 @@ class TestConfigModelsBatch:
         env = make_fastgpt_env(db, env_ip="10.2.2.9", login_info="pw")
         make_model(db, model_type="embedding", model_name="e1", probe_status="online")
 
-        r = client.post("/api/fastgpt-config-models-batch",
-                        json={"env_id": env.id}, headers=root_headers)
-        body = r.json()
+        body, task, _ = run_task(client, "/api/fastgpt-config-models-batch",
+                                 json={"env_id": env.id}, headers=root_headers)
+        assert task["status"] == "success"
         assert body["failed"] == 1 and body["configured"] == 0
         assert body["results"][0]["error"] == "boom"

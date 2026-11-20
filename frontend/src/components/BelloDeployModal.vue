@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useTableStore } from '../stores/table'
 import { pingIP, fetchBelloVma } from '../api/deploy'
-import type { LogEvent, BelloDeployForm, BelloVma } from '../types'
+import type { BelloDeployForm, BelloVma } from '../types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
@@ -20,8 +19,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 const props = defineProps<{
   show: boolean
   deploying: boolean
-  deployDone: boolean
-  deployLogs: LogEvent[]
   deployForm: BelloDeployForm
 }>()
 
@@ -29,11 +26,9 @@ const emit = defineEmits<{
   'update:show': [value: boolean]
   start: []
   close: []
-  'add-to-library': []
 }>()
 
 const table = useTableStore()
-const logRef = ref<HTMLElement | null>(null)
 const pinging = ref(false)
 const pingResult = ref<null | boolean>(null)
 
@@ -64,25 +59,7 @@ const canStart = computed(
     props.deployForm.memory > 0,
 )
 
-const deploymentSucceeded = computed(() =>
-  props.deployDone && props.deployLogs.some((log) => log.level === 'END' && log.code === 0),
-)
-
-const resourceRegistrationFailed = computed(() =>
-  props.deployLogs.some((log) => log.level === 'WARN' && log.message.includes('资源管理')),
-)
-
 watch(() => props.deployForm.targetIp, () => { pingResult.value = null })
-
-watch(
-  () => props.deployLogs.length,
-  () => {
-    nextTick(() => {
-      const el = logRef.value
-      if (el) el.scrollTop = el.scrollHeight
-    })
-  },
-)
 
 async function handlePing() {
   const ip = props.deployForm.targetIp.trim()
@@ -146,7 +123,7 @@ watch(
 
 <template>
   <div v-if="visible" class="tool-panel">
-    <template v-if="!deploying">
+    <template>
       <div class="flex flex-col gap-4">
         <div class="flex flex-col gap-1.5">
           <Label>HCI 环境 <span class="text-destructive">*</span></Label>
@@ -271,31 +248,15 @@ watch(
       </div>
     </template>
 
-    <template v-else>
-      <div class="mb-2.5 flex items-center gap-2">
-        <Badge v-if="!deployDone" variant="outline" class="text-amber-500">进行中</Badge>
-        <Badge v-else-if="deploymentSucceeded" variant="outline" class="text-green-500">已完成</Badge>
-        <Badge v-else variant="outline" class="text-destructive">部署失败</Badge>
-        <span class="text-xs text-muted-foreground">{{ deployLogs.length }} 条日志</span>
-      </div>
-      <div ref="logRef" class="deploy-log" style="max-height: 560px">
-        <div v-for="(log, i) in deployLogs" :key="i" :class="['log-line', 'log-' + log.level.toLowerCase()]">
-          {{ log.message }}
-        </div>
-      </div>
-    </template>
+    <p class="text-xs leading-relaxed text-muted-foreground">
+      Bello 部署是后台任务：提交后这里直接关闭，执行进度与完整日志在右下角「操作审计」里查看。
+    </p>
 
     <div class="flex justify-end gap-2">
-      <Button
-        v-if="deploymentSucceeded && !deploying && props.deployForm.targetIp && (!props.deployForm.registerResource || resourceRegistrationFailed)"
-        variant="outline"
-        @click="emit('add-to-library')"
-      >
-        手动添加到资源库
+      <Button variant="outline" :disabled="deploying" @click="emit('close')">取消</Button>
+      <Button :disabled="deploying || !canStart" @click="emit('start')">
+        {{ deploying ? '提交中...' : '开始部署' }}
       </Button>
-      <Button v-if="!deploying" variant="outline" @click="emit('close')">取消</Button>
-      <Button v-if="!deploying" :disabled="!canStart" @click="emit('start')">开始部署</Button>
-      <Button v-else :disabled="!deployDone" @click="emit('close')">关闭</Button>
     </div>
   </div>
 </template>

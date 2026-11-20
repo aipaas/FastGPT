@@ -6,7 +6,7 @@ import types
 from unittest.mock import patch
 
 from app.routers import deploy as deploy_mod
-from tests.conftest import make_fastgpt_env, make_hci
+from tests.conftest import make_fastgpt_env, make_hci, run_task
 
 
 class TestPing:
@@ -51,7 +51,7 @@ class TestFastgptDeploy:
         assert r.status_code == 400
 
     def test_deploy_sse_stream(self, client, user_headers):
-        """SSE 流：mock 掉 tools.fastgpt_deploy.deploy_fastgpt 生成器。"""
+        """后台任务：mock 掉 tools.fastgpt_deploy.deploy_fastgpt 生成器。"""
         def fake_deploy(*a, **kw):
             yield {"level": "INFO", "message": "step1"}
             yield {"level": "END", "code": 0}
@@ -59,14 +59,13 @@ class TestFastgptDeploy:
         mod = types.ModuleType("tools.fastgpt_deploy")
         mod.deploy_fastgpt = fake_deploy
         with patch.dict(sys.modules, {"tools.fastgpt_deploy": mod}):
-            r = client.post("/api/fastgpt-deploy",
-                            json={"belloUrl": "http://bello/x", "host": "10.0.0.1"},
-                            headers=user_headers)
-        assert r.status_code == 200
-        assert "text/event-stream" in r.headers["content-type"]
-        text = r.text
-        assert '"message": "step1"' in text
-        assert '"code": 0' in text
+            _, task, r = run_task(client, "/api/fastgpt-deploy",
+                                  json={"belloUrl": "http://bello/x", "host": "10.0.0.1"},
+                                  headers=user_headers)
+        assert r.status_code == 200 and task["status"] == "success"
+        page = client.get(f"/api/tasks/t:{task['ref_id']}/log",
+                          headers=user_headers).json()
+        assert any("step1" in ev.get("message", "") for ev in page["events"])
 
     def test_deploy_requires_auth(self, client):
         assert client.post("/api/fastgpt-deploy",
@@ -90,12 +89,14 @@ class TestBelloDeploy:
         mod = types.ModuleType("tools.fastgpt_bello_deploy")
         mod.bello_deploy_fastgpt = fake_deploy
         with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}):
-            r = client.post("/api/fastgpt-bello-deploy",
-                            json={"hci_id": hci.id, "target_ip": "10.0.0.2",
-                                  "vma_url": "http://v/x.vma"},
-                            headers=user_headers)
-        assert r.status_code == 200
-        assert "creating vm" in r.text
+            _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
+                                  json={"hci_id": hci.id, "target_ip": "10.0.0.2",
+                                        "vma_url": "http://v/x.vma"},
+                                  headers=user_headers)
+        assert r.status_code == 200 and task["status"] == "success"
+        page = client.get(f"/api/tasks/t:{task['ref_id']}/log",
+                          headers=user_headers).json()
+        assert any("creating vm" in ev.get("message", "") for ev in page["events"])
 
     def test_bello_deploy_updates_existing_env(self, client, user_headers, db):
         hci = make_hci(db, link="https://10.1.1.1", hci_username="admin", hci_key="key")
@@ -107,12 +108,12 @@ class TestBelloDeploy:
         mod = types.ModuleType("tools.fastgpt_bello_deploy")
         mod.bello_deploy_fastgpt = fake_deploy
         with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}):
-            r = client.post("/api/fastgpt-bello-deploy",
-                            json={"hci_id": hci.id, "target_ip": env.env_ip,
-                                  "vma_url": "http://v/x.vma"},
-                            headers=user_headers)
+            _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
+                                  json={"hci_id": hci.id, "target_ip": env.env_ip,
+                                        "vma_url": "http://v/x.vma"},
+                                  headers=user_headers)
 
-        assert r.status_code == 200
+        assert r.status_code == 200 and task["status"] == "success"
         # 登记动作在 SSE 生成器的 executor 线程里用独立会话落库（不复用请求会话），
         # 所以要用新会话核对，不能读测试会话的旧快照。
         from app import models as m
@@ -160,9 +161,10 @@ class TestBelloVma:
                     "package_build_id": 509425}
 
         monkeypatch.setattr(up, "resolve_vma_build", fake)
-        r = client.get("/api/bello-vma", params={"channel": "main"}, headers=user_headers)
-        assert r.status_code == 200
-        assert r.json()["vma_url"] == "http://art/x.vma"
+        body, task, _ = run_task(client, "/api/bello-vma",
+                                 json={"channel": "main"}, headers=user_headers)
+        assert task["status"] == "success"
+        assert body["vma_url"] == "http://art/x.vma"
         assert seen["branch"] == "main"
 
     def test_default_channel_is_release(self, client, user_headers, monkeypatch):
@@ -171,8 +173,9 @@ class TestBelloVma:
         seen = {}
         monkeypatch.setattr(up, "resolve_vma_build",
                             lambda branch: seen.update(branch=branch) or {"channel": branch})
-        r = client.get("/api/bello-vma", headers=user_headers)
-        assert r.status_code == 200 and seen["branch"] == "release"
+        body, task, _ = run_task(client, "/api/bello-vma", json={},
+                                 headers=user_headers)
+        assert task["status"] == "success" and seen["branch"] == "release"
 
     def test_build_lookup_failure_is_400_with_audit_trail(self, client, user_headers,
                                                           monkeypatch):
@@ -182,12 +185,13 @@ class TestBelloVma:
             raise up.UpgradeError("build", "没有发布分支的包；已检查：509425：main-…")
 
         monkeypatch.setattr(up, "resolve_vma_build", boom)
-        r = client.get("/api/bello-vma", params={"channel": "release"}, headers=user_headers)
-        assert r.status_code == 400
-        assert "没有发布分支的包" in r.json()["detail"]
+        body, task, _ = run_task(client, "/api/bello-vma",
+                                 json={"channel": "release"}, headers=user_headers)
+        assert task["status"] == "failed"
+        assert "没有发布分支的包" in task["error"]
 
     def test_requires_auth(self, client):
-        assert client.get("/api/bello-vma").status_code == 401
+        assert client.post("/api/bello-vma", json={"channel": "release"}).status_code == 401
 
 
 class TestMonitorInject:
@@ -213,13 +217,15 @@ class TestMonitorInject:
         mod = types.ModuleType("tools.k8s_monitor_deploy")
         mod.deploy_k8s_monitor = fake_deploy
         with patch.dict(sys.modules, {"tools.k8s_monitor_deploy": mod}):
-            r = client.post("/api/k8s-monitor-inject", json={
+            _, task, r = run_task(client, "/api/k8s-monitor-inject", json={
                 "nodes": [{"host": "10.0.0.1", "password": "p"},
                           {"host": "10.0.0.2", "password": "p"}],
                 "llm_model_id": None,
             }, headers=user_headers)
-        assert r.status_code == 200
-        assert "nodes=2" in r.text
+        assert r.status_code == 200 and task["status"] == "success"
+        page = client.get(f"/api/tasks/t:{task['ref_id']}/log",
+                          headers=user_headers).json()
+        assert any("nodes=2" in ev.get("message", "") for ev in page["events"])
 
 
 class TestAutoUpdate:
@@ -315,10 +321,14 @@ class TestAutoUpdate:
                                   "daily-20261115-1914"}]},
         ]
         with patch.dict(sys.modules, {"tools.scheduler": smod, "tools.fastgpt_deploy": mod}):
-            r = client.post(f"/api/fastgpt_auto_update_configs/{cfg.id}/run-now",
-                            headers=admin_headers)
-        assert r.status_code == 200
-        assert "DONE" in r.text or "更新完成" in r.text
+            _, task, r = run_task(client,
+                                  f"/api/fastgpt_auto_update_configs/{cfg.id}/run-now",
+                                  headers=admin_headers)
+        assert r.status_code == 200 and task["status"] == "success"
+        page = client.get(f"/api/tasks/t:{task['ref_id']}/log",
+                          headers=admin_headers).json()
+        text = "\n".join(ev.get("message", "") for ev in page["events"])
+        assert "DONE" in text or "更新完成" in text
         # 手动触发也要回写状态，否则列表里看不到这次执行
         assert recorded[0] == "running"
         assert recorded[-1] in ("success", "failed")

@@ -8,12 +8,12 @@ FastGPT 定时自动更新管理接口
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from ..auth import get_current_user
 from ..database import get_db
-from ..sse_stream import sse_events, sse_response
+from ..task_runner import audit_event, create_task, start_generator_task
 from .. import models as m
 
 # 整表要登录：写端点（toggle / run-now）本来就逐个挂了 get_current_user，只有两个读
@@ -79,17 +79,20 @@ def toggle_auto_update(
         scheduler.remove_job(f"fastgpt_auto_update_{config.id}")
 
     db.commit()
+    audit_event(kind="auto_update_toggle",
+                title=f"{'启用' if enabled else '停用'}定时自动更新 · {config.env_ip}",
+                target=config.env_ip or "",
+                operator=user.get("name") or "")
     return {"success": True, "enabled": enabled}
 
 
 @router.post("/fastgpt_auto_update_configs/{config_id}/run-now")
 async def run_auto_update_now(
     config_id: int,
-    request: Request,
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    """手动触发立即更新（SSE 流式日志）。
+    """手动触发立即更新（后台任务，日志走 /api/tasks/{id}/log）。
 
     与每日定时任务、侧边栏「FastGPT 更新」走的是同一条路径
     （tools/fastgpt_upgrade.upgrade_fastgpt）：同样的取包策略、同样的 SSH 连接解析、
@@ -110,8 +113,18 @@ async def run_auto_update_now(
     _record_run(config_id, "running")
     # SSH 连接信息不在这里传：统一由 upgrade_fastgpt 按「环境行 > 默认值」解析，
     # 避免定时/手动两条路径对同一环境用不同凭据。
-    gen = upgrade_fastgpt(env_ip, branch=branch)
-    return sse_response(sse_events(request, gen, on_end=_on_end))
+    task_id = create_task(
+        kind="auto_update_run",
+        title=f"定时任务立即执行 · {env_ip}",
+        target=env_ip,
+        operator=user.get("name") or "",
+    )
+    start_generator_task(
+        task_id,
+        lambda: upgrade_fastgpt(env_ip, branch=branch),
+        on_end=_on_end,
+    )
+    return {"task_id": task_id, "message": "更新任务已启动"}
 
 
 @router.get("/fastgpt_auto_update_configs/jobs")

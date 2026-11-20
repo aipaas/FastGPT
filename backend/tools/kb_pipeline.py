@@ -1240,7 +1240,7 @@ def _refresh_gateway_catalog(db, log) -> None:
         log.log("WARN", f"刷新统一网关清单失败：{exc}")
 
 
-def create_run(db, repo_id: int, trigger: str, mode: str) -> int:
+def create_run(db, repo_id: int, trigger: str, mode: str, creator: str = "") -> int:
     """登记一次待执行 run（同仓 running 互斥由 DB 层先行拦下）。"""
     running = db.query(m.KBRunRecord).filter(
         m.KBRunRecord.repo_id == repo_id,
@@ -1249,7 +1249,8 @@ def create_run(db, repo_id: int, trigger: str, mode: str) -> int:
     if running:
         raise PipelineError("lock", f"仓库已有运行中的任务 (run #{running.id})")
     record = m.KBRunRecord(repo_id=repo_id, trigger=trigger, mode=mode,
-                           status="pending", phase="queued", started_at=_now(), created_at=_now())
+                           status="pending", phase="queued",
+                           creator=creator or "", started_at=_now(), created_at=_now())
     db.add(record)
     # 仓状态即时进 pending：last_status 是界面判“是否在跑”的唯一依据，若只在
     # 终态写，运行期间它仍是上一次的 success → 细分进度不显示、删除也不会先取消
@@ -1507,11 +1508,12 @@ def start_pipeline_thread(run_id: int, retry_count: int = 0) -> threading.Thread
     return thread
 
 
-def create_and_start(repo_id: int, trigger: str, mode: str = "auto") -> int:
+def create_and_start(repo_id: int, trigger: str, mode: str = "auto",
+                     creator: str = "") -> int:
     """登记 + 起线程的一站式入口，返回 run_id。"""
     db = SessionLocal()
     try:
-        run_id = create_run(db, repo_id, trigger, mode)
+        run_id = create_run(db, repo_id, trigger, mode, creator=creator)
     finally:
         db.close()
     start_pipeline_thread(run_id)

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, reactive, watch, nextTick, onMounted, computed } from 'vue'
+import { ref, reactive, watch, onMounted, computed } from 'vue'
 import { startMonitorDeploy } from '../api/deploy'
 import { fetchModelOptions, probeModel, type ModelOption } from '../api/model_config'
+import { followTask } from '../api/tasks'
 import type { LogEvent, MonitorUrls, MonitorHistoryItem, MonitorDeployForm } from '../types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { notifyError } from '../utils/notify'
+import { notifyError, notifySuccess } from '../utils/notify'
 import { useTableFillers } from '../utils/tableFillers'
 import { useLocalPaging } from '../utils/localPaging'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -21,20 +22,17 @@ import {
 } from '@/components/ui/dialog'
 
 const props = defineProps<{ show: boolean; lockedEnvId?: number | null }>()
+const emit = defineEmits<{ 'update:show': [value: boolean] }>()
 
 const table = useTableStore()
 
 const HISTORY_KEY = 'k8s_monitor_history'
 
 // ---------- 视图状态 ----------
-const view = ref<'list' | 'form' | 'log' | 'result'>('list')
+const view = ref<'list' | 'form'>('list')
 const monitorFormOpen = ref(false)
-const deploying = ref(false)
-const deployDone = ref(false)
-const deploySuccess = ref(false)
-const logs = ref<LogEvent[]>([])
+const submitting = ref(false)
 const urls = ref<MonitorUrls>({})
-const logRef = ref<HTMLElement | null>(null)
 
 // ---------- 配置表单 ----------
 type NodeRow = { host: string; port: string; user: string; password: string }
@@ -257,10 +255,7 @@ function resetForm() {
   bulk.port = DEFAULT_PORT
   bulk.user = DEFAULT_USER
   bulk.password = ''
-  deploying.value = false
-  deployDone.value = false
-  deploySuccess.value = false
-  logs.value = []
+  submitting.value = false
   urls.value = {}
 }
 
@@ -295,12 +290,8 @@ function refreshMonitorList() {
 
 // 返回列表页
 function backToList() {
-  if (deploying.value && !deployDone.value) return
+  if (submitting.value) return
   monitorFormOpen.value = false
-  if (view.value === 'form') {
-    view.value = 'list'
-    return
-  }
   viewingHistory.value = null
   view.value = 'list'
 }
@@ -353,6 +344,8 @@ function viewUrls(item: MonitorHistoryItem) {
 }
 
 // ---------- 注入执行 ----------
+// 注入是服务端后台任务：提交成功即收起面板，进度与完整日志在右下角「操作审计」。
+// 前端只在后台等结果，用来补历史记录（地址、成功/失败）并弹完成提示。
 async function handleStart() {
   const err = validateForm()
   if (err) {
@@ -360,35 +353,35 @@ async function handleStart() {
     return
   }
   const payload = buildPayload()
-  deploying.value = true
-  deployDone.value = false
-  deploySuccess.value = false
-  logs.value = [{ level: 'INFO', message: '正在启动监控注入...' }]
-  view.value = 'log'
-  monitorFormOpen.value = false
+  submitting.value = true
   try {
-    await startMonitorDeploy(
-      payload,
-      (event) => { logs.value.push(event) },
-      (result) => { urls.value = result },
-      () => {
-        if (deployDone.value) return // 防重复回调（END 事件 + 流结束）
-        deployDone.value = true
-        const ok = logs.value.some((l) => l.level === 'END' && (l.code ?? 1) === 0)
-        deploySuccess.value = ok
-        if (ok) {
-          view.value = 'result'
-          saveHistoryRecord(ok, payload)
-        } else {
-          view.value = 'log'
-        }
+    const taskId = await startMonitorDeploy(payload)
+    notifySuccess('监控注入已提交，进度和日志见右下角「操作审计」')
+    monitorFormOpen.value = false
+    view.value = 'list'
+    emit('update:show', false)
+
+    void followTask(taskId, {
+      interval: 2500,
+      onEvent: (event) => {
+        const data = event as LogEvent & { urls?: MonitorUrls }
+        if (data.level === 'RESULT' && data.urls) urls.value = data.urls
       },
-    )
+    })
+      .then((task) => {
+        const ok = task.status === 'success'
+        saveHistoryRecord(ok, payload)
+        if (ok) {
+          notifySuccess(urls.value.grafana ? `监控注入完成：${urls.value.grafana}` : '监控注入完成')
+        } else {
+          notifyError(task.error || '监控注入失败，日志见右下角「操作审计」')
+        }
+      })
+      .catch(() => { /* 网络抖动不影响任务本身；面板可随时回看 */ })
   } catch (e: any) {
-    const errMsg = e?.message || e?.toString() || '网络错误，无法连接服务器'
-    logs.value.push({ level: 'ERROR', message: `错误: ${errMsg}` })
-    deployDone.value = true
-    deploySuccess.value = false
+    notifyError(e?.message || '网络错误，无法连接服务器')
+  } finally {
+    submitting.value = false
   }
 }
 
@@ -415,26 +408,6 @@ function saveHistoryRecord(ok: boolean, payload: MonitorDeployForm) {
   history.value = [item, ...history.value].slice(0, 20)
   saveHistory()
 }
-
-// 再次注入（沿用当前表单）
-function injectAgain() {
-  view.value = 'form'
-  monitorFormOpen.value = true
-  deploying.value = false
-  deployDone.value = false
-  deploySuccess.value = false
-  logs.value = []
-  urls.value = {}
-}
-
-// 日志自动滚动
-watch(() => logs.value.length, () => {
-  nextTick(() => {
-    if (logRef.value) {
-      logRef.value.scrollTop = logRef.value.scrollHeight
-    }
-  })
-})
 
 // 打开时加载历史并回到列表页
 watch(() => props.show, (v) => {
@@ -661,53 +634,14 @@ onMounted(() => {
           </section>
           <DialogFooter class="monitor-form-footer">
             <Button variant="outline" @click="backToList">返回</Button>
-            <Button @click="handleStart" :disabled="form.mode === 'multi' ? form.nodes.length === 0 : (!selectedEnvId && !form.host.trim())">开始注入</Button>
+            <Button
+              :disabled="submitting || (form.mode === 'multi' ? form.nodes.length === 0 : (!selectedEnvId && !form.host.trim()))"
+              @click="handleStart"
+            >{{ submitting ? '提交中...' : '开始注入' }}</Button>
           </DialogFooter>
           </div>
             </DialogContent>
           </Dialog>
-        </template>
-
-        <!-- 部署日志回显 -->
-        <template v-else-if="view === 'log'">
-          <div class="deploy-log monitor-log" ref="logRef">
-            <div v-for="(log, i) in logs" :key="i" :class="['log-line', 'log-' + log.level.toLowerCase()]">
-              {{ log.message }}
-            </div>
-          </div>
-          <div class="modal-actions">
-            <Button variant="outline" @click="injectAgain" :disabled="!deployDone">再次注入</Button>
-            <Button @click="backToList" :disabled="!deployDone">返回列表</Button>
-          </div>
-        </template>
-
-        <!-- 注入结果 -->
-        <template v-else-if="view === 'result'">
-          <div class="monitor-result">
-            <div class="monitor-result-title">
-              <span class="result-ok">✔</span> 监控注入完成
-            </div>
-            <div class="monitor-result-row">
-              <span class="monitor-result-label">AI 监控助手</span>
-              <a v-if="urls.ai" :href="urls.ai" target="_blank">{{ urls.ai }}</a>
-              <span v-else class="text-muted">未获取</span>
-            </div>
-            <div class="monitor-result-row">
-              <span class="monitor-result-label">Grafana</span>
-              <a v-if="urls.grafana" :href="urls.grafana" target="_blank">{{ urls.grafana }}</a>
-              <span v-else class="text-muted">未获取</span>
-            </div>
-            <div class="monitor-result-row">
-              <span class="monitor-result-label">Prometheus</span>
-              <a v-if="urls.prometheus" :href="urls.prometheus" target="_blank">{{ urls.prometheus }}</a>
-              <span v-else class="text-muted">未获取</span>
-            </div>
-            <div class="monitor-result-note">登录账号：Grafana 用户名 admin / 密码 admin123；Prometheus 与 AI 监控助手无需登录。（地址已保存到历史记录，密码不保存）</div>
-          </div>
-          <div class="modal-actions">
-            <Button variant="outline" @click="injectAgain">再次注入</Button>
-            <Button @click="backToList">完成</Button>
-          </div>
         </template>
       </div>
     </div>

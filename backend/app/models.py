@@ -495,7 +495,35 @@ class KBRunRecord(Base):
     artifact_url = Column(Text, default="")                   # GitLab 包下载地址
     percent = Column(Integer, default=0)                       # 0-100 整体进度（analyze 段用 gitnexus 真实百分比折算）
     detail = Column(Text, default="")                          # 进度明细，如 Parsing 1234/5000 files
+    creator = Column(Text, default="")                         # 手动触发人；定时/重试为空
     created_at = Column(Text, default="")
+
+
+class TaskRun(Base):
+    """平台后台任务（部署 / 更新 / 监控注入 / LDAP 对接 / 释放环境）的统一流水。
+
+    过去这些长任务都挂在请求的 SSE 流上：刷新页面或断网 → 连接断 → 生成器被 close，
+    部署直接中止。这里把执行搬到 daemon 线程，请求只负责建任务并立刻返回 task_id；
+    页面（含右下角任务面板）轮询 task_runs + JSONL 日志，随时可离开、重进。
+
+    日志写 `data/task_logs/task_<id>.jsonl`，每行一个事件（同 SSE 的日志结构）。
+    `status`：queued|running|success|failed|interrupted（服务重启时把在跑的标为 interrupted）。
+    """
+    __tablename__ = "task_runs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    kind = Column(Text, default="")             # bello_deploy|fastgpt_deploy|auto_update|auto_update_run|monitor_inject|ldap_apply|env_release
+    title = Column(Text, default="")            # 任务名称（人读）
+    target = Column(Text, default="")           # 目标环境 IP / 配置名
+    operator = Column(Text, default="")         # 任务创建者
+    status = Column(Text, default="queued")
+    phase = Column(Text, default="")            # 当前阶段（可选）
+    percent = Column(Integer, default=0)        # 0-100（可选）
+    message = Column(Text, default="")          # 最近一条日志（列表卡片直接显示）
+    error = Column(Text, default="")
+    log_path = Column(Text, default="")
+    created_at = Column(Text, default="")
+    started_at = Column(Text, default="")
+    finished_at = Column(Text, default="")
 
 
 class DefectMcpState(Base):

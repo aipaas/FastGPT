@@ -26,9 +26,29 @@ from app.database import SessionLocal, engine, init_db, Base  # noqa: E402
 from app import models as m  # noqa: E402
 from app.auth import create_token  # noqa: E402
 
+# 部分用例用 patch.dict(sys.modules, ...) 打桩 tools.* 子模块。若被桩窗口里后台线程
+# 首次 import 了别的 tools 子模块，patch.dict 退出会把它从 sys.modules 抹掉，但 tools
+# 包属性还留着那份「孤儿模块」：用例 monkeypatch 打的是孤儿，后台线程 import 到的却是
+# 新模块，假实现不生效（曾导致 /bello-vma 用例打到真实 Bello）。先 import 到位，
+# 让它进 patch.dict 的快照，退出时原样恢复。
+import tools.fastgpt_upgrade  # noqa: E402,F401
+
+
+def _clean_task_logs() -> None:
+    """任务日志目录与测试库同源，跑前跑后都清掉，避免上一轮残留串到这一轮。"""
+    log_dir = BACKEND_DIR / "tests" / "task_logs"
+    if not log_dir.is_dir():
+        return
+    for f in log_dir.glob("task_*.jsonl"):
+        try:
+            f.unlink()
+        except OSError:
+            pass
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _init_database():
+    _clean_task_logs()
     init_db()  # 建表 + 迁移 + 种子用户
     yield
     engine.dispose()
@@ -36,6 +56,7 @@ def _init_database():
         TEST_DB.unlink()
     except OSError:
         pass
+    _clean_task_logs()
 
 
 @pytest.fixture()
@@ -75,6 +96,33 @@ def client(db):
 def _auth_headers(username: str, role: str, name: str) -> dict:
     """与真实登录一致：sub=工号，name=姓名（owner 字段以姓名填充）。"""
     return {"Authorization": f"Bearer {create_token(username, role, name)}"}
+
+
+# ---------------------------------------------------------------- 后台任务 helper
+
+def run_task(client, path: str, *, json=None, headers=None, timeout: float = 15.0):
+    """提交「后台任务式」接口并轮询到结束，返回 (RESULT data, task 行, 原始响应)。
+
+    失败用例不断言 HTTP 状态（提交永远 200），改看 task["status"] / task["error"]。
+    """
+    import time
+
+    r = client.post(path, json=json, headers=headers)
+    assert r.status_code == 200, r.text
+    task_id = r.json()["task_id"]
+    uid = f"t:{task_id}"
+    result = None
+    page = None
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        page = client.get(f"/api/tasks/{uid}/log", headers=headers).json()
+        for ev in page["events"]:
+            if ev.get("level") == "RESULT":
+                result = ev.get("data")
+        if page["done"]:
+            return result, page["task"], r
+        time.sleep(0.02)
+    raise AssertionError(f"后台任务未在 {timeout}s 内结束：{page}")
 
 
 @pytest.fixture()

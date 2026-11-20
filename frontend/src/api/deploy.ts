@@ -1,177 +1,57 @@
-import type { DeployForm, BelloDeployForm, BelloVma, AutoUpdateForm, LogEvent, MonitorDeployForm, MonitorUrls } from '../types'
+import type { DeployForm, BelloDeployForm, BelloVma, AutoUpdateForm, MonitorDeployForm } from '../types'
 import client from './client'
+import { runTaskForResult, submitTask } from './tasks'
 
-export async function startDeploy(
-  form: DeployForm,
-  onLog: (event: LogEvent) => void,
-  onDone: () => void,
-) {
-  const token = localStorage.getItem('token')
-  const response = await fetch('/api/fastgpt-deploy', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({
-      belloUrl: form.belloUrl,
-      host: form.host,
-      // 留空不传：后端按「环境行 > 约定默认值」解析 SSH 连接。
-      // 不要在这里填 22345/root/密码，否则会盖掉环境里实际配置的凭据。
-      ...(form.port ? { port: form.port } : {}),
-      ...(form.user ? { user: form.user } : {}),
-      ...(form.password ? { password: form.password } : {}),
-    }),
+/**
+ * 部署/更新类接口已改为「后台任务」模式：
+ * POST 立刻返回 { task_id }，这里只负责提交并把任务交给右下角「操作审计」。
+ * 页面不再内嵌日志流——关掉弹窗、刷新页面都不会中止任务，进度与日志统一在
+ * 操作审计面板里回看；需要结果的流程自己用 followTask 在后台等。
+ */
+export function startDeploy(form: DeployForm): Promise<number> {
+  return submitTask('/fastgpt-deploy', {
+    belloUrl: form.belloUrl,
+    host: form.host,
+    // 留空不传：后端按「环境行 > 约定默认值」解析 SSH 连接。
+    // 不要在这里填 22345/root/密码，否则会盖掉环境里实际配置的凭据。
+    ...(form.port ? { port: form.port } : {}),
+    ...(form.user ? { user: form.user } : {}),
+    ...(form.password ? { password: form.password } : {}),
   })
-
-  const reader = response.body!.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) {
-      onDone()
-      break
-    }
-    buffer += decoder.decode(value, { stream: true })
-    const parts = buffer.split('\n\n')
-    buffer = parts.pop()!
-    for (const part of parts) {
-      const match = part.match(/^data:\s*(.+)$/m)
-      if (match) {
-        try {
-          const data: LogEvent = JSON.parse(match[1])
-          onLog(data)
-          if (data.level === 'END') {
-            onDone()
-          }
-        } catch { /* ignore parse errors */ }
-      }
-    }
-  }
 }
 
-export async function startAutoUpdate(
-  form: AutoUpdateForm,
-  onLog: (event: LogEvent) => void,
-  onDone: () => void,
-) {
-  const token = localStorage.getItem('token')
-  const response = await fetch('/api/fastgpt-auto-update', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({
-      host: form.host,
-      branch: form.branch || 'aipaas-develop-1.6.0',
-      // 同上：不传即由后端按环境行解析，避免前端快照里的旧凭据覆盖真实配置。
-      ...(form.port ? { port: form.port } : {}),
-      ...(form.user ? { user: form.user } : {}),
-      ...(form.password ? { password: form.password } : {}),
-    }),
+export function startAutoUpdate(form: AutoUpdateForm): Promise<number> {
+  return submitTask('/fastgpt-auto-update', {
+    host: form.host,
+    branch: form.branch || 'aipaas-develop-1.6.0',
+    // 同上：不传即由后端按环境行解析，避免前端快照里的旧凭据覆盖真实配置。
+    ...(form.port ? { port: form.port } : {}),
+    ...(form.user ? { user: form.user } : {}),
+    ...(form.password ? { password: form.password } : {}),
   })
-
-  const reader = response.body!.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) {
-      onDone()
-      break
-    }
-    buffer += decoder.decode(value, { stream: true })
-    const parts = buffer.split('\n\n')
-    buffer = parts.pop()!
-    for (const part of parts) {
-      const match = part.match(/^data:\s*(.+)$/m)
-      if (match) {
-        try {
-          const data: LogEvent = JSON.parse(match[1])
-          onLog(data)
-          if (data.level === 'END') {
-            onDone()
-          }
-        } catch { /* ignore parse errors */ }
-      }
-    }
-  }
 }
 
-export async function startMonitorDeploy(
-  form: MonitorDeployForm,
-  onLog: (event: LogEvent) => void,
-  onResult: (urls: MonitorUrls) => void,
-  onDone: () => void,
-) {
-  const token = localStorage.getItem('token')
-  const response = await fetch('/api/k8s-monitor-inject', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({
-      host: form.host.trim(),
-      port: form.port || '22345',
-      user: form.user || 'root',
-      password: form.password || 'adminsangfornetwork',
-      // 多节点模式：后端见 nodes 非空则优先用它，每节点各带自己的凭据
-      nodes: (form.nodes || []).map((n) => ({
-        host: n.host.trim(),
-        port: n.port || '22345',
-        user: n.user || 'root',
-        password: n.password,
-      })),
-      access_ip: (form.accessIp || '').trim(),
-      llm_model_id: form.llmModelId || null,
-    }),
+/** 定时任务「立即执行」：与自动更新同一个后台任务通道。 */
+export function startAutoUpdateNow(configId: number): Promise<number> {
+  return submitTask(`/fastgpt_auto_update_configs/${configId}/run-now`, {})
+}
+
+export function startMonitorDeploy(form: MonitorDeployForm): Promise<number> {
+  return submitTask('/k8s-monitor-inject', {
+    host: form.host.trim(),
+    port: form.port || '22345',
+    user: form.user || 'root',
+    password: form.password || 'adminsangfornetwork',
+    // 多节点模式：后端见 nodes 非空则优先用它，每节点各带自己的凭据
+    nodes: (form.nodes || []).map((n) => ({
+      host: n.host.trim(),
+      port: n.port || '22345',
+      user: n.user || 'root',
+      password: n.password,
+    })),
+    access_ip: (form.accessIp || '').trim(),
+    llm_model_id: form.llmModelId || null,
   })
-
-  if (!response.ok) {
-    const text = await response.text()
-    throw new Error(`HTTP ${response.status}: ${text}`)
-  }
-
-  const reader = response.body!.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  let finished = false
-  const finish = () => {
-    if (finished) return
-    finished = true
-    onDone()
-  }
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) {
-      finish()
-      break
-    }
-    buffer += decoder.decode(value, { stream: true })
-    const parts = buffer.split('\n\n')
-    buffer = parts.pop()!
-    for (const part of parts) {
-      const match = part.match(/^data:\s*(.+)$/m)
-      if (match) {
-        try {
-          const data: LogEvent & { urls?: MonitorUrls } = JSON.parse(match[1])
-          onLog(data)
-          if (data.level === 'RESULT' && data.urls) {
-            onResult(data.urls)
-          }
-          if (data.level === 'END') {
-            finish()
-          }
-        } catch { /* ignore parse errors */ }
-      }
-    }
-  }
 }
 
 export async function pingIP(ip: string): Promise<{ reachable: boolean }> {
@@ -179,69 +59,18 @@ export async function pingIP(ip: string): Promise<{ reachable: boolean }> {
   return resp.data
 }
 
-/** 按渠道（main / release）取最近一次打包里的 VMA 地址；找不到时后端回 400 + 审核轨迹。 */
+/** 按渠道（main / release）取最近一次打包里的 VMA 地址；找不到时任务失败并带回审核轨迹。 */
 export async function fetchBelloVma(channel: 'main' | 'release'): Promise<BelloVma> {
-  const resp = await client.get('/bello-vma', { params: { channel } })
-  return resp.data
+  return runTaskForResult<BelloVma>('/bello-vma', { channel })
 }
 
-export async function startBelloDeploy(
-  form: BelloDeployForm,
-  onLog: (event: LogEvent) => void,
-  onDone: () => void,
-  onSuccess?: () => void,
-  signal?: AbortSignal,
-) {
-  const token = localStorage.getItem('token')
-  const response = await fetch('/api/fastgpt-bello-deploy', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({
-      hci_id: form.hciId,
-      target_ip: form.targetIp,
-      cpu: form.cpu,
-      memory: form.memory,
-      vma_url: form.vmaUrl,
-      register_resource: form.registerResource,
-    }),
-    signal,
+export function startBelloDeploy(form: BelloDeployForm): Promise<number> {
+  return submitTask('/fastgpt-bello-deploy', {
+    hci_id: form.hciId,
+    target_ip: form.targetIp,
+    cpu: form.cpu,
+    memory: form.memory,
+    vma_url: form.vmaUrl,
+    register_resource: form.registerResource,
   })
-
-  if (!response.ok) {
-    const text = await response.text()
-    throw new Error(`HTTP ${response.status}: ${text}`)
-  }
-
-  const reader = response.body!.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  let deploySucceeded = false
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) {
-      if (deploySucceeded) onSuccess?.()
-      onDone()
-      break
-    }
-    buffer += decoder.decode(value, { stream: true })
-    const parts = buffer.split('\n\n')
-    buffer = parts.pop()!
-    for (const part of parts) {
-      const match = part.match(/^data:\s*(.+)$/m)
-      if (match) {
-        try {
-          const data: LogEvent = JSON.parse(match[1])
-          onLog(data)
-          if (data.level === 'END') {
-            if (data.code === 0) deploySucceeded = true
-            onDone()
-          }
-        } catch { /* ignore parse errors */ }
-      }
-    }
-  }
 }

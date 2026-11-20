@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { startAutoUpdate } from '../api/deploy'
-import type { AutoUpdateForm, LogEvent } from '../types'
+import type { AutoUpdateForm } from '../types'
 import { FASTGPT_CHANNELS } from '../utils/fastgptChannel'
+import { notifyError, notifySuccess } from '../utils/notify'
 import { Button } from '@/components/ui/button'
 
 // 列表操作列「更多操作 → 更新环境」：环境锁定为当前行，仅需选分支，
 // 调用与侧边栏「自动更新」完全一致的接口 /api/fastgpt-auto-update。
+// 更新是后台任务：提交后这里直接关闭，日志与进度去右下角「操作审计」看。
 const props = defineProps<{
   show: boolean
   env: Record<string, any> | null
@@ -20,40 +22,23 @@ const visible = computed({
 
 const branch = ref('release')
 const running = ref(false)
-const done = ref(false)
-const logs = ref<LogEvent[]>([])
-const logRef = ref<HTMLElement | null>(null)
 
 const envIp = computed(() => props.env?.env_ip || '')
 
-// 打开时重置：分支回默认、清空日志
+// 打开时重置：分支回默认
 watch(
   () => props.show,
   (v) => {
     if (v) {
       branch.value = 'release'
-      logs.value = []
       running.value = false
-      done.value = false
     }
-  },
-)
-
-watch(
-  () => logs.value.length,
-  () => {
-    nextTick(() => {
-      const el = logRef.value
-      if (el) el.scrollTop = el.scrollHeight
-    })
   },
 )
 
 async function handleStart() {
   if (!props.env || running.value) return
   running.value = true
-  done.value = false
-  logs.value = []
   const form: AutoUpdateForm = {
     host: envIp.value,
     branch: branch.value,
@@ -62,29 +47,18 @@ async function handleStart() {
     // 传过去反而会盖掉环境里刚改过的凭据。
   }
   try {
-    await startAutoUpdate(
-      form,
-      (event) => { logs.value.push(event) },
-      () => { running.value = false; done.value = true },
-    )
-  } catch {
-    logs.value.push({ level: 'ERROR', message: '网络错误，无法连接服务器' })
+    await startAutoUpdate(form)
+    notifySuccess('更新任务已提交，进度和日志见右下角「操作审计」')
+    visible.value = false
+  } catch (e: any) {
+    notifyError(e?.message || '网络错误，无法连接服务器')
+  } finally {
     running.value = false
-    done.value = true
   }
 }
 
 function handleClose() {
-  if (running.value) return
   visible.value = false
-}
-
-function levelClass(level: string): string {
-  const map: Record<string, string> = {
-    info: 'log-info', warn: 'log-warn', error: 'log-error',
-    done: 'log-done', end: 'log-done', result: 'log-info',
-  }
-  return map[level.toLowerCase()] || 'log-info'
 }
 </script>
 
@@ -106,21 +80,15 @@ function levelClass(level: string): string {
         </select>
         <small>
           在打包列表（platform-pack 的 aipaas-develop-* 产物）里找该渠道最近一次打包：
-          模块分支含 main → 主干，不含 main → 发布分支。两级审核通过后把打包记录、chart 包与镜像地址
-          打进下方日志，便于核对。
+          模块分支含 main → 主干，不含 main → 发布分支。两级审核结果、chart 包与镜像地址
+          都会写进任务日志，提交后到右下角「操作审计」里查看。
         </small>
-      </div>
-
-      <div v-if="logs.length" ref="logRef" class="deploy-log">
-        <div v-for="(log, i) in logs" :key="i" class="log-line" :class="levelClass(log.level)">
-          {{ log.message }}
-        </div>
       </div>
 
       <div class="modal-actions">
         <Button variant="outline" size="sm" :disabled="running" @click="handleClose">关闭</Button>
         <Button size="sm" :disabled="running || !envIp" @click="handleStart">
-          {{ running ? '更新中...' : done ? '再次更新' : '开始更新' }}
+          {{ running ? '提交中...' : '开始更新' }}
         </Button>
       </div>
     </div>

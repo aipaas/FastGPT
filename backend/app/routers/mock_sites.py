@@ -18,6 +18,7 @@ from ..database import get_db
 from ..auth import get_current_user
 from .. import models as m
 from .. import mock_manager as mm
+from ..task_runner import audit_action
 from .mock_tools import get_host_ip  # 复用内网 IP 探测（纯函数，无副作用）
 
 router = APIRouter()
@@ -92,16 +93,22 @@ def get_status(
 def start_site(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     """启动 Mock 站点 Server：就绪(/health)后才算成功，失败如实报错"""
     cfg = db.query(m.MockSite).get(config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="Mock 站点配置不存在")
-    try:
-        result = mm.start_site(cfg)
-    except mm.MockError as e:
-        raise HTTPException(status_code=e.status, detail=e.message)
+    with audit_action(
+        kind="mock_site_start",
+        title=f"启动 Mock 站点 · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            result = mm.start_site(cfg)
+        except mm.MockError as e:
+            raise HTTPException(status_code=e.status, detail=e.message)
     # start 已确认 running；补上探测内网 IP 与页面清单供前端直接复制
     ip = get_host_ip(cfg.host)
     result["ip"] = ip
@@ -115,16 +122,22 @@ def start_site(
 def stop_site(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     """停止 Mock 站点 Server：通过 pidfile/进程扫描拿到真实 pid 再发信号"""
     cfg = db.query(m.MockSite).get(config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="Mock 站点配置不存在")
-    try:
-        return mm.stop_site(cfg)
-    except mm.MockError as e:
-        raise HTTPException(status_code=e.status, detail=e.message)
+    with audit_action(
+        kind="mock_site_stop",
+        title=f"停止 Mock 站点 · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            return mm.stop_site(cfg)
+        except mm.MockError as e:
+            raise HTTPException(status_code=e.status, detail=e.message)
 
 
 @router.get("/mock-sites/{config_id}/log")

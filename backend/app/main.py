@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
-from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, mock_sync, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images, env_power
+from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, mock_sync, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images, env_power, tasks
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 from tools.kb_scheduler import init_kb_scheduler_from_db, get_kb_scheduler
@@ -38,6 +38,7 @@ app.include_router(crud.router, prefix="/api", tags=["crud"])
 app.include_router(auto_update.router, prefix="/api", tags=["auto_update"])
 app.include_router(deploy.router, prefix="/api", tags=["deploy"])
 app.include_router(env_power.router, prefix="/api", tags=["env_power"])
+app.include_router(tasks.router, prefix="/api", tags=["tasks"])
 app.include_router(monitor.router, prefix="/api", tags=["k8s-monitor"])
 app.include_router(model_config.router, prefix="/api", tags=["model_config"])
 app.include_router(mock_llm.router, prefix="/api", tags=["mock_llm"])
@@ -64,6 +65,12 @@ async def startup_event():
     # 初始化数据库（创建表、迁移、种子用户）
     from .database import init_db
     init_db()
+
+    # 上次进程退出时仍在跑的部署/更新任务：线程已消失，统一标为 interrupted
+    from .task_runner import finalize_interrupted_tasks
+    interrupted = finalize_interrupted_tasks()
+    if interrupted:
+        print(f"[tasks] 标记 {interrupted} 个中断任务")
 
     # 初始化调度器并从数据库加载任务
     from .database import get_db

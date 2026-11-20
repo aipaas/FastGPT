@@ -2,7 +2,7 @@
 """模型探测 / FastGPT 模型配置适配层测试（全部 mock 外部 HTTP，不打真实环境）。"""
 import json
 
-from tests.conftest import make_model, make_fastgpt_env
+from tests.conftest import make_model, make_fastgpt_env, run_task
 
 from app.models import Model
 from app.routers.model_config import (
@@ -228,10 +228,10 @@ class TestConfigModelFlavors:
         model = make_model(db, model_type="LLM", model_name="m1", api="http://a/v1", key="sk-1",
                            vision="yes", function_call="yes")
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "llm_id": model.id},
-                        headers=root_headers)
-        body = r.json()
+        body, task, _ = run_task(client, "/api/fastgpt-model-config",
+                                 json={"fastgpt_ip": "10.2.2.2", "llm_id": model.id},
+                                 headers=root_headers)
+        assert task["status"] == "success"
         assert body["ok"] is True and body["errors"] == []
         # 渠道以 OpenAI 供应商承载该模型的上游
         ch = [c for c in fake.calls if c[1].endswith("/channel/create")][0]
@@ -273,10 +273,10 @@ class TestConfigModelFlavors:
         _patch_admin(monkeypatch, fake)
         model = make_model(db, model_type="LLM", model_name="m1", api="http://a/v1", key="sk-1")
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "llm_id": model.id},
-                        headers=root_headers)
-        assert r.json()["ok"] is True
+        body, task, _ = run_task(client, "/api/fastgpt-model-config",
+                                 json={"fastgpt_ip": "10.2.2.2", "llm_id": model.id},
+                                 headers=root_headers)
+        assert task["status"] == "success" and body["ok"] is True
         # 命中同名渠道 → 走更新(base_url/key/models 随模型行刷新),不再新建渠道
         ch = [c for c in fake.calls if c[1].endswith("/channel/update")]
         assert ch and ch[0][0] == "PUT"
@@ -316,10 +316,10 @@ class TestConfigModelFlavors:
         model = make_model(db, model_type="LLM", model_name="m1", api="http://a/v1", key="sk-1",
                            max_context=32768, function_call="yes", reasoning="no")
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "llm_id": model.id},
-                        headers=root_headers)
-        assert r.json()["ok"] is True
+        body, task, _ = run_task(client, "/api/fastgpt-model-config",
+                                 json={"fastgpt_ip": "10.2.2.2", "llm_id": model.id},
+                                 headers=root_headers)
+        assert task["status"] == "success" and body["ok"] is True
         cfg = [c for c in fake.calls if c[1].endswith("/model/update")][0][2]["modelData"]["config"]
         assert cfg["maxContext"] == 32768          # 探测值覆盖
         assert cfg["functionCall"] is True          # 新注入
@@ -339,11 +339,11 @@ class TestConfigModelFlavors:
         model = make_model(db, model_type="embedding", model_name="e1",
                            api="http://a/v1", key="sk-2")
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "embedding_id": model.id},
-                        headers=root_headers)
-        assert r.status_code == 500
-        assert "获取模型列表失败" in r.json()["detail"]
+        body, task, _ = run_task(client, "/api/fastgpt-model-config",
+                                 json={"fastgpt_ip": "10.2.2.2", "embedding_id": model.id},
+                                 headers=root_headers)
+        assert task["status"] == "failed"
+        assert "获取模型列表失败" in task["error"]
 
     def test_list_error_short_circuits(self, client, db, monkeypatch, root_headers):
         """list 报错（如登录态失效）时直接失败，不再发起后续请求。"""
@@ -355,11 +355,11 @@ class TestConfigModelFlavors:
         _patch_admin(monkeypatch, fake)
         model = make_model(db, model_type="LLM", model_name="m1")
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "llm_id": model.id},
-                        headers=root_headers)
-        assert r.status_code == 500
-        assert "登录态失效" in r.json()["detail"]
+        body, task, _ = run_task(client, "/api/fastgpt-model-config",
+                                 json={"fastgpt_ip": "10.2.2.2", "llm_id": model.id},
+                                 headers=root_headers)
+        assert task["status"] == "failed"
+        assert "登录态失效" in task["error"]
         assert len(fake.calls) == 1
 
     def test_missing_env_rejected(self, client, db, root_headers):
@@ -385,11 +385,11 @@ class TestConfigModelFlavors:
         """全部模型都无效时（errors 非空且 results 为空）路由抛 500。"""
         _login_ok(monkeypatch)
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "llm_id": 424242},
-                        headers=root_headers)
-        assert r.status_code == 500
-        assert "LLM: 模型记录不存在" in r.json()["detail"]
+        body, task, _ = run_task(client, "/api/fastgpt-model-config",
+                                 json={"fastgpt_ip": "10.2.2.2", "llm_id": 424242},
+                                 headers=root_headers)
+        assert task["status"] == "failed"
+        assert "LLM: 模型记录不存在" in task["error"]
 
     def test_partial_failure_reports_errors(self, client, db, monkeypatch, root_headers):
         """一个模型成功一个失败时 results/errors 并存；全失败则 500。"""
@@ -411,11 +411,11 @@ class TestConfigModelFlavors:
         e1 = make_model(db, model_type="LLM", model_name="ok1")
         e2 = make_model(db, model_type="embedding", model_name="bad1")
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2",
-                              "llm_id": e1.id, "embedding_id": e2.id},
-                        headers=root_headers)
-        body = r.json()
+        body, task, _ = run_task(client, "/api/fastgpt-model-config",
+                                 json={"fastgpt_ip": "10.2.2.2",
+                                       "llm_id": e1.id, "embedding_id": e2.id},
+                                 headers=root_headers)
+        assert task["status"] == "success"
         assert body["ok"] is True
         assert any("LLM(ok1)" in s for s in body["results"])
         assert any("embedding" in s for s in body["errors"])
@@ -433,11 +433,11 @@ class TestConfigModelFlavors:
         monkeypatch.setattr(mc, "_admin_request", admin)
         e1 = make_model(db, model_type="LLM", model_name="f1")
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "llm_id": e1.id},
-                        headers=root_headers)
-        assert r.status_code == 500
-        assert "LLM: " in r.json()["detail"]
+        body, task, _ = run_task(client, "/api/fastgpt-model-config",
+                                 json={"fastgpt_ip": "10.2.2.2", "llm_id": e1.id},
+                                 headers=root_headers)
+        assert task["status"] == "failed"
+        assert "LLM: " in task["error"]
 
 
 class TestConfigP2t:
@@ -452,9 +452,9 @@ class TestConfigP2t:
         p2t = make_model(db, model_type="p2t", model_name="mineru",
                          api="http://p:8080", key="pk")
         self._env(db)
-        return client.post("/api/fastgpt-model-config",
-                           json={"fastgpt_ip": "10.2.2.2", "p2t_id": p2t.id},
-                           headers=root_headers)
+        return run_task(client, "/api/fastgpt-model-config",
+                        json={"fastgpt_ip": "10.2.2.2", "p2t_id": p2t.id},
+                        headers=root_headers)
 
     def test_p2t_success_uses_bff_prefix(self, client, db, monkeypatch, root_headers):
         """现网 BFF 只认 /api/admin/system/*（/api/proApi/* 在 BFF 上 404 NOT_FOUND）。"""
@@ -472,8 +472,8 @@ class TestConfigP2t:
                 return {}, 200, None
             raise AssertionError(path)
 
-        r = self._run(client, db, monkeypatch, root_headers, admin)
-        assert r.json()["ok"] is True
+        body, task, _ = self._run(client, db, monkeypatch, root_headers, admin)
+        assert task["status"] == "success" and body["ok"] is True
         # 读写的都是 BFF 前缀，不再碰老 proApi 路径
         assert calls == [("GET", "/api/admin/system/getConfig"),
                          ("POST", "/api/admin/system/updateConfig")]
@@ -500,8 +500,8 @@ class TestConfigP2t:
                 return {}, 200, None
             raise AssertionError(path)
 
-        r = self._run(client, db, monkeypatch, root_headers, admin)
-        assert r.json()["ok"] is True
+        body, task, _ = self._run(client, db, monkeypatch, root_headers, admin)
+        assert task["status"] == "success" and body["ok"] is True
         assert calls == [("GET", "/api/admin/system/getConfig"),
                          ("GET", "/api/proApi/admin/system/getConfig"),
                          ("POST", "/api/proApi/admin/system/updateConfig")]
@@ -518,9 +518,9 @@ class TestConfigP2t:
             calls.append((method, path))
             return None, 403, "无系统管理员权限,新版模型管理要求以 root 账号登录"
 
-        r = self._run(client, db, monkeypatch, root_headers, admin)
-        assert r.status_code == 500
-        assert "root" in r.json()["detail"]
+        body, task, _ = self._run(client, db, monkeypatch, root_headers, admin)
+        assert task["status"] == "failed"
+        assert "root" in task["error"]
         assert calls == [("GET", "/api/admin/system/getConfig")]
 
     def test_p2t_contract_change_blocked(self, client, db, monkeypatch, root_headers):
@@ -536,9 +536,9 @@ class TestConfigP2t:
                 return {}, 200, None
             raise AssertionError(path)
 
-        r = self._run(client, db, monkeypatch, root_headers, admin)
-        assert r.status_code == 500
-        assert "fastgpt/fastgptPro" in r.json()["detail"]
+        body, task, _ = self._run(client, db, monkeypatch, root_headers, admin)
+        assert task["status"] == "failed"
+        assert "fastgpt/fastgptPro" in task["error"]
         assert updates == []
 
     def test_get_token_failure_500(self, client, db, monkeypatch, root_headers):
@@ -546,8 +546,8 @@ class TestConfigP2t:
         monkeypatch.setattr(mc, "_get_fastgpt_token",
                             lambda ip, pw, **kwargs: _async_ret(("", "login fail")))
         self._env(db)
-        r = client.post("/api/fastgpt-model-config",
-                        json={"fastgpt_ip": "10.2.2.2", "llm_id": None},
-                        headers=root_headers)
-        assert r.status_code == 500
-        assert "Token" in r.json()["detail"]
+        body, task, _ = run_task(client, "/api/fastgpt-model-config",
+                                 json={"fastgpt_ip": "10.2.2.2", "llm_id": None},
+                                 headers=root_headers)
+        assert task["status"] == "failed"
+        assert "Token" in task["error"]
