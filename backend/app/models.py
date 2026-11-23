@@ -724,3 +724,69 @@ class ApiKey(Base):
     created_at = Column(Text, default="")
     creator = Column(Text, default="")
     last_used_at = Column(Text, default="")
+
+
+class VmaTrialConfig(Base):
+    """FastGPT 周期部署任务（可建多条，每条一个 APScheduler job）。
+
+    原先只允许一行配置；现在页面按任务列表展示，每条记录独立调度、独立目标 IP。
+    「是否删除旧机器」不是配置项：每次执行都按目标 IP 检测，有就删、没有就继续。
+    """
+    __tablename__ = "vma_trial_configs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")                         # 周期任务名称
+    creator = Column(Text, default="")                      # 创建人姓名：部署时用作 HCI 虚拟机分组/文件夹
+    enabled = Column(Integer, default=0)                    # 0=关闭, 1=启用定时
+    schedule_mode = Column(Text, default="daily")          # daily=固定时刻 | interval=按间隔
+    cron_hour = Column(Integer, default=3)                 # 默认凌晨 03:00（避开 02:00 review）
+    cron_minute = Column(Integer, default=0)
+    interval_minutes = Column(Integer, default=0)
+    # ---- 部署来源 ----
+    channel = Column(Text, default="release")              # main=主干 | release=发布分支
+    hci_id = Column(Integer, nullable=True)
+    target_ip = Column(Text, default="")
+    # 同 IP 找到旧机时的处理：1=关全部并删除（默认），0=只关机、保留虚拟机
+    delete_old_vm = Column(Integer, default=1)
+    cpu = Column(Integer, default=12)
+    memory = Column(Integer, default=24)
+    ssh_password = Column(Text, default="adminsangfornetwork")
+    maintainer = Column(Text, default="")
+    # ---- 部署后自动配置 ----
+    model_types = Column(Text, default="LLM,embedding,rerank,p2t")  # CSV
+    # ---- 最近一次自动执行结果 ----
+    last_run_id = Column(Integer, nullable=True)
+    last_run_time = Column(Text, default="")
+    last_run_status = Column(Text, default="never")        # never|running|success|failed
+    last_error = Column(Text, default="")
+    last_vm_id = Column(Text, default="")
+    last_env_ip = Column(Text, default="")
+    last_progress = Column(Text, default="")               # 运行中实时进度（当前步骤 / 最后一条日志）
+    created_at = Column(Text, default="")
+    updated_at = Column(Text, default="")
+
+
+class VmaTrialRun(Base):
+    """周期部署的一次执行记录（手动/定时共用），log 保存完整 SSE 日志。"""
+    __tablename__ = "vma_trial_runs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    config_id = Column(Integer, nullable=True)             # 关联的周期任务
+    config_name = Column(Text, default="")                 # 任务名快照（任务删除后仍可追溯）
+    trigger = Column(Text, default="manual")               # manual|cron
+    status = Column(Text, default="running")               # running|success|failed
+    progress = Column(Text, default="")                    # 运行中实时进度
+    started_at = Column(Text, default="")
+    finished_at = Column(Text, default="")
+    # ---- VMA 来源 ----
+    channel = Column(Text, default="")
+    package_build_id = Column(Text, default="")
+    package_build_time = Column(Text, default="")
+    vma_name = Column(Text, default="")
+    vma_url = Column(Text, default="")
+    # ---- 结果 ----
+    target_ip = Column(Text, default="")
+    vm_id = Column(Text, default="")
+    env_id = Column(Integer, nullable=True)
+    models_total = Column(Integer, default=0)
+    models_configured = Column(Integer, default=0)
+    error = Column(Text, default="")
+    log = Column(Text, default="")

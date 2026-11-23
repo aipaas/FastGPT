@@ -10,11 +10,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
-from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, mock_sync, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images, env_power, tasks
+from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, mock_sync, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images, env_power, vma_trial, tasks
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 from tools.kb_scheduler import init_kb_scheduler_from_db, get_kb_scheduler
 from tools.review_scheduler import init_review_scheduler_from_db, get_review_scheduler
+from tools.vma_trial_scheduler import init_vma_trial_scheduler_from_db, get_vma_trial_scheduler
 from .probe_service import get_probe_service
 
 app = FastAPI(title="AI Builder ENV")
@@ -58,6 +59,7 @@ app.include_router(defect_mcp.router, prefix="/api", tags=["defect_mcp"])
 app.include_router(kb_migrate.router, prefix="/api", tags=["kb_migrate"])
 app.include_router(platform.router, prefix="/api", tags=["platform"])
 app.include_router(fastgpt_images.router, prefix="/api", tags=["fastgpt_images"])
+app.include_router(vma_trial.router, prefix="/api", tags=["vma_trial"])
 
 
 @app.on_event("startup")
@@ -95,6 +97,10 @@ async def startup_event():
         init_review_scheduler_from_db(db)
         get_review_scheduler().start()
 
+        # VMA 每日试用：启动自检 + 重建每日/间隔 job（释放旧虚拟机靠它）
+        init_vma_trial_scheduler_from_db(db)
+        get_vma_trial_scheduler().start()
+
         # 收养 MCP 接入网关（跨重启常驻：pidfile + TCP 实况，与 mock 同款）
         if settings.kb_mcp_enabled:
             from .kb_mcp_manager import reconcile_kb_mcp_servers
@@ -125,6 +131,7 @@ async def shutdown_event():
     get_updater().shutdown()
     get_kb_scheduler().shutdown()
     get_review_scheduler().shutdown()
+    get_vma_trial_scheduler().shutdown()
     get_probe_service().shutdown()
 
 # Serve frontend build output

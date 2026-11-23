@@ -482,6 +482,17 @@ def init_db():
             ("login_username", "TEXT DEFAULT 'root'"),
             ("hci_vm_id", "TEXT DEFAULT ''"),
         ],
+        "vma_trial_configs": [
+            ("name", "TEXT DEFAULT ''"),
+            ("creator", "TEXT DEFAULT ''"),
+            ("last_progress", "TEXT DEFAULT ''"),
+            ("delete_old_vm", "INTEGER DEFAULT 1"),
+        ],
+        "vma_trial_runs": [
+            ("config_id", "INTEGER"),
+            ("config_name", "TEXT DEFAULT ''"),
+            ("progress", "TEXT DEFAULT ''"),
+        ],
     }
     for tbl, cols in probe_cols.items():
         try:
