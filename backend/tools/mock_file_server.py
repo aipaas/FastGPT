@@ -15,6 +15,14 @@ FastGPT Mock 文件库 Server —— FastGPT「API 知识库（自定义 API）�
   GET /log          最近调用留痕（仅平台后端回环读取，经 /api/mock-files/{id}/log 代理）
   GET /config       当前运行配置（鉴权形态 / base_path / 演示文件数）
 
+源端构造端点（FastGPT 第三方知识库系统级用例的变更/删除夹具通道，Bearer 鉴权与
+/v1/* 同一把 token；响应契约与 testclaw-fastgpt tools/mock_api_dataset_source.py
+的 __admin/* 对齐，调用方按 {success, data:{removed|rewritten|reset}} 判定）：
+  POST /__admin/reset                清除 remove/rewrite overlay，恢复初始夹具态
+  POST /__admin/remove   {id}        模拟源端删除（节点连子树从列表/详情/内容消失）
+  POST /__admin/rewrite  {id, content}  模拟源端内容变化（/v1/file/content 回读新内容，
+                                     updateTime 随之前移供同步替换判定；title 保持文件名）
+
 入参：
   --host/--port        绑定地址与端口（默认 0.0.0.0:19002）
   --auth-token         Bearer token，对应 FastGPT API 知识库的 authorization（默认 test123）
@@ -336,6 +344,26 @@ def preview_url_for(name: str) -> str:
 
 
 # ══════════════════════════════════════════════════════════════════════
+# __admin 源端构造 overlay：remove/rewrite 只改视图不动磁盘，reset 清 overlay
+# ══════════════════════════════════════════════════════════════════════
+
+_admin_lock = threading.Lock()
+_removed_rels: set[str] = set()                 # 被「源端删除」的相对路径（含子树）
+_content_overrides: dict[str, tuple[str, str]] = {}   # rel -> (content, iso updateTime)
+
+
+def _is_removed(rel: str) -> bool:
+    """rel 自身或任一祖先目录处于源端删除态。"""
+    cur = Path(rel)
+    while True:
+        if cur.as_posix() in _removed_rels:
+            return True
+        if cur.parent == cur:
+            return False
+        cur = cur.parent
+
+
+# ══════════════════════════════════════════════════════════════════════
 # 权限与鉴权
 # ══════════════════════════════════════════════════════════════════════
 
@@ -373,13 +401,16 @@ def _file_to_item(fpath: Path, username: str) -> dict:
     stat = fpath.stat()
     is_dir = fpath.is_dir()
     parent_rel = Path(rel).parent.as_posix()
+    # __admin/rewrite 的内容变化要显式前移 updateTime，平台同步按时间戳判定「变化文件」
+    update_time = _content_overrides[rel][1] if rel in _content_overrides else \
+        datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()
     return {
         "id": path_to_id(rel),
         "parentId": (path_to_id(parent_rel)
                      if parent_rel and parent_rel != "." else (_BASE_PATH or None)),
         "name": fpath.name,
         "type": "folder" if is_dir else "file",
-        "updateTime": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+        "updateTime": update_time,
         "createTime": datetime.fromtimestamp(stat.st_ctime, tz=timezone.utc).isoformat(),
         "hasChild": is_dir and any(fpath.iterdir()),
         "permissions": _get_permissions_for(rel),
@@ -394,6 +425,16 @@ def _file_to_item(fpath: Path, username: str) -> dict:
 class ListFilesBody(BaseModel):
     searchKey: Optional[str] = None
     parentId: Optional[str] = None
+
+
+class AdminNodeBody(BaseModel):
+    """__admin/remove|rewrite 请求体（与自建 mock 的 {id[, content]} 对齐）。
+
+    必须定义在模块级：本文件开了 `from __future__ import annotations`，
+    create_app 内的局部类注解会被 FastAPI 当成 query 参数解析。
+    """
+    id: str
+    content: Optional[str] = None
 
 
 def create_app(data_dir: str,
@@ -471,6 +512,9 @@ def create_app(data_dir: str,
                 "GET  /v1/file/content?id=",
                 "GET  /v1/file/read?id=",
                 "GET  /api/v1/raw/{path}",
+                "POST /__admin/reset",
+                "POST /__admin/remove {id}",
+                "POST /__admin/rewrite {id, content}",
             ],
         }
 
@@ -504,6 +548,9 @@ def create_app(data_dir: str,
             # 调用方无该顶级目录权限 → 不列出
             if PERM_MATRIX.get(username, {}).get(top, 0) == 0:
                 continue
+            # __admin/remove 模拟源端删除：节点（连子树）从列表消失
+            if _is_removed(rel):
+                continue
             if body.searchKey and body.searchKey.lower() not in entry.name.lower():
                 continue
             items.append(_file_to_item(entry, username))
@@ -520,7 +567,7 @@ def create_app(data_dir: str,
             _log_call("GET /v1/file/detail", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         fpath = resolve_path(rel)
-        if not fpath.exists():
+        if not fpath.exists() or _is_removed(rel):
             _log_call("GET /v1/file/detail", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         item = _file_to_item(fpath, username)
@@ -537,9 +584,16 @@ def create_app(data_dir: str,
             _log_call("GET /v1/file/content", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         fpath = resolve_path(rel)
-        if not fpath.exists() or not fpath.is_file():
+        if not fpath.exists() or not fpath.is_file() or _is_removed(rel):
             _log_call("GET /v1/file/content", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
+
+        # __admin/rewrite 的内容变化：回读新内容；title 保持文件名（平台把 title 用作
+        # 内容重建的集合名，不能写成节点 id 导致集合漂移改名）
+        if rel in _content_overrides:
+            _log_call("GET /v1/file/content", {"id": id}, 200, fpath.name + " (rewritten)")
+            return {"success": True, "message": "ok",
+                    "data": {"title": fpath.name, "content": _content_overrides[rel][0]}}
 
         # previewURL 目录：不返回文本，返回外部 previewUrl
         if Path(rel).parts[0] == "previewURL":
@@ -573,7 +627,7 @@ def create_app(data_dir: str,
             _log_call("GET /v1/file/read", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         fpath = resolve_path(rel)
-        if not fpath.exists() or not fpath.is_file():
+        if not fpath.exists() or not fpath.is_file() or _is_removed(rel):
             _log_call("GET /v1/file/read", {"id": id}, 404, "File not found")
             return {"success": False, "message": "File not found", "data": None}
         # 返回相对路径即可：FastGPT 侧会把非绝对 URL 解析到 apiServer.baseUrl 上
@@ -587,11 +641,56 @@ def create_app(data_dir: str,
     def raw_download(path: str, request: Request):
         get_username(request)
         fpath = resolve_path(path)
-        if not fpath.exists() or not fpath.is_file():
+        if not fpath.exists() or not fpath.is_file() or _is_removed(path):
             _log_call("GET /api/v1/raw", {"path": path}, 404, "File not found")
             raise HTTPException(status_code=404)
         _log_call("GET /api/v1/raw", {"path": path}, 200, fpath.name)
         return FileResponse(fpath, filename=fpath.name)
+
+    # ══ __admin/* —— 源端构造（extkb 系统级用例的变更/删除夹具通道）══
+    # 响应契约与 testclaw-fastgpt tools/mock_api_dataset_source.py 对齐：
+    # remove → data.removed；rewrite → data.rewritten（缺失节点同自建 mock 报 success=False）；
+    # reset → data.reset。remove/rewrite 只写 overlay 不动磁盘，reset 清 overlay 即恢复。
+
+    @app.post("/__admin/reset")
+    def admin_reset(request: Request):
+        get_username(request)
+        with _admin_lock:
+            _removed_rels.clear()
+            _content_overrides.clear()
+        _log_call("POST /__admin/reset", {}, 200, "overlays cleared")
+        return {"success": True, "message": "ok", "data": {"reset": True}}
+
+    @app.post("/__admin/remove")
+    def admin_remove(body: AdminNodeBody, request: Request):
+        get_username(request)
+        rel = id_to_rel(body.id) or body.id
+        fpath = resolve_path(rel) if rel else None
+        exists = bool(rel) and fpath is not None and fpath.exists() and not _is_removed(rel)
+        if exists:
+            with _admin_lock:
+                _removed_rels.add(Path(rel).as_posix())
+                # 源端删除后其子树的 rewrite overlay 一并作废，避免删除又回读到旧改写
+                for key in [k for k in _content_overrides if _is_removed(k)]:
+                    _content_overrides.pop(key, None)
+        _log_call("POST /__admin/remove", {"id": body.id}, 200, f"removed={exists}")
+        return {"success": True, "message": "ok", "data": {"removed": exists}}
+
+    @app.post("/__admin/rewrite")
+    def admin_rewrite(body: AdminNodeBody, request: Request):
+        get_username(request)
+        rel = id_to_rel(body.id) or body.id
+        fpath = resolve_path(rel) if rel else None
+        ok = (bool(rel) and fpath is not None and fpath.exists()
+              and fpath.is_file() and not _is_removed(rel) and body.content is not None)
+        if not ok:
+            _log_call("POST /__admin/rewrite", {"id": body.id}, 404, "File not found")
+            return {"success": False, "message": "File not found", "data": None}
+        ts = datetime.now(timezone.utc).isoformat()
+        with _admin_lock:
+            _content_overrides[Path(rel).as_posix()] = (body.content, ts)
+        _log_call("POST /__admin/rewrite", {"id": body.id}, 200, "rewritten=True")
+        return {"success": True, "message": "ok", "data": {"rewritten": True}}
 
     return app
 
