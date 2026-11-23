@@ -66,7 +66,7 @@ _VERSION = "1.0.0"
 # ══════════════════════════════════════════════════════════════════════
 
 DIRS = ["project_alpha", "project_beta", "shared_lib", "data_science", "devops",
-        "test-file-permission", "previewURL"]
+        "test-file-permission", "previewURL", "extkb_mut"]
 
 # 权限: 数字权限 (4=read, 2=write, 1=manage)
 PERM_MATRIX: dict[str, dict[str, int]] = {
@@ -98,6 +98,14 @@ PREVIEW_FILES: list[str] = [
 ]
 
 STRUCTURE: dict = {
+    # 根层文本夹具（extkb 用例「源端根目录有可导入文件」假设）与 __admin 变更类用例
+    # 专属子树（每用例一个 sXXX 子目录，并发互踩隔离）；"" 键=根层文件（_create_files 口径）
+    "": ["extkb-root-note.md", "extkb-root-readme.md", "extkb-root-guide.md"],
+    "extkb_mut": {
+        "s010": ["a.md", "b.md"],
+        "s026": ["a.md", "b.md"],
+        "s014": ["a.md", "b.md"],
+    },
     "project_alpha": {
         "src": {
             "services": ["user_service.py", "file_service.py", "email_service.py"],
@@ -544,9 +552,10 @@ def create_app(data_dir: str,
         for entry in sorted(target_dir.iterdir(),
                             key=lambda e: (not e.is_dir(), e.name.lower())):
             rel = entry.relative_to(_DATA_ROOT).as_posix()
-            top = Path(rel).parts[0]
-            # 调用方无该顶级目录权限 → 不列出
-            if PERM_MATRIX.get(username, {}).get(top, 0) == 0:
+            parts = Path(rel).parts
+            top = parts[0] if len(parts) > 1 else ""
+            # 调用方无该顶级目录权限 → 不列出；根层文件（无顶级目录）恒可见
+            if top and PERM_MATRIX.get(username, {}).get(top, 0) == 0:
                 continue
             # __admin/remove 模拟源端删除：节点（连子树）从列表消失
             if _is_removed(rel):
