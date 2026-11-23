@@ -574,6 +574,9 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
         </template>
       </main>
     </div>
+
+    <!-- 底部「操作审计」状态条：占位贴底，不再悬浮盖住表格 -->
+    <TaskDock />
   </div>
 
   <!-- 平台设置：全局弹窗，右上角齿轮或代码 review 的「去配置」打开 -->
@@ -627,7 +630,4 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
   />
 
   <ChangePasswordModal v-model:show="showChangePassword" />
-
-  <!-- 右下角「操作审计」悬浮面板：部署/更新/监控/LDAP/释放环境的进度与日志 -->
-  <TaskDock />
 </template>

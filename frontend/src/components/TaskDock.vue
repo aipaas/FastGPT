@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { FileText, ListTodo, RefreshCw, X } from 'lucide-vue-next'
+import { FileText, ListTodo, RefreshCw } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import {
   followTask,
@@ -38,9 +38,17 @@ const runningCount = computed(
   () => tasks.value.filter((t) => t.status === 'running' || t.status === 'queued').length,
 )
 
-/** 悬浮面板只放最近几条，避免展开后把页面右侧整块盖住；更早的进不去也不影响查日志。 */
-const PANEL_LIMIT = 10
-const visibleTasks = computed(() => tasks.value.slice(0, PANEL_LIMIT))
+/** 状态条左侧那句摘要：优先显示正在跑的任务，否则显示最近一条。 */
+const headlineTask = computed(
+  () => tasks.value.find((t) => isRunning(t.status)) || tasks.value[0] || null,
+)
+const headlineText = computed(() => {
+  const t = headlineTask.value
+  if (!t) return '暂无操作记录'
+  if (isRunning(t.status)) return `${t.title} · ${t.message || statusLabel(t.status)}`
+  const when = formatCreated(t.created_at)
+  return `${t.title} · ${statusLabel(t.status)}${when ? ' · ' + when : ''}`
+})
 
 async function refreshTasks() {
   if (!auth.loggedIn) {
@@ -240,39 +248,45 @@ function levelClass(level: string): string {
 </script>
 
 <template>
+  <!-- 底部状态条：占位贴底（高度 32px），不再悬浮盖住表格内容 -->
   <div
     v-if="auth.loggedIn"
-    class="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2"
+    class="flex h-8 shrink-0 items-center gap-2 border-t bg-card px-3 text-xs"
   >
-    <div
-      v-if="open"
-      class="flex max-h-[42vh] w-[320px] flex-col overflow-hidden rounded-xl border bg-card shadow-xl"
+    <ListTodo class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+    <span class="shrink-0 font-medium">操作审计</span>
+    <span
+      v-if="runningCount"
+      class="shrink-0 rounded-full bg-amber-100 px-1.5 text-[11px] font-medium text-amber-700"
+    >{{ runningCount }} 个进行中</span>
+    <span class="min-w-0 flex-1 truncate text-muted-foreground" :title="headlineText">
+      {{ headlineText }}
+    </span>
+    <Button
+      variant="ghost"
+      size="xs"
+      class="shrink-0"
+      :disabled="loading"
+      title="刷新"
+      @click="refreshTasks"
     >
-      <div class="flex items-center gap-2 border-b px-3 py-1.5">
-        <ListTodo class="h-4 w-4 text-muted-foreground" />
-        <span class="text-sm font-semibold">操作审计</span>
-        <span
-          v-if="runningCount"
-          class="rounded-full bg-amber-100 px-1.5 text-[11px] font-medium text-amber-700"
-        >{{ runningCount }} 个进行中</span>
-        <span class="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            :disabled="loading"
-            title="刷新"
-            @click="refreshTasks"
-          >
-            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
-          </Button>
-          <Button variant="ghost" size="icon-xs" title="收起" @click="open = false">
-            <X class="h-3.5 w-3.5" />
-          </Button>
-        </span>
-      </div>
+      <RefreshCw class="h-3 w-3" :class="{ 'animate-spin': loading }" />
+    </Button>
+    <Button variant="outline" size="xs" class="shrink-0" @click="open = true">展开</Button>
+  </div>
 
-      <div class="min-h-0 flex-1 divide-y overflow-y-auto">
-        <div v-for="task in visibleTasks" :key="task.id" class="px-3 py-1.5">
+  <!-- 展开：最近 30 条任务列表；单条日志仍走下面的日志弹窗 -->
+  <Dialog v-model:open="open">
+    <DialogContent class="sm:max-w-2xl">
+      <DialogHeader>
+        <DialogTitle class="text-base">操作审计</DialogTitle>
+        <DialogDescription>
+          部署 / 更新 / 监控注入 / LDAP 对接 / 释放环境等后台任务，最近 30 条。
+        </DialogDescription>
+      </DialogHeader>
+
+      <div class="max-h-[60vh] divide-y overflow-y-auto rounded-md border">
+        <div v-for="task in tasks" :key="task.id" class="px-3 py-2">
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1">
               <div class="truncate text-sm font-medium" :title="task.title">{{ task.title }}</div>
@@ -280,10 +294,7 @@ function levelClass(level: string): string {
                 <span class="tabular-nums">{{ formatCreated(task.created_at) }}</span>
                 <span aria-hidden="true">·</span>
                 <span class="truncate" :title="task.operator">{{ task.operator || '未知' }}</span>
-                <span
-                  class="ml-auto font-medium"
-                  :class="statusClass(task.status)"
-                >
+                <span class="ml-auto font-medium" :class="statusClass(task.status)">
                   <span
                     v-if="isRunning(task.status)"
                     class="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500 align-middle"
@@ -313,22 +324,12 @@ function levelClass(level: string): string {
           暂无操作记录
         </div>
       </div>
-    </div>
 
-    <Button
-      size="lg"
-      class="relative h-9 rounded-full px-3 text-xs shadow-lg"
-      title="操作审计"
-      @click="open = !open"
-    >
-      <ListTodo class="h-3.5 w-3.5" />
-      操作审计
-      <span
-        v-if="runningCount"
-        class="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white shadow"
-      >{{ runningCount }}</span>
-    </Button>
-  </div>
+      <DialogFooter>
+        <Button variant="outline" @click="open = false">关闭</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 
   <Dialog v-model:open="logOpen" @update:open="(v: boolean) => { if (!v) closeLog() }">
     <DialogContent class="sm:max-w-3xl">
