@@ -53,6 +53,12 @@ export const toolItems: NavItem[] = [
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>',
   },
   {
+    key: 'vma-trial',
+    label: 'FastGPT 周期部署',
+    desc: '按周期任务定时部署最新 VMA：清理旧机 → 安装配 IP → 自动配置模型',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/><path d="M8 2v4M16 2v4"/><path d="m9 15 2 2 4-4"/></svg>',
+  },
+  {
     key: 'update',
     label: 'FastGPT 更新',
     desc: '更新已部署环境的构建包',

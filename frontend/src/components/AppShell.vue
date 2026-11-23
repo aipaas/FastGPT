@@ -48,6 +48,7 @@ import KbMigrateModal from './KbMigrateModal.vue'
 import CodeReviewModal from './CodeReviewModal.vue'
 import PlatformSettingsModal from './PlatformSettingsModal.vue'
 import FastgptImagesModal from './FastgptImagesModal.vue'
+import VmaTrialModal from './VmaTrialModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -102,6 +103,7 @@ const showDefectMcp = computed(() => activeTool.value === 'defect-mcp')
 const showKbMigrate = computed(() => activeTool.value === 'kb-migrate')
 const showCodeReview = computed(() => activeTool.value === 'code-review')
 const showFastgptImages = computed(() => activeTool.value === 'fastgpt-images')
+const showVmaTrial = computed(() => activeTool.value === 'vma-trial')
 /** 平台设置是全局弹窗（右上角齿轮），不占用右侧内容区 */
 const showPlatformSettings = ref(false)
 
@@ -566,6 +568,7 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <KbMigrateModal :show="showKbMigrate" @update:show="activeTool = ''" />
               <CodeReviewModal :show="showCodeReview" />
               <FastgptImagesModal :show="showFastgptImages" />
+              <VmaTrialModal :show="showVmaTrial" @update:show="activeTool = ''" />
             </div>
           </div>
         </template>
