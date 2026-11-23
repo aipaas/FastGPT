@@ -638,7 +638,34 @@ def _wait_ip_free(ip: str, timeout: int = 0, interval: int = 10) -> bool:
         waited += interval
 
 
-def _register_env(cfg: Dict[str, Any], hci: Dict[str, Any], maintainer: str) -> tuple[int, str]:
+def _is_fastgpt_password_error(err: str) -> bool:
+    """只有「账号或密码被拒」才值得换下一个候选口令；网络/协议错误不换，免得掩盖真实故障。"""
+    return "账号或密码" in (err or "")
+
+
+async def detect_login_password(ip: str) -> tuple[str, str]:
+    """探测这个新环境的 FastGPT root 口令，返回 (可用口令, 错误)。
+
+    VMA 镜像出来的环境 root 口令并不固定：老版本是 Admin@123，新版本出来是 123456
+    （与 ``tools/kb_migrate/env_api.py`` 里 2026-11-02 定的兼容链同口径）。
+    口令错了不会只影响登记——模型配置、环境探测都要用它登录，所以这里先试出来。
+    """
+    from app.routers.model_config import _get_fastgpt_token
+    from tools.kb_migrate.env_api import DEFAULT_LOGIN_PASSWORDS
+
+    last = ""
+    for pwd in DEFAULT_LOGIN_PASSWORDS:
+        token, err = await _get_fastgpt_token(ip, pwd)
+        if token:
+            return pwd, ""
+        last = err or f"口令 {pwd} 登录失败"
+        if not _is_fastgpt_password_error(last):
+            break
+    return "", last
+
+
+def _register_env(cfg: Dict[str, Any], hci: Dict[str, Any], maintainer: str,
+                  login_password: str = "Admin@123") -> tuple[int, str]:
     """把部署出的虚拟机登记进 FastGPT 资源管理（与 deploy.py 同口径）。"""
     from sqlalchemy import func
 
@@ -651,7 +678,7 @@ def _register_env(cfg: Dict[str, Any], hci: Dict[str, Any], maintainer: str) -> 
         row = db.query(m.FastGPTEnv).filter(func.trim(m.FastGPTEnv.env_ip) == ip).first()
         if row:
             row.hci_id = cfg.get("hci_id")
-            row.login_info = "Admin@123"
+            row.login_info = login_password
             row.ssh_password = cfg.get("ssh_password") or "adminsangfornetwork"
             row.env_version = ""
             row.ssh_port = str(VM_SSH_PORT)
@@ -663,7 +690,7 @@ def _register_env(cfg: Dict[str, Any], hci: Dict[str, Any], maintainer: str) -> 
             row = m.FastGPTEnv(
                 env_ip=ip,
                 hci_id=cfg.get("hci_id"),
-                login_info="Admin@123",
+                login_info=login_password,
                 ssh_password=cfg.get("ssh_password") or "adminsangfornetwork",
                 ssh_port=str(VM_SSH_PORT),
                 env_version="",
@@ -681,7 +708,7 @@ def _register_env(cfg: Dict[str, Any], hci: Dict[str, Any], maintainer: str) -> 
         db.close()
 
 
-def _probe_env(env_id: int, cfg: Dict[str, Any]) -> str:
+def _probe_env(env_id: int, cfg: Dict[str, Any], login_password: str = "Admin@123") -> str:
     """部署完刷新一次资源状态（模型/知识库/应用计数）；失败不影响主流程。"""
     try:
         from app import models as m
@@ -689,7 +716,7 @@ def _probe_env(env_id: int, cfg: Dict[str, Any]) -> str:
         from app.probe_service import get_probe_service
 
         info = get_probe_service()._probe_fastgpt_env_once(
-            cfg["target_ip"], "Admin@123", "", str(VM_SSH_PORT),
+            cfg["target_ip"], login_password, "", str(VM_SSH_PORT),
             VM_SSH_USER, cfg.get("ssh_password") or "",
         )
         db = SessionLocal()
@@ -895,9 +922,20 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
         return
     yield emit("INFO", f"  部署完成，VM ID: {state.get('vm_id') or '(未知)'}")
 
+    # ---- 3.5 探测 FastGPT 管理员口令 ----------------------------------
+    # 新版本 VMA 出来的环境 root 口令是 123456（老的是 Admin@123），先试出来：
+    # 登记、模型配置、环境探测都用它，写死 Admin@123 会让模型配置整段失败。
+    login_password, login_err = asyncio.run(detect_login_password(cfg["target_ip"]))
+    if login_password:
+        yield emit("INFO", f"  FastGPT 管理员口令校验通过：{login_password}")
+    else:
+        login_password = "Admin@123"
+        yield emit("WARN", f"  FastGPT 管理员登录失败：{login_err}；"
+                           f"先按默认 {login_password} 登记，模型配置可能失败")
+
     # ---- 4. 登记资源 ------------------------------------------------
     yield emit("INFO", "[4/5] 登记 FastGPT 资源管理...")
-    env_id, action = _register_env(cfg, hci, maintainer)
+    env_id, action = _register_env(cfg, hci, maintainer, login_password)
     state["env_id"] = env_id
     yield emit("INFO", f"  已{action}环境记录（id={env_id}）")
 
@@ -906,7 +944,7 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
     types = [t for t in types if t in ("LLM", "embedding", "rerank", "p2t")]
     if types:
         yield emit("INFO", f"[5/5] 配置在线模型（{', '.join(types)}）...")
-        result = asyncio.run(_configure_models_async(cfg["target_ip"], "Admin@123", types))
+        result = asyncio.run(_configure_models_async(cfg["target_ip"], login_password, types))
         state["models_total"] = result.get("total") or 0
         state["models_configured"] = result.get("configured") or 0
         if result.get("error"):
@@ -920,7 +958,7 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
 
     # ---- 收尾：刷新资源状态 ------------------------------------------
     yield emit("INFO", "刷新环境资源状态...")
-    env_status = _probe_env(env_id, cfg)
+    env_status = _probe_env(env_id, cfg, login_password)
     yield emit("INFO", f"  环境状态: {env_status or '未知'}")
     state["success"] = True
 
