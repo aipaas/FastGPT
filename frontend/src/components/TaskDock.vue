@@ -38,6 +38,10 @@ const runningCount = computed(
   () => tasks.value.filter((t) => t.status === 'running' || t.status === 'queued').length,
 )
 
+/** 悬浮面板只放最近几条，避免展开后把页面右侧整块盖住；更早的进不去也不影响查日志。 */
+const PANEL_LIMIT = 10
+const visibleTasks = computed(() => tasks.value.slice(0, PANEL_LIMIT))
+
 async function refreshTasks() {
   if (!auth.loggedIn) {
     tasks.value = []
@@ -242,9 +246,9 @@ function levelClass(level: string): string {
   >
     <div
       v-if="open"
-      class="flex max-h-[60vh] w-[380px] flex-col overflow-hidden rounded-xl border bg-card shadow-xl"
+      class="flex max-h-[42vh] w-[320px] flex-col overflow-hidden rounded-xl border bg-card shadow-xl"
     >
-      <div class="flex items-center gap-2 border-b px-3 py-2">
+      <div class="flex items-center gap-2 border-b px-3 py-1.5">
         <ListTodo class="h-4 w-4 text-muted-foreground" />
         <span class="text-sm font-semibold">操作审计</span>
         <span
@@ -268,7 +272,7 @@ function levelClass(level: string): string {
       </div>
 
       <div class="min-h-0 flex-1 divide-y overflow-y-auto">
-        <div v-for="task in tasks" :key="task.id" class="px-3 py-2">
+        <div v-for="task in visibleTasks" :key="task.id" class="px-3 py-1.5">
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1">
               <div class="truncate text-sm font-medium" :title="task.title">{{ task.title }}</div>
@@ -305,7 +309,7 @@ function levelClass(level: string): string {
             </Button>
           </div>
         </div>
-        <div v-if="!tasks.length" class="px-3 py-8 text-center text-xs text-muted-foreground">
+        <div v-if="!tasks.length" class="px-3 py-6 text-center text-xs text-muted-foreground">
           暂无操作记录
         </div>
       </div>
@@ -313,15 +317,15 @@ function levelClass(level: string): string {
 
     <Button
       size="lg"
-      class="relative h-11 rounded-full px-4 shadow-lg"
+      class="relative h-9 rounded-full px-3 text-xs shadow-lg"
       title="操作审计"
       @click="open = !open"
     >
-      <ListTodo class="h-4 w-4" />
+      <ListTodo class="h-3.5 w-3.5" />
       操作审计
       <span
         v-if="runningCount"
-        class="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[11px] font-semibold text-white shadow"
+        class="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white shadow"
       >{{ runningCount }}</span>
     </Button>
   </div>

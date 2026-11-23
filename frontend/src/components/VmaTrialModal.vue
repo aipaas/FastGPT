@@ -447,25 +447,37 @@ onBeforeUnmount(() => {
                 {{ fmtTime(task.last_run_time) }}
               </td>
               <td class="sticky right-0 z-10 border-l bg-card px-3 py-2">
-                <div class="flex items-center justify-end gap-1">
-                  <Button variant="ghost" size="sm" @click="openEdit(task)">编辑</Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                <div class="flex flex-nowrap items-center justify-end gap-1.5">
+                  <!-- 操作列按钮与资源列表/定时任务表保持一致：带边框的小按钮 -->
+                  <button
+                    type="button"
+                    class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary"
+                    @click="openEdit(task)"
+                  >
+                    编辑
+                  </button>
+                  <button
+                    type="button"
                     :disabled="!!runningTaskId"
+                    class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
                     @click="runTask(task)"
                   >
                     立即执行
-                  </Button>
-                  <Button variant="ghost" size="sm" @click="openLogs(task)">日志</Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    class="text-destructive hover:text-destructive"
+                  </button>
+                  <button
+                    type="button"
+                    class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs transition-colors hover:border-primary hover:text-primary"
+                    @click="openLogs(task)"
+                  >
+                    日志
+                  </button>
+                  <button
+                    type="button"
+                    class="whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs text-destructive transition-colors hover:border-destructive hover:text-destructive"
                     @click="removeTask(task)"
                   >
                     删除
-                  </Button>
+                  </button>
                 </div>
               </td>
             </tr>
@@ -705,7 +717,7 @@ onBeforeUnmount(() => {
 
           <div class="flex items-center justify-between">
             <span class="text-sm font-medium">执行历史</span>
-            <Button variant="ghost" size="sm" :disabled="runsLoading" @click="loadRuns">刷新</Button>
+            <Button variant="outline" size="xs" :disabled="runsLoading" @click="loadRuns">刷新</Button>
           </div>
           <div v-if="!runs.length" class="text-xs text-muted-foreground">暂无执行记录</div>
           <div v-else class="max-h-56 overflow-y-auto rounded-lg border">
@@ -734,7 +746,7 @@ onBeforeUnmount(() => {
                     {{ r.error || r.progress || '-' }}
                   </td>
                   <td class="px-2 py-1.5">
-                    <Button variant="ghost" size="sm" @click="openRunLog(r)">查看</Button>
+                    <Button variant="outline" size="xs" @click="openRunLog(r)">查看</Button>
                   </td>
                 </tr>
               </tbody>
@@ -746,7 +758,7 @@ onBeforeUnmount(() => {
               <span class="text-xs text-muted-foreground">
                 run #{{ detail.id }} · {{ detail.status }} · {{ detail.vm_id || '无 VM' }}
               </span>
-              <Button variant="ghost" size="sm" @click="detail = null">收起</Button>
+              <Button variant="outline" size="xs" @click="detail = null">收起</Button>
             </div>
             <pre class="max-h-72 overflow-auto rounded-md bg-muted/40 p-2 text-[11px] leading-relaxed">{{ detail.log || '(无日志)' }}</pre>
           </div>
