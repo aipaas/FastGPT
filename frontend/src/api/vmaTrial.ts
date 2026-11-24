@@ -24,6 +24,8 @@ export interface VmaTrialTask {
   ssh_password: string
   maintainer: string
   model_types: string
+  /** 部署完成确认成功后自动申请并导入产品授权（1=开，0=关） */
+  auto_license: number
   last_run_id: number | null
   last_run_time: string
   last_run_status: string
@@ -52,6 +54,8 @@ export interface VmaTrialTaskInput {
   ssh_password: string
   maintainer: string
   model_types: string
+  /** 部署完成确认成功后自动申请并导入产品授权（1=开，0=关，缺省开） */
+  auto_license: number
 }
 
 export interface VmaTrialRun {

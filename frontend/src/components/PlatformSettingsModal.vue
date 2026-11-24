@@ -6,6 +6,9 @@ import {
   listApiKeys, updatePlatformAgent,
   type ApiKeyCreated, type ApiKeyItem,
 } from '../api/platform'
+import {
+  getLicenseSettings, updateLicenseSettings,
+} from '../api/license'
 import type { ReviewAgentCandidate, ReviewAgentSettings } from '../api/code_review'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { confirmAction, errorMessage, notifyError, notifySuccess } from '../utils/notify'
@@ -83,10 +87,91 @@ async function loadKeys() {
   try { keys.value = await listApiKeys() } catch (e: any) { error.value = errorMessage(e, '读取 API Key 失败') }
 }
 
+// ---- 授权平台（SF-FastGPT 部署后授权）：HMAC 身份 + 申请默认参数 ----
+const licSaving = ref(false)
+const licForm = reactive({
+  enabled: true,
+  base_url: 'https://200.200.4.21:4431',
+  platform_type: '',
+  platform_key: '',
+  session_cookie: '',
+  product: 'SF-FastGPT',
+  version: '1.0.3',
+  customer: 'hlf',
+  duration_months: 3,
+  max_users: 'unlimited',
+  max_apps: 'unlimited',
+  max_datasets: 'unlimited',
+  feature_sso: true,
+  feature_pay: true,
+  feature_custom_templates: true,
+  feature_dataset_enhance: true,
+  feature_batch_eval: true,
+  feature_ha: true,
+})
+const FEATURE_FIELDS = [
+  ['feature_sso', 'SSO'], ['feature_pay', '支付系统'],
+  ['feature_custom_templates', '自定义模板和系统工具'], ['feature_dataset_enhance', '知识库增强'],
+  ['feature_batch_eval', '批次评估'], ['feature_ha', '高可用'],
+] as const
+
+async function loadLicense() {
+  try {
+    const cfg = await getLicenseSettings()
+    licForm.enabled = !!cfg.enabled
+    licForm.base_url = cfg.base_url || licForm.base_url
+    licForm.platform_type = cfg.platform_type || ''
+    licForm.platform_key = cfg.platform_key || ''
+    licForm.session_cookie = cfg.session_cookie || ''
+    licForm.product = cfg.product || 'SF-FastGPT'
+    licForm.version = cfg.version || '1.0.3'
+    licForm.customer = cfg.customer || 'hlf'
+    licForm.duration_months = cfg.duration_months || 3
+    licForm.max_users = cfg.max_users || 'unlimited'
+    licForm.max_apps = cfg.max_apps || 'unlimited'
+    licForm.max_datasets = cfg.max_datasets || 'unlimited'
+    licForm.feature_sso = !!cfg.feature_sso
+    licForm.feature_pay = !!cfg.feature_pay
+    licForm.feature_custom_templates = !!cfg.feature_custom_templates
+    licForm.feature_dataset_enhance = !!cfg.feature_dataset_enhance
+    licForm.feature_batch_eval = !!cfg.feature_batch_eval
+    licForm.feature_ha = !!cfg.feature_ha
+  } catch (e: any) { error.value = errorMessage(e, '读取授权平台配置失败') }
+}
+
+async function saveLicense() {
+  if (licSaving.value) return
+  licSaving.value = true
+  error.value = ''
+  try {
+    await updateLicenseSettings({
+      enabled: licForm.enabled ? 1 : 0,
+      base_url: licForm.base_url.trim(),
+      platform_type: licForm.platform_type.trim(),
+      platform_key: licForm.platform_key.trim(),
+      session_cookie: licForm.session_cookie.trim(),
+      product: licForm.product.trim(),
+      version: licForm.version.trim(),
+      customer: licForm.customer.trim(),
+      duration_months: Number(licForm.duration_months) || 3,
+      max_users: licForm.max_users.trim() || 'unlimited',
+      max_apps: licForm.max_apps.trim() || 'unlimited',
+      max_datasets: licForm.max_datasets.trim() || 'unlimited',
+      feature_sso: licForm.feature_sso ? 1 : 0,
+      feature_pay: licForm.feature_pay ? 1 : 0,
+      feature_custom_templates: licForm.feature_custom_templates ? 1 : 0,
+      feature_dataset_enhance: licForm.feature_dataset_enhance ? 1 : 0,
+      feature_batch_eval: licForm.feature_batch_eval ? 1 : 0,
+      feature_ha: licForm.feature_ha ? 1 : 0,
+    })
+    notifySuccess('授权平台配置已保存（部署后自动授权与手动申请共用）')
+  } catch (e: any) { error.value = errorMessage(e, '保存授权平台配置失败') } finally { licSaving.value = false }
+}
+
 async function refreshAll() {
   error.value = ''
   detect.value = null
-  await Promise.all([loadAgent(), loadKeys()])
+  await Promise.all([loadAgent(), loadKeys(), loadLicense()])
 }
 
 function resetDetect() { detect.value = null }
@@ -187,6 +272,7 @@ async function copyText(text: string) {
         <Tabs v-model="activeTab">
           <TabsList class="mb-4">
             <TabsTrigger value="agent">Agent 配置与 API Key</TabsTrigger>
+            <TabsTrigger value="license">授权平台</TabsTrigger>
             <TabsTrigger value="usage">调用说明</TabsTrigger>
           </TabsList>
 
@@ -304,7 +390,89 @@ async function copyText(text: string) {
             </section>
           </TabsContent>
 
-          <!-- Tab 2：外部系统怎么调 -->
+          <!-- Tab 2：SF-FastGPT 部署后授权的授权平台配置 -->
+          <TabsContent value="license" class="grid gap-4">
+            <section class="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+              <div class="mb-3 flex items-center gap-2">
+                <h4 class="text-sm font-semibold">授权平台连接（HMAC 身份）</h4>
+                <span class="text-xs text-muted-foreground">周期部署后自动授权与环境列表「申请授权」共用</span>
+              </div>
+              <div class="grid gap-4 md:grid-cols-2">
+                <div class="grid gap-1.5">
+                  <Label for="lic-base-url">平台地址</Label>
+                  <Input id="lic-base-url" v-model="licForm.base_url" class="font-mono" placeholder="https://200.200.4.21:4431" />
+                </div>
+                <div class="flex items-center gap-2 pt-6">
+                  <Switch :model-value="licForm.enabled" @update:model-value="(v: any) => (licForm.enabled = !!v)" />
+                  <Label>启用部署后授权（关闭则自动流程跳过）</Label>
+                </div>
+                <div class="grid gap-1.5">
+                  <Label for="lic-platform-type">platform_type（授权平台发放）</Label>
+                  <Input id="lic-platform-type" v-model="licForm.platform_type" class="font-mono" placeholder="如 fastgpt_autotest" />
+                </div>
+                <div class="grid gap-1.5">
+                  <Label for="lic-platform-key">platform_key（HMAC 密钥）</Label>
+                  <Input id="lic-platform-key" v-model="licForm.platform_key" class="font-mono" placeholder="授权平台发放的密钥" />
+                </div>
+                <div class="grid gap-1.5 md:col-span-2">
+                  <Label for="lic-session-cookie">临时会话 Cookie（lic_sid，HMAC 身份到位前用）</Label>
+                  <Input id="lic-session-cookie" v-model="licForm.session_cookie" class="font-mono"
+                         placeholder="从浏览器开发者工具复制 lic_sid 的值（或 lic_sid=xxx 整段）" />
+                  <span class="text-xs text-muted-foreground">
+                    HMAC 身份（platform_type/key）齐全时优先走 HMAC；否则用这里的会话走 Web 口。会话过期后重新复制粘贴即可。
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            <section class="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+              <h4 class="mb-3 text-sm font-semibold">申请默认参数</h4>
+              <div class="grid gap-4 md:grid-cols-3">
+                <div class="grid gap-1.5">
+                  <Label for="lic-product">产品</Label>
+                  <Input id="lic-product" v-model="licForm.product" class="font-mono" />
+                </div>
+                <div class="grid gap-1.5">
+                  <Label for="lic-version">版本</Label>
+                  <Input id="lic-version" v-model="licForm.version" class="font-mono" />
+                </div>
+                <div class="grid gap-1.5">
+                  <Label for="lic-customer">客户信息</Label>
+                  <Input id="lic-customer" v-model="licForm.customer" />
+                </div>
+                <div class="grid gap-1.5">
+                  <Label for="lic-duration">授权有效期（月）</Label>
+                  <Input id="lic-duration" v-model.number="licForm.duration_months" type="number" min="1" max="60" class="w-32" />
+                  <span class="text-xs text-muted-foreground">申请当天起 N 个月；手动申请时可指定固定截止日期</span>
+                </div>
+                <div class="grid gap-1.5">
+                  <Label for="lic-max-users">最大用户数</Label>
+                  <Input id="lic-max-users" v-model="licForm.max_users" class="font-mono" placeholder="unlimited" />
+                </div>
+                <div class="grid gap-1.5">
+                  <Label for="lic-max-apps">最大应用数</Label>
+                  <Input id="lic-max-apps" v-model="licForm.max_apps" class="font-mono" placeholder="unlimited" />
+                </div>
+                <div class="grid gap-1.5">
+                  <Label for="lic-max-datasets">最大知识库数量</Label>
+                  <Input id="lic-max-datasets" v-model="licForm.max_datasets" class="font-mono" placeholder="unlimited" />
+                </div>
+              </div>
+              <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                <label v-for="[key, label] in FEATURE_FIELDS" :key="key"
+                       class="flex cursor-pointer items-center gap-2 text-sm">
+                  <Switch :model-value="(licForm as any)[key]"
+                          @update:model-value="(v: any) => ((licForm as any)[key] = !!v)" />
+                  {{ label }}
+                </label>
+              </div>
+              <div class="mt-4 flex justify-end">
+                <Button :disabled="licSaving" @click="saveLicense">{{ licSaving ? '正在保存...' : '保存配置' }}</Button>
+              </div>
+            </section>
+          </TabsContent>
+
+          <!-- Tab 3：外部系统怎么调 -->
           <TabsContent value="usage" class="grid gap-4">
             <section class="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
               <h4 class="mb-2 text-sm font-semibold">鉴权方式</h4>

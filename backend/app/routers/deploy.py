@@ -216,16 +216,28 @@ async def fastgpt_bello_deploy(
             return
         if not body.register_resource:
             yield {"level": "INFO", "message": "部署成功，按选项未加入 FastGPT 资源管理"}
-            return
-        try:
-            action = _create_or_update_env(target_ip, body, user, hci_architecture,
-                                           deployed_vm_id)
+        else:
+            try:
+                action = _create_or_update_env(target_ip, body, user, hci_architecture,
+                                               deployed_vm_id)
+                yield {"level": "INFO",
+                       "message": f"部署成功，已按 IP {action} FastGPT 资源管理"}
+            except Exception as e:
+                # 虚拟机已部署成功，但资源登记失败时保留部署结果并明确提示人工补录。
+                yield {"level": "WARN",
+                       "message": f"部署成功，但写入 FastGPT 资源管理失败，请手动补录：{str(e)}"}
+
+        # ---- 部署完成后自动授权（勾选，默认开）-----------------------
+        # 与周期部署共用 tools.vma_trial._license_step（同一授权链）；
+        # 失败只 WARN：虚拟机已部署成功，可稍后在环境列表「申请授权」手动补。
+        if not body.auto_license:
             yield {"level": "INFO",
-                   "message": f"部署成功，已按 IP {action} FastGPT 资源管理"}
-        except Exception as e:
-            # 虚拟机已部署成功，但资源登记失败时保留部署结果并明确提示人工补录。
-            yield {"level": "WARN",
-                   "message": f"部署成功，但写入 FastGPT 资源管理失败，请手动补录：{str(e)}"}
+                   "message": "按选项跳过自动授权（可稍后在环境列表「申请授权」手动执行）"}
+            return
+        yield {"level": "INFO", "message": "部署完成，自动授权：申请并导入产品授权..."}
+        from tools.vma_trial import _license_step
+        for lic_event in _license_step({"target_ip": target_ip}, "Admin@123"):
+            yield lic_event
 
     task_id = create_task(
         kind="bello_deploy",

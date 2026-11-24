@@ -72,5 +72,6 @@ export function startBelloDeploy(form: BelloDeployForm): Promise<number> {
     memory: form.memory,
     vma_url: form.vmaUrl,
     register_resource: form.registerResource,
+    auto_license: form.autoLicense,
   })
 }

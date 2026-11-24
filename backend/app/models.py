@@ -615,6 +615,37 @@ class ReviewAgentSetting(Base):
     updater = Column(Text, default="")
 
 
+class LicensePlatformSetting(Base):
+    """SF-FastGPT 产品授权的授权平台配置（单行）。
+
+    部署后授权（周期部署自动 / 环境列表手动）用它对授权平台申请、激活并下载 .lic，
+    再导入部署好的 FastGPT。平台侧走 tlx 同款 HMAC 签名（platform_type + key），
+    身份由授权平台发放；SF-FastGPT 的模板参数（配额/功能开关）在这里给全局默认值。
+    """
+    __tablename__ = "license_platform_settings"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    enabled = Column(Integer, default=1)                   # 总开关：关闭则跳过部署后自动授权
+    base_url = Column(Text, default="https://200.200.4.21:4431")
+    platform_type = Column(Text, default="")               # 授权平台发放的 HMAC 身份
+    platform_key = Column(Text, default="")                # HMAC 密钥（hex）
+    session_cookie = Column(Text, default="")              # 临时：浏览器 lic_sid（HMAC 身份到位前走 Web 口）
+    product = Column(Text, default="SF-FastGPT")
+    version = Column(Text, default="1.0.3")
+    customer = Column(Text, default="hlf")
+    duration_months = Column(Integer, default=3)           # 授权有效期：申请当天起 N 个月
+    max_users = Column(Text, default="unlimited")
+    max_apps = Column(Text, default="unlimited")
+    max_datasets = Column(Text, default="unlimited")
+    feature_sso = Column(Integer, default=1)
+    feature_pay = Column(Integer, default=1)
+    feature_custom_templates = Column(Integer, default=1)
+    feature_dataset_enhance = Column(Integer, default=1)
+    feature_batch_eval = Column(Integer, default=1)
+    feature_ha = Column(Integer, default=1)
+    updated_at = Column(Text, default="")
+    updater = Column(Text, default="")
+
+
 class I18nScanTask(Base):
     """固定 agent-builder 中英文扫描任务的执行记录。"""
     __tablename__ = "i18n_scan_tasks"
@@ -753,6 +784,8 @@ class VmaTrialConfig(Base):
     maintainer = Column(Text, default="")
     # ---- 部署后自动配置 ----
     model_types = Column(Text, default="LLM,embedding,rerank,p2t")  # CSV
+    # 部署完成确认成功后自动申请并导入产品授权（默认开；失败只告警不翻部署结果）
+    auto_license = Column(Integer, default=1)
     # ---- 最近一次自动执行结果 ----
     last_run_id = Column(Integer, nullable=True)
     last_run_time = Column(Text, default="")

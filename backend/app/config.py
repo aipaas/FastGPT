@@ -106,10 +106,12 @@ class Settings(BaseSettings):
     review_agent_concurrency: int = 1                 # 全局同时在跑的 agent 子进程上限（防同机资源争抢）
                                                       # 2 只在内存宽裕的机器上开：16GB 机器与索引叠加会打爆内存
     review_log_dir: str = ""                          # 空=kb_data_dir/review-logs
+    license_dir: str = ""                             # 部署后授权 .lic 落盘目录，空=database_path 同级 licenses
 
     model_config = {"env_file": str(_REPO_ROOT / ".env"), "env_file_encoding": "utf-8"}
 
     # defect_mcp_dir / kb_gateway_dir 同样锚定仓库根：相对默认值在 `cd backend` 启动时不应解析到 backend/mcp
+    # （license_dir 这类「空=按 database_path 派生」的不进 validator：_anchored("") 会锚成仓库根）
     @field_validator("database_path", "kb_data_dir", "defect_mcp_dir", "kb_gateway_dir")
     @classmethod
     def _anchor_data_paths(cls, value: str) -> str:

@@ -440,6 +440,44 @@ def init_db():
         logger.exception("Failed to migrate databases")
         raise
 
+    # 迁移 license_platform_settings（部署后授权的授权平台配置，2026-11）：
+    # 旧库表由早期模型建出，create_all 不补列；新列缺一列查询整表就报
+    # no such column，这里按模型全列幂等补。
+    try:
+        if "license_platform_settings" in insp.get_table_names():
+            lps_cols = [c["name"] for c in insp.get_columns("license_platform_settings")]
+            with engine.connect() as conn:
+                for col, ddl in (
+                    ("enabled", "INTEGER DEFAULT 1"),
+                    ("base_url", "TEXT DEFAULT 'https://200.200.4.21:4431'"),
+                    ("platform_type", "TEXT DEFAULT ''"),
+                    ("platform_key", "TEXT DEFAULT ''"),
+                    ("session_cookie", "TEXT DEFAULT ''"),
+                    ("product", "TEXT DEFAULT 'SF-FastGPT'"),
+                    ("version", "TEXT DEFAULT '1.0.3'"),
+                    ("customer", "TEXT DEFAULT 'hlf'"),
+                    ("duration_months", "INTEGER DEFAULT 3"),
+                    ("max_users", "TEXT DEFAULT 'unlimited'"),
+                    ("max_apps", "TEXT DEFAULT 'unlimited'"),
+                    ("max_datasets", "TEXT DEFAULT 'unlimited'"),
+                    ("feature_sso", "INTEGER DEFAULT 1"),
+                    ("feature_pay", "INTEGER DEFAULT 1"),
+                    ("feature_custom_templates", "INTEGER DEFAULT 1"),
+                    ("feature_dataset_enhance", "INTEGER DEFAULT 1"),
+                    ("feature_batch_eval", "INTEGER DEFAULT 1"),
+                    ("feature_ha", "INTEGER DEFAULT 1"),
+                    ("updated_at", "TEXT DEFAULT ''"),
+                    ("updater", "TEXT DEFAULT ''"),
+                ):
+                    if col not in lps_cols:
+                        conn.execute(text(
+                            f"ALTER TABLE license_platform_settings ADD COLUMN {col} {ddl}"
+                        ))
+                conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate license_platform_settings")
+        raise
+
     # 迁移探测字段（models/hci/bare_metals/fastgpt_envs，2026-10 新增）
     probe_cols = {
         "models": [
@@ -487,6 +525,7 @@ def init_db():
             ("creator", "TEXT DEFAULT ''"),
             ("last_progress", "TEXT DEFAULT ''"),
             ("delete_old_vm", "INTEGER DEFAULT 1"),
+            ("auto_license", "INTEGER DEFAULT 1"),
         ],
         "vma_trial_runs": [
             ("config_id", "INTEGER"),

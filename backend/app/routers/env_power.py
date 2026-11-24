@@ -19,7 +19,7 @@ from sqlalchemy import func
 from ..auth import get_current_user
 from ..database import SessionLocal
 from .. import models as m
-from ..task_runner import create_task, start_callable_task
+from ..task_runner import create_task, start_callable_task, start_generator_task
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -456,3 +456,60 @@ def fastgpt_env_hci_release(
 
     start_callable_task(task_id, _worker)
     return {"task_id": task_id, "message": "释放任务已启动"}
+
+
+# ---------------------------------------------------------------- 部署后授权（手动补签）
+
+
+class ApplyLicenseRequest(BaseModel):
+    # force=已授权也强制重签；expired_time/customer 留空=取平台设置默认（当天起 N 个月）
+    force: bool = False
+    remark: str = ""
+    expired_time: str = ""
+    customer: str = ""
+
+
+def _load_env_basic(env_id: int) -> dict:
+    """环境基础信息（授权只需要 IP + FastGPT 登录口令，不依赖 HCI）。"""
+    db = SessionLocal()
+    try:
+        env = db.query(m.FastGPTEnv).get(env_id)
+        if not env:
+            raise HTTPException(status_code=404, detail="FastGPT 环境不存在")
+        return {
+            "id": env.id,
+            "env_ip": (env.env_ip or "").strip(),
+            "login_info": (env.login_info or "").strip() or "Admin@123",
+        }
+    finally:
+        db.close()
+
+
+@router.post("/fastgpt_envs/{env_id}/apply-license")
+def fastgpt_env_apply_license(
+    env_id: int,
+    body: ApplyLicenseRequest | None = None,
+    user: dict = Depends(get_current_user),
+):
+    """部署后授权（后台任务）：网关序号/设备信息 → 授权平台申请激活下载 → 导回 FastGPT。
+
+    已授权的环境默认跳过（force 强制重签）；参数默认取平台设置的授权平台配置。
+    """
+    req = body or ApplyLicenseRequest()
+    info = _load_env_basic(env_id)  # 环境不存在立刻 404，不建注定失败的任务
+    ip = info["env_ip"] or "未知 IP"
+    task_id = create_task(
+        kind="env_license",
+        title=f"申请授权 · {ip}",
+        target=ip,
+        operator=user.get("name") or "",
+    )
+    overrides = {"remark": req.remark, "expired_time": req.expired_time, "customer": req.customer}
+
+    def _factory():
+        from tools.fastgpt_license import run_apply_license
+
+        return run_apply_license(ip, info["login_info"], overrides=overrides, force=req.force)
+
+    start_generator_task(task_id, _factory)
+    return {"task_id": task_id, "message": "授权任务已启动"}

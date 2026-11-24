@@ -17,6 +17,8 @@ class TestVmaTrialTasks:
         assert task["name"] == "每日试用"
         assert task["channel"] == "release"
         assert task["schedule_mode"] == "daily"
+        # 部署完成后自动授权：默认勾选（1）
+        assert task["auto_license"] == 1
         # 创建人不接受前端传值，按登录用户写死
         assert task["creator"] == "白军强"
         assert task["status"] in ("never", "running")
@@ -64,7 +66,8 @@ class TestVmaTrialTasks:
                            headers=user_headers).json()
         r = client.put(f"/api/vma-trial/tasks/{task['id']}",
                        json={"enabled": 0, "schedule_mode": "interval",
-                             "interval_minutes": 30, "channel": "main"},
+                             "interval_minutes": 30, "channel": "main",
+                             "auto_license": 0},
                        headers=user_headers)
         assert r.status_code == 200
         updated = r.json()
@@ -72,6 +75,7 @@ class TestVmaTrialTasks:
         assert updated["schedule_mode"] == "interval"
         assert updated["interval_minutes"] == 30
         assert updated["channel"] == "main"
+        assert updated["auto_license"] == 0
         # 没传的字段保持原值
         assert updated["name"] == "a"
 
@@ -199,3 +203,48 @@ class TestVmaTrialPreview:
                        headers=user_headers)
         assert r.status_code == 400
         assert "没有发布分支的包" in r.json()["detail"]
+
+
+class TestLicenseStep:
+    """部署后授权步骤：转发编排器事件，失败只 WARN 不打断流水线。"""
+
+    def test_forwards_events_and_result(self, monkeypatch):
+        import tools.fastgpt_license as fl
+        from tools import vma_trial
+
+        def fake(ip, password, **kw):
+            assert ip == "10.0.0.8" and password == "Admin@123"
+            yield {"level": "INFO", "message": "获取网关序号"}
+            yield {"level": "RESULT", "message": "授权成功",
+                   "data": {"message": "授权成功", "licno": "L1"}}
+
+        monkeypatch.setattr(fl, "run_apply_license", fake)
+        events = list(vma_trial._license_step({"target_ip": "10.0.0.8"}, "Admin@123"))
+        assert [e["level"] for e in events] == ["INFO", "INFO"]
+        assert "获取网关序号" in events[0]["message"]
+        assert "授权成功" in events[1]["message"] and "licno=L1" in events[1]["message"]
+
+    def test_skipped_result_has_no_licno_suffix(self, monkeypatch):
+        import tools.fastgpt_license as fl
+        from tools import vma_trial
+
+        def fake(ip, password, **kw):
+            yield {"level": "RESULT", "message": "已授权，跳过",
+                   "data": {"message": "已授权，跳过", "skipped": True}}
+
+        monkeypatch.setattr(fl, "run_apply_license", fake)
+        events = list(vma_trial._license_step({"target_ip": "10.0.0.8"}, "Admin@123"))
+        assert events == [{"level": "INFO", "message": "  已授权，跳过"}]
+
+    def test_failure_becomes_warn(self, monkeypatch):
+        import tools.fastgpt_license as fl
+        from tools import vma_trial
+
+        def fake(ip, password, **kw):
+            raise RuntimeError("授权平台无权限")
+            yield  # pragma: no cover
+
+        monkeypatch.setattr(fl, "run_apply_license", fake)
+        events = list(vma_trial._license_step({"target_ip": "10.0.0.8"}, "Admin@123"))
+        assert len(events) == 1 and events[0]["level"] == "WARN"
+        assert "授权平台无权限" in events[0]["message"]

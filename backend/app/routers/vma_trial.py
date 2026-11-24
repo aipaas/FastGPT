@@ -23,7 +23,7 @@ _TEXT_FIELDS = {
 }
 _INT_FIELDS = {
     "enabled", "cron_hour", "cron_minute", "interval_minutes", "cpu", "memory", "hci_id",
-    "delete_old_vm",
+    "delete_old_vm", "auto_license",
 }
 
 
@@ -49,7 +49,7 @@ def _serialize(cfg: Dict[str, Any]) -> Dict[str, Any]:
         "interval_minutes",
         "channel", "hci_id", "target_ip", "delete_old_vm", "cpu", "memory",
         "ssh_password", "maintainer",
-        "model_types",
+        "model_types", "auto_license",
         "last_run_id", "last_run_time", "last_run_status", "last_error",
         "last_vm_id", "last_env_ip",
     )}

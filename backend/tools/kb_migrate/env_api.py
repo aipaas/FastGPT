@@ -33,8 +33,9 @@ DEFAULT_LOGIN_PASSWORDS = ("Admin@123", "123456")
 
 
 class EnvApi:
-    def __init__(self, ip: str, login_user: str, login_password: str):
-        self.base = f"https://{ip}:19443"
+    def __init__(self, ip: str, login_user: str, login_password: str, base: str | None = None):
+        # base 可覆盖：部署后授权走 fastgpt-pro 的 :3006（license 路由所在服务），默认仍指主 API。
+        self.base = (base or f"https://{ip}:19443").rstrip("/")
         self.user = login_user
         self.password = login_password
         self.token = ""

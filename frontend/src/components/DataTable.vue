@@ -33,6 +33,7 @@ const emit = defineEmits<{
   'update-env': [row: Record<string, any>]
   'configure-monitor': [row: Record<string, any>]
   'configure-schedule': [row: Record<string, any>]
+  'apply-license': [row: Record<string, any>]
   'power-env': [row: Record<string, any>]
   'release-env': [row: Record<string, any>]
 }>()
@@ -496,6 +497,7 @@ async function copyImageText(text: string, label: string) {
                     <DropdownMenuItem @select="emit('update-env', row)">更新环境</DropdownMenuItem>
                     <DropdownMenuItem @select="emit('configure-monitor', row)">配置监控</DropdownMenuItem>
                     <DropdownMenuItem @select="emit('configure-schedule', row)">配置升级定时任务</DropdownMenuItem>
+                    <DropdownMenuItem @select="emit('apply-license', row)">申请授权</DropdownMenuItem>
                     <DropdownMenuItem class="text-red-500 focus:text-red-500" :disabled="auth.canEditStyle(row).disabled" @select="!auth.canEditStyle(row).disabled && table.removeRow(row.id)">删除</DropdownMenuItem>
                     <!-- HCI 虚拟机操作：与「删除记录」用分割线区分，均为不可逆操作 -->
                     <DropdownMenuSeparator />

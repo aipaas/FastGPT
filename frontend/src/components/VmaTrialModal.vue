@@ -134,6 +134,7 @@ const form = reactive<TaskForm>({
   ssh_password: 'adminsangfornetwork',
   maintainer: '',
   model_types: '',
+  auto_license: 1,
 })
 
 const formOpen = computed({
@@ -165,6 +166,7 @@ function openCreate() {
     ssh_password: 'adminsangfornetwork',
     maintainer: '',
     model_types: 'LLM,embedding,rerank,p2t',
+    auto_license: 1,
   })
   selectedTypes.value = ['LLM', 'embedding', 'rerank', 'p2t']
   formError.value = ''
@@ -189,6 +191,7 @@ function openEdit(task: VmaTrialTask) {
     ssh_password: task.ssh_password,
     maintainer: task.maintainer,
     model_types: task.model_types,
+    auto_license: task.auto_license ?? 1,
   })
   selectedTypes.value = (task.model_types || '')
     .split(',')
@@ -668,6 +671,23 @@ onBeforeUnmount(() => {
                 {{ t.label }}
               </label>
             </div>
+          </section>
+
+          <section class="flex flex-col gap-3">
+            <div class="text-sm font-medium">部署完成后自动授权</div>
+            <label class="flex cursor-pointer items-start gap-2">
+              <Checkbox
+                :model-value="form.auto_license === 1"
+                class="mt-0.5"
+                @update:model-value="(v: any) => (form.auto_license = v ? 1 : 0)"
+              />
+              <span class="text-sm">
+                确认部署完成后再自动申请并导入产品授权
+                <span class="mt-0.5 block text-xs text-muted-foreground">
+                  失败只提示，不影响部署结果；可稍后在环境列表「申请授权」手动补
+                </span>
+              </span>
+            </label>
           </section>
 
           <div v-if="formError" class="text-sm text-destructive">{{ formError }}</div>

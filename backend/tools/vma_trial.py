@@ -147,6 +147,8 @@ def _config_to_dict(row) -> Dict[str, Any]:
         "ssh_password": row.ssh_password or "adminsangfornetwork",
         "maintainer": row.maintainer or "",
         "model_types": row.model_types or "LLM,embedding,rerank,p2t",
+        # 部署完成确认成功后自动申请导入产品授权（缺省=开；老行迁移补列也带默认 1）
+        "auto_license": 1 if row.auto_license is None else int(row.auto_license),
         "last_run_id": row.last_run_id,
         "last_run_time": row.last_run_time or "",
         "last_run_status": row.last_run_status or "never",
@@ -794,6 +796,29 @@ def run_trial(cfg: Dict[str, Any], state: Dict[str, Any],
         yield {"level": "END", "message": message, "code": 1}
 
 
+def _license_step(cfg: Dict[str, Any], login_password: str) -> Generator[dict, None, None]:
+    """部署后授权步骤：转发 run_apply_license 的事件，失败转 WARN 不打断流水线。
+
+    独立成函数是为了可测（run_trial 全链要 HCI/VMA 太重）；调用方负责 emit。
+    """
+    try:
+        from tools.fastgpt_license import run_apply_license
+
+        for lic_event in run_apply_license(cfg["target_ip"], login_password):
+            level = str(lic_event.get("level") or "INFO")
+            if level == "RESULT":
+                data = lic_event.get("data") or {}
+                suffix = f"（licno={data['licno']}）" if data.get("licno") else ""
+                yield {"level": "INFO",
+                       "message": f"  {data.get('message') or lic_event.get('message', '')}{suffix}"}
+            else:
+                yield {"level": level if level in ("INFO", "WARN", "ERROR") else "INFO",
+                       "message": f"  {lic_event.get('message', '')}"}
+    except Exception as e:  # noqa: BLE001 - 授权失败不翻部署结果
+        yield {"level": "WARN",
+               "message": f"  部署后授权失败（不影响部署结果，可稍后手动补）：{e}"}
+
+
 def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: List[str]) -> Generator[dict, None, None]:
     # ---- 0. 前置校验 -------------------------------------------------
     yield emit("INFO", f"=== FastGPT 周期部署"
@@ -960,6 +985,17 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
     yield emit("INFO", "刷新环境资源状态...")
     env_status = _probe_env(env_id, cfg, login_password)
     yield emit("INFO", f"  环境状态: {env_status or '未知'}")
+
+    # ---- 部署完成后自动授权（勾选，默认开）---------------------------
+    # 确认部署全部完成（部署+登记+配置模型都成功）后再申请导入产品授权。
+    # 失败只 WARN：环境已部署成功，可稍后在环境列表「申请授权」手动补。
+    if int(cfg.get("auto_license", 1) or 0):
+        yield emit("INFO", "部署完成，自动授权：申请并导入产品授权...")
+        for lic_event in _license_step(cfg, login_password):
+            yield emit(lic_event["level"], lic_event["message"])
+    else:
+        yield emit("INFO", "未勾选自动授权，跳过（可稍后在环境列表「申请授权」手动执行）")
+
     state["success"] = True
 
 

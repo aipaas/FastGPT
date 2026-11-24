@@ -99,6 +99,53 @@ def detect_platform_agent(
     return agent_settings.detect(db, tool)
 
 
+# ---- SF-FastGPT 部署后授权：授权平台配置（HMAC 身份 + 申请默认参数）----
+
+class LicenseSettingUpdate(BaseModel):
+    enabled: int | None = None
+    base_url: str | None = None
+    platform_type: str | None = None
+    platform_key: str | None = None
+    session_cookie: str | None = None
+    product: str | None = None
+    version: str | None = None
+    customer: str | None = None
+    duration_months: int | None = None
+    max_users: str | None = None
+    max_apps: str | None = None
+    max_datasets: str | None = None
+    feature_sso: int | None = None
+    feature_pay: int | None = None
+    feature_custom_templates: int | None = None
+    feature_dataset_enhance: int | None = None
+    feature_batch_eval: int | None = None
+    feature_ha: int | None = None
+
+
+@router.get("/platform/license")
+def get_license_setting(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    from .. import license_settings
+    return license_settings.payload(license_settings.ensure_settings(db))
+
+
+@router.put("/platform/license")
+def update_license_setting(
+    payload: LicenseSettingUpdate,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    from .. import license_settings
+    cfg = license_settings.ensure_settings(db)
+    data = payload.model_dump(exclude_unset=True)
+    out = license_settings.apply_update(db, cfg, data, user.get("name", ""))
+    audit_event(kind="license_setting_update",
+                title="修改授权平台配置",
+                target="license",
+                operator=user.get("name") or "",
+                detail=("改动字段：" + ", ".join(sorted(data))) if data else "")
+    return out
+
+
 class ApiKeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 

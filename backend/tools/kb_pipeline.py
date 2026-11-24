@@ -26,6 +26,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -269,9 +270,13 @@ def _rmtree_hard(checkout: Path) -> bool:
         except OSError:
             pass
 
+    # onexc 是 Python 3.12+ 的参数（老版本叫 onerror，回调签名一致）；
+    # 传错参数名 rmtree 直接 TypeError，会被上层兜底成 purge=error。
+    _rmtree_kw = {"onexc": _force} if sys.version_info >= (3, 12) else {"onerror": _force}
+
     def _rm(target: str) -> None:
         try:
-            shutil.rmtree(target, onexc=_force)
+            shutil.rmtree(target, **_rmtree_kw)
         except OSError:
             pass
 

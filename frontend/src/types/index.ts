@@ -78,6 +78,8 @@ export interface BelloDeployForm {
   vmaChannel: 'main' | 'release'
   /** 部署成功后是否按 IP 写入 FastGPT 资源管理。 */
   registerResource: boolean
+  /** 部署完成确认成功后自动申请并导入产品授权（默认开）。 */
+  autoLicense: boolean
 }
 
 /** 自动获取到的 VMA 制品（后端按渠道翻 Bello 打包列表的结果） */

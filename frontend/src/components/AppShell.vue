@@ -33,6 +33,7 @@ import ScheduledTasksModal from './ScheduledTasksModal.vue'
 import UpdateEnvModal from './UpdateEnvModal.vue'
 import EnvMonitorModal from './EnvMonitorModal.vue'
 import EnvScheduleModal from './EnvScheduleModal.vue'
+import EnvApplyLicenseModal from './EnvApplyLicenseModal.vue'
 import MockLLMModal from './MockLLMModal.vue'
 import MockToolsModal from './MockToolsModal.vue'
 import MockFilesModal from './MockFilesModal.vue'
@@ -146,6 +147,7 @@ const belloDeployForm = reactive<BelloDeployForm>({
   vmaMode: 'auto',
   vmaChannel: 'release',
   registerResource: true,
+  autoLicense: true,
 })
 
 // Todo state
@@ -230,14 +232,16 @@ function openRowModelConfig(row: Record<string, any>) {
   filterBarRef.value?.openBatch(row.id)
 }
 
-// 列表操作列「更多操作」行级弹窗：更新环境 / 配置监控 / 配置升级定时任务
-// 三者均为锁定当前行环境的专用定制弹窗，创建内容自动同步到对应侧边栏面板。
+// 列表操作列「更多操作」行级弹窗：更新环境 / 配置监控 / 配置升级定时任务 / 申请授权
+// 均为锁定当前行环境的专用定制弹窗，创建内容自动同步到对应侧边栏面板。
 const updateEnvShow = ref(false)
 const updateEnvRow = ref<Record<string, any> | null>(null)
 const envMonitorShow = ref(false)
 const envMonitorRow = ref<Record<string, any> | null>(null)
 const envScheduleShow = ref(false)
 const envScheduleRow = ref<Record<string, any> | null>(null)
+const applyLicenseShow = ref(false)
+const applyLicenseRow = ref<Record<string, any> | null>(null)
 
 function openRowUpdateEnv(row: Record<string, any>) {
   updateEnvRow.value = row
@@ -252,6 +256,11 @@ function openRowMonitor(row: Record<string, any>) {
 function openRowSchedule(row: Record<string, any>) {
   envScheduleRow.value = row
   envScheduleShow.value = true
+}
+// 行级「申请授权」：网关序号/设备信息 → 授权平台申请激活下载 → 导回 FastGPT
+function openRowApplyLicense(row: Record<string, any>) {
+  applyLicenseRow.value = row
+  applyLicenseShow.value = true
 }
 
 // 行级「关机/开机」：后端按虚拟机当前电源状态自动取反（开机 ↔ 关机）
@@ -504,6 +513,7 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
                 @update-env="openRowUpdateEnv"
                 @configure-monitor="openRowMonitor"
                 @configure-schedule="openRowSchedule"
+                @apply-license="openRowApplyLicense"
                 @power-env="handleEnvPower"
                 @release-env="handleReleaseEnv"
               />
@@ -618,6 +628,8 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
   <EnvMonitorModal v-model:show="envMonitorShow" :env="envMonitorRow" />
   
   <EnvScheduleModal v-model:show="envScheduleShow" :env="envScheduleRow" />
+
+  <EnvApplyLicenseModal v-model:show="applyLicenseShow" :env="applyLicenseRow" />
 
   <TodoModal
     v-model:show="showTodo"

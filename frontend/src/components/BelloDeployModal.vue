@@ -246,6 +246,16 @@ watch(
           </span>
         </span>
       </label>
+
+      <label class="flex cursor-pointer items-start gap-2 rounded-md border p-3">
+        <Checkbox v-model="deployForm.autoLicense" class="mt-0.5" />
+        <span class="min-w-0">
+          <span class="block text-sm font-medium">部署完成后自动授权</span>
+          <span class="mt-0.5 block text-xs text-muted-foreground">
+            确认部署完成后再自动申请并导入产品授权；失败只提示，不影响部署结果
+          </span>
+        </span>
+      </label>
     </div>
 
     <p class="text-xs leading-relaxed text-muted-foreground">

@@ -91,7 +91,8 @@ class TestBelloDeploy:
         with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}):
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
                                   json={"hci_id": hci.id, "target_ip": "10.0.0.2",
-                                        "vma_url": "http://v/x.vma"},
+                                        "vma_url": "http://v/x.vma",
+                                        "auto_license": False},
                                   headers=user_headers)
         assert r.status_code == 200 and task["status"] == "success"
         page = client.get(f"/api/tasks/t:{task['ref_id']}/log",
@@ -110,7 +111,8 @@ class TestBelloDeploy:
         with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}):
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
                                   json={"hci_id": hci.id, "target_ip": env.env_ip,
-                                        "vma_url": "http://v/x.vma"},
+                                        "vma_url": "http://v/x.vma",
+                                        "auto_license": False},
                                   headers=user_headers)
 
         assert r.status_code == 200 and task["status"] == "success"
@@ -145,6 +147,79 @@ class TestBelloDeploy:
         assert client.post("/api/fastgpt-bello-deploy",
                            json={"hci_id": 1, "target_ip": "10.0.0.2",
                                  "vma_url": "http://v/x.vma"}).status_code == 401
+
+    # ---- 部署完成后自动授权（auto_license 勾选）----
+
+    @staticmethod
+    def _deploy_with_license(client, user_headers, db, *, payload_extra, license_events):
+        """跑一条 bello 部署：mock 部署生成器 + mock 授权步，返回任务日志事件列表。"""
+        import tools.vma_trial as vt
+
+        hci = make_hci(db, link="https://10.1.1.1", hci_username="admin", hci_key="key")
+
+        def fake_deploy(*a, **kw):
+            yield {"level": "END", "code": 0}
+
+        def fake_license_step(cfg, password):
+            assert cfg["target_ip"] == "10.0.0.2"
+            yield from license_events
+
+        mod = types.ModuleType("tools.fastgpt_bello_deploy")
+        mod.bello_deploy_fastgpt = fake_deploy
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+                patch.object(vt, "_license_step", fake_license_step):
+            _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
+                                  json={"hci_id": hci.id, "target_ip": "10.0.0.2",
+                                        "vma_url": "http://v/x.vma", **payload_extra},
+                                  headers=user_headers)
+        assert r.status_code == 200 and task["status"] == "success"
+        page = client.get(f"/api/tasks/t:{task['ref_id']}/log",
+                          headers=user_headers).json()
+        return page["events"]
+
+    def test_bello_deploy_auto_license_default_on(self, client, user_headers, db):
+        """缺省（不传 auto_license）＝开：部署成功后执行授权步。"""
+        events = self._deploy_with_license(
+            client, user_headers, db, payload_extra={},
+            license_events=[{"level": "INFO", "message": "  授权成功（licno=L9）"}])
+        messages = [e.get("message", "") for e in events]
+        assert any("自动授权" in m for m in messages)
+        assert any("licno=L9" in m for m in messages)
+
+    def test_bello_deploy_auto_license_off_skips(self, client, user_headers, db):
+        """勾选关：不执行授权步，日志明确说明跳过。"""
+        def should_not_run(cfg, password):  # pragma: no cover
+            raise AssertionError("auto_license=False 不应执行授权步")
+
+        import tools.vma_trial as vt
+        hci = make_hci(db, link="https://10.1.1.1", hci_username="admin", hci_key="key")
+
+        def fake_deploy(*a, **kw):
+            yield {"level": "END", "code": 0}
+
+        mod = types.ModuleType("tools.fastgpt_bello_deploy")
+        mod.bello_deploy_fastgpt = fake_deploy
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+                patch.object(vt, "_license_step", should_not_run):
+            _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
+                                  json={"hci_id": hci.id, "target_ip": "10.0.0.2",
+                                        "vma_url": "http://v/x.vma",
+                                        "auto_license": False},
+                                  headers=user_headers)
+        assert r.status_code == 200 and task["status"] == "success"
+        page = client.get(f"/api/tasks/t:{task['ref_id']}/log",
+                          headers=user_headers).json()
+        assert any("跳过自动授权" in e.get("message", "") for e in page["events"])
+
+    def test_bello_deploy_license_without_register(self, client, user_headers, db):
+        """不登记资源管理但勾了自动授权：授权步仍执行。"""
+        events = self._deploy_with_license(
+            client, user_headers, db,
+            payload_extra={"register_resource": False, "auto_license": True},
+            license_events=[{"level": "INFO", "message": "  授权成功（licno=L7）"}])
+        messages = [e.get("message", "") for e in events]
+        assert any("未加入 FastGPT 资源管理" in m for m in messages)
+        assert any("licno=L7" in m for m in messages)
 
 
 class TestBelloVma:

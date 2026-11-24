@@ -588,6 +588,8 @@ class BelloDeployRequest(BaseModel):
     password: str = ""
     # 部署成功后是否按目标 IP 写入 FastGPT 资源管理。
     register_resource: bool = True
+    # 部署完成确认成功后自动申请并导入产品授权（默认开；失败只告警不翻部署结果）
+    auto_license: bool = True
 
 
 class MonitorNode(BaseModel):
