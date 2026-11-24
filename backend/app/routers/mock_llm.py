@@ -5,6 +5,7 @@ from ..database import get_db
 from ..auth import get_current_user
 from .. import models as m
 from .. import mock_manager as mm
+from ..task_runner import audit_action
 
 router = APIRouter()
 
@@ -40,29 +41,41 @@ def get_status(
 def start_mock(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     """启动 Mock Server：就绪(/health)后才算成功，失败如实报错"""
     cfg = db.query(m.MockModel).get(config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="Mock 配置不存在")
-    try:
-        return mm.start_mock(cfg)
-    except mm.MockError as e:
-        raise HTTPException(status_code=e.status, detail=e.message)
+    with audit_action(
+        kind="mock_llm_start",
+        title=f"启动 Mock LLM · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            return mm.start_mock(cfg)
+        except mm.MockError as e:
+            raise HTTPException(status_code=e.status, detail=e.message)
 
 
 @router.post("/mock-llm/{config_id}/stop")
 def stop_mock(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     """停止 Mock Server：通过 pidfile/进程扫描拿到真实 pid 再发信号"""
     cfg = db.query(m.MockModel).get(config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="Mock 配置不存在")
-    try:
-        return mm.stop_mock(cfg)
-    except mm.MockError as e:
-        raise HTTPException(status_code=e.status, detail=e.message)
+    with audit_action(
+        kind="mock_llm_stop",
+        title=f"停止 Mock LLM · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            return mm.stop_mock(cfg)
+        except mm.MockError as e:
+            raise HTTPException(status_code=e.status, detail=e.message)

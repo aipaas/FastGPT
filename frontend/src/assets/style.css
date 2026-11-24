@@ -635,6 +635,28 @@ a {
   border-top: 1px solid hsl(var(--border));
 }
 
+/* Mock 企微 / 飞书配置表单：排版与钉钉同款（mock-dingtalk-body 紧凑四列），
+   但凭证与能力边界警告随 provider 多出几块，视口矮时仍会超高；
+   .mock-config-dialog 是 overflow:hidden，所以必须让表单体自己滚动，否则只会被裁掉。 */
+.mock-sync-form {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mock-sync-form > [data-slot="dialog-header"],
+.mock-sync-form > [data-slot="dialog-footer"] {
+  flex: none;
+}
+
+.mock-sync-form > .mock-form-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
 @media (max-width: 800px) {
   .mock-config-dialog,
   .modal-form {

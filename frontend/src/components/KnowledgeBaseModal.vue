@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import {
-  accessKbMcp, cancelKbRun, createKbRepoBatch, deleteKbRepo, getKbGroup, getKbMcp, getKbRun, getKbRunLog, listKbCatalog,
-  listKbRuns, listKbStatus, stopKbMcp,
-  syncKbGroup, updateKbRepo, updateKbGroupSettings, runKbRepo, listEmbeddingModels,
-  type EmbeddingModelOption, type KbCatalogItem, type KbCreateParams, type KbGroupEntry, type KbGroupSettings,
-  type KbLogLine, type KbMcpConnection, type KbRun, type KbStatusRow,
+  accessKbMcp, cancelKbRun, createKbRepoBatch, deleteKbRepo, getKbGateway, getKbGroup, getKbMcp, getKbRun, getKbRunLog, listKbCatalog,
+  listKbRuns, listKbStatus, restartKbGateway, startKbGateway, stopKbGateway, stopKbMcp,
+  syncKbGroup, updateKbRepo, updateKbGroupSettings, runKbRepo, listEmbeddingModels, renameKbGroup,
+  type EmbeddingModelOption, type KbCatalogItem, type KbCreateParams, type KbGatewayConnection, type KbGatewayGraph,
+  type KbGroupEntry, type KbGroupSettings, type KbLogLine, type KbMcpConnection, type KbRun, type KbStatusRow,
 } from '../api/knowledge_base'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -49,6 +49,8 @@ let runPollTimer: ReturnType<typeof setInterval> | null = null
 // 表单：创建=多选仓库批量草稿（可同库不同别名）；编辑=单条
 const editingId = ref<number | null>(null)
 const isEdit = computed(() => editingId.value !== null)
+// 改名提示用：保存前的原名（后端改名会迁移检出/快照/注册表/组）
+const editingOriginalName = ref('')
 const embeddingModels = ref<EmbeddingModelOption[]>([])
 
 // 草稿行（每行=一个待建任务，别名/地址/分支均可编辑）
@@ -72,6 +74,31 @@ function genGroupName() {
   return `kb-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}`
 }
 
+// GitNexus 的组名同时是 groups/<name> 目录名：必须以字母/数字开头，只允许字母、数字、_、-。
+// 中文/点号/空格会被 CLI 拒绝；在界面上提前挡掉，别等 sync 才发现跨库链接是 0。
+const GROUP_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
+function groupNameError(name: string): string {
+  const value = (name || '').trim()
+  if (!value) return '组名不能为空'
+  if (!GROUP_NAME_RE.test(value)) {
+    return '组名需以字母或数字开头，只能包含字母、数字、下划线和短横线'
+      + '（GitNexus 用组名做目录名，中文、点号会被拒绝，例如 release-1-6-0）'
+  }
+  return ''
+}
+
+// 别名同时是检出目录名与 MCP 服务名（gitnexus-<别名>），规则与后端 kb_rename.name_error 一致
+function kbNameError(name: string): string {
+  const value = (name || '').trim()
+  if (!value) return '仓库别名不能为空'
+  if (value.length > 80) return '仓库别名最长 80 个字符'
+  if (value === '.' || value === '..' || value.startsWith('.')) return '仓库别名不能以点开头，也不能是 . 或 ..'
+  if (value.includes('/') || value.includes('\\') || value.includes(':')) {
+    return '仓库别名会被用作检出目录名与 MCP 服务名，不能包含 /、\\ 或 :'
+  }
+  return ''
+}
+
 function toIntervalMinutes() {
   const v = Math.max(1, Number(form.intervalValue) || 0)
   return form.intervalUnit === 'hours' ? v * 60 : form.intervalUnit === 'days' ? v * 1440 : v
@@ -82,6 +109,13 @@ const showMcpDialog = ref(false)
 const mcpTarget = ref<KbStatusRow | null>(null)
 const mcpInfo = ref<KbMcpConnection | null>(null)
 const mcpBusy = ref(false)
+
+// 统一网关（一个入口聚合全部图谱）：清单里的「用途说明」就地编辑
+const showGatewayDialog = ref(false)
+const gatewayInfo = ref<KbGatewayConnection | null>(null)
+const gatewayBusy = ref(false)
+const gatewaySceneDrafts = reactive<Record<number, string>>({})
+const gatewaySavingIds = reactive<Set<number>>(new Set())
 
 const RUNNING_STATUSES = new Set(['running', 'pending'])
 const hasRunning = computed(() => rows.value.some((r) => isActive(r)))
@@ -119,7 +153,11 @@ function isActive(row: KbStatusRow): boolean {
 /** running 时按 phase（analyze 再看 mode）给出具体文案；phase 缺失则回落“同步中” */
 function progressLabel(row: KbStatusRow): string {
   const p = row.last_phase || ''
-  if (p === 'analyze') return row.last_mode === 'full' ? '正在索引（全量重建）' : '正在索引（增量）'
+  if (p === 'analyze') {
+    if (row.last_mode === 'full') return '正在索引（全量重建）'
+    if (row.last_mode === 'reembed') return '正在重建语义嵌入'
+    return '正在索引（增量）'
+  }
   return PHASE_LABELS[p] || '同步中'
 }
 
@@ -360,6 +398,7 @@ const groupMembersDiffer = computed(() => {
 
 async function openEditDialog(row: KbStatusRow) {
   editingId.value = row.id
+  editingOriginalName.value = row.name
   editingGroupName.value = ''
   groupMembers.value = []
   resetForm()
@@ -377,10 +416,28 @@ async function openEditDialog(row: KbStatusRow) {
 function isCatalogChecked(item: KbCatalogItem) { return items.value.some((d) => d.remote === item.remote) || isGroupMember(item) }
 function isGroupMember(item: KbCatalogItem) { return groupMemberRemotes.value.has(item.remote.trim().toLowerCase()) }
 
+// 别名全库唯一（后端 create 重名只会算进 skipped，不报错）。目录里的仓往往已被别的组/单库任务
+// 占用同名，直接照搬会在保存时被静默跳过——组行仓数不变，看起来“点了没反应”。选入时先避让。
+const takenAliases = computed(() => new Set(rows.value.map((r) => r.name)))
+function nextFreeAlias(base: string): string {
+  const name = (base || '').trim()
+  if (!name) return name
+  const used = new Set([...takenAliases.value, ...items.value.map((d) => d.name.trim())])
+  if (!used.has(name)) return name
+  for (let i = 2; i <= 99; i++) {
+    const candidate = `${name}-${i}`
+    if (!used.has(candidate)) return candidate
+  }
+  return `${name}-${Date.now()}`
+}
+
 function toggleCatalog(item: KbCatalogItem, checked: boolean) {
   if (isGroupMember(item)) return  // 已有组成员不可取消
   if (checked) {
-    if (!isCatalogChecked(item)) items.value.push({ name: item.name, remote: item.remote, branch: item.default_branch || 'main' })
+    if (!isCatalogChecked(item)) {
+      // 用下一个空闲别名：同库里同名仓建第二个任务（如加入另一个组）是常态
+      items.value.push({ name: nextFreeAlias(item.name), remote: item.remote, branch: item.default_branch || 'main' })
+    }
   } else {
     items.value = items.value.filter((d) => d.remote !== item.remote)
   }
@@ -416,16 +473,31 @@ async function submitForm() {
   if (submitting.value) return
   error.value = ''
   const valid = items.value.filter((d) => d.name.trim() && d.remote.trim())
-  // 仓级编辑：只改这一条（含定时/嵌入），走单条 update
+  // 仓级编辑：只改这一条（含别名/定时/嵌入），走单条 update
   if (isEdit.value && editingId.value != null) {
+    const draft = items.value[0]
+    const newName = (draft?.name || '').trim()
+    const nameErr = kbNameError(newName)
+    if (nameErr) { error.value = nameErr; return }
+    // 改名 = 迁移检出/快照/注册表，且 MCP 服务名跟着变；重名先挡，别等后端 409
+    const taken = rows.value.some((r) => r.id !== editingId.value && r.name === newName)
+    if (taken) {
+      error.value = `别名「${newName}」已被其他同步任务占用（别名全库唯一，同时决定 MCP 服务名）`
+      return
+    }
     submitting.value = true
     try {
-      await updateKbRepo(editingId.value, buildPayload(items.value[0]))
+      await updateKbRepo(editingId.value, buildPayload(draft))
+      const oldName = editingOriginalName.value
+      const renamed = !!oldName && newName !== oldName
       showCreateDialog.value = false
-      notifySuccess('同步任务已更新')
-      // 若属跨库组，触发 sync 更新跨库链接（无需重跑流水线）
+      notifySuccess(renamed
+        ? `已把「${oldName}」改名为「${newName}」：本地检出、服务快照与 GitNexus 注册表已迁移，`
+          + `MCP 服务名现为 gitnexus-${newName}（已接入的客户端需更新服务名配置）`
+        : '同步任务已更新')
+      // 若属跨库组，触发 sync 更新跨库链接（无需重跑流水线）；分钟级重活，后台跑不阻塞保存
       if (form.crossRepo && form.groupName.trim()) {
-        try { await syncKbGroup(form.groupName.trim()) } catch { /* 静默，sync 失败不阻断 */ }
+        runGroupSyncInBackground(form.groupName.trim())
       }
       await loadRows()
     } catch (e: any) {
@@ -435,38 +507,78 @@ async function submitForm() {
     return
   }
   const groupName = editingGroupName.value.trim()
-  if (!valid.length && !groupName) { error.value = '请至少选择一个仓库（或手填别名与地址）'; return }
-  if (!groupName && form.crossRepo && !form.groupName.trim()) { error.value = '跨库模式需填写组名'; return }
+  // 组编辑里组名可直接改（rename）；新建/加入时它就是本批仓落库的组名
+  const targetGroup = form.crossRepo ? form.groupName.trim() : ''
+  if (!groupName && !valid.length) { error.value = '请至少选择一个仓库（或手填别名与地址）'; return }
+  // 组编辑里清空组名 = 想把组解散成单库，不支持；改名必须给一个合法名
+  if (form.crossRepo && !targetGroup) { error.value = '跨库模式需填写组名'; return }
+  if (form.crossRepo && targetGroup) {
+    const nameErr = groupNameError(targetGroup)
+    if (nameErr) { error.value = nameErr; return }
+  }
+  // 别名全库唯一：后端遇到重名只算 skipped（不建、不报错）。这里先挡一道并点名，
+  // 否则用户只会看到组行仓数没变。
+  const dupInBatch = [...new Set(valid.map((d) => d.name.trim())
+    .filter((n, i, arr) => arr.indexOf(n) !== i))]
+  const takenByOther = valid.map((d) => d.name.trim()).filter((n) => takenAliases.value.has(n))
+  if (dupInBatch.length || takenByOther.length) {
+    const parts: string[] = []
+    if (takenByOther.length) parts.push(`已被其他任务占用：${takenByOther.join('、')}`)
+    if (dupInBatch.length) parts.push(`本次选择里重复：${dupInBatch.join('、')}`)
+    error.value = `别名全库唯一，${parts.join('；')}。请改名后再保存。`
+    return
+  }
   submitting.value = true
   try {
     const notes: string[] = []
+    // 改名必须先于其它写操作：后两步行/设置都按新组名落库
+    const renamed = !!groupName && !!targetGroup && targetGroup !== groupName
+    let effectiveGroup = groupName
+    if (renamed) {
+      const r = await renameKbGroup(groupName, targetGroup)
+      effectiveGroup = r.group
+      notes.push(`组「${groupName}」已改名为「${r.group}」（${r.renamed} 个仓随组迁移）`)
+    }
     // 跨库组在列表里只有一行，组级配置没有逐仓入口：共享设置按组一次写全
-    if (groupName) {
-      const g = await updateKbGroupSettings(groupName, buildGroupSettings())
+    if (effectiveGroup) {
+      const g = await updateKbGroupSettings(effectiveGroup, buildGroupSettings())
       notes.push(`已更新组「${g.group}」${g.updated.length} 个仓的设置`)
     }
     if (valid.length) {
       const r = await createKbRepoBatch(valid.map(buildPayload), true)
       // 逐条失败原因必须递到脸上：同组同仓/同名检出这类校验失败只剩“失败 N”的话，用户无从改起
+      const skipNote = r.skipped.length ? `，跳过重名 ${r.skipped.length}（${r.skipped.join('、')}）` : ''
       const failNote = r.failed.length
         ? `，失败 ${r.failed.length}：${r.failed.map((f) => `${f.name}——${f.error}`).join('；').slice(0, 200)}`
         : ''
       if (r.created.length) {
-        notes.push(`已创建 ${r.created.length} 个同步任务${r.skipped.length ? `，跳过重名 ${r.skipped.length}` : ''}${failNote}，开始索引`)
+        notes.push(`已创建 ${r.created.length} 个同步任务${skipNote}${failNote}，开始索引`)
         startPolling()
-      } else if (!groupName) {
+      } else if (!effectiveGroup) {
         // 纯新建：一个都没建成就是失败，留在对话框里让用户改
-        error.value = r.failed[0]?.error || (r.skipped.length ? '所选仓库别名已存在' : '未创建任何任务')
+        error.value = r.failed[0]?.error
+          || (r.skipped.length ? `别名已存在：${r.skipped.join('、')}，请改名` : '未创建任何任务')
         notifyError(error.value)
         await loadRows()
         return
       } else {
-        notes.push(`新增仓库未创建${failNote || (r.skipped.length ? `（别名已存在 ${r.skipped.length} 个）` : '')}`)
+        // 组设置已保存，但新仓一个都没进来：必须留在对话框里报错，
+        // 否则用户只看到组行仓数没变，以为是“点了没反应”。
+        const why = r.failed.length
+          ? r.failed.map((f) => `${f.name}——${f.error}`).join('；')
+          : `别名已被其他任务占用：${r.skipped.join('、')}（别名全库唯一，改名后再保存）`
+        error.value = `新增仓库未创建：${why}。组「${effectiveGroup}」的共享设置已保存，该仓未加入。`
+        notifyError(`新增仓库未创建：${why}`)
+        await loadRows()
+        return
       }
     }
-    // 往已有组里加了新仓才需要重建跨库链接（新建组的首次索引流程自己会建）
-    if (groupName && valid.length) {
-      try { await syncKbGroup(groupName) } catch { /* 静默，sync 失败不阻断已保存的设置 */ }
+    // 组名变了或往组里加了新仓，都要按（新）组名重建跨库链接。
+    // gitnexus group sync 是分钟级的重活（10 个仓要 2~5 分钟），以前这里 await 它，
+    // 保存按钮就一直是“正在保存...”，用户以为卡死；改成后台跑，先把对话框关掉。
+    if (effectiveGroup && (valid.length || renamed)) {
+      notes.push('跨库链接正在后台重建（约 1~5 分钟，完成后会单独提示）')
+      runGroupSyncInBackground(effectiveGroup)
     }
     showCreateDialog.value = false
     notifySuccess(notes.join('；'))
@@ -477,13 +589,35 @@ async function submitForm() {
   } finally { submitting.value = false }
 }
 
+/**
+ * 组同步（gitnexus group sync）是分钟级的 CPU 重活：10 个仓要 2~5 分钟。
+ * 以前在保存流程里 await 它，保存按钮一直停在“正在保存...”，看起来像卡死；
+ * 这里改成后台执行，完成/失败后再单独提示，对话框可以立刻关掉。
+ */
+function runGroupSyncInBackground(group: string) {
+  void syncKbGroup(group)
+    .then((res) => {
+      const failed = res.groups?.[0]?.error
+      if (failed) notifyError(`组「${group}」跨库链接重建失败：${failed}`)
+      else notifySuccess(`组「${group}」跨库链接已重建`)
+    })
+    .catch((e: any) => {
+      notifyError(`组「${group}」跨库链接重建请求失败：${e?.response?.data?.detail || '可稍后在组行点“同步”重试'}`)
+    })
+    .finally(() => { void loadRows() })
+}
+
 const validDraftCount = computed(() => items.value.filter((d) => d.name.trim() && d.remote.trim()).length)
 /** 跨库组即使不加新仓也能保存（共享设置要能落库），仓级编辑/新建仍需至少一个有效仓 */
 const canSubmit = computed(() => !!editingGroupName.value || validDraftCount.value > 0)
 const submitLabel = computed(() => {
   if (submitting.value) return '正在保存...'
   if (isEdit.value) return '保存'
-  if (editingGroupName.value) return validDraftCount.value ? `保存组设置并加入 ${validDraftCount.value} 仓` : '保存组设置'
+  if (editingGroupName.value) {
+    const willRename = form.groupName.trim() && form.groupName.trim() !== editingGroupName.value
+    if (validDraftCount.value) return `保存组设置并加入 ${validDraftCount.value} 仓`
+    return willRename ? '保存组设置并改名' : '保存组设置'
+  }
   return '创建并开始同步'
 })
 
@@ -555,6 +689,70 @@ async function stopMcp() {
   finally { mcpBusy.value = false }
 }
 
+// ---------------------------------------------------------------- 统一网关
+
+function applyGatewayInfo(info: KbGatewayConnection) {
+  gatewayInfo.value = info
+  // 清单重载时重置草稿：否则会把旧行上的未保存内容带到一个已改名/已删除的仓上
+  for (const key of Object.keys(gatewaySceneDrafts)) delete gatewaySceneDrafts[Number(key)]
+  for (const g of info.graphs) gatewaySceneDrafts[g.id] = g.scene || ''
+}
+
+async function openGatewayDialog() {
+  showGatewayDialog.value = true
+  gatewayBusy.value = true
+  try { applyGatewayInfo(await getKbGateway()) }
+  catch (e: any) { notifyError(e?.response?.data?.detail || '读取统一网关失败') }
+  finally { gatewayBusy.value = false }
+}
+
+async function loadGateway() {
+  gatewayBusy.value = true
+  try { applyGatewayInfo(await getKbGateway()) }
+  catch (e: any) { notifyError(e?.response?.data?.detail || '读取统一网关失败') }
+  finally { gatewayBusy.value = false }
+}
+
+async function startGateway() {
+  gatewayBusy.value = true
+  try { applyGatewayInfo(await startKbGateway()); notifySuccess('统一网关已启动') }
+  catch (e: any) { notifyError(e?.response?.data?.detail || '启动统一网关失败') }
+  finally { gatewayBusy.value = false }
+}
+
+async function restartGateway() {
+  gatewayBusy.value = true
+  try { applyGatewayInfo(await restartKbGateway()); notifySuccess('统一网关已重启') }
+  catch (e: any) { notifyError(e?.response?.data?.detail || '重启统一网关失败') }
+  finally { gatewayBusy.value = false }
+}
+
+async function stopGateway() {
+  gatewayBusy.value = true
+  try { await stopKbGateway(); await loadGateway(); notifySuccess('统一网关已停止') }
+  catch (e: any) { notifyError(e?.response?.data?.detail || '停止统一网关失败') }
+  finally { gatewayBusy.value = false }
+}
+
+/** 保存某图谱的用途说明：改完写回 KB 配置，后端顺手刷新 catalog（网关热读，无需重启）。 */
+async function saveScene(g: KbGatewayGraph) {
+  const next = (gatewaySceneDrafts[g.id] ?? '').trim()
+  gatewaySceneDrafts[g.id] = next
+  if (next === (g.scene || '').trim()) return
+  gatewaySavingIds.add(g.id)
+  try {
+    await updateKbRepo(g.id, { scene: next })
+    g.scene = next
+    gatewaySceneDrafts[g.id] = next
+    notifySuccess(`「${g.name}」的用途说明已保存`)
+  } catch (e: any) {
+    gatewaySceneDrafts[g.id] = g.scene || ''
+    notifyError(e?.response?.data?.detail || '保存用途说明失败')
+  } finally {
+    gatewaySavingIds.delete(g.id)
+  }
+}
+
 function fallbackCopy(text: string) {
   const ta = document.createElement('textarea')
   ta.value = text
@@ -597,7 +795,11 @@ const LOG_TAIL_KEEP = 1500
 
 function runPhaseLabel(run: KbRun) {
   const p = run.phase || ''
-  if (p === 'analyze') return run.mode === 'full' ? '正在索引（全量重建）' : '正在索引（增量）'
+  if (p === 'analyze') {
+    if (run.mode === 'full') return '正在索引（全量重建）'
+    if (run.mode === 'reembed') return '正在重建语义嵌入'
+    return '正在索引（增量）'
+  }
   return PHASE_LABELS[p] || (p || '排队中')
 }
 
@@ -707,14 +909,14 @@ const { fillers, rowHeight, attach: attachRowFillers } = useTableFillers(
 watch(() => props.show, (visible) => {
   if (visible) { loadRows().then(() => { if (hasRunning.value) startPolling() }); nextTick(attachRowFillers) } else stopPolling()
 }, { immediate: true })
-watch(showCreateDialog, (v) => { if (!v) { editingGroupName.value = ''; groupMembers.value = []; groupMemberRemotes.value = new Set() } })
+watch(showCreateDialog, (v) => { if (!v) { editingGroupName.value = ''; editingOriginalName.value = ''; groupMembers.value = []; groupMemberRemotes.value = new Set() } })
 onUnmounted(() => { stopPolling(); stopRunPolling() })
 </script>
 
 <template>
   <div v-if="show" class="kb-page flex min-h-0 flex-1 flex-col min-w-0 overflow-x-hidden">
     <div class="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3">
-      <div class="flex gap-2"><Button size="sm" @click="openCreateDialog">创建同步任务</Button><Button variant="outline" size="sm" @click="loadRows">刷新</Button></div>
+      <div class="flex gap-2"><Button size="sm" @click="openCreateDialog">创建同步任务</Button><Button variant="outline" size="sm" title="把全部已开启 MCP 的图谱并成一个 MCP 入口，客户端只配这一条" @click="openGatewayDialog">统一网关</Button><Button variant="outline" size="sm" @click="loadRows">刷新</Button></div>
     </div>
 
     <div v-if="error && !showCreateDialog" class="mb-3 shrink-0 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{{ error }}</div>
@@ -753,6 +955,8 @@ onUnmounted(() => { stopPolling(); stopRunPolling() })
                     <span>跨库组·{{ row.group.name }}</span>
                     <Badge variant="outline" class="font-normal">{{ row.group.members.length }} 仓</Badge>
                   </button>
+                  <!-- 组名就是 gitnexus 的目录名：中文/点号等会让 CLI 拒绝建组，跨库链接永远 0 -->
+                  <div v-if="groupNameError(row.group.name)" class="mt-0.5 text-xs text-destructive" :title="groupNameError(row.group.name)">组名不合法，跨库链接无法建立（编辑组名可修复）</div>
                   <!-- 仓名拼接可能超长：限定宽度 + truncate 省略号，hover 看全量（列宽 240px，内边距留 ~20px） -->
                   <div
                     class="mx-auto mt-0.5 block max-w-[220px] truncate text-xs text-muted-foreground"
@@ -863,7 +1067,7 @@ onUnmounted(() => { stopPolling(); stopRunPolling() })
     <!-- 创建/编辑同步任务 -->
     <Dialog v-model:open="showCreateDialog">
       <DialogContent class="sm:max-w-[680px]">
-        <DialogHeader><DialogTitle>{{ isEdit ? '编辑同步任务' : (editingGroupName ? `编辑跨库组 · ${editingGroupName}` : '创建同步任务') }}</DialogTitle><DialogDescription>{{ isEdit ? '调整该仓的分支、定时、嵌入模型与跨库参与。' : (editingGroupName ? `组内 ${groupMembers.length} 个仓的定时/嵌入等共享设置会一次写全；勾选新仓库可增量加入组“${editingGroupName}”并自动建立跨库链接。` : '从目录多选仓库（支持同一仓库多行不同别名）；选跨库则本批共建一个命名组并互建跨库链接，选单库则各自独立索引。创建后立即触发首次索引。') }}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{{ isEdit ? '编辑同步任务' : (editingGroupName ? `编辑跨库组 · ${editingGroupName}` : '创建同步任务') }}</DialogTitle><DialogDescription>{{ isEdit ? '调整该仓的分支、定时、嵌入模型与跨库参与。' : (editingGroupName ? `组内 ${groupMembers.length} 个仓的定时/嵌入等共享设置会一次写全；勾选新仓库可增量加入组“${editingGroupName}”并自动建立跨库链接；改组名会把全部成员迁到新组并重建跨库链接。` : '从目录多选仓库（支持同一仓库多行不同别名）；选跨库则本批共建一个命名组并互建跨库链接，选单库则各自独立索引。创建后立即触发首次索引。') }}</DialogDescription></DialogHeader>
         <div class="max-h-[70vh] overflow-y-auto pr-1">
           <div class="grid gap-4 py-2">
             <div v-if="error" class="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{{ error }}</div>
@@ -877,9 +1081,14 @@ onUnmounted(() => { stopPolling(); stopRunPolling() })
                   <span class="font-medium">{{ item.name }}</span>
                   <span class="truncate text-xs text-muted-foreground">{{ item.remote }}</span>
                   <Badge v-if="isGroupMember(item)" variant="outline" class="ml-auto shrink-0 text-[10px]">已在组内</Badge>
+                  <!-- 别名全库唯一：同名已被别的组/单库任务占用时，选入会自动加后缀，这里先点明 -->
+                  <span v-else-if="takenAliases.has(item.name)" class="ml-auto shrink-0 text-[10px] text-amber-600" :title="`别名「${item.name}」已被其他任务占用（别名全库唯一）`">
+                    别名已占用 → {{ nextFreeAlias(item.name) }}
+                  </span>
                 </label>
                 <div v-if="!catalog.length" class="py-2 text-sm text-muted-foreground">目录为空，可手动添加任意 git 仓库。</div>
               </div>
+              <p class="text-xs text-muted-foreground">别名全库唯一（跨库组、单库任务共用一份）：已被占用的仓选入时自动加 -2 / -3 后缀，可在下方“新增仓库”里改。</p>
             </div>
 
             <!-- 已选仓库明细（别名/地址/分支均可编辑） -->
@@ -890,9 +1099,13 @@ onUnmounted(() => { stopPolling(); stopRunPolling() })
               </div>
               <div v-for="(d, i) in items" :key="i" class="grid gap-2 rounded-lg border p-3">
                 <div class="flex items-center gap-2">
-                  <Input v-model="d.name" :disabled="isEdit" placeholder="仓库别名（唯一，如 agent-builder）" class="flex-1" />
+                  <Input v-model="d.name" placeholder="仓库别名（唯一，如 agent-builder）" class="flex-1" />
                   <Button v-if="!isEdit" variant="ghost" size="xs" @click="removeDraft(i)">删除</Button>
                 </div>
+                <p v-if="isEdit" class="text-xs text-muted-foreground">
+                  别名同时是 MCP 服务名：<span class="font-mono">gitnexus-{{ (d.name || '').trim() || '…' }}</span>。
+                  改名会同步迁移本地检出、服务快照与 GitNexus 注册表（地址与 token 不变）；已接入的 MCP 客户端需更新服务名。
+                </p>
                 <Input v-model="d.remote" placeholder="git clone 地址（SSH 或 HTTPS 均可）" />
                 <Input v-model="d.branch" placeholder="同步分支（默认 main）" class="w-56" />
               </div>
@@ -901,8 +1114,17 @@ onUnmounted(() => { stopPolling(); stopRunPolling() })
 
             <!-- 索引模式：跨库命名组 vs 单库 -->
             <div class="grid gap-2 rounded-lg border p-3">
-              <label class="flex items-center gap-2 text-sm"><Checkbox :model-value="form.crossRepo" @update:model-value="(v: any) => { form.crossRepo = v === true; if (form.crossRepo && !form.groupName) form.groupName = genGroupName() }" />跨库索引（多个仓库建跨库链接）</label>
-              <div v-if="form.crossRepo" class="grid gap-1.5 pl-6">
+              <label class="flex items-center gap-2 text-sm" :title="editingGroupName ? '组编辑里不能把单个仓摘出组，请到仓级编辑里改' : ''">
+                <Checkbox :model-value="form.crossRepo" :disabled="!!editingGroupName" @update:model-value="(v: any) => { form.crossRepo = v === true; if (form.crossRepo && !form.groupName) form.groupName = genGroupName() }" />跨库索引（多个仓库建跨库链接）
+              </label>
+              <!-- 组编辑：组名可直接改，组内全部仓随组迁移（后端 /kb/group/rename） -->
+              <div v-if="form.crossRepo && editingGroupName" class="grid gap-1.5 pl-6">
+                <Label>组名（改名会迁移组内全部仓，并重建跨库链接）</Label>
+                <Input v-model="form.groupName" :placeholder="editingGroupName" class="max-w-sm" />
+                <p class="text-xs text-muted-foreground">当前：{{ editingGroupName }}。组名是 GitNexus 的目录名：以字母或数字开头，只能含字母、数字、_、-（如 release-1-6-0），中文和点号会被拒绝。</p>
+                <p v-if="groupNameError(editingGroupName)" class="text-xs text-destructive">{{ groupNameError(editingGroupName) }}。当前名字在 GitNexus 侧建不了组，跨库链接一直是 0，改成合法名字保存即可修复。</p>
+              </div>
+              <div v-else-if="form.crossRepo" class="grid gap-1.5 pl-6">
                 <Label>跨库组（本批仓库加入的命名组）</Label>
                 <div class="flex items-center gap-2">
                   <Select :model-value="groupMode" @update:model-value="(v: any) => { groupMode = v as 'existing' | 'new'; if (groupMode === 'new') form.groupName = genGroupName(); else if (existingGroups.length) form.groupName = existingGroups[0].group }">
@@ -920,7 +1142,7 @@ onUnmounted(() => { stopPolling(); stopRunPolling() })
                   </Select>
                   <Input v-else v-model="form.groupName" placeholder="新组名（自动生成可改）" class="flex-1" />
                 </div>
-                <p class="text-xs text-muted-foreground">加入已有组不会破坏原有索引，sync 会重建全组跨库链接。</p>
+                <p class="text-xs text-muted-foreground">加入已有组不会破坏原有索引，sync 会重建全组跨库链接。组名需以字母或数字开头，只能含字母、数字、_、-。</p>
               </div>
               <p v-else class="pl-6 text-xs text-muted-foreground">单库模式：每个仓库各自独立索引，不建跨库链接。</p>
             </div>
@@ -1013,6 +1235,107 @@ onUnmounted(() => { stopPolling(); stopRunPolling() })
           <Button variant="outline" @click="showMcpDialog = false">关闭</Button>
           <Button v-if="mcpInfo?.status === 'running'" variant="destructive" :disabled="mcpBusy" @click="stopMcp">停止网关</Button>
           <Button v-else :disabled="mcpBusy" @click="restartMcp">{{ mcpBusy ? '正在启动...' : '启动网关' }}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <!-- 统一网关：一个 MCP 入口聚合全部图谱，先 list_graphs 再按 repo 路由 -->
+    <Dialog v-model:open="showGatewayDialog">
+      <DialogContent class="sm:max-w-[880px]">
+        <DialogHeader>
+          <DialogTitle>统一网关 · {{ gatewayInfo?.server_name || 'gitnexus-all' }}</DialogTitle>
+          <DialogDescription>
+            把全部已开启 MCP 的图谱并成<strong>一个</strong> MCP 入口：客户端只配这一条，
+            模型先调 list_graphs 看清单（名字/分支/图谱版本/用途说明），选定后带 repo 参数调用。
+            不再是每个图谱各配一条、靠 key 猜版本。
+          </DialogDescription>
+        </DialogHeader>
+        <div class="grid gap-4 py-2">
+          <div class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="text-muted-foreground">网关状态：</span>
+            <Badge :variant="gatewayInfo?.status === 'running' ? 'secondary' : 'outline'">{{ gatewayInfo?.status === 'running' ? '运行中' : '已停止' }}</Badge>
+            <span class="text-muted-foreground">·</span>
+            <span class="text-muted-foreground">清单里 {{ gatewayInfo?.graphs?.length || 0 }} 个图谱（仅统计已开 MCP 且已建索引的仓）</span>
+          </div>
+          <p v-if="gatewayInfo && !gatewayInfo.global_enabled" class="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            服务端配置已关闭统一网关（KB_GATEWAY_ENABLED=false），此处的启动/重启不会被允许。
+          </p>
+
+          <template v-if="gatewayInfo?.status === 'running'">
+            <div class="grid gap-1.5"><Label>Streamable HTTP 端点（客户端只配这一条）</Label><div class="flex gap-2"><Input readonly :model-value="gatewayInfo.endpoint" /><Button variant="outline" size="sm" @click="copyText(gatewayInfo!.endpoint, '端点')">复制</Button></div></div>
+            <div class="grid gap-1.5"><Label>Authorization 头</Label><div class="flex gap-2"><Input readonly :model-value="gatewayInfo.headers?.Authorization || ''" /><Button variant="outline" size="sm" @click="copyText(gatewayInfo!.headers?.Authorization || '', '鉴权头')">复制</Button></div></div>
+            <div class="grid gap-1.5">
+              <div class="flex items-center justify-between">
+                <Label>MCP 配置 JSON（发给 Agent 接入）</Label>
+                <Button variant="outline" size="sm" @click="copyText(gatewayInfo!.json_config, 'JSON 配置')">复制 JSON</Button>
+              </div>
+              <pre class="max-h-40 overflow-auto rounded-lg border bg-muted/40 p-3 text-left font-mono text-xs whitespace-pre">{{ gatewayInfo.json_config }}</pre>
+            </div>
+            <p class="text-xs text-muted-foreground">
+              当前端点主机为{{ hostSourceLabel(gatewayInfo?.host_source) }}；跨网段访问请把服务端 KB_GATEWAY_PUBLIC_BASE 配成云主机对外 IP/域名。
+              改下面的用途说明、启停某个仓的网关、重建索引都会即时反映到清单里，<strong>不需要重启统一网关</strong>。
+            </p>
+          </template>
+          <p v-else class="text-sm text-muted-foreground">统一网关未运行。点击下方“启动统一网关”拉起（它把各仓已有网关聚合起来，不重复建索引）。</p>
+
+          <!-- 图谱清单：用途说明是模型选图的唯一依据，必须能在这一页直接改 -->
+          <div class="grid gap-2">
+            <Label>图谱清单与用途说明</Label>
+            <div class="max-h-[320px] overflow-auto rounded-lg border">
+              <Table>
+                <TableHeader class="sticky top-0 z-10">
+                  <TableRow class="bg-muted hover:bg-muted">
+                    <TableHead class="w-[150px] font-semibold">图谱 / 分支</TableHead>
+                    <TableHead class="w-[130px] font-semibold">图谱版本</TableHead>
+                    <TableHead class="w-[80px] font-semibold">网关</TableHead>
+                    <TableHead class="font-semibold">用途说明（模型据此选图）</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow v-for="g in gatewayInfo?.graphs || []" :key="g.name">
+                    <TableCell>
+                      <div class="text-sm font-medium">{{ g.name }}</div>
+                      <div class="text-xs text-muted-foreground">{{ g.branch || '—' }}</div>
+                    </TableCell>
+                    <TableCell>
+                      <div class="font-mono text-xs">{{ (g.indexed_commit || '').slice(0, 9) || '—' }}</div>
+                      <div v-if="g.head_commit && g.indexed_commit && !g.indexed_commit.startsWith(g.head_commit)" class="text-xs text-destructive" title="构建槽 HEAD 已前进：图谱落后，重建索引后才会包含新提交">落后 HEAD {{ g.head_commit }}</div>
+                      <div v-else-if="g.indexed_at" class="text-xs text-muted-foreground">{{ g.indexed_at }}</div>
+                    </TableCell>
+                    <TableCell class="text-center">
+                      <Badge :variant="g.status === 'running' ? 'secondary' : 'outline'">{{ g.status === 'running' ? '运行中' : '未运行' }}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        v-model="gatewaySceneDrafts[g.id]"
+                        class="h-8"
+                        :disabled="gatewaySavingIds.has(g.id)"
+                        placeholder="如：1.6 分支线上问题排查（含 pro）；点外面或回车保存"
+                        @blur="saveScene(g)"
+                        @keyup.enter="saveScene(g)"
+                      />
+                    </TableCell>
+                  </TableRow>
+                  <TableEmpty v-if="!(gatewayInfo?.graphs || []).length" :colspan="4" class="py-8 text-sm text-muted-foreground">
+                    还没有可聚合的图谱：先创建同步任务并完成索引，再到「MCP接入」把网关启动起来。
+                  </TableEmpty>
+                </TableBody>
+              </Table>
+            </div>
+            <p class="text-xs text-muted-foreground">
+              用途说明会原样出现在 list_graphs 里，写成“做什么 / 哪一版 / 适用场景”最好用；
+              空着的图谱模型只能凭名字和分支猜。
+            </p>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" @click="showGatewayDialog = false">关闭</Button>
+          <Button variant="outline" :disabled="gatewayBusy" @click="loadGateway">刷新清单</Button>
+          <template v-if="gatewayInfo?.status === 'running'">
+            <Button variant="outline" :disabled="gatewayBusy" @click="restartGateway">重启</Button>
+            <Button variant="destructive" :disabled="gatewayBusy" @click="stopGateway">停止网关</Button>
+          </template>
+          <Button v-else :disabled="gatewayBusy" @click="startGateway">{{ gatewayBusy ? '正在启动...' : '启动统一网关' }}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

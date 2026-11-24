@@ -1,0 +1,201 @@
+# -*- coding: utf-8 -*-
+"""FastGPT 周期部署（vma-trial）：任务 CRUD 与执行前置条件。
+
+这条链路的外部动作（HCI 关机删机 / Bello 部署 / 模型推送）全部在工具层，路由测试只覆盖
+参数校验与落库，不连真机。
+"""
+from app import models as m
+
+
+class TestVmaTrialTasks:
+    def test_create_task_fills_defaults_and_creator(self, client, user_headers, db):
+        r = client.post("/api/vma-trial/tasks",
+                        json={"name": "每日试用", "target_ip": "10.0.0.9"},
+                        headers=user_headers)
+        assert r.status_code == 200, r.text
+        task = r.json()
+        assert task["name"] == "每日试用"
+        assert task["channel"] == "release"
+        assert task["schedule_mode"] == "daily"
+        # 创建人不接受前端传值，按登录用户写死
+        assert task["creator"] == "白军强"
+        assert task["status"] in ("never", "running")
+
+        listed = client.get("/api/vma-trial/tasks", headers=user_headers).json()
+        assert [t["id"] for t in listed] == [task["id"]]
+
+    def test_create_task_requires_name(self, client, user_headers):
+        assert client.post("/api/vma-trial/tasks", json={"target_ip": "10.0.0.9"},
+                           headers=user_headers).status_code == 422
+
+    def test_create_task_rejects_bad_ip(self, client, user_headers):
+        r = client.post("/api/vma-trial/tasks",
+                        json={"name": "x", "target_ip": "10.109.969.111"},
+                        headers=user_headers)
+        assert r.status_code == 422
+        assert "不合法" in r.json()["detail"]
+
+    def test_create_task_rejects_unknown_model_type(self, client, user_headers):
+        r = client.post("/api/vma-trial/tasks",
+                        json={"name": "x", "model_types": "LLM,vlm"},
+                        headers=user_headers)
+        assert r.status_code == 422
+        assert "vlm" in r.json()["detail"]
+
+    def test_create_task_rejects_unknown_hci(self, client, user_headers):
+        r = client.post("/api/vma-trial/tasks",
+                        json={"name": "x", "hci_id": 99999}, headers=user_headers)
+        assert r.status_code == 422
+
+    def test_duplicate_target_ip_rejected(self, client, user_headers):
+        first = client.post("/api/vma-trial/tasks",
+                            json={"name": "a", "target_ip": "10.0.0.9"},
+                            headers=user_headers)
+        assert first.status_code == 200
+        dup = client.post("/api/vma-trial/tasks",
+                          json={"name": "b", "target_ip": "10.0.0.9"},
+                          headers=user_headers)
+        assert dup.status_code == 422
+        assert "不能同时挂两个任务" in dup.json()["detail"]
+
+    def test_update_task(self, client, user_headers):
+        task = client.post("/api/vma-trial/tasks",
+                           json={"name": "a", "target_ip": "10.0.0.9"},
+                           headers=user_headers).json()
+        r = client.put(f"/api/vma-trial/tasks/{task['id']}",
+                       json={"enabled": 0, "schedule_mode": "interval",
+                             "interval_minutes": 30, "channel": "main"},
+                       headers=user_headers)
+        assert r.status_code == 200
+        updated = r.json()
+        assert updated["enabled"] == 0
+        assert updated["schedule_mode"] == "interval"
+        assert updated["interval_minutes"] == 30
+        assert updated["channel"] == "main"
+        # 没传的字段保持原值
+        assert updated["name"] == "a"
+
+    def test_update_unknown_task_404(self, client, user_headers):
+        assert client.put("/api/vma-trial/tasks/9999", json={"name": "x"},
+                          headers=user_headers).status_code == 404
+
+    def test_delete_task(self, client, user_headers, db):
+        task = client.post("/api/vma-trial/tasks",
+                           json={"name": "a", "target_ip": "10.0.0.9"},
+                           headers=user_headers).json()
+        assert client.delete(f"/api/vma-trial/tasks/{task['id']}",
+                             headers=user_headers).json() == {"ok": True}
+        assert db.query(m.VmaTrialConfig).filter_by(id=task["id"]).first() is None
+        assert client.delete(f"/api/vma-trial/tasks/{task['id']}",
+                             headers=user_headers).status_code == 404
+
+    def test_run_without_hci_or_ip_400(self, client, user_headers):
+        task = client.post("/api/vma-trial/tasks", json={"name": "a"},
+                           headers=user_headers).json()
+        r = client.post(f"/api/vma-trial/tasks/{task['id']}/run", headers=user_headers)
+        assert r.status_code == 400
+        assert "HCI" in r.json()["detail"]
+
+    def test_requires_auth(self, client):
+        assert client.get("/api/vma-trial/tasks").status_code == 401
+        assert client.post("/api/vma-trial/tasks", json={"name": "x"}).status_code == 401
+
+
+class TestLoginPasswordChain:
+    """新版本 VMA 出来的环境 root 口令是 123456，老的是 Admin@123 —— 按兼容链探测。"""
+
+    def test_falls_back_to_123456(self, monkeypatch):
+        import asyncio
+
+        from app.routers import model_config as mc
+        from tools import vma_trial
+
+        calls = []
+
+        async def fake(ip, pwd):
+            calls.append(pwd)
+            if pwd == "123456":
+                return "tok", None
+            return "", "FastGPT 管理员登录失败(账号或密码错误)。请在环境信息中更新「登录信息」"
+
+        monkeypatch.setattr(mc, "_get_fastgpt_token", fake)
+        pwd, err = asyncio.run(vma_trial.detect_login_password("10.0.0.9"))
+        assert pwd == "123456"
+        assert err == ""
+        assert calls == ["Admin@123", "123456"]
+
+    def test_keeps_default_when_it_works(self, monkeypatch):
+        import asyncio
+
+        from app.routers import model_config as mc
+        from tools import vma_trial
+
+        calls = []
+
+        async def fake(ip, pwd):
+            calls.append(pwd)
+            return "tok", None
+
+        monkeypatch.setattr(mc, "_get_fastgpt_token", fake)
+        pwd, _ = asyncio.run(vma_trial.detect_login_password("10.0.0.9"))
+        assert pwd == "Admin@123"
+        assert calls == ["Admin@123"]  # 第一个就通，不再试 123456
+
+    def test_stops_on_non_password_error(self, monkeypatch):
+        """网络/协议错误不换口令，避免用另一个口令掩盖真实故障。"""
+        import asyncio
+
+        from app.routers import model_config as mc
+        from tools import vma_trial
+
+        calls = []
+
+        async def fake(ip, pwd):
+            calls.append(pwd)
+            return "", "preLogin 接口无响应"
+
+        monkeypatch.setattr(mc, "_get_fastgpt_token", fake)
+        pwd, err = asyncio.run(vma_trial.detect_login_password("10.0.0.9"))
+        assert pwd == ""
+        assert "preLogin" in err
+        assert calls == ["Admin@123"]
+
+    def test_register_env_stores_detected_password(self, db):
+        from tools import vma_trial
+
+        env_id, action = vma_trial._register_env(
+            {"target_ip": "10.0.0.8", "hci_id": None, "ssh_password": "p"},
+            {"architecture": "x86_64"}, "白军强", "123456",
+        )
+        assert action == "新增"
+        row = db.get(m.FastGPTEnv, env_id)
+        assert row.login_info == "123456"
+
+
+class TestVmaTrialPreview:
+    def test_preview_passes_channel(self, client, user_headers, monkeypatch):
+        from tools import fastgpt_upgrade as up
+
+        seen = {}
+
+        def fake(branch):
+            seen["branch"] = branch
+            return {"channel": branch, "vma_url": "http://art/x.vma"}
+
+        monkeypatch.setattr(up, "resolve_vma_build", fake)
+        r = client.get("/api/vma-trial/preview", params={"channel": "main"},
+                       headers=user_headers)
+        assert r.json()["vma_url"] == "http://art/x.vma"
+        assert seen["branch"] == "main"
+
+    def test_preview_failure_is_400(self, client, user_headers, monkeypatch):
+        from tools import fastgpt_upgrade as up
+
+        def boom(branch):
+            raise up.UpgradeError("build", "没有发布分支的包")
+
+        monkeypatch.setattr(up, "resolve_vma_build", boom)
+        r = client.get("/api/vma-trial/preview", params={"channel": "release"},
+                       headers=user_headers)
+        assert r.status_code == 400
+        assert "没有发布分支的包" in r.json()["detail"]

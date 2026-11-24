@@ -200,3 +200,57 @@ class TestReadAuthSplit:
     def test_list_ok_with_token(self, client, root_headers, table):
         """登录后可读：确认“加鉴权”没顺手把正常读取封掉。"""
         assert client.get(f"/api/{table}", headers=root_headers).status_code == 200
+
+
+class TestCrudAudit:
+    """资源增删改要出现在「操作审计」里：谁、什么时候、动了哪条记录。"""
+
+    def _tasks(self, client, headers):
+        return client.get("/api/tasks?limit=50", headers=headers).json()
+
+    def test_create_is_audited(self, client, admin_headers):
+        client.post("/api/bare_metals", json={"ip_address": "10.0.0.90"},
+                    headers=admin_headers)
+        rows = [r for r in self._tasks(client, admin_headers) if r["kind"] == "crud_create"]
+        assert rows and rows[0]["title"] == "新增裸金属 · 10.0.0.90"
+        assert rows[0]["operator"] == "潘李超" and rows[0]["status"] == "success"
+
+    def test_update_records_changed_fields_only(self, client, admin_headers):
+        rid = client.post("/api/bare_metals", json={"ip_address": "10.0.0.91"},
+                          headers=admin_headers).json()["id"]
+        client.put(f"/api/bare_metals/{rid}",
+                   json={"ip_address": "10.0.0.91", "ssh_password": "secret-pw"},
+                   headers=admin_headers)
+        row = [r for r in self._tasks(client, admin_headers) if r["kind"] == "crud_update"][0]
+        assert row["title"] == "修改裸金属 · 10.0.0.91"
+        page = client.get(f"/api/tasks/{row['uid']}/log", headers=admin_headers).json()
+        text = "\n".join(ev.get("message", "") for ev in page["events"])
+        assert "改动字段" in text and "ssh_password" in text
+        # 只记字段名：审计日志里不能出现凭证明文
+        assert "secret-pw" not in text
+
+    def test_delete_is_audited(self, client, admin_headers):
+        rid = client.post("/api/mock_ldaps",
+                          json={"name": "audit-ldap", "host": "127.0.0.1", "port": 18389,
+                                "base_dn": "dc=example,dc=com",
+                                "bind_dn": "cn=sync,dc=example,dc=com",
+                                "bind_password": "pw"},
+                          headers=admin_headers).json()["id"]
+        client.delete(f"/api/mock_ldaps/{rid}", headers=admin_headers)
+        row = [r for r in self._tasks(client, admin_headers) if r["kind"] == "crud_delete"][0]
+        assert row["title"] == "删除 Mock LDAP · audit-ldap"
+
+    def test_anonymous_mutation_is_recorded(self, client):
+        """资源表免登录：匿名改动也要留痕，否则审计会有空档。"""
+        client.post("/api/bare_metals", json={"ip_address": "10.0.0.92"})
+        # 任务列表本身要登录（别把审计面板也放开成匿名可读）
+        assert client.get("/api/tasks?limit=50").status_code == 401
+        # 直接查库确认匿名操作已落任务表
+        from app.database import SessionLocal
+        from app import models as m
+        s = SessionLocal()
+        try:
+            row = s.query(m.TaskRun).filter(m.TaskRun.kind == "crud_create").first()
+            assert row is not None and row.operator == "匿名"
+        finally:
+            s.close()

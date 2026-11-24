@@ -13,8 +13,10 @@ read-only preflight 命中孤儿 WAL 10 次。唯一安全的形态是让读者�
 - 构建槽 `checkouts/<dir>` 的唯一写者是 analyze；快照槽 `serve/<dir>` 只被本模块整体替换。
 - 快照只在 analyze 干净收尾后产出：`lbug.wal` / `lbug.shadow` / `lbug.checkpoint.*` 一律
   不进快照（带着它们等于把写者的中间态交给读侧 replay），`.gitnexus` 只取服务所需产物。
-- 快照内的 `repoPath` 与 serve 侧注册表的 `path`/`storagePath` 必须指向**快照槽**：meta.json
-  里固化的是绝对路径，不改写会让网关顺着 repoPath 回读构建槽，隔离即失效。
+- 快照内的 `repoPath`、`storagePath` 与 serve 侧注册表的 `path`/`storagePath` 必须指向
+  **快照槽**：meta 里固化的是构建槽的绝对路径，不改写会让网关顺着 repoPath 回读构建槽
+  （隔离即失效）；`storagePath` 不改则网关启动时的存储归属校验判为 foreign，该仓被静默
+  踢出 `list_repos`（详见 `_rewrite_repo_paths`）。
 - 切换用 staging + rename：读侧任意时刻看到的可能是一整份旧图谱或一整份新图谱，绝不会是
   半份。目录替换有毫秒级"路径暂不存在"窗口，只影响这一瞬间新起的连接，不产生半态。
 
@@ -50,8 +52,11 @@ logger = logging.getLogger(__name__)
 _GRAPH_KEEP_FILES = ("lbug", "meta.json", "gitnexus.json", "run.cjs")
 # 按分支分槽的索引把图谱放在 branches/<slug>/ 下，形态与根目录一致，须一并保留
 _GRAPH_KEEP_DIRS = ("branches",)
-# 快照里要把 repoPath 改写到快照槽的文件（相对每个 .gitnexus 目录）
+# 快照里要把绝对路径改写到快照槽的字段（相对每个 .gitnexus 目录）
 _PATH_FIELDS_FILES = ("meta.json", "gitnexus.json")
+# 元信息里承载绝对路径的键：repoPath 是网关回读构建槽的入口，storagePath 是 gitnexus
+# 校验“这份存储归谁”的凭据（storage-resolver.inspectStoragePath → state=owned）。
+_PATH_FIELD_KEYS = ("repoPath", "storagePath")
 # 快照预算兜底余量：staging + 新槽 + 尚未挪走的旧快照同时在盘，除此之外再给盘上别的东西留 2GB
 SNAPSHOT_MIN_FREE_MARGIN = 2 * 1024 ** 3
 
@@ -212,10 +217,32 @@ def _ignore_graph_scratch(src: str, names: list[str]) -> set[str]:
     return {n for n in names if n not in keep}
 
 
-def _rewrite_repo_paths(root: Path, new_repo_path: str) -> int:
-    """把快照内 meta.json / gitnexus.json 的 repoPath 改到快照槽（含 branches/<slug>/）。
+def _rebase_field(value: str, old_root: str, new_root: str) -> str:
+    """把一处绝对路径从构建槽前缀改到快照槽前缀（带分隔符判断，不做裸前缀替换）。"""
+    if not old_root or not isinstance(value, str):
+        return value
+    old = old_root.rstrip("/\\")
+    v = value.rstrip("/\\")
+    if not old or not v.startswith(old):
+        return value
+    rest = value[len(old):]
+    if rest and rest[0] not in "/\\":
+        return value            # /x/repo-a 不是 /x/repo-a-2 的前缀
+    return new_root + rest
 
-    不改写的后果是确定的：网关顺着 repoPath 回读构建槽，读写又撞回同一本库。
+
+def _rewrite_repo_paths(root: Path, old_repo_path: str, new_repo_path: str) -> int:
+    """把快照内 meta.json / gitnexus.json 的绝对路径改到快照槽（含 branches/<slug>/）。
+
+    两个键都得改，缺一个都会被 gitnexus 静默踢出 MCP 视图：
+
+    - `repoPath`：网关顺着它回读构建槽，读写又撞回同一本库（隔离白做）。
+    - `storagePath`：gitnexus ≥1.6.11 的 analyze 会把它写成 `<构建槽>/.gitnexus` 的绝对
+      路径。网关启动时按「元信息归属」校验注册表条目（`inspectStoragePath`，要求
+      state=owned）：元信息里的 storagePath 与注册表条目的 storagePath（快照槽）不一致
+      → state=foreign → 该仓既不出现在 `list_repos`，`repo=<name>` 的调用也直接报
+      “not available”，且**没有任何报错日志落到平台运行日志里**。1.6.12 实测复现：
+      只改 repoPath → foreign；两个都改（或两者都不存在，老版本形态）→ owned。
     """
     rewritten = 0
     targets = [root / ".gitnexus"]
@@ -233,9 +260,23 @@ def _rewrite_repo_paths(root: Path, new_repo_path: str) -> int:
                 continue
             if not isinstance(data, dict) or "repoPath" not in data:
                 continue
-            if str(data.get("repoPath") or "") == new_repo_path:
+            changed = False
+            for key in _PATH_FIELD_KEYS:
+                cur = data.get(key)
+                if not isinstance(cur, str) or not cur:
+                    continue
+                if key == "repoPath":
+                    new_val = new_repo_path
+                    if cur == new_val:
+                        continue
+                else:
+                    new_val = _rebase_field(cur, old_repo_path, new_repo_path)
+                    if new_val == cur:
+                        continue
+                data[key] = new_val
+                changed = True
+            if not changed:
                 continue
-            data["repoPath"] = new_repo_path
             tmp = d / f"{name}.tmp"
             try:
                 tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2),
@@ -279,6 +320,21 @@ def _rebase_gitlinks(root: Path, old_prefix: str, new_prefix: str) -> int:
         except OSError:
             pass
     return fixed
+
+
+def relocate_snapshot(slot: Path, old_slot: Path) -> int:
+    """快照槽改名后原地修路径：repoPath 指回新槽，storagePath 与嵌套仓库 gitlink 从旧槽前缀改到新槽。
+
+    发布时这几处被写成"槽的绝对路径"（见 publish_snapshot），槽目录改名后不改写，
+    网关会顺着 meta.json 回读一个已不存在的路径、把该仓判为 foreign，或在 git 类工具里跑飞。
+    """
+    new_slot = Path(slot)
+    old = Path(old_slot)
+    if new_slot == old:
+        return 0
+    count = _rewrite_repo_paths(new_slot, str(old), str(new_slot))
+    count += _rebase_gitlinks(new_slot, str(old), str(new_slot))
+    return count
 
 
 def _move_aside(src: Path, dst: Path) -> None:
@@ -346,6 +402,11 @@ def _refresh_serve_view() -> tuple[dict, int]:
     return reg, groups
 
 
+def refresh_serve_view() -> tuple[dict, int]:
+    """公开入口：改名等非发布场景也可以按构建侧现状重建 serve 视图。"""
+    return _refresh_serve_view()
+
+
 def rebuild_serve_registry() -> dict:
     """从构建注册表 derive 出 serve 注册表：只收录已有可用快照的条目，path 改到快照槽。
 
@@ -357,6 +418,7 @@ def rebuild_serve_registry() -> dict:
     out: list[dict] = []
     dropped: list[str] = []
     dups: list[str] = []
+    repaired: list[str] = []
     seen: dict[str, str] = {}
     for e in entries:
         name = str(e.get("name") or "")
@@ -374,12 +436,20 @@ def rebuild_serve_registry() -> dict:
             dups.append(name)
             continue
         seen[name] = raw_path
+        # 旧快照自愈：修复本缺陷前发布的槽里，元信息仍带着构建槽的绝对路径
+        # （storagePath 尤其致命，见 _rewrite_repo_paths）。发布路径已改，但盘上
+        # 已落地的槽不会因为一次代码更新就变好；这里在重建注册表时顺手改掉，
+        # 免得“必须等这个仓下次真重建索引”才恢复可见。
+        if _rewrite_repo_paths(slot, raw_path, str(slot)):
+            repaired.append(name)
         item = dict(e)
         item["path"] = str(slot)
         item["storagePath"] = str(slot / ".gitnexus")
         out.append(item)
     write_registry_at(serve_home_dir(), out)
-    return {"kept": len(out), "dropped": dropped, "dups": dups}
+    if repaired:
+        logger.info("[kb-serve] 旧快照元信息已改写到快照槽：%s", "、".join(repaired))
+    return {"kept": len(out), "dropped": dropped, "dups": dups, "repaired": repaired}
 
 
 def sync_serve_groups() -> int:
@@ -475,7 +545,7 @@ def publish_snapshot(cfg, log=None, on_heartbeat=None) -> dict:
         shutil.rmtree(staging, ignore_errors=True)
         raise ServeError("analyzer", "快照缺 lbug/meta.json，拷贝结果不可信")
 
-    rewritten = _rewrite_repo_paths(staging, str(slot))
+    rewritten = _rewrite_repo_paths(staging, str(checkout), str(slot))
     rebased = _rebase_gitlinks(staging, str(checkout), str(slot))
     _swap_into_slot(slot, staging, prev)
     if on_heartbeat:
@@ -502,7 +572,11 @@ def publish_snapshot(cfg, log=None, on_heartbeat=None) -> dict:
                "commit": commit, "slot": str(slot), "repoPathRewritten": rewritten,
                "gitlinksRebased": rebased, "registryKept": reg["kept"],
                "registryDropped": len(reg["dropped"]), "registryDups": len(reg["dups"]),
+               "registryRepaired": len(reg.get("repaired") or []),
                "groups": groups, "prevKept": prev.exists()}
+    if reg.get("repaired"):
+        _log("INFO", f"[kb-serve] 旧快照元信息已改写到快照槽（否则网关会把它们判为"
+                     f"foreign 而静默从 MCP 视图移除）：{'、'.join(reg['repaired'])}")
     _log("INFO", f"[kb-serve] 快照就绪 slot={slot.name} commit={commit[:9]} "
                  f"{out_bytes / 1024 ** 3:.1f}GB 耗时 {summary['seconds']}s "
                  f"repoPath 改写 {rewritten} 处 gitlink 改写 {rebased} 处 "

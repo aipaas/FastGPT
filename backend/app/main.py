@@ -10,11 +10,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
-from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform
+from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, mock_sync, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images, env_power, vma_trial, tasks
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 from tools.kb_scheduler import init_kb_scheduler_from_db, get_kb_scheduler
 from tools.review_scheduler import init_review_scheduler_from_db, get_review_scheduler
+from tools.vma_trial_scheduler import init_vma_trial_scheduler_from_db, get_vma_trial_scheduler
 from .probe_service import get_probe_service
 
 app = FastAPI(title="AI Builder ENV")
@@ -37,6 +38,8 @@ app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(crud.router, prefix="/api", tags=["crud"])
 app.include_router(auto_update.router, prefix="/api", tags=["auto_update"])
 app.include_router(deploy.router, prefix="/api", tags=["deploy"])
+app.include_router(env_power.router, prefix="/api", tags=["env_power"])
+app.include_router(tasks.router, prefix="/api", tags=["tasks"])
 app.include_router(monitor.router, prefix="/api", tags=["k8s-monitor"])
 app.include_router(model_config.router, prefix="/api", tags=["model_config"])
 app.include_router(mock_llm.router, prefix="/api", tags=["mock_llm"])
@@ -45,6 +48,7 @@ app.include_router(mock_files.router, prefix="/api", tags=["mock_files"])
 app.include_router(mock_sites.router, prefix="/api", tags=["mock_sites"])
 app.include_router(mock_ldap.router, prefix="/api", tags=["mock_ldap"])
 app.include_router(mock_dingtalk.router, prefix="/api", tags=["mock_dingtalk"])
+app.include_router(mock_sync.router, prefix="/api", tags=["mock_sync"])
 app.include_router(probes.router, prefix="/api", tags=["probes"])
 app.include_router(ldap_apply.router, prefix="/api", tags=["ldap_apply"])
 app.include_router(sync_apply.router, prefix="/api", tags=["sync_apply"])
@@ -54,6 +58,8 @@ app.include_router(knowledge_base.router, prefix="/api", tags=["knowledge_base"]
 app.include_router(defect_mcp.router, prefix="/api", tags=["defect_mcp"])
 app.include_router(kb_migrate.router, prefix="/api", tags=["kb_migrate"])
 app.include_router(platform.router, prefix="/api", tags=["platform"])
+app.include_router(fastgpt_images.router, prefix="/api", tags=["fastgpt_images"])
+app.include_router(vma_trial.router, prefix="/api", tags=["vma_trial"])
 
 
 @app.on_event("startup")
@@ -61,6 +67,12 @@ async def startup_event():
     # 初始化数据库（创建表、迁移、种子用户）
     from .database import init_db
     init_db()
+
+    # 上次进程退出时仍在跑的部署/更新任务：线程已消失，统一标为 interrupted
+    from .task_runner import finalize_interrupted_tasks
+    interrupted = finalize_interrupted_tasks()
+    if interrupted:
+        print(f"[tasks] 标记 {interrupted} 个中断任务")
 
     # 初始化调度器并从数据库加载任务
     from .database import get_db
@@ -85,6 +97,10 @@ async def startup_event():
         init_review_scheduler_from_db(db)
         get_review_scheduler().start()
 
+        # VMA 每日试用：启动自检 + 重建每日/间隔 job（释放旧虚拟机靠它）
+        init_vma_trial_scheduler_from_db(db)
+        get_vma_trial_scheduler().start()
+
         # 收养 MCP 接入网关（跨重启常驻：pidfile + TCP 实况，与 mock 同款）
         if settings.kb_mcp_enabled:
             from .kb_mcp_manager import reconcile_kb_mcp_servers
@@ -96,6 +112,12 @@ async def startup_event():
             from .defect_mcp_manager import reconcile as reconcile_defect_mcp
             dmcp_summary = reconcile_defect_mcp(db)
             print(f"[defect-mcp] reconcile 完成: {dmcp_summary}")
+
+        # 代码图谱统一网关（聚合层）：放在各仓网关 reconcile 之后，清单才能拿到实况状态
+        if settings.kb_gateway_enabled and settings.kb_mcp_enabled:
+            from .kb_gateway import reconcile as reconcile_kb_gateway
+            gw_summary = reconcile_kb_gateway(db)
+            print(f"[kb-gateway] reconcile 完成: {gw_summary}")
     finally:
         db.close()
 
@@ -109,6 +131,7 @@ async def shutdown_event():
     get_updater().shutdown()
     get_kb_scheduler().shutdown()
     get_review_scheduler().shutdown()
+    get_vma_trial_scheduler().shutdown()
     get_probe_service().shutdown()
 
 # Serve frontend build output

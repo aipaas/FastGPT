@@ -23,6 +23,7 @@ from .. import agent_settings
 from .. import models as m
 from ..auth import get_current_user
 from ..database import get_db
+from ..task_runner import audit_event
 from tools import code_review_runner as cr
 from tools.agent_review import ensure_settings
 from tools.scan_runtime import now
@@ -79,8 +80,14 @@ def update_platform_agent(
     user: dict = Depends(get_current_user),
 ):
     cfg = ensure_settings(db)
-    return agent_settings.apply_update(
-        db, cfg, payload.model_dump(exclude_unset=True), user.get("name", ""))
+    data = payload.model_dump(exclude_unset=True)
+    out = agent_settings.apply_update(db, cfg, data, user.get("name", ""))
+    audit_event(kind="platform_agent_update",
+                title="修改平台 Agent 配置",
+                target="agent",
+                operator=user.get("name") or "",
+                detail=("改动字段：" + ", ".join(sorted(data))) if data else "")
+    return out
 
 
 @router.get("/platform/agent/detect")
@@ -126,6 +133,11 @@ def create_api_key(
     db.add(row)
     db.commit()
     db.refresh(row)
+    audit_event(kind="api_key_create",
+                title=f"新增 API Key · {row.name}",
+                target=row.name or "",
+                operator=user.get("name") or "",
+                detail=f"前缀：{row.prefix}…（明文只在创建时返回一次）")
     # 明文只在此刻返回一次：列表接口永远不会再给出完整密钥
     return {**_api_key_payload(row), "key": raw}
 
@@ -139,8 +151,14 @@ def delete_api_key(key_id: int, db: Session = Depends(get_db),
     # 任务上的绑定一并解除，避免留下指向已删除密钥的孤儿 id
     db.query(m.ScanConfig).filter(m.ScanConfig.api_key_id == key_id).update(
         {"api_key_id": None}, synchronize_session=False)
+    name = row.name or ""
     db.delete(row)
     db.commit()
+    audit_event(kind="api_key_delete",
+                title=f"删除 API Key · {name}",
+                target=name,
+                operator=user.get("name") or "",
+                detail="引用它的检视任务已解除绑定")
     return {"success": True}
 
 

@@ -1,4 +1,5 @@
 import client from './client'
+import { runTaskForResult } from './tasks'
 
 export interface ModelOption {
   id: number
@@ -38,6 +39,5 @@ export async function configFastGPTModels(body: {
   p2t_id?: number | null
   llm_id?: number | null
 }): Promise<{ ok: boolean; results: string[]; errors: string[] }> {
-  const resp = await client.post('/fastgpt-model-config', body)
-  return resp.data
+  return runTaskForResult('/fastgpt-model-config', body)
 }

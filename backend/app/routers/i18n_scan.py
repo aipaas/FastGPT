@@ -16,6 +16,7 @@ from .. import models as m
 from ..auth import get_current_user
 from ..database import get_db
 from ..schemas import I18nScanIssuePageResponse, I18nScanIssueResponse, I18nScanTaskResponse
+from ..task_runner import audit_event
 
 router = APIRouter()
 
@@ -132,8 +133,13 @@ def delete_i18n_scan_task(
     if task.status in _active_statuses():
         raise HTTPException(status_code=409, detail="任务正在执行，请先取消后再删除")
     db.query(m.I18nScanIssue).filter(m.I18nScanIssue.task_id == task_id).delete(synchronize_session=False)
+    label = task.pipeline_name or f"#{task_id}"
     db.delete(task)
     db.commit()
+    audit_event(kind="scan_task_delete",
+                title=f"删除扫描任务 · {label}",
+                target=label,
+                operator=user.get("name") or "")
     return {"success": True}
 
 
@@ -298,6 +304,10 @@ def cancel_i18n_scan_task(
         task.finished_at = datetime.now().isoformat(timespec="seconds")
         task.error_message = ""
         db.commit()
+    audit_event(kind="scan_task_cancel",
+                title=f"取消扫描任务 · {task.pipeline_name or f'#{task_id}'}",
+                target=task.pipeline_name or f"#{task_id}",
+                operator=user.get("name") or "")
     return {"success": True}
 
 

@@ -37,6 +37,10 @@ FastGPT Mock 钉钉 Server —— 钉钉「通讯录同步」验证服务。
   POST /topapi/user/count                          员工人数
   POST /topapi/user/getbyunionid  [本次新增]        unionid → userid（扁平 result）
   GET  /v1.0/contact/users/{unionId}               用户详情（**按 unionId 查**）
+  ── 登录链路（OAuth 用户流，2026-11-18 补齐）──
+  GET  /oauth2/auth                                授权页（SSO_TARGET_URL；选人后 302 回 redirect_uri）
+  POST /v1.0/oauth2/userAccessToken                code → 用户级 accessToken
+  GET  /v1.0/contact/users/me                      用户级 accessToken → unionId 等用户信息
   ── 钉钉确实没有、但仍按钉钉原样报错的路径 ──
   下列 v1.0 路径真实钉钉返回 `InvalidAction.NotFound`（实测），本 mock 原样复现，
   避免针对不存在的接口写出「永远绿」的测试：
@@ -44,9 +48,11 @@ FastGPT Mock 钉钉 Server —— 钉钉「通讯录同步」验证服务。
     /v1.0/contact/users（列表）、/v1.0/contact/users/count
   其余钉钉风格路径：404 且带 `mock.notImplemented`（方便看同步程序还调了什么）。
 
-  ⚠️ 未覆盖：`GET /v1.0/contact/users/me`（登录用户信息，OAuth 用户流用）。它需要
-  **用户 access token**，本项目没走登录，无法抓真实响应，所以刻意不实现——用 app token
-  打它会得到和真钉钉一致的 404 `invalidParameter.user.notFound`。
+  ⚠️ 登录链路曾是缺口（登录拿到的 unionId 在 mock 通讯录里查不到 → getbyunionid 40035）。
+  现在补齐三个接口后，登录与同步在**同一个实例内闭环**：授权页签发 code → 换用户
+  accessToken → users/me 返回该 mock 成员的 unionId → getbyunionid 反解出同一个 userid，
+  最终身份 `dingtalk-<userid>` 与同步出来的用户完全一致。
+  仍有一个环境前提：授权页由**浏览器**加载，浏览器必须能直连 mock 的端口。
 
   ── 控制面（平台/curl 读取，不参与被测协议）──
   GET /health   就绪探测（mock_manager 据此判定启动成功）
@@ -89,6 +95,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import secrets
 import shutil
 import threading
 import time
@@ -96,12 +103,20 @@ from collections import deque
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 _SERVICE = "FastGPT Mock 钉钉 Server"
 _VERSION = "1.0.0"
 DEFAULT_PORT = 19005
 _LOG_MAX = 200
+
+# 登录链路的一次性 code / 用户级 accessToken（进程内，重启即失效；与真钉钉一样，
+# code 只能用一次、5 分钟过期；用户 token 2 小时）。
+_CODE_TTL_S = 300
+_USER_TOKEN_TTL_S = 7200
+_CODES: dict[str, dict] = {}
+_USER_TOKENS: dict[str, dict] = {}
+_TOKEN_LOCK = threading.Lock()
 
 # ══════════════════════════════════════════════════════════════════════
 # 数据生成
@@ -676,6 +691,112 @@ def _v1_not_found() -> dict:
 
 
 # ══════════════════════════════════════════════════════════════════════
+# 登录链路：授权页 + 一次性 code + 用户级 accessToken
+# ══════════════════════════════════════════════════════════════════════
+
+def _prune_tokens(now: float) -> None:
+    for store in (_CODES, _USER_TOKENS):
+        for key in [k for k, v in store.items() if v["expires"] <= now]:
+            store.pop(key, None)
+
+
+def _issue_code(user_id: str) -> str:
+    code = secrets.token_urlsafe(18)
+    with _TOKEN_LOCK:
+        _prune_tokens(time.time())
+        _CODES[code] = {"userid": user_id, "expires": time.time() + _CODE_TTL_S}
+    return code
+
+
+def _consume_code(code: str) -> str | None:
+    """一次性：取到就删。真钉钉的 code 同样是 5 分钟、只能用一次。"""
+    if not code:
+        return None
+    with _TOKEN_LOCK:
+        info = _CODES.pop(code, None)
+    if not info or info["expires"] <= time.time():
+        return None
+    return str(info["userid"])
+
+
+def _issue_user_token(user_id: str) -> str:
+    token = secrets.token_urlsafe(24)
+    with _TOKEN_LOCK:
+        _prune_tokens(time.time())
+        _USER_TOKENS[token] = {"userid": user_id, "expires": time.time() + _USER_TOKEN_TTL_S}
+    return token
+
+
+def _user_of_token(token: str) -> str | None:
+    if not token:
+        return None
+    with _TOKEN_LOCK:
+        info = _USER_TOKENS.get(token)
+    if not info or info["expires"] <= time.time():
+        return None
+    return str(info["userid"])
+
+
+def _append_query(url: str, params: dict) -> str:
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}{urlencode(params)}"
+
+
+def _html_escape(value) -> str:
+    return (str(value).replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace('"', "&quot;"))
+
+
+def _authorize_html(query: dict) -> str:
+    """授权页：列出 mock 成员，点谁就带着 code 302 回 redirect_uri。
+
+    页面由**浏览器**加载（SSO_TARGET_URL），因此要求浏览器能直连本实例端口。
+    """
+    get = lambda k: str((query.get(k) or [""])[0] or "")  # noqa: E731
+    redirect_uri, state = get("redirect_uri"), get("state")
+    error = ""
+    if not redirect_uri.lower().startswith(("http://", "https://")):
+        error = "redirect_uri 必须是 http(s) 绝对地址"
+    elif "\r" in redirect_uri or "\n" in redirect_uri:
+        error = "redirect_uri 含非法字符（CR/LF）"
+
+    rows: list[str] = []
+    note = ""
+    if not error:
+        users = sorted(_USERS, key=lambda u: u["userId"])[:200]
+        for u in users:
+            href = _append_query(redirect_uri, {"code": _issue_code(u["userId"]), "state": state})
+            rows.append(
+                f'<a class="user" href="{_html_escape(href)}">'
+                f'<b>{_html_escape(u["name"])}</b>'
+                f'<span>{_html_escape(u["userId"])} · unionId {_html_escape(u["unionId"])}</span></a>'
+            )
+        if len(_USERS) > len(users):
+            note = f"仅列出前 {len(users)} 个成员（共 {len(_USERS)} 个）"
+
+    title = "Mock 钉钉 授权登录"
+    users_html = ('<div class="err">' + _html_escape(error) + '</div>') if error else "".join(rows)
+    return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>{_html_escape(title)}</title>
+<style>
+body{{font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;margin:0;background:#f1f5f9;color:#0f172a}}
+.wrap{{max-width:760px;margin:32px auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px 24px}}
+h1{{font-size:18px;margin:0 0 4px}} .sub{{color:#64748b;font-size:13px;margin-bottom:16px}}
+.user{{display:flex;justify-content:space-between;gap:16px;padding:10px 12px;border:1px solid #e2e8f0;
+border-radius:8px;margin-bottom:8px;text-decoration:none;color:inherit}}
+.user:hover{{border-color:#1677ff;background:#eff6ff}}
+.user span{{color:#64748b;font-size:12px}}
+.err{{color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:10px 12px;border-radius:8px}}
+.note{{color:#64748b;font-size:12px;margin-top:12px}}
+</style></head><body><div class="wrap">
+<h1>{_html_escape(title)}</h1>
+<div class="sub">实例 {_html_escape(_INSTANCE)} · 选一个成员完成登录（code 一次性有效，300 秒过期）</div>
+{users_html}
+<div class="note">{_html_escape(note) or '点击成员后回到调用方 redirect_uri，最终登录身份为 dingtalk-&lt;userid&gt;。'}</div>
+</div></body></html>"""
+
+
+# ══════════════════════════════════════════════════════════════════════
 # 钉钉接口路由
 # ══════════════════════════════════════════════════════════════════════
 
@@ -686,8 +807,11 @@ def _num(value, default):
         return default
 
 
-def route_dingtalk(method: str, path: str, query: dict, body: dict):
-    """返回 (status, payload, api_name, count)；未匹配返回 None。"""
+def route_dingtalk(method: str, path: str, query: dict, body: dict, headers=None):
+    """返回 (status, payload, api_name, count)；未匹配返回 None。
+
+    headers 只有登录链路需要（users/me 从 x-acs-dingtalk-access-token 取用户级 token）。
+    """
     q = lambda k, d=None: (query.get(k) or [d])[0] if isinstance(query.get(k), list) else (query.get(k) if query.get(k) is not None else d)  # noqa: E731
 
     if path == "/gettoken":
@@ -707,12 +831,12 @@ def route_dingtalk(method: str, path: str, query: dict, body: dict):
             or path == "/v1.0/contact/users/count"):
         return 404, _v1_not_found(), "不存在的 v1.0 接口（钉钉原样报错）", None
 
-    if path.startswith("/v1.0/contact/users/"):
-        # 实测：这里收的是 **unionId**，不是 userId（旧 mock 按 userId 查，语义错了）
+    if path.startswith("/v1.0/contact/users/") and path != "/v1.0/contact/users/me":
+        # 实测：这里收的是 **unionId**，不是 userId（旧 mock 按 userId 查，语义错了）。
+        # /me 是登录用户信息（用户级 token），由下面的登录链路处理，别当成 unionId=me。
         union_id = path.rsplit("/", 1)[-1]
         user = next((u for u in _USERS if u["unionId"] == union_id), None)
         if not user:
-            # /v1.0/contact/users/me 用 app token 打也会落到这里，行为与真钉钉一致
             return 404, {"code": "invalidParameter.user.notFound", "requestid": _v1_rid(),
                          "message": "找不到该用户"}, "获取用户详情（v1.0）", None
         return 200, {"result": to_v1_user(user)}, "获取用户详情（v1.0）", 1
@@ -787,6 +911,50 @@ def route_dingtalk(method: str, path: str, query: dict, body: dict):
         n = sum(1 for u in _USERS if u["active"]) if only_active else len(_USERS)
         return 200, _legacy_ok({"count": n}), "获取员工人数（旧版）", None
 
+    # ---- 登录链路（OAuth 用户流）----
+    if path == "/v1.0/oauth2/userAccessToken":
+        # FastGPT sso 的 dingtalk provider 会 POST {clientId, clientSecret, code, grantType}，
+        # **只看响应里的 accessToken 是否非空**（与真钉钉 v1.0 同形状）。
+        if (body.get("grantType") or q("grantType") or "") not in ("", "authorization_code"):
+            return 400, {"code": "invalidGrantType", "message": "grantType 不支持",
+                         "requestid": _v1_rid()}, "登录：code 换用户 accessToken", None
+        user_id = _consume_code(str(body.get("code") or q("code") or ""))
+        if not user_id:
+            return 400, {"code": "invalidCode", "message": "code 无效或已使用",
+                         "requestid": _v1_rid()}, "登录：code 换用户 accessToken", None
+        return 200, {
+            "accessToken": _issue_user_token(user_id),
+            "refreshToken": _issue_user_token(user_id),
+            "expireIn": _USER_TOKEN_TTL_S,
+            "corpId": "",
+        }, "登录：code 换用户 accessToken", 1
+
+    if path == "/v1.0/contact/users/me":
+        # 实测：这里要的是**用户级** token（x-acs-dingtalk-access-token），不是
+        # /gettoken 的企业 token。FastGPT 只读 unionId（另有 avatarUrl/nick/mobile/email）。
+        token = ""
+        if headers is not None:
+            token = headers.get("x-acs-dingtalk-access-token") or ""
+        user_id = _user_of_token(str(token).strip())
+        if not user_id:
+            return 401, {"code": "InvalidAuthentication",
+                         "message": "不合法的access_token", "requestid": _v1_rid()}, \
+                "登录：取当前用户信息", None
+        user = _user_by_id(user_id)
+        if not user:
+            return 404, {"code": "invalidParameter.user.notFound",
+                         "message": "用户不存在", "requestid": _v1_rid()}, \
+                "登录：取当前用户信息", None
+        return 200, {
+            "unionId": user["unionId"],
+            "openId": f"mockOpen_{user['userId']}",
+            "nick": user["name"],
+            "avatarUrl": user.get("avatar") or "",
+            "mobile": user["mobile"],
+            "email": user["email"],
+            "stateCode": user.get("stateCode") or "86",
+        }, "登录：取当前用户信息", 1
+
     return None
 
 
@@ -845,8 +1013,14 @@ class DingtalkHandler(BaseHTTPRequestHandler):
                 "latency_ms": _ARGS["latency_ms"], "error_rate": _ARGS["error_rate"],
                 "require_token": _ARGS["require_token"],
                 "field_permissions": sorted(_ARGS.get("field_perms") or []),
+                "login_endpoints": {
+                    "authorize_page": "/oauth2/auth",
+                    "code_to_token": "/v1.0/oauth2/userAccessToken",
+                    "user_info": "/v1.0/contact/users/me",
+                },
                 # app_secret 刻意不回显：平台从自己的库读，实例不必成为它的第二个出口
-                "note": "app_secret 不在本端点回显；被测程序用 /gettoken 换取 access_token",
+                "note": "app_secret 不在本端点回显；被测程序用 /gettoken 换取 access_token；"
+                        "登录走 /oauth2/auth 选人 → code → 用户 accessToken → users/me",
             })
         if path == "/data":
             return self._json(200, _SUMMARY)
@@ -859,8 +1033,21 @@ class DingtalkHandler(BaseHTTPRequestHandler):
         if _is_dingtalk_path(path):
             return self._dingtalk(method, path, query, body)
 
+        # ── 登录入口（浏览器打开；不是钉钉 API，单独走 HTML）──
+        if path == "/oauth2/auth" and method == "GET":
+            body_html = _authorize_html(query).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body_html)))
+            self.end_headers()
+            try:
+                self.wfile.write(body_html)
+            except OSError:
+                pass
+            return
+
         return self._json(404, {"error": "not found", "routes":
-                                ["/health", "/config", "/data", "/log", "/users"]})
+                                ["/health", "/config", "/data", "/log", "/users", "/oauth2/auth"]})
 
     def _control_users(self, query: dict) -> None:
         """界面浏览本次 mock 数据用的人员分页（不参与被测协议）。"""
@@ -914,7 +1101,12 @@ class DingtalkHandler(BaseHTTPRequestHandler):
         if _ARGS["latency_ms"] > 0:
             time.sleep(_ARGS["latency_ms"] / 1000.0)
 
-        if _ARGS["require_token"] and path not in ("/gettoken", "/v1.0/oauth2/accessToken"):
+        # 登录链路的两个接口不走企业 access_token 校验：
+        # userAccessToken 用一次性 code，users/me 用**用户级** token（各自在路由里校验）。
+        if _ARGS["require_token"] and path not in (
+            "/gettoken", "/v1.0/oauth2/accessToken",
+            "/v1.0/oauth2/userAccessToken", "/v1.0/contact/users/me",
+        ):
             provided = ((query.get("access_token") or [""])[0] or body.get("access_token")
                         or self.headers.get("x-acs-dingtalk-access-token")
                         or (self.headers.get("Authorization") or "").replace("Bearer ", ""))
@@ -925,7 +1117,7 @@ class DingtalkHandler(BaseHTTPRequestHandler):
                 log_event("鉴权失败", method, path, params, 401, None, int((time.time() - started) * 1000))
                 return self._json(401, payload)
 
-        matched = route_dingtalk(method, path, query, body)
+        matched = route_dingtalk(method, path, query, body, self.headers)
         if matched is None:
             payload = {
                 "errcode": 404, "errmsg": f"mock 服务未实现该接口：{method} {path}",

@@ -96,6 +96,9 @@ class FastGPTEnv(Base):
     hci_id = Column(
         Integer, ForeignKey("hci.id", ondelete="SET NULL"), nullable=True
     )
+    # HCI 虚拟机 ID：部署时写入；老记录为空时由「关机/开机 / 释放环境」
+    # 按 env_ip 反查后回填，避免每次都全量扫描 HCI 配置。
+    hci_vm_id = Column(Text, default="")
     remark = Column(Text, default="")
     # ---- 环境探测（每半小时）----
     probe_status = Column(Text, default="")       # online / offline / unknown
@@ -104,7 +107,9 @@ class FastGPTEnv(Base):
     dataset_count = Column(Integer, nullable=True)    # 知识库数量
     app_count = Column(Integer, nullable=True)        # 应用数量
     index_count = Column(Integer, nullable=True)      # 索引数量
-    pod_version = Column(Text, default="")            # 后台 pod 版本
+    pod_version = Column(Text, default="")            # 后台 pod 版本（前 5 个镜像）
+    # 全部容器镜像地址（JSON 数组字符串），列表「镜像」列悬停展示
+    pod_images = Column(Text, default="")
     memory = Column(Integer, default=24)               # 部署内存（GB），用于容量告警
 
 
@@ -131,7 +136,7 @@ class FastGPTAutoUpdateConfig(Base):
     enabled = Column(Integer, default=1)  # 0=禁用, 1=启用，新增默认启用
     cron_hour = Column(Integer, default=3)  # 定时小时，默认凌晨3点
     cron_minute = Column(Integer, default=0)  # 定时分钟
-    branch = Column(Text, default="aipaas-develop-1.6.0")  # 升级包分支
+    branch = Column(Text, default="release")  # 代码分支渠道：release（日包 daily-*）/ main（main-*）
     last_run_time = Column(Text, default="")  # 上次执行时间
     last_run_status = Column(Text, default="")  # 上次执行状态
     creator = Column(Text, default="")
@@ -337,6 +342,67 @@ class MockDingtalk(Base):
     creator = Column(Text, default="")
 
 
+class MockSync(Base):
+    """Mock 企业微信 / 飞书「通讯录同步」Server 配置（provider 区分）
+
+    与 MockLdap / MockDingtalk 同属「SSO/组织同步」一族，扮演的是**厂商原生开放平台**
+    （sso-service 会直接调用它），因此字段按 provider 分成公共与专属两组：
+
+      · 公共：数据生成（root_name / user_count / dept_count / dept_depth /
+        multi_dept_ratio / inactive_ratio / seed / edge_cases）、分页与故障注入
+        （page_size / max_page_size / latency_ms / error_rate）、require_token。
+      · 企微（provider=wecom）：corp_id / agent_id / app_secret（应用凭证，换 token 拉
+        可见部门）/ sync_secret（通讯录同步凭证，换 token 拉成员）/ visible_ratio
+        （应用可见范围，隐藏整棵子树；只属于不可见部门的成员同步时被丢弃）。
+      · 飞书（provider=feishu）：app_id / app_secret（tenant_access_token）。
+
+    app_secret / sync_secret 与 mock_files.auth_token 同级别：只是给验证用的假凭证，
+    平台列表接口照原样回吐以便在表单里编辑，但**实例 /config 不回吐**。
+
+    注意：sso-service 的飞书通讯录接口地址是写死的（open.feishu.cn），本 Mock 的飞书
+    同步接口因此只用于 curl / 自建脚本对拍；一键对接对飞书只接管登录链路。
+    """
+    __tablename__ = "mock_syncs"
+    __table_args__ = (
+        UniqueConstraint("host", "port", name="uq_mock_syncs_host_port"),
+    )
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")                 # 配置名称（同时作为实例名透传）
+    provider = Column(Text, default="wecom")        # wecom | feishu
+    host = Column(Text, default="0.0.0.0")          # 绑定 IP
+    port = Column(Integer, default=19006)           # 端口（承接 19001~19005；两 provider 各起一行时改端口）
+    description = Column(Text, default="")          # 备注
+    keep_running = Column(Boolean, default=True)    # 崩溃自愈：=1 时由 reconcile 拉起（默认开启）
+    # ---- 数据生成（同 seed 同数据）----
+    root_name = Column(Text, default="Mock 科技有限公司")  # 根部门（企业）名称
+    user_count = Column(Integer, default=20)        # 人员数量
+    dept_count = Column(Integer, default=10)        # 部门数量（不含根部门）
+    dept_depth = Column(Integer, default=3)         # 部门树最大层数
+    multi_dept_ratio = Column(Float, default=0.1)   # 一人多部门比例 0~1
+    inactive_ratio = Column(Float, default=0.05)    # 离职/停用比例 0~1（不下发给同步）
+    seed = Column(Integer, default=20261010)        # 随机种子
+    edge_cases = Column(Boolean, default=True)      # 是否生成边界用例数据
+    # ---- 凭证 ----
+    corp_id = Column(Text, default="mockcorp")          # 企微 corpid
+    agent_id = Column(Text, default="1000002")          # 企微 agentid
+    app_id = Column(Text, default="mockfeishuappid")    # 飞书 app_id
+    app_secret = Column(Text, default="mock-app-secret")   # 应用 secret（企微/飞书共用）
+    sync_secret = Column(Text, default="mock-sync-secret")  # 企微通讯录同步 secret
+    require_token = Column(Boolean, default=True)   # =1 时业务接口校验 token（真厂商总是校验）
+    # ---- 企微可见范围 ----
+    visible_ratio = Column(Float, default=0.7)      # 应用可见部门比例 0~1（隐藏整棵子树）
+    # ---- 分页与故障注入 ----
+    page_size = Column(Integer, default=20)         # 未传 size 时的默认分页大小
+    max_page_size = Column(Integer, default=100)    # 单页条数上限
+    latency_ms = Column(Integer, default=0)         # 统一响应延迟
+    error_rate = Column(Float, default=0.0)         # 故障注入比例 0~1
+    # ---- 一键对接 FastGPT（同步配置）----
+    sync_enabled = Column(Boolean, default=False)          # 定时同步开关
+    sync_interval_minutes = Column(Integer, default=0)     # 同步频率（分钟；0=仅手动同步）
+    sync_env_id = Column(Integer, default=None)            # 对接的 FastGPT 环境
+    creator = Column(Text, default="")
+
+
 class KBRepoConfig(Base):
     """代码知识库（GitNexus 图谱索引）仓库配置。
 
@@ -384,6 +450,25 @@ class KBRepoConfig(Base):
     snapshot_at = Column(Text, default="")          # 最近一次发布成功时间
     snapshot_commit = Column(Text, default="")      # 快照内 meta.json.lastCommit（=网关实际服务的版本）
     snapshot_bytes = Column(Integer, default=0)     # 快照实际占用字节（不含 analyze 解析缓存）
+    # ---- 统一网关用：这台图谱"适合查什么"（自然语言，模型据此在多图谱间选版本）----
+    scene = Column(Text, default="")                # 应用场景说明，如"1.6 分支线上问题排查，含 pro 模块"
+
+
+class KbGatewayState(Base):
+    """代码图谱统一网关（mcp/kb-gateway）服务状态：全局单实例，固定 id=1。
+
+    与 `DefectMcpState` 同构：端口/令牌跨重启稳定，reconcile 依 enabled 决定开机是否拉起。
+    与 KBRepoConfig 上的每仓 MCP 状态的关系是"聚合层 / 被聚合层"：
+    各仓网关照旧单独托管，统一网关只是在 127.0.0.1 上把它们并成一个客户端入口。
+    """
+    __tablename__ = "kb_gateway_state"
+    id = Column(Integer, primary_key=True)
+    enabled = Column(Integer, default=0)        # 期望常驻开关（1=开机自愈拉起）
+    port = Column(Integer, default=0)           # 实际监听端口（0=未分配）
+    token = Column(Text, default="")            # 服务级 Bearer 令牌（首启生成并持久化）
+    status = Column(Text, default="stopped")    # running|stopped|error（实况探测回写）
+    started_at = Column(Text, default="")
+    updated_at = Column(Text, default="")
 
 
 class KBRunRecord(Base):
@@ -394,14 +479,14 @@ class KBRunRecord(Base):
     trigger = Column(Text, default="manual")                  # cron|manual|retry|manual_full
     status = Column(Text, default="pending")                  # pending|running|success|partial|failed
     phase = Column(Text, default="queued")                    # git_sync|staleness|analyze|publish|cleanup|snapshot|done
-    mode = Column(Text, default="auto")                       # auto|incremental|full|noop|repair_fts（实际执行值）
+    mode = Column(Text, default="auto")                       # auto|incremental|full|reembed|noop|repair_fts（实际执行值）
     before_commit = Column(Text, default="")                  # 本次开始前的 indexed commit
     after_commit = Column(Text, default="")                   # 同步后仓库 HEAD
     indexed_commit = Column(Text, default="")                 # 完成后 meta.json.lastCommit
     started_at = Column(Text, default="")
     finished_at = Column(Text, default="")
     duration_sec = Column(Integer, default=0)
-    error_kind = Column(Text, default="")                     # network|git|analyzer|analyzer_timeout|lock|disk|memory|swap|publish
+    error_kind = Column(Text, default="")                     # network|git|analyzer|analyzer_timeout|lock|disk|memory|swap|publish|embedding_pk
     error_message = Column(Text, default="")
     log_path = Column(Text, default="")                       # JSONL 全量日志
     retry_count = Column(Integer, default=0)
@@ -410,7 +495,35 @@ class KBRunRecord(Base):
     artifact_url = Column(Text, default="")                   # GitLab 包下载地址
     percent = Column(Integer, default=0)                       # 0-100 整体进度（analyze 段用 gitnexus 真实百分比折算）
     detail = Column(Text, default="")                          # 进度明细，如 Parsing 1234/5000 files
+    creator = Column(Text, default="")                         # 手动触发人；定时/重试为空
     created_at = Column(Text, default="")
+
+
+class TaskRun(Base):
+    """平台后台任务（部署 / 更新 / 监控注入 / LDAP 对接 / 释放环境）的统一流水。
+
+    过去这些长任务都挂在请求的 SSE 流上：刷新页面或断网 → 连接断 → 生成器被 close，
+    部署直接中止。这里把执行搬到 daemon 线程，请求只负责建任务并立刻返回 task_id；
+    页面（含右下角任务面板）轮询 task_runs + JSONL 日志，随时可离开、重进。
+
+    日志写 `data/task_logs/task_<id>.jsonl`，每行一个事件（同 SSE 的日志结构）。
+    `status`：queued|running|success|failed|interrupted（服务重启时把在跑的标为 interrupted）。
+    """
+    __tablename__ = "task_runs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    kind = Column(Text, default="")             # bello_deploy|fastgpt_deploy|auto_update|auto_update_run|monitor_inject|ldap_apply|env_release
+    title = Column(Text, default="")            # 任务名称（人读）
+    target = Column(Text, default="")           # 目标环境 IP / 配置名
+    operator = Column(Text, default="")         # 任务创建者
+    status = Column(Text, default="queued")
+    phase = Column(Text, default="")            # 当前阶段（可选）
+    percent = Column(Integer, default=0)        # 0-100（可选）
+    message = Column(Text, default="")          # 最近一条日志（列表卡片直接显示）
+    error = Column(Text, default="")
+    log_path = Column(Text, default="")
+    created_at = Column(Text, default="")
+    started_at = Column(Text, default="")
+    finished_at = Column(Text, default="")
 
 
 class DefectMcpState(Base):
@@ -611,3 +724,69 @@ class ApiKey(Base):
     created_at = Column(Text, default="")
     creator = Column(Text, default="")
     last_used_at = Column(Text, default="")
+
+
+class VmaTrialConfig(Base):
+    """FastGPT 周期部署任务（可建多条，每条一个 APScheduler job）。
+
+    原先只允许一行配置；现在页面按任务列表展示，每条记录独立调度、独立目标 IP。
+    「是否删除旧机器」不是配置项：每次执行都按目标 IP 检测，有就删、没有就继续。
+    """
+    __tablename__ = "vma_trial_configs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")                         # 周期任务名称
+    creator = Column(Text, default="")                      # 创建人姓名：部署时用作 HCI 虚拟机分组/文件夹
+    enabled = Column(Integer, default=0)                    # 0=关闭, 1=启用定时
+    schedule_mode = Column(Text, default="daily")          # daily=固定时刻 | interval=按间隔
+    cron_hour = Column(Integer, default=3)                 # 默认凌晨 03:00（避开 02:00 review）
+    cron_minute = Column(Integer, default=0)
+    interval_minutes = Column(Integer, default=0)
+    # ---- 部署来源 ----
+    channel = Column(Text, default="release")              # main=主干 | release=发布分支
+    hci_id = Column(Integer, nullable=True)
+    target_ip = Column(Text, default="")
+    # 同 IP 找到旧机时的处理：1=关全部并删除（默认），0=只关机、保留虚拟机
+    delete_old_vm = Column(Integer, default=1)
+    cpu = Column(Integer, default=12)
+    memory = Column(Integer, default=24)
+    ssh_password = Column(Text, default="adminsangfornetwork")
+    maintainer = Column(Text, default="")
+    # ---- 部署后自动配置 ----
+    model_types = Column(Text, default="LLM,embedding,rerank,p2t")  # CSV
+    # ---- 最近一次自动执行结果 ----
+    last_run_id = Column(Integer, nullable=True)
+    last_run_time = Column(Text, default="")
+    last_run_status = Column(Text, default="never")        # never|running|success|failed
+    last_error = Column(Text, default="")
+    last_vm_id = Column(Text, default="")
+    last_env_ip = Column(Text, default="")
+    last_progress = Column(Text, default="")               # 运行中实时进度（当前步骤 / 最后一条日志）
+    created_at = Column(Text, default="")
+    updated_at = Column(Text, default="")
+
+
+class VmaTrialRun(Base):
+    """周期部署的一次执行记录（手动/定时共用），log 保存完整 SSE 日志。"""
+    __tablename__ = "vma_trial_runs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    config_id = Column(Integer, nullable=True)             # 关联的周期任务
+    config_name = Column(Text, default="")                 # 任务名快照（任务删除后仍可追溯）
+    trigger = Column(Text, default="manual")               # manual|cron
+    status = Column(Text, default="running")               # running|success|failed
+    progress = Column(Text, default="")                    # 运行中实时进度
+    started_at = Column(Text, default="")
+    finished_at = Column(Text, default="")
+    # ---- VMA 来源 ----
+    channel = Column(Text, default="")
+    package_build_id = Column(Text, default="")
+    package_build_time = Column(Text, default="")
+    vma_name = Column(Text, default="")
+    vma_url = Column(Text, default="")
+    # ---- 结果 ----
+    target_ip = Column(Text, default="")
+    vm_id = Column(Text, default="")
+    env_id = Column(Integer, nullable=True)
+    models_total = Column(Integer, default=0)
+    models_configured = Column(Integer, default=0)
+    error = Column(Text, default="")
+    log = Column(Text, default="")

@@ -3,6 +3,7 @@
 """资源池探测服务：模型(1min)/能力(30min)/HCI与裸金属(2min)/FastGPT环境(30min)。"""
 import asyncio
 import hashlib
+import json
 import logging
 import re
 import socket
@@ -240,6 +241,33 @@ def _fg_login(base: str, password: str, username: str = "root") -> str:
         return f"fastgpt_token={token}" if token else ""
     except Exception:
         return ""
+
+
+# ---------------- Pod 镜像清单（列表「镜像」列展示） ----------------
+# 探测时 SSH 到环境执行 kubectl，取所有容器镜像的完整地址，落库供前端展示。
+
+
+def images_from_pod_json(raw: str) -> List[str]:
+    """解析 `kubectl get pods -o json`，取所有容器/initContainer 的镜像。
+
+    不用 jsonpath `{"\\n"}`：参数经多层 shell 转义后容易被吃成真换行，kubectl 会报
+    unterminated quoted string 而静默返回空（pod_version 长期是旧值就是这么来的）。
+    """
+    raw = (raw or "").strip()
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    images = set()
+    for item in (data.get("items") or []):
+        spec = (item or {}).get("spec") or {}
+        for container in (spec.get("containers") or []) + (spec.get("initContainers") or []):
+            image = (container or {}).get("image")
+            if image:
+                images.add(image)
+    return sorted(images)
 
 
 class ProbeService:
@@ -749,6 +777,8 @@ class ProbeService:
                     env.app_count = info.get("app_count")
                     env.index_count = info.get("index_count")
                     env.pod_version = info.get("pod_version") or env.pod_version or ""
+                    if info.get("pod_images"):
+                        env.pod_images = json.dumps(info["pod_images"], ensure_ascii=False)
             db.commit()
         except Exception as e:
             db.rollback()
@@ -762,6 +792,7 @@ class ProbeService:
         info = {
             "status": "offline", "model_count": None, "dataset_count": None,
             "app_count": None, "index_count": None, "pod_version": "",
+            "pod_images": [],
         }
         ip = (env_ip or "").strip()
         if not ip:
@@ -792,6 +823,24 @@ class ProbeService:
         info["status"] = "online"
 
         user, pwd = _parse_login(login_info)
+
+        # Pod 镜像走 SSH：端口/账号取环境行的 SSH 字段（FastGPT 环境约定 22345/root），
+        # 不能用 login_info（那是 FastGPT 网页管理员凭据）。放在管理员登录之前：
+        # 网页登录失败（账号不是 root/密码不同）的环境，镜像清单照样能取到。
+        try:
+            fg_host = ip.split("://")[-1].split("/")[0].split(":")[0]
+            images = self._get_pod_images(
+                fg_host,
+                str(ssh_port).strip() or "22345",
+                ssh_username or "root",
+                ssh_password or pwd or "adminsangfornetwork",
+            )
+            if images:
+                info["pod_version"] = " | ".join(images[:5])[:400]
+                info["pod_images"] = images
+        except Exception:
+            pass
+
         root = base.split("/api/")[0]
         cookie = _fg_login(root, pwd or "Admin@123", user or login_username or "root")
         if not cookie:
@@ -842,46 +891,40 @@ class ProbeService:
                 info["index_count"] = int(data.get("totalIndexCount") or 0)
         except Exception:
             pass
-
-        # Pod 版本走 SSH：端口/账号取环境行的 SSH 字段（FastGPT 环境约定 22345/root），
-        # 不能用 login_info（那是 FastGPT 网页管理员凭据）
-        try:
-            fg_host = ip.split("://")[-1].split("/")[0].split(":")[0]
-            info["pod_version"] = self._get_pod_version(
-                fg_host,
-                str(ssh_port).strip() or "22345",
-                ssh_username or "root",
-                ssh_password or pwd or "adminsangfornetwork",
-            )
-        except Exception:
-            pass
         return info
 
     @staticmethod
-    def _get_pod_version(host: str, port: str = "22345", user: str = "root", password: str = "") -> str:
+    def _get_pod_images(host: str, port: str = "22345", user: str = "root",
+                        password: str = "") -> List[str]:
+        """SSH 到环境，取 default/fastgpt/agent-builder 三个 namespace 里所有 pod 的镜像。"""
         if not (host and password):
-            return ""
+            return []
         try:
             import paramiko
         except ImportError:
-            return ""
+            return []
+        images = set()
+        cli = None
         try:
             cli = paramiko.SSHClient()
             cli.set_missing_host_key_policy(paramiko.AutoAddPolicy())
             cli.connect(host, port=int(port), username=user or "root",
                         password=password, timeout=8)
-            _, out, _ = cli.exec_command(
-                "for ns in default fastgpt agent-builder; do "
-                "kubectl get pods -n $ns -o jsonpath='{range .items[*]}"
-                "{.spec.containers[*].image}{\"\\n\"}{end}' 2>/dev/null; done | "
-                "sort -u | head -5",
-                timeout=20,
-            )
-            raw = out.read().decode("utf-8", "replace").strip()
-            cli.close()
-            return raw.replace("\n", " | ")[:400]
+            for ns in ("default", "fastgpt", "agent-builder"):
+                _, out, _ = cli.exec_command(
+                    f"kubectl get pods -n {ns} -o json 2>/dev/null", timeout=30)
+                for image in images_from_pod_json(
+                        out.read().decode("utf-8", "replace")):
+                    images.add(image)
         except Exception:
-            return ""
+            return sorted(images)
+        finally:
+            if cli is not None:
+                try:
+                    cli.close()
+                except Exception:
+                    pass
+        return sorted(images)
 
 
 _probe_service: Optional[ProbeService] = None

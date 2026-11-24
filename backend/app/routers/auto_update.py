@@ -1,17 +1,19 @@
 """
 FastGPT 定时自动更新管理接口
+
+升级动作本身只有一份实现：`tools/fastgpt_upgrade.upgrade_fastgpt`。本文件只负责
+配置的增删改查、启停、以及把「立即执行」做成 SSE。
 """
 
-import json
 import logging
 from typing import Optional
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from ..auth import get_current_user
 from ..database import get_db
+from ..task_runner import audit_event, create_task, start_generator_task
 from .. import models as m
 
 # 整表要登录：写端点（toggle / run-now）本来就逐个挂了 get_current_user，只有两个读
@@ -77,204 +79,52 @@ def toggle_auto_update(
         scheduler.remove_job(f"fastgpt_auto_update_{config.id}")
 
     db.commit()
+    audit_event(kind="auto_update_toggle",
+                title=f"{'启用' if enabled else '停用'}定时自动更新 · {config.env_ip}",
+                target=config.env_ip or "",
+                operator=user.get("name") or "")
     return {"success": True, "enabled": enabled}
 
 
 @router.post("/fastgpt_auto_update_configs/{config_id}/run-now")
-def run_auto_update_now(
+async def run_auto_update_now(
     config_id: int,
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    """
-    手动触发立即更新（返回 SSE 流式日志）
+    """手动触发立即更新（后台任务，日志走 /api/tasks/{id}/log）。
 
-    流程：
-    1. 查询 platform-pack 当天最新的成功构建
-    2. 从 platform-pack 的依赖中找到承载 chart 的工程（agent-builder-chart，旧分支为 fastgpt-chart）
-    3. 用该工程的 build_item_id 执行更新
+    与每日定时任务、侧边栏「FastGPT 更新」走的是同一条路径
+    （tools/fastgpt_upgrade.upgrade_fastgpt）：同样的取包策略、同样的 SSH 连接解析、
+    同样的同环境互斥。这里只额外把执行状态回写到配置行。
     """
-    from fastapi.responses import StreamingResponse
-
     config = db.query(m.FastGPTAutoUpdateConfig).get(config_id)
     if not config:
         raise HTTPException(status_code=404, detail="配置不存在")
 
-    async def event_stream():
-        import asyncio
-        import sys
-        from pathlib import Path
-        from datetime import datetime, timedelta
-        backend_dir = str(Path(__file__).parent.parent.parent)
-        if backend_dir not in sys.path:
-            sys.path.insert(0, backend_dir)
-        from tools.fastgpt_deploy import deploy_fastgpt
-        from tools.scheduler import (
-            query_builds,
-            get_build_task_detail,
-            get_requires_artifacts,
-            pick_chart_build_item,
-            CHART_PROJECT_NAMES,
-        )
+    branch = config.branch or "release"
+    env_ip = config.env_ip
 
-        # Same SSE keep-alive cadence as deploy.py: while a single remote step runs long,
-        # emit `: keepalive` comments so proxies / NAT never see an idle connection.
-        keepalive = 20
-        loop = asyncio.get_running_loop()
+    from tools.fastgpt_upgrade import upgrade_fastgpt
 
-        _record_run(config_id, "running")
+    def _on_end(code: Optional[int]) -> None:
+        _record_run(config_id, "success" if code == 0 else "failed")
 
-        branch = config.branch or "aipaas-develop-1.6.0"
-        env_ip = config.env_ip
-
-        # 从 FastGPT 环境行读取 SSH 连接信息（未填时回落默认值 22345/root/adminsangfornetwork）
-        env = db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == env_ip).first()
-        ssh_port = (getattr(env, "ssh_port", "") or "22345") if env else "22345"
-        ssh_user = (getattr(env, "ssh_username", "") or "root") if env else "root"
-        ssh_pwd = (getattr(env, "ssh_password", "") or "adminsangfornetwork") if env else "adminsangfornetwork"
-
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'开始更新环境 {env_ip}...'})}\n\n"
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'使用分支: {branch}'})}\n\n"
-
-        # 1. 查询 platform-pack 当天最新的成功构建
-        today = datetime.now().strftime("%Y-%m-%d")
-        tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
-
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'查询 platform-pack 构建记录 ({today})...'})}\n\n"
-
-        try:
-            builds = await loop.run_in_executor(
-                None,
-                lambda: query_builds(
-                    project_name="platform-pack",
-                    account="10037",
-                    project_space_id="7",
-                    project_version_id="0",
-                    branch=branch,
-                    start_time=today,
-                    end_time=tomorrow,
-                    limit=20
-                )
-            )
-        except Exception as e:
-            _record_run(config_id, "failed")
-            yield f"data: {json.dumps({'level': 'ERROR', 'message': f'查询 Bello 失败: {str(e)}'})}\n\n"
-            return
-
-        # 找最新的成功构建
-        success_build = None
-        for build in builds:
-            status = build.get("status", "").lower()
-            if status in ("success", "succeeded"):
-                success_build = build
-                break
-
-        if not success_build:
-            _record_run(config_id, "failed")
-            yield f"data: {json.dumps({'level': 'ERROR', 'message': f'未找到 platform-pack 当天的成功构建'})}\n\n"
-            return
-
-        platform_pack_build_id = success_build.get("id")
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'找到 platform-pack 构建: ID={platform_pack_build_id}'})}\n\n"
-
-        # 2. 获取 platform-pack 的 build_item_id
-        try:
-            detail = await loop.run_in_executor(
-                None, lambda: get_build_task_detail(platform_pack_build_id)
-            )
-            platform_pack_item_id = detail.get("build_item_id")
-        except Exception as e:
-            _record_run(config_id, "failed")
-            yield f"data: {json.dumps({'level': 'ERROR', 'message': f'获取构建详情失败: {str(e)}'})}\n\n"
-            return
-
-        if not platform_pack_item_id:
-            _record_run(config_id, "failed")
-            yield f"data: {json.dumps({'level': 'ERROR', 'message': f'构建详情缺少 build_item_id'})}\n\n"
-            return
-
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'platform-pack build_item_id={platform_pack_item_id}'})}\n\n"
-
-        # 3. 从依赖中找到承载 chart 的工程（agent-builder-chart，旧分支为 fastgpt-chart）
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'查找依赖中的 chart 工程...'})}\n\n"
-
-        try:
-            requires = await loop.run_in_executor(
-                None, lambda: get_requires_artifacts(platform_pack_item_id)
-            )
-        except Exception as e:
-            _record_run(config_id, "failed")
-            yield f"data: {json.dumps({'level': 'ERROR', 'message': f'获取依赖构建失败: {str(e)}'})}\n\n"
-            return
-
-        # 取 build_item_id（直接从返回数据的 id 字段获取）
-        chart_item = pick_chart_build_item(requires)
-
-        if not chart_item:
-            chart_names = " / ".join(CHART_PROJECT_NAMES)
-            _record_run(config_id, "failed")
-            yield f"data: {json.dumps({'level': 'ERROR', 'message': f'未在依赖中找到 {chart_names} 工程'})}\n\n"
-            return
-
-        chart_item_id = chart_item.get("id")
-        chart_project = chart_item.get("project_name")
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'找到 {chart_project} build_item_id={chart_item_id}'})}\n\n"
-
-        # 4. 构造 bello URL 并执行部署
-        bello_url = f"http://bello.sangfor.com/build/detail/{chart_item_id}"
-        yield f"data: {json.dumps({'level': 'INFO', 'message': f'Bello URL: {bello_url}'})}\n\n"
-
-        # 5. 执行部署（SSH 连接信息取自环境行，未填回落默认值）
-        gen = deploy_fastgpt(
-            bello_url,
-            env_ip,
-            ssh_port,
-            ssh_user,
-            ssh_pwd,
-        )
-
-        def _next():
-            try:
-                return next(gen)
-            except StopIteration:
-                return None
-
-        success = False
-        fut = loop.run_in_executor(None, _next)
-        try:
-            while True:
-                # Heartbeat: keep the SSE stream warm during long single steps (image pull / helm).
-                try:
-                    event = await asyncio.wait_for(asyncio.shield(fut), timeout=keepalive)
-                except asyncio.TimeoutError:
-                    yield ": keepalive\n\n"
-                    continue
-                fut = loop.run_in_executor(None, _next)
-                if event is None:
-                    break
-                level = event.get("level", "INFO")
-                message = event.get("message", "")
-                yield f"data: {json.dumps({'level': level, 'message': message})}\n\n"
-                if level == "END":
-                    success = event.get("code", 1) == 0
-                    break
-        finally:
-            close = getattr(gen, "close", None)
-            if callable(close):
-                await loop.run_in_executor(None, close)
-
-        if success:
-            _record_run(config_id, "success")
-            yield f"data: {json.dumps({'level': 'DONE', 'message': '更新完成'})}\n\n"
-        else:
-            _record_run(config_id, "failed")
-            yield f"data: {json.dumps({'level': 'ERROR', 'message': '更新失败'})}\n\n"
-
-    return StreamingResponse(
-        event_stream(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+    _record_run(config_id, "running")
+    # SSH 连接信息不在这里传：统一由 upgrade_fastgpt 按「环境行 > 默认值」解析，
+    # 避免定时/手动两条路径对同一环境用不同凭据。
+    task_id = create_task(
+        kind="auto_update_run",
+        title=f"定时任务立即执行 · {env_ip}",
+        target=env_ip,
+        operator=user.get("name") or "",
     )
+    start_generator_task(
+        task_id,
+        lambda: upgrade_fastgpt(env_ip, branch=branch),
+        on_end=_on_end,
+    )
+    return {"task_id": task_id, "message": "更新任务已启动"}
 
 
 @router.get("/fastgpt_auto_update_configs/jobs")
@@ -285,41 +135,42 @@ def get_scheduler_jobs():
 
 
 @router.get("/fastgpt_auto_update_configs/test-query")
-def test_build_query(
-    branch: str = "aipaas-develop-1.6.0",
-    start_time: Optional[str] = None,
-    end_time: Optional[str] = None,
-):
+def test_build_query(branch: str = "release"):
+    """测试查询升级目标（调试用）。
+
+    直接复用统一取包逻辑，所以这里看到的就是点「立即执行」会拿到的包：
+    打包记录、一级审核（模块分支）、二级审核（制品地址）、chart 包与镜像地址都会返回，便于人工核对。
     """
-    测试查询 Bello 构建记录（调试用）
-    """
-    from tools.scheduler import get_latest_successful_build
+    from tools.fastgpt_upgrade import UpgradeError, normalize_channel, resolve_chart_build
 
-    build = get_latest_successful_build(
-        project_name="platform-pack",
-        account="10037",
-        project_space_id="7",
-        project_version_id="0",
-        branch=branch,
-        start_time=start_time,
-        end_time=end_time,
-    )
-
-    if not build:
-        return {
-            "found": False,
-            "message": "未找到符合条件的构建记录",
-        }
-
-    build_item_id = build.get("id")
+    channel = normalize_channel(branch)
+    try:
+        target = resolve_chart_build(branch)
+    except UpgradeError as exc:
+        return {"found": False, "channel": channel, "message": str(exc)}
     return {
         "found": True,
-        "build": {
-            "id": build.get("id"),
-            "project_name": build.get("project_name"),
-            "branch": build.get("branch"),
-            "status": build.get("status"),
-            "create_time": build.get("create_time"),
+        "channel": channel,
+        # 打包列表里选中的 aipaas-develop-* 打包产物（一级审核：module_branch_list）
+        "package": {
+            "id": target["package_build_id"],
+            "branch": target["package_build_branch"],
+            "end_time": target["package_build_time"],
+            "url": target["package_build_url"],
+            "module_branches": [
+                {"project_name": project, "branch": label}
+                for project, label in target["module_branches"]
+            ],
+            "module_check": target["module_note"],
         },
-        "bello_url": f"http://bello.sangfor.com/build/detail/{build_item_id}",
+        # 部署用的 chart 构建项（二级审核：地址里的模块分支标签）
+        "build": {
+            "id": target["build_item_id"],
+            "branch": target["chart_branch"],
+            "chart_project": target["chart_project"],
+            "url": target["bello_url"],
+        },
+        "chart_packages": [{"name": n, "url": u} for n, u in target["chart_packages"]],
+        "image_packages": [{"name": n, "url": u} for n, u in target["image_packages"]],
+        "bello_url": target["bello_url"],
     }

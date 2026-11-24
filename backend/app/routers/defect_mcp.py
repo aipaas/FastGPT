@@ -2,7 +2,7 @@
 
 端点族：
   GET  /defect/mcp                查状态 + 接入信息（未运行则回吐 stopped 与固定端口）
-  GET  /defect/mcp/code-index     可一并挂载的代码索引网关清单（读 KB，不改 KB 状态）
+  GET  /defect/mcp/code-index     可与 create-td 一并挂载的统一网关入口（含图谱清单，只读）
   POST /defect/mcp/start          "接入"按钮：拉起/收养服务后回吐连接信息
   POST /defect/mcp/restart        强拉一次（改配置/换端口后）
   POST /defect/mcp/stop           手动停（运维）
@@ -21,6 +21,7 @@ from .. import defect_mcp_manager as mgr
 from ..auth import get_current_user
 from ..config import settings
 from ..database import get_db
+from ..task_runner import audit_action
 
 router = APIRouter()
 
@@ -52,12 +53,12 @@ def get_defect_mcp_code_index(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    """可与 create-td 一起挂载的 gitnexus-* 索引条目（只列开了 MCP 的仓库）。
+    """可与 create-td 一起挂载的代码索引入口：统一网关 `gitnexus-all` 一条 + 图谱清单。
 
-    拉起未运行的网关不在这里做——用 KB 既有的 /kb/repos/{id}/mcp/access，
-    写权限校验与端口分配都留在代码图谱那一侧，本接口不复制一套。
+    图谱名与「代码图谱」页的别名一致，客户端靠 list_graphs 选图谱；
+    拉起网关不在这里做——用 /kb/mcp/gateway/start，权限与启停逻辑留在代码图谱那一侧。
     """
-    return {"items": mgr.code_index_options(db, settings.kb_mcp_public_base,
+    return {"items": mgr.code_index_options(db, settings.kb_gateway_public_base,
                                            _fallback_host(request))}
 
 
@@ -68,10 +69,12 @@ def start_defect_mcp(
     user: dict = Depends(get_current_user),
 ):
     """“接入 MCP”按钮：已在跑则幂等返回，未运行则拉起。"""
-    try:
-        mgr.start(db)
-    except mgr.DefectMcpError as exc:
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    with audit_action(kind="defect_mcp_start", title="启动缺陷 MCP 服务",
+                      target="defect-mcp", operator=user.get("name") or ""):
+        try:
+            mgr.start(db)
+        except mgr.DefectMcpError as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     return _payload(db, request)
 
 
@@ -81,10 +84,12 @@ def restart_defect_mcp(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    try:
-        mgr.restart(db)
-    except mgr.DefectMcpError as exc:
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    with audit_action(kind="defect_mcp_restart", title="重启缺陷 MCP 服务",
+                      target="defect-mcp", operator=user.get("name") or ""):
+        try:
+            mgr.restart(db)
+        except mgr.DefectMcpError as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     return _payload(db, request)
 
 
@@ -94,7 +99,9 @@ def stop_defect_mcp(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    mgr.stop(db)
+    with audit_action(kind="defect_mcp_stop", title="停止缺陷 MCP 服务",
+                      target="defect-mcp", operator=user.get("name") or ""):
+        mgr.stop(db)
     return _payload(db, request)
 
 
@@ -105,5 +112,7 @@ def reset_defect_mcp_token(
     user: dict = Depends(get_current_user),
 ):
     """重置服务级令牌：全员旧配置立即失效（MCP 热读文件，无需重启）。"""
-    mgr.reset_token(db)
+    with audit_action(kind="defect_mcp_token", title="重置缺陷 MCP 令牌",
+                      target="defect-mcp", operator=user.get("name") or ""):
+        mgr.reset_token(db)
     return _payload(db, request)

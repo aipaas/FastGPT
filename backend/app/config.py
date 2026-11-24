@@ -66,6 +66,17 @@ class Settings(BaseSettings):
     kb_mcp_port_start: int = 4800                   # 专用端口段起点（避开 mock 端口区间）
     kb_mcp_public_base: str = ""                    # 回吐给客户端的主机名/IP；空→运行时自动探测本机对外网卡 IP
 
+    # ---- 代码图谱统一网关（mcp/kb-gateway，全局单实例，把全部 gitnexus 图谱并成一个 MCP 入口）----
+    # 每个开了 MCP 的仓各有一个 gitnexus 网关，但各网关的工具名/描述完全相同，客户端只能靠
+    # mcpServers 的 key 区分。统一网关先 list_graphs 列清单（含人工维护的用途说明），再按
+    # repo 参数路由，客户端只需配这一条。
+    kb_gateway_enabled: bool = True
+    kb_gateway_dir: str = "mcp/kb-gateway"          # MCP 源码目录（相对仓库根，含 src/server.js）
+    kb_gateway_node: str = "node"                   # node 可执行文件
+    kb_gateway_host: str = "0.0.0.0"                # 绑定地址（供跨机接入）
+    kb_gateway_port: int = 4900                     # 固定端口（避开 mock 4700 / kb-mcp 4800 / create-td 4920）
+    kb_gateway_public_base: str = ""                # 回吐主机名/IP；空→自动探测本机网卡
+
     # ---- MCP 服务快照槽（读写分离：analyze 写构建槽，网关只读快照槽）----
     # gitnexus 的只读打开链路会主动动写者文件（≤4KiB orphan WAL 改名隔离 / missing-shadow
     # 重开 / shadow replay 走可写打开），而 analyze.lock 只互斥写-写，所以“构建时把网关
@@ -98,8 +109,8 @@ class Settings(BaseSettings):
 
     model_config = {"env_file": str(_REPO_ROOT / ".env"), "env_file_encoding": "utf-8"}
 
-    # defect_mcp_dir 同样锚定仓库根：相对默认值在 `cd backend` 启动时不应解析到 backend/mcp
-    @field_validator("database_path", "kb_data_dir", "defect_mcp_dir")
+    # defect_mcp_dir / kb_gateway_dir 同样锚定仓库根：相对默认值在 `cd backend` 启动时不应解析到 backend/mcp
+    @field_validator("database_path", "kb_data_dir", "defect_mcp_dir", "kb_gateway_dir")
     @classmethod
     def _anchor_data_paths(cls, value: str) -> str:
         return _anchored(value)

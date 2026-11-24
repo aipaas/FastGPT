@@ -1,4 +1,5 @@
 import client from './client'
+import { followTask, submitTask } from './tasks'
 
 /** 探测单侧结果（迁入侧需 llm_count / embedding_count 均 >0，否则前端置灰） */
 export interface ProbeSide {
@@ -73,46 +74,29 @@ export async function decide(taskId: string, action: 'reembed_continue' | 'cance
   return data as { ok: boolean }
 }
 
-/** 执行迁移：SSE 流（fetch reader，解析格式与 api/deploy.ts 一致） */
+/** 执行迁移：提交后台任务后按 offset 轮询日志（关页面/刷新不影响迁移执行） */
 export async function executeMigration(
   srcIp: string,
   dstIp: string,
   datasetIds: string[],
   onEvent: (event: MigrateEvent) => void,
 ) {
-  const token = localStorage.getItem('token')
-  const response = await fetch('/api/kb-migrate/execute', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({ src_ip: srcIp, dst_ip: dstIp, dataset_ids: datasetIds }),
+  const taskId = await submitTask('/kb-migrate/execute', {
+    src_ip: srcIp,
+    dst_ip: dstIp,
+    dataset_ids: datasetIds,
   })
-  if (!response.ok || !response.body) {
-    let detail = ''
-    try {
-      detail = String((await response.json())?.detail ?? '')
-    } catch { /* 非 JSON 响应体忽略 */ }
-    throw new Error(`迁移请求失败：HTTP ${response.status}${detail ? ` ${detail}` : ''}`)
-  }
-
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    const parts = buffer.split('\n\n')
-    buffer = parts.pop()!
-    for (const part of parts) {
-      const match = part.match(/^data:\s*(.+)$/m)
-      if (!match) continue
-      try {
-        const event: MigrateEvent = JSON.parse(match[1])
-        onEvent(event)
-      } catch { /* ignore parse errors */ }
-    }
-  }
+  let ended = false
+  await followTask(taskId, {
+    interval: 1500,
+    onEvent: (event) => {
+      const data = event as unknown as MigrateEvent
+      // 任务收尾可能再补一个 END；只把流水线自己的 END（带 results）交给界面
+      if (data.level === 'END') {
+        if (ended) return
+        ended = true
+      }
+      onEvent(data)
+    },
+  })
 }

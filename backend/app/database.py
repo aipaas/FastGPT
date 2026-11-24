@@ -383,6 +383,47 @@ def init_db():
         logger.exception("Failed to migrate mock_dingtalks")
         raise
 
+    # 迁移 mock_syncs（企业微信 / 飞书 通讯录同步）：(host, port) 唯一 + 旧表补列兜底
+    try:
+        ms_cols = [c["name"] for c in insp.get_columns("mock_syncs")]
+        with engine.connect() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_mock_syncs_host_port "
+                "ON mock_syncs(host, port)"
+            ))
+            for col, ddl in (
+                ("provider", "TEXT DEFAULT 'wecom'"),
+                ("root_name", "TEXT DEFAULT 'Mock 科技有限公司'"),
+                ("user_count", "INTEGER DEFAULT 20"),
+                ("dept_count", "INTEGER DEFAULT 10"),
+                ("dept_depth", "INTEGER DEFAULT 3"),
+                ("multi_dept_ratio", "FLOAT DEFAULT 0.1"),
+                ("inactive_ratio", "FLOAT DEFAULT 0.05"),
+                ("seed", "INTEGER DEFAULT 20261010"),
+                ("edge_cases", "BOOLEAN DEFAULT 1"),
+                ("corp_id", "TEXT DEFAULT 'mockcorp'"),
+                ("agent_id", "TEXT DEFAULT '1000002'"),
+                ("app_id", "TEXT DEFAULT 'mockfeishuappid'"),
+                ("app_secret", "TEXT DEFAULT 'mock-app-secret'"),
+                ("sync_secret", "TEXT DEFAULT 'mock-sync-secret'"),
+                ("require_token", "BOOLEAN DEFAULT 1"),
+                ("visible_ratio", "FLOAT DEFAULT 0.7"),
+                ("page_size", "INTEGER DEFAULT 20"),
+                ("max_page_size", "INTEGER DEFAULT 100"),
+                ("latency_ms", "INTEGER DEFAULT 0"),
+                ("error_rate", "FLOAT DEFAULT 0"),
+                ("keep_running", "BOOLEAN DEFAULT 1"),
+                ("sync_enabled", "BOOLEAN DEFAULT 0"),
+                ("sync_interval_minutes", "INTEGER DEFAULT 0"),
+                ("sync_env_id", "INTEGER"),
+            ):
+                if col not in ms_cols:
+                    conn.execute(text(f"ALTER TABLE mock_syncs ADD COLUMN {col} {ddl}"))
+            conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate mock_syncs")
+        raise
+
     # 迁移 databases 探测字段（2026-10 新增）
     try:
         db_cols = [c["name"] for c in insp.get_columns("databases")]
@@ -433,11 +474,24 @@ def init_db():
             ("app_count", "INTEGER"),
             ("index_count", "INTEGER"),
             ("pod_version", "TEXT DEFAULT ''"),
+            ("pod_images", "TEXT DEFAULT ''"),
             ("memory", "INTEGER DEFAULT 24"),
             ("ssh_password", "TEXT DEFAULT 'adminsangfornetwork'"),
             ("ssh_port", "TEXT DEFAULT '22345'"),
             ("ssh_username", "TEXT DEFAULT 'root'"),
             ("login_username", "TEXT DEFAULT 'root'"),
+            ("hci_vm_id", "TEXT DEFAULT ''"),
+        ],
+        "vma_trial_configs": [
+            ("name", "TEXT DEFAULT ''"),
+            ("creator", "TEXT DEFAULT ''"),
+            ("last_progress", "TEXT DEFAULT ''"),
+            ("delete_old_vm", "INTEGER DEFAULT 1"),
+        ],
+        "vma_trial_runs": [
+            ("config_id", "INTEGER"),
+            ("config_name", "TEXT DEFAULT ''"),
+            ("progress", "TEXT DEFAULT ''"),
         ],
     }
     for tbl, cols in probe_cols.items():
@@ -538,11 +592,25 @@ def init_db():
         logger.exception("Failed to migrate kb_repo_configs (named group/interval)")
         raise
 
+    # 代码知识库：统一网关的「应用场景」列（2026-11）
+    # 场景说明随网关清单下发给模型做多图谱选型，故必须能在界面直接改（不是备注的复用）。
+    try:
+        if "kb_repo_configs" in insp.get_table_names():
+            kb_cols = [c["name"] for c in insp.get_columns("kb_repo_configs")]
+            with engine.connect() as conn:
+                if "scene" not in kb_cols:
+                    conn.execute(text("ALTER TABLE kb_repo_configs ADD COLUMN scene TEXT DEFAULT ''"))
+                conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate kb_repo_configs (scene)")
+        raise
+
     # 代码知识库：单次运行进度（percent/detail，2026-10 界面进度条）
     try:
         if "kb_run_records" in insp.get_table_names():
             run_cols = [c["name"] for c in insp.get_columns("kb_run_records")]
-            run_ddl = {"percent": "INTEGER DEFAULT 0", "detail": "TEXT DEFAULT ''"}
+            run_ddl = {"percent": "INTEGER DEFAULT 0", "detail": "TEXT DEFAULT ''",
+                       "creator": "TEXT DEFAULT ''"}
             with engine.connect() as conn:
                 for col, ddl in run_ddl.items():
                     if col not in run_cols:

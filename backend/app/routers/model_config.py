@@ -8,8 +8,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
-from ..database import get_db
+from ..database import SessionLocal, get_db
 from .. import models as m
+from ..task_runner import create_task, start_callable_task
 
 # 整表要登录：/model-probe 是“平台代跑 curl”，匿名可调等于拿平台当内网跳板
 # （入参直接给 api 地址与 key）；其余端点原本已有函数级鉴权。
@@ -103,15 +104,15 @@ async def probe_model(body: ProbeRequest):
 # ---- FastGPT model config endpoint ----
 
 @router.post("/fastgpt-model-config")
-async def fastgpt_model_config(
+def fastgpt_model_config(
     body: ModelConfigRequest,
     user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    ip = body.fastgpt_ip
-    results = []
-    errors = []
+    """把选中的模型推到 FastGPT 环境（后台任务，结果见 RESULT 事件）。
 
+    提交前先校验环境与管理员密码，避免用户点了按钮才发现配置不存在。"""
+    ip = body.fastgpt_ip
     # 用 FastGPT 管理员(root/密码)登录换取 token,密码取环境记录的「登录信息」,
     # 无需 rootkey,各环境只需保证 login_info 填写真实的管理员密码。
     env = db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == ip).first()
@@ -120,61 +121,100 @@ async def fastgpt_model_config(
             status_code=400,
             detail=f"FastGPT 环境 {ip} 不存在,请先在环境信息中添加该环境",
         )
-    password = env.login_info or ""
-    if not password:
+    if not (env.login_info or ""):
         raise HTTPException(
             status_code=400,
             detail=f"FastGPT 环境 {ip} 未填写登录信息(管理员密码),请先在环境信息中补充",
         )
 
-    # 每次配置动作都重新登录获取新 token,即时用于本请求内的所有模型操作。
-    # 刻意不做跨请求缓存 —— token 无存活窗口,天然规避会话过期问题;
-    # 且模型配置属于低频手动操作,单请求登录 1 次远低于 FastGPT 登录频率限制。
-    token, token_err = await _get_fastgpt_token(ip, password)
-    if token_err:
-        raise HTTPException(status_code=500, detail=f"获取FastGPT Token失败: {token_err}")
+    task_id = create_task(
+        kind="model_config",
+        title=f"配置模型 · {ip}",
+        target=ip,
+        operator=user.get("name") or "",
+    )
+    start_callable_task(task_id, lambda h: _model_config_job(body.model_dump(), h))
+    return {"task_id": task_id}
 
-    def get_model(mid: Optional[int]) -> Optional[m.Model]:
-        if mid is None:
-            return None
-        return db.query(m.Model).get(mid)
 
-    for model_type_key, model_id in [
-        ('embedding', body.embedding_id),
-        ('rerank', body.rerank_id),
-        ('LLM', body.llm_id),
-    ]:
-        if model_id is None:
-            continue
-        model = get_model(model_id)
-        if not model:
-            errors.append(f"{model_type_key}: 模型记录不存在")
-            continue
-        err, channel_id = await _config_model(ip, token, model, model_type_key)
-        if err:
-            errors.append(f"{model_type_key}: {err}")
-        else:
-            note = _caps_note(model, _FASTGPT_TYPE_MAP.get(model_type_key, model_type_key))
-            results.append(
-                f"{model_type_key}({model.model_name}) 配置成功"
-                f"(渠道 {_channel_name(model.model_name)} #{channel_id}){note}"
+def _model_config_job(payload: dict, handle) -> None:
+    ip = payload["fastgpt_ip"]
+    db = SessionLocal()
+    try:
+        env = db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == ip).first()
+        if not env:
+            raise HTTPException(
+                status_code=400,
+                detail=f"FastGPT 环境 {ip} 不存在,请先在环境信息中添加该环境",
             )
+        password = env.login_info or ""
+        if not password:
+            raise HTTPException(
+                status_code=400,
+                detail=f"FastGPT 环境 {ip} 未填写登录信息(管理员密码),请先在环境信息中补充",
+            )
+        handle.log("INFO", f"登录 {ip} 获取 FastGPT 令牌…")
 
-    if body.p2t_id is not None:
-        model = get_model(body.p2t_id)
-        if not model:
-            errors.append("p2t: 模型记录不存在")
-        else:
-            err = await _config_p2t(ip, token, model)
-            if err:
-                errors.append(f"p2t: {err}")
-            else:
-                results.append(f"p2t({model.model_name}) 配置成功")
+        def get_model(mid: Optional[int]) -> Optional[m.Model]:
+            if mid is None:
+                return None
+            return db.query(m.Model).get(mid)
 
-    if errors and not results:
-        raise HTTPException(status_code=500, detail="; ".join(errors))
+        async def run() -> dict:
+            # 每次配置动作都重新登录获取新 token,即时用于本次所有模型操作。
+            # 刻意不做跨请求缓存 —— token 无存活窗口,天然规避会话过期问题;
+            # 且模型配置属于低频手动操作,一次登录远低于 FastGPT 登录频率限制。
+            token, token_err = await _get_fastgpt_token(ip, password)
+            if token_err:
+                raise HTTPException(status_code=500,
+                                    detail=f"获取FastGPT Token失败: {token_err}")
 
-    return {"ok": True, "results": results, "errors": errors}
+            results = []
+            errors = []
+            for model_type_key, model_id in [
+                ('embedding', payload.get('embedding_id')),
+                ('rerank', payload.get('rerank_id')),
+                ('LLM', payload.get('llm_id')),
+            ]:
+                if model_id is None:
+                    continue
+                model = get_model(model_id)
+                if not model:
+                    errors.append(f"{model_type_key}: 模型记录不存在")
+                    continue
+                err, channel_id = await _config_model(ip, token, model, model_type_key)
+                if err:
+                    errors.append(f"{model_type_key}: {err}")
+                    handle.log("WARN", f"{model_type_key}({model.model_name}) 配置失败: {err}")
+                else:
+                    note = _caps_note(model, _FASTGPT_TYPE_MAP.get(model_type_key, model_type_key))
+                    results.append(
+                        f"{model_type_key}({model.model_name}) 配置成功"
+                        f"(渠道 {_channel_name(model.model_name)} #{channel_id}){note}"
+                    )
+                    handle.log("INFO", f"{model_type_key}({model.model_name}) 配置成功")
+
+            if payload.get('p2t_id') is not None:
+                model = get_model(payload['p2t_id'])
+                if not model:
+                    errors.append("p2t: 模型记录不存在")
+                else:
+                    err = await _config_p2t(ip, token, model)
+                    if err:
+                        errors.append(f"p2t: {err}")
+                        handle.log("WARN", f"p2t({model.model_name}) 配置失败: {err}")
+                    else:
+                        results.append(f"p2t({model.model_name}) 配置成功")
+                        handle.log("INFO", f"p2t({model.model_name}) 配置成功")
+
+            if errors and not results:
+                raise HTTPException(status_code=500, detail="; ".join(errors))
+            return {"ok": True, "results": results, "errors": errors}
+
+        data = asyncio.run(run())
+        handle.emit({"level": "RESULT", "message": "模型配置完成", "data": data})
+    finally:
+        db.close()
 
 
 async def _get_fastgpt_token(ip: str, password: str) -> tuple[str, Optional[str]]:

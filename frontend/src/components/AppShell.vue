@@ -7,8 +7,10 @@ import { useTableStore } from '../stores/table'
 import { startDeploy as apiStartDeploy, startBelloDeploy as apiStartBelloDeploy, startAutoUpdate as apiStartAutoUpdate } from '../api/deploy'
 import { refreshFastgptEnv } from '../api/probes'
 import { fetchRows as apiFetchRows } from '../api/crud'
-import type { LogEvent, TodoItem, BelloDeployForm } from '../types'
-import { notifyError, notifySuccess } from '../utils/notify'
+import { releaseEnv, toggleEnvPower } from '../api/env_power'
+import { waitForTask } from '../api/tasks'
+import type { TodoItem, BelloDeployForm } from '../types'
+import { confirmAction, errorMessage, notifyError, notifyInfo, notifyLoading, notifySuccess } from '../utils/notify'
 import { resourceTabs, findTool } from '../config/nav'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,6 +27,7 @@ import BelloDeployModal from './BelloDeployModal.vue'
 import MonitorDeployModal from './MonitorDeployModal.vue'
 import TodoModal from './TodoModal.vue'
 import ChangePasswordModal from './ChangePasswordModal.vue'
+import TaskDock from './TaskDock.vue'
 import ModelConfigModal from './ModelConfigModal.vue'
 import ScheduledTasksModal from './ScheduledTasksModal.vue'
 import UpdateEnvModal from './UpdateEnvModal.vue'
@@ -36,6 +39,7 @@ import MockFilesModal from './MockFilesModal.vue'
 import MockSitesModal from './MockSitesModal.vue'
 import MockLdapModal from './MockLdapModal.vue'
 import MockDingtalkModal from './MockDingtalkModal.vue'
+import MockSyncModal from './MockSyncModal.vue'
 import ParseTestModal from './ParseTestModal.vue'
 import I18nScanModal from './I18nScanModal.vue'
 import KnowledgeBaseModal from './KnowledgeBaseModal.vue'
@@ -43,6 +47,8 @@ import DefectMcpModal from './DefectMcpModal.vue'
 import KbMigrateModal from './KbMigrateModal.vue'
 import CodeReviewModal from './CodeReviewModal.vue'
 import PlatformSettingsModal from './PlatformSettingsModal.vue'
+import FastgptImagesModal from './FastgptImagesModal.vue'
+import VmaTrialModal from './VmaTrialModal.vue'
 
 const auth = useAuthStore()
 useThemeStore()
@@ -88,26 +94,29 @@ const showMockFiles = computed(() => activeTool.value === 'mock-files')
 const showMockSites = computed(() => activeTool.value === 'mock-sites')
 const showMockLdap = computed(() => activeTool.value === 'mock-ldap')
 const showMockDingtalk = computed(() => activeTool.value === 'mock-dingtalk')
+const showMockWecomSync = computed(() => activeTool.value === 'mock-wecom-sync')
+const showMockFeishuSync = computed(() => activeTool.value === 'mock-feishu-sync')
 const showParseTest = computed(() => activeTool.value === 'parse-test')
 const showI18nScan = computed(() => activeTool.value === 'i18n-scan')
 const showKnowledgeBase = computed(() => activeTool.value === 'knowledge-base')
 const showDefectMcp = computed(() => activeTool.value === 'defect-mcp')
 const showKbMigrate = computed(() => activeTool.value === 'kb-migrate')
 const showCodeReview = computed(() => activeTool.value === 'code-review')
+const showFastgptImages = computed(() => activeTool.value === 'fastgpt-images')
+const showVmaTrial = computed(() => activeTool.value === 'vma-trial')
 /** 平台设置是全局弹窗（右上角齿轮），不占用右侧内容区 */
 const showPlatformSettings = ref(false)
 
 // 表格类工具页：卡片与 FastGPT 环境页同高（填满视口、表体内部填充/滚动），其余工具页保持整页滚动
 const FILL_VIEW_TOOLS = new Set([
-  'i18n-scan', 'knowledge-base', 'defect-mcp', 'code-review', 'mock-ldap', 'mock-dingtalk', 'scheduled-tasks',
-  'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites', 'kb-migrate',
+  'i18n-scan', 'knowledge-base', 'defect-mcp', 'code-review', 'mock-ldap', 'mock-dingtalk',
+  'mock-wecom-sync', 'mock-feishu-sync', 'scheduled-tasks',
+  'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites', 'kb-migrate', 'fastgpt-images',
 ])
 const fillView = computed(() => FILL_VIEW_TOOLS.has(activeTool.value))
 
 // Deploy state
 const deploying = ref(false)
-const deployDone = ref(false)
-const deployLogs = ref<LogEvent[]>([])
 const deployForm = reactive({
   belloUrl: '',
   host: '',
@@ -117,25 +126,25 @@ const deployForm = reactive({
 })
 
 // Auto update form (for DeployModal auto mode)
+// SSH 连接信息不在这里填：后端统一按「环境行 > 约定默认值」解析（见 api/deploy.ts）。
 const autoUpdateForm = reactive({
   host: '',
-  branch: 'aipaas-develop-1.6.0',
-  port: '22345',
-  user: 'root',
-  password: 'adminsangfornetwork',
+  branch: 'release',
+  port: '',
+  user: '',
+  password: '',
 })
 
 // Bello deploy state
 const belloDeploying = ref(false)
-const belloDeployDone = ref(false)
-const belloDeployLogs = ref<LogEvent[]>([])
-const belloDeployAbortController = ref<AbortController | null>(null)
 const belloDeployForm = reactive<BelloDeployForm>({
   hciId: null,
   targetIp: '',
   cpu: 12,
   memory: 24,
   vmaUrl: '',
+  vmaMode: 'auto',
+  vmaChannel: 'release',
   registerResource: true,
 })
 
@@ -245,6 +254,52 @@ function openRowSchedule(row: Record<string, any>) {
   envScheduleShow.value = true
 }
 
+// 行级「关机/开机」：后端按虚拟机当前电源状态自动取反（开机 ↔ 关机）
+function handleEnvPower(row: Record<string, any>) {
+  confirmAction(
+    `确认对 ${row.env_ip} 执行「关机/开机」？\n\n系统会按该虚拟机当前电源状态自动开机或关机。`,
+    async () => {
+      const toastId = notifyLoading('正在连接 HCI 并执行电源操作…')
+      try {
+        const res = await toggleEnvPower(row.id)
+        notifySuccess(res.message || '电源操作已执行', toastId)
+        await table.fetchRows()
+      } catch (e: any) {
+        notifyError(errorMessage(e, '电源操作失败'), toastId)
+      }
+    },
+    '电源操作确认',
+  )
+}
+
+// 行级「释放环境」：关机 → 等待关闭 → 删除 HCI 虚拟机 → 移除资源记录
+function handleReleaseEnv(row: Record<string, any>) {
+  confirmAction(
+    `确认释放环境 ${row.env_ip}？\n\n`
+      + '将先在 HCI 上关机，等到该 IP ping 不通后再删除虚拟机，并从 FastGPT 列表移除该环境记录'
+      + '（关联的升级定时任务也会一并清理）。\n'
+      + '此操作不可恢复。',
+    async () => {
+      const toastId = notifyLoading('正在提交释放任务…')
+      try {
+        const started = await releaseEnv(row.id)
+        notifySuccess(started.message || '释放任务已启动，进度见右下角「操作审计」面板', toastId)
+        const task = await waitForTask(started.task_id)
+        if (task.status === 'success') {
+          notifySuccess('环境已释放')
+          await table.fetchRows()
+          await table.loadOptions()
+        } else {
+          notifyError(task.error || task.message || '释放环境失败')
+        }
+      } catch (e: any) {
+        notifyError(errorMessage(e, '释放环境失败'), toastId)
+      }
+    },
+    '释放环境确认',
+  )
+}
+
 async function handleSaveForm() {
   const wasEditing = !!editingId.value
   const savedIp = String(form.env_ip || '').trim()
@@ -273,111 +328,84 @@ async function refreshFastgptEnvAfterSave(envIp: string, wasEditing: boolean) {
 
 // Deploy actions
 function resetDeployState() {
-  deployLogs.value = []
   deploying.value = false
-  deployDone.value = false
 }
 
 function closeDeploy() {
-  if (deploying.value && !deployDone.value) return
+  if (deploying.value) return
   activeTool.value = ''
 }
 
 async function handleStartDeploy() {
+  // 后台任务：提交即返回，日志与进度统一在右下角「操作审计」里看，页面不再被日志流占住
   deploying.value = true
-  deployDone.value = false
-  deployLogs.value = [{ level: 'INFO', message: '正在启动部署...' }]
   try {
-    await apiStartDeploy(
-      deployForm,
-      (event) => { deployLogs.value.push(event) },
-      () => { deployDone.value = true },
-    )
-  } catch {
-    deployLogs.value.push({ level: 'ERROR', message: '网络错误，无法连接服务器' })
-    deployDone.value = true
+    await apiStartDeploy(deployForm)
+    notifySuccess('更新任务已提交，进度和日志见右下角「操作审计」')
+    resetDeployState()
+    activeTool.value = ''
+  } catch (e: any) {
+    notifyError(e?.message || '网络错误，无法连接服务器')
+    deploying.value = false
   }
 }
 
 async function handleStartAutoUpdate() {
   deploying.value = true
-  deployDone.value = false
-  deployLogs.value = [{ level: 'INFO', message: '正在启动自动更新...' }]
   try {
-    await apiStartAutoUpdate(
-      autoUpdateForm,
-      (event) => { deployLogs.value.push(event) },
-      () => { deployDone.value = true },
-    )
-  } catch {
-    deployLogs.value.push({ level: 'ERROR', message: '网络错误，无法连接服务器' })
-    deployDone.value = true
+    await apiStartAutoUpdate(autoUpdateForm)
+    notifySuccess('自动更新任务已提交，进度和日志见右下角「操作审计」')
+    resetDeployState()
+    activeTool.value = ''
+  } catch (e: any) {
+    notifyError(e?.message || '网络错误，无法连接服务器')
+    deploying.value = false
   }
 }
 
 // Bello deploy actions
 function resetBelloDeployState() {
-  belloDeployLogs.value = []
   belloDeploying.value = false
-  belloDeployDone.value = false
   belloDeployForm.hciId = null
   belloDeployForm.targetIp = ''
   belloDeployForm.cpu = 12
   belloDeployForm.memory = 24
   belloDeployForm.vmaUrl = ''
+  belloDeployForm.vmaMode = 'auto'
+  belloDeployForm.vmaChannel = 'release'
   belloDeployForm.registerResource = true
   table.loadOptions()
 }
 
 function closeBelloDeploy() {
-  if (belloDeploying.value && !belloDeployDone.value) {
-    notifyError('部署正在进行中，请前往 HCI 控制台手动删除已创建的虚拟机。')
-    belloDeployAbortController.value?.abort()
-    return
+  // 部署已改为后台任务：关面板/刷新页面都不会中止，进度可在右下角「操作审计」查看
+  if (belloDeploying.value) {
+    notifyInfo('部署在后台继续执行，可在右下角「操作审计」面板查看进度')
   }
   activeTool.value = ''
 }
 
 async function handleStartBelloDeploy() {
+  // 部署在后台跑：提交后立即关闭面板，完成后悄悄刷新列表
   belloDeploying.value = true
-  belloDeployDone.value = false
-  belloDeployLogs.value = [{ level: 'INFO', message: '正在启动部署...' }]
-  belloDeployAbortController.value = new AbortController()
   try {
-    await apiStartBelloDeploy(
-      belloDeployForm,
-      (event) => { belloDeployLogs.value.push(event) },
-      () => { belloDeployDone.value = true },
-      () => { if (belloDeployForm.registerResource) table.switchTab('fastgpt_envs') },
-      belloDeployAbortController.value.signal,
-    )
+    const taskId = await apiStartBelloDeploy(belloDeployForm)
+    notifySuccess('Bello 部署已提交，进度和日志见右下角「操作审计」')
+    void waitForTask(taskId, undefined)
+      .then((task) => {
+        if (task.status !== 'success') {
+          notifyError(task.error || 'Bello 部署失败，日志见右下角「操作审计」')
+          return
+        }
+        table.fetchRows()
+      })
+      .catch(() => {})
+    resetBelloDeployState()
+    activeTool.value = ''
   } catch (e: any) {
-    if (e?.name !== 'AbortError') {
-      const errMsg = e?.message || e?.toString() || '网络错误，无法连接服务器'
-      belloDeployLogs.value.push({ level: 'ERROR', message: `错误: ${errMsg}` })
-    }
-    belloDeployDone.value = true
+    notifyError(e?.message || e?.toString() || '网络错误，无法连接服务器')
+    belloDeploying.value = false
   }
-}
-
-// 部署完成 →「添加到资源库」：切到 FastGPT Tab 预填新增表单
-function handleAddDeployedToLibrary() {
-  const ip = (belloDeployForm.targetIp || '').trim()
-  activeTool.value = ''
-  table.switchTab('fastgpt_envs')
-  editingId.value = null
-  resetForm()
-  table.currentColumns.forEach((col) => {
-    if (col.autoFill) form[col.key] = auth.name
-  })
-  if (ip) {
-    form.env_ip = ip
-    form.login_info = 'Admin@123'
-    form.ssh_port = '22345'
-    form.ssh_password = 'adminsangfornetwork'
-  }
-  showForm.value = true
-  notifySuccess('已预填部署信息，请确认后保存')
 }
 
 function switchTab(key: any) {
@@ -476,6 +504,8 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
                 @update-env="openRowUpdateEnv"
                 @configure-monitor="openRowMonitor"
                 @configure-schedule="openRowSchedule"
+                @power-env="handleEnvPower"
+                @release-env="handleReleaseEnv"
               />
               <PaginationBar />
             </div>
@@ -501,8 +531,6 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <DeployModal
                 :show="showDeploy"
                 :deploying="deploying"
-                :deploy-done="deployDone"
-                :deploy-logs="deployLogs"
                 :deploy-form="deployForm"
                 :auto-form="autoUpdateForm"
                 @start="handleStartDeploy"
@@ -512,12 +540,9 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <BelloDeployModal
                 :show="showBelloDeploy"
                 :deploying="belloDeploying"
-                :deploy-done="belloDeployDone"
-                :deploy-logs="belloDeployLogs"
                 :deploy-form="belloDeployForm"
                 @start="handleStartBelloDeploy"
                 @close="closeBelloDeploy"
-                @add-to-library="handleAddDeployedToLibrary"
               />
               <MonitorDeployModal
                 :show="showMonitorDeploy"
@@ -534,17 +559,24 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <MockSitesModal :show="showMockSites" @update:show="activeTool = ''" />
               <MockLdapModal :show="showMockLdap" @update:show="activeTool = ''" />
               <MockDingtalkModal :show="showMockDingtalk" @update:show="activeTool = ''" />
+              <MockSyncModal :show="showMockWecomSync" provider="wecom" @update:show="activeTool = ''" />
+              <MockSyncModal :show="showMockFeishuSync" provider="feishu" @update:show="activeTool = ''" />
               <ParseTestModal :show="showParseTest" />
               <I18nScanModal :show="showI18nScan" @update:show="activeTool = ''" />
               <KnowledgeBaseModal :show="showKnowledgeBase" @update:show="activeTool = ''" />
               <DefectMcpModal :show="showDefectMcp" @update:show="activeTool = ''" />
               <KbMigrateModal :show="showKbMigrate" @update:show="activeTool = ''" />
               <CodeReviewModal :show="showCodeReview" />
+              <FastgptImagesModal :show="showFastgptImages" />
+              <VmaTrialModal :show="showVmaTrial" @update:show="activeTool = ''" />
             </div>
           </div>
         </template>
       </main>
     </div>
+
+    <!-- 底部「操作审计」状态条：占位贴底，不再悬浮盖住表格 -->
+    <TaskDock />
   </div>
 
   <!-- 平台设置：全局弹窗，右上角齿轮或代码 review 的「去配置」打开 -->

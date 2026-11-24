@@ -53,6 +53,12 @@ export const toolItems: NavItem[] = [
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>',
   },
   {
+    key: 'vma-trial',
+    label: 'FastGPT 周期部署',
+    desc: '按周期任务定时部署最新 VMA：清理旧机 → 安装配 IP → 自动配置模型',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/><path d="M8 2v4M16 2v4"/><path d="m9 15 2 2 4-4"/></svg>',
+  },
+  {
     key: 'update',
     label: 'FastGPT 更新',
     desc: '更新已部署环境的构建包',
@@ -63,6 +69,12 @@ export const toolItems: NavItem[] = [
     label: 'FastGPT 配置升级定时任务',
     desc: '定时自动更新配置',
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+  },
+  {
+    key: 'fastgpt-images',
+    label: 'FastGPT 镜像列表',
+    desc: '内网 registry 各组件与 tag，一键复制拉取命令',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7l9 5 9-5-9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>',
   },
   {
     key: 'mock-llm',
@@ -99,6 +111,18 @@ export const toolItems: NavItem[] = [
     label: 'mock 钉钉同步',
     desc: '钉钉通讯录同步验证',
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 2.5-7 5.5 0 1.6.8 3.3 2.2 4.6L6 17.5l5-2.2c.7.1 1.4.2 2 .2 1 0 2-.2 2.9-.6l3.6 1.6-1-3.4c1.1-1.2 1.8-2.7 1.8-4.3C20.3 5.5 17.4 3 13.3 3z"/><path d="M9.5 9.2h.01M13.5 9.2h.01M9.5 12.3c1 .8 2.2.8 3.2 0"/></svg>',
+  },
+  {
+    key: 'mock-wecom-sync',
+    label: 'mock 企业微信同步',
+    desc: '企业微信通讯录 / 登录验证',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4h-3l-4 3v-3H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg>',
+  },
+  {
+    key: 'mock-feishu-sync',
+    label: 'mock 飞书同步',
+    desc: '飞书通讯录 / 登录验证',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 3 10.5l6 2.5 2.5 6L21 3z"/><path d="M9 13 21 3"/></svg>',
   },
   {
     key: 'monitor-deploy',

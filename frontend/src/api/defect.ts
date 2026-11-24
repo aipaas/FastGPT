@@ -28,16 +28,26 @@ export async function getDefectMcp() {
   return data as DefectMcpInfo
 }
 
-/** 可与 create-td 一并挂载的代码索引网关（gitnexus-*）条目 */
-export interface DefectMcpCodeIndexItem {
-  repo_id: number
-  repo: string
+/** 可与 create-td 一并挂载的代码索引：统一网关（gitnexus-all）单条 + 图谱清单 */
+/** 统一网关清单里的一个图谱：name 与「代码图谱」页的别名一致 */
+export interface DefectMcpCodeIndexGraph {
+  name: string
   branch: string
   /** 索引是基于哪个 commit 建的：定位结论要注明依据 */
   indexed_commit: string
   status: 'running' | 'stopped'
+  scene: string
+}
+
+/** 可与缺陷 MCP 一并挂载的代码索引入口：只下发统一网关一条 */
+export interface DefectMcpCodeIndexItem {
+  /** mcpServers 的 key，固定 gitnexus-all */
   server_name: string
+  status: 'running' | 'stopped'
+  endpoint: string
   entry: { type: string; url: string; headers: Record<string, string> }
+  graphs: DefectMcpCodeIndexGraph[]
+  global_enabled: boolean
 }
 
 export async function getDefectMcpCodeIndex() {

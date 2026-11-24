@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { startMonitorDeploy } from '../api/deploy'
 import { fetchModelOptions, type ModelOption } from '../api/model_config'
+import { followTask } from '../api/tasks'
 import type { LogEvent, MonitorDeployForm, MonitorUrls } from '../types'
+import { notifyError, notifySuccess } from '../utils/notify'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 // 列表操作列「更多操作 → 配置监控」：环境锁定为当前行，单节点注入。
-// 成功后写入 localStorage['k8s_monitor_history']，与侧边栏「配置监控」面板
-// 的历史表格共用同一份数据，注入记录自动出现在面板中。
+// 注入是后台任务：提交后弹窗即关，进度与日志在右下角「操作审计」；
+// 成功后写入 localStorage['k8s_monitor_history']，与侧边栏「配置监控」面板共用。
 const props = defineProps<{
   show: boolean
   env: Record<string, any> | null
@@ -28,9 +30,7 @@ const llmModels = ref<ModelOption[]>([])
 const deploying = ref(false)
 const deployDone = ref(false)
 const deploySuccess = ref(false)
-const logs = ref<LogEvent[]>([])
 const urls = ref<MonitorUrls>({})
-const logRef = ref<HTMLElement | null>(null)
 let submitted: MonitorDeployForm | null = null
 
 const HISTORY_KEY = 'k8s_monitor_history'
@@ -41,7 +41,6 @@ watch(
     if (v) {
       accessIp.value = ''
       llmModelId.value = null
-      logs.value = []
       urls.value = {}
       deploying.value = false
       deployDone.value = false
@@ -54,16 +53,6 @@ watch(
         llmModels.value = []
       }
     }
-  },
-)
-
-watch(
-  () => logs.value.length,
-  () => {
-    nextTick(() => {
-      const el = logRef.value
-      if (el) el.scrollTop = el.scrollHeight
-    })
   },
 )
 
@@ -113,28 +102,30 @@ async function handleStart() {
   if (!payload.host || !payload.password) return
   submitted = payload
   deploying.value = true
-  deployDone.value = false
-  deploySuccess.value = false
-  urls.value = {}
-  logs.value = [{ level: 'INFO', message: '正在启动监控注入...' }]
   try {
-    await startMonitorDeploy(
-      payload,
-      (event) => { logs.value.push(event) },
-      (result) => { urls.value = result },
-      () => {
-        if (deployDone.value) return
-        deployDone.value = true
-        const ok = logs.value.some((l) => l.level === 'END' && (l.code ?? 1) === 0)
-        deploySuccess.value = ok
-        deploying.value = false
-        if (ok) saveHistoryRecord()
+    const taskId = await startMonitorDeploy(payload)
+    notifySuccess('监控注入已提交，进度和日志见右下角「操作审计」')
+    visible.value = false
+    deploying.value = false
+    // 后台等结果：只用来补历史记录，不再占用界面
+    void followTask(taskId, {
+      interval: 2500,
+      onEvent: (event) => {
+        const data = event as LogEvent & { urls?: MonitorUrls }
+        if (data.level === 'RESULT' && data.urls) urls.value = data.urls
       },
-    )
+    }).then((task) => {
+      deployDone.value = true
+      deploySuccess.value = task.status === 'success'
+      saveHistoryRecord()
+      if (deploySuccess.value) {
+        notifySuccess(urls.value.grafana ? `监控注入完成：${urls.value.grafana}` : '监控注入完成')
+      } else {
+        notifyError(task.error || '监控注入失败，日志见右下角「操作审计」')
+      }
+    }).catch(() => { /* 网络抖动不影响任务本身；面板可随时回看 */ })
   } catch (e: any) {
-    logs.value.push({ level: 'ERROR', message: `错误: ${e?.message || '网络错误'}` })
-    deployDone.value = true
-    deploySuccess.value = false
+    notifyError(e?.message || '网络错误')
     deploying.value = false
   }
 }
@@ -142,14 +133,6 @@ async function handleStart() {
 function handleClose() {
   if (deploying.value) return
   visible.value = false
-}
-
-function levelClass(level: string): string {
-  const map: Record<string, string> = {
-    info: 'log-info', warn: 'log-warn', error: 'log-error',
-    done: 'log-done', end: 'log-done', result: 'log-info',
-  }
-  return map[level.toLowerCase()] || 'log-info'
 }
 </script>
 
@@ -177,12 +160,6 @@ function levelClass(level: string): string {
         </select>
       </div>
 
-      <div v-if="logs.length" ref="logRef" class="deploy-log">
-        <div v-for="(log, i) in logs" :key="i" class="log-line" :class="levelClass(log.level)">
-          {{ log.message }}
-        </div>
-      </div>
-
       <div v-if="deploySuccess && Object.keys(urls).length" class="result-box">
         <div class="result-title">监控地址</div>
         <a v-if="urls.grafana" :href="urls.grafana" target="_blank" rel="noopener">{{ urls.grafana }}</a>
@@ -191,10 +168,14 @@ function levelClass(level: string): string {
         <div class="result-note">登录账号：Grafana 用户名 admin / 密码 admin123；Prometheus 与 AI 监控助手无需登录。</div>
       </div>
 
+      <small class="block text-xs text-muted-foreground">
+        提交后弹窗会关闭，执行进度与完整日志在右下角「操作审计」里查看；完成后监控地址也会以提示形式给出。
+      </small>
+
       <div class="modal-actions">
         <Button variant="outline" size="sm" :disabled="deploying" @click="handleClose">关闭</Button>
         <Button size="sm" :disabled="deploying || !envIp" @click="handleStart">
-          {{ deploying ? '注入中...' : deployDone ? '再次注入' : '开始注入' }}
+          {{ deploying ? '提交中...' : '开始注入' }}
         </Button>
       </div>
     </div>

@@ -15,6 +15,7 @@ from ..database import get_db
 from ..auth import get_current_user
 from .. import models as m
 from .. import mock_manager as mm
+from ..task_runner import audit_action
 
 router = APIRouter()
 
@@ -106,16 +107,22 @@ def get_status(
 def start_tool(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     """启动 Mock 工具 Server：就绪(/health)后才算成功，失败如实报错"""
     cfg = db.query(m.MockTool).get(config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="Mock 工具配置不存在")
-    try:
-        result = mm.start_tool(cfg)
-    except mm.MockError as e:
-        raise HTTPException(status_code=e.status, detail=e.message)
+    with audit_action(
+        kind="mock_tool_start",
+        title=f"启动 Mock 工具 · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            result = mm.start_tool(cfg)
+        except mm.MockError as e:
+            raise HTTPException(status_code=e.status, detail=e.message)
     # start 已确认 running；补上探测内网 IP 供前端拼 URL
     result["ip"] = get_host_ip(cfg.host)
     result["scheme"] = _instance_scheme(cfg)
@@ -130,16 +137,22 @@ def start_tool(
 def stop_tool(
     config_id: int,
     db: Session = Depends(get_db),
-    _: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
     """停止 Mock 工具 Server：通过 pidfile/进程扫描拿到真实 pid 再发信号"""
     cfg = db.query(m.MockTool).get(config_id)
     if not cfg:
         raise HTTPException(status_code=404, detail="Mock 工具配置不存在")
-    try:
-        return mm.stop_tool(cfg)
-    except mm.MockError as e:
-        raise HTTPException(status_code=e.status, detail=e.message)
+    with audit_action(
+        kind="mock_tool_stop",
+        title=f"停止 Mock 工具 · {cfg.name or cfg.id}",
+        target=str(cfg.name or cfg.id),
+        operator=user.get("name") or "",
+    ):
+        try:
+            return mm.stop_tool(cfg)
+        except mm.MockError as e:
+            raise HTTPException(status_code=e.status, detail=e.message)
 
 
 @router.get("/mock-tools/{config_id}/log")

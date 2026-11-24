@@ -27,12 +27,7 @@ import urllib.request
 from pathlib import Path
 
 from .config import settings
-from .kb_mcp_manager import (
-    _terminate_tree,
-    connection_info as kb_connection_info,
-    detect_local_ip,
-    status_mcp as kb_status_mcp,
-)
+from .kb_mcp_manager import _terminate_tree, detect_local_ip
 from .mock_manager import _pid_alive, _tcp_open
 
 logger = logging.getLogger(__name__)
@@ -369,41 +364,46 @@ def connection_info(db, public_base: str = "", req_host: str = "") -> dict[str, 
 
 
 def code_index_options(db, public_base: str = "", req_host: str = "") -> list[dict[str, object]]:
-    """可与缺陷 MCP 一并挂载的代码索引网关（gitnexus-*）清单：只读，不新签任何令牌。
+    """可与缺陷 MCP 一并挂载的代码索引入口：只给统一网关 `gitnexus-all` 一条。
 
-    提缺陷要定位根因，光有环境证据不够——还得能查平台同步下来的最新代码。
-    两个网关一起挂到本地，agent 才能在一轮对话里把「取证」和「查图」闭环。
+    早期做法是按仓库逐个下发 `gitnexus-<别名>`：客户端的 mcpServers 里会出现一长串
+    工具完全相同、只差前缀的条目，而且名字和「代码图谱」页的图谱别名对不上，人和模型
+    都很难对应。统一网关本来就是为这件事做的——客户端只配一条，先 `list_graphs` 拿
+    图谱别名（与页面同名）+ 分支 + 用途说明，再带 `repo` 参数调用。
 
-    只列开了 MCP 的仓库；未运行的照实标 stopped（由界面调 KB 既有 access 接口拉起后重取），
-    因为挂一段连不上的条目比不挂更容易让人误判是缺陷 MCP 坏了。
+    所以这里只回吐网关这一条，并附上它当前的图谱清单供界面直接展示对应关系。
+    未运行的网关照实返回 stopped：界面据此提示先启动，避免把连不上的配置粘给客户端。
     """
-    from . import models as m
+    from . import kb_gateway
 
-    rows = (db.query(m.KBRepoConfig)
-              .filter(m.KBRepoConfig.mcp_enabled == 1)
-              .order_by(m.KBRepoConfig.name).all())
-    out: list[dict[str, object]] = []
-    for cfg in rows:
-        cfg.mcp_status = kb_status_mcp(cfg)
-        db.commit()
-        group = (cfg.group_name or "").strip()
-        members = (db.query(m.KBRepoConfig).filter(m.KBRepoConfig.group_name == group).count()
-                   if group else 0)
-        conn = kb_connection_info(cfg, public_base, req_host, group, members)
-        server = f"gitnexus-{cfg.name}"
-        entry = json.loads(str(conn["json_config"])).get("mcpServers", {}).get(server)
-        if not entry:  # connection_info 结构与预期不符 → 宁缺勿错，不猜配置
-            continue
-        out.append({
-            "repo_id": cfg.id,
-            "repo": cfg.name,
-            "branch": cfg.branch or "",
-            "indexed_commit": cfg.last_indexed_commit or "",
-            "status": cfg.mcp_status or "stopped",
-            "server_name": server,
-            "entry": entry,
-        })
-    return out
+    conn = kb_gateway.connection_info(db, public_base, req_host)
+    server = str(conn.get("server_name") or "gitnexus-all")
+    entry = json.loads(str(conn.get("json_config") or "{}")).get("mcpServers", {}).get(server)
+    if not entry:  # connection_info 结构与预期不符 → 宁缺勿错，不猜配置
+        return []
+    try:
+        rows = kb_gateway.graph_rows(db)
+    except Exception as exc:  # 清单建不出来不该拖垮整个接入面板
+        logger.warning("[defect-mcp] 读取统一网关图谱清单失败: %s", exc)
+        rows = []
+    graphs = [
+        {
+            "name": g.get("name") or "",
+            "branch": g.get("branch") or "",
+            "indexed_commit": g.get("indexed_commit") or "",
+            "status": g.get("status") or "stopped",
+            "scene": g.get("scene") or "",
+        }
+        for g in rows
+    ]
+    return [{
+        "server_name": server,
+        "status": conn.get("status") or "stopped",
+        "endpoint": conn.get("endpoint") or "",
+        "entry": entry,
+        "graphs": graphs,
+        "global_enabled": bool(settings.kb_gateway_enabled),
+    }]
 
 
 # ---------------------------------------------------------------- 开机收养

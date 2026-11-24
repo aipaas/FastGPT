@@ -1361,7 +1361,7 @@ def test_run_review_task_prompt_and_flags_come_from_task_snapshot(monkeypatch, d
     ready_env(monkeypatch, db, tmp_path, "agent-builder", "fastgpt-chart")
     captured = []
     monkeypatch.setattr(ar, "run_review_full",
-                        lambda dbrun, task, *, cwd, prompt, on_progress=None, cancel_id=None:
+                        lambda dbrun, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw:
                         captured.append((Path(cwd), prompt, task.agent_model, task.agent_tool))
                         or full_result(prompt))
     wide = make_config(db, name="宽窗口", repo="agent-builder", include_submodule=1)
@@ -1388,7 +1388,7 @@ def test_run_review_task_injects_graph_context(monkeypatch, db, tmp_path):
         "routes": ["POST /pdfparse"], "flows": [], "risk": "high", "docs": [],
     })
     monkeypatch.setattr(ar, "run_review_full",
-                        lambda dbrun, task, *, cwd, prompt, on_progress=None, cancel_id=None:
+                        lambda dbrun, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw:
                         captured.append(prompt) or full_result(prompt))
     cfg = make_config(db, name="带业务上下文", repo="agent-builder")
     cr.run_review_task(cr.create_review_task(db, config_id=cfg.id, trigger="run_now").id)
@@ -1461,7 +1461,7 @@ def test_run_review_task_timeout_reports_failed(monkeypatch, db, tmp_path):
 def test_run_review_task_cancel_writes_cancelled_not_failed(monkeypatch, db, tmp_path):
     ready_env(monkeypatch, db, tmp_path, "agent-builder")
 
-    def _cancelled(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+    def _cancelled(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
         raise InterruptedError("任务被取消")
 
     monkeypatch.setattr(ar, "run_review_full", _cancelled)
@@ -2400,7 +2400,7 @@ def test_run_review_task_one_task_per_commit_and_global_issue_seq(monkeypatch, d
 
     calls = []
 
-    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
         calls.append((task.commit_index, task.commit_subject))
         first_file = coverage_from_prompt(prompt)[0]["file"]
         items = [ar.normalize_finding({
@@ -2455,7 +2455,7 @@ def test_run_review_task_missing_coverage_fails_parent_and_keeps_baseline(monkey
         "c2": "projects/backend/x.py",
     }))
 
-    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
         listed = coverage_from_prompt(prompt)
         if task.commit_index == 2:
             listed = []                  # 首轮和补检都没有覆盖：单元必须判失败
@@ -2488,7 +2488,7 @@ def test_run_review_task_supplement_pass_fills_missing_files(monkeypatch, db, tm
     ready_env(monkeypatch, db, tmp_path, "agent-builder")
     prompts = []
 
-    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
         prompts.append(prompt)
         listed = coverage_from_prompt(prompt)
         if len(prompts) == 1:
@@ -2518,7 +2518,7 @@ def test_run_review_task_resume_reuses_successful_units(monkeypatch, db, tmp_pat
     fail_second = {"enabled": True}
     calls = []
 
-    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
         calls.append(int(task.commit_index))
         listed = coverage_from_prompt(prompt)
         detail = f"单元 {task.commit_index} 的问题"
@@ -2587,7 +2587,147 @@ def test_run_review_task_resume_reuses_successful_units(monkeypatch, db, tmp_pat
     assert any("续跑跳过" in item for item in logged), logged
 
 
-def test_markdown_coverage_table_is_not_parsed_as_findings():
+def test_run_review_task_splits_large_unit_into_batches(monkeypatch, db, tmp_path):
+    """提交文件太多时按 UNIT_FILE_BATCH 分批：一次调用审完几百个文件必超时。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    files = "\n".join(f"projects/backend/mod{i:02d}.py" for i in range(31))
+    monkeypatch.setattr(cr, "_git", _unit_git({"c1": files}))
+    prompts: list[str] = []
+
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
+        prompts.append(prompt)
+        return full_result(prompt)
+
+    monkeypatch.setattr(ar, "run_review_full", _run)
+    cfg = make_config(db, name="分批")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now")
+    cr.run_review_task(task.id)
+
+    row = reload_task(task.id)
+    assert row.status == "success" and row.coverage_files == row.coverage_total == 31
+    assert len(prompts) == 3, "31 个文件按 15 一批拆成 3 次 agent 调用"
+    sizes = [len(coverage_from_prompt(prompt)) for prompt in prompts]
+    assert sizes == [15, 15, 1]
+    assert "本次只处理第 1 批" in prompts[0] and "本次只处理第 3 批" in prompts[2]
+
+
+def test_run_review_task_batches_append_to_the_same_unit_log(monkeypatch, db, tmp_path):
+    """分批检视共用同一个单元日志：第 2 批起追加写，别把前几批的原始输出覆盖掉。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    files = "\n".join(f"projects/backend/mod{i:02d}.py" for i in range(31))
+    monkeypatch.setattr(cr, "_git", _unit_git({"c1": files}))
+    flags: list[bool] = []
+
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
+        flags.append(bool(kw.get("append_log")))
+        return full_result(prompt)
+
+    monkeypatch.setattr(ar, "run_review_full", _run)
+    cfg = make_config(db, name="分批日志")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now")
+    cr.run_review_task(task.id)
+
+    assert flags == [False, True, True]
+
+
+def test_run_review_task_batch_timeout_keeps_other_batches(monkeypatch, db, tmp_path):
+    """单批超时只丢这批文件：其余批次照跑，补检把缺口补上后单元仍是 success。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    files = "\n".join(f"projects/backend/mod{i:02d}.py" for i in range(20))
+    monkeypatch.setattr(cr, "_git", _unit_git({"c1": files}))
+    calls: list[str] = []
+
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
+        calls.append(prompt)
+        if len(calls) == 1:
+            raise RuntimeError("agent 检视超过 1800s 未结束，已终止子进程")
+        return full_result(prompt)
+
+    monkeypatch.setattr(ar, "run_review_full", _run)
+    cfg = make_config(db, name="分批超时")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now")
+    cr.run_review_task(task.id)
+
+    row = reload_task(task.id)
+    assert row.status == "success" and row.coverage_files == row.coverage_total == 20
+    assert len(calls) == 3, "第一批超时后，第二批与补检继续跑"
+    s = SessionLocal()
+    try:
+        child = (s.query(m.I18nScanTask)
+                 .filter(m.I18nScanTask.parent_task_id == task.id).one())
+        assert child.status == "success" and "补检" in child.stage, "批次失败但覆盖闭合：阶段上留痕"
+    finally:
+        s.close()
+    assert len(coverage_from_prompt(calls[0])) == 15
+    assert len(coverage_from_prompt(calls[1])) == 5
+    assert "上一次检视没有覆盖" in calls[2] and len(coverage_from_prompt(calls[2])) == 15
+
+
+def test_run_review_task_resume_retries_only_missing_files(monkeypatch, db, tmp_path):
+    """超时被砍的单元续跑只补未覆盖文件：已审结论保留，不整单元从头再烧一遍。"""
+    ready_env(monkeypatch, db, tmp_path, "agent-builder")
+    files = "\n".join(f"projects/backend/mod{i:02d}.py" for i in range(20))
+    monkeypatch.setattr(cr, "_git", _unit_git({"c1": files}))
+    fail_first = {"remaining": 3}
+    calls: list[str] = []
+
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
+        calls.append(prompt)
+        if fail_first["remaining"] > 0:
+            fail_first["remaining"] -= 1
+            raise RuntimeError("agent 检视超过 1800s 未结束，已终止子进程")
+        return full_result(prompt)
+
+    monkeypatch.setattr(ar, "run_review_full", _run)
+    cfg = make_config(db, name="分批续跑")
+    task = cr.create_review_task(db, config_id=cfg.id, trigger="run_now")
+    cr.run_review_task(task.id)
+
+    # 首轮：两批超时 + 补检第一批超时，只有补检第二批（5 个文件）跑完 → 单元 failed
+    failed = reload_task(task.id)
+    assert failed.status == "failed"
+    assert "未被覆盖" in failed.error_message
+    assert len(calls) == 4
+
+    calls.clear()
+    s = SessionLocal()
+    try:
+        s.get(m.I18nScanTask, task.id).status = "queued"
+        s.commit()
+    finally:
+        s.close()
+    cr.run_review_task(task.id, resume=True)
+
+    row = reload_task(task.id)
+    assert row.status == "success" and row.coverage_files == row.coverage_total == 20
+    assert len(calls) == 1, "已审过的文件不再交给 agent"
+    assert len(coverage_from_prompt(calls[0])) == 15
+
+
+def test_restore_unit_plan_keeps_prior_coverage_and_only_retries_missing(db):
+    """续跑计划：已审结论进 prior，agent 清单只留 missing。"""
+    child = m.I18nScanTask(
+        task_no="REVIEW-plan-C001", pipeline_code=cr.UNIT_PIPELINE_CODE,
+        coverage_json=json.dumps({
+            "files": {
+                "a.py": {"status": "reviewed"},
+                "b.py": {"status": "skipped", "reason": "二进制文件"},
+                "c.py": {"status": "pending"},
+            },
+            "covered": 2, "total": 3, "missing": ["c.py"],
+            "agent_files": ["a.py", "b.py", "c.py"],
+            "auto_skipped": {},
+        }, ensure_ascii=False),
+    )
+    cr._restore_unit_plan(child)
+
+    plan = json.loads(child.coverage_json)
+    assert plan["agent_files"] == ["c.py"]
+    assert set(plan["prior"]) == {"a.py", "b.py"}
+    assert child.coverage_total == 3
+
+
+
     """覆盖清单是收尾表，不能被当成问题条目塞进报告。"""
     md = """### 问题1：【高】契约漂移
 - 一句话：编辑工作流的用户无法连线
@@ -2740,7 +2880,7 @@ def test_transient_gateway_eof_is_not_treated_as_unavailable():
 
 
 def _transient_then_ok(attempts: dict, *, fail_indexes: set[int], error: str):
-    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
         key = int(task.commit_index)
         attempts[key] = attempts.get(key, 0) + 1
         if key in fail_indexes:
@@ -2771,7 +2911,7 @@ def test_transient_gateway_error_retries_unit_and_keeps_scan_alive(monkeypatch, 
 
     attempts: dict[int, int] = {}
 
-    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
         key = int(task.commit_index)
         attempts[key] = attempts.get(key, 0) + 1
         if key == 1 and attempts[key] == 1:
@@ -2850,7 +2990,7 @@ def test_login_failure_still_aborts_remaining_units(monkeypatch, db, tmp_path):
 
     calls = []
 
-    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None):
+    def _run(db_run, task, *, cwd, prompt, on_progress=None, cancel_id=None, **kw):
         calls.append(int(task.commit_index))
         raise ar.AgentUnavailable("Not logged in · Please run /login")
 

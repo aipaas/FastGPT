@@ -32,8 +32,11 @@ DEFAULT_PROJECT_CONFIG = {
     "account": "10037",
     "project_space_id": "7",
     "project_version_id": "0",
-    "branch": "aipaas-develop-1.6.0",
+    "branch": "release",
 }
+
+# Bello 构建状态里代表成功的一批值（不同工单写法不一致，历史数据两种都有）
+SUCCESS_STATUSES = ("success", "succeeded")
 
 # 依赖中承载 Helm chart 的工程名：1.6.0 起由 fastgpt-chart 更名为 agent-builder-chart，
 # 1.5.0 及以前仍是旧名，故新名优先、旧名兜底
@@ -140,10 +143,9 @@ def get_latest_successful_build(
     )
 
     # 过滤成功的构建（状态可能是 "success" 或 "succeeded"）
-    success_statuses = ("success", "succeeded")
     for build in builds:
         status = build.get("status", "").lower()
-        if status in success_statuses:
+        if status in SUCCESS_STATUSES:
             return build
 
     return None
@@ -292,7 +294,7 @@ class FastGPTAutoUpdater:
         self,
         job_id: str,
         env_ip: str,
-        branch: str = "aipaas-develop-1.6.0",
+        branch: str = "release",
         cron_hour: int = 3,
         cron_minute: int = 0,
         config_id: int | None = None,
@@ -329,7 +331,9 @@ class FastGPTAutoUpdater:
                 func=self._execute_update,
                 trigger=trigger,
                 id=job_id,
-                args=[config_id, env_ip, project_config, "22345", "root", "adminsangfornetwork"],
+                # SSH 连接信息不在这里固化：由统一升级入口按「环境行 > 默认值」解析。
+                # 旧实现硬编码 22345/root/密码，环境行改过凭据的定时任务必然连不上。
+                args=[config_id, env_ip, project_config],
                 replace_existing=True,
                 misfire_grace_time=3600,  # 1小时内允许补执行
             )
@@ -365,126 +369,79 @@ class FastGPTAutoUpdater:
         config_id: int | None,
         env_ip: str,
         project_config: Dict[str, str],
-        ssh_port: str,
-        ssh_user: str,
-        ssh_password: str
     ):
-        """执行更新任务（在后台线程中运行）"""
-        import asyncio
-        from pathlib import Path
-        import sys
+        """执行定时更新任务（APScheduler 已在本函数的执行器线程里跑，直接同步执行）。
 
-        # 在后台线程中创建新的事件循环来执行异步操作
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
+        与人工更新共用 tools.fastgpt_upgrade.upgrade_fastgpt：取包策略、SSH 连接解析、
+        同环境互斥都在那一处，这里不再重复实现，也不再固化 SSH 凭据。
+        每次执行都落一条 task_runs（operator=系统），在右下角「操作审计」里可回看日志。
+        """
+        from app.task_runner import create_task, run_generator_task_inline
+        from tools.fastgpt_upgrade import upgrade_fastgpt
 
+        branch = project_config.get("branch") or "release"
         _record_run(config_id, "running")
-        try:
-            succeeded = loop.run_until_complete(
-                self._do_update(env_ip, project_config, ssh_port, ssh_user, ssh_password)
-            )
-            _record_run(config_id, "success" if succeeded else "failed")
-        except Exception:
-            _record_run(config_id, "failed")
-            raise
-        finally:
-            loop.close()
+        task_id = create_task(
+            kind="auto_update",
+            title=f"定时自动更新 · {env_ip}",
+            target=env_ip,
+            operator="系统",
+        )
 
-    async def _do_update(
-        self,
-        env_ip: str,
-        project_config: Dict[str, str],
-        ssh_port: str,
-        ssh_user: str,
-        ssh_password: str
-    ):
-        """实际执行更新"""
-        from pathlib import Path
-        import sys
-
-        backend_dir = str(Path(__file__).parent.parent)
-        if backend_dir not in sys.path:
-            sys.path.insert(0, backend_dir)
-
-        from tools.fastgpt_deploy import deploy_fastgpt
-
-        logger.info(f"[{env_ip}] 开始自动更新任务")
-
-        try:
-            # 1. 查询最新的成功构建（不限制日期，凌晨可能当天无构建）
-            logger.info(f"[{env_ip}] 查询 Bello 最新成功构建...")
-
-            build = await asyncio.get_event_loop().run_in_executor(
-                None,
-                lambda: get_latest_successful_build(
-                    project_name=project_config.get("project_name", "platform-pack"),
-                    account=project_config.get("account", "10037"),
-                    project_space_id=project_config.get("project_space_id", "7"),
-                    project_version_id=project_config.get("project_version_id", "0"),
-                    branch=project_config.get("branch"),
-                )
-            )
-
-            if not build:
-                logger.warning(f"[{env_ip}] 未找到任何成功构建记录，跳过更新")
-                return False
-
-            platform_pack_build_id = build.get("id")
-            logger.info(f"[{env_ip}] 找到 platform-pack 构建: ID={platform_pack_build_id}")
-
-            # 2. 获取 platform-pack 的 build_item_id
-            platform_pack_item_id = await asyncio.get_event_loop().run_in_executor(
-                None, lambda: get_build_item_id(platform_pack_build_id)
-            )
-            logger.info(f"[{env_ip}] platform-pack build_item_id={platform_pack_item_id}")
-
-            # 3. 从依赖中找到承载 chart 的工程（agent-builder-chart，旧分支为 fastgpt-chart）
-            logger.info(f"[{env_ip}] 查找依赖中的 chart 工程...")
-            requires = await asyncio.get_event_loop().run_in_executor(
-                None, lambda: get_requires_artifacts(platform_pack_item_id)
-            )
-
-            chart_item = pick_chart_build_item(requires)
-
-            if not chart_item:
-                logger.error(f"[{env_ip}] 未在依赖中找到 {' / '.join(CHART_PROJECT_NAMES)} 工程")
-                return False
-
-            chart_item_id = chart_item.get("id")
-            logger.info(
-                f"[{env_ip}] 找到 {chart_item.get('project_name')} build_item_id={chart_item_id}"
-            )
-
-            # 4. 构造 URL 并执行部署
-            bello_url = f"http://bello.sangfor.com/build/detail/{chart_item_id}"
-            logger.info(f"[{env_ip}] 开始部署...")
-
-            gen = deploy_fastgpt(bello_url, env_ip, ssh_port, ssh_user, ssh_password)
-
-            succeeded = False
-            for event in gen:
+        def factory():
+            for event in upgrade_fastgpt(env_ip, branch=branch):
                 level = event.get("level", "INFO")
                 message = event.get("message", "")
                 if level == "ERROR":
                     logger.error(f"[{env_ip}] {message}")
                 elif level == "DONE":
                     logger.info(f"[{env_ip}] ✓ {message}")
+                elif level == "WARN":
+                    logger.warning(f"[{env_ip}] {message}")
                 else:
                     logger.info(f"[{env_ip}] {message}")
+                yield event
 
-                if level == "END":
-                    code = event.get("code", 1)
-                    if code == 0:
-                        logger.info(f"[{env_ip}] 自动更新成功完成")
-                        succeeded = True
-                    else:
-                        logger.error(f"[{env_ip}] 自动更新失败")
-                    break
-            return succeeded
+        def on_end(ended: Optional[int]) -> None:
+            succeeded = ended == 0
+            if succeeded:
+                logger.info(f"[{env_ip}] 自动更新成功完成")
+            else:
+                logger.error(f"[{env_ip}] 自动更新失败")
+            _record_run(config_id, "success" if succeeded else "failed")
 
-        except Exception as e:
-            logger.exception(f"[{env_ip}] 自动更新异常: {e}")
-            return False
+        # on_end 一定会被调用（含异常路径），状态回写不会漏
+        run_generator_task_inline(task_id, factory, on_end=on_end)
+
+    def _do_update(self, env_ip: str, project_config: Dict[str, str]) -> bool:
+        """实际执行更新，返回是否成功（保留给需要同步返回的调用方）。"""
+        from tools.fastgpt_upgrade import upgrade_fastgpt
+
+        branch = project_config.get("branch") or "release"
+        logger.info(f"[{env_ip}] 开始自动更新任务（分支 {branch}）")
+
+        succeeded = False
+        for event in upgrade_fastgpt(env_ip, branch=branch):
+            level = event.get("level", "INFO")
+            message = event.get("message", "")
+            if level == "ERROR":
+                logger.error(f"[{env_ip}] {message}")
+            elif level == "DONE":
+                logger.info(f"[{env_ip}] ✓ {message}")
+            elif level == "WARN":
+                logger.warning(f"[{env_ip}] {message}")
+            else:
+                logger.info(f"[{env_ip}] {message}")
+
+            if level == "END":
+                code = event.get("code", 1)
+                succeeded = code == 0
+                if succeeded:
+                    logger.info(f"[{env_ip}] 自动更新成功完成")
+                else:
+                    logger.error(f"[{env_ip}] 自动更新失败")
+                break
+        return succeeded
 
 
 def _record_run(config_id: int | None, status: str) -> None:
@@ -535,7 +492,7 @@ def init_scheduler_from_db(db: Session):
         updater.add_job(
             job_id=f"fastgpt_auto_update_{config.id}",
             env_ip=config.env_ip,
-            branch=config.branch or "aipaas-develop-1.6.0",
+            branch=config.branch or "release",
             cron_hour=config.cron_hour,
             cron_minute=config.cron_minute,
             config_id=config.id,
@@ -552,6 +509,7 @@ __all__ = [
     "get_requires_artifacts",
     "pick_chart_build_item",
     "CHART_PROJECT_NAMES",
+    "SUCCESS_STATUSES",
     "query_builds",
     "get_latest_successful_build",
     "DEFAULT_PROJECT_CONFIG",

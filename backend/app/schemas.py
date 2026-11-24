@@ -1,3 +1,4 @@
+import json
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -144,6 +145,9 @@ class FastGPTEnvCreate(BaseModel):
 
 class FastGPTEnvResponse(FastGPTEnvCreate):
     id: int
+    # HCI 虚拟机 ID（部署时写入 / 按 IP 反查后回填）。只在响应里出现，
+    # 不放进 Create：否则前端编辑表单（不带该字段）会把已缓存的 ID 清空。
+    hci_vm_id: str = ""
     probe_status: str = ""
     probed_at: str = ""
     model_count: Optional[int] = None
@@ -151,8 +155,23 @@ class FastGPTEnvResponse(FastGPTEnvCreate):
     app_count: Optional[int] = None
     index_count: Optional[int] = None
     pod_version: str = ""
+    # 探测时收集的全部容器镜像地址（库内存 JSON 字符串，接口返回数组）
+    pod_images: list[str] = []
     memory: int = 24
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("pod_images", mode="before")
+    @classmethod
+    def _parse_pod_images(cls, v):
+        if v is None or v == "":
+            return []
+        if isinstance(v, str):
+            try:
+                data = json.loads(v)
+            except (TypeError, ValueError):
+                return []
+            return [str(x) for x in data] if isinstance(data, list) else []
+        return v
 
 
 # ---------- Database ----------
@@ -179,7 +198,8 @@ class FastGPTAutoUpdateConfigCreate(BaseModel):
     env_ip: str = ""
     cron_hour: int = 3
     cron_minute: int = 0
-    branch: str = "aipaas-develop-1.6.0"
+    # 代码分支渠道：release / main（旧值 aipaas-develop-x.y.z 兼容为 release）
+    branch: str = "release"
     creator: str = ""  # 自动填充当前用户
     remark: str = ""
 
@@ -190,7 +210,7 @@ class FastGPTAutoUpdateConfigResponse(BaseModel):
     enabled: int = 0
     cron_hour: int = 3
     cron_minute: int = 0
-    branch: str = "aipaas-develop-1.6.0"
+    branch: str = "release"
     last_run_time: str = ""
     last_run_status: str = ""
     creator: str = ""
@@ -332,6 +352,45 @@ class MockDingtalkCreate(BaseModel):
 
 
 class MockDingtalkResponse(MockDingtalkCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- MockSync（企业微信 / 飞书 通讯录同步）----------
+class MockSyncCreate(BaseModel):
+    name: str = ""
+    provider: str = "wecom"          # wecom | feishu
+    host: str = "0.0.0.0"
+    port: int = 19006
+    description: str = ""
+    keep_running: bool = True
+    root_name: str = "Mock 科技有限公司"
+    user_count: int = 20
+    dept_count: int = 10
+    dept_depth: int = 3
+    multi_dept_ratio: float = 0.1
+    inactive_ratio: float = 0.05
+    seed: int = 20261010
+    edge_cases: bool = True
+    corp_id: str = "mockcorp"
+    agent_id: str = "1000002"
+    app_id: str = "mockfeishuappid"
+    app_secret: str = "mock-app-secret"
+    sync_secret: str = "mock-sync-secret"
+    require_token: bool = True
+    visible_ratio: float = 0.7
+    page_size: int = 20
+    max_page_size: int = 100
+    latency_ms: int = 0
+    error_rate: float = 0.0
+    # 一键对接 FastGPT：同步配置
+    sync_enabled: bool = False
+    sync_interval_minutes: int = 0
+    sync_env_id: int | None = None
+    creator: str = ""
+
+
+class MockSyncResponse(MockSyncCreate):
     id: int
     model_config = ConfigDict(from_attributes=True)
 
@@ -502,17 +561,21 @@ class ChangePasswordRequest(BaseModel):
 class DeployRequest(BaseModel):
     belloUrl: str
     host: str
-    port: str = "22"
-    user: str = "root"
-    password: str = "adminsangfornetwork"
+    # 留空 = 由后端按「fastgpt_envs 行 > 约定默认值」解析；前端不传时不要落成 22，
+    # 否则会绕过环境行里配置的 22345。
+    port: str = ""
+    user: str = ""
+    password: str = ""
 
 
 class AutoUpdateRequest(BaseModel):
     host: str
-    branch: str = "aipaas-develop-1.6.0"
-    port: str = "22"
-    user: str = "root"
-    password: str = "adminsangfornetwork"
+    # 代码分支渠道：release（发布分支，日包标签 daily-*）/ main（主干，main-*）。
+    # 旧的 aipaas-develop-x.y.z 仍按 release 处理（见 tools.fastgpt_upgrade.normalize_channel）。
+    branch: str = "release"
+    port: str = ""
+    user: str = ""
+    password: str = ""
 
 
 class BelloDeployRequest(BaseModel):

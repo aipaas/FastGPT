@@ -1,4 +1,5 @@
 import client from './client'
+import { runTaskForResult } from './tasks'
 
 /** 可选仓库目录（创建同步任务的下拉来源，后端不落库） */
 export interface KbCatalogItem {
@@ -32,6 +33,8 @@ export interface KbRepo {
   mcp_enabled: boolean
   mcp_port: number
   mcp_status: string
+  /** MCP 服务名（后端按别名现算：gitnexus-<别名>；改名后客户端配置的 key 也要换） */
+  mcp_name: string
   /** 服务快照（网关实际读的那一份）：空=仍未发布 */
   snapshot_status: string
   snapshot_at: string
@@ -44,6 +47,8 @@ export interface KbRepo {
   creator: string
   created_at: string
   remark: string
+  /** 统一网关清单里的「用途说明」：多图谱/多分支并存时模型据此选图（界面可直接编辑） */
+  scene: string
 }
 
 /** 新鲜度快照行（/kb/status，表格展示与轮询的主数据源） */
@@ -68,7 +73,7 @@ export interface KbStatusRow {
   last_run_id: number
   /** 活动 run 的细分阶段（cloning/fetched/submodule_check/embedding_check/analyze…） */
   last_phase: string
-  /** 活动 run 的索引模式（full=全量重建 / incremental / noop / repair_fts） */
+  /** 活动 run 的索引模式（full=全量重建 / reembed=仅重建嵌入 / incremental / noop / repair_fts） */
   last_mode: string
   /** 活动 run 的整体进度 0-100（analyze 段为 gitnexus 真实百分比折算） */
   last_percent: number
@@ -172,6 +177,8 @@ export interface KbGroupMember {
 export interface KbGroupEntry {
   group: string
   exists: boolean
+  /** 组名不符合 GitNexus 规则（中文/点号等）时非空：该组在 gitnexus 侧建不出来，跨库链接为 0 */
+  name_error?: string
   members: KbGroupMember[]
 }
 
@@ -195,6 +202,7 @@ export interface KbCreateParams {
   group_name?: string
   cross_repo?: boolean
   remark?: string
+  scene?: string
 }
 
 export type KbUpdateParams = Partial<KbCreateParams>
@@ -264,9 +272,21 @@ export async function getKbGroup() {
   return data as KbGroupList
 }
 
-export async function syncKbGroup(group = '') {
-  const { data } = await client.post('/kb/group/sync', null, { params: { group } })
-  return data as { groups: { group: string; members: number; synced: number; links: number; error?: string }[]; error?: string }
+export interface KbGroupSyncResult {
+  groups: { group: string; members: number; synced: number; links: number; error?: string }[]
+  error?: string
+}
+
+/** 跨库链接重建是分钟级任务：提交后等待 RESULT 事件（进度见右下角操作审计） */
+export function syncKbGroup(group = '') {
+  const qs = group ? `?group=${encodeURIComponent(group)}` : ''
+  return runTaskForResult<KbGroupSyncResult>(`/kb/group/sync${qs}`, {})
+}
+
+/** 跨库组改名：组内全部成员一起迁移，旧名在 gitnexus 的组产物会被清掉；随后需再调 syncKbGroup 按新名重建链接 */
+export async function renameKbGroup(oldGroup: string, newGroup: string) {
+  const { data } = await client.post('/kb/group/rename', { group_name: newGroup }, { params: { group: oldGroup } })
+  return data as { group: string; previous: string; renamed: number; removed: string[] }
 }
 
 export async function runKbRepo(configId: number, mode: 'auto' | 'incremental' | 'full' = 'auto') {
@@ -311,4 +331,63 @@ export async function accessKbMcp(configId: number) {
 export async function stopKbMcp(configId: number) {
   const { data } = await client.post(`/kb/repos/${configId}/mcp/stop`)
   return data as { success: boolean; status: string }
+}
+
+// ---------------------------------------------------------------- 统一网关（一个入口聚合全部图谱）
+
+/** 清单里的一条图谱（已剔除各仓 url/token：客户端只需要统一网关的令牌） */
+export interface KbGatewayGraph {
+  /** 仓库配置 id：界面就地编辑用途说明时用它调 UPDATE /kb/repos/{id} */
+  id: number
+  name: string
+  server_key: string
+  branch: string
+  scene: string
+  /** 网关实际服务的版本（有快照时取快照 commit） */
+  indexed_commit: string
+  /** 构建槽当前 HEAD；与 indexed_commit 不同 = 图谱落后 */
+  head_commit: string
+  indexed_at: string
+  status: string
+  group: string
+  snapshot: boolean
+}
+
+export interface KbGatewayConnection {
+  status: string
+  host: string
+  host_source: string
+  port: number
+  endpoint: string
+  transport: string
+  headers: Record<string, string>
+  json_config: string
+  /** mcpServers 里的 key：gitnexus-all */
+  server_name: string
+  tools: { name: string; title: string; readonly: boolean }[]
+  dir: string
+  catalog_path: string
+  graphs: KbGatewayGraph[]
+  group_name: string
+  global_enabled: boolean
+}
+
+export async function getKbGateway() {
+  const { data } = await client.get('/kb/mcp/gateway')
+  return data as KbGatewayConnection
+}
+
+export async function startKbGateway() {
+  const { data } = await client.post('/kb/mcp/gateway/start')
+  return data as KbGatewayConnection
+}
+
+export async function stopKbGateway() {
+  const { data } = await client.post('/kb/mcp/gateway/stop')
+  return data as { success: boolean; status: string }
+}
+
+export async function restartKbGateway() {
+  const { data } = await client.post('/kb/mcp/gateway/restart')
+  return data as KbGatewayConnection
 }

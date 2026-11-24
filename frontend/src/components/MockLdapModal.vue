@@ -9,6 +9,7 @@ import {
   type LdapMembershipMode, type SyncLogEntry, type SyncLogState,
 } from '../api/mock_ldap'
 import { applyLdapToFastgpt } from '../api/probes'
+import { waitForTask } from '../api/tasks'
 import { notifyError, notifySuccess, confirmAction } from '../utils/notify'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -449,24 +450,24 @@ async function applyToFastgpt() {
   applyLoading.value = true
   applyResult.value = null
   try {
-    const res = await applyLdapToFastgpt(connectionRow.value.id, {
+    // 后台任务：提交后立刻返回，执行日志统一在右下角「操作审计」看
+    const started = await applyLdapToFastgpt(connectionRow.value.id, {
       env_id: checklistEnvId.value,
       mode: checklistMode.value,
       sso_image: checklistImage.value || undefined,
     })
-    applyResult.value = {
-      ok: true,
-      text: [
-        `release: ${res.release}`,
-        res.helm_output,
-        res.pro_env_output ? `pro 侧环境变量:\n${res.pro_env_output}` : '',
-        res.rollout ? `rollout: ${res.rollout}` : '',
-      ].filter(Boolean).join('\n'),
-    }
-    notifySuccess('LDAP 配置已应用到目标环境')
+    notifySuccess('LDAP 对接已提交，进度和日志见右下角「操作审计」')
+    applyResult.value = { ok: true, text: '任务已提交；执行进度与完整日志见右下角「操作审计」。' }
+    // 后台等结果，只用来补完成提示，不再占住界面
+    void waitForTask(started.task_id)
+      .then((task) => {
+        if (task.status === 'success') notifySuccess('LDAP 配置已应用到目标环境')
+        else notifyError(task.error || task.message || '一键对接失败，日志见右下角「操作审计」')
+      })
+      .catch(() => { /* 网络抖动不影响任务本身 */ })
   } catch (e: any) {
     const detail = e?.response?.data?.detail || e?.message || '一键对接失败'
-    applyResult.value = { ok: false, text: detail }
+    applyResult.value = { ok: false, text: typeof detail === 'string' ? detail : '一键对接失败' }
     notifyError(typeof detail === 'string' ? detail : '一键对接失败')
   } finally { applyLoading.value = false }
 }

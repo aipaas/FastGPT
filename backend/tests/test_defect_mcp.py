@@ -284,46 +284,66 @@ class TestSpawn:
 
 # ---------------------------------------------------------------- 代码索引共挂
 
-def _seed_kb_repo(db, name="agent-builder", mcp_enabled=1, port=4802, token="KBTK",
-                  indexed="4a1f32a1", group=""):
+def _seed_gateway(db, status="running", port=4900, token="GWTK"):
     from app import models as m
-    cfg = m.KBRepoConfig(name=name, repo_url=f"git@git.local:{name}.git", branch="main",
-                         mcp_enabled=mcp_enabled, mcp_port=port, mcp_token=token,
-                         last_indexed_commit=indexed, group_name=group)
-    db.add(cfg)
+    st = db.get(m.KbGatewayState, 1)  # 启动 reconcile 可能已建了单行
+    if st is None:
+        st = m.KbGatewayState(id=1)
+        db.add(st)
+    st.enabled, st.port, st.token, st.status = 1, port, token, status
     db.commit()
-    return cfg
+    return st
+
+
+def _stub_gateway(monkeypatch, live="running", graphs=None):
+    """统一网关的进程探活与图谱清单都打桩：这里只验回吐结构，不碰真实 node/lsof。"""
+    from app import kb_gateway
+    monkeypatch.setattr(kb_gateway, "status", lambda: live)
+    monkeypatch.setattr(kb_gateway, "detect_local_ip", lambda: "127.0.0.1")
+    rows = graphs if graphs is not None else [
+        {"id": 2, "name": "agent-builder", "branch": "main",
+         "indexed_commit": "4a1f32a1", "status": "running", "scene": "查 main"},
+        {"id": 14, "name": "fastgpt-chart-2", "branch": "develop-1.5.0",
+         "indexed_commit": "f98c192d", "status": "running", "scene": ""},
+    ]
+    monkeypatch.setattr(kb_gateway, "graph_rows", lambda db: rows)
+    return rows
 
 
 class TestCodeIndexOptions:
-    """接入配置要能带上 gitnexus-*：定位根因靠环境证据 + 平台最新代码。"""
+    """接入配置只下发统一网关一条：图谱名由 list_graphs 给，和「代码图谱」页同名。"""
 
-    def test_lists_only_mcp_enabled_repos(self, db, monkeypatch):
-        _seed_kb_repo(db)
-        _seed_kb_repo(db, name="pdf2text", mcp_enabled=0, port=0, token="", indexed="")
-        monkeypatch.setattr(mgr, "kb_status_mcp", lambda cfg: "running")
+    def test_returns_single_unified_gateway(self, db, monkeypatch):
+        _seed_gateway(db)
+        _stub_gateway(monkeypatch)
 
         items = mgr.code_index_options(db, "10.0.0.9", "")
 
-        assert [i["repo"] for i in items] == ["agent-builder"]
+        assert len(items) == 1
         it = items[0]
-        assert it["server_name"] == "gitnexus-agent-builder"
+        assert it["server_name"] == "gitnexus-all"
         assert it["entry"]["type"] == "streamable-http"
         # 本地客户端拿到的是远程可达地址，不是 127.0.0.1
-        assert it["entry"]["url"] == "http://10.0.0.9:4802/mcp"
-        assert it["entry"]["headers"]["Authorization"] == "Bearer KBTK"
-        assert it["indexed_commit"] == "4a1f32a1"
+        assert it["entry"]["url"] == "http://10.0.0.9:4900/mcp"
+        assert it["entry"]["headers"]["Authorization"] == "Bearer GWTK"
+        assert it["status"] == "running"
+        # 图谱别名原样带出，界面据此展示与代码图谱页的对应关系
+        assert [g["name"] for g in it["graphs"]] == ["agent-builder", "fastgpt-chart-2"]
+        assert it["graphs"][0]["indexed_commit"] == "4a1f32a1"
 
     def test_stopped_gateway_still_listed(self, db, monkeypatch):
         """未运行的网关照实返回 stopped：界面据此提示拉起，而不是静默丢掉一个可选项。"""
-        _seed_kb_repo(db)
-        monkeypatch.setattr(mgr, "kb_status_mcp", lambda cfg: "stopped")
-        assert mgr.code_index_options(db, "10.0.0.9", "")[0]["status"] == "stopped"
+        _seed_gateway(db, status="stopped")
+        _stub_gateway(monkeypatch, live="stopped")
+
+        items = mgr.code_index_options(db, "10.0.0.9", "")
+
+        assert len(items) == 1 and items[0]["status"] == "stopped"
 
     def test_endpoint_returns_items(self, client, db, monkeypatch, root_headers):
-        _seed_kb_repo(db)
-        monkeypatch.setattr(mgr, "kb_status_mcp", lambda cfg: "running")
+        _seed_gateway(db)
+        _stub_gateway(monkeypatch)
 
         data = client.get("/api/defect/mcp/code-index", headers=root_headers).json()["items"]
 
-        assert len(data) == 1 and data[0]["repo_id"]
+        assert len(data) == 1 and data[0]["server_name"] == "gitnexus-all"

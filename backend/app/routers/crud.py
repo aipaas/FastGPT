@@ -4,6 +4,7 @@ from ..database import get_db
 from ..auth import get_current_user, get_optional_user
 from .. import mock_manager as mm
 from .. import models as m, schemas as s
+from ..task_runner import audit_action
 
 # 鉴权按表分流：资源管理这 5 张表免登录（产品决定，2026-11-06），其余表整表要登录。
 # 资源表里带 ssh_password / key / login_info，匿名可读等于凭证可被直接爬走——这是明确
@@ -119,14 +120,70 @@ TABLE_CONFIG = {
                    "sync_enabled", "sync_interval_minutes", "sync_env_id", "creator"],
         "owner_field": "creator",
     },
+    "mock_syncs": {
+        "model": m.MockSync,
+        "create_schema": s.MockSyncCreate,
+        "response_schema": s.MockSyncResponse,
+        "fields": ["name", "provider", "host", "port", "description", "keep_running",
+                   "root_name", "user_count", "dept_count", "dept_depth",
+                   "multi_dept_ratio", "inactive_ratio", "seed", "edge_cases",
+                   "corp_id", "agent_id", "app_id", "app_secret", "sync_secret",
+                   "require_token", "visible_ratio",
+                   "page_size", "max_page_size", "latency_ms", "error_rate",
+                   "sync_enabled", "sync_interval_minutes", "sync_env_id", "creator"],
+        "owner_field": "creator",
+    },
 }
 
 # 参与 (host, port) 唯一防重的 Mock 表（各 mock 分表各自唯一，不跨表）
 # 值是对应的 mock_manager kind：删除配置时要按它停掉托管的实例进程。
 _MOCK_HOSTPORT_TABLES = {
     "mock_models": "llm", "mock_tools": "tools", "mock_files": "files", "mock_sites": "site",
-    "mock_ldaps": "ldap", "mock_dingtalks": "dingtalk",
+    "mock_ldaps": "ldap", "mock_dingtalks": "dingtalk", "mock_syncs": "sync",
 }
+
+# 操作审计用的中文名与「这一行是谁」的标识字段（只用于标题/目标，不落库）。
+_AUDIT_LABELS = {
+    "bare_metals": ("裸金属", "ip_address"),
+    "models": ("模型", "model_name"),
+    "hci": ("HCI", "link"),
+    "fastgpt_envs": ("FastGPT 环境", "env_ip"),
+    "databases": ("数据库", "link"),
+    "fastgpt_auto_update_configs": ("定时更新配置", "env_ip"),
+    "mock_models": ("Mock LLM", "name"),
+    "mock_tools": ("Mock 工具", "name"),
+    "mock_files": ("Mock 文件库", "name"),
+    "mock_sites": ("Mock 站点", "name"),
+    "mock_ldaps": ("Mock LDAP", "name"),
+    "mock_dingtalks": ("Mock 钉钉", "name"),
+    "mock_syncs": ("Mock 通讯录", "name"),
+}
+_ACTION_LABELS = {"create": "新增", "update": "修改", "delete": "删除"}
+
+
+def _audit_kwargs(table_name: str, action: str, source, user: dict | None) -> dict:
+    """拼出 audit_action 的参数：标题带中文表名与行标识，操作人缺省记「匿名」。
+
+    资源表允许匿名访问，user 可能是 None；这类操作仍然入库，否则审计会出现空档。
+    """
+    label, field = _AUDIT_LABELS.get(table_name, (table_name, ""))
+    if isinstance(source, dict):
+        value = source.get(field)
+        row_id = source.get("id")
+    else:
+        value = getattr(source, field, None)
+        row_id = getattr(source, "id", None)
+    value = str(value or "").strip()
+    if not value and row_id:
+        value = f"#{row_id}"
+    # 中文表名直接拼（新增裸金属）；英文名加个空格（删除 Mock LDAP），读起来不粘
+    sep = " " if label and label[0].isascii() else ""
+    return {
+        "kind": f"crud_{action}",
+        "title": f"{_ACTION_LABELS[action]}{sep}{label}" + (f" · {value}" if value else ""),
+        "target": value,
+        "operator": (user or {}).get("name") or "匿名",
+    }
 
 
 def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
@@ -237,6 +294,54 @@ def _validate_mock_fields(table_name: str, data: dict, row=None) -> None:
                                 detail="开启 access_token 校验时必须填写 app_key（否则被测程序换取不到 token）")
         if not (0 <= int(eff("latency_ms", 0) or 0) <= 60000):
             raise HTTPException(status_code=400, detail="latency_ms 需在 0~60000 之间")
+
+    if table_name == "mock_syncs":
+        provider = str(eff("provider", "wecom") or "wecom")
+        if provider not in ("wecom", "feishu"):
+            raise HTTPException(status_code=400, detail="provider 仅支持 wecom / feishu")
+        if not (0 <= int(eff("user_count", 0) or 0) <= 100000):
+            raise HTTPException(status_code=400, detail="user_count 需在 0~100000 之间")
+        if not (0 <= int(eff("dept_count", 0) or 0) <= 500):
+            raise HTTPException(status_code=400, detail="dept_count 需在 0~500 之间")
+        if not (1 <= int(eff("dept_depth", 3) or 3) <= 6):
+            raise HTTPException(status_code=400, detail="dept_depth 需在 1~6 之间")
+        for key, label in (("multi_dept_ratio", "一人多部门比例"),
+                           ("inactive_ratio", "离职比例"),
+                           ("error_rate", "故障注入比例"),
+                           ("visible_ratio", "应用可见部门比例")):
+            value = float(eff(key, 0) or 0)
+            if not (0.0 <= value <= 1.0):
+                raise HTTPException(status_code=400, detail=f"{label}需在 0~1 之间")
+        page_size = int(eff("page_size", 20) or 20)
+        max_page_size = int(eff("max_page_size", 100) or 100)
+        if not (1 <= page_size <= 200):
+            raise HTTPException(status_code=400, detail="page_size 需在 1~200 之间")
+        if not (1 <= max_page_size <= 1000):
+            raise HTTPException(status_code=400, detail="max_page_size 需在 1~1000 之间")
+        if page_size > max_page_size:
+            raise HTTPException(status_code=400,
+                                detail=f"page_size（{page_size}）不能大于 max_page_size（{max_page_size}）")
+        if not (0 <= int(eff("latency_ms", 0) or 0) <= 60000):
+            raise HTTPException(status_code=400, detail="latency_ms 需在 0~60000 之间")
+        # 凭证必须齐全：它们既要换 token（真实厂商总是校验），又要原样写进一键对接的
+        # values。缺任何一个的表现都是"实例起得来、对接也成功，但同步 0 人"。
+        missing = []
+        if not str(eff("app_secret", "") or "").strip():
+            missing.append("app_secret")
+        if provider == "wecom":
+            if not str(eff("corp_id", "") or "").strip():
+                missing.append("corp_id")
+            if not str(eff("agent_id", "") or "").strip():
+                missing.append("agent_id")
+            if not str(eff("sync_secret", "") or "").strip():
+                missing.append("sync_secret")
+        elif not str(eff("app_id", "") or "").strip():
+            missing.append("app_id")
+        if missing:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{'企业微信' if provider == 'wecom' else '飞书'}凭证不完整，缺少：{'、'.join(missing)}",
+            )
 
     # mock_sites 没有站点专属字段（页面清单由服务端 /config 回给平台），故无字段校验；
     # 上面的分支都不命中即直接返回。留这条注释是为了让"为什么这里没有它"有个明确答案，
@@ -365,9 +470,10 @@ def _make_create(table_name, config):
                         detail=f"已存在相同 IP:端口 的 Mock 配置（id={dup.id}：{dup.name}）",
                     )
             row = Model(**data)
-            db.add(row)
-            db.commit()
-            db.refresh(row)
+            with audit_action(**_audit_kwargs(table_name, "create", data, user)):
+                db.add(row)
+                db.commit()
+                db.refresh(row)
             if table_name == "fastgpt_auto_update_configs" and row.enabled:
                 from tools.scheduler import get_updater
                 get_updater().add_job(
@@ -437,50 +543,62 @@ def _make_update(table_name, config):
             if table_name == "fastgpt_auto_update_configs":
                 old_cron = (row.cron_hour, row.cron_minute, row.enabled)
             old_sync = None
-            if table_name in ("mock_ldaps", "mock_dingtalks"):
+            if table_name in ("mock_ldaps", "mock_dingtalks", "mock_syncs"):
                 old_sync = (bool(row.sync_enabled), int(row.sync_interval_minutes or 0),
                             row.sync_env_id, getattr(row, "sync_mode", None))
 
-            for key, val in body.model_dump().items():
-                # Non-root users cannot change the owner field；匿名（免登录资源表）没有
-                # 角色可言，沿用调用方给的值，不做限制
-                if key == owner_field and user is not None and user["role"] != "root":
-                    continue
-                setattr(row, key, val)
+            submitted = body.model_dump()
+            # 审计只记改动过的字段名（不记值：这里多半是密码/密钥类字段）
+            changed = [
+                key for key, val in submitted.items()
+                if key != owner_field and getattr(row, key, None) != val
+            ]
+            with audit_action(
+                **_audit_kwargs(table_name, "update", row, user),
+                detail=("改动字段：" + ", ".join(changed)) if changed else "",
+            ):
+                for key, val in submitted.items():
+                    # Non-root users cannot change the owner field；匿名（免登录资源表）没有
+                    # 角色可言，沿用调用方给的值，不做限制
+                    if key == owner_field and user is not None and user["role"] != "root":
+                        continue
+                    setattr(row, key, val)
 
-            # 同步调度器（仅当触发时间或启用状态有变动时）
-            if table_name == "fastgpt_auto_update_configs":
-                new_cron = (row.cron_hour, row.cron_minute, row.enabled)
-                if old_cron != new_cron:
-                    from tools.scheduler import get_updater
-                    scheduler = get_updater()
-                    scheduler.remove_job(f"fastgpt_auto_update_{item_id}")
-                    if row.enabled:
-                        scheduler.add_job(
-                            job_id=f"fastgpt_auto_update_{item_id}",
-                            env_ip=row.env_ip,
-                            branch=row.branch,
-                            cron_hour=row.cron_hour,
-                            cron_minute=row.cron_minute,
-                            config_id=row.id,
-                        )
+                # 同步调度器（仅当触发时间或启用状态有变动时）
+                if table_name == "fastgpt_auto_update_configs":
+                    new_cron = (row.cron_hour, row.cron_minute, row.enabled)
+                    if old_cron != new_cron:
+                        from tools.scheduler import get_updater
+                        scheduler = get_updater()
+                        scheduler.remove_job(f"fastgpt_auto_update_{item_id}")
+                        if row.enabled:
+                            scheduler.add_job(
+                                job_id=f"fastgpt_auto_update_{item_id}",
+                                env_ip=row.env_ip,
+                                branch=row.branch,
+                                cron_hour=row.cron_hour,
+                                cron_minute=row.cron_minute,
+                                config_id=row.id,
+                            )
 
-            db.commit()
-            db.refresh(row)
+                db.commit()
+                db.refresh(row)
 
-            # Mock LLM 的思考形态是实例级运行期配置：实例在跑就顺手推一把，
-            # 省掉「改完还得停一次再起」（下次启动仍以库里这份为准）。
-            if table_name == "mock_models":
-                mm.apply_runtime_reasoning(row)
+                # Mock LLM 的思考形态是实例级运行期配置：实例在跑就顺手推一把，
+                # 省掉「改完还得停一次再起」（下次启动仍以库里这份为准）。
+                if table_name == "mock_models":
+                    mm.apply_runtime_reasoning(row)
 
-            # LDAP/钉钉 定时同步配置变动时重调度
-            if table_name in ("mock_ldaps", "mock_dingtalks"):
-                new_sync = (bool(row.sync_enabled), int(row.sync_interval_minutes or 0),
-                            row.sync_env_id, getattr(row, "sync_mode", None))
-                if old_sync != new_sync:
-                    from .sync_apply import reschedule_sync
-                    reschedule_sync("ldap" if table_name == "mock_ldaps" else "dingtalk",
-                                    item_id, bool(row.sync_enabled), int(row.sync_interval_minutes or 0))
+                # LDAP/钉钉/企微·飞书 定时同步配置变动时重调度
+                if table_name in ("mock_ldaps", "mock_dingtalks", "mock_syncs"):
+                    new_sync = (bool(row.sync_enabled), int(row.sync_interval_minutes or 0),
+                                row.sync_env_id, getattr(row, "sync_mode", None))
+                    if old_sync != new_sync:
+                        from .sync_apply import reschedule_sync
+                        reschedule_sync({"mock_ldaps": "ldap", "mock_dingtalks": "dingtalk",
+                                         "mock_syncs": "sync"}[table_name],
+                                        item_id, bool(row.sync_enabled),
+                                        int(row.sync_interval_minutes or 0))
             return row
         except HTTPException:
             raise
@@ -515,23 +633,24 @@ def _make_delete(table_name, config):
         if user is not None and not _can_modify(user, row, owner_field):
             raise HTTPException(status_code=403, detail="无权删除此记录")
 
-        # 同步调度器（仅针对 fastgpt_auto_update_configs）
-        if table_name == "fastgpt_auto_update_configs":
-            from tools.scheduler import get_updater
-            scheduler = get_updater()
-            scheduler.remove_job(f"fastgpt_auto_update_{item_id}")
+        with audit_action(**_audit_kwargs(table_name, "delete", row, user)):
+            # 同步调度器（仅针对 fastgpt_auto_update_configs）
+            if table_name == "fastgpt_auto_update_configs":
+                from tools.scheduler import get_updater
+                scheduler = get_updater()
+                scheduler.remove_job(f"fastgpt_auto_update_{item_id}")
 
-        # Mock 配置：必须先停掉托管实例再删行。
-        # 只删行的话进程会变成无人认领的孤儿（配置没了，reconcile 也匹配不到），
-        # 永久占着端口；且 SQLite 复用 id，残留 pidfile 会被新建的同 id 配置继承。
-        if table_name in _MOCK_HOSTPORT_TABLES:
-            try:
-                mm.teardown_kind(row, _MOCK_HOSTPORT_TABLES[table_name])
-            except mm.MockError as e:
-                raise HTTPException(status_code=e.status, detail=e.message)
+            # Mock 配置：必须先停掉托管实例再删行。
+            # 只删行的话进程会变成无人认领的孤儿（配置没了，reconcile 也匹配不到），
+            # 永久占着端口；且 SQLite 复用 id，残留 pidfile 会被新建的同 id 配置继承。
+            if table_name in _MOCK_HOSTPORT_TABLES:
+                try:
+                    mm.teardown_kind(row, _MOCK_HOSTPORT_TABLES[table_name])
+                except mm.MockError as e:
+                    raise HTTPException(status_code=e.status, detail=e.message)
 
-        db.delete(row)
-        db.commit()
+            db.delete(row)
+            db.commit()
         return {"success": True}
 
     delete_row.__name__ = f"delete_{table_name}"

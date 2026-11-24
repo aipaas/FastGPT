@@ -1,23 +1,21 @@
 from __future__ import annotations
 
-"""版本内数据迁移 REST + SSE 路由。
+"""版本内数据迁移 REST 路由。
 
 接口契约（实施计划 §3，前端按此并行开发）：
   POST /kb-migrate/probe     {src_ip, dst_ip} → 两侧探测结果（含 llm/embedding 计数门槛）
   POST /kb-migrate/datasets  {ip}             → 迁出侧知识库清单（名称/类型/计数/模型名）
-  POST /kb-migrate/execute   {src_ip, dst_ip, dataset_ids} → SSE 进度流
+  POST /kb-migrate/execute   {src_ip, dst_ip, dataset_ids} → {task_id}（后台任务，日志走 /api/tasks/{uid}/log）
   POST /kb-migrate/decision  {task_id, action} → dim 裁决（reembed_continue | cancel）
 
 凭证解析（决议 1+7 合并）：IP 命中 fastgpt_envs 用登记凭证，未命中用
 平台默认值（与 fastgpt_envs 列默认值一致），不提供手工输入。
 """
 
-import json
 import queue
 import threading
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
@@ -149,7 +147,8 @@ def datasets(payload: dict, db: Session = Depends(get_db)):
 
 
 @router.post("/kb-migrate/execute")
-def execute(payload: dict, db: Session = Depends(get_db)):
+def execute(payload: dict, db: Session = Depends(get_db),
+            user: dict = Depends(get_current_user)):
     src_ip = (payload.get("src_ip") or "").strip()
     dst_ip = (payload.get("dst_ip") or "").strip()
     dataset_ids = [str(d) for d in (payload.get("dataset_ids") or [])]
@@ -163,35 +162,52 @@ def execute(payload: dict, db: Session = Depends(get_db)):
         active = next((t for t in _TASKS.values() if not t.finished), None)
         if active:
             raise HTTPException(409, f"已有迁移任务在执行（task_id={active.task_id}），同一时间只允许一个")
-        _TASKS.clear()  # finished 残留（SSE 未消费到 END 的断连场景）惰性清理
+        _TASKS.clear()  # finished 残留惰性清理
         _TASKS[state.task_id] = state
-    thread = threading.Thread(
-        target=run_migration,
-        args=(state, src_ip, dst_ip, dataset_ids, _resolve_creds(db, src_ip), _resolve_creds(db, dst_ip)),
-        daemon=True,
+
+    from ..task_runner import create_task, start_callable_task
+
+    task_id = create_task(
+        kind="kb_migrate",
+        title=f"知识库迁移 · {src_ip} → {dst_ip}",
+        target=f"{src_ip} → {dst_ip}",
+        operator=user.get("name") or "",
     )
-    thread.start()
 
-    def event_stream():
-        # 事件格式与 deploy.ts 的 SSE 解析对齐：`data: {json}\n\n`，END 收尾
-        yield f"data: {json.dumps({'level': 'INFO', 'phase': 'precheck', 'task_id': state.task_id, 'message': '任务已启动'}, ensure_ascii=False)}\n\n"
-        try:
-            while True:
-                try:
-                    event = state.events.get(timeout=30)
-                except queue.Empty:
-                    continue  # 长任务（大库 S3 复制）期间保活，防中间层掐空闲连接
-                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-                if event.get("level") == "END":
-                    return
-        finally:
-            # 客户端断连/流收尾都清任务表；未结束的任务留给 execute 的惰性清理，
-            # 但不残留到下一次迁移（finished 后即可让位）。
-            with _TASKS_LOCK:
+    src_creds = _resolve_creds(db, src_ip)
+    dst_creds = _resolve_creds(db, dst_ip)
+
+    def _worker(handle) -> None:
+        # 裁决用的 task_id 是迁移状态机的短 id（不是 task_runs 主键），随每个事件下发
+        handle.emit({"level": "INFO", "phase": "precheck",
+                     "task_id": state.task_id, "message": "任务已启动"})
+        fatal = ""
+        threading.Thread(
+            target=run_migration,
+            args=(state, src_ip, dst_ip, dataset_ids, src_creds, dst_creds),
+            daemon=True,
+        ).start()
+        while True:
+            try:
+                event = state.events.get(timeout=30)
+            except queue.Empty:
                 if state.finished:
-                    _TASKS.pop(state.task_id, None)
+                    break
+                continue  # 长任务（大库 S3 复制）期间保活
+            event = dict(event)
+            event.setdefault("task_id", state.task_id)
+            handle.emit(event)
+            if event.get("level") == "ERROR" and not event.get("dataset_id"):
+                fatal = str(event.get("message") or "迁移失败")
+            if event.get("level") == "END":
+                break
+        with _TASKS_LOCK:
+            _TASKS.pop(state.task_id, None)
+        if fatal:
+            raise RuntimeError(fatal)
 
-    return StreamingResponse(event_stream(), media_type="text/event-stream")
+    start_callable_task(task_id, _worker, append_end=False)
+    return {"task_id": task_id, "migration_id": state.task_id, "message": "迁移任务已启动"}
 
 
 @router.post("/kb-migrate/decision")
