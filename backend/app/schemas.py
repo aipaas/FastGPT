@@ -395,6 +395,51 @@ class MockSyncResponse(MockSyncCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ---------- MockOAuth2（FastGPT SSO / 通用 OAuth2 登录）----------
+_DEFAULT_OAUTH2_USERS = (
+    '[{"username":"qa-user","memberName":"QA User","contact":"qa-user@example.com","avatar":""},'
+    '{"username":"qa-user-2","memberName":"QA User 2","contact":"qa-user-2@example.com","avatar":""}]'
+)
+
+
+class MockOAuth2Create(BaseModel):
+    name: str = ""
+    host: str = "0.0.0.0"
+    port: int = 19007
+    description: str = ""
+    keep_running: bool = True
+    client_id: str = "fastgpt-qa"
+    client_secret: str = "qa-secret"
+    scope: str = "openid profile email"
+    token_ttl: int = 3600
+    code_ttl: int = 300
+    require_secret: bool = True
+    default_user: str = "qa-user"
+    users_json: str = _DEFAULT_OAUTH2_USERS
+    creator: str = ""
+
+    @field_validator("users_json")
+    @classmethod
+    def _check_users_json(cls, v: str) -> str:
+        """表单里直接编辑 JSON：保存前拦住语法错误，避免实例启动时才报错。"""
+        text = (v or "").strip() or _DEFAULT_OAUTH2_USERS
+        try:
+            data = json.loads(text)
+        except Exception as exc:
+            raise ValueError(f"users_json 不是合法 JSON: {exc}")
+        if not isinstance(data, list) or not data:
+            raise ValueError("users_json 必须是非空数组")
+        for item in data:
+            if not isinstance(item, dict) or not str(item.get("username") or "").strip():
+                raise ValueError("users_json 的每一项都必须是对象且包含 username")
+        return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
+class MockOAuth2Response(MockOAuth2Create):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ---------- i18n scan ----------
 class ScanConfigUpsert(BaseModel):
     """定时扫描配置写入体：不传=保持原值，所以界面只交自己改过的字段。"""

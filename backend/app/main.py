@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from .config import settings
-from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, mock_sync, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images, env_power, vma_trial, tasks
+from .routers import auth, crud, deploy, monitor, model_config, auto_update, mock_llm, mock_tools, mock_files, mock_sites, mock_ldap, mock_dingtalk, mock_sync, mock_oauth2, oauth2_apply, probes, ldap_apply, sync_apply, i18n_scan, code_review, knowledge_base, defect_mcp, kb_migrate, platform, fastgpt_images, env_power, vma_trial, tasks
 from .database import engine, Base
 from tools.scheduler import init_scheduler_from_db, get_updater
 from tools.kb_scheduler import init_kb_scheduler_from_db, get_kb_scheduler
@@ -49,6 +49,8 @@ app.include_router(mock_sites.router, prefix="/api", tags=["mock_sites"])
 app.include_router(mock_ldap.router, prefix="/api", tags=["mock_ldap"])
 app.include_router(mock_dingtalk.router, prefix="/api", tags=["mock_dingtalk"])
 app.include_router(mock_sync.router, prefix="/api", tags=["mock_sync"])
+app.include_router(mock_oauth2.router, prefix="/api", tags=["mock_oauth2"])
+app.include_router(oauth2_apply.router, prefix="/api", tags=["oauth2_apply"])
 app.include_router(probes.router, prefix="/api", tags=["probes"])
 app.include_router(ldap_apply.router, prefix="/api", tags=["ldap_apply"])
 app.include_router(sync_apply.router, prefix="/api", tags=["sync_apply"])

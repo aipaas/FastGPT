@@ -107,6 +107,12 @@ export const toolItems: NavItem[] = [
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v7c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><path d="M5 12v7c0 1.7 3.1 3 7 3s7-1.3 7-3v-7"/><path d="M9 9h.01M9 16h.01"/></svg>',
   },
   {
+    key: 'mock-oauth2',
+    label: 'mock OAuth2',
+    desc: 'FastGPT SSO OAuth2 登录验证',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15 19 4"/><path d="M18 5l2 2"/><path d="M15 8l2 2"/></svg>',
+  },
+  {
     key: 'mock-dingtalk',
     label: 'mock 钉钉同步',
     desc: '钉钉通讯录同步验证',

@@ -403,6 +403,45 @@ class MockSync(Base):
     creator = Column(Text, default="")
 
 
+class MockOAuth2(Base):
+    """Mock OAuth 2.0 IdP 配置（FastGPT SSO / 通用 OAuth2 登录验证）
+
+    扮演标准 OAuth2 授权服务器：authorize -> 302 code，token -> access_token，
+    userinfo -> 用户信息。FastGPT 侧由 fastgpt-sso 的 oauth2 provider 消费。
+
+    字段分三组：
+      1) 实例：name / host / port / description / keep_running / creator；
+      2) 协议：client_id / client_secret / scope / token_ttl / code_ttl / require_secret；
+      3) 登录用户：default_user + users_json（JSON 数组，每项
+         {username, memberName, contact, avatar}）。
+
+    client_secret 与 mock_files.auth_token 同级别：只是给验证用的假凭证，平台列表接口
+    照原样回吐以便在表单里编辑，但实例 /config 不回吐。users_json 同理只是测试数据。
+    授权 URL 上追加 `?user=<username>` 可指定本次登录的 mock 用户，便于同实例验证多账号。
+    """
+    __tablename__ = "mock_oauth2s"
+    __table_args__ = (
+        UniqueConstraint("host", "port", name="uq_mock_oauth2s_host_port"),
+    )
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(Text, default="")                 # 配置名称（同时作为实例名透传）
+    host = Column(Text, default="0.0.0.0")          # 绑定 IP
+    port = Column(Integer, default=19007)           # 端口（承接 19001~19006）
+    description = Column(Text, default="")          # 备注
+    keep_running = Column(Boolean, default=True)    # 崩溃自愈：=1 时由 reconcile 拉起（默认开启）
+    # ---- 协议 ----
+    client_id = Column(Text, default="fastgpt-qa")
+    client_secret = Column(Text, default="qa-secret")
+    scope = Column(Text, default="openid profile email")
+    token_ttl = Column(Integer, default=3600)       # access_token 有效期（秒）
+    code_ttl = Column(Integer, default=300)         # 授权 code 有效期（秒）
+    require_secret = Column(Boolean, default=True)  # token 交换是否校验 client_secret
+    # ---- 登录用户 ----
+    default_user = Column(Text, default="qa-user")
+    users_json = Column(Text, default='[{"username":"qa-user","memberName":"QA User","contact":"qa-user@example.com","avatar":""},{"username":"qa-user-2","memberName":"QA User 2","contact":"qa-user-2@example.com","avatar":""}]')
+    creator = Column(Text, default="")
+
+
 class KBRepoConfig(Base):
     """代码知识库（GitNexus 图谱索引）仓库配置。
 

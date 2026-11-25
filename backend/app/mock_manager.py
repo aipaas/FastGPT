@@ -71,6 +71,7 @@ SITE_SCRIPT = _BACKEND_DIR / "tools" / "mock_site_server.py"
 LDAP_SCRIPT = _BACKEND_DIR / "tools" / "mock_ldap_server.py"
 DINGTALK_SCRIPT = _BACKEND_DIR / "tools" / "mock_dingtalk_server.py"
 SYNC_SCRIPT = _BACKEND_DIR / "tools" / "mock_sync_server.py"
+OAUTH2_SCRIPT = _BACKEND_DIR / "tools" / "mock_oauth2_server.py"
 
 # 托管进程按 kind 区分：脚本路径 / argv 识别串 / pidfile·日志前缀
 _KIND_INFO: dict[str, dict] = {
@@ -81,6 +82,7 @@ _KIND_INFO: dict[str, dict] = {
     "ldap":     {"script": str(LDAP_SCRIPT), "tag": "mock_ldap_server.py", "pfx": "mkldap"},
     "dingtalk": {"script": str(DINGTALK_SCRIPT), "tag": "mock_dingtalk_server.py", "pfx": "mkding"},
     "sync":     {"script": str(SYNC_SCRIPT), "tag": "mock_sync_server.py", "pfx": "mksync"},
+    "oauth2":   {"script": str(OAUTH2_SCRIPT), "tag": "mock_oauth2_server.py", "pfx": "mkoauth2"},
 }
 
 # 运行目录可用环境变量覆盖（默认 data/runtime/mock，与数据库文件同层级但独立）
@@ -111,6 +113,11 @@ _DINGTALK_DIR = Path(
 # Mock 企微/飞书同步 组织数据根目录（每个实例独占一份，启动时清空重建；sync.json 落在这里）
 _SYNC_DIR = Path(
     os.environ.get("MOCK_SYNC_DIR", str(_REPO_ROOT / "data" / "runtime" / "mocksync"))
+)
+
+# Mock OAuth2 用户数据根目录（每个实例独占一份，启动时清空重建；users.json 落在这里）
+_OAUTH2_DIR = Path(
+    os.environ.get("MOCK_OAUTH2_DIR", str(_REPO_ROOT / "data" / "runtime" / "mockoauth2"))
 )
 
 
@@ -156,6 +163,14 @@ def sync_dir(cfg) -> Path:
     各自按配置行 id 隔离。
     """
     return _SYNC_DIR / str(cfg.id) / "org"
+
+
+def oauth2_dir(cfg) -> Path:
+    """该实例的 OAuth2 用户数据目录（平台先写 users.json，服务端启动时读取并回写快照）。
+
+    末级叫 data，把会被服务端重建的那棵树限定在固定位置；平台按配置行 id 隔离。
+    """
+    return _OAUTH2_DIR / str(cfg.id) / "data"
 
 # uvicorn 启动后 mock server /health 就绪的最大等待
 _START_DEADLINE_S = 12.0
@@ -583,6 +598,10 @@ def status_sync(cfg) -> dict:
     return _status(cfg, "sync")
 
 
+def status_oauth2(cfg) -> dict:
+    """Mock OAuth2 IdP 真实状态（kind=oauth2）。"""
+    return _status(cfg, "oauth2")
+
 def _status(cfg, kind: str) -> dict:
     """真实状态：pidfile 优先，其次扫描收养；两者皆无则 stopped。"""
     pid = _read_pidfile(cfg, kind)
@@ -648,6 +667,12 @@ def start_sync(cfg) -> dict:
     with lock:
         return _start_locked(cfg, "sync")
 
+
+def start_oauth2(cfg) -> dict:
+    """启动 Mock OAuth2 IdP（kind=oauth2）；协议参数与 users.json 透传给服务端。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _start_locked(cfg, "oauth2")
 
 def _start_locked(cfg, kind: str) -> dict:
     host = cfg.host or "0.0.0.0"
@@ -784,6 +809,31 @@ def _start_locked(cfg, kind: str) -> dict:
             ]
         if not bool(getattr(cfg, "edge_cases", True)):
             extra_argv.append("--no-edge-cases")
+    elif kind == "oauth2":
+        # 用户列表走 data-dir/users.json：不在 argv 里塞整段 JSON（ps 可读性差、长度受限），
+        # 与 files/site/ldap 的 data-dir 约定一致。平台先落一份，服务端启动时读取并回写快照。
+        data_dir = oauth2_dir(cfg)
+        data_dir.mkdir(parents=True, exist_ok=True)
+        raw_users = str(getattr(cfg, "users_json", "") or "").strip()
+        try:
+            users = json.loads(raw_users) if raw_users else []
+        except Exception as e:
+            raise MockError(f"users_json 解析失败: {e}", 400)
+        if not isinstance(users, list) or not users:
+            raise MockError("users_json 必须是非空数组", 400)
+        (data_dir / "users.json").write_text(
+            json.dumps(users, ensure_ascii=False, indent=2), encoding="utf-8")
+        extra_argv = [
+            "--client-id", str(getattr(cfg, "client_id", "") or "fastgpt-qa"),
+            "--client-secret", str(getattr(cfg, "client_secret", "") or "qa-secret"),
+            "--scope", str(getattr(cfg, "scope", "") or ""),
+            "--default-user", str(getattr(cfg, "default_user", "") or ""),
+            "--token-ttl", str(int(getattr(cfg, "token_ttl", 3600) or 3600)),
+            "--code-ttl", str(int(getattr(cfg, "code_ttl", 300) or 300)),
+            "--require-secret", str(int(bool(getattr(cfg, "require_secret", True)))),
+            "--instance-name", str(getattr(cfg, "name", "") or "") or "Mock OAuth2",
+            "--data-dir", str(data_dir),
+        ]
     elif kind == "llm":
         extra_argv = [
             "--reasoning-mode", str(getattr(cfg, "reasoning_mode", "none") or "none"),
@@ -876,6 +926,12 @@ def stop_sync(cfg) -> dict:
         return _stop_locked(cfg, "sync")
 
 
+def stop_oauth2(cfg) -> dict:
+    """停止 Mock OAuth2 IdP（kind=oauth2）。"""
+    lock = _locks[int(cfg.id)]
+    with lock:
+        return _stop_locked(cfg, "oauth2")
+
 def _stop_locked(cfg, kind: str) -> dict:
     port = int(cfg.port)
     pid = _read_pidfile(cfg, kind)
@@ -892,17 +948,19 @@ def _stop_locked(cfg, kind: str) -> dict:
 
 # kind → 启动函数（新增 kind 时必须同步登记，否则 reconcile 会把该 kind 误分发给别的启动函数）
 _START_FN = {"llm": start_mock, "tools": start_tool, "files": start_file, "site": start_site,
-             "ldap": start_ldap, "dingtalk": start_dingtalk, "sync": start_sync}
+             "ldap": start_ldap, "dingtalk": start_dingtalk, "sync": start_sync,
+             "oauth2": start_oauth2}
 
 # kind → 停止函数（与 _START_FN 对称；通用 CRUD 删除配置前要用它按 kind 停实例）
 _STOP_FN = {"llm": stop_mock, "tools": stop_tool, "files": stop_file, "site": stop_site,
-            "ldap": stop_ldap, "dingtalk": stop_dingtalk, "sync": stop_sync}
+            "ldap": stop_ldap, "dingtalk": stop_dingtalk, "sync": stop_sync,
+            "oauth2": stop_oauth2}
 
 # kind → 实例独占数据目录的根（删配置时整棵清掉）。
 # 用表而不是在 teardown_kind 里写 `if kind == "files"` 这类判断：后者每加一个带数据目录的
 # kind 就要改一次那个 if，漏改的表现是"配置删了、目录永远留着"，而且没人会立刻发现。
 _DATA_DIRS = {"files": _FILES_DIR, "site": _SITES_DIR, "ldap": _LDAP_DIR,
-              "dingtalk": _DINGTALK_DIR, "sync": _SYNC_DIR}
+              "dingtalk": _DINGTALK_DIR, "sync": _SYNC_DIR, "oauth2": _OAUTH2_DIR}
 
 
 def _unlink_best_effort(path: Path, attempts: int = 20, delay: float = 0.1) -> None:
@@ -976,6 +1034,8 @@ def reconcile_mock_servers(db=None) -> dict:
         targets.append(("dingtalk", m.MockDingtalk))
     if hasattr(m, "MockSync"):
         targets.append(("sync", m.MockSync))
+    if hasattr(m, "MockOAuth2"):
+        targets.append(("oauth2", m.MockOAuth2))
 
     summary = {"total": 0, "running": 0, "adopted": 0, "started": 0, "errors": []}
     try:

@@ -41,6 +41,7 @@ import MockSitesModal from './MockSitesModal.vue'
 import MockLdapModal from './MockLdapModal.vue'
 import MockDingtalkModal from './MockDingtalkModal.vue'
 import MockSyncModal from './MockSyncModal.vue'
+import MockOauth2Modal from './MockOauth2Modal.vue'
 import ParseTestModal from './ParseTestModal.vue'
 import I18nScanModal from './I18nScanModal.vue'
 import KnowledgeBaseModal from './KnowledgeBaseModal.vue'
@@ -97,6 +98,7 @@ const showMockLdap = computed(() => activeTool.value === 'mock-ldap')
 const showMockDingtalk = computed(() => activeTool.value === 'mock-dingtalk')
 const showMockWecomSync = computed(() => activeTool.value === 'mock-wecom-sync')
 const showMockFeishuSync = computed(() => activeTool.value === 'mock-feishu-sync')
+const showMockOauth2 = computed(() => activeTool.value === 'mock-oauth2')
 const showParseTest = computed(() => activeTool.value === 'parse-test')
 const showI18nScan = computed(() => activeTool.value === 'i18n-scan')
 const showKnowledgeBase = computed(() => activeTool.value === 'knowledge-base')
@@ -111,7 +113,7 @@ const showPlatformSettings = ref(false)
 // 表格类工具页：卡片与 FastGPT 环境页同高（填满视口、表体内部填充/滚动），其余工具页保持整页滚动
 const FILL_VIEW_TOOLS = new Set([
   'i18n-scan', 'knowledge-base', 'defect-mcp', 'code-review', 'mock-ldap', 'mock-dingtalk',
-  'mock-wecom-sync', 'mock-feishu-sync', 'scheduled-tasks',
+  'mock-oauth2', 'mock-wecom-sync', 'mock-feishu-sync', 'scheduled-tasks',
   'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites', 'kb-migrate', 'fastgpt-images',
 ])
 const fillView = computed(() => FILL_VIEW_TOOLS.has(activeTool.value))
@@ -571,6 +573,7 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
               <MockDingtalkModal :show="showMockDingtalk" @update:show="activeTool = ''" />
               <MockSyncModal :show="showMockWecomSync" provider="wecom" @update:show="activeTool = ''" />
               <MockSyncModal :show="showMockFeishuSync" provider="feishu" @update:show="activeTool = ''" />
+              <MockOauth2Modal :show="showMockOauth2" @update:show="activeTool = ''" />
               <ParseTestModal :show="showParseTest" />
               <I18nScanModal :show="showI18nScan" @update:show="activeTool = ''" />
               <KnowledgeBaseModal :show="showKnowledgeBase" @update:show="activeTool = ''" />

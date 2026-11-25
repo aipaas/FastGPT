@@ -133,6 +133,15 @@ TABLE_CONFIG = {
                    "sync_enabled", "sync_interval_minutes", "sync_env_id", "creator"],
         "owner_field": "creator",
     },
+    "mock_oauth2s": {
+        "model": m.MockOAuth2,
+        "create_schema": s.MockOAuth2Create,
+        "response_schema": s.MockOAuth2Response,
+        "fields": ["name", "host", "port", "description", "keep_running",
+                   "client_id", "client_secret", "scope", "token_ttl", "code_ttl",
+                   "require_secret", "default_user", "users_json", "creator"],
+        "owner_field": "creator",
+    },
 }
 
 # 参与 (host, port) 唯一防重的 Mock 表（各 mock 分表各自唯一，不跨表）
@@ -140,6 +149,7 @@ TABLE_CONFIG = {
 _MOCK_HOSTPORT_TABLES = {
     "mock_models": "llm", "mock_tools": "tools", "mock_files": "files", "mock_sites": "site",
     "mock_ldaps": "ldap", "mock_dingtalks": "dingtalk", "mock_syncs": "sync",
+    "mock_oauth2s": "oauth2",
 }
 
 # 操作审计用的中文名与「这一行是谁」的标识字段（只用于标题/目标，不落库）。
@@ -157,6 +167,7 @@ _AUDIT_LABELS = {
     "mock_ldaps": ("Mock LDAP", "name"),
     "mock_dingtalks": ("Mock 钉钉", "name"),
     "mock_syncs": ("Mock 通讯录", "name"),
+    "mock_oauth2s": ("Mock OAuth2", "name"),
 }
 _ACTION_LABELS = {"create": "新增", "update": "修改", "delete": "删除"}
 
