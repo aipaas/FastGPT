@@ -2,6 +2,15 @@ import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { fetchRows as apiFetchRows, createRow, updateRow, deleteRow as apiDeleteRow, fetchOptions as apiFetchOptions } from '../api/crud'
 import { triggerProbe as apiTriggerProbe } from '../api/probes'
+
+/** 表 → 后端探测类型（裸金属/HCI 共用 infra；FastGPT 环境用 fastgpt） */
+const PROBE_KIND: Partial<Record<TableName, 'models' | 'caps' | 'infra' | 'fastgpt' | 'databases'>> = {
+  models: 'models',
+  hci: 'infra',
+  bare_metals: 'infra',
+  fastgpt_envs: 'fastgpt',
+  databases: 'databases',
+}
 import type { TableName, ColumnDef, BareMetalOption, HCIOption, FastGPTEnvOption } from '../types'
 import { notifyError, notifySuccess, confirmAction, errorMessage } from '../utils/notify'
 import { readRowsCache, writeRowsCache, clearRowsCache } from '../utils/rowsCache'
@@ -332,28 +341,25 @@ export const useTableStore = defineStore('table', () => {
     triggerProbeForTab(key)
   }
 
-  /** 进入列表页时自动触发对应类型的探测刷新 */
-  function triggerProbeForTab(tab: TableName) {
-    const kindMap: Partial<Record<TableName, 'models' | 'caps' | 'infra' | 'fastgpt' | 'databases'>> = {
-      models: 'models',
-      hci: 'infra',
-      bare_metals: 'infra',
-      fastgpt_envs: 'fastgpt',
-      databases: 'databases',
-    }
-    const kind = kindMap[tab]
-    if (!kind || probeInflight.has(kind)) return
+  /** 进入列表页时自动触发对应类型的探测刷新；手动「一键全量探测」也走这里（返回是否真的发起） */
+  async function triggerProbeForTab(tab: TableName): Promise<boolean> {
+    const kind = PROBE_KIND[tab]
+    if (!kind || probeInflight.has(kind)) return false
     probeInflight.add(kind)
-    apiTriggerProbe(kind)
-      .catch(() => { /* 探测失败静默，列表仍有上次数据 */ })
-      .finally(() => {
-        // 探测写库需要时间，稍后拉一次最新行
-        setTimeout(() => { if (activeTab.value === tab) fetchRows() }, 3_000)
-        setTimeout(() => {
-          probeInflight.delete(kind)
-          if (activeTab.value === tab) fetchRows()
-        }, 10_000)
-      })
+    let ok = true
+    try {
+      await apiTriggerProbe(kind)
+    } catch {
+      ok = false // 探测失败静默，列表仍有上次数据；调用方按返回值决定是否提示
+    } finally {
+      // 探测写库需要时间，稍后拉一次最新行
+      setTimeout(() => { if (activeTab.value === tab) fetchRows() }, 3_000)
+      setTimeout(() => {
+        probeInflight.delete(kind)
+        if (activeTab.value === tab) fetchRows()
+      }, 10_000)
+    }
+    return ok
   }
 
   async function saveForm(form: Record<string, any>, editingId: number | null): Promise<boolean> {
@@ -425,6 +431,6 @@ export const useTableStore = defineStore('table', () => {
     fastgptMaintainers, hiddenCols, columnWidths,
     fetchRows, loadOptions, switchTab, saveForm, removeRow,
     toggleColumn, isColHidden, columnWidth, setColumnWidth, clearRowsCache,
-    getBareMetalLabel, getHciLabel, columnsMap, startProbePolling,
+    getBareMetalLabel, getHciLabel, columnsMap, startProbePolling, triggerProbeForTab,
   }
 })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { Plus, Settings2, Zap } from 'lucide-vue-next'
+import { Plus, RefreshCw, Settings2, Zap } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
 import { configModelsBatch } from '../api/probes'
@@ -17,6 +17,25 @@ const showColMenu = ref(false)
 
 function toggleColumn(key: string) {
   table.toggleColumn(key)
+}
+
+// 一键全量探测：只出现在有对应探测类型的 5 张表上（裸金属/HCI/模型/FastGPT/数据库）
+const PROBE_TABS = ['bare_metals', 'models', 'hci', 'fastgpt_envs', 'databases']
+const canProbeAll = computed(() => PROBE_TABS.includes(table.activeTab))
+const probingAll = ref(false)
+
+async function runFullProbe() {
+  if (probingAll.value || !canProbeAll.value) return
+  probingAll.value = true
+  try {
+    const ok = await table.triggerProbeForTab(table.activeTab)
+    if (ok) notifySuccess('已触发全量探测，结果稍后自动刷新到列表')
+    else notifyError('探测未触发：可能正在进行中，请稍后重试')
+  } catch (e: any) {
+    notifyError(errorMessage(e, '探测触发失败'))
+  } finally {
+    probingAll.value = false
+  }
 }
 
 const emit = defineEmits<{ 'open-add': [] }>()
@@ -179,35 +198,51 @@ async function runBatch() {
     </Button>
 
     <div v-if="showColMenu" class="fixed inset-0 z-40" @click="showColMenu = false" />
-    <div class="relative ml-auto">
+    <div class="ml-auto flex items-center gap-2">
+      <div class="relative">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          title="自定义列显示"
+          @click.stop="showColMenu = !showColMenu"
+        >
+          <Settings2 class="size-4" />
+          自定义列
+        </Button>
+        <div
+          v-if="showColMenu"
+          class="absolute top-full right-0 z-50 mt-1 max-h-72 w-48 overflow-y-auto rounded-lg border bg-popover p-1 shadow-md"
+        >
+          <label
+            v-for="col in table.currentColumns"
+            :key="col.key"
+            class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+            @click.prevent="toggleColumn(col.key)"
+          >
+            <input
+              type="checkbox"
+              class="size-3.5 accent-primary"
+              :checked="!table.isColHidden(col.key)"
+            >
+            {{ col.label }}
+          </label>
+        </div>
+      </div>
+
+      <!-- 一键全量探测：只展示图标，悬停提示 -->
       <Button
+        v-if="canProbeAll"
         type="button"
         variant="outline"
-        size="sm"
-        title="自定义列显示"
-        @click.stop="showColMenu = !showColMenu"
+        size="icon-sm"
+        title="一键全量探测"
+        aria-label="一键全量探测"
+        :disabled="probingAll"
+        @click="runFullProbe"
       >
-        <Settings2 class="size-4" />
-        自定义列
+        <RefreshCw class="size-4" :class="{ 'animate-spin': probingAll }" />
       </Button>
-      <div
-        v-if="showColMenu"
-        class="absolute top-full right-0 z-50 mt-1 max-h-72 w-48 overflow-y-auto rounded-lg border bg-popover p-1 shadow-md"
-      >
-        <label
-          v-for="col in table.currentColumns"
-          :key="col.key"
-          class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-          @click.prevent="toggleColumn(col.key)"
-        >
-          <input
-            type="checkbox"
-            class="size-3.5 accent-primary"
-            :checked="!table.isColHidden(col.key)"
-          >
-          {{ col.label }}
-        </label>
-      </div>
     </div>
 
     <Dialog :open="showBatch" @update:open="(v: boolean) => (showBatch = v)">
