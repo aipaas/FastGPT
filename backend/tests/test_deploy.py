@@ -88,7 +88,8 @@ class TestBelloDeploy:
 
         mod = types.ModuleType("tools.fastgpt_bello_deploy")
         mod.bello_deploy_fastgpt = fake_deploy
-        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}):
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+                self._patch_detect_login_password():
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
                                   json={"hci_id": hci.id, "target_ip": "10.0.0.2",
                                         "vma_url": "http://v/x.vma",
@@ -108,7 +109,8 @@ class TestBelloDeploy:
 
         mod = types.ModuleType("tools.fastgpt_bello_deploy")
         mod.bello_deploy_fastgpt = fake_deploy
-        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}):
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+                self._patch_detect_login_password():
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
                                   json={"hci_id": hci.id, "target_ip": env.env_ip,
                                         "vma_url": "http://v/x.vma",
@@ -124,7 +126,8 @@ class TestBelloDeploy:
         try:
             row = s2.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip == env.env_ip).first()
             assert row.ssh_port == "22345"
-            assert row.login_info == "Admin@123"
+            # 登记的是口令探测的结果（新 VMA 初始口令 123456），不是写死的 Admin@123
+            assert row.login_info == "123456"
         finally:
             s2.close()
 
@@ -151,8 +154,18 @@ class TestBelloDeploy:
     # ---- 部署完成后自动授权（auto_license 勾选）----
 
     @staticmethod
+    def _patch_detect_login_password(password: str = "123456", err: str = ""):
+        """mock FastGPT 管理员口令探测（真探测会 curl 目标 IP，测试里必须拦截）。"""
+        import tools.vma_trial as vt
+
+        async def fake_detect(ip):
+            return password, err
+
+        return patch.object(vt, "detect_login_password", fake_detect)
+
+    @staticmethod
     def _deploy_with_license(client, user_headers, db, *, payload_extra, license_events):
-        """跑一条 bello 部署：mock 部署生成器 + mock 授权步，返回任务日志事件列表。"""
+        """跑一条 bello 部署：mock 部署生成器 + 口令探测 + 授权步，返回任务日志事件列表。"""
         import tools.vma_trial as vt
 
         hci = make_hci(db, link="https://10.1.1.1", hci_username="admin", hci_key="key")
@@ -162,11 +175,13 @@ class TestBelloDeploy:
 
         def fake_license_step(cfg, password):
             assert cfg["target_ip"] == "10.0.0.2"
+            assert password == "123456"  # 授权步用探测到的口令，不是写死的
             yield from license_events
 
         mod = types.ModuleType("tools.fastgpt_bello_deploy")
         mod.bello_deploy_fastgpt = fake_deploy
         with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+                TestBelloDeploy._patch_detect_login_password(), \
                 patch.object(vt, "_license_step", fake_license_step):
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
                                   json={"hci_id": hci.id, "target_ip": "10.0.0.2",
@@ -200,6 +215,7 @@ class TestBelloDeploy:
         mod = types.ModuleType("tools.fastgpt_bello_deploy")
         mod.bello_deploy_fastgpt = fake_deploy
         with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+                self._patch_detect_login_password(), \
                 patch.object(vt, "_license_step", should_not_run):
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
                                   json={"hci_id": hci.id, "target_ip": "10.0.0.2",

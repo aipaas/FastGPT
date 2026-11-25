@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """模型探测 / FastGPT 模型配置适配层测试（全部 mock 外部 HTTP，不打真实环境）。"""
+import asyncio
 import json
 
 from tests.conftest import make_model, make_fastgpt_env, run_task
@@ -551,3 +552,61 @@ class TestConfigP2t:
                                  headers=root_headers)
         assert task["status"] == "failed"
         assert "Token" in task["error"]
+
+
+class TestGetTokenWithFallback:
+    """模型配置登录兼容链：登记口令优先，被拒再试初始/默认口令。"""
+
+    @staticmethod
+    def _patch_tokens(monkeypatch, outcomes):
+        """按调用次序回放 _get_fastgpt_token 结果。outcomes=[(token, err), ...]"""
+        import app.routers.model_config as mc
+        calls = []
+
+        def fake(ip, pw, **kwargs):
+            calls.append(pw)
+            token, err = outcomes[len(calls) - 1]
+            return _async_ret((token, err))
+
+        monkeypatch.setattr(mc, "_get_fastgpt_token", fake)
+        return calls
+
+    def test_fallback_to_initial_password(self, monkeypatch):
+        """登记口令过期（Admin@123 被拒）→ 兼容链试出初始口令 123456。"""
+        from app.routers.model_config import _get_token_with_fallback
+
+        calls = self._patch_tokens(monkeypatch, [
+            ("", "FastGPT 管理员登录失败(账号或密码错误)"),
+            ("tok-123456", None),
+        ])
+        token, used, err = asyncio.run(_get_token_with_fallback("10.2.2.2", "Admin@123"))
+        assert (token, used, err) == ("tok-123456", "123456", None)
+        assert calls == ["Admin@123", "123456"]
+
+    def test_registered_password_wins_without_retry(self, monkeypatch):
+        """登记口令正确：只登录一次，不进兼容链。"""
+        from app.routers.model_config import _get_token_with_fallback
+
+        calls = self._patch_tokens(monkeypatch, [("tok-ok", None)])
+        token, used, err = asyncio.run(_get_token_with_fallback("10.2.2.2", "mypwd"))
+        assert (token, used, err) == ("tok-ok", "mypwd", None)
+        assert calls == ["mypwd"]
+
+    def test_non_password_error_does_not_retry(self, monkeypatch):
+        """网络/协议类错误：不换口令重试（换口令只会掩盖真实故障）。"""
+        from app.routers.model_config import _get_token_with_fallback
+
+        calls = self._patch_tokens(monkeypatch, [("", "preLogin 接口无响应")])
+        token, used, err = asyncio.run(_get_token_with_fallback("10.2.2.2", "mypwd"))
+        assert token == "" and err == "preLogin 接口无响应"
+        assert calls == ["mypwd"]
+
+    def test_all_candidates_rejected(self, monkeypatch):
+        """全部口令被拒：带回最后一次报错。"""
+        from app.routers.model_config import _get_token_with_fallback
+
+        self._patch_tokens(monkeypatch, [
+            ("", "账号或密码错误1"), ("", "账号或密码错误2"), ("", "账号或密码错误3"),
+        ])
+        token, used, err = asyncio.run(_get_token_with_fallback("10.2.2.2", "mypwd"))
+        assert token == "" and err == "账号或密码错误3"

@@ -214,12 +214,26 @@ async def fastgpt_bello_deploy(
 
         if not deploy_success:
             return
+
+        # ---- 探测 FastGPT 管理员口令 --------------------------------
+        # 新 VMA 镜像初始口令是 123456（老镜像才是 Admin@123），登记与授权
+        # 都要用真实口令；与周期部署同口径（vma_trial.detect_login_password）。
+        from tools.vma_trial import detect_login_password
+        login_password, login_err = asyncio.run(detect_login_password(target_ip))
+        if login_password:
+            yield {"level": "INFO", "message": f"FastGPT 管理员口令校验通过：{login_password}"}
+        else:
+            login_password = "Admin@123"
+            yield {"level": "WARN",
+                   "message": f"FastGPT 管理员登录失败：{login_err}；"
+                              f"先按默认 {login_password} 登记，模型配置/授权可能失败"}
+
         if not body.register_resource:
             yield {"level": "INFO", "message": "部署成功，按选项未加入 FastGPT 资源管理"}
         else:
             try:
                 action = _create_or_update_env(target_ip, body, user, hci_architecture,
-                                               deployed_vm_id)
+                                               deployed_vm_id, login_password)
                 yield {"level": "INFO",
                        "message": f"部署成功，已按 IP {action} FastGPT 资源管理"}
             except Exception as e:
@@ -236,7 +250,7 @@ async def fastgpt_bello_deploy(
             return
         yield {"level": "INFO", "message": "部署完成，自动授权：申请并导入产品授权..."}
         from tools.vma_trial import _license_step
-        for lic_event in _license_step({"target_ip": target_ip}, "Admin@123"):
+        for lic_event in _license_step({"target_ip": target_ip}, login_password):
             yield lic_event
 
     task_id = create_task(
@@ -250,8 +264,13 @@ async def fastgpt_bello_deploy(
 
 
 def _create_or_update_env(target_ip: str, body: BelloDeployRequest, user: dict,
-                          hci_architecture: str, hci_vm_id: str = "") -> str:
-    """把部署出的虚拟机登记进 FastGPT 资源管理，返回「新增」/「更新已有」。"""
+                          hci_architecture: str, hci_vm_id: str = "",
+                          login_password: str = "Admin@123") -> str:
+    """把部署出的虚拟机登记进 FastGPT 资源管理，返回「新增」/「更新已有」。
+
+    ``login_password`` 是部署后探测到的真实 FastGPT 管理员口令
+    （新 VMA 初始 123456，老镜像 Admin@123）——登记错会让模型配置整段失败。
+    """
     db = SessionLocal()
     try:
         # 用规范化后的 IP 匹配，避免输入空格导致重复资源。
@@ -259,7 +278,7 @@ def _create_or_update_env(target_ip: str, body: BelloDeployRequest, user: dict,
         if row:
             row.hci_id = body.hci_id
             row.hci_vm_id = hci_vm_id or row.hci_vm_id or ""
-            row.login_info = "Admin@123"
+            row.login_info = login_password
             row.ssh_password = body.password or "adminsangfornetwork"
             row.env_version = ""
             row.ssh_port = "22345"
@@ -273,7 +292,7 @@ def _create_or_update_env(target_ip: str, body: BelloDeployRequest, user: dict,
                 env_ip=target_ip,
                 hci_id=body.hci_id,
                 hci_vm_id=hci_vm_id,
-                login_info="Admin@123",
+                login_info=login_password,
                 ssh_password=body.password or "adminsangfornetwork",
                 ssh_port="22345",
                 env_version="",

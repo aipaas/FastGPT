@@ -164,10 +164,17 @@ def _model_config_job(payload: dict, handle) -> None:
             # 每次配置动作都重新登录获取新 token,即时用于本次所有模型操作。
             # 刻意不做跨请求缓存 —— token 无存活窗口,天然规避会话过期问题;
             # 且模型配置属于低频手动操作,一次登录远低于 FastGPT 登录频率限制。
-            token, token_err = await _get_fastgpt_token(ip, password)
+            token, used_password, token_err = await _get_token_with_fallback(ip, password)
             if token_err:
                 raise HTTPException(status_code=500,
                                     detail=f"获取FastGPT Token失败: {token_err}")
+            if used_password != password:
+                # 登记口令已过期（如新 VMA 初始口令 123456 被记成 Admin@123）：
+                # 兼容链试出真实口令后回写 login_info，后续链路不再走回退。
+                env.login_info = used_password
+                db.commit()
+                handle.log("INFO",
+                           f"环境 {ip} 登记口令已失效，兼容链试出真实口令并回写 login_info")
 
             results = []
             errors = []
@@ -217,6 +224,30 @@ def _model_config_job(payload: dict, handle) -> None:
         db.close()
 
 
+async def _get_token_with_fallback(ip: str, password: str) -> tuple[str, str, Optional[str]]:
+    """按兼容链登录取 token：登记口令优先，被拒再试初始/默认口令。
+
+    FastGPT 管理员口令不固定：新 VMA 镜像初始是 123456，老镜像是 Admin@123，
+    用户还可能改过——只试登记口令一个值会把「登记过期」误报成登录失败。
+    与 tools/kb_migrate/env_api.py 的 DEFAULT_LOGIN_PASSWORDS 同口径：
+    只在「账号或密码被拒」时换下一个候选，网络/协议类错误直接报错不吞。
+    返回 (token, 实际可用口令, error)。
+    """
+    from tools.kb_migrate.env_api import DEFAULT_LOGIN_PASSWORDS
+
+    candidates = [password] + [p for p in DEFAULT_LOGIN_PASSWORDS if p != password]
+    last_err = ""
+    for pwd in candidates:
+        token, err = await _get_fastgpt_token(ip, pwd)
+        if token:
+            return token, pwd, None
+        last_err = err or last_err
+        if err and "账号或密码" not in err:
+            # 非口令类故障（网络/协议）：换口令重试只会掩盖真实原因
+            return "", pwd, err
+    return "", password, last_err
+
+
 async def _get_fastgpt_token(ip: str, password: str) -> tuple[str, Optional[str]]:
     """Obtain fastgpt_token via FastGPT 管理员登录 (preLogin + loginByPassword).
 
@@ -260,7 +291,7 @@ async def _get_fastgpt_token(ip: str, password: str) -> tuple[str, Optional[str]
                 return '', (
                     f"FastGPT 管理员登录失败(账号或密码错误)。"
                     f"请在环境信息中为该环境更新「登录信息」"
-                    f"(FastGPT root 管理员密码,默认 Admin@123)"
+                    f"(FastGPT root 管理员密码,初始一般是 123456,老镜像是 Admin@123)"
                 )
             return '', f"FastGPT 登录失败: {data.get('message') or out[:200]}"
         return data['data']['token'], None
