@@ -45,6 +45,7 @@ from app.gitnexus_cli import npm_bin_dirs, resolve_gitnexus
 from tools import kb_locks
 from tools import kb_gitlab_publisher as publisher
 from tools import memory_guard
+from tools import sysd
 
 logger = logging.getLogger(__name__)
 
@@ -570,7 +571,7 @@ def _classify_analyze_error(message: str, returncode: int) -> str:
     return "analyzer_crash"
 
 
-def _kill_proc_tree(proc: "subprocess.Popen") -> None:
+def _kill_proc_tree(proc: "subprocess.Popen", unit: str | None = None) -> None:
     """干掉子进程及其全部后代，并收割，确保它攥着的 cwd 目录句柄立即释放。
 
     根因：KB analyze 走的是 npm 的 `gitnexus.CMD` 批处理壳（见 _gitnexus_invoker），
@@ -578,7 +579,13 @@ def _kill_proc_tree(proc: "subprocess.Popen") -> None:
     Windows 上 proc.kill() 只杀直接子 cmd.exe，node.exe 被孤儿化后仍在跑，把检出目录当 cwd 攥
     住——这就是“取消 analyze 后紧接着删任务会留下空壳”的真因（直到 node 自己跑完才放开）。
     故必须整树 kill（taskkill /T /F）+ wait 收割，而不是拉长同步重试窗口去赌它自然退出。
+
+    unit 非空表示本次走的是 `systemd-run --scope` 隔离：直接子是 systemd-run，真正的
+    analyze 在 scope 的 cgroup 里，必须 `systemctl stop <unit>.scope` 才能整组停掉，
+    否则 kill 掉 launcher 只会把 analyze 孤儿化（它还会继续写检出目录 / 占内存）。
     """
+    if unit:
+        sysd.stop_unit(unit, "scope")
     if proc.poll() is not None:
         return
     if os.name == "nt":
@@ -639,7 +646,8 @@ def _raise_on_failure(proc: "subprocess.Popen", tail_text: str) -> None:
 
 
 def _run_with_pipe(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
-                   cancel: threading.Event, on_heartbeat, env) -> None:
+                   cancel: threading.Event, on_heartbeat, env,
+                   unit: str | None = None) -> None:
     """管道执行：无 pty 时的基础路径，输出整体进日志。"""
     proc = subprocess.Popen(cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", bufsize=1, env=env)
@@ -654,10 +662,10 @@ def _run_with_pipe(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
                 log.log("INFO", line[:500])
                 tail_text = (tail_text + "\n" + line)[-2000:]
             if cancel.is_set():
-                _kill_proc_tree(proc)
+                _kill_proc_tree(proc, unit)
                 raise PipelineError("interrupted", "任务被取消")
             if time.monotonic() > deadline:
-                _kill_proc_tree(proc)
+                _kill_proc_tree(proc, unit)
                 raise PipelineError("analyzer_timeout", f"analyze 超过 {timeout}s 未结束，已终止")
             if time.monotonic() - last_beat > 30:
                 on_heartbeat()
@@ -666,13 +674,14 @@ def _run_with_pipe(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
     finally:
         proc.stdout.close()
         if proc.poll() is None:
-            _kill_proc_tree(proc)
+            _kill_proc_tree(proc, unit)
     _raise_on_failure(proc, tail_text)
 
 
 def _run_with_pty(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
                   cancel: threading.Event, on_heartbeat,
-                  progress: "_AnalyzeProgress", env) -> bool:
+                  progress: "_AnalyzeProgress", env,
+                  unit: str | None = None) -> bool:
     """pty 执行：进度条帧喂给 progress，普通输出照常进日志。
 
     返回 False = 本机没有 pty（尚未启动子进程，调用方回落管道）。
@@ -719,10 +728,10 @@ def _run_with_pty(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
                     tail_text = (tail_text + "\n" + line)[-2000:]
             progress.tick()
             if cancel.is_set():
-                _kill_proc_tree(proc)
+                _kill_proc_tree(proc, unit)
                 raise PipelineError("interrupted", "任务被取消")
             if time.monotonic() > deadline:
-                _kill_proc_tree(proc)
+                _kill_proc_tree(proc, unit)
                 raise PipelineError("analyzer_timeout", f"analyze 超过 {timeout}s 未结束，已终止")
             if time.monotonic() - last_beat > 30:
                 on_heartbeat()
@@ -731,7 +740,7 @@ def _run_with_pty(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
     finally:
         os.close(master)
         if proc.poll() is None:
-            _kill_proc_tree(proc)
+            _kill_proc_tree(proc, unit)
     _raise_on_failure(proc, tail_text)
     return True
 
@@ -745,13 +754,49 @@ def _stream_subprocess(cmd: list[str], cwd: Path, timeout: int, log: _RunLog,
     progress 非空时改走 pty：gitnexus 的 cli-progress 只在 stderr 是 TTY 时渲染百分比，
     走管道会退化成一次性输出，进度条与 "Parsing N/M" 全丢。pty 不可用时回落管道，
     由 progress 的耗时估算继续推进度。
+
+    隔离：能用 systemd --user 时把命令包进独立 scope（自己的 MemoryMax + PartOf=本服务）。
+    超限时内核只在 scope 内 OOM，不会再像 2026-11-24 那样由 systemd-oomd 把整个
+    ai-builder-env.service（含全部 mock）按 slice 压力杀掉。
     """
     env = {**os.environ, **extra_env} if extra_env else None
+    unit: str | None = None
+    if getattr(settings, "kb_analyze_isolate", True):
+        candidate = sysd.new_unit_name("kb-analyze")
+        part_of = sysd.own_unit_name()
+        wrapped = sysd.scope_command(
+            candidate, cmd,
+            memory_max_mb=int(getattr(settings, "kb_analyze_scope_memory_max_mb", 0) or 0),
+            swap_max_mb=getattr(settings, "kb_analyze_scope_swap_max_mb", None),
+            part_of=part_of,
+        )
+        if wrapped:
+            cmd, unit = wrapped, candidate
+            log.log("INFO",
+                    f"analyze 隔离运行：{candidate}.scope（MemoryMax="
+                    f"{settings.kb_analyze_scope_memory_max_mb}MB，MemorySwapMax="
+                    f"{settings.kb_analyze_scope_swap_max_mb}MB，PartOf={part_of or '-'}）")
+        else:
+            _warn_isolation_once(log)
     if progress is not None:
-        if _run_with_pty(cmd, cwd, timeout, log, cancel, on_heartbeat, progress, env):
+        if _run_with_pty(cmd, cwd, timeout, log, cancel, on_heartbeat, progress, env, unit):
             return
         progress.fallback("本机无 pty")
-    _run_with_pipe(cmd, cwd, timeout, log, cancel, on_heartbeat, env)
+    _run_with_pipe(cmd, cwd, timeout, log, cancel, on_heartbeat, env, unit)
+
+
+_isolation_warned = False
+
+
+def _warn_isolation_once(log: "_RunLog") -> None:
+    """隔离不可用只在进程内提示一次，避免每轮索引都刷同一条 WARN。"""
+    global _isolation_warned
+    if _isolation_warned:
+        return
+    _isolation_warned = True
+    log.log("WARN",
+            "systemd --user 隔离不可用（非 systemd 会话 / 无 XDG_RUNTIME_DIR / "
+            f"AI_BUILDER_NO_SYSD=1），analyze 仍在 API 的 cgroup 内运行")
 
 
 # ---------------------------------------------------------------- 各 phase
@@ -1339,6 +1384,10 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
             if noop:
                 record.status = "partial" if partial else "success"
                 record.phase = "done"
+                # last_status 必须与 record.status 同步落库：索引完成后还有 group_sync /
+                # snapshot 两个阶段，进程若在那之后被杀，终态块不会再执行，仓状态会永远
+                # 停在 running（界面显示“同步中”）。下一个 set_phase() 会提交本条。
+                cfg.last_status = record.status
                 record.indexed_commit = head
                 cfg.last_synced_commit = head
                 cfg.last_indexed_commit = str(meta_before.get("lastCommit") or head)
@@ -1393,6 +1442,8 @@ def execute_run(run_id: int, retry_count: int = 0) -> str:
                 cfg.last_indexed_commit = indexed
                 record.status = "partial" if partial else "success"
                 record.phase = "done"
+                # 同 noop 分支：先落终态，避免 group_sync/snapshot 期间被重启时仓状态卡在 running
+                cfg.last_status = record.status
 
                 # 索引重建完成 → 恢复先前暂停的 MCP 网关（无快照走老路径；有快照时上面没停过，
                 # 这里不会重复拉起，指向新快照的重拉统一放到下面的 snapshot 阶段）
@@ -1615,5 +1666,24 @@ def reconcile_interrupted_runs(db) -> int:
     stale = db.query(m.KBRunRecord).filter(m.KBRunRecord.status.in_(["pending", "running"])).all()
     for record in stale:
         _finalize_zombie(db, record)
+    db.commit()
+
+    # 仓状态兜底：进程若在“索引已成功、group_sync/snapshot 还没跑完”时被杀，run 记录已是
+    # success（不是 running/pending），上面的循环碰不到它，但 cfg.last_status 还停在 running，
+    # 界面就会永远显示“同步中”（2026-11-24 repo 2 实测：快照拷贝中被重启）。
+    # 这里对所有没有在跑任务、却仍显示 pending/running 的仓，按最近一条终态记录回填。
+    active_repo_ids = {rid for (rid,) in db.query(m.KBRunRecord.repo_id).filter(
+        m.KBRunRecord.status.in_(["pending", "running"])).distinct()}
+    for cfg in db.query(m.KBRepoConfig).filter(
+            m.KBRepoConfig.last_status.in_(["pending", "running"])).all():
+        if cfg.id in active_repo_ids:
+            continue
+        last = (db.query(m.KBRunRecord)
+                .filter(m.KBRunRecord.repo_id == cfg.id,
+                        m.KBRunRecord.status.in_(["success", "partial", "failed"]))
+                .order_by(m.KBRunRecord.id.desc()).first())
+        cfg.last_status = last.status if last else "failed"
+        if last is not None and last.finished_at:
+            cfg.last_run_time = last.finished_at
     db.commit()
     return len(stale)

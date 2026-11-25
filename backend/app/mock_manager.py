@@ -602,6 +602,7 @@ def status_oauth2(cfg) -> dict:
     """Mock OAuth2 IdP 真实状态（kind=oauth2）。"""
     return _status(cfg, "oauth2")
 
+
 def _status(cfg, kind: str) -> dict:
     """真实状态：pidfile 优先，其次扫描收养；两者皆无则 stopped。"""
     pid = _read_pidfile(cfg, kind)
@@ -673,6 +674,7 @@ def start_oauth2(cfg) -> dict:
     lock = _locks[int(cfg.id)]
     with lock:
         return _start_locked(cfg, "oauth2")
+
 
 def _start_locked(cfg, kind: str) -> dict:
     host = cfg.host or "0.0.0.0"
@@ -841,38 +843,122 @@ def _start_locked(cfg, kind: str) -> dict:
         ]
 
     _ensure_runtime_dir()
-    log_fh = open(_logfile(cfg, kind), "ab")
-    try:
-        proc = subprocess.Popen(
-            [sys.executable, info["script"], "--host", host, "--port", str(port), *extra_argv],
-            cwd=str(Path(info["script"]).parent),
-            stdout=log_fh,
-            stderr=log_fh,
-            start_new_session=True,
-        )
-    except Exception as e:
-        log_fh.close()
-        raise MockError(f"启动进程失败: {e}", 500)
+    argv = [sys.executable, info["script"], "--host", host, "--port", str(port), *extra_argv]
+    unit: str | None = None
+    pid: int | None = None
+    proc: subprocess.Popen | None = None
+    log_fh = None
+
+    # 优先放进独立 transient service（见 tools/sysd.py）：mock 离开 API 的 cgroup 后，
+    # 平台重启/OOM 不会再连带把整批 mock 一起杀掉。不可用时静默回落 Popen。
+    isolation_unit = f"{info['pfx']}-{int(cfg.id)}"
+    pid = _spawn_systemd_unit(isolation_unit, argv, Path(info["script"]).parent,
+                              _logfile(cfg, kind))
+    if pid is not None:
+        unit = isolation_unit
+
+    if pid is None:
+        try:
+            log_fh = open(_logfile(cfg, kind), "ab")
+            proc = subprocess.Popen(
+                argv,
+                cwd=str(Path(info["script"]).parent),
+                stdout=log_fh,
+                stderr=log_fh,
+                start_new_session=True,
+            )
+        except Exception as e:
+            if log_fh is not None:
+                log_fh.close()
+            raise MockError(f"启动进程失败: {e}", 500)
+        pid = proc.pid
+
+    def _alive() -> bool:
+        if proc is not None:
+            return proc.poll() is None
+        return bool(_sysd_mod() and _sysd_mod().unit_active(unit or "", "service"))
 
     # 就绪校验：进程存活 + /health 可达，二者都满足才认为启动成功
     deadline = time.time() + _START_DEADLINE_S
     while time.time() < deadline:
-        if proc.poll() is not None:
+        if not _alive():
             break
         if _health_ok(host, port, scheme=scheme):
-            _write_pidfile(cfg, proc.pid, kind)
-            return {"status": "started", "pid": proc.pid, "host": host, "port": port}
+            if _alive():
+                _write_pidfile(cfg, pid, kind)
+                return {"status": "started", "pid": pid, "host": host, "port": port}
         time.sleep(_START_POLL_S)
 
     # 未就绪/已退出：如实报错（把日志尾部带出来），并清理
-    if proc.poll() is None:
-        try:
-            os.kill(proc.pid, 9)
-        except Exception:
-            pass
+    if _alive():
+        if unit:
+            _sysd_mod().stop_unit(unit, "service")
+        elif proc is not None:
+            try:
+                os.kill(proc.pid, 9)
+            except Exception:
+                pass
     tail = _log_tail(cfg, kind)
-    log_fh.close()
+    if log_fh is not None:
+        log_fh.close()
     raise MockError(f"启动失败：Mock Server 未在 {_START_DEADLINE_S:.0f}s 内就绪。日志尾部:\n{tail}", 500)
+
+
+def _sysd_mod():
+    """tools.sysd 的可选导入；没有 systemd / 导入失败时返回 None（回落 Popen）。"""
+    try:
+        from tools import sysd  # 局部导入：本地 Windows 开发不因缺 systemd 起不来
+    except Exception:  # noqa: BLE001
+        return None
+    return sysd
+
+
+def _spawn_systemd_unit(unit: str, argv: list[str], cwd: Path, log_path: Path) -> int | None:
+    """用 transient service 拉起 mock，返回 MainPID；不可用/失败返回 None（调用方回落 Popen）。
+
+    - `--collect`：进程退出后 unit 自动卸载，不在 systemctl 里越堆越多；
+    - StandardOutput/Error=append:<原日志>：日志落点与 Popen 路径完全一致；
+    - 同名 unit 已 active（上次没收养的孤儿）→ 直接返回它的 MainPID，交给上层收养。
+    """
+    sysd = _sysd_mod()
+    if sysd is None:
+        return None
+    try:
+        from .config import settings
+    except Exception:  # noqa: BLE001
+        return None
+    if not getattr(settings, "mock_isolate_units", True):
+        return None
+    if not sysd.available():
+        return None
+
+    if sysd.unit_active(unit, "service"):
+        return sysd.unit_main_pid(unit, "service")
+    sysd.reset_failed(unit, "service")
+
+    cmd = sysd.service_command(
+        unit, argv,
+        cwd=str(cwd),
+        log_path=str(log_path),
+        memory_max_mb=int(getattr(settings, "mock_unit_memory_max_mb", 0) or 0),
+    )
+    if cmd is None:
+        return None
+    try:
+        result = subprocess.run(cmd, capture_output=True, timeout=20)
+    except Exception:  # noqa: BLE001
+        return None
+    if result.returncode != 0:
+        logger.warning("systemd-run 启动 %s 失败（%s），回落 Popen：%s",
+                       unit, result.returncode,
+                       (result.stderr or b"").decode("utf-8", "replace")[:300])
+        return None
+    for _ in range(20):
+        pid = sysd.unit_main_pid(unit, "service")
+        if pid:
+            return pid
+        time.sleep(0.1)
+    return None
 
 
 # ---------- 对外：停止 ----------
@@ -931,6 +1017,7 @@ def stop_oauth2(cfg) -> dict:
     lock = _locks[int(cfg.id)]
     with lock:
         return _stop_locked(cfg, "oauth2")
+
 
 def _stop_locked(cfg, kind: str) -> dict:
     port = int(cfg.port)

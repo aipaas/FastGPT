@@ -40,11 +40,22 @@ class Settings(BaseSettings):
     kb_analyze_timeout_full: int = 14400            # 全量索引子进程超时（秒）
     # ---- 同机重活的内存护栏（review agent / 图谱索引；见 tools/memory_guard.py）----
     # 155 现网机 16GB：两个重活叠加时曾把整机打进 swap 抖动，端口还通但什么都不回。
-    kb_analyze_heap_mb: int = 6144                  # 单次 analyze 的 node 堆上限（MB）；0=不干预
+    kb_analyze_heap_mb: int = 5120                  # 单次 analyze 的 node 堆上限（MB）；0=不干预
     kb_analyze_concurrency: int = 1                 # 跨仓库 analyze 并发上限（同仓另有文件锁互斥）
     review_agent_heap_mb: int = 2560                # csc/claude 子进程堆上限（MB）；0=不干预
     heavy_job_min_available_mb: int = 1536          # 重活起跑前的最低可用内存（MB）；0=不检查
     heavy_job_wait_seconds: int = 300               # 起跑前等待内存回落的时长（秒）
+    # ---- systemd cgroup 隔离（见 tools/sysd.py）----
+    # 155 实测（2026-11-24）：analyze 与 mock 都在 ai-builder-env.service 同一个 cgroup 里，
+    # 索引把 unit 顶到 MemoryMax 后 systemd-oomd 按 slice 压力把整个 unit（31~38 个进程）杀掉。
+    # 隔离后：analyze 超限只杀自己；mock 各自独立 unit，平台重启/OOM 不再连带。
+    # 机器上没有 systemd --user 时自动回落原 Popen 路径，本地 Windows 开发不受影响。
+    kb_analyze_isolate: bool = True                 # analyze 放进独立 transient scope
+    kb_analyze_scope_memory_max_mb: int = 8192      # scope 的 cgroup 硬上限（实测 16 万节点建嵌入时 RSS 到 7G，
+                                                    # 6656 会顶到 cgroup 极限；主机 15G，留 ~6G 给 API/其余进程）
+    kb_analyze_scope_swap_max_mb: int = 0           # scope 可用 swap（0=不许换出，避免整机 swap 抖动）
+    mock_isolate_units: bool = True                 # mock 常驻进程各自一个 transient service
+    mock_unit_memory_max_mb: int = 0                # 单个 mock unit 的 cgroup 上限；0=不限制
     # ---- 语义嵌入（gitnexus analyze --embeddings）----
     kb_embeddings_enabled: bool = True              # 全局默认：索引时重建语义嵌入
     kb_embedding_node_limit: int = 0                # 节点上限，0=解除 50000 安全上限（全量建嵌入）
