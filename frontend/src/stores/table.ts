@@ -16,7 +16,8 @@ import { notifyError, notifySuccess, confirmAction, errorMessage } from '../util
 import { readRowsCache, writeRowsCache, clearRowsCache } from '../utils/rowsCache'
 
 /** 正在进行的自动探测类型（防止短时间重复触发） */
-const probeInflight = new Set<string>()
+// 同一类型的探测只跑一份：手动点「一键全量探测」时如果自动探测还在跑，直接复用同一个任务
+const probeJobs = new Map<string, Promise<boolean>>()
 const COLUMN_WIDTHS_STORAGE_KEY = 'columnWidths'
 
 const columnsMap: Record<TableName, ColumnDef[]> = {
@@ -341,25 +342,35 @@ export const useTableStore = defineStore('table', () => {
     triggerProbeForTab(key)
   }
 
-  /** 进入列表页时自动触发对应类型的探测刷新；手动「一键全量探测」也走这里（返回是否真的发起） */
-  async function triggerProbeForTab(tab: TableName): Promise<boolean> {
+  /**
+   * 触发对应类型的探测刷新（进入列表页自动调用，「一键全量探测」按钮也走这里）。
+   *
+   * 同类型正在探测时**复用同一个任务**而不是直接返回 false：进入列表页会自动探测一次，
+   * 这往往要跑几十秒，期间用户点按钮不该被当成"没触发"。返回值 told 调用方是复用还是新发起。
+   */
+  function triggerProbeForTab(tab: TableName): Promise<{ ok: boolean; reused: boolean }> {
     const kind = PROBE_KIND[tab]
-    if (!kind || probeInflight.has(kind)) return false
-    probeInflight.add(kind)
-    let ok = true
-    try {
-      await apiTriggerProbe(kind)
-    } catch {
-      ok = false // 探测失败静默，列表仍有上次数据；调用方按返回值决定是否提示
-    } finally {
-      // 探测写库需要时间，稍后拉一次最新行
-      setTimeout(() => { if (activeTab.value === tab) fetchRows() }, 3_000)
-      setTimeout(() => {
-        probeInflight.delete(kind)
-        if (activeTab.value === tab) fetchRows()
-      }, 10_000)
-    }
-    return ok
+    if (!kind) return Promise.resolve({ ok: false, reused: false })
+    const existing = probeJobs.get(kind)
+    if (existing) return Promise.resolve({ ok: true, reused: true })
+
+    const job = (async () => {
+      try {
+        await apiTriggerProbe(kind)
+        return true
+      } catch {
+        return false // 探测失败静默，列表仍有上次数据；调用方按返回值决定是否提示
+      } finally {
+        // 探测写库需要时间，稍后拉一次最新行
+        setTimeout(() => { if (activeTab.value === tab) fetchRows() }, 3_000)
+        setTimeout(() => {
+          probeJobs.delete(kind)
+          if (activeTab.value === tab) fetchRows()
+        }, 10_000)
+      }
+    })()
+    probeJobs.set(kind, job)
+    return job.then((ok) => ({ ok, reused: false }))
   }
 
   async function saveForm(form: Record<string, any>, editingId: number | null): Promise<boolean> {

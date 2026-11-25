@@ -5,7 +5,7 @@ import { useAuthStore } from '../stores/auth'
 import { useTableStore } from '../stores/table'
 import { configModelsBatch } from '../api/probes'
 import { fetchRows as apiFetchRows } from '../api/crud'
-import { notifyError, notifySuccess, errorMessage } from '../utils/notify'
+import { notifyError, notifyInfo, notifySuccess, errorMessage } from '../utils/notify'
 import { Button } from '@/components/ui/button'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -28,9 +28,10 @@ async function runFullProbe() {
   if (probingAll.value || !canProbeAll.value) return
   probingAll.value = true
   try {
-    const ok = await table.triggerProbeForTab(table.activeTab)
-    if (ok) notifySuccess('已触发全量探测，结果稍后自动刷新到列表')
-    else notifyError('探测未触发：可能正在进行中，请稍后重试')
+    const { ok, reused } = await table.triggerProbeForTab(table.activeTab)
+    if (ok && reused) notifyInfo('探测正在进行中，完成后列表会自动刷新')
+    else if (ok) notifySuccess('已触发全量探测，结果稍后自动刷新到列表')
+    else notifyError('探测失败，列表保留上一次结果')
   } catch (e: any) {
     notifyError(errorMessage(e, '探测触发失败'))
   } finally {
