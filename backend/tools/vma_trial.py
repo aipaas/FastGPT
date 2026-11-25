@@ -165,6 +165,48 @@ def _now() -> str:
 
 _progress_lock = threading.Lock()
 _progress_memo: Dict[int, tuple[str, float]] = {}
+_log_flushers: Dict[int, "_RunLogFlusher"] = {}
+
+
+class _RunLogFlusher:
+    """把运行日志增量写进 ``vma_trial_runs.log``。
+
+    以前日志只在 ``finish_run`` 时整段落库：进程被重启杀掉时日志就是空的，
+    点「查看」什么也看不到，也不知道跑到哪一步断的。现在按时间（默认 5s）
+    把缓冲区刷一次（只留尾部 200KB），中断的执行记录也能看到已完成的部分。
+    """
+
+    def __init__(self, run_id: int, log_lines: List[str], interval: float = 5.0):
+        self.run_id = run_id
+        self.log_lines = log_lines
+        self.interval = interval
+        self._last_at = 0.0
+        self._last_len = -1
+
+    def maybe_flush(self, force: bool = False) -> None:
+        if not force and len(self.log_lines) == self._last_len:
+            return
+        if not force and time.time() - self._last_at < self.interval:
+            return
+        self.flush()
+
+    def flush(self) -> None:
+        from app import models as m
+        from app.database import SessionLocal
+
+        self._last_at = time.time()
+        self._last_len = len(self.log_lines)
+        text = "\n".join(self.log_lines)[-200_000:]
+        db = SessionLocal()
+        try:
+            run = db.get(m.VmaTrialRun, self.run_id)
+            if run and run.status == "running":
+                run.log = text
+                db.commit()
+        except Exception:  # noqa: BLE001 - 写日志失败不能影响部署本身
+            db.rollback()
+        finally:
+            db.close()
 
 
 def _set_progress(run_id: Any, message: str) -> None:
@@ -173,6 +215,9 @@ def _set_progress(run_id: Any, message: str) -> None:
         rid = int(run_id)
     except (TypeError, ValueError):
         return
+    flusher = _log_flushers.get(rid)
+    if flusher:
+        flusher.maybe_flush()
     text = str(message or "").strip()[:200]
     if not text:
         return
@@ -281,6 +326,7 @@ def finalize_interrupted_runs() -> int:
         db.close()
     with _progress_lock:
         _progress_memo.clear()
+        _log_flushers.clear()
     return len(ids)
 
 
@@ -825,12 +871,24 @@ def run_trial(cfg: Dict[str, Any], state: Dict[str, Any],
         yield {"level": "END", "message": "未执行", "code": 1}
         return
 
+    # 运行期间每 5 秒把日志刷进库：进程被杀（发版重启）时也能看到断在哪一步
+    flusher: Optional[_RunLogFlusher] = None
+    if state.get("run_id"):
+        try:
+            flusher = _RunLogFlusher(int(state["run_id"]), log_lines)
+            _log_flushers[flusher.run_id] = flusher
+        except (TypeError, ValueError):
+            flusher = None
+
     try:
         yield from _run_locked(cfg, state, emit, log_lines)
     except Exception as exc:  # noqa: BLE001 - 流水线任何异常都要落成可读日志
         state["error"] = f"{type(exc).__name__}: {exc}"
         yield emit("ERROR", f"流水线异常: {state['error']}")
     finally:
+        if flusher:
+            flusher.flush()
+            _log_flushers.pop(flusher.run_id, None)
         _run_lock.release()
 
     if state.get("success"):

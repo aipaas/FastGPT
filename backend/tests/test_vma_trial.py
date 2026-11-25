@@ -307,3 +307,71 @@ class TestFinalizeInterruptedRuns:
             assert row.log == "ok\n"
         finally:
             s.close()
+
+
+class TestRunHistoryState:
+    """执行历史：进程死了但库里还 running 的记录，读的时候要按「中断」展示。"""
+
+    def test_stale_running_run_is_reported_interrupted(self, client, user_headers, db):
+        run = m.VmaTrialRun(config_id=None, config_name="定时任务", trigger="cron",
+                            status="running", started_at="2026-11-25T03:00:00",
+                            progress="等待VM启动... (1/20)", log="[x] INFO 开始\n")
+        db.add(run)
+        db.commit()
+        db.refresh(run)
+
+        rows = client.get("/api/vma-trial/runs", headers=user_headers).json()
+        row = next(r for r in rows if r["id"] == run.id)
+        assert row["status"] == "interrupted"
+        assert row["progress"] == ""
+        assert "服务重启" in row["error"]
+
+        detail = client.get(f"/api/vma-trial/runs/{run.id}", headers=user_headers).json()
+        assert detail["status"] == "interrupted"
+        # 已经刷进库的部分日志仍然要看得到
+        assert "开始" in detail["log"]
+
+
+class TestRunLogFlusher:
+    """运行中每 5 秒把日志刷进库，进程被杀也能看到断在哪。"""
+
+    def test_flush_persists_partial_log(self, db):
+        from app.database import SessionLocal
+        from tools import vma_trial
+
+        run = m.VmaTrialRun(config_id=None, config_name="x", trigger="manual",
+                            status="running", started_at="2026-11-25T03:00:00")
+        db.add(run)
+        db.commit()
+        db.refresh(run)
+
+        lines = ["[t] INFO [1/5] 清理旧机", "[t] INFO [2/5] 下载 VMA"]
+        flusher = vma_trial._RunLogFlusher(run.id, lines)
+        flusher.flush()
+
+        s = SessionLocal()
+        try:
+            row = s.get(m.VmaTrialRun, run.id)
+            assert "下载 VMA" in (row.log or "")
+            assert row.status == "running"
+        finally:
+            s.close()
+
+    def test_flush_does_not_touch_finished_run(self, db):
+        from app.database import SessionLocal
+        from tools import vma_trial
+
+        run = m.VmaTrialRun(config_id=None, config_name="x", trigger="manual",
+                            status="success", started_at="2026-11-24T03:00:00",
+                            finished_at="2026-11-24T03:10:00", log="final\n")
+        db.add(run)
+        db.commit()
+        db.refresh(run)
+
+        vma_trial._RunLogFlusher(run.id, ["late line"]).flush()
+
+        s = SessionLocal()
+        try:
+            assert s.get(m.VmaTrialRun, run.id).log == "final\n"
+        finally:
+            s.close()

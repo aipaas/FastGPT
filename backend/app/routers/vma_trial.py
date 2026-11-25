@@ -275,13 +275,22 @@ async def preview(channel: str = "release", user: dict = Depends(get_current_use
 # ---------------------------------------------------------------- 执行历史
 
 def _run_dict(r: m.VmaTrialRun, with_log: bool = False) -> Dict[str, Any]:
+    status = r.status or ""
+    progress = r.progress or ""
+    error = r.error or ""
+    if status == "running" and not vma_trial.is_running():
+        # 进程重启后流水线线程已消失，库里的 running 还没被启动时的 finalize 收敛：
+        # 读的时候先按「中断」展示，别让执行历史一直挂着一个假的「运行中」
+        status = "interrupted"
+        progress = ""
+        error = error or "服务重启，部署已中断（进程退出时流水线尚未完成）"
     out = {
         "id": r.id,
         "config_id": r.config_id,
         "config_name": r.config_name or "",
         "trigger": r.trigger,
-        "status": r.status,
-        "progress": r.progress or "",
+        "status": status,
+        "progress": progress,
         "started_at": r.started_at,
         "finished_at": r.finished_at,
         "channel": r.channel,
@@ -293,7 +302,7 @@ def _run_dict(r: m.VmaTrialRun, with_log: bool = False) -> Dict[str, Any]:
         "env_id": r.env_id,
         "models_total": r.models_total or 0,
         "models_configured": r.models_configured or 0,
-        "error": r.error,
+        "error": error,
     }
     if with_log:
         out["vma_url"] = r.vma_url

@@ -438,11 +438,12 @@ onBeforeUnmount(() => {
                   {{ task.progress || '执行中...' }}
                 </div>
                 <div
-                  v-else-if="task.status === 'failed'"
-                  class="truncate text-xs text-destructive"
+                  v-else-if="task.status === 'failed' || task.status === 'interrupted'"
+                  class="truncate text-xs"
+                  :class="task.status === 'failed' ? 'text-destructive' : 'text-orange-500'"
                   :title="task.last_error"
                 >
-                  {{ task.last_error || '执行失败' }}
+                  {{ task.last_error || (task.status === 'failed' ? '执行失败' : '服务重启，执行已中断') }}
                 </div>
                 <span v-else class="text-xs text-muted-foreground">—</span>
               </td>
@@ -757,8 +758,8 @@ onBeforeUnmount(() => {
                   <td class="whitespace-nowrap px-2 py-1.5">{{ fmtTime(r.started_at) }}</td>
                   <td class="px-2 py-1.5">{{ r.trigger === 'cron' ? '定时' : '手动' }}</td>
                   <td class="px-2 py-1.5">
-                    <span :class="r.status === 'success' ? 'text-green-600' : r.status === 'running' ? 'text-amber-500' : 'text-destructive'">
-                      {{ r.status }}
+                    <span :class="['inline-flex items-center gap-1.5 whitespace-nowrap', statusMeta(r.status).cls]">
+                      {{ statusMeta(r.status).text }}
                     </span>
                   </td>
                   <td class="px-2 py-1.5">{{ r.models_configured }}/{{ r.models_total }}</td>
