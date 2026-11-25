@@ -4,7 +4,6 @@ import { useTableStore } from '../stores/table'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -22,6 +21,14 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import {
   createVmaTrialTask,
   deleteVmaTrialTask,
@@ -245,22 +252,62 @@ async function removeTask(task: VmaTrialTask) {
   }
 }
 
-// ---------------------------------------------------------------- 立即执行 / 日志
+// ---------------------------------------------------------------- 立即执行 / 日志抽屉
 
 const showLogs = ref(false)
 const logTask = ref<VmaTrialTask | null>(null)
 const runs = ref<VmaTrialRun[]>([])
 const runsLoading = ref(false)
-const detail = ref<VmaTrialRun | null>(null)
+const selectedRunId = ref(0)
+const selectedRun = ref<VmaTrialRun | null>(null)
+const runLogLoading = ref(false)
 const liveLogs = ref<(LogEvent & { run_id?: number })[]>([])
 const currentRunId = ref<number | null>(null)
 const logRef = ref<HTMLElement | null>(null)
 let abortRun: AbortController | null = null
+let runPollTimer: ReturnType<typeof setInterval> | null = null
 
 const logsOpen = computed({
   get: () => showLogs.value,
   set: (v: boolean) => (showLogs.value = v),
 })
+
+/** 正在执行时优先展示 SSE 实时流；执行结束后切回库里落盘的那一份 */
+const isLiveView = computed(
+  () => !!logTask.value && runningTaskId.value === logTask.value.id && liveLogs.value.length > 0,
+)
+const runPolling = computed(() => !!selectedRun.value && selectedRun.value.status === 'running')
+
+interface LogLine {
+  ts: string
+  level: string
+  message: string
+}
+
+/** 后端日志行格式：`[2026-11-25T03:01:48] INFO  message`；解析失败就整行原样显示 */
+function parseLog(text: string): LogLine[] {
+  return (text || '')
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => {
+      const m = line.match(/^\[([^\]]+)\]\s+([A-Za-z]+)\s?(.*)$/)
+      if (m) return { ts: m[1].replace('T', ' ').slice(5), level: m[2].toUpperCase(), message: m[3] }
+      return { ts: '', level: 'INFO', message: line }
+    })
+}
+
+const selectedLogLines = computed<LogLine[]>(() => parseLog(selectedRun.value?.log || ''))
+const hasLogLines = computed(() =>
+  isLiveView.value ? liveLogs.value.length > 0 : selectedLogLines.value.length > 0,
+)
+
+function logLineClass(level: string): string {
+  const l = (level || '').toUpperCase()
+  if (l === 'ERROR') return 'text-destructive'
+  if (l === 'WARN' || l === 'WARNING') return 'text-amber-600'
+  if (l === 'DONE' || l === 'END') return 'text-green-600'
+  return ''
+}
 
 async function loadRuns() {
   if (!logTask.value) return
@@ -272,22 +319,75 @@ async function loadRuns() {
   } finally {
     runsLoading.value = false
   }
+  // 选中的那条不在列表里（首次进入 / 被清理）就落到最新一条
+  if (runs.value.length && !runs.value.some((r) => r.id === selectedRunId.value)) {
+    selectedRunId.value = runs.value[0].id
+  }
+}
+
+async function selectRun(id: number) {
+  selectedRunId.value = Number(id) || 0
+  if (!selectedRunId.value) {
+    selectedRun.value = null
+    stopRunPolling()
+    return
+  }
+  runLogLoading.value = true
+  try {
+    selectedRun.value = await fetchVmaTrialRun(selectedRunId.value)
+  } catch (e: any) {
+    notifyError(e?.response?.data?.detail || '加载执行日志失败')
+    selectedRun.value = null
+  } finally {
+    runLogLoading.value = false
+  }
+  scrollLogToEnd()
+  updateRunPolling()
+}
+
+/** 运行中的执行每 5 秒拉一次（后端也是每 5 秒把日志刷进库） */
+function updateRunPolling() {
+  stopRunPolling()
+  if (!showLogs.value || !runPolling.value || isLiveView.value) return
+  runPollTimer = setInterval(async () => {
+    const id = selectedRunId.value
+    if (!id) return
+    try {
+      const fresh = await fetchVmaTrialRun(id)
+      selectedRun.value = fresh
+      scrollLogToEnd()
+      if (fresh.status !== 'running') {
+        stopRunPolling()
+        await loadRuns()
+      }
+    } catch {
+      // 网络抖动保持上一次结果，下一轮再试
+    }
+  }, 5000)
+}
+
+function stopRunPolling() {
+  if (runPollTimer) {
+    clearInterval(runPollTimer)
+    runPollTimer = null
+  }
 }
 
 async function openLogs(task: VmaTrialTask) {
   logTask.value = task
-  detail.value = null
   liveLogs.value = []
   currentRunId.value = null
+  selectedRunId.value = 0
+  selectedRun.value = null
   showLogs.value = true
   await loadRuns()
+  if (runs.value.length) await selectRun(runs.value[0].id)
 }
 
-async function openRunLog(run: VmaTrialRun) {
-  try {
-    detail.value = await fetchVmaTrialRun(run.id)
-  } catch (e: any) {
-    notifyError(e?.response?.data?.detail || '加载执行日志失败')
+async function refreshRunsAndLog() {
+  await loadRuns()
+  if (runs.value.length) {
+    await selectRun(selectedRunId.value || runs.value[0].id)
   }
 }
 
@@ -302,9 +402,10 @@ async function runTask(task: VmaTrialTask) {
   if (runningTaskId.value) return
   runningTaskId.value = task.id
   logTask.value = task
-  detail.value = null
   liveLogs.value = []
   currentRunId.value = null
+  selectedRunId.value = 0
+  selectedRun.value = null
   showLogs.value = true
   abortRun = new AbortController()
   await loadRuns()
@@ -328,6 +429,8 @@ async function runTask(task: VmaTrialTask) {
     abortRun = null
     await loadTasks(true)
     await loadRuns()
+    // 执行结束后切到这次落盘的日志（实时流不再更新）
+    if (currentRunId.value) await selectRun(currentRunId.value)
   }
 }
 
@@ -370,8 +473,15 @@ watch(
   { immediate: true },
 )
 
+// 抽屉关闭就停掉轮询；打开时若选中的执行还在跑，立刻恢复
+watch(showLogs, (open) => {
+  if (open) updateRunPolling()
+  else stopRunPolling()
+})
+
 onBeforeUnmount(() => {
   stopPoll()
+  stopRunPolling()
   abortRun?.abort()
 })
 </script>
@@ -703,88 +813,115 @@ onBeforeUnmount(() => {
       </DialogContent>
     </Dialog>
 
-    <!-- 执行日志 / 历史 -->
-    <Dialog v-model:open="logsOpen">
-      <DialogContent class="max-h-[86vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>
+    <!-- 执行日志抽屉：选一次执行 → 下方看该次完整日志 -->
+    <Sheet v-model:open="logsOpen">
+      <SheetContent class="sm:max-w-[820px]">
+        <SheetHeader>
+          <SheetTitle>
             执行日志<template v-if="logTask"> · {{ logTask.name }}</template>
-          </DialogTitle>
-          <DialogDescription>
+          </SheetTitle>
+          <SheetDescription>
             {{ logTask?.target_ip }} · {{ logTask?.channel === 'main' ? 'main' : 'release' }}
-          </DialogDescription>
-        </DialogHeader>
+            · 每次执行独立记录日志；执行中每 5 秒自动刷新，关掉抽屉即停
+          </SheetDescription>
+        </SheetHeader>
 
-        <div class="flex flex-col gap-3">
-          <div v-if="liveLogs.length || runningTaskId === logTask?.id" class="flex flex-col gap-1.5">
-            <div class="flex items-center gap-2 text-xs">
-              <Badge v-if="runningTaskId === logTask?.id" variant="outline" class="text-amber-500">执行中</Badge>
-              <Badge v-else variant="outline">已结束</Badge>
-              <span class="text-muted-foreground">
-                {{ liveLogs.length }} 条日志
-                <template v-if="currentRunId"> · run #{{ currentRunId }}</template>
+        <div class="flex min-h-0 flex-col gap-3">
+          <!-- 选一次执行 -->
+          <div class="flex items-center gap-2">
+            <Label class="shrink-0">执行记录</Label>
+            <Select
+              :model-value="selectedRunId ? String(selectedRunId) : undefined"
+              :disabled="!runs.length"
+              @update:model-value="(v: any) => selectRun(Number(v))"
+            >
+              <SelectTrigger class="flex-1">
+                <SelectValue placeholder="选择一次执行" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="r in runs" :key="r.id" :value="String(r.id)">
+                  #{{ r.id }} · {{ fmtTime(r.started_at) }} · {{ r.trigger === 'cron' ? '定时' : '手动' }} ·
+                  {{ statusMeta(r.status).text }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <Button variant="outline" size="xs" :disabled="runsLoading" @click="refreshRunsAndLog">
+              刷新
+            </Button>
+          </div>
+
+          <!-- 选中执行概要 -->
+          <div v-if="selectedRun" class="grid gap-1.5 rounded-lg border p-3 text-xs">
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+              <span :class="statusMeta(selectedRun.status).cls">{{ statusMeta(selectedRun.status).text }}</span>
+              <span class="text-muted-foreground">#{{ selectedRun.id }}</span>
+              <span class="text-muted-foreground">{{ selectedRun.trigger === 'cron' ? '定时' : '手动' }}</span>
+              <span class="text-muted-foreground">{{ fmtTime(selectedRun.started_at) }}</span>
+              <span v-if="selectedRun.finished_at" class="text-muted-foreground">
+                → {{ fmtTime(selectedRun.finished_at) }}
+              </span>
+              <span class="ml-auto text-muted-foreground">
+                模型 {{ selectedRun.models_configured }}/{{ selectedRun.models_total }}
               </span>
             </div>
-            <div ref="logRef" class="deploy-log" style="max-height: 320px">
-              <div
-                v-for="(log, i) in liveLogs"
-                :key="i"
-                :class="['log-line', 'log-' + (log.level || 'info').toLowerCase()]"
-              >
-                {{ log.message }}
-              </div>
+            <div v-if="selectedRun.vma_name" class="truncate text-muted-foreground" :title="selectedRun.vma_name">
+              VMA：{{ selectedRun.vma_name }}
+            </div>
+            <div
+              v-if="selectedRun.error"
+              class="whitespace-pre-wrap rounded-md bg-destructive/5 px-2 py-1 text-destructive"
+            >{{ selectedRun.error }}</div>
+            <div v-else-if="selectedRun.progress" class="truncate text-muted-foreground" :title="selectedRun.progress">
+              {{ selectedRun.progress }}
             </div>
           </div>
-
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-medium">执行历史</span>
-            <Button variant="outline" size="xs" :disabled="runsLoading" @click="loadRuns">刷新</Button>
-          </div>
-          <div v-if="!runs.length" class="text-xs text-muted-foreground">暂无执行记录</div>
-          <div v-else class="max-h-56 overflow-y-auto rounded-lg border">
-            <table class="w-full text-xs">
-              <thead class="bg-muted/50 text-left">
-                <tr>
-                  <th class="px-2 py-1.5">时间</th>
-                  <th class="px-2 py-1.5">触发</th>
-                  <th class="px-2 py-1.5">状态</th>
-                  <th class="px-2 py-1.5">模型</th>
-                  <th class="px-2 py-1.5">说明</th>
-                  <th class="px-2 py-1.5"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="r in runs" :key="r.id" class="border-t">
-                  <td class="whitespace-nowrap px-2 py-1.5">{{ fmtTime(r.started_at) }}</td>
-                  <td class="px-2 py-1.5">{{ r.trigger === 'cron' ? '定时' : '手动' }}</td>
-                  <td class="px-2 py-1.5">
-                    <span :class="['inline-flex items-center gap-1.5 whitespace-nowrap', statusMeta(r.status).cls]">
-                      {{ statusMeta(r.status).text }}
-                    </span>
-                  </td>
-                  <td class="px-2 py-1.5">{{ r.models_configured }}/{{ r.models_total }}</td>
-                  <td class="max-w-[260px] truncate px-2 py-1.5 text-muted-foreground" :title="r.error">
-                    {{ r.error || r.progress || '-' }}
-                  </td>
-                  <td class="px-2 py-1.5">
-                    <Button variant="outline" size="xs" @click="openRunLog(r)">查看</Button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div v-else class="rounded-lg border px-3 py-6 text-center text-sm text-muted-foreground">
+            该任务还没有执行记录
           </div>
 
-          <div v-if="detail" class="flex flex-col gap-1">
+          <!-- 日志 -->
+          <div class="grid min-h-0 gap-1.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs text-muted-foreground">
-                run #{{ detail.id }} · {{ detail.status }} · {{ detail.vm_id || '无 VM' }}
+              <Label>日志（最新在底部）<template v-if="isLiveView"> · 实时</template></Label>
+              <span v-if="runPolling && !isLiveView" class="text-xs text-muted-foreground">
+                运行中，每 5 秒自动刷新
               </span>
-              <Button variant="outline" size="xs" @click="detail = null">收起</Button>
+              <span v-else-if="runLogLoading" class="text-xs text-muted-foreground">加载中...</span>
             </div>
-            <pre class="max-h-72 overflow-auto rounded-md bg-muted/40 p-2 text-[11px] leading-relaxed">{{ detail.log || '(无日志)' }}</pre>
+            <div
+              ref="logRef"
+              class="h-[42vh] overflow-auto rounded-lg border bg-muted/30 p-2 font-mono text-[11px] leading-5"
+            >
+              <template v-if="isLiveView">
+                <div
+                  v-for="(line, i) in liveLogs"
+                  :key="'live-' + i"
+                  class="whitespace-pre-wrap break-all"
+                  :class="logLineClass(line.level)"
+                >
+                  <span class="mr-1 text-muted-foreground">[{{ (line.level || 'INFO').toUpperCase() }}]</span>{{ line.message }}
+                </div>
+              </template>
+              <template v-else>
+                <div
+                  v-for="(line, i) in selectedLogLines"
+                  :key="i"
+                  class="whitespace-pre-wrap break-all"
+                  :class="logLineClass(line.level)"
+                >
+                  <span class="mr-2 text-muted-foreground">{{ line.ts }}</span>
+                  <span class="mr-1 text-muted-foreground">[{{ line.level }}]</span>{{ line.message }}
+                </div>
+              </template>
+              <div v-if="!hasLogLines" class="py-4 text-center text-muted-foreground">暂无日志</div>
+            </div>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+
+        <SheetFooter>
+          <Button variant="outline" @click="logsOpen = false">关闭</Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   </div>
 </template>
