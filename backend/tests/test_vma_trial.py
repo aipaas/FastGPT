@@ -248,3 +248,62 @@ class TestLicenseStep:
         events = list(vma_trial._license_step({"target_ip": "10.0.0.8"}, "Admin@123"))
         assert len(events) == 1 and events[0]["level"] == "WARN"
         assert "授权平台无权限" in events[0]["message"]
+
+
+class TestFinalizeInterruptedRuns:
+    """进程重启后，卡在 running 的执行记录要在启动时收敛成 interrupted。"""
+
+    def test_marks_running_run_and_config_interrupted(self, db):
+        from app.database import SessionLocal
+        from tools import vma_trial
+
+        cfg = m.VmaTrialConfig(name="定时任务", target_ip="10.0.0.9",
+                               last_run_status="running",
+                               last_progress="等待VM启动... (1/20)",
+                               created_at="2026-11-25T03:00:00")
+        db.add(cfg)
+        db.commit()
+        db.refresh(cfg)
+        run = m.VmaTrialRun(config_id=cfg.id, config_name="定时任务", trigger="cron",
+                            status="running", started_at="2026-11-25T03:00:00",
+                            progress="等待VM启动... (1/20)")
+        db.add(run)
+        db.commit()
+        db.refresh(run)
+
+        assert vma_trial.finalize_interrupted_runs() >= 1
+
+        # 函数内部用独立会话，这里也要用新会话核对
+        s = SessionLocal()
+        try:
+            row = s.get(m.VmaTrialRun, run.id)
+            assert row.status == "interrupted"
+            assert row.finished_at
+            assert "服务重启" in (row.log or "")
+            assert row.progress == ""
+            c = s.get(m.VmaTrialConfig, cfg.id)
+            assert c.last_run_status == "interrupted"
+            assert c.last_progress == ""
+        finally:
+            s.close()
+
+    def test_leaves_finished_runs_alone(self, db):
+        from app.database import SessionLocal
+        from tools import vma_trial
+
+        done = m.VmaTrialRun(config_id=None, config_name="x", trigger="manual",
+                             status="success", started_at="2026-11-24T09:00:00",
+                             finished_at="2026-11-24T09:30:00", log="ok\n")
+        db.add(done)
+        db.commit()
+        db.refresh(done)
+
+        vma_trial.finalize_interrupted_runs()
+
+        s = SessionLocal()
+        try:
+            row = s.get(m.VmaTrialRun, done.id)
+            assert row.status == "success"
+            assert row.log == "ok\n"
+        finally:
+            s.close()

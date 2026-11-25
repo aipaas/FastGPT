@@ -101,8 +101,14 @@ print("  [OK] SSH 连接成功\n")
 
 def run(cmd, timeout=60):
     si, so, se = ssh.exec_command(cmd, timeout=timeout)
-    out = so.read().decode('utf-8', errors='replace').strip()
-    err = se.read().decode('utf-8', errors='replace').strip()
+    try:
+        out = so.read().decode('utf-8', errors='replace').strip()
+        err = se.read().decode('utf-8', errors='replace').strip()
+    except (TimeoutError, paramiko.buffered_pipe.PipeTimeout):
+        # SSH 通道读超时：远端命令可能还在跑（典型是 rollout 等 Pod 就绪），
+        # 以前这里会抛 TimeoutError 把整个部署脚本打断在第 8 步。
+        # 返回带标记的文本，交给后面的「等待所有组件就绪」去下结论。
+        return f"[TIMEOUT] {cmd}（SSH {timeout}s 内无返回，远端可能仍在执行）"
     return out if out else err
 
 def upload_and_apply(content, name):
@@ -1084,7 +1090,9 @@ rm -f /tmp/mongo_uri.env
     if os.path.exists(_mongo_yaml):
         with open(_mongo_yaml, encoding='utf-8') as _f:
             print("  " + upload_and_apply(_f.read(), 'mongo-exporter'))
-        run("kubectl rollout status deployment mongo-exporter -n monitoring --timeout=180s")
+        # rollout 自身等 180s，SSH 通道必须给得比它宽，否则 60s 就被掐断
+        print("  " + run("kubectl rollout status deployment mongo-exporter -n monitoring --timeout=180s",
+                         timeout=210))
         print("  " + run("kubectl get pods -n monitoring -l app=mongo-exporter --no-headers 2>&1"))
     else:
         print("  [WARN] 缺少 mongo_exporter.yaml，跳过 exporter 部署")

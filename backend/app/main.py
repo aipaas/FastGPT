@@ -74,6 +74,13 @@ async def startup_event():
     if interrupted:
         print(f"[tasks] 标记 {interrupted} 个中断任务")
 
+    # 周期部署同样是进程内流水线：重启后把卡在 running 的执行记录收敛掉，
+    # 否则列表上会一直显示「运行中」、进度停在最后一步
+    from tools.vma_trial import finalize_interrupted_runs
+    interrupted_runs = finalize_interrupted_runs()
+    if interrupted_runs:
+        print(f"[vma-trial] 标记 {interrupted_runs} 个中断的周期部署")
+
     # 初始化调度器并从数据库加载任务
     from .database import get_db
     db = next(get_db())

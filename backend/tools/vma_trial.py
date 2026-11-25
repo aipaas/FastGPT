@@ -237,6 +237,53 @@ def create_run(trigger: str, cfg: Dict[str, Any]) -> int:
         db.close()
 
 
+# ---------------------------------------------------------------- 启动自愈
+
+def finalize_interrupted_runs() -> int:
+    """启动时把上次进程退出时仍在跑的周期部署标为 interrupted。
+
+    流水线是进程内同步生成器，进程一退线程就没了：不在这里收敛的话，列表上会一直
+    挂着「运行中」，进度永远停在最后一条（如「等待VM启动... (1/20)」），日志因为
+    只在结束时才落库而是一片空白 —— 2026-11-25 03:00 的定时任务就是这样被发版重启
+    掐断的，用户只能看到一个永远不动的「运行中」。
+    """
+    from app import models as m
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    ids: List[int] = []
+    try:
+        runs = db.query(m.VmaTrialRun).filter(m.VmaTrialRun.status == "running").all()
+        for run in runs:
+            ids.append(int(run.id))
+            run.status = "interrupted"
+            run.finished_at = _now()
+            run.error = run.error or "backend restarted while run was in progress"
+            run.progress = ""
+            note = (f"[{_now()}] ERROR 服务重启，部署已中断"
+                    f"（进程退出时流水线尚未完成；如需继续请重新执行）")
+            run.log = ((run.log or "") + note + "\n")[-200_000:]
+        if ids:
+            configs = (
+                db.query(m.VmaTrialConfig)
+                .filter(m.VmaTrialConfig.last_run_status == "running")
+                .all()
+            )
+            for cfg in configs:
+                cfg.last_run_status = "interrupted"
+                cfg.last_error = cfg.last_error or "backend restarted while run was in progress"
+                cfg.last_progress = ""
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+    with _progress_lock:
+        _progress_memo.clear()
+    return len(ids)
+
+
 def finish_run(run_id: int, state: Dict[str, Any], log_lines: List[str]) -> None:
     from app import models as m
     from app.database import SessionLocal
@@ -1006,5 +1053,6 @@ __all__ = [
     "get_config",
     "create_run",
     "finish_run",
+    "finalize_interrupted_runs",
     "run_trial",
 ]
