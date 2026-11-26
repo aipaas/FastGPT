@@ -18,10 +18,12 @@ FastGPT Mock 文件库 Server —— FastGPT「API 知识库（自定义 API）�
 源端构造端点（FastGPT 第三方知识库系统级用例的变更/删除夹具通道，Bearer 鉴权与
 /v1/* 同一把 token；响应契约与 testclaw-fastgpt tools/mock_api_dataset_source.py
 的 __admin/* 对齐，调用方按 {success, data:{removed|rewritten|reset}} 判定）：
-  POST /__admin/reset                清除 remove/rewrite overlay，恢复初始夹具态
+  POST /__admin/reset                清除 remove/rewrite/permissions overlay，恢复初始夹具态
   POST /__admin/remove   {id}        模拟源端删除（节点连子树从列表/详情/内容消失）
   POST /__admin/rewrite  {id, content}  模拟源端内容变化（/v1/file/content 回读新内容，
                                      updateTime 随之前移供同步替换判定；title 保持文件名）
+  POST /__admin/permissions {id, permissions|omit}  改写节点外部权限快照（第二轮同步输入；
+                                     omit=true 表示不返回 permissions 键，模拟外部未表态）
 
 入参：
   --host/--port        绑定地址与端口（默认 0.0.0.0:19002）
@@ -52,7 +54,7 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
@@ -66,7 +68,7 @@ _VERSION = "1.0.0"
 # ══════════════════════════════════════════════════════════════════════
 
 DIRS = ["project_alpha", "project_beta", "shared_lib", "data_science", "devops",
-        "test-file-permission", "previewURL", "extkb_mut"]
+        "test-file-permission", "previewURL", "extkb_mut", "perm_edges"]
 
 # 权限: 数字权限 (4=read, 2=write, 1=manage)
 PERM_MATRIX: dict[str, dict[str, int]] = {
@@ -89,6 +91,106 @@ FILE_PERMISSIONS: dict[str, dict[str, int]] = {
     "test-file-permission/nobody.txt":        {},
     "test-file-permission/admin_only.txt":    {"user5": 2},
 }
+
+# ── perm_edges：权限同步用例的「异常/边界」静态夹具 ──────────────────
+# 与 FILE_PERMISSIONS 的 {username: 权限数字} 不同，这里直接给「外部接口原样返回
+# 的 permissions 列表」，因此可以表达：非法值（3/0/6/7/越界/非数字）、同主体多档、
+# groupId/orgId 主体、外部下发 OwnerRoleVal(4294967295)、条目缺字段、
+# 以及 None = 该节点**不返回** permissions 键（外部未表态）。
+EDGE_PERMISSIONS: dict[str, Optional[list[dict]]] = {
+    # 顶级目录与中间目录：给固定非空权限，避免整棵子树被误判为「外部空列表」
+    "perm_edges": [{"username": "user5", "permission": 1}],
+    "perm_edges/invalid": [{"username": "user5", "permission": 1}],
+    "perm_edges/subjects": [{"username": "user5", "permission": 1}],
+    "perm_edges/missing": [{"username": "user5", "permission": 1}],
+    "perm_edges/empty": [{"username": "user5", "permission": 1}],
+    "perm_edges/mutable": [{"username": "user5", "permission": 1}],
+    # 继承态子树：子节点/中间目录均为空列表 → 继承父级有效权限（116~123 用）
+    "perm_edges/mutable/inherit_tree": [{"username": "user1", "permission": 4}],
+    "perm_edges/mutable/inherit_tree/child_a.txt": [],
+    "perm_edges/mutable/inherit_tree/nested": [],
+    "perm_edges/mutable/inherit_tree/nested/child_b.txt": [],
+    "perm_edges/mutable/inherit_tree/independent.txt": [{"username": "user3", "permission": 4}],
+    # 非法 permission 值族
+    "perm_edges/invalid/perm3.txt": [{"username": "user1", "permission": 3}],
+    "perm_edges/invalid/perm0.txt": [{"username": "user1", "permission": 0}],
+    "perm_edges/invalid/perm6.txt": [{"username": "user1", "permission": 6}],
+    "perm_edges/invalid/perm7.txt": [{"username": "user1", "permission": 7}],
+    "perm_edges/invalid/perm99.txt": [{"username": "user1", "permission": 99}],
+    "perm_edges/invalid/perm_str.txt": [{"username": "user1", "permission": "read"}],
+    # 同节点「一条非法 + 其余合法」
+    "perm_edges/invalid/mixed.txt": [
+        {"username": "user1", "permission": 1},
+        {"username": "user2", "permission": 7},
+        {"username": "user3", "permission": 4},
+    ],
+    # 同节点「全部非法」
+    "perm_edges/invalid/all_invalid.txt": [
+        {"username": "user1", "permission": 3},
+        {"username": "user2", "permission": 0},
+    ],
+    # 同主体多档（取最高档）
+    "perm_edges/subjects/duplicate.txt": [
+        {"username": "user1", "permission": 1},
+        {"username": "user1", "permission": 2},
+    ],
+    "perm_edges/subjects/dup_owner.txt": [
+        {"username": "user1", "permission": 2},
+        {"username": "user1", "permission": 4294967295},
+    ],
+    "perm_edges/subjects/dup_read_owner.txt": [
+        {"username": "user1", "permission": 4},
+        {"username": "user1", "permission": 4294967295},
+    ],
+    # 组 / 组织主体（外部接口原样返回，FastGPT 侧是否接受由产品决定）
+    "perm_edges/subjects/group.txt": [
+        {"username": "user1", "permission": 4},
+        {"groupId": "g-alpha", "permission": 1},
+    ],
+    "perm_edges/subjects/org.txt": [
+        {"username": "user1", "permission": 4},
+        {"orgId": "o-alpha", "permission": 1},
+    ],
+    "perm_edges/subjects/group_dup.txt": [
+        {"groupId": "g-alpha", "permission": 1},
+        {"groupId": "g-alpha", "permission": 2},
+    ],
+    # 外部下发 OwnerRoleVal
+    "perm_edges/subjects/external_owner.txt": [
+        {"username": "user1", "permission": 4},
+        {"username": "user2", "permission": 4294967295},
+    ],
+    "perm_edges/subjects/owner_only.txt": [
+        {"username": "user2", "permission": 4294967295},
+    ],
+    # 条目缺字段：无主体 / 无 permission
+    "perm_edges/missing/no_subject.txt": [{"permission": 1}],
+    "perm_edges/missing/no_permission.txt": [{"username": "user1"}],
+    # 整个节点不返回 permissions 键（外部未表态）
+    "perm_edges/missing/no_permissions.txt": None,
+    # 整棵子树均不返回 permissions 键（008/011/012「全部采样文件无权限清单」）
+    "perm_edges/missing_all": None,
+    "perm_edges/missing_all/only_missing.txt": None,
+    # 空列表父文件夹 + 有后代（094/095）
+    "perm_edges/empty/empty_folder": [],
+    "perm_edges/empty/empty_folder/child_read.txt": [{"username": "user1", "permission": 4}],
+    "perm_edges/empty/empty_folder/nested": [{"username": "user2", "permission": 4}],
+    "perm_edges/empty/empty_folder/nested/grandchild.txt": [{"username": "user2", "permission": 4}],
+    # 空列表文件（278）
+    "perm_edges/empty/empty_file.txt": [],
+    # 可变权限子树（116~125 的第二轮外部快照，经 __admin/permissions 改写）
+    "perm_edges/mutable/folder": [{"username": "user1", "permission": 4}],
+    "perm_edges/mutable/folder/inherit_child.txt": [{"username": "user1", "permission": 4}],
+    "perm_edges/mutable/folder/independent_child.txt": [{"username": "user3", "permission": 4}],
+    "perm_edges/mutable/folder/nested": [{"username": "user1", "permission": 4}],
+    "perm_edges/mutable/folder/nested/grandchild.txt": [{"username": "user1", "permission": 4}],
+    "perm_edges/mutable/node.txt": [{"username": "user1", "permission": 4}],
+    # type=file 但 hasChild=true（157 file#dir 根）
+    "perm_edges/file_with_child.txt": [{"username": "user1", "permission": 1}],
+}
+
+# type=file 节点仍返回 hasChild=true 的路径（模拟文件下挂子目录的源端）
+HAS_CHILD_OVERRIDE: set[str] = {"perm_edges/file_with_child.txt"}
 
 # previewURL 目录下的文件不返回 content，而是返回「外部地址前缀 + 文件名」拼成的 previewUrl
 PREVIEW_FILES: list[str] = [
@@ -170,6 +272,43 @@ STRUCTURE: dict = {
     },
     "previewURL": {
         "": PREVIEW_FILES,
+    },
+    # 权限同步边界夹具（权限值本身见 EDGE_PERMISSIONS，这里只定义文件树形状）
+    "perm_edges": {
+        "invalid": {
+            "": ["perm3.txt", "perm0.txt", "perm6.txt", "perm7.txt",
+                 "perm99.txt", "perm_str.txt", "mixed.txt", "all_invalid.txt"],
+        },
+        "subjects": {
+            "": ["duplicate.txt", "dup_owner.txt", "dup_read_owner.txt",
+                 "group.txt", "org.txt", "group_dup.txt",
+                 "external_owner.txt", "owner_only.txt"],
+        },
+        "missing": {
+            "": ["no_permissions.txt", "no_subject.txt", "no_permission.txt"],
+        },
+        "missing_all": {
+            "": ["only_missing.txt"],
+        },
+        "empty": {
+            "empty_folder": {
+                "": ["child_read.txt"],
+                "nested": ["grandchild.txt"],
+            },
+            "": ["empty_file.txt"],
+        },
+        "mutable": {
+            "folder": {
+                "": ["inherit_child.txt", "independent_child.txt"],
+                "nested": ["grandchild.txt"],
+            },
+            "inherit_tree": {
+                "": ["child_a.txt", "independent.txt"],
+                "nested": ["child_b.txt"],
+            },
+            "": ["node.txt"],
+        },
+        "": ["file_with_child.txt"],
     },
 }
 
@@ -273,7 +412,11 @@ def resolve_path(rel: str) -> Path:
     full = (_DATA_ROOT / Path(rel)).resolve()
     # 必须用路径包含判断，不能用字符串前缀：后者可被「同级同前缀」目录绕过，
     # 例如 root=/x/files 时 /x/files_evil/secret.txt 的字符串前缀同样成立。
-    if not full.is_relative_to(root):
+    try:
+        inside = full.is_relative_to(root)
+    except AttributeError:  # Python 3.8 及更早（部署机 3.7）没有 is_relative_to
+        inside = full == root or root in full.parents
+    if not inside:
         raise HTTPException(status_code=403, detail="Forbidden")
     return full
 
@@ -358,6 +501,8 @@ def preview_url_for(name: str) -> str:
 _admin_lock = threading.Lock()
 _removed_rels: set[str] = set()                 # 被「源端删除」的相对路径（含子树）
 _content_overrides: dict[str, tuple[str, str]] = {}   # rel -> (content, iso updateTime)
+# __admin/permissions 改写的外部权限快照：rel -> permissions 列表（None=不返回该键）
+_runtime_permissions: dict[str, Optional[list[dict]]] = {}
 
 
 def _is_removed(rel: str) -> bool:
@@ -391,8 +536,18 @@ def get_username(request: Request) -> str:
     raise HTTPException(status_code=401, detail="Unauthorized")
 
 
-def _get_permissions_for(rel: str) -> list[dict]:
-    """取路径的权限列表 [{username, permission}]；文件级优先，回退目录级。"""
+def _get_permissions_for(rel: str) -> Optional[list[dict]]:
+    """取路径的权限列表 [{username|groupId|orgId, permission}]。
+
+    返回 None 表示该节点**不返回** ``permissions`` 键（外部未表态）。
+    优先级：__admin/permissions 运行时改写 > perm_edges 边界夹具 > 文件级 > 目录级。
+    """
+    if rel in _runtime_permissions:
+        value = _runtime_permissions[rel]
+        return None if value is None else [dict(item) for item in value]
+    if rel in EDGE_PERMISSIONS:
+        value = EDGE_PERMISSIONS[rel]
+        return None if value is None else [dict(item) for item in value]
     if rel in FILE_PERMISSIONS:
         return [{"username": u, "permission": p}
                 for u, p in FILE_PERMISSIONS[rel].items() if p > 0]
@@ -412,7 +567,7 @@ def _file_to_item(fpath: Path, username: str) -> dict:
     # __admin/rewrite 的内容变化要显式前移 updateTime，平台同步按时间戳判定「变化文件」
     update_time = _content_overrides[rel][1] if rel in _content_overrides else \
         datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()
-    return {
+    item = {
         "id": path_to_id(rel),
         "parentId": (path_to_id(parent_rel)
                      if parent_rel and parent_rel != "." else (_BASE_PATH or None)),
@@ -420,9 +575,13 @@ def _file_to_item(fpath: Path, username: str) -> dict:
         "type": "folder" if is_dir else "file",
         "updateTime": update_time,
         "createTime": datetime.fromtimestamp(stat.st_ctime, tz=timezone.utc).isoformat(),
-        "hasChild": is_dir and any(fpath.iterdir()),
-        "permissions": _get_permissions_for(rel),
+        "hasChild": (rel in HAS_CHILD_OVERRIDE) or (is_dir and any(fpath.iterdir())),
     }
+    permissions = _get_permissions_for(rel)
+    # None = 外部未表态：连键都不返回，供「字段缺失」用例构造前置
+    if permissions is not None:
+        item["permissions"] = permissions
+    return item
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -443,6 +602,20 @@ class AdminNodeBody(BaseModel):
     """
     id: str
     content: Optional[str] = None
+
+
+class AdminPermissionsBody(BaseModel):
+    """__admin/permissions 请求体。
+
+    - permissions 给列表 → 该节点外部权限快照整体替换为该列表；
+    - permissions 给 [] → 外部空列表；
+    - omit=True → 该节点不再返回 permissions 键（外部未表态）。
+    """
+    id: str
+    # 用 typing.List/Dict 而非内置泛型：部署机 Python 3.7 下 pydantic 会 eval 注解，
+    # `list[dict]` 在 3.7 运行时不支持（TypeError: 'type' object is not subscriptable）。
+    permissions: Optional[List[Dict[str, Any]]] = None
+    omit: bool = False
 
 
 def create_app(data_dir: str,
@@ -523,6 +696,7 @@ def create_app(data_dir: str,
                 "POST /__admin/reset",
                 "POST /__admin/remove {id}",
                 "POST /__admin/rewrite {id, content}",
+                "POST /__admin/permissions {id, permissions|omit}",
             ],
         }
 
@@ -667,6 +841,7 @@ def create_app(data_dir: str,
         with _admin_lock:
             _removed_rels.clear()
             _content_overrides.clear()
+            _runtime_permissions.clear()
         _log_call("POST /__admin/reset", {}, 200, "overlays cleared")
         return {"success": True, "message": "ok", "data": {"reset": True}}
 
@@ -700,6 +875,25 @@ def create_app(data_dir: str,
             _content_overrides[Path(rel).as_posix()] = (body.content, ts)
         _log_call("POST /__admin/rewrite", {"id": body.id}, 200, "rewritten=True")
         return {"success": True, "message": "ok", "data": {"rewritten": True}}
+
+    @app.post("/__admin/permissions")
+    def admin_permissions(body: AdminPermissionsBody, request: Request):
+        get_username(request)
+        rel = id_to_rel(body.id) or body.id
+        fpath = resolve_path(rel) if rel else None
+        ok = bool(rel) and fpath is not None and fpath.exists() and not _is_removed(rel)
+        if not ok:
+            _log_call("POST /__admin/permissions", {"id": body.id}, 404, "File not found")
+            return {"success": False, "message": "File not found", "data": None}
+        value = None if body.omit else [dict(item) for item in (body.permissions or [])]
+        with _admin_lock:
+            _runtime_permissions[Path(rel).as_posix()] = value
+        preview = "omitted" if body.omit else f"{len(value or [])} items"
+        _log_call("POST /__admin/permissions", {"id": body.id}, 200,
+                  f"permissions updated ({preview})")
+        return {"success": True, "message": "ok",
+                "data": {"updated": True, "rel": Path(rel).as_posix(),
+                         "permissions": value}}
 
     return app
 
