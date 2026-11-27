@@ -924,6 +924,54 @@ def _license_step(cfg: Dict[str, Any], login_password: str) -> Generator[dict, N
                "message": f"  部署后授权失败（不影响部署结果，可稍后手动补）：{e}"}
 
 
+def _post_deploy(cfg: Dict[str, Any], state: Dict[str, Any], emit, login_password: str,
+                 hci: Dict[str, Any], maintainer: str) -> Generator[dict, None, None]:
+    """部署成功后的收尾链：登记 → 自动授权 → 配置模型 → 刷新资源状态。
+
+    自动授权必须排在配置模型**之前**：p2t 写的是「系统配置」(systemEnv.customPdfParse)，
+    而系统配置接口在产品授权激活前一律回「系统未激活」；模型/渠道接口不受授权门限，
+    所以授权放最后时 LLM/embedding/rerank 都正常、唯独 p2t 的 PDF 解析链接每天空着
+    （155 周期部署连续多次「p2t: 读取系统配置失败: 系统未激活」即此）。
+    """
+    # ---- 4. 登记资源 ------------------------------------------------
+    yield emit("INFO", "[4/6] 登记 FastGPT 资源管理...")
+    env_id, action = _register_env(cfg, hci, maintainer, login_password)
+    state["env_id"] = env_id
+    yield emit("INFO", f"  已{action}环境记录（id={env_id}）")
+
+    # ---- 5. 部署完成后自动授权（勾选，默认开）---------------------------
+    # 失败只 WARN：环境已部署成功，可稍后在环境列表「申请授权」手动补；
+    # 但授权没成时第 6 步的 p2t 会继续报「系统未激活」，日志里看得到。
+    if int(cfg.get("auto_license", 1) or 0):
+        yield emit("INFO", "[5/6] 自动授权：申请并导入产品授权...")
+        for lic_event in _license_step(cfg, login_password):
+            yield emit(lic_event["level"], lic_event["message"])
+    else:
+        yield emit("INFO", "[5/6] 未勾选自动授权，跳过（可稍后在环境列表「申请授权」手动执行）")
+
+    # ---- 6. 配置模型 --------------------------------------------------
+    types = [t.strip() for t in (cfg.get("model_types") or "").split(",") if t.strip()]
+    types = [t for t in types if t in ("LLM", "embedding", "rerank", "p2t")]
+    if types:
+        yield emit("INFO", f"[6/6] 配置在线模型（{', '.join(types)}）...")
+        result = asyncio.run(_configure_models_async(cfg["target_ip"], login_password, types))
+        state["models_total"] = result.get("total") or 0
+        state["models_configured"] = result.get("configured") or 0
+        if result.get("error"):
+            yield emit("WARN", f"  配置模型失败: {result['error']}")
+        else:
+            yield emit("INFO", f"  模型 {state['models_configured']}/{state['models_total']} 配置成功")
+            for err_text in result.get("errors") or []:
+                yield emit("WARN", f"  {err_text}")
+    else:
+        yield emit("INFO", "[6/6] 未勾选模型类型，跳过模型配置")
+
+    # ---- 收尾：刷新资源状态 ------------------------------------------
+    yield emit("INFO", "刷新环境资源状态...")
+    env_status = _probe_env(env_id, cfg, login_password)
+    yield emit("INFO", f"  环境状态: {env_status or '未知'}")
+
+
 def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: List[str]) -> Generator[dict, None, None]:
     # ---- 0. 前置校验 -------------------------------------------------
     yield emit("INFO", f"=== FastGPT 周期部署"
@@ -958,7 +1006,7 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
     release_info: Dict[str, Any] = {}
     last_vm = str(cfg.get("last_vm_id") or "").strip()
     if last_vm:
-        yield emit("INFO", f"[1/5] 清理上次运行残留的虚拟机 vmid={last_vm}...")
+        yield emit("INFO", f"[1/6] 清理上次运行残留的虚拟机 vmid={last_vm}...")
         ok, err = yield from _stream_with_result(
             _release_vm_by_id(hci, last_vm, release_info, delete_old), emit,
         )
@@ -967,7 +1015,7 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
             yield emit("ERROR", err)
             return
 
-    yield emit("INFO", f"[1/5] 在 HCI 上按 IP {cfg['target_ip']} 检测已有虚拟机"
+    yield emit("INFO", f"[1/6] 在 HCI 上按 IP {cfg['target_ip']} 检测已有虚拟机"
                        f"（处理方式：{'关机后删除' if delete_old else '仅关机保留'}）...")
     ok, err = yield from _stream_with_result(
         _release_vm_by_ip(hci, cfg["target_ip"], maintainer, release_info, delete_old), emit,
@@ -991,7 +1039,7 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
         return
 
     # ---- 2. 取当日最新 VMA --------------------------------------------
-    yield emit("INFO", f"[2/5] 解析 {cfg.get('channel') or 'release'} 渠道最新 VMA...")
+    yield emit("INFO", f"[2/6] 解析 {cfg.get('channel') or 'release'} 渠道最新 VMA...")
     from tools.fastgpt_upgrade import resolve_vma_build
 
     build = resolve_vma_build(cfg.get("channel") or "release")
@@ -1005,7 +1053,7 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
     yield emit("INFO", f"  制品: {build.get('vma_name')}")
 
     # ---- 3. 部署 VMA --------------------------------------------------
-    yield emit("INFO", f"[3/5] 部署 VMA 到 {cfg['target_ip']}（{cfg.get('cpu')}C/{cfg.get('memory')}G）...")
+    yield emit("INFO", f"[3/6] 部署 VMA 到 {cfg['target_ip']}（{cfg.get('cpu')}C/{cfg.get('memory')}G）...")
     from tools.fastgpt_bello_deploy import bello_deploy_fastgpt
 
     deploy_gen = bello_deploy_fastgpt(
@@ -1063,43 +1111,9 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
         yield emit("WARN", f"  FastGPT 管理员登录失败：{login_err}；"
                            f"先按默认 {login_password} 登记，模型配置可能失败")
 
-    # ---- 4. 登记资源 ------------------------------------------------
-    yield emit("INFO", "[4/5] 登记 FastGPT 资源管理...")
-    env_id, action = _register_env(cfg, hci, maintainer, login_password)
-    state["env_id"] = env_id
-    yield emit("INFO", f"  已{action}环境记录（id={env_id}）")
-
-    # ---- 5. 配置模型 --------------------------------------------------
-    types = [t.strip() for t in (cfg.get("model_types") or "").split(",") if t.strip()]
-    types = [t for t in types if t in ("LLM", "embedding", "rerank", "p2t")]
-    if types:
-        yield emit("INFO", f"[5/5] 配置在线模型（{', '.join(types)}）...")
-        result = asyncio.run(_configure_models_async(cfg["target_ip"], login_password, types))
-        state["models_total"] = result.get("total") or 0
-        state["models_configured"] = result.get("configured") or 0
-        if result.get("error"):
-            yield emit("WARN", f"  配置模型失败: {result['error']}")
-        else:
-            yield emit("INFO", f"  模型 {state['models_configured']}/{state['models_total']} 配置成功")
-            for err_text in result.get("errors") or []:
-                yield emit("WARN", f"  {err_text}")
-    else:
-        yield emit("INFO", "[5/5] 未勾选模型类型，跳过模型配置")
-
-    # ---- 收尾：刷新资源状态 ------------------------------------------
-    yield emit("INFO", "刷新环境资源状态...")
-    env_status = _probe_env(env_id, cfg, login_password)
-    yield emit("INFO", f"  环境状态: {env_status or '未知'}")
-
-    # ---- 部署完成后自动授权（勾选，默认开）---------------------------
-    # 确认部署全部完成（部署+登记+配置模型都成功）后再申请导入产品授权。
-    # 失败只 WARN：环境已部署成功，可稍后在环境列表「申请授权」手动补。
-    if int(cfg.get("auto_license", 1) or 0):
-        yield emit("INFO", "部署完成，自动授权：申请并导入产品授权...")
-        for lic_event in _license_step(cfg, login_password):
-            yield emit(lic_event["level"], lic_event["message"])
-    else:
-        yield emit("INFO", "未勾选自动授权，跳过（可稍后在环境列表「申请授权」手动执行）")
+    # ---- 4~6. 登记 → 自动授权 → 配置模型 → 刷新资源状态 -----------------
+    # 顺序敏感：授权必须先于配置模型（p2t 依赖系统配置接口，未激活会被拦），见 _post_deploy。
+    yield from _post_deploy(cfg, state, emit, login_password, hci, maintainer)
 
     state["success"] = True
 

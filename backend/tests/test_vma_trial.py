@@ -375,3 +375,68 @@ class TestRunLogFlusher:
             assert s.get(m.VmaTrialRun, run.id).log == "final\n"
         finally:
             s.close()
+
+
+class TestPostDeployOrder:
+    """收尾链顺序敏感：自动授权必须排在配置模型之前。
+
+    p2t 写的是「系统配置」(systemEnv.customPdfParse)，而系统配置接口在产品授权激活前
+    一律回「系统未激活」；模型/渠道接口不受授权门限。授权放流水线最后时，周期部署
+    LLM/embedding/rerank 都正常、唯独 p2t 的 PDF 解析链接每天空着（155 实况）。
+    """
+
+    def _patch(self, monkeypatch, order):
+        import tools.vma_trial as vma_trial
+
+        def fake_register(cfg, hci, maintainer, pwd):
+            order.append("register")
+            return 7, "新增"
+
+        def fake_license(cfg, pwd):
+            order.append("license")
+            yield {"level": "INFO", "message": "  授权成功"}
+
+        async def fake_models(ip, pwd, types):
+            order.append("models")
+            return {"ok": True, "total": 2, "configured": 2, "errors": []}
+
+        def fake_probe(env_id, cfg, pwd):
+            order.append("probe")
+            return "online"
+
+        monkeypatch.setattr(vma_trial, "_register_env", fake_register)
+        monkeypatch.setattr(vma_trial, "_license_step", fake_license)
+        monkeypatch.setattr(vma_trial, "_configure_models_async", fake_models)
+        monkeypatch.setattr(vma_trial, "_probe_env", fake_probe)
+        return vma_trial
+
+    @staticmethod
+    def _run(vma_trial, cfg):
+        state = {}
+        events = list(vma_trial._post_deploy(
+            cfg, state, lambda level, message: {"level": level, "message": message},
+            "123456", {"architecture": "x86"}, "张三"))
+        return state, events
+
+    def test_license_runs_before_model_config(self, monkeypatch):
+        order = []
+        vma_trial = self._patch(monkeypatch, order)
+        state, events = self._run(
+            vma_trial,
+            {"target_ip": "10.0.0.8", "auto_license": 1, "model_types": "LLM,p2t"})
+        assert order == ["register", "license", "models", "probe"]
+        assert state["env_id"] == 7
+        assert state["models_total"] == 2 and state["models_configured"] == 2
+        text = [e["message"] for e in events]
+        lic = next(i for i, t in enumerate(text) if "自动授权" in t)
+        cfg_at = next(i for i, t in enumerate(text) if "配置在线模型" in t)
+        assert lic < cfg_at
+
+    def test_auto_license_off_skips_license_keeps_order(self, monkeypatch):
+        order = []
+        vma_trial = self._patch(monkeypatch, order)
+        _, events = self._run(
+            vma_trial,
+            {"target_ip": "10.0.0.8", "auto_license": 0, "model_types": "LLM,p2t"})
+        assert order == ["register", "models", "probe"]
+        assert any("未勾选自动授权" in e["message"] for e in events)

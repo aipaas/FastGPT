@@ -861,7 +861,12 @@ async def _config_p2t(ip: str, token: str, model: m.Model) -> Optional[str]:
     """
     base, current, err = await _read_system_config(ip, token)
     if err:
-        return f"读取系统配置失败: {err}"
+        # 系统配置接口有产品授权门限：未激活一律回「系统未激活」。此时不是接口/网络问题，
+        # 换前缀重试也没用，直接把出路写进提示（先授权再补配 p2t）。
+        hint = ""
+        if "系统未激活" in err:
+            hint = "（环境未激活产品授权，系统配置接口被拦；请先完成授权再配置 p2t）"
+        return f"读取系统配置失败: {err}{hint}"
     if not isinstance(current, dict):
         return "读取系统配置失败: 响应格式异常"
 

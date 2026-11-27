@@ -606,7 +606,7 @@ onBeforeUnmount(() => {
         <DialogHeader>
           <DialogTitle>{{ editingId ? '编辑周期任务' : '新建周期任务' }}</DialogTitle>
           <DialogDescription>
-            定时到点自动执行：清理同 IP 旧机 → 部署最新 VMA → 配置 IP → 安装 → 自动配置模型。
+            定时到点自动执行：清理同 IP 旧机 → 部署最新 VMA → 配置 IP → 安装 → 自动授权 → 自动配置模型。
           </DialogDescription>
         </DialogHeader>
 
@@ -767,7 +767,8 @@ onBeforeUnmount(() => {
           <section class="flex flex-col gap-3">
             <div class="text-sm font-medium">自动配置模型</div>
             <div class="text-xs text-muted-foreground">
-              推送「资源管理 → 模型」中探测状态为 online 的模型，已存在的会覆盖更新。
+              推送「资源管理 → 模型」中探测状态为 online 的模型，已存在的会覆盖更新；
+              PDF 解析(p2t) 写入系统配置，需环境已激活产品授权（自动授权在配置模型之前执行）。
             </div>
             <div class="flex flex-wrap gap-4">
               <label
@@ -785,7 +786,7 @@ onBeforeUnmount(() => {
           </section>
 
           <section class="flex flex-col gap-3">
-            <div class="text-sm font-medium">部署完成后自动授权</div>
+            <div class="text-sm font-medium">部署完成后自动授权（配置模型前）</div>
             <label class="flex cursor-pointer items-start gap-2">
               <Checkbox
                 :model-value="form.auto_license === 1"
@@ -793,9 +794,10 @@ onBeforeUnmount(() => {
                 @update:model-value="(v: any) => (form.auto_license = v ? 1 : 0)"
               />
               <span class="text-sm">
-                确认部署完成后再自动申请并导入产品授权
+                部署完成即自动申请并导入产品授权，再配置模型
                 <span class="mt-0.5 block text-xs text-muted-foreground">
-                  失败只提示，不影响部署结果；可稍后在环境列表「申请授权」手动补
+                  失败只提示，不影响部署结果；可稍后在环境列表「申请授权」手动补。
+                  不授权时系统配置接口被「系统未激活」拦截，PDF 解析(p2t) 无法配置
                 </span>
               </span>
             </label>

@@ -542,6 +542,18 @@ class TestConfigP2t:
         assert "fastgpt/fastgptPro" in task["error"]
         assert updates == []
 
+    def test_p2t_unactivated_hints_license_first(self, client, db, monkeypatch, root_headers):
+        """系统配置接口有产品授权门限：「系统未激活」时提示先授权，别让人去查网络/接口。"""
+        _login_ok(monkeypatch)
+
+        async def admin(ip, token, method, path, body=None):
+            return None, 200, "系统未激活"
+
+        body, task, _ = self._run(client, db, monkeypatch, root_headers, admin)
+        assert task["status"] == "failed"
+        assert "系统未激活" in task["error"]
+        assert "授权" in task["error"]
+
     def test_get_token_failure_500(self, client, db, monkeypatch, root_headers):
         import app.routers.model_config as mc
         monkeypatch.setattr(mc, "_get_fastgpt_token",
