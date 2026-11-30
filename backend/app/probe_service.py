@@ -224,23 +224,38 @@ def _parse_login(login_info: str) -> Tuple[str, str]:
 
 
 def _fg_login(base: str, password: str, username: str = "root") -> str:
-    """旧版 FastGPT 管理员登录，返回 cookie 串；失败返回空串。"""
-    try:
-        r1 = requests.get(
-            f"{base}/api/support/user/account/preLogin?username={username or 'root'}",
-            verify=False, timeout=10,
-        )
-        code = (r1.json().get("data") or {}).get("code", "")
-        hashed = hashlib.sha256((password or "Admin@123").encode()).hexdigest()
-        r2 = requests.post(
-            f"{base}/api/support/user/account/loginByPassword",
-            json={"username": username or "root", "password": hashed, "code": code},
-            verify=False, timeout=10,
-        )
-        token = (r2.json().get("data") or {}).get("token") or ""
-        return f"fastgpt_token={token}" if token else ""
-    except Exception:
-        return ""
+    """旧版 FastGPT 管理员登录，返回 cookie 串；失败返回空串。
+
+    口令按兼容链试：传入口令优先，被拒再试初始口令（老镜像 Admin@123、
+    新 VMA 镜像 123456），与 model_config._get_token_with_fallback 同口径。
+    网络/协议异常直接放弃，不靠换口令掩盖真实故障。
+    """
+    from tools.kb_migrate.env_api import DEFAULT_LOGIN_PASSWORDS
+
+    candidates: List[str] = []
+    for pwd in [password, *DEFAULT_LOGIN_PASSWORDS]:
+        if pwd and pwd not in candidates:
+            candidates.append(pwd)
+
+    for pwd in candidates:
+        try:
+            r1 = requests.get(
+                f"{base}/api/support/user/account/preLogin?username={username or 'root'}",
+                verify=False, timeout=10,
+            )
+            code = (r1.json().get("data") or {}).get("code", "")
+            hashed = hashlib.sha256(pwd.encode()).hexdigest()
+            r2 = requests.post(
+                f"{base}/api/support/user/account/loginByPassword",
+                json={"username": username or "root", "password": hashed, "code": code},
+                verify=False, timeout=10,
+            )
+            token = (r2.json().get("data") or {}).get("token") or ""
+        except Exception:
+            return ""
+        if token:
+            return f"fastgpt_token={token}"
+    return ""
 
 
 # ---------------- Pod 镜像清单（列表「镜像」列展示） ----------------
