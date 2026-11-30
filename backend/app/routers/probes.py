@@ -374,7 +374,7 @@ def probe_single(table: str, item_id: int, db: Session = Depends(get_db),
 
 
 def _config_models_batch_job(env_id: int, types: list[str], handle) -> None:
-    from .model_config import _get_fastgpt_token, _config_model, _config_p2t
+    from .model_config import _get_token_with_fallback, _config_model, _config_p2t
 
     db = SessionLocal()
     try:
@@ -392,10 +392,18 @@ def _config_models_batch_job(env_id: int, types: list[str], handle) -> None:
                      "message": f"共 {total} 个在线模型待配置（{ip}）", "percent": 0})
 
         async def run() -> dict:
-            token, token_err = await _get_fastgpt_token(ip, password)
+            # 与手工「配置模型」同口径：登记口令优先，被拒再按兼容链试
+            # Admin@123 / 123456（新老 VMA 镜像初始口令不同）。批量入口原先只试
+            # 登记值，登记过期时会把「口令可回退」误报成登录失败。
+            token, used_password, token_err = await _get_token_with_fallback(ip, password)
             if token_err:
                 raise HTTPException(status_code=500,
                                     detail=f"获取FastGPT Token失败: {token_err}")
+            if used_password != password:
+                env.login_info = used_password
+                db.commit()
+                handle.log("INFO",
+                           f"环境 {ip} 登记口令已失效，兼容链试出真实口令并回写 login_info")
             results = []
             configured = failed = 0
             for index, row in enumerate(rows, 1):

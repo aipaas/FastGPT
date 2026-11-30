@@ -188,3 +188,32 @@ class TestConfigModelsBatch:
         assert task["status"] == "success"
         assert body["failed"] == 1 and body["configured"] == 0
         assert body["results"][0]["error"] == "boom"
+
+    def test_stale_registered_password_falls_back_and_writes_back(
+            self, client, db, root_headers, monkeypatch):
+        """登记口令过期时批量入口也走兼容链，并把试出的真实口令回写 login_info。
+
+        回归背景：手工「配置模型」已走 _get_token_with_fallback，批量入口却直接调
+        _get_fastgpt_token，导致同一环境手工能配、一键批量报「账号或密码错误」。
+        """
+        import app.routers.model_config as mc
+
+        async def fake_token(ip, password):
+            if password == "Admin@123":
+                return "tok", None
+            return "", "FastGPT 管理员登录失败(账号或密码错误)。"
+
+        async def fake_config(ip, token, row, mtype):
+            return None, 1
+
+        monkeypatch.setattr(mc, "_get_fastgpt_token", fake_token)
+        monkeypatch.setattr(mc, "_config_model", fake_config)
+        env = make_fastgpt_env(db, env_ip="10.2.2.9", login_info="123456")
+        make_model(db, model_type="LLM", model_name="m1", probe_status="online")
+
+        body, task, _ = run_task(client, "/api/fastgpt-config-models-batch",
+                                 json={"env_id": env.id}, headers=root_headers)
+        assert task["status"] == "success"
+        assert body["configured"] == 1 and body["failed"] == 0
+        db.expire_all()
+        assert env.login_info == "Admin@123"
