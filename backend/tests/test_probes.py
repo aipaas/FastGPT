@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
 """探测服务 / probes 路由 / 纯函数逻辑测试。"""
-from unittest.mock import patch
+import hashlib
+from unittest.mock import Mock, patch
+
+import requests
 
 from tests.conftest import make_model, make_hci, make_bare_metal, make_fastgpt_env, run_task
 
 from app.probe_service import (
+    _fg_login,
     _parse_token_limits,
     _NA_KEYS_OF,
     _int_of,
@@ -51,6 +55,55 @@ class TestHelpers:
         assert _int_of("") is None
         assert _int_of(None) is None
         assert _int_of("abc") is None
+
+
+class TestFgLoginCompatChain:
+    """FastGPT 管理员登录：新老镜像口令都试，只在口令被拒时换候选。"""
+
+    @staticmethod
+    def _resp(payload):
+        r = Mock()
+        r.json.return_value = payload
+        return r
+
+    @staticmethod
+    def _sha(pwd: str) -> str:
+        return hashlib.sha256(pwd.encode()).hexdigest()
+
+    def test_falls_back_to_new_default(self):
+        pre = self._resp({"data": {"code": "c1"}})
+        rejected = self._resp({"data": {}})
+        ok = self._resp({"data": {"token": "tok"}})
+        with patch("app.probe_service.requests.get", return_value=pre), \
+             patch("app.probe_service.requests.post",
+                   side_effect=[rejected, ok]) as post:
+            assert _fg_login("https://10.0.0.1:19443", "Admin@123") == "fastgpt_token=tok"
+        tried = [c.kwargs["json"]["password"] for c in post.call_args_list]
+        assert tried == [self._sha("Admin@123"), self._sha("123456")]
+
+    def test_stops_when_first_password_works(self):
+        pre = self._resp({"data": {"code": "c1"}})
+        ok = self._resp({"data": {"token": "tok"}})
+        with patch("app.probe_service.requests.get", return_value=pre), \
+             patch("app.probe_service.requests.post", return_value=ok) as post:
+            assert _fg_login("https://10.0.0.1:19443", "123456") == "fastgpt_token=tok"
+        assert post.call_count == 1
+
+    def test_network_error_does_not_switch_password(self):
+        with patch("app.probe_service.requests.get",
+                   side_effect=requests.RequestException("boom")), \
+             patch("app.probe_service.requests.post") as post:
+            assert _fg_login("https://10.0.0.1:19443", "Admin@123") == ""
+        post.assert_not_called()
+
+    def test_empty_password_uses_default_chain(self):
+        pre = self._resp({"data": {"code": "c1"}})
+        ok = self._resp({"data": {"token": "tok"}})
+        with patch("app.probe_service.requests.get", return_value=pre), \
+             patch("app.probe_service.requests.post", return_value=ok) as post:
+            assert _fg_login("https://10.0.0.1:19443", "") == "fastgpt_token=tok"
+        tried = [c.kwargs["json"]["password"] for c in post.call_args_list]
+        assert tried == [self._sha("Admin@123")]
 
 
 class TestProbesRoutes:
