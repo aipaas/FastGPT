@@ -989,7 +989,7 @@
       },
       "targets": [
         {
-          "expr": "sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}) by (pod, node)",
+          "expr": "sum by (pod, node) (container_memory_working_set_bytes{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"} and on (pod, namespace, container, id) topk by (pod, namespace, container) (1, container_last_seen{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}))",
           "legendFormat": "{{pod}} ({{node}})",
           "refId": "A"
         }
@@ -1191,7 +1191,7 @@
       },
       "targets": [
         {
-          "expr": "topk(15, sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}) by (pod, namespace))",
+          "expr": "topk(15, sum by (pod, namespace) (container_memory_working_set_bytes{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"} and on (pod, namespace, container, id) topk by (pod, namespace, container) (1, container_last_seen{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"})))",
           "legendFormat": "{{namespace}}/{{pod}}",
           "refId": "A"
         }
@@ -1400,13 +1400,13 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m])) by (pod, namespace, node)",
+          "expr": "sum by (pod, namespace, node) (rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}[5m]) and on (pod, namespace, container, id) topk by (pod, namespace, container) (1, container_last_seen{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}))",
           "format": "table",
           "instant": true,
           "refId": "A"
         },
         {
-          "expr": "sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}) by (pod, namespace, node)",
+          "expr": "sum by (pod, namespace, node) (container_memory_working_set_bytes{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"} and on (pod, namespace, container, id) topk by (pod, namespace, container) (1, container_last_seen{container!=\"\", container!=\"POD\", pod=~\"$pod\", namespace=~\"$namespace\", node=~\"$node\"}))",
           "format": "table",
           "instant": true,
           "refId": "B"
