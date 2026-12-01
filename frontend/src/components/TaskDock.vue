@@ -6,9 +6,11 @@ import {
   followTask,
   isTaskDone,
   listTasks,
+  retryTask,
   type TaskLogEvent,
   type TaskRun,
 } from '../api/tasks'
+import { notifyError } from '../utils/notify'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -245,6 +247,69 @@ function levelClass(level: string): string {
       return 'text-foreground'
   }
 }
+
+// ---------------------------------------------------------------- 重试（阶段断点续跑）
+
+const STAGE_LABEL: Record<string, { text: string; cls: string }> = {
+  pending: { text: '未执行', cls: 'text-muted-foreground' },
+  running: { text: '进行中', cls: 'text-amber-600' },
+  done: { text: '完成', cls: 'text-emerald-600' },
+  skipped: { text: '跳过', cls: 'text-muted-foreground' },
+  failed: { text: '失败', cls: 'text-red-600' },
+  interrupted: { text: '中断', cls: 'text-orange-500' },
+}
+
+function stageMeta(status: string) {
+  return STAGE_LABEL[status] || { text: status, cls: 'text-muted-foreground' }
+}
+
+/** 列表上的「重试」按钮：失败/中断的 bello 部署 */
+function canRetryTask(task: TaskRun | null): boolean {
+  return (
+    !!task &&
+    task.kind === 'bello_deploy' &&
+    ['failed', 'interrupted'].includes(task.status)
+  )
+}
+
+/** 阶段面板的「重试此阶段」：任意非运行中状态都可（成功记录也能挑阶段重跑） */
+function canRetryStages(task: TaskRun | null): boolean {
+  return (
+    !!task &&
+    task.kind === 'bello_deploy' &&
+    !isRunning(task.status) &&
+    ['failed', 'interrupted', 'success'].includes(task.status)
+  )
+}
+
+/** 从 fromStage（缺省=失败阶段）断点重试；新任务从断点续跑，不重导 VMA。 */
+async function retryFrom(task: TaskRun | null, fromStage: string | null = null) {
+  if (!task) return
+  try {
+    const newId = await retryTask(task.id, fromStage)
+    refreshTasks()
+    openLog({
+      id: `t:${newId}`,
+      uid: `t:${newId}`,
+      source: 'task',
+      ref_id: newId,
+      kind: task.kind,
+      title: `重试 · ${task.title}`,
+      target: task.target,
+      operator: task.operator,
+      status: 'running',
+      phase: '',
+      percent: 0,
+      message: '',
+      error: '',
+      created_at: '',
+      started_at: '',
+      finished_at: '',
+    })
+  } catch (e: any) {
+    notifyError(e?.message || '重试失败')
+  }
+}
 </script>
 
 <template>
@@ -309,6 +374,17 @@ function levelClass(level: string): string {
               >{{ task.message }}</div>
             </div>
             <Button
+              v-if="canRetryTask(task)"
+              variant="outline"
+              size="xs"
+              class="mt-0.5 shrink-0"
+              title="从失败阶段重试（断点续跑，不重导 VMA）"
+              @click="retryFrom(task)"
+            >
+              <RefreshCw class="h-3 w-3" />
+              重试
+            </Button>
+            <Button
               variant="outline"
               size="xs"
               class="mt-0.5 shrink-0"
@@ -349,6 +425,35 @@ function levelClass(level: string): string {
         </DialogDescription>
       </DialogHeader>
 
+      <!-- 阶段面板（bello 部署等阶段机任务）：重试 = 从该阶段续跑到结尾 -->
+      <div
+        v-if="logTask?.stages?.length"
+        class="grid max-h-[160px] gap-0.5 overflow-y-auto rounded-md border p-2 text-xs"
+      >
+        <div class="px-1.5 pb-1 text-muted-foreground">
+          阶段（重试 = 从该阶段续跑到结尾；已完成阶段沿用断点产物，不重导 VMA）
+        </div>
+        <div
+          v-for="s in logTask.stages"
+          :key="s.key"
+          class="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-muted/40"
+        >
+          <span class="w-10 shrink-0" :class="stageMeta(s.status).cls">{{ stageMeta(s.status).text }}</span>
+          <span class="flex-1 truncate" :title="s.error || s.title">{{ s.title }}</span>
+          <span
+            v-if="s.error"
+            class="max-w-[220px] truncate text-muted-foreground"
+            :title="s.error"
+          >{{ s.error }}</span>
+          <Button
+            v-if="canRetryStages(logTask) && s.status !== 'running' && s.status !== 'pending'"
+            variant="ghost"
+            size="xs"
+            @click="retryFrom(logTask, s.key)"
+          >{{ s.status === 'failed' || s.status === 'interrupted' ? '重试此阶段' : '从此重试' }}</Button>
+        </div>
+      </div>
+
       <div
         ref="logRef"
         class="h-[50vh] overflow-y-auto rounded-md border bg-muted/40 p-3 font-mono text-xs leading-relaxed"
@@ -366,6 +471,14 @@ function levelClass(level: string): string {
       </div>
 
       <DialogFooter>
+        <Button
+          v-if="canRetryTask(logTask)"
+          variant="outline"
+          @click="retryFrom(logTask)"
+        >
+          <RefreshCw class="h-3 w-3" />
+          重试（从失败阶段续跑）
+        </Button>
         <Button variant="outline" @click="closeLog">关闭</Button>
       </DialogFooter>
     </DialogContent>

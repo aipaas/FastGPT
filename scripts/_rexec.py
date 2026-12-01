@@ -14,6 +14,9 @@ PASS = "Admin@123."
 
 def main() -> int:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "hostname && pwd"
+    # Windows 控制台默认 GBK，远端输出里的 ✓/中文会把 stdout 打崩
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     client.connect(HOST, username=USER, password=PASS, timeout=20)

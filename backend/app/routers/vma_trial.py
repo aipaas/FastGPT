@@ -1,8 +1,9 @@
-"""FastGPT 周期部署 API：任务增删改查、立即执行（SSE）、执行历史。"""
+"""FastGPT 周期部署 API：任务增删改查、立即执行（SSE）、执行历史、失败重试（断点续跑）。"""
 from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -12,6 +13,7 @@ from ..auth import get_current_user
 from ..database import SessionLocal
 from ..sse_stream import sse_events, sse_response
 from tools import vma_trial
+from tools.deploy_stages import first_incomplete, stages_view
 from tools.vma_trial_scheduler import get_vma_trial_scheduler, sync_job_from_config
 
 router = APIRouter()
@@ -211,23 +213,28 @@ def delete_task(task_id: int, user: dict = Depends(get_current_user)):
     return {"ok": True}
 
 
-# ---------------------------------------------------------------- 立即执行
+# ---------------------------------------------------------------- 立即执行 / 重试
 
-def _run_sse(request: Request, cfg: Dict[str, Any]):
+def _run_sse(request: Request, cfg: Dict[str, Any], *, trigger: str = "manual",
+             checkpoint: Optional[Dict[str, Any]] = None,
+             from_stage: Optional[str] = None,
+             parent_run_id: Optional[int] = None):
     if vma_trial.is_running():
         raise HTTPException(status_code=409, detail="已有周期部署任务在执行，请等待结束")
 
     if not cfg.get("hci_id") or not cfg.get("target_ip"):
         raise HTTPException(status_code=400, detail="请先配置 HCI 环境与目标 IP")
 
-    run_id = vma_trial.create_run("manual", cfg)
+    run_id = vma_trial.create_run(trigger, cfg, parent_run_id=parent_run_id,
+                                  checkpoint=checkpoint)
 
     def _flow():
         state: Dict[str, Any] = {"run_id": run_id}
         log_lines: List[str] = []
         yield {"level": "START", "message": "开始执行", "run_id": run_id}
         try:
-            yield from vma_trial.run_trial(cfg, state, log_lines)
+            yield from vma_trial.run_trial(cfg, state, log_lines,
+                                           checkpoint=checkpoint, from_stage=from_stage)
         finally:
             vma_trial.finish_run(run_id, state, log_lines)
 
@@ -241,6 +248,86 @@ async def run_task(task_id: int, request: Request, user: dict = Depends(get_curr
     if not cfg:
         raise HTTPException(status_code=404, detail="周期任务不存在")
     return _run_sse(request, cfg)
+
+
+@router.post("/vma-trial/runs/{run_id}/retry")
+async def retry_run(run_id: int, request: Request, body: Optional[Dict[str, Any]] = None,
+                    user: dict = Depends(get_current_user)):
+    """从失败阶段重试（断点续跑），SSE 推送日志。
+
+    新建一条 run（trigger=retry，带 parent_run_id）继承原 run 的断点，
+    从 ``from_stage`` 起重跑该阶段及其后续阶段——不重导 VMA、不重建 VM。
+    ``from_stage`` 缺省 = 第一个未完成（失败/中断）的阶段；对成功记录重试
+    需显式指定阶段（如只重跑 configure_models）。
+    """
+    if vma_trial.is_running():
+        raise HTTPException(status_code=409, detail="已有周期部署任务在执行，请等待结束")
+
+    db = SessionLocal()
+    try:
+        r = db.get(m.VmaTrialRun, int(run_id))
+        if not r:
+            raise HTTPException(status_code=404, detail="执行记录不存在")
+        try:
+            checkpoint = json.loads(r.checkpoint or "{}")
+        except ValueError:
+            checkpoint = {}
+        parent_run_id = int(r.id)
+        run_target_ip = (r.target_ip or "").strip()
+        run_vm_id = (r.vm_id or "").strip()
+        config_id = r.config_id
+    finally:
+        db.close()
+
+    pipeline = checkpoint.get("pipeline") or []
+    if not pipeline:
+        raise HTTPException(
+            status_code=400,
+            detail="该执行记录没有断点信息（旧版本执行的记录无法续跑），请直接重新执行",
+        )
+
+    keys = [str(p.get("key") or "") for p in pipeline]
+    from_stage = str((body or {}).get("from_stage") or "").strip() or first_incomplete(pipeline, checkpoint)
+    if not from_stage or from_stage not in keys:
+        raise HTTPException(
+            status_code=422,
+            detail=f"from_stage 无效（可选: {', '.join(keys)}）；"
+                   "记录已全部完成时请显式指定从哪个阶段重跑",
+        )
+
+    cfg = vma_trial.get_config(int(config_id)) if config_id else None
+    if not cfg:
+        raise HTTPException(status_code=400, detail="周期任务已删除，无法重试（可新建任务重新部署）")
+    if run_target_ip:
+        # 目标 IP 锁回原 run 的值：配置后来改过 IP 也不会续跑串机
+        cfg["target_ip"] = run_target_ip
+
+    # 护栏：这条执行已被更新的执行取代（任务当前是另一台虚拟机）时拒绝续跑——
+    # 旧断点的 vmid 已被后续执行清场删掉，续跑要么重新导入一台孤儿机，
+    # 要么在「SSH 已就绪」被跳过后静默打到后来那台机器上。同一台机器（同 lineage）不拦。
+    my_vm = str((checkpoint.get("data") or {}).get("vm_id") or run_vm_id or "").strip()
+    current_vm = str(cfg.get("last_vm_id") or "").strip()
+    db = SessionLocal()
+    try:
+        latest = (
+            db.query(m.VmaTrialRun.id)
+            .filter(m.VmaTrialRun.config_id == int(config_id))
+            .order_by(m.VmaTrialRun.id.desc())
+            .first()
+        )
+        latest_id = int(latest[0]) if latest else None
+    finally:
+        db.close()
+    if latest_id and latest_id != parent_run_id and current_vm and current_vm != my_vm:
+        raise HTTPException(
+            status_code=409,
+            detail=f"该执行已被更新的执行取代（任务当前的虚拟机是 vmid={current_vm}，"
+                   f"这条记录是 {my_vm or '（未建机）'}），续跑旧记录会打到错误的机器上。"
+                   "请重试最新一条执行记录；要清场重来可对最新记录选「按 IP 释放旧机器」阶段重试",
+        )
+
+    return _run_sse(request, cfg, trigger="retry", checkpoint=checkpoint,
+                    from_stage=from_stage, parent_run_id=parent_run_id)
 
 
 # ---------------------------------------------------------------- 兼容旧单任务接口
@@ -303,7 +390,19 @@ def _run_dict(r: m.VmaTrialRun, with_log: bool = False) -> Dict[str, Any]:
         "models_total": r.models_total or 0,
         "models_configured": r.models_configured or 0,
         "error": error,
+        "parent_run_id": r.parent_run_id,
     }
+    # 阶段列表（断点驱动）：run 已不在跑而阶段还挂 running 的，按 run 状态收敛
+    try:
+        checkpoint = json.loads(r.checkpoint or "{}")
+    except ValueError:
+        checkpoint = {}
+    stages = stages_view(checkpoint)
+    if status != "running":
+        for s in stages:
+            if s.get("status") == "running":
+                s["status"] = "interrupted" if status == "interrupted" else "failed"
+    out["stages"] = stages
     if with_log:
         out["vma_url"] = r.vma_url
         out["log"] = r.log

@@ -58,6 +58,23 @@ export interface VmaTrialTaskInput {
   auto_license: number
 }
 
+export type VmaTrialStageStatus =
+  | 'pending'
+  | 'running'
+  | 'done'
+  | 'skipped'
+  | 'failed'
+  | 'interrupted'
+
+/** 流水线的一个阶段（断点驱动：完成后产物写进 checkpoint，失败可「从此重试」）。 */
+export interface VmaTrialStage {
+  key: string
+  title: string
+  status: VmaTrialStageStatus
+  at: string
+  error: string
+}
+
 export interface VmaTrialRun {
   id: number
   config_id: number | null
@@ -79,6 +96,10 @@ export interface VmaTrialRun {
   models_configured: number
   error: string
   log?: string
+  /** 重试来源 run（本条是「重试」时非空） */
+  parent_run_id?: number | null
+  /** 阶段列表（断点驱动，用于阶段面板 + 每阶段重试） */
+  stages?: VmaTrialStage[]
 }
 
 export async function fetchVmaTrialTasks(): Promise<VmaTrialTask[]> {
@@ -120,22 +141,33 @@ export async function fetchVmaTrialRun(id: number): Promise<VmaTrialRun> {
   return data
 }
 
-/** 立即执行指定周期任务（SSE）。START 事件里带本次 run_id。 */
-export async function startVmaTrialTaskRun(
-  taskId: number,
+/** SSE 执行流（立即执行 / 重试共用）：逐帧回调 onLog，END 或流结束时 onDone。 */
+async function streamVmaTrialSse(
+  url: string,
+  body: Record<string, unknown> | null,
   onLog: (event: LogEvent & { run_id?: number }) => void,
   onDone: () => void,
   signal?: AbortSignal,
 ) {
   const token = localStorage.getItem('token')
-  const response = await fetch(`/api/vma-trial/tasks/${taskId}/run`, {
+  const response = await fetch(url, {
     method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : null,
     signal,
   })
   if (!response.ok) {
     const text = await response.text()
-    throw new Error(`HTTP ${response.status}: ${text}`)
+    let detail = ''
+    try {
+      detail = String(JSON.parse(text)?.detail || '')
+    } catch {
+      /* 非 JSON 错误体，原样透传 */
+    }
+    throw new Error(detail || `HTTP ${response.status}: ${text}`)
   }
 
   const reader = response.body!.getReader()
@@ -170,4 +202,31 @@ export async function startVmaTrialTaskRun(
       }
     }
   }
+}
+
+/** 立即执行指定周期任务（SSE）。START 事件里带本次 run_id。 */
+export async function startVmaTrialTaskRun(
+  taskId: number,
+  onLog: (event: LogEvent & { run_id?: number }) => void,
+  onDone: () => void,
+  signal?: AbortSignal,
+) {
+  await streamVmaTrialSse(`/api/vma-trial/tasks/${taskId}/run`, null, onLog, onDone, signal)
+}
+
+/** 从失败阶段重试（断点续跑，SSE）：新 run 继承断点，fromStage 缺省=第一个未完成阶段。 */
+export async function retryVmaTrialRun(
+  runId: number,
+  fromStage: string | null,
+  onLog: (event: LogEvent & { run_id?: number }) => void,
+  onDone: () => void,
+  signal?: AbortSignal,
+) {
+  await streamVmaTrialSse(
+    `/api/vma-trial/runs/${runId}/retry`,
+    fromStage ? { from_stage: fromStage } : {},
+    onLog,
+    onDone,
+    signal,
+  )
 }

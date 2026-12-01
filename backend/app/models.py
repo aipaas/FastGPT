@@ -563,6 +563,10 @@ class TaskRun(Base):
     created_at = Column(Text, default="")
     started_at = Column(Text, default="")
     finished_at = Column(Text, default="")
+    # ---- 断点续跑（2026-12 阶段机）----
+    checkpoint = Column(Text, default="")      # 阶段断点 JSON（bello 部署等流水线任务）
+    payload = Column(Text, default="")         # 原始请求 JSON（重试时按它重建流水线参数）
+    parent_task_id = Column(Integer, nullable=True)   # 重试来源任务
 
 
 class DefectMcpState(Base):
@@ -843,11 +847,15 @@ class VmaTrialRun(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     config_id = Column(Integer, nullable=True)             # 关联的周期任务
     config_name = Column(Text, default="")                 # 任务名快照（任务删除后仍可追溯）
-    trigger = Column(Text, default="manual")               # manual|cron
+    trigger = Column(Text, default="manual")               # manual|cron|retry
     status = Column(Text, default="running")               # running|success|failed
     progress = Column(Text, default="")                    # 运行中实时进度
     started_at = Column(Text, default="")
     finished_at = Column(Text, default="")
+    # ---- 断点续跑（2026-12 阶段机）----
+    # checkpoint：阶段状态 + 产物（file_id/vm_id/vma_url...）的 JSON，
+    #   每个阶段完成即落库；失败/中断后「重试」按它从失败阶段续跑。
+    parent_run_id = Column(Integer, nullable=True)         # 重试来源 run（重试建新 run 溯源用）
     # ---- VMA 来源 ----
     channel = Column(Text, default="")
     package_build_id = Column(Text, default="")
@@ -862,3 +870,4 @@ class VmaTrialRun(Base):
     models_configured = Column(Integer, default=0)
     error = Column(Text, default="")
     log = Column(Text, default="")
+    checkpoint = Column(Text, default="")                  # 阶段断点 JSON（见 tools/deploy_stages）

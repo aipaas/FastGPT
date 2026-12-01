@@ -23,6 +23,7 @@ from .. import models as m
 from ..auth import get_current_user
 from ..database import SessionLocal
 from ..task_runner import TERMINAL_STATUSES, log_path_for
+from tools.deploy_stages import stages_view
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
@@ -37,6 +38,17 @@ _DONE_STATUSES = set(TERMINAL_STATUSES) | {"partial"}
 
 def _native_entry(row: m.TaskRun) -> dict:
     uid = f"t:{row.id}"
+    try:
+        checkpoint = json.loads(row.checkpoint or "{}")
+    except ValueError:
+        checkpoint = {}
+    stages = stages_view(checkpoint)
+    status = row.status or "queued"
+    if status not in ("running", "queued"):
+        # 任务已终态而阶段还挂 running 的（进程被杀/中断），按任务状态收敛
+        for s in stages:
+            if s.get("status") == "running":
+                s["status"] = "interrupted" if status == "interrupted" else "failed"
     return {
         "id": uid,
         "uid": uid,
@@ -46,7 +58,7 @@ def _native_entry(row: m.TaskRun) -> dict:
         "title": row.title or "",
         "target": row.target or "",
         "operator": row.operator or "",
-        "status": row.status or "queued",
+        "status": status,
         "phase": row.phase or "",
         "percent": row.percent or 0,
         "message": row.message or "",
@@ -54,6 +66,9 @@ def _native_entry(row: m.TaskRun) -> dict:
         "created_at": row.created_at or "",
         "started_at": row.started_at or "",
         "finished_at": row.finished_at or "",
+        "parent_task_id": row.parent_task_id,
+        # 阶段机断点：阶段列表（key/title/status/error）供「重试」面板展示
+        "stages": stages,
     }
 
 
@@ -223,6 +238,26 @@ def get_task(uid: str):
         return _load_entry(db, uid)
     finally:
         db.close()
+
+
+@router.post("/tasks/{uid}/retry")
+def retry_task(uid: str, body: dict | None = None, user: dict = Depends(get_current_user)):
+    """断点重试：从失败阶段续跑（目前支持 bello_deploy 部署任务）。
+
+    body: {"from_stage": "bello_boot"} 可选——缺省=第一个未完成阶段；
+    对成功任务重试需显式指定阶段。返回新任务的 task_id（日志/进度照常轮询）。
+    """
+    prefix, ref_id = _parse_uid(uid)
+    if prefix != "t":
+        raise HTTPException(status_code=400, detail="该任务不支持断点重试")
+    from app.routers.deploy import retry_bello_deploy_task
+
+    new_id = retry_bello_deploy_task(
+        ref_id,
+        from_stage=str((body or {}).get("from_stage") or "").strip() or None,
+        operator=str(user.get("name") or ""),
+    )
+    return {"task_id": new_id, "message": "重试任务已启动"}
 
 
 # ---------------------------------------------------------------- 日志

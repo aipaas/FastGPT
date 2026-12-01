@@ -36,6 +36,7 @@ import {
   fetchVmaTrialRun,
   fetchVmaTrialRuns,
   fetchVmaTrialTasks,
+  retryVmaTrialRun,
   startVmaTrialTaskRun,
   updateVmaTrialTask,
   type VmaTrialRun,
@@ -63,6 +64,25 @@ const STATUS_META: Record<string, { text: string; cls: string }> = {
   success: { text: '成功', cls: 'text-green-600' },
   failed: { text: '失败', cls: 'text-destructive' },
   interrupted: { text: '中断', cls: 'text-orange-500' },
+}
+
+const STAGE_META: Record<string, { text: string; cls: string }> = {
+  pending: { text: '未执行', cls: 'text-muted-foreground' },
+  running: { text: '进行中', cls: 'text-amber-600' },
+  done: { text: '完成', cls: 'text-green-600' },
+  skipped: { text: '跳过', cls: 'text-muted-foreground' },
+  failed: { text: '失败', cls: 'text-destructive' },
+  interrupted: { text: '中断', cls: 'text-orange-500' },
+}
+
+function stageMeta(status: string) {
+  return STAGE_META[status] || { text: status, cls: 'text-muted-foreground' }
+}
+
+function triggerText(trigger: string) {
+  if (trigger === 'cron') return '定时'
+  if (trigger === 'retry') return '重试'
+  return '手动'
 }
 
 // ---------------------------------------------------------------- 列表
@@ -430,6 +450,50 @@ async function runTask(task: VmaTrialTask) {
     await loadTasks(true)
     await loadRuns()
     // 执行结束后切到这次落盘的日志（实时流不再更新）
+    if (currentRunId.value) await selectRun(currentRunId.value)
+  }
+}
+
+// ---------------------------------------------------------------- 重试（断点续跑）
+
+/** 失败/中断的执行可以重试；成功执行可从任一阶段重跑（阶段面板逐个给）。 */
+const canRetryRun = computed(
+  () =>
+    !!selectedRun.value &&
+    ['failed', 'interrupted'].includes(selectedRun.value.status) &&
+    !runningTaskId.value,
+)
+const canRetryStage = computed(() => !!selectedRun.value && !runningTaskId.value)
+
+/** 从 fromStage（缺省=失败阶段）起重试：新 run 继承断点，不重导 VMA。 */
+async function retryRun(fromStage: string | null = null) {
+  if (!selectedRun.value || !logTask.value || runningTaskId.value) return
+  const originId = selectedRun.value.id
+  runningTaskId.value = logTask.value.id
+  liveLogs.value = []
+  currentRunId.value = null
+  abortRun = new AbortController()
+  try {
+    await retryVmaTrialRun(
+      originId,
+      fromStage,
+      (event) => {
+        liveLogs.value.push(event)
+        if (event.run_id) currentRunId.value = event.run_id
+        scrollLogToEnd()
+      },
+      () => {
+        runningTaskId.value = null
+      },
+      abortRun.signal,
+    )
+  } catch (e: any) {
+    if (e?.name !== 'AbortError') notifyError(e?.message || '重试失败')
+  } finally {
+    runningTaskId.value = null
+    abortRun = null
+    await loadTasks(true)
+    await loadRuns()
     if (currentRunId.value) await selectRun(currentRunId.value)
   }
 }
@@ -842,7 +906,7 @@ onBeforeUnmount(() => {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="r in runs" :key="r.id" :value="String(r.id)">
-                  #{{ r.id }} · {{ fmtTime(r.started_at) }} · {{ r.trigger === 'cron' ? '定时' : '手动' }} ·
+                  #{{ r.id }} · {{ fmtTime(r.started_at) }} · {{ triggerText(r.trigger) }} ·
                   {{ statusMeta(r.status).text }}
                 </SelectItem>
               </SelectContent>
@@ -857,7 +921,7 @@ onBeforeUnmount(() => {
             <div class="flex flex-wrap items-center gap-2 text-sm">
               <span :class="statusMeta(selectedRun.status).cls">{{ statusMeta(selectedRun.status).text }}</span>
               <span class="text-muted-foreground">#{{ selectedRun.id }}</span>
-              <span class="text-muted-foreground">{{ selectedRun.trigger === 'cron' ? '定时' : '手动' }}</span>
+              <span class="text-muted-foreground">{{ triggerText(selectedRun.trigger) }}</span>
               <span class="text-muted-foreground">{{ fmtTime(selectedRun.started_at) }}</span>
               <span v-if="selectedRun.finished_at" class="text-muted-foreground">
                 → {{ fmtTime(selectedRun.finished_at) }}
@@ -865,6 +929,9 @@ onBeforeUnmount(() => {
               <span class="ml-auto text-muted-foreground">
                 模型 {{ selectedRun.models_configured }}/{{ selectedRun.models_total }}
               </span>
+              <Button v-if="canRetryRun" variant="outline" size="xs" @click="retryRun(null)">
+                重试（从失败阶段续跑）
+              </Button>
             </div>
             <div v-if="selectedRun.vma_name" class="truncate text-muted-foreground" :title="selectedRun.vma_name">
               VMA：{{ selectedRun.vma_name }}
@@ -879,6 +946,39 @@ onBeforeUnmount(() => {
           </div>
           <div v-else class="rounded-lg border px-3 py-6 text-center text-sm text-muted-foreground">
             该任务还没有执行记录
+          </div>
+
+          <!-- 阶段面板：断点驱动；重试只重跑该阶段及之后，不重导 VMA -->
+          <div v-if="selectedRun?.stages?.length" class="grid gap-0.5 rounded-lg border p-2 text-xs">
+            <div class="px-1.5 pb-1 text-muted-foreground">
+              阶段（重试 = 从该阶段续跑到结尾；已完成阶段沿用断点产物）
+            </div>
+            <div
+              v-for="s in selectedRun.stages"
+              :key="s.key"
+              class="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-muted/40"
+            >
+              <span class="w-10 shrink-0" :class="stageMeta(s.status).cls">{{ stageMeta(s.status).text }}</span>
+              <span class="flex-1 truncate" :title="s.error || s.title">{{ s.title }}</span>
+              <span
+                v-if="s.error"
+                class="max-w-[220px] truncate text-muted-foreground"
+                :title="s.error"
+              >{{ s.error }}</span>
+              <Button
+                v-if="canRetryStage && (s.status === 'failed' || s.status === 'interrupted')"
+                variant="ghost"
+                size="xs"
+                @click="retryRun(s.key)"
+              >重试此阶段</Button>
+              <Button
+                v-else-if="canRetryStage && s.status !== 'running' && s.status !== 'pending'"
+                variant="ghost"
+                size="xs"
+                class="text-muted-foreground"
+                @click="retryRun(s.key)"
+              >从此重试</Button>
+            </div>
           </div>
 
           <!-- 日志 -->

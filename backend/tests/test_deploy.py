@@ -73,22 +73,40 @@ class TestFastgptDeploy:
 
 
 class TestBelloDeploy:
+    @staticmethod
+    def _fake_bello_module():
+        """fake 部署阶段（替代 tools.fastgpt_bello_deploy.BELO_STAGES）。
+
+        阶段机口径：参数走 ctx.data（不再是 kwargs），产出 vm_id 供登记用。
+        两个阶段（登录/启动）供断点续跑用例验证「跳过已完成阶段」。
+        """
+        from tools.deploy_stages import Stage
+
+        def run_login(ctx):
+            assert ctx.data["hci_ip"] == "https://10.1.1.1"
+            assert ctx.data["group_name"] == "白军强"
+            yield {"level": "INFO", "message": "creating vm"}
+            return {"vm_id": "9001"}
+
+        def run_boot(ctx):
+            yield {"level": "INFO", "message": "booting vm"}
+            return {}
+
+        mod = types.ModuleType("tools.fastgpt_bello_deploy")
+        mod.BELO_STAGES = [
+            Stage("bello_login", "登录 HCI / 发现环境", run_login),
+            Stage("bello_boot", "启动虚拟机 / 等待 SSH", run_boot),
+        ]
+        return mod
+
     def test_bello_deploy_sse(self, client, user_headers, db):
-        """HCI 部署：mock tools.fastgpt_bello_deploy.bello_deploy_fastgpt 生成器。"""
+        """HCI 部署：mock tools.fastgpt_bello_deploy.BELO_STAGES（阶段机）。"""
         hci = make_hci(db, link="https://10.1.1.1")
         hci.hci_username = "admin"
         hci.hci_key = "key"
         db.commit()
 
-        def fake_deploy(*a, **kw):
-            assert kw["hci_ip"] == "https://10.1.1.1"
-            assert kw["group_name"] == "白军强"
-            yield {"level": "INFO", "message": "creating vm"}
-            yield {"level": "END", "code": 0}
-
-        mod = types.ModuleType("tools.fastgpt_bello_deploy")
-        mod.bello_deploy_fastgpt = fake_deploy
-        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": self._fake_bello_module()}), \
                 self._patch_detect_login_password():
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
                                   json={"hci_id": hci.id, "target_ip": "10.0.0.2",
@@ -104,12 +122,7 @@ class TestBelloDeploy:
         hci = make_hci(db, link="https://10.1.1.1", hci_username="admin", hci_key="key")
         env = make_fastgpt_env(db, env_ip="10.0.0.2", login_info="old", ssh_port="2222")
 
-        def fake_deploy(*a, **kw):
-            yield {"level": "END", "code": 0}
-
-        mod = types.ModuleType("tools.fastgpt_bello_deploy")
-        mod.bello_deploy_fastgpt = fake_deploy
-        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": self._fake_bello_module()}), \
                 self._patch_detect_login_password():
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
                                   json={"hci_id": hci.id, "target_ip": env.env_ip,
@@ -165,22 +178,17 @@ class TestBelloDeploy:
 
     @staticmethod
     def _deploy_with_license(client, user_headers, db, *, payload_extra, license_events):
-        """跑一条 bello 部署：mock 部署生成器 + 口令探测 + 授权步，返回任务日志事件列表。"""
+        """跑一条 bello 部署：mock 部署阶段 + 口令探测 + 授权步，返回任务日志事件列表。"""
         import tools.vma_trial as vt
 
         hci = make_hci(db, link="https://10.1.1.1", hci_username="admin", hci_key="key")
-
-        def fake_deploy(*a, **kw):
-            yield {"level": "END", "code": 0}
 
         def fake_license_step(cfg, password):
             assert cfg["target_ip"] == "10.0.0.2"
             assert password == "123456"  # 授权步用探测到的口令，不是写死的
             yield from license_events
 
-        mod = types.ModuleType("tools.fastgpt_bello_deploy")
-        mod.bello_deploy_fastgpt = fake_deploy
-        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": TestBelloDeploy._fake_bello_module()}), \
                 TestBelloDeploy._patch_detect_login_password(), \
                 patch.object(vt, "_license_step", fake_license_step):
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
@@ -209,12 +217,7 @@ class TestBelloDeploy:
         import tools.vma_trial as vt
         hci = make_hci(db, link="https://10.1.1.1", hci_username="admin", hci_key="key")
 
-        def fake_deploy(*a, **kw):
-            yield {"level": "END", "code": 0}
-
-        mod = types.ModuleType("tools.fastgpt_bello_deploy")
-        mod.bello_deploy_fastgpt = fake_deploy
-        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": mod}), \
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": self._fake_bello_module()}), \
                 self._patch_detect_login_password(), \
                 patch.object(vt, "_license_step", should_not_run):
             _, task, r = run_task(client, "/api/fastgpt-bello-deploy",
@@ -236,6 +239,162 @@ class TestBelloDeploy:
         messages = [e.get("message", "") for e in events]
         assert any("未加入 FastGPT 资源管理" in m for m in messages)
         assert any("licno=L7" in m for m in messages)
+
+
+class TestBelloDeployRetry:
+    """断点重试：失败的 bello 部署任务从失败阶段续跑（新任务继承断点 + 原请求参数）。"""
+
+    @staticmethod
+    def _failed_task(db):
+        import json as _json
+
+        from app import models as m
+        from app.database import SessionLocal
+        from app.task_runner import create_task
+
+        hci = make_hci(db, link="https://10.1.1.1", hci_username="admin", hci_key="key")
+        payload = {"hci_id": hci.id, "target_ip": "10.0.0.2",
+                   "vma_url": "http://v/x.vma", "cpu": 12, "memory": 24,
+                   "register_resource": False, "auto_license": False}
+        checkpoint = {
+            "pipeline": [{"key": "bello_login", "title": "登录 HCI / 发现环境"},
+                         {"key": "bello_boot", "title": "启动虚拟机 / 等待 SSH"}],
+            "stages": {
+                "bello_login": {"status": "done", "outputs": {"file_id": "f1"}},
+                "bello_boot": {"status": "failed", "error": "10分钟内无法SSH连通"},
+            },
+            "data": {"file_id": "f1", "vm_id": "9001", "vma_url": "http://v/x.vma"},
+        }
+        task_id = create_task(kind="bello_deploy", title="Bello 部署 · 10.0.0.2",
+                              target="10.0.0.2", operator="白军强",
+                              payload=_json.dumps(payload, ensure_ascii=False),
+                              checkpoint=checkpoint)
+        s = SessionLocal()
+        try:
+            row = s.get(m.TaskRun, task_id)
+            row.status = "failed"
+            row.error = "10分钟内无法SSH连通"
+            s.commit()
+        finally:
+            s.close()
+        return task_id
+
+    def test_retry_resumes_from_failed_stage(self, client, user_headers, db):
+        import time
+
+        task_id = self._failed_task(db)
+        # 注意：任务在后台线程执行，patch 必须覆盖到轮询结束，
+        # 否则线程晚一步拿到真实 BELO_STAGES / 口令探测，测试就变成连真机
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": TestBelloDeploy._fake_bello_module()}), \
+                TestBelloDeploy._patch_detect_login_password():
+            r = client.post(f"/api/tasks/t:{task_id}/retry", json={}, headers=user_headers)
+            assert r.status_code == 200
+            new_id = r.json()["task_id"]
+            assert new_id != task_id
+
+            page = None
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                page = client.get(f"/api/tasks/t:{new_id}/log", headers=user_headers).json()
+                if page["done"]:
+                    break
+                time.sleep(0.02)
+        assert page["done"] and page["task"]["status"] == "success"
+        assert page["task"]["parent_task_id"] == task_id
+        messages = [ev.get("message", "") for ev in page["events"]]
+        # 从失败阶段（bello_boot）续跑：已完成的 bello_login 跳过，不再重导 VMA
+        assert any("booting vm" in m for m in messages)
+        assert any("跳过" in m for m in messages)
+        assert not any("creating vm" in m for m in messages)
+
+    def test_retry_rejects_task_without_checkpoint(self, client, user_headers, db):
+        from app import models as m
+        from app.database import SessionLocal
+        from app.task_runner import create_task
+
+        task_id = create_task(kind="bello_deploy", title="旧版任务", target="10.0.0.2")
+        s = SessionLocal()
+        try:
+            s.get(m.TaskRun, task_id).status = "failed"
+            s.commit()
+        finally:
+            s.close()
+        r = client.post(f"/api/tasks/t:{task_id}/retry", json={}, headers=user_headers)
+        assert r.status_code == 400
+        assert "断点" in r.json()["detail"]
+
+    def test_retry_rejects_bad_from_stage(self, client, user_headers, db):
+        task_id = self._failed_task(db)
+        r = client.post(f"/api/tasks/t:{task_id}/retry",
+                        json={"from_stage": "nope"}, headers=user_headers)
+        assert r.status_code == 422
+
+    def test_retry_rejects_running_task(self, client, user_headers, db):
+        task_id = self._failed_task(db)
+        from app import models as m
+        from app.database import SessionLocal
+        s = SessionLocal()
+        try:
+            s.get(m.TaskRun, task_id).status = "running"
+            s.commit()
+        finally:
+            s.close()
+        r = client.post(f"/api/tasks/t:{task_id}/retry", json={}, headers=user_headers)
+        assert r.status_code == 409
+
+    def test_retry_rejects_superseded_task(self, client, user_headers, db):
+        """同一目标 IP 已有更新的部署且换了虚拟机：拒绝续跑旧任务（会打到错误的机器）。"""
+        import json as _json
+
+        from app import models as m
+        from app.database import SessionLocal
+        from app.task_runner import create_task
+
+        task_old = self._failed_task(db)               # 断点 vm 9001
+        task_new = create_task(
+            kind="bello_deploy", title="Bello 部署 · 10.0.0.2",
+            target="10.0.0.2", operator="白军强",
+            payload=_json.dumps({"hci_id": 1, "target_ip": "10.0.0.2",
+                                 "vma_url": "http://v/x.vma"}),
+            checkpoint={
+                "pipeline": [{"key": "bello_boot", "title": "启动虚拟机 / 等待 SSH"}],
+                "stages": {"bello_boot": {"status": "failed"}},
+                "data": {"vm_id": "9002"},             # 已换成另一台机器
+            })
+        s = SessionLocal()
+        try:
+            s.get(m.TaskRun, task_new).status = "failed"
+            s.commit()
+        finally:
+            s.close()
+
+        r = client.post(f"/api/tasks/t:{task_old}/retry", json={}, headers=user_headers)
+        assert r.status_code == 409
+        assert "取代" in r.json()["detail"]
+
+        # 重试最新一条不受护栏影响（后台线程要跑在 patch 范围内）
+        import time
+
+        with patch.dict(sys.modules, {"tools.fastgpt_bello_deploy": TestBelloDeploy._fake_bello_module()}), \
+                TestBelloDeploy._patch_detect_login_password():
+            r2 = client.post(f"/api/tasks/t:{task_new}/retry", json={}, headers=user_headers)
+            assert r2.status_code == 200
+            deadline = time.monotonic() + 15
+            page = None
+            while time.monotonic() < deadline:
+                page = client.get(f"/api/tasks/t:{r2.json()['task_id']}/log",
+                                  headers=user_headers).json()
+                if page["done"]:
+                    break
+                time.sleep(0.02)
+        assert page and page["task"]["status"] == "success"
+
+    def test_retry_rejects_other_kinds(self, client, user_headers, db):
+        from app.task_runner import create_task
+
+        task_id = create_task(kind="fastgpt_deploy", title="更新任务", target="10.0.0.2")
+        r = client.post(f"/api/tasks/t:{task_id}/retry", json={}, headers=user_headers)
+        assert r.status_code == 400
 
 
 class TestBelloVma:

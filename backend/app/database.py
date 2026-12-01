@@ -189,6 +189,30 @@ def init_db():
                 )
                 conn.commit()
 
+    # 部署阶段机断点续跑字段（2026-12）：vma_trial_runs / task_runs 落阶段断点，
+    # task_runs 另存原始请求 payload 供「重试」重建流水线参数。
+    try:
+        for table_name, columns in (
+            ("vma_trial_runs", (
+                ("checkpoint", "TEXT DEFAULT ''"),
+                ("parent_run_id", "INTEGER"),
+            )),
+            ("task_runs", (
+                ("checkpoint", "TEXT DEFAULT ''"),
+                ("payload", "TEXT DEFAULT ''"),
+                ("parent_task_id", "INTEGER"),
+            )),
+        ):
+            cols = [c["name"] for c in insp.get_columns(table_name)]
+            with engine.connect() as conn:
+                for col, ddl in columns:
+                    if col not in cols:
+                        conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col} {ddl}"))
+                conn.commit()
+    except Exception:
+        logger.exception("Failed to migrate deploy checkpoint fields")
+        raise
+
     # 迁移 fastgpt_auto_update_configs 表结构
     try:
         fau_cols = [c["name"] for c in insp.get_columns("fastgpt_auto_update_configs")]

@@ -136,134 +136,267 @@ def bello_vma(body: dict | None = None, user: dict = Depends(get_current_user)):
     return {"task_id": task_id}
 
 
-# ---- FastGPT Bello deploy (VM provisioning) ----
+# ---- FastGPT Bello deploy (VM provisioning, 阶段机 + 断点重试) ----
+#
+# 2026-12 起与周期部署共用 tools.deploy_stages 的阶段机：每阶段完成写断点
+# （task_runs.checkpoint），失败/中断的任务可「重试」——从失败阶段续跑，
+# 不重导 VMA。原始请求存 task_runs.payload，重试按它重建流水线参数。
+
+def _load_hci_deploy_config(hci_id) -> dict:
+    """取 HCI 部署所需凭证/网络配置（记录不存在/缺凭证时 400/404）。"""
+    db = SessionLocal()
+    try:
+        hci = db.query(m.HCI).get(int(hci_id))
+        if not hci:
+            raise HTTPException(status_code=404, detail="HCI 记录不存在")
+        config = {
+            "hci_ip": hci.link,
+            "backend_port": getattr(hci, "backend_port", "") or "",
+            "hci_username": hci.hci_username or "",
+            "hci_password": hci.hci_key or "",
+            "backend_username": getattr(hci, "backend_username", "") or "root",
+            "backend_password": getattr(hci, "backend_password", "") or "adminsangfornetwork",
+            "gateway": hci.gateway or None,
+            "netmask": hci.netmask or "255.255.255.0",
+            "hci_architecture": hci.architecture or "",
+        }
+    finally:
+        db.close()
+    if not config["hci_username"] or not config["hci_password"]:
+        raise HTTPException(status_code=400, detail="HCI 的用户名或登录Key未配置")
+    return config
+
+
+def _bello_stages(payload: dict, maintainer_name: str, hci_architecture: str):
+    """手动部署的阶段表：部署 VM（BELO_STAGES）→ 口令探测 → 登记 → 自动授权。"""
+    from tools import vma_trial
+    from tools.deploy_stages import Stage
+    from tools.fastgpt_bello_deploy import BELO_STAGES
+
+    target_ip = payload["target_ip"]
+
+    def _detect(ctx):
+        # 与周期部署同一段口令探测（新 VMA 123456 / 老 Admin@123）；
+        # 注意 return yield from：口令是子生成器的返回产物，不能丢
+        return (yield from vma_trial._stage_detect_password(ctx))
+
+    def _register(ctx):
+        login_password = ctx.data.get("login_password") or "Admin@123"
+        if not payload.get("register_resource", True):
+            return {}
+        try:
+            action = _create_or_update_env(
+                target_ip, payload, {"name": maintainer_name}, hci_architecture,
+                ctx.data.get("vm_id") or "", login_password,
+            )
+            yield {"level": "INFO",
+                   "message": f"部署成功，已按 IP {action} FastGPT 资源管理"}
+        except Exception as e:  # noqa: BLE001 - 部署已成功，登记失败保留结果并提示补录
+            yield {"level": "WARN",
+                   "message": f"部署成功，但写入 FastGPT 资源管理失败，请手动补录：{e}"}
+        return {}
+
+    def _license(ctx):
+        if not payload.get("auto_license", True):
+            return {}
+        yield {"level": "INFO", "message": "部署完成，自动授权：申请并导入产品授权..."}
+        for lic_event in vma_trial._license_step(
+                {"target_ip": target_ip}, ctx.data.get("login_password") or "Admin@123"):
+            yield lic_event
+        return {}
+
+    return [
+        *BELO_STAGES,
+        Stage("detect_password", "探测 FastGPT 管理员口令", _detect),
+        Stage("register", "登记 FastGPT 资源管理", _register,
+              skip_if=lambda ctx: ((not payload.get("register_resource", True)),
+                                   "按选项未加入 FastGPT 资源管理")),
+        Stage("license", "自动授权", _license,
+              skip_if=lambda ctx: ((not payload.get("auto_license", True)),
+                                   "按选项跳过自动授权（可稍后在环境列表「申请授权」手动执行）")),
+    ]
+
+
+def _bello_flow(task_id: int, payload: dict, hci_cfg: dict, maintainer_name: str,
+                checkpoint: dict | None = None, from_stage: str | None = None):
+    """阶段机执行体（后台任务线程里消费）：断点经 persist_task_checkpoint 落库。"""
+    import copy as _copy
+
+    from tools.deploy_stages import StageContext, run_stages
+    from ..task_runner import persist_task_checkpoint
+
+    target_ip = payload["target_ip"]
+    data = dict((checkpoint or {}).get("data") or {})
+    data.update({
+        "target_ip": target_ip,
+        "cpu": int(payload.get("cpu") or 12),
+        "memory": int(payload.get("memory") or 24),
+        "vma_url": payload.get("vma_url") or "",
+        "hci_ip": hci_cfg["hci_ip"],
+        "hci_username": hci_cfg["hci_username"],
+        "hci_password": hci_cfg["hci_password"],
+        "backend_port": hci_cfg["backend_port"],
+        "backend_username": hci_cfg["backend_username"],
+        "backend_password": hci_cfg["backend_password"],
+        "gateway": hci_cfg["gateway"],
+        "netmask": hci_cfg["netmask"],
+    })
+    # 分组（HCI 文件夹）锁定原执行的创建人：重试换了人也不能把 VM 挪出原文件夹
+    data["group_name"] = str(data.get("group_name") or maintainer_name)
+
+    def emit(level: str, message: str) -> dict:
+        return {"level": level, "message": message}
+
+    ctx = StageContext(
+        data=data, checkpoint=_copy.deepcopy(checkpoint or {}), emit=emit,
+        persist=lambda cp: persist_task_checkpoint(task_id, cp),
+    )
+    stages = _bello_stages(payload, str(data["group_name"]), hci_cfg["hci_architecture"])
+    ok = yield from run_stages(stages, ctx, from_key=from_stage)
+    if ok:
+        yield {"level": "END", "message": "任务完成", "code": 0}
+    else:
+        yield {"level": "END", "message": ctx.last_error or "部署失败", "code": 1}
+
+
+def start_bello_deploy_flow(payload: dict, *, operator: str = "",
+                            checkpoint: dict | None = None,
+                            from_stage: str | None = None,
+                            parent_task_id: int | None = None,
+                            title: str = "") -> int:
+    """建 bello 部署后台任务并启动流水线（立即部署 / 断点重试共用），返回 task_id。"""
+    import json as _json
+
+    from ..task_runner import create_task, start_generator_task
+
+    target_ip = str(payload.get("target_ip") or "").strip()
+    vma_url = str(payload.get("vma_url") or "").strip()
+    if not target_ip or not payload.get("hci_id") or not vma_url:
+        raise HTTPException(status_code=400, detail="hci_id、target_ip、vma_url 为必填项")
+
+    hci_cfg = _load_hci_deploy_config(payload["hci_id"])
+    maintainer_name = operator or ""
+    resume_data = (checkpoint or {}).get("data") or {}
+    if resume_data.get("group_name"):
+        maintainer_name = str(resume_data["group_name"])
+
+    task_id = create_task(
+        kind="bello_deploy",
+        title=title or f"Bello 部署 · {target_ip}",
+        target=target_ip,
+        operator=operator,
+        payload=_json.dumps(payload, ensure_ascii=False),
+        parent_task_id=parent_task_id,
+        checkpoint=checkpoint,
+    )
+    start_generator_task(
+        task_id,
+        lambda: _bello_flow(task_id, payload, hci_cfg, maintainer_name,
+                            checkpoint=checkpoint, from_stage=from_stage),
+    )
+    return task_id
+
+
+def retry_bello_deploy_task(task_id: int, from_stage: str | None = None,
+                            operator: str = "") -> int:
+    """手动 Bello 部署失败/中断后按断点重试：新任务继承断点，从失败阶段续跑。
+
+    ``from_stage`` 缺省 = 第一个未完成（失败/中断）的阶段；对成功任务重试需
+    显式指定阶段（如只重跑 bello_boot 重启 VM）。重试锁定原请求参数与原 VMA，
+    想换包/换 IP 请重新部署。
+    """
+    import json as _json
+
+    from tools.deploy_stages import first_incomplete
+
+    db = SessionLocal()
+    try:
+        row = db.get(m.TaskRun, int(task_id))
+        if not row:
+            raise HTTPException(status_code=404, detail="任务不存在")
+        if row.kind != "bello_deploy":
+            raise HTTPException(status_code=400, detail=f"任务类型「{row.kind}」不支持断点重试")
+        if row.status not in ("failed", "interrupted", "success"):
+            raise HTTPException(status_code=409, detail="任务尚未结束，不能重试")
+        try:
+            payload = _json.loads(row.payload or "{}")
+        except ValueError:
+            payload = {}
+        try:
+            checkpoint = _json.loads(row.checkpoint or "{}")
+        except ValueError:
+            checkpoint = {}
+        parent_task_id = int(row.id)
+        title = f"重试 · {row.title or 'Bello 部署'}"
+    finally:
+        db.close()
+
+    pipeline = checkpoint.get("pipeline") or []
+    if not pipeline:
+        raise HTTPException(
+            status_code=400,
+            detail="该任务没有断点信息（旧版本执行的记录无法续跑），请重新部署",
+        )
+    keys = [str(p.get("key") or "") for p in pipeline]
+    from_stage = str(from_stage or "").strip() or first_incomplete(pipeline, checkpoint)
+    if not from_stage or from_stage not in keys:
+        raise HTTPException(
+            status_code=422,
+            detail=f"from_stage 无效（可选: {', '.join(keys)}）；"
+                   "任务已全部完成时请显式指定从哪个阶段重跑",
+        )
+
+    # 护栏：同一目标 IP 已有更新的部署且换了虚拟机时拒绝续跑旧记录——
+    # 旧断点的 vmid 已被后续部署清场，续跑会打到错误的机器上（同一台机器不拦）。
+    my_vm = str((checkpoint.get("data") or {}).get("vm_id") or "").strip()
+    db = SessionLocal()
+    try:
+        latest = (
+            db.query(m.TaskRun)
+            .filter(m.TaskRun.kind == "bello_deploy",
+                    m.TaskRun.target == str(payload.get("target_ip") or ""))
+            .order_by(m.TaskRun.id.desc())
+            .first()
+        )
+        latest_vm = ""
+        if latest and int(latest.id) != parent_task_id:
+            try:
+                latest_cp = _json.loads(latest.checkpoint or "{}")
+            except ValueError:
+                latest_cp = {}
+            latest_vm = str((latest_cp.get("data") or {}).get("vm_id") or "").strip()
+    finally:
+        db.close()
+    if latest_vm and latest_vm != my_vm:
+        raise HTTPException(
+            status_code=409,
+            detail=f"该任务已被更新的部署取代（目标 IP 上现在是 vmid={latest_vm}，"
+                   f"这条记录是 {my_vm or '（未建机）'}），续跑旧记录会打到错误的机器上。"
+                   "请重试最新一条部署任务",
+        )
+
+    if not payload.get("hci_id") or not payload.get("target_ip") or not payload.get("vma_url"):
+        raise HTTPException(status_code=400, detail="任务缺少原始请求参数，无法重试，请重新部署")
+
+    return start_bello_deploy_flow(
+        payload, operator=operator, checkpoint=checkpoint,
+        from_stage=from_stage, parent_task_id=parent_task_id, title=title,
+    )
+
 
 @router.post("/fastgpt-bello-deploy")
 async def fastgpt_bello_deploy(
     body: BelloDeployRequest,
     user: dict = Depends(get_current_user),
 ):
-    target_ip = body.target_ip.strip()
-
-    # Look up HCI record
-    db = SessionLocal()
-    try:
-        hci = db.query(m.HCI).get(body.hci_id)
-        if not hci:
-            raise HTTPException(status_code=404, detail="HCI 记录不存在")
-        hci_ip = hci.link
-        backend_port = getattr(hci, "backend_port", "") or ""
-        # HCI Web API 使用前端登录账号；虚拟机 SSH 使用独立的后端账号。
-        hci_username = hci.hci_username or ""
-        hci_password = hci.hci_key or ""
-        backend_username = getattr(hci, "backend_username", "") or "root"
-        backend_password = getattr(hci, "backend_password", "") or "adminsangfornetwork"
-        hci_gateway = hci.gateway or None
-        hci_netmask = hci.netmask or "255.255.255.0"
-        hci_architecture = hci.architecture or ""
-    finally:
-        db.close()
-
-    if not hci_username or not hci_password:
-        raise HTTPException(status_code=400, detail="HCI 的用户名或登录Key未配置")
-
-    def _flow():
-        """整条流程（含注册资源）都在生成器里：注册结果也要作为日志给前端看。"""
-        from tools.fastgpt_bello_deploy import bello_deploy_fastgpt
-
-        gen = bello_deploy_fastgpt(
-            hci_ip=hci_ip,
-            backend_port=int(backend_port or 22),
-            backend_username=backend_username,
-            backend_password=backend_password,
-            hci_username=hci_username,
-            hci_password=hci_password,
-            target_ip=target_ip,
-            cpu=body.cpu,
-            memory=body.memory,
-            vma_url=body.vma_url,
-            gateway=hci_gateway,
-            netmask=hci_netmask,
-            group_name=user["name"],
-        )
-        deploy_success = False
-        deployed_vm_id = ""
-        try:
-            for event in gen:
-                level = event.get("level")
-                if level == "_CLEANUP_INFO":
-                    # 部署过程中带出的 vmid：登记资源时一并落库，
-                    # 列表的「关机/开机 / 释放环境」就不必按 IP 全量反查。
-                    if event.get("vm_id"):
-                        deployed_vm_id = str(event["vm_id"])
-                    continue
-                if level == "END" and event.get("code") == 0:
-                    deploy_success = True
-                yield event
-                if level == "ERROR":
-                    break
-        except Exception as e:
-            yield {"level": "ERROR", "message": f"生成器异常: {str(e)}"}
-        finally:
-            close = getattr(gen, "close", None)
-            if callable(close):
-                try:
-                    close()
-                except Exception:
-                    pass
-
-        if not deploy_success:
-            return
-
-        # ---- 探测 FastGPT 管理员口令 --------------------------------
-        # 新 VMA 镜像初始口令是 123456（老镜像才是 Admin@123），登记与授权
-        # 都要用真实口令；与周期部署同口径（vma_trial.detect_login_password）。
-        from tools.vma_trial import detect_login_password
-        login_password, login_err = asyncio.run(detect_login_password(target_ip))
-        if login_password:
-            yield {"level": "INFO", "message": f"FastGPT 管理员口令校验通过：{login_password}"}
-        else:
-            login_password = "Admin@123"
-            yield {"level": "WARN",
-                   "message": f"FastGPT 管理员登录失败：{login_err}；"
-                              f"先按默认 {login_password} 登记，模型配置/授权可能失败"}
-
-        if not body.register_resource:
-            yield {"level": "INFO", "message": "部署成功，按选项未加入 FastGPT 资源管理"}
-        else:
-            try:
-                action = _create_or_update_env(target_ip, body, user, hci_architecture,
-                                               deployed_vm_id, login_password)
-                yield {"level": "INFO",
-                       "message": f"部署成功，已按 IP {action} FastGPT 资源管理"}
-            except Exception as e:
-                # 虚拟机已部署成功，但资源登记失败时保留部署结果并明确提示人工补录。
-                yield {"level": "WARN",
-                       "message": f"部署成功，但写入 FastGPT 资源管理失败，请手动补录：{str(e)}"}
-
-        # ---- 部署完成后自动授权（勾选，默认开）-----------------------
-        # 与周期部署共用 tools.vma_trial._license_step（同一授权链）；
-        # 失败只 WARN：虚拟机已部署成功，可稍后在环境列表「申请授权」手动补。
-        if not body.auto_license:
-            yield {"level": "INFO",
-                   "message": "按选项跳过自动授权（可稍后在环境列表「申请授权」手动执行）"}
-            return
-        yield {"level": "INFO", "message": "部署完成，自动授权：申请并导入产品授权..."}
-        from tools.vma_trial import _license_step
-        for lic_event in _license_step({"target_ip": target_ip}, login_password):
-            yield lic_event
-
-    task_id = create_task(
-        kind="bello_deploy",
-        title=f"Bello 部署 · {target_ip}",
-        target=target_ip,
+    task_id = start_bello_deploy_flow(
+        body.model_dump(),
         operator=user.get("name") or "",
     )
-    start_generator_task(task_id, _flow)
     return {"task_id": task_id, "message": "部署任务已启动"}
 
 
-def _create_or_update_env(target_ip: str, body: BelloDeployRequest, user: dict,
+def _create_or_update_env(target_ip: str, payload: dict, user: dict,
                           hci_architecture: str, hci_vm_id: str = "",
                           login_password: str = "Admin@123") -> str:
     """把部署出的虚拟机登记进 FastGPT 资源管理，返回「新增」/「更新已有」。
@@ -271,33 +404,35 @@ def _create_or_update_env(target_ip: str, body: BelloDeployRequest, user: dict,
     ``login_password`` 是部署后探测到的真实 FastGPT 管理员口令
     （新 VMA 初始 123456，老镜像 Admin@123）——登记错会让模型配置整段失败。
     """
+    ssh_password = payload.get("password") or "adminsangfornetwork"
+    memory = payload.get("memory")
     db = SessionLocal()
     try:
         # 用规范化后的 IP 匹配，避免输入空格导致重复资源。
         row = db.query(m.FastGPTEnv).filter(func.trim(m.FastGPTEnv.env_ip) == target_ip).first()
         if row:
-            row.hci_id = body.hci_id
+            row.hci_id = payload.get("hci_id")
             row.hci_vm_id = hci_vm_id or row.hci_vm_id or ""
             row.login_info = login_password
-            row.ssh_password = body.password or "adminsangfornetwork"
+            row.ssh_password = ssh_password
             row.env_version = ""
             row.ssh_port = "22345"
             row.sys_architecture = hci_architecture
-            row.memory = body.memory
+            row.memory = memory
             row.maintainer = user["name"]
             row.remark = ""
             action = "更新已有"
         else:
             db.add(m.FastGPTEnv(
                 env_ip=target_ip,
-                hci_id=body.hci_id,
+                hci_id=payload.get("hci_id"),
                 hci_vm_id=hci_vm_id,
                 login_info=login_password,
-                ssh_password=body.password or "adminsangfornetwork",
+                ssh_password=ssh_password,
                 ssh_port="22345",
                 env_version="",
                 sys_architecture=hci_architecture,
-                memory=body.memory,
+                memory=memory,
                 maintainer=user["name"],
                 remark="",
             ))

@@ -13,6 +13,15 @@ export type TaskStatus =
 /** 统一任务 id：t:<id> 原生任务 / kb:<id> 图谱索引 / scan:<id> 扫描任务 */
 export type TaskId = number | string
 
+/** 流水线阶段（断点驱动：失败可「从此重试」） */
+export interface TaskStage {
+  key: string
+  title: string
+  status: 'pending' | 'running' | 'done' | 'skipped' | 'failed' | 'interrupted'
+  at: string
+  error: string
+}
+
 export interface TaskRun {
   id: string
   uid: string
@@ -31,6 +40,10 @@ export interface TaskRun {
   created_at: string
   started_at: string
   finished_at: string
+  /** 重试来源任务（本条是「重试」时非空） */
+  parent_task_id?: number | null
+  /** 阶段列表（bello 部署等阶段机任务才有） */
+  stages?: TaskStage[]
 }
 
 /** 日志行与原来的 SSE 事件同构（level/message/code/urls/ts...） */
@@ -159,6 +172,23 @@ export async function submitTask(
 ): Promise<number> {
   try {
     const { data } = await client.post<{ task_id: number }>(path, payload)
+    if (!data?.task_id) throw new Error('服务端未返回任务 ID')
+    announceTask(data.task_id)
+    return data.task_id
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail
+    if (typeof detail === 'string' && detail.trim()) throw new Error(detail)
+    throw e
+  }
+}
+
+/** 断点重试（bello 部署任务）：从失败阶段续跑，返回新任务 id。 */
+export async function retryTask(taskId: TaskId, fromStage?: string | null): Promise<number> {
+  try {
+    const { data } = await client.post<{ task_id: number }>(
+      `/tasks/${normalizeTaskId(taskId)}/retry`,
+      fromStage ? { from_stage: fromStage } : {},
+    )
     if (!data?.task_id) throw new Error('服务端未返回任务 ID')
     announceTask(data.task_id)
     return data.task_id

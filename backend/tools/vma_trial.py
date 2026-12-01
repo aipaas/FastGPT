@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import ipaddress
 import json
 import socket
@@ -18,6 +19,8 @@ import threading
 import time
 from datetime import datetime
 from typing import Any, Dict, Generator, List, Optional
+
+from tools.deploy_stages import Stage, StageContext, StageError, run_stages
 
 # ---------------------------------------------------------------- 常量
 
@@ -248,7 +251,32 @@ def _set_progress(run_id: Any, message: str) -> None:
         db.close()
 
 
-def create_run(trigger: str, cfg: Dict[str, Any]) -> int:
+def persist_run_checkpoint(run_id: Any, checkpoint: Dict[str, Any]) -> None:
+    """把断点写进执行记录（每个阶段完成即落库，进程被杀也能从断点续跑）。"""
+    try:
+        rid = int(run_id)
+    except (TypeError, ValueError):
+        return
+    from app import models as m
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        run = db.get(m.VmaTrialRun, rid)
+        if run and run.status == "running":
+            run.checkpoint = json.dumps(checkpoint, ensure_ascii=False)
+            db.commit()
+    except Exception:  # noqa: BLE001 - 断点写失败不能影响部署本身
+        db.rollback()
+    finally:
+        db.close()
+
+
+def create_run(trigger: str, cfg: Dict[str, Any],
+               parent_run_id: Optional[int] = None,
+               checkpoint: Optional[Dict[str, Any]] = None) -> int:
+    """建执行记录。``parent_run_id`` + ``checkpoint`` 供「重试续跑」：
+    新 run 继承上次断点（阶段状态 + 产物），从失败阶段继续。"""
     from app import models as m
     from app.database import SessionLocal
 
@@ -263,6 +291,8 @@ def create_run(trigger: str, cfg: Dict[str, Any]) -> int:
             channel=cfg.get("channel") or "",
             target_ip=cfg.get("target_ip") or "",
             progress="准备开始...",
+            parent_run_id=parent_run_id,
+            checkpoint=json.dumps(checkpoint or {}, ensure_ascii=False),
         )
         db.add(run)
         db.commit()
@@ -847,11 +877,19 @@ def _stream_with_result(gen, emit):
 
 
 def run_trial(cfg: Dict[str, Any], state: Dict[str, Any],
-              log_lines: Optional[List[str]] = None) -> Generator[dict, None, None]:
+              log_lines: Optional[List[str]] = None,
+              checkpoint: Optional[Dict[str, Any]] = None,
+              from_stage: Optional[str] = None,
+              persist: Optional[Any] = None) -> Generator[dict, None, None]:
     """执行一次试用环境部署。事件本身即 SSE 帧；state 用于回写运行记录。
 
     ``state`` 会被就地更新：success / error / vm_id / env_id /
     models_total / models_configured / package_* / vma_* 等。
+
+    断点续跑（2026-12）：``checkpoint`` 是上次执行留下的断点（阶段状态 + 产物），
+    ``from_stage`` 指定从哪个阶段继续（缺省 = 第一个未完成阶段）。流水线拆在
+    ``tools.deploy_stages`` 的阶段机上，任一阶段失败都能「从该阶段重试」，
+    不必整套重导 VMA；``persist`` 缺省按 run_id 把断点写进执行记录。
     """
     if log_lines is None:
         log_lines = []
@@ -880,8 +918,25 @@ def run_trial(cfg: Dict[str, Any], state: Dict[str, Any],
         except (TypeError, ValueError):
             flusher = None
 
+    if persist is None and state.get("run_id"):
+        run_id_for_cp = state["run_id"]
+        persist = lambda cp: persist_run_checkpoint(run_id_for_cp, cp)  # noqa: E731
+
     try:
-        yield from _run_locked(cfg, state, emit, log_lines)
+        gen = _run_locked(cfg, state, emit, log_lines,
+                          checkpoint=checkpoint, from_stage=from_stage, persist=persist)
+        ok = False
+        while True:
+            try:
+                event = next(gen)
+            except StopIteration as stop:
+                ok = bool(stop.value)
+                break
+            # 内部事件（_CLEANUP_INFO 等）只用于更新 state，不进日志 / SSE
+            if str(event.get("level") or "").startswith("_"):
+                continue
+            yield event
+        state["success"] = ok
     except Exception as exc:  # noqa: BLE001 - 流水线任何异常都要落成可读日志
         state["error"] = f"{type(exc).__name__}: {exc}"
         yield emit("ERROR", f"流水线异常: {state['error']}")
@@ -924,66 +979,220 @@ def _license_step(cfg: Dict[str, Any], login_password: str) -> Generator[dict, N
                "message": f"  部署后授权失败（不影响部署结果，可稍后手动补）：{e}"}
 
 
-def _post_deploy(cfg: Dict[str, Any], state: Dict[str, Any], emit, login_password: str,
-                 hci: Dict[str, Any], maintainer: str) -> Generator[dict, None, None]:
-    """部署成功后的收尾链：登记 → 自动授权 → 配置模型 → 刷新资源状态。
+# ---------------------------------------------------------------- 流水线阶段
+#
+# 整条流水线拆成 tools.deploy_stages 的阶段机：每个阶段完成后产物写进断点，
+# 失败后「从该阶段重试」即从断点续跑（不重导 VMA）。下面的阶段函数保持
+# 既有日志文案与调用口径（_register_env / _license_step / _configure_models_async /
+# _probe_env），monkeypatch 测试沿用同一组模块级名字。
 
-    自动授权必须排在配置模型**之前**：p2t 写的是「系统配置」(systemEnv.customPdfParse)，
-    而系统配置接口在产品授权激活前一律回「系统未激活」；模型/渠道接口不受授权门限，
-    所以授权放最后时 LLM/embedding/rerank 都正常、唯独 p2t 的 PDF 解析链接每天空着
+def _model_types(cfg: Dict[str, Any]) -> List[str]:
+    types = [t.strip() for t in (cfg.get("model_types") or "").split(",") if t.strip()]
+    return [t for t in types if t in ("LLM", "embedding", "rerank", "p2t")]
+
+
+def _skip_cleanup(ctx: StageContext):
+    if ctx.runtime.get("resume_vm"):
+        return True, f"续跑模式：保留断点中的虚拟机 vmid={ctx.data.get('vm_id')}，不清理"
+    last_vm = str(ctx.data.get("last_vm_id") or "").strip()
+    return (not last_vm), "无上次运行残留的虚拟机"
+
+
+def _skip_release(ctx: StageContext):
+    if ctx.runtime.get("resume_vm"):
+        return True, "续跑模式：目标 IP 由断点中的虚拟机持有，不释放"
+    return False, ""
+
+
+def _stage_cleanup_last(ctx: StageContext) -> Generator[dict, None, Dict[str, Any]]:
+    """按上次运行记录的 vmid 清理残留虚拟机（关机后删除/保留由任务参数决定）。"""
+    last_vm = str(ctx.data.get("last_vm_id") or "").strip()
+    delete_old = bool(ctx.data.get("delete_old"))
+    yield ctx.emit("INFO", f"  清理 vmid={last_vm}"
+                           f"（{'关机后删除' if delete_old else '关机保留'}）...")
+    info: Dict[str, Any] = {}
+    ok, err = yield from _stream_with_result(
+        _release_vm_by_id(ctx.runtime["hci"], last_vm, info, delete_old), ctx.emit,
+    )
+    if not ok:
+        raise StageError(err)
+    # 给「按 IP 释放」的等待窗口用：删过/关过机器才等 IP 释放
+    return {"cleanup_released": bool(info.get("removed") or info.get("stopped"))}
+
+
+def _stage_release_ip(ctx: StageContext) -> Generator[dict, None, Dict[str, Any]]:
+    """按 IP 在 HCI 上找旧虚拟机并释放（周期任务固定复用同一 IP，不先处理必撞 IP）。"""
+    ip = ctx.data["target_ip"]
+    delete_old = bool(ctx.data.get("delete_old"))
+    yield ctx.emit("INFO", f"  在 HCI 上按 IP {ip} 检测已有虚拟机"
+                           f"（处理方式：{'关机后删除' if delete_old else '仅关机保留'}）...")
+    info: Dict[str, Any] = {}
+    ok, err = yield from _stream_with_result(
+        _release_vm_by_ip(ctx.runtime["hci"], ip, ctx.runtime["maintainer"], info, delete_old),
+        ctx.emit,
+    )
+    if not ok:
+        raise StageError(err)
+
+    # 关机/删除都是异步的：确实处理过才等 IP 释放（删最多 2 分钟、只关机 1 分钟）；
+    # 没命中机器就立即判定占用。清理阶段删过机器同样要等（它就是拿着目标 IP 的那台）。
+    removed = bool(info.get("removed") or ctx.data.get("cleanup_released"))
+    stopped = bool(info.get("stopped"))
+    wait_timeout = 120 if removed else (60 if stopped else 0)
+    if not _wait_ip_free(ip, timeout=wait_timeout):
+        raise StageError(f"目标 IP {ip} 仍被占用（19443/22345/22 可达），请先释放")
+    return {}
+
+
+def _stage_resolve_vma(ctx: StageContext) -> Generator[dict, None, Dict[str, Any]]:
+    """解析渠道最新 VMA 制品。断点续跑锁定原包：已下载/导入过就不换新包。"""
+    if (ctx.data.get("file_id") or ctx.data.get("vm_id")) and ctx.data.get("vma_url"):
+        yield ctx.emit("INFO", f"  断点续跑：沿用原 VMA 制品"
+                               f"（{ctx.data.get('vma_name') or ctx.data['vma_url']}），不换新包")
+        return {}
+    from tools.fastgpt_upgrade import resolve_vma_build
+
+    channel = ctx.data.get("channel") or "release"
+    try:
+        build = resolve_vma_build(channel)
+    except Exception as exc:  # noqa: BLE001
+        raise StageError(f"解析 {channel} 渠道 VMA 失败: {exc}") from exc
+    yield ctx.emit("INFO", f"  打包: {build.get('package_build_id')}"
+                           f"（{build.get('package_build_time') or '时间未知'}）")
+    yield ctx.emit("INFO", f"  制品: {build.get('vma_name')}")
+    return {
+        "package_build_id": build.get("package_build_id") or "",
+        "package_build_time": build.get("package_build_time") or "",
+        "vma_name": build.get("vma_name") or "",
+        "vma_url": build.get("vma_url") or "",
+    }
+
+
+def _stage_detect_password(ctx: StageContext) -> Generator[dict, None, Dict[str, Any]]:
+    """探测新环境的 FastGPT root 口令（新 VMA 123456 / 老 Admin@123）。
+
+    登记、模型配置、环境探测都要用它；探测失败不翻部署结果，按默认口令登记。
+    """
+    login_password, login_err = asyncio.run(detect_login_password(ctx.data["target_ip"]))
+    if login_password:
+        yield ctx.emit("INFO", f"  FastGPT 管理员口令校验通过：{login_password}")
+    else:
+        login_password = "Admin@123"
+        yield ctx.emit("WARN", f"  FastGPT 管理员登录失败：{login_err}；"
+                               f"先按默认 {login_password} 登记，模型配置可能失败")
+    return {"login_password": login_password}
+
+
+def _stage_register(ctx: StageContext) -> Generator[dict, None, Dict[str, Any]]:
+    env_id, action = _register_env(
+        ctx.runtime["cfg"], ctx.runtime["hci"], ctx.runtime["maintainer"],
+        ctx.data.get("login_password") or "Admin@123",
+    )
+    yield ctx.emit("INFO", f"  已{action}环境记录（id={env_id}）")
+    return {"env_id": env_id}
+
+
+def _skip_license(ctx: StageContext):
+    on = int(ctx.runtime["cfg"].get("auto_license", 1) or 0)
+    return (not on), "未勾选自动授权，跳过（可稍后在环境列表「申请授权」手动执行）"
+
+
+def _stage_license(ctx: StageContext) -> Generator[dict, None, Dict[str, Any]]:
+    """自动授权（勾选默认开）。失败只 WARN：环境已部署成功，可稍后手动补。"""
+    yield ctx.emit("INFO", "自动授权：申请并导入产品授权...")
+    for lic_event in _license_step(ctx.runtime["cfg"],
+                                   ctx.data.get("login_password") or "Admin@123"):
+        yield ctx.emit(lic_event["level"], lic_event["message"])
+    return {}
+
+
+def _skip_models(ctx: StageContext):
+    types = _model_types(ctx.runtime["cfg"])
+    return (not types), "未勾选模型类型，跳过模型配置"
+
+
+def _stage_configure_models(ctx: StageContext) -> Generator[dict, None, Dict[str, Any]]:
+    types = _model_types(ctx.runtime["cfg"])
+    yield ctx.emit("INFO", f"配置在线模型（{', '.join(types)}）...")
+    result = asyncio.run(_configure_models_async(
+        ctx.runtime["cfg"]["target_ip"], ctx.data.get("login_password") or "Admin@123", types))
+    out = {
+        "models_total": result.get("total") or 0,
+        "models_configured": result.get("configured") or 0,
+    }
+    if result.get("error"):
+        yield ctx.emit("WARN", f"  配置模型失败: {result['error']}")
+    else:
+        yield ctx.emit("INFO", f"  模型 {out['models_configured']}/{out['models_total']} 配置成功")
+        for err_text in result.get("errors") or []:
+            yield ctx.emit("WARN", f"  {err_text}")
+    return out
+
+
+def _stage_probe_env(ctx: StageContext) -> Generator[dict, None, Dict[str, Any]]:
+    """部署完刷新一次资源状态（模型/知识库/应用计数）；失败不影响主流程。"""
+    env_id = ctx.data.get("env_id")
+    if not env_id:
+        yield ctx.emit("WARN", "  未登记环境，跳过资源状态刷新")
+        return {}
+    yield ctx.emit("INFO", "刷新环境资源状态...")
+    env_status = _probe_env(int(env_id), ctx.runtime["cfg"],
+                            ctx.data.get("login_password") or "Admin@123")
+    yield ctx.emit("INFO", f"  环境状态: {env_status or '未知'}")
+    return {}
+
+
+def _post_stages() -> List[Stage]:
+    """收尾链阶段：登记 → 自动授权 → 配置模型 → 刷新资源状态。
+
+    顺序敏感：授权必须先于配置模型（p2t 依赖系统配置接口，未激活会被拦）——
+    p2t 写的是「系统配置」(systemEnv.customPdfParse)，而系统配置接口在产品授权
+    激活前一律回「系统未激活」；模型/渠道接口不受授权门限，所以授权放最后时
+    LLM/embedding/rerank 都正常、唯独 p2t 的 PDF 解析链接每天空着
     （155 周期部署连续多次「p2t: 读取系统配置失败: 系统未激活」即此）。
     """
-    # ---- 4. 登记资源 ------------------------------------------------
-    yield emit("INFO", "[4/6] 登记 FastGPT 资源管理...")
-    env_id, action = _register_env(cfg, hci, maintainer, login_password)
-    state["env_id"] = env_id
-    yield emit("INFO", f"  已{action}环境记录（id={env_id}）")
-
-    # ---- 5. 部署完成后自动授权（勾选，默认开）---------------------------
-    # 失败只 WARN：环境已部署成功，可稍后在环境列表「申请授权」手动补；
-    # 但授权没成时第 6 步的 p2t 会继续报「系统未激活」，日志里看得到。
-    if int(cfg.get("auto_license", 1) or 0):
-        yield emit("INFO", "[5/6] 自动授权：申请并导入产品授权...")
-        for lic_event in _license_step(cfg, login_password):
-            yield emit(lic_event["level"], lic_event["message"])
-    else:
-        yield emit("INFO", "[5/6] 未勾选自动授权，跳过（可稍后在环境列表「申请授权」手动执行）")
-
-    # ---- 6. 配置模型 --------------------------------------------------
-    types = [t.strip() for t in (cfg.get("model_types") or "").split(",") if t.strip()]
-    types = [t for t in types if t in ("LLM", "embedding", "rerank", "p2t")]
-    if types:
-        yield emit("INFO", f"[6/6] 配置在线模型（{', '.join(types)}）...")
-        result = asyncio.run(_configure_models_async(cfg["target_ip"], login_password, types))
-        state["models_total"] = result.get("total") or 0
-        state["models_configured"] = result.get("configured") or 0
-        if result.get("error"):
-            yield emit("WARN", f"  配置模型失败: {result['error']}")
-        else:
-            yield emit("INFO", f"  模型 {state['models_configured']}/{state['models_total']} 配置成功")
-            for err_text in result.get("errors") or []:
-                yield emit("WARN", f"  {err_text}")
-    else:
-        yield emit("INFO", "[6/6] 未勾选模型类型，跳过模型配置")
-
-    # ---- 收尾：刷新资源状态 ------------------------------------------
-    yield emit("INFO", "刷新环境资源状态...")
-    env_status = _probe_env(env_id, cfg, login_password)
-    yield emit("INFO", f"  环境状态: {env_status or '未知'}")
+    return [
+        Stage("register", "登记 FastGPT 资源管理", _stage_register),
+        Stage("license", "自动授权", _stage_license, skip_if=_skip_license),
+        Stage("configure_models", "配置在线模型", _stage_configure_models,
+              skip_if=_skip_models),
+        Stage("probe_env", "刷新环境资源状态", _stage_probe_env),
+    ]
 
 
-def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: List[str]) -> Generator[dict, None, None]:
+def _post_deploy(cfg: Dict[str, Any], state: Dict[str, Any], emit, login_password: str,
+                 hci: Dict[str, Any], maintainer: str) -> Generator[dict, None, None]:
+    """收尾链的独立入口（可测：run_trial 全链要 HCI/VMA 太重）。
+
+    2026-12 起收尾链是阶段机的四个阶段（_post_stages），这里按历史签名
+    包一层，供单测与外部调用；事件文案与旧版一致。
+    """
+    state["login_password"] = login_password
+    ctx = StageContext(data=state, checkpoint={}, emit=emit)
+    ctx.runtime.update({"cfg": cfg, "hci": hci, "maintainer": maintainer})
+    yield from run_stages(_post_stages(), ctx)
+
+
+def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: List[str],
+                checkpoint: Optional[Dict[str, Any]] = None,
+                from_stage: Optional[str] = None,
+                persist: Optional[Any] = None) -> Generator[dict, None, bool]:
+    """一条流水线：校验 →（清理/释放 → 解析 VMA → 部署 VM → 口令探测 → 收尾链）。
+
+    返回 True=全部完成；False=失败（state["error"] 已填，断点经 persist 落库，
+    重试时 ``from_stage`` 从失败阶段续跑）。
+    """
     # ---- 0. 前置校验 -------------------------------------------------
     yield emit("INFO", f"=== FastGPT 周期部署"
                        f"{'：' + cfg['name'] if cfg.get('name') else ''} ===")
     if not cfg.get("hci_id"):
         state["error"] = "未选择 HCI 环境"
         yield emit("ERROR", state["error"])
-        return
+        return False
     if not cfg.get("target_ip"):
         state["error"] = "未配置目标 IP"
         yield emit("ERROR", state["error"])
-        return
+        return False
     try:
         ipaddress.ip_address(str(cfg["target_ip"]).strip())
     except ValueError:
@@ -992,130 +1201,71 @@ def _run_locked(cfg: Dict[str, Any], state: Dict[str, Any], emit, log_lines: Lis
             "请到配置里改正后再执行"
         )
         yield emit("ERROR", state["error"])
-        return
-
-    state["target_ip"] = cfg["target_ip"]
+        return False
 
     hci = _load_hci(cfg["hci_id"])
     # HCI 虚拟机分组（文件夹）用创建人姓名：谁创建的任务就放到谁的文件夹。
     # 兼容 old 配置里显式设置的 maintainer；都没有时留空，不再写死 vma-trial。
     maintainer = (cfg.get("creator") or "").strip() or (cfg.get("maintainer") or "").strip()
 
-    # ---- 1. 清理上次运行残留 + 按 IP 检测并释放旧机器 -------------------
-    delete_old = bool(int(cfg.get("delete_old_vm", 1)))  # 任务参数：关机后是否删除旧机
-    release_info: Dict[str, Any] = {}
-    last_vm = str(cfg.get("last_vm_id") or "").strip()
-    if last_vm:
-        yield emit("INFO", f"[1/6] 清理上次运行残留的虚拟机 vmid={last_vm}...")
-        ok, err = yield from _stream_with_result(
-            _release_vm_by_id(hci, last_vm, release_info, delete_old), emit,
-        )
-        if not ok:
-            state["error"] = err
-            yield emit("ERROR", err)
-            return
-
-    yield emit("INFO", f"[1/6] 在 HCI 上按 IP {cfg['target_ip']} 检测已有虚拟机"
-                       f"（处理方式：{'关机后删除' if delete_old else '仅关机保留'}）...")
-    ok, err = yield from _stream_with_result(
-        _release_vm_by_ip(hci, cfg["target_ip"], maintainer, release_info, delete_old), emit,
-    )
-    if not ok:
-        state["error"] = err
-        yield emit("ERROR", err)
-        return
-
-    # 关机/删除都是异步的：确实处理过才等 IP 释放（删最多 2 分钟、只关机 1 分钟）；
-    # 没命中机器就立即判定占用。
-    if release_info.get("removed"):
-        wait_timeout = 120
-    elif release_info.get("stopped"):
-        wait_timeout = 60
-    else:
-        wait_timeout = 0
-    if not _wait_ip_free(cfg["target_ip"], timeout=wait_timeout):
-        state["error"] = f"目标 IP {cfg['target_ip']} 仍被占用（19443/22345/22 可达），请先释放"
-        yield emit("ERROR", state["error"])
-        return
-
-    # ---- 2. 取当日最新 VMA --------------------------------------------
-    yield emit("INFO", f"[2/6] 解析 {cfg.get('channel') or 'release'} 渠道最新 VMA...")
-    from tools.fastgpt_upgrade import resolve_vma_build
-
-    build = resolve_vma_build(cfg.get("channel") or "release")
-    state.update({
-        "package_build_id": build.get("package_build_id") or "",
-        "package_build_time": build.get("package_build_time") or "",
-        "vma_name": build.get("vma_name") or "",
-        "vma_url": build.get("vma_url") or "",
+    # ---- 断点合并：产物沿用上次执行，任务参数取当前配置 -----------------
+    # （产物：file_id / vm_id / vma_url / login_password / env_id ...；
+    #   重试 API 会把 target_ip 锁回原 run 记录的值，防止改配置后续跑串 IP。）
+    merged: Dict[str, Any] = dict((checkpoint or {}).get("data") or {})
+    merged.update(state)
+    merged.update({
+        "target_ip": cfg["target_ip"],
+        "channel": cfg.get("channel") or "release",
+        "last_vm_id": str(cfg.get("last_vm_id") or "").strip(),
+        "delete_old": bool(int(cfg.get("delete_old_vm", 1))),
+        "cpu": int(cfg.get("cpu") or 12),
+        "memory": int(cfg.get("memory") or 24),
+        "maintainer": maintainer,
+        "group_name": maintainer,
+        "hci_ip": hci["hci_ip"],
+        "hci_username": hci["hci_username"],
+        "hci_password": hci["hci_password"],
+        "backend_port": hci["backend_port"],
+        "backend_username": hci["backend_username"],
+        "backend_password": hci["backend_password"],
+        "gateway": hci["gateway"],
+        "netmask": hci["netmask"],
     })
-    yield emit("INFO", f"  打包: {build.get('package_build_id')}（{build.get('package_build_time') or '时间未知'}）")
-    yield emit("INFO", f"  制品: {build.get('vma_name')}")
+    # 续跑模式：断点里有 vm_id（重试目标不是清场重来）时，
+    # 清理/释放两个阶段必须跳过——否则会把正在续跑的那台 VM 删掉。
+    resume_vm = bool(str(merged.get("vm_id") or "").strip()) and \
+        from_stage not in ("cleanup_last", "release_ip")
+    if resume_vm:
+        merged["last_vm_id"] = ""
 
-    # ---- 3. 部署 VMA --------------------------------------------------
-    yield emit("INFO", f"[3/6] 部署 VMA 到 {cfg['target_ip']}（{cfg.get('cpu')}C/{cfg.get('memory')}G）...")
-    from tools.fastgpt_bello_deploy import bello_deploy_fastgpt
+    state.clear()
+    state.update(merged)
 
-    deploy_gen = bello_deploy_fastgpt(
-        hci_ip=hci["hci_ip"],
-        backend_port=int(hci["backend_port"] or 22),
-        backend_username=hci["backend_username"],
-        backend_password=hci["backend_password"],
-        hci_username=hci["hci_username"],
-        hci_password=hci["hci_password"],
-        target_ip=cfg["target_ip"],
-        cpu=int(cfg.get("cpu") or 12),
-        memory=int(cfg.get("memory") or 24),
-        vma_url=build["vma_url"],
-        gateway=hci["gateway"],
-        netmask=hci["netmask"],
-        group_name=maintainer,
-    )
-    deploy_ok = False
-    try:
-        for event in deploy_gen:
-            level = event.get("level")
-            if level == "_CLEANUP_INFO":
-                state["vm_id"] = str(event.get("vm_id") or "")
-                continue
-            if level == "END":
-                deploy_ok = event.get("code") == 0
-                if not deploy_ok:
-                    state["error"] = event.get("message") or "VMA 部署失败"
-                continue
-            if level in ("INFO", "WARN", "ERROR"):
-                log_lines.append(f"[{_now()}] {level} {event.get('message', '')}")
-                _set_progress(state.get("run_id"), event.get("message", ""))
-            yield event
-    finally:
-        close = getattr(deploy_gen, "close", None)
-        if callable(close):
-            try:
-                close()
-            except Exception:
-                pass
+    ctx = StageContext(data=state, checkpoint=copy.deepcopy(checkpoint or {}),
+                       emit=emit, persist=persist)
+    ctx.runtime.update({
+        "cfg": cfg, "hci": hci, "maintainer": maintainer, "resume_vm": resume_vm,
+    })
 
-    if not deploy_ok:
-        state.setdefault("error", "VMA 部署失败")
-        return
-    yield emit("INFO", f"  部署完成，VM ID: {state.get('vm_id') or '(未知)'}")
+    from tools.fastgpt_bello_deploy import BELO_STAGES
 
-    # ---- 3.5 探测 FastGPT 管理员口令 ----------------------------------
-    # 新版本 VMA 出来的环境 root 口令是 123456（老的是 Admin@123），先试出来：
-    # 登记、模型配置、环境探测都用它，写死 Admin@123 会让模型配置整段失败。
-    login_password, login_err = asyncio.run(detect_login_password(cfg["target_ip"]))
-    if login_password:
-        yield emit("INFO", f"  FastGPT 管理员口令校验通过：{login_password}")
-    else:
-        login_password = "Admin@123"
-        yield emit("WARN", f"  FastGPT 管理员登录失败：{login_err}；"
-                           f"先按默认 {login_password} 登记，模型配置可能失败")
+    stages = [
+        Stage("cleanup_last", "清理上次运行残留虚拟机", _stage_cleanup_last,
+              skip_if=_skip_cleanup),
+        Stage("release_ip", "按 IP 释放旧机器", _stage_release_ip,
+              skip_if=_skip_release),
+        Stage("resolve_vma", "解析 VMA 制品", _stage_resolve_vma),
+        *BELO_STAGES,
+        Stage("detect_password", "探测 FastGPT 管理员口令", _stage_detect_password),
+        *_post_stages(),
+    ]
 
-    # ---- 4~6. 登记 → 自动授权 → 配置模型 → 刷新资源状态 -----------------
-    # 顺序敏感：授权必须先于配置模型（p2t 依赖系统配置接口，未激活会被拦），见 _post_deploy。
-    yield from _post_deploy(cfg, state, emit, login_password, hci, maintainer)
-
-    state["success"] = True
+    ok = yield from run_stages(stages, ctx, from_key=from_stage)
+    if persist:
+        persist(ctx.snapshot())
+    if not ok:
+        state["error"] = ctx.last_error or "部署失败"
+    return bool(ok)
 
 
 __all__ = [
@@ -1126,5 +1276,6 @@ __all__ = [
     "create_run",
     "finish_run",
     "finalize_interrupted_runs",
+    "persist_run_checkpoint",
     "run_trial",
 ]

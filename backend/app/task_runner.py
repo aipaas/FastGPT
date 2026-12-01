@@ -45,11 +45,16 @@ def _ts() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def create_task(*, kind: str, title: str, target: str = "", operator: str = "") -> int:
+def create_task(*, kind: str, title: str, target: str = "", operator: str = "",
+                payload: Optional[str] = None, parent_task_id: Optional[int] = None,
+                checkpoint: Optional[dict] = None) -> int:
     """建任务行并返回 id；日志文件在第一次写日志时创建。
 
     复用 id（清库后自增归零、测试库重建）时先把旧日志截断，
     否则新任务会读到上一轮的 RESULT/END，前端拿到的结果就是错的。
+
+    ``payload``（原始请求 JSON）与 ``checkpoint``（阶段断点）供「重试」重建流水线；
+    ``parent_task_id`` 标记这是谁的重试。
     """
     _LOG_DIR.mkdir(parents=True, exist_ok=True)
     db = SessionLocal()
@@ -61,6 +66,9 @@ def create_task(*, kind: str, title: str, target: str = "", operator: str = "") 
             operator=operator,
             status="queued",
             created_at=_now(),
+            payload=payload or "",
+            parent_task_id=parent_task_id,
+            checkpoint=json.dumps(checkpoint, ensure_ascii=False) if checkpoint else "",
         )
         db.add(row)
         db.commit()
@@ -89,6 +97,13 @@ def _update_task(task_id: int, **fields) -> None:
         logger.exception("回写后台任务失败（task=%s, fields=%s）", task_id, list(fields))
     finally:
         db.close()
+
+
+def persist_task_checkpoint(task_id: int, checkpoint: dict) -> None:
+    """把阶段断点写进任务行（每阶段完成即落库，失败后「重试」按它续跑）。"""
+    if not checkpoint:
+        return
+    _update_task(task_id, checkpoint=json.dumps(checkpoint, ensure_ascii=False))
 
 
 def _append_raw(task_id: int, event: dict) -> None:

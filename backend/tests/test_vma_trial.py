@@ -440,3 +440,280 @@ class TestPostDeployOrder:
             {"target_ip": "10.0.0.8", "auto_license": 0, "model_types": "LLM,p2t"})
         assert order == ["register", "models", "probe"]
         assert any("未勾选自动授权" in e["message"] for e in events)
+
+
+class TestRunTrialResume:
+    """断点续跑：从某阶段重试时，之前阶段不执行、原 VMA 锁包、不删续跑的 VM。"""
+
+    @staticmethod
+    def _cfg():
+        return {"id": 1, "name": "周期任务", "hci_id": 1, "target_ip": "10.0.0.9",
+                "creator": "张三", "model_types": "", "auto_license": 0,
+                "delete_old_vm": 1, "last_vm_id": "old-vm"}
+
+    @staticmethod
+    def _fake_hci():
+        return {"hci_ip": "https://h", "backend_port": "22", "hci_username": "u",
+                "hci_password": "p", "backend_username": "root",
+                "backend_password": "pw", "gateway": None,
+                "netmask": "255.255.255.0", "architecture": "x86"}
+
+    @staticmethod
+    def _checkpoint():
+        return {
+            "pipeline": [{"key": "cleanup_last", "title": "清理上次运行残留虚拟机"},
+                         {"key": "release_ip", "title": "按 IP 释放旧机器"},
+                         {"key": "resolve_vma", "title": "解析 VMA 制品"},
+                         {"key": "bello_boot", "title": "启动虚拟机 / 等待 SSH"}],
+            "stages": {
+                "cleanup_last": {"status": "done"},
+                "release_ip": {"status": "done"},
+                "resolve_vma": {"status": "done"},
+                "bello_boot": {"status": "failed", "error": "10分钟内无法SSH连通"},
+            },
+            "data": {"vm_id": "123", "file_id": "f1",
+                     "vma_url": "http://v/x.vma", "vma_name": "x.vma"},
+        }
+
+    def _patch_pipeline(self, monkeypatch, calls):
+        import tools.fastgpt_bello_deploy as bld
+        from tools import vma_trial
+        from tools.deploy_stages import Stage
+
+        def fake_release(*a, **kw):
+            calls.append("release")
+            if False:  # pragma: no cover
+                yield
+            return True, ""
+
+        async def fake_detect(ip):
+            return "123456", ""
+
+        def fake_register(cfg, hci, maintainer, pwd):
+            calls.append("register")
+            return 7, "新增"
+
+        def fake_probe(env_id, cfg, pwd):
+            calls.append("probe")
+            return "online"
+
+        def fake_resolve(channel):
+            calls.append("resolve")
+            return {"package_build_id": "b", "package_build_time": "t",
+                    "vma_name": "x.vma", "vma_url": "http://v/x.vma"}
+
+        monkeypatch.setattr(vma_trial, "_release_vm_by_id", fake_release)
+        monkeypatch.setattr(vma_trial, "_release_vm_by_ip", fake_release)
+        monkeypatch.setattr(vma_trial, "_load_hci", lambda _id: self._fake_hci())
+        monkeypatch.setattr(vma_trial, "detect_login_password", fake_detect)
+        monkeypatch.setattr(vma_trial, "_register_env", fake_register)
+        monkeypatch.setattr(vma_trial, "_probe_env", fake_probe)
+        monkeypatch.setattr("tools.fastgpt_upgrade.resolve_vma_build", fake_resolve)
+        monkeypatch.setattr(bld, "BELO_STAGES", [self._stage(Stage, "bello_boot", calls)])
+
+    @staticmethod
+    def _stage(Stage, key, calls, probe=None):
+        def run(ctx):
+            calls.append(key)
+            if probe is not None:
+                probe(ctx)
+            yield {"level": "INFO", "message": f"run {key}"}
+            return {}
+        return Stage(key, key, run)
+
+    def test_resume_skips_cleanup_and_keeps_vm(self, monkeypatch):
+        """从启动阶段重试：清理/释放/解析都不执行（VM 与 VMA 沿用断点）。"""
+        from tools import vma_trial
+
+        calls = []
+        self._patch_pipeline(monkeypatch, calls)
+        state = {"run_id": None}
+        events = list(vma_trial.run_trial(
+            self._cfg(), state, [], checkpoint=self._checkpoint(),
+            from_stage="bello_boot"))
+        assert state["success"] is True
+        assert "bello_boot" in calls
+        assert "release" not in calls and "resolve" not in calls
+        messages = [e.get("message", "") for e in events]
+        assert any("跳过已完成阶段" in m for m in messages)
+        assert any(e.get("code") == 0 for e in events if e.get("level") == "END")
+
+    def test_resume_from_resolve_locks_vma_package(self, monkeypatch):
+        """从解析阶段重试但已导入过：锁定原 VMA 包，不重新解析。"""
+        from tools import vma_trial
+
+        calls = []
+        self._patch_pipeline(monkeypatch, calls)
+        state = {"run_id": None}
+        events = list(vma_trial.run_trial(
+            self._cfg(), state, [], checkpoint=self._checkpoint(),
+            from_stage="resolve_vma"))
+        assert state["success"] is True
+        assert "resolve" not in calls               # 锁包：不重新解析
+        messages = [e.get("message", "") for e in events]
+        assert any("沿用原 VMA" in m for m in messages)
+
+    def test_resume_clears_last_vm_id(self, monkeypatch):
+        """续跑模式下 last_vm_id 必须清掉：否则清理阶段会删掉正在续跑的 VM。"""
+        from tools import vma_trial
+
+        calls = []
+        self._patch_pipeline(monkeypatch, calls)
+        seen = {}
+        self._patch_pipeline(monkeypatch, calls)
+
+        import tools.fastgpt_bello_deploy as bld
+        from tools.deploy_stages import Stage
+
+        def probe(ctx):
+            seen["last_vm_id"] = ctx.data.get("last_vm_id")
+
+        monkeypatch.setattr(bld, "BELO_STAGES", [self._stage(Stage, "bello_boot", calls, probe)])
+        state = {"run_id": None}
+        list(vma_trial.run_trial(
+            self._cfg(), state, [], checkpoint=self._checkpoint(),
+            from_stage="bello_boot"))
+        assert seen["last_vm_id"] == ""
+
+
+class TestRetryRunEndpoint:
+    """POST /vma-trial/runs/{id}/retry：断点续跑入口。"""
+
+    @staticmethod
+    def _failed_run(db, with_checkpoint=True):
+        import json
+
+        cfg = m.VmaTrialConfig(name="周期任务", target_ip="10.0.0.9", hci_id=1,
+                               creator="张三", created_at="2026-12-01T09:00:00")
+        db.add(cfg)
+        db.commit()
+        db.refresh(cfg)
+        checkpoint = {
+            "pipeline": [{"key": "bello_boot", "title": "启动虚拟机 / 等待 SSH"},
+                         {"key": "configure_models", "title": "配置在线模型"}],
+            "stages": {"bello_boot": {"status": "failed", "error": "SSH 超时"}},
+            "data": {"vm_id": "123", "vma_url": "http://v/x.vma"},
+        } if with_checkpoint else {}
+        run = m.VmaTrialRun(config_id=cfg.id, config_name="周期任务", trigger="cron",
+                            status="failed", started_at="2026-12-01T09:05:00",
+                            finished_at="2026-12-01T09:27:00",
+                            target_ip="10.0.0.9", error="SSH 超时",
+                            checkpoint=json.dumps(checkpoint, ensure_ascii=False))
+        db.add(run)
+        db.commit()
+        db.refresh(run)
+        return run
+
+    def test_retry_creates_new_run_from_failed_stage(self, client, user_headers, db, monkeypatch):
+        from tools import vma_trial
+
+        run = self._failed_run(db)
+        seen = {}
+
+        def fake_run_trial(cfg, state, log_lines=None, checkpoint=None,
+                           from_stage=None, persist=None):
+            seen["checkpoint"] = checkpoint
+            seen["from_stage"] = from_stage
+            seen["target_ip"] = cfg.get("target_ip")
+            state["success"] = True
+            yield {"level": "END", "message": "全部完成", "code": 0}
+
+        monkeypatch.setattr(vma_trial, "run_trial", fake_run_trial)
+        r = client.post(f"/api/vma-trial/runs/{run.id}/retry", json={},
+                        headers=user_headers)
+        assert r.status_code == 200
+        assert seen["from_stage"] == "bello_boot"        # 缺省=第一个未完成阶段
+        assert seen["checkpoint"]["data"]["vm_id"] == "123"
+        assert seen["target_ip"] == "10.0.0.9"           # 目标 IP 锁回原 run
+
+        rows = client.get("/api/vma-trial/runs", headers=user_headers).json()
+        retry_row = next(r_ for r_ in rows if r_["trigger"] == "retry")
+        assert retry_row["parent_run_id"] == run.id
+        assert retry_row["status"] == "success"
+
+    def test_retry_rejects_run_without_checkpoint(self, client, user_headers, db):
+        run = self._failed_run(db, with_checkpoint=False)
+        r = client.post(f"/api/vma-trial/runs/{run.id}/retry", json={},
+                        headers=user_headers)
+        assert r.status_code == 400
+        assert "断点" in r.json()["detail"]
+
+    def test_retry_rejects_bad_from_stage(self, client, user_headers, db):
+        run = self._failed_run(db)
+        r = client.post(f"/api/vma-trial/runs/{run.id}/retry",
+                        json={"from_stage": "nope"}, headers=user_headers)
+        assert r.status_code == 422
+
+    def test_retry_rejects_when_running(self, client, user_headers, db, monkeypatch):
+        from tools import vma_trial
+
+        run = self._failed_run(db)
+        monkeypatch.setattr(vma_trial, "is_running", lambda: True)
+        r = client.post(f"/api/vma-trial/runs/{run.id}/retry", json={},
+                        headers=user_headers)
+        assert r.status_code == 409
+
+    @staticmethod
+    def _add_run(db, cfg_id, checkpoint, vm_id=""):
+        import json
+
+        run = m.VmaTrialRun(config_id=cfg_id, config_name="周期任务", trigger="cron",
+                            status="failed", started_at="2026-12-01T11:05:00",
+                            finished_at="2026-12-01T11:27:00", target_ip="10.0.0.9",
+                            error="SSH 超时", vm_id=vm_id,
+                            checkpoint=json.dumps(checkpoint, ensure_ascii=False))
+        db.add(run)
+        db.commit()
+        db.refresh(run)
+        return run
+
+    def test_retry_rejects_superseded_run(self, client, user_headers, db):
+        """点到被更新执行取代的旧记录：409——旧 vmid 已被清场，续跑会打到错误的机器。"""
+        run_old = self._failed_run(db)                 # 断点 vm 123
+        cfg_id = run_old.config_id
+        self._add_run(db, cfg_id, {
+            "pipeline": [{"key": "bello_boot", "title": "启动虚拟机 / 等待 SSH"}],
+            "stages": {"bello_boot": {"status": "failed"}},
+            "data": {"vm_id": "456"},
+        }, vm_id="456")
+        cfg_row = db.get(m.VmaTrialConfig, cfg_id)
+        cfg_row.last_vm_id = "456"                     # 任务当前已是另一台机器
+        db.commit()
+
+        r = client.post(f"/api/vma-trial/runs/{run_old.id}/retry", json={},
+                        headers=user_headers)
+        assert r.status_code == 409
+        assert "取代" in r.json()["detail"]
+
+    def test_retry_allows_same_vm_lineage(self, client, user_headers, db, monkeypatch):
+        """后来的执行没换机器（导入前就失败）：旧记录可正常续跑。"""
+        from tools import vma_trial
+
+        run_old = self._failed_run(db)                 # 断点 vm 123
+        cfg_id = run_old.config_id
+        self._add_run(db, cfg_id, {
+            "pipeline": [{"key": "bello_boot", "title": "启动虚拟机 / 等待 SSH"}],
+            "stages": {"bello_boot": {"status": "failed"}},
+            "data": {},
+        })
+        cfg_row = db.get(m.VmaTrialConfig, cfg_id)
+        cfg_row.last_vm_id = "123"                     # 任务当前仍是这台
+        db.commit()
+
+        def fake_run_trial(cfg, state, log_lines=None, checkpoint=None,
+                           from_stage=None, persist=None):
+            state["success"] = True
+            yield {"level": "END", "message": "全部完成", "code": 0}
+
+        monkeypatch.setattr(vma_trial, "run_trial", fake_run_trial)
+        r = client.post(f"/api/vma-trial/runs/{run_old.id}/retry", json={},
+                        headers=user_headers)
+        assert r.status_code == 200
+
+    def test_run_detail_exposes_stages(self, client, user_headers, db):
+        run = self._failed_run(db)
+        detail = client.get(f"/api/vma-trial/runs/{run.id}", headers=user_headers).json()
+        stages = {s["key"]: s for s in detail["stages"]}
+        assert stages["bello_boot"]["status"] == "failed"
+        assert stages["configure_models"]["status"] == "pending"
+        assert detail["parent_run_id"] is None
