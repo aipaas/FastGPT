@@ -111,6 +111,9 @@ class FastGPTEnv(Base):
     # 全部容器镜像地址（JSON 数组字符串），列表「镜像」列悬停展示
     pod_images = Column(Text, default="")
     memory = Column(Integer, default=24)               # 部署内存（GB），用于容量告警
+    # ---- 管理员口令校验（每 1 分钟，只试 Admin@123 / 123456 两种默认口令）----
+    login_checked_at = Column(Text, default="")       # 最近一次口令校验时间
+    login_check_detail = Column(Text, default="")     # 校验结论（正常 / 已自动更正 / 均失败）
 
 
 class Database(Base):

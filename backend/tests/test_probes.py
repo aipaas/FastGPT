@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """探测服务 / probes 路由 / 纯函数逻辑测试。"""
+import asyncio
 import hashlib
 from unittest.mock import Mock, patch
 
@@ -9,6 +10,7 @@ from tests.conftest import make_model, make_hci, make_bare_metal, make_fastgpt_e
 
 from app.probe_service import (
     _fg_login,
+    _login_fastgpt,
     _parse_token_limits,
     _NA_KEYS_OF,
     _int_of,
@@ -105,6 +107,28 @@ class TestFgLoginCompatChain:
         tried = [c.kwargs["json"]["password"] for c in post.call_args_list]
         assert tried == [self._sha("Admin@123")]
 
+    def test_login_fastgpt_reports_the_exact_hit(self):
+        """口令校验要知道到底是哪个口令登得上，_login_fastgpt 不能借兼容链。"""
+        pre = self._resp({"data": {"code": "c1"}})
+        rejected = self._resp({"data": {}})
+        ok = self._resp({"data": {"token": "tok"}})
+        with patch("app.probe_service.requests.get", return_value=pre), \
+             patch("app.probe_service.requests.post",
+                   side_effect=[rejected, ok]) as post:
+            cookie, hit = _login_fastgpt(
+                "https://10.0.0.1:19443", "root", ["stale", "Admin@123", "123456"])
+        assert (cookie, hit) == ("fastgpt_token=tok", "Admin@123")
+        tried = [c.kwargs["json"]["password"] for c in post.call_args_list]
+        assert tried == [self._sha("stale"), self._sha("Admin@123")]
+
+    def test_login_fastgpt_network_error_stops(self):
+        """环境连不上时不再逐个换口令（否则会把不可达误报成口令错）。"""
+        with patch("app.probe_service.requests.get",
+                   side_effect=requests.RequestException("boom")), \
+             patch("app.probe_service.requests.post") as post:
+            assert _login_fastgpt("https://10.0.0.1:19443", "root", ["a", "b"]) == ("", "")
+        post.assert_not_called()
+
 
 class TestProbesRoutes:
     def test_status_requires_login(self, client):
@@ -130,6 +154,82 @@ class TestProbesRoutes:
         row = make_model(db, model_type="LLM", model_name="cap")
         r = client.get(f"/api/probes/capabilities/models/{row.id}")
         assert r.status_code in (200, 404)  # 无数据时允许 404
+
+
+class TestFastGPTPasswordProbe:
+    """每 1 分钟的 FastGPT 管理员口令校验：只认 Admin@123 / 123456 两种默认口令。
+
+    背景：环境重新部署后口令会在两种默认值之间切换，而 login_info 靠人改、
+    环境探测 30 分钟才一轮，期间模型配置/知识库迁移会一直登录失败。
+    """
+
+    @staticmethod
+    def _stub_net(monkeypatch, working_password):
+        """屏蔽掉网络层：端口永远可达、只有 working_password 能登录。"""
+        import app.probe_service as ps
+
+        monkeypatch.setattr(ps, "_tcp_probe", lambda host, port, timeout=5.0: (True, ""))
+        monkeypatch.setattr(ps, "_pick_fastgpt_base",
+                            lambda ip, timeout=8.0: f"https://{ip}:19443")
+
+        def fake_login(root, username, passwords):
+            for pwd in passwords:
+                if pwd == working_password:
+                    return "cookie", pwd
+            return "", ""
+
+        monkeypatch.setattr(ps, "_login_fastgpt", fake_login)
+        return ps
+
+    def test_stale_password_is_corrected(self, db, monkeypatch):
+        ps = self._stub_net(monkeypatch, "123456")
+        env = make_fastgpt_env(db, env_ip="10.2.2.9", login_info="Admin@123")
+        asyncio.run(ps.ProbeService().probe_fastgpt_passwords())
+        db.refresh(env)
+        assert env.login_info == "123456"
+        assert env.login_check_detail == "已自动更正为 123456"
+        assert env.login_checked_at
+
+    def test_working_custom_password_is_kept(self, db, monkeypatch):
+        """登记的自定义口令能用就不动，避免把非默认口令抹成默认值。"""
+        ps = self._stub_net(monkeypatch, "mypwd")
+        env = make_fastgpt_env(db, env_ip="10.2.2.9", login_info="mypwd")
+        asyncio.run(ps.ProbeService().probe_fastgpt_passwords())
+        db.refresh(env)
+        assert env.login_info == "mypwd"
+        assert env.login_check_detail == "正常"
+
+    def test_user_prefixed_login_keeps_username(self, db, monkeypatch):
+        """login_info 写成 "user:pwd" 时，回写只换口令，不把用户名抹掉。"""
+        ps = self._stub_net(monkeypatch, "123456")
+        env = make_fastgpt_env(db, env_ip="10.2.2.9", login_info="root:Admin@123")
+        asyncio.run(ps.ProbeService().probe_fastgpt_passwords())
+        db.refresh(env)
+        assert env.login_info == "root:123456"
+        assert env.login_check_detail == "已自动更正为 123456"
+
+    def test_unreachable_env_keeps_password(self, db, monkeypatch):
+        import app.probe_service as ps
+
+        monkeypatch.setattr(ps, "_tcp_probe", lambda host, port, timeout=5.0: (False, "refused"))
+        env = make_fastgpt_env(db, env_ip="10.2.2.9", login_info="Admin@123")
+        asyncio.run(ps.ProbeService().probe_fastgpt_passwords())
+        db.refresh(env)
+        assert env.login_info == "Admin@123"
+        assert env.login_check_detail == "管理端不可达"
+
+    def test_repeated_failure_backs_off(self, db, monkeypatch):
+        """两种默认口令都试不上 → 退避期内不再每分钟敲登录接口。"""
+        ps = self._stub_net(monkeypatch, "never-matches")
+        env = make_fastgpt_env(db, env_ip="10.2.2.9", login_info="Admin@123")
+        svc = ps.ProbeService()
+        for _ in range(ps.PASSWORD_BACKOFF_AFTER_FAILS):
+            asyncio.run(svc.probe_fastgpt_passwords())
+        assert svc._password_on_backoff(env.id) is True
+
+        asyncio.run(svc.probe_fastgpt_passwords())
+        db.refresh(env)
+        assert env.login_check_detail == "两种默认口令均登录失败"
 
 
 class TestConfigModelsBatch:

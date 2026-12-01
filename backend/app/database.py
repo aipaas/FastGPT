@@ -543,6 +543,9 @@ def init_db():
             ("ssh_username", "TEXT DEFAULT 'root'"),
             ("login_username", "TEXT DEFAULT 'root'"),
             ("hci_vm_id", "TEXT DEFAULT ''"),
+            # 管理员口令每 1 分钟校验（2026-12）
+            ("login_checked_at", "TEXT DEFAULT ''"),
+            ("login_check_detail", "TEXT DEFAULT ''"),
         ],
         "vma_trial_configs": [
             ("name", "TEXT DEFAULT ''"),

@@ -76,7 +76,9 @@ const columnsMap: Record<TableName, ColumnDef[]> = {
     { key: 'probe_status', label: '状态', type: 'probe_status', hideInCreate: true, hideInEdit: true },
     { key: 'env_ip', label: 'IP地址', link: 'https://{value}:19443/', required: true, hint: '例如 10.0.0.40' },
     { key: 'login_username', label: '前端登录用户名', defaultValue: 'root', hint: 'FastGPT 前端管理账号' },
-    { key: 'login_info', label: '前端登录密码', inputType: 'text', required: true, defaultValue: 'Admin@123' },
+    { key: 'login_info', label: '前端登录密码', inputType: 'text', required: true, defaultValue: 'Admin@123', hint: '每 1 分钟自动校验，口令变更会自动回写' },
+    // 口令校验结论由后台 1 分钟的 job 写入（正常 / 已自动更正为 xxx / 均登录失败）
+    { key: 'login_check_detail', label: '口令校验', type: 'readonly', formHidden: true },
     { key: 'ssh_port', label: '后端端口', inputType: 'number', defaultValue: '22345', hint: 'SSH 默认 22345' },
     { key: 'ssh_username', label: '后端登录用户名', defaultValue: 'root' },
     { key: 'ssh_password', label: '后端登录密码', inputType: 'text', required: true, defaultValue: 'adminsangfornetwork' },

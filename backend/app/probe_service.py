@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""资源池探测服务：模型(1min)/能力(30min)/HCI与裸金属(2min)/FastGPT环境(30min)。"""
+"""资源池探测服务：模型(1min)/FastGPT口令(1min)/能力(30min)/HCI与裸金属(2min)/FastGPT环境(30min)。"""
 import asyncio
 import hashlib
 import json
@@ -9,7 +9,7 @@ import re
 import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
@@ -21,6 +21,15 @@ logger = logging.getLogger(__name__)
 
 CAP_KEYS = ("vision", "function_call", "audio", "video", "reasoning", "reasoning_config")
 NUMERIC_KEYS = ("max_tokens", "max_context")
+
+# FastGPT 管理员口令单独一条 1 分钟的轻量 job：环境重新部署后口令会在
+# Admin@123 / 123456 之间切换，30 分钟一次的环境探测太慢，期间模型配置、
+# 知识库迁移都会一直登录失败。
+PASSWORD_PROBE_MINUTES = 1
+# 两种默认口令都试不上（环境用了自定义口令等）时退避：连续失败若干轮后该环境
+# 在退避期内整体跳过，避免每分钟对同一环境做爆破式尝试触发 FastGPT 登录限制。
+PASSWORD_BACKOFF_AFTER_FAILS = 3
+PASSWORD_BACKOFF_MINUTES = 10
 
 # 各模型类型「不涉及」的能力字段（仅 Text 能力列；数值列存 NULL，由前端按类型推导展示）：
 # embedding 仅最大上下文有意义，rerank 仅最大 tokens 有意义，p2t 全部不涉及
@@ -223,6 +232,41 @@ def _parse_login(login_info: str) -> Tuple[str, str]:
     return "", info
 
 
+def _fg_login_attempt(base: str, password: str, username: str = "root") -> Tuple[str, bool]:
+    """只用给定口令登录一次，返回 (cookie, 网络/协议是否异常)。
+
+    cookie 为空且没异常 = 这个口令被拒；有异常时不该再换口令试（会掩盖真实故障）。
+    拆出来是为了让「口令校验 job」能知道到底哪个口令登得上，见 _login_fastgpt。
+    """
+    try:
+        r1 = requests.get(
+            f"{base}/api/support/user/account/preLogin?username={username or 'root'}",
+            verify=False, timeout=10,
+        )
+        code = (r1.json().get("data") or {}).get("code", "")
+        hashed = hashlib.sha256(password.encode()).hexdigest()
+        r2 = requests.post(
+            f"{base}/api/support/user/account/loginByPassword",
+            json={"username": username or "root", "password": hashed, "code": code},
+            verify=False, timeout=10,
+        )
+        token = (r2.json().get("data") or {}).get("token") or ""
+    except Exception:
+        return "", True
+    return (f"fastgpt_token={token}" if token else ""), False
+
+
+def _password_chain(password: str) -> List[str]:
+    """登录口令兼容链：登记口令优先，其后补两种默认口令（去空、去重）。"""
+    from tools.kb_migrate.env_api import DEFAULT_LOGIN_PASSWORDS
+
+    chain: List[str] = []
+    for pwd in [password, *DEFAULT_LOGIN_PASSWORDS]:
+        if pwd and pwd not in chain:
+            chain.append(pwd)
+    return chain
+
+
 def _fg_login(base: str, password: str, username: str = "root") -> str:
     """旧版 FastGPT 管理员登录，返回 cookie 串；失败返回空串。
 
@@ -230,32 +274,56 @@ def _fg_login(base: str, password: str, username: str = "root") -> str:
     新 VMA 镜像 123456），与 model_config._get_token_with_fallback 同口径。
     网络/协议异常直接放弃，不靠换口令掩盖真实故障。
     """
-    from tools.kb_migrate.env_api import DEFAULT_LOGIN_PASSWORDS
-
-    candidates: List[str] = []
-    for pwd in [password, *DEFAULT_LOGIN_PASSWORDS]:
-        if pwd and pwd not in candidates:
-            candidates.append(pwd)
-
-    for pwd in candidates:
-        try:
-            r1 = requests.get(
-                f"{base}/api/support/user/account/preLogin?username={username or 'root'}",
-                verify=False, timeout=10,
-            )
-            code = (r1.json().get("data") or {}).get("code", "")
-            hashed = hashlib.sha256(pwd.encode()).hexdigest()
-            r2 = requests.post(
-                f"{base}/api/support/user/account/loginByPassword",
-                json={"username": username or "root", "password": hashed, "code": code},
-                verify=False, timeout=10,
-            )
-            token = (r2.json().get("data") or {}).get("token") or ""
-        except Exception:
+    for pwd in _password_chain(password):
+        cookie, broken = _fg_login_attempt(base, pwd, username)
+        if broken:
             return ""
-        if token:
-            return f"fastgpt_token={token}"
+        if cookie:
+            return cookie
     return ""
+
+
+def _fastgpt_base_candidates(ip: str) -> List[str]:
+    """FastGPT 管理端候选地址。
+
+    管理端默认监听 HTTPS 19443；保留旧版 3000/443 作为兼容候选。
+    纯 IP、IP:端口、带 scheme 的完整地址都可填写。
+    """
+    if "://" in ip:
+        return [ip.rstrip("/")]
+    host, port = _host_port_of_db_link(ip)
+    if port:
+        return [f"https://{host}:{port}", f"http://{host}:{port}"]
+    return [f"https://{host}:19443", f"http://{host}:3000", f"https://{host}"]
+
+
+def _pick_fastgpt_base(ip: str, timeout: float = 8.0) -> str:
+    """按候选顺序取第一个能应答的管理端地址；全连不上返回空串。"""
+    for candidate in _fastgpt_base_candidates(ip):
+        try:
+            requests.get(candidate, verify=False, timeout=timeout)
+            return candidate
+        except requests.RequestException:
+            continue
+    return ""
+
+
+def _login_fastgpt(root: str, username: str, passwords: List[str]) -> Tuple[str, str]:
+    """按顺序试口令登录，返回 (cookie, 命中的口令)；全部失败返回 ("", "")。
+
+    这里必须逐口令判定命中值（走 _fg_login_attempt 单口令版），不能用 _fg_login：
+    它自带兼容链，会把真正登得上的候选藏在里面，让过期的登记口令被误判成「正常」
+    并原样回写。
+    """
+    for pwd in passwords:
+        if not pwd:
+            continue
+        cookie, broken = _fg_login_attempt(root, pwd, username)
+        if broken:
+            return "", ""
+        if cookie:
+            return cookie, pwd
+    return "", ""
 
 
 # ---------------- Pod 镜像清单（列表「镜像」列展示） ----------------
@@ -291,6 +359,9 @@ class ProbeService:
     def __init__(self):
         self.scheduler = None
         self._running = False
+        # 口令校验退避状态（进程内，重启即清零：重启后先各试一轮再退避是合理的）
+        self._pwd_fails: Dict[int, int] = {}
+        self._pwd_backoff: Dict[int, datetime] = {}
 
     def start(self):
         if self._running:
@@ -301,6 +372,7 @@ class ProbeService:
         self.scheduler = AsyncIOScheduler()
         jobs = [
             (self.probe_all_models, 1, "probe_models", 30),
+            (self.probe_fastgpt_passwords, PASSWORD_PROBE_MINUTES, "probe_fastgpt_password", 30),
             (self.probe_all_capabilities, 30, "probe_caps", 60),
             (self.probe_all_infra, 2, "probe_infra", 30),
             (self.probe_all_fastgpt, 30, "probe_fastgpt", 120),
@@ -315,8 +387,8 @@ class ProbeService:
         self.scheduler.start()
         self._running = True
         logger.info(
-            "ProbeService started: models=1min caps=30min infra=2min "
-            "fastgpt=30min databases=5min"
+            "ProbeService started: models=1min fastgpt_password=%dmin caps=30min "
+            "infra=2min fastgpt=30min databases=5min"
         )
 
     def shutdown(self):
@@ -767,6 +839,91 @@ class ProbeService:
         finally:
             db.close()
 
+    # ---------------- fastgpt 管理员口令（每 1 分钟） ----------------
+
+    async def probe_fastgpt_passwords(self):
+        """校验并纠正 FastGPT 环境的管理员口令，只认 Admin@123 / 123456 两种默认口令。
+
+        只做登录校验（不取模型/知识库计数、不走 SSH 收镜像），因此能每分钟跑一轮。
+        登记的口令仍可用就不改；不可用但某个默认口令能登录，就自动回写并记结论。
+        """
+        loop = asyncio.get_event_loop()
+        from app.database import SessionLocal
+        from app import models as m
+
+        db = SessionLocal()
+        try:
+            rows = [r for r in db.query(m.FastGPTEnv).filter(m.FastGPTEnv.env_ip != "").all()
+                    if not self._password_on_backoff(r.id)]
+            if not rows:
+                return
+            now = _now()
+            # 并发：单环境最多 1 次 TCP 预检 + 最多 3 轮登录，串行会超过 1 分钟周期
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                results = await asyncio.gather(*[
+                    loop.run_in_executor(
+                        pool, self._check_password_once, r.env_ip, r.login_info,
+                        getattr(r, "login_username", "") or "",
+                    )
+                    for r in rows
+                ])
+            for row, res in zip(rows, results):
+                row.login_checked_at = now
+                row.login_check_detail = res["detail"]
+                if res["password"]:
+                    row.login_info = res["password"]
+                self._record_password_attempt(row.id, ok=bool(res["password"]))
+            db.commit()
+        except Exception as e:
+            db.rollback()
+            logger.error(f"probe_fastgpt_passwords error: {e}")
+        finally:
+            db.close()
+
+    @staticmethod
+    def _check_password_once(env_ip: str, login_info: str, login_username: str = "") -> Dict[str, str]:
+        """返回 {password: 待回写的 login_info（空=没试上）, detail: 界面结论}。"""
+        from tools.kb_migrate.env_api import DEFAULT_LOGIN_PASSWORDS
+
+        ip = (env_ip or "").strip()
+        if not ip:
+            return {"password": "", "detail": "未填写 IP"}
+        first = _fastgpt_base_candidates(ip)[0]
+        # 预检：管理端端口不通就别去敲登录接口——离线环境每分钟多次连接超时会把整批 job 拖垮
+        if not _tcp_probe(_host_of(first), _port_of(first, 443), timeout=1.5)[0]:
+            return {"password": "", "detail": "管理端不可达"}
+        base = _pick_fastgpt_base(ip, timeout=5)
+        if not base:
+            return {"password": "", "detail": "管理端不可达"}
+
+        user, cur_pwd = _parse_login(login_info)
+        username = user or login_username or "root"
+        # 先试登记口令（自定义口令可用时不会被抹掉），再试两种默认口令
+        order = list(dict.fromkeys([p for p in [cur_pwd] + list(DEFAULT_LOGIN_PASSWORDS) if p]))
+        cookie, hit = _login_fastgpt(base.split("/api/")[0], username, order)
+        if not cookie:
+            return {"password": "", "detail": "两种默认口令均登录失败"}
+        # 回写沿用登记格式：写成 "user:pwd" 的不能只回写口令（否则用户名被抹掉）
+        restored = f"{user}:{hit}" if user else hit
+        if hit != cur_pwd:
+            return {"password": restored, "detail": f"已自动更正为 {hit}"}
+        return {"password": restored, "detail": "正常"}
+
+    def _password_on_backoff(self, env_id: int) -> bool:
+        until = self._pwd_backoff.get(env_id)
+        return until is not None and until > datetime.now()
+
+    def _record_password_attempt(self, env_id: int, ok: bool) -> None:
+        """口令全失败的环境退避，不再每分钟重复试口令；成功一次即清零。"""
+        if ok:
+            self._pwd_fails.pop(env_id, None)
+            self._pwd_backoff.pop(env_id, None)
+            return
+        fails = self._pwd_fails.get(env_id, 0) + 1
+        self._pwd_fails[env_id] = fails
+        if fails >= PASSWORD_BACKOFF_AFTER_FAILS:
+            self._pwd_backoff[env_id] = datetime.now() + timedelta(minutes=PASSWORD_BACKOFF_MINUTES)
+
     # ---------------- fastgpt envs（每 30 分钟） ----------------
 
     async def probe_all_fastgpt(self):
@@ -787,6 +944,10 @@ class ProbeService:
                 env.probe_status = info["status"]
                 env.probed_at = _now()
                 if info["status"] == "online":
+                    # 探测发现登记口令不对，自动回写 login_info（只写 Admin@123/123456 两种候选）
+                    detected = info.get("detected_password")
+                    if detected and detected != (env.login_info or ""):
+                        env.login_info = detected
                     env.model_count = info.get("model_count")
                     env.dataset_count = info.get("dataset_count")
                     env.app_count = info.get("app_count")
@@ -814,24 +975,8 @@ class ProbeService:
             info["status"] = "unknown"
             return info
         # FastGPT 管理端默认监听 HTTPS 19443；保留旧版 3000/443 作为兼容候选。
-        # 纯 IP、IP:端口、带 scheme 的完整地址都可填写。
-        if "://" in ip:
-            candidates = [ip.rstrip("/")]
-        else:
-            host, port = _host_port_of_db_link(ip)
-            if port:
-                candidates = [f"https://{host}:{port}", f"http://{host}:{port}"]
-            else:
-                candidates = [f"https://{host}:19443", f"http://{host}:3000", f"https://{host}"]
-
-        base = ""
-        for candidate in candidates:
-            try:
-                requests.get(candidate, verify=False, timeout=8)
-                base = candidate
-                break
-            except requests.RequestException:
-                continue
+        candidates = _fastgpt_base_candidates(ip)
+        base = _pick_fastgpt_base(ip)
         if not base:
             info["detail"] = f"无法连接 FastGPT 管理端: {', '.join(candidates)}"
             return info
@@ -857,9 +1002,18 @@ class ProbeService:
             pass
 
         root = base.split("/api/")[0]
-        cookie = _fg_login(root, pwd or "Admin@123", user or login_username or "root")
+        username = user or login_username or "root"
+        # 口令兼容链：登记的 login_info 优先，被拒再试 Admin@123/123456
+        from tools.kb_migrate.env_api import DEFAULT_LOGIN_PASSWORDS
+        _pwd_candidates = list(dict.fromkeys(
+            [pwd or "Admin@123"] + list(DEFAULT_LOGIN_PASSWORDS)
+        ))
+        cookie, hit = _login_fastgpt(root, username, _pwd_candidates)
         if not cookie:
             return info
+        # 发现实际可用口令与登记不同：回传给调用方写回 DB
+        if hit != (login_info or "").strip() or not login_info:
+            info["detected_password"] = hit
         hdr = {"Cookie": cookie, "fastgpt-web-request": "1"}
 
         try:

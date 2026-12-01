@@ -91,6 +91,8 @@ def probes_status(db: Session = Depends(get_db)):
             "app_count": r.app_count, "index_count": r.index_count,
             "pod_version": r.pod_version or "", "memory": r.memory or 24,
             "pod_images": _pod_images_of(r),
+            "login_checked_at": r.login_checked_at or "",
+            "login_check_detail": r.login_check_detail or "",
         } for r in db.query(m.FastGPTEnv).all()],
     }
 
@@ -104,10 +106,14 @@ async def probes_trigger(kind: str):
         "caps": svc.probe_all_capabilities,
         "infra": svc.probe_all_infra,
         "fastgpt": svc.probe_all_fastgpt,
+        "fastgpt_password": svc.probe_fastgpt_passwords,
         "databases": svc.probe_all_databases,
     }
     if kind not in fns:
-        raise HTTPException(status_code=422, detail="kind 仅支持 models/caps/infra/fastgpt/databases")
+        raise HTTPException(
+            status_code=422,
+            detail="kind 仅支持 models/caps/infra/fastgpt/fastgpt_password/databases",
+        )
     await fns[kind]()
     return {"success": True, "kind": kind}
 

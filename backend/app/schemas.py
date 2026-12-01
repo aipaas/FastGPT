@@ -158,6 +158,9 @@ class FastGPTEnvResponse(FastGPTEnvCreate):
     # 探测时收集的全部容器镜像地址（库内存 JSON 字符串，接口返回数组）
     pod_images: list[str] = []
     memory: int = 24
+    # 口令校验结果由后台每 1 分钟写入，不接受前端传值（所以不在 Create 里）
+    login_checked_at: str = ""
+    login_check_detail: str = ""
     model_config = ConfigDict(from_attributes=True)
 
     @field_validator("pod_images", mode="before")
