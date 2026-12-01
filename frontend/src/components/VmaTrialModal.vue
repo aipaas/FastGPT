@@ -44,6 +44,7 @@ import {
   type VmaTrialTaskInput,
 } from '../api/vmaTrial'
 import { notifyError, notifySuccess } from '../utils/notify'
+import { useTableFillers } from '../utils/tableFillers'
 import type { LogEvent } from '../types'
 
 const props = defineProps<{ show: boolean }>()
@@ -91,6 +92,15 @@ const tasks = ref<VmaTrialTask[]>([])
 const loading = ref(false)
 const listError = ref('')
 const runningTaskId = ref<number | null>(null)
+
+// 任务表按视口填满：不足一屏时用空白行补齐到区域底部，真实数据超高才表体内滚
+const tableViewport = ref<HTMLElement | null>(null)
+const { fillers: fillerRows, rowHeight: fillerRowH, attach: attachFillers } = useTableFillers(
+  tableViewport,
+  computed(() => tasks.value.length),
+  computed(() => Math.max(tasks.value.length, 20)),
+)
+watch(tableViewport, () => attachFillers())
 
 const hciOptions = computed(() =>
   table.hciOptions.map((o) => ({ label: o.link || `ID:${o.id}`, value: String(o.id) })),
@@ -551,11 +561,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="show" class="flex flex-col gap-4">
+  <div v-if="show" class="tool-panel">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="text-sm text-muted-foreground">
+      <p class="m-0 text-xs text-muted-foreground">
         每个周期任务独立调度、独立目标 IP；执行前会先在 HCI 上清理同 IP 的旧虚拟机再部署。
-      </div>
+      </p>
       <div class="flex items-center gap-2">
         <Button variant="outline" size="sm" @click="loadTasks()">刷新</Button>
         <Button size="sm" @click="openCreate">新建周期任务</Button>
@@ -564,7 +574,9 @@ onBeforeUnmount(() => {
 
     <div v-if="listError" class="text-sm text-destructive">{{ listError }}</div>
 
-    <div class="overflow-x-auto rounded-lg border">
+    <!-- 表格吃掉内容区剩余高度：不足一屏补空白行，不再只按数据条数展示 -->
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+      <div ref="tableViewport" class="table-scroll min-h-0 flex-1 overflow-x-auto overflow-y-auto">
       <table class="w-full text-sm">
         <thead class="bg-muted/50 text-left text-xs">
           <tr>
@@ -659,9 +671,20 @@ onBeforeUnmount(() => {
                 </div>
               </td>
             </tr>
+            <tr
+              v-for="n in fillerRows"
+              :key="'filler-' + n"
+              data-fill="1"
+              class="pointer-events-none"
+              :style="{ height: fillerRowH + 'px' }"
+              aria-hidden="true"
+            >
+              <td v-for="c in 5" :key="c" />
+            </tr>
           </template>
         </tbody>
       </table>
+      </div>
     </div>
 
     <!-- 新建 / 编辑 -->

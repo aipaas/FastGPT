@@ -110,11 +110,12 @@ const showVmaTrial = computed(() => activeTool.value === 'vma-trial')
 /** 平台设置是全局弹窗（右上角齿轮），不占用右侧内容区 */
 const showPlatformSettings = ref(false)
 
-// 表格类工具页：卡片与 FastGPT 环境页同高（填满视口、表体内部填充/滚动），其余工具页保持整页滚动
+// 表格类工具页：内容区与 FastGPT 环境页同高（填满视口、表体内部填充/滚动），其余工具页保持整页滚动
 const FILL_VIEW_TOOLS = new Set([
   'i18n-scan', 'knowledge-base', 'defect-mcp', 'code-review', 'mock-ldap', 'mock-dingtalk',
   'mock-oauth2', 'mock-wecom-sync', 'mock-feishu-sync', 'scheduled-tasks',
   'monitor-deploy', 'mock-llm', 'mock-tools', 'mock-files', 'mock-sites', 'kb-migrate', 'fastgpt-images',
+  'vma-trial', 'parse-test',
 ])
 const fillView = computed(() => FILL_VIEW_TOOLS.has(activeTool.value))
 
@@ -489,57 +490,55 @@ onUnmounted(() => window.removeEventListener('auth:expired', onAuthExpired))
         </button>
       </aside>
 
-      <main
-        class="flex min-h-0 flex-1 flex-col overflow-hidden"
-        :class="isMobile ? 'px-3 pt-4 pb-3' : 'px-6 pt-5 pb-5'"
-      >
+      <!-- 平铺版式：右侧不再套卡片，页头/工具栏/分页各成一条贴边分隔带，表格吃掉全部剩余高度 -->
+      <main class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <!-- 资源管理视图：数据表格 -->
         <template v-if="!activeTool">
-          <div class="mb-3 shrink-0">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <span class="inline-flex items-center text-primary [&_svg]:size-5" v-html="currentTabMeta?.icon" />
-              <h2 class="text-xl font-semibold tracking-[-0.2px]">{{ table.currentTabLabel }}</h2>
-              <Badge variant="secondary" class="rounded-full">{{ table.filteredRows.length }} 条</Badge>
-            </div>
-            <div class="mt-0.5 text-[13px] text-muted-foreground">{{ currentTabMeta?.desc }}</div>
+          <div class="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5">
+            <span class="inline-flex items-center text-primary [&_svg]:size-4" v-html="currentTabMeta?.icon" />
+            <h2 class="text-[15px] font-semibold tracking-[-0.2px]">{{ table.currentTabLabel }}</h2>
+            <Badge variant="secondary" class="rounded-full">{{ table.filteredRows.length }} 条</Badge>
+            <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{{ currentTabMeta?.desc }}</span>
           </div>
 
-          <!-- 固定视口高度：表格在卡片内部滚动，页面本身不再滚动 -->
-          <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm">
-            <div class="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
-              <FilterBar ref="filterBarRef" @open-add="openAdd" />
-              <DataTable
-                @edit="openEdit"
-                @detail="openDetail"
-                @configure-model="openRowModelConfig"
-                @update-env="openRowUpdateEnv"
-                @configure-monitor="openRowMonitor"
-                @configure-schedule="openRowSchedule"
-                @apply-license="openRowApplyLicense"
-                @power-env="handleEnvPower"
-                @release-env="handleReleaseEnv"
-              />
-              <PaginationBar />
-            </div>
+          <div class="shrink-0 border-b px-3 py-2">
+            <FilterBar ref="filterBarRef" @open-add="openAdd" />
+          </div>
+
+          <!-- 固定视口高度：表格在区域内填充/滚动，页面本身不再滚动 -->
+          <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <DataTable
+              @edit="openEdit"
+              @detail="openDetail"
+              @configure-model="openRowModelConfig"
+              @update-env="openRowUpdateEnv"
+              @configure-monitor="openRowMonitor"
+              @configure-schedule="openRowSchedule"
+              @apply-license="openRowApplyLicense"
+              @power-env="handleEnvPower"
+              @release-env="handleReleaseEnv"
+            />
+          </div>
+
+          <div class="shrink-0 border-t px-3 py-2">
+            <PaginationBar />
           </div>
         </template>
 
         <!-- 工具视图：直接切换右侧内容，不再弹窗 -->
         <template v-else>
-          <div class="mb-3 shrink-0">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <span class="inline-flex items-center text-primary [&_svg]:size-5" v-html="currentToolMeta?.icon" />
-              <h2 class="text-xl font-semibold tracking-[-0.2px]">{{ currentToolMeta?.label }}</h2>
-            </div>
-            <div class="mt-0.5 text-[13px] text-muted-foreground">{{ currentToolMeta?.desc }}</div>
+          <div class="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5">
+            <span class="inline-flex items-center text-primary [&_svg]:size-4" v-html="currentToolMeta?.icon" />
+            <h2 class="text-[15px] font-semibold tracking-[-0.2px]">{{ currentToolMeta?.label }}</h2>
+            <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{{ currentToolMeta?.desc }}</span>
           </div>
 
-          <!-- 表格类工具页与 FastGPT 环境页同高：卡片填满视口、内部填充滚动；其余工具页保持整页滚动 -->
+          <!-- 表格类工具页填满视口（表体内部填充/滚动）；其余工具页保持整页滚动 -->
           <div
-            class="min-h-0 flex-1 rounded-xl border bg-card text-card-foreground shadow-sm"
-            :class="fillView ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'"
+            class="min-h-0 flex-1"
+            :class="fillView ? 'flex flex-col overflow-hidden px-3 pt-2.5 pb-2' : 'overflow-y-auto p-4'"
           >
-            <div class="p-4 sm:p-5" :class="fillView ? 'flex min-h-0 flex-1 flex-col' : ''">
+            <div :class="fillView ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : ''">
               <DeployModal
                 :show="showDeploy"
                 :deploying="deploying"

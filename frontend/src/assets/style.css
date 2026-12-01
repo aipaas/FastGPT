@@ -275,19 +275,19 @@ a {
 .tool-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .tool-panel > p.subtitle {
   margin: 0;
 }
 
 /* ===== 工具页原生表格统一为平台（shadcn）表格外观 ===== */
-/* 工具根容器填满卡片剩余高度 */
+/* 工具根容器填满内容区剩余高度 */
 .tool-panel {
   flex: 1 1 auto;
   min-height: 0;
 }
-/* 表格填充/滚动区：填满剩余高度，内部纵向滚动，圆角边框与平台一致 */
+/* 表格填充/滚动区：填满剩余高度，内部纵向滚动 */
 .tool-panel .tool-table-region {
   flex: 1 1 auto;
   min-height: 0;
@@ -295,6 +295,14 @@ a {
   overflow-x: hidden;
   border: 1px solid hsl(var(--sh-border));
   border-radius: var(--radius-lg);
+}
+/* 平铺版式：表格框横向出血到内容区左右边缘（抵消 AppShell fillView 的 12px 左右留白），
+   去圆角与左右描边，只保留上下分隔线，避免“卡片里再套卡片”；写在最后以覆盖上面的圆角/描边 */
+.tool-panel div:has(> .table-scroll),
+.tool-panel .tool-table-region {
+  margin-inline: -12px;
+  border-radius: 0;
+  border-inline-width: 0;
 }
 /* 非 shadcn 工具（未带 data-slot 的原生 table）对齐平台样式；不影响 DataTable/LDAP/钉钉/扫描 */
 .tool-panel table:not([data-slot]) {

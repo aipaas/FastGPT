@@ -42,37 +42,37 @@ function go(p: number) {
 </script>
 
 <template>
-  <div class="mt-3.5 flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
+  <div class="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
     <span class="shrink-0 whitespace-nowrap text-[13px] text-muted-foreground">共 {{ total }} 条</span>
 
     <div class="flex flex-wrap items-center justify-end gap-1.5">
-      <Button variant="outline" size="icon" class="size-10 shrink-0" :disabled="page <= 1" @click="go(page - 1)">
+      <Button variant="outline" size="icon" class="size-8 shrink-0" :disabled="page <= 1" @click="go(page - 1)">
         <ChevronLeft />
       </Button>
 
       <template v-for="(p, i) in pageList" :key="`${p}-${i}`">
-        <span v-if="p === '...'" class="min-w-10 text-center text-[13px] text-muted-foreground">…</span>
+        <span v-if="p === '...'" class="min-w-8 text-center text-[13px] text-muted-foreground">…</span>
         <Button
           v-else
           :variant="p === page ? 'default' : 'outline'"
           size="sm"
-          class="h-10 min-w-10 shrink-0 px-2 text-[13px]"
+          class="h-8 min-w-8 shrink-0 px-2 text-[13px]"
           @click="go(p as number)"
         >
           {{ p }}
         </Button>
       </template>
 
-      <Button variant="outline" size="icon" class="size-10 shrink-0" :disabled="page >= totalPages" @click="go(page + 1)">
+      <Button variant="outline" size="icon" class="size-8 shrink-0" :disabled="page >= totalPages" @click="go(page + 1)">
         <ChevronRight />
       </Button>
     </div>
 
     <div class="flex shrink-0 items-center gap-1.5 text-[13px] text-muted-foreground">
       <span class="shrink-0 whitespace-nowrap">每页</span>
-      <div class="w-[104px] shrink-0">
+      <div class="w-[96px] shrink-0">
         <select
-          class="h-10 w-full rounded-lg border border-border bg-background px-2 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          class="h-8 w-full rounded-lg border border-border bg-background px-2 text-[13px] text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
           :value="pageSize"
           @change="emit('update:pageSize', Number(($event.target as HTMLSelectElement).value))"
         >

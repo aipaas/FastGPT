@@ -266,7 +266,7 @@ async function copyImageText(text: string, label: string) {
          数据不足一页时区域保持填充，超过可视行数时在表体内纵向滚动，整页不出现上下滚动 -->
     <div
       ref="tableViewport"
-      class="table-scroll data-table min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-lg border"
+      class="table-scroll data-table min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
     >
       <Table>
         <TableHeader class="sticky top-0 z-10">

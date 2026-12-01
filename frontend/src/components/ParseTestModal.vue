@@ -4,7 +4,7 @@
  * 流水线评测：列表（各维度平均分）+ 新建流水线任务 + 详情抽屉。
  * 后端尚未实现流水线/数据集，数据来自前端内置 Mock（data/parsePipelineMock.ts）。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { getFastGPTEnvOptions } from '../api/mock_ldap'
 import type { FastGPTEnvOption } from '../types'
 import {
@@ -28,12 +28,22 @@ import {
 import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableEmpty,
 } from '@/components/ui/table'
+import { useTableFillers } from '../utils/tableFillers'
 import { notifyError } from '../utils/notify'
 
 defineProps<{ show: boolean }>()
 
 const rows = ref<PipelineRun[]>([...PIPELINE_RUNS])
 const envOptions = ref<FastGPTEnvOption[]>([])
+
+// 流水线表吃掉内容区剩余高度：不足一屏补空白行，真实数据超高才表体内滚
+const tableViewport = ref<HTMLElement | null>(null)
+const { fillers: fillerRows, rowHeight: fillerRowH, attach: attachFillers } = useTableFillers(
+  tableViewport,
+  computed(() => rows.value.length),
+  computed(() => Math.max(rows.value.length, 20)),
+)
+watch(tableViewport, () => attachFillers())
 
 const METRICS: { key: keyof PipelineRun; label: string }[] = [
   { key: 'textScore', label: '文本块所有页平均分数' },
@@ -44,6 +54,12 @@ const METRICS: { key: keyof PipelineRun; label: string }[] = [
   { key: 'tableTeds', label: '表格 TEDS' },
   { key: 'tableTedsS', label: '表格 TEDS-S' },
 ]
+
+/** 指标列名在「所有页」前断开成两行，避免窄列里出现单字孤行 */
+const metricHeads = METRICS.map((m) => {
+  const i = m.label.indexOf('所有页')
+  return { key: m.key, top: i > 0 ? m.label.slice(0, i) : m.label, bottom: i > 0 ? m.label.slice(i) : '' }
+})
 
 function pct(v: number): string {
   return `${(v * 100).toFixed(1)}%`
@@ -220,57 +236,76 @@ function selectDetailFile(id: string) {
       </div>
     </div>
 
-    <div class="table-wrap">
-      <Table>
-        <TableHeader>
-          <TableRow class="bg-muted hover:bg-muted">
-            <TableHead class="min-w-[200px] text-center font-semibold">流水线名称</TableHead>
-            <TableHead class="min-w-[150px] text-center font-semibold">触发时间</TableHead>
-            <TableHead v-for="m in METRICS" :key="m.key" class="min-w-[130px] text-center font-semibold">
-              {{ m.label }}
-            </TableHead>
-            <TableHead class="min-w-[90px] text-center font-semibold">状态</TableHead>
-            <TableHead class="min-w-[90px] text-center font-semibold">操作</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-for="r in rows" :key="r.id">
-            <TableCell>
-              <div class="flex flex-col">
-                <span class="text-sm font-medium">{{ r.name }}</span>
-                <span class="text-xs text-muted-foreground">{{ r.dataset }} · {{ r.envLabel }}</span>
-              </div>
-            </TableCell>
-            <TableCell class="text-xs whitespace-nowrap">{{ r.triggeredAt }}</TableCell>
-            <TableCell v-for="m in METRICS" :key="m.key" class="text-center">
-              <div class="flex flex-col items-center gap-1">
-                <span class="text-sm font-semibold tabular-nums" :class="`sc-${scoreLevel(r[m.key] as number)}`">
-                  {{ r.status === 'running' ? '—' : pct(r[m.key] as number) }}
-                </span>
-                <div class="h-1.5 w-[72px] overflow-hidden rounded-full bg-muted">
-                  <div
-                    class="h-full rounded-full transition-all"
-                    :class="`bar-${scoreLevel(r[m.key] as number)}`"
-                    :style="{ width: r.status === 'running' ? '0%' : `${(r[m.key] as number) * 100}%` }"
-                  />
+    <!-- 表格填满内容区剩余高度：不再固定 560px，也不只按数据条数展示 -->
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+      <div ref="tableViewport" class="table-scroll min-h-0 flex-1 overflow-x-auto overflow-y-auto">
+        <Table>
+          <TableHeader class="sticky top-0 z-10">
+            <TableRow class="bg-muted hover:bg-muted">
+              <TableHead class="min-w-[180px] text-center font-semibold">流水线名称</TableHead>
+              <TableHead class="min-w-[140px] text-center font-semibold">触发时间</TableHead>
+              <!-- 指标列名较长，允许折行以压缩到一屏宽度，尽量避免横向滚动 -->
+              <TableHead v-for="h in metricHeads" :key="h.key" class="min-w-[112px] whitespace-normal leading-tight font-semibold">
+                {{ h.top }}<br v-if="h.bottom" />{{ h.bottom }}
+              </TableHead>
+              <TableHead class="min-w-[90px] text-center font-semibold">状态</TableHead>
+              <!-- 指标列较多时会出现横向滚动，操作列钉在右侧保证始终可达（同周期部署表） -->
+              <TableHead class="sticky right-0 z-20 border-l bg-muted px-2 text-center font-semibold">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow v-for="r in rows" :key="r.id">
+              <TableCell>
+                <div class="flex flex-col">
+                  <span class="text-sm font-medium">{{ r.name }}</span>
+                  <span class="text-xs text-muted-foreground">{{ r.dataset }} · {{ r.envLabel }}</span>
                 </div>
-              </div>
-            </TableCell>
-            <TableCell class="text-center">
-              <Badge :variant="STATUS_META[r.status].variant" class="font-normal">
-                <span v-if="STATUS_META[r.status].pulse" class="pulse-dot" />
-                {{ STATUS_META[r.status].label }}
-              </Badge>
-            </TableCell>
-            <TableCell class="text-center">
-              <Button variant="outline" size="xs" :disabled="r.status === 'running'" @click="openDetail(r)">详情</Button>
-            </TableCell>
-          </TableRow>
-          <TableEmpty v-if="!rows.length" :colspan="9" class="text-sm text-muted-foreground">
-            暂无流水线任务，点击「新增流水线任务」创建
-          </TableEmpty>
-        </TableBody>
-      </Table>
+              </TableCell>
+              <TableCell class="text-xs whitespace-nowrap">{{ r.triggeredAt }}</TableCell>
+              <TableCell v-for="m in METRICS" :key="m.key" class="text-center">
+                <div class="flex flex-col items-center gap-1">
+                  <span class="text-sm font-semibold tabular-nums" :class="`sc-${scoreLevel(r[m.key] as number)}`">
+                    {{ r.status === 'running' ? '—' : pct(r[m.key] as number) }}
+                  </span>
+                  <div class="h-1.5 w-[72px] overflow-hidden rounded-full bg-muted">
+                    <div
+                      class="h-full rounded-full transition-all"
+                      :class="`bar-${scoreLevel(r[m.key] as number)}`"
+                      :style="{ width: r.status === 'running' ? '0%' : `${(r[m.key] as number) * 100}%` }"
+                    />
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell class="text-center">
+                <Badge :variant="STATUS_META[r.status].variant" class="font-normal">
+                  <span v-if="STATUS_META[r.status].pulse" class="pulse-dot" />
+                  {{ STATUS_META[r.status].label }}
+                </Badge>
+              </TableCell>
+              <TableCell class="sticky right-0 z-10 border-l bg-card text-center">
+                <Button variant="outline" size="xs" :disabled="r.status === 'running'" @click="openDetail(r)">详情</Button>
+              </TableCell>
+            </TableRow>
+            <TableRow
+              v-for="n in fillerRows"
+              :key="'filler-' + n"
+              data-fill="1"
+              class="pointer-events-none"
+              :style="{ height: fillerRowH + 'px' }"
+              aria-hidden="true"
+            >
+              <TableCell
+                v-for="c in 11"
+                :key="c"
+                :class="c === 11 ? 'sticky right-0 z-10 border-l bg-card p-2' : 'p-2'"
+              />
+            </TableRow>
+            <TableEmpty v-if="!rows.length" :colspan="11" class="table-empty-state text-sm text-muted-foreground">
+              暂无流水线任务，点击「新增流水线任务」创建
+            </TableEmpty>
+          </TableBody>
+        </Table>
+      </div>
     </div>
 
     <!-- 新增流水线任务 -->
@@ -435,12 +470,6 @@ function selectDetailFile(id: string) {
   display: flex;
   gap: 8px;
   margin-bottom: 0;
-}
-.table-wrap {
-  /* 列表区域高度固定：不随任务数量变化，超出在表格区域内纵向滚动 */
-  height: 560px;
-  overflow-y: auto;
-  overflow-x: hidden;
 }
 .parse-detail-table :deep([data-slot="table-container"]) {
   overflow-x: hidden;
