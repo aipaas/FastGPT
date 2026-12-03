@@ -202,6 +202,7 @@ def _build_dataset(provider: str, args: dict) -> tuple[list[dict], list[dict], d
         inactive_ratio=args["inactive_ratio"],
         root_name=args["root_name"],
         edge_cases=args["edge_cases"],
+        userid_format=args.get("userid_format", "mock"),
     )
     raw_depts = built["departments"]
     # 两家厂商的通讯录接口都不返回离职/停用人员，故这里直接剔除，避免 Mock 比真实
@@ -444,6 +445,159 @@ def _user_of_token(token: str) -> str | None:
 
 def _user_by_id(user_id: str) -> dict | None:
     return next((u for u in _USERS if u["userId"] == user_id), None)
+
+
+# ══════════════════════════════════════════════════════════════════════
+# 成员动态管理面（/admin/members）——模拟入职/离职/调部门后再次同步
+# ══════════════════════════════════════════════════════════════════════
+# 变更以「覆盖层」落盘到 data_dir/members-overrides.json：seed 重建数据后按
+# added/removed/updated 顺序回放，容器重启后变更依然生效（emptyDir 卷内）。
+
+def _overrides_path() -> Path:
+    return Path(_ARGS.get("_data_root") or ".") / "members-overrides.json"
+
+
+def _load_overrides() -> dict:
+    p = _overrides_path()
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"added": [], "removed": [], "updated": {}}
+
+
+def _save_overrides(ov: dict) -> None:
+    _overrides_path().write_text(json.dumps(ov, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _apply_overrides(ov: dict) -> None:
+    """seed 重建后回放覆盖层（顺序：removed → updated → added）。"""
+    for uid in ov.get("removed", []):
+        _USERS[:] = [u for u in _USERS if u["userId"] != uid]
+    for uid, fields in (ov.get("updated") or {}).items():
+        user = _user_by_id(uid)
+        if user:
+            user.update(fields)
+    for u in ov.get("added", []):
+        if not _user_by_id(u["userId"]):
+            _USERS.append(dict(u))
+
+
+def _next_userid() -> str:
+    if _ARGS.get("userid_format") == "workcode":
+        seq = max((int(u["userId"]) for u in _USERS
+                   if u["userId"].isdigit() and len(u["userId"]) == 8), default=77000000)
+        return str(seq + 1)
+    seqs = [int(u["userId"][4:]) for u in _USERS
+            if u["userId"].startswith("mock") and u["userId"][4:].isdigit()]
+    return f"mock{max(seqs, default=0) + 1:06d}"
+
+
+def _recompute_summary() -> None:
+    """成员变更后重算 counts/expected 的用户侧字段并重写数据快照。"""
+    counts = _SUMMARY.get("counts") or {}
+    synced = [u for u in _USERS if u.get("will_sync")]
+    counts["users"] = len(_USERS)
+    counts["users_synced"] = len(synced)
+    counts["users_dropped"] = counts.get("users", 0) - counts.get("users_synced", 0)
+    counts["multi_dept_users"] = sum(1 for u in _USERS if len(u.get("deptIds", [])) > 1)
+    _SUMMARY["counts"] = counts
+    expected = _SUMMARY.get("expected") or {}
+    expected["users"] = len(synced)
+    expected["dropped_user_ids"] = [u["username"] for u in _USERS if not u.get("will_sync")]
+    _SUMMARY["expected"] = expected
+    try:
+        p = _overrides_path().parent / "sync.json"
+        p.write_text(json.dumps(_SUMMARY, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _admin_members(method: str, userid: str, body: dict) -> tuple[int, dict]:
+    """POST /admin/members（入职）| PATCH /admin/members/<userid>（调部门/改字段/复职）
+    | DELETE /admin/members/<userid>（离职，名单即消失）。"""
+    with _STATE_LOCK:
+        ov = _load_overrides()
+        if method == "POST":
+            dept_ids = [str(d) for d in (body.get("deptIds") or [])]
+            visible = {d["deptId"] for d in _DEPTS if d["visible"]}
+            raw_by_dept = {d["deptId"]: d["rawId"] for d in _DEPTS}
+            unknown = [d for d in dept_ids if d not in raw_by_dept]
+            if not dept_ids or unknown:
+                return 400, {"error": f"deptIds 必须是存在的数字部门 id（rawId），未知: {unknown}"}
+            user = {
+                "userId": str(body.get("userid") or "").strip() or _next_userid(),
+                "rawId": None,
+                "rawDeptIds": [raw_by_dept[d] for d in dept_ids],
+                "username": f"wecom-{body.get('userid') or ''}",
+                "name": str(body.get("name") or body.get("userid") or "新成员"),
+                "mobile": str(body.get("mobile") or ""),
+                "email": str(body.get("email") or ""),
+                "title": str(body.get("title") or ""),
+                "deptIds": dept_ids,
+                "visibleDeptIds": [d for d in dept_ids if d in visible],
+                "will_sync": any(d in visible for d in dept_ids),
+            }
+            user["username"] = f"wecom-{user['userId']}"
+            if _user_by_id(user["userId"]):
+                return 409, {"error": f"userid {user['userId']} 已存在"}
+            _USERS.append(user)
+            ov.setdefault("added", []).append(user)
+            ov["removed"] = [x for x in ov.get("removed", []) if x != user["userId"]]
+            _recompute_summary()
+            _save_overrides(ov)
+            return 200, {"ok": True, "user": {k: user[k] for k in ("userId", "username", "name", "mobile", "deptIds", "will_sync")}}
+
+        if not userid:
+            return 400, {"error": "缺少 userid"}
+        user = _user_by_id(userid)
+        if method == "DELETE":
+            if not user:
+                return 404, {"error": f"userid {userid} 不存在"}
+            _USERS[:] = [u for u in _USERS if u["userId"] != userid]
+            ov.setdefault("removed", []).append(userid)
+            ov["added"] = [a for a in ov.get("added", []) if a.get("userId") != userid]
+            ov.get("updated", {}).pop(userid, None)
+            _recompute_summary()
+            _save_overrides(ov)
+            return 200, {"ok": True, "removed": userid, "note": "该成员已从名单消失，再次同步应触发离岗"}
+
+        if method == "PATCH":
+            if not user:
+                return 404, {"error": f"userid {userid} 不存在"}
+            fields = {}
+            if "name" in body:
+                fields["name"] = str(body["name"])
+            if "mobile" in body:
+                fields["mobile"] = str(body["mobile"])
+            if "email" in body:
+                fields["email"] = str(body["email"])
+            if "title" in body:
+                fields["title"] = str(body["title"])
+            if "deptIds" in body:
+                dept_ids = [str(d) for d in (body.get("deptIds") or [])]
+                raw_by_dept = {d["deptId"]: d["rawId"] for d in _DEPTS}
+                unknown = [d for d in dept_ids if d not in raw_by_dept]
+                if not dept_ids or unknown:
+                    return 400, {"error": f"deptIds 必须是存在的数字部门 id，未知: {unknown}"}
+                visible = {d["deptId"] for d in _DEPTS if d["visible"]}
+                fields["rawDeptIds"] = [raw_by_dept[d] for d in dept_ids]
+                fields["deptIds"] = dept_ids
+                fields["visibleDeptIds"] = [d for d in dept_ids if d in visible]
+                fields["will_sync"] = any(d in visible for d in dept_ids)
+            user.update(fields)
+            ov.setdefault("updated", {})[userid] = {
+                **(ov.get("updated", {}).get(userid) or {}), **fields}
+            ov["added"] = [
+                ({**a, **fields} if a.get("userId") == userid else a)
+                for a in ov.get("added", []) if a.get("userId") != userid or True
+            ]
+            _recompute_summary()
+            _save_overrides(ov)
+            return 200, {"ok": True, "user": {k: user.get(k) for k in ("userId", "username", "name", "mobile", "deptIds", "will_sync")}}
+
+    return 405, {"error": "method not allowed"}
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -739,6 +893,10 @@ class SyncHandler(BaseHTTPRequestHandler):
             return self._json(200, _log_snapshot())
         if path == "/users":
             return self._control_users(query)
+        if path == "/admin/members" and method == "POST":
+            return self._json(*_admin_members("POST", "", body))
+        if path.startswith("/admin/members/") and method in ("PATCH", "DELETE"):
+            return self._json(*_admin_members(method, unquote(path.rstrip("/").rsplit("/", 1)[-1]), body))
         if path.startswith("/avatars/"):
             return self._avatar(path)
 
@@ -916,11 +1074,17 @@ border-radius:8px;margin-bottom:8px;text-decoration:none;color:inherit}}
     def do_POST(self) -> None:
         self._handle("POST")
 
+    def do_PATCH(self) -> None:
+        self._handle("PATCH")
+
+    def do_DELETE(self) -> None:
+        self._handle("DELETE")
+
     def do_OPTIONS(self) -> None:
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS")
         self.end_headers()
 
 
@@ -983,6 +1147,10 @@ def main() -> None:
     # 共同
     parser.add_argument("--app-secret", default="mock-app-secret")
     parser.add_argument("--no-edge-cases", action="store_true")
+    parser.add_argument("--userid-format", choices=["mock", "workcode"], default="mock",
+                        help="成员 userid 形态：mock=mock<seq>；workcode=77<seq>（工号形态，"
+                             "模拟客户「企微 userid 本身是泛微工号」的存量——切泛微同步后"
+                             "同名认领的主载体）")
     args = parser.parse_args()
 
     global _ARGS, _DEPTS, _USERS, _SUMMARY, _INSTANCE, _PORT, _PARENT_RAW
@@ -1010,6 +1178,7 @@ def main() -> None:
         "app_secret": args.app_secret,
         "sync_secret": args.sync_secret,
         "app_id": args.app_id,
+        "userid_format": args.userid_format,
     }
 
     _DEPTS, _USERS, _SUMMARY = _build_dataset(args.provider, _ARGS)
@@ -1019,9 +1188,14 @@ def main() -> None:
     data_dir = args.data_dir or str(
         Path(__file__).resolve().parent / ".data" / f"sync-{args.provider}")
     data_root = Path(data_dir).resolve()
+    # 覆盖层要跨重启生效，必须赶在 rmtree 清目录**之前**读出来
+    _ARGS["_data_root"] = str(data_root)
+    overrides = _load_overrides()
     if data_root.exists():
         shutil.rmtree(data_root)
     data_root.mkdir(parents=True, exist_ok=True)
+    _apply_overrides(overrides)
+    _recompute_summary()
     (data_root / "sync.json").write_text(
         json.dumps(_SUMMARY, ensure_ascii=False, indent=2), encoding="utf-8")
 

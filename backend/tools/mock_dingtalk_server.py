@@ -176,8 +176,13 @@ def build_dingtalk(
     inactive_ratio: float,
     root_name: str,
     edge_cases: bool,
+    userid_format: str = "mock",
 ) -> dict:
-    """生成部门树 + 人员。同一 seed 与参数 ⇒ 完全一致的数据。"""
+    """生成部门树 + 人员。同一 seed 与参数 ⇒ 完全一致的数据。
+
+    userid_format: "mock"（默认，mock<seq>）| "workcode"（77<seq:06d>，如 77000001，
+    模拟客户场景里「企微 userid 本身是泛微工号形态」——切泛微同步后同名认领的主载体）。
+    """
     rnd = random.Random(seed)
 
     # ── 部门树 ──
@@ -276,7 +281,7 @@ def build_dingtalk(
 
         hired_ms = now_ms - rnd.randint(30, 365 * 6) * 86400000
         users.append({
-            "userId": f"mock{seq}",
+            "userId": (f"77{i:06d}" if userid_format == "workcode" else f"mock{seq}"),
             "unionId": f"mockUid_{seq}_{rnd.randint(100000, 999999)}",
             "name": name,
             "avatar": "",
