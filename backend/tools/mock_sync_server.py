@@ -109,6 +109,9 @@ FEISHU_PATHS = {
 # ══════════════════════════════════════════════════════════════════════
 
 _ARGS: dict = {}
+# 多租户（多企业）配置：由 main() 按 --corp-id 等参数的逗号列表展开。
+# 同一 mock 端点服务多个企微租户——与真实企微所有租户共用 qyapi 同一端点的语义一致。
+_TENANTS: list = []
 _DEPTS: list[dict] = []      # 统一内部形态（deptId/parentId 为厂商字符串 id）
 _USERS: list[dict] = []      # 统一内部形态（已剔除离职人员）
 _SUMMARY: dict = {}
@@ -374,23 +377,33 @@ def _protocol_notes(provider: str) -> list[str]:
 # token / code 管理
 # ══════════════════════════════════════════════════════════════════════
 
-def _secret_scope(secret: str) -> str:
-    app, sync = _ARGS["app_secret"], _ARGS["sync_secret"]
+def _tenant_of_secret(secret: str) -> dict | None:
+    """secret → 所属租户（app/sync 两个 secret 均在该租户内才算）。"""
     if not secret:
+        return None
+    for t in _TENANTS:
+        if secret == t["app_secret"] or secret == t["sync_secret"]:
+            return t
+    return None
+
+
+def _secret_scope(secret: str) -> str:
+    t = _tenant_of_secret(secret)
+    if not t:
         return ""
-    if secret == app and secret == sync:
+    if secret == t["app_secret"] and secret == t["sync_secret"]:
         return "both"
-    if secret == sync:
+    if secret == t["sync_secret"]:
         return "sync"
-    if secret == app:
-        return "app"
-    return ""
+    return "app"
 
 
 def _issue_token(secret: str) -> str:
+    t = _tenant_of_secret(secret) or _TENANTS[0] if _TENANTS else None
     token = f"mock-{_ARGS['provider']}-{secrets.token_hex(8)}"
     with _STATE_LOCK:
         _TOKENS[token] = {"scope": _secret_scope(secret),
+                          "tenant": (t or {}).get("corpid", ""),
                           "expires": time.time() + _TOKEN_TTL_S}
     return token
 
@@ -640,9 +653,12 @@ def _wecom_route(method: str, path: str, query: dict, body: dict,
     if path == "/cgi-bin/gettoken":
         corpid = str(body.get("corpid") or _q(query, "corpid") or "")
         secret = str(body.get("corpsecret") or _q(query, "corpsecret") or "")
-        if _ARGS["require_token"] and (
-            corpid != _ARGS["corp_id"] or not _secret_scope(secret)
-        ):
+        # 多租户：corpid 命中任一租户，且 secret 属于同一租户
+        tenant = next((t for t in _TENANTS if t["corpid"] == corpid), None)
+        secret_scope = ""
+        if tenant and (secret == tenant["app_secret"] or secret == tenant["sync_secret"]):
+            secret_scope = _secret_scope(secret)
+        if _ARGS["require_token"] and (tenant is None or not secret_scope):
             # 真企微：HTTP 200 + errcode 40001
             return 200, {"errcode": 40001, "errmsg": "invalid credential, hint: [mock]"}, \
                 "获取 access_token", None
@@ -1180,6 +1196,21 @@ def main() -> None:
         "app_id": args.app_id,
         "userid_format": args.userid_format,
     }
+
+    # 多租户展开：--corp-id/--agent-id/--app-secret/--sync-secret 支持逗号分隔多值，
+    # 同一 mock 端点服务多个企微租户（对齐真实企微所有租户共用 qyapi 同一端点的语义）。
+    _TENANTS.clear()
+    _corp_list = [c.strip() for c in str(_ARGS.get("corp_id", "")).split(",") if c.strip()]
+    _agent_list = [a.strip() for a in str(_ARGS.get("agent_id", "")).split(",") if a.strip()]
+    _app_list = [s.strip() for s in str(_ARGS.get("app_secret", "")).split(",") if s.strip()]
+    _sync_list = [s.strip() for s in str(_ARGS.get("sync_secret", "")).split(",") if s.strip()]
+    for _i, _cid in enumerate(_corp_list):
+        _TENANTS.append({
+            "corpid": _cid,
+            "agentid": _agent_list[_i] if _i < len(_agent_list) else (_agent_list[0] if _agent_list else ""),
+            "app_secret": _app_list[_i] if _i < len(_app_list) else (_app_list[0] if _app_list else ""),
+            "sync_secret": _sync_list[_i] if _i < len(_sync_list) else (_sync_list[0] if _sync_list else ""),
+        })
 
     _DEPTS, _USERS, _SUMMARY = _build_dataset(args.provider, _ARGS)
     _PARENT_RAW = {d["deptId"]: d["rawParent"] for d in _DEPTS}
